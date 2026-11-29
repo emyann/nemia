@@ -2,6 +2,8 @@
  * What load refuses of a workflow's routing (the design's §1): `routeRefusal`, which `validate` calls beside its loops' rules. Pure.
  */
 import type { StepSpec } from '../step/step.ts';
+import { partFields } from '../parts/parts.ts';
+import { downstreamOf } from '../workspace/workspace.ts';
 import { judgeRefusal, type JudgeFence } from './judge.ts';
 
 /**
@@ -21,7 +23,8 @@ export function routeRefusal(steps: readonly StepSpec[], fence: JudgeFence) {
       judgeRefusal(s, fence, true) ??
       whenRefusal(s, byName) ??
       (s.routes === undefined ? undefined : conditionRefusal(s, steps, byName)) ??
-      workflowNodeRefusal(s);
+      workflowNodeRefusal(s) ??
+      forEachRefusal(s, steps);
     if (refused !== undefined) return refused;
   }
   return undefined;
@@ -70,6 +73,20 @@ function workflowNodeRefusal(w: StepSpec) {
   const files = w.workflow === undefined ? "files the run's card back to the inbox" : `starts a run of ${w.workflow}`;
   const line = w.workflow === undefined ? `card: ${w.card ?? 'backlog'}` : `workflow: ${w.workflow}`;
   return `${w.name}: \`${line}\` ${files} and does nothing else, and this node has ${extra}. Delete the line that gives it ${extra}; put the work on a step of its own before it.`;
+}
+
+/** Why a node's `forEach:` names no list it can start runs for: a step not before it, or a field not declared with the parts shape. */
+function forEachRefusal(s: StepSpec, steps: readonly StepSpec[]) {
+  if (s.forEach === undefined) return undefined;
+  const [producer = '', field = ''] = s.forEach.split('.');
+  const made = steps.find((p) => p.name === producer);
+  if (made === undefined || !downstreamOf(steps, producer).has(s.name)) {
+    return `${s.name}: \`forEach: ${s.forEach}\` reads ${producer}, which is no step ${s.name} waits on, directly or through another. Add ${producer} to ${s.name}'s \`after:\` chain, or name a step it waits on.`;
+  }
+  if (!partFields(made).includes(field)) {
+    return `${s.name}: \`forEach: ${s.forEach}\` reads \`${field}\`, which ${producer}'s \`output:\` does not declare as parts. Declare it there as \`${field}: { "x-shape": "parts" }\`, or name a field it declares so.`;
+  }
+  return undefined;
 }
 
 /** The keys a condition cannot use, each with why: a budget only a judge may carry, so it is judged apart. */

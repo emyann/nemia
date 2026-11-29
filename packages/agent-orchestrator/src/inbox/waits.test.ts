@@ -18,6 +18,27 @@ const lookOver =
   };
 
 describe('cardWaitsOf', () => {
+  test('a card whose work is several runs waits at itself until every run has released its waiters', () => {
+    const half = lookOver({
+      a: {
+        runs: [
+          { id: 'a-run', released: true },
+          { id: 'a-part', released: false },
+        ],
+      },
+    });
+    assert.deepEqual(cardWaitsOf(['a'], half), [{ card: 'a', release: { kind: 'waiting', card: 'a' } }]);
+    const all = lookOver({
+      a: {
+        runs: [
+          { id: 'a-run', released: true },
+          { id: 'a-part', released: true },
+        ],
+      },
+    });
+    assert.deepEqual(cardWaitsOf(['a'], all), []);
+  });
+
   test('a card routed by a door, its own run not released, is released once the card it was routed as has', () => {
     const look = lookOver({
       a: { runs: [{ id: 'a-run', released: false }], onward: ['a2'] },

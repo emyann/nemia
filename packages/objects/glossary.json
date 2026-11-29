@@ -405,7 +405,7 @@
     },
     {
       "term": "Field shape",
-      "meaning": "what a field of a step's declared output stands for, by its `x-shape` marker: questions to a person, budgets for the steps after it, a link or a commit; served beside a closeout's schema (`StepCloseout.shapes`) and a frozen step's fields (`RunSpecStep.fields`), so the board picks the field's widget once from it (`FIELD_SHAPES`, `packages/objects/src/words.ts`).",
+      "meaning": "what a field of a step's declared output stands for, by its `x-shape` marker: questions to a person, budgets for the steps after it, parts to start as runs, a link or a commit; served beside a closeout's schema (`StepCloseout.shapes`) and a frozen step's fields (`RunSpecStep.fields`), so the board picks the field's widget once from it (`FIELD_SHAPES`, `packages/objects/src/words.ts`).",
       "type": "FieldShape"
     },
     {

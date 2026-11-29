@@ -292,6 +292,11 @@ export type StepSpec = {
    */
   brief?: NodeBrief;
   /**
+   * `forEach: design.parts`: a `workflow:` node that starts one run of its workflow for each part of the list a step signed off with, as
+   * `<step>.<field>`, the field declared with the parts shape. Each run is briefed by its part and waits on the runs of the parts it needs.
+   */
+  forEach?: string;
+  /**
    * `card: backlog`: a node that files the run's card back to the inbox (`NODE_CARDS`), unqueued and naming no workflow, with no
    * `workflow:` of its own.
    */
@@ -487,6 +492,7 @@ export const STEP_KEYS: typeof SERVED_STEP_KEYS = [
   'ends',
   'workflow',
   'brief',
+  'forEach',
   'card',
   'relabel',
   'waitsFor',
@@ -606,6 +612,8 @@ export const STEP_KEY_MEANINGS: Readonly<Record<StepKey, string>> = {
   workflow: 'the workflow this node routes to: it starts a run of it, handed this run as context, and reads `sent`',
   brief:
     "what a `workflow:` node briefs the run it starts with: `title`, its producer's title (the default); `card`, the run's own card as given",
+  forEach:
+    "the list a `workflow:` node starts one run for each item of, as `<step>.<field>`: a field of that step's output declared with the parts shape",
   card: "what card this node files: `backlog`, the run's card back to the inbox, unqueued",
   relabel:
     'the label edits a `card: backlog` node files the card back with: `key=value` sets a key, `key-` removes it, so no trigger queues it again',

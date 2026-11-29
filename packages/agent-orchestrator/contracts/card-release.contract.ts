@@ -5,8 +5,10 @@
  * by this same decision, so that a card routed by a door releases its waiters when the card it was routed as does. Read from the level on
  * every pass, carried nowhere.
  *
- * A card releases its waiters exactly when a run started from it does — it succeeded, or a person released its waiters by hand, as
- * contracts/waited-run.contract.ts says (`waitStanding`) — or a card its runs passed its work on to does. Git is not read. Else the card
+ * A card releases its waiters exactly when every run of its work does, and it has one — each succeeded, or a person released its
+ * waiters by hand, as contracts/waited-run.contract.ts says (`waitStanding`) — or a card its runs passed its work on to does. A run
+ * whose workflow node started several runs is done only when each of them is, the run that started them among them. Git is not read.
+ * Else the card
  * waits, at the card where its work stands now: the first card it was passed on to that still waits, else
  * a card it was passed on to that is gone, else the card itself. A name the store knows nothing of — no card of that name in the inbox and
  * no run started from it — is missing, and never releases its waiters without a person. The state a person reads beside a wait is that
@@ -20,7 +22,8 @@ export type WaitedRun = { readonly id: string; readonly released: boolean };
 
 /**
  * A card another names in its `after:`, as the wait reads it: its name; whether the store knows it — a card of that name in the inbox, or
- * a run started from it; and the runs started from it, in the order they were started.
+ * a run started from it; and the runs of its work (`cardWork`): the run started from it and each run a workflow node of one of them
+ * started, as deep as the work goes, in the order they were started.
  */
 export type WaitedCard = { readonly name: string; readonly known: boolean; readonly runs: readonly WaitedRun[] };
 
@@ -33,8 +36,11 @@ export type CardRelease =
   | { readonly kind: 'waiting'; readonly card: string }
   | { readonly kind: 'missing'; readonly card: string };
 
-/** Whether a run started from the card has released its waiters. */
-const ownRunReleased = (card: WaitedCard) => card.runs.some((r) => r.released);
+/**
+ * Whether the card's own work has released its waiters: it has a run, and every run of it released them. One part of several succeeded
+ * releases nobody while another has not.
+ */
+const ownRunReleased = (card: WaitedCard) => card.runs.length > 0 && card.runs.every((r) => r.released);
 
 /** Whether a card the card's runs passed its work on to has released its waiters. */
 const onwardReleased = (onward: readonly CardRelease[]) => onward.some((o) => o.kind === 'released');
@@ -56,7 +62,7 @@ const cardReleasedSpec = spec<(card: WaitedCard, onward: readonly CardRelease[])
       condition: ({ input: [card], output }) => card.known || (output.kind === 'missing' && output.card === card.name),
     },
     ownRunReleases: {
-      description: 'A known card a run started from which has released its waiters releases its own',
+      description: 'A known card that has runs, every one of which has released its waiters, releases its own',
       condition: ({ input: [card], output }) => !(card.known && ownRunReleased(card)) || output.kind === 'released',
     },
     onwardReleases: {
@@ -64,7 +70,7 @@ const cardReleasedSpec = spec<(card: WaitedCard, onward: readonly CardRelease[])
       condition: ({ input: [card, onward], output }) => !(card.known && onwardReleased(onward)) || output.kind === 'released',
     },
     releasedOnlyByARelease: {
-      description: 'A card releases its waiters only by a run of its own releasing them, or a card its work was passed on to',
+      description: 'A card releases its waiters only by every run of its work releasing them, or a card its work was passed on to',
       condition: ({ input: [card, onward], output }) =>
         output.kind !== 'released' || (card.known && (ownRunReleased(card) || onwardReleased(onward))),
     },

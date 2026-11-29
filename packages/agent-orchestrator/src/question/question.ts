@@ -10,6 +10,7 @@ import type { FieldShape } from 'objects';
 import { envelopeRefusals, type Closeout } from '../closeout/index.ts';
 import { type StepSpec } from '../step/step.ts';
 import { BUDGETS_SCHEMA, budgetRefusals } from '../budget/budget.ts';
+import { PARTS_SCHEMA, partsRefusals } from '../parts/parts.ts';
 import { fieldsOf, itemsOf, knownSchemas, sameSchema } from '../shape/shape.ts';
 import { isObject } from 'effect/Predicate';
 import type { Answer, AnswerRefusal, Question, QuestionOption, RefusalWords } from '../../contracts/answer.contract.ts';
@@ -79,6 +80,7 @@ const NULLABLE_STRING = { type: ['string', 'null'] };
 const SHAPES: Record<FieldShape, object> = {
   questions: QUESTIONS_SCHEMA,
   budgets: BUDGETS_SCHEMA,
+  parts: PARTS_SCHEMA,
   link: NULLABLE_STRING,
   commit: NULLABLE_STRING,
 };
@@ -306,6 +308,7 @@ export const closeoutRefusals = (step: StepSpec | undefined, said: Closeout, ste
   ...envelopeRefusals(said),
   ...questionRefusals(step, said),
   ...budgetRefusals(step, steps, said),
+  ...partsRefusals(step, said),
 ];
 
 /** Words that say to read the step again, for an answer that does not fit the questions it asks now. */

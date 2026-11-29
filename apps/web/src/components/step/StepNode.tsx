@@ -468,6 +468,35 @@ function BuildingNode({
   );
 }
 
+/** What a workflow node sent, under its head: the runs it started for its parts counted, the run it started, or the card it filed. */
+function SentBand({ sent }: { sent: StepView['sent'] | null }) {
+  return sent && 'runs' in sent ? (
+    <Body
+      size="small"
+      data-sent={sent.runs.map((r) => r.run).join(' ')}
+      title={`The runs this node started: ${sent.runs.map((r) => `${r.part} (${r.run})`).join(', ')}`}
+      className="truncate border-t border-outline-variant px-3 py-1"
+    >
+      <span className="text-on-surface-variant">started </span>
+      {sent.runs.length} {sent.runs.length === 1 ? 'run' : 'runs'}
+    </Body>
+  ) : sent && 'run' in sent ? (
+    <Body size="small" data-sent={sent.run} className="truncate border-t border-outline-variant px-3 py-1">
+      <span className="text-on-surface-variant">started </span>
+      <TextLink to="/runs/$runId" params={{ runId: sent.run }} title={`The run ${sent.run}, which this node started`}>
+        {sent.run}
+      </TextLink>
+    </Body>
+  ) : sent ? (
+    <Body size="small" data-sent={sent.card} className="truncate border-t border-outline-variant px-3 py-1">
+      <span className="text-on-surface-variant">sent </span>
+      <TextLink to="/inbox/$name" params={{ name: sent.card }} title={`The card ${sent.card}`}>
+        {sent.card}
+      </TextLink>
+    </Body>
+  ) : null;
+}
+
 /**
  * What a condition or a workflow node says of its routing, under its head: a condition its routes, the one it took in bold and marked
  * `data-taken`, the one a gate proposes said so, and each it ends on followed by `(ends)`; a workflow node the card it sent, a link to the
@@ -486,22 +515,7 @@ function RouteBand({
   routed?: Routed | null;
   sent?: StepView['sent'] | null;
 }) {
-  if (node.kind === 'workflow')
-    return sent && 'run' in sent ? (
-      <Body size="small" data-sent={sent.run} className="truncate border-t border-outline-variant px-3 py-1">
-        <span className="text-on-surface-variant">started </span>
-        <TextLink to="/runs/$runId" params={{ runId: sent.run }} title={`The run ${sent.run}, which this node started`}>
-          {sent.run}
-        </TextLink>
-      </Body>
-    ) : sent ? (
-      <Body size="small" data-sent={sent.card} className="truncate border-t border-outline-variant px-3 py-1">
-        <span className="text-on-surface-variant">sent </span>
-        <TextLink to="/inbox/$name" params={{ name: sent.card }} title={`The card ${sent.card}`}>
-          {sent.card}
-        </TextLink>
-      </Body>
-    ) : null;
+  if (node.kind === 'workflow') return <SentBand sent={sent} />;
   const proposes = routed?.kind === 'proposes' ? routed.route : null;
   return (
     <Body

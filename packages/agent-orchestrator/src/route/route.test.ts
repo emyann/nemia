@@ -6,6 +6,7 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { validate } from '../workflow/validate.ts';
 import { parseWorkflow, renderStep } from '../workflow/step-file.ts';
+import { PARTS_SCHEMA } from '../parts/parts.ts';
 import { DEFAULT_ROUNDS, WorkflowError, type StepSpec } from '../step/step.ts';
 
 const step = (name: string, after: string[] = []) => ({ name, after, body: `do ${name}` });
@@ -41,6 +42,23 @@ const judged = (keys: Partial<StepSpec> = {}) =>
     permissionMode: 'dontAsk',
     ...keys,
   }));
+
+/** `design` declares `parts` (the parts shape, as `x-shape` expands it) and `notes` something else. */
+const PARTS_OUT = {
+  file: 'design.schema.json',
+  schema: {
+    type: 'object' as const,
+    properties: { parts: PARTS_SCHEMA, note: { type: 'string' } },
+    required: ['parts', 'note'],
+    additionalProperties: false as const,
+  },
+};
+
+/** design → a node starting a run of `build` for each part of `forEach`, a step of `design`'s. */
+const cut = (forEach: string, keys: Partial<StepSpec> = {}, after = ['design']) => [
+  { ...step('design'), output: PARTS_OUT },
+  { ...step('to-build', after), workflow: 'build', forEach, ...keys },
+];
 
 const refusedAtLoad = (steps: StepSpec[]) => {
   assert.throws(
@@ -82,6 +100,9 @@ describe('load refuses a workflow whose routes do not close', () => {
     ],
     ['a workflow: node with a check', changed('to-build', (s) => ({ ...s, after: ['notes'], workflow: 'build', check: 'npm test' }))],
     ['a workflow: node with a gate', changed('to-build', (s) => ({ ...s, after: ['notes'], workflow: 'build', gate: true }))],
+    ['a forEach: reading a step the node does not wait on', cut('design.parts', {}, [])],
+    ['a forEach: reading a field its step does not declare', cut('design.cut')],
+    ['a forEach: reading a field declared with another shape', cut('design.note')],
     [
       'a table key outside the field’s enum',
       changed('triage', (s) => ({ ...s, route: { ...TABLE, table: { ...TABLE.table, mobile: 'web' } } })),
@@ -150,6 +171,7 @@ describe('load takes a workflow whose routes close', () => {
     ['a judge on codex, read-only', judged({ harness: 'codex', permissionMode: undefined, sandbox: 'read-only' })],
     ['a judge with no agent nor fence of its own, which a factory hires into', judged({ agent: undefined, permissionMode: undefined })],
     ['a workflow node on a route', changed('build-backend', (s) => ({ ...s, workflow: 'build' }))],
+    ['a forEach: over a field declared with the parts shape', cut('design.parts')],
     ['a workflow without the routing keys', [step('implement'), step('review', ['implement'])]],
   ];
   for (const [name, steps] of rows) test(name, () => validate(steps));
@@ -205,6 +227,9 @@ describe('a step file reads route: in its three shapes, and refuses any other', 
     ['the retired card: routed, which is the default now', 'workflow: build\ncard: routed'],
     ['a brief: that is no word of its list', 'workflow: build\nbrief: copied'],
     ['a brief: on a step with no workflow', 'brief: card'],
+    ['a forEach: on a step with no workflow', 'forEach: design.parts'],
+    ['a forEach: beside a brief:', 'workflow: build\nforEach: design.parts\nbrief: card'],
+    ['a forEach: that names no field', 'workflow: build\nforEach: design'],
     ['relabel: on a node that is no backlog', 'workflow: build\nrelabel: [ready-]'],
     ['relabel: with an item that is no edit', 'card: backlog\nrelabel: [ready]'],
     ['relabel: editing one key twice', 'card: backlog\nrelabel: [a=b, a-]'],

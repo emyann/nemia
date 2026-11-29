@@ -113,18 +113,21 @@ export const cardStartedTwice = (card: string, run: string) =>
   }) satisfies Conflict;
 
 /**
- * A workflow node's run started twice, as a refusal: one run per node of a run, held by the node's claim.
+ * A workflow node's run started twice, as a refusal: one run per node of a run, or per part of its list, held by the node's claim.
  * @param parent The id of the run the node is in.
  * @param node The workflow node's name.
  * @param run The id of the run the node started already.
+ * @param part The name of the part the run was started for; absent for a node that starts one run.
  */
-export const childStartedTwice = (parent: string, node: string, run: string) =>
+export const childStartedTwice = (parent: string, node: string, run: string, part?: string) =>
   new Conflict({
-    message: `the node ${node} of run ${parent} started run ${run} already: read it with nemia show ${run}, or forget it with nemia rm ${run}`,
+    message: `the node ${node}${part === undefined ? '' : ` of its part ${part}`} of run ${parent} started run ${run} already: read it with nemia show ${run}, or forget it with nemia rm ${run}`,
   }) satisfies Conflict;
 
 const startedByIn = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Struct({ startedBy: Schema.Struct({ run: Schema.String, node: Schema.String }) })),
+  Schema.fromJsonString(
+    Schema.Struct({ startedBy: Schema.Struct({ run: Schema.String, node: Schema.String, part: Schema.optional(Schema.String) }) }),
+  ),
 );
 
 const claimIn = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ run: Schema.String })));
@@ -414,14 +417,15 @@ function createdRun(open: Opened) {
       const writes = [[runKey(run.id), create(recordValue(run))] as const];
       const claim = card === undefined ? [] : [[claimKey(card), create(JSON.stringify({ run: run.id }))] as const];
       const by = run.startedBy;
-      const childClaim = by === undefined ? [] : [[childClaimKey(by.run, by.node), create(JSON.stringify({ run: run.id }))] as const];
+      const childClaim =
+        by === undefined ? [] : [[childClaimKey(by.run, by.node, by.part), create(JSON.stringify({ run: run.id }))] as const];
       yield* ks.txn([...writes, ...claim, ...childClaim]).pipe(
         Effect.catchTag('KeyRefused', (err) =>
           Effect.gen(function* () {
             if (err.key === runKey(run.id) && err.refusal === 'exists') return yield* Effect.fail(runTaken(run.id));
-            if (by !== undefined && err.key === childClaimKey(by.run, by.node) && err.refusal === 'exists') {
+            if (by !== undefined && err.key === childClaimKey(by.run, by.node, by.part) && err.refusal === 'exists') {
               const held = yield* ks.get(err.key);
-              return yield* Effect.fail(childStartedTwice(by.run, by.node, (held && claimedBy(held.value)) ?? 'another run'));
+              return yield* Effect.fail(childStartedTwice(by.run, by.node, (held && claimedBy(held.value)) ?? 'another run', by.part));
             }
             if (card === undefined || err.key !== claimKey(card) || err.refusal !== 'exists') return yield* Effect.fail(raced(err));
             const holder = yield* ks.get(claimKey(card));
@@ -443,10 +447,12 @@ const forgottenKeys = (ks: Keyspace, id: string) =>
         const card = record === undefined ? undefined : cardIn(record.value);
         const claim = card === undefined ? undefined : yield* tx.get(claimKey(card));
         const by = record === undefined ? undefined : Option.getOrUndefined(startedByIn(record.value))?.startedBy;
-        const childClaim = by === undefined ? undefined : yield* tx.get(childClaimKey(by.run, by.node));
+        const childClaim = by === undefined ? undefined : yield* tx.get(childClaimKey(by.run, by.node, by.part));
         const keys = [
           ...(record === undefined ? [] : [runKey(id)]),
-          ...(by !== undefined && childClaim !== undefined && claimedBy(childClaim.value) === id ? [childClaimKey(by.run, by.node)] : []),
+          ...(by !== undefined && childClaim !== undefined && claimedBy(childClaim.value) === id
+            ? [childClaimKey(by.run, by.node, by.part)]
+            : []),
           ...(card !== undefined && claim !== undefined && claimedBy(claim.value) === id ? [claimKey(card)] : []),
           ...(yield* tx.list(asksPrefix(id))).map((ask) => ask.key),
           ...(yield* tx.list(runMarksPrefix(id))).map((mark) => mark.key),

@@ -135,6 +135,7 @@ const COMMAND_REFUSED: readonly [key: keyof StepSpec, why: string][] = [
   ['route', 'a condition is a node of its own'],
   ['workflow', 'a workflow node starts a run and runs nothing'],
   ['brief', 'a workflow node starts a run and runs nothing'],
+  ['forEach', 'a workflow node starts runs and runs nothing'],
   ['card', 'a card node files a card and runs nothing'],
   ['loop', 'it asks for no round'],
 ];

@@ -674,7 +674,7 @@
     {
       "term": "Skill listing",
       "meaning": "the tokens of the names and descriptions of the skills a step was offered, against the budget its harness lets them fill (`StepRow.listing`).",
-      "type": "StepRow"
+      "type": "Stats"
     },
     {
       "term": "Offered skill",

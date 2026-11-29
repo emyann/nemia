@@ -423,9 +423,9 @@ describe('Unmeasured is null, never 0: a codex, background, recheck or pre-jobs 
       const write = all.steps.find((row) => row.step === 'write');
       assert.deepEqual([write?.tries, write?.deniedCalls, write?.deniedTries], [3, 4, 2]);
       assert.deepEqual(write?.denials, [
-        { call: 'Write(/x)', count: 2 },
-        { call: 'Bash(git push)', count: 1 },
-        { call: 'Bash(rm)', count: 1 },
+        { call: 'Write(/x)', count: 2, runs: 1, commands: [] },
+        { call: 'Bash(git push)', count: 1, runs: 1, commands: [] },
+        { call: 'Bash(rm)', count: 1, runs: 1, commands: [] },
       ]);
       for (const name of ['codex', 'bg', 'before-jobs']) {
         const row = all.steps.find((r) => r.step === name);

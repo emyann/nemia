@@ -567,6 +567,7 @@ const intakePass = (steps: ReturnType<typeof intakeOf>, handsOver: string, appro
     constraints: [],
     decisions: [],
     open: [],
+    workedOut: [],
     handsOver,
   };
   const read: AssessRead = {

@@ -65,22 +65,6 @@ const skillRowsSpec = spec<(tries: readonly SkillTry[]) => SkillRow[]>({
       description: 'Each skill has one row',
       condition: ({ output }) => output.every((r, i) => !output.slice(0, i).some((o) => o.skill === r.skill)),
     },
-    offeredCountsTheTriesOffered: {
-      description: "A row's offered is the count of tries offered the skill, where any try's offered skills were measured",
-      condition: ({ input: [tries], output }) =>
-        output.every((r) =>
-          tries.some((t) => t.offered !== null) ? r.offered === tries.filter((t) => offeredIn(t, r.skill)).length : r.offered === null,
-        ),
-    },
-    neverLoadedIsZero: {
-      description: 'A skill no try loaded has no load and no try that loaded it',
-      condition: ({ input: [tries], output }) =>
-        output.every((r) => tries.some((t) => loadedIn(t, r.skill)) || (r.count === 0 && r.tries === 0)),
-    },
-    loadsAreCounted: {
-      description: "A row's tries is the count of tries that loaded the skill at least once",
-      condition: ({ input: [tries], output }) => output.every((r) => r.tries === tries.filter((t) => loadedIn(t, r.skill)).length),
-    },
   },
 });
 

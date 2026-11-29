@@ -21,6 +21,8 @@ description: "Build a change from its spec in this repository: tests first where
    each before it goes: what another package, app or template still reaches is not dead. Keep a compatibility path only where the
    spec gives its reason.
 4. **Work in small commits** with plain messages, as you go; the run commits only what you leave, in one commit under your step's name.
+   Read a file with Read, search with Grep and Glob, and change one with Edit or Write. Never `python3`, `sed`, `grep`, `cat` or
+   `head` in Bash: your step refuses them.
 5. **Check what you changed**: its test files, the tests that read a doc, skill or workflow file you touched, and the packages you
    touched where a file alone does not say enough, each as the repository's instructions say how; then the checks the repository's
    instructions say a session runs whole. Never more than they say: where your step has a check, it runs the rest outside your

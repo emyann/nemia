@@ -1,0 +1,14 @@
+{
+  "rules": [
+    {
+      "id": "read-with-read",
+      "says": "Read a file with Read, search with Grep and Glob, and change one with Edit or Write; never python3, sed, grep, cat or head in Bash",
+      "breaks": [
+        "Bash(python3:*)",
+        "Bash(sed:*)",
+        "Bash(grep:*)",
+        "Bash(cat:*)"
+      ]
+    }
+  ]
+}

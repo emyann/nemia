@@ -255,26 +255,6 @@ export const FACTORY_UNTRIGGER_WORDS = {
   },
 } as const satisfies CommandWords;
 
-const SERVERS_USAGE = '<factory>';
-
-/** `nemia factory servers`: a factory's recorded MCP servers, each with its state as its harness reports it now. */
-export const FACTORY_SERVERS_WORDS = {
-  name: 'factory servers',
-  served: [{ endpoint: 'mcpservers.list' }],
-  usage: SERVERS_USAGE,
-  help: ["a factory's own MCP servers, each with the state its harness reports"],
-  spec: {
-    positionals: [{ key: 'factory', takes: 'required', kind: 'name' }],
-    flags: [],
-    unknown: (arg) =>
-      `nemia factory servers lists one factory's servers, and ${arg} is a second: nemia factory servers ${SERVERS_USAGE}, once per factory.`,
-    missing: `nemia factory servers takes the factory, as nemia factory ls lists it: nemia factory servers ${SERVERS_USAGE}.`,
-  },
-  writes: false,
-  class: 'read',
-  only: { side: 'cli', why: "the api serves it as the McpServer's `list` of `objects`' Api, calling this handler" },
-} as const satisfies CommandWords;
-
 /** What `factory server sign-in` takes. */
 const SIGN_IN_USAGE = '<factory> <server> [--json]';
 

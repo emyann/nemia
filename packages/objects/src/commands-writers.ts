@@ -146,7 +146,6 @@ export const SKILLS_WRITE_WORDS = {
   served: [
     { endpoint: 'skills.createLibrary' },
     { endpoint: 'skills.replaceLibrary', as: 'skills_replace' },
-    { endpoint: 'skills.copyLibrary', as: 'skills_copy' },
   ],
   usage: SKILLS_WRITE_USAGE,
   help: [

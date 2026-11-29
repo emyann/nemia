@@ -42,7 +42,7 @@ const outputRefused = (command: string, args: Args) => {
 
 /**
  * `nemia show`: the run as one object, `nemia/v1`'s `Run`, as JSON, with a line on stderr pointing to `--raw`; `--raw`, its record. Its
- * tool is the record's read (`runs.record`); the object is `ls_run`'s.
+ * tool is the record's read (`runs.record`); the object is `get runs <run>`'s.
  */
 export const SHOW_WORDS = {
   name: 'show',
@@ -162,7 +162,7 @@ const lsRefused = (args: Args) => {
  */
 export const LS_WORDS = {
   name: 'ls',
-  served: [{ endpoint: 'runs.listAll' }, { endpoint: 'runs.show', as: 'ls_run' }],
+  served: [{ endpoint: 'runs.listAll' }],
   usage: '[<runId>] [-l <key>=<value>] [--show-labels] [-L <key>] [-o wide]',
   help: [
     'runs and their steps — a run waiting on another says waiting on <run>,',
@@ -279,7 +279,6 @@ export const INBOX_READ_WORDS = {
   class: 'read',
   served: [
     { endpoint: 'cards.listAll', query: { fieldSelector: 'status.inPlay=true' } },
-    { endpoint: 'cards.getAll', as: 'inbox_card' },
   ],
   only: {
     side: 'cli',

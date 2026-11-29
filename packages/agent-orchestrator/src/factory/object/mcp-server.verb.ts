@@ -1,6 +1,6 @@
 /**
  * A factory's MCP servers as objects (`McpServer`, `McpServerList`, from `objects`), in the factory's namespace: its record as `nemia
- * factory servers` lists it (`FACTORY_SERVERS`), each header's value masked (`maskedHeaders`), never a secret served, and the state the
+ * get mcpservers` lists it (`FACTORY_SERVERS`), each header's value masked (`maskedHeaders`), never a secret served, and the state the
  * harness reports read live, in one ask for the list; why the states were not read, where the look failed, is each server's
  * `status.error`. The default factory records none. And Nemia's builtin servers (`builtinServerList`), each with its spec alone and no
  * namespace: a server a factory may record, offered, not one any factory has; its headers as Nemia gives

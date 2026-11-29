@@ -1010,9 +1010,9 @@ describe('`statsOf`: the facts bucketed by UTC day and by a key, filtered, total
         const [row] = statsOf(factsOfAll(readOf('by-call', planner, deniedByCall)), {}, JOBS_NOW).all.steps;
         assert.deepEqual([row.deniedCalls, row.deniedTries], [7, 2]);
         assert.deepEqual(row.denials, [
-          { call: 'Bash(git push)', count: 3 },
-          { call: 'Write(/a)', count: 2 },
-          { call: 'Write(/z)', count: 2 },
+          { call: 'Bash(git push)', count: 3, runs: 1, commands: [] },
+          { call: 'Write(/a)', count: 2, runs: 1, commands: [] },
+          { call: 'Write(/z)', count: 2, runs: 1, commands: [] },
         ]);
       },
     },
@@ -1085,9 +1085,9 @@ describe('`statsOf`: the facts bucketed by UTC day and by a key, filtered, total
       name: "a skill's tries that touched its paths are counted, and how many of them loaded it, over the tries whose files were measured",
       check: () =>
         assert.deepEqual(statsOf(factsOfAll(touched()), {}, NOW).all.steps[0].skills, [
-          { skill: 'change-the-board', count: 1, tries: 1, touched: 2, loadedWhenTouched: 1 },
-          { skill: 'effect', count: 1, tries: 1, touched: 1, loadedWhenTouched: 0 },
-          { skill: 'shadcn', count: 1, tries: 1, touched: null, loadedWhenTouched: null },
+          { skill: 'change-the-board', count: 1, tries: 1, offered: null, listed: null, perTurn: null, touched: 2, loadedWhenTouched: 1 },
+          { skill: 'effect', count: 1, tries: 1, offered: null, listed: null, perTurn: null, touched: 1, loadedWhenTouched: 0 },
+          { skill: 'shadcn', count: 1, tries: 1, offered: null, listed: null, perTurn: null, touched: null, loadedWhenTouched: null },
         ]),
     },
     {
@@ -1148,21 +1148,21 @@ describe('`statsOf`: the facts bucketed by UTC day and by a key, filtered, total
           {
             step: 'triage',
             tally: 'issues',
-            total: { sum: 3, tries: 2 },
+            total: { sum: 3, tries: 2, runs: 1 },
             days: [
-              { day: TWO_BEFORE, sum: 3, tries: 2 },
-              { day: DAY_BEFORE, sum: null, tries: 0 },
-              { day: DAY, sum: null, tries: 0 },
+              { day: TWO_BEFORE, sum: 3, tries: 2, runs: 1 },
+              { day: DAY_BEFORE, sum: null, tries: 0, runs: 0 },
+              { day: DAY, sum: null, tries: 0, runs: 0 },
             ],
           },
           {
             step: 'triage',
             tally: 'issues.open',
-            total: { sum: 2, tries: 2 },
+            total: { sum: 2, tries: 2, runs: 1 },
             days: [
-              { day: TWO_BEFORE, sum: 2, tries: 2 },
-              { day: DAY_BEFORE, sum: null, tries: 0 },
-              { day: DAY, sum: null, tries: 0 },
+              { day: TWO_BEFORE, sum: 2, tries: 2, runs: 1 },
+              { day: DAY_BEFORE, sum: null, tries: 0, runs: 0 },
+              { day: DAY, sum: null, tries: 0, runs: 0 },
             ],
           },
         ]),
@@ -1183,9 +1183,9 @@ describe('`statsOf`: the facts bucketed by UTC day and by a key, filtered, total
         assert.deepEqual(
           statsOf(factsOfAll(triaged, noted), {}, NOW).all.tallies.map((row) => [row.step, row.tally, row.total]),
           [
-            ['triage', 'issues', { sum: 1, tries: 1 }],
-            ['triage', 'issues.open', { sum: 0, tries: 1 }],
-            ['check-in', 'notes', { sum: 4, tries: 1 }],
+            ['triage', 'issues', { sum: 1, tries: 1, runs: 1 }],
+            ['triage', 'issues.open', { sum: 0, tries: 1, runs: 0 }],
+            ['check-in', 'notes', { sum: 4, tries: 1, runs: 1 }],
           ],
         );
         assert.deepEqual(
@@ -1315,10 +1315,10 @@ describe('what `nemia stats` prints is made of: null where nothing was measured,
       check: () => {
         const tallies = statsOfReads([tallied()], { from: TWO_BEFORE }).all.tallies;
         const issues = tallies.find((r) => r.tally === 'issues');
-        assert.deepEqual(issues?.total, { sum: 3, tries: 2 });
+        assert.deepEqual(issues?.total, { sum: 3, tries: 2, runs: 1 });
         assert.deepEqual(
           issues?.days.find((d) => d.day === '2026-09-08'),
-          { day: '2026-09-08', sum: 3, tries: 2 },
+          { day: '2026-09-08', sum: 3, tries: 2, runs: 1 },
         );
         const open = tallies.find((r) => r.tally === 'issues.open')?.days.find((d) => d.day === '2026-09-09');
         assert.deepEqual([open?.sum ?? null, open?.tries ?? 0], [null, 0]);

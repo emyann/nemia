@@ -21,10 +21,10 @@ const regenerating = (fn: string, file: string) =>
 export const REGENERATE = `${regenerating('verbsSkill', 'SKILL.md')} && ${regenerating('toolsReference', 'tools.md')}`;
 
 /** An entry as the skill reads it: its name, usage, help, class, the side it is served on alone, its endpoints and its spec. */
-type Entry = Pick<CommandSpec, 'name' | 'usage' | 'help' | 'only' | 'class' | 'served'> & { readonly spec?: Spec };
+type Entry = Pick<CommandSpec, 'name' | 'usage' | 'help' | 'only' | 'class' | 'served' | 'general'> & { readonly spec?: Spec };
 
 /** A verb the CLI runs by a hand of its own: its name, usage, help, class, its endpoints, the side it is served on alone and its spec. */
-type CliVerb = Pick<CommandSpec, 'name' | 'usage' | 'help' | 'class' | 'served' | 'only'> & { readonly spec?: Spec };
+type CliVerb = Pick<CommandSpec, 'name' | 'usage' | 'help' | 'class' | 'served' | 'only' | 'general'> & { readonly spec?: Spec };
 
 /** The skill's sections, in order: the class each lists, its heading, and what it tells her of every verb under it; none lists `none`. */
 const SECTIONS: readonly { readonly class: 'read' | 'act' | 'ask' | 'answer'; readonly heading: string; readonly says: string }[] = [
@@ -52,16 +52,22 @@ const SECTIONS: readonly { readonly class: 'read' | 'act' | 'ask' | 'answer'; re
 /** The section a class is listed under: a command that reads bare and sets with some words is a read. */
 const sectionOf = (c: CommandClass) => (typeof c === 'object' ? 'read' : c);
 
+/** The names of an entry's tools on the port: one per link (`toolsOf`), and the tool of a general verb, named as the verb is. */
+const toolNamesOf = (entry: Entry) => [
+  ...toolsOf(entry).map((t) => t.tool),
+  ...(entry.general === undefined ? [] : [entry.name.replaceAll(' ', '_')]),
+];
+
 /** Where an entry is served besides the shell: its tools on the MCP port (`toolsOf`), or why the command line alone runs it. */
 function servedLine(entry: Entry) {
-  const tools = toolsOf(entry).map((t) => t.tool);
+  const tools = toolNamesOf(entry);
   if (tools.length > 0) return [`on the port: ${tools.join(', ')}`];
   return entry.only?.side === 'cli' ? [`CLI only: ${entry.only.why}`] : [];
 }
 
 /** Where the words of each tool of an entry are, by its section's heading in `tools.md`: none where no tool serves it. */
 function wordsLine(entry: Entry) {
-  const tools = toolsOf(entry).map((t) => `tools.md#${t.tool}`);
+  const tools = toolNamesOf(entry).map((t) => `tools.md#${t}`);
   return tools.length > 0 ? [`each tool's words: ${tools.join(', ')}`] : [];
 }
 
@@ -149,7 +155,7 @@ function toolSection(verb: Entry, tool: ReturnType<typeof toolWordsOf<Entry>>[nu
     '',
     lines.said,
     '',
-    `Calls \`${lines.call}\`.`,
+    tool.kind === 'general' ? `Calls ${lines.call}.` : `Calls \`${lines.call}\`.`,
     '',
     ...(keys.length > 0 ? ['Its arguments:', '', ...keys, ''] : []),
     ...(lines.answers.length > 0 ? [...lines.answers.map((line) => `- On the port: ${line}`), ''] : []),

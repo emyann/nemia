@@ -54,8 +54,8 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                whose title or name hold them; --phase <phase>: those in it; --sort
                                newest|oldest|name; --limit <n>, --continue <token>: the page; --show-labels,
                                -L <key>: their labels on each line; -o wide: every column
-                               each tool's words: tools.md#inbox, tools.md#inbox_card
-                               on the port: inbox, inbox_card
+                               each tool's words: tools.md#inbox
+                               on the port: inbox
   nemia factory
                                the store's factories: the default first — every run and card that
                                names no factory, read, never written — then each by name with its
@@ -75,10 +75,6 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                --set <key>=<value> for each; it prints the line that files it
                                each tool's words: tools.md#factory_diff
                                on the port: factory_diff
-  nemia factory servers <factory>
-                               a factory's own MCP servers, each with the state its harness reports
-                               each tool's words: tools.md#factory_servers
-                               on the port: factory_servers
   nemia factory rules <name> [--file <path>|- | --clear]
                                a factory's rules and policies: words told to every agent hired into
                                it, after its custom instructions and before the step's own note,
@@ -113,8 +109,8 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                given again for another); --show-labels: each run with its labels;
                                -L <key>: that label beside each run, given again for another; -o
                                wide: every column, each step among them
-                               each tool's words: tools.md#ls, tools.md#ls_run
-                               on the port: ls, ls_run
+                               each tool's words: tools.md#ls
+                               on the port: ls
   nemia show <runId> [--raw]
                                the run as one object (nemia/v1 Run); --raw: its record, and
                                what each step was told
@@ -292,7 +288,8 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                on the port: decide
   nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [-o json|yaml|name]
                                the objects of a resource the api serves, or one by its name (nemia get --help)
-                               CLI only: generic over every kind discovery lists, where a port tool calls one endpoint: each kind's read is said in objects' UNLINKED_READS
+                               each tool's words: tools.md#get
+                               on the port: get
   nemia explain <resource>[.<field>]...
                                what a resource the api serves is, and each of its fields (nemia explain --help)
                                each tool's words: tools.md#explain
@@ -439,11 +436,6 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                the run is cancelled when it waits on you. A run a card started: nemia inbox resend
                                each tool's words: tools.md#resend
                                on the port: resend
-  nemia inbox from <name> <run>... | --off
-                               set the runs a card is handed as context (from:), read and
-                               never waited on; --off takes them off
-                               each tool's words: tools.md#inbox_from
-                               on the port: inbox_from
   nemia inbox edit <name> "<card>"|<file>
                                replace a card's body and keys with a card's text, typed or a file;
                                the card keeps its name, and its labels: nemia label inbox edits those
@@ -459,18 +451,6 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                in the card, as nemia inbox files lists them
                                each tool's words: tools.md#inbox_detach
                                on the port: inbox_detach
-  nemia label run <runId> <key=value|key->... [--overwrite]
-                               edit a run's labels: key=value sets a key, key- removes it; changing a
-                               value takes --overwrite. nemia ls -l selects by them, and the feed's
-                               lines written after carry them
-                               each tool's words: tools.md#label_run
-                               on the port: label_run
-  nemia label inbox <name> <key=value|key->... [--overwrite]
-                               edit an inbox card's labels: key=value sets a key, key- removes it;
-                               changing a value takes --overwrite. nemia inbox -l selects by them, and
-                               the run the card starts is created with them
-                               each tool's words: tools.md#label_inbox
-                               on the port: label_inbox
   nemia route <runId> <condition> <route>
                                route a condition by hand: the next tick takes your route over the
                                condition's own answer, for the try it is on, and files the nodes
@@ -541,8 +521,8 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                a skill of the user library, or of a templated --factory, written from its
                                SKILL.md: <name> is the skill it changes, at the --version it was
                                read at; none, a new one
-                               each tool's words: tools.md#skills_write, tools.md#skills_replace, tools.md#skills_copy
-                               on the port: skills_write, skills_replace, skills_copy
+                               each tool's words: tools.md#skills_write, tools.md#skills_replace
+                               on the port: skills_write, skills_replace
   nemia hold <runId> [--until <runId> ...] [--why "<words>"] [--by <name>]
                                file nothing more of a run until other runs succeed, as --after would
                                have: what is in flight finishes, nothing new is filed, and nothing
@@ -623,10 +603,6 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                this (manual, semi-auto, auto), read as each line is delivered.
                                each tool's words: tools.md#subscribe
                                on the port: subscribe
-  nemia unsubscribe <name>
-                               take the subscription <name> away: its task is told nothing more of the feed
-                               each tool's words: tools.md#unsubscribe
-                               on the port: unsubscribe
   nemia policy propose <agent> --file <path>|-
                                the agent's proposal: rules from your custom instruction, as JSON,
                                with the words the machinery cannot hold kept as guidance; none is in
@@ -645,6 +621,18 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                it does not carry; one there already, at the --version it was read at
                                each tool's words: tools.md#workflows_write, tools.md#workflows_replace
                                on the port: workflows_write, workflows_replace
+  nemia label <resource>[/<name>] [<name>] <key=value|key->... [--overwrite] [-n <namespace>]
+                               edit a run's or a card's labels: key=value sets a key, key- removes it (nemia label --help)
+                               each tool's words: tools.md#label
+                               on the port: label
+  nemia copy <resource>[/<name>] [<name>]
+                               copy a builtin item into the person's library, by its name (nemia copy --help)
+                               each tool's words: tools.md#copy
+                               on the port: copy
+  nemia propose -f <file> -n <factory> [--undo <name>]
+                               propose the objects a file holds to a factory, for a person to approve (nemia propose --help)
+                               each tool's words: tools.md#propose
+                               on the port: propose
 ```
 
 ## Prompts the person
@@ -652,10 +640,6 @@ They write, and are yours to run unasked, on your judgement: say what you did.
 Each asks the person at a prompt every time it runs: say what it does before you run it.
 
 ```text
-  nemia inbox rm <name>
-                               drop a card without starting it
-                               each tool's words: tools.md#inbox_rm
-                               on the port: inbox_rm
   nemia factory add <name> [--volume <path|url>:ro|:rw ...] [--no-trust]
                                file a factory: a lowercase slug, with none or several volumes, each a folder or
                                a git URL, cloned; each writable one trusted for its steps unless --no-trust
@@ -931,6 +915,14 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                a workflow folder of the user library removed, at the --version it was read at
                                each tool's words: tools.md#workflows_rm
                                on the port: workflows_rm
+  nemia apply -f <file> [-n <namespace>] [--dry-run]
+                               write the objects a file holds whole, each as the api serves its kind (nemia apply --help)
+                               each tool's words: tools.md#apply
+                               on the port: apply
+  nemia delete <resource>[/<name>] [<name>] [-n <namespace>]
+                               remove one object of a resource the api serves, by its name (nemia delete --help)
+                               each tool's words: tools.md#delete
+                               on the port: delete
 ```
 
 ## Answers what waits

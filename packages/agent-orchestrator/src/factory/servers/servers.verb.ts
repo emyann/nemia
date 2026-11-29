@@ -16,14 +16,13 @@ import type { Args } from '../../command/command.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { FactoryName, isDefaultFactory } from '../factory.model.ts';
 import { doorAt, FactoryDoor } from '../door/factories.store.ts';
-import { tableEntry, type Served } from '../../command/entry.verb.ts';
+import { type Handled, tableEntry, type Served } from '../../command/entry.verb.ts';
 import { noFactoryLine } from '../factory.ts';
 import { Invalid, Missing } from '../../refusal/refusal.ts';
 import { serversKey } from '../door/index.ts';
 import {
   FACTORY_SERVER_ADD_WORDS,
   FACTORY_SERVER_RM_WORDS,
-  FACTORY_SERVERS_WORDS,
   HEADER_MASK,
   McpServerWrite,
   type McpTransport,
@@ -104,9 +103,8 @@ const serversListed = Effect.fn('serversListed')(function* (factory: string, hom
   } satisfies ServersListing;
 });
 
-/** `nemia factory servers`: a factory's recorded MCP servers, each with its state as its harness reports it now. */
-export const FACTORY_SERVERS: Served<ServersListing> = {
-  ...FACTORY_SERVERS_WORDS,
+/** A factory's recorded MCP servers, each with its state as its harness reports it now: what the general `get` of mcpservers answers. */
+export const FACTORY_SERVERS: Handled<ServersListing> = {
   handler: (args) => Effect.flatMap(StoreRoot, (home) => serversListed(textOf(args, 'factory'), home)),
 };
 
@@ -357,7 +355,6 @@ export const unsignedStep = (
 
 /** `nemia factory servers` and `server add|rm`'s entries, in the order `nemia`'s help lists them. */
 export const FACTORY_SERVER_VERBS: readonly Served[] = [
-  tableEntry(FACTORY_SERVERS),
   tableEntry(FACTORY_SERVER_ADD),
   tableEntry(FACTORY_SERVER_RM),
 ];

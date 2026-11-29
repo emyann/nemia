@@ -386,44 +386,6 @@ function cardContext(card: InboxCard, opts: InboxStart, exists: (id: string) => 
   return [...new Set([...(card.from ?? []), ...(opts.context ?? [])])];
 }
 
-/** What `nemia inbox from` did: the card as it reads now, its file, and the runs its `from:` named before. */
-export type InboxFrom = { card: InboxCard; file: string; was: string[] };
-
-/**
- * `nemia inbox from <card> <run>…`: the card's `from:` set to `runs`, the runs its run is handed as context — or taken off, for none
- * (`--off`). The card is written whole through the Card door (`cards.rewrite`), every other key kept (`fromText`).
- *
- * Refused by name, exit 2, before anything is written: a name that is not a card's (`inboxNameRefusal`), a name with no card (`Missing`),
- * a card that does not read, a card a run's record says was started (`Conflict`, `startedRefusal`), and what `contextRefusal` refuses of
- * `runs`: one the store does not have (`Missing`) or one named twice.
- */
-export const setFrom = Effect.fn('setFrom')(function* (name: string, runs: readonly string[]) {
-  const refused = inboxNameRefusal(name);
-  if (refused) return yield* Effect.fail(new WorkflowError(refused));
-  const door = yield* CardDoor;
-  const runDoor = yield* RunDoor;
-  const card$ = CardName.read(name);
-  const file = yield* door.cards.where(card$);
-  const text = yield* door.cards.read(card$);
-  if (text === null) {
-    return yield* Effect.fail(
-      new Missing({
-        message: `${noCardLine(name, yield* inboxCards())} Name one of those — nemia inbox from <name> <run> — or park the idea first: nemia inbox add "<idea>".`,
-      }),
-    );
-  }
-  const card = parseInboxCard(`${name}.md`, text);
-  const started = (yield* runDoor.runs.list()).filter((r) => r.from?.inbox === card.name).map((r) => r.id);
-  if (started.length) return yield* Effect.fail(new Conflict({ message: startedRefusal(card, file, started) }));
-  const ids = new Set(yield* runDoor.runs.ids());
-  const refusedRuns = contextRefusal(runs, [], (id) => ids.has(id), undefined, 'nemia inbox from');
-  if (refusedRuns) return yield* Effect.fail(refusedRuns);
-  const written = fromText(card, runs);
-  yield* door.cards.rewrite(card$, written);
-  const out: InboxFrom = { card: parseInboxCard(`${name}.md`, written), file, was: card.from ?? [] };
-  return out;
-});
-
 /**
  * The tries in `names` of cards `listing` does not list as tried — no longer queued as they were — removed; one that cannot be is left for
  * a later pass.

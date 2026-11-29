@@ -8,8 +8,8 @@
  * the subscription's news starts.
  */
 import { Effect, Schema } from 'effect';
-import { SUBSCRIBE_WORDS, SubscriptionWrite, UNSUBSCRIBE_WORDS } from 'objects';
-import type { Served } from '../command/entry.verb.ts';
+import { SUBSCRIBE_WORDS, SubscriptionWrite } from 'objects';
+import type { Handled, Served } from '../command/entry.verb.ts';
 import { FeedDoor } from '../feed/feed.store.ts';
 import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
 import { EngineService, asked, type TaskView } from '../runtime-client.ts';
@@ -123,12 +123,11 @@ export const SUBSCRIBE: Served<Subscribed, SubscribeInput> = {
 };
 
 /**
- * `nemia unsubscribe`: a subscription taken away, its file removed alone (`subscriptions.drop`); the deliverer's next read of the
+ * A subscription taken away (the general `delete` of subscriptions), its file removed alone (`subscriptions.drop`); the deliverer's next read of the
  * subscriptions stops it and removes its `<name>.state.json` (`reconcile` in `deliver.verb.ts`). Refused (`Invalid`): a name that is no
  * subscription's, whoever asks.
  */
-export const UNSUBSCRIBE: Served<{ name: string }, UnsubscribeInput> = {
-  ...UNSUBSCRIBE_WORDS,
+export const UNSUBSCRIBE: Handled<{ name: string }, UnsubscribeInput> = {
   input: UnsubscribeInput,
   handler: ({ name }) =>
     Effect.gen(function* () {

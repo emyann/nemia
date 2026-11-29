@@ -195,26 +195,6 @@ Its arguments:
 - On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
 - On the port: Sends fieldSelector=status.inPlay=true where the call gives no fieldSelector: give it to ask otherwise.
 
-## inbox_card
-
-```text
-  nemia inbox
-    a page of the cards still in play: name, first line, workflow when set,
-    and started as <runId>, <phase> (nemia inbox --help); --all: those whose
-    run ended too; -l: the cards whose labels match; --search <words>: those
-    whose title or name hold them; --phase <phase>: those in it; --sort
-    newest|oldest|name; --limit <n>, --continue <token>: the page; --show-labels,
-    -L <key>: their labels on each line; -o wide: every column
-```
-
-Reads one card by its name in any namespace, with its file as written. Answers the Card.
-
-Calls `GET /api/cards/:name`.
-
-Its arguments:
-
-- name: The card's name, whichever namespace holds it.
-
 ## inbox_add
 
 ```text
@@ -314,25 +294,6 @@ Its arguments:
 - name: The run's name.
 - workflow (--workflow at a shell): The workflow the card sent on is queued on, by name; absent, it names none, for its factory's card triggers.
 
-## inbox_from
-
-```text
-  nemia inbox from <name> <run>... | --off
-    set the runs a card is handed as context (from:), read and
-    never waited on; --off takes them off
-```
-
-Writes a card whole from the CardWrite body, its name kept, and reads it again. Answers the Card as it is now.
-
-Calls `PUT /api/namespaces/:namespace/cards/:name`.
-
-Its arguments:
-
-- namespace: The namespace the object is in: the name of its factory, default for one that names none.
-- name (<name> at a shell): The object's name, unique in its namespace for its kind.
-- metadata: The card's labels, and the version it was read at.
-- spec: The spec of the card as it is to be, `queued` as the card has it.
-
 ## inbox_edit
 
 ```text
@@ -351,22 +312,6 @@ Its arguments:
 - name (<name> at a shell): The object's name, unique in its namespace for its kind.
 - source (<source> at a shell): The card's file as it is to be, frontmatter and body, as status.source serves it and nemia inbox add reads a file.
 - resourceVersion: The version the card was read at; the write is refused where the card has changed since.
-
-## inbox_rm
-
-```text
-  nemia inbox rm <name>
-    drop a card without starting it
-```
-
-Drops a card from the inbox. Answers the Card as it was before it was dropped.
-
-Calls `DELETE /api/namespaces/:namespace/cards/:name`.
-
-Its arguments:
-
-- namespace: The namespace the object is in: the name of its factory, default for one that names none.
-- name (<name> at a shell): The object's name, unique in its namespace for its kind.
 
 ## inbox_attach
 
@@ -403,46 +348,6 @@ Its arguments:
 - namespace: The namespace the object is in: the name of its factory, default for one that names none.
 - name (<name> at a shell): The object's name, unique in its namespace for its kind.
 - file: The file's name in the card.
-
-## label_run
-
-```text
-  nemia label run <runId> <key=value|key->... [--overwrite]
-    edit a run's labels: key=value sets a key, key- removes it; changing a
-    value takes --overwrite. nemia ls -l selects by them, and the feed's
-    lines written after carry them
-```
-
-Edits the run's labels: sets and removes the keys the LabelEdit body names. Answers Labelled, the labels the run holds after it.
-
-Calls `POST /api/namespaces/:namespace/runs/:name/labels`.
-
-Its arguments:
-
-- namespace: The namespace, a run's factory (default for one that names none).
-- name: The run's name.
-- labels (<labels> at a shell): The edits, in kubectl's words: key=value to set a label, key- to remove one.
-- overwrite (--overwrite at a shell): Whether a set may change a value the label already has (--overwrite); left out, it may not.
-
-## label_inbox
-
-```text
-  nemia label inbox <name> <key=value|key->... [--overwrite]
-    edit an inbox card's labels: key=value sets a key, key- removes it;
-    changing a value takes --overwrite. nemia inbox -l selects by them, and
-    the run the card starts is created with them
-```
-
-Edits a card's labels: sets and removes the keys the LabelEdit body names. Answers Labelled, the labels the card holds after it.
-
-Calls `POST /api/namespaces/:namespace/cards/:name/labels`.
-
-Its arguments:
-
-- namespace: The namespace the object is in: the name of its factory, default for one that names none.
-- name (<name> at a shell): The object's name, unique in its namespace for its kind.
-- labels (<labels> at a shell): The edits, in kubectl's words: key=value to set a label, key- to remove one.
-- overwrite (--overwrite at a shell): Whether a set may change a value the label already has (--overwrite); left out, it may not.
 
 ## factory
 
@@ -756,29 +661,6 @@ Its arguments:
 
 - namespace: The namespace the object is in: the name of its factory, default for one that names none.
 - name (<name> at a shell): The object's name, unique in its namespace for its kind.
-
-## factory_servers
-
-```text
-  nemia factory servers <factory>
-    a factory's own MCP servers, each with the state its harness reports
-```
-
-Lists a factory's MCP servers in its namespace, a page at a time, each header's value masked; ?labelSelector= keeps those whose labels match. Answers an McpServerList, or the same page as a Table where the request asks for one.
-
-Calls `GET /api/namespaces/:namespace/mcpservers`.
-
-Its arguments:
-
-- namespace: The namespace the list is of: the name of a factory, default for one that names none.
-- limit: The most items a page holds, a whole number from 1.
-- continue: The token the page before answered, to read the page after it; absent, the first page.
-- labelSelector: A label query, or several given again, that keeps the objects whose labels match any of them; absent, every object.
-- selector: The retired spelling of labelSelector, read the same.
-- resourceVersion: With watch=true, the resourceVersion of the last event or bookmark a reader was sent, or of a page's metadata, to resume the stream from: a keyspace revision for a watched kind (410 once compacted, 400 past the head), a byte of the feed for the Event lists; the runs list refuses one.
-
-- On the port: Answers a line per item, as `factory servers -o wide` prints them.
-- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
 
 ## factory_server_add
 
@@ -1379,31 +1261,6 @@ Its arguments:
 - On the port: Answers a line per item, as `ls -o wide` prints them.
 - On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
 
-## ls_run
-
-```text
-  nemia ls [<runId>] [-l <key>=<value>] [--show-labels] [-L <key>] [-o wide]
-    runs and their steps — a run waiting on another says waiting on <run>,
-    one the cap on runs in flight holds waiting for a run slot (2 of 2 in
-    flight); what each step's tries and the run have cost, where measured;
-    last, whether a nemia up ticks the store and when its last pass was;
-    first, while the store is paused, Pausing: N finishing and each
-    session or check at work, or Paused once none is, then each
-    check it holds; a step whose check it holds
-    says waiting on the pause. -l: the runs whose labels match (team=core,
-    given again for another); --show-labels: each run with its labels;
-    -L <key>: that label beside each run, given again for another; -o
-    wide: every column, each step among them
-```
-
-Reads one run by its name in any namespace, judged into the run object. Answers the Run; one whose tasks do not all read is Unjudged.
-
-Calls `GET /api/runs/:name`.
-
-Its arguments:
-
-- name: The run's name, found among the runs the store lists in any namespace.
-
 ## show
 
 ```text
@@ -1974,24 +1831,6 @@ Its arguments:
 - name (<name> at a shell): The library item's name, unique in the store's library for its kind.
 - brief (--brief at a shell): What the agent is asked to do.
 
-## agents_read
-
-```text
-  nemia agents read <from> <name>
-    one agent, read for its page
-    the port's alone: no `nemia` verb runs it at a shell
-```
-
-Reads one of a namespace's agents by its name, with the steps that name it, the hires and factories that use it, and the revision its file holds now. Answers the Agent.
-
-Calls `GET /api/namespaces/:namespace/agents/:name`.
-
-Its arguments:
-
-- namespace (--namespace at a shell): The namespace the object is in: the name of its factory, default for one that names none.
-- name (<name> at a shell): The object's name, unique in its namespace for its kind.
-- origin: The one origin asked for, whose definitions are served shadowed or not, each saying what shadows it; absent, every origin.
-
 ## skills
 
 ```text
@@ -2016,24 +1855,6 @@ Its arguments:
 
 - On the port: Answers a line per item, as `skills -o wide` prints them.
 - On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
-
-## skills_show
-
-```text
-  nemia skills show <from> <name>
-    one skill, read for its page
-    the port's alone: no `nemia` verb runs it at a shell
-```
-
-Reads one of a namespace's skills by its name: its SKILL.md as a draft and the folder's other text files. Answers the Skill.
-
-Calls `GET /api/namespaces/:namespace/skills/:name`.
-
-Its arguments:
-
-- namespace (--namespace at a shell): The namespace the object is in: the name of its factory, default for one that names none.
-- name (<name> at a shell): The object's name, unique in its namespace for its kind.
-- origin: The one origin asked for, whose definitions are served shadowed or not, each saying what shadows it; absent, every origin.
 
 ## skills_write
 
@@ -2073,23 +1894,6 @@ Its arguments:
 - metadata: The metadata a write hands back: its name and the resourceVersion it read.
 - spec: The skill as its SKILL.md says it: its title, description, tags, examples, whether it is preloaded, its body, and its folder's other text files.
 - preload: Whether the skill is loaded whole every turn.
-
-## skills_copy
-
-```text
-  nemia skills write (user | factory) [<name>] --file <SKILL.md> [--factory <name>] [--version <v>]
-    a skill of the user library, or of a templated --factory, written from its
-    SKILL.md: <name> is the skill it changes, at the --version it was
-    read at; none, a new one
-```
-
-Copies a builtin skill into the person's library, recording the builtin's digest so a later change is flagged.
-
-Calls `POST /api/skills/:name/copy`.
-
-Its arguments:
-
-- name (<name> at a shell): The library item's name, unique in the store's library for its kind.
 
 ## cancel
 
@@ -2457,21 +2261,6 @@ Its arguments:
 - selectors (-l at a shell): The selectors of the lines that wake it; waits=person where left out.
 - digestEvery (--digest-every at a shell): The minutes a digest waits; 60 where left out.
 - atLeast (--at-least at a shell): The level a run's factory is at least at; kept as text.
-
-## unsubscribe
-
-```text
-  nemia unsubscribe <name>
-    take the subscription <name> away: its task is told nothing more of the feed
-```
-
-Takes a subscription away, removing its file. Answers Unsubscribed, its name.
-
-Calls `DELETE /api/subscriptions/:name`.
-
-Its arguments:
-
-- name (<name> at a shell): The subscription's name.
 
 ## level
 
@@ -2945,6 +2734,123 @@ Its arguments:
 - diffs: Comma-separated paths whose diffs it answers whole, * for every one; every other file's lines are left out, its path and counts kept. Not given, no diff is answered whole.
 
 - On the port: Sends diffs= where the call gives no diffs: give it to ask otherwise.
+
+## get
+
+```text
+  nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [-o json|yaml|name]
+    the objects of a resource the api serves, or one by its name (nemia get --help)
+```
+
+Reads the objects of a kind, or one by its name: the kind's own list or read, found through discovery and called as its endpoint, so a list is a page and a line an item.
+
+Calls the endpoint of the resource's kind, found through discovery when it is called (`explain` lists the resources).
+
+Its arguments:
+
+- resource: The kind to act on, by its plural as `explain` lists them: runs, cards, factories, skills, subscriptions, and the rest.
+- name: The object's name; left out, the kind's objects are listed.
+- namespace: The namespace the object is in: the name of its factory. Left out, a one-object call asks outside a namespace first (a run's or a card's own name, the library, a subscription), then in default.
+- allNamespaces: Ask outside a namespace: every namespace for a list, the store-wide name for one object.
+- limit: The most items a list page holds, a whole number from 1.
+- continue: The token of the next page, as the last page named it.
+- labelSelector: The labels the items must hold, comma-joined: team=core,tier!=gold.
+- fieldSelector: The fields the items must hold, in the kind's own terms, as `explain <resource>` says.
+
+- On the port: Answers a line per item, as `get -o wide` prints them.
+- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
+
+## apply
+
+```text
+  nemia apply -f <file> [-n <namespace>] [--dry-run]
+    write the objects a file holds whole, each as the api serves its kind (nemia apply --help)
+```
+
+Writes one object of a kind whole, by its name: the kind's own replace, found through discovery. Every key but the four that say where it is the object's body.
+
+Calls the endpoint of the resource's kind, found through discovery when it is called (`explain` lists the resources).
+
+Its arguments:
+
+- resource: The kind to act on, by its plural as `explain` lists them: runs, cards, factories, skills, subscriptions, and the rest.
+- name: The object's name.
+- namespace: The namespace the object is in: the name of its factory. Left out, a one-object call asks outside a namespace first (a run's or a card's own name, the library, a subscription), then in default.
+- allNamespaces: Ask outside a namespace: every namespace for a list, the store-wide name for one object.
+
+## delete
+
+```text
+  nemia delete <resource>[/<name>] [<name>] [-n <namespace>]
+    remove one object of a resource the api serves, by its name (nemia delete --help)
+```
+
+Removes one object of a kind, by its name: the kind's own delete, found through discovery.
+
+Calls the endpoint of the resource's kind, found through discovery when it is called (`explain` lists the resources).
+
+Its arguments:
+
+- resource: The kind to act on, by its plural as `explain` lists them: runs, cards, factories, skills, subscriptions, and the rest.
+- name: The object's name.
+- namespace: The namespace the object is in: the name of its factory. Left out, a one-object call asks outside a namespace first (a run's or a card's own name, the library, a subscription), then in default.
+- allNamespaces: Ask outside a namespace: every namespace for a list, the store-wide name for one object.
+
+## label
+
+```text
+  nemia label <resource>[/<name>] [<name>] <key=value|key->... [--overwrite] [-n <namespace>]
+    edit a run's or a card's labels: key=value sets a key, key- removes it (nemia label --help)
+```
+
+Edits the labels of a run or a card, in kubectl's words: the kind's own labels route, found through discovery.
+
+Calls the endpoint of the resource's kind, found through discovery when it is called (`explain` lists the resources).
+
+Its arguments:
+
+- resource: The kind to act on, by its plural as `explain` lists them: runs, cards, factories, skills, subscriptions, and the rest.
+- name: The object's name.
+- namespace: The namespace the object is in: the name of its factory. Left out, a one-object call asks outside a namespace first (a run's or a card's own name, the library, a subscription), then in default.
+- allNamespaces: Ask outside a namespace: every namespace for a list, the store-wide name for one object.
+- labels: The edits, in kubectl's words: key=value to set a label, key- to remove one.
+- overwrite: Whether a set may change a value the label already has; left out, it may not.
+
+## copy
+
+```text
+  nemia copy <resource>[/<name>] [<name>]
+    copy a builtin item into the person's library, by its name (nemia copy --help)
+```
+
+Copies a library item of a kind, by its name: the kind's own copy route, found through discovery.
+
+Calls the endpoint of the resource's kind, found through discovery when it is called (`explain` lists the resources).
+
+Its arguments:
+
+- resource: The kind to act on, by its plural as `explain` lists them: runs, cards, factories, skills, subscriptions, and the rest.
+- name: The object's name.
+- namespace: The namespace the object is in: the name of its factory. Left out, a one-object call asks outside a namespace first (a run's or a card's own name, the library, a subscription), then in default.
+- allNamespaces: Ask outside a namespace: every namespace for a list, the store-wide name for one object.
+
+## propose
+
+```text
+  nemia propose -f <file> -n <factory> [--undo <name>]
+    propose the objects a file holds to a factory, for a person to approve (nemia propose --help)
+```
+
+Proposes a change of a factory's definitions or wiring, from any caller of the factory, who is read off the request's session token and never off the body. Answers the Proposal with a 201.
+
+Calls `POST /api/namespaces/:namespace/proposals`.
+
+Its arguments:
+
+- namespace: The factory's namespace.
+- objects: The objects the proposal applies, each as apply takes it.
+- applyAt: When the proposal applies; absent: at approval.
+- why: Why it is proposed, in the proposer's words.
 
 ## explain
 

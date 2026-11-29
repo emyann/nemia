@@ -364,6 +364,22 @@ function loaded(name: string, workflow: string) {
   return loadWorkflows(path.join(tree, 'workflows', workflow), { home: store }, { factory: 'sdlc', workflow, agents });
 }
 
+test('every workflow sdlc ships loads as a start loads it, each way, every step and node naming its place or waiting', () => {
+  const workflows = fs
+    .readdirSync(path.join(SDLC, 'workflows'), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort();
+  assert.deepEqual(workflows, ['build', 'front-door', 'intake', 'janitor', 'quick']);
+  for (const name of ['set', 'plain', 'own'])
+    for (const workflow of workflows) {
+      const steps = loaded(name, workflow);
+      assert.ok(steps.length > 0, `${name}: ${workflow} has steps`);
+      for (const step of steps)
+        assert.ok(step.place !== undefined || step.waitsFor !== undefined, `${name}: ${workflow}/${step.name} names its place`);
+    }
+});
+
 /** The code `change.ts` exits with, read from its shipped text: it imports nothing, so it keeps its own copy of `PERSONS_EXIT`. */
 const changeExit = () => {
   const found = /^const PERSONS_EXIT = (\d+);$/m.exec(fs.readFileSync(path.join(SDLC, 'workflows', 'quick', 'change.ts'), 'utf8'));

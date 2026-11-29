@@ -118,14 +118,14 @@ export const amountIn = (args: Args, key: string) => {
 /**
  * The verbs outside the table the api serves, each with its usage and help as `nemia`'s help prints them, its class, and the endpoint
  * that serves it: `nemia decide`, a read, which the client prints off the run's decision (`decisionRead`), served as data
- * (`runs.decision`); `nemia get`, `apply`, `delete`, `label` and `copy`, the client's own verbs over every kind discovery lists (each a general
- * verb, `general`: its tool finds the endpoint of the kind a call names, at call time, and links none of its own), `nemia propose`, which
- * asks the api to judge and file a proposal (`proposals.create`), and `nemia explain`, which reads discovery (`discovery.resources`);
- * and the reads whose words the client holds and whose answer the api reads itself, with no handler here: `nemia quota` (`objects`'
- * `QUOTA_WORDS`, `server.quota`, its keep and its backoff the api's), `nemia library` and its items, `nemia lines`, the server's and the
- * store's own reads (`SERVER_READ_WORDS`), `nemia factory commands`, `nemia factory server sign-in` and `nemia workflows keys`, each with
- * its spec, by which her verbs skill spells each key at a shell. Her fence, the MCP port and the floor read them beside the table. This
- * CLI runs none of them, and answers each with its help.
+ * (`runs.decision`); `nemia get`, `apply`, `delete`, `label` and `copy`, the client's own verbs over every kind discovery lists (each a
+ * general verb, `general`: its tool finds the endpoint of the kind a call names, at call time, and links none of its own), `nemia
+ * propose`, which asks the api to judge and file a proposal (`proposals.create`), and `nemia explain`, which reads discovery
+ * (`discovery.resources`); and the reads whose words the client holds and whose answer the api reads itself, with no handler here: `nemia
+ * quota` (`objects`' `QUOTA_WORDS`, `server.quota`, its keep and its backoff the api's), `nemia library` and its items, `nemia lines`,
+ * the server's and the store's own reads (`SERVER_READ_WORDS`), `nemia factory commands`, `nemia factory server sign-in` and `nemia
+ * workflows keys`, each with its spec, by which her verbs skill spells each key at a shell. Her fence, the MCP port and the floor read
+ * them beside the table. This CLI runs none of them, and answers each with its help.
  */
 export const CLI_VERBS: readonly (Pick<CommandSpec, 'name' | 'usage' | 'help' | 'class' | 'served' | 'only' | 'general'> & {
   readonly spec?: Spec;
@@ -175,7 +175,7 @@ export const CLI_VERBS: readonly (Pick<CommandSpec, 'name' | 'usage' | 'help' | 
   {
     name: 'propose',
     usage: '-f <file> -n <factory> [--undo <name>]',
-    help: ["propose the objects a file holds to a factory, for a person to approve (nemia propose --help)"],
+    help: ['propose the objects a file holds to a factory, for a person to approve (nemia propose --help)'],
     class: 'act',
     served: [{ endpoint: 'proposals.create' }],
   },
@@ -247,7 +247,9 @@ const heldOnce = (name: string) => COMMAND_WORDS.some((w) => w.name === name) &&
 function linkBreaks(c: Entry) {
   const breaks: string[] = [];
   if (c.served !== undefined && c.general !== undefined)
-    breaks.push(`${c.name} links endpoints and is a general verb: a general verb calls the endpoint of the kind it is given, so take served out`);
+    breaks.push(
+      `${c.name} links endpoints and is a general verb: a general verb calls the endpoint of the kind it is given, so take served out`,
+    );
   if (c.served === undefined && c.general === undefined && c.only?.side !== 'cli')
     breaks.push(
       `${c.name} links no endpoint and is not the command line's alone: give it served, the endpoint of objects' Api whose handler calls it, or only: { side: 'cli', why } where no endpoint serves it`,

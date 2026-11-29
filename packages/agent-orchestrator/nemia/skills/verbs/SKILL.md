@@ -438,7 +438,7 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                on the port: resend
   nemia inbox edit <name> "<card>"|<file>
                                replace a card's body and keys with a card's text, typed or a file;
-                               the card keeps its name, and its labels: nemia label inbox edits those
+                               the card keeps its name, and its labels: nemia label cards/edits those
                                each tool's words: tools.md#inbox_edit
                                on the port: inbox_edit
   nemia inbox attach <name> <path>...

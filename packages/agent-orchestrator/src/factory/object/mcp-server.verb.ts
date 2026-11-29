@@ -77,7 +77,7 @@ export const mcpServerObject = Effect.fn('mcpServerObject')(function* (home: str
   if (found === undefined)
     return yield* Effect.fail<Missing | Invalid>(
       new Missing({
-        message: `no server ${name} in the factory ${namespace}: list them with nemia factory servers ${namespace}, or record it with nemia factory server add ${namespace} ${name} --url <address>`,
+        message: `no server ${name} in the factory ${namespace}: list them with nemia get mcpservers -n ${namespace}, or record it with nemia factory server add ${namespace} ${name} --url <address>`,
       }),
     );
   return found;

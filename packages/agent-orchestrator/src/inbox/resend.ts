@@ -48,7 +48,7 @@ export function resendRefusalMessage(refusal: ResendRefusal, card: string, run: 
     case 'unstarted':
       return `${card}: no run was started from this card, so there is nothing to send it on from. Queue it on the workflow it needs — nemia inbox queue ${card} --workflow <name> — or start it: nemia start ${card} --workflows <name>. Nothing was filed.`;
     case 'sent':
-      return `${card}: sent on already, as the card ${resentCardName(runId)}: an idea is sent on once from a card.${standing ? ` Its run ${runId} has not ended: call it off with nemia cancel ${runId}.` : ''} Read the card sent on with nemia inbox, or drop it first with nemia inbox rm ${resentCardName(runId)}. Nothing was filed.`;
+      return `${card}: sent on already, as the card ${resentCardName(runId)}: an idea is sent on once from a card.${standing ? ` Its run ${runId} has not ended: call it off with nemia cancel ${runId}.` : ''} Read the card sent on with nemia inbox, or drop it first with nemia delete cards/${resentCardName(runId)}. Nothing was filed.`;
     case 'in-flight':
       return `${card}: its run ${runId} is still at work, and the idea never runs twice at once. Wait until it waits on you or ends, or call it off first: nemia cancel ${runId}. Nothing was filed.`;
   }

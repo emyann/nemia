@@ -26,7 +26,7 @@ one of three:
 
 - **Start it**: queue it (`nemia inbox queue <name>`) or start it (`nemia start <store>/inbox/<name>.md`), once the person says to.
 - **Fold it** into another card it overlaps: say which, and what of it to keep.
-- **Drop it**: `nemia inbox rm <name>`, which prompts the person.
+- **Drop it**: `nemia delete cards/<name>`, which prompts the person.
 
 A proposal that came as a closeout, not a card, you write as one with the `write-a-card` skill, then bring it the same way. Start
 nothing it proposes until the person says to. When every proposal is answered, delete the pending fact.

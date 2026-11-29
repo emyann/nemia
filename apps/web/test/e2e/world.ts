@@ -330,7 +330,7 @@ export function storeCard(name: string, text: string, filedAt?: string) {
 }
 
 /**
- * The card `name` taken out of the seeded store, there or not: a card dropped as `nemia inbox rm` drops it.
+ * The card `name` taken out of the seeded store, there or not: a card dropped as `nemia delete cards/<name>` drops it.
  * @param name The card's name.
  */
 export function dropStoredCard(name: string) {

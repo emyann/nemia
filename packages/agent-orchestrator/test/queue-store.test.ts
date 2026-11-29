@@ -855,7 +855,7 @@ describe('a card becomes a run: filed with its factory and its gate, queued, it 
     assert.equal(runLines((await decisionOn(stage, run.id)).run).fromNote, `from inbox card ${name}`);
   });
   s.test(
-    '`--off` and `nemia inbox rm` take a card back, and a free slot starts nothing — nor a card never queued; `--workflow` writes both',
+    '`--off` and `nemia delete cards/<name>` take a card back, and a free slot starts nothing — nor a card never queued; `--workflow` writes both',
     async () => {
       await runWith(b.e, cancelRun(run.id));
       b.settle(`${run.id}-implement`, 'stopped');

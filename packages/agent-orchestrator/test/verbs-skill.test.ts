@@ -284,7 +284,10 @@ test("her skill carries decide's and quota's endpoint descriptions and arguments
     ['quota', 'server.quota'],
   ] as const) {
     const tool = PORT_TOOLS.find((t) => t.words.name === name);
-    assert.ok(tool && tool.words.endpoint === endpoint && endpoints.has(endpoint), `${name} is the port's tool of ${endpoint}`);
+    assert.ok(
+      tool && tool.words.kind === 'link' && tool.words.endpoint === endpoint && endpoints.has(endpoint),
+      `${name} is the port's tool of ${endpoint}`,
+    );
     const section = toolSectionOf(text, name);
     assert.ok(section.includes(`\n${tool.words.said}\n`), `${name} says what ${endpoint} does`);
     for (const { key, words } of tool.words.keys) assert.ok(saysKey(section, key, words), `${name} says ${key}`);

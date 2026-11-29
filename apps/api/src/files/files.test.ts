@@ -290,7 +290,7 @@ test('a card filed with a kept file says it in its status, attaches another and 
 });
 
 test("the port lists a card's files as an id or the files extension's FileInput, uploads its inline data, and refuses one past the inline bound or with no data", async () => {
-  const tools = portTools(TABLE, CLI_VERBS, Api);
+  const tools = portTools(TABLE, CLI_VERBS, Api).filter((t) => t.kind === 'link');
   const attach = tools.find((t) => t.name === 'inbox_attach');
   assert.ok(attach, 'the port has a tool for attaching files to a card');
   assert.deepEqual(attach.fileKeys, ['files']);

@@ -31,6 +31,6 @@ no longer there. You say which is which; a person decides.
    - `standing`: it holds as written.
    Leave `commit`, `by` and `facts` empty where the verdict takes none.
 6. **Change nothing.** You remove, amend and start no card. The check writes the report and, for each card, the command a person
-   types: `nemia inbox rm <card>` for done or replaced, `nemia apply -f <file>` for stale. A card filed from your corrections this run
+   types: `nemia delete cards/<card>` for done or replaced, `nemia apply -f <file>` for stale. A card filed from your corrections this run
    is not in play before the period's last day, and needs no verdict.
 7. **Say the grooming in your report**: how many cards were in play, how many read closely, and each verdict that is not standing.

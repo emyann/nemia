@@ -61,9 +61,9 @@ type KeySaid = { readonly key: string; readonly words: string };
 type ToolTask = AskedAgainTask | (FollowedTask & { readonly path: string; readonly pathKey: string });
 
 /**
- * The words of a tool that calls one endpoint: its name, the entry whose link it is, the endpoint it calls, its method and path, the keys that fill the path and the
- * query, its input, whether it answers a `Table`, the defaults its link sends, what the endpoint says it does (`said`), each key of
- * its input that says what it takes, and how it answers as an MCP task (`task`, null where its link says none).
+ * The words of a tool that calls one endpoint: its name, the entry whose link it is, the endpoint it calls, its method and path, the keys
+ * that fill the path and the query, its input, whether it answers a `Table`, the defaults its link sends, what the endpoint says it does
+ * (`said`), each key of its input that says what it takes, and how it answers as an MCP task (`task`, null where its link says none).
  */
 export type LinkWords = {
   readonly kind: 'link';
@@ -352,7 +352,7 @@ function wordsOfLink(link: LinkedTool, endpoint: DescribedEndpoint, endpoints: E
 const WHERE_KEYS = {
   resource: {
     type: 'string',
-    description: "The kind to act on, by its plural as `explain` lists them: runs, cards, factories, skills, subscriptions, and the rest.",
+    description: 'The kind to act on, by its plural as `explain` lists them: runs, cards, factories, skills, subscriptions, and the rest.',
   },
   name: { type: 'string', description: "The object's name." },
   namespace: {
@@ -376,7 +376,10 @@ const GENERAL_INPUTS = {
       limit: { type: 'string', description: 'The most items a list page holds, a whole number from 1.' },
       continue: { type: 'string', description: 'The token of the next page, as the last page named it.' },
       labelSelector: { type: 'string', description: 'The labels the items must hold, comma-joined: team=core,tier!=gold.' },
-      fieldSelector: { type: 'string', description: "The fields the items must hold, in the kind's own terms, as `explain <resource>` says." },
+      fieldSelector: {
+        type: 'string',
+        description: "The fields the items must hold, in the kind's own terms, as `explain <resource>` says.",
+      },
     },
     required: ['resource'],
     additionalProperties: true,
@@ -397,7 +400,11 @@ const GENERAL_INPUTS = {
     type: 'object',
     properties: {
       ...WHERE_KEYS,
-      labels: { type: 'array', items: { type: 'string' }, description: "The edits, in kubectl's words: key=value to set a label, key- to remove one." },
+      labels: {
+        type: 'array',
+        items: { type: 'string' },
+        description: "The edits, in kubectl's words: key=value to set a label, key- to remove one.",
+      },
       overwrite: { type: 'boolean', description: 'Whether a set may change a value the label already has; left out, it may not.' },
     },
     required: ['resource', 'name', 'labels'],
@@ -413,14 +420,21 @@ const GENERAL_INPUTS = {
 /** What each general tool does, as the port says it after its verb's help. */
 const GENERAL_SAID: Readonly<Record<GeneralVerb, string>> = {
   get: "Reads the objects of a kind, or one by its name: the kind's own list or read, found through discovery and called as its endpoint, so a list is a page and a line an item.",
-  apply: "Writes one object of a kind whole, by its name: the kind's own replace, found through discovery. Every key but the four that say where it is the object's body.",
+  apply:
+    "Writes one object of a kind whole, by its name: the kind's own replace, found through discovery. Every key but the four that say where it is the object's body.",
   delete: "Removes one object of a kind, by its name: the kind's own delete, found through discovery.",
   label: "Edits the labels of a run or a card, in kubectl's words: the kind's own labels route, found through discovery.",
   copy: "Copies a library item of a kind, by its name: the kind's own copy route, found through discovery.",
 };
 
 /** The method of the route each general verb calls, which says what its hints are. */
-const GENERAL_METHODS: Readonly<Record<GeneralVerb, ToolMethod>> = { get: 'GET', apply: 'PUT', delete: 'DELETE', label: 'POST', copy: 'POST' };
+const GENERAL_METHODS: Readonly<Record<GeneralVerb, ToolMethod>> = {
+  get: 'GET',
+  apply: 'PUT',
+  delete: 'DELETE',
+  label: 'POST',
+  copy: 'POST',
+};
 
 /** The words of the general tool `entry` is: its fixed input, its verb's method, and what it and each of its keys say. */
 function generalWordsOf(entry: Pick<CommandWords, 'name'>, verb: GeneralVerb) {
@@ -462,7 +476,8 @@ export function toolWordsOf<V extends ToolVerb>(table: readonly V[], verbs: read
       if (endpoint === undefined) throw new Error(`${link.tool} links ${link.endpoint}, no endpoint of the Api: link one it declares`);
       return { verb, words: wordsOfLink(link, endpoint, endpoints) satisfies ToolWords as ToolWords };
     });
-    const general = verb.general === undefined ? [] : [{ verb, words: generalWordsOf(verb, verb.general) satisfies ToolWords as ToolWords }];
+    const general =
+      verb.general === undefined ? [] : [{ verb, words: generalWordsOf(verb, verb.general) satisfies ToolWords as ToolWords }];
     return [...linked, ...general];
   });
 }
@@ -479,8 +494,7 @@ const isEndpointOf = (api: DescribedApi, name: string): name is ApiEndpointName 
 export function routeToolOf(api: DescribedApi, endpoint: string) {
   const endpoints = endpointsOf(api);
   const found = endpoints.get(endpoint);
-  if (found === undefined || !isEndpointOf(api, endpoint))
-    throw new Error(`${endpoint} is no endpoint of the Api: name one it declares`);
+  if (found === undefined || !isEndpointOf(api, endpoint)) throw new Error(`${endpoint} is no endpoint of the Api: name one it declares`);
   return wordsOfLink({ endpoint, tool: endpoint, entry: endpoint, query: {}, task: null }, found, endpoints);
 }
 
@@ -520,15 +534,18 @@ export function toolLinesOf(verb: Pick<ToolVerb, 'name' | 'usage' | 'help'>, too
         ? "the endpoint of the resource's kind, found through discovery when it is called (`explain` lists the resources)"
         : `${tool.method} ${tool.path}`,
     keys: tool.keys.map(({ key, words }) => `${key}: ${words}`),
-    answers: tool.kind === 'general' ? generalAnswers(tool.verb) : [
-      ...(tool.table ? [`Answers a line per item, as \`${verb.name} -o wide\` prints them.`] : []),
-      ...(tool.queryKeys.includes('limit') && portPaged(tool.endpoint)
-        ? [`Answers ${PORT_PAGE} at most unless limit is given; a last line or metadata.continue names the token for the next page.`]
-        : []),
-      ...Object.entries(tool.defaults).map(
-        ([key, value]) => `Sends ${key}=${value} where the call gives no ${key}: give it to ask otherwise.`,
-      ),
-    ],
+    answers:
+      tool.kind === 'general'
+        ? generalAnswers(tool.verb)
+        : [
+            ...(tool.table ? [`Answers a line per item, as \`${verb.name} -o wide\` prints them.`] : []),
+            ...(tool.queryKeys.includes('limit') && portPaged(tool.endpoint)
+              ? [`Answers ${PORT_PAGE} at most unless limit is given; a last line or metadata.continue names the token for the next page.`]
+              : []),
+            ...Object.entries(tool.defaults).map(
+              ([key, value]) => `Sends ${key}=${value} where the call gives no ${key}: give it to ask otherwise.`,
+            ),
+          ],
   };
 }
 

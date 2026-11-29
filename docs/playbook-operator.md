@@ -450,7 +450,7 @@ rebuilt.
   cost line) and points to the intent it serves. It never carries a rule that belongs to an agent, the factory or a step: change that
   level instead.
 - **The janitor, on demand:** `nemia start "Read the stats" --workflows janitor --factory nemia`. Argus files one card per correction in
-  the inbox, never started. Triage them there: start one, fold several into one card, or drop one with `nemia inbox rm`.
+  the inbox, never started. Triage them there: start one, fold several into one card, or drop one with `nemia delete cards/<name>`.
 
 ## Consent
 

@@ -1,7 +1,7 @@
 /**
- * `nemia factory servers`, `server add` and `server rm`, each an entry of the command table, served on the CLI: a factory's record listed
- * with each server's state, a remote server recorded, and one taken off. The api's McpServer writes (`objects`' Api) call `server add` and
- * `server rm` by their `input`.
+ * `nemia get mcpservers -n <factory>`, `server add` and `server rm`, each an entry of the command table, served on the CLI: a factory's
+ * record listed with each server's state, a remote server recorded, and one taken off. The api's McpServer writes (`objects`' Api) call
+ * `server add` and `server rm` by their `input`.
  *
  * The states are the runtime's own words, carried whole and never worded again here: `connected`, `needs-auth`, `failed`, `pending`,
  * `disabled`. A factory's whole record is read in one ask of the engine, never one ask per server; a read that failed says the state is
@@ -20,13 +20,7 @@ import { type Handled, tableEntry, type Served } from '../../command/entry.verb.
 import { noFactoryLine } from '../factory.ts';
 import { Invalid, Missing } from '../../refusal/refusal.ts';
 import { serversKey } from '../door/index.ts';
-import {
-  FACTORY_SERVER_ADD_WORDS,
-  FACTORY_SERVER_RM_WORDS,
-  HEADER_MASK,
-  McpServerWrite,
-  type McpTransport,
-} from 'objects';
+import { FACTORY_SERVER_ADD_WORDS, FACTORY_SERVER_RM_WORDS, HEADER_MASK, McpServerWrite, type McpTransport } from 'objects';
 import { factoryServerRefusal, headerWritten, maskedHeaders, serverNameRefusal, type FactoryServers } from './servers.ts';
 
 /** The text under `key`, as the spec read it. */
@@ -353,8 +347,5 @@ export const unsignedStep = (
   return why !== null;
 };
 
-/** `nemia factory servers` and `server add|rm`'s entries, in the order `nemia`'s help lists them. */
-export const FACTORY_SERVER_VERBS: readonly Served[] = [
-  tableEntry(FACTORY_SERVER_ADD),
-  tableEntry(FACTORY_SERVER_RM),
-];
+/** `nemia get mcpservers -n <factory>` and `server add|rm`'s entries, in the order `nemia`'s help lists them. */
+export const FACTORY_SERVER_VERBS: readonly Served[] = [tableEntry(FACTORY_SERVER_ADD), tableEntry(FACTORY_SERVER_RM)];

@@ -1650,7 +1650,7 @@ What was built:
   over a file's own. A file whose frontmatter is an inbox card's gives its keys; any other text is the body whole. A repo, and a workflow
   given as a path, are written absolute (`workflowAt`): the flag's from where it is typed, a file's own `workflow:` from the file's folder. The card written is parsed back before it is written, so nothing lands in the inbox that
   `wf inbox` would list as refused.
-- **`wf inbox rm <name>`** drops a card through `dropFromInbox`. A name with no card exits 0 and names the cards there are (`noCardLine`).
+- **`wf delete cards/<name>`** drops a card through `dropFromInbox`. A name with no card exits 0 and names the cards there are (`noCardLine`).
   The request lists this among the refusals, but also says a name with no card is normal. The more specific sentence was kept, as
   `wf cancel` says "already finished" and exits 0.
 - **Starting a card.** `startFromInbox` in `inbox.verb.ts` is the one function the CLI calls and the board will call. It takes the card's name,
@@ -1662,7 +1662,7 @@ What was built:
   `from inbox card <name>` under the run's line (`fromNote`). A card's `workflow:` is found from the inbox folder, as a plan card's is
   from its plan folder.
 - **One refusal the request did not name:** a card that a record already names. That card's removal failed after its run was written.
-  Started again, it would run the idea twice, so the start is refused, naming the run and `wf inbox rm`.
+  Started again, it would run the idea twice, so the start is refused, naming the run and `wf delete cards/<name>`.
 - **From review, round 2**, three findings, each fixed:
   - `wf start <inbox>/<name>`, the name copied from `wf inbox`, was not a card's path: only `<name>.md` was. No file of that name exists,
     so the path's text became the brief of a run that was written, and the card stayed. Every path under the inbox now goes to the
@@ -1706,7 +1706,7 @@ What was measured:
     `workflow: nope`, `--workflows nope`, a hand-edited `after:`, a `repo:` gone, an empty `--brief` (CLI and function), `--brief`
     twice and on a typed brief, and an `--after` `start()` refuses;
   - a removal made to fail with a read-only inbox. The run is written, the start says the card is still there, `wf inbox` lists
-    `started as`, a second start is refused through the CLI and the function, and `wf inbox rm` clears it. The test skips as root, which
+    `started as`, a second start is refused through the CLI and the function, and `wf delete cards/<name>` clears it. The test skips as root, which
     removes the file anyway; here it ran.
 - `src/plan/plan.test.ts` refuses `repo:` on a plan's card, and on a card `wf start` is given. `test/store.test.ts` has one refusal's wording
   updated: `wf start`'s unknown-flag message now names `--brief`.
@@ -1875,7 +1875,7 @@ What it leaves:
   gone, or no longer reads, between the two is listed as `readInbox` saw it, with no body.
 - **Two starts of one card at once both start**, as the package half left it. The board's Start is disabled while its request is pending,
   which covers one page, not two.
-- **Remove asks nothing first.** A card dropped is gone, as with `wf inbox rm`.
+- **Remove asks nothing first.** A card dropped is gone, as with `wf delete cards/<name>`.
 - **The page is not polled.** A card filed or dropped in a terminal shows on the next visit.
 - **The Capabilities page reads ask rules, and no rule written with a glob tool name.** `permissions.ask` is listed beside the deny rules, and what it covers — a read-only command, an allow, a server's tool — is marked asking, and denied on a dontAsk step — the read-only command struck, a server's tool shown amber as asking (two findings, 2026-09-16); `*` or `mcp__*` in a deny or an ask rule is read as nothing.
 - **The read-only commands are 2026-09-15's measurement, under that day's settings, and are not measured again.** A guard refuses the list without a day, a version or a source, and no test holds it to today's `.claude/settings.json` (two findings, 2026-09-16).
@@ -2423,7 +2423,7 @@ goes).
 A long-lived task can be given a subscription to the feed, and the daemon says the feed to it: a line that needs its judgement at once,
 the rest folded into a digest.
 
-- **`nemia subscribe <name> <task> [-l <selector>]… [--digest-every <minutes>]`** and **`nemia unsubscribe <name>`**, in the command
+- **`nemia subscribe <name> <task> [-l <selector>]… [--digest-every <minutes>]`** and **`nemia delete subscriptions/<name>`**, in the command
   table (`src/subscription/subscription.verb.ts`), and on the api as `POST` and `DELETE /api/subscriptions/:name`. The task is read off
   the engine first: one never filed is refused (`Missing`), one not long-lived (`restartPolicy: Always`) is refused (`Invalid`), since its
   session ends with its turn, and one settled (`Conflict`). The subscription's news starts at the feed's end (`from`). Nemia's own is put
@@ -2432,7 +2432,7 @@ the rest folded into a digest.
 - **Two files a subscription** under `$WF_ROOT/subscriptions/` (`subscription.store.ts`): `<name>.json`, the person's, written once by
   `nemia subscribe`; and `<name>.state.json`, `{ of, cursor, digest, since }`, the deliverer's, its one writer, written whole after each
   line and removed once the person's file is gone. `of` stamps it with the subscription's `task` and `from` (`resumedAt`): a name put
-  again starts from its own `from`, whatever file the last one's deliverer left. `nemia unsubscribe` removes the person's file; a file
+  again starts from its own `from`, whatever file the last one's deliverer left. `nemia delete subscriptions/<name>` removes the person's file; a file
   that does not read is left out and said, never a stop.
 - **A line sorted** by the subscription's selectors (`selects`, `src/watch/selector.ts`, the one grammar `nemia watch -l` reads): a wake
   where one of them takes it, else routine. The default filter (`DEFAULT_SELECTORS`) is `waits=person`, the key the tick stamps off the
@@ -2983,7 +2983,7 @@ What was built, the cards:
 - **`wf inbox queue <name> [--workflow <w>] [--off]`** (`queueInInbox`) writes the key, `--workflow` writing `workflow:` too, and `--off`
   takes it back, the file written whole through a hidden file renamed over it (`queuedText`). Refused by name, exit 2 (`queueRefusal`): a name
   with no card, a card with no workflow and no `--workflow` — which writes both — one already queued, one a run was started from, one that
-  names no factory, or `default` (`queueFactoryRefusal`, which `--off` never asks), and `--off` beside `--workflow`. `wf inbox rm` takes a card back too.
+  names no factory, or `default` (`queueFactoryRefusal`, which `--off` never asks), and `--off` beside `--workflow`. `wf delete cards/<name>` takes a card back too.
 - **The tick starts the next card** once every run has been advanced, while a run slot is free — always, with no cap (`slotFree`): the
   oldest by `queued:`, then name (`queueOrder`), a card a record names as started left out, through `startFromInbox` with the card's
   `workflow:` and its `repo:` or else the daemon's repository (`tick(e, { repo })`; `wf up` and `wf tick` hand it `.`). One card a pass, so
@@ -3047,7 +3047,7 @@ What was measured:
   removed, `wf tick` and `wf up` logging `started <card> as <runId>`, and its roots filed on the pass after; a card with no repo started on the
   daemon's; at a cap of 1 a queued card waiting on a run in flight, started on the pass that sees it finish, and a second card held while its
   run waits for the slot; the oldest by `queued:` started first against the name order, one a pass, and a card not queued never; every
-  refusal of `wf inbox queue` by name, `--workflow` writing both, `--off` and `wf inbox rm` taking a card back; a card queued and started by
+  refusal of `wf inbox queue` by name, `--workflow` writing both, `--off` and `wf delete cards/<name>` taking a card back; a card queued and started by
   hand not started twice, nor, with its removal failed, by any pass after; a refused start named on `wf tick` and in `wf inbox`, the card as it
   was, not tried on the next pass while the card behind it starts, and tried and started once its workflow is back and it is queued again.
 - Each guard broken and the suites rerun: no gate, 5 failing; started runs not counted, and the rest admitted in the store's order, 4;
@@ -3308,7 +3308,7 @@ What was built:
   re-exported from runner.ts. A key without a line does not typecheck.
 - **The api**, a route per page, each finding what it reads among what the package lists and never by a path joined from the request.
   `GET /api/inbox/:name`: the card as the inbox lists it, `source`, and `keys` (null for an entry that does not read); a name that is not a
-  card's is 400 in `inboxNameRefusal`'s words, a card not there 404 in `noCardLine`'s, naming the `.md` files as `wf inbox rm` does; a card is found before a
+  card's is 400 in `inboxNameRefusal`'s words, a card not there 404 in `noCardLine`'s, naming the `.md` files as `wf delete cards/<name>` does; a card is found before a
   stray file of its name. `GET /api/workflows/:from/:name/:step`, the page's own address: the step's body, `source`, and `keys`
   (`keyRows`); a `from` other than `repo` or `yours` is 400, a workflow `folderOf` does not find its 404, a folder the loader refuses 422
   in its words, and a step it did not load 404, naming the steps.
@@ -5596,7 +5596,7 @@ matched nowhere any more.
   never rewritten: the file is left as it is, as the package leaves a v0 feed line (`upgraded`) and a renamed step key (`FORMER_KEYS`).
   `FORMER_WAKE` names the eight words ever shipped and what each was selecting, typed by `Reason`; the seven of the former default come
   to exactly `waits=person`, and Nemia's eight to exactly her two selectors.
-- **A record with no selector at all is left out of the listing and said once** on stderr naming `nemia unsubscribe <name>`: one naming
+- **A record with no selector at all is left out of the listing and said once** on stderr naming `nemia delete subscriptions/<name>`: one naming
   neither key, one whose `selectors` the grammar refuses, one whose `selectors` are empty (the schema's `isNonEmpty`), and one whose whole
   wake list converts to nothing. An empty filter would take every line, where an empty wake list took none. A word the table does not know
   beside words that do is said once and the rest still delivers (the owner's decision at this slice's gate).
@@ -5728,7 +5728,7 @@ Two things changed behind the rename. A step may not be named `run` — its cut 
 ## Shipped: a factory's MCP servers, recorded beside it and named by its agents (2026-10-22)
 
 The card `a-factory-s-mcp-servers-reco`, card 1 of the intent `mcp-servers-configured-from-izq1`. A factory keeps its own MCP servers in
-`factories/<name>/servers.json`, one entry per server, read and written by `src/factory/servers/` and by `nemia factory servers`,
+`factories/<name>/servers.json`, one entry per server, read and written by `src/factory/servers/` and by `nemia get mcpservers -n <factory>`,
 `nemia factory server add` and `nemia factory server rm`. An agent's `mcp:` name resolves against that record before the checkout's
 `.mcp.json` (`serversOf`, `src/filed/filed.ts`), and a step's session is handed the servers inline, byte-identical to the config any
 sign-in was made against: `mcpServerOf` (`agent-runtime/src/harness/mcp.ts`) is the one producer of those bytes, since the harness files

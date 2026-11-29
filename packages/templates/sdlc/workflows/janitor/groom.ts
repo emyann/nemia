@@ -10,7 +10,7 @@
  * `WF_WORKSPACE`, each read bounded at 64 MiB of output (`OUTPUT_BYTES`), and checks the whole closeout before it writes
  * anything. Then, under `WF_ARTIFACTS`, it writes `groom/<card>.json` for each stale card, the card as `nemia get cards/<card> -o json`
  * served it with each fact's `was` replaced by its `now` in its body and its `status` dropped, and `groom.md`, every verdict with the
- * command that acts on it: `nemia inbox rm <card>` for a done or replaced card, `nemia apply -f <file>` for a stale one, which the api
+ * command that acts on it: `nemia delete cards/<card>` for a done or replaced card, `nemia apply -f <file>` for a stale one, which the api
  * refuses where the card was written since it was read. It prints a line per done, replaced or stale card, the count of standing ones,
  * and the path of `groom.md`, and exits 0. A verdict on a card no longer in play, or gone, is skipped with a line: a person may have
  * removed it while Argus read. Run again on the same closeout and the same inbox, it writes the same files.
@@ -149,7 +149,7 @@ function nemia(args: readonly string[]) {
   if (ran.error && 'code' in ran.error && ran.error.code === 'ENOBUFS')
     throw new Refusal(
       `nemia ${args.join(' ')} printed more than the ${OUTPUT_BYTES >> 20} MiB the groom reads, and running it again prints as much: ` +
-        'take the cards that are done or replaced out of the inbox with `nemia inbox rm <card>`, ' +
+        'take the cards that are done or replaced out of the inbox with `nemia delete cards/<card>`, ' +
         "or raise OUTPUT_BYTES in the janitor's groom.ts by a change to the template",
     );
   if (ran.status !== 0)
@@ -258,7 +258,7 @@ function main() {
   const sections: string[] = [];
   for (const v of acted) {
     let command: string | null = null;
-    if (v.verdict === 'done' || v.verdict === 'replaced') command = `nemia inbox rm ${v.card}`;
+    if (v.verdict === 'done' || v.verdict === 'replaced') command = `nemia delete cards/${v.card}`;
     if (v.verdict === 'stale') {
       const file = path.join(dir, `${v.card}.json`);
       fs.writeFileSync(file, `${JSON.stringify(amendments.get(v.card), null, 2)}\n`);

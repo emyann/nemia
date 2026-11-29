@@ -126,13 +126,13 @@ test('the groom writes the amended card and the report, changes no card, and the
   assert.equal(amended.status, undefined, 'the status is the server’s, and dropped');
   const report = files['groom.md'];
   for (const name of ['land-the-thing-d0n3', 'an-old-idea-r3pl']) {
-    assert.ok(report.includes(`nemia inbox rm ${name}`), `the report says how to remove ${name}`);
-    assert.ok(ran.out.includes(`nemia inbox rm ${name}`), `stdout says how to remove ${name}`);
+    assert.ok(report.includes(`nemia delete cards/${name}`), `the report says how to remove ${name}`);
+    assert.ok(ran.out.includes(`nemia delete cards/${name}`), `stdout says how to remove ${name}`);
   }
   const apply = `nemia apply -f ${path.join(artifacts, 'groom', 'move-the-reads-st4l.json')}`;
   assert.ok(report.includes(apply) && ran.out.includes(apply), 'the amendment is one command');
   assert.ok(report.includes('still-good-st4n'), 'a standing card is reported');
-  assert.doesNotMatch(report, /nemia (inbox rm|apply -f \S+)still-good/);
+  assert.doesNotMatch(report, /nemia (delete cards\/|apply -f \S+)still-good/);
   assert.equal(ran.out.match(/still-good-st4n/g), null, 'a standing card gets no command');
 
   const again = run(env, wf, repo, artifacts, [closeout]);
@@ -192,7 +192,7 @@ test('a verdict on a card no longer in play, or of another factory, is skipped; 
   const ran = run(env, wf, repo, artifacts, [closeout]);
   assert.equal(ran.code, 0, ran.err);
   assert.ok(ran.out.includes('gone-away-g0n3') && ran.out.includes('pipao-idea-p1p0'), 'each skipped verdict is said');
-  assert.ok(!ran.out.includes('nemia inbox rm'), 'nothing to remove');
+  assert.ok(!ran.out.includes('nemia delete cards/<name>'), 'nothing to remove');
 });
 
 test('REFUSED: each closeout that breaks a rule writes nothing, and changes no card', async (t) => {

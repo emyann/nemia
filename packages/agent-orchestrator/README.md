@@ -19,7 +19,7 @@ wf start ./plans/flag/d.md --repo ~/code/myapp --after r-b --after r-c   # one c
 wf inbox add "Cache the views between passes" --workflow dev --factory myapp   # park an idea as a card, to start later
 wf inbox                                               # the cards parked, name and first line each
 wf start ~/.agent-workflows/inbox/cache-the-views-between-pass-k2q9.md --workflows dev   # start one: it stays, listed as started
-wf inbox rm cache-the-views-between-pass-k2q9          # or drop one unstarted
+wf delete cards/cache-the-views-between-pass-k2q9          # or drop one unstarted
 wf up                # the daemon on a machine with no board; npm start in apps/api is the daemon that serves one
 wf ls
 wf watch             # what the tick judges, a line each time it changes: a gate reached, a run done
@@ -2996,7 +2996,7 @@ each brief names both paths with how to search them (`Glob` under the folder's o
 run reads the caller's inputs and artifacts from its first step. A remote agent is filed none.
 
 `wf concluded <runId>` prints the section exactly as a root would be handed it now, and the board's start form previews it. A
-card's `from:` (`wf inbox from`, below) and the api's start body key `context` are the same list. `wf start` refuses, by name: a
+card's `from:` (`nemia apply`, below) and the api's start body key `context` are the same list. `wf start` refuses, by name: a
 run the store does not have, one named twice, one also given to `--after` (whose section `--after` hands already), and the run
 itself.
 
@@ -3075,13 +3075,13 @@ two and the keys a feed line or a selector reads itself (`run`, `step`, `agent`,
 `source`, `message`) are refused, naming both lists (`src/labels/labels.ts`).
 
 - **Where they are set**: a card's `labels:` map in its frontmatter; `--label key=value` on `nemia inbox add` and `nemia start`;
-  `nemia label run <id> team=core old-` and `nemia label inbox <name> …`, kubectl's shape, a changed value taking `--overwrite`; and the
+  `nemia label runs/<id> team=core old-` and `nemia label cards/<name> …`, kubectl's shape, a changed value taking `--overwrite`; and the
   board, on a card's page and a run's.
 - **Where they are kept**: a card's in its own file; a run's in `/registry/runmarks/<id>/labels`, a person's record beside the run's, composed on read
   and never written into it, so a relabel never races the tick's rewrite of the record. `nemia rm` removes it.
 - **Inherited once, at creation**: from the card and from every `--after` and `--from` run. A key the runs agree on is copied, the
   card's beat the runs', a typed `--label` beats both and `--label key-` drops one; a key two runs disagree on is left out, and the start
-  says so with the `nemia label run` to type.
+  says so with the `nemia label runs/<run>` to type.
 - **The feed**: each line is stamped with its run's labels as they stood when it was written; a task's labels and the telemetry stay
   closed.
 - **Selecting**: `-l` (the feed's grammar, `src/watch/selector.ts`) on `nemia watch`, `ls`, `inbox` and `stats`, served by the api as
@@ -3270,7 +3270,7 @@ $ wf inbox
 cache-the-engine-s-views-bet-9prl  Cache the engine's views between passes  workflow: dev  factory: myapp
 show-what-a-step-cost-on-the-c3cw  Show what a step cost on the board
 
-start one: wf start <name> [--workflows <w>] [--factory <f>] — drop one: wf inbox rm <name>
+start one: wf start <name> [--workflows <w>] [--factory <f>] — drop one: wf delete cards/<name>
 $ wf start ~/.agent-workflows/inbox/show-what-a-step-cost-on-the-c3cw.md --factory myapp --workflows dev \
     --brief "Show each step's cost beside its status on the run page, in dollars."
 show-each-step-s-cost-beside-42g6  2 step(s): implement → review
@@ -3345,7 +3345,7 @@ run 'wf tick' (or 'wf up') to start it
   `model:`, `from:` and `after:` are the text's, a key left out taken off; the card keeps its name, so every reference to it still
   holds, though its title may no longer slug to it. Its answer says the card's wait, as `nemia inbox add` does, with the cards it
   waited on where they changed; a text with no `after:` takes the wait off, and the answer names the cards it waited on and, for a
-  card queued (by hand or by a card trigger) and not started, that it may now start on the next pass. Its labels are `nemia label inbox`'s, and its factory and `queued:` its own: a text
+  card queued (by hand or by a card trigger) and not started, that it may now start on the next pass. Its labels are `nemia label cards/<name>`'s, and its factory and `queued:` its own: a text
   that says other labels, another factory or another `queued:` is refused, naming the verb that does it, and one that leaves them
   out or says them as they are keeps them. A started card is refused (`Conflict`), since its run copied it, naming `nemia inbox
   add` for a new card. The api serves it as the Card's `edit`, `PUT /api/namespaces/<factory>/cards/<name>/source`, which takes
@@ -3354,7 +3354,7 @@ run 'wf tick' (or 'wf up') to start it
 - **`wf inbox` lists the cards**: name, first line, workflow when set, an old card's `repo:` marked `(retired)`, `queued 2 of 3` for a queued card, and
   `started as <runId>` for a card whose name a run's record carries in its `from`, composed on read. An entry that does not read as a card is listed with its
   refusal, never hidden. A hidden file and a README are not listed.
-- **`wf inbox rm <name>` drops a card** without starting it. A name with no card is normal: it says so, names the cards
+- **`wf delete cards/<name>` drops a card** without starting it. A name with no card is normal: it says so, names the cards
   there are, and exits 0.
 - **`wf start <inbox>/<name>.md` starts one**, or `wf start <inbox>/<name>`, the name as `wf inbox` lists it, through the
   function the board calls too (`startFromInbox`):
@@ -3378,7 +3378,7 @@ run 'wf tick' (or 'wf up') to start it
   on the wire as is: the board reads it and never rebuilds it. A card is started once: `wf start` and `wf inbox queue` refuse a
   started card, naming its run; to run the idea again, file it again. A queued card's `queued:` line is taken off at its start,
   so the tick never starts it again, even once its run is forgotten (it then reads `filed`, and a person may start it).
-  `wf inbox rm` drops a card. A plan's card started with `wf start` stays where it is too.
+  `wf delete cards/<name>` drops a card. A plan's card started with `wf start` stays where it is too.
 - **Refused by name**, exit 2, with the fix, before anything is written:
   - a key an inbox card does not have, `after:` among them, with where what it waits on is said instead: for a file
     `wf inbox add` is given, delete the line, file the idea, and give `--after` when starting the card;
@@ -3386,7 +3386,7 @@ run 'wf tick' (or 'wf up') to start it
     not an ISO time or is on a card with no `workflow:`, and an empty body; and a `queued:` in a file given to `wf inbox add`;
   - a `repo:`, `--repo` or a workflow's path given to `wf inbox add`, `wf inbox queue --workflow` or a card's write;
   - `wf inbox add` with no idea, or one with nothing in it;
-  - a name that would leave the folder — a slash, `..` — or a hidden one, given to `wf inbox rm` or a start;
+  - a name that would leave the folder — a slash, `..` — or a hidden one, given to `wf delete cards/<name>` or a start;
   - a start naming a card that is not there, with the cards that are: any path under the inbox, a file there that is not a
     card and one in a folder inside it included;
   - a start with no workflow from the card or the flag, and a card's workflow that does not load, behind the card;
@@ -3936,7 +3936,7 @@ up — every 4000ms, ^C to stop
 
 - **`wf inbox queue <name>` marks a card to start on its own.** It writes `queued:` on the card, the ISO time it was queued,
   which orders the queue; `--workflow <w>` writes `workflow:` too. `wf inbox queue <name> --off` takes the mark back, and
-  `wf inbox rm` drops the card. The card's file is written whole, through a hidden file renamed over it, so a pass never reads
+  `wf delete cards/<name>` drops the card. The card's file is written whole, through a hidden file renamed over it, so a pass never reads
   half a card — and its modified time is set back to what it was, since a card has no filing time of its own but that time, and a
   board that orders its cards by it would put a card queued at the top of the list. A queue is no edit of the idea.
 - **Each pass, after every run has been advanced, the tick starts the oldest queued card** while a run slot is free — always,

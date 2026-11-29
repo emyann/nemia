@@ -32,7 +32,7 @@ that names nothing replacing it, a stale card whose facts are none or whose `was
 the factory in play filed before the period's last day with no verdict, and it refuses where the run is not named (`WF_RUN`). A verdict on a card no longer in play is skipped. It changes no card: it
 writes, in the step's artifacts, `groom.md`, every verdict with its reasons, and for each stale card `groom/<card>.json`, the card as
 the api serves it with each fact amended, and prints the command for each card that has one. A person confirms each by typing it:
-`nemia inbox rm <card>` for a done or replaced card, `nemia apply -f <the file>` for a stale one, which the api refuses where the card
+`nemia delete cards/<card>` for a done or replaced card, `nemia apply -f <the file>` for a stale one, which the api refuses where the card
 was written since it was read.
 
 A regular run reads closely only the cards filed or edited in its period, or whose paths, verbs or names the period's commits on the

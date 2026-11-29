@@ -135,7 +135,7 @@ async function lifeOfACard(run: (argv: readonly string[]) => Promise<Said>, root
   assert.match(cardOn(root, name) ?? '', /\n {2}tier: one\n/);
 
   const dropped = await run(['inbox', 'rm', name]);
-  ok(dropped, 'inbox rm');
+  ok(dropped, 'delete cards/<name>');
   assert.equal(dropped.out, `${name}  dropped, and nothing started — ${name}.md removed\n`);
   assert.equal(cardOn(root, name), null, 'the card is gone');
   const none = await run(['inbox', 'rm', name]);
@@ -238,7 +238,7 @@ test('a card carries the picture its idea file names beside it and a --file, and
   assert.equal(none.code, 2, none.err);
 });
 
-test('`nemia label run` edits a run of the store, a line per key, then its labels; a change without --overwrite is refused', async () => {
+test('`nemia label runs/<run>` edits a run of the store, a line per key, then its labels; a change without --overwrite is refused', async () => {
   const set = await store.nemia(['label', 'run', 'r-ctx', 'team=core']);
   ok(set, 'label run');
   assert.deepEqual(set.out.split('\n'), ['run r-ctx  team=core set', 'run r-ctx  labels: team=core', '']);

@@ -38,12 +38,6 @@ import { attachToCard, type CardReplaced, detachFromCard, filesKept } from '../c
 import { FileDoor } from '../start/files.store.ts';
 import { resendCard, resendRun, type Resent } from './resend.verb.ts';
 
-/** The text under `key`, or undefined where none was given. */
-const textOf = (args: Args, key: string) => {
-  const value = args[key];
-  return typeof value === 'string' ? value : undefined;
-};
-
 /** Every value under `key`, in the order given. */
 const listOf = (args: Args, key: string) => {
   const value = args[key];
@@ -233,7 +227,7 @@ export const INBOX_EDIT: Served<CardReplaced, InboxEditInput> = {
   handler: ({ name, namespace, ...edit }) => editCard(name, namespace, edit),
 };
 
-/** What `nemia inbox rm`'s handler takes: the card's name. */
+/** What `nemia delete cards/<name>`'s handler takes: the card's name. */
 export const InboxRmInput = Schema.Struct({ name: Schema.String });
 export type InboxRmInput = typeof InboxRmInput.Type;
 

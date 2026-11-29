@@ -9,13 +9,9 @@ import {
   CommandRefused,
   INBOX_ADD_WORDS,
   INBOX_EDIT_WORDS,
-  INBOX_FROM_WORDS,
   INBOX_QUEUE_WORDS,
   INBOX_RESEND_WORDS,
-  INBOX_RM_WORDS,
   INBOX_WORDS,
-  LABEL_INBOX_WORDS,
-  LABEL_RUN_WORDS,
   parseArgv,
   type CommandWords,
 } from 'objects';
@@ -39,21 +35,17 @@ const refuses = (words: CommandWords, argv: readonly string[], ...named: string[
   for (const n of named) assert.ok(String(said).includes(n), `${n} is not named in: ${String(said)}`);
 };
 
-test("the group is the ten writes and the card's files' read, in the order the help lists them, each linking the endpoint its runner calls", () => {
+test("the group is the seven words of the inbox's writes and the card's files' read, in the order the help lists them, each linking the endpoint its runner calls", () => {
   assert.deepEqual(
     INBOX_WORDS.map((w) => [w.name, w.served.map((l) => l.endpoint)]),
     [
       ['inbox add', ['cards.create']],
       ['inbox queue', ['cards.queue', 'cards.unqueue']],
       ['inbox resend', ['cards.resend']],
-      ['inbox from', ['cards.update']],
       ['inbox edit', ['cards.edit']],
-      ['inbox rm', ['cards.delete']],
       ['inbox attach', ['cards.attach']],
       ['inbox detach', ['cards.detach']],
       ['inbox files', ['cards.getAll']],
-      ['label run', ['runs.labels']],
-      ['label inbox', ['cards.labels']],
     ],
   );
   assert.deepEqual(
@@ -64,12 +56,8 @@ test("the group is the ten writes and the card's files' read, in the order the h
       ['act', true, true],
       ['act', true, false],
       ['act', true, false],
-      ['ask', true, false],
-      ['act', true, false],
       ['act', true, false],
       ['read', false, false],
-      ['act', true, false],
-      ['act', true, false],
     ],
     'who answers for each, and that each writes: what admission and the MCP port read',
   );
@@ -132,13 +120,6 @@ test('`nemia inbox queue` takes the card, then --workflow <name> or --off, never
   refuses(INBOX_QUEUE_WORDS, [], 'nemia inbox queue <name>');
 });
 
-test('`nemia inbox from` takes the card and the runs, or --off; refused with neither, or both', () => {
-  assert.deepEqual(read(INBOX_FROM_WORDS, ['card', 'r-1', 'r-2']), { name: 'card', runs: ['r-1', 'r-2'] });
-  assert.deepEqual(read(INBOX_FROM_WORDS, ['card', '--off']), { name: 'card', off: true });
-  refuses(INBOX_FROM_WORDS, ['card'], 'nemia inbox from <name> <run>...', '--off');
-  refuses(INBOX_FROM_WORDS, ['card', 'r-1', '--off'], '--off');
-});
-
 test('`nemia inbox edit` takes the card and its text, one argument each', () => {
   assert.deepEqual(read(INBOX_EDIT_WORDS, ['card', 'An idea, retitled.']), { name: 'card', source: 'An idea, retitled.' });
   assert.deepEqual(read(INBOX_EDIT_WORDS, ['card', '--', '---\nworkflow: build\n---\nAn idea.']), {
@@ -147,22 +128,4 @@ test('`nemia inbox edit` takes the card and its text, one argument each', () => 
   });
   refuses(INBOX_EDIT_WORDS, ['card'], 'nemia inbox edit <name> ./card.md');
   refuses(INBOX_EDIT_WORDS, ['card', 'an', 'idea'], 'nemia inbox edit <name> "<card>"');
-});
-
-test('`nemia inbox rm` takes one card', () => {
-  assert.deepEqual(read(INBOX_RM_WORDS, ['card']), { name: 'card' });
-  refuses(INBOX_RM_WORDS, [], 'nemia inbox rm <name>');
-  refuses(INBOX_RM_WORDS, ['card', 'another'], 'another is a second', 'nemia inbox rm <name>, once per card');
-});
-
-test('`nemia label run` and `label inbox` take the run or card, then its edits, and --overwrite; refused with no edit', () => {
-  assert.deepEqual(read(LABEL_RUN_WORDS, ['r-1', 'team=core', 'x-', '--overwrite']), {
-    runId: 'r-1',
-    labels: ['team=core', 'x-'],
-    overwrite: true,
-  });
-  assert.deepEqual(read(LABEL_INBOX_WORDS, ['card', 'team=core']), { name: 'card', labels: ['team=core'] });
-  refuses(LABEL_RUN_WORDS, ['r-1'], 'nemia label run', 'key=value');
-  refuses(LABEL_INBOX_WORDS, ['card'], 'nemia label inbox', 'key=value');
-  refuses(LABEL_INBOX_WORDS, [], 'nemia label inbox <name> team=core');
 });

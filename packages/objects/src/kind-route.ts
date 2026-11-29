@@ -4,21 +4,33 @@
  */
 import type { KindAsk, KindRouteEntry, KindRouteOf } from '../contracts/kind-route.contract.ts';
 
-export type { KindAsk, KindRoute, KindRouteEntry, KindRouteOf, KindRouteRefusal, KindScope, KindVerb } from '../contracts/kind-route.contract.ts';
+export type {
+  KindAsk,
+  KindRoute,
+  KindRouteEntry,
+  KindRouteOf,
+  KindRouteRefusal,
+  KindScope,
+  KindVerb,
+} from '../contracts/kind-route.contract.ts';
+
+/** The shape of the route each verb calls: its method, whether a name follows the plural, and its sub-resource, null for the kind's own. */
+const SHAPES: Readonly<
+  Record<KindAsk['verb'], { readonly method: KindRouteEntry['method']; readonly item: boolean; readonly sub: string | null }>
+> = {
+  list: { method: 'GET', item: false, sub: null },
+  get: { method: 'GET', item: true, sub: null },
+  apply: { method: 'PUT', item: true, sub: null },
+  delete: { method: 'DELETE', item: true, sub: null },
+  label: { method: 'POST', item: true, sub: 'labels' },
+  copy: { method: 'POST', item: true, sub: 'copy' },
+};
 
 /** Whether `t` is the shape of route `verb` calls, whatever its plural and scope. */
-const shaped = (t: KindRouteEntry, verb: KindAsk['verb']) =>
-  verb === 'list'
-    ? t.method === 'GET' && !t.item && t.sub === null
-    : verb === 'get'
-      ? t.method === 'GET' && t.item && t.sub === null
-      : verb === 'apply'
-        ? t.method === 'PUT' && t.item && t.sub === null
-        : verb === 'delete'
-          ? t.method === 'DELETE' && t.item && t.sub === null
-          : verb === 'label'
-            ? t.method === 'POST' && t.item && t.sub === 'labels'
-            : t.method === 'POST' && t.item && t.sub === 'copy';
+const shaped = (t: KindRouteEntry, verb: KindAsk['verb']) => {
+  const shape = SHAPES[verb];
+  return t.method === shape.method && t.item === shape.item && t.sub === shape.sub;
+};
 
 /** Whether `t` is a route `ask` may call, the kind namespaced or not. */
 const fitsIn = (t: KindRouteEntry, ask: KindAsk, namespaced: boolean) =>
@@ -33,7 +45,7 @@ export const kindRouteOf: KindRouteOf = (routes, ask) => {
   const namespaced = routes.some((t) => t.plural === ask.plural && t.namespaced);
   const found = routes.find((t) => fitsIn(t, ask, namespaced));
   if (found !== undefined) return { kind: 'route', endpoint: found.endpoint };
-  if (!routes.some((t) => t.plural === ask.plural)) return { kind: 'refused', reason: 'unserved' };
-  if (!routes.some((t) => t.plural === ask.plural && shaped(t, ask.verb))) return { kind: 'refused', reason: 'verb' };
-  return { kind: 'refused', reason: 'scope' };
+  const served = routes.some((t) => t.plural === ask.plural);
+  const verbed = routes.some((t) => t.plural === ask.plural && shaped(t, ask.verb));
+  return { kind: 'refused', reason: !served ? 'unserved' : !verbed ? 'verb' : 'scope' };
 };

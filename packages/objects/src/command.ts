@@ -163,10 +163,12 @@ export type LinkTask = FollowedTask | AskedAgainTask;
 /**
  * A command's words: its `name`, its `usage` after the name and its `help` lines, as `nemia`'s help prints them; its `spec`; `writes`, a
  * write the api guards; `class`, who answers for it when an agent calls it (`CommandClass`); `only`, the side it is served on alone and
- * why — one with none is served on both; `served`, the endpoints of the `Api` that serve it, each a tool of the MCP port (`CommandLink`); `general`, instead of `served`, the general verb it is (`GeneralVerb`), whose tool finds the endpoint of the kind it is given at call time (`kindRouteOf`) rather than calling one;
- * `manual`, the long help `nemia <name> --help` prints in place of running it, where it has one; `ticks`, that what it files waits on the
- * daemon's next pass; `asksAlways`, that an agent's call of it is asked of the person every time, on a command classed `ask` alone;
- * `check`, the refusal of its arguments before anything is read, pure, in its own words, or null: the client runs it on what it parsed.
+ * why — one with none is served on both; `served`, the endpoints of the `Api` that serve it, each a tool of the MCP port (`CommandLink`);
+ * `general`, instead of `served`, the general verb it is (`GeneralVerb`), whose tool finds the endpoint of the kind it is given at call
+ * time (`kindRouteOf`) rather than calling one; `manual`, the long help `nemia <name> --help` prints in place of running it, where it has
+ * one; `ticks`, that what it files waits on the daemon's next pass; `asksAlways`, that an agent's call of it is asked of the person every
+ * time, on a command classed `ask` alone; `check`, the refusal of its arguments before anything is read, pure, in its own words, or null:
+ * the client runs it on what it parsed.
  */
 export type CommandWords = {
   readonly name: string;

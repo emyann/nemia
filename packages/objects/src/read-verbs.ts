@@ -1,8 +1,9 @@
 /**
  * Which reads of the `Api` a verb links, so that her shell and the MCP port reach each one a person or she would ask for. A read is
- * linked by a verb's `served` link (or reached by the general `get`, which reads every kind's list and one object of it), is a stream (`READS` shape `stream`), which no tool can serve, or is named in `UNLINKED_READS` with
- * the reason it has no verb. `readsUnlinked` judges the rule on plain data, and `unlinkedReadsOf` applies it to an `Api` and a table's
- * entries, each break a sentence naming its fix. Pure.
+ * linked by a verb's `served` link (or reached by the general `get`, which reads every kind's list and one object of it), is a stream
+ * (`READS` shape `stream`), which no tool can serve, or is named in `UNLINKED_READS` with the reason it has no verb. `readsUnlinked`
+ * judges the rule on plain data, and `unlinkedReadsOf` applies it to an `Api` and a table's entries, each break a sentence naming its
+ * fix. Pure.
  */
 import type { ApiGetName } from './api.ts';
 import { routeOf } from './discovery.ts';

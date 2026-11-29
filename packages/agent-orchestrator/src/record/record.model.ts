@@ -436,11 +436,10 @@ const runFields = {
    */
   cancelledBy: Schema.optional(Actor),
   /**
-   * A person's labels on the run (`nemia label run`, and what `nemia start` copied once, at creation): free `key=value` pairs, never a
-   * closed key (`factory`, `workflow`), which the run's whole map adds itself (`metadataLabels`). Composed onto every read of the store
-   * from a record of its own, `/registry/runmarks/<id>/labels` (`composedRun` in record.store.ts), never written into the record, and
-   * removed by `nemia rm`
-   * with the run. Absent on a run nobody labelled.
+   * A person's labels on the run (`nemia label runs/<run>`, and what `nemia start` copied once, at creation): free `key=value` pairs,
+   * never a closed key (`factory`, `workflow`), which the run's whole map adds itself (`metadataLabels`). Composed onto every read of the
+   * store from a record of its own, `/registry/runmarks/<id>/labels` (`composedRun` in record.store.ts), never written into the record,
+   * and removed by `nemia rm` with the run. Absent on a run nobody labelled.
    */
   labels: Schema.optional(Schema.Record(Schema.String, Schema.String)),
   /**

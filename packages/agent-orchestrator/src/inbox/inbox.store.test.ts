@@ -308,7 +308,7 @@ describe('a person parks ideas in the inbox, lists them, starts them and drops t
     },
   );
   s.test(
-    '`nemia inbox rm` drops a card without starting it — a name with no card is normal: it says so, and which cards there are',
+    '`nemia delete cards/<name>` drops a card without starting it — a name with no card is normal: it says so, and which cards there are',
     async () => {
       emptyInbox();
       const { card, file, where } = addToInbox({ text: 'Drop me' });
@@ -458,7 +458,7 @@ describe('a person parks ideas in the inbox, lists them, starts them and drops t
     },
   );
   s.test(
-    "a card's `from:` is set and taken off by `nemia inbox from`, and its run is handed it as context before `--from`'s, a run both name once",
+    "a card's `from:` is set and taken off by the card's whole write, and its run is handed it as context before `--from`'s, a run both name once",
     async () => {
       emptyInbox();
       const repo = aRepoWith('dev');
@@ -503,7 +503,7 @@ describe('a person parks ideas in the inbox, lists them, starts them and drops t
   );
 });
 
-describe('REFUSED by name at shipped defaults: `nemia inbox add` and `nemia inbox rm` — nothing filed, nothing removed', () => {
+describe('REFUSED by name at shipped defaults: `nemia inbox add` and `nemia delete cards/<name>` — nothing filed, nothing removed', () => {
   let file: string | undefined;
   beforeAll(() => {
     emptyInbox();
@@ -572,14 +572,14 @@ describe('REFUSED by name at shipped defaults: `nemia inbox add` and `nemia inbo
       'does not take list',
       'nemia inbox add "<idea>"',
       'nemia inbox queue <name>',
-      'nemia inbox rm <name>',
+      'nemia delete cards/<name>',
       'nemia inbox --help',
     ],
   };
   for (const name of ['../runs/r-outside.json', '../runs/r-outside', 'sub/card', '..'])
     rms[name] = [() => rm(name), `\`${name}\` is not a card's name`, 'no slash', 'the name nemia inbox lists'];
   for (const [name, [refused, ...named]] of Object.entries(rms))
-    test(`nemia inbox rm: ${name}`, async () => {
+    test(`nemia delete cards/<name>: ${name}`, async () => {
       if (!file) {
         ({ file } = addToInbox({ text: 'Stay where you are' }));
         writeRecord('r-outside');

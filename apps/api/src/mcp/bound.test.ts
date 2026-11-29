@@ -171,7 +171,9 @@ async function call(client: Client, name: string, args: Record<string, unknown> 
 test('every list tool, called with its path alone on a store of a planted size, answers within the bound', async () => {
   settled();
   const client = await connected();
-  const lists = portTools(TABLE, CLI_VERBS, Api).filter((t) => t.method === 'GET' && READS[t.endpoint as ApiGetName]?.shape === 'page');
+  const lists = portTools(TABLE, CLI_VERBS, Api)
+    .filter((t) => t.kind === 'link')
+    .filter((t) => t.method === 'GET' && READS[t.endpoint as ApiGetName]?.shape === 'page');
   assert.ok(lists.length >= 5, `${lists.length} list tools read off the tables`);
   for (const tool of lists) {
     const args = Object.fromEntries(tool.pathKeys.map((key) => [key, 'default']));
@@ -270,7 +272,9 @@ test('REFUSED: a closeout whose body alone is past the bound is an error naming 
 });
 
 test('a step transcript past the bound is asked again with its last halved, as a list is asked again with its limit halved', async () => {
-  const tool = portTools(TABLE, CLI_VERBS, Api).find((t) => t.endpoint === 'steps.transcript');
+  const tool = portTools(TABLE, CLI_VERBS, Api)
+    .filter((t) => t.kind === 'link')
+    .find((t) => t.endpoint === 'steps.transcript');
   assert.ok(tool, 'a tool reads a step transcript');
   const asked: Array<Record<string, string>> = [];
   const fetching = {

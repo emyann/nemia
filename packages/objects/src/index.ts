@@ -252,19 +252,8 @@ export {
 } from './mcp-server.ts';
 export { type ApiShape, type EndpointKeys, type EndpointShape, UNTAKEN_QUERY, endpointKeysOf, endpointOf } from './endpoint-keys.ts';
 export { jsonBodied } from './write-body.ts';
-export {
-  type DescribedApi,
-  type GeneralVerb,
-  type GeneralWords,
-  type LinkWords,
-  type ToolWords,
-  PORT_PAGE,
-  routeToolOf,
-  toolDescriptionOf,
-  toolLinesOf,
-  toolWordsOf,
-  toolsOf,
-} from './tool-words.ts';
+export { PORT_PAGE, routeToolOf, toolDescriptionOf, toolLinesOf, toolWordsOf, toolsOf } from './tool-words.ts';
+export type { DescribedApi, GeneralVerb, GeneralWords, LinkWords, ToolWords } from './tool-words.ts';
 export { GUIDANCE, type Guidance, portInstructions, shellGuidance } from './guidance.ts';
 export { headline } from './headline.ts';
 export { Answered, apiClient, type ApiClient, type ApiClientOptions, READ_BOUND_MS, timedOut, uploadBoundMs } from './api-client.ts';
@@ -347,7 +336,7 @@ export {
   resourcesOf,
   routeOf,
 } from './discovery.ts';
-export { kindRouteOf, type KindAsk, type KindRoute, type KindRouteEntry, type KindRouteRefusal, type KindScope, type KindVerb } from './kind-route.ts';
+export { kindRouteOf, type KindAsk, type KindRoute, type KindScope } from './kind-route.ts';
 export {
   ApprovedByOf,
   Proposal,
@@ -738,11 +727,7 @@ export {
 } from './commands-factories.ts';
 export { FACTORY_FIRE_WORDS, FACTORY_HIRE_WORDS, FACTORY_SCHEDULE_WORDS, FACTORY_UNSCHEDULE_WORDS } from './commands-factories-parts.ts';
 export { FACTORY_TRIGGER_WORDS, FACTORY_UNTRIGGER_WORDS } from './commands-factories-parts.ts';
-export {
-  FACTORY_SERVER_ADD_WORDS,
-  FACTORY_SERVER_RM_WORDS,
-  FACTORY_SERVER_SIGN_IN_WORDS,
-} from './commands-factories-parts.ts';
+export { FACTORY_SERVER_ADD_WORDS, FACTORY_SERVER_RM_WORDS, FACTORY_SERVER_SIGN_IN_WORDS } from './commands-factories-parts.ts';
 export {
   FACTORY_COST_LINE_RM_WORDS,
   FACTORY_COST_LINE_SET_WORDS,

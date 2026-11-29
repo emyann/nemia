@@ -177,7 +177,7 @@ export const INBOX_RESEND_WORDS = {
 
 /**
  * `nemia inbox edit`: a card's body and keys replaced by a card's text — its file as it is to be, typed or a file — read as the card's own
- * file is read; its name kept, its labels left to `nemia label inbox`.
+ * file is read; its name kept, its labels left to `nemia label cards/<name>`.
  */
 export const INBOX_EDIT_WORDS = {
   name: 'inbox edit',
@@ -185,7 +185,7 @@ export const INBOX_EDIT_WORDS = {
   usage: '<name> "<card>"|<file>',
   help: [
     "replace a card's body and keys with a card's text, typed or a file;",
-    'the card keeps its name, and its labels: nemia label inbox edits those',
+    'the card keeps its name, and its labels: nemia label cards/edits those',
   ],
   spec: {
     positionals: [

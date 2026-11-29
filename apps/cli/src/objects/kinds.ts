@@ -19,6 +19,8 @@ import {
   DelegationSpec,
   HireSpec,
   type Kind,
+  type LabelEdit,
+  type Labelled,
   LibraryAddSpec,
   McpServerSpec,
   DEFAULT_NAMESPACE,
@@ -96,6 +98,12 @@ export type KindCalls = {
     readonly all?: (name: string) => Call<Served>;
   };
   readonly writes?: Writes;
+  readonly delete?: {
+    readonly in?: (namespace: string, name: string) => Call<unknown>;
+    readonly all?: (name: string) => Call<unknown>;
+  };
+  readonly label?: { readonly in: (namespace: string, name: string, edit: LabelEdit) => Call<Labelled> };
+  readonly copy?: { readonly all: (name: string) => Call<unknown> };
 };
 
 /** A list's query: the page asked, and the selectors, sent as `labelSelector` where any was given. */
@@ -158,6 +166,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
       in: (namespace, name) => (c) => c.runs.get({ params: { namespace, name } }),
       all: (name) => (c) => c.runs.show({ params: { name } }),
     },
+    label: { in: (namespace, name, payload) => (c) => c.runs.labels({ params: { namespace, name }, payload }) },
   },
   Card: {
     list: {
@@ -168,6 +177,8 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
       in: (namespace, name) => (c) => c.cards.get({ params: { namespace, name } }),
       all: (name) => (c) => c.cards.getAll({ params: { name } }),
     },
+    delete: { in: (namespace, name) => (c) => c.cards.delete({ params: { namespace, name } }) },
+    label: { in: (namespace, name, payload) => (c) => c.cards.labels({ params: { namespace, name }, payload }) },
     writes: writable(
       Schema.decodeUnknownSync(CardSpec),
       { create: false, update: true, upsert: false, labels: true, madeBy: 'nemia inbox add "<idea>"' },
@@ -265,6 +276,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
   Skill: {
     list: { in: (namespace, s) => (c) => everyPage((page) => c.skills.list({ params: { namespace }, query: query(s, page) })) },
     get: { in: (namespace, name) => (c) => c.skills.get({ params: { namespace, name }, query: {} }) },
+    copy: { all: (name) => (c) => c.skills.copyLibrary({ params: { name } }) },
     writes: writable(Schema.decodeUnknownSync(SkillSpec), { create: true, update: true, upsert: false, labels: false }, (spec) => ({
       create: (a) => (c) =>
         a.namespace === DEFAULT_NAMESPACE
@@ -283,6 +295,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
   Subscription: {
     list: { all: (s) => (c) => everyPage((page) => c.subscriptions.listAll({ query: query(s, page) })) },
     get: { all: (name) => (c) => c.subscriptions.get({ params: { name } }) },
+    delete: { all: (name) => (c) => c.subscriptions.unsubscribe({ params: { name } }) },
   },
   Proposal: {
     list: { in: (namespace, s) => (c) => everyPage((page) => c.proposals.list({ params: { namespace }, query: query(s, page) })) },

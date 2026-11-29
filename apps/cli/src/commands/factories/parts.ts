@@ -2,11 +2,11 @@
  * The runners of a factory's parts kept in its namespace: `nemia factory trigger` and `untrigger` (a card Trigger), `nemia factory
  * schedule` and `unschedule` (a Schedule, named by its
  * workflow, a retired `--repo` still sent as `repoSent` says, for the api to refuse naming the attach) and its MCP servers, listed with
- * their states (`servers`), recorded (`server add`, its flags mapped here to the McpServer's write) and taken off (`server rm`). Each
+ * recorded (`server add`, its flags mapped here to the McpServer's write) and taken off (`server rm`). Each
  * prints, word for word as the old path did, what the answer says it wrote (`writtenOf`).
  */
-import { type Args, MCP_TRANSPORTS, type McpServer, type McpServerWrite } from 'objects';
-import { asked, everyPage, pageOf } from '../../objects.ts';
+import { type Args, MCP_TRANSPORTS, type McpServerWrite } from 'objects';
+import { asked } from '../../objects.ts';
 import { Refused } from '../../refused.ts';
 import { listArg, said, textArg } from '../requests.ts';
 import { repoSent, textOf, writtenOf } from './lines.ts';
@@ -82,47 +82,6 @@ export async function factoryUntrigger(args: Args) {
   const [factory, name] = [textOf(args, 'factory'), textOf(args, 'name')];
   const answer = await asked('factory untrigger', (c) => c.triggers.delete({ params: { namespace: factory, name } }));
   said([`${factory}  ${name} no longer queues cards`, `untriggered: ${writtenOf(answer, 'factory untrigger').file}`]);
-  return 0;
-}
-
-/**
- * Why the states of `servers` were not read, or null: every server unread (no state) carrying the one error the read gave, which the
- * api sets on each where the harness was not asked.
- */
-function unreadOf(servers: readonly McpServer[]) {
-  const errors = new Set(servers.map((s) => (s.status?.state === undefined ? s.status?.error : undefined)));
-  const [only] = [...errors];
-  return errors.size === 1 && only !== undefined ? only : null;
-}
-
-/**
- * The lines of a factory's servers, each with its state, and once why the states were not read, where they were not.
- * @param factory The factory's name, said where it has no server.
- * @param servers The factory's recorded servers, as the api lists them.
- */
-function serverLines(factory: string, servers: readonly McpServer[]) {
-  if (servers.length === 0)
-    return [`${factory}  no server recorded — nemia factory server add ${factory} <server> --url <address>`] satisfies string[];
-  const unread = unreadOf(servers);
-  return [
-    ...servers.map(({ metadata, spec, status }) => {
-      const error = status?.error === undefined || status.error === unread ? '' : `  ${status.error}`;
-      return `${metadata.name.padEnd(20)} ${spec.type}  ${spec.url}  ${status?.state ?? 'unread'}${status?.tools === undefined ? '' : ` (${status.tools} tools)`}${error}`;
-    }),
-    ...(unread === null ? [] : [`the states were not read: ${unread}`]),
-  ] satisfies string[];
-}
-
-/**
- * `nemia factory servers`: a factory's recorded MCP servers, each with the state its harness reports now.
- * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
- */
-export async function factoryServers(args: Args) {
-  const factory = textOf(args, 'factory');
-  const listed = await asked('factory servers', (c) =>
-    pageOf(everyPage((page) => c.mcpservers.list({ params: { namespace: factory }, query: page }))),
-  );
-  said(serverLines(factory, listed.items));
   return 0;
 }
 

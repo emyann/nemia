@@ -1,8 +1,8 @@
 /**
  * Which endpoint of the `Api` a general verb calls for a kind (objects, src/kind-route.ts, `kindRouteOf`): the MCP port's `get`, `apply`,
  * `delete`, `label` and `copy` tools take a resource and a scope, and the endpoint is found among the routes discovery reads off the `Api`
- * (`routeOf`), each beside the endpoint it is (`<group>.<endpoint>`), never in a table kept by hand, so a kind added to the `Api` is reached
- * by every general verb the day its routes are served, as `kubectl` reaches a resource through discovery.
+ * (`routeOf`), each beside the endpoint it is (`<group>.<endpoint>`), never in a table kept by hand, so a kind added to the `Api` is
+ * reached by every general verb the day its routes are served, as `kubectl` reaches a resource through discovery.
  *
  * Each verb is one shape of route, in Kubernetes' words: `list` a GET of the collection, `get` a GET of one, `apply` a PUT of one, `delete`
  * a DELETE of one, `label` a POST of one's `labels` sub-resource and `copy` a POST of one's `copy` sub-resource. The scope says where:
@@ -40,19 +40,21 @@ export type KindRoute =
   | { readonly kind: 'route'; readonly endpoint: string }
   | { readonly kind: 'refused'; readonly reason: KindRouteRefusal };
 
+/** The shape of the route each verb calls: its method, whether a name follows the plural, and its sub-resource, null for the kind's own. */
+const SHAPES: Readonly<Record<KindVerb, { readonly method: ApiRoute['method']; readonly item: boolean; readonly sub: string | null }>> = {
+  list: { method: 'GET', item: false, sub: null },
+  get: { method: 'GET', item: true, sub: null },
+  apply: { method: 'PUT', item: true, sub: null },
+  delete: { method: 'DELETE', item: true, sub: null },
+  label: { method: 'POST', item: true, sub: 'labels' },
+  copy: { method: 'POST', item: true, sub: 'copy' },
+};
+
 /** Whether `t` is the shape of route `verb` calls, whatever its plural and scope. */
-const shaped = (t: ApiRoute, verb: KindVerb) =>
-  verb === 'list'
-    ? t.method === 'GET' && !t.item && t.sub === null
-    : verb === 'get'
-      ? t.method === 'GET' && t.item && t.sub === null
-      : verb === 'apply'
-        ? t.method === 'PUT' && t.item && t.sub === null
-        : verb === 'delete'
-          ? t.method === 'DELETE' && t.item && t.sub === null
-          : verb === 'label'
-            ? t.method === 'POST' && t.item && t.sub === 'labels'
-            : t.method === 'POST' && t.item && t.sub === 'copy';
+const shaped = (t: ApiRoute, verb: KindVerb) => {
+  const shape = SHAPES[verb];
+  return t.method === shape.method && t.item === shape.item && t.sub === shape.sub;
+};
 
 /** Whether a namespace holds the kind of `plural`: a route of it is served under one. */
 const namespacedKind = (routes: readonly KindRouteEntry[], plural: string) => routes.some((t) => t.plural === plural && t.namespaced);
@@ -65,8 +67,7 @@ const fitsIn = (t: ApiRoute, ask: KindAsk, namespaced: boolean) =>
   t.plural === ask.plural && shaped(t, ask.verb) && (ask.scope === 'all' ? !t.namespaced : t.namespaced === namespaced);
 
 /** Whether some route fits `ask`, the kind namespaced or not. */
-const someFits = (routes: readonly KindRouteEntry[], ask: KindAsk, namespaced: boolean) =>
-  routes.some((t) => fitsIn(t, ask, namespaced));
+const someFits = (routes: readonly KindRouteEntry[], ask: KindAsk, namespaced: boolean) => routes.some((t) => fitsIn(t, ask, namespaced));
 
 /** The endpoint of the first route that fits `ask`, the kind namespaced or not; undefined where none does. */
 const firstFitting = (routes: readonly KindRouteEntry[], ask: KindAsk, namespaced: boolean) =>

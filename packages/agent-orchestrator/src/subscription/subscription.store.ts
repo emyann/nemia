@@ -4,15 +4,15 @@
  * refusal.
  *
  * Each is a record of the keyspace (`src/keyspace/keyspace.store.ts`): a person's subscription at `/registry/subscriptions/<name>`, put
- * by `nemia subscribe` and deleted by `nemia unsubscribe`, stamped with when it was made (`createdAt`), and the deliverer's at
- * `/registry/deliveries/<name>`, written and removed by the daemon alone, stamped with the subscription it is for. Its cursor is still a
- * byte of the feed, until the feed's own records. The rooted door and the memory stand-in (`subscriptionDoorMemory`, `memory.store.ts`,
- * over a keyspace in memory) are both `subscriptionRecords` under `subscriptionDoorOver`, so each write is checked the one way on both: a
- * name as `SubscriptionName.OnCreate` checks it, a subscription as the model's `Subscription` with its task named, a cursor from 0 and
- * selectors the feed takes, a delivery as the model's `Delivery` with cursors from 0, or `Invalid` names what is broken and nothing is
- * written; a name taken is `Conflict`, checked and created in one transaction, and a drop of none `Missing`. A delivery's cursor is not
- * held at or above its `from`: a feed cut under it sets it to 0 (`deliver.verb.ts`). The walks of `test/subscription-walks.ts` hold both
- * to one table.
+ * by `nemia subscribe` and deleted by `nemia delete subscriptions/<name>`, stamped with when it was made (`createdAt`), and the
+ * deliverer's at `/registry/deliveries/<name>`, written and removed by the daemon alone, stamped with the subscription it is for. Its
+ * cursor is still a byte of the feed, until the feed's own records. The rooted door and the memory stand-in (`subscriptionDoorMemory`,
+ * `memory.store.ts`, over a keyspace in memory) are both `subscriptionRecords` under `subscriptionDoorOver`, so each write is checked the
+ * one way on both: a name as `SubscriptionName.OnCreate` checks it, a subscription as the model's `Subscription` with its task named, a
+ * cursor from 0 and selectors the feed takes, a delivery as the model's `Delivery` with cursors from 0, or `Invalid` names what is broken
+ * and nothing is written; a name taken is `Conflict`, checked and created in one transaction, and a drop of none `Missing`. A delivery's
+ * cursor is not held at or above its `from`: a feed cut under it sets it to 0 (`deliver.verb.ts`). The walks of
+ * `test/subscription-walks.ts` hold both to one table.
  *
  * A record that does not read is no stop: the listing answers it in `left`, with its words, and the deliverer says each once; the store
  * writes nothing to stderr. A record a former nemia wrote still reads: its `wake` list is converted on every read (`selectorsOfWake`).
@@ -80,7 +80,7 @@ export type SubscriptionDoorShape = {
  */
 const subscriptionTaken = (name: string) =>
   new Conflict({
-    message: `a subscription is already named ${name}: nemia unsubscribe ${name} removes it first, or name this one otherwise.`,
+    message: `a subscription is already named ${name}: nemia delete subscriptions/${name} removes it first, or name this one otherwise.`,
   });
 
 /**
@@ -216,7 +216,7 @@ function decoded<S extends Schema.ConstraintDecoder<unknown>>(schema: S, text: s
 
 /** How a person puts a subscription again once one of theirs was left out, and what a selector takes. */
 const retype = (name: string) =>
-  `nemia unsubscribe ${name} removes it, and nemia subscribe ${name} <task> -l <selector> puts it again — ${SELECTOR_FORM}`;
+  `nemia delete subscriptions/${name} removes it, and nemia subscribe ${name} <task> -l <selector> puts it again — ${SELECTOR_FORM}`;
 
 /**
  * The selectors the record `read` of the file `file` is delivered by, or undefined where it is left out of the listing, its words told
@@ -273,7 +273,7 @@ function listedOf(name: string, value: string, left: (words: string) => void) {
   const where = `${SUBSCRIPTIONS}${name}`;
   const read = decoded(SubscriptionSchema, value);
   if ('error' in read) {
-    left(`nemia: the subscription ${where} ${read.error}: it is not delivered (nemia unsubscribe ${name} removes it).`);
+    left(`nemia: the subscription ${where} ${read.error}: it is not delivered (nemia delete subscriptions/${name} removes it).`);
     return [];
   }
   const { task, digestEvery, from, scope, createdAt } = read.value;

@@ -361,6 +361,8 @@ test('every key a step has is read — none is accepted and then dropped', () =>
     [['web'], 'build', 'card'],
     'a node on a route: src/route/route.test.ts reads them too',
   );
+  const sliced = fm('slice', 'after: triage\nworkflow: build\nforEach: plan.parts');
+  assert.equal(sliced.forEach, 'plan.parts', 'a node over a list: test/for-each.test.ts starts it');
   const filedBack = fm('backlog', 'after: triage\nwhen: docs\ncard: backlog\nrelabel: [ready-]');
   assert.deepEqual([filedBack.card, filedBack.relabel], ['backlog', ['ready-']], 'a card node: src/send/send.verb.test.ts reads them too');
   const waiting = fm('ready', 'after: verify\nwaitsFor: [ready]');
@@ -386,6 +388,7 @@ test('every key a step has is read — none is accepted and then dropped', () =>
     when: routed.when,
     workflow: routed.workflow,
     brief: routed.brief,
+    forEach: sliced.forEach,
     card: filedBack.card,
     relabel: filedBack.relabel,
     waitsFor: waiting.waitsFor,

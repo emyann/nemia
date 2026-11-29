@@ -198,7 +198,6 @@ test("a condition's keys and a workflow node's are listed on the spec, the route
       ends: ['docs'],
       when: null,
       workflow: null,
-      forEach: null,
     },
   );
   assert.equal(condition({ kind: 'script', script: 'routes/pick.ts' }).route, '{ script: routes/pick.ts }');

@@ -139,3 +139,13 @@ test('REFUSED: no files folder, or one with no plan, exits 1 and changes no card
     assert.deepEqual(inbox(root), before);
   }
 });
+
+test('REFUSED: a plan whose stale action names no file exits 1 and changes no card', async (t) => {
+  const { root, before, groomed, clean } = await approved(t);
+  const file = path.join(groomed, 'groom', 'plan.json');
+  const plan = JSON.parse(fs.readFileSync(file, 'utf8'));
+  for (const action of plan.actions) if (action.verdict === 'stale') action.file = null;
+  fs.writeFileSync(file, JSON.stringify(plan));
+  assert.equal(clean().code, 1);
+  assert.deepEqual(inbox(root), before);
+});

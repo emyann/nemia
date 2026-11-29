@@ -193,6 +193,11 @@ describe('a command node is filed once its parent signed off, its line run on th
   s.test('a request presenting its token is the agent it names, at the node', async () => {
     const caller = await callerBy(tokenOf(node()));
     assert.deepEqual(caller.kind === 'agent' ? [caller.agent, caller.run, caller.step] : caller, ['implementer', id, 'file-notes']);
+    assert.equal(
+      caller.kind === 'agent' ? caller.token : 'not an agent',
+      null,
+      "no standing token: the api judges no verb's class for it, a removal included",
+    );
   });
   s.test('once it settled, its token is refused session-ended', async () => {
     const token = tokenOf(node());

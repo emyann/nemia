@@ -2,7 +2,8 @@
  * `node clean.ts <the groom check's files folder>` — the janitor's cleaning of the inbox, run once a person approved Argus's verdicts at
  * his gate (`WF_PARENT_ARTIFACTS`, the folder the groom check wrote `groom.md`, `groom/<card>.json` and `groom/plan.json` in).
  *
- * For each action of the plan it reads the card as `nemia get cards -n <the plan's factory> -o json` serves it now and asks
+ * For each action of the plan it reads the card, just before acting on it, as `nemia get cards/<card> -n <the plan's factory> -o json`
+ * serves it, and asks
  * `cleaningOf` (proved by `contracts/clean.contract.ts`) what to do: `nemia inbox rm <card>` for a card judged done or replaced,
  * `nemia apply -f <its amended file>` for a stale one, or nothing, naming why: the card is gone, started since, already amended, or
  * written since the groom check read it. Where `nemia apply` is refused because the card moved between the read and the write, the card
@@ -53,17 +54,34 @@ function nemia(args: readonly string[]) {
   return { code: ran.status, out: (ran.stdout ?? '').trim(), err: `${ran.stderr ?? ''}${ran.error?.message ?? ''}`.trim() };
 }
 
-/** The cards the api serves in the factory `namespace`, by name; refuses where `nemia` fails or does not print a listing. */
-function served(namespace: string) {
-  const ran = nemia(['get', 'cards', '-n', namespace, '-o', 'json']);
-  if (ran.code !== 0) throw new Refusal(`nemia get cards -n ${namespace} failed: ${ran.err}; run the node again once it answers`);
-  let page: { items?: Card[] };
+/** `nemia get <args>` parsed as JSON; refuses where `nemia` fails or does not print JSON. */
+function read(args: readonly string[]) {
+  const ran = nemia(['get', ...args, '-o', 'json']);
+  if (ran.code !== 0) throw new Refusal(`nemia get ${args.join(' ')} failed: ${ran.err}; run the node again once it answers`);
   try {
-    page = JSON.parse(ran.out);
+    return JSON.parse(ran.out);
   } catch {
-    throw new Refusal(`nemia get cards -n ${namespace} did not print JSON: run the node again once it does`);
+    throw new Refusal(`nemia get ${args.join(' ')} did not print JSON: run the node again once it does`);
   }
-  return new Map((page.items ?? []).map((card) => [card.metadata.name, card]));
+}
+
+/**
+ * The card `name` as the api serves it now, read just before it is acted on; undefined where it is gone. A failed read of one card is
+ * told from a card gone by the factory's listing, which holds no such name.
+ */
+function current(namespace: string, name: string) {
+  const ran = nemia(['get', `cards/${name}`, '-n', namespace, '-o', 'json']);
+  if (ran.code === 0) {
+    try {
+      return JSON.parse(ran.out) as Card;
+    } catch {
+      throw new Refusal(`nemia get cards/${name} did not print JSON: run the node again once it does`);
+    }
+  }
+  const page = read(['cards', '-n', namespace]) as { items?: Card[] };
+  if ((page.items ?? []).some((card) => card.metadata.name === name))
+    throw new Refusal(`nemia get cards/${name} failed: ${ran.err}; run the node again once it answers`);
+  return undefined;
 }
 
 /** `card` as the contract reads it, or as gone where it is not served. */
@@ -99,7 +117,7 @@ function planOf(folder: string | undefined) {
       ['done', 'replaced', 'stale'].includes(o.verdict as string) &&
       typeof o.resourceVersion === 'string' &&
       typeof o.body === 'string' &&
-      (o.file === null || typeof o.file === 'string')
+      (o.verdict === 'stale' ? typeof o.file === 'string' && o.file !== '' : o.file === null)
     );
   };
   if (typeof plan.namespace !== 'string' || !Array.isArray(actions) || !actions.every(ok))
@@ -117,7 +135,7 @@ function act(a: Action, verb: Cleaning, folder: string, namespace: string) {
   if (verb === 'amend' && a.file) {
     const ran = nemia(['apply', '-f', path.join(folder, 'groom', a.file)]);
     if (ran.code === 0) return verb;
-    const now = servedOf(served(namespace).get(a.card));
+    const now = servedOf(current(namespace, a.card));
     if (cleaningOf(a, now) === 'written') return 'written';
     throw new Refusal(`nemia apply -f ${a.file} failed for ${a.card}: ${ran.err}; run the node again, it is safe to`);
   }
@@ -130,10 +148,9 @@ function main() {
   const { namespace, actions } = planOf(folder);
   const artifacts = process.env.WF_ARTIFACTS;
   if (!artifacts) throw new Refusal('WF_ARTIFACTS is not set, so there is nowhere to write the report: run this node in a run');
-  const cards = served(namespace);
   const lines: string[] = [];
   for (const a of actions) {
-    const verb = cleaningOf(a, servedOf(cards.get(a.card)));
+    const verb = cleaningOf(a, servedOf(current(namespace, a.card)));
     const done = act(a, verb, folder as string, namespace);
     const line =
       done === 'remove'

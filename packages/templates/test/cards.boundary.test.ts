@@ -151,11 +151,11 @@ test('REFUSED: a card whose title is more than one line, or empty, files nothing
   assert.deepEqual(inbox(root), {});
 });
 
-test('REFUSED: a card of a kind that is not fence, body, skill or on-purpose files nothing, not even the card beside it', async (t) => {
+test('REFUSED: a card of a kind that is none of the janitor's files nothing, not even the card beside it', async (t) => {
   const { env, root } = await world(t);
   const ran = run(env, [closeoutFile({ cards: [card('A ready card'), card('Deny agora the push', { kind: 'deny' })] })]);
   assert.equal(ran.code, 1);
-  for (const kind of ['fence', 'body', 'skill', 'on-purpose']) assert.ok(ran.err.includes(kind), `it names the kind ${kind}`);
+  for (const kind of ['fence', 'body', 'skill', 'on-purpose', 'new-skill', 'retire-skill']) assert.ok(ran.err.includes(kind), `it names the kind ${kind}`);
   assert.deepEqual(inbox(root), {});
 });
 

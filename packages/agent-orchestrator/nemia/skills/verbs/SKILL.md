@@ -915,7 +915,7 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                a workflow folder of the user library removed, at the --version it was read at
                                each tool's words: tools.md#workflows_rm
                                on the port: workflows_rm
-  nemia apply -f <file> [-n <namespace>] [--dry-run]
+  nemia apply -f <file|-> [-n <namespace>]
                                write the objects a file holds whole, each as the api serves its kind (nemia apply --help)
                                each tool's words: tools.md#apply
                                on the port: apply

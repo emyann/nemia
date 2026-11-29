@@ -92,16 +92,9 @@ const SKILL_FILES =
  * verb takes its reason out. Typed over every GET name, so a reason for a read the `Api` no longer has does not compile.
  */
 export const UNLINKED_READS: { readonly [K in ApiGetName]?: string } = {
-  'server.health': 'a liveness probe: `nemia server version` reads that the api answers, and its release',
-  'server.models': "the board's agent form picks a model from it: no verb reads it yet",
-  'server.metrics':
-    "the runtime's raw instruments by name and attributes: a person's questions of the daemon are answered by `nemia passes`, `nemia series` and `nemia stats`",
   'readiness.fixOf':
     'a fix read by the id its start answered: `nemia doctor fix` follows its own, and the result shows in `nemia readiness`',
-  'upgrades.upgradeOf':
-    'an upgrade read by the id its start answered: `nemia server upgrade` follows its own, and the result shows in `nemia server upgrades`',
   'readiness.turnOf': 'a check turn read by the id `readiness.turn` answered, and no verb starts one',
-  'folders.list': "the person's alone, as its endpoint says: the board's folder picker",
   'nemia.chat': "Nemia's chat with the person, which her own session is the other side of",
   'skills.files': SKILL_FILES,
   'skills.filesLibrary': SKILL_FILES,

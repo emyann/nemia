@@ -6,7 +6,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { CLI_VERBS, TABLE, commandBreaks } from '../src/runner.ts';
 import { classBreaks } from '../src/admission/index.ts';
-import { Api, COMMAND_WORDS, QUOTA_WORDS, UNLINKED_READS, unlinkedReadsOf } from 'objects';
+import { Api, COMMAND_WORDS, UNLINKED_READS, unlinkedReadsOf } from 'objects';
 import { RUNS } from '../src/cli/main.ts';
 import { HELD, KEPT } from './held-commands.baseline.ts';
 
@@ -27,15 +27,15 @@ test('REFUSED: a read whose verb is taken out is named unlinked, and a reason fo
     namedReads(
       unlinkedReadsOf(
         Api,
-        entries.filter((e) => e.name !== QUOTA_WORDS.name),
+        entries.filter((e) => e.name !== 'closeout'),
       ),
     ),
-    ['server.quota'],
+    ['steps.closeout'],
   );
   assert.deepEqual(namedReads(unlinkedReadsOf(Api, entries, { ...UNLINKED_READS, 'server.quota': 'x' })), ['server.quota']);
   assert.deepEqual(namedReads(unlinkedReadsOf(Api, entries, { ...UNLINKED_READS, 'server.feed': 'x' })), ['server.feed']);
   assert.deepEqual(namedReads(unlinkedReadsOf(Api, entries, { ...UNLINKED_READS, 'server.gone': 'x' })), ['server.gone']);
-  assert.deepEqual(namedReads(unlinkedReadsOf(Api, entries, { ...UNLINKED_READS, 'server.health': '' })), ['server.health']);
+  assert.deepEqual(namedReads(unlinkedReadsOf(Api, entries, { ...UNLINKED_READS, 'readiness.fixOf': '' })), ['readiness.fixOf']);
 });
 
 test('the store verbs this CLI still serves only shrink: each one held is an entry it serves whose words the client does not hold yet', () => {
@@ -177,7 +177,6 @@ test("each command is served on the CLI alone, on the api alone, or on both and 
       ['paused', 'api'],
       ['pause now', 'api'],
       ['subscribe', 'typed'],
-      ['unsubscribe', 'typed'],
       ['level', 'cli'],
       ['memory', 'cli'],
       ['policy', 'cli'],

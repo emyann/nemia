@@ -2763,7 +2763,7 @@ Its arguments:
 ## apply
 
 ```text
-  nemia apply -f <file> [-n <namespace>] [--dry-run]
+  nemia apply -f <file|-> [-n <namespace>]
     write the objects a file holds whole, each as the api serves its kind (nemia apply --help)
 ```
 

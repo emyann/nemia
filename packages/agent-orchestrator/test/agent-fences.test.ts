@@ -1510,7 +1510,7 @@ test('her fence lets every read verb through unasked, nemia get and explain amon
     reads.filter((command) => verdictOf(rules, command) !== 'allow'),
     [],
   );
-  assert.equal(verdictOf(rules, 'nemia apply -f x.yaml'), 'unmatched');
+  assert.equal(verdictOf(rules, 'nemia apply -f x.yaml'), 'ask');
   assert.equal(verdictOf(rules, 'nemia server upgrade'), 'unmatched');
   assert.equal(verdictOf(rules, 'nemia factory server add f s --type http'), 'deny');
   assert.equal(verdictOf(rules, 'nemia library add skills s --factory f'), 'ask');

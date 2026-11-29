@@ -146,7 +146,7 @@ export const CLI_VERBS: readonly (Pick<CommandSpec, 'name' | 'usage' | 'help' | 
   },
   {
     name: 'apply',
-    usage: '-f <file> [-n <namespace>] [--dry-run]',
+    usage: '-f <file|-> [-n <namespace>]',
     help: ['write the objects a file holds whole, each as the api serves its kind (nemia apply --help)'],
     class: 'ask',
     general: 'apply',

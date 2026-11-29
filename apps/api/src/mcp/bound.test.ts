@@ -1,7 +1,7 @@
 /**
  * What a host reads off the MCP port, on a store of a planted size: every list tool's answer, called with no more than its path,
  * stays under the port's bound (`ANSWER_BOUND`); `ls` answers a run a line, as `nemia ls -o wide` prints them, a page at a time;
- * `inbox` the cards still in play unless asked for every one, a card a line and never its body, which `inbox_card` reads; a list of
+ * `inbox` the cards still in play unless asked for every one, a card a line and never its body, which `get` of cards reads; a list of
  * long items is asked a page short enough to fit; `closeout` and `try` read a closeout narrowly, its output's fields asked by name;
  * and a read that is no page, past the bound, is refused with how to narrow it, never cut. The bound's own decision is proved by its
  * contract (`contracts/answer-fit.contract.ts`); refusal words are not asserted, only that they name a way.
@@ -207,7 +207,7 @@ for (const modern of [false, true])
     for (const id of BIG_RUNS) assert.ok(names.has(id), `${id} is listed on some page`);
   });
 
-test('inbox answers the cards in play alone unless asked for every one, a card a line and never its body; inbox_card reads one whole', async () => {
+test('inbox answers the cards in play alone unless asked for every one, a card a line and never its body; get of one card reads it whole', async () => {
   settled();
   const client = await connected();
   const listed = (text: string) => new Set(text.split('\n').flatMap((l) => (/^(parked|ended)-/.test(l) ? [l.split(' ')[0]] : [])));
@@ -228,7 +228,7 @@ test('inbox answers the cards in play alone unless asked for every one, a card a
   }
   assert.deepEqual([...inPlay].sort(), PARKED, 'the cards in play, and none whose run ended');
   assert.deepEqual([...every].sort(), [...ENDED, ...PARKED].sort(), 'every card, asked with an empty field selector');
-  const one = await call(client, 'inbox_card', { name: 'parked-03' });
+  const one = await call(client, 'get', { resource: 'cards', name: 'parked-03' });
   assert.equal(one.isError, false, one.text.slice(0, 300));
   assert.ok(one.text.includes(CARD_BODY('parked-03').slice(0, 200)), "a card's read answers its file as written");
 });

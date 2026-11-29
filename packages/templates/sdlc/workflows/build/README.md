@@ -114,7 +114,7 @@ runs one at a time and writes `turn` and `landed`; `ci-watch` writes `ci` and `b
   derived paths, and otherwise commits it and pushes the branch with no force. So two runs that change one derived file side by side both
   land: the landed commit differs from the reviewed head only in the files `landingDerives` names.
 - `ci` is CI at the head that will be merged, refreshed or not: the `ci-watch` program writes it, with its one re-run of a red that is not the
-  change's. Its refresh of a round's conflicting pull request is for implement's `ci`; the land step's is this `turn`.
+  change's. The refresh of a round's conflicting pull request is made for the `ci` of the implement step; the land step's is this `turn`.
 - `landed` is the merge. On GitHub the program merges this run's own pull request with a merge commit (`gh pr merge --merge
   --match-head-commit <head>`, never `--delete-branch`: GitHub deletes the head branch) whose message is the pull request's title and
   description, then fast-forwards the repository's checkout where it is clean on the base and behind. It merges nothing but a pull request

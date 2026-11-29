@@ -1,0 +1,15 @@
+# The store's reads, through the nemia CLI every session's token already reaches: what intake and the janitor count to judge a card
+# (the inbox's cards, the runs and what each step concluded, the stats, the feed's events). Every line names a verb the command table
+# classes `read`, held by test/fences.test.ts; each is taken beside read-only.deny.yaml, which refuses an assignment before nemia
+# (a dropped token). The store's own folder stays out of reach: it holds credentials and every session's transcript.
+# Every kind by name (cards, runs, events, ...), in any factory, `-A` included.
+- Bash(nemia get:*)
+# `inbox` bare or with a flag first, never `inbox:*`: a word right after it names a write (add, queue, resend, edit, rm ...).
+- Bash(nemia inbox)
+- Bash(nemia inbox -*)
+# A run's steps and their state.
+- Bash(nemia ls:*)
+# What a step of a run concluded.
+- Bash(nemia closeout:*)
+# The counts, `--json` or `--by`. `watch` is left out: `--cursor-file` writes, and it never returns without `--once`.
+- Bash(nemia stats:*)

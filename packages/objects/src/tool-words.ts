@@ -474,7 +474,7 @@ export function toolWordsOf<V extends ToolVerb>(table: readonly V[], verbs: read
     const linked = toolsOf(verb).map((link) => {
       const endpoint = endpoints.get(link.endpoint);
       if (endpoint === undefined) throw new Error(`${link.tool} links ${link.endpoint}, no endpoint of the Api: link one it declares`);
-      return { verb, words: wordsOfLink(link, endpoint, endpoints) satisfies ToolWords as ToolWords };
+      return { verb, words: wordsOfLink(link, endpoint, endpoints) satisfies ToolWords };
     });
     const general =
       verb.general === undefined ? [] : [{ verb, words: generalWordsOf(verb, verb.general) satisfies ToolWords as ToolWords }];

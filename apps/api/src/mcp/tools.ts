@@ -43,13 +43,12 @@ export function portTools(table: readonly PortVerb[], verbs: readonly PortVerb[]
   return toolWordsOf(table, verbs, api).map(({ verb, words }) => {
     const { said: _said, keys: _keys, ...tool } = words;
     const described = { description: toolDescriptionOf(verb, words), annotations: toolHints(classWordOf(verb.class), words.method) };
-    if (tool.kind === 'general')
-      return { ...tool, inputSchema: inlineInput(tool.inputSchema), ...described } satisfies PortGeneralTool as PortTool;
+    if (tool.kind === 'general') return { ...tool, inputSchema: inlineInput(tool.inputSchema), ...described } satisfies PortGeneralTool;
     return {
       ...tool,
       inputSchema: inlineInput(tool.inputSchema),
       fileKeys: fileKeysOf(tool.inputSchema),
       ...described,
-    } satisfies PortLinkTool as PortTool;
+    } satisfies PortLinkTool;
   });
 }

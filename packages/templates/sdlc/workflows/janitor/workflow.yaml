@@ -2,11 +2,12 @@ apiVersion: nemia.dev/v1alpha1
 kind: Workflow
 metadata:
   name: janitor
-  description: "Read how the factory's work went and say what to correct. Argus, the janitor, reads `nemia stats` since the janitor's last run, against the same length of time before it, writes a short report, and proposes one correction per card: an allow or a deny by name, a line in an agent's body or a skill, or a refusal kept on purpose, each with the numbers behind it. Argus also reads each card in play against the repository and says it done, replaced, stale or standing, and the check writes the report and the one command a person types to remove or amend each. Argus proposes and never acts."
+  description: "Read how the factory's work went and say what to correct. Argus, the janitor, reads `nemia stats` since the janitor's last run, against the same length of time before it, writes a short report, and proposes one correction per card: an allow or a deny by name, a line in an agent's body or a skill, or a refusal kept on purpose, each with the numbers behind it. Argus also reads each card in play against the repository and says it done, replaced, stale or standing, and the check writes the report. Argus proposes and changes no card: a person reads the report at his gate, and once they approve it the run files the correction cards and removes the cards done or replaced and amends the stale ones."
 spec:
   steps:
     - name: argus
       place: git
+      gate: true
       memoryRequest: "${{ parameters.lightMemoryRequest }}"
       checks:
         - name: cards
@@ -20,3 +21,8 @@ spec:
       after:
         - argus
       run: "node \"${WF_WORKFLOW_FILES:?nemia: cards.ts is read from the frozen workflow files of a run, which sets this: run this node in a run}/cards.ts\" file \"${WF_CLOSEOUT:-}\" --labels \"${{ parameters.pullRequestLabels }}\""
+    - name: clean-inbox
+      place: git
+      after:
+        - argus
+      run: "node \"${WF_WORKFLOW_FILES:?nemia: clean.ts is read from the frozen workflow files of a run, which sets this: run this node in a run}/clean.ts\" \"${WF_PARENT_ARTIFACTS:-}\""

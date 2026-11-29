@@ -42,7 +42,7 @@ import type { Started } from '../start/commands.verb.ts';
 import * as verbs from '../runner.ts';
 import { informerMemo, passStarted } from '../rest/informer.verb.ts';
 import { RunDoor, type RunDoorShape } from '../runs/runs.store.ts';
-import { INBOX as INBOX_LIST, INBOX_ADD, type InboxAddInput } from './commands.verb.ts';
+import { INBOX as INBOX_LIST, INBOX_ADD, INBOX_EDIT, INBOX_RM, type InboxAddInput } from './commands.verb.ts';
 import { inboxLines, type InboxListing } from './inbox.ts';
 import { factsOf, handled, typed, type StartedAnswer } from '../../test/typed.ts';
 import { runWith as runEngine } from '../runtime-client.ts';
@@ -121,6 +121,9 @@ const verb = (...argv: string[]) => typed(argv, noEngine(), undefined, stand().p
  * `nemia inbox add` as the api calls its handler: the idea's text and the card's keys, as the client sends them — a file read where it is
  * typed and its text sent, `--repo` resolved from where it is typed.
  */
+/** `nemia delete cards/<name>` as the api calls its handler: a card dropped, or the cards there are. */
+const dropped = (name: string) => handled(INBOX_RM, { name }, { e: noEngine(), place: stand().place, env: ENV });
+
 const added = (input: InboxAddInput) => handled(INBOX_ADD, input, { e: noEngine(), place: stand().place, env: ENV });
 
 /** The lines `nemia inbox` makes of its cards (`inboxLines`), read through its entry (`typed`), `-l`, `--show-labels` and `-L` as given. */
@@ -313,14 +316,14 @@ describe('a person parks ideas in the inbox, lists them, starts them and drops t
       emptyInbox();
       const { card, file, where } = addToInbox({ text: 'Drop me' });
       const kept = addToInbox({ text: 'Keep me' });
-      assert.deepEqual(await verb('inbox', 'rm', card.name), { removed: true, file: where });
+      assert.deepEqual(await dropped(card.name), { removed: true, file: where });
       assert.equal(held(file), false);
       assert.deepEqual(dropFromInbox(card.name), { removed: false, cards: [kept.card.name] });
-      assert.deepEqual(await verb('inbox', 'rm', card.name), { removed: false, cards: [kept.card.name] });
-      assert.deepEqual(await verb('inbox', 'rm', `${kept.card.name}.md`), { removed: false, cards: [kept.card.name] });
+      assert.deepEqual(await dropped(card.name), { removed: false, cards: [kept.card.name] });
+      assert.deepEqual(await dropped(`${kept.card.name}.md`), { removed: false, cards: [kept.card.name] });
       assert.ok(held(kept.file), 'the other card is left');
       emptyInbox();
-      assert.deepEqual(await verb('inbox', 'rm', 'anything'), { removed: false, cards: [] });
+      assert.deepEqual(await dropped('anything'), { removed: false, cards: [] });
     },
   );
   s.test(
@@ -464,15 +467,19 @@ describe('a person parks ideas in the inbox, lists them, starts them and drops t
       const repo = aRepoWith('dev');
       writeRecord('source-a1');
       writeRecord('source-b2');
-      const card = addToInbox({ text: 'Read the sources', workflow: 'dev' });
-      const set = (await verb('inbox', 'from', card.card.name, 'source-a1')) as { from: string[]; was: string[] };
-      assert.deepEqual([set.from, set.was], [['source-a1'], []]);
+      const card = addToInbox({ text: '---\nfrom: source-a1\n---\nRead the sources', workflow: 'dev' });
       assert.match(cardAt(card.file), /^from: source-a1$/m);
-      const off = (await verb('inbox', 'from', card.card.name, '--off')) as { from: string[]; was: string[] };
-      assert.deepEqual([off.from, off.was], [[], ['source-a1']], 'taken off, and what it was');
-      assert.doesNotMatch(cardAt(card.file), /^from:/m);
+      const off = await handled(
+        INBOX_EDIT,
+        { name: card.card.name, namespace: 'default', source: 'Read the sources' },
+        { e: noEngine(), place: stand().place, env: ENV },
+      );
+      assert.ok(off, 'the card is written whole');
+      assert.doesNotMatch(cardAt(card.file), /^from:/m, 'taken off by the whole write');
 
-      await verb('inbox', 'from', card.card.name, 'source-a1');
+      const again = addToInbox({ text: '---\nfrom: source-a1\n---\nRead the sources again', workflow: 'dev' });
+      card.card.name = again.card.name;
+      card.file = again.file;
 
       const started = await runPlaced(
         startFromInbox({
@@ -515,7 +522,7 @@ describe('REFUSED by name at shipped defaults: `nemia inbox add` and `nemia dele
     attachWorkflowAt(ROOT, { factory: 'f', workflow: 'dev' });
   });
   const add = (...argv: string[]) => verb('inbox', 'add', ...argv);
-  const rm = (...argv: string[]) => verb('inbox', 'rm', ...argv);
+  const rm = (name: string) => dropped(name);
   const dir = fs.mkdtempSync(path.join(ROOT, 'given-'));
   const empty = path.join(dir, 'empty.md');
   const waits = path.join(dir, 'd.md');
@@ -611,9 +618,8 @@ describe('REFUSED by name at shipped defaults: `nemia start` of an inbox card, b
     loose = addToInbox({ text: 'Anywhere at all' });
     nope = addToInbox({ text: 'Store the flag', workflow: 'nope' });
     writeRecord('source-a1');
-    sourced = addToInbox({ text: 'Read the sources', workflow: 'dev' });
+    sourced = addToInbox({ text: '---\nfrom: source-a1\n---\nRead the sources', workflow: 'dev' });
     cards = [...[kept, other, loose, nope, sourced].map((c) => c.card.name), 'hand-written-a1b2'].sort();
-    await verb('inbox', 'from', sourced.card.name, 'source-a1');
     fs.mkdirSync(INBOX, { recursive: true });
     fs.writeFileSync(
       path.join(INBOX, 'hand-written-a1b2.md'),

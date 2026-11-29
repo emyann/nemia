@@ -167,7 +167,7 @@ describe('REFUSED, each by its kind, and the file left as it was', () => {
       name: 'other labels are Invalid naming label inbox',
       source: card(['workflow: build', 'labels:', '  team: x']),
       says: ['Invalid', 2],
-      names: 'nemia label cards/<name>',
+      names: 'nemia label cards/',
     },
     { name: 'labels taken off are Invalid', source: card(['workflow: build', 'labels: {}']), says: ['Invalid', 2] },
     {

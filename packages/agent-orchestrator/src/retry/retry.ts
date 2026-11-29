@@ -53,7 +53,6 @@ import type { RaiseBy } from 'objects';
 import type { OutOfMemoryKill } from '../../contracts/out-of-memory.contract.ts';
 import { blockedRecheck, blockedRecheckRead, type TipOf } from './blocked-recheck.ts';
 import { waitFiled } from '../wait-node/index.ts';
-import { isCommandNode } from '../command-node/index.ts';
 
 /**
  * What the kernel's OOM killer did to each step's current check, and whose memory ran out (`outOfMemory`, read by `checkKills` in
@@ -727,7 +726,7 @@ const plainOffer = (
 ) => {
   const { status, modes, spent } = at;
   const counted = spent ? `  (${spent.slice(2)})` : '';
-  if (isCommandNode(step)) return [command, commandOffered(status, exit, taskId), counted] satisfies [string, string, string];
+  if (step.run !== undefined) return [command, commandOffered(status, exit, taskId), counted] satisfies [string, string, string];
   if (isRemoteHarness(step.harness))
     return [command, `${status}. Send it again, as a new Task told what happened`, counted] satisfies [string, string, string];
   return [

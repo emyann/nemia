@@ -83,6 +83,11 @@
       "type": "HarnessDeclaration"
     },
     {
+      "term": "Denied command",
+      "meaning": "a refused Bash call's text, kept beside its first word (`Denial.command`) with assignment values, secret-named flags, URL credentials and auth headers removed, and cut at 300 characters. A secret passed as a bare argument can still pass.",
+      "type": "Denial"
+    },
+    {
       "term": "Drain",
       "meaning": "a word that holds new tool calls at their hook, read off a file on every look: the holder's drain (`drain`), put for the attached sessions of one holding process across its restart, and the sessions' drain (`drainSessions`), store-wide, which every Claude Code job reads on each poll, every holder for its attached sessions, and the engine's pass on each pass (`Now.drained`), which pauses the deadlines only of tasks whose harness declares `drain` (`packages/agent-runtime/src/core/engine/drain.ts`, the runtime's own record). A call in flight finishes within the sessions' drain's grace (`graceMs`: the store's pause timeout, as the orchestrator hands it on) and is cut past it; a parked job is continued, and a cut attached session told, only once the sessions' drain is lifted; a re-put with the same grace keeps its start. Two independent facts: lifting one never lifts the other.",
       "type": "Now",
@@ -345,6 +350,11 @@
     {
       "term": "Session scope",
       "meaning": "the transient scope of systemd's user manager a local session's process tree runs in, wherever the host makes one, under its memory limit where it has one: every process its commands start sits in it, wherever started from, and is ended with it — SIGTERM, then `cgroup.kill` past the stop grace — the release refused while anything is left. Its folder is recorded on the session's run file (`cgroup`), and only a scope `scopeToEnd` allows is ended, never the cgroup the runtime runs in. An unlimited session whose scope is refused runs bare and says why (`unscoped`) (`packages/agent-runtime/src/harness/cgroup.ts`, `packages/agent-runtime/src/harness/scope.ts`)."
+    },
+    {
+      "term": "Skill listing budget",
+      "meaning": "what a harness declares of its skill listing (`HarnessDeclaration.skillListing`): the share of the context window the listing may fill before descriptions are cut, and the cap on one skill's description.",
+      "type": "HarnessDeclaration"
     },
     {
       "term": "Store",

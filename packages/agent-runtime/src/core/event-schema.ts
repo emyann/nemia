@@ -222,7 +222,7 @@ const Ended = event('ended', {
   exitCode: Schema.optional(Schema.Finite),
   terminationMessage: Schema.optional(Schema.String),
   memory: Schema.optional(MemoryUseSchema),
-  denials: Schema.optional(Schema.mutable(Schema.Array(Schema.Struct({ tool: Schema.String, what: Schema.optional(Schema.String) })))),
+  denials: Schema.optional(Schema.mutable(Schema.Array(Schema.Struct({ tool: Schema.String, what: Schema.optional(Schema.String), command: Schema.optional(Schema.String) })))),
   skills: Schema.optional(Schema.mutable(Schema.Array(Schema.String))),
   files: Schema.optional(Schema.mutable(Schema.Array(Schema.String))),
   ranOn: Schema.optional(Schema.String),
@@ -261,7 +261,12 @@ export const StoredEventSchema = Schema.Union([
   event('measured', { attempt: Schema.Finite, usage: UsageSchema }),
   event('exited', { attempt: Schema.Finite, exitCode: Schema.Finite }),
   event('counted', { attempt: Schema.Finite, usage: UsageSchema }),
-  event('denied', { attempt: Schema.Finite, tool: Schema.String, what: Schema.optional(Schema.String) }),
+  event('denied', {
+    attempt: Schema.Finite,
+    tool: Schema.String,
+    what: Schema.optional(Schema.String),
+    command: Schema.optional(Schema.String),
+  }),
   event('image', {
     attempt: Schema.Finite,
     image: Schema.optional(Schema.String),

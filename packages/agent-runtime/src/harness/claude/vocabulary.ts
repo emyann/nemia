@@ -391,6 +391,12 @@ const CLAUDE_MODE_MEANINGS = [
 ] satisfies readonly FenceWordMeaning[];
 
 /**
+ * Claude Code's skill listing: by default 1% of the context window (the SDK's `Settings.skillListingBudgetFraction`) and 1,536
+ * characters of one skill's `description` and `when_to_use` together (`skillListingMaxDescChars`), as `sdk.d.ts` documents them.
+ */
+const CLAUDE_SKILL_LISTING = { budgetFraction: 0.01, descriptionChars: 1536 } as const;
+
+/**
  * What Claude Code declares, as the engine runs it (`'claude'`), a job and a long-lived session alike: every key of a task's config
  * but Codex's and a command's, a session kept open and a call held for a person (attached, in the holder), and every Engine verb that is
  * not a task's. Its job's `HarnessSpec` declares the same `can` (`claudeJobSpec`, held equal by `test/declaration.test.ts`).
@@ -426,6 +432,7 @@ export const CLAUDE_DECLARATION: HarnessDeclaration = {
     flags: { owned: CLAUDE_OWNED_FLAGS },
   },
   contextTokens: CLAUDE_CONTEXT_TOKENS,
+  skillListing: CLAUDE_SKILL_LISTING,
   reach: claudeReach,
   unruled: CLAUDE_UNRULED,
   asks: { remoteControl: { claude: { remoteControl: true } } },

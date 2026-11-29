@@ -139,7 +139,9 @@ export type HarnessNeeds = {
  *   remote agent, which need nothing of their own, is not;
  * - `note`: what it is, in one line a person reads, where it runs a brief;
  * - `guarded`: each word of its fence once, most guarded first and never falling in `reach`'s rank, with what it means in one line a
- *   person reads and its rank among them (`FenceWordMeaning`), where it has a fence.
+ *   person reads and its rank among them (`FenceWordMeaning`), where it has a fence;
+ * - `skillListing`: how its skill listing is budgeted: the share of the session's context window the listing of skill names and
+ *   descriptions may fill (`budgetFraction`) before descriptions are cut, and the cap on one skill's description (`descriptionChars`).
  */
 export type HarnessDeclaration = {
   readonly can: readonly Capability[];
@@ -155,6 +157,7 @@ export type HarnessDeclaration = {
   readonly needs?: HarnessNeeds;
   readonly note?: string;
   readonly guarded?: readonly FenceWordMeaning[];
+  readonly skillListing?: { readonly budgetFraction: number; readonly descriptionChars: number };
 };
 
 /**

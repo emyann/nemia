@@ -52,7 +52,7 @@ import {
   type HarnessOutput,
   type HarnessSpec,
 } from '../src/harness/detached/detached.ts';
-import { claudeResultOutput, claudeStreamKept, claudeStreamOutput } from '../src/harness/detached/output.ts';
+import { claudeResultOutput, claudeStreamKept, claudeStreamOutput, deniedCommandOf } from '../src/harness/detached/output.ts';
 import { carriedOf } from '../src/harness/detached/carried.ts';
 import { claudeTranscriptSpent } from '../src/harness/claude/transcript.ts';
 import { H4SJ_IMPLEMENT, H4SJ_IMPLEMENT_TRY2, UV7V_IMPLEMENT } from './session-results.ts';
@@ -2234,7 +2234,7 @@ describe("claudeResultOutput: what claude -p's result line says — its answer, 
       [
         { tool: 'Write', what: '/tmp/outside/x.txt' },
         { tool: 'WebFetch' },
-        { tool: 'Bash', what: 'python3' },
+        { tool: 'Bash', what: 'python3', command: "python3 -c 'import os; print(42)'" },
         { tool: 'Skill', what: 'look' },
         { tool: 'NotebookEdit', what: '/r/n.ipynb' },
         { tool: 'Bash' },
@@ -2384,6 +2384,20 @@ describe("claudeStreamOutput: what claude -p's stream says as it happens — its
     );
     assert.equal('denials' in claudeResultOutput(killed), false, '--output-format json has no events: it says nothing until its result');
   });
+  test('a denied command is kept redacted and capped: secrets in assignments, flags, URLs and headers never reach the journal', () => {
+    const table: Array<[string, string, string]> = [
+      ['a plain command is kept as given', '  git -C /r status ', 'git -C /r status'],
+      ['an assignment loses its value', 'TOKEN=abc curl x', 'TOKEN=… curl x'],
+      ['a flag with a secret name loses its value after a space', 'tool --token abc run', 'tool --token … run'],
+      ['a flag with a secret name loses its value after =', 'tool --password=abc run', 'tool --password=… run'],
+      ['URL credentials go', 'git clone https://me:pw@host/r.git', 'git clone https://…@host/r.git'],
+      ['a Bearer header goes', 'curl -H "Authorization: Bearer abc.def" x', 'curl -H "Authorization: …" x'],
+    ];
+    for (const [why, given, kept] of table) assert.equal(deniedCommandOf(given), kept, why);
+    const long = deniedCommandOf(`echo ${'a'.repeat(400)}`);
+    assert.equal(long.length, 300, 'cut at 300 characters');
+    assert.ok(long.endsWith('…'), 'and says so');
+  });
   test('a denial event whose call is not in the stream is the tool alone — and takes what its result says of it', () => {
     const lone = [stream.init, stream.denied('toolu_b', 'Bash')].join('\n');
     assert.deepEqual(claudeStreamOutput(lone), { denials: [{ tool: 'Bash' }], skills: [], ranOn: MODEL, ranIn: 'default' });
@@ -2405,7 +2419,7 @@ describe("claudeStreamOutput: what claude -p's stream says as it happens — its
     assert.deepEqual(
       claudeStreamOutput(withResult).denials,
       [
-        { tool: 'Bash', what: 'pytest' },
+        { tool: 'Bash', what: 'pytest', command: 'pytest -q' },
         { tool: 'Read', what: '/r/a' },
       ],
       "its place is the event's, its input the result's; what only the result names comes after",

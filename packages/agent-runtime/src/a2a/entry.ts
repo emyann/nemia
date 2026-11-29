@@ -61,7 +61,7 @@ const SightingOnDisk: Schema.Decoder<Omit<Sighting, 'state'> & { state: string }
     quietMs: Schema.optional(Schema.Finite),
     waitingFor: Schema.optional(Schema.String),
     limit: Schema.optional(Schema.String),
-    denials: Schema.optional(Schema.mutable(Schema.Array(Schema.Struct({ tool: Schema.String, what: Schema.optional(Schema.String) })))),
+    denials: Schema.optional(Schema.mutable(Schema.Array(Schema.Struct({ tool: Schema.String, what: Schema.optional(Schema.String), command: Schema.optional(Schema.String) })))),
     skills: Schema.optional(Schema.mutable(Schema.Array(Schema.String))),
     files: Schema.optional(Schema.mutable(Schema.Array(Schema.String))),
     ranOn: Schema.optional(Schema.String),

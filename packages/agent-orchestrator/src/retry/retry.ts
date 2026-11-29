@@ -53,6 +53,7 @@ import type { RaiseBy } from 'objects';
 import type { OutOfMemoryKill } from '../../contracts/out-of-memory.contract.ts';
 import { blockedRecheck, blockedRecheckRead, type TipOf } from './blocked-recheck.ts';
 import { waitFiled } from '../wait-node/index.ts';
+import { isCommandNode } from '../command-node/index.ts';
 
 /**
  * What the kernel's OOM killer did to each step's current check, and whose memory ran out (`outOfMemory`, read by `checkKills` in
@@ -701,6 +702,8 @@ export function retryOffers(
         `${deniedOffer(deniedOn(record, spendOf), step, { cwd: record?.workspace, runId: run.id })} A new session, told to do without it`,
         `  (or continue its session: ${command})`,
       );
+    } else if (isCommandNode(step)) {
+      offer(command, commandOffered(status, verdictOf(step.name), record?.taskId), spent ? `  (${spent.slice(2)})` : '');
     } else if (isRemoteHarness(step.harness)) {
       offer(command, `${status}. Send it again, as a new Task told what happened`, spent ? `  (${spent.slice(2)})` : '');
     } else {
@@ -713,6 +716,19 @@ export function retryOffers(
   }
   return lines;
 }
+
+/**
+ * What `nemia decide` says of a command node it offers a try of: how it ended, with its exit where it gave one, that a try runs its line
+ * again, as a new command (it has no session to continue), and where what it printed is read. Pure.
+ * @param status How the node stands.
+ * @param exit What its task exited with (`exitVerdicts`), or undefined where it gave no exit.
+ * @param taskId Its current task, whose lines `ae logs` prints, or undefined where none is filed.
+ */
+const commandOffered = (status: StepStatus, exit: Verdict | undefined, taskId: string | undefined) =>
+  [
+    `${status}${typeof exit === 'number' ? ` with exit ${exit}` : ''}. Run its command again`,
+    ...(taskId ? [`what it printed: ae logs ${taskId}`] : []),
+  ].join('; ');
 
 /**
  * The exit code of a step's refused check where its `checkFailurePolicy:` says the refusal is a person's to answer (`FailStep`,

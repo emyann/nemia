@@ -1,0 +1,96 @@
+/**
+ * A command node (`run:`) as a run meets it, hired an agent whose closeout has fields of its own: the node is read with none of that
+ * agent's session keys (harness, model, tools, output), so its exit alone judges it. Exit 0 is `verified`, and a run whose last node it is
+ * ends `succeeded` with nothing unsigned; a non-zero exit is `failed`, never `unsigned`, and what a person is offered for it runs the
+ * command again, naming its exit, rather than continuing a session it never had. Facts are asserted, never sentences.
+ *
+ * The store is the file's own, at `ROOT`, given as `ENV`, with `WF_DEFAULT_FACTORY_STARTS` on it: its runs start in repositories no
+ * factory holds.
+ */
+import { describe, test } from 'vitest';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { scratch } from 'test-kit/scratch';
+import { runsNow } from '../testing.ts';
+import { teamCopy } from './team.ts';
+import { staged, story } from './story.ts';
+import { decidedOn } from './screens.ts';
+import { names } from './assessed.ts';
+import { stepsNow } from './steps-now.ts';
+import { advanceRun, runWith, startRun } from '../src/runner.ts';
+import { engineOf } from '../src/runtime-client.ts';
+import type { Env } from '../src/config/config.store.ts';
+import { told } from './typed.ts';
+
+const ROOT = scratch('wf-command-node-');
+fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });
+const ENV: Env = { ...process.env, WF_ROOT: ROOT, WF_MAX_CONCURRENT: undefined, WF_MAX_RUNS: undefined, WF_DEFAULT_FACTORY_STARTS: '1' };
+const stage = staged({ runWith, main: told, engineOf, env: ENV });
+const filesStore = runsNow(ROOT);
+
+const SIGNED = { outcome: 'done', summary: 'did it', artifacts: [], needs: null };
+
+/**
+ * A run of `implement` then `file-notes`, a command node in the git place acting as `reviewer`, whose agent's closeout has fields of its
+ * own: started, and ticked until the node is filed.
+ */
+const nodeFiled = async () => {
+  const dir = path.join(teamCopy(), 'notes');
+  fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\nagent: implementer\n---\nimplement it\n');
+  fs.writeFileSync(path.join(dir, 'file-notes.md'), '---\nafter: implement\nplace: git\nagent: reviewer\nrun: node notes.ts file\n---\n');
+  const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
+  stage.place().world.repository(repo, {});
+  const run = await stage.runPlaced(startRun({ brief: 'add a flag', repo, workflowDir: dir, isolate: false }));
+  await tick(run.id);
+  stage.board().end(`${run.id}-implement`, 'succeeded', { closeout: SIGNED });
+  await tick(run.id);
+  assert.ok(stage.board().tasks.has(`${run.id}-file-notes`), 'the node is filed once its parent signed off');
+  return run.id;
+};
+
+/** One pass of the tick over the run `id`, read through the store as the daemon reads it. */
+const tick = (id: string) => stage.runWith(stage.board().e, advanceRun(filesStore.runs.read(id)));
+
+describe('a command node that exits 0 ends its run', () => {
+  const s = story(test);
+  let id = '';
+  s.test("the node is read with none of its agent's session keys, only the agent it acts as", async () => {
+    id = await nodeFiled();
+    const node = stepsNow(filesStore.runs.read(id), ROOT).find((step) => step.name === 'file-notes');
+    assert.deepEqual(
+      [node?.harness, node?.model, node?.effort, node?.context, node?.tools, node?.output, node?.permissionMode],
+      [undefined, undefined, undefined, undefined, undefined, undefined, undefined],
+    );
+    assert.equal(node?.agent?.name, 'reviewer');
+  });
+  s.test('it exits 0: the run has succeeded, and nothing is unsigned', async () => {
+    stage.board().end(`${id}-file-notes`, 'succeeded', { exitCode: 0 });
+    await tick(id);
+    const d = (await decidedOn(stage, id)).decision;
+    assert.equal(d.kind, 'awaiting');
+    assert.deepEqual(d.kind === 'awaiting' ? [d.outcome, d.unsigned, d.failed] : d, ['succeeded', [], []]);
+  });
+});
+
+describe('a command node that exits non-zero is a failed command, offered its command again', () => {
+  const s = story(test);
+  let id = '';
+  s.test('it exits 1: the run has failed on the node, which is not unsigned', async () => {
+    id = await nodeFiled();
+    stage.board().end(`${id}-file-notes`, 'failed', { exitCode: 1 });
+    await tick(id);
+    const d = (await decidedOn(stage, id)).decision;
+    assert.deepEqual(d.kind === 'awaiting' ? [d.outcome, d.unsigned, d.failed] : d, ['failed', [], ['file-notes']]);
+  });
+  s.test('what a person is offered for it runs the command again, naming its exit and where its lines are', async () => {
+    const offers = (await decidedOn(stage, id)).commands.filter((c) => c.step === 'file-notes');
+    assert.deepEqual(
+      offers.map((c) => c.command),
+      [`nemia retry ${id} file-notes`],
+    );
+    names(offers[0]?.said ?? '', 'exit 1', `ae logs ${id}-file-notes`);
+    assert.equal(/session/.test(offers[0]?.said ?? ''), false, 'a command node has no session to continue');
+  });
+});

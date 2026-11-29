@@ -15,6 +15,8 @@ import { SDLC } from './template.ts';
 import { inbox, janitorRun as groomWorld, typed } from './janitor-world.ts';
 import { cardText, plantCard } from 'agent-orchestrator/testing';
 
+type Card = { metadata: { resourceVersion: string } };
+
 const SCRIPT = path.join(SDLC, 'workflows', 'janitor', 'groom.ts');
 
 const PERIOD = { period: { from: '2026-09-15', to: '2026-09-28' }, against: { from: '2026-09-01', to: '2026-09-14' } };
@@ -120,20 +122,30 @@ test('the groom writes the amended card and the report, changes no card, and the
   assert.equal(ran.code, 0, ran.err);
   assert.deepEqual(inbox(root), before, 'no card is changed or removed');
   const files = written(artifacts);
-  assert.deepEqual(Object.keys(files), ['groom.md', path.join('groom', 'move-the-reads-st4l.json')]);
+  assert.deepEqual(Object.keys(files), ['groom.md', path.join('groom', 'move-the-reads-st4l.json'), path.join('groom', 'plan.json')]);
   const amended = JSON.parse(files[path.join('groom', 'move-the-reads-st4l.json')]);
   assert.equal(amended.spec.body, 'Move the reads to src/new.ts\n\nThe verb is `nemia ls`, at line 12.', 'the body as served, amended');
   assert.equal(amended.status, undefined, 'the status is the server’s, and dropped');
-  const report = files['groom.md'];
-  for (const name of ['land-the-thing-d0n3', 'an-old-idea-r3pl']) {
-    assert.ok(report.includes(`nemia delete cards/${name}`), `the report says how to remove ${name}`);
-    assert.ok(ran.out.includes(`nemia delete cards/${name}`), `stdout says how to remove ${name}`);
-  }
-  const apply = `nemia apply -f ${path.join(artifacts, 'groom', 'move-the-reads-st4l.json')}`;
-  assert.ok(report.includes(apply) && ran.out.includes(apply), 'the amendment is one command');
-  assert.ok(report.includes('still-good-st4n'), 'a standing card is reported');
-  assert.doesNotMatch(report, /nemia (delete cards\/|apply -f \S+)still-good/);
-  assert.equal(ran.out.match(/still-good-st4n/g), null, 'a standing card gets no command');
+  const plan = JSON.parse(files[path.join('groom', 'plan.json')]);
+  const versionOf = (name: string) =>
+    (JSON.parse(typed(env, ['get', `cards/${name}`, '-n', 'acme', '-o', 'json']).out) as Card).metadata.resourceVersion;
+  assert.deepEqual(plan, {
+    namespace: 'acme',
+    to: PERIOD.period.to,
+    actions: [
+      {
+        card: 'move-the-reads-st4l',
+        verdict: 'stale',
+        resourceVersion: versionOf('move-the-reads-st4l'),
+        body: amended.spec.body,
+        file: 'move-the-reads-st4l.json',
+      },
+      { card: 'land-the-thing-d0n3', verdict: 'done', resourceVersion: versionOf('land-the-thing-d0n3'), body: '', file: null },
+      { card: 'an-old-idea-r3pl', verdict: 'replaced', resourceVersion: versionOf('an-old-idea-r3pl'), body: '', file: null },
+    ],
+  });
+  assert.ok(files['groom.md'].includes('still-good-st4n'), 'a standing card is reported');
+  assert.equal(ran.out.match(/still-good-st4n/g), null, 'a standing card is acted on by nothing');
 
   const again = run(env, wf, repo, artifacts, [closeout]);
   assert.equal(again.code, 0, again.err);
@@ -192,7 +204,7 @@ test('a verdict on a card no longer in play, or of another factory, is skipped; 
   const ran = run(env, wf, repo, artifacts, [closeout]);
   assert.equal(ran.code, 0, ran.err);
   assert.ok(ran.out.includes('gone-away-g0n3') && ran.out.includes('pipao-idea-p1p0'), 'each skipped verdict is said');
-  assert.ok(!ran.out.includes('nemia delete cards/<name>'), 'nothing to remove');
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(artifacts, 'groom', 'plan.json'), 'utf8')).actions, [], 'nothing to act on');
 });
 
 test('REFUSED: each closeout that breaks a rule writes nothing, and changes no card', async (t) => {

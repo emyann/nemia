@@ -1,6 +1,6 @@
 /**
- * `node groom.ts <closeout.json>` — the janitor's verdicts on the inbox's cards, checked and turned into a report a person acts on by
- * typing one command per card; it changes no card.
+ * `node groom.ts <closeout.json>` — the janitor's verdicts on the inbox's cards, checked and turned into a report a person reads at
+ * Argus's gate and a plan the run acts on once they approve (`clean.ts`); it changes no card.
  *
  * Takes the path of Argus's closeout, flat (`WF_CLOSEOUT`): its `period` (`to`, the last day read) and its `verdicts`, one per card in
  * play, each a `card` by its name, a `verdict` (`done`, `replaced`, `stale` or `standing`), its `why`, the `commit` that landed a done
@@ -9,11 +9,13 @@
  * card of another factory being neither judged nor asked for. It reads them with `nemia get cards -n <that factory> -o json`, run in
  * `WF_WORKSPACE`, each read bounded at 64 MiB of output (`OUTPUT_BYTES`), and checks the whole closeout before it writes
  * anything. Then, under `WF_ARTIFACTS`, it writes `groom/<card>.json` for each stale card, the card as `nemia get cards/<card> -o json`
- * served it with each fact's `was` replaced by its `now` in its body and its `status` dropped, and `groom.md`, every verdict with the
- * command that acts on it: `nemia delete cards/<card>` for a done or replaced card, `nemia apply -f <file>` for a stale one, which the api
- * refuses where the card was written since it was read. It prints a line per done, replaced or stale card, the count of standing ones,
- * and the path of `groom.md`, and exits 0. A verdict on a card no longer in play, or gone, is skipped with a line: a person may have
- * removed it while Argus read. Run again on the same closeout and the same inbox, it writes the same files.
+ * served it with each fact's `was` replaced by its `now` in its body and its `status` dropped, `groom.md`, every verdict with what
+ * approval does to it (a done or replaced card is removed, a stale one amended), and `groom/plan.json`, `{ namespace, to, actions }`:
+ * for each done, replaced or stale card in play its `card`, `verdict`, the `resourceVersion` it was read at, the amended `body` (empty
+ * but for a stale card) and the `file` of its amendment (null but for a stale card), so what is acted on is what the person read. It
+ * prints a line per done, replaced or stale card, the count of standing ones, and the path of `groom.md`, and exits 0. A verdict on a
+ * card no longer in play, or gone, is skipped with a line: a person may have removed it while Argus read. Run again on the same
+ * closeout and the same inbox, it writes the same files.
  *
  * Exits 1, naming the fix on stderr and writing nothing, when no closeout reached it, it holds no `verdicts` list, a verdict's word is
  * not one of the four, a card has two verdicts, a done card's commit is not on the base (`WF_BASE_REF`, which must be set, `git
@@ -60,7 +62,7 @@ type Verdict = { card: string; verdict: (typeof VERDICTS)[number]; why: string; 
 
 /** A card as `nemia get` serves it, the fields read here. */
 type Served = {
-  metadata: { name: string; creationTimestamp: string } & Record<string, unknown>;
+  metadata: { name: string; creationTimestamp: string; resourceVersion?: string } & Record<string, unknown>;
   spec: { body?: string } & Record<string, unknown>;
   status?: { inPlay?: boolean; title?: string };
 } & Record<string, unknown>;
@@ -219,13 +221,16 @@ function amended(v: Verdict, namespace: string) {
   return { ...object, spec: { ...served.spec, body: result.body } };
 }
 
-/** The report's section on `v`, with the command that acts on it where one does. */
-function section(v: Verdict, card: Served, command: string | null) {
+/** What approval does to a card judged `verdict`, none for a standing one. */
+const DOES = { done: 'Removed once approved.', replaced: 'Removed once approved.', stale: 'Amended once approved.' } as const;
+
+/** The report's section on `v`, with what approval does to it where it does anything. */
+function section(v: Verdict, card: Served, does: string | null) {
   const lines = [`## ${v.card}: ${v.verdict}`, '', card.status?.title ?? '(no title)', '', v.why.trim()];
   if (v.verdict === 'done') lines.push('', `Landed by ${v.commit.trim()}.`);
   if (v.verdict === 'replaced') lines.push('', `Replaced by ${v.by.trim()}.`);
   for (const f of v.verdict === 'stale' ? v.facts : []) lines.push('', `- It says: ${f.was}`, `  Now: ${f.now}`, `  Why: ${f.why}`);
-  if (command) lines.push('', '```', command, '```');
+  if (does) lines.push('', does);
   return lines.join('\n');
 }
 
@@ -256,17 +261,27 @@ function main() {
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
   const sections: string[] = [];
+  const actions: { card: string; verdict: string; resourceVersion: string; body: string; file: string | null }[] = [];
   for (const v of acted) {
-    let command: string | null = null;
-    if (v.verdict === 'done' || v.verdict === 'replaced') command = `nemia delete cards/${v.card}`;
-    if (v.verdict === 'stale') {
-      const file = path.join(dir, `${v.card}.json`);
-      fs.writeFileSync(file, `${JSON.stringify(amendments.get(v.card), null, 2)}\n`);
-      command = `nemia apply -f ${file}`;
+    if (v.verdict === 'standing') {
+      sections.push(section(v, served.get(v.card) as Served, null));
+      continue;
     }
-    sections.push(section(v, served.get(v.card) as Served, command));
-    if (command) console.log(`nemia groom: ${v.card} is ${v.verdict}: ${command}`);
+    const card = served.get(v.card) as Served;
+    const amendment = amendments.get(v.card);
+    const file = amendment ? `${v.card}.json` : null;
+    if (amendment && file) fs.writeFileSync(path.join(dir, file), `${JSON.stringify(amendment, null, 2)}\n`);
+    actions.push({
+      card: v.card,
+      verdict: v.verdict,
+      resourceVersion: card.metadata.resourceVersion ?? '',
+      body: amendment?.spec.body ?? '',
+      file,
+    });
+    sections.push(section(v, card, DOES[v.verdict]));
+    console.log(`nemia groom: ${v.card} is ${v.verdict}: ${DOES[v.verdict].toLowerCase()}`);
   }
+  fs.writeFileSync(path.join(dir, 'plan.json'), `${JSON.stringify({ namespace, to, actions }, null, 2)}\n`);
   for (const v of verdicts.filter((v) => !inPlay(v.card)))
     console.log(`nemia groom: ${v.card} is no longer in play, so its verdict is skipped`);
   const standing = acted.filter((v) => v.verdict === 'standing').length;
@@ -276,7 +291,7 @@ function main() {
     [
       `# The inbox groomed, to ${to}`,
       '',
-      'Each card in play, with the command that acts on its verdict. Nothing here is done until a person types it.',
+      "Each card in play, with its verdict. Approving this report at Argus's gate removes the cards judged done or replaced and amends the cards judged stale, each only if it has not been written since it was read here. Sending it back changes nothing.",
       '',
       ...sections.flatMap((s) => [s, '']),
     ].join('\n'),

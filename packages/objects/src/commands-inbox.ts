@@ -1,5 +1,5 @@
 /**
- * The words of the inbox's writes and the labels: inbox add, queue, resend, from and rm; label run and label inbox. Each is in
+ * The words of the inbox's writes: inbox add, queue, resend, edit, attach, detach and files. Each is in
  * `INBOX_WORDS`, the client's to parse, word and run (`apps/cli/src/commands/inbox/`), and the orchestrator's entry spreads its words
  * beside its handler, which the api's Card and Run verbs call. Pure.
  */

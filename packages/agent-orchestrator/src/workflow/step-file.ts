@@ -62,6 +62,7 @@ import {
   placeSpelled,
   readKeys,
   type Spelled,
+  type FenceBlock,
 } from '../former/former.ts';
 import type { Agent, Agents, SkillsFound } from '../agents/agents.ts';
 import { headedLayers } from './layers.ts';
@@ -109,6 +110,7 @@ const wordsAbove = (agent: Agent, factoryRules: string | undefined) => ({
  * agent, whose brief leaves the machine.
  *
  * A file that says no `place:` is refused before any line is judged against its agent (`placeRequired`): no agent gives a step its place.
+ * A command node (`run:`) takes none of its agent's keys or words (`commandNode`): the agent is only the caller it acts as.
  * @param name The step's name, said in a refusal.
  * @param text The step file's text.
  * @param read Answers for a file beside the step, relative to its folder, or undefined where there is none; left out, none is read.
@@ -151,6 +153,7 @@ export function parseWorkflow(
     return step satisfies StepSpec as StepSpec;
   }
   const agent = agentOf(name, attached, agents, hired);
+  if (meta.run !== undefined) return commandNode(name, { meta, spelled, fenced }, own, read, agent.name);
   refuseFenceBlock(name, fenced, meta.harness, agent.keys.harness);
   meta = codexSandboxNamed(name, meta, meta.harness ?? agent.keys.harness);
   const inherited = fenceOf(meta) === undefined ? agent.keys : withoutFence(agent.keys);
@@ -175,12 +178,7 @@ export function parseWorkflow(
   const sessionSkills = [...(agent.skills ?? []), ...(added ?? [])];
   oneBareName(name, agent, sessionSkills);
   const keys = STEP_KEYS.filter((key) => Object.hasOwn(meta, key));
-  const given = Object.fromEntries(
-    STEP_KEYS.flatMap((key) => {
-      const value = key === 'agent' || keys.includes(key) ? undefined : writtenValue(name, key, step[key]);
-      return value === undefined ? [] : [[key, value]];
-    }),
-  );
+  const given = givenBy(name, keys, step);
   return {
     ...step,
     agent: {
@@ -196,6 +194,45 @@ export function parseWorkflow(
       mcp: sessionServers(agent, step),
     },
   } satisfies StepSpec as StepSpec;
+}
+
+/**
+ * The keys a step's agent gave it, each as it would be written: every key the step has that its own file did not write, but `agent`.
+ * @param name The step's name.
+ * @param keys The keys its own file wrote.
+ * @param step The step as resolved over its agent.
+ */
+const givenBy = (name: string, keys: readonly StepKey[], step: StepSpec) =>
+  Object.fromEntries(
+    STEP_KEYS.flatMap((key) => {
+      const value = key === 'agent' || keys.includes(key) ? undefined : writtenValue(name, key, step[key]);
+      return value === undefined ? [] : [[key, value]];
+    }),
+  ) satisfies Partial<Record<StepKey, string>>;
+
+/**
+ * A command node (`run:`) read from its own lines alone: it runs no session, so none of its agent's keys is laid over it — no harness,
+ * model, fence, skills, servers or `output:` fields of the agent's, which would judge its exit as a session's closeout. The agent is the
+ * caller it acts as, under its try's token, and nothing else.
+ * @param name The node's name.
+ * @param lines The node's own frontmatter: its lines, how each key was spelled, and the fence block it writes, if any.
+ * @param own The node's own body below its frontmatter.
+ * @param read How a file beside the node is read: its own `output:` schema.
+ * @param agent The name of the agent it acts as.
+ */
+function commandNode(
+  name: string,
+  lines: { meta: Partial<Record<StepKey, string>>; spelled: Spelled; fenced: FenceBlock | undefined },
+  own: string,
+  read: ((file: string) => string | undefined) | undefined,
+  agent: string,
+) {
+  const { meta, spelled, fenced } = lines;
+  refuseFenceBlock(name, fenced, meta.harness);
+  const step = stepFrom(name, meta, own, read, spelled);
+  refuseUnwritable(step, undefined);
+  const keys = STEP_KEYS.filter((key) => Object.hasOwn(meta, key));
+  return { ...step, agent: { name: agent, keys, body: own, given: {} } } satisfies StepSpec as StepSpec;
 }
 
 /**

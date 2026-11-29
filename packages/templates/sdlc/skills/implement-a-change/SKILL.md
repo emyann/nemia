@@ -21,16 +21,16 @@ description: "Build a change from its spec in this repository: tests first where
    each before it goes: what another package, app or template still reaches is not dead. Keep a compatibility path only where the
    spec gives its reason.
 4. **Work in small commits** with plain messages, as you go; the run commits only what you leave, in one commit under your step's name.
+   Read a file with Read, search with Grep and Glob, and change one with Edit or Write. Never `python3`, `sed`, `grep`, `cat` or
+   `head` in Bash: your step refuses them.
 5. **Check what you changed**: its test files, the tests that read a doc, skill or workflow file you touched, and the packages you
    touched where a file alone does not say enough, each as the repository's instructions say how; then the checks the repository's
    instructions say a session runs whole. Never more than they say: where your step has a check, it runs the rest outside your
    session, and a failing test you did not run comes back as its refusal, answered in the next try. Green is the floor, not the bar.
-   You run as a job, and a turn you end is your last: run each long command in the foreground, where one call may take 10 minutes
-   (`run_in_background` runs it there too), or start it with a shell `&` and wait on it with a blocking call
-   (`timeout 580 bash -c "while kill -0 <pid>; do sleep 5; done"`).
-   Never sign off while a check you started is still running. Stop only what you started: bound it with `timeout`, or keep the pid of
-   what you start in the background (`$!`) and `kill <pid>`. Never `pkill` or `killall`: other runs share this machine, and your fence
-   refuses them.
+   You run as a job, and a turn you end is your last: run each long command in the foreground, where one call may take 10 minutes,
+   or with `run_in_background`, and wait for it before you sign off. Never wrap a command in `timeout` or `( … )`: your step refuses
+   both. Stop only what you started, by the pid you kept (`$!`, then `kill <pid>`); never `pkill` or `killall`, since other runs share
+   this machine.
 6. **Never make it pass by weakening it**: a test loosened, a limit's ceiling raised, a check skipped. Cut the function; lower the
    ceiling of a file you shrank.
 7. **Answer the review**, from the second round: for each finding, fix it, or say in `replies` why not (`won't fix`, and the reason). A

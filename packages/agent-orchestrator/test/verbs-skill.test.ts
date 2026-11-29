@@ -153,7 +153,12 @@ const blockOf = (text: string, name: string) => {
 };
 
 /** What a listed verb's block says of the port: its tools, or that the command line alone runs it, and why. */
-const portSaid = (c: { name: string; general?: string; served?: Parameters<typeof toolsOf>[0]['served']; only?: { side: string; why: string } }) => {
+const portSaid = (c: {
+  name: string;
+  general?: string;
+  served?: Parameters<typeof toolsOf>[0]['served'];
+  only?: { side: string; why: string };
+}) => {
   const tools = [...toolsOf(c).map((t) => t.tool), ...('general' in c && c.general !== undefined ? [c.name] : [])];
   return tools.length > 0 ? `on the port: ${tools.join(', ')}` : `CLI only: ${c.only?.why}`;
 };

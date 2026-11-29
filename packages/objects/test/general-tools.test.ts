@@ -1,7 +1,7 @@
 /**
  * The general verbs of the command table (`general`): a verb that is one lists as one tool whose endpoint is found at call time, with its
- * fixed input, its verb's method and the words that say how it calls; the reads a `get` reaches count as linked (`unlinkedReadsOf`); and the
- * routes of the `Api` a call is resolved against are read once (`kindRoutesOf`). Which route a call finds is proved by
+ * fixed input, its verb's method and the words that say how it calls; the reads a `get` reaches count as linked (`unlinkedReadsOf`);
+ * and the routes of the `Api` a call is resolved against are read once (`kindRoutesOf`). Which route a call finds is proved by
  * `contracts/kind-route.contract.ts`, not restated here.
  */
 import { test } from 'vitest';
@@ -36,7 +36,10 @@ test('a table with a general get leaves no list or get of a kind unlinked, and t
     asked([{ name: 'get', general: 'get' }]).filter((line) => line.startsWith('runs.get ') || line.startsWith('cards.list ')),
     [],
   );
-  assert.ok(asked([{ name: 'get' }]).some((line) => line.startsWith('runs.get ')), 'without it, runs.get is a read no verb links');
+  assert.ok(
+    asked([{ name: 'get' }]).some((line) => line.startsWith('runs.get ')),
+    'without it, runs.get is a read no verb links',
+  );
 });
 
 test('the routes of the Api are read beside their endpoints, a kind namespaced where a route is under a namespace', () => {

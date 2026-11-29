@@ -9,7 +9,7 @@ import { API_VERSION, Api, type APIResourceList, KINDS, kindRoutesOf, RESOURCE_P
 import { readsBounded } from '../objects/answer-bound.ts';
 
 /** Every route of the `Api` discovery reads: each endpoint's method and path, those `routeOf` reads as a resource's. */
-const routes = kindRoutesOf(Api);
+const routes = kindRoutesOf(Api, Object.values(RESOURCE_PLURALS));
 
 /** What `GET /api` answers. */
 const discovered: APIResourceList = {

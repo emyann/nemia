@@ -3306,8 +3306,8 @@ run 'wf tick' (or 'wf up') to start it
   the factory the card is started in ([below](#factories-a-named-grouping-in-the-store--wf-factory)); a card that names none
   starts only with `--factory` ([*Every run in a factory*](#every-run-in-a-factory)). A sixth, `from: a-1x2y, b-3z4w`, names the
   runs the card is handed as context when it starts, as `--from` names them ([above](#context-without-a-wait-wf-start---from)):
-  `wf inbox from <name> <run>...` writes it, refused for a run the store does not have, and `wf inbox from <name> --off` takes it
-  back; a started card is not rewritten. A seventh, `model: implement=fable, review=opus`, names the model a step of its workflow
+  `nemia inbox edit` writes it with the card's whole text, refused for a run the store does not have, and a text with no `from:`
+  takes it back; a started card is not rewritten. A seventh, `model: implement=fable, review=opus`, names the model a step of its workflow
   runs on in the run it starts, and in no other run, as `--model` names it ([*A step's model for one run*](#a-steps-model-for-one-run-wf-start---model)).
 - **A card names its factory and its workflow, never a repository.** The factory's wiring places its run: the repository it
   names for the workflow (`wf factory attach <factory> <workflow> --repo <name>`, [below](#attaching-a-factory-offers-only-its-workflows)),

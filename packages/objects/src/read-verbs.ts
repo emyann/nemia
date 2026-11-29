@@ -5,7 +5,7 @@
  * judges the rule on plain data, and `unlinkedReadsOf` applies it to an `Api` and a table's entries, each break a sentence naming its
  * fix. Pure.
  */
-import type { ApiGetName } from './api.ts';
+import { RESOURCE_PLURALS, type ApiGetName } from './api.ts';
 import { routeOf } from './discovery.ts';
 import { READS } from './reads.ts';
 
@@ -92,9 +92,16 @@ const SKILL_FILES =
  * verb takes its reason out. Typed over every GET name, so a reason for a read the `Api` no longer has does not compile.
  */
 export const UNLINKED_READS: { readonly [K in ApiGetName]?: string } = {
+  'server.health': 'a liveness probe, no kind: `nemia server version` reads that the api answers, and its release',
+  'server.models': "no kind: the board's agent form picks a model from it, and no verb reads it yet",
+  'server.metrics':
+    "no kind, the runtime's raw instruments by name and attributes: a person's questions of the daemon are answered by `nemia passes`, `nemia series` and `nemia stats`",
   'readiness.fixOf':
     'a fix read by the id its start answered: `nemia doctor fix` follows its own, and the result shows in `nemia readiness`',
+  'upgrades.upgradeOf':
+    'no kind, an upgrade read by the id its start answered: `nemia server upgrade` follows its own, and the result shows in `nemia server upgrades`',
   'readiness.turnOf': 'a check turn read by the id `readiness.turn` answered, and no verb starts one',
+  'folders.list': "no kind, the person's alone, as its endpoint says: the board's folder picker",
   'nemia.chat': "Nemia's chat with the person, which her own session is the other side of",
   'skills.files': SKILL_FILES,
   'skills.filesLibrary': SKILL_FILES,
@@ -112,6 +119,9 @@ export const UNLINKED_READS: { readonly [K in ApiGetName]?: string } = {
   'factories.home': "rendered by `nemia factory home` on the client's machine, to start the person's own session",
 };
 
+/** The plural of each kind the api serves: the resources a general verb reaches. */
+const PLURALS: readonly string[] = Object.values(RESOURCE_PLURALS);
+
 /**
  * The reads of `api` the general `get` reaches: each GET of a kind's collection or of one object of it, by `routeOf`, which discovery
  * lists as the kind's `list` and `get`, so a kind added to the Api is read the day its routes are served.
@@ -120,7 +130,7 @@ const readByGet = (api: ApiRead) =>
   Object.values(api.groups).flatMap((group) =>
     Object.entries(group.endpoints).flatMap(([name, endpoint]) => {
       const route = endpoint.method === 'GET' ? routeOf(endpoint.method, endpoint.path) : null;
-      return route !== null && route.sub === null ? [`${group.identifier}.${name}`] : [];
+      return route !== null && route.sub === null && PLURALS.includes(route.plural) ? [`${group.identifier}.${name}`] : [];
     }),
   );
 

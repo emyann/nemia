@@ -81,15 +81,19 @@ type RoutedApi = {
 };
 
 /**
- * Every route of `api` that `routeOf` reads, in the `Api`'s order, each beside the endpoint it is, `<group>.<endpoint>`: the one reading
- * of the `Api`'s routes, which discovery lists as resources and the MCP port's general verbs find a kind's endpoint among (`kindRouteOf`).
+ * Every route of `api` that `routeOf` reads under the plural of a kind, in the `Api`'s order, each beside the endpoint it is,
+ * `<group>.<endpoint>`: the one reading of the `Api`'s routes, which discovery lists as resources and the MCP port's general verbs find a
+ * kind's endpoint among (`kindRouteOf`). A route of a plural no kind has (a probe, a token, a folder list) is no kind's, and is left out.
  * @param api The Api whose endpoints are read.
+ * @param plurals The plural of each kind the api serves (`RESOURCE_PLURALS`).
  */
-export const kindRoutesOf = (api: RoutedApi) =>
+export const kindRoutesOf = (api: RoutedApi, plurals: readonly string[]) =>
   Object.values(api.groups).flatMap((group) =>
     Object.values(group.endpoints).flatMap((endpoint) => {
       const route = routeOf(endpoint.method, endpoint.path);
-      return route === null ? [] : [{ ...route, endpoint: `${group.identifier}.${endpoint.identifier}` }];
+      return route === null || !plurals.includes(route.plural)
+        ? []
+        : [{ ...route, endpoint: `${group.identifier}.${endpoint.identifier}` }];
     }),
   );
 

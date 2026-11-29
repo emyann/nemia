@@ -185,7 +185,7 @@ export const INBOX_EDIT_WORDS = {
   usage: '<name> "<card>"|<file>',
   help: [
     "replace a card's body and keys with a card's text, typed or a file;",
-    'the card keeps its name, and its labels: nemia label cards/edits those',
+    'the card keeps its name; its labels are edited by nemia label cards/<name>',
   ],
   spec: {
     positionals: [

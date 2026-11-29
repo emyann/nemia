@@ -550,7 +550,7 @@
     },
     {
       "term": "Rm",
-      "meaning": "the one spelling of a removal: `nemia rm` of a run, `agents rm`, `workflows rm`, `policy rm`, `delete`, `factory rm`; the api answers each on DELETE. `agents remove`, `workflows remove` and `policy drop`, their former names, still run with a hint.",
+      "meaning": "the one spelling of a removal: `nemia rm` of a run, `agents rm`, `workflows rm`, `policy rm`, `factory rm`, and `delete <resource>/<name>` for the kinds that have no verb of their own; the api answers each on DELETE. `agents remove`, `workflows remove` and `policy drop`, their former names, still run with a hint.",
       "retired": [
         {
           "spelling": "agents remove",

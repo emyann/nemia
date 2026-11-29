@@ -272,7 +272,7 @@ export const INBOX_READ_WORDS = {
     ],
     apart: (_value, flag) => (flag === '-L' ? LABEL_COLUMN_TAKES : flag === '--sort' ? INBOX_SORT_TAKES : INBOX_QUERY_TAKES),
     unknown: (arg) =>
-      `${CLI} inbox does not take ${arg}. It lists the inbox — ${CLI} inbox — files a card with ${CLI} inbox add "<idea>", queues one with ${CLI} inbox queue <name>, and drops one with ${CLI} delete cards/<name> <name> (${CLI} inbox --help).`,
+      `${CLI} inbox does not take ${arg}. It lists the inbox — ${CLI} inbox — files a card with ${CLI} inbox add "<idea>", queues one with ${CLI} inbox queue <name>, and drops one with ${CLI} delete cards/<name> (${CLI} inbox --help).`,
   },
   check: (args) => outputRefused('inbox', args) ?? sortRefused(args),
   writes: false,

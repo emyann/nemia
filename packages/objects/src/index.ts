@@ -336,7 +336,7 @@ export {
   resourcesOf,
   routeOf,
 } from './discovery.ts';
-export { kindRouteOf, type KindAsk, type KindRoute, type KindScope } from './kind-route.ts';
+export { endpointsOfVerbs, kindRouteOf, type KindAsk, type KindRoute, type KindScope } from './kind-route.ts';
 export {
   ApprovedByOf,
   Proposal,

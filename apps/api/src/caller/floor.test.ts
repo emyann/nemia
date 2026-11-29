@@ -172,6 +172,12 @@ describe('floorEntryOf: an endpoint is the entry that links it; one no entry lin
     ['server.health', 'GET', 'server.health', 'read'],
     ['session.signIn', 'POST', 'session.signIn', 'none'],
     ['nemia.chatSend', 'POST', 'nemia.chatSend', 'act'],
+    ['runs.labels', 'POST', 'label', 'act'],
+    ['cards.labels', 'POST', 'label', 'act'],
+    ['skills.copyLibrary', 'POST', 'copy', 'act'],
+    ['cards.update', 'PUT', 'apply', 'ask'],
+    ['cards.delete', 'DELETE', 'delete', 'ask'],
+    ['subscriptions.unsubscribe', 'DELETE', 'delete', 'ask'],
   ] as const)
     test(`${method} ${endpoint}`, () => {
       const entry = floorEntryOf(endpoint, method);

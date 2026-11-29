@@ -95,6 +95,11 @@ describe('a person files a factory, wires its parts, sees each in the listing, a
     assert.match(listed, /^ +next \S+, in \S+  last none$/m);
     assert.match(await out(['factory', 'unschedule', 'mill', 'make']), /^mill  make no longer at 0 8 \* \* 1$/m);
   });
+  s.test("`delete schedules/<name>` takes a schedule back by the kind's own delete, and a second one finds none", async () => {
+    await out(['factory', 'schedule', 'mill', 'make', '--cron', '0 9 * * 1', '--brief', 'Read the stats']);
+    assert.equal(await out(['delete', 'schedules/make', '-n', 'mill']), 'schedules/make deleted\n');
+    assert.notEqual((await nemia(['delete', 'schedules/make', '-n', 'mill'])).code, 0);
+  });
   s.test('`factory volume add` mounts a folder typed relative by its whole path; `volume rm` takes it off typed so too', async () => {
     const notes = path.join(here, 'notes');
     assert.match(await out(['factory', 'volume', 'add', 'mill', 'notes:ro']), new RegExp(`^mill  volume ${notes} :ro$`, 'm'));
@@ -167,7 +172,9 @@ describe('a person files a factory, wires its parts, sees each in the listing, a
       await out(['factory', 'server', 'add', 'mill', 'docs', '--url', 'https://b.example/mcp']),
       /\(was https:\/\/a\.example\/mcp\)$/m,
     );
-    assert.match(await out(['get', 'mcpservers', '-n', 'mill']), /docs/);
+    const listed = await out(['get', 'mcpservers', '-n', 'mill']);
+    assert.match(listed, /^NAME +TYPE +URL +STATE +TOOLS +ERROR/m);
+    assert.match(listed, /^docs +http +https:\/\/b\.example\/mcp +\S+/m);
     assert.match(await out(['factory', 'server', 'rm', 'mill', 'docs']), /^mill  docs removed$/m);
     assert.doesNotMatch(await out(['get', 'mcpservers', '-n', 'mill']), /docs/);
   });

@@ -41,3 +41,12 @@ export const kindRouteOf: KindRouteOf = (routes, ask) => {
   const verbed = routes.some((t) => t.plural === ask.plural && shaped(t, ask.verb));
   return { kind: 'refused', reason: !served ? 'unserved' : !verbed ? 'verb' : 'scope' };
 };
+
+/**
+ * Every endpoint of `routes` that a call of one of `verbs` can be resolved to, whatever its kind and scope: what a general verb reaches,
+ * so what admits it (the floor of an agent's standing token) can judge each as that verb.
+ * @param routes Every route of the Api as discovery reads it, each beside its endpoint, in order.
+ * @param verbs The verbs a general verb asks.
+ */
+export const endpointsOfVerbs = (routes: readonly KindRouteEntry[], verbs: readonly KindAsk['verb'][]) =>
+  routes.filter((t) => verbs.some((verb) => shaped(t, verb))).map((t) => t.endpoint);

@@ -6,12 +6,22 @@
  * refused before any request, naming the fix.
  */
 import { Predicate } from 'effect';
-import { Api, DEFAULT_NAMESPACE, type KindAsk, type KindRoute, kindRouteOf, kindRoutesOf, type KindScope, routeToolOf } from 'objects';
+import {
+  Api,
+  DEFAULT_NAMESPACE,
+  RESOURCE_PLURALS,
+  type KindAsk,
+  type KindRoute,
+  kindRouteOf,
+  kindRoutesOf,
+  type KindScope,
+  routeToolOf,
+} from 'objects';
 import { fileKeysOf } from './files.ts';
 import type { CalledTool, PortGeneralTool } from './tools.ts';
 
 /** Every route of the `Api`, each beside the endpoint it is, read once: the `Api` does not change while the api runs. */
-const ROUTES = kindRoutesOf(Api);
+const ROUTES = kindRoutesOf(Api, Object.values(RESOURCE_PLURALS));
 
 /** The tool of each endpoint a general call has found, built on its first call. */
 const ROUTE_TOOLS = new Map<string, CalledTool>();

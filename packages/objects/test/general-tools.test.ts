@@ -6,7 +6,7 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { Api, kindRoutesOf, toolDescriptionOf, toolLinesOf, toolWordsOf, unlinkedReadsOf } from '../src/index.ts';
+import { Api, kindRoutesOf, RESOURCE_PLURALS, toolDescriptionOf, toolLinesOf, toolWordsOf, unlinkedReadsOf } from '../src/index.ts';
 
 const entry = { name: 'get', usage: '<resource>', help: ['the objects of a resource'], general: 'get' as const };
 
@@ -43,7 +43,11 @@ test('a table with a general get leaves no list or get of a kind unlinked, and t
 });
 
 test('the routes of the Api are read beside their endpoints, a kind namespaced where a route is under a namespace', () => {
-  const routes = kindRoutesOf(Api);
+  const routes = kindRoutesOf(Api, Object.values(RESOURCE_PLURALS));
   assert.ok(routes.some((r) => r.endpoint === 'runs.get' && r.plural === 'runs' && r.item && r.namespaced));
+  assert.ok(
+    !routes.some((r) => ['health', 'metrics', 'models', 'folders', 'tokens'].includes(r.plural)),
+    "a route of no kind is no kind's",
+  );
   assert.ok(routes.some((r) => r.endpoint === 'runs.show' && r.plural === 'runs' && r.item && !r.namespaced));
 });

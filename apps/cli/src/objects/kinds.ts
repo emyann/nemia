@@ -201,10 +201,17 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
   Factory: {
     list: { all: (s) => (c) => everyPage((page) => c.factories.listAll({ query: query(s, page) })) },
     get: { all: (name) => (c) => c.factories.get({ params: { name } }) },
+    delete: { all: (name) => (c) => c.factories.delete({ params: { name } }) },
   },
   McpServer: {
     list: { in: (namespace, s) => (c) => everyPage((page) => c.mcpservers.list({ params: { namespace }, query: query(s, page) })) },
     get: { in: (namespace, name) => (c) => c.mcpservers.get({ params: { namespace, name } }) },
+    delete: {
+      in: (namespace, name) => (c) =>
+        namespace === DEFAULT_NAMESPACE
+          ? c.mcpservers.deleteLibrary({ params: { name } })
+          : c.mcpservers.delete({ params: { namespace, name } }),
+    },
     writes: writable(Schema.decodeUnknownSync(McpServerSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
       update: (a) => (c) => c.mcpservers.put({ ...params(a), payload: spec }),
     })),
@@ -212,6 +219,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
   Schedule: {
     list: { in: (namespace, s) => (c) => everyPage((page) => c.schedules.list({ params: { namespace }, query: query(s, page) })) },
     get: { in: (namespace, name) => (c) => c.schedules.get({ params: { namespace, name } }) },
+    delete: { in: (namespace, name) => (c) => c.schedules.delete({ params: { namespace, name } }) },
     writes: writable(Schema.decodeUnknownSync(ScheduleSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
       update: (a) => (c) => c.schedules.put({ ...params(a), payload: spec }),
     })),
@@ -219,6 +227,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
   Trigger: {
     list: { in: (namespace, s) => (c) => everyPage((page) => c.triggers.list({ params: { namespace }, query: query(s, page) })) },
     get: { in: (namespace, name) => (c) => c.triggers.get({ params: { namespace, name } }) },
+    delete: { in: (namespace, name) => (c) => c.triggers.delete({ params: { namespace, name } }) },
     writes: writable(Schema.decodeUnknownSync(TriggerSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
       update: (a) => (c) => c.triggers.put({ ...params(a), payload: spec }),
     })),
@@ -226,6 +235,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
   Hire: {
     list: { in: (namespace, s) => (c) => everyPage((page) => c.hires.list({ params: { namespace }, query: query(s, page) })) },
     get: { in: (namespace, name) => (c) => c.hires.get({ params: { namespace, name } }) },
+    delete: { in: (namespace, name) => (c) => c.hires.delete({ params: { namespace, name } }) },
     writes: writable(Schema.decodeUnknownSync(HireSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
       update: (a) => (c) => c.hires.put({ ...params(a), payload: { agent: spec.agent ?? '' } }),
     })),
@@ -233,6 +243,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
   LibraryAdd: {
     list: { in: (namespace, s) => (c) => everyPage((page) => c.libraryadds.list({ params: { namespace }, query: query(s, page) })) },
     get: { in: (namespace, name) => (c) => c.libraryadds.get({ params: { namespace, name } }) },
+    delete: { in: (namespace, name) => (c) => c.libraryadds.delete({ params: { namespace, name } }) },
     writes: writable(Schema.decodeUnknownSync(LibraryAddSpec), { create: false, update: true, upsert: true, labels: false }, () => ({
       update: (a) => (c) => c.libraryadds.put({ params: { namespace: a.namespace, name: a.name } }),
     })),
@@ -248,6 +259,12 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
   Workflow: {
     list: { in: (namespace, s) => (c) => everyPage((page) => c.workflows.list({ params: { namespace }, query: query(s, page) })) },
     get: { in: (namespace, name) => (c) => c.workflows.get({ params: { namespace, name }, query: {} }) },
+    delete: {
+      in: (namespace, name) => (c) =>
+        namespace === DEFAULT_NAMESPACE
+          ? c.workflows.deleteLibrary({ params: { name }, query: {} })
+          : c.workflows.delete({ params: { namespace, name }, query: {} }),
+    },
     writes: writable(Schema.decodeUnknownSync(WorkflowSpec), { create: true, update: true, upsert: false, labels: false }, (spec) => ({
       create: (a) => (c) =>
         a.namespace === DEFAULT_NAMESPACE
@@ -262,6 +279,12 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
   Agent: {
     list: { in: (namespace, s) => (c) => everyPage((page) => c.agents.list({ params: { namespace }, query: query(s, page) })) },
     get: { in: (namespace, name) => (c) => c.agents.get({ params: { namespace, name }, query: {} }) },
+    delete: {
+      in: (namespace, name) => (c) =>
+        namespace === DEFAULT_NAMESPACE
+          ? c.agents.deleteLibrary({ params: { name }, query: {} })
+          : c.agents.delete({ params: { namespace, name }, query: {} }),
+    },
     writes: writable(Schema.decodeUnknownSync(AgentSpec), { create: true, update: true, upsert: false, labels: false }, (spec) => ({
       create: (a) => (c) =>
         a.namespace === DEFAULT_NAMESPACE
@@ -309,6 +332,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
   Delegation: {
     list: { in: (namespace, s) => (c) => everyPage((page) => c.delegations.list({ params: { namespace }, query: query(s, page) })) },
     get: { in: (namespace, name) => (c) => c.delegations.get({ params: { namespace, name } }) },
+    delete: { in: (namespace, name) => (c) => c.delegations.delete({ params: { namespace, name } }) },
     writes: writable(Schema.decodeUnknownSync(DelegationSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
       update: (a) => (c) => c.delegations.put({ ...params(a), payload: spec }),
     })),

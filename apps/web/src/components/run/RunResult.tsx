@@ -13,6 +13,8 @@ import { stepPartOf } from '@/lib/stepPart';
 import { useNow } from '@/lib/useNow';
 import { ENDED, PERSON } from '@/lib/words';
 import { cn } from '@/lib/utils';
+import { useQuery } from '@tanstack/react-query';
+import { runObjectQuery } from '@/lib/api/run';
 import { TextLink } from '../look';
 import { Markdown } from '../markdown/Markdown';
 import { PartGave } from '../step/part/PartGave';
@@ -38,9 +40,41 @@ function ToPart({ run, step }: { run: string; step: string }) {
   );
 }
 
+/** One run a node started for a part of its list: its part, linked to it, and the phase the run read stands at, once read. */
+function PartRun({ part, run }: { part: string; run: string }) {
+  const read = useQuery(runObjectQuery(run));
+  return (
+    <Body size="medium" component="li" data-result-part={part} className="flex gap-2">
+      <span className="font-mono">{part}</span>
+      <TextLink to="/runs/$runId" params={{ runId: run }} title={`The run ${run}, started for the part ${part}`}>
+        {run}
+      </TextLink>
+      {read.data && (
+        <span data-result-part-phase={read.data.status.phase} className="text-on-surface-variant">
+          {read.data.status.phase}
+        </span>
+      )}
+    </Body>
+  );
+}
+
 /** What a node that runs no session did: the run a workflow node started, linked, or the route a condition took, as its sentence says. */
 function Routed({ message, sent }: { message: string; sent: StepView['sent'] | null }) {
   const routed = routedOf(message);
+  if (sent && 'runs' in sent)
+    return (
+      <div data-result-sent={sent.runs.map((r) => r.run).join(' ')} className="space-y-1">
+        <Body size="medium">
+          <span className="text-on-surface-variant">started </span>
+          {sent.runs.length} {sent.runs.length === 1 ? 'run' : 'runs'}
+        </Body>
+        <ul className="space-y-1">
+          {sent.runs.map((r) => (
+            <PartRun key={r.part} part={r.part} run={r.run} />
+          ))}
+        </ul>
+      </div>
+    );
   if (sent && 'run' in sent)
     return (
       <Body size="medium" data-result-sent={sent.run}>
@@ -165,6 +199,14 @@ export function RunResult({ run }: { run: RunDetail }) {
             </TextLink>
             <span className="text-on-surface-variant">, at its step </span>
             <span className="font-mono">{run.startedBy.node}</span>
+            {run.startedBy.part !== undefined && (
+              <>
+                <span className="text-on-surface-variant">, as its part </span>
+                <span className="font-mono" data-started-part={run.startedBy.part}>
+                  {run.startedBy.part}
+                </span>
+              </>
+            )}
           </Body>
         )}
       </section>

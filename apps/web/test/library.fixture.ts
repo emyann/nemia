@@ -146,6 +146,7 @@ export const stepSpec = (extra: Partial<WorkflowStepSpec> = {}) =>
     ends: null,
     workflow: null,
     brief: null,
+    forEach: null,
     card: null,
     relabel: null,
     waitsFor: null,

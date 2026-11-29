@@ -38,6 +38,13 @@ const ROUTES = kindRoutesOf(Api, Object.values(RESOURCE_PLURALS));
 /** The verbs of discovery a general verb asks: `get` lists and reads one, every other its own. */
 const askedBy = (verb: GeneralVerb) => (verb === 'get' ? (['list', 'get'] as const) : ([verb] as const));
 
+/**
+ * The endpoints a general verb reaches that an agent did as an act before the general verbs folded their commands (`inbox from`,
+ * `unsubscribe`), though their verb is asked of the person: judged as an act still, so an agent keeps what it did. Every other endpoint
+ * a general verb reaches is the verb's own class.
+ */
+const KEPT_ACTS: ReadonlySet<string> = new Set(['cards.update', 'subscriptions.unsubscribe']);
+
 /** Each endpoint the table's entries link (`<group>.<endpoint>`), with every entry that links it. */
 const LINKED: ReadonlyMap<string, readonly AdmissionEntry[]> = (() => {
   const linked = new Map<string, AdmissionEntry[]>();
@@ -46,7 +53,7 @@ const LINKED: ReadonlyMap<string, readonly AdmissionEntry[]> = (() => {
   for (const entry of TABLED)
     if (entry.general !== undefined)
       for (const endpoint of endpointsOfVerbs(ROUTES, askedBy(entry.general)))
-        linked.set(endpoint, [...(linked.get(endpoint) ?? []), entry]);
+        linked.set(endpoint, [...(linked.get(endpoint) ?? []), KEPT_ACTS.has(endpoint) ? { ...entry, class: 'act' } : entry]);
   return linked;
 })();
 

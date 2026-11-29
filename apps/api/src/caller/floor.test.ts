@@ -175,9 +175,9 @@ describe('floorEntryOf: an endpoint is the entry that links it; one no entry lin
     ['runs.labels', 'POST', 'label', 'act'],
     ['cards.labels', 'POST', 'label', 'act'],
     ['skills.copyLibrary', 'POST', 'copy', 'act'],
-    ['cards.update', 'PUT', 'apply', 'ask'],
+    ['cards.update', 'PUT', 'apply', 'act'],
     ['cards.delete', 'DELETE', 'delete', 'ask'],
-    ['subscriptions.unsubscribe', 'DELETE', 'delete', 'ask'],
+    ['subscriptions.unsubscribe', 'DELETE', 'delete', 'act'],
   ] as const)
     test(`${method} ${endpoint}`, () => {
       const entry = floorEntryOf(endpoint, method);

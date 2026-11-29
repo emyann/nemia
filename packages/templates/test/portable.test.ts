@@ -118,7 +118,7 @@ const STEP_HOLDS: Record<string, string> = {
   argus: 'nemia stats',
   next: 'nemia route',
   'to-build': 'workflow: build',
-  parts: 'workflow: build',
+  'start-parts': 'workflow: build',
   'to-quick': 'workflow: quick',
   'to-intake': 'workflow: intake',
   door: 'Routing',

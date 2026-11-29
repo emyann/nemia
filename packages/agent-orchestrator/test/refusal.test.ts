@@ -186,10 +186,13 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  *
  * Both are two more since a step's model is judged against its harness's list: `workflow/models.ts` and `workflow/model-words.ts`, pure
  * modules that touch no disk.
+ *
+ * `agent-orchestrator/run` and `agent-orchestrator/workflow` are one more for `parts/parts.ts`, the pure shape of the parts a step signs off with, which `question/question.ts`
+ * reads beside the budgets' shape.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 225, effect: 15 },
-  'agent-orchestrator/workflow': { all: 159, effect: 15 },
+  'agent-orchestrator/run': { all: 226, effect: 15 },
+  'agent-orchestrator/workflow': { all: 160, effect: 15 },
 };
 
 const isEffectModule = (url: string) => url.includes('/node_modules/effect/');

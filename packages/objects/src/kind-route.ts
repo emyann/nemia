@@ -4,15 +4,7 @@
  */
 import type { KindAsk, KindRouteEntry, KindRouteOf } from '../contracts/kind-route.contract.ts';
 
-export type {
-  KindAsk,
-  KindRoute,
-  KindRouteEntry,
-  KindRouteOf,
-  KindRouteRefusal,
-  KindScope,
-  KindVerb,
-} from '../contracts/kind-route.contract.ts';
+export type { KindAsk, KindRoute, KindRouteOf, KindScope, KindVerb } from '../contracts/kind-route.contract.ts';
 
 /** The shape of the route each verb calls: its method, whether a name follows the plural, and its sub-resource, null for the kind's own. */
 const SHAPES: Readonly<

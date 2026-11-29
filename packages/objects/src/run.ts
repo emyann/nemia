@@ -197,6 +197,11 @@ export const RunSpec = Schema.Struct({
       Schema.Struct({
         run: Schema.String.annotate({ description: 'The id of the run whose workflow node started this run.' }),
         node: Schema.String.annotate({ description: "The workflow node's name in that run." }),
+        part: Schema.optionalKey(
+          Schema.String.annotate({
+            description: 'The part of the list the node started this run for; absent for a node that starts one run.',
+          }),
+        ),
       }),
     ),
   ).annotate({
@@ -300,11 +305,20 @@ export const RunStepStatus = Schema.Struct({
         at: Schema.String.annotate({ description: 'When the run was started, ISO.' }),
       }),
       Schema.Struct({
+        runs: Schema.Array(
+          Schema.Struct({
+            part: Schema.String.annotate({ description: 'The name of the part of the list the run was started for.' }),
+            run: Schema.String.annotate({ description: 'The id of the run started for that part.' }),
+            at: Schema.String.annotate({ description: 'When the run was started, ISO.' }),
+          }),
+        ).annotate({ description: 'The runs the workflow node started, one for each part of its list, in the list order.' }),
+      }),
+      Schema.Struct({
         card: Schema.String.annotate({ description: 'The name of the card the backlog node filed.' }),
         at: Schema.String.annotate({ description: 'When the card was filed, ISO.' }),
       }),
     ]).annotate({
-      description: 'What a workflow node started (a run) or a backlog node filed (a card), and when; absent on any other step.',
+      description: 'What a workflow node started (a run, or a run for each part of its list) or a backlog node filed (a card), and when; absent on any other step.',
     }),
   ),
   verdict: Schema.NullOr(CheckVerdict).annotate({

@@ -244,9 +244,9 @@ export type HandedHow = (typeof HANDED_HOW)[number];
 
 /**
  * What a field of a step's declared output stands for, by its `x-shape` marker (`SHAPES`, question.ts): questions to a person, budgets
- * for the steps after it, a link, or a commit. The board draws each by a widget of its own.
+ * for the steps after it, parts to start as runs, a link, or a commit. The board draws each by a widget of its own.
  */
-export const FIELD_SHAPES = ['questions', 'budgets', 'link', 'commit'] as const;
+export const FIELD_SHAPES = ['questions', 'budgets', 'parts', 'link', 'commit'] as const;
 
 /** One of `FIELD_SHAPES`. */
 export type FieldShape = (typeof FIELD_SHAPES)[number];

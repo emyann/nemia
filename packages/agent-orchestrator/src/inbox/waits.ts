@@ -11,7 +11,7 @@ import type { CardReleased, CardRelease, WaitedRun, WaitStalled } from '../../co
 export type { CardRelease } from '../../contracts/card-release.contract.ts';
 
 /**
- * Where the work of one card another waits on stands: missing where the store knows nothing of it; released where a run of its own, or a
+ * Where the work of one card another waits on stands: missing where the store knows nothing of it; released where every run of its own, or a
  * card its runs passed its work on to, has released its waiters (it succeeded, or a person released them); else waiting, at the first
  * card it was passed on to that still waits, else missing by
  * the first that is gone, else at itself.
@@ -21,7 +21,7 @@ export type { CardRelease } from '../../contracts/card-release.contract.ts';
  */
 export const cardReleased: CardReleased = (card, onward) => {
   if (!card.known) return { kind: 'missing', card: card.name };
-  if (card.runs.some((r) => r.released) || onward.some((o) => o.kind === 'released')) return { kind: 'released' };
+  if ((card.runs.length > 0 && card.runs.every((r) => r.released)) || onward.some((o) => o.kind === 'released')) return { kind: 'released' };
   const at = onward.find((o) => o.kind === 'waiting');
   if (at !== undefined && at.kind === 'waiting') return { kind: 'waiting', card: at.card };
   const gone = onward.find((o) => o.kind === 'missing');

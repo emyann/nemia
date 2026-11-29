@@ -111,7 +111,11 @@ export const Step = Schema.Struct({
   conditions: Schema.optional(Schema.Record(Schema.String, ConditionWritten)),
   route: Schema.optional(RouteRecord),
   sent: Schema.optional(
-    Schema.Union([Schema.Struct({ run: Schema.String, at: Schema.String }), Schema.Struct({ card: Schema.String, at: Schema.String })]),
+    Schema.Union([
+      Schema.Struct({ run: Schema.String, at: Schema.String }),
+      Schema.Struct({ runs: Schema.Array(Schema.Struct({ part: Schema.String, run: Schema.String, at: Schema.String })) }),
+      Schema.Struct({ card: Schema.String, at: Schema.String }),
+    ]),
   ),
   refused: Schema.optional(Schema.Struct({ message: Schema.String, at: Schema.String })),
   pinned: Schema.optional(Schema.Array(Pin)),
@@ -351,10 +355,10 @@ const runFields = {
    */
   from: Schema.optional(Schema.Struct({ inbox: CardName.OnRead, trigger: Schema.optional(Schema.String) })),
   /**
-   * The run and the workflow node that started this run directly (`sendCards`): the node's run, frozen at start, held once per node by
-   * the node's claim. Absent on a run started any other way.
+   * The run and the workflow node that started this run directly (`sendCards`): the node's run, frozen at start, held once per node, or once
+   * per part of the list a `forEach:` node started it for (`part`), by the node's claim. Absent on a run started any other way.
    */
-  startedBy: Schema.optional(Schema.Struct({ run: RunId.OnRead, node: Schema.String })),
+  startedBy: Schema.optional(Schema.Struct({ run: RunId.OnRead, node: Schema.String, part: Schema.optional(Schema.String) })),
   /**
    * The schedule that started the run, when the tick did (`startDue` in schedule.verb.ts): the factory, the workflow, and the fire it was
    * started for (`due`). The schedule's last run is read off it. Absent on a run started any other way.

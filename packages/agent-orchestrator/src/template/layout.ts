@@ -297,6 +297,7 @@ const STEP: Shape = {
     when: 'strings',
     workflow: 'string',
     brief: 'string',
+    forEach: 'string',
     card: 'string',
     relabel: 'strings',
     waitsFor: 'strings',

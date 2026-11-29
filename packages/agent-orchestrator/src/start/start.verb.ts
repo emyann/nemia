@@ -356,7 +356,7 @@ export type StartOptions = {
   cards?: readonly string[];
   from?: { inbox: string };
   /** The run and the workflow node that start this run directly (`sendCards`), frozen on the record as `startedBy`, held once per node. */
-  startedBy?: { run: string; node: string };
+  startedBy?: { run: string; node: string; part?: string };
   scheduled?: { factory: string; workflow: string; due: string };
   gates?: readonly string[];
   /**
@@ -549,7 +549,7 @@ function toldOf(
     ...(inputs.length ? { inputs: inputs.map(inputName) } : {}),
     ...(opts.cards?.length ? { cards: [...opts.cards] } : {}),
     ...(opts.from ? { from: { inbox: opts.from.inbox } } : {}),
-    ...(opts.startedBy ? { startedBy: { run: opts.startedBy.run, node: opts.startedBy.node } } : {}),
+    ...(opts.startedBy ? { startedBy: { run: opts.startedBy.run, node: opts.startedBy.node, ...(opts.startedBy.part === undefined ? {} : { part: opts.startedBy.part }) } } : {}),
     ...(opts.scheduled
       ? { scheduled: { factory: opts.scheduled.factory, workflow: opts.scheduled.workflow, due: opts.scheduled.due } }
       : {}),

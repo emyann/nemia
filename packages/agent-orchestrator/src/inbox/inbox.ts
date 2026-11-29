@@ -54,6 +54,7 @@ import { cardPhase } from './card-phase.ts';
 import { chainOf } from './card-chain.ts';
 import { bodyOf, frontmatterKeys, type PlanFile } from '../plan/plan.ts';
 import { factoryNameRefusal, namedRepos, workflowNameRefusal, workflowRepo, type Factory } from '../factory/factory.ts';
+import type { CardStateOf } from '../../contracts/card-state.contract.ts';
 import type { Run } from '../record/record.ts';
 import { RUN_PHASE_IN_PLAY, type RunPhase } from '../phase/phase.ts';
 import { isReadme, splitFrontmatter, WorkflowError } from '../step/step.ts';
@@ -519,12 +520,15 @@ export type CardRun = Pick<Run, 'id' | 'from'> & Partial<Pick<Run, 'startedBy' |
 
 /**
  * A listed entry's state, from what the listing read of it: the phase of its run when a record names it, whatever the card carries — the
- * first of its runs still in play where several do, else the last's; else `refused` when it is queued and its try as it stands was
+ * first of its runs still in play where several do, else the first that ended without succeeding, else (every run succeeded) the first's; else `refused` when it is queued and its try as it stands was
  * refused; else `queued` when it is queued; else `filed` — an entry that does not read as a card among them, its `error` saying why. Pure.
- * @param l The entry: its queue and last try, and the phases of the runs that name it, in the order they were started.
+ * @param card The entry: whether it is queued, whether its last try was refused, and the phases of the runs that name it, in the order they were started.
  */
-export const cardState = (l: Pick<InboxListing, 'queued' | 'tried'> & { phases: readonly RunPhase[] }) =>
-  l.phases.find((phase) => CARD_IN_PLAY[phase]) ?? l.phases.at(-1) ?? (l.queued ? (l.tried?.refused ? 'refused' : 'queued') : 'filed');
+export const cardState: CardStateOf = (card) =>
+  card.phases.find((phase) => CARD_IN_PLAY[phase]) ??
+  card.phases.find((phase) => phase !== 'succeeded') ??
+  card.phases.at(0) ??
+  (card.queued ? (card.refused ? 'refused' : 'queued') : 'filed');
 
 /**
  * Whether a card in each state is still in play, which is what `nemia inbox` and the board's Inbox list by default: a card not started,
@@ -738,7 +742,7 @@ function statesOfWaits(listed: readonly CardListing[], runs: readonly Worked[], 
     const phases = ids.flatMap((id) => phaseOf(id) ?? []);
     if (ids.length > 0 && phases.length < ids.length) return null;
     if (l === undefined && ids.length === 0) return null;
-    return cardState({ queued: l?.queued, tried: l?.tried, phases });
+    return cardState({ queued: l?.queued !== undefined, refused: l?.tried?.refused === true, phases });
   };
   for (const l of listed) {
     for (const w of l.waits ?? []) {
@@ -773,7 +777,7 @@ export function inboxListing(
   const phased = waiting && { look: waiting.look, phaseOf: (id: string) => phases.get(id) ?? waiting.phaseOf(id) };
   const filed = new Map(files.map((f) => [f.file, f.filedAt ?? ''] as const));
   const stated = cardsListed(files, runs, tries, factories, triggering, phased).map((l) => {
-    const state: CardState = cardState({ ...l, phases: l.startedAs.flatMap((id) => phases.get(id) ?? []) });
+    const state: CardState = cardState({ queued: l.queued !== undefined, refused: l.tried?.refused === true, phases: l.startedAs.flatMap((id) => phases.get(id) ?? []) });
     return { ...l, state };
   });
   const linked = stated.map((l) => ({ name: l.name, after: l.after, inPlay: CARD_IN_PLAY[l.state] }));

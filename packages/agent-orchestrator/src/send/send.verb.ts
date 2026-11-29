@@ -1,7 +1,8 @@
 /**
  * A workflow node starts its run (`sendCards`): each node due (`Assessment.send`) starts a run of the workflow it names, directly, with no
  * card filed, handed the run as context and briefed by its title (`brief: title`) or the run's own card (`brief: card`), and its record
- * keeps `sent` once; a `card: backlog` node files the run's card back to the inbox, unqueued, under a name its run and node derive.
+ * keeps `sent` once; a `forEach:` node starts one run for each part of a list a step signed off with, in order, each after the runs of the
+ * parts it needs, and keeps `sent` once every part has its run; a `card: backlog` node files the run's card back to the inbox, unqueued, under a name its run and node derive.
  * A controller.
  */
 import { Effect } from 'effect';
@@ -26,6 +27,7 @@ import type { Closeout } from '../closeout/index.ts';
 import { found } from '../tick/told.verb.ts';
 import { renderFrontmatter, type FrontmatterPair } from '../frontmatter/frontmatter.ts';
 import type { Verdict } from '../check/index.ts';
+import { partsOf, partsProblem, type Part } from '../parts/parts.ts';
 
 /** What a pass files of its due work: the steps ready (`Assessment.ready`) and the workflow nodes due their card (`Assessment.send`). */
 export type Due = { ready: readonly string[]; send: readonly string[] };
@@ -91,12 +93,12 @@ export type GivenCard = {
 type Why = { readonly condition: string; readonly route: string | undefined; readonly reason: string | undefined };
 
 /** The line a run or a card says it came from, and the producer's reason where it gave one. */
-function whyLines(run: Run, node: StepSpec, why: Why) {
+function whyLines(run: Run, node: StepSpec, why: Why, part?: string) {
   const took = `its condition \`${why.condition}\`${why.route ? ` took the route \`${why.route}\`, which` : ''}`;
   const where =
     node.card === 'backlog'
       ? `Filed back to the backlog from run ${run.id}: ${took} files this card back to the inbox, unqueued (its node \`${node.name}\`).`
-      : `Started from run ${run.id}: ${took} starts this run of the workflow \`${node.workflow ?? ''}\` (its node \`${node.name}\`). What the condition read is handed to this run under \`## From run ${run.id}\`.`;
+      : `Started from run ${run.id}: ${took} starts this run of the workflow \`${node.workflow ?? ''}\` (its node \`${node.name}\`${part === undefined ? '' : `, as its part \`${part}\``}). What the condition read is handed to this run under \`## From run ${run.id}\`.`;
   const reason = why.reason?.trim();
   return [where, ...(reason ? ['', `Its reason: ${reason}`] : [])];
 }
@@ -219,12 +221,12 @@ const refusalText = (node: StepSpec, err: unknown) =>
   `${node.name}: the run of ${node.workflow ?? ''} could not be started — ${err instanceof Error ? err.message : String(err)}`;
 
 /**
- * The run the node `name` of `run` started, where one stands: found again by its claim's record (`startedBy`), so a pass that started it
- * and died before the record was written adopts it.
+ * The run the node `name` of `run` started, for its part `part` where it has one, where one stands: found again by its claim's record
+ * (`startedBy`), so a pass that started it and died before the record was written adopts it.
  */
-const childOf = Effect.fnUntraced(function* (run: Run, name: string) {
+const childOf = Effect.fnUntraced(function* (run: Run, name: string, part?: string) {
   const all = yield* (yield* RunDoor).runs.list();
-  return all.find((r) => r.startedBy?.run === run.id && r.startedBy.node === name);
+  return all.find((r) => r.startedBy?.run === run.id && r.startedBy.node === name && r.startedBy.part === part);
 });
 
 /**
@@ -341,8 +343,116 @@ const startNode = Effect.fnUntraced(function* (
 });
 
 /**
+ * The brief of the run a `forEach:` node starts for one part: its title, the part's brief, the parts it needs, then why the run was
+ * started.
+ * @param run The run the node is in.
+ * @param node The workflow node: its name and its workflow.
+ * @param why The name of the condition whose route started the run, the route it took where one is said, and the producer's reason.
+ * @param part The part the run is for.
+ */
+export function partBrief(run: Run, node: StepSpec, why: Why, part: Part) {
+  const needs = part.after.length ? [`It needs the parts ${part.after.map((n) => `\`${n}\``).join(', ')}, which run before it.`, ''] : [];
+  return [part.title.trim(), '', part.brief.trim(), '', ...needs, ...whyLines(run, node, { ...why, reason: undefined }, part.name), ''].join('\n');
+}
+
+/** The note `sendCards` leaves on the pass for the run a `forEach:` node started for a part. */
+const startedPartNote = (node: StepSpec, part: string, child: string) =>
+  `${node.name}: started the run ${child} of ${node.workflow ?? ''} for its part ${part}.`;
+
+/**
+ * Start the run of one part of a `forEach:` node: its place resolved as a card's start resolves it (`workflowPlace`), handed `run` as
+ * context, briefed by `partBrief`, the run's stored labels its card labels, and started after the runs of the parts it needs.
+ */
+const startPart = Effect.fnUntraced(function* (
+  f: { run: Run; reads: SendReads },
+  node: StepSpec,
+  why: Why,
+  part: Part,
+  after: readonly string[],
+) {
+  const { run } = f;
+  const labels = yield* storedLabels(run);
+  const factory = yield* Effect.orElseSucceed(factoryOrNone(run.factory), () => undefined);
+  const { repo, workflowDir } = yield* workflowPlace({
+    filed: factory,
+    name: node.workflow ?? '',
+    callerRepo: isRepositoryRun(run) ? run.repo : '.',
+  });
+  const started = yield* startRun({
+    brief: partBrief(run, node, why, part),
+    repo,
+    repoNamed: false,
+    workflowDir,
+    context: [run.id],
+    ...(after.length ? { after } : {}),
+    startedBy: { run: run.id, node: node.name, part: part.name },
+    ...(run.factory ? { factory: run.factory } : {}),
+    labels: { card: labels },
+  });
+  return started.id;
+});
+
+/** Why a `forEach:` node has no parts to start now: its producer's list as the closeout holds it, or what is wrong with it; else the list. */
+function partsOfNode(node: StepSpec, reads: SendReads) {
+  const [producer = '', field = ''] = (node.forEach ?? '').split('.');
+  const said = reads.signedOff(producer);
+  if (!said || 'error' in said) return { error: `${producer} has no closeout to read the parts of ${field} from` };
+  const why = partsProblem(said.output?.[field]);
+  if (why !== null) return { error: `${producer}'s \`${field}\` cannot be started as parts: ${why}` };
+  const parts = partsOf(said.output?.[field]);
+  return Array.isArray(parts) ? parts : { error: parts.error };
+}
+
+/**
+ * Start the runs of a `forEach:` node, one for each part of its list in the list's order, each after the runs of the parts it needs, or
+ * adopt the run each part already claimed; write `sent: { runs }` once every part has its run. A list that is empty or does not read, and
+ * a start the factory refuses, are written as `refused` and tried again on each pass; the runs already started stay claimed, so a pass
+ * never starts a part twice.
+ */
+const startParts = Effect.fnUntraced(function* (f: Sending, node: StepSpec, at: StepRecord, wordOf: ReturnType<typeof wordReader>) {
+  const { run, reads } = f;
+  const name = node.name;
+  const now = new Date().toISOString();
+  const refuse = (message: string) => {
+    if (run.steps[name]?.refused?.message === message) return false;
+    run.steps[name] = { ...at, refused: { message, at: now } };
+    f.notes.push(`${message}. The next pass tries again.`);
+    return true;
+  };
+  const parts = partsOfNode(node, reads);
+  if (!Array.isArray(parts)) return refuse(`${name}: ${parts.error}`);
+  const { why } = whyOf(run, reads, node, wordOf);
+  const runs: { part: string; run: string; at: string }[] = [];
+  for (const part of parts) {
+    const claimed = yield* childOf(run, name, part.name);
+    if (claimed !== undefined) {
+      runs.push({ part: part.name, run: claimed.id, at: claimed.createdAt });
+      continue;
+    }
+    const after = part.after.flatMap((need) => runs.find((r) => r.part === need)?.run ?? []);
+    const started = yield* Effect.result(startPart(f, node, why, part, after));
+    if (started._tag === 'Success') {
+      runs.push({ part: part.name, run: started.success, at: new Date().toISOString() });
+      f.notes.push(startedPartNote(node, part.name, started.success));
+      continue;
+    }
+    const raced = yield* childOf(run, name, part.name);
+    if (raced !== undefined) {
+      runs.push({ part: part.name, run: raced.id, at: raced.createdAt });
+      continue;
+    }
+    const err = started.failure;
+    return refuse(
+      `${name}: the run of ${node.workflow ?? ''} for its part ${part.name} could not be started — ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+  run.steps[name] = { ...at, sent: { runs } };
+  return true;
+});
+
+/**
  * Send each workflow node in `send`: start its run (`startChild`) or, on a `card: backlog` node, file the card back to the inbox,
- * exclusively, and write `sent` on its record — `sent: { run, at }`, or `sent: { card, at }` — answering with the nodes written.
+ * exclusively, and write `sent` on its record — `sent: { run, at }`, `sent: { runs }` for a `forEach:` node, or `sent: { card, at }` — answering with the nodes written.
  * A run already claimed by the node, or a card already at its name — a pass that started or filed it and died before the record was
  * written — is adopted, dated when it was made, so a pass never sends twice. A node already `sent` is left as it is. A start the factory
  * refuses is written on the node as `refused` and tried again on each pass, so a factory that is fixed is picked up.
@@ -359,7 +469,12 @@ export const sendCards = Effect.fn('sendCards')(function* (f: Sending, send: rea
     if ((node.workflow === undefined && node.card !== 'backlog') || f.run.steps[name]?.sent) continue;
     const at = { ...(f.run.steps[name] ?? { taskId: null }) };
     delete at.refused;
-    const written = yield* node.card === 'backlog' ? fileBacklog(f, door, node, at, wordOf) : startNode(f, door, node, at, wordOf);
+    const written =
+      node.card === 'backlog'
+        ? yield* fileBacklog(f, door, node, at, wordOf)
+        : node.forEach !== undefined
+          ? yield* startParts(f, node, at, wordOf)
+          : yield* startNode(f, door, node, at, wordOf);
     if (written) sent.push(name);
   }
   return sent;

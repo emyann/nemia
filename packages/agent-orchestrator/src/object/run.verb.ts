@@ -126,7 +126,9 @@ const specOf = (run: Run, at: RunReading) =>
     after: [...(run.after ?? [])],
     context: [...(run.context ?? [])],
     from: run.from ? { inbox: run.from.inbox } : null,
-    startedBy: run.startedBy ? { run: run.startedBy.run, node: run.startedBy.node } : null,
+    startedBy: run.startedBy
+      ? { run: run.startedBy.run, node: run.startedBy.node, ...(run.startedBy.part === undefined ? {} : { part: run.startedBy.part }) }
+      : null,
   }) satisfies RunSpec;
 
 /**
@@ -249,9 +251,18 @@ const asksOf = (judged: RunReading['judged'], name: string) => {
   return asks ? { asks } : {};
 };
 
-/** What a step sent, as the Run serves it (`RunStepStatus.sent`): the run its workflow node started or the card its backlog node filed. */
-const sentOf = (sent: { run: string; at: string } | { card: string; at: string } | undefined) =>
-  sent === undefined ? {} : { sent: 'run' in sent ? { run: sent.run, at: sent.at } : { card: sent.card, at: sent.at } };
+/** What a step sent, as the Run serves it (`RunStepStatus.sent`): the run its workflow node started, the runs it started for each part, or the card its backlog node filed. */
+const sentOf = (
+  sent:
+    | { run: string; at: string }
+    | { runs: readonly { part: string; run: string; at: string }[] }
+    | { card: string; at: string }
+    | undefined,
+) => {
+  if (sent === undefined) return {};
+  if ('runs' in sent) return { sent: { runs: sent.runs.map((r) => ({ part: r.part, run: r.run, at: r.at })) } };
+  return { sent: 'run' in sent ? { run: sent.run, at: sent.at } : { card: sent.card, at: sent.at } };
+};
 
 /**
  * One step's status (`RunStepStatus`), off what `runObject` read once for the run (`StepAt`), its current try's short read off its tries.

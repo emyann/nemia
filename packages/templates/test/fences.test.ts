@@ -391,7 +391,10 @@ function storeBreaks(lines: readonly string[]) {
   return lines
     .filter((line) => line.startsWith('Bash(nemia '))
     .flatMap((line) => {
-      const verb = line.slice('Bash(nemia '.length).replace(/\)$/, '').replace(/( -\*|:\*| \*)$/, '');
+      const verb = line
+        .slice('Bash(nemia '.length)
+        .replace(/\)$/, '')
+        .replace(/( -\*|:\*| \*)$/, '');
       const found = verbs.filter((entry) => entry.name === verb);
       if (found.length === 0) return [`${line}: no verb ${verb}`];
       return found.every((entry) => entry.class === 'read') ? [] : [`${line}: ${verb} is not a read`];
@@ -404,7 +407,7 @@ test('every nemia line of store-reads.allow.yaml names a read of the command tab
 
 test('REFUSED: a nemia line naming a verb of another class, or none, is named', () => {
   assert.deepEqual(storeBreaks(['Bash(nemia inbox add:*)', 'Bash(nemia nosuch:*)', 'Bash(nemia get:*)']), [
-    'Bash(nemia inbox add:*): no verb inbox add',
+    'Bash(nemia inbox add:*): inbox add is not a read',
     'Bash(nemia nosuch:*): no verb nosuch',
   ]);
   assert.deepEqual(storeBreaks(['Bash(nemia rm:*)']), ['Bash(nemia rm:*): rm is not a read']);

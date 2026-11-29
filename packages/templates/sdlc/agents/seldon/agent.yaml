@@ -36,6 +36,7 @@ spec:
         - Agent
         - { path: fences/read-only.allow.yaml }
         - { path: fences/help.allow.yaml }
+        - { path: fences/store-reads.allow.yaml }
         - { path: fences/browser.allow.yaml }
       disallowedTools:
         - { path: fences/read-only.deny.yaml }

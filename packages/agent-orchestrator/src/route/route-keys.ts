@@ -30,6 +30,7 @@ export function routingOf(step: string, meta: Partial<Record<StepKey, string>>) 
   const workflow = workflowOf(step, meta.workflow, routes !== undefined);
   const card = cardOf(step, meta.card, workflow);
   const brief = briefOf(step, meta.brief, workflow);
+  const forEach = forEachOf(step, meta.forEach, workflow, brief);
   const relabel = relabelOf(step, meta.relabel, card);
   return {
     ...(routes !== undefined && { routes }),
@@ -38,6 +39,7 @@ export function routingOf(step: string, meta: Partial<Record<StepKey, string>>) 
     ...(ends !== undefined && { ends }),
     ...(workflow !== undefined && { workflow }),
     ...(brief !== undefined && { brief }),
+    ...(forEach !== undefined && { forEach }),
     ...(card !== undefined && { card }),
     ...(relabel !== undefined && { relabel }),
   };
@@ -146,6 +148,30 @@ function conditionKeysOf(step: string, meta: Partial<Record<StepKey, string>>) {
     StepSpec,
     'routes' | 'route' | 'ends'
   >;
+}
+
+/**
+ * `forEach:`, the list a `workflow:` node starts a run for each item of, as `<step>.<field>`: on a node with a `workflow:` alone, and
+ * with no `brief:`, since each part briefs the run it starts.
+ * @param step The step's name, which a refusal names.
+ * @param written The text of its `forEach:` line, or undefined where it has none.
+ * @param workflow The node's `workflow:`, read.
+ * @param brief The node's `brief:`, read.
+ */
+function forEachOf(step: string, written: string | undefined, workflow: string | undefined, brief: string | undefined) {
+  const list = written?.trim();
+  if (list === undefined) return undefined;
+  if (workflow === undefined)
+    refuse(
+      `${step}: \`forEach: ${list}\` starts a run for each item of a list, and this node names no workflow. Add \`workflow: <name>\`, or delete the line.`,
+    );
+  if (brief !== undefined)
+    refuse(
+      `${step}: \`forEach:\` and \`brief: ${brief}\` are both set, and each part briefs the run it starts. Delete the \`brief:\` line.`,
+    );
+  if (!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(list))
+    refuse(`${step}: \`forEach: ${list}\` names no list: write the step and its field, \`forEach: design.parts\`.`);
+  return list;
 }
 
 /** `workflow:`, a workflow's name, on a node that is no condition. */

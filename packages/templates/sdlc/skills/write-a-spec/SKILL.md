@@ -32,8 +32,8 @@ intent, so restate the intent's goal and constraints in it.
    repository's call and its rules say when.
 7. **Cut it by its seams, never by its cost.** Cut the work into parts by where each lives: a layer, a package or a door, the
    boundaries your placement already names. Each part is a distinct area, says what it needs of the others, and is ordered only where
-   one needs another, so parts with no need of each other can be built at the same time. Propose a second intent only for a seam of
-   logic, where a part cannot be built until another has landed and been used; never cut to stay under a budget. When the whole costs
+   one needs another, so parts with no need of each other can be built at the same time. A seam of logic, where a part cannot be built until
+   another has landed and been used, is signed off as a cut (`handsOver: cut`, with `parts`), not proposed in prose; never cut to stay under a budget. When the whole costs
    more than a run usually does, say so, and size each step's budget to it.
 8. **Ask what is the person's.** A choice the intent leaves open, a trade-off only they can weigh: ask it in a round, numbered, each with
    your recommended answer. Record each answer, and who gave it, in `decisions`.

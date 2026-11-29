@@ -2207,10 +2207,24 @@ record, so a pass that started a child and died before writing `sent` finds it a
 (`childStartedTwice`). A start the factory refuses (a workflow it does not offer or wire) is written on the node as `refused` and tried
 again on each pass, so the run waits, with the refusal as the node's sentence, until the factory is fixed.
 
+**`forEach: <step>.<field>`** on a workflow node starts one run for each **part** of a list instead of one: the field is a step's declared
+output marked `"x-shape": "parts"` (`PARTS_SCHEMA`, `src/parts/parts.ts`), a list of `{ name, title, brief, after }`, each part named once
+and needing only the parts listed before it, so the list's order is a start order and no cycle can be written. Load refuses it on a node
+with no `workflow:` or with a `brief:`, on a step the node does not wait on, and on a field that does not declare the parts shape; the run
+refuses a closeout whose parts cannot be started back to its agent (`partsRefusals`), and the node reads the same refusal again before it
+starts anything, writing `refused` for a list that is empty or refused. Each part's run is briefed by its title and brief, handed the
+parent as context, carries the parent's labels, names its parent and its part (`startedBy`, `{ run, node, part }`), and is started
+`--after` the runs of the parts it needs, so a part waits for those that it needs, and a part whose need failed or was called off waits for
+a person while the others go on. Each part has its own claim (`/registry/runmarks/<run>/started/<node>/<part>`), written in the
+transaction that makes its run, so a pass that died between two starts adopts the runs that stand and starts the rest, never one twice.
+The node's `sent` is `{ runs: [{ part, run, at }] }`, written once every part has its run, and the parent ends then. No card is filed for
+a part, and each run keeps its own spec, approval, timing and cost.
+
 **A card follows its work from run to run** (`cardWork`, proved by `contracts/card-work.contract.ts`): the runs started from the card,
 then each run a node of one of them started, in the order they were made. The card's served `runs`, its `state` and its `phase` cover
-them all, and a card that waits on it (`after:`) is released only when the last run of its work succeeds or a person releases it: a run
-that handed its work on (a step with `sent`) releases nobody by itself. `nemia inbox resend <card>` sends on the latest run of the work,
+them all, and a card that waits on it (`after:`) is released only when every run of its work has succeeded or been released by a person (the run that started the others
+among them), and its `state` is the first run still in play, else the first that ended without succeeding, else `succeeded`
+(`cardState`, `contracts/card-state.contract.ts`): one part of a cut that failed keeps the card from reading `succeeded`. `nemia inbox resend <card>` sends on the latest run of the work,
 and `nemia resend <run>` sends on a run that has no card behind it.
 
 `card: backlog` files a card: it names no `workflow:` and files the run's card back to the inbox naming none and unqueued, its labels

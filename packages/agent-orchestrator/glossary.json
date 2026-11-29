@@ -1120,7 +1120,7 @@
     },
     {
       "term": "Workflow node",
-      "meaning": "a node of a workflow that starts the run of another workflow and runs no agent, by its `workflow:`: the run it starts is handed the node's run as context, claimed by the node (`startedBy`), and briefed by its `brief:`, `title` (the default, the title its condition's producer gave) or `card` (the run's own card as it was given, its body, labels and files) (`NodeBrief`, `packages/agent-orchestrator/src/step/step.ts`).",
+      "meaning": "a node of a workflow that starts the run of another workflow and runs no agent, by its `workflow:` (and, with `forEach: <step>.<field>`, one run for each part of a list a step signed off with): the run it starts is handed the node's run as context, claimed by the node (`startedBy`), and briefed by its `brief:`, `title` (the default, the title its condition's producer gave) or `card` (the run's own card as it was given, its body, labels and files) (`NodeBrief`, `packages/agent-orchestrator/src/step/step.ts`).",
       "type": "NodeBrief",
       "retired": [
         {
@@ -1160,6 +1160,11 @@
           ]
         }
       ]
+    },
+    {
+      "term": "Part",
+      "meaning": "an item of a list a step signed off with (a field marked `\"x-shape\": \"parts\"`): a name, a title, a brief and the earlier parts it needs, which a workflow node's `forEach:` starts as a run of its own, claimed once per part (`Part`, `packages/agent-orchestrator/src/parts/parts.ts`).",
+      "type": "Part"
     },
     {
       "term": "Card node",

@@ -85,8 +85,12 @@ away and without filing a card. The new run is handed the run that started it as
 condition gave. With `brief: card`, its brief is the run's own card as it was given (its body, labels and files), along with the route
 taken and the reason its condition gave. The run that started it ends on its own, and its time and cost never include the new run's. A run page links the two.
 
+A workflow node can also start one run for each item of a list that an earlier step handed on (`forEach: design.parts`). The runs start
+in the order of the list, with no card for any of them, and each one waits for the runs of the items it needs. The run that started them ends
+once every one is started. If one of them fails or is called off, only the runs that need it wait for you, and the others go on.
+
 A card follows its work from run to run: its runs, its state and the cards that wait on it all cover the run it started and every run
-that run's nodes started. A card that waits on it is released only when the last of them succeeds. If a run went to the wrong
+that run's nodes started. A card is done, and the cards that wait on it are released, only when every one of those runs has succeeded. If a run went to the wrong
 workflow, `nemia inbox resend <card>` sends the card on again from its latest run, and `nemia resend <run>` does the same for a run
 that has no card behind it.
 
@@ -99,7 +103,7 @@ Kubernetes, such as sdlc/stage. sdlc's [front door](/sdlc/#its-workflows) is a r
 A card can list the cards it **waits on** in its `after:`, by name and comma-separated, or when it is created, with one
 `--after <card>` per card. Until all of them have succeeded, no trigger queues the card and the tick doesn't start it, even if it was
 queued by hand. A listed card has succeeded when a run started from it has (as `nemia ls` says its status), when a person ran `nemia release`
-on that run, or when the work of the card has: a run a workflow node started from it counts, and the last run of its work decides, as does the card its run passed the work on to or the card it was sent on as. When
+on that run, or when the work of the card has: a run a workflow node started from it counts, and every run of its work has to be done, as does the card its run passed the work on to or the card it was sent on as. When
 the last one has succeeded, the next pass queues the card like any other, and its run starts from the base branch as it is then. So you can
 put a whole chain in the sprint at once, each card waiting on the one before, and the factory runs them in order.
 

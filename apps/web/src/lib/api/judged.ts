@@ -61,7 +61,7 @@ export type RunView = Pick<
     /** The inbox card the run was started from: absent for a run started from none. */
     readonly from?: { readonly inbox: string };
     /** The run and the workflow node that started it directly: absent for a run started any other way. */
-    readonly startedBy?: { readonly run: string; readonly node: string };
+    readonly startedBy?: { readonly run: string; readonly node: string; readonly part?: string };
     readonly graph: {
       readonly roots: readonly string[];
       readonly edges: readonly RunViewEdge[];

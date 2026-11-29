@@ -127,7 +127,7 @@ test("the pass's reads fill the informer's kept parses: a card is parsed once ac
   );
 });
 
-test("`waitingOf` follows a card's work to the run a node of its run started: the parent hands its work on and releases nothing, the child is judged", () => {
+test("`waitingOf` follows a card's work to the runs a node of its run started: each run of the work is judged, the parent's own success among them", () => {
   const at = '2026-11-01T10:00:00.000Z';
   const parent: Run = {
     ...aRun('a-run-k2q9'),
@@ -152,12 +152,12 @@ test("`waitingOf` follows a card's work to the run a node of its run started: th
     { id: 'a-run-k2q9', released: false },
     { id: 'a-child-m5n6', released: false },
   ]);
-  assert.deepEqual(running.asked, ['a-child-m5n6'], 'only the child is read: the parent handed its work on');
+  assert.deepEqual([...running.asked].sort(), ['a-child-m5n6', 'a-run-k2q9'], 'the parent and the child are each read');
   const done = lookWith(true);
   assert.deepEqual(
     done.look.runs.map((r) => r.released),
     [false, true],
-    'the child released its waiters, the parent still releases none of its own',
+    'the child released its waiters, the parent has not',
   );
 });
 
@@ -176,7 +176,7 @@ test('`waitingOf` follows a card to the card a node of its run filed (`sent`) an
     { file: 'x-run-p7q8-resent.md', text: '---\nworkflow: dev\n---\nSent on.\n' },
   ];
   const asked: string[] = [];
-  const released = (id: string) => Effect.sync(() => (asked.push(id), id === 'a2-run-m5n6'));
+  const released = (id: string) => Effect.sync(() => (asked.push(id), id === 'a2-run-m5n6' || id === 'a-run-k2q9'));
   const waiting = Effect.runSync(waitingOf(files, [routed, onward, resent], released));
   assert.ok(waiting, 'a card not started names cards in its after:, so they are read');
   assert.deepEqual(waiting.look('a-1x2y'), { known: true, runs: [{ id: 'a-run-k2q9', released: false }], onward: ['a2-3z4w'] });
@@ -187,7 +187,7 @@ test('`waitingOf` follows a card to the card a node of its run filed (`sent`) an
   assert.deepEqual(
     [...asked].sort(),
     ['a2-run-m5n6', 'x-run-p7q8'],
-    'each run read once, but the one that handed its work on, which releases no waiter',
+    'each run read once, but the one that filed a card, which releases no waiter though it succeeded',
   );
   assert.equal(Effect.runSync(waitingOf(files.slice(1), [routed], released)), undefined, 'no card names one: nothing is read');
 });

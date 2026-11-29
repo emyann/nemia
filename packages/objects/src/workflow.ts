@@ -65,6 +65,7 @@ export const STEP_KEYS = [
   'ends',
   'workflow',
   'brief',
+  'forEach',
   'card',
   'relabel',
   'waitsFor',
@@ -146,6 +147,7 @@ export const STEP_KEY_FORM = {
   ends: 'list',
   workflow: 'text',
   brief: 'choice',
+  forEach: 'text',
   card: 'choice',
   relabel: 'list',
   waitsFor: 'list',
@@ -331,6 +333,12 @@ const stepKeyFields = {
     Text.annotate({
       description:
         "What a workflow node briefs the run it starts with: title, its producer's title (the default); card, the run's own card as given.",
+    }),
+  ),
+  forEach: Schema.optionalKey(
+    Text.annotate({
+      description:
+        "The list a workflow node starts one run for each item of, as `<step>.<field>`: a field of that step's closeout declared with the parts shape.",
     }),
   ),
   card: Schema.optionalKey(

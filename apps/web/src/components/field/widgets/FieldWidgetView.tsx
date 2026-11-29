@@ -119,6 +119,31 @@ function Link({ value }: { value: string }) {
   );
 }
 
+/** One part of a list of parts as the closeout gave it: its name, title and the names of the parts it needs; null where it is none. */
+const partOf = (value: unknown) => {
+  if (!isObject(value) || typeof value.name !== 'string' || typeof value.title !== 'string') return null;
+  const after = Array.isArray(value.after) ? value.after.filter((n): n is string => typeof n === 'string') : [];
+  return { name: value.name, title: value.title, after };
+};
+
+/** The parts a step cut its work into, in the order they start: each one's name and title, and the parts it waits on. */
+function Parts({ value }: { value: unknown }) {
+  const parts = Array.isArray(value) ? value.map(partOf) : [];
+  if (!Array.isArray(value) || parts.some((p) => p === null)) return null;
+  return (
+    <ol data-parts className="list-decimal space-y-1 pl-5">
+      {parts.map((p) =>
+        p ? (
+          <Body key={p.name} size="medium" component="li" data-part={p.name}>
+            <span className="font-mono">{p.name}</span> — {p.title}
+            {p.after.length > 0 && <span className="text-on-surface-variant"> (needs {p.after.join(', ')})</span>}
+          </Body>
+        ) : null,
+      )}
+    </ol>
+  );
+}
+
 /** What a widget is handed: the field's name, its value (never null), its schema, and its questions and budgets where it has them. */
 type Given = {
   name: string;
@@ -166,6 +191,7 @@ const DRAWS: Record<FieldWidget, (given: Given) => ReactNode | null> = {
   link: ({ value }) => (typeof value === 'string' ? <Link value={value} /> : null),
   commit: ({ value }) => (typeof value === 'string' ? <CopyId id={value} /> : null),
   questions: ({ name, questions }) => (questions && questions.length > 0 ? <Questions field={name} questions={questions} /> : null),
+  parts: ({ value }) => <Parts value={value} />,
   budgets: ({ name, budgets }) => (budgets ? <GateBudgetRows step={name} budgets={budgets} /> : null),
   json: () => null,
 };

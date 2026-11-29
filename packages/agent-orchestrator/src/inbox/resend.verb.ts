@@ -91,7 +91,7 @@ type SendOn = {
 const sentOn = Effect.fnUntraced(function* ({ name, card, runs, workflow, actor }: SendOn) {
   const door = yield* CardDoor;
   const run = resentFrom(runs);
-  const state = cardState({ phases: runs.map((r) => r.phase) });
+  const state = cardState({ queued: false, refused: false, phases: runs.map((r) => r.phase) });
   const taken = run !== undefined && (yield* door.cards.read(CardName.read(resentCardName(run.id)))) !== null;
   const why = resendRefusal({ state, taken });
   if (why !== null || run === undefined) {

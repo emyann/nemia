@@ -26,11 +26,14 @@ export const RUNSTATUS_PREFIX = '/registry/runstatus/';
 export const runKey = (id: string) => `${RUNS_PREFIX}${id}`;
 
 /**
- * The key of the claim a run's workflow node holds on the run it started: one child per node.
+ * The key of the claim a run's workflow node holds on the run it started: one child per node, or per part of the list a `forEach:` node
+ * started a run for.
  * @param parent The id of the run the node is in.
  * @param node The workflow node's name.
+ * @param part The name of the part the run was started for; absent for a node that starts one run.
  */
-export const childClaimKey = (parent: string, node: string) => `${RUNMARKS_PREFIX}${parent}/started/${node}`;
+export const childClaimKey = (parent: string, node: string, part?: string) =>
+  `${RUNMARKS_PREFIX}${parent}/started/${node}${part === undefined ? '' : `/${part}`}`;
 
 /**
  * The key of a run's observed status record.

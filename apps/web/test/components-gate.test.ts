@@ -992,3 +992,18 @@ test('a proposal shows its phase, its widens mark, its changes and the buttons i
   assert.match(waiting, /data-proposal-widens[^>]*ring-yours/, 'waiting, the mark says it is yours to judge');
   assert.doesNotMatch(applied, /yours/, 'judged, nothing of it says it waits on you');
 });
+
+test('a parts field is drawn as the ordered list of its parts, each with the parts it needs; a value that is no list of parts falls to its JSON', () => {
+  const parts = [
+    { name: 'objects', title: 'objects: Serve it', brief: 'b', after: [] },
+    { name: 'board', title: 'board: Draw it', brief: 'b', after: ['objects'] },
+  ];
+  const html = renderToStaticMarkup(createElement(FieldWidgetView, { name: 'parts', widget: 'parts', value: parts, given: true }));
+  assert.deepEqual(
+    [...html.matchAll(/data-part="([^"]+)"/g)].map((m) => m[1]),
+    ['objects', 'board'],
+  );
+  assert.match(html, /needs objects/);
+  const odd = renderToStaticMarkup(createElement(FieldWidgetView, { name: 'parts', widget: 'parts', value: 'none', given: true }));
+  assert.doesNotMatch(odd, /data-parts/);
+});

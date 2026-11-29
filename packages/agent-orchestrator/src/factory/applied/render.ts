@@ -261,6 +261,7 @@ const STEP_WORDS = [
   'when',
   'workflow',
   'brief',
+  'forEach',
   'card',
   'relabel',
   'waitsFor',

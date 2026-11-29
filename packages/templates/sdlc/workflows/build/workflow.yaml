@@ -42,12 +42,36 @@ spec:
       budget: 12
       reads:
         - costs
-    - name: implement
+    - name: next
       after:
         - design
       input:
         - design
       place: git
+      routes:
+        - spec
+        - cut
+      route:
+        from: design.handsOver
+        table:
+          spec: spec
+          cut: cut
+    - name: parts
+      after:
+        - next
+      place: git
+      when:
+        - cut
+      workflow: build
+      forEach: design.parts
+    - name: implement
+      after:
+        - next
+      input:
+        - design
+      place: git
+      when:
+        - spec
       budget: 50
       retries: 2
       checkFailurePolicy: { rules: [ { action: FailStep, onExitCodes: { operator: In, values: [78] } } ] }

@@ -8,8 +8,14 @@ of the landing would be a stamp. A person who wants to read the change before it
 A change its card settles, which needs no design, goes through [`quick`](../quick/README.md), whatever its size, with no spec.
 
 ```
-design → implement ⇄ review → land
+design → next ─ spec → implement ⇄ review → land
+              └ cut  → parts (one build run for each part)
 ```
+
+Where design finds the work is several parts, each to be designed, approved and landed on its own, it signs off a cut (`handsOver: cut`,
+with `parts`) in place of a spec. The person approves the cut at design's gate, and the node `parts` (`forEach: design.parts`) starts one
+run of `build` for each part, in the order design listed them and with no card filed, each started after the parts it needs; each of
+those runs designs its own part, with its own spec, approval and landing, and this run ends once every part is started.
 
 Each script a step runs is read from the run's frozen carried files (`$WF_CARRIED_FILES`), the copy of the template's `carried/` folder
 the run took when it began, never from the tree it judges: a step's check runs `node "$WF_CARRIED_FILES/<script>.ts"`. The scripts live

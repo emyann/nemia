@@ -137,8 +137,7 @@ const headWriteSpec = spec<(read: HeadRead) => Act>({
     refreshesAConflictWhereTheFactoryDerivesFiles: {
       description:
         "The base is merged into the run's branch and the factory's files derived again exactly where the step's pull request conflicts with its base and the factory names a refresh: a conflict only in files the factory derives costs no try",
-      condition: ({ input: [r], output }) =>
-        (output === 'refresh') === (live(r) && r.ours && r.pull === 'conflicting' && r.refreshes),
+      condition: ({ input: [r], output }) => (output === 'refresh') === (live(r) && r.ours && r.pull === 'conflicting' && r.refreshes),
     },
     rerunsARedOnceOnItsFirstAttempt: {
       description:

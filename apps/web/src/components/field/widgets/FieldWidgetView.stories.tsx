@@ -3,7 +3,7 @@ import { FieldWidgetView } from './FieldWidgetView';
 
 /** A declared field of a step's output, drawn by its widget: here the parts a step cut its work into. */
 const meta: Meta<typeof FieldWidgetView> = {
-  title: 'Field/FieldWidgetView',
+  title: 'Run/FieldWidgetView',
   component: FieldWidgetView,
   render: (args) => (
     <div style={{ width: 460 }}>

@@ -234,7 +234,7 @@ test("every file of sdlc is read, and holds a name it must, and none says this r
     assert.ok(holds !== undefined, `${file} is a kind of file the guard knows: give it a name to hold in HOLDS`);
     assert.ok(text.includes(holds), `${file} holds ${holds}`);
   }
-  for (const skill of ['write-a-spec', 'review-a-change']) assert.ok(files.has(`skills/${skill}/rules.json`), `${skill}'s rules are read`);
+  for (const skill of ['write-a-spec', 'review-a-change', 'implement-a-change']) assert.ok(files.has(`skills/${skill}/rules.json`), `${skill}'s rules are read`);
   assert.deepEqual(oursIn(files), []);
 });
 

@@ -2,7 +2,7 @@
   "rules": [
     {
       "id": "read-with-read",
-      "says": "Read a file with Read, list a folder with Glob and search with Grep; never find, grep, awk, sed or a pipe in Bash; cat, head, tail, wc, cut and ls run inside the workspace",
+      "says": "Read a file with Read, list a folder with Glob and search with Grep; never find, grep, git grep, awk, sed or a pipe in Bash; cat, head, tail, wc, cut and ls run inside the workspace",
       "breaks": [
         "Bash(find:*)",
         "Bash(grep:*)",

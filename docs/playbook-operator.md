@@ -449,8 +449,8 @@ rebuilt.
 - **Write a brief for the level it acts at:** a build card's brief fences its scope ("Build this card and no more", an Out: list, the
   cost line) and points to the intent it serves. It never carries a rule that belongs to an agent, the factory or a step: change that
   level instead.
-- **The janitor, on demand:** `nemia start "Read the stats" --workflows janitor --factory nemia`. Argus files one card per correction in
-  the inbox, never started. Triage them there: start one, fold several into one card, or drop one with `nemia inbox rm`.
+- **The janitor, on demand:** `nemia start "Read the stats" --workflows janitor --factory nemia`. The run waits at Argus's gate with his report. Approving it files one card per correction in
+  the inbox, never started, and removes or amends the cards he judged done, replaced or stale. Triage the new cards there: start one, or fold several into one card.
 
 ## Consent
 

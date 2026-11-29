@@ -4,14 +4,16 @@ Read how the factory's work went and say what to correct. Argus, the janitor, re
 the same length of time before it, writes a short report, and proposes one correction per card: an allow or a deny by name, a line in an
 agent's body or a skill, or a refusal kept on purpose, each with the numbers behind it. Argus also reads each card in play against the repository and says, per card, done (the commit on
 the base that landed it), replaced (the decision or card that did), stale (each fact that moved, what it said and what it says now) or
-standing. Argus proposes and never acts.
+standing. Argus proposes and changes no card himself: a person reads his report at his gate, and once they approve it the run acts.
 
 ```
-argus → file-cards
+argus (gate) → file-cards, clean-inbox
 ```
+
+Argus is gated: the run waits for one approval, after his checks pass, and the person reads `groom.md` there. Sent back, nothing is filed, removed or amended. Once approved, the two nodes after him run side by side, each acting as Argus with no session.
 
 Argus's first check, `cards`, holds the closeout to what the filing needs and files nothing (`cards.ts check`), so a closeout that
-cannot be filed goes back to Argus. Then the command node `file-cards`, after Argus, acting as Argus, with no session and no gate,
+cannot be filed goes back to Argus. Then the command node `file-cards`, after Argus,
 files the cards (`cards.ts file`, read from the run's frozen workflow files, `$WF_WORKFLOW_FILES`, never from the tree; where that is
 not set, it says so on stderr and fails): each through `nemia inbox add`, with its factory and workflow (its
 repository is the one the factory wires to the workflow), so it is ready to start, and with its labels, so the run it starts can open
@@ -31,9 +33,11 @@ card whose commit is not on the base (the run's `WF_BASE_REF`, whether the facto
 that names nothing replacing it, a stale card whose facts are none or whose `was` it does not find exactly once in the card, and a card of
 the factory in play filed before the period's last day with no verdict, and it refuses where the run is not named (`WF_RUN`). A verdict on a card no longer in play is skipped. It changes no card: it
 writes, in the step's artifacts, `groom.md`, every verdict with its reasons, and for each stale card `groom/<card>.json`, the card as
-the api serves it with each fact amended, and prints the command for each card that has one. A person confirms each by typing it:
-`nemia inbox rm <card>` for a done or replaced card, `nemia apply -f <the file>` for a stale one, which the api refuses where the card
-was written since it was read.
+the api serves it with each fact amended, and `groom/plan.json`, the act on each done, replaced or stale card with the version it was read at.
+
+The command node `clean-inbox` (`clean.ts`, told the groom check's files folder as `WF_PARENT_ARTIFACTS`) acts on that plan once the gate is approved:
+`nemia inbox rm <card>` for a done or replaced card, `nemia apply -f <the file>` for a stale one. A card gone, started since, already amended or written since the
+groom check read it is skipped and named in its report, `clean.md`; the run does not fail for it. Run again on the same plan, it changes nothing more.
 
 A regular run reads closely only the cards filed or edited in its period, or whose paths, verbs or names the period's commits on the
 base touch; the rest stand. The first groom after upgrading, or after a long gap, reads every card:

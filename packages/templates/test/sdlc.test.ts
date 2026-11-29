@@ -253,6 +253,17 @@ test("the factory's label rules reach the janitor's check and its filing as thei
   assert.ok(stepIn(treeOf('set'), 'janitor', 'argus').body.includes('\nwork=fix:fix\n'), "Argus's note quotes the rules");
 });
 
+test('the janitor waits at Argus for one approval, and its cleaning node comes after him, told his files folder', () => {
+  for (const name of ['set', 'plain'] as const) {
+    const tree = treeOf(name);
+    assert.equal(String(stepIn(tree, 'janitor', 'argus').front.gate), 'true', `${name}: Argus is gated`);
+    const cleaning = stepIn(tree, 'janitor', 'clean-inbox').front;
+    assert.deepEqual([cleaning.after].flat(), ['argus'], `${name}: the cleaning comes after Argus alone`);
+    const line = checkOf(tree, 'janitor', 'clean-inbox');
+    assert.ok(line.includes('${WF_WORKFLOW_FILES:?') && line.endsWith('}/clean.ts" "${WF_PARENT_ARTIFACTS:-}"'), `${name}: ${line}`);
+  }
+});
+
 test("the factory's landing refresh and local check reach the landing program as its flags, and both reviews' notes name the paths it derives", () => {
   const program = programIn(treeOf('set'), 'land');
   assert.deepEqual(program.writes, ['turn', 'landed']);

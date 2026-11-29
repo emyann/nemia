@@ -1,9 +1,9 @@
 /**
  * A command node (`run:`) filed as a command task under the id its node would get (`stepTaskId`): its shell line run with `sh -c` in its
- * first parent's workspace, told what a check is told (`CheckEnv`), its first parent's closeout (`WF_CLOSEOUT`), the file it answers in
- * (`WF_ANSWER`, read by the runtime once at exit) and a token minted for its task under the agent it names (`WF_SESSION_TOKEN`), so the
- * `nemia` it calls acts as that agent while it runs. What it said is read off its attempt on every pass (`commandCloseout`). A
- * controller, reaching the runtime through the client (`runtime-client.ts`).
+ * first parent's workspace, told what a check is told (`CheckEnv`), its first parent's closeout (`WF_CLOSEOUT`) and files folder
+ * (`WF_PARENT_ARTIFACTS`), the file it answers in (`WF_ANSWER`, read by the runtime once at exit) and a token minted for its task under
+ * the agent it names (`WF_SESSION_TOKEN`), so the `nemia` it calls acts as that agent while it runs. What it said is read off its
+ * attempt on every pass (`commandCloseout`). A controller, reaching the runtime through the client (`runtime-client.ts`).
  */
 import type { Refusal } from '../refusal/refusal.ts';
 import fs from 'node:fs';
@@ -76,6 +76,7 @@ export const fileCommand = Effect.fn('fileCommand')(function* (f: CommandFiling,
         ...(run.workflowFiles === undefined ? {} : { workflowFiles: workflowFilesDir(home, run, run.workflowFiles) }),
         ...(run.carriedFiles === undefined ? {} : { carriedFiles: carriedFilesDir(home, run, run.carriedFiles) }),
       }),
+      ...(parent === undefined ? {} : { WF_PARENT_ARTIFACTS: path.resolve(artifactsDir(home, run, parent)) }),
       WF_ANSWER: answer,
       [SESSION_TOKEN]: yield* sessionTokenFor(run, step, taskId, tryOf(run, step.name)),
     };

@@ -102,6 +102,7 @@ const PLACED = new Set<string>([
   'checks',
   'workflow',
   'brief',
+  'forEach',
   'card',
   ...ROUTE_LISTS,
   ...WORDS,
@@ -174,6 +175,7 @@ function routingOf(keys: Readonly<Partial<Record<string, unknown>>>) {
   if (typeof keys.workflow === 'string') wired.workflow = keys.workflow;
   if (typeof keys.card === 'string') wired.card = keys.card;
   if (typeof keys.brief === 'string') wired.brief = keys.brief;
+  if (typeof keys.forEach === 'string') wired.forEach = keys.forEach;
   return wired;
 }
 

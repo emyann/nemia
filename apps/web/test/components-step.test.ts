@@ -970,6 +970,7 @@ const unset: WorkflowStepSpec = {
   ends: null,
   workflow: null,
   brief: null,
+  forEach: null,
   card: null,
   relabel: null,
   waitsFor: null,
@@ -3620,4 +3621,26 @@ test('Check offers a fold that reads all its check printed where the check was f
   assert.ok(!notFiled.includes('data-fold="check-output"'), notFiled);
   const noTry = renderToStaticMarkup(createElement(Check, { check, read: null }));
   assert.ok(!noTry.includes('data-fold="check-output"'), noTry);
+});
+
+test('a workflow node that started a run for each part says how many in its band, the runs in its hover', () => {
+  const at = '2026-11-19T00:00:00Z';
+  const run = runWith(null);
+  const node = {
+    ...run.steps[0],
+    sent: {
+      runs: [
+        { part: 'api', run: 'r-2-api', at },
+        { part: 'board', run: 'r-3-board', at },
+      ],
+    },
+  };
+  const html = nodeMarkup({
+    ...run,
+    graph: { ...run.graph, nodes: [{ name: run.steps[0]?.name ?? '', kind: 'workflow', workflow: 'build' }] },
+    steps: [node, ...run.steps.slice(1)],
+  });
+  assert.match(html, /data-sent="r-2-api r-3-board"/);
+  assert.match(html, /started <\/span>2 runs/);
+  assert.match(html, /title="The runs this node started: api \(r-2-api\), board \(r-3-board\)"/);
 });

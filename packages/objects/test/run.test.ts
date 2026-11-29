@@ -216,3 +216,18 @@ test("a step's files keep the path from their step's folder, on each kind of fil
   assert.deepEqual(decoded.status.steps[0].files, files);
   assert.deepEqual(Schema.encodeSync(Run)(Schema.decodeUnknownSync(Run)(run)), run);
 });
+
+test('a node that started several runs serves `sent.runs`, and a run started for a part serves `startedBy.part`; REFUSED: a run of it with no part', () => {
+  const run = Schema.decodeUnknownSync(Run)(judged);
+  const [first = {}] = run.status.steps;
+  const at = '2026-11-29T10:00:00.000Z';
+  const sent = { runs: [{ part: 'api', run: 'api-1a2b', at }] };
+  const node = { ...run, status: { ...run.status, steps: [{ ...first, sent }] } };
+  assert.deepEqual(Schema.encodeSync(Run)(Schema.decodeUnknownSync(Run)(node)).status.steps[0]?.sent, sent);
+  const unnamed = { ...run, status: { ...run.status, steps: [{ ...first, sent: { runs: [{ run: 'api-1a2b', at }] } }] } };
+  assert.equal(Schema.decodeUnknownResult(Run)(unnamed)._tag, 'Failure', 'each run of a node names its part');
+  const part = { ...run, spec: { ...run.spec, startedBy: { run: 'cut-9z8y', node: 'parts', part: 'api' } } };
+  assert.equal(Schema.decodeUnknownSync(Run)(part).spec.startedBy?.part, 'api');
+  const plain = { ...run, spec: { ...run.spec, startedBy: { run: 'cut-9z8y', node: 'parts' } } };
+  assert.equal(Schema.decodeUnknownSync(Run)(plain).spec.startedBy?.part, undefined);
+});

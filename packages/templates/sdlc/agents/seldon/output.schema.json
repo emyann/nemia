@@ -1,6 +1,15 @@
 {
   "type": "object",
   "properties": {
+    "handsOver": {
+      "type": "string",
+      "enum": ["spec", "cut"],
+      "description": "What this step hands on. spec: the spec these fields hold, which one run builds. cut: the work is several parts, each to be designed, approved and landed on its own, listed in `parts`; the fields of the spec are then left empty, since each part's run writes its own. The person approves the cut at this gate, and each part becomes a run of build."
+    },
+    "parts": {
+      "x-shape": "parts",
+      "description": "The parts of a cut, in the order they start, empty on a spec. Each has a name (a lowercase word), a title that opens with its area, a brief for its own run, and the names of the parts it needs, each listed before it."
+    },
     "goal": { "type": "string", "description": "What the intent wants true once this is built, restated for the steps after you: they read the spec, not the intent." },
     "constraints": { "type": "array", "description": "What the work must respect, from the intent and from this repository's rules. Empty when none applies.", "items": { "type": "string" } },
     "approach": { "type": "string", "description": "The change in a paragraph: what it does, and why this way rather than another." },
@@ -69,6 +78,6 @@
     "budgets": { "x-shape": "budgets", "description": "The budget you propose for each step of this run after yours, by its name: the dollars it may spend across its tries, and in `why` the figures of recent runs the amount went by. The approval of your gate makes them those steps' caps; the person may change any of them there." },
     "open": { "x-shape": "questions", "description": "What is still undecided, each as a question with its options and your recommendation. Empty only when nothing is." }
   },
-  "required": ["goal", "constraints", "approach", "placement", "changes", "steps", "tests", "risks", "decisions", "sources", "budgets", "open"],
+  "required": ["handsOver", "parts", "goal", "constraints", "approach", "placement", "changes", "steps", "tests", "risks", "decisions", "sources", "budgets", "open"],
   "additionalProperties": false
 }

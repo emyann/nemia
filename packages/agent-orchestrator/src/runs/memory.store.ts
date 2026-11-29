@@ -166,7 +166,7 @@ function forgetOf(st: State, id: string) {
   const removed: string[] = [];
   if (st.records.delete(id)) {
     removed.push(runKey(id));
-    if (by !== undefined) removed.push(childClaimKey(by.run, by.node));
+    if (by !== undefined) removed.push(childClaimKey(by.run, by.node, by.part));
     if (card !== undefined) removed.push(claimKey(card));
   }
   for (const [name, held] of asksOf(st, id)) removed.push(held.done ? askDoneKey(id, name) : askKeyOf(id, name));
@@ -210,8 +210,12 @@ function runsOf(st: State) {
       if (card !== undefined && other) throw cardStartedTwice(card, other.id);
       const by = run.startedBy;
       const sibling =
-        by === undefined ? undefined : [...st.records.values()].find((r) => r.startedBy?.run === by.run && r.startedBy.node === by.node);
-      if (by !== undefined && sibling) throw childStartedTwice(by.run, by.node, sibling.id);
+        by === undefined
+          ? undefined
+          : [...st.records.values()].find(
+              (r) => r.startedBy?.run === by.run && r.startedBy.node === by.node && r.startedBy.part === by.part,
+            );
+      if (by !== undefined && sibling) throw childStartedTwice(by.run, by.node, sibling.id, by.part);
       st.records.set(run.id, recordOf(run));
       touch(st, run.id);
     },

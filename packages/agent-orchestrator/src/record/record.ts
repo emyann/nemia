@@ -400,10 +400,10 @@ export type StepRecord = {
   /** The route a condition answered on the try it is on, written once per try by the tick. Absent on any other step. */
   route?: RouteRecord;
   /**
-   * The run a workflow node started (`run`) or the card a backlog node filed (`card`), and when: once, never taken back. Absent on any
-   * other step, and on a node not yet sent.
+   * The run a workflow node started (`run`), the run it started for each part of its `forEach:` list (`runs`, in the list's order) or the
+   * card a backlog node filed (`card`), and when: once, never taken back. Absent on any other step, and on a node not yet sent.
    */
-  sent?: { run: string; at: string } | { card: string; at: string };
+  sent?: { run: string; at: string } | { runs: readonly { part: string; run: string; at: string }[] } | { card: string; at: string };
   /** Why a workflow node's run could not be started now, and when it was told: tried again on each pass. Absent where none was refused. */
   refused?: { message: string; at: string };
   workspace?: string;

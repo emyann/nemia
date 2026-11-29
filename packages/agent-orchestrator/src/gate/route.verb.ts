@@ -15,7 +15,8 @@ import { stepsOf } from '../steps/steps.verb.ts';
 import { waitFiled } from '../wait-node/index.ts';
 
 /** The run or the card a node sent, by its name. */
-const sentName = (sent: { run: string } | { card: string } | undefined) => (sent === undefined ? '' : 'run' in sent ? sent.run : sent.card);
+const sentName = (sent: { run: string } | { runs: readonly { run: string }[] } | { card: string } | undefined) =>
+  sent === undefined ? '' : 'run' in sent ? sent.run : 'runs' in sent ? sent.runs.map((r) => r.run).join(', ') : sent.card;
 
 /**
  * The follower of a condition already filed or sent its card, which settles its route; undefined while none is.

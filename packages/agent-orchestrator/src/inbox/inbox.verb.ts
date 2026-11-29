@@ -514,10 +514,10 @@ const namedAfter = (files: readonly ReadFile[], started: (name: string) => boole
 type WaitedRuns = Pick<Run, 'id' | 'from' | 'steps'> & Worked;
 
 /**
- * Whether a run handed its work on: a step of it started a run or filed a card (`StepRecord.sent`). Its own success then releases no
- * waiter; the run it started, or the card it filed, is judged instead.
+ * Whether a run passed its work on to a card (`StepRecord.sent` of a backlog node): its own success then releases no waiter; the card it
+ * filed is judged instead. A run whose node started runs is not: those runs are its work (`cardWork`), judged beside it.
  */
-const handedOn = (run: Pick<Run, 'steps'>) => Object.values(run.steps).some((s) => s.sent !== undefined);
+const sentCard = (run: Pick<Run, 'steps'>) => Object.values(run.steps).some((s) => s.sent !== undefined && 'card' in s.sent);
 
 /**
  * What the listing reads of the cards a card waits on (`Waiting`), or undefined where no card not yet started names one in its `after:`,
@@ -559,7 +559,7 @@ export const waitingOf = Effect.fnUntraced(function* (
     const own = byCard.get(name) ?? [];
     const onward = [...new Set(own.flatMap(onwardOf))];
     const ran: { id: string; released: boolean }[] = [];
-    for (const run of own) ran.push({ id: run.id, released: !handedOn(run) && (yield* released(run.id)) });
+    for (const run of own) ran.push({ id: run.id, released: !sentCard(run) && (yield* released(run.id)) });
     looks.set(name, { known: inInbox.has(name) || own.length > 0, runs: ran, onward });
     queue.push(...onward);
   }

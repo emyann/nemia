@@ -356,7 +356,7 @@ export type StartOptions = {
   cards?: readonly string[];
   from?: { inbox: string };
   /** The run and the workflow node that start this run directly (`sendCards`), frozen on the record as `startedBy`, held once per node. */
-  startedBy?: { run: string; node: string };
+  startedBy?: { run: string; node: string; part?: string };
   scheduled?: { factory: string; workflow: string; due: string };
   gates?: readonly string[];
   /**
@@ -380,6 +380,10 @@ export type StartOptions = {
  * named runs disagreed on, which it was not given (`labelsLeftOut`, absent for none): said by `nemia start`, never written in the record.
  */
 export type StartedRun = Run & { readonly labelsLeftOut?: readonly LeftOut[] };
+
+/** The `startedBy` a run freezes: the run and node that started it, and the part where it was started for one; nothing for none. */
+const frozenStartedBy = (by: StartOptions['startedBy']) =>
+  by ? { startedBy: { run: by.run, node: by.node, ...(by.part === undefined ? {} : { part: by.part }) } } : {};
 
 /** What a run is told at `nemia start` and frozen on its record, whatever its place: the brief, the steps, and each option given. */
 type Told = Pick<
@@ -549,7 +553,7 @@ function toldOf(
     ...(inputs.length ? { inputs: inputs.map(inputName) } : {}),
     ...(opts.cards?.length ? { cards: [...opts.cards] } : {}),
     ...(opts.from ? { from: { inbox: opts.from.inbox } } : {}),
-    ...(opts.startedBy ? { startedBy: { run: opts.startedBy.run, node: opts.startedBy.node } } : {}),
+    ...frozenStartedBy(opts.startedBy),
     ...(opts.scheduled
       ? { scheduled: { factory: opts.scheduled.factory, workflow: opts.scheduled.workflow, due: opts.scheduled.due } }
       : {}),

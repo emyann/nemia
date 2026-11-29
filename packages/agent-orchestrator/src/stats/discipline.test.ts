@@ -310,8 +310,11 @@ describe('`skillsOfferedOf` reads the skills a task was filed with, as the step 
   const viewOf = (enabledSkills: string[] | 'default') => ({ state: { config: { enabledSkills } } });
   test("a plugin's prefix is taken off and the step's written name given back; a home skill keeps its bare name; each once", () => {
     assert.deepEqual(
-      skillsOfferedOf(viewOf(['nemia-iris:write-a-spec', 'nemia-iris:look', 'change-a-contract', 'look']), ['app:look', 'write-a-spec']),
-      ['write-a-spec', 'app:look', 'change-a-contract'],
+      skillsOfferedOf(viewOf(['nemia-implementer:write-a-spec', 'nemia-implementer:look', 'a-home-skill', 'look']), [
+        'app:look',
+        'write-a-spec',
+      ]),
+      ['write-a-spec', 'app:look', 'a-home-skill'],
     );
   });
   test("a harness's own set, no list and no view are not measured", () => {

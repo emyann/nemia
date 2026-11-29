@@ -391,8 +391,8 @@ const CLAUDE_MODE_MEANINGS = [
 ] satisfies readonly FenceWordMeaning[];
 
 /**
- * Claude Code's skill listing: by default 1% of the context window (the SDK's `Settings.skillListingBudgetFraction`) and 1,536
- * characters of one skill's `description` and `when_to_use` together (`skillListingMaxDescChars`), as `sdk.d.ts` documents them.
+ * Claude Code's skill listing: by default 1% of the context window (the SDK's Settings, skillListingBudgetFraction) and 1,536
+ * characters of one skill's `description` and `when_to_use` together (skillListingMaxDescChars), as `sdk.d.ts` documents them.
  */
 const CLAUDE_SKILL_LISTING = { budgetFraction: 0.01, descriptionChars: 1536 } as const;
 

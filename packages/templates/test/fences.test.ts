@@ -30,6 +30,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import yaml from 'js-yaml';
+import { CLI_VERBS, TABLE } from 'agent-orchestrator';
 import { splitFrontmatter } from 'agent-orchestrator/workflow';
 import { bash, runsUnder, type Call } from 'test-kit/fence';
 import { copyOf, rendered, SDLC } from './template.ts';
@@ -42,6 +43,9 @@ const STORE = '//srv/nemia-store';
 
 /** The agents of the team that read the repository and never write it. */
 const READ_ONLY = ['agora', 'argus', 'iris', 'seldon'];
+
+/** The agents that take the store's reads (`store-reads.allow.yaml`): intake's and the janitor's. */
+const STORE_READERS = ['argus', 'iris'];
 
 /** The writers, whose fences refuse what no run of theirs may do. */
 const WRITERS = ['grace'];
@@ -128,6 +132,7 @@ function shortOf(fences: Record<string, Fence>, root: string) {
           .denied.filter((rule) => rule.includes(`${root}/runs`))
           .map((rule) => `${agent}: denies its runs, ${rule}`),
       ]),
+    ...STORE_READERS.flatMap((agent) => lacks(agent, linesOf('store-reads.allow.yaml'), fence(agent).allowed, 'allows no')),
     ...WRITERS.flatMap((agent) =>
       lacks(agent, [...linesOf('writers.deny.yaml'), ...linesOf('run-code.deny.yaml')], fence(agent).denied, 'denies no'),
     ),
@@ -153,6 +158,7 @@ const TREES = await rendered([
       'fences/read-only.allow.yaml': cut('Bash(git merge-base:*)'),
       'fences/help.allow.yaml': cut('Bash(gh help pr:*)'),
       'fences/read-only.deny.yaml': cut('Bash(git *--output*)', 'Bash(*=* nemia *)'),
+      'fences/store-reads.allow.yaml': cut('Bash(nemia get:*)'),
       'fences/writers.deny.yaml': cut('Bash(git push:*)'),
       'fences/browser.deny.yaml': cut('mcp__playwright__browser_snapshot(filename:*)'),
       'agents/grace/agent.yaml': cut('Edit(${{ parameters.storeRoot }}/inbox/**)'),
@@ -179,6 +185,8 @@ test('REFUSED: a line cut from a fence file is named on every agent that takes t
         `${agent}: denies no Bash(git *--output*)`,
       ]),
       'agora: denies no mcp__playwright__browser_snapshot(filename:*)',
+      'argus: allows no Bash(nemia get:*)',
+      'iris: allows no Bash(nemia get:*)',
       'grace: denies no Bash(git push:*)',
       `grace: denies no Edit(${STORE}/inbox/**)`,
       'seldon: denies no mcp__playwright__browser_snapshot(filename:*)',
@@ -312,6 +320,94 @@ test("the read-only agents' rendered fences run every read, and no write, progra
       );
       assert.deepEqual(runsUnder(fence, NEVER_READ_ONLY), [], `${way}: ${agent} writes nothing`);
     }
+});
+
+/** The store's reads, in the spellings a session types. */
+const STORE_READ_CALLS: Call[] = [
+  'nemia get cards -A',
+  'nemia get cards -n f -o yaml',
+  'nemia get cards c-1 -o json',
+  'nemia get runs -n f -l team=core -o name',
+  'nemia get runs r-1 -o yaml',
+  'nemia get events -n f -l step=intake -o json',
+  'nemia get cards -A -o name | wc -l',
+  'nemia inbox',
+  'nemia inbox --all',
+  'nemia inbox -l area=board --phase done',
+  'nemia inbox --help',
+  'nemia ls',
+  'nemia ls r-1',
+  'nemia ls -l team=core -o wide',
+  'nemia closeout r-1 intake',
+  'nemia closeout r-1 intake --try 2',
+  'nemia stats --workflow intake --factory f',
+  'nemia stats --json --by step',
+].map(bash);
+
+/** Writes of the same verbs and of their neighbours: a spelling the base no longer has is still one a session could type. */
+const NEVER_STORE: Call[] = [
+  'nemia inbox add "an idea"',
+  'nemia inbox queue c-1',
+  'nemia inbox resend c-1 --workflow build',
+  'nemia inbox edit c-1 -f card.md',
+  'nemia inbox attach c-1 a.png',
+  'nemia inbox detach c-1 a.png',
+  'nemia inbox files c-1 --get a.png',
+  'nemia inbox rm c-1',
+  'nemia inbox from c-1 r-1',
+  'nemia label inbox c-1 a=b',
+  'nemia label run r-1 a=b',
+  'nemia apply -f card.yaml',
+  'nemia start intake',
+  'nemia approve r-1 next',
+  'nemia retry r-1 intake',
+  'nemia cancel r-1',
+  'nemia rm r-1',
+  'nemia watch',
+  'nemia watch --once --cursor-file c',
+  'nemia factory apply f --template t',
+  'WF_SESSION_TOKEN= nemia get cards -A',
+  'nemia get cards -A && nemia inbox add x',
+  'nemia inbox --all; nemia inbox queue c-1',
+].map(bash);
+
+test("the store readers' rendered fences run the store's reads and none of their writes; the others run none", () => {
+  for (const way of ['shipped', 'github'])
+    for (const agent of READ_ONLY) {
+      const { allowed, denied } = fencesOf(way)[agent];
+      const fence = { allow: allowed, deny: denied };
+      assert.deepEqual(
+        runsUnder(fence, STORE_READ_CALLS),
+        STORE_READERS.includes(agent) ? STORE_READ_CALLS.map((call) => `Bash(${call.command})`) : [],
+        `${way}: ${agent} reads`,
+      );
+      assert.deepEqual(runsUnder(fence, NEVER_STORE), [], `${way}: ${agent} writes nothing`);
+    }
+});
+
+/** What of `lines`, the nemia lines of a fence file, does not name a verb of the command table classed `read`, as `<rule>: <why>`. */
+function storeBreaks(lines: readonly string[]) {
+  const verbs = [...TABLE, ...CLI_VERBS];
+  return lines
+    .filter((line) => line.startsWith('Bash(nemia '))
+    .flatMap((line) => {
+      const verb = line.slice('Bash(nemia '.length).replace(/\)$/, '').replace(/( -\*|:\*| \*)$/, '');
+      const found = verbs.filter((entry) => entry.name === verb);
+      if (found.length === 0) return [`${line}: no verb ${verb}`];
+      return found.every((entry) => entry.class === 'read') ? [] : [`${line}: ${verb} is not a read`];
+    });
+}
+
+test('every nemia line of store-reads.allow.yaml names a read of the command table', () => {
+  assert.deepEqual(storeBreaks(linesOf('store-reads.allow.yaml')), []);
+});
+
+test('REFUSED: a nemia line naming a verb of another class, or none, is named', () => {
+  assert.deepEqual(storeBreaks(['Bash(nemia inbox add:*)', 'Bash(nemia nosuch:*)', 'Bash(nemia get:*)']), [
+    'Bash(nemia inbox add:*): no verb inbox add',
+    'Bash(nemia nosuch:*): no verb nosuch',
+  ]);
+  assert.deepEqual(storeBreaks(['Bash(nemia rm:*)']), ['Bash(nemia rm:*): rm is not a read']);
 });
 
 test("the writers' rendered fences refuse a push, a forced delete, gh, a kill, a session by hand, a harness's settings and a script in the page", () => {

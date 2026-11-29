@@ -2334,7 +2334,7 @@ spec:
 ## A command node: `run:`
 
 A node with `run:` and no session runs its shell line as a workload of its own on the `command` harness, in its first parent's
-workspace, told its parent's closeout (`WF_CLOSEOUT`) and the file it may answer in (`WF_ANSWER`). Every node that runs signs off with a
+workspace, told its parent's closeout (`WF_CLOSEOUT`), its parent's files folder (`WF_PARENT_ARTIFACTS`) and the file it may answer in (`WF_ANSWER`). Every node that runs signs off with a
 closeout: a session's own, a condition's answer, a command's exit. Exit 0 signs it off `done`, its output the JSON object it left in `WF_ANSWER`
 (decoded by `output:`); any other exit fails it, and an answer that is not one JSON object leaves it unsigned. It takes `retries:`
 (each try runs the line afresh), a failure policy by exit code, `nemia retry` and `gate:` as a step does, and nothing a session or a

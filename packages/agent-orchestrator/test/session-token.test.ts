@@ -20,6 +20,7 @@ import { teamCopy } from './team.ts';
 import { staged, story } from './story.ts';
 import { advanceRun, startRun, runWith, retryRun } from '../src/runner.ts';
 import { SESSION_TOKEN } from '../src/filed/filed.ts';
+import { artifactsDir } from '../src/record/record.store.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { sessionCaller } from '../src/token/caller.verb.ts';
 import type { TokenNeed } from '../src/token/token.ts';
@@ -183,6 +184,11 @@ describe('a command node is filed once its parent signed off, its line run on th
     const spec = stage.board().tasks.get(node())?.spec;
     assert.deepEqual(spec?.config?.command, ['sh', '-c', 'node notes.ts file']);
     assert.ok(spec?.config?.env?.WF_ANSWER, 'the answer file the script writes is named in its environment');
+    assert.equal(
+      spec?.config?.env?.WF_PARENT_ARTIFACTS,
+      path.resolve(artifactsDir(ROOT, { id }, 'implement')),
+      "its first parent's files folder is named in its environment",
+    );
   });
   s.test('a request presenting its token is the agent it names, at the node', async () => {
     const caller = await callerBy(tokenOf(node()));

@@ -719,20 +719,18 @@ test("`inboxListing` gives each queued card its place in the order — by when i
   );
 });
 
-describe("`cardState`: one closed word per entry — its run's phase whatever the card carries, the first still in play, else the last; then refused, queued, filed", () => {
-  const tried = (refused: boolean) => ({ at: '2026-09-16T10:06:00.000Z', repo: '/home/me/code/app', why: 'x', refused });
-  const queued = { at: '2026-09-16T10:00:00.000Z', place: null };
+describe("`cardState`: one closed word per entry — its run's phase whatever the card carries, the first still in play, else the first that ended without succeeding; then refused, queued, filed", () => {
   const rows: [string, Parameters<typeof cardState>[0], CardState][] = [
     ...RUN_PHASES.map(
-      (phase) => [`its run is ${phase}`, { phases: [phase] }, phase] satisfies [string, Parameters<typeof cardState>[0], CardState],
+      (phase) => [`its run is ${phase}`, { queued: false, refused: false, phases: [phase] }, phase] satisfies [string, Parameters<typeof cardState>[0], CardState],
     ),
-    ['its run is running, though it is queued and was refused', { phases: ['running'], queued, tried: tried(true) }, 'running'],
-    ['two runs, one ended and one still in play: the one in play', { phases: ['succeeded', 'running'] }, 'running'],
-    ['two runs, both ended: the last', { phases: ['failed', 'succeeded'] }, 'succeeded'],
-    ['queued, its try as it stands refused', { phases: [], queued, tried: tried(true) }, 'refused'],
-    ['queued, its try failed otherwise', { phases: [], queued, tried: tried(false) }, 'queued'],
-    ['queued, never tried', { phases: [], queued }, 'queued'],
-    ['neither queued nor started, or its run removed', { phases: [] }, 'filed'],
+    ['its run is running, though it is queued and was refused', { phases: ['running'], queued: true, refused: true }, 'running'],
+    ['two runs, one ended and one still in play: the one in play', { phases: ['succeeded', 'running'], queued: false, refused: false }, 'running'],
+    ['two runs, one failed and one succeeded: the failed one, whichever came first', { phases: ['succeeded', 'failed'], queued: false, refused: false }, 'failed'],
+    ['two runs, both succeeded', { phases: ['succeeded', 'succeeded'], queued: false, refused: false }, 'succeeded'],
+    ['queued, its try as it stands refused', { phases: [], queued: true, refused: true }, 'refused'],
+    ['queued, its try failed otherwise', { phases: [], queued: true, refused: false }, 'queued'],
+    ['neither queued nor started, or its run removed', { phases: [], queued: false, refused: false }, 'filed'],
   ];
   for (const [name, entry, state] of rows) test(name, () => assert.equal(cardState(entry), state));
   afterAll(() => {

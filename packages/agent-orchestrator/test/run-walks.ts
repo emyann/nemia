@@ -72,7 +72,8 @@ const misnamed = (id: string) => {
 const fromCard = (id: string, card: string) => ({ ...aRun(id), from: { inbox: card } }) satisfies Run;
 
 /** A run under `id` that the node `node` of the run `parent` started. */
-const startedAt = (id: string, parent: string, node: string) => ({ ...aRun(id), startedBy: { run: parent, node } }) satisfies Run;
+const startedAt = (id: string, parent: string, node: string, part?: string) =>
+  ({ ...aRun(id), startedBy: { run: parent, node, ...(part === undefined ? {} : { part }) } }) satisfies Run;
 
 /** A run that waits on itself. */
 const selfWaiting = (id: string) => ({ ...aRun(id), after: [id] }) satisfies Run;
@@ -186,6 +187,31 @@ const CREATE: Walk[] = [
       ];
     },
     says: [undefined, undefined],
+  },
+  {
+    name: 'REFUSED: a second run for one part of a node is a Conflict, while another part of the node is its own',
+    walk: ({ door }) => {
+      act(door.runs.create(startedAt('w-part-first', 'w-parent-c', 'cut', 'one')));
+      return [
+        act(door.runs.create(startedAt('w-part-again', 'w-parent-c', 'cut', 'one'))),
+        act(door.runs.create(startedAt('w-part-other', 'w-parent-c', 'cut', 'two'))),
+        act(door.runs.create(startedAt('w-part-bare', 'w-parent-c', 'cut'))),
+      ];
+    },
+    says: [{ refused: 'Conflict' }, undefined, undefined],
+  },
+  {
+    name: 'forgetting the run of one part frees its claim only: that part starts again, the other stays held',
+    walk: ({ door }) => {
+      act(door.runs.create(startedAt('w-part-a', 'w-parent-d', 'cut', 'one')));
+      act(door.runs.create(startedAt('w-part-b', 'w-parent-d', 'cut', 'two')));
+      act(door.runs.forget(idOf('w-part-a')));
+      return [
+        act(door.runs.create(startedAt('w-part-a2', 'w-parent-d', 'cut', 'one'))),
+        act(door.runs.create(startedAt('w-part-b2', 'w-parent-d', 'cut', 'two'))),
+      ];
+    },
+    says: [undefined, { refused: 'Conflict' }],
   },
 ];
 

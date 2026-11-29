@@ -166,7 +166,9 @@ function forEachOf(step: string, written: string | undefined, workflow: string |
       `${step}: \`forEach: ${list}\` starts a run for each item of a list, and this node names no workflow. Add \`workflow: <name>\`, or delete the line.`,
     );
   if (brief !== undefined)
-    refuse(`${step}: \`forEach:\` and \`brief: ${brief}\` are both set, and each part briefs the run it starts. Delete the \`brief:\` line.`);
+    refuse(
+      `${step}: \`forEach:\` and \`brief: ${brief}\` are both set, and each part briefs the run it starts. Delete the \`brief:\` line.`,
+    );
   if (!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(list))
     refuse(`${step}: \`forEach: ${list}\` names no list: write the step and its field, \`forEach: design.parts\`.`);
   return list;

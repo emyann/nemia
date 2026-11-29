@@ -613,7 +613,7 @@ export const STEP_KEY_MEANINGS: Readonly<Record<StepKey, string>> = {
   brief:
     "what a `workflow:` node briefs the run it starts with: `title`, its producer's title (the default); `card`, the run's own card as given",
   forEach:
-    'the list a `workflow:` node starts one run for each item of, as `<step>.<field>`: a field of that step\'s output declared with the parts shape',
+    "the list a `workflow:` node starts one run for each item of, as `<step>.<field>`: a field of that step's output declared with the parts shape",
   card: "what card this node files: `backlog`, the run's card back to the inbox, unqueued",
   relabel:
     'the label edits a `card: backlog` node files the card back with: `key=value` sets a key, `key-` removes it, so no trigger queues it again',

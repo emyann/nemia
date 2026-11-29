@@ -29,7 +29,8 @@ export const resentCardName = (run: string) => `${run}-resent`;
 
 /**
  * The run a card is sent on from, of the runs it was started as with their phases in the order they were started, as its state reads
- * (`cardState`): the first still in play, else the first that ended without succeeding, else the first; undefined for a card no run was started from.
+ * (`cardState`): the first still in play, else the first that ended without succeeding, else the first; undefined for a card no run was
+ * started from.
  * @param runs The runs the card was started as, each with its phase as read now, in the order they were started.
  */
 export const resentFrom = (runs: readonly { readonly id: string; readonly phase: RunPhase }[]) =>

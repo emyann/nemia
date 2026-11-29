@@ -999,7 +999,10 @@ test('a parts field is drawn as the ordered list of its parts, each with the par
     { name: 'board', title: 'board: Draw it', brief: 'b', after: ['objects'] },
   ];
   const html = renderToStaticMarkup(createElement(FieldWidgetView, { name: 'parts', widget: 'parts', value: parts, given: true }));
-  assert.deepEqual([...html.matchAll(/data-part="([^"]+)"/g)].map((m) => m[1]), ['objects', 'board']);
+  assert.deepEqual(
+    [...html.matchAll(/data-part="([^"]+)"/g)].map((m) => m[1]),
+    ['objects', 'board'],
+  );
   assert.match(html, /needs objects/);
   const odd = renderToStaticMarkup(createElement(FieldWidgetView, { name: 'parts', widget: 'parts', value: 'none', given: true }));
   assert.doesNotMatch(odd, /data-parts/);

@@ -69,7 +69,7 @@ const startedBy = (id: string) =>
   files.runs
     .list()
     .filter((r) => r.startedBy?.run === id && r.startedBy.node === 'ship')
-    .toSorted((a, b) => a.createdAt.localeCompare(b.createdAt));
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 
 describe('a forEach node starts one run for each part, in order, and writes sent once every part has its run', () => {
   let id!: string;

@@ -355,8 +355,8 @@ const runFields = {
    */
   from: Schema.optional(Schema.Struct({ inbox: CardName.OnRead, trigger: Schema.optional(Schema.String) })),
   /**
-   * The run and the workflow node that started this run directly (`sendCards`): the node's run, frozen at start, held once per node, or once
-   * per part of the list a `forEach:` node started it for (`part`), by the node's claim. Absent on a run started any other way.
+   * The run and the workflow node that started this run directly (`sendCards`): the node's run, frozen at start, held once per node, or
+   * once per part of the list a `forEach:` node started it for (`part`), by the node's claim. Absent on a run started any other way.
    */
   startedBy: Schema.optional(Schema.Struct({ run: RunId.OnRead, node: Schema.String, part: Schema.optional(Schema.String) })),
   /**

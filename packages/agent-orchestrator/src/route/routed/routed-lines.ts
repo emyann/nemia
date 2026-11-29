@@ -84,8 +84,7 @@ const sentTo = (sent: { run: string } | { runs: readonly { run: string }[] } | {
 
 /** The row of a node that sent, was refused or was skipped; undefined for any other step. */
 function nodeRow(step: StepSpec, steps: readonly StepSpec[], record: Run['steps'][string] | undefined, word: StepStatus, reads: RowReads) {
-  if (word === 'sent' && record?.sent)
-    return { message: `sent → ${sentTo(record.sent)}`, ...codedStep(REASON_OF.sent) };
+  if (word === 'sent' && record?.sent) return { message: `sent → ${sentTo(record.sent)}`, ...codedStep(REASON_OF.sent) };
   if (record?.refused && step.workflow !== undefined) return { besides: record.refused.message };
   if (word !== 'skipped') return undefined;
   const condition = conditionBefore(step, steps);

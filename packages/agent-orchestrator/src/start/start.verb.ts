@@ -381,6 +381,10 @@ export type StartOptions = {
  */
 export type StartedRun = Run & { readonly labelsLeftOut?: readonly LeftOut[] };
 
+/** The `startedBy` a run freezes: the run and node that started it, and the part where it was started for one; nothing for none. */
+const frozenStartedBy = (by: StartOptions['startedBy']) =>
+  by ? { startedBy: { run: by.run, node: by.node, ...(by.part === undefined ? {} : { part: by.part }) } } : {};
+
 /** What a run is told at `nemia start` and frozen on its record, whatever its place: the brief, the steps, and each option given. */
 type Told = Pick<
   Run,
@@ -549,7 +553,7 @@ function toldOf(
     ...(inputs.length ? { inputs: inputs.map(inputName) } : {}),
     ...(opts.cards?.length ? { cards: [...opts.cards] } : {}),
     ...(opts.from ? { from: { inbox: opts.from.inbox } } : {}),
-    ...(opts.startedBy ? { startedBy: { run: opts.startedBy.run, node: opts.startedBy.node, ...(opts.startedBy.part === undefined ? {} : { part: opts.startedBy.part }) } } : {}),
+    ...frozenStartedBy(opts.startedBy),
     ...(opts.scheduled
       ? { scheduled: { factory: opts.scheduled.factory, workflow: opts.scheduled.workflow, due: opts.scheduled.due } }
       : {}),

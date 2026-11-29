@@ -147,10 +147,14 @@ describe('a condition that routes to a workflow node starts one run, and no pass
     assert.equal((await words(id)).ship, `sent → ${child}`);
   });
   s.test('a second pass starts no second run', async () => {
-    const at = runRecord(ROOT, id).steps.ship?.sent?.at;
+    const sentAt = () => {
+      const sent = runRecord(ROOT, id).steps.ship?.sent;
+      return sent && 'at' in sent ? sent.at : undefined;
+    };
+    const at = sentAt();
     await pass(id);
     assert.equal(startedBy(id).length, 1);
-    assert.equal(runRecord(ROOT, id).steps.ship?.sent?.at, at);
+    assert.equal(sentAt(), at);
   });
   s.test('a pass after a crash between the start and the record adopts the run', async () => {
     const run = runRecord(ROOT, id);

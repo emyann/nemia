@@ -900,6 +900,7 @@ const EVERY: Record<
     | 'ends'
     | 'workflow'
     | 'brief'
+    | 'forEach'
     | 'card'
     | 'relabel'
     | 'waitsFor'

@@ -293,6 +293,7 @@ test('every key a step has is read — none is accepted and then dropped', () =>
       | 'ends'
       | 'workflow'
       | 'brief'
+      | 'forEach'
       | 'card'
       | 'relabel'
       | 'waitsFor'

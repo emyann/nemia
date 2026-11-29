@@ -125,7 +125,9 @@ export const childStartedTwice = (parent: string, node: string, run: string, par
   }) satisfies Conflict;
 
 const startedByIn = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Struct({ startedBy: Schema.Struct({ run: Schema.String, node: Schema.String, part: Schema.optional(Schema.String) }) })),
+  Schema.fromJsonString(
+    Schema.Struct({ startedBy: Schema.Struct({ run: Schema.String, node: Schema.String, part: Schema.optional(Schema.String) }) }),
+  ),
 );
 
 const claimIn = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ run: Schema.String })));
@@ -415,7 +417,8 @@ function createdRun(open: Opened) {
       const writes = [[runKey(run.id), create(recordValue(run))] as const];
       const claim = card === undefined ? [] : [[claimKey(card), create(JSON.stringify({ run: run.id }))] as const];
       const by = run.startedBy;
-      const childClaim = by === undefined ? [] : [[childClaimKey(by.run, by.node, by.part), create(JSON.stringify({ run: run.id }))] as const];
+      const childClaim =
+        by === undefined ? [] : [[childClaimKey(by.run, by.node, by.part), create(JSON.stringify({ run: run.id }))] as const];
       yield* ks.txn([...writes, ...claim, ...childClaim]).pipe(
         Effect.catchTag('KeyRefused', (err) =>
           Effect.gen(function* () {
@@ -447,7 +450,9 @@ const forgottenKeys = (ks: Keyspace, id: string) =>
         const childClaim = by === undefined ? undefined : yield* tx.get(childClaimKey(by.run, by.node, by.part));
         const keys = [
           ...(record === undefined ? [] : [runKey(id)]),
-          ...(by !== undefined && childClaim !== undefined && claimedBy(childClaim.value) === id ? [childClaimKey(by.run, by.node, by.part)] : []),
+          ...(by !== undefined && childClaim !== undefined && claimedBy(childClaim.value) === id
+            ? [childClaimKey(by.run, by.node, by.part)]
+            : []),
           ...(card !== undefined && claim !== undefined && claimedBy(claim.value) === id ? [claimKey(card)] : []),
           ...(yield* tx.list(asksPrefix(id))).map((ask) => ask.key),
           ...(yield* tx.list(runMarksPrefix(id))).map((mark) => mark.key),

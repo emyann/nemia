@@ -251,7 +251,10 @@ const asksOf = (judged: RunReading['judged'], name: string) => {
   return asks ? { asks } : {};
 };
 
-/** What a step sent, as the Run serves it (`RunStepStatus.sent`): the run its workflow node started, the runs it started for each part, or the card its backlog node filed. */
+/**
+ * What a step sent, as the Run serves it (`RunStepStatus.sent`): the run its workflow node started, the runs it started for each part, or
+ * the card its backlog node filed.
+ */
 const sentOf = (
   sent:
     | { run: string; at: string }

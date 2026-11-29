@@ -520,9 +520,11 @@ export type CardRun = Pick<Run, 'id' | 'from'> & Partial<Pick<Run, 'startedBy' |
 
 /**
  * A listed entry's state, from what the listing read of it: the phase of its run when a record names it, whatever the card carries — the
- * first of its runs still in play where several do, else the first that ended without succeeding, else (every run succeeded) the first's; else `refused` when it is queued and its try as it stands was
- * refused; else `queued` when it is queued; else `filed` — an entry that does not read as a card among them, its `error` saying why. Pure.
- * @param card The entry: whether it is queued, whether its last try was refused, and the phases of the runs that name it, in the order they were started.
+ * first of its runs still in play where several do, else the first that ended without succeeding, else (every run succeeded) the first's;
+ * else `refused` when it is queued and its try as it stands was refused; else `queued` when it is queued; else `filed` — an entry that
+ * does not read as a card among them, its `error` saying why. Pure.
+ * @param card The entry: whether it is queued, whether its last try was refused, and the phases of the runs that name it, in the order
+ * they were started.
  */
 export const cardState: CardStateOf = (card) =>
   card.phases.find((phase) => CARD_IN_PLAY[phase]) ??
@@ -777,7 +779,11 @@ export function inboxListing(
   const phased = waiting && { look: waiting.look, phaseOf: (id: string) => phases.get(id) ?? waiting.phaseOf(id) };
   const filed = new Map(files.map((f) => [f.file, f.filedAt ?? ''] as const));
   const stated = cardsListed(files, runs, tries, factories, triggering, phased).map((l) => {
-    const state: CardState = cardState({ queued: l.queued !== undefined, refused: l.tried?.refused === true, phases: l.startedAs.flatMap((id) => phases.get(id) ?? []) });
+    const state: CardState = cardState({
+      queued: l.queued !== undefined,
+      refused: l.tried?.refused === true,
+      phases: l.startedAs.flatMap((id) => phases.get(id) ?? []),
+    });
     return { ...l, state };
   });
   const linked = stated.map((l) => ({ name: l.name, after: l.after, inPlay: CARD_IN_PLAY[l.state] }));

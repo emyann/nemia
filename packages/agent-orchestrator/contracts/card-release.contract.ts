@@ -7,7 +7,8 @@
  *
  * A card releases its waiters exactly when every run of its work does, and it has one — each succeeded, or a person released its
  * waiters by hand, as contracts/waited-run.contract.ts says (`waitStanding`) — or a card its runs passed its work on to does. A run
- * whose workflow node started several runs is done only when each of them is, the run that started them among them. Git is not read. Else the card
+ * whose workflow node started several runs is done only when each of them is, the run that started them among them. Git is not read.
+ * Else the card
  * waits, at the card where its work stands now: the first card it was passed on to that still waits, else
  * a card it was passed on to that is gone, else the card itself. A name the store knows nothing of — no card of that name in the inbox and
  * no run started from it — is missing, and never releases its waiters without a person. The state a person reads beside a wait is that

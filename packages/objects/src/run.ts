@@ -318,7 +318,8 @@ export const RunStepStatus = Schema.Struct({
         at: Schema.String.annotate({ description: 'When the card was filed, ISO.' }),
       }),
     ]).annotate({
-      description: 'What a workflow node started (a run, or a run for each part of its list) or a backlog node filed (a card), and when; absent on any other step.',
+      description:
+        'What a workflow node started (a run, or a run for each part of its list) or a backlog node filed (a card), and when; absent on any other step.',
     }),
   ),
   verdict: Schema.NullOr(CheckVerdict).annotate({

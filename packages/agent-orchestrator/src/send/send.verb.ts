@@ -2,7 +2,8 @@
  * A workflow node starts its run (`sendCards`): each node due (`Assessment.send`) starts a run of the workflow it names, directly, with no
  * card filed, handed the run as context and briefed by its title (`brief: title`) or the run's own card (`brief: card`), and its record
  * keeps `sent` once; a `forEach:` node starts one run for each part of a list a step signed off with, in order, each after the runs of the
- * parts it needs, and keeps `sent` once every part has its run; a `card: backlog` node files the run's card back to the inbox, unqueued, under a name its run and node derive.
+ * parts it needs, and keeps `sent` once every part has its run; a `card: backlog` node files the run's card back to the inbox, unqueued,
+ * under a name its run and node derive.
  * A controller.
  */
 import { Effect } from 'effect';
@@ -352,7 +353,15 @@ const startNode = Effect.fnUntraced(function* (
  */
 export function partBrief(run: Run, node: StepSpec, why: Why, part: Part) {
   const needs = part.after.length ? [`It needs the parts ${part.after.map((n) => `\`${n}\``).join(', ')}, which run before it.`, ''] : [];
-  return [part.title.trim(), '', part.brief.trim(), '', ...needs, ...whyLines(run, node, { ...why, reason: undefined }, part.name), ''].join('\n');
+  return [
+    part.title.trim(),
+    '',
+    part.brief.trim(),
+    '',
+    ...needs,
+    ...whyLines(run, node, { ...why, reason: undefined }, part.name),
+    '',
+  ].join('\n');
 }
 
 /** The note `sendCards` leaves on the pass for the run a `forEach:` node started for a part. */
@@ -392,7 +401,7 @@ const startPart = Effect.fnUntraced(function* (
   return started.id;
 });
 
-/** Why a `forEach:` node has no parts to start now: its producer's list as the closeout holds it, or what is wrong with it; else the list. */
+/** The parts a `forEach:` node starts now: its producer's list as the closeout holds it, or what is wrong with it. */
 function partsOfNode(node: StepSpec, reads: SendReads) {
   const [producer = '', field = ''] = (node.forEach ?? '').split('.');
   const said = reads.signedOff(producer);
@@ -452,7 +461,8 @@ const startParts = Effect.fnUntraced(function* (f: Sending, node: StepSpec, at: 
 
 /**
  * Send each workflow node in `send`: start its run (`startChild`) or, on a `card: backlog` node, file the card back to the inbox,
- * exclusively, and write `sent` on its record — `sent: { run, at }`, `sent: { runs }` for a `forEach:` node, or `sent: { card, at }` — answering with the nodes written.
+ * exclusively, and write `sent` on its record — `sent: { run, at }`, `sent: { runs }` for a `forEach:` node, or `sent: { card, at }` —
+ * answering with the nodes written.
  * A run already claimed by the node, or a card already at its name — a pass that started or filed it and died before the record was
  * written — is adopted, dated when it was made, so a pass never sends twice. A node already `sent` is left as it is. A start the factory
  * refuses is written on the node as `refused` and tried again on each pass, so a factory that is fixed is picked up.

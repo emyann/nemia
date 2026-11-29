@@ -15,6 +15,7 @@ import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
 import { advanceRun, startRun, runWith } from '../src/runner.ts';
+import { RunId } from '../src/record/record.model.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { main } from '../src/cli/main.ts';
 import type { Env } from '../src/config/config.store.ts';
@@ -152,5 +153,63 @@ describe('a list that is empty starts nothing and is written as refused', () => 
     assert.equal(node?.sent, undefined);
     assert.ok(node?.refused?.message);
     assert.equal(startedBy(id).length, 0);
+  });
+});
+
+describe('a pass that finds some parts claimed starts the rest, the later part after the claimed run', () => {
+  let id!: string;
+  beforeAll(async () => {
+    const t = teardowns();
+    id = await planned(PARTS);
+    return t.end;
+  });
+  const s = story(test);
+  s.test('the third part’s run is gone and sent forgotten: the next pass starts only it, after the first part’s run', async () => {
+    await pass(id);
+    const [first, second, third] = startedBy(id);
+    const run = runRecord(ROOT, id);
+    const { sent: _gone, ...rest } = run.steps.ship ?? { taskId: null };
+    run.steps.ship = rest;
+    rewriteRun(ROOT, run);
+    files.runs.forget(RunId.read(third?.id ?? ''));
+    await pass(id);
+    const again = startedBy(id);
+    assert.equal(again.length, 3);
+    assert.deepEqual(
+      again.slice(0, 2).map((r) => r.id),
+      [first?.id, second?.id],
+      'the claimed runs are adopted, not started again',
+    );
+    assert.deepEqual(runRecord(ROOT, again[2]?.id ?? '').after, [first?.id]);
+    const sent = runRecord(ROOT, id).steps.ship?.sent;
+    assert.ok(sent && 'runs' in sent && sent.runs.length === 3);
+  });
+});
+
+describe('a part whose start is refused leaves the runs started claimed, writes no sent, and the next pass finishes', () => {
+  let id!: string;
+  let deliver!: string;
+  beforeAll(async () => {
+    const t = teardowns();
+    id = await planned([part('only')]);
+    deliver = path.join(runRecord(ROOT, id).repo ?? '', 'workflows', 'deliver');
+    fs.renameSync(deliver, `${deliver}-away`);
+    return t.end;
+  });
+  const s = story(test);
+  s.test('the pass starts nothing and writes the refusal on the node', async () => {
+    await pass(id);
+    const node = runRecord(ROOT, id).steps.ship;
+    assert.equal(node?.sent, undefined);
+    assert.ok(node?.refused?.message);
+    assert.equal(startedBy(id).length, 0);
+  });
+  s.test('once the workflow is there, the next pass starts the part and the refusal is gone', async () => {
+    fs.renameSync(`${deliver}-away`, deliver);
+    await pass(id);
+    const node = runRecord(ROOT, id).steps.ship;
+    assert.ok(node?.sent && 'runs' in node.sent);
+    assert.equal(node.refused, undefined);
+    assert.equal(startedBy(id).length, 1);
   });
 });

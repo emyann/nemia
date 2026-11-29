@@ -351,7 +351,7 @@ const startNode = Effect.fnUntraced(function* (
  * @param why The name of the condition whose route started the run, the route it took where one is said, and the producer's reason.
  * @param part The part the run is for.
  */
-export function partBrief(run: Run, node: StepSpec, why: Why, part: Part) {
+function partBrief(run: Run, node: StepSpec, why: Why, part: Part) {
   const needs = part.after.length ? [`It needs the parts ${part.after.map((n) => `\`${n}\``).join(', ')}, which run before it.`, ''] : [];
   return [
     part.title.trim(),

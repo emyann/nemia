@@ -730,6 +730,28 @@ test('the result of a routed run that ended on its workflow node is the run it s
   assert.doesNotMatch(html, /data-result-ended/);
 });
 
+test('the result of a run whose node started a run for each part counts them and links each by its part', async () => {
+  const { RunResult } = await import('../src/components/run/RunResult.tsx');
+  const cut = step({ name: 'cut', phase: 'succeeded', reason: 'Sent', on: null, via: null, verdict: null, closeout: null });
+  const at = '2026-11-19T00:00:00Z';
+  const run = detailOf({
+    status: 'succeeded',
+    holding: null,
+    graph: { roots: ['cut'], edges: [], nodes: [{ name: 'cut', kind: 'workflow', workflow: 'build' }] },
+    steps: [{ ...cut, message: 'sent → r-2-api, r-3-board', sent: { runs: [{ part: 'api', run: 'r-2-api', at }, { part: 'board', run: 'r-3-board', at }] } }],
+  });
+  const html = await routedWith(createElement(RunResult, { run }));
+  assert.match(html, /data-result-sent="r-2-api r-3-board"/);
+  assert.deepEqual([...html.matchAll(/data-result-part="([^"]+)"/g)].map((m) => m[1]), ['api', 'board']);
+  assert.match(html, /<a [^>]*href="\/runs\/r-3-board"/, 'each run, linked');
+});
+
+test("the ask of a run started for a part of a node's list names the part", async () => {
+  const { RunResult } = await import('../src/components/run/RunResult.tsx');
+  const html = await routedWith(createElement(RunResult, { run: detailOf({ startedBy: { run: 'r-1-parent', node: 'cut', part: 'api' } }) }));
+  assert.match(html, /data-started-part="api"/);
+});
+
 test("the ask of a run a workflow node started links the run that started it and the node's name; a run started any other way says none", async () => {
   const { RunResult } = await import('../src/components/run/RunResult.tsx');
   const child = await routedWith(createElement(RunResult, { run: detailOf({ startedBy: { run: 'r-1-parent', node: 'handoff' } }) }));

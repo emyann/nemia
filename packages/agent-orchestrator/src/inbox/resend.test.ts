@@ -76,13 +76,22 @@ describe('the run a card is sent on from', () => {
       ])?.id,
       'b',
     ));
-  test('else the last', () =>
+  test('else the first that ended without succeeding, as the card’s state reads it', () => {
     assert.equal(
       resentFrom([
         { id: 'a', phase: 'failed' },
         { id: 'b', phase: 'cancelled' },
       ])?.id,
+      'a',
+    );
+    assert.equal(
+      resentFrom([
+        { id: 'a', phase: 'succeeded' },
+        { id: 'b', phase: 'failed' },
+        { id: 'c', phase: 'succeeded' },
+      ])?.id,
       'b',
-    ));
+    );
+  });
   test('none for a card never started', () => assert.equal(resentFrom([]), undefined));
 });

@@ -79,7 +79,8 @@ export const mergedRun = (run: Run, steps: readonly StepSpec[], git: BranchReade
 
 /**
  * What `skill` costs a session of `step`, off the copy of its SKILL.md the run froze: the step's own plugin's, then its factory home's
- * (`run.homeFiles`), then the run's repository and each folder it mounted, read now, the description and `when_to_use` cut at what the step's
+ * (`run.homeFiles`), then the run's repository and each folder it mounted, read now, the description and `when_to_use` cut at
+ * what the step's
  * harness caps one skill's listing at (`skillListing`). Null where none holds it.
  * @param home The store's root.
  * @param run The run.
@@ -89,7 +90,11 @@ export const mergedRun = (run: Run, steps: readonly StepSpec[], git: BranchReade
 function skillCostOf(home: string, run: Run, step: StepSpec, skill: string) {
   const bare = bareSkillOf(skill);
   const under = step.agent === undefined ? [] : [path.join(agentFilesDir(home, run, step.name), pluginOf(step.agent.name), 'skills')];
-  const folders = [...(run.homeFiles === undefined ? [] : [homeFilesDir(home, run, run.homeFiles)]), ...(run.repo === undefined ? [] : [run.repo]), ...(run.mounts ?? []).map((m) => m.path)];
+  const folders = [
+    ...(run.homeFiles === undefined ? [] : [homeFilesDir(home, run, run.homeFiles)]),
+    ...(run.repo === undefined ? [] : [run.repo]),
+    ...(run.mounts ?? []).map((m) => m.path),
+  ];
   const own = addedFolderReadsOf(step.harness ?? DEFAULT_HARNESS)?.skills ?? [];
   for (const dir of [...under, ...folders.map((f) => path.join(f, ...own))]) {
     const file = path.join(dir, bare, 'SKILL.md');
@@ -131,7 +136,9 @@ const runFacts = Effect.fnUntraced(function* (e: Engine, run: Run, steps: StepSp
     closeoutOf: closeoutReader(views, run, steps),
     deniedOf: (taskId) => deniedCallsOf(everyTry.get(taskId))?.map(denialText) ?? null,
     deniedCommandsOf: (taskId) =>
-      (deniedCallsOf(everyTry.get(taskId)) ?? []).flatMap((d) => (d.command === undefined ? [] : [{ call: denialText(d), command: d.command }])),
+      (deniedCallsOf(everyTry.get(taskId)) ?? []).flatMap((d) =>
+        d.command === undefined ? [] : [{ call: denialText(d), command: d.command }],
+      ),
     offeredOf: (taskId, given) => skillsOfferedOf(everyTry.get(taskId), given),
     costOf: (step, skill) => skillCostOf(home, run, step, skill),
     budgetOf: (step, taskId) => listingBudgetOf(step, everyTry.get(taskId)),

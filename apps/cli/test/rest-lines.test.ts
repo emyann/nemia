@@ -330,7 +330,13 @@ describe('`statsLines` and `statsLine`: the stats in words, — where nothing wa
       { ...headline({ tries: 1 }), day: '2026-09-24' },
     ];
     const steps = [
-      stepRow('write', { agent: 'implementer', tries: 3, deniedCalls: 4, deniedTries: 2, denials: [{ call: 'Write(/x)', count: 2, runs: 2, commands: [] }] }),
+      stepRow('write', {
+        agent: 'implementer',
+        tries: 3,
+        deniedCalls: 4,
+        deniedTries: 2,
+        denials: [{ call: 'Write(/x)', count: 2, runs: 2, commands: [] }],
+      }),
     ];
     const words = statsLines(stats(group({ days, steps }), { from: '2026-09-24' }));
     hasLine(words, /^2026-09-26\s.*\s2\/try\s+3\/try$/);

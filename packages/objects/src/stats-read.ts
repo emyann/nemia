@@ -68,7 +68,8 @@ export const StatsStepRow = Schema.Struct({
       commands: Schema.Array(
         Schema.Struct({
           command: Schema.String.annotate({
-            description: 'The refused command, with assignment values, secret-named flags, URL credentials and auth headers removed, cut at 300 characters.',
+            description:
+              'The refused command, with assignment values, secret-named flags, URL credentials and auth headers removed, cut at 300 characters.',
           }),
           count: Schema.Number.annotate({ description: 'How many times it was refused.' }),
           runs: Schema.Number.annotate({ description: 'The distinct runs it was refused in.' }),
@@ -83,9 +84,12 @@ export const StatsStepRow = Schema.Struct({
       skill: Schema.String,
       count: Schema.Number,
       tries: Schema.Number,
-      offered: Measured.annotate({ description: 'How many tries were offered the skill; null where no try measured the skills it was offered.' }),
+      offered: Measured.annotate({
+        description: 'How many tries were offered the skill; null where no try measured the skills it was offered.',
+      }),
       listed: Measured.annotate({
-        description: "The tokens of the skill's name and description in the step's listing, on its latest try in range; null where not read.",
+        description:
+          "The tokens of the skill's name and description in the step's listing, on its latest try in range; null where not read.",
       }),
       perTurn: Measured.annotate({ description: 'The tokens the skill costs each turn of a session offered it; null where not read.' }),
       touched: Measured,
@@ -94,9 +98,12 @@ export const StatsStepRow = Schema.Struct({
   ),
   listing: Schema.Struct({
     tokens: Schema.Number.annotate({ description: "The tokens of the step's skill listing on its latest try in range." }),
-    unread: Schema.Number.annotate({ description: 'How many of the skills it was offered could not be read, and are left out of `tokens`.' }),
+    unread: Schema.Number.annotate({
+      description: 'How many of the skills it was offered could not be read, and are left out of `tokens`.',
+    }),
     budget: Measured.annotate({
-      description: "The tokens its harness lets the listing fill before descriptions are cut; null where the harness declares none or no context window was filed.",
+      description:
+        'The tokens its harness lets the listing fill before descriptions are cut; null where the harness declares none or no context window was filed.',
     }),
   }).annotate({ description: "How full the step's skill listing is against its harness's own budget." }),
   rules: Schema.Array(Schema.Struct({ skill: Schema.String, rule: Schema.String, kept: Schema.Number, broken: Schema.Number })),

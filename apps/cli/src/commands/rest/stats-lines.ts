@@ -157,7 +157,10 @@ function denialLines(steps: readonly StatsStepRow[]) {
   return rows.length ? table([['step', 'agent', 'denied', 'calls', 'runs'], ...rows]) : [];
 }
 
-/** A row per skill each step and agent was offered, loaded or touched the paths of, and a line of how full its listing is where its budget is measured. */
+/**
+ * A row per skill each step and agent was offered, loaded or touched the paths of, and a line of how full its listing is where
+ * its budget is measured.
+ */
 function skillLines(steps: readonly StatsStepRow[]) {
   const rows = steps.flatMap((s) =>
     s.skills.map((k) => [
@@ -174,7 +177,10 @@ function skillLines(steps: readonly StatsStepRow[]) {
   const listings = steps.flatMap((s) =>
     s.listing.budget === null ? [] : [`${s.step} listing ${s.listing.tokens} of ${s.listing.budget} tokens`],
   );
-  return [...(rows.length ? table([['step', 'agent', 'skill', 'offered', 'loads', 'tries', 'when touched', 'per turn'], ...rows]) : []), ...listings];
+  return [
+    ...(rows.length ? table([['step', 'agent', 'skill', 'offered', 'loads', 'tries', 'when touched', 'per turn'], ...rows]) : []),
+    ...listings,
+  ];
 }
 
 /** A row per rule each step and agent's skills declare, kept and broken over its measured tries; none where no step has one. */

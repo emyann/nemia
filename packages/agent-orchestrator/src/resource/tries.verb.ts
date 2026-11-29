@@ -78,7 +78,8 @@ export type StepReply = { finding: string; answer: string; why: string };
  * draw a value by what it was declared to be and say what a field means. `raw` is the statement as the engine recorded it,
  * untouched: the fields above are read forgivingly (`parseCloseout`, `replyOf`), and a person may want what the agent said.
  *
- * `tallies` is each count its step declares (`tally:`), valued by `tallyValuesIn` off this closeout, in the step's order, empty where it declares
+ * `tallies` is each count its step declares (`tally:`), valued by `tallyValuesIn` off this closeout, in the step's order,
+ * empty where it declares
  * none. `shapes` is the shape (objects' `FIELD_SHAPES`) of each field of `schema` its step's output marked by `x-shape`, absent where it
  * marked none — as on a run frozen before shapes were kept.
  *

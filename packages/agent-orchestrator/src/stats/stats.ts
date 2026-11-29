@@ -73,7 +73,8 @@ export type RunKeys = { run: string; factory: string; workflow: string; repo: st
  * whether a file the session read or wrote is one of them (`skillsDueOf`); null for a try with no session of its own, and where an end of
  * it does not say its files. `rules` holds each rule the step's frozen skills declare, kept or broken by `denied` (`rulesOfTry`), `[]` with
  * none declared; null where `denied` is. `tallies` holds each count the frozen step declares (`tally:`), valued off its session's own
- * closeout (`tallyValuesIn`): `[]` with none declared, and each value null for a try with no session of its own or whose closeout does not hold
+ * closeout (`tallyValuesIn`): `[]` with none declared, and each value null for a try with no session of its own or whose
+ * closeout does not hold
  * it.
  */
 export type TryFact = RunKeys & {
@@ -111,7 +112,10 @@ export type TryFact = RunKeys & {
   memory?: TryMemory;
 };
 
-/** One skill a try was offered: its name as the step writes it, and, off its frozen copy, the tokens of its listing and of each turn, null where its copy was not read. */
+/**
+ * One skill a try was offered: its name as the step writes it, and, off its frozen copy, the tokens of its listing and of each
+ * turn, null where its copy was not read.
+ */
 export type OfferedSkill = { skill: string; listed: number | null; perTurn: number | null };
 
 /** One check of a try (`TryFact.checks`): its name (`check` for a step's `check: <line>`), the ms it ran, and its verdict. */
@@ -288,6 +292,28 @@ export const keysOf = (run: Run) => ({
 /** A try's session's memory (`TryFact.memory`), on a try that ran a session of its own; nothing on a recheck's or an answer's. */
 const ownMemoryOf = (r: RunRead, t: TimelineTry) => (t.session && t.turn === undefined ? { memory: r.memoryOf(t.session.taskId) } : {});
 
+/**
+ * What a try's session was refused, offered, loaded and due (`TryFact.deniedCommands`, `offered`, `listingBudget`, `skills`, `due`): null
+ * for a try with no session of its own, and where its end does not say.
+ */
+function sessionFactsOf(r: RunRead, step: StepSpec, t: TimelineTry, denied: string[] | null) {
+  const task = t.session?.taskId;
+  const given = step.agent?.skills ?? [];
+  const offered = task === undefined ? null : r.offeredOf(task, given);
+  return {
+    deniedCommands: task !== undefined && denied !== null ? (r.deniedCommandsOf(task) ?? []) : null,
+    offered:
+      offered?.map((skill) => ({
+        skill,
+        listed: r.costOf(step, skill)?.listed ?? null,
+        perTurn: r.costOf(step, skill)?.perTurn ?? null,
+      })) ?? null,
+    listingBudget: task !== undefined && offered !== null ? r.budgetOf(step, task) : null,
+    skills: task === undefined ? null : r.skillsOf(task, given),
+    due: task === undefined ? null : skillsDueOf(r.filesOf(task), r.appliesOf(step)),
+  } satisfies Pick<TryFact, 'deniedCommands' | 'offered' | 'listingBudget' | 'skills' | 'due'>;
+}
+
 /** A fact per try of `r`'s run that ended (`TryFact`). */
 function tryFactsOf(r: RunRead) {
   const keys = keysOf(r.run);
@@ -296,7 +322,6 @@ function tryFactsOf(r: RunRead) {
       const end = tryEndOf(t);
       if (!end) return [];
       const denied = t.session ? r.deniedOf(t.session.taskId) : null;
-      const offered = t.session ? r.offeredOf(t.session.taskId, step.agent?.skills ?? []) : null;
       return [
         {
           ...keys,
@@ -310,11 +335,7 @@ function tryFactsOf(r: RunRead) {
           check: t.check ? r.verdictOf(t.check.taskId) : null,
           gateWaitMs: gateWaitOf(r.run, r.timeline, step, t),
           denied,
-          deniedCommands: t.session && denied !== null ? (r.deniedCommandsOf(t.session.taskId) ?? []) : null,
-          offered: offered?.map((skill) => ({ skill, listed: r.costOf(step, skill)?.listed ?? null, perTurn: r.costOf(step, skill)?.perTurn ?? null })) ?? null,
-          listingBudget: t.session && offered !== null ? r.budgetOf(step, t.session.taskId) : null,
-          skills: t.session ? r.skillsOf(t.session.taskId, step.agent?.skills ?? []) : null,
-          due: t.session ? skillsDueOf(r.filesOf(t.session.taskId), r.appliesOf(step)) : null,
+          ...sessionFactsOf(r, step, t, denied),
           rules: rulesOfTry(denied, r.rulesOf(step)),
           tallies: (step.tally ?? []).flatMap((tally) =>
             t.session ? tallyValuesIn(tally, r.closeoutOfTask(t.session.taskId)?.output) : [{ tally, value: null }],
@@ -558,13 +579,15 @@ function listingOf(of: readonly TryFact[]) {
 
 /** Each skill's rows over `of`, with the tokens of the listing and of each turn off the latest try that was offered it. */
 function skillsOf(of: readonly TryFact[]) {
-  return inLoadOrder(skillRowsOf(of.map((t) => ({ offered: t.offered?.map((o) => o.skill) ?? null, skills: t.skills, due: t.due })))).map((row) => {
-    const cost = of
-      .filter((t) => t.offered?.some((o) => o.skill === row.skill))
-      .at(-1)
-      ?.offered?.find((o) => o.skill === row.skill);
-    return { ...row, listed: cost?.listed ?? null, perTurn: cost?.perTurn ?? null };
-  });
+  return inLoadOrder(skillRowsOf(of.map((t) => ({ offered: t.offered?.map((o) => o.skill) ?? null, skills: t.skills, due: t.due })))).map(
+    (row) => {
+      const cost = of
+        .filter((t) => t.offered?.some((o) => o.skill === row.skill))
+        .at(-1)
+        ?.offered?.find((o) => o.skill === row.skill);
+      return { ...row, listed: cost?.listed ?? null, perTurn: cost?.perTurn ?? null };
+    },
+  );
 }
 
 /** Each step's totals, per agent (`StepRow`), in the order of the tries: run by run, and a run's steps in its workflow's order. */

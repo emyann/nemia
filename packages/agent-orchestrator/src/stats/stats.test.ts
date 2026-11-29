@@ -539,7 +539,10 @@ describe("`factsOf`: one run's timeline and record as a fact per try that ended,
       name: 'a skill offered and never loaded has a row with no load, and the step lists what it was offered against its budget',
       check: () => {
         const r = readOf('offer', planner, {
-          design: [{ end: at(1), skills: ['look'], offered: ['look', 'react-aria'], budget: 100 }, { end: at(2), skills: [], offered: ['look', 'react-aria'], budget: 100 }],
+          design: [
+            { end: at(1), skills: ['look'], offered: ['look', 'react-aria'], budget: 100 },
+            { end: at(2), skills: [], offered: ['look', 'react-aria'], budget: 100 },
+          ],
         });
         const [row] = statsOf(factsOfAll(r), {}, NOW).all.steps;
         assert.deepEqual(
@@ -556,7 +559,10 @@ describe("`factsOf`: one run's timeline and record as a fact per try that ended,
       name: 'a step whose tries were offered no measured skills has no offered count and an empty listing with no budget',
       check: () => {
         const [row] = statsOf(factsOfAll(readOf('unoffered', planner, { design: [{ end: at(1), skills: ['look'] }] })), {}, NOW).all.steps;
-        assert.deepEqual(row?.skills.map((x) => [x.skill, x.offered, x.listed]), [['look', null, null]]);
+        assert.deepEqual(
+          row?.skills.map((x) => [x.skill, x.offered, x.listed]),
+          [['look', null, null]],
+        );
         assert.deepEqual(row?.listing, { tokens: 0, unread: 0, budget: null });
       },
     },

@@ -1,7 +1,8 @@
 /**
  * The counts a workflow declares over its steps' closeouts (`tally:`), read, valued and totalled: `tallyOf` reads a step's line against
  * the schema its `output:` holds, `tallyValuesIn` gives one closeout's values of one tally, and `tallyRowsOf` totals the tries' values per
- * step and tally, over a range and on each of its days, with the runs they come back in. The names are the workflow's: this knows only what a step declares.
+ * step and tally, over a range and on each of its days, with the runs they come back in. The names are the workflow's: this
+ * knows only what a step declares.
  *
  * A tally is a field of the step's closeout: an array counts its items, an integer or a number is its value, and `field.flag` counts the
  * items of an array `field` whose boolean `flag` is `true`, and `field.key=value` the items of an array `field` whose string `key` is
@@ -48,7 +49,11 @@ const itemPropertiesOf = (entry: unknown) => {
 function eachValueRefusal(entry: string, field: string, key: string, output: StepOutput) {
   const declared = itemPropertiesOf(output.schema.properties[field])[key];
   const types = typesOf(declared);
-  if (typesOf(output.schema.properties[field]).includes('array') && types.includes('string') && types.every((t) => t === 'string' || t === 'null'))
+  if (
+    typesOf(output.schema.properties[field]).includes('array') &&
+    types.includes('string') &&
+    types.every((t) => t === 'string' || t === 'null')
+  )
     return undefined;
   return `\`output: ${output.file}\` declares no string \`${key}\` on the items of an array \`${field}\`, and \`${entry}\` counts the items by each value of their \`${key}\`. Declare it — \`"${key}": { "type": "string" }\` under the items' \`properties\`, or a string or null — or delete the entry`;
 }
@@ -116,7 +121,10 @@ export function tallyOf(step: string, written: string | undefined, output: StepO
   return entries;
 }
 
-/** A closeout's value of one tally entry that is not `field.key=*`: an array's item count, a finite number, or the items counted by a flag or a value. */
+/**
+ * A closeout's value of one tally entry that is not `field.key=*`: an array's item count, a finite number, or the items counted
+ * by a flag or a value.
+ */
 function tallyIn(tally: string, output: Record<string, unknown> | undefined) {
   const [fieldKey, match] = tally.split('=');
   if (fieldKey === undefined) return null;
@@ -151,7 +159,10 @@ export function tallyValuesIn(tally: string, output: Record<string, unknown> | u
   return [...counts].map(([given, value]) => ({ tally: `${parts.field}.${parts.key}=${given}`, value })) satisfies TallyFact[];
 }
 
-/** What a step's tries give one tally: the sum of the values measured, null with none, their count, and the distinct runs whose value is above 0. */
+/**
+ * What a step's tries give one tally: the sum of the values measured, null with none, their count, and the distinct runs whose
+ * value is above 0.
+ */
 const cellOf = (values: ReadonlyArray<{ run: string; value: number | null }>) => {
   const known = values.flatMap((v) => (v.value === null ? [] : [v.value]));
   return {

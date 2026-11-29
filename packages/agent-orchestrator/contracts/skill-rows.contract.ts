@@ -69,9 +69,7 @@ const skillRowsSpec = spec<(tries: readonly SkillTry[]) => SkillRow[]>({
       description: "A row's offered is the count of tries offered the skill, where any try's offered skills were measured",
       condition: ({ input: [tries], output }) =>
         output.every((r) =>
-          tries.some((t) => t.offered !== null)
-            ? r.offered === tries.filter((t) => offeredIn(t, r.skill)).length
-            : r.offered === null,
+          tries.some((t) => t.offered !== null) ? r.offered === tries.filter((t) => offeredIn(t, r.skill)).length : r.offered === null,
         ),
     },
     neverLoadedIsZero: {

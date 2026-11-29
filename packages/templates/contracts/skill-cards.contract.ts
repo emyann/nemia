@@ -77,8 +77,7 @@ const skillCardSpec = spec<(facts: SkillCardFacts, signRuns: number) => SkillCar
   ensures: {
     retireFitExactly: {
       description: 'A retire card is filed exactly when the skill is not kept, a step of the window was offered it, and no step loaded it',
-      condition: ({ input: [f], output }) =>
-        !retire(f) || (output.kind === 'fit') === (!f.kept && f.offeredSteps > 0 && f.loads === 0),
+      condition: ({ input: [f], output }) => !retire(f) || (output.kind === 'fit') === (!f.kept && f.offeredSteps > 0 && f.loads === 0),
     },
     keptIsNeverRetired: {
       description: 'A skill the person chose to keep is never suggested for retiring',
@@ -90,8 +89,7 @@ const skillCardSpec = spec<(facts: SkillCardFacts, signRuns: number) => SkillCar
     },
     loadedIsNotRetired: {
       description: 'A skill a step loaded in the window is not suggested for retiring',
-      condition: ({ input: [f], output }) =>
-        !retire(f) || f.kept || f.offeredSteps === 0 || f.loads === 0 || refusedFor(output, 'loaded'),
+      condition: ({ input: [f], output }) => !retire(f) || f.kept || f.offeredSteps === 0 || f.loads === 0 || refusedFor(output, 'loaded'),
     },
     newFitExactly: {
       description:
@@ -99,11 +97,7 @@ const skillCardSpec = spec<(facts: SkillCardFacts, signRuns: number) => SkillCar
       condition: ({ input: [f, signRuns], output }) =>
         !fresh(f) ||
         (output.kind === 'fit') ===
-          (!f.alreadyOffered &&
-            allFound(f) &&
-            comesBack(f, signRuns) &&
-            f.retires !== 'unoffered' &&
-            (!f.full || f.retires === 'offered')),
+          (!f.alreadyOffered && allFound(f) && comesBack(f, signRuns) && f.retires !== 'unoffered' && (!f.full || f.retires === 'offered')),
     },
     offeredIsNotNew: {
       description: 'A skill a step it names is offered already is not suggested again as new',

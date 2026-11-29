@@ -3,7 +3,8 @@
  * where each ended attempt says its denials (`deniedCallsOf`), read by the stats (`stats.verb.ts`); nothing reads a running attempt's
  * denials. And the skills a try
  * loaded: every skill each ended attempt of a session loaded, one per load, where each ended attempt says (`skillsLoadedOf`).
- * And the skills a try was offered (`skillsOfferedOf`), loaded or not. And the skills a try was due to load: those whose `applies:` names a file its sessions read or wrote (`filesTouchedOf`, `skillsDueOf`).
+ * And the skills a try was offered (`skillsOfferedOf`), loaded or not. And the skills a try was due to load: those whose
+ * `applies:` names a file its sessions read or wrote (`filesTouchedOf`, `skillsDueOf`).
  * And the rules those skills declare (`SkillRule`): on each try whose denials were measured, a rule is broken when a call the try was
  * denied matches one of its `breaks`, as a `disallowedTools:` rule matches a call (`disallowedBy`), and kept otherwise — "no refused call
  * matched", not "followed" (`rulesOfTry`, `ruleRowsOf`). Pure: `stats.verb.ts` hands the views and each step's frozen skills' rules here,
@@ -141,10 +142,12 @@ export function ruleRowsOf(tries: ReadonlyArray<{ rules: readonly RuleFact[] | n
 export type SkillRow = SkillRowOfContract;
 
 /**
- * Each skill `tries` were offered, loaded or due to load (`SkillRow`), in the order the tries first name them (`inLoadOrder` orders them). A skill offered and never loaded has
+ * Each skill `tries` were offered, loaded or due to load (`SkillRow`), in the order the tries first name them (`inLoadOrder`
+ * orders them). A skill offered and never loaded has
  * a row of its own, with no load, so an unused skill is seen; a try whose offered skills were not measured is never counted as one that was
  * not offered a skill. Typed by its contract.
- * @param tries The tries, each with the skills it was offered, the skills it loaded and the skills it was due to load, each null where not measured.
+ * @param tries The tries, each with the skills it was offered, the skills it loaded and the skills it was due to load, each
+ * null where not measured.
  */
 export const skillRowsOf: SkillRowsOf = (tries) => {
   const named = [
@@ -155,18 +158,18 @@ export const skillRowsOf: SkillRowsOf = (tries) => {
   const names = named.filter((skill, i) => !named.slice(0, i).includes(skill));
   const measured = tries.some((t) => t.offered !== null);
   return names.map((skill) => {
-      const loaded = (t: SkillTry) => Boolean(t.skills?.includes(skill));
-      const declared = tries.filter((t) => t.due?.some((d) => d.skill === skill));
-      const touched = declared.filter((t) => t.due?.some((d) => d.skill === skill && d.touched));
-      return {
-        skill,
-        count: tries.flatMap((t) => t.skills ?? []).filter((name) => name === skill).length,
-        tries: tries.filter(loaded).length,
-        offered: measured ? tries.filter((t) => t.offered?.includes(skill)).length : null,
-        touched: declared.length ? touched.length : null,
-        loadedWhenTouched: declared.length ? touched.filter(loaded).length : null,
-      };
-    });
+    const loaded = (t: SkillTry) => Boolean(t.skills?.includes(skill));
+    const declared = tries.filter((t) => t.due?.some((d) => d.skill === skill));
+    const touched = declared.filter((t) => t.due?.some((d) => d.skill === skill && d.touched));
+    return {
+      skill,
+      count: tries.flatMap((t) => t.skills ?? []).filter((name) => name === skill).length,
+      tries: tries.filter(loaded).length,
+      offered: measured ? tries.filter((t) => t.offered?.includes(skill)).length : null,
+      touched: declared.length ? touched.length : null,
+      loadedWhenTouched: declared.length ? touched.filter(loaded).length : null,
+    };
+  });
 };
 
 /**
@@ -189,11 +192,17 @@ const COMMANDS_KEPT = 3;
 
 /**
  * Each call `tries` were refused (`DenialRow`), most refused first, then by call: how many times, in how many distinct runs, and the
- * `COMMANDS_KEPT` most frequent commands refused under it (redacted by the runtime), most first, then by text, each with its count and runs.
- * @param tries The tries: each the run it is of, the calls it was refused and each call's command where the runtime kept one, null where not measured.
+ * `COMMANDS_KEPT` most frequent commands refused under it (redacted by the runtime), most first, then by text, each with its
+ * count and runs.
+ * @param tries The tries: each the run it is of, the calls it was refused and each call's command where the runtime kept one,
+ * null where not measured.
  */
 export function denialRowsOf(
-  tries: ReadonlyArray<{ run: string; denied: readonly string[] | null; deniedCommands: ReadonlyArray<{ call: string; command: string }> | null }>,
+  tries: ReadonlyArray<{
+    run: string;
+    denied: readonly string[] | null;
+    deniedCommands: ReadonlyArray<{ call: string; command: string }> | null;
+  }>,
 ) {
   const tally = (of: ReadonlyArray<{ name: string; run: string }>) => {
     const by = new Map<string, { count: number; runs: Set<string> }>();
@@ -210,7 +219,9 @@ export function denialRowsOf(
     call: name,
     count,
     runs,
-    commands: tally(tries.flatMap((t) => (t.deniedCommands ?? []).filter((d) => d.call === name).map((d) => ({ name: d.command, run: t.run }))))
+    commands: tally(
+      tries.flatMap((t) => (t.deniedCommands ?? []).filter((d) => d.call === name).map((d) => ({ name: d.command, run: t.run }))),
+    )
       .slice(0, COMMANDS_KEPT)
       .map(({ name: command, count: n, runs: r }) => ({ command, count: n, runs: r })),
   })) satisfies DenialRow[];

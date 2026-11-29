@@ -325,9 +325,23 @@ describe('`skillsOfferedOf` reads the skills a task was filed with, as the step 
 describe('`denialRowsOf` counts each refused call, the runs it came back in and its most frequent commands', () => {
   test('runs are distinct, calls are most refused first, and a call keeps its three most frequent commands', () => {
     const tries = [
-      { run: 'a', denied: ['Bash(cd)', 'Bash(cd)', 'Write(/x)'], deniedCommands: [{ call: 'Bash(cd)', command: 'cd /r' }, { call: 'Bash(cd)', command: 'cd /r' }] },
+      {
+        run: 'a',
+        denied: ['Bash(cd)', 'Bash(cd)', 'Write(/x)'],
+        deniedCommands: [
+          { call: 'Bash(cd)', command: 'cd /r' },
+          { call: 'Bash(cd)', command: 'cd /r' },
+        ],
+      },
       { run: 'b', denied: ['Bash(cd)'], deniedCommands: [{ call: 'Bash(cd)', command: 'cd /q' }] },
-      { run: 'c', denied: ['Bash(cd)'], deniedCommands: [{ call: 'Bash(cd)', command: 'cd /p' }, { call: 'Bash(cd)', command: 'cd /o' }] },
+      {
+        run: 'c',
+        denied: ['Bash(cd)'],
+        deniedCommands: [
+          { call: 'Bash(cd)', command: 'cd /p' },
+          { call: 'Bash(cd)', command: 'cd /o' },
+        ],
+      },
       { run: 'd', denied: null, deniedCommands: null },
     ];
     const [cd, write] = denialRowsOf(tries);

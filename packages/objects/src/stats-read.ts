@@ -60,7 +60,22 @@ export const StatsStepRow = Schema.Struct({
   gateWaitMs: Measured,
   deniedCalls: Measured,
   deniedTries: Schema.Number,
-  denials: Schema.Array(Schema.Struct({ call: Schema.String, count: Schema.Number })),
+  denials: Schema.Array(
+    Schema.Struct({
+      call: Schema.String,
+      count: Schema.Number,
+      runs: Schema.Number.annotate({ description: 'The distinct runs the call was refused in.' }),
+      commands: Schema.Array(
+        Schema.Struct({
+          command: Schema.String.annotate({
+            description: 'The refused command, with assignment values, secret-named flags, URL credentials and auth headers removed, cut at 300 characters.',
+          }),
+          count: Schema.Number.annotate({ description: 'How many times it was refused.' }),
+          runs: Schema.Number.annotate({ description: 'The distinct runs it was refused in.' }),
+        }),
+      ).annotate({ description: 'The three most frequent commands refused under the call, most first.' }),
+    }),
+  ),
   skillLoads: Measured,
   skillTries: Schema.Number,
   skills: Schema.Array(
@@ -68,10 +83,22 @@ export const StatsStepRow = Schema.Struct({
       skill: Schema.String,
       count: Schema.Number,
       tries: Schema.Number,
+      offered: Measured.annotate({ description: 'How many tries were offered the skill; null where no try measured the skills it was offered.' }),
+      listed: Measured.annotate({
+        description: "The tokens of the skill's name and description in the step's listing, on its latest try in range; null where not read.",
+      }),
+      perTurn: Measured.annotate({ description: 'The tokens the skill costs each turn of a session offered it; null where not read.' }),
       touched: Measured,
       loadedWhenTouched: Measured,
     }),
   ),
+  listing: Schema.Struct({
+    tokens: Schema.Number.annotate({ description: "The tokens of the step's skill listing on its latest try in range." }),
+    unread: Schema.Number.annotate({ description: 'How many of the skills it was offered could not be read, and are left out of `tokens`.' }),
+    budget: Measured.annotate({
+      description: "The tokens its harness lets the listing fill before descriptions are cut; null where the harness declares none or no context window was filed.",
+    }),
+  }).annotate({ description: "How full the step's skill listing is against its harness's own budget." }),
   rules: Schema.Array(Schema.Struct({ skill: Schema.String, rule: Schema.String, kept: Schema.Number, broken: Schema.Number })),
   pictures: Schema.optionalKey(
     Schema.NullOr(
@@ -87,7 +114,11 @@ export const StatsStepRow = Schema.Struct({
 export type StatsStepRow = typeof StatsStepRow.Type;
 
 /** A tally's cell: its sum, null where no try measured it, and the tries it was measured on. */
-const TallyCell = Schema.Struct({ sum: Measured, tries: Schema.Number });
+const TallyCell = Schema.Struct({
+  sum: Measured,
+  tries: Schema.Number,
+  runs: Schema.Number.annotate({ description: 'The distinct runs whose measured value is above 0.' }),
+});
 
 /** A group of runs' stats: its headline, a row per day, per step, the tiles, the change marks, and the tallies. */
 export const StatsGroup = Schema.Struct({

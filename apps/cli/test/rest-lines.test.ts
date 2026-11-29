@@ -46,6 +46,7 @@ const stepRow = (step: string, more: Partial<StatsStepRow> = {}) =>
     skillLoads: null,
     skillTries: 0,
     skills: [],
+    listing: { tokens: 0, unread: 0, budget: null },
     rules: [],
     ...more,
   }) satisfies StatsStepRow;
@@ -302,18 +303,22 @@ describe('`statsLines` and `statsLine`: the stats in words, — where nothing wa
           steps: [
             stepRow('design', {
               skills: [
-                { skill: 'change-the-board', count: 1, tries: 1, touched: 2, loadedWhenTouched: 1 },
-                { skill: 'shadcn', count: 1, tries: 1, touched: null, loadedWhenTouched: null },
+                { skill: 'change-the-board', count: 1, tries: 1, offered: 2, listed: 30, perTurn: 30, touched: 2, loadedWhenTouched: 1 },
+                { skill: 'shadcn', count: 1, tries: 1, offered: null, listed: null, perTurn: null, touched: null, loadedWhenTouched: null },
+                { skill: 'react-aria', count: 0, tries: 0, offered: 2, listed: 40, perTurn: 40, touched: null, loadedWhenTouched: null },
               ],
+              listing: { tokens: 70, unread: 0, budget: 1000 },
               rules: [{ skill: 'write-a-spec', rule: 'read-with-read', kept: 0, broken: 1 }],
             }),
           ],
         }),
       ),
     );
-    hasLine(words, /^step\s+agent\s+skill\s+loads\s+tries\s+when touched$/);
-    hasLine(words, /^design\s+planner\s+change-the-board\s+1\s+1\s+1 of 2$/);
-    hasLine(words, /^design\s+planner\s+shadcn\s+1\s+1\s+—$/);
+    hasLine(words, /^step\s+agent\s+skill\s+offered\s+loads\s+tries\s+when touched\s+per turn$/);
+    hasLine(words, /^design\s+planner\s+change-the-board\s+2\s+1\s+1\s+1 of 2\s+30$/);
+    hasLine(words, /^design\s+planner\s+shadcn\s+—\s+1\s+1\s+—\s+—$/);
+    hasLine(words, /^design\s+planner\s+react-aria\s+2\s+0\s+0\s+—\s+40$/);
+    hasLine(words, /^design listing 70 of 1000 tokens$/);
     hasLine(words, /^step\s+agent\s+skill\s+rule\s+kept\s+broken$/);
     hasLine(words, /^design\s+planner\s+write-a-spec\s+read-with-read\s+0\s+1$/);
     assert.ok(!statsLines(stats(group({ steps: [stepRow('design')] }))).some((l) => /^step\s+agent\s+skill\s+rule/.test(l)));
@@ -325,14 +330,14 @@ describe('`statsLines` and `statsLine`: the stats in words, — where nothing wa
       { ...headline({ tries: 1 }), day: '2026-09-24' },
     ];
     const steps = [
-      stepRow('write', { agent: 'implementer', tries: 3, deniedCalls: 4, deniedTries: 2, denials: [{ call: 'Write(/x)', count: 2 }] }),
+      stepRow('write', { agent: 'implementer', tries: 3, deniedCalls: 4, deniedTries: 2, denials: [{ call: 'Write(/x)', count: 2, runs: 2, commands: [] }] }),
     ];
     const words = statsLines(stats(group({ days, steps }), { from: '2026-09-24' }));
     hasLine(words, /^2026-09-26\s.*\s2\/try\s+3\/try$/);
     hasLine(words, /^2026-09-25\s.*\s0\/try\s+0\/try$/);
     hasLine(words, /^2026-09-24\s.*\s—\s+—$/);
     hasLine(words, /^write\s+implementer\s+3\s.*\s4 \(2 of 3\)\s+—$/);
-    hasLine(words, /^write\s+implementer\s+Write\(\/x\)\s+2$/);
+    hasLine(words, /^write\s+implementer\s+Write\(\/x\)\s+2\s+2$/);
   });
   test('a change to what the runs froze is a row under its header: its day, what changed, its run and the run before', () => {
     const marks = [
@@ -352,8 +357,8 @@ describe('`statsLines` and `statsLine`: the stats in words, — where nothing wa
       { ...headline(), day: '2026-09-10' },
     ];
     const tallies = [
-      { step: 'triage', tally: 'issues', total: { sum: 3, tries: 2 }, days: [{ day: '2026-09-08', sum: 3, tries: 2 }] },
-      { step: 'triage', tally: 'issues.open', total: { sum: null, tries: 0 }, days: [] },
+      { step: 'triage', tally: 'issues', total: { sum: 3, tries: 2, runs: 1 }, days: [{ day: '2026-09-08', sum: 3, tries: 2, runs: 1 }] },
+      { step: 'triage', tally: 'issues.open', total: { sum: null, tries: 0, runs: 0 }, days: [] },
     ];
     const words = statsLines(stats(group({ days, tallies }), { from: '2026-09-08' }));
     assert.ok(words.includes('day         step    tally        sum  tries'), words.join('\n'));

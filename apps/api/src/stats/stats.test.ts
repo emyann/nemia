@@ -233,7 +233,7 @@ describe('GET /api/stats: what it counts over a store of several factories, null
     const { skillLoads, skillTries, skills } = other.body.all.steps[0];
     assert.deepEqual(
       { skillLoads, skillTries, skills },
-      { skillLoads: 2, skillTries: 1, skills: [{ skill: 'look', count: 2, tries: 1, touched: null, loadedWhenTouched: null }] },
+      { skillLoads: 2, skillTries: 1, skills: [{ skill: 'look', count: 2, tries: 1, offered: null, listed: null, perTurn: null, touched: null, loadedWhenTouched: null }] },
     );
   });
   test('GET /api/stats keeps one factory with ofFactory and one repository with ofRepo, compared as strings', async () => {

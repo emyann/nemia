@@ -63,7 +63,7 @@ const skillRowsSpec = spec<(tries: readonly SkillTry[]) => SkillRow[]>({
     },
     oneRowASkill: {
       description: 'Each skill has one row',
-      condition: ({ output }) => output.every((r, i) => output.findIndex((o) => o.skill === r.skill) === i),
+      condition: ({ output }) => output.every((r, i) => !output.slice(0, i).some((o) => o.skill === r.skill)),
     },
     offeredCountsTheTriesOffered: {
       description: "A row's offered is the count of tries offered the skill, where any try's offered skills were measured",

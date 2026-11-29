@@ -7,7 +7,18 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { deniedCallsOf, filesTouchedOf, ruleRowsOf, rulesOfTry, skillRowsOf, skillsDueOf, skillsLoadedOf } from './discipline.ts';
+import {
+  deniedCallsOf,
+  denialRowsOf,
+  filesTouchedOf,
+  inLoadOrder,
+  ruleRowsOf,
+  rulesOfTry,
+  skillRowsOf,
+  skillsDueOf,
+  skillsLoadedOf,
+  skillsOfferedOf,
+} from './discipline.ts';
 import type { SkillRule } from '../skills/skills.ts';
 
 const write = { tool: 'Write', what: '/x' };
@@ -137,51 +148,63 @@ const DUE: Array<{ name: string; files: string[] | null; due: ReturnType<typeof 
   { name: 'none where the files were not measured', files: null, due: null },
 ];
 
-/** A try as `skillRowsOf` reads it: what it loaded, and what it was due, each null where unmeasured. */
+/** A try as `skillRowsOf` reads it: what it was offered, what it loaded, and what it was due, each null where unmeasured. */
 type Loaded = Parameters<typeof skillRowsOf>[0][number];
 
 const SKILL_ROWS: Array<{ name: string; tries: Loaded[]; rows: ReturnType<typeof skillRowsOf> }> = [
   {
-    name: 'each skill loaded, its loads and tries, most loads first and then by name; no path declared is touched null',
+    name: 'each skill loaded, its loads and tries, most loads first and then by name; no path declared is touched null, none offered measured null',
     tries: [
-      { skills: ['look', 'write-a-spec', 'effect'], due: null },
-      { skills: ['write-a-spec'], due: null },
-      { skills: null, due: null },
+      { offered: null, skills: ['look', 'write-a-spec', 'effect'], due: null },
+      { offered: null, skills: ['write-a-spec'], due: null },
+      { offered: null, skills: null, due: null },
     ],
     rows: [
-      { skill: 'write-a-spec', count: 2, tries: 2, touched: null, loadedWhenTouched: null },
-      { skill: 'effect', count: 1, tries: 1, touched: null, loadedWhenTouched: null },
-      { skill: 'look', count: 1, tries: 1, touched: null, loadedWhenTouched: null },
+      { skill: 'write-a-spec', count: 2, tries: 2, offered: null, touched: null, loadedWhenTouched: null },
+      { skill: 'effect', count: 1, tries: 1, offered: null, touched: null, loadedWhenTouched: null },
+      { skill: 'look', count: 1, tries: 1, offered: null, touched: null, loadedWhenTouched: null },
     ],
   },
   {
     name: 'the tries that touched its paths, and how many of them loaded it, over the tries whose files were measured',
     tries: [
-      { skills: [], due: [{ skill: 'b', touched: true }] },
-      { skills: ['b', 'c'], due: [{ skill: 'b', touched: true }] },
-      { skills: ['b'], due: null },
-      { skills: [], due: [{ skill: 'b', touched: false }] },
+      { offered: null, skills: [], due: [{ skill: 'b', touched: true }] },
+      { offered: null, skills: ['b', 'c'], due: [{ skill: 'b', touched: true }] },
+      { offered: null, skills: ['b'], due: null },
+      { offered: null, skills: [], due: [{ skill: 'b', touched: false }] },
     ],
     rows: [
-      { skill: 'b', count: 2, tries: 2, touched: 2, loadedWhenTouched: 1 },
-      { skill: 'c', count: 1, tries: 1, touched: null, loadedWhenTouched: null },
+      { skill: 'b', count: 2, tries: 2, offered: null, touched: 2, loadedWhenTouched: 1 },
+      { skill: 'c', count: 1, tries: 1, offered: null, touched: null, loadedWhenTouched: null },
     ],
   },
   {
     name: 'a skill touched and never loaded has a row of its own',
-    tries: [{ skills: [], due: [{ skill: 'look', touched: true }] }],
-    rows: [{ skill: 'look', count: 0, tries: 0, touched: 1, loadedWhenTouched: 0 }],
+    tries: [{ offered: null, skills: [], due: [{ skill: 'look', touched: true }] }],
+    rows: [{ skill: 'look', count: 0, tries: 0, offered: null, touched: 1, loadedWhenTouched: 0 }],
   },
   {
-    name: 'one declared and neither touched nor loaded has none',
-    tries: [{ skills: [], due: [{ skill: 'look', touched: false }] }],
+    name: 'a skill offered and never loaded has a row with no load, and the tries offered it are counted where any try measured its offer',
+    tries: [
+      { offered: ['look', 'react-aria'], skills: ['look'], due: null },
+      { offered: ['look'], skills: [], due: null },
+      { offered: null, skills: ['look'], due: null },
+    ],
+    rows: [
+      { skill: 'look', count: 2, tries: 2, offered: 2, touched: null, loadedWhenTouched: null },
+      { skill: 'react-aria', count: 0, tries: 0, offered: 1, touched: null, loadedWhenTouched: null },
+    ],
+  },
+  {
+    name: 'one declared and neither touched nor loaded nor offered has none',
+    tries: [{ offered: null, skills: [], due: [{ skill: 'look', touched: false }] }],
     rows: [],
   },
 ];
 
 describe('`skillsDueOf` and `skillRowsOf`: the skills a try was due to load by the paths it touched, and their rows over a set of tries', () => {
   for (const row of DUE) test(`due: ${row.name}`, () => assert.deepEqual(skillsDueOf(row.files, APPLIES), row.due));
-  for (const row of SKILL_ROWS) test(`rows: ${row.name}`, () => assert.deepEqual(skillRowsOf(row.tries), row.rows));
+  for (const row of SKILL_ROWS) test(`rows: ${row.name}`, () => assert.deepEqual(inLoadOrder(skillRowsOf(row.tries)), row.rows));
 });
 
 const readWithRead: SkillRule = { id: 'read-with-read', says: 'Read a file with Read', breaks: ['Bash(cat:*)', 'Bash(head:*)'] };
@@ -281,4 +304,39 @@ const RULES: Array<{ name: string; check: () => void }> = [
 
 describe('`rulesOfTry` and `ruleRowsOf`: a rule broken by a denied call as a fence matches it, kept otherwise, totalled over measured tries', () => {
   for (const row of RULES) test(row.name, row.check);
+});
+
+describe('`skillsOfferedOf` reads the skills a task was filed with, as the step writes them', () => {
+  const viewOf = (enabledSkills: string[] | 'default') => ({ state: { config: { enabledSkills } } });
+  test("a plugin's prefix is taken off and the step's written name given back; a home skill keeps its bare name; each once", () => {
+    assert.deepEqual(
+      skillsOfferedOf(viewOf(['nemia-iris:write-a-spec', 'nemia-iris:look', 'change-a-contract', 'look']), ['app:look', 'write-a-spec']),
+      ['write-a-spec', 'app:look', 'change-a-contract'],
+    );
+  });
+  test("a harness's own set, no list and no view are not measured", () => {
+    assert.equal(skillsOfferedOf(viewOf('default'), []), null);
+    assert.equal(skillsOfferedOf({ state: {} }, []), null);
+    assert.equal(skillsOfferedOf(undefined, []), null);
+  });
+  test('a closed list that names none is measured: []', () => assert.deepEqual(skillsOfferedOf(viewOf([]), []), []));
+});
+
+describe('`denialRowsOf` counts each refused call, the runs it came back in and its most frequent commands', () => {
+  test('runs are distinct, calls are most refused first, and a call keeps its three most frequent commands', () => {
+    const tries = [
+      { run: 'a', denied: ['Bash(cd)', 'Bash(cd)', 'Write(/x)'], deniedCommands: [{ call: 'Bash(cd)', command: 'cd /r' }, { call: 'Bash(cd)', command: 'cd /r' }] },
+      { run: 'b', denied: ['Bash(cd)'], deniedCommands: [{ call: 'Bash(cd)', command: 'cd /q' }] },
+      { run: 'c', denied: ['Bash(cd)'], deniedCommands: [{ call: 'Bash(cd)', command: 'cd /p' }, { call: 'Bash(cd)', command: 'cd /o' }] },
+      { run: 'd', denied: null, deniedCommands: null },
+    ];
+    const [cd, write] = denialRowsOf(tries);
+    assert.deepEqual([cd?.call, cd?.count, cd?.runs], ['Bash(cd)', 4, 3]);
+    assert.deepEqual(cd?.commands, [
+      { command: 'cd /r', count: 2, runs: 1 },
+      { command: 'cd /o', count: 1, runs: 1 },
+      { command: 'cd /p', count: 1, runs: 1 },
+    ]);
+    assert.deepEqual(write, { call: 'Write(/x)', count: 1, runs: 1, commands: [] });
+  });
 });

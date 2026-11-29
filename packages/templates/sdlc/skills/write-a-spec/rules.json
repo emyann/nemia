@@ -7,8 +7,7 @@
         "Bash(find:*)",
         "Bash(grep:*)",
         "Bash(awk:*)",
-        "Bash(sed:*)",
-        "Bash(git grep:*)"
+        "Bash(sed:*)"
       ]
     },
     {

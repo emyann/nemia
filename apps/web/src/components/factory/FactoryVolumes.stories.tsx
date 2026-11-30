@@ -6,7 +6,6 @@ import { factoryView, FACTORY } from '../../../.storybook/fixtures/proposals';
 import { volumes } from '../../../.storybook/fixtures/factories';
 import { settled } from '../../../.storybook/play';
 
-const VOLUMES = '/api/factories/:factory/volumes';
 const VOLUME = '/api/namespaces/:namespace/volumes/:name';
 
 /**
@@ -71,9 +70,9 @@ export const Switched: Story = {
   args: { factory: { ...factoryView(FACTORY), volumes } },
   parameters: {
     msw: [
-      http.patch(VOLUME, async ({ request, params }) => {
+      http.put(VOLUME, async ({ request, params }) => {
         await expect([params.namespace, params.name]).toEqual([FACTORY, 'notes']);
-        await expect(await request.json()).toEqual({ claudeMd: true });
+        await expect(await request.json()).toEqual({ spec: { path: '/srv/notes', readOnly: true, claudeMd: true } });
         return HttpResponse.json({
           apiVersion: 'nemia/v1',
           kind: 'Volume',
@@ -106,7 +105,7 @@ export const SwitchRefused: Story = {
   args: { factory: { ...factoryView(FACTORY), volumes } },
   parameters: {
     msw: [
-      http.patch(VOLUME, () =>
+      http.put(VOLUME, () =>
         HttpResponse.json({ error: 'mill holds no volume named notes: its volumes are scratch (/srv/scratch).' }, { status: 404 }),
       ),
     ],
@@ -126,14 +125,16 @@ export const Added: Story = {
   tags: ['network'],
   parameters: {
     msw: [
-      http.post(VOLUMES, async ({ request }) => {
-        const { volume } = (await request.json()) as { volume: string };
-        await expect(volume).toBe('/srv/notes:ro');
+      http.put(VOLUME, async ({ request, params }) => {
+        await expect([params.namespace, params.name]).toEqual([FACTORY, 'notes']);
+        await expect(await request.json()).toEqual({ spec: { path: '/srv/notes', readOnly: true } });
         return HttpResponse.json({
-          file: '/store/factories/mill.json',
-          volume: { name: 'notes', path: '/srv/notes', readOnly: true },
-          was: null,
-          trusts: [],
+          apiVersion: 'nemia/v1',
+          kind: 'Volume',
+          metadata: { name: 'notes', namespace: FACTORY, creationTimestamp: '2026-11-19T00:00:00.000Z', resourceVersion: 'v1' },
+          spec: { path: '/srv/notes', readOnly: true },
+          status: { present: true, runs: [] },
+          written: { file: '/store/factories/mill.json' },
         });
       }),
     ],
@@ -154,7 +155,7 @@ export const Refused: Story = {
   tags: ['network'],
   parameters: {
     msw: [
-      http.post(VOLUMES, () =>
+      http.put(VOLUME, () =>
         HttpResponse.json({ error: '/srv/scratch is in no git repository: give a repository, or mark it :ro.' }, { status: 422 }),
       ),
     ],
@@ -173,7 +174,7 @@ export const Refused: Story = {
 export const Removing: Story = {
   tags: ['network'],
   args: { factory: { ...factoryView(FACTORY), volumes } },
-  parameters: { msw: [http.delete(VOLUMES, async () => delay('infinite'))] },
+  parameters: { msw: [http.delete(VOLUME, async () => delay('infinite'))] },
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
     await userEvent.click(page.getByRole('button', { name: 'Remove /srv/notes' }));

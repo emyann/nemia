@@ -182,7 +182,7 @@ const specOfDraft = ({ name: _, ...spec }: SkillDraft) => spec;
  * @param draft The skill to write: its name, its card's lines and its instructions.
  */
 export const createSkill = async (draft: SkillDraft) =>
-  skillDetailOf(await served.create({ metadata: { name: draft.name }, spec: specOfDraft(draft) }, refused));
+  skillDetailOf(await served.replace(draft.name, { metadata: { name: draft.name }, spec: specOfDraft(draft) }, refused));
 
 /**
  * A skill of yours written again, whole, at the version it was read at: refused 409 when it has changed since.

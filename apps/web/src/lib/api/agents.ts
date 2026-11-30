@@ -258,7 +258,7 @@ const refused: Refuse = (words, status, answer) =>
  * @param draft The agent to make: its name, keys, instructions and schema.
  */
 export const createAgent = async (draft: AgentDraft) => ({
-  agent: agentViewOf(await served.create({ metadata: { name: draft.name }, spec: specOfDraft(draft) }, refused)),
+  agent: agentViewOf(await served.replace(draft.name, { metadata: { name: draft.name }, spec: specOfDraft(draft) }, refused)),
 });
 
 /**

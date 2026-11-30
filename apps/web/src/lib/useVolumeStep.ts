@@ -40,7 +40,7 @@ function useVolumeWrites(name: string | undefined, mode: Mode, onAdded: (added: 
       await readAgain();
       return answer;
     },
-    onSuccess: (answer) => onAdded({ path: answer.volume.path, readOnly: answer.volume.readOnly }),
+    onSuccess: (answer) => onAdded({ path: answer.spec.path, readOnly: answer.spec.readOnly }),
   });
   const init = useMutation({ mutationFn: (path: string) => makeRepository(path), onSuccess: (made) => add.mutate({ target: made.path }) });
   const made = useMutation({

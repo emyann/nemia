@@ -135,7 +135,10 @@ export const agentSourcesQuery = () =>
  *
  * @param file the agent file, by its path as the sources list it
  */
-export const importAgent = async (file: string) => (await library.copyAgent(file)).name;
+export const importAgent = async (file: string) => {
+  const name = (file.split('/').pop() ?? file).replace(/\.md$/, '');
+  return (await library.copyAgent(name, file)).name;
+};
 
 /**
  * What the factory `factory` has added from the library, each add with its state.

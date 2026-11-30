@@ -701,18 +701,53 @@ export function retryOffers(
         `${deniedOffer(deniedOn(record, spendOf), step, { cwd: record?.workspace, runId: run.id })} A new session, told to do without it`,
         `  (or continue its session: ${command})`,
       );
-    } else if (isRemoteHarness(step.harness)) {
-      offer(command, `${status}. Send it again, as a new Task told what happened`, spent ? `  (${spent.slice(2)})` : '');
     } else {
-      offer(
-        command,
-        `${status}. Continue its session, told what happened`,
-        `  (--fresh, or --model <m>, for a new session${spent}${recheckWords(status, modes)})`,
-      );
+      offer(...plainOffer(step, command, { status, modes, spent }, verdictOf(step.name), record?.taskId));
     }
   }
   return lines;
 }
+
+/**
+ * The offer of a try that is no recheck, raise or denial (`retryOffers`), as its command, the words before it and those after it: a command
+ * node's line run again (`commandOffered`), a remote agent's new Task, or a session continued. Pure.
+ * @param step The step offered.
+ * @param command Its bare `nemia retry` line.
+ * @param at How it stands, the ways it may be tried, and its retries spent, said as words.
+ * @param exit What its current task or check exited with, or undefined where it gave no exit.
+ * @param taskId Its current task, or null or undefined where none is filed.
+ */
+const plainOffer = (
+  step: StepSpec,
+  command: string,
+  at: { status: StepStatus; modes: readonly RetryMode[]; spent: string },
+  exit: Verdict | undefined,
+  taskId: string | null | undefined,
+) => {
+  const { status, modes, spent } = at;
+  const counted = spent ? `  (${spent.slice(2)})` : '';
+  if (step.run !== undefined) return [command, commandOffered(status, exit, taskId), counted] satisfies [string, string, string];
+  if (isRemoteHarness(step.harness))
+    return [command, `${status}. Send it again, as a new Task told what happened`, counted] satisfies [string, string, string];
+  return [
+    command,
+    `${status}. Continue its session, told what happened`,
+    `  (--fresh, or --model <m>, for a new session${spent}${recheckWords(status, modes)})`,
+  ] satisfies [string, string, string];
+};
+
+/**
+ * What `nemia decide` says of a command node it offers a try of: how it ended, with its exit where it gave one, that a try runs its line
+ * again, as a new command (it has no session to continue), and where what it printed is read. Pure.
+ * @param status How the node stands.
+ * @param exit What its task exited with (`exitVerdicts`), or undefined where it gave no exit.
+ * @param taskId Its current task, whose lines `ae logs` prints, or null or undefined where none is filed.
+ */
+const commandOffered = (status: StepStatus, exit: Verdict | undefined, taskId: string | null | undefined) =>
+  [
+    `${status}${typeof exit === 'number' ? ` with exit ${exit}` : ''}. Run its command again`,
+    ...(taskId ? [`what it printed: ae logs ${taskId}`] : []),
+  ].join('; ');
 
 /**
  * The exit code of a step's refused check where its `checkFailurePolicy:` says the refusal is a person's to answer (`FailStep`,

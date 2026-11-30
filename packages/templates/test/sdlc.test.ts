@@ -190,7 +190,12 @@ test('on GitHub the round and the landing wait on the conditions the ci-watch pr
   const set = treeOf('set');
   const program = programIn(set, 'ci-watch');
   assert.deepEqual(program.writes, ['ci', 'base-ci']);
-  assert.ok(program.run.includes('ci-watch.ts" --check "gate" --wait-on-ci "true"'), program.run);
+  assert.ok(
+    program.run.includes(
+      'ci-watch.ts" --check "gate" --wait-on-ci "true" --refresh "node x.ts cut" --derives "a.json" --install "x install"',
+    ),
+    program.run,
+  );
   for (const workflow of ['build', 'quick']) {
     const implement = checksIn(set, workflow, 'implement');
     assert.deepEqual(
@@ -218,6 +223,7 @@ test('on GitHub the round and the landing wait on the conditions the ci-watch pr
 test('applied with no --set, each parameter takes its default', () => {
   const tree = treeOf('plain');
   assert.match(programIn(tree, 'ci-watch').run, ciCheck('ci'), 'the ci-watch program reads the default CI context');
+  assert.ok(programIn(tree, 'ci-watch').run.includes('--refresh "" --derives "" --install ""'), 'and refreshes nothing by default');
   const build = checkOf(tree, 'build', 'implement');
   assert.ok(build.includes('{ npm run --if-present lint && npm run --if-present typecheck; }'), build);
   for (const workflow of ['build', 'quick'])

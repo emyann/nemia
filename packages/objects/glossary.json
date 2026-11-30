@@ -341,7 +341,7 @@
     },
     {
       "term": "CardEdit",
-      "meaning": "a card written from its text, the body of the Card's edit (`PUT /api/namespaces/<factory>/cards/<name>/source`, what `nemia inbox edit` sends): the card's file as it is to be, read as the card's own file is read, and the `resourceVersion` it was read at; its name and labels kept (`CardEdit`, `packages/objects/src/card.ts`).",
+      "meaning": "a card written from its text, the body of the Card's edit (`PUT /api/namespaces/<factory>/cards/<name>/source`, what `nemia edit cards/<name>` sends): the card's file as it is to be, read as the card's own file is read, and the `resourceVersion` it was read at; its name and labels kept (`CardEdit`, `packages/objects/src/card.ts`).",
       "type": "CardEdit"
     },
     {

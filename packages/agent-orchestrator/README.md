@@ -3324,7 +3324,7 @@ run 'wf tick' (or 'wf up') to start it
   takes it back; a started card is not rewritten. A seventh, `model: implement=fable, review=opus`, names the model a step of its workflow
   runs on in the run it starts, and in no other run, as `--model` names it ([*A step's model for one run*](#a-steps-model-for-one-run-wf-start---model)).
 - **A card names its factory and its workflow, never a repository.** The factory's wiring places its run: the repository it
-  names for the workflow (`wf factory attach <factory> <workflow> --repo <name>`, [below](#attaching-a-factory-offers-only-its-workflows)),
+  names for the workflow (`nemia edit factories/<factory>` (its `workflowRepos`), [below](#attaching-a-factory-offers-only-its-workflows)),
   else its only one, wherever the card is started from — `wf start`, the board, the api or the tick. `repo:` is retired: a card
   filed or edited to name one, or to change the one it has, is refused (`Invalid`), naming the attach. An old card's `repo:`
   still reads, is listed marked `(retired)`, can be written back as it is or taken off, and is never read to place a run: its
@@ -3381,8 +3381,8 @@ run 'wf tick' (or 'wf up') to start it
     path names none, and its start takes `--workflows <name>`;
   - the factory is `--factory`, else the card's `factory:`; one that does not attach the workflow is refused, naming the attach;
   - the repository is the one the factory's wiring names for the workflow, else its only one (`wiredRepo`), chosen before the
-    workflow is found in it; one of several repositories, none named, is refused, naming `wf factory attach <factory>
-    <workflow> --repo <name>`. `--repo` is refused on a card. In the default factory, the repository the card is started from;
+    workflow is found in it; one of several repositories, none named, is refused, naming `nemia edit factories/<factory>`
+    (its `workflowRepos`). `--repo` is refused on a card. In the default factory, the repository the card is started from;
   - `--after`, `--from`, `--input` and `--no-worktree` are `wf start`'s, as for any brief; `--from` adds to the card's `from:`, and
     a `--model` for a step the card's `model:` names too is taken over the card's.
 - **The card is kept: it has a life of its own.** The record carries `from: { inbox: <name> }`, and `wf decide` prints
@@ -3429,21 +3429,19 @@ factory, which holds that history.
 $ wf factory add pipao --volume ~/code/pipao:rw
 pipao  /home/me/code/pipao
 filed: /home/me/.agent-workflows/factories/pipao.json
-$ wf factory attach pipao build
-pipao  attached build
-attached: /home/me/.agent-workflows/factories/pipao.json
-$ wf factory hire pipao ada --step build/implement
-pipao  build/implement ← ada
-hired: /home/me/.agent-workflows/factories/pipao.json
+$ nemia edit factories/pipao
+pipao  workflows: build
+$ nemia apply -f hire.yaml -n pipao
+pipao  build.implement ← ada
 $ wf factory
 default  every run and card that names no factory — read, never written
 pipao    /home/me/code/pipao
          workflows: build
          build/implement ← ada
 $ wf start "add a flag" --workflows build --factory pipao
-$ wf factory fire pipao --step build/implement
-$ wf factory detach pipao build
-$ wf factory rm pipao
+$ nemia delete hires/build.implement -n pipao
+$ nemia edit factories/pipao
+$ nemia delete factories/pipao
 ```
 
 - **A factory is the record `/registry/factories/<name>`** (the file `$WF_ROOT/factories/<name>.json` of before is imported once), `{ "volumes": [{ "path": "/abs/path", "readOnly": false }, ...] }`, none at
@@ -3462,29 +3460,29 @@ $ wf factory rm pipao
   the factory and trusts nothing. A trust that could not be given never refuses the add: the line says why. Nothing records that a
   trust was given, and no pass gives one, which would overrule a person who took it back: the listing (`wf factory`, `GET
   /api/factories`) reads the harness's file each time (`untrustedPlaces`) and says a place that is not trusted with the line that
-  repairs it, **`wf factory trust <name>`**. `wf factory rm` leaves the trust.
+  repairs it, **`wf factory trust <name>`**. `nemia delete factories/<name>` leaves the trust.
 - **Refused by name**, exit 2, and nothing written: a name that is not a lowercase slug (letters, digits, dashes, 40 at
   most); `default`; an add with no `--repo`, or with one that is not a directory, every such path named; an add of a name
   already filed; and an rm of a name with no factory, naming those there are. A file that does not read as a factory is
-  listed with why, and `wf factory rm` removes it.
+  listed with why, and `nemia delete factories/<name>` removes it.
 
 ### Attaching: a factory offers only its workflows
 
-A workflow is a factory's process, attached by reference: **`wf factory attach <factory> <workflow>`** adds its folder's name
+A workflow is a factory's process, attached by reference: **`nemia edit factories/<factory>`** (its `workflows`) adds its folder's name
 to the factory's file, `"workflows": ["build", "intake"]`, kept sorted and named once — the same name a hire's
 `<workflow>/<step>` uses. Attaching one already there says `already attached` and writes nothing. Only the name is stored:
 a step that names its own agent is filled already, and whether the workflow exists is the start's to judge, so a workflow can
 be attached before it is committed. **`--repo <name>`** names the repository its runs work on, by the repository's folder name
 (`"workflowRepos": { "build": "pipao" }`), required where the factory has several and refused naming the factory's where none or
-two of them have that name (`repoNameRefusal`). **`wf factory detach <factory> <workflow>`** takes it back. Both write the whole file
+two of them have that name (`repoNameRefusal`). Taking it out of `workflows` takes it back. Both write the whole file
 through a hidden file renamed onto it, keeping every other key.
 
 - **A factory offers only the workflows attached to it, and none until one is**: a file with no `workflows` key has attached
   none. `wf start --factory <name>` of a workflow it has not attached is refused (`Invalid`, `unattachedRefusal`), before
-  the folder is read and so before its steps are judged, saying what the factory offers and naming the `wf factory attach`
+  the folder is read and so before its steps are judged, saying what the factory offers and naming the `nemia edit factories/<factory>`
   that adds it. The reference is the folder's name only: any folder of that name is the workflow.
 - **A hire into a workflow not attached is refused**, naming the attach; **a detach while the factory hires into that
-  workflow's steps is refused**, naming each `wf factory fire` (`Invalid`), so no hire outlives its workflow in the file. A
+  workflow's steps is refused**, naming each `nemia delete hires/<workflow>.<step>` (`Invalid`), so no hire outlives its workflow in the file. A
   detach of a workflow not attached is `Missing`, naming those attached.
 - **Refused by name**, and nothing written: `attach` and `detach` on the default factory (`Conflict`) or on a name with no
   factory (`Missing`); and a workflow's name that is empty, hidden, holds a slash, or is `agents` or `skills`
@@ -3497,10 +3495,10 @@ through a hidden file renamed onto it, keeping every other key.
 A step need not name an agent: a factory hires one into it. Any agent fills any step, found where the step's own `agent:` would
 be (the workflow's `agents/`, the repository's, the store's).
 
-- **`wf factory hire <factory> <agent> --step <workflow>/<step>`** records one agent a step of a workflow attached to it, in
+- **`nemia apply -f hire.yaml -n <factory>`** (a Hire named `<workflow>.<step>`) records one agent a step of a workflow attached to it, in
   the factory's file:
   `"hires": { "build/implement": "ada" }`, the workflow by its folder's name and the step by its file's. Hiring into a step
-  again replaces its hire, and says which it replaced; **`wf factory fire <factory> --step <workflow>/<step>`** takes it back.
+  again replaces its hire, and says which it replaced; **`nemia delete hires/<workflow>.<step> -n <factory>`** takes it back.
   Both write the whole file through a hidden file renamed onto it, keeping `repos` and any other key. The hire checks the shape
   of what it is given, never that the workflow, the step or the agent exists: the start judges that. It refuses (`Conflict`) a
   step whose own file names its agent, in any place a start in the factory reads the workflow by its name (each of its
@@ -3514,9 +3512,9 @@ be (the workflow's `agents/`, the repository's, the store's).
   is resolved exactly as if its file said `agent: <name>` (`parseWorkflow`'s `hired`), and frozen so on the run, which never
   reads the factory again.
 - **Refused before anything is written**, exit 2: a step left with no agent — its file names none, no hire fills it, and it
-  runs on no remote agent (`harness: a2a:<name>`) — every such step named with the `wf factory hire` that fills it
+  runs on no remote agent (`harness: a2a:<name>`) — every such step named with the `nemia apply` of a Hire that fills it
   (`unfilledRefusal`); a hire into a step whose file names its own agent, which fills it in every factory, naming both and the
-  `wf factory fire` that takes the hire back; a hired agent that is not there, in the factory's words; a factory the store
+  `nemia delete hires/<workflow>.<step>` that takes the hire back; a hired agent that is not there, in the factory's words; a factory the store
   does not have (`Missing`), or whose file does not read.
 - **In the default factory** — a run recorded before every run had a factory, and an agent's try — nothing is read, and a step that
   names no agent runs as a plain session, as it always has. The default factory is never written, so it hires no one: `hire` and `fire` refuse it.
@@ -3726,7 +3724,7 @@ keeps it in the store, and `--clear` drops the key, back to `NEMIA.md`. Each wri
 it, keeping every other key, and never moves the words: the store's text stays, unread, while a folder's file is read.
 **`wf factory instruct <name> --file <path>`** (`--file -` for stdin) writes the words the store keeps, replacing a link there rather
 than writing through it, and `--clear` removes them; both are refused while the instruction is read from the factory's folder
-(`Conflict`, naming the file to edit instead), and blank words are refused (`Invalid`). **`wf factory rm`** removes the store's folder
+(`Conflict`, naming the file to edit instead), and blank words are refused (`Invalid`). **`nemia delete factories/<name>`** removes the store's folder
 for the factory after its file, its rules with it. The default factory has no file, so it keeps no instruction and no rules: the three
 verbs refuse it.
 
@@ -4856,7 +4854,7 @@ for the same reason, and so does the `wf` command.
 | `runs/<id>/` | the run's own files, outside every git workspace: `inputs/` (`wf start --input`, and `inputs/cards/` for `--card`) and `artifacts/<step>/`, each mounted read-only on the steps of a run handed this one (`--from`); a folder run's (`place: folder`) steps work here too, in `work/<step>/`, each given a copy of what its brief names in `work/<step>/given/` |
 | `inbox/` | cards before they are started, one `<name>.md` each (`wf inbox`); a card started leaves it |
 | `queue/` | a queued card's last start that did not happen, `<name>.json`, the tick's to write: the card's text, the repository tried, why, and whether it was a refusal |
-| `factories/` | a factory each, the record `/registry/factories/<name>` holding `{ "repos": [...], "workflows": [...], "hires": {...} }`, `wf factory add`, `attach`, `detach`, `hire` and `fire`'s to write and `wf factory rm`'s to remove; the default factory is no file |
+| `factories/` | a factory each, the record `/registry/factories/<name>` holding `{ "repos": [...], "workflows": [...], "hires": {...} }`, `wf factory add`, `attach`, `detach`, `hire` and `fire`'s to write and `nemia delete factories/<name>`'s to remove; the default factory is no file |
 | `daemon.json` | the store taken by one `wf up`, its to write alone: pid, start, cwd, interval, last completed pass, `stoppedAt` once it stopped, and what its engine holds and serves (`holder`, never a secret) (`src/daemon/daemon.ts`) |
 | `tick.json` | the ceilings the last pass ran with, the tick's to write: what `wf ls` and `wf decide` judge the cap on runs in flight by |
 | `standing.json` | where the result branches stood on the last pass, the tick's to write (`src/standing/standing.store.ts`): for each repository, place and base branch, the place's `standing` answer or the words it was not read with, and when |

@@ -44,7 +44,7 @@ base touch; the rest stand. The first groom after upgrading, or after a long gap
 `nemia start "Groom every card" --workflows janitor --factory <factory>`, bounded by the run's budget.
 
 Schedule it in the factory, and the daemon starts it every Monday morning:
-`nemia apply -f schedule.yaml -n <factory> janitor --cron "0 9 * * 1" --brief "Read the stats" --tz <zone>`. Then `nemia factory ls` and
-`nemia ls` say its next run and its last, and `nemia delete schedules/<workflow> -n <factory> janitor` takes it back. A hand start still works, when
+`nemia apply -f schedule.yaml -n <factory>`, a Schedule named `janitor` whose `spec` is `cron: "0 9 * * 1"`, `brief: Read the stats` and `tz: <zone>`. Then `nemia factory ls` and
+`nemia ls` say its next run and its last, and `nemia delete schedules/janitor -n <factory>` takes it back. A hand start still works, when
 the stats are worth reading sooner: `nemia start "Read the stats" --workflows janitor --factory <factory>`, with a period in the message
 when the default is not the one wanted.

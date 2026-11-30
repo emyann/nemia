@@ -102,7 +102,7 @@ async function expectScheduled(page: Page) {
   const href = await last.getAttribute('href');
   if (href !== `/runs/${FOLDER.id}`) throw new Refused(`the last run links to its page, /runs/${FOLDER.id} — it links to ${href}`);
   await expectCount(row.locator('[data-schedule-refused]'), 0, 'a fire that started its run says no refusal');
-  await expectVisible(row.locator('code', { hasText: `factory unschedule ${FACTORY} ${WORKFLOW}` }), 'the line that takes it back');
+  await expectVisible(row.locator('code', { hasText: `delete schedules/${WORKFLOW} -n ${FACTORY}` }), 'the line that takes it back');
   await settled(page);
   await photograph(page, path.join(OUT, `factory-schedules-scheduled-${await themeOf(page)}.png`), { fullPage: true });
   await photographNext(page, row.locator('[data-schedule-next]'));

@@ -2658,7 +2658,7 @@ what prompts, prompts; the rest is hers, on her judgement, and said.
 
 ## Shipped: the library's writers at the command line (Nemia platform slice 7a)
 
-`nemia apply -f agent.yaml`, `agents remove`, `agents try`, `skills write`, `workflows write` and `workflows remove`, each one entry of the
+`nemia apply -f agent.yaml`, `nemia delete agents/<name>`, `agents try`, `nemia apply -f skill.yaml`, `nemia apply -f workflow.yaml` and `nemia delete workflows/<name>`, each one entry of the
 command table served on both sides: the same handler, refusals and help as its route on the api. Approved with the design: yours only;
 a write or a removal is checked against the version it was read at, and one without it is refused naming the version it is at now, so
 the caller runs it again with `--version`; a workflow's own schemas left to a follow-up card.
@@ -2670,7 +2670,7 @@ the caller runs it again with `--version`; a workflow's own schemas left to a fo
   (`yoursOrRefused`, `src/yours/yours.ts`).
 - **The runners** (moved to the client, `apps/cli/src/commands/`, by the api-consumer intent's slice 1): an agent's file and the
   schemas beside it, a SKILL.md, a draft folder's files, read on the client's machine and read into their spec by the api's `read`.
-  `agents remove`, `agents try` and `workflows remove` need none.
+  `delete agents`, `agents try` and `delete workflows` need none.
 - **The try** (`tryAgent`, `src/try/try.verb.ts`) refuses, in order, the place, an empty brief, an agent not there or that does not
   read, one a try cannot run, a skill only the repository has, and a try of it still moving; then writes its folder and starts a run with
   no repository, capped at `TRY_BUDGET`. It ticks: typed with no daemon, it starts one.
@@ -2684,7 +2684,7 @@ the caller runs it again with `--version`; a workflow's own schemas left to a fo
 ## Shipped: recruit-or-create and her first meeting (phase 7, card 4)
 
 Behaviour taught to Nemia in what ships with her (`nemia/`), with no code in `src` and no verb of hers: every command it uses was already
-served (`agents sources`, `agents copy`, `agents card`, the library's writers, `agents custom nemia`, `level`, `memory`).
+served (`agents sources`, `nemia copy agents/<name>`, `agents card`, the library's writers, `agents custom nemia`, `level`, `memory`).
 
 - **`recruit-or-create`** (`nemia/skills/recruit-or-create/SKILL.md`): searches only where the store points (`nemia agents`, `nemia
   agents sources`, and `--path` for a folder the person named), reads each candidate's card against the step's file, proposes at most

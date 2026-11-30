@@ -1,8 +1,8 @@
 /**
  * A factory's volume's switches on the board (`PUT /api/namespaces/<factory>/volumes/<name>`, factory/parts/volumes.ts, over
  * `nemia apply -f volume.yaml`): a story of a switch set and then the other, each answered as the Volume read again with the file
- * written; and what a write refuses — in a scratch store whose factory is filed with the package's own verbs. Every write is read back from the
- * factory's file, and every refusal leaves it as it was.
+ * written; and what a write refuses — in a scratch store whose factory is filed with the package's own verbs. Every write is read
+ * back from the factory's file, and every refusal leaves it as it was.
  */
 import { root } from '../../../test/harness.ts';
 import { describe, test } from 'vitest';

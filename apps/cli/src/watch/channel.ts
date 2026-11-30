@@ -418,7 +418,8 @@ function lineTaken(f: Following, line: Line, state: Opened) {
 
 /**
  * A frame this nemia does not decode, said on stderr and to the session: as an unread line where its message reads, else as one line
- * skipped, from which cursor to read it and how. No cursor is kept past it but by the notice of it, sent in its turn.
+ * skipped, from which cursor to read it and how, held before the first BOOKMARK as any line is. No cursor is kept past it but by the
+ * notice of it, sent in its turn.
  */
 function unread(f: Following, data: string, state: Opened, why: string) {
   console.error(`nemia channel: a frame of the watch is no event this nemia reads (${why})`);
@@ -427,7 +428,8 @@ function unread(f: Following, data: string, state: Opened, why: string) {
   const content =
     `A line was written that this nemia cannot read at all (${why}), so none of it was sent. It is the line after resourceVersion ` +
     `${state.last}, and \`${skippedRead(f.asked, state.last, contextName())}\` prints it. ${LEVEL}`;
-  sent(f, noticeOf('skipped', content, { skipped: '1', after: state.last }));
+  const said = { involved: { kind: '', name: '' }, reason: '', message: '' };
+  lineTaken(f, { notice: noticeOf('skipped', content, { skipped: '1', after: state.last }), cursor: undefined, said }, state);
 }
 
 /** One frame of an open watch: a line sent (or held, before the first BOOKMARK), a BOOKMARK's cursor kept and the backlog released. */

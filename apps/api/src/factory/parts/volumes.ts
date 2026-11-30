@@ -18,7 +18,7 @@ import {
 } from 'agent-orchestrator';
 import { listOrTable } from '../../objects/table.ts';
 import path from 'node:path';
-import { Api } from 'objects';
+import { Api, type VolumeSpec } from 'objects';
 import type { Served } from '../../layer.ts';
 import { factoryNamed, queryOf } from './parts.ts';
 import { answered } from '../../objects/refused.ts';
@@ -30,6 +30,37 @@ const howOf = (s: Served) => ({
   memo: s.informer ?? informerMemo(),
   verify: verifiesRest(s.env),
 });
+
+/** What a write of a volume the factory does not hold takes: the route, the volume's name and spec, and whether to leave it untrusted. */
+type Mount = { route: string; namespace: string; name: string; spec: VolumeSpec; noTrust: boolean };
+
+/**
+ * A volume the factory does not hold, mounted: refused where its path is no whole path or URL, or where its name is not the one its
+ * folder gives; else added, and answered as the Volume read after, with the file written.
+ * @param s The request's scope.
+ * @param mount The route written, the volume's name and spec, and whether it is left untrusted.
+ */
+async function mounted(s: Served, { route, namespace, name, spec, noTrust }: Mount) {
+  if (!path.isAbsolute(spec.path) && !/^[a-z][a-z0-9+.-]*:\/\/|^git@/i.test(spec.path))
+    throw new Invalid({
+      message: `${route}: spec.path names a folder of the machine the api runs on by its whole path, or a git URL, and ${spec.path} is neither: give it from /, or as a URL.`,
+    });
+  if (path.isAbsolute(spec.path) && name !== volumeBase(spec.path))
+    throw new Invalid({
+      message: `${route}: a volume is named by its folder, and ${spec.path} is ${volumeBase(spec.path)}: set metadata.name to ${volumeBase(spec.path)} in the file, and nemia apply it again.`,
+    });
+  const added = await s.inRequest(
+    FACTORY_VOLUME_ADD.handler({
+      factory: namespace,
+      volume: `${spec.path}:${spec.readOnly ? 'ro' : 'rw'}`,
+      noTrust,
+      claudeMd: spec.claudeMd,
+      skills: spec.skills,
+    }),
+  );
+  const stored = added.volume.name ?? name;
+  return { ...(await s.inRequest(volumeObject(s.e, howOf(s), namespace, stored))), written: { file: added.file } };
+}
 
 export const volumesHandlers = readsBounded(Api, 'volumes', (handlers) =>
   handlers
@@ -56,27 +87,7 @@ export const volumesHandlers = readsBounded(Api, 'volumes', (handlers) =>
           (one) => one,
           () => undefined,
         );
-        if (held === undefined) {
-          if (!path.isAbsolute(spec.path) && !/^[a-z][a-z0-9+.-]*:\/\/|^git@/i.test(spec.path))
-            throw new Invalid({
-              message: `${route}: spec.path names a folder of the machine the api runs on by its whole path, or a git URL, and ${spec.path} is neither: give it from /, or as a URL.`,
-            });
-          if (path.isAbsolute(spec.path) && name !== volumeBase(spec.path))
-            throw new Invalid({
-              message: `${route}: a volume is named by its folder, and ${spec.path} is ${volumeBase(spec.path)}: set metadata.name to ${volumeBase(spec.path)} in the file, and nemia apply it again.`,
-            });
-          const added = await s.inRequest(
-            FACTORY_VOLUME_ADD.handler({
-              factory: namespace,
-              volume: `${spec.path}:${spec.readOnly ? 'ro' : 'rw'}`,
-              noTrust: query.noTrust === 'true',
-              claudeMd: spec.claudeMd,
-              skills: spec.skills,
-            }),
-          );
-          const stored = added.volume.name ?? name;
-          return { ...(await s.inRequest(volumeObject(s.e, howOf(s), namespace, stored))), written: { file: added.file } };
-        }
+        if (held === undefined) return mounted(s, { route, namespace, name, spec, noTrust: query.noTrust === 'true' });
         if (spec.path !== held.spec.path && spec.path !== held.spec.origin)
           throw new Invalid({
             message: `${route}: a volume's path is never changed, and ${name} mounts ${held.spec.path}: take it off with nemia delete volumes/${name} -n ${namespace}, then nemia apply the volume with its new path.`,

@@ -5,7 +5,7 @@
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Schema } from 'effect';
-import { filedSettings, harnessSettingsRefusal, SETTABLE, SETTINGS_HARNESS } from './harness-settings.ts';
+import { filedSettings, harnessSettingsRefusal } from './harness-settings.ts';
 import { HarnessSettings } from './harness-settings.model.ts';
 
 describe('a factory sets the allowed Claude Code settings alone, each of its type', () => {

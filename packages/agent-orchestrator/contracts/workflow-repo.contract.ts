@@ -7,7 +7,8 @@
  *
  * A factory's repositories are its writable volumes: a factory may have none yet, made before its first volume is added.
  *
- * Refused, closed: a factory with no writable volume at all (`none`), said by its caller with the `nemia apply -f volume.yaml` of a writable Volume that
+ * Refused, closed: a factory with no writable volume at all (`none`), said by its caller with the `nemia apply -f volume.yaml` of
+ * a writable Volume that
  * gives it one, whatever its wiring names; a factory of several repositories whose wiring names none for the workflow (`unwired`), a
  * name no repository of the factory has (`unknown`), and a name two of them share (`shared`): each said by its caller with the `nemia
  * factory attach … --repo` that fixes it. Pure: the caller hands each repository with its folder name (`path.basename` of the path as

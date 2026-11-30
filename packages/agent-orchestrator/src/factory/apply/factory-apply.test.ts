@@ -1,6 +1,7 @@
 /**
  * What a write of a Factory changes of its hires, volumes, template and level (`factoryApplyRefusal`), one table each, a row per
- * comparison: the laws of `contracts/factory-apply.contract.ts` hold the judgement over four booleans, and these rows hold what makes each true.
+ * comparison: the laws of `contracts/factory-apply.contract.ts` hold the judgement over four booleans, and these rows hold what
+ * makes each true.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';

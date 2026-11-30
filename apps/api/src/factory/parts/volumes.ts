@@ -2,7 +2,7 @@
  * The volumes group's handlers (`objects`' `Api`): a factory's volumes as objects, in its namespace — a page of them (`volumeList`), one
  * (`volumeObject`) — each with the runs in play that mount it, judged off the app's informer; and one written (`nemia apply`: mounted
  * where the factory has none by the name, its mark and switches set where it has one) and taken off (`nemia delete`), each answered with
- * the file written (`written`). A folder is named by its whole path, or a git URL the machine clones.
+ * the file written (`written`). A folder is named by its whole path, or a git URL the machine clones; the name written is the one the add stores it under, or the write is taken back and refused.
  */
 import {
   Invalid,
@@ -45,7 +45,7 @@ async function mounted(s: Served, { route, namespace, name, spec, noTrust }: Mou
     throw new Invalid({
       message: `${route}: spec.path names a folder of the machine the api runs on by its whole path, or a git URL, and ${spec.path} is neither: give it from /, or as a URL.`,
     });
-  if (path.isAbsolute(spec.path) && name !== volumeBase(spec.path))
+  if (path.isAbsolute(spec.path) && name !== volumeBase(spec.path) && !new RegExp(`^${volumeBase(spec.path)}-\\d+$`).test(name))
     throw new Invalid({
       message: `${route}: a volume is named by its folder, and ${spec.path} is ${volumeBase(spec.path)}: set metadata.name to ${volumeBase(spec.path)} in the file, and nemia apply it again.`,
     });
@@ -59,6 +59,12 @@ async function mounted(s: Served, { route, namespace, name, spec, noTrust }: Mou
     }),
   );
   const stored = added.volume.name ?? name;
+  if (stored !== name) {
+    await s.inRequest(FACTORY_VOLUME_RM.handler({ factory: namespace, path: added.volume.path }));
+    throw new Invalid({
+      message: `${route}: a volume is named by its folder, and ${spec.path} is stored as ${stored}, not ${name}: set metadata.name to ${stored} in the file, and nemia apply it again.`,
+    });
+  }
   return { ...(await s.inRequest(volumeObject(s.e, howOf(s), namespace, stored))), written: { file: added.file } };
 }
 

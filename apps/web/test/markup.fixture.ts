@@ -544,7 +544,7 @@ export const filed = (name: string, extra: Partial<import('../src/lib/api/factor
       add: `nemia factory add ${name} --volume <path|url>:rw`,
       schedule: `nemia apply -f schedule.yaml -n ${name}`,
       trust: `nemia factory trust ${name}`,
-      volume: `nemia apply -f volume.yaml -n ${name}:ro|:rw`,
+      volume: `nemia apply -f volume.yaml -n ${name}`,
       trigger: `nemia apply -f trigger.yaml -n ${name}=<value> --to <workflow>`,
       home: null,
     },

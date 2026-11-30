@@ -95,7 +95,7 @@ test("the Api's commands answer the old route's lines, with unschedule by workfl
     add: 'nemia factory add mill --volume <path|url>:rw',
     schedule: 'nemia apply -f schedule.yaml -n mill',
     trust: 'nemia factory trust mill',
-    volume: 'nemia apply -f volume.yaml -n mill:ro|:rw',
+    volume: 'nemia apply -f volume.yaml -n mill',
     trigger: 'nemia apply -f trigger.yaml -n mill=<value> --to <workflow>',
     unschedule: { build: 'nemia delete schedules/build -n mill' },
     volumeRm: { data: 'nemia delete volumes//a/data -n mill' },

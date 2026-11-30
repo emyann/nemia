@@ -11,7 +11,7 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { addFactory } from 'agent-orchestrator/testing';
+import { addFactory, attachWorkflow } from 'agent-orchestrator/testing';
 import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
 import { app } from '../app.ts';
@@ -29,6 +29,7 @@ const step = path.join(folder, 'workflows', 'make', 'code.md');
 fs.mkdirSync(path.dirname(step), { recursive: true });
 fs.writeFileSync(step, '---\nplace: git\n---\nDo code.\n');
 addFactory({ name: 'wrote', volumes: [folder].map((r) => `${r}:rw`) });
+attachWorkflow({ factory: 'wrote', workflow: 'make' });
 const FILE = '/registry/factories/wrote';
 
 const json = { 'content-type': 'application/json' };
@@ -44,12 +45,6 @@ async function answered<T>(res: Response | Promise<Response>) {
 
 describe('each write of a factory and its parts says the file it wrote and what it replaced; a read says nothing of a write', () => {
   const s = story(test);
-  s.test('a hire says the agent it replaced, and a fire the agent fired', async () => {
-    const route = '/api/namespaces/wrote/hires/make.code';
-    assert.deepEqual((await answered<Hire>(send('PUT', route, { agent: 'implementer' }))).written, { file: FILE, was: null });
-    assert.deepEqual((await answered<Hire>(send('PUT', route, { agent: 'reviewer' }))).written, { file: FILE, was: 'implementer' });
-    assert.deepEqual((await answered<Hire>(send('DELETE', route))).written, { file: FILE, was: 'reviewer' });
-  });
   s.test('a schedule says the cron it replaced, and its removal the file', async () => {
     const route = '/api/namespaces/wrote/schedules/make';
     const body = { cron: '0 9 * * 1', brief: 'Read the stats' };

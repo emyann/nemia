@@ -506,10 +506,13 @@ describe('a person reads the factories: the default first, each by name, a broke
           add: `nemia factory add ${name} --volume <path|url>:rw`,
           schedule: `nemia apply -f schedule.yaml -n ${name}`,
           trust: `nemia factory trust ${name}`,
-          volume: `nemia apply -f volume.yaml -n ${name}:ro|:rw`,
+          volume: `nemia apply -f volume.yaml -n ${name}`,
           trigger: `nemia apply -f trigger.yaml -n ${name}`,
           unschedule: {},
-          volumeRm: name === 'hired' ? { [path.basename(repoR).toLowerCase()]: `nemia delete volumes/${repoR} -n hired` } : {},
+          volumeRm:
+            name === 'hired'
+              ? { [path.basename(repoR).toLowerCase()]: `nemia delete volumes/${path.basename(repoR).toLowerCase()} -n hired` }
+              : {},
         });
         assert.deepEqual(byName('default')?.spec, { hires: {}, volumes: [] }, 'no workflows: it offers every one, on no repository');
         assert.deepEqual(byName('default')?.status, { conditions: [], untrusted: [] });
@@ -601,9 +604,9 @@ describe('a person reads the factories: the default first, each by name, a broke
         );
         const commands = (await get<FactoryCommands>('/api/factories/vols/commands')).body;
         assert.deepEqual(commands.volumeRm, {
-          alpha: 'nemia delete volumes//tmp/x/alpha -n vols',
-          notes: 'nemia delete volumes//tmp/x/notes -n vols',
-          zeta: 'nemia delete volumes//tmp/x/zeta -n vols',
+          alpha: 'nemia delete volumes/alpha -n vols',
+          notes: 'nemia delete volumes/notes -n vols',
+          zeta: 'nemia delete volumes/zeta -n vols',
         });
         assert.equal(commands.volume, 'nemia apply -f volume.yaml -n vols');
       } finally {

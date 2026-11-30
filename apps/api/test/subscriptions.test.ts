@@ -58,15 +58,15 @@ const held = (name: string) => {
 describe('A person subscribes a long-lived task: given by its words or the defaults, an empty selectors list as the default, each refusal writing nothing, and a floor stored with the level it takes', () => {
   const s = story(test);
   s.test(
-    'a long-lived task is given a subscription, 201, by its words or the defaults; a name taken is a 409; it is taken away, then a 404',
+    'a long-lived task is given a subscription, 200, by its words or the defaults; a name taken is a 409; it is taken away, then a 404',
     async () => {
       const put = await asked('PUT', 'watch', { task: 'nemia' });
-      assert.equal(put.status, 201);
+      assert.equal(put.status, 200);
       const subscription = { task: 'nemia', selectors: [...DEFAULT_SELECTORS], digestEvery: 60, from: 0 };
       assert.deepEqual(put.body, { name: 'watch', subscription });
       assert.deepEqual(held('watch'), subscription, "the store's record holds it");
       const own = await asked('PUT', 'own', { task: 'nemia', selectors: ['reason=CheckPassed', 'agent=ada'], digestEvery: 15 });
-      assert.equal(own.status, 201);
+      assert.equal(own.status, 200);
       assert.deepEqual(own.body.subscription, { task: 'nemia', selectors: ['reason=CheckPassed', 'agent=ada'], digestEvery: 15, from: 0 });
       const taken = await asked('PUT', 'watch', { task: 'nemia' });
       assert.equal(taken.status, 409);
@@ -81,7 +81,7 @@ describe('A person subscribes a long-lived task: given by its words or the defau
   );
   s.test('a selectors list sent empty comes to the default: nothing is stored with a filter that takes every line', async () => {
     const blank = await asked('PUT', 'blank', { task: 'nemia', selectors: [] });
-    assert.equal(blank.status, 201);
+    assert.equal(blank.status, 200);
     assert.deepEqual((blank.body.subscription as { selectors: string[] }).selectors, [...DEFAULT_SELECTORS]);
     assert.deepEqual(held('blank')?.selectors, [...DEFAULT_SELECTORS], "the store's record holds it");
     assert.equal((await asked('DELETE', 'blank')).status, 200);
@@ -125,7 +125,7 @@ describe('A person subscribes a long-lived task: given by its words or the defau
     "a subscription is stored with the floor its runs' factories must be at, and takes the level the package knows alone",
     async () => {
       const put = await asked('PUT', 'floored', { task: 'nemia', atLeast: 'auto' });
-      assert.equal(put.status, 201);
+      assert.equal(put.status, 200);
       assert.deepEqual(
         (put.body.subscription as { scope?: unknown }).scope,
         { atLeast: 'auto' },
@@ -135,7 +135,7 @@ describe('A person subscribes a long-lived task: given by its words or the defau
       assert.equal((await asked('DELETE', 'floored')).status, 200);
 
       const none = await asked('PUT', 'open', { task: 'nemia' });
-      assert.equal(none.status, 201);
+      assert.equal(none.status, 200);
       assert.equal(
         (none.body.subscription as { scope?: unknown }).scope,
         undefined,

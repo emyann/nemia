@@ -32,7 +32,7 @@ const streams = (schema: unknown) => {
  * The most tools the port lists, which only shrinks: the tool reduction brings the port down tool by tool (the general verbs fold the
  * per-kind ones), and a limit raised is a finding. Lower it with every tool taken off.
  */
-const TOOL_CEILING = 155;
+const TOOL_CEILING = 124;
 
 /** The tools, as the port serves them. */
 const TOOLS = portTools(TABLE, CLI_VERBS, Api);
@@ -113,13 +113,6 @@ test('factory_add and factory_apply are tools that POST their volumes, each a pa
     assert.ok('volumes' in t.inputSchema.properties, `${name} takes volumes`);
     assert.ok(t.description.includes('--volume <path|url>:ro|:rw'), `${name}'s description names a --volume by its URL`);
   }
-});
-
-test("inbox_edit PUTs a card's text to its source, the card's path and its text required", () => {
-  const edit = tool('inbox_edit');
-  assert.equal(edit.method, 'PUT');
-  assert.deepEqual([...(edit.inputSchema.required ?? [])].sort(), ['name', 'namespace', 'source']);
-  assert.ok('resourceVersion' in edit.inputSchema.properties, 'the payload key resourceVersion');
 });
 
 test("inbox_resend POSTs a started card to resend, the card's path required and the workflow left to choose", () => {

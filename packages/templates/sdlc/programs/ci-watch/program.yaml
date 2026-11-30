@@ -2,7 +2,7 @@ apiVersion: nemia.dev/v1alpha1
 kind: Program
 metadata:
   name: ci-watch
-  description: Watches GitHub's CI for every waiting run of the factory with gh's sign-in, and writes the conditions `ci` (CI at the head of a run's pull request) and `base-ci` (CI at the merge commit on the base branch) that the implement and land steps wait on. It polls, re-runs a red that is not the change's once, and dispatches a run GitHub queued and never started.
+  description: Watches GitHub's CI for every waiting run of the factory with gh's sign-in, and writes the conditions `ci` (CI at the head of a run's pull request) and `base-ci` (CI at the merge commit on the base branch) that the implement and land steps wait on. Where the factory names a refresh, it brings a round's conflicting pull request up to the base with no session (the base merged in, the factory's derived files cut again, pushed) before CI judges it. It polls, re-runs a red that is not the change's once, and dispatches a run GitHub queued and never started.
 spec:
-  run: node "$WF_CARRIED_FILES/ci-watch.ts" --check "${{ parameters.ciCheck }}" --wait-on-ci "${{ parameters.landingWaitsOnCi }}"
+  run: node "$WF_CARRIED_FILES/ci-watch.ts" --check "${{ parameters.ciCheck }}" --wait-on-ci "${{ parameters.landingWaitsOnCi }}" --refresh "${{ parameters.landingRefresh }}" --derives "${{ parameters.landingDerives }}" --install "${{ parameters.landingInstall }}"
   writes: [ci, base-ci]

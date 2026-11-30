@@ -89,7 +89,7 @@ repository's suite on the commit the check pushed, and the `ci` condition waits 
 `base-ci`, written by the landing program (`land.ts`) and `ci-watch`; the program fast-forwards the checkout once it merged. Where the factory
 names a refresh (`landingRefresh`, `landingDerives`) and the branch lacks the base, the program merges the base into the branch before it writes
 `turn`, installs the merged tree's dependencies where the factory names its `landingInstall`, derives those files again and pushes, and merges that
-head once CI is green at it, as `build`'s README says: the landed commit differs from the reviewed head only in the files `landingDerives` names. Main has one guard, whatever the workflow: the required CI context on the head the review read, and
+head once CI is green at it, as `build`'s README says (the `ci` of the implement step refreshes a conflicting pull request the same way, with no session, so a conflict only in those files costs the round nothing): the landed commit differs from the reviewed head only in the files `landingDerives` names. Main has one guard, whatever the workflow: the required CI context on the head the review read, and
 a merge that refuses anything but this run's own green pull request. Where the factory's `landingWaitsOnCi` is true (the default),
 the `base-ci` condition is then written from the CI context at the merge commit on the base branch, as `build`'s README says: a red there is re-run once
 first, any red it judged, failing lines or not, and a merge still red, the base turned red, fails the land step though the merge stands, unless the base's tip holds it and is green there, which passes a merge whose own run was

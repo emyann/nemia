@@ -13,7 +13,10 @@
  * not proved (`push` proves the pull request's head is the step's commit), and never while its session runs. Only then does it read GitHub
  * (`gh`, in the step's workspace) and act on what `headWrite` or `mergeWrite` decide: write `True`; write `False`; write `Unknown` with
  * words, the step waiting; re-run the failed jobs of a red that is not the change's, once; dispatch a workflow run GitHub queued and never
- * started. `--once` runs one pass and ends.
+ * started; and where the step's pull request conflicts with its base and the factory names a refresh (`--refresh <cmd> --derives <paths>
+ * [--install <cmd>]`, `landingRefresh`, `landingDerives`, `landingInstall`), merge the base into the run's branch in the step's workspace,
+ * derive the factory's files again and push (`refresh.ts`, as the landing does), writing `Unknown` while CI judges that head: a conflict
+ * only in those files costs the try nothing, and one outside them is written `False` as before. `--once` runs one pass and ends.
  *
  * **Level-triggered**: nothing is carried between passes. A condition already True or False for the try is left alone; a write equal to
  * the one served is skipped; the one re-run of a red is read from GitHub's `run_attempt`, a dispatch from the runs at the head, so a
@@ -26,7 +29,7 @@
  * address, never the log lines, which the engineer reads through the GitHub server. A repository whose head and base declare no CI
  * workflow is written `True` within one pass, saying the local check judged it.
  *
- * It imports `ci-log.ts`, `ci-write.ts`, `rerun.ts` and `exec.ts`, beside it: the run freezes the carried folder whole.
+ * It imports `ci-log.ts`, `ci-write.ts`, `refresh.ts`, `rerun.ts` and `exec.ts`, beside it: the run freezes the carried folder whole.
  */
 import { parseArgs } from 'node:util';
 import {
@@ -52,6 +55,7 @@ import {
 } from './ci-log.ts';
 import { type Act, type Ci, type HeadRead, type MergeRead, type Red, conditionDue, headWrite, mergeWrite } from './ci-write.ts';
 import { Refusal, run, seconds, sleep } from './exec.ts';
+import { lacksBase, refresh } from './refresh.ts';
 import { attemptOfRun, jobIdOf, judgedRed, redJobsOf, rerunOnce, runIdOf, toldSaid } from './rerun.ts';
 
 /** A check run or a status context as `gh pr list --json statusCheckRollup` gives one, and as REST's are mapped to (`entriesAt`). */
@@ -90,6 +94,15 @@ type ServedStep = {
 
 /** A served run, as far as the watcher reads one. */
 type ServedRun = { metadata: { name: string }; spec?: { repo: string | null }; status: { steps: ServedStep[] } };
+
+/**
+ * What the factory names for refreshing a round's conflicting pull request (`landingRefresh`, `landingDerives`, `landingInstall`, as
+ * `--refresh`, `--derives` and `--install`): each empty where the factory names none.
+ */
+type Given = { refresh: string; derives: string; install: string };
+
+/** The folder the program started in, which a pass returns to after a refresh moved into a step's workspace. */
+const HOME = process.cwd();
 
 /** What the watcher writes of a condition: its status and the words with it. */
 type Written = { status: 'True' | 'False' | 'Unknown'; message: string };
@@ -478,10 +491,61 @@ const absentSaid = (branch: string, prs: readonly Pr[]) => {
   return `no pull request of \`${branch}\` is open: open it through the GitHub server (\`create_pull_request\`), as the engineer's note says`;
 };
 
+/** What a refusal to refresh ends with: the merge a person types. */
+const RETRY =
+  "  Merge the base into the run's branch, resolve the conflicts, commit, and open the round again:\n  git merge main-worktree/HEAD";
+
 /** The words for a pull request GitHub says conflicts with its base, where no \`pull_request\` workflow runs. */
 const conflictSaid = (pr: Pr, check: string) =>
   `GitHub says #${pr.number} conflicts with its base \`${pr.baseRefName}\`, and it runs no \`pull_request\` workflow on a conflicting ` +
-  `head, so no \`${check}\` would come. Merge the base into the run's branch, resolve the conflicts, commit, and open the round again:\n  git merge main-worktree/HEAD`;
+  `head, so no \`${check}\` would come.${RETRY.replace(/^ {2}/, ' ')}`;
+
+/**
+ * A conflicting pull request of the step's own refreshed, in the step's workspace: \`Unknown\` naming the head pushed, for CI to judge;
+ * \`Unknown\` where GitHub's word is stale (the head holds the base) or the merge changed nothing; \`False\` with the refusal's words where
+ * the refresh refuses. A fetch that fails is an unread, said on stderr.
+ */
+function refreshed(a: Asked, pr: Pr, given: Given) {
+  const cwd = a.step.workspace ?? a.cwd;
+  process.chdir(cwd);
+  try {
+    let lacks: boolean;
+    try {
+      lacks = lacksBase(pr.baseRefName, pr.headRefOid, RETRY);
+    } catch (err) {
+      if (err instanceof Refusal) throw new Unread(err.message);
+      throw err;
+    }
+    if (!lacks)
+      return {
+        status: 'Unknown' as const,
+        message: `GitHub says #${pr.number} conflicts with \`${pr.baseRefName}\`, but ${short(pr.headRefOid)} holds it: waiting for GitHub to compute the merge again`,
+      };
+    try {
+      const head = refresh({
+        pr: pr.number,
+        branch: pr.headRefName,
+        tip: pr.headRefOid,
+        onto: pr.baseRefName,
+        command: given.refresh,
+        derives: given.derives,
+        install: given.install,
+        retry: RETRY,
+      });
+      return {
+        status: 'Unknown' as const,
+        message: head
+          ? `#${pr.number} conflicted with \`${pr.baseRefName}\` only in files the factory derives: the base is merged into \`${pr.headRefName}\` and refreshed (\`${given.refresh}\`), ${short(head)} is pushed, and CI judges it`
+          : `#${pr.number} conflicts with \`${pr.baseRefName}\` on GitHub, but merging it changes nothing the refresh derives: waiting for GitHub to compute the merge again`,
+      };
+    } catch (err) {
+      if (!(err instanceof Refusal)) throw err;
+      return { status: 'False' as const, message: err.message };
+    }
+  } finally {
+    process.chdir(HOME);
+  }
+}
 
 /** What GitHub says of the context `check` at the head of `pr`: the verdict, the red's kind and a stuck queue. */
 function readCi(a: Asked, pr: Pr, check: string, served: ServedStepCheck) {
@@ -500,19 +564,21 @@ function readCi(a: Asked, pr: Pr, check: string, served: ServedStepCheck) {
  * The write for the condition `ci` of the step: what `headWrite` decides of what GitHub says of the run's pull request at the step's
  * head, done, and the condition's status and words where one is to be written.
  */
-function judgeHead(a: Asked, served: ServedStepCheck, check: string, due: boolean) {
+function judgeHead(a: Asked, served: ServedStepCheck, check: string, due: boolean, given: Given) {
   if (decidedIn(served)) return undefined;
   const prs = pullsOf(a.cwd, a.branch);
   const pr = standingOn(prs);
   const pull = pullOf(pr);
   const tip = tipOf(a);
   const ours = pr !== undefined && (tip === undefined || tip === pr.headRefOid);
-  const base: HeadRead = { due, decided: decidedIn(served), pull, ours, ci: 'absent', red: 'again', stuck: false };
+  const refreshes = given.refresh !== '' && a.step.workspace !== null;
+  const base: HeadRead = { due, decided: decidedIn(served), pull, refreshes, ours, ci: 'absent', red: 'again', stuck: false };
   if (pr === undefined) return headWrite(base) === 'wait' ? { status: 'Unknown' as const, message: absentSaid(a.branch, prs) } : undefined;
   const first = headWrite(base);
   if (pull === 'merged') return first === 'pass' ? { status: 'True' as const, message: `#${pr.number} is merged: ${pr.url}` } : undefined;
   if (first === 'nothing') return undefined;
-  if (pull === 'conflicting') return { status: 'False' as const, message: conflictSaid(pr, check) };
+  if (first === 'refresh') return refreshed(a, pr, given);
+  if (first === 'refuse') return { status: 'False' as const, message: conflictSaid(pr, check) };
   const read = readCi(a, pr, check, served);
   const act = headWrite({ ...base, ci: read.ci, red: read.red.red, stuck: read.stuck });
   const head = `\`${check}\` at ${short(pr.headRefOid)} of #${pr.number}`;
@@ -773,9 +839,9 @@ const aheadOf = (checks: readonly ServedStepCheck[], name: string) => {
 };
 
 /** One condition of one step, read and written; a refusal of the read is said, and the pass goes on. */
-function settle(a: Asked, waiting: ServedStepCheck, name: 'ci' | 'base-ci', check: string, waits: boolean) {
+function settle(a: Asked, waiting: ServedStepCheck, name: 'ci' | 'base-ci', check: string, waits: boolean, given: Given) {
   try {
-    const written = name === 'ci' ? judgeHead(a, waiting, check, true) : judgeMerge(a, waiting, check, waits, true);
+    const written = name === 'ci' ? judgeHead(a, waiting, check, true, given) : judgeMerge(a, waiting, check, waits, true);
     if (written) write(a, waiting, name, written);
   } catch (err) {
     if (!(err instanceof Refusal)) throw err;
@@ -788,8 +854,9 @@ function settle(a: Asked, waiting: ServedStepCheck, name: 'ci' | 'base-ci', chec
  * @param served The run as the api serves it.
  * @param check The CI context's name (`ciCheck`).
  * @param waits Whether the factory waits on CI at the merge (`landingWaitsOnCi`).
+ * @param given What the factory names for refreshing a conflicting pull request.
  */
-function passOver(served: ServedRun, check: string, waits: boolean) {
+function passOver(served: ServedRun, check: string, waits: boolean, given: Given) {
   const branch = branchOfRun(served);
   for (const step of served.status.steps) {
     const checks = checksOf(step);
@@ -803,7 +870,7 @@ function passOver(served: ServedRun, check: string, waits: boolean) {
         continue;
       }
       const tried = step.current?.try ?? waiting.condition?.try ?? 1;
-      settle({ id: served.metadata.name, step, tried, cwd, branch }, waiting, name, check, waits);
+      settle({ id: served.metadata.name, step, tried, cwd, branch }, waiting, name, check, waits, given);
     }
   }
 }
@@ -820,7 +887,14 @@ function unfinished() {
 /** The whole run: the passes, until stopped, or one where `--once` says so. */
 function main() {
   const { values } = parseArgs({
-    options: { check: { type: 'string' }, 'wait-on-ci': { type: 'string' }, once: { type: 'boolean' } },
+    options: {
+      check: { type: 'string' },
+      'wait-on-ci': { type: 'string' },
+      refresh: { type: 'string' },
+      derives: { type: 'string' },
+      install: { type: 'string' },
+      once: { type: 'boolean' },
+    },
     strict: true,
   });
   const check = values.check;
@@ -833,9 +907,14 @@ function main() {
     process.stderr.write("nemia ci-watch: give `--wait-on-ci true` or `--wait-on-ci false` (the factory's `landingWaitsOnCi`)\n");
     return 1;
   }
+  const given: Given = {
+    refresh: (values.refresh ?? '').trim(),
+    derives: (values.derives ?? '').trim(),
+    install: (values.install ?? '').trim(),
+  };
   for (;;) {
     try {
-      for (const served of unfinished()) passOver(served, check, waitOn === 'true');
+      for (const served of unfinished()) passOver(served, check, waitOn === 'true', given);
     } catch (err) {
       if (!(err instanceof Refusal)) throw err;
       process.stderr.write(`nemia ci-watch: ${err.message}\n`);

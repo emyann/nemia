@@ -19,7 +19,8 @@ export type { Act, Ci, HeadRead, MergeRead, Pull, Red };
 export const conditionDue: ConditionDue = (checking, waits, ahead) => checking && waits && ahead.every((passed) => passed);
 
 /**
- * What is done for the condition `ci` of a step's try.
+ * What is done for the condition `ci` of a step's try: a pull request that conflicts with its base is refreshed where the factory names a
+ * refresh and the step has a workspace, and refused otherwise.
  * @param r What was read of the pull request and its context.
  */
 export const headWrite: HeadWrite = (r) => {
@@ -27,7 +28,7 @@ export const headWrite: HeadWrite = (r) => {
   if (r.pull === 'merged') return 'pass';
   if (r.pull === 'none') return 'wait';
   if (!r.ours) return 'nothing';
-  if (r.pull === 'conflicting') return 'refuse';
+  if (r.pull === 'conflicting') return r.refreshes ? 'refresh' : 'refuse';
   if (r.ci === 'passed' || r.ci === 'undeclared') return 'pass';
   if (r.ci === 'failed') return r.red === 'rerun' ? 'rerun' : 'refuse';
   if (r.ci === 'absent' && r.stuck) return 'dispatch';

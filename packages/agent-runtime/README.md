@@ -794,7 +794,7 @@ folder, fetch a page and run a command it was not allowed, ended on its own in e
 was denied and the session carried on. Each denial is a `permission_denied` line as it happens and an entry of
 `permission_denials` on the result, so a job killed before its result still says what it was denied. The job is given
 `--permission-prompts none` all the same, so a later default cannot make it wait. The attempt carries them as `denials`
-(`{ tool, what }`: a file tool's path, a command's first word, a skill's name), `ae show` prints them as
+(`{ tool, what, command? }`: a file tool's path, a command's first word, a skill's name; `command` is a Bash call's text with assignment values, secret-named flags, URL credentials and auth headers removed, cut at 300 characters, while the capture still holds a denied call's input whole), `ae show` prints them as
 `denied: Write(/elsewhere/x.txt), Bash(curl), WebFetch`,
 and `decide` never reads them. A job's denials are journalled while its attempt runs: each a `denied` entry, written once
 off the sighting of the working job, before its end (M14, 2.1.289: the line reached the capture about 4 s in, the result about

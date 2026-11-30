@@ -269,9 +269,9 @@ describe('`nemia stats` over a store: the numbers it answers and the words it pr
     assert.deepEqual(
       (await answered(range)).all.steps.find((r) => r.step === 'design')?.skills,
       [
-        { skill: 'app:y', count: 1, tries: 1, touched: 2, loadedWhenTouched: 1 },
-        { skill: 'change-the-board', count: 1, tries: 1, touched: 2, loadedWhenTouched: 1 },
-        { skill: 'shadcn', count: 1, tries: 1, touched: null, loadedWhenTouched: null },
+        { skill: 'app:y', count: 1, tries: 1, offered: null, listed: null, perTurn: null, touched: 2, loadedWhenTouched: 1 },
+        { skill: 'change-the-board', count: 1, tries: 1, offered: null, listed: null, perTurn: null, touched: 2, loadedWhenTouched: 1 },
+        { skill: 'shadcn', count: 1, tries: 1, offered: null, listed: null, perTurn: null, touched: null, loadedWhenTouched: null },
       ],
       'both tries touched apps/web and one loaded change-the-board; shadcn declares no path; a skill named with its folder, frozen and loaded as `y`, is counted as its line writes it',
     );
@@ -423,9 +423,9 @@ describe('Unmeasured is null, never 0: a codex, background, recheck or pre-jobs 
       const write = all.steps.find((row) => row.step === 'write');
       assert.deepEqual([write?.tries, write?.deniedCalls, write?.deniedTries], [3, 4, 2]);
       assert.deepEqual(write?.denials, [
-        { call: 'Write(/x)', count: 2 },
-        { call: 'Bash(git push)', count: 1 },
-        { call: 'Bash(rm)', count: 1 },
+        { call: 'Write(/x)', count: 2, runs: 1, commands: [] },
+        { call: 'Bash(git push)', count: 1, runs: 1, commands: [] },
+        { call: 'Bash(rm)', count: 1, runs: 1, commands: [] },
       ]);
       for (const name of ['codex', 'bg', 'before-jobs']) {
         const row = all.steps.find((r) => r.step === name);
@@ -475,8 +475,8 @@ describe('Unmeasured is null, never 0: a codex, background, recheck or pre-jobs 
     const spec = row('spec');
     assert.deepEqual([spec?.tries, spec?.skillLoads, spec?.skillTries], [3, 3, 1]);
     assert.deepEqual(spec?.skills, [
-      { skill: 'write-a-spec', count: 2, tries: 1, touched: null, loadedWhenTouched: null },
-      { skill: 'look', count: 1, tries: 1, touched: null, loadedWhenTouched: null },
+      { skill: 'write-a-spec', count: 2, tries: 1, offered: null, listed: null, perTurn: null, touched: null, loadedWhenTouched: null },
+      { skill: 'look', count: 1, tries: 1, offered: null, listed: null, perTurn: null, touched: null, loadedWhenTouched: null },
     ]);
     assert.deepEqual([row('quiet')?.skillLoads, row('quiet')?.skillTries, row('quiet')?.skills], [0, 1, []], 'a measured empty list');
     assert.deepEqual([row('old')?.skillLoads, row('old')?.skillTries, row('old')?.skills], [null, 0, []], 'an end that does not say');
@@ -489,19 +489,19 @@ describe('Unmeasured is null, never 0: a codex, background, recheck or pre-jobs 
         [
           'triage',
           'issues',
-          { sum: 2, tries: 1 },
+          { sum: 2, tries: 1, runs: 1 },
           [
-            { day: TALLY_DAY, sum: 2, tries: 1 },
-            { day: UNTALLIED_DAY, sum: null, tries: 0 },
+            { day: TALLY_DAY, sum: 2, tries: 1, runs: 1 },
+            { day: UNTALLIED_DAY, sum: null, tries: 0, runs: 0 },
           ],
         ],
         [
           'triage',
           'issues.open',
-          { sum: 1, tries: 1 },
+          { sum: 1, tries: 1, runs: 1 },
           [
-            { day: TALLY_DAY, sum: 1, tries: 1 },
-            { day: UNTALLIED_DAY, sum: null, tries: 0 },
+            { day: TALLY_DAY, sum: 1, tries: 1, runs: 1 },
+            { day: UNTALLIED_DAY, sum: null, tries: 0, runs: 0 },
           ],
         ],
       ],

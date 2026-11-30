@@ -3,13 +3,29 @@
  * where each ended attempt says its denials (`deniedCallsOf`), read by the stats (`stats.verb.ts`); nothing reads a running attempt's
  * denials. And the skills a try
  * loaded: every skill each ended attempt of a session loaded, one per load, where each ended attempt says (`skillsLoadedOf`).
- * And the skills a try was due to load: those whose `applies:` names a file its sessions read or wrote (`filesTouchedOf`, `skillsDueOf`).
+ * And the skills a try was offered (`skillsOfferedOf`), loaded or not. And the skills a try was due to load: those whose
+ * `applies:` names a file its sessions read or wrote (`filesTouchedOf`, `skillsDueOf`).
  * And the rules those skills declare (`SkillRule`): on each try whose denials were measured, a rule is broken when a call the try was
  * denied matches one of its `breaks`, as a `disallowedTools:` rule matches a call (`disallowedBy`), and kept otherwise — "no refused call
  * matched", not "followed" (`rulesOfTry`, `ruleRowsOf`). Pure: `stats.verb.ts` hands the views and each step's frozen skills' rules here,
  * and words each call with the runtime's `denialText`.
  */
 import type { DeniedCallsOf } from '../../contracts/denials-measured.contract.ts';
+import type {
+  Distinct,
+  SeenNames,
+  JoinNames,
+  LoadedNames,
+  OfferedNames,
+  TouchedNames,
+  DueSkill,
+  SkillRow as SkillRowOfContract,
+  SkillCounts,
+  SkillNames,
+  SkillRowFor,
+  SkillRowsOf,
+  SkillTry,
+} from '../../contracts/skill-rows.contract.ts';
 import { bareSkillOf, disallowedBy } from '../keys/index.ts';
 import { appliesMatch, type SkillRule } from '../skills/skills.ts';
 
@@ -44,6 +60,24 @@ export function skillsLoadedOf(view: SkillsClock | undefined, given: readonly st
   return ends.flatMap((a) => (a.skills ?? []).map((skill) => written.get(skill) ?? skill));
 }
 
+/** What `skillsOfferedOf` reads of a task's view: the harness arguments it was filed with, the skills it was offered among them. */
+export type OfferedClock = { state: { config?: { enabledSkills?: readonly string[] | 'default' } } };
+
+/**
+ * Every skill a task's session was offered, as the step writes it: the names its task was filed with (`enabledSkills`: its agent's, its
+ * factory home's and each added folder's), each with its plugin's prefix taken off and answered as `given`, the names the step's `skills:`
+ * gave its session, writes the skill of that bare name, as `skillsLoadedOf` does; each once. Null, not measured, for a task with no view
+ * and for one filed with no closed list (`'default'`, or none): its harness keeps its own set.
+ * @param view The task's view, its configuration among it, or undefined where there is none.
+ * @param given The skills the step's `skills:` gave its session, as written.
+ */
+export function skillsOfferedOf(view: OfferedClock | undefined, given: readonly string[]) {
+  const listed = view?.state.config?.enabledSkills;
+  if (!Array.isArray(listed)) return null;
+  const written = new Map(given.map((name) => [bareSkillOf(name), name]));
+  return [...new Set(listed.map((name) => bareSkillOf(name)).map((bare) => written.get(bare) ?? bare))];
+}
+
 /** What `filesTouchedOf` reads of a task's view: its attempts, whether each ended, and the files each touched, where its end says. */
 export type FilesClock = { state: { attempts: ReadonlyArray<{ ended: unknown; files?: readonly string[] }> } };
 
@@ -60,7 +94,7 @@ export function filesTouchedOf(view: FilesClock | undefined) {
 }
 
 /** One skill that declares the paths of its work (`applies:`), on one try: whether the try touched one of them. */
-export type DueFact = { skill: string; touched: boolean };
+export type DueFact = DueSkill;
 
 /**
  * Each skill that declares paths (`applies`, by skill, `[]` for none declared), in the order declared, and whether a file the try touched
@@ -115,34 +149,177 @@ export function ruleRowsOf(tries: ReadonlyArray<{ rules: readonly RuleFact[] | n
 }
 
 /**
- * One skill over a set of tries: its loads (`count`), the tries that loaded it at least once (`tries`), and, over the tries whose files
- * were measured, those that touched a path it declares (`touched`) and those of them that loaded it (`loadedWhenTouched`), each null where
- * it declares none on a measured try.
+ * One skill over a set of tries (`SkillRowOfContract`): its loads (`count`), the tries that loaded it at least once (`tries`), the tries it
+ * was offered (`offered`, null where none measured the skills offered), and, over the tries whose files were measured, those that touched a
+ * path it declares (`touched`) and those of them that loaded it (`loadedWhenTouched`), each null where it declares none on a measured try.
  */
-export type SkillRow = { skill: string; count: number; tries: number; touched: number | null; loadedWhenTouched: number | null };
+export type SkillRow = SkillRowOfContract;
 
 /**
- * Each skill `tries` loaded or were due to load (`SkillRow`): most loads first, then by name. A skill touched and never loaded has a row
- * of its own, with no load; one declared and neither touched nor loaded has none.
- * @param tries The tries, each with the skills it loaded and the skills it was due to load, each null where not measured.
+ * Each skill `tries` were offered, loaded or due to load (`SkillRow`), in the order the tries first name them (`inLoadOrder`
+ * orders them). A skill offered and never loaded has
+ * a row of its own, with no load, so an unused skill is seen; a try whose offered skills were not measured is never counted as one that was
+ * not offered a skill. Typed by its contract.
+ * @param tries The tries, each with the skills it was offered, the skills it loaded and the skills it was due to load, each
+ * null where not measured.
  */
-export function skillRowsOf(tries: ReadonlyArray<{ skills: readonly string[] | null; due: readonly DueFact[] | null }>) {
-  const names = new Set([
-    ...tries.flatMap((t) => t.skills ?? []),
-    ...tries.flatMap((t) => (t.due ?? []).filter((d) => d.touched).map((d) => d.skill)),
-  ]);
-  return [...names]
-    .map((skill) => {
-      const loaded = (t: (typeof tries)[number]) => Boolean(t.skills?.includes(skill));
-      const declared = tries.filter((t) => t.due?.some((d) => d.skill === skill));
-      const touched = declared.filter((t) => t.due?.some((d) => d.skill === skill && d.touched));
-      return {
-        skill,
-        count: tries.flatMap((t) => t.skills ?? []).filter((name) => name === skill).length,
-        tries: tries.filter(loaded).length,
-        touched: declared.length ? touched.length : null,
-        loadedWhenTouched: declared.length ? touched.filter(loaded).length : null,
-      };
-    })
-    .sort((a, b) => b.count - a.count || byName(a.skill, b.skill));
+export const skillRowsOf: SkillRowsOf = (tries) => {
+  const names = distinct(skillNamesOf(tries));
+  return names.map((skill) => skillRowFor(tries, skill));
+};
+
+/**
+ * The skills `tries` mention, with repeats: those each was offered, those it loaded and those whose paths it touched. Typed by its
+ * contract.
+ * @param tries The tries, each with the skills it was offered, loaded and was due to load.
+ * @public Read by tsverify, which proves its contract.
+ */
+export const skillNamesOf: SkillNames = (tries) => joinNames(seenNamesOf(tries), touchedNamesOf(tries));
+
+/**
+ * The skills `tries` were offered, then those they loaded, with repeats. Typed by its contract.
+ * @param tries The tries, each with the skills it was offered, loaded and was due to load.
+ * @public Read by tsverify, which proves its contract.
+ */
+export const seenNamesOf: SeenNames = (tries) => joinNames(offeredNamesOf(tries), loadedNamesOf(tries));
+
+/**
+ * Two lists of names, one after the other. Typed by its contract.
+ * @param first The names that come first.
+ * @param second The names that come after them.
+ * @public Read by tsverify, which proves its contract.
+ */
+export const joinNames: JoinNames = (first, second) => [...first, ...second];
+
+/**
+ * The skills `tries` were offered, with repeats. Typed by its contract.
+ * @param tries The tries, each with the skills it was offered, loaded and was due to load.
+ * @public Read by tsverify, which proves its contract.
+ */
+export const offeredNamesOf: OfferedNames = (tries) => {
+  let names: string[] = [];
+  for (const t of tries) names = [...names, ...(t.offered ?? [])];
+  return names;
+};
+
+/**
+ * The skills `tries` loaded, with repeats. Typed by its contract.
+ * @param tries The tries, each with the skills it was offered, loaded and was due to load.
+ * @public Read by tsverify, which proves its contract.
+ */
+export const loadedNamesOf: LoadedNames = (tries) => {
+  let names: string[] = [];
+  for (const t of tries) names = [...names, ...(t.skills ?? [])];
+  return names;
+};
+
+/**
+ * The skills whose paths `tries` touched, with repeats. Typed by its contract.
+ * @param tries The tries, each with the skills it was offered, loaded and was due to load.
+ * @public Read by tsverify, which proves its contract.
+ */
+export const touchedNamesOf: TouchedNames = (tries) => {
+  let names: string[] = [];
+  for (const t of tries) names = [...names, ...(t.due ?? []).flatMap((d) => (d.touched ? [d.skill] : []))];
+  return names;
+};
+
+/**
+ * The names given, each once, in the order they first come.
+ * @param names The names, with repeats.
+ * @public Read by tsverify, which proves its contract.
+ */
+export const distinct: Distinct = (names) => [...new Set(names)];
+
+/**
+ * One skill's row over `tries` (`SkillRow`). Typed by its contract.
+ * @param tries The tries, each with the skills it was offered, loaded and was due to load.
+ * @param skill The skill the row is of.
+ * @public Read by tsverify, which proves its contract.
+ */
+export const skillRowFor: SkillRowFor = (tries, skill) => {
+  const counts = skillCounts(tries, skill);
+  return {
+    skill,
+    count: counts.count,
+    tries: counts.tries,
+    offered: counts.offered,
+    touched: counts.touched,
+    loadedWhenTouched: counts.loadedWhenTouched,
+  };
+};
+
+/**
+ * One skill's loads, the tries that loaded it, the tries it was offered, and what the tries' files touched of its paths. Typed by its
+ * contract.
+ * @param tries The tries, each with the skills it was offered, loaded and was due to load.
+ * @param skill The skill the counts are of.
+ * @public Read by tsverify, which proves its contract.
+ */
+export const skillCounts: SkillCounts = (tries, skill) => {
+  const loaded = (t: SkillTry) => Boolean(t.skills?.includes(skill));
+  const declared = tries.filter((t) => t.due?.some((d) => d.skill === skill));
+  const touched = declared.filter((t) => t.due?.some((d) => d.skill === skill && d.touched));
+  return {
+    count: tries.flatMap((t) => t.skills ?? []).filter((name) => name === skill).length,
+    tries: tries.filter(loaded).length,
+    offered: tries.some((t) => t.offered !== null) ? tries.filter((t) => t.offered?.includes(skill)).length : null,
+    touched: declared.length ? touched.length : null,
+    loadedWhenTouched: declared.length ? touched.filter(loaded).length : null,
+  };
+};
+
+/**
+ * Skill rows, most loads first, then by name (`skillRowsOf` leaves them in the order its tries first name them).
+ * @param rows The rows to order.
+ */
+export const inLoadOrder = <Row extends { skill: string; count: number }>(rows: readonly Row[]) =>
+  [...rows].sort((a, b) => b.count - a.count || byName(a.skill, b.skill));
+
+/** One refused call over a set of tries: how many times it was refused, in how many runs, and its most frequent commands. */
+export type DenialRow = {
+  call: string;
+  count: number;
+  runs: number;
+  commands: Array<{ command: string; count: number; runs: number }>;
+};
+
+/** How many commands of a call a denial row keeps. */
+const COMMANDS_KEPT = 3;
+
+/**
+ * Each call `tries` were refused (`DenialRow`), most refused first, then by call: how many times, in how many distinct runs, and the
+ * `COMMANDS_KEPT` most frequent commands refused under it (redacted by the runtime), most first, then by text, each with its
+ * count and runs.
+ * @param tries The tries: each the run it is of, the calls it was refused and each call's command where the runtime kept one,
+ * null where not measured.
+ */
+export function denialRowsOf(
+  tries: ReadonlyArray<{
+    run: string;
+    denied: readonly string[] | null;
+    deniedCommands: ReadonlyArray<{ call: string; command: string }> | null;
+  }>,
+) {
+  const tally = (of: ReadonlyArray<{ name: string; run: string }>) => {
+    const by = new Map<string, { count: number; runs: Set<string> }>();
+    for (const { name, run } of of) {
+      const was = by.get(name) ?? { count: 0, runs: new Set<string>() };
+      by.set(name, { count: was.count + 1, runs: was.runs.add(run) });
+    }
+    return [...by]
+      .map(([name, { count, runs }]) => ({ name, count, runs: runs.size }))
+      .sort((a, b) => b.count - a.count || byName(a.name, b.name));
+  };
+  const calls = tally(tries.flatMap((t) => (t.denied ?? []).map((name) => ({ name, run: t.run }))));
+  return calls.map(({ name, count, runs }) => ({
+    call: name,
+    count,
+    runs,
+    commands: tally(
+      tries.flatMap((t) => (t.deniedCommands ?? []).filter((d) => d.call === name).map((d) => ({ name: d.command, run: t.run }))),
+    )
+      .slice(0, COMMANDS_KEPT)
+      .map(({ name: command, count: n, runs: r }) => ({ command, count: n, runs: r })),
+  })) satisfies DenialRow[];
 }

@@ -26,17 +26,20 @@ import { healthOf, type Health } from '../series/series.ts';
 import { marksOf, type Mark, type RunFrozen } from './marks.ts';
 import type { Selectors } from '../watch/selector.ts';
 import {
+  denialRowsOf,
+  inLoadOrder,
   ruleRowsOf,
   rulesOfTry,
   skillRowsOf,
   skillsDueOf,
+  type DenialRow,
   type DueFact,
   type RuleFact,
   type RuleRow,
   type SkillRow,
 } from './discipline.ts';
 import type { SkillRule } from '../skills/skills.ts';
-import { tallyIn, tallyRowsOf, type TallyFact, type TallyRow } from '../tally/tally.ts';
+import { tallyValuesIn, tallyRowsOf, type TallyFact, type TallyRow } from '../tally/tally.ts';
 
 /** What a breakdown or a filter goes by: the step's agent, the step, the run's factory, its workflow's folder and its repository. */
 const BY_KEYS = ['agent', 'step', 'factory', 'workflow', 'repo'] as const;
@@ -70,8 +73,8 @@ export type RunKeys = { run: string; factory: string; workflow: string; repo: st
  * whether a file the session read or wrote is one of them (`skillsDueOf`); null for a try with no session of its own, and where an end of
  * it does not say its files. `rules` holds each rule the step's frozen skills declare, kept or broken by `denied` (`rulesOfTry`), `[]` with
  * none declared; null where `denied` is. `tallies` holds each count the frozen step declares (`tally:`), valued off its session's own
- * closeout (`tallyIn`): `[]` with none declared, and each value null for a try with no session of its own or whose closeout does not hold
- * it.
+ * closeout (`tallyValuesIn`): `[]` with none declared, and each value null for a try with no session of its own or whose
+ * closeout does not hold it; a `field.key=*` entry has no value there, so no fact.
  */
 export type TryFact = RunKeys & {
   day: string;
@@ -84,6 +87,12 @@ export type TryFact = RunKeys & {
   check: CheckVerdict | null;
   gateWaitMs: number | null;
   denied: string[] | null;
+  /** Each refused Bash call's redacted command beside its call, `[]` where the runtime kept none; null where `denied` is. */
+  deniedCommands: Array<{ call: string; command: string }> | null;
+  /** Each skill its session was offered (`skillsOfferedOf`), loaded or not; null where the task was filed with no closed list of skills. */
+  offered: OfferedSkill[] | null;
+  /** The tokens its harness lets the skill listing fill (`listingBudget`), null where the harness declares none or no window was filed. */
+  listingBudget: number | null;
   skills: string[] | null;
   due: DueFact[] | null;
   rules: RuleFact[] | null;
@@ -101,6 +110,12 @@ export type TryFact = RunKeys & {
    */
   memory?: TryMemory;
 };
+
+/**
+ * One skill a try was offered: its name as the step writes it, and, off its frozen copy, the tokens of its listing and of each
+ * turn, null where its copy was not read.
+ */
+export type OfferedSkill = { skill: string; listed: number | null; perTurn: number | null };
 
 /** One check of a try (`TryFact.checks`): its name (`check` for a step's `check: <line>`), the ms it ran, and its verdict. */
 export type CheckFact = { name: string; ms: number | null; verdict: CheckVerdict | null };
@@ -237,6 +252,10 @@ export type RunRead = {
   verdictOf: (checkTaskId: string) => CheckVerdict | null;
   closeoutOf: (step: string) => Closeout | undefined;
   deniedOf: (taskId: string) => string[] | null;
+  deniedCommandsOf: (taskId: string) => Array<{ call: string; command: string }> | null;
+  offeredOf: (taskId: string, given: readonly string[]) => string[] | null;
+  costOf: (step: StepSpec, skill: string) => { listed: number; perTurn: number } | null;
+  budgetOf: (step: StepSpec, taskId: string) => number | null;
   skillsOf: (taskId: string, given: readonly string[]) => string[] | null;
   filesOf: (taskId: string) => string[] | null;
   rulesOf: (step: StepSpec) => ReadonlyMap<string, readonly SkillRule[]>;
@@ -272,6 +291,28 @@ export const keysOf = (run: Run) => ({
 /** A try's session's memory (`TryFact.memory`), on a try that ran a session of its own; nothing on a recheck's or an answer's. */
 const ownMemoryOf = (r: RunRead, t: TimelineTry) => (t.session && t.turn === undefined ? { memory: r.memoryOf(t.session.taskId) } : {});
 
+/**
+ * What a try's session was refused, offered, loaded and due (`TryFact.deniedCommands`, `offered`, `listingBudget`, `skills`, `due`): null
+ * for a try with no session of its own, and where its end does not say.
+ */
+function sessionFactsOf(r: RunRead, step: StepSpec, t: TimelineTry, denied: string[] | null) {
+  const task = t.session?.taskId;
+  const given = step.agent?.skills ?? [];
+  const offered = task === undefined ? null : r.offeredOf(task, given);
+  return {
+    deniedCommands: task !== undefined && denied !== null ? (r.deniedCommandsOf(task) ?? []) : null,
+    offered:
+      offered?.map((skill) => ({
+        skill,
+        listed: r.costOf(step, skill)?.listed ?? null,
+        perTurn: r.costOf(step, skill)?.perTurn ?? null,
+      })) ?? null,
+    listingBudget: task !== undefined && offered !== null ? r.budgetOf(step, task) : null,
+    skills: task === undefined ? null : r.skillsOf(task, given),
+    due: task === undefined ? null : skillsDueOf(r.filesOf(task), r.appliesOf(step)),
+  } satisfies Pick<TryFact, 'deniedCommands' | 'offered' | 'listingBudget' | 'skills' | 'due'>;
+}
+
 /** A fact per try of `r`'s run that ended (`TryFact`). */
 function tryFactsOf(r: RunRead) {
   const keys = keysOf(r.run);
@@ -293,13 +334,11 @@ function tryFactsOf(r: RunRead) {
           check: t.check ? r.verdictOf(t.check.taskId) : null,
           gateWaitMs: gateWaitOf(r.run, r.timeline, step, t),
           denied,
-          skills: t.session ? r.skillsOf(t.session.taskId, step.agent?.skills ?? []) : null,
-          due: t.session ? skillsDueOf(r.filesOf(t.session.taskId), r.appliesOf(step)) : null,
+          ...sessionFactsOf(r, step, t, denied),
           rules: rulesOfTry(denied, r.rulesOf(step)),
-          tallies: (step.tally ?? []).map((tally) => ({
-            tally,
-            value: t.session ? tallyIn(tally, r.closeoutOfTask(t.session.taskId)?.output) : null,
-          })),
+          tallies: (step.tally ?? []).flatMap((tally) =>
+            tallyValuesIn(tally, t.session ? r.closeoutOfTask(t.session.taskId)?.output : undefined),
+          ),
           checks: checkFactsOf(r, t),
           pictures: t.try === 1 ? picturesHanded(r.run.steps[step.name]?.pictures) : null,
           ...ownMemoryOf(r, t),
@@ -435,7 +474,9 @@ type Headline = {
  * (`costTries` of them measured), their checks' verdicts, and the mean gate wait; and the calls refused it, `deniedCalls` over the
  * `deniedTries` tries measured (null with none), each call with its count (`denials`), most first, then by call; and the skills its
  * sessions loaded, `skillLoads` over the `skillTries` tries measured (null with none), each skill loaded or touched with its loads, its
- * tries and how often it was loaded when its paths were touched (`skills`, `skillRowsOf`), most loads first, then by name; and each rule
+ * tries and how often it was loaded when its paths were touched (`skills`, `skillRowsOf`), most loads first, then by name, each skill the
+ * session was offered too, with the tokens of its listing and of each turn off its latest try; how full the listing of the skills it was
+ * offered is, off its latest try, against its harness's budget (`listing`); and each rule
  * its skills declare, kept or broken over the tries whose denials were measured (`rules`, `ruleRowsOf`), empty with none declared or
  * measured.
  */
@@ -451,10 +492,11 @@ type StepRow = {
   gateWaitMs: number | null;
   deniedCalls: number | null;
   deniedTries: number;
-  denials: Array<{ call: string; count: number }>;
+  denials: DenialRow[];
   skillLoads: number | null;
   skillTries: number;
-  skills: SkillRow[];
+  skills: Array<SkillRow & { listed: number | null; perTurn: number | null }>;
+  listing: { tokens: number; unread: number; budget: number | null };
   rules: RuleRow[];
   /** The pictures its first tries were handed and shown in their first message, summed: null where none was handed. */
   pictures: { handed: number; shown: number } | null;
@@ -520,13 +562,31 @@ export function headlineOf(f: Pick<Facts, 'tries' | 'runs'>) {
   };
 }
 
-/** Each name given, with how many times it is given: most first, then by name. */
-function countsOf(names: readonly string[]) {
-  const counts = new Map<string, number>();
-  for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1);
-  return [...counts]
-    .map(([name, count]) => ({ name, count }))
-    .sort((a, b) => b.count - a.count || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+/**
+ * How full the skill listing is on `of`'s latest try that measured what its session was offered: the tokens of the listings of the skills
+ * read, how many were not read, and the harness's budget for the listing, null where none was. Nothing offered measured gives 0 and 0.
+ */
+function listingOf(of: readonly TryFact[]) {
+  const latest = of.filter((t) => t.offered !== null).at(-1);
+  const read = latest?.offered ?? [];
+  return {
+    tokens: read.reduce((n, o) => n + (o.listed ?? 0), 0),
+    unread: read.filter((o) => o.listed === null).length,
+    budget: latest?.listingBudget ?? null,
+  } satisfies StepRow['listing'];
+}
+
+/** Each skill's rows over `of`, with the tokens of the listing and of each turn off the latest try that was offered it. */
+function skillsOf(of: readonly TryFact[]) {
+  return inLoadOrder(skillRowsOf(of.map((t) => ({ offered: t.offered?.map((o) => o.skill) ?? null, skills: t.skills, due: t.due })))).map(
+    (row) => {
+      const cost = of
+        .filter((t) => t.offered?.some((o) => o.skill === row.skill))
+        .at(-1)
+        ?.offered?.find((o) => o.skill === row.skill);
+      return { ...row, listed: cost?.listed ?? null, perTurn: cost?.perTurn ?? null };
+    },
+  );
 }
 
 /** Each step's totals, per agent (`StepRow`), in the order of the tries: run by run, and a run's steps in its workflow's order. */
@@ -553,10 +613,11 @@ function stepRowsOf(tries: readonly TryFact[]) {
     gateWaitMs: mean(of.map((t) => t.gateWaitMs)),
     deniedCalls: knownSum(of.map((t) => t.denied?.length)),
     deniedTries: of.filter((t) => t.denied !== null).length,
-    denials: countsOf(of.flatMap((t) => t.denied ?? [])).map(({ name, count }) => ({ call: name, count })),
+    denials: denialRowsOf(of),
     skillLoads: knownSum(of.map((t) => t.skills?.length)),
     skillTries: of.filter((t) => t.skills !== null).length,
-    skills: skillRowsOf(of),
+    skills: skillsOf(of),
+    listing: listingOf(of),
     rules: ruleRowsOf(of),
     pictures: picturesOf(of),
   }));

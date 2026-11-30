@@ -1,6 +1,6 @@
 ---
 name: read-the-stats
-description: "Read a factory's stats since the janitor's last run, against the same length of time before it, write a short report, and propose one correction per card — an allow or deny by name, a line in an agent's body or a skill, or a refusal kept on purpose — each with the numbers behind it, never one already in the inbox. For the janitor's step, which proposes and never acts."
+description: "Read a factory's stats since the janitor's last run, against the same length of time before it, write a short report, and propose one correction per card — an allow or deny by name, a line in an agent's body or a skill, or a refusal kept on purpose — each with the numbers behind it, never one already in the inbox; and suggest a new skill on a sign seen in enough runs, or taking off offer a skill no step loaded in the skill window. For the janitor's step, which proposes and never acts."
 ---
 
 # Read the stats
@@ -30,12 +30,16 @@ description: "Read a factory's stats since the janitor's last run, against the s
    rounds, a gate that waited longer, a count a workflow declares over its closeouts that rose (`all.tallies`: each step's `sum` over
    its measured `tries`, null where none was measured). Propose a correction only where the numbers point at one; a number that moved with nothing to
    correct goes in the report, not on a card.
-6. **Read the inbox** (`nemia inbox`, and its cards in the inbox folder your brief names, mounted read-only: read them with Read, Grep
+6. **Read the skill window.** Take `skillWindowDays` days ending on the period's last day (`--from <to minus that many days, plus one> --to <to>`) and give it as `skillWindow`. Read it for each factory a skill card is for: `nemia stats --json --factory <factory> --from <day> --to <day>`. In each step's row, `skills` lists every skill the step was offered with `offered` (the tries offered it), `count` (its loads), `listed` and `perTurn` (tokens), and `listing` says how full its skill listing is against its harness's `budget` (null where none is measured).
+   - **Retire.** For each skill offered (`offered` above 0) and loaded by no step (`count` 0 in every step's row) in the window, suggest a `retire-skill` card: say whether the factory wrote it (`ours`) or took it as it was (`vendored`, which is never edited, only taken off offer, in the step's `skills:` line or Claude Code's `skillOverrides` set to `off`), and its cost each turn. Never one the factory keeps (`keptSkills`, in your step's note).
+   - **New.** Suggest a `new-skill` card only on a sign that came back in `skillSignRuns` runs or more: a call or a command refused a step (`denials`, with its `runs` and its `commands`), the rule a review finding cites (`all.tallies`, `findings.rule=<rule>`, its `runs`), or a topic sessions worked out (`workedOut.topic=<topic>`, its `runs`). Cite each sign by its exact key as the stats name it, with its step. Say where the skill goes (`home` for the factory's own, `repository` for the repository's), when to load it as its description would say, what it covers and the steps it is for. Where a step's `listing` would pass its `budget` with it, pair it with a skill of that step to retire. Copy no command into a card beyond what the stats serve.
+   - Your check refuses a card these numbers do not support.
+7. **Read the inbox** (`nemia inbox`, and its cards in the inbox folder your brief names, mounted read-only: read them with Read, Grep
    and Glob): propose nothing a card there already says, under its title or another. The check files no card whose title one there already has.
-7. **Write each card ready to start**: a title of one line, what to correct; the correction exactly — the rule, or the line and the
+8. **Write each card ready to start**: a title of one line, what to correct; the correction exactly — the rule, or the line and the
    file it goes in; the evidence, the numbers of both periods; the agent; and the factory and the workflow it is started with — the
    factory the runs it is about ran in (`--by factory`), and the workflow that changes its agents and skills; and its labels, each
    `<key>=<value>`, as your step's note gives the factory's label rules. A card names no repository: its run works on the one the
    factory wires to the workflow.
-8. **Sign off** with the period, the period it is compared with, the report in markdown — what moved, with its numbers, and the
+9. **Sign off** with the period, the period it is compared with, the skill window, the report in markdown — what moved, with its numbers, and the
    corrections — and the cards. No card is filed by you: your step's check files them, and a person decides which to start.

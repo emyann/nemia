@@ -8,6 +8,8 @@ spec:
   skills:
     - implement-a-change
     - git
+  output:
+    path: agents/grace/output.schema.json
   overridable:
     - output
     - fence

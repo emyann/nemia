@@ -37,7 +37,10 @@ export function foldInto(
       a.usage = e.usage;
       return;
     case 'denied':
-      a.denials = [...(a.denials ?? []), e.what === undefined ? { tool: e.tool } : { tool: e.tool, what: e.what }];
+      a.denials = [
+        ...(a.denials ?? []),
+        { tool: e.tool, ...(e.what === undefined ? {} : { what: e.what }), ...(e.command === undefined ? {} : { command: e.command }) },
+      ];
       return;
     case 'image':
       imageInto(a, e);

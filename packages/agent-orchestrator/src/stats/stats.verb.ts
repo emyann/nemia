@@ -8,7 +8,10 @@
  * nothing between
  * calls but in the memo a caller hands it (`StatsMemo`): each finished run's facts, while its inputs stand.
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import { addedFolderReadsOf } from 'agent-runtime/vocabulary';
 import { Cause, Effect, Exit, Result } from 'effect';
 import { EngineService, denialText, over, unreadableJournal, type Engine, type TaskView } from '../runtime-client.ts';
 import { refusedCheck, type Run } from '../record/record.ts';
@@ -24,13 +27,17 @@ import { standingsOf, type BranchReader } from '../branches/branches.store.ts';
 import { standingReader, standingSnapshot } from '../standing/standing.verb.ts';
 import { phaseOfView } from '../views/views-words.ts';
 import { tryMemoryOf } from '../out-of-memory/index.ts';
-import { renderedSkillApplies, renderedSkillRules, renderedSkillVersions } from '../agents/agents.store.ts';
+import { agentFilesDir, renderedSkillApplies, renderedSkillRules, renderedSkillVersions } from '../agents/agents.store.ts';
+import { pluginOf, skillTurnCost } from '../agents/agents.ts';
+import { homeFilesDir } from '../frozen/frozen.store.ts';
+import { DEFAULT_HARNESS, declarationOf } from '../harness/harness.ts';
+import { bareSkillOf } from '../keys/index.ts';
 import { followedFeed } from '../rest/rest.verb.ts';
 import type { SeriesMemo } from '../series/series.ts';
 import { seriesHealth } from '../series/series.store.ts';
 import { dayOf, factsOf, keysOf, statsOf, type Facts, type RunFact, type StatsQuery, type TryFact } from './stats.ts';
 import { frozenOf, type RunFrozen } from './marks.ts';
-import { deniedCallsOf, filesTouchedOf, skillsLoadedOf } from './discipline.ts';
+import { deniedCallsOf, filesTouchedOf, skillsLoadedOf, skillsOfferedOf } from './discipline.ts';
 import { selectedRuns } from '../labels/labels.ts';
 import type { Selectors } from '../watch/selector.ts';
 import { StoreRoot } from '../config/root.store.ts';
@@ -71,6 +78,45 @@ export const mergedRun = (run: Run, steps: readonly StepSpec[], git: BranchReade
 };
 
 /**
+ * What `skill` costs a session of `step`, off the copy of its SKILL.md the run froze: the step's own plugin's, then its factory home's
+ * (`run.homeFiles`), then the run's repository and each folder it mounted, read now, the description and `when_to_use` cut at
+ * what the step's
+ * harness caps one skill's listing at (`skillListing`). Null where none holds it.
+ * @param home The store's root.
+ * @param run The run.
+ * @param step The step whose session was offered the skill.
+ * @param skill The skill, as the step writes it.
+ */
+function skillCostOf(home: string, run: Run, step: StepSpec, skill: string) {
+  const bare = bareSkillOf(skill);
+  const under = step.agent === undefined ? [] : [path.join(agentFilesDir(home, run, step.name), pluginOf(step.agent.name), 'skills')];
+  const folders = [
+    ...(run.homeFiles === undefined ? [] : [homeFilesDir(home, run, run.homeFiles)]),
+    ...(run.repo === undefined ? [] : [run.repo]),
+    ...(run.mounts ?? []).map((m) => m.path),
+  ];
+  const own = addedFolderReadsOf(step.harness ?? DEFAULT_HARNESS)?.skills ?? [];
+  for (const dir of [...under, ...folders.map((f) => path.join(f, ...own))]) {
+    const file = path.join(dir, bare, 'SKILL.md');
+    if (fs.existsSync(file))
+      return skillTurnCost(bare, fs.readFileSync(file, 'utf8'), declarationOf(step.harness)?.skillListing?.descriptionChars);
+  }
+  return null;
+}
+
+/**
+ * The tokens `step`'s harness lets the skill listing fill: its declared share of the context window the task was filed with
+ * (`skillListing.budgetFraction` of `contextTokens`). Null where the harness declares none or the task was filed with no window.
+ * @param step The step.
+ * @param view The task's view, or undefined where there is none.
+ */
+function listingBudgetOf(step: StepSpec, view: TaskView | undefined) {
+  const fraction = declarationOf(step.harness)?.skillListing?.budgetFraction;
+  const window = view?.state.config?.contextTokens;
+  return fraction === undefined || window === undefined ? null : Math.floor(fraction * window);
+}
+
+/**
  * One run's facts (`factsOf`) off its frozen `steps` and the engine's view of every task of every try, and whether every one of those
  * tasks had settled, and its branches are not waiting on a merge: a person's merge writes no record, so what reads `merged: false`
  * is read again each call, and kept only once it is final. Rejects with what a view rejected with, a journal that does not read among it.
@@ -89,6 +135,13 @@ const runFacts = Effect.fnUntraced(function* (e: Engine, run: Run, steps: StepSp
     verdictOf: (taskId) => verdictOf(everyTry.get(taskId)),
     closeoutOf: closeoutReader(views, run, steps),
     deniedOf: (taskId) => deniedCallsOf(everyTry.get(taskId))?.map(denialText) ?? null,
+    deniedCommandsOf: (taskId) =>
+      (deniedCallsOf(everyTry.get(taskId)) ?? []).flatMap((d) =>
+        d.command === undefined ? [] : [{ call: denialText(d), command: d.command }],
+      ),
+    offeredOf: (taskId, given) => skillsOfferedOf(everyTry.get(taskId), given),
+    costOf: (step, skill) => skillCostOf(home, run, step, skill),
+    budgetOf: (step, taskId) => listingBudgetOf(step, everyTry.get(taskId)),
     skillsOf: (taskId, given) => skillsLoadedOf(everyTry.get(taskId), given),
     filesOf: (taskId) => filesTouchedOf(everyTry.get(taskId)),
     rulesOf: (step) => renderedSkillRules(home, run, step),

@@ -62,6 +62,8 @@ type Try = {
   failed?: true;
   denied?: string[];
   skills?: string[];
+  offered?: string[];
+  budget?: number;
   files?: string[];
   recheck?: true;
   answers?: true;
@@ -114,6 +116,8 @@ function readOf(id: string, steps: readonly StepSpec[], tries: Record<string, Tr
   const verdicts = new Map<string, CheckVerdict>();
   const denied = new Map<string, string[]>();
   const skills = new Map<string, string[]>();
+  const offered = new Map<string, string[]>();
+  const budgets = new Map<string, number>();
   const files = new Map<string, string[]>();
   const closeouts = new Map<string, Record<string, unknown>>();
   const deadlines = new Map<string, number>();
@@ -134,6 +138,8 @@ function readOf(id: string, steps: readonly StepSpec[], tries: Record<string, Tr
       }
       if (t.denied) denied.set(taskId, t.denied);
       if (t.skills) skills.set(taskId, t.skills);
+      if (t.offered) offered.set(taskId, t.offered);
+      if (t.budget !== undefined) budgets.set(taskId, t.budget);
       if (t.files) files.set(taskId, t.files);
       if (t.closeout) closeouts.set(taskId, t.closeout);
       if (t.memory) memories.set(taskId, t.memory);
@@ -161,6 +167,10 @@ function readOf(id: string, steps: readonly StepSpec[], tries: Record<string, Tr
       const view = { state: { attempts: [{ ended: 'succeeded', ...(said ? { denials: said.map((tool) => ({ tool })) } : {}) }] } };
       return deniedCallsOf(view)?.map((d) => d.tool) ?? null;
     },
+    deniedCommandsOf: (_taskId: string) => [] as Array<{ call: string; command: string }>,
+    offeredOf: (taskId: string) => offered.get(taskId) ?? null,
+    costOf: (_step: StepSpec, _skill: string) => ({ listed: 5, perTurn: 7 }) as { listed: number; perTurn: number } | null,
+    budgetOf: (_step: StepSpec, taskId: string) => budgets.get(taskId) ?? null,
     skillsOf: (taskId: string) => skills.get(taskId) ?? null,
     filesOf: (taskId: string) => files.get(taskId) ?? null,
     rulesOf: (_step: StepSpec) => new Map() satisfies ReadonlyMap<string, readonly SkillRule[]>,
@@ -526,6 +536,37 @@ describe("`factsOf`: one run's timeline and record as a fact per try that ended,
         ),
     },
     {
+      name: 'a skill offered and never loaded has a row with no load, and the step lists what it was offered against its budget',
+      check: () => {
+        const r = readOf('offer', planner, {
+          design: [
+            { end: at(1), skills: ['look'], offered: ['look', 'react-aria'], budget: 100 },
+            { end: at(2), skills: [], offered: ['look', 'react-aria'], budget: 100 },
+          ],
+        });
+        const [row] = statsOf(factsOfAll(r), {}, NOW).all.steps;
+        assert.deepEqual(
+          row?.skills.map((x) => [x.skill, x.count, x.tries, x.offered, x.listed, x.perTurn]),
+          [
+            ['look', 1, 1, 2, 5, 7],
+            ['react-aria', 0, 0, 2, 5, 7],
+          ],
+        );
+        assert.deepEqual(row?.listing, { tokens: 10, unread: 0, budget: 100 });
+      },
+    },
+    {
+      name: 'a step whose tries were offered no measured skills has no offered count and an empty listing with no budget',
+      check: () => {
+        const [row] = statsOf(factsOfAll(readOf('unoffered', planner, { design: [{ end: at(1), skills: ['look'] }] })), {}, NOW).all.steps;
+        assert.deepEqual(
+          row?.skills.map((x) => [x.skill, x.offered, x.listed]),
+          [['look', null, null]],
+        );
+        assert.deepEqual(row?.listing, { tokens: 0, unread: 0, budget: null });
+      },
+    },
+    {
       name: 'a skill that declares no path is due on no try, and a try whose files are not measured is due nothing',
       check: () => {
         const r = applying(
@@ -644,6 +685,28 @@ describe("`factsOf`: one run's timeline and record as a fact per try that ended,
               { tally: 'issues', value: null },
               { tally: 'issues.open', value: null },
             ],
+          ],
+        );
+      },
+    },
+    {
+      name: 'a `field.key=*` entry gives a fact per value its session named, and none for a recheck, so no row is named `*`',
+      check: () => {
+        const each = [step('triage', [], { by: 'sorter', tally: ['issues.kind=*'] })];
+        const r = readOf('each', each, {
+          triage: [
+            { end: at(1, DAY_BEFORE), check: 'refused', closeout: { issues: [{ kind: 'bug' }, { kind: 'bug' }, { kind: 'idea' }] } },
+            { end: at(2, DAY_BEFORE), check: 'passed', recheck: true },
+          ],
+        });
+        assert.deepEqual(
+          factsOf(r).tries.map((x) => x.tallies),
+          [
+            [
+              { tally: 'issues.kind=bug', value: 2 },
+              { tally: 'issues.kind=idea', value: 1 },
+            ],
+            [],
           ],
         );
       },
@@ -969,9 +1032,9 @@ describe('`statsOf`: the facts bucketed by UTC day and by a key, filtered, total
         const [row] = statsOf(factsOfAll(readOf('by-call', planner, deniedByCall)), {}, JOBS_NOW).all.steps;
         assert.deepEqual([row.deniedCalls, row.deniedTries], [7, 2]);
         assert.deepEqual(row.denials, [
-          { call: 'Bash(git push)', count: 3 },
-          { call: 'Write(/a)', count: 2 },
-          { call: 'Write(/z)', count: 2 },
+          { call: 'Bash(git push)', count: 3, runs: 1, commands: [] },
+          { call: 'Write(/a)', count: 2, runs: 1, commands: [] },
+          { call: 'Write(/z)', count: 2, runs: 1, commands: [] },
         ]);
       },
     },
@@ -1044,9 +1107,9 @@ describe('`statsOf`: the facts bucketed by UTC day and by a key, filtered, total
       name: "a skill's tries that touched its paths are counted, and how many of them loaded it, over the tries whose files were measured",
       check: () =>
         assert.deepEqual(statsOf(factsOfAll(touched()), {}, NOW).all.steps[0].skills, [
-          { skill: 'change-the-board', count: 1, tries: 1, touched: 2, loadedWhenTouched: 1 },
-          { skill: 'effect', count: 1, tries: 1, touched: 1, loadedWhenTouched: 0 },
-          { skill: 'shadcn', count: 1, tries: 1, touched: null, loadedWhenTouched: null },
+          { skill: 'change-the-board', count: 1, tries: 1, offered: null, listed: null, perTurn: null, touched: 2, loadedWhenTouched: 1 },
+          { skill: 'effect', count: 1, tries: 1, offered: null, listed: null, perTurn: null, touched: 1, loadedWhenTouched: 0 },
+          { skill: 'shadcn', count: 1, tries: 1, offered: null, listed: null, perTurn: null, touched: null, loadedWhenTouched: null },
         ]),
     },
     {
@@ -1107,21 +1170,21 @@ describe('`statsOf`: the facts bucketed by UTC day and by a key, filtered, total
           {
             step: 'triage',
             tally: 'issues',
-            total: { sum: 3, tries: 2 },
+            total: { sum: 3, tries: 2, runs: 1 },
             days: [
-              { day: TWO_BEFORE, sum: 3, tries: 2 },
-              { day: DAY_BEFORE, sum: null, tries: 0 },
-              { day: DAY, sum: null, tries: 0 },
+              { day: TWO_BEFORE, sum: 3, tries: 2, runs: 1 },
+              { day: DAY_BEFORE, sum: null, tries: 0, runs: 0 },
+              { day: DAY, sum: null, tries: 0, runs: 0 },
             ],
           },
           {
             step: 'triage',
             tally: 'issues.open',
-            total: { sum: 2, tries: 2 },
+            total: { sum: 2, tries: 2, runs: 1 },
             days: [
-              { day: TWO_BEFORE, sum: 2, tries: 2 },
-              { day: DAY_BEFORE, sum: null, tries: 0 },
-              { day: DAY, sum: null, tries: 0 },
+              { day: TWO_BEFORE, sum: 2, tries: 2, runs: 1 },
+              { day: DAY_BEFORE, sum: null, tries: 0, runs: 0 },
+              { day: DAY, sum: null, tries: 0, runs: 0 },
             ],
           },
         ]),
@@ -1142,9 +1205,9 @@ describe('`statsOf`: the facts bucketed by UTC day and by a key, filtered, total
         assert.deepEqual(
           statsOf(factsOfAll(triaged, noted), {}, NOW).all.tallies.map((row) => [row.step, row.tally, row.total]),
           [
-            ['triage', 'issues', { sum: 1, tries: 1 }],
-            ['triage', 'issues.open', { sum: 0, tries: 1 }],
-            ['check-in', 'notes', { sum: 4, tries: 1 }],
+            ['triage', 'issues', { sum: 1, tries: 1, runs: 1 }],
+            ['triage', 'issues.open', { sum: 0, tries: 1, runs: 0 }],
+            ['check-in', 'notes', { sum: 4, tries: 1, runs: 1 }],
           ],
         );
         assert.deepEqual(
@@ -1274,10 +1337,10 @@ describe('what `nemia stats` prints is made of: null where nothing was measured,
       check: () => {
         const tallies = statsOfReads([tallied()], { from: TWO_BEFORE }).all.tallies;
         const issues = tallies.find((r) => r.tally === 'issues');
-        assert.deepEqual(issues?.total, { sum: 3, tries: 2 });
+        assert.deepEqual(issues?.total, { sum: 3, tries: 2, runs: 1 });
         assert.deepEqual(
           issues?.days.find((d) => d.day === '2026-09-08'),
-          { day: '2026-09-08', sum: 3, tries: 2 },
+          { day: '2026-09-08', sum: 3, tries: 2, runs: 1 },
         );
         const open = tallies.find((r) => r.tally === 'issues.open')?.days.find((d) => d.day === '2026-09-09');
         assert.deepEqual([open?.sum ?? null, open?.tries ?? 0], [null, 0]);

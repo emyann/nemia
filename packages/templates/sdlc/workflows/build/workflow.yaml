@@ -40,6 +40,8 @@ spec:
       place: git
       gate: true
       budget: 12
+      tally:
+        - workedOut.topic=*
       reads:
         - costs
     - name: next
@@ -73,6 +75,8 @@ spec:
       when:
         - spec
       budget: 50
+      tally:
+        - workedOut.topic=*
       retries: 2
       checkFailurePolicy: { rules: [ { action: FailStep, onExitCodes: { operator: In, values: [78] } } ] }
       checks:
@@ -118,6 +122,8 @@ spec:
         - findings
         - findings.kind=placement
         - findings.missed
+        - findings.rule=*
+        - workedOut.topic=*
       overrides:
         mcp:
           - "${{ case(parameters.github, 'github', '') }}"

@@ -457,8 +457,8 @@ describe('A measured run, end to end: a gate answered, two tries with checks, a 
         [
           3,
           [
-            { call: 'Skill(look)', count: 2 },
-            { call: 'Glob', count: 1 },
+            { call: 'Skill(look)', count: 2, runs: 1, commands: [] },
+            { call: 'Glob', count: 1, runs: 1, commands: [] },
           ],
         ],
       );

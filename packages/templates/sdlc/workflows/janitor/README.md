@@ -10,6 +10,19 @@ standing. Argus proposes and changes no card himself: a person reads his report 
 argus (gate) → file-cards, clean-inbox
 ```
 
+**Skill cards.** Argus also suggests two more kinds of card, and never acts on either. A `new-skill` card suggests a skill to write: its name, where it goes
+(the factory's home or the repository), when to load it, what it covers and the steps it is for, on a sign that came back in `skillSignRuns` runs
+or more (3 by default) of the skill window (`skillWindowDays`, 30 by default, ending on the period's last day): a call or a command a step was refused,
+the rule a review finding cites, or a topic sessions signed off as worked out (`workedOut`). Where a step's skill listing would pass its harness's
+budget with it, the card names a skill of that step to retire. A `retire-skill` card suggests taking off offer a skill that some step was offered and
+no step loaded in the window, saying whether the factory wrote it; a skill the factory did not write is only taken off offer, never edited. The
+check reads `nemia stats --json --factory <the card's factory> --from --to` over the window and refuses, filing nothing, a card its numbers do
+not support (`skill-cards.ts`, `skillCardVerdict`). A skill of a factory's home is filed as a card all the same, and applied by hand.
+
+**Keeping a skill.** Nothing remembers a card a person removed, so a skill to keep is named in the factory parameter `keptSkills` (bare names apart by
+spaces): the check refuses a `retire-skill` card for any of them, and each retire card says so. Add one with
+`nemia factory upgrade <factory> --to <version> --set "keptSkills=<the names>"`.
+
 Argus is gated: the run waits for one approval, after his checks pass, and the person reads `groom.md` there. Sent back, nothing is filed, removed or amended. Once approved, the two nodes after him run side by side, each acting as Argus with no session.
 
 Argus's first check, `cards`, holds the closeout to what the filing needs and files nothing (`cards.ts check`), so a closeout that
@@ -22,7 +35,7 @@ filed with the labels Argus gave it, one `--label` each, which at least one rule
 for another factory, whose rules are not these, the card is filed with no labels, and its line says why. It refuses the whole
 closeout, filing nothing, when a card names no factory or workflow, when two cards share a title, when a label of a card it labels is
 not `<key>=<value>`, gives a key twice or no rule reads its labels, or when the period compared with is not as long as the period read
-and does not end the day before it. A card whose title the inbox already has is not filed again, so the node run again files only what is missing. Nothing is
+and does not end the day before it, or when a skill card is not supported by the stats of its window, or the closeout's `skillWindow` is not as long as asked. A card whose title the inbox already has is not filed again, so the node run again files only what is missing. Nothing is
 started: the inbox is where a person decides.
 
 Argus's second check, `groom`, grooms the inbox (`groom.ts`, from the same frozen files): the cards of the run's own factory alone, the namespace

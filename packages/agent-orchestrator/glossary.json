@@ -600,6 +600,11 @@
       "type": "RunDoor"
     },
     {
+      "term": "Each-value tally",
+      "meaning": "a `tally:` entry `field.key=*`: one count for each distinct non-empty string `key` the items of an array `field` have, named `field.key=<value>`, with the distinct runs it came back in (`TallyRow`).",
+      "type": "TallyRow"
+    },
+    {
       "term": "Run object",
       "meaning": "a run as one object in Kubernetes' shape, `apiVersion: nemia/v1`, `kind: Run`: `metadata` (its name, when it was made, its factory and workflow as labels), `spec` (what the record froze: its steps with their `after`, `input` and `loop`, its brief and place) and `status` (the list's judgement of it, its graph and timeline, and each step's state, raise and current try in short): all the run's page shows but each step's tries whole and what it was told, which are its sub-resources. An Effect Schema, exported as an OpenAPI 3.1 document from which the board's run mirror is generated; `nemia show` prints it.",
       "type": "Run"
@@ -665,6 +670,16 @@
           "card": "decision 8: one spelling to list, to read one thing, and to remove"
         }
       ]
+    },
+    {
+      "term": "Skill listing",
+      "meaning": "the tokens of the names and descriptions of the skills a step was offered, against the budget its harness lets them fill (`StepRow.listing`).",
+      "type": "Stats"
+    },
+    {
+      "term": "Offered skill",
+      "meaning": "a skill a step's session was filed with, loaded or not, counted per skill as `SkillRow.offered`, so one offered and never loaded is seen.",
+      "type": "SkillRow"
     },
     {
       "term": "Start",

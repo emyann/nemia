@@ -153,23 +153,34 @@ function memoryLines(memory: StatsGroup['memory']) {
 
 /** A row per call each step and agent was refused, with how many times; none where no step was refused a call. */
 function denialLines(steps: readonly StatsStepRow[]) {
-  const rows = steps.flatMap((s) => s.denials.map((d) => [s.step, s.agent ?? NONE, d.call, String(d.count)]));
-  return rows.length ? table([['step', 'agent', 'denied', 'calls'], ...rows]) : [];
+  const rows = steps.flatMap((s) => s.denials.map((d) => [s.step, s.agent ?? NONE, d.call, String(d.count), String(d.runs)]));
+  return rows.length ? table([['step', 'agent', 'denied', 'calls', 'runs'], ...rows]) : [];
 }
 
-/** A row per skill each step and agent loaded or touched the paths of; none where no step loaded or touched a skill. */
+/**
+ * A row per skill each step and agent was offered, loaded or touched the paths of, and a line of how full its listing is where
+ * its budget is measured.
+ */
 function skillLines(steps: readonly StatsStepRow[]) {
   const rows = steps.flatMap((s) =>
     s.skills.map((k) => [
       s.step,
       s.agent ?? NONE,
       k.skill,
+      or(k.offered, String),
       String(k.count),
       String(k.tries),
       k.touched === null ? NONE : `${k.loadedWhenTouched} of ${k.touched}`,
+      or(k.perTurn, String),
     ]),
   );
-  return rows.length ? table([['step', 'agent', 'skill', 'loads', 'tries', 'when touched'], ...rows]) : [];
+  const listings = steps.flatMap((s) =>
+    s.listing.budget === null ? [] : [`${s.step} listing ${s.listing.tokens} of ${s.listing.budget} tokens`],
+  );
+  return [
+    ...(rows.length ? table([['step', 'agent', 'skill', 'offered', 'loads', 'tries', 'when touched', 'per turn'], ...rows]) : []),
+    ...listings,
+  ];
 }
 
 /** A row per rule each step and agent's skills declare, kept and broken over its measured tries; none where no step has one. */

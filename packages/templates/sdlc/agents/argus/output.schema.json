@@ -21,6 +21,16 @@
       "required": ["from", "to"],
       "additionalProperties": false
     },
+    "skillWindow": {
+      "type": "object",
+      "description": "The days the skill cards read: the skill window's length in days (the factory's skillWindowDays, 30 by default), ending on the period's last day.",
+      "properties": {
+        "from": { "type": "string", "description": "The first day read, YYYY-MM-DD in UTC." },
+        "to": { "type": "string", "description": "The last day read, YYYY-MM-DD in UTC: the period's last." }
+      },
+      "required": ["from", "to"],
+      "additionalProperties": false
+    },
     "report": {
       "type": "string",
       "description": "The report, in markdown: what moved between the two periods, with the numbers `nemia stats` gave, a number nothing measured said as not measured, and the corrections proposed."
@@ -34,8 +44,37 @@
           "title": { "type": "string", "description": "What to correct, in one line: the card's first line, which a later run reads to file no repeat." },
           "kind": {
             "type": "string",
-            "enum": ["fence", "body", "skill", "on-purpose"],
-            "description": "The correction: fence, an allow or a deny by name; body, a line in an agent's body; skill, a line in a skill; on-purpose, the refusal is meant and stays."
+            "enum": ["fence", "body", "skill", "on-purpose", "new-skill", "retire-skill"],
+            "description": "The correction: fence, an allow or a deny by name; body, a line in an agent's body; skill, a line in a skill; on-purpose, the refusal is meant and stays; new-skill, a skill to write, on a sign seen in enough runs; retire-skill, a skill to take off offer that no step loaded in the skill window."
+          },
+          "skill": {
+            "type": "object",
+            "description": "The skill a new-skill or retire-skill card is about; every field empty (a list, an empty one) for any other kind.",
+            "properties": {
+              "name": { "type": "string", "description": "The skill's name: for a new skill, lowercase words joined by dashes; for one to retire, as the stats name it. Empty for another kind." },
+              "where": { "type": "string", "enum": ["", "home", "repository"], "description": "For a new skill, where it goes: the factory's home, or the repository's own skills; empty otherwise." },
+              "load": { "type": "string", "description": "For a new skill, when to load it, as its description would say; empty otherwise." },
+              "covers": { "type": "array", "items": { "type": "string" }, "description": "For a new skill, what it covers, one point each; empty otherwise." },
+              "steps": { "type": "array", "items": { "type": "string" }, "description": "For a new skill, the steps that would be offered it, by name; empty otherwise." },
+              "retires": { "type": "string", "description": "For a new skill, the skill of those steps to take off offer with it, where their listing would pass its budget; empty for none." },
+              "written": { "type": "string", "enum": ["", "ours", "vendored"], "description": "For a retire-skill card, whether the factory wrote the skill (ours) or took it as it was (vendored, never edited, only taken off offer); empty otherwise." },
+              "signs": {
+                "type": "array",
+                "description": "For a new skill, each sign it stands on, as the stats name it; empty otherwise.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": { "type": "string", "enum": ["refused", "finding", "worked-out"], "description": "refused, a call or command a step was refused (`denials`); finding, the rule a review finding cites (`findings.rule=`); worked-out, a topic a session worked out (`workedOut.topic=`)." },
+                    "step": { "type": "string", "description": "The step the sign was seen in." },
+                    "key": { "type": "string", "description": "The sign's exact key as the stats name it: the call or the command, the rule, or the topic." }
+                  },
+                  "required": ["kind", "step", "key"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["name", "where", "load", "covers", "steps", "retires", "written", "signs"],
+            "additionalProperties": false
           },
           "correction": { "type": "string", "description": "The correction itself, exactly: the rule to add, or the line and the file it goes in." },
           "evidence": { "type": "string", "description": "The numbers behind it, as `nemia stats` gave them for the period and the one before." },
@@ -48,7 +87,7 @@
             "description": "The card's labels, each <key>=<value>, which at least one of the factory's label rules reads, as the step's note gives them; empty where the factory names none, or the card is for another factory."
           }
         },
-        "required": ["title", "kind", "correction", "evidence", "agent", "factory", "workflow", "labels"],
+        "required": ["title", "kind", "correction", "evidence", "agent", "factory", "workflow", "labels", "skill"],
         "additionalProperties": false
       }
     },
@@ -87,6 +126,6 @@
       }
     }
   },
-  "required": ["period", "against", "report", "cards", "verdicts"],
+  "required": ["period", "against", "skillWindow", "report", "cards", "verdicts"],
   "additionalProperties": false
 }

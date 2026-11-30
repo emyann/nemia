@@ -666,12 +666,12 @@ describe('a start in a factory refused step by step, each naming its fix, until 
   const s = story(test);
   const start = (factory = 'pipao') => runPlaced(startRun({ brief: 'build it', repo, workflowDir: build, isolate: false, factory }));
   s.test('REFUSED: a factory that has attached no workflow offers none, naming the attach, never the default factory', async () => {
-    const said = await startRefused(start, 'Invalid', 'build', 'pipao', 'none', 'nemia edit factories/pipao build');
+    const said = await startRefused(start, 'Invalid', 'build', 'pipao', 'none', 'nemia edit factories/pipao');
     assert.ok(!said.includes('default factory'), "only the factory's own fix");
   });
   s.test('REFUSED: a workflow it has not attached, before its steps are judged, naming what it offers', async () => {
     attachWorkflowAt(ROOT, { factory: 'pipao', workflow: 'dev' });
-    await startRefused(start, 'Invalid', 'build', 'pipao', 'dev', 'nemia edit factories/pipao build');
+    await startRefused(start, 'Invalid', 'build', 'pipao', 'dev', 'nemia edit factories/pipao');
     attachWorkflowAt(ROOT, { factory: 'pipao', workflow: 'build' });
     detached(ROOT, 'pipao', 'dev');
     await startRefused(
@@ -939,7 +939,7 @@ describe('an inbox card started in its factory, or refused with the card kept', 
       await startRefused(
         () => runPlaced(startFromInbox({ name: 'in-duo', workflow: 'build', callerRepo: first, isolate: false })),
         'Invalid',
-        'nemia edit factories/duo build --repo',
+        'nemia edit factories/duo --repo',
         path.basename(first),
         path.basename(second),
       );
@@ -966,7 +966,7 @@ describe('an inbox card started in its factory, or refused with the card kept', 
       'build',
       'devs',
       'dev',
-      'nemia edit factories/devs build',
+      'nemia edit factories/devs',
     );
     assert.ok(
       [nosuch, unattached].every((card) => cardText(ROOT, path.basename(card, '.md')) !== null),

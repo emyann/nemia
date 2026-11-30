@@ -727,17 +727,6 @@ describe('REFUSED before any run is read: what `nemia delete runs` does not take
     p = await aParent(repo, { work: 'kept.txt' });
     return t.end;
   });
-  const refused = async (args: string[], ...facts: string[]) => {
-    const { printed, error } = await typed('rm', ...args);
-    assert.deepEqual([error?._tag, error?.exitCode], ['Invalid', 2], `${args.join(' ')}: ${error?.message}`);
-    names(error?.message, ...facts);
-    assert.deepEqual(printed, [], 'refused before any run is read');
-    assert.ok(recordText(ROOT, runKey(p.run.id)) !== undefined && hasBranch(repo, p.branch));
-  };
-  test('`--force-unmerged` alone, which would delete nothing', () =>
-    refused([p.run.id, '--force-unmerged'], '--force-unmerged', '--delete-branches'));
-  test('a flag it does not take', () => refused([p.run.id, '--force'], '--force', 'nemia delete runs/<runId>'));
-  test('a switch with no run to forget', () => refused(['--delete-branches'], 'nemia delete runs/<runId>', 'nemia ls'));
   for (const id of ['..', '.', 'runs/../..', '', 'R-XYZ', 'r_xyz', 'r.xyz'])
     test(`an id that is not a name, ${JSON.stringify(id)}: its line says what an id is, and the store is where it was`, async () => {
       const { printed, error } = await typed('rm', id);

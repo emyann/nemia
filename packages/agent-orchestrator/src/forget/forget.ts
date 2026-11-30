@@ -26,6 +26,12 @@ import { engineWords, type EngineForgetting } from './forgetting/forgetting.ts';
 export type ForgetHow = { deleteBranches?: boolean; forceUnmerged?: boolean };
 
 /**
+ * The command a verb of the run's forgetting is typed as: a run forgotten is `nemia delete runs`.
+ * @param verb The verb the refusal speaks of.
+ */
+const said = (verb: string) => (verb === 'rm' ? 'nemia delete runs' : `nemia ${verb}`);
+
+/**
  * Why `nemia delete runs` — or `nemia prune`, `nemia hold`, or a `read` of a run's record by `command`, the `verb` — will not
  * take this as a run's
  * id — or null. Pure, and asked before
@@ -39,17 +45,17 @@ export type ForgetHow = { deleteBranches?: boolean; forceUnmerged?: boolean };
  * @param verb The verb the id was given to, `rm` where not given.
  * @param command The command a fix names, `nemia <verb>` where not given.
  */
-export function idRefusal(id: string, verb: 'rm' | 'prune' | 'hold' | 'release' | 'assign' | 'read' = 'rm', command = `nemia ${verb}`) {
+export function idRefusal(id: string, verb: 'rm' | 'prune' | 'hold' | 'release' | 'assign' | 'read' = 'rm', command = said(verb)) {
   if (/^[a-z0-9][a-z0-9-]*$/.test(id)) return null;
   const file = /^([a-z0-9][a-z0-9-]*)(\.json|\.cancelled|\.pruned|\.hold|\.assignee|\.asks)$/.exec(id);
   if (file)
     return `${JSON.stringify(id)} is not a run's id: ${file[2]} is on the name of one of its files under runs/, not on the run's. Give the id nemia ls prints: ${command} ${file[1]}.`;
   const does =
     verb === 'hold' || verb === 'release' || verb === 'assign'
-      ? `nemia ${verb} writes its file under WF_ROOT by id`
+      ? `${said(verb)} writes its file under WF_ROOT by id`
       : verb === 'read'
         ? `${command} reads a run's record under WF_ROOT by id`
-        : `nemia ${verb} removes what is under WF_ROOT by id`;
+        : `${said(verb)} removes what is under WF_ROOT by id`;
   return `${JSON.stringify(id)} is not a run's id, and ${does} — lowercase letters, digits and dashes: give the id nemia ls prints, as in ${command} add-a-flag-x1y2.`;
 }
 
@@ -135,7 +141,7 @@ export function forgetRefusal(
   spendOf: SpendOf = () => undefined,
   offOf: (ask: AskName) => string = (a) => askOffLine(run.id, a),
   verb: 'rm' | 'prune' = 'rm',
-  command = `nemia ${verb} ${run.id}`,
+  command = verb === 'rm' ? `nemia delete runs/${run.id}` : `nemia ${verb} ${run.id}`,
   checkKillOf: CheckKillOf = () => undefined,
 ) {
   const asked: Forgetting = {
@@ -444,7 +450,7 @@ export function inventoryUnread(
   outcome: { readonly refused: string } | { readonly unread: { readonly said: string } },
 ) {
   const why = 'refused' in outcome ? `refused to read it — ${outcome.refused}` : `was not heard — ${outcome.unread.said}`;
-  return `its place's inventory of what it left in ${repo} ${why}; nothing was touched, as nothing says what is there: nemia ${verb} ${id} again once the place reads it`;
+  return `its place's inventory of what it left in ${repo} ${why}; nothing was touched, as nothing says what is there: ${verb === 'rm' ? `nemia delete runs/${id}` : `nemia ${verb} ${id}`} again once the place reads it`;
 }
 
 /**

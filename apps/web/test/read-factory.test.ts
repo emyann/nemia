@@ -382,8 +382,10 @@ describe("a factory's writes: its rules, a hire and a fire, each at its own rout
         ['PUT', '/api/factories/the%20mill'],
       ],
     );
-    assert.deepEqual([put(sent[1]?.body), put(sent[3]?.body)], [{ build: 80 }, undefined]);
-    assert.deepEqual((sent[1]?.body as { metadata: unknown }).metadata, { resourceVersion: '0123456789abcdef' });
+    const [, first, , second] = sent;
+    assert.ok(first && second);
+    assert.deepEqual([put(first.body), put(second.body)], [{ build: 80 }, undefined]);
+    assert.deepEqual((first.body as { metadata: unknown }).metadata, { resourceVersion: '0123456789abcdef' });
   });
   test("a hire and a fire are sent to the step's Hire, named <workflow>.<step>, and read back as the Hire", async (t) => {
     let answer: unknown = hireObject();

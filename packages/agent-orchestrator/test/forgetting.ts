@@ -42,7 +42,7 @@ function ended(verb: 'rm' | 'prune', did: string, left: readonly string[], faile
     const made: Typed['error'] = undefined;
     return made;
   }
-  const message = `nemia ${verb}: ${left.join(', ')} not ${did} — ${left.length > 1 ? 'each' : 'its'} line above says why, and what to do.`;
+  const message = `${verb === 'rm' ? 'nemia delete runs' : 'nemia prune'}: ${left.join(', ')} not ${did} — ${left.length > 1 ? 'each' : 'its'} line above says why, and what to do.`;
   {
     const made: Typed['error'] = Object.assign(new Error(message), { exitCode: failed ? 1 : 2 });
     return made;

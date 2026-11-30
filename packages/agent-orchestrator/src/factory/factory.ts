@@ -386,12 +386,36 @@ const INSTEAD: Record<FactoryWrite, string> = {
     'It holds every run and card that names no factory: take over a factory nemia factory ls lists, or make one with nemia factory apply.',
 };
 
+/** The command that writes what each verb names, as a refusal says it. */
+const WRITTEN_BY: Record<FactoryWrite, string> = {
+  add: 'nemia factory add',
+  rm: 'nemia delete factories/<name>',
+  attach: 'nemia edit factories/<name>',
+  detach: 'nemia edit factories/<name>',
+  hire: 'nemia apply of a Hire',
+  fire: 'nemia delete of a Hire',
+  instruction: 'nemia factory instruction',
+  instruct: 'nemia factory instruct',
+  revisions: 'nemia edit factories/<name>',
+  rules: 'nemia factory rules',
+  schedule: 'nemia apply of a Schedule',
+  unschedule: 'nemia delete of a Schedule',
+  trigger: 'nemia apply of a Trigger',
+  untrigger: 'nemia delete of a Trigger',
+  upgrade: 'nemia factory upgrade',
+  adopt: 'nemia factory adopt',
+  volume: 'nemia apply of a Volume',
+  setting: 'nemia edit factories/<name>',
+  'cost-line': 'nemia edit factories/<name>',
+  write: 'a write',
+};
+
 /**
  * The refusal of `nemia factory <verb>` on the default factory, which is read, never written.
  * @param verb The `nemia factory` verb asked of the default factory.
  */
 export const defaultFactoryRefusal = (verb: FactoryWrite) =>
-  `\`${DEFAULT_NAMESPACE}\` is the default factory: it holds every run and card that names no factory, and is read, never written, so nemia factory ${verb} does not take it. ${INSTEAD[verb]}`;
+  `\`${DEFAULT_NAMESPACE}\` is the default factory: it holds every run and card that names no factory, and is read, never written, so ${WRITTEN_BY[verb]} does not take it. ${INSTEAD[verb]}`;
 
 /**
  * The Factory door's refusal of a write of the default factory that no verb refused first: its spec written back (`spec`), or its level,
@@ -768,7 +792,7 @@ export const defaultStartRefusal = (fix: string, names: readonly string[]) =>
 export const factoryMountRefusal = (factory: Pick<Factory, 'name'>, where: string, why: string) =>
   `${why}\nThat folder is the factory ${factory.name}'s: a run in it mounts every repository of the factory but its own, read-only, ` +
   `for each local step, and none is left off by hand. Hire into ${where} an agent whose harness holds the mount ` +
-  `(nemia apply -f hire.yaml -n ${factory.name}); move or rename the folder, then file the factory again on its new path ` +
+  `(nemia apply -f hire.yaml -n ${factory.name} (a Hire named ${where.replace('/', '.')})); move or rename the folder, then file the factory again on its new path ` +
   `(nemia delete volumes/<path> -n ${factory.name}, then nemia apply -f volume.yaml -n ${factory.name}:rw, and attach again); ` +
   `or start it in a factory whose repositories that step's harness can hold. Nothing was written.`;
 
@@ -872,7 +896,7 @@ export function writableRefusal(
  */
 export const writableMountRefusal = (factory: Pick<Factory, 'name'>, where: string, why: string) =>
   `${why}\nThat folder is the factory ${factory.name}'s, and ${where} names it in \`writable:\`, so the run would mount it writable for that ` +
-  `step. Hire into ${where} an agent whose harness holds a writable mount (nemia apply -f hire.yaml -n ${factory.name}), ` +
+  `step. Hire into ${where} an agent whose harness holds a writable mount (nemia apply -f hire.yaml -n ${factory.name} (a Hire named ${where.replace('/', '.')})), ` +
   `or delete the name from \`writable:\`, so the step only reads the folder. Nothing was written.`;
 
 /**
@@ -885,7 +909,7 @@ export const writableMountRefusal = (factory: Pick<Factory, 'name'>, where: stri
 export const volumeMountRefusal = (factory: Pick<Factory, 'name'>, where: string, why: string) =>
   `${why}\nThat folder is a volume of the factory ${factory.name}: a run in it mounts each volume for every local step, a writable one ` +
   `writable for each step whose fence writes. Hire into ${where} an agent whose harness holds the mount ` +
-  `(nemia apply -f hire.yaml -n ${factory.name}); mark the volume read-only (nemia apply -f volume.yaml -n ${factory.name}:ro); ` +
+  `(nemia apply -f hire.yaml -n ${factory.name} (a Hire named ${where.replace('/', '.')})); mark the volume read-only (nemia apply -f volume.yaml -n ${factory.name}:ro); ` +
   `or take it off (nemia delete volumes/<path> -n ${factory.name}). Nothing was written.`;
 
 /**

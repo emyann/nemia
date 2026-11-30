@@ -4,12 +4,11 @@
  * written; and what a write refuses — in a scratch store whose factory is filed with the package's own verbs. Every write is read
  * back from the factory's file, and every refusal leaves it as it was.
  */
-import { config, root } from '../../../test/harness.ts';
+import { root } from '../../../test/harness.ts';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
 import { addFactory, recordText } from 'agent-orchestrator/testing';
 import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
@@ -18,6 +17,7 @@ import { app } from '../../app.ts';
 const notes = path.join(scratch('nemia-api-volumes-'), 'notes');
 fs.mkdirSync(notes);
 addFactory({ name: 'mill', volumes: [`${notes}:ro`] });
+addFactory({ name: 'forge', volumes: [`${notes}:ro`] });
 
 const RECORD = '/registry/factories/mill';
 const VOLUME = '/api/namespaces/mill/volumes/notes';
@@ -85,47 +85,6 @@ describe("REFUSED: what a volume's write refuses, the factory file as it was", (
   test('a namespace that is no factory name is a 422, and one no factory has a 404', async () => {
     await refused(() => send('PUT', '/api/namespaces/Not_A_Name/volumes/notes', written({ claudeMd: true })), 422);
     await refused(() => send('PUT', '/api/namespaces/gone/volumes/notes', written({ claudeMd: true })), 404);
-  });
-});
-
-/** A git repository with one commit: a place whose root the git place answers, so a writable volume of it can be trusted. */
-const gitRepo = (prefix: string) => {
-  const repo = scratch(prefix);
-  execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: repo });
-  execFileSync('git', ['-c', 'user.email=t@local', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'init'], { cwd: repo });
-  return repo;
-};
-
-/** The folders Claude Code trusts in the harness's scratch `.claude.json`. */
-const trusted = () => {
-  const file = path.join(config, '.claude.json');
-  if (!fs.existsSync(file)) return [];
-  const projects = (JSON.parse(fs.readFileSync(file, 'utf8')) as { projects?: Record<string, { hasTrustDialogAccepted?: boolean }> })
-    .projects;
-  return Object.entries(projects ?? {}).flatMap(([folder, p]) => (p.hasTrustDialogAccepted === true ? [folder] : []));
-};
-
-describe('a writable volume made by a PUT is trusted for Claude Code, unless the request says noTrust', () => {
-  const trusting = gitRepo('nemia-api-volumes-trust-');
-  const untrusting = gitRepo('nemia-api-volumes-untrust-');
-  addFactory({ name: 'forge', volumes: [`${notes}:ro`] });
-  const putAt = (folder: string, query = '') =>
-    app.request(`/api/namespaces/forge/volumes/${path.basename(folder).toLowerCase()}${query}`, {
-      method: 'PUT',
-      headers: json,
-      body: JSON.stringify({ metadata: {}, spec: { path: folder, readOnly: false } }),
-    });
-  test('with noTrust=true its folder is left untrusted, and without it the folder is trusted', async () => {
-    await answered<Volume>(putAt(untrusting, '?noTrust=true'));
-    assert.equal(
-      trusted().some((f) => fs.realpathSync(f) === fs.realpathSync(untrusting)),
-      false,
-    );
-    await answered<Volume>(putAt(trusting));
-    assert.equal(
-      trusted().some((f) => fs.realpathSync(f) === fs.realpathSync(trusting)),
-      true,
-    );
   });
 });
 

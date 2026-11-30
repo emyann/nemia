@@ -122,10 +122,10 @@ test('apply of factories, volumes and subscriptions asks the PUT of the kind, th
 });
 
 test('copy of agents copies the library agent at its item route, outside a namespace', async () => {
-  const { seen } = await asked('copy', { resource: 'agents', name: 'grace' });
+  const { seen } = await asked('copy', { resource: 'agents', name: 'scribe' });
   assert.deepEqual(
     seen.map((r) => [r.method, r.path]),
-    [['POST', '/api/agents/grace/copy']],
+    [['POST', '/api/agents/scribe/copy']],
   );
 });
 

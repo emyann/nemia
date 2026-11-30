@@ -11,7 +11,21 @@
  * and words each call with the runtime's `denialText`.
  */
 import type { DeniedCallsOf } from '../../contracts/denials-measured.contract.ts';
-import type { DueSkill, SkillRow as SkillRowOfContract, SkillRowsOf, SkillTry } from '../../contracts/skill-rows.contract.ts';
+import type {
+  Distinct,
+  SeenNames,
+  JoinNames,
+  LoadedNames,
+  OfferedNames,
+  TouchedNames,
+  DueSkill,
+  SkillRow as SkillRowOfContract,
+  SkillCounts,
+  SkillNames,
+  SkillRowFor,
+  SkillRowsOf,
+  SkillTry,
+} from '../../contracts/skill-rows.contract.ts';
 import { bareSkillOf, disallowedBy } from '../keys/index.ts';
 import { appliesMatch, type SkillRule } from '../skills/skills.ts';
 
@@ -150,26 +164,109 @@ export type SkillRow = SkillRowOfContract;
  * null where not measured.
  */
 export const skillRowsOf: SkillRowsOf = (tries) => {
-  const named = [
-    ...tries.flatMap((t) => t.offered ?? []),
-    ...tries.flatMap((t) => t.skills ?? []),
-    ...tries.flatMap((t) => (t.due ?? []).flatMap((d) => (d.touched ? [d.skill] : []))),
-  ];
-  const names = named.filter((skill, i) => !named.slice(0, i).includes(skill));
-  const measured = tries.some((t) => t.offered !== null);
-  return names.map((skill) => {
-    const loaded = (t: SkillTry) => Boolean(t.skills?.includes(skill));
-    const declared = tries.filter((t) => t.due?.some((d) => d.skill === skill));
-    const touched = declared.filter((t) => t.due?.some((d) => d.skill === skill && d.touched));
-    return {
-      skill,
-      count: tries.flatMap((t) => t.skills ?? []).filter((name) => name === skill).length,
-      tries: tries.filter(loaded).length,
-      offered: measured ? tries.filter((t) => t.offered?.includes(skill)).length : null,
-      touched: declared.length ? touched.length : null,
-      loadedWhenTouched: declared.length ? touched.filter(loaded).length : null,
-    };
-  });
+  const names = distinct(skillNamesOf(tries));
+  return names.map((skill) => skillRowFor(tries, skill));
+};
+
+/**
+ * The skills `tries` mention, with repeats: those each was offered, those it loaded and those whose paths it touched. Typed by its
+ * contract.
+ * @param tries The tries, each with the skills it was offered, loaded and was due to load.
+ * @public Read by tsverify, which proves its contract.
+ */
+export const skillNamesOf: SkillNames = (tries) => joinNames(seenNamesOf(tries), touchedNamesOf(tries));
+
+/**
+ * The skills `tries` were offered, then those they loaded, with repeats. Typed by its contract.
+ * @param tries The tries, each with the skills it was offered, loaded and was due to load.
+ * @public Read by tsverify, which proves its contract.
+ */
+export const seenNamesOf: SeenNames = (tries) => joinNames(offeredNamesOf(tries), loadedNamesOf(tries));
+
+/**
+ * Two lists of names, one after the other. Typed by its contract.
+ * @param first The names that come first.
+ * @param second The names that come after them.
+ * @public Read by tsverify, which proves its contract.
+ */
+export const joinNames: JoinNames = (first, second) => [...first, ...second];
+
+/**
+ * The skills `tries` were offered, with repeats. Typed by its contract.
+ * @param tries The tries, each with the skills it was offered, loaded and was due to load.
+ * @public Read by tsverify, which proves its contract.
+ */
+export const offeredNamesOf: OfferedNames = (tries) => {
+  let names: string[] = [];
+  for (const t of tries) names = [...names, ...(t.offered ?? [])];
+  return names;
+};
+
+/**
+ * The skills `tries` loaded, with repeats. Typed by its contract.
+ * @param tries The tries, each with the skills it was offered, loaded and was due to load.
+ * @public Read by tsverify, which proves its contract.
+ */
+export const loadedNamesOf: LoadedNames = (tries) => {
+  let names: string[] = [];
+  for (const t of tries) names = [...names, ...(t.skills ?? [])];
+  return names;
+};
+
+/**
+ * The skills whose paths `tries` touched, with repeats. Typed by its contract.
+ * @param tries The tries, each with the skills it was offered, loaded and was due to load.
+ * @public Read by tsverify, which proves its contract.
+ */
+export const touchedNamesOf: TouchedNames = (tries) => {
+  let names: string[] = [];
+  for (const t of tries) names = [...names, ...(t.due ?? []).flatMap((d) => (d.touched ? [d.skill] : []))];
+  return names;
+};
+
+/**
+ * The names given, each once, in the order they first come.
+ * @param names The names, with repeats.
+ * @public Read by tsverify, which proves its contract.
+ */
+export const distinct: Distinct = (names) => [...new Set(names)];
+
+/**
+ * One skill's row over `tries` (`SkillRow`). Typed by its contract.
+ * @param tries The tries, each with the skills it was offered, loaded and was due to load.
+ * @param skill The skill the row is of.
+ * @public Read by tsverify, which proves its contract.
+ */
+export const skillRowFor: SkillRowFor = (tries, skill) => {
+  const counts = skillCounts(tries, skill);
+  return {
+    skill,
+    count: counts.count,
+    tries: counts.tries,
+    offered: counts.offered,
+    touched: counts.touched,
+    loadedWhenTouched: counts.loadedWhenTouched,
+  };
+};
+
+/**
+ * One skill's loads, the tries that loaded it, the tries it was offered, and what the tries' files touched of its paths. Typed by its
+ * contract.
+ * @param tries The tries, each with the skills it was offered, loaded and was due to load.
+ * @param skill The skill the counts are of.
+ * @public Read by tsverify, which proves its contract.
+ */
+export const skillCounts: SkillCounts = (tries, skill) => {
+  const loaded = (t: SkillTry) => Boolean(t.skills?.includes(skill));
+  const declared = tries.filter((t) => t.due?.some((d) => d.skill === skill));
+  const touched = declared.filter((t) => t.due?.some((d) => d.skill === skill && d.touched));
+  return {
+    count: tries.flatMap((t) => t.skills ?? []).filter((name) => name === skill).length,
+    tries: tries.filter(loaded).length,
+    offered: tries.some((t) => t.offered !== null) ? tries.filter((t) => t.offered?.includes(skill)).length : null,
+    touched: declared.length ? touched.length : null,
+    loadedWhenTouched: declared.length ? touched.filter(loaded).length : null,
+  };
 };
 
 /**

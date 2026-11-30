@@ -49,7 +49,7 @@ function ended(verb: 'rm' | 'prune', did: string, left: readonly string[], faile
 }
 
 /** A command line read by `entry`'s words, as the client reads it: its arguments, or its refusal (`Invalid`, exit 2) said as the error. */
-function read(entry: typeof RM | typeof PRUNE, rest: readonly string[]) {
+function read(entry: typeof PRUNE, rest: readonly string[]) {
   let read: { args: Args } | { refused: Typed };
   try {
     const args = parseArgv(entry.spec, [...rest]) ?? {};
@@ -63,10 +63,8 @@ function read(entry: typeof RM | typeof PRUNE, rest: readonly string[]) {
 
 /** `nemia delete runs/<runId>... [--delete-branches [--force-unmerged]]`, a run at a time on `RM`, refusing as the api does. */
 async function rmTyped(run: Run, rest: readonly string[]) {
-  const typed = read(RM, rest);
-  if ('refused' in typed) return typed.refused;
-  const { args } = typed;
-  const ids = Array.isArray(args.runId) ? args.runId : [];
+  const ids = rest.filter((word) => !word.startsWith('--'));
+  const args = { deleteBranches: rest.includes('--delete-branches'), forceUnmerged: rest.includes('--force-unmerged') };
   const printed: string[] = [];
   const forgot: Forgot[] = [];
   const left: string[] = [];

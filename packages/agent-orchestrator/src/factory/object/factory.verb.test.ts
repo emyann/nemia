@@ -162,7 +162,7 @@ test("a factory's commands are the lines a person types for it, with each schedu
     unschedule: { nightly: 'nemia delete schedules/<workflow> -n acme nightly' },
     volumeRm: { a: 'nemia delete volumes/<name> -n acme /data/a', [volumeBase(repo)]: `nemia delete volumes/${repo} -n acme` },
   });
-  assert.match(factoryCommands(m, []).attach, /^nemia edit factories/acme/);
+  assert.match(factoryCommands(m, []).attach, /^nemia edit factories\/acme/);
 });
 
 test('a factory whose template declares a boolean that follows a host is told how to follow it, and one whose template declares none is not', () => {

@@ -495,7 +495,7 @@ describe("`ideaCard` files a card's workflow by its name, and refuses a path, gi
     [
       "a repo: in the file's frontmatter",
       () => ideaCard('./idea.md', '---\nworkflow: dev\nrepo: /home/me/code/app\n---\nx\n', {}),
-      /\/home\/me\/code\/app[\s\S]*nemia edit factories/<factory>/,
+      /\/home\/me\/code\/app[\s\S]*nemia edit factories\/<factory>/,
     ],
   ];
   for (const [name, act, fact] of rows) test(name, () => assert.throws(act, refusedWith(fact, /Nothing was filed/)));
@@ -1037,7 +1037,7 @@ describe('`after:` names the cards a card waits on: read, written back, listed w
     assert.match(stalled, /needs you/);
     assert.match(stalled, /nemia inbox resend a-1x2y/);
     assert.match(stalled, /nemia release <the run of a-1x2y>/);
-    assert.match(stalled, /nemia edit cards/b-3z4w/);
+    assert.match(stalled, /nemia edit cards\/b-3z4w/);
     assert.match(stalled, /nemia start b-3z4w/);
     assert.match(lineOf({ card: 'a-1x2y', kind: 'missing', stalled: true }), /waiting on a-1x2y \(no such card\)/);
     assert.match(

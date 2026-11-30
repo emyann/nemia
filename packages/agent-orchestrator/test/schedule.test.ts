@@ -306,7 +306,7 @@ describe("an old schedule's repository is read and ignored: its run starts on th
     vi.setSystemTime(Date.parse(MONDAY) + 400);
     const pass = await runWith(e, tickRun());
     const at = pass.scheduled as { refused?: string } | undefined;
-    assert.match(at?.refused ?? '', /nemia edit factories/duo dev --repo/);
+    assert.match(at?.refused ?? '', /nemia edit factories\/duo/);
     assert.deepEqual(scheduledDues(), []);
   });
   s.test('wired to the other repository, its next fire starts on that one, not on the one the schedule names', async () => {

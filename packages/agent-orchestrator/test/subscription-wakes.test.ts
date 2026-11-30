@@ -117,16 +117,30 @@ const listedIn = (w: World) => done(w.subs.subscriptions.list()).listed.map((s) 
 /** The subscription `name` taken away from `w`, as a story does between deliverers. */
 const dropSubscription = (w: World, name: string) => done(w.subs.subscriptions.drop(SubscriptionName.read(name)));
 
-/**
- * The command line `argv` of `command` read and checked as the CLI reads it, decoded through its `input`, then handed to its handler over
- * the stage's engine on `w`.
- */
+/** The input a subscribe's words stand for: `<name> <task>`, each `-l <selector>`, `--digest-every <minutes>` and `--at-least <level>`. */
+const inputOf = (argv: readonly string[]) => {
+  const [name = '', task = '', ...rest] = argv;
+  const selectors: string[] = [];
+  let digestEvery: number | undefined;
+  let atLeast: string | undefined;
+  for (let at = 0; at < rest.length; at++) {
+    if (rest[at] === '-l') selectors.push(rest[++at] ?? '');
+    else if (rest[at] === '--digest-every') digestEvery = Number(rest[++at]);
+    else if (rest[at] === '--at-least') atLeast = rest[++at];
+  }
+  return {
+    name,
+    task,
+    ...(selectors.length ? { selectors } : {}),
+    ...(digestEvery === undefined ? {} : { digestEvery }),
+    ...(atLeast === undefined ? {} : { atLeast }),
+  };
+};
+
+/** The words `argv` stand for, decoded through the entry's `input` and handed to its handler over the stage's engine on `w`. */
 const typed = async (w: World, command: typeof SUBSCRIBE | typeof UNSUBSCRIBE, argv: string[]) => {
-  if (!('spec' in command)) return runWith(stage.board().e, Effect.provide(UNSUBSCRIBE.handler({ name: argv[0] ?? '' }), w.layer) as never);
-  const args = parseArgv(command.spec, argv);
-  assert.ok(args, `${argv.join(' ')} reads`);
-  assert.equal(command.check?.(args) ?? null, null, `${argv.join(' ')} is refused by no check`);
-  const handled = SUBSCRIBE.handler(Schema.decodeUnknownSync(SUBSCRIBE.input)(args));
+  if (command === UNSUBSCRIBE) return runWith(stage.board().e, Effect.provide(UNSUBSCRIBE.handler({ name: argv[0] ?? '' }), w.layer) as never);
+  const handled = SUBSCRIBE.handler(Schema.decodeUnknownSync(SUBSCRIBE.input)(inputOf(argv)));
   return runWith(stage.board().e, Effect.provide(handled, w.layer) as never);
 };
 

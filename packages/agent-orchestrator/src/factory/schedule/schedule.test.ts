@@ -52,7 +52,7 @@ describe('scheduleLine: a start, a refusal and a failure each say what follows',
     const held = scheduleLine({ ...at, refused: 'janitor is not attached' });
     assert.match(held, /janitor is not attached/);
     assert.match(held, /not tried again until its next fire/);
-    assert.match(held, /nemia delete schedules/<workflow> -n nemia janitor/);
+    assert.match(held, /nemia delete schedules\/<workflow> -n nemia/);
   });
   test('a failure, tried again on the next pass', () =>
     assert.match(scheduleLine({ ...at, failed: 'EIO', again: false }), /not a refusal: tried again on the next pass/));

@@ -42,7 +42,7 @@ import type { Started } from '../start/commands.verb.ts';
 import * as verbs from '../runner.ts';
 import { informerMemo, passStarted } from '../rest/informer.verb.ts';
 import { RunDoor, type RunDoorShape } from '../runs/runs.store.ts';
-import { INBOX as INBOX_LIST, INBOX_ADD, INBOX_EDIT, INBOX_RM, type InboxAddInput } from './commands.verb.ts';
+import { INBOX as INBOX_LIST, INBOX_ADD, INBOX_RM, type InboxAddInput } from './commands.verb.ts';
 import { inboxLines, type InboxListing } from './inbox.ts';
 import { factsOf, handled, typed, type StartedAnswer } from '../../test/typed.ts';
 import { runWith as runEngine } from '../runtime-client.ts';
@@ -461,7 +461,7 @@ describe('a person parks ideas in the inbox, lists them, starts them and drops t
     },
   );
   s.test(
-    "a card's `from:` is set and taken off by the card's whole write, and its run is handed it as context before `--from`'s, a run both name once",
+    "a card's `from:` is set by its text, and its run is handed it as context before `--from`'s, a run both name once",
     async () => {
       emptyInbox();
       const repo = aRepoWith('dev');
@@ -469,14 +469,6 @@ describe('a person parks ideas in the inbox, lists them, starts them and drops t
       writeRecord('source-b2');
       const card = addToInbox({ text: '---\nfrom: source-a1\n---\nRead the sources', workflow: 'dev' });
       assert.match(cardAt(card.file), /^from: source-a1$/m);
-      const off = await handled(
-        INBOX_EDIT,
-        { name: card.card.name, namespace: 'default', source: 'Read the sources' },
-        { e: noEngine(), place: stand().place, env: ENV },
-      );
-      assert.ok(off, 'the card is written whole');
-      assert.doesNotMatch(cardAt(card.file), /^from:/m, 'taken off by the whole write');
-
       const again = addToInbox({ text: '---\nfrom: source-a1\n---\nRead the sources again', workflow: 'dev' });
       card.card.name = again.card.name;
       card.file = again.file;

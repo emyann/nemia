@@ -55,7 +55,7 @@ const FIXTURE = path.join(import.meta.dirname, 'fixtures', 'agents-copy', 'repo'
 
 /** The copy `args` asks for, into the library of the store `home`. */
 const copy = (args: { file: string; as?: string; keep?: readonly string[] }, home: string) =>
-  stage.runWith(stage.board().e, AGENTS_COPY.handler(args).pipe(Effect.provide(configGiven(home, ENV))));
+  stage.runWith(stage.board().e, AGENTS_COPY.handler({ ...args, name: args.as ?? path.basename(args.file).replace(/\.md$/, '') }).pipe(Effect.provide(configGiven(home, ENV))));
 
 /** `nemia agents sources`' program over the store `home`, as its handler runs it: what it lists, or the refusal it fails with. */
 const sourcesAt = (ask: { at?: string; home: string }) =>
@@ -343,7 +343,7 @@ describe('REFUSED: a copy the library or its source cannot take, by kind and exi
       yield* skills.write(name, theirs, undefined, path.join(team, 'skills'), { anywhere: true });
       const ours = aSkill('review-a-change', { body: 'Our own way.' });
       yield* skills.write(name, ours, undefined, libraryOf(home).skills, { anywhere: true });
-      return yield* AGENTS_COPY.handler({ file: reviewer(team) }).pipe(Effect.provide(configGiven(home, ENV)));
+      return yield* AGENTS_COPY.handler({ file: reviewer(team), name: 'reviewer' }).pipe(Effect.provide(configGiven(home, ENV)));
     }).pipe(Effect.provide(skillDoorMemory()));
     await assert.rejects(
       stage.runWith(stage.board().e, program),

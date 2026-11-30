@@ -7,7 +7,6 @@
  */
 import { type Args, COMMAND_WORDS, CommandRefused, helpOf, type MovedCommand, parseArgv } from 'objects';
 import { Refused } from '../refused.ts';
-import { agentsWrite } from './agents-write.ts';
 import { DEFINITION_RUNNERS } from './definitions/runners.ts';
 import { LIBRARY_RUNNERS } from './library/runners.ts';
 import { FACTORY_RUNNERS } from './factories/runners.ts';
@@ -16,17 +15,12 @@ import { READ_RUNNERS } from './reads/runners.ts';
 import { REST_RUNNERS } from './rest/runners.ts';
 import type { Runner } from './runner.ts';
 import { RUN_RUNNERS } from './runs/runners.ts';
-import { skillsWrite } from './skills-write.ts';
-import { workflowsWrite } from './workflows-write.ts';
 
 /** Each moved command's runner, group by group: total over `objects`' `COMMAND_WORDS`, so a command with no runner does not compile. */
 const RUNNERS: Readonly<Record<MovedCommand, Runner>> = {
   ...RUN_RUNNERS,
   ...INBOX_RUNNERS,
   ...FACTORY_RUNNERS,
-  'workflows write': workflowsWrite,
-  'agents write': agentsWrite,
-  'skills write': skillsWrite,
   ...DEFINITION_RUNNERS,
   ...LIBRARY_RUNNERS,
   ...READ_RUNNERS,

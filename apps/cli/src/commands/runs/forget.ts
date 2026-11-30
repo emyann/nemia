@@ -1,17 +1,14 @@
 /**
- * The runners that forget runs: `nemia rm` (the Run's `delete`, the run whole, `?whole=true`) and `nemia prune` (`prune`). Each run named
- * is judged on its own, a line each, a refusal included, and once every run has had its say the runner exits 2 naming those left, or 1
- * where one failed otherwise. `nemia rm` of a run the store has no record of still asks the api to forget what was left under its id, in
- * the default namespace, and says what it removed, which leaves nothing to tally. `nemia prune` asks first: each run previewed by the api
- * (`preview`), the space it holds listed, then removed on `--yes` or a person's y at the terminal.
+ * The runner that forgets runs, `nemia prune` (the Run's `prune`). Each run named is judged on its own, a line each, a refusal included,
+ * and once every run has had its say the runner exits 2 naming those left, or 1 where one failed otherwise. `nemia prune` asks first:
+ * each run previewed by the api (`preview`), the space it holds listed, then removed on `--yes` or a person's y at the terminal.
  */
 import readline from 'node:readline/promises';
-import { Effect } from 'effect';
-import { type Args, DEFAULT_NAMESPACE, helpOf, Missing, PRUNE_WORDS, RM_WORDS, type RunPruned } from 'objects';
+import { type Args, PRUNE_WORDS, type RunPruned } from 'objects';
 import { asked, everyPage, pageOf } from '../../objects.ts';
 import { Refused } from '../../refused.ts';
 import { listArg, namespaceOfRun, said, switchArg } from '../requests.ts';
-import { forgottenLine, sizeOf } from './forgotten.ts';
+import { sizeOf } from './forgotten.ts';
 
 /** The runs named, in the order typed. */
 const idsOf = (args: Args) => listArg(args, 'runId') satisfies readonly string[];
@@ -37,61 +34,6 @@ function leftLine(id: string, did: string, err: unknown, tally: Tally) {
   tally.left.push(id);
   if (!(err instanceof Refused)) tally.failed = true;
 }
-
-/**
- * `nemia rm <runId>... [--delete-branches [--force-unmerged]]`: each run forgotten whole, its line each; none named, the help.
- * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
- */
-export async function rm(args: Args) {
-  const ids = idsOf(args);
-  if (!ids.length) {
-    said([helpOf([RM_WORDS])]);
-    return 0;
-  }
-  const query = {
-    whole: 'true' as const,
-    ...(switchArg(args, 'deleteBranches') ? { deleteBranches: 'true' as const } : {}),
-    ...(switchArg(args, 'forceUnmerged') ? { forceUnmerged: 'true' as const } : {}),
-  };
-  const tally: Tally = { left: [], failed: false };
-  for (const name of ids) {
-    try {
-      const namespace = await namespaceToForget(name);
-      const removed = await asked(RM_WORDS.name, (c) =>
-        c.runs.delete({ params: { namespace, name }, query }).pipe(
-          Effect.catchIf(
-            (err): err is Missing => err instanceof Missing,
-            (missing) => Effect.succeed({ missing: missing.error }),
-          ),
-        ),
-      );
-      if ('missing' in removed) {
-        said([refusedLine(name, 'forgotten', removed.missing)]);
-        continue;
-      }
-      said([forgottenLine(removed)]);
-      if (!removed.removed) tally.left.push(name);
-    } catch (err) {
-      leftLine(name, 'forgotten', err, tally);
-    }
-  }
-  return tallied(RM_WORDS.name, 'forgotten', tally);
-}
-
-/**
- * The namespace `nemia rm` asks to forget the run `name` in: its own, read across namespaces (`namespaceOfRun`); the default namespace
- * where the store has no record of it, where the api still forgets what was left under its id.
- */
-const namespaceToForget = async (name: string) =>
-  asked(RM_WORDS.name, (c) =>
-    c.runs.show({ params: { name } }).pipe(
-      Effect.map((run) => run.metadata.namespace ?? DEFAULT_NAMESPACE),
-      Effect.catchIf(
-        (err): err is Missing => err instanceof Missing,
-        () => Effect.succeed(DEFAULT_NAMESPACE),
-      ),
-    ),
-  );
 
 /** Whether the person at the terminal says y to `question`; no terminal, no. */
 async function confirmed(question: string) {

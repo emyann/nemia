@@ -6,17 +6,19 @@
  * or across all by its store-wide name (the Run's, the Card's, the Event's) where the api has one; and, for a kind `nemia apply` writes,
  * how the spec a file holds is read (`prepared`) and made the payload of its create and its update.
  *
- * What apply can write: a Workflow, an Agent and a Skill are made and written whole; a McpServer, a Schedule and a Hire are written by a
- * PUT that makes one where none is (`upsert`); a Card is written whole and never made here, the api naming a filed card from its idea
+ * What apply can write: a Workflow, an Agent and a Skill are made and written whole; a McpServer, a Schedule, a Hire, a Volume and a
+ * Subscription are written by a PUT that makes one where none is (`upsert`); a Factory is written whole and never made here, `nemia factory
+ * add` making it; a Card is written whole and never made here, the api naming a filed card from its idea
  * (`nemia inbox add`); a Delegation is written by a PUT that makes one where none is, as a McpServer; a Proposal is read here and made
- * by `nemia propose` alone, which reads the objects as they are served and asks the api to judge them. The Run, the Factory, the Volume,
- * the Template, the Subscription and the Event take no write.
+ * by `nemia propose` alone, which reads the objects as they are served and asks the api to judge them. The Run,
+ * the Template and the Event take no write.
  */
 import { Effect, Schema } from 'effect';
 import {
   AgentSpec,
   CardSpec,
   DelegationSpec,
+  FactorySpec,
   HireSpec,
   type Kind,
   type LabelEdit,
@@ -31,6 +33,8 @@ import {
   ScheduleSpec,
   TriggerSpec,
   SkillSpec,
+  SubscriptionSpec,
+  VolumeSpec,
   WorkflowSpec,
 } from 'objects';
 import { everyPage, type ObjectsClient, type PageAsked } from '../objects.ts';
@@ -84,6 +88,12 @@ type Writes = {
   readonly prepared: (spec: unknown, served: Served | null) => Prepared | string;
 };
 
+/** What `nemia delete` of a Run adds to its delete: its branches merged into the base deleted too, and the unmerged ones with their work. */
+export type DeleteFlags = { readonly deleteBranches: boolean; readonly forceUnmerged: boolean };
+
+/** What `nemia copy` of an Agent names: the file it is copied from, a path on the daemon's machine, and the files it keeps as they are. */
+export type CopyOptions = { readonly file: string | undefined; readonly keep: readonly string[] };
+
 /**
  * How a kind is called: listed (its page, or its `Table` where the request asks one: `AS_TABLE`) and read, in a namespace and across
  * all where the api has each, and written where it takes a write.
@@ -99,11 +109,11 @@ export type KindCalls = {
   };
   readonly writes?: Writes;
   readonly delete?: {
-    readonly in?: (namespace: string, name: string) => Call<unknown>;
-    readonly all?: (name: string) => Call<unknown>;
+    readonly in?: (namespace: string, name: string, flags: DeleteFlags) => Call<unknown>;
+    readonly all?: (name: string, flags: DeleteFlags) => Call<unknown>;
   };
   readonly label?: { readonly in: (namespace: string, name: string, edit: LabelEdit) => Call<Labelled> };
-  readonly copy?: { readonly all: (name: string) => Call<unknown> };
+  readonly copy?: { readonly all: (name: string, options: CopyOptions) => Call<unknown> };
 };
 
 /** A list's query: the page asked, and the selectors, sent as `labelSelector` where any was given. */
@@ -166,6 +176,17 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
       in: (namespace, name) => (c) => c.runs.get({ params: { namespace, name } }),
       all: (name) => (c) => c.runs.show({ params: { name } }),
     },
+    delete: {
+      in: (namespace, name, { deleteBranches, forceUnmerged }) => (c) =>
+        c.runs.delete({
+          params: { namespace, name },
+          query: {
+            whole: 'true',
+            ...(deleteBranches ? { deleteBranches: 'true' as const } : {}),
+            ...(forceUnmerged ? { forceUnmerged: 'true' as const } : {}),
+          },
+        }),
+    },
     label: { in: (namespace, name, payload) => (c) => c.runs.labels({ params: { namespace, name }, payload }) },
   },
   Card: {
@@ -202,6 +223,13 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     list: { all: (s) => (c) => everyPage((page) => c.factories.listAll({ query: query(s, page) })) },
     get: { all: (name) => (c) => c.factories.get({ params: { name } }) },
     delete: { all: (name) => (c) => c.factories.delete({ params: { name } }) },
+    writes: writable(
+      Schema.decodeUnknownSync(FactorySpec),
+      { create: false, update: true, upsert: false, labels: false, madeBy: 'nemia factory add <name>' },
+      (spec) => ({
+        update: (a) => (c) => c.factories.put({ params: { name: a.name }, payload: { metadata: versioned(a), spec } }),
+      }),
+    ),
   },
   McpServer: {
     list: { in: (namespace, s) => (c) => everyPage((page) => c.mcpservers.list({ params: { namespace }, query: query(s, page) })) },
@@ -251,6 +279,10 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
   Volume: {
     list: { in: (namespace, s) => (c) => everyPage((page) => c.volumes.list({ params: { namespace }, query: query(s, page) })) },
     get: { in: (namespace, name) => (c) => c.volumes.get({ params: { namespace, name } }) },
+    delete: { in: (namespace, name) => (c) => c.volumes.delete({ params: { namespace, name } }) },
+    writes: writable(Schema.decodeUnknownSync(VolumeSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
+      update: (a) => (c) => c.volumes.put({ ...params(a), query: {}, payload: { spec } }),
+    })),
   },
   Program: {
     list: { in: (namespace, s) => (c) => everyPage((page) => c.programs.list({ params: { namespace }, query: query(s, page) })) },
@@ -268,7 +300,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     writes: writable(Schema.decodeUnknownSync(WorkflowSpec), { create: true, update: true, upsert: false, labels: false }, (spec) => ({
       create: (a) => (c) =>
         a.namespace === DEFAULT_NAMESPACE
-          ? c.workflows.createLibrary({ payload: { metadata: { name: a.name }, spec } })
+          ? c.workflows.replaceLibrary({ params: { name: a.name }, payload: { metadata: {}, spec } })
           : c.workflows.create({ params: { namespace: a.namespace }, payload: { metadata: { name: a.name }, spec } }),
       update: (a) => (c) =>
         a.namespace === DEFAULT_NAMESPACE
@@ -279,6 +311,10 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
   Agent: {
     list: { in: (namespace, s) => (c) => everyPage((page) => c.agents.list({ params: { namespace }, query: query(s, page) })) },
     get: { in: (namespace, name) => (c) => c.agents.get({ params: { namespace, name }, query: {} }) },
+    copy: {
+      all: (name, { file, keep }) => (c) =>
+        c.agents.copyLibrary({ params: { name }, payload: { file: file ?? '', ...(keep.length > 0 ? { keep: [...keep] } : {}) } }),
+    },
     delete: {
       in: (namespace, name) => (c) =>
         namespace === DEFAULT_NAMESPACE
@@ -288,7 +324,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     writes: writable(Schema.decodeUnknownSync(AgentSpec), { create: true, update: true, upsert: false, labels: false }, (spec) => ({
       create: (a) => (c) =>
         a.namespace === DEFAULT_NAMESPACE
-          ? c.agents.createLibrary({ payload: { metadata: { name: a.name }, spec } })
+          ? c.agents.replaceLibrary({ params: { name: a.name }, payload: { metadata: {}, spec } })
           : c.agents.create({ params: { namespace: a.namespace }, payload: { metadata: { name: a.name }, spec } }),
       update: (a) => (c) =>
         a.namespace === DEFAULT_NAMESPACE
@@ -303,7 +339,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     writes: writable(Schema.decodeUnknownSync(SkillSpec), { create: true, update: true, upsert: false, labels: false }, (spec) => ({
       create: (a) => (c) =>
         a.namespace === DEFAULT_NAMESPACE
-          ? c.skills.createLibrary({ payload: { metadata: { name: a.name }, spec } })
+          ? c.skills.replaceLibrary({ params: { name: a.name }, payload: { metadata: {}, spec } })
           : c.skills.create({ params: { namespace: a.namespace }, payload: { metadata: { name: a.name }, spec } }),
       update: (a) => (c) =>
         a.namespace === DEFAULT_NAMESPACE
@@ -319,6 +355,24 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     list: { all: (s) => (c) => everyPage((page) => c.subscriptions.listAll({ query: query(s, page) })) },
     get: { all: (name) => (c) => c.subscriptions.get({ params: { name } }) },
     delete: { all: (name) => (c) => c.subscriptions.unsubscribe({ params: { name } }) },
+    writes: writable(
+      Schema.decodeUnknownSync(SubscriptionSpec),
+      { create: false, update: true, upsert: true, labels: false },
+      (spec) => ({
+        update: (a) => (c) =>
+          c.subscriptions
+            .put({
+            params: { name: a.name },
+            payload: {
+              task: spec.task,
+              selectors: [...spec.selectors],
+              digestEvery: spec.digestEvery,
+              ...(spec.scope === undefined ? {} : { atLeast: spec.scope.atLeast }),
+            },
+            })
+            .pipe(Effect.flatMap(() => c.subscriptions.get({ params: { name: a.name } }))),
+      }),
+    ),
   },
   Proposal: {
     list: { in: (namespace, s) => (c) => everyPage((page) => c.proposals.list({ params: { namespace }, query: query(s, page) })) },

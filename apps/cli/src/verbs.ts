@@ -24,6 +24,7 @@ export const CLIENT_VERBS = [
   'delete',
   'label',
   'copy',
+  'edit',
   'explain',
   'propose',
   'proposals',

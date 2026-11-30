@@ -295,11 +295,12 @@ describe('a factory from nothing to a run: filed, given workflows, hires and a s
     async () => {
       plantKey(ROOT, file, JSON.stringify({ ...fileOf('pipao'), later: { kept: true } }));
       await typedFrom(ROOT, ['factory', 'attach', 'pipao', 'intake']);
-      attachWorkflowAt(ROOT, { factory: 'pipao', workflow: 'build' });
-      attachWorkflowAt(ROOT, { factory: 'pipao', workflow: 'notes' });
+      const attach = (workflow: string) => attachWorkflowAt(ROOT, { factory: 'pipao', workflow });
+      attach('build');
+      attach('notes');
       const before = recordText(ROOT, file);
       await typedFrom(ROOT, ['factory', 'attach', 'pipao', 'build']);
-      assert.deepEqual(attachWorkflowAt(ROOT, { factory: 'pipao', workflow: 'build' }), { file, already: true });
+      assert.deepEqual(attach('build'), { file, already: true });
       assert.deepEqual(recordText(ROOT, file), before, 'an attach of one attached already writes nothing');
       assert.deepEqual(readFactoryAt(ROOT, 'pipao').workflows, ['build', 'intake', 'notes']);
       assert.deepEqual(factoryFiles(), ['pipao'], 'no hidden file left behind');

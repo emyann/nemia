@@ -88,7 +88,7 @@ describe('a person writes a factory whole by PUT, at the version it was read at;
         () =>
           send('PUT', `/api/factories/${name}`, { metadata: { resourceVersion }, spec });
       await refused('kept', put('nope', was.spec), 404);
-      await refused('kept', put('kept', { ...was.spec, hires: { 'alpha/code': 'ada' } }), 422);
+      await refused('kept', put('kept', { ...was.spec, hires: { 'alpha/write': 'scout' } }), 422);
       await refused('kept', put('kept', { ...was.spec, volumes: [] }), 422);
       await refused('kept', put('kept', was.spec, 'stale'), 409);
     },

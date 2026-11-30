@@ -1120,7 +1120,7 @@ describe('REFUSED at shipped defaults: a step and the agent it names, one row pe
     const none = refusal(() =>
       parseWorkflow('implement', '---\nplace: git\n---\nBuild it.\n', undefined, undefined, undefined, hire('scout')),
     );
-    names(none, 'acme', 'There are none', 'nemia apply -f hire.yaml -n acme (a Hire named build.implement)');
+    names(none, 'acme', 'There are none', 'nemia apply -f hire.yaml -n acme');
     const refused: Agents = new Map([['scout', new WorkflowError('agents/scout.md: `after` is wiring.')]]);
     const broken = refusal(() =>
       parseWorkflow('implement', '---\nplace: git\n---\nBuild it.\n', undefined, refused, undefined, hire('scout')),

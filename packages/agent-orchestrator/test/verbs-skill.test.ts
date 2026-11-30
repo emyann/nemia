@@ -67,12 +67,10 @@ test('every command the CLI serves her is listed, and none out of her reach nor 
   }
 });
 
-test('the library’s writers are listed by who answers for them: a make or an edit is hers, a removal prompts the person, a try is hers', () => {
+test('the library’s writers are the general apply, delete and copy, so no verb of its own is listed, and a try is hers', () => {
   const text = verbsSkill();
-  for (const name of ['agents write', 'skills write', 'workflows write'])
-    assert.ok(lists(sectionOf(text, 'Yours'), name), `${name} is hers to run unasked`);
-  for (const name of ['agents rm', 'workflows rm'])
-    assert.ok(lists(sectionOf(text, 'Prompts the person'), name), `${name} prompts the person`);
+  for (const name of ['agents write', 'skills write', 'workflows write', 'agents rm', 'workflows rm', 'agents copy'])
+    assert.ok(!lists(text, name), `${name} is no verb`);
   assert.ok(lists(sectionOf(text, 'Yours'), 'agents run'), 'agents run is hers to run unasked');
 });
 

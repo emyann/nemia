@@ -148,7 +148,7 @@ test('`nemia subscribe` gives a long-lived task a subscription, a former word sa
   assert.equal(plain.err, '');
   assert.match((await typed(['subscribe', 'ghostly', 't-nobody'], 2)).err, /t-nobody/);
   assert.match((await typed(['subscribe', 'loud', 't-long', '--wake', 'failed'], 2)).err, /-l waits=person/);
-  assert.equal((await typed(['unsubscribe', 'watcher'])).out, 'unsubscribed watcher: its task is told nothing more of the feed.\n');
+  assert.equal((await typed(['delete', 'subscriptions/watcher'])).out, 'subscriptions/watcher deleted\n');
   assert.equal(held(), undefined);
 });
 

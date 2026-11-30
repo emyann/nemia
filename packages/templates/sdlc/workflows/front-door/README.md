@@ -18,7 +18,7 @@ sdlc's labels are prefixed `sdlc/`, so a person tells them from their own:
 The trigger's selector is `sdlc/stage=sprint,sdlc/state=ready-to-work`: both must hold. A card with no `sdlc/stage` is in the backlog,
 and a card in the backlog is never queued, whatever its state. `refine` starts nothing: it marks an idea the person knows is to be
 refined. Planning a later week ahead is `sdlc/stage=backlog` with `sdlc/sprint=w49`, moved to `sdlc/stage=sprint` when the week starts
-(`nemia label inbox <card> sdlc/stage=sprint --overwrite`). The door alone routes: no label routes a card past it.
+(`nemia label cards/<card> sdlc/stage=sprint --overwrite`). The door alone routes: no label routes a card past it.
 
 ```
 door ─ intake  → to-intake   (starts intake, briefed by the card)

@@ -433,7 +433,10 @@ the Card through a client made from the same `Api` (`apps/web/src/lib/api/object
 no endpoint of the `Api`: MCP's Streamable HTTP, hosted by Hono beside the OpenAPI routes. Its tools are generated, never listed: each
 entry of the command table names the endpoints that serve it (`served`, an `EndpointLink` typed by `objects`' `ApiEndpointName`, held by
 `commandBreaks`; an entry with none is the command line's alone, its `only.why` saying why), and each link is a tool, its input the
-endpoint's Schema and its call that endpoint, made in-process with the caller's own `Authorization`. What it answers fits what a host
+endpoint's Schema and its call that endpoint, made in-process with the caller's own `Authorization`. The general tools (`get`, `apply`,
+`delete`, `label`, `copy`, `propose`) link none: each finds, at the call, the endpoint of the kind it is given among the routes discovery
+reads off the `Api` (`objects`' `kindRouteOf`, proved by its contract), and calls it as that endpoint's own tool, so the floor and every
+bound judge it as they do the endpoint's. What it answers fits what a host
 reads: a list that prints a `Table` is answered as its lines (`objects`' `tableLines`, the client's printer), every list pages (a link's
 `query` gives a key's default, `limit` the port's page), and no answer passes the port's bound (`answerFit`). It serves Nemia's skills
 too, by MCP's Skills extension through the SDK's own catalog: her skills folder (`NEMIA_SKILLS`, read once by the entry, `app.ts`),

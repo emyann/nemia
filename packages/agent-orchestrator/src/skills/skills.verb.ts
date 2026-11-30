@@ -11,7 +11,7 @@ import { Effect, Schema } from 'effect';
 import { tried } from '../runtime-client.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import type { Flag, Positional, Spec } from '../command/command.ts';
-import type { Command } from '../command/entry.verb.ts';
+import type { Command, Handled } from '../command/entry.verb.ts';
 import { yoursOrRefused } from '../yours/yours.ts';
 import { templatedOf } from '../factory/door/factories.store.ts';
 import {
@@ -89,24 +89,7 @@ export type SkillShown = SkillPage & { readonly files: readonly SkillOther[] };
  * in the folder of skills `dir` is in, with its other text files (`files`). Its `version` is its revision in `namespace`, the library's
  * where none is given, the number a reading of it carries as `resourceVersion`.
  */
-export const SKILLS_READ: Command<SkillShown, SkillShowInput> = {
-  name: 'skills show',
-  served: [{ endpoint: 'skills.get' }],
-  usage: '<from> <name>',
-  help: ['one skill, read for its page'],
-  spec: apiSpec(
-    [
-      { key: 'from', takes: 'required', kind: 'name' },
-      { key: 'name', takes: 'required', kind: 'name' },
-    ],
-    ['dir', 'namespace', 'version'],
-  ),
-  writes: false,
-  class: 'read',
-  only: {
-    side: 'api',
-    why: "the board's skill page reads one skill with its form and its users; at the command line a person reads its SKILL.md",
-  },
+export const SKILLS_READ: Handled<SkillShown, SkillShowInput> = {
   input: SkillShowInput,
   handler: ({ name, dir, namespace, version: held }) =>
     Effect.gen(function* () {
@@ -115,7 +98,6 @@ export const SKILLS_READ: Command<SkillShown, SkillShowInput> = {
       const version = held ?? String(yield* definitionRevisionNow('Skill', namespace, name));
       return { ...page, version, files: yield* door.skills.others(SkillName.read(name), path.dirname(dir)) };
     }),
-  print: () => [],
 };
 
 /**
@@ -203,4 +185,4 @@ export const skillRemoved = Effect.fn('skillRemoved')(function* (library: string
 });
 
 /** The board's skill entries, in the order the table lists them. */
-export const SKILL_ENTRIES: readonly Command[] = [SKILLS_LIST, SKILLS_READ, SKILLS_WRITE] as readonly Command[];
+export const SKILL_ENTRIES: readonly Command[] = [SKILLS_LIST, SKILLS_WRITE] as readonly Command[];

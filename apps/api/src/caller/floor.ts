@@ -14,7 +14,7 @@ import {
   type FloorRefusal,
   type ProposalCaller,
 } from 'agent-orchestrator';
-import { DEFAULT_NAMESPACE } from 'objects';
+import { Api, DEFAULT_NAMESPACE, endpointsOfVerbs, type GeneralVerb, kindRoutesOf, RESOURCE_PLURALS } from 'objects';
 
 /** A class of a command once a setter's is resolved for a request, as the floor reads it. */
 type Resolved = 'read' | 'act' | 'ask' | 'answer' | 'none';
@@ -29,16 +29,31 @@ const resolvedOf = (entry: AdmissionEntry, method: string) => {
 };
 
 /** Every entry of the table, the CLI's verbs among them. */
-const TABLED: ReadonlySet<AdmissionEntry & { readonly served?: readonly { readonly endpoint: string }[] }> = new Set([
-  ...TABLE,
-  ...CLI_VERBS,
-]);
+const TABLED: ReadonlySet<AdmissionEntry & { readonly served?: readonly { readonly endpoint: string }[]; readonly general?: GeneralVerb }> =
+  new Set([...TABLE, ...CLI_VERBS]);
+
+/** The routes of the kinds the api serves, which a general verb finds its endpoint among. */
+const ROUTES = kindRoutesOf(Api, Object.values(RESOURCE_PLURALS));
+
+/** The verbs of discovery a general verb asks: `get` lists and reads one, every other its own. */
+const askedBy = (verb: GeneralVerb) => (verb === 'get' ? (['list', 'get'] as const) : ([verb] as const));
+
+/**
+ * The endpoints a general verb reaches that an agent did as an act before the general verbs folded their commands (`inbox from`,
+ * `unsubscribe`), though their verb is asked of the person: judged as an act still, so an agent keeps what it did. Every other endpoint
+ * a general verb reaches is the verb's own class.
+ */
+const KEPT_ACTS: ReadonlySet<string> = new Set(['cards.update', 'subscriptions.unsubscribe']);
 
 /** Each endpoint the table's entries link (`<group>.<endpoint>`), with every entry that links it. */
 const LINKED: ReadonlyMap<string, readonly AdmissionEntry[]> = (() => {
   const linked = new Map<string, AdmissionEntry[]>();
   for (const entry of TABLED)
     for (const link of entry.served ?? []) linked.set(link.endpoint, [...(linked.get(link.endpoint) ?? []), entry]);
+  for (const entry of TABLED)
+    if (entry.general !== undefined)
+      for (const endpoint of endpointsOfVerbs(ROUTES, askedBy(entry.general)))
+        linked.set(endpoint, [...(linked.get(endpoint) ?? []), KEPT_ACTS.has(endpoint) ? { ...entry, class: 'act' } : entry]);
   return linked;
 })();
 

@@ -1,10 +1,10 @@
 /**
  * `nemia inbox`, each of its forms an entry of the command table: the cards listed, an idea filed as one, a card queued to start on its own
- * or taken off the queue, a started card sent on, its `from:` set, a card dropped, and files attached to a card or taken off it. None is
+ * or taken off the queue, a started card sent on, and files attached to a card or taken off it. None is
  * routed by the table: the Card's verbs are declared in `objects`' Api, and the api's handlers (apps/api/src/objects/cards.ts) call the
- * handlers of `inbox add`, `inbox queue`, `inbox resend`, `inbox rm`, `inbox attach` and `inbox detach` by their `input`. The writes'
+ * handlers of `inbox add`, `inbox queue`, `inbox resend`, `inbox attach` and `inbox detach` by their `input`. The writes'
  * words are the client's (`objects`' `INBOX_WORDS`): it parses, words and prints them, and the entries here spread those words beside
- * their handlers. A card's `from:` (`nemia inbox from`) the api writes as part of the Card's whole write (`update`, `replaceCard`), and
+ * their handlers. A card's `from:` the api writes as part of the Card's whole write (`update`, `replaceCard`), and
  * reads one card with its file as written (`get`); a card's text (`nemia inbox edit`) it writes through the Card's `edit`, which calls
  * the handler of `inbox edit` (`editCard`).
  */
@@ -14,19 +14,16 @@ import {
   INBOX_ATTACH_WORDS,
   INBOX_DETACH_WORDS,
   INBOX_EDIT_WORDS,
-  INBOX_FROM_WORDS,
   INBOX_QUEUE_WORDS,
   INBOX_RESEND_WORDS,
   RESEND_WORDS,
-  INBOX_RM_WORDS,
   CardFileRef,
   DEFAULT_NAMESPACE,
   Actor,
-  runsNamed,
 } from 'objects';
 import { Effect, Schema } from 'effect';
 import { type Args } from '../command/command.ts';
-import { tableEntry, type Command, type Served } from '../command/entry.verb.ts';
+import { tableEntry, type Command, type Handled, type Served } from '../command/entry.verb.ts';
 import { setting } from '../config/config.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { parseSelectors, selectorsRefusal, selectsLabels } from '../watch/selector.ts';
@@ -35,17 +32,11 @@ import { cardInPlay, cardLabels, ideaFactory, type InboxCard, type InboxListing 
 import { addToInbox, dropFromInbox, queueInInbox, type InboxDropped, type InboxQueued } from './inbox.store.ts';
 import { EngineService } from '../runtime-client.ts';
 import { howOf } from '../summary/how.verb.ts';
-import { inboxJudged, setFrom, type InboxFrom } from './inbox.verb.ts';
+import { inboxJudged } from './inbox.verb.ts';
 import { editCard } from '../card-write/card-edit.verb.ts';
 import { attachToCard, type CardReplaced, detachFromCard, filesKept } from '../card-write/card-write.verb.ts';
 import { FileDoor } from '../start/files.store.ts';
 import { resendCard, resendRun, type Resent } from './resend.verb.ts';
-
-/** The text under `key`, or undefined where none was given. */
-const textOf = (args: Args, key: string) => {
-  const value = args[key];
-  return typeof value === 'string' ? value : undefined;
-};
 
 /** Every value under `key`, in the order given. */
 const listOf = (args: Args, key: string) => {
@@ -217,21 +208,6 @@ export const RESEND: Served<Resent, ResendInput> = {
     }),
 };
 
-/**
- * `nemia inbox from`: the runs a card's run is handed as context (its `from:`), set, or with `--off` taken off, its words the client's
- * (`objects`' `INBOX_FROM_WORDS`), which writes the card whole through the Card's `update`. Context is no wait: the run reads what each
- * concluded when its steps are filed, succeeded or in flight, and waits on none (`setFrom`).
- */
-const INBOX_FROM: Served<InboxFrom & { name: string; from: string[] }> = {
-  ...INBOX_FROM_WORDS,
-  handler: (args) =>
-    Effect.map(setFrom(textOf(args, 'name') ?? '', args.off === true ? [] : [...runsNamed(args)]), (done) => ({
-      ...done,
-      name: done.card.name,
-      from: done.card.from ?? [],
-    })),
-};
-
 /** What `nemia inbox edit`'s handler takes: the card, its namespace, its text, and the version it was read at. */
 export const InboxEditInput = Schema.Struct({
   name: Schema.String,
@@ -251,16 +227,15 @@ export const INBOX_EDIT: Served<CardReplaced, InboxEditInput> = {
   handler: ({ name, namespace, ...edit }) => editCard(name, namespace, edit),
 };
 
-/** What `nemia inbox rm`'s handler takes: the card's name. */
+/** What `nemia delete cards/<name>`'s handler takes: the card's name. */
 export const InboxRmInput = Schema.Struct({ name: Schema.String });
 export type InboxRmInput = typeof InboxRmInput.Type;
 
 /**
- * `nemia inbox rm`: one card dropped without starting it, or, for a name with no card, which cards there are (`removed` false); the api
- * reads the card before it drops it, and refuses a name with none as `Missing`. Its words the client's (`objects`' `INBOX_RM_WORDS`).
+ * One card dropped without starting it, or, for a name with no card, which cards there are (`removed` false); the api reads the card
+ * before it drops it, and refuses a name with none as `Missing`. No entry of the table: the general `delete` of cards reaches it.
  */
-export const INBOX_RM: Served<InboxDropped, InboxRmInput> = {
-  ...INBOX_RM_WORDS,
+export const INBOX_RM: Handled<InboxDropped, InboxRmInput> = {
   input: InboxRmInput,
   handler: ({ name }) =>
     dropFromInbox(name).pipe(
@@ -311,9 +286,7 @@ export const INBOXES: readonly (Command | Served)[] = [
   tableEntry(INBOX_QUEUE),
   tableEntry(INBOX_RESEND),
   tableEntry(RESEND),
-  INBOX_FROM,
   tableEntry(INBOX_EDIT),
-  tableEntry(INBOX_RM),
   tableEntry(INBOX_ATTACH),
   tableEntry(INBOX_DETACH),
 ];

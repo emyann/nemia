@@ -27,7 +27,7 @@ const refusalOf = (refusal: CardEditRefusal, card: InboxCard, read: InboxCard | 
       });
     case 'labels':
       return new Invalid({
-        message: `the card ${card.name}'s labels are ${labelsText(card.labels ?? {})}, and its text says ${labelsText(read?.labels ?? {})}: labels are edited by their own verb. Leave the labels: lines out, and set them with nemia label inbox ${card.name} key=value (key- takes one off). Nothing was written.`,
+        message: `the card ${card.name}'s labels are ${labelsText(card.labels ?? {})}, and its text says ${labelsText(read?.labels ?? {})}: labels are edited by their own verb. Leave the labels: lines out, and set them with nemia label cards/${card.name} key=value (key- takes one off). Nothing was written.`,
       });
   }
 };

@@ -99,7 +99,7 @@ test('a subscription that does not read is left out with its words, naming its k
     left.map((l) => l.name),
     ['bad', 'torn'],
   );
-  names(left[0]?.words, subscriptionKey('bad'), 'its digestEvery is 0', 'nemia unsubscribe bad');
+  names(left[0]?.words, subscriptionKey('bad'), 'its digestEvery is 0', 'nemia delete subscriptions/bad');
   names(left[1]?.words, subscriptionKey('torn'), 'is not JSON');
 });
 
@@ -153,7 +153,7 @@ test('REFUSED: a record with no selector at all is left out with its words, neve
   assert.deepEqual(listed, [], 'not one of them is delivered');
   for (const [name, , why] of fixtures) {
     const words = left.find((l) => l.name === name)?.words;
-    names(words, subscriptionKey(name), why, `nemia unsubscribe ${name} removes it`);
+    names(words, subscriptionKey(name), why, `nemia delete subscriptions/${name} removes it`);
   }
 });
 

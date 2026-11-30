@@ -17,6 +17,11 @@
       "type": "ToolWords"
     },
     {
+      "term": "General verb",
+      "meaning": "a verb of the command table that acts on any kind by its plural, `get`, `apply`, `delete`, `label` or `copy`, said on its table entry (`general`): its tool on the MCP port is one with a fixed input, and the endpoint it calls is found for the kind a call names, at call time, among the routes discovery reads off the `Api` (`kindRouteOf`, `packages/objects/src/kind-route.ts`, proved by `packages/objects/contracts/kind-route.contract.ts`).",
+      "type": "GeneralVerb"
+    },
+    {
       "term": "Link task",
       "meaning": "how a tool of the MCP port answers as an MCP task where its caller declares the extension, said on its command table link (`task` of a `CommandLink`): `follow`, the call started a thing another GET reads by its id, ended by the phases it names; or `again`, the port asks the endpoint again from the cursor its answer gave until the answer says it is done (`packages/objects/src/command.ts`); read and refused where the port could not answer it as the tool words are read (`packages/objects/src/tool-words.ts`).",
       "type": "LinkTask"

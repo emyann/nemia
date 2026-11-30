@@ -30,10 +30,9 @@ import { WORKFLOW_ENTRIES } from '../workflows/workflows.verb.ts';
 import { FACTORIES } from '../factory/factory.verb.ts';
 import { TEMPLATES } from '../template/template.verb.ts';
 import { INBOXES } from '../inbox/commands.verb.ts';
-import { LABELS } from '../labels/commands.verb.ts';
 import { CONCLUDED, START } from '../start/commands.verb.ts';
 import { PAUSE_ENTRIES } from '../pause/pause-timeout.verb.ts';
-import { SUBSCRIBE, UNSUBSCRIBE } from '../subscription/subscription.verb.ts';
+import { SUBSCRIBE } from '../subscription/subscription.verb.ts';
 import { PASSES } from '../meter/passes.verb.ts';
 import { LEVEL } from '../nemia/level.verb.ts';
 import { MEMORY } from '../nemia/memory.verb.ts';
@@ -70,7 +69,6 @@ export const COMMANDS: readonly (Command | Served)[] = [
   START,
   tableEntry(CONCLUDED),
   ...INBOXES,
-  ...LABELS,
   ...FACTORIES,
   ...TEMPLATES,
   tableEntry(RETRY),
@@ -100,7 +98,6 @@ export const COMMANDS: readonly (Command | Served)[] = [
   PRUNE,
   ...PAUSE_ENTRIES,
   SUBSCRIBE,
-  UNSUBSCRIBE,
   LEVEL,
   MEMORY,
   ...POLICY_ENTRIES,

@@ -123,7 +123,7 @@ test('before the approval every card stands; after it the cleaning removes, amen
 
 test('a card a person removed before the cleaning ran is skipped, named, and not a failure', async (t) => {
   const { env, root, clean } = await approved(t);
-  const removed = typed(env, ['inbox', 'rm', 'land-the-thing-d0n3']);
+  const removed = typed(env, ['delete', 'cards/land-the-thing-d0n3']);
   assert.equal(removed.code, 0, removed.err);
   const ran = clean();
   assert.equal(ran.code, 0, ran.err);

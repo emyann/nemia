@@ -1,16 +1,16 @@
 /**
  * `nemia`, a client of the api: every store verb asks the api serving the store the context in use names (`context.ts`) over HTTP. A
- * command whose words the client holds (`MOVED_COMMANDS`) is parsed, helped and run here (`commands/commanded.ts`); the client's own verbs
- * (`CLIENT_VERBS`: `get`, `apply`, `explain`, `propose`, `proposals`, `decide`, `channel`, `server`) ask it whatever else is typed, each
- * saying its own help (`channel` serves the feed to a Claude Code session over stdio, `watch/channel.ts`); and its reads `doctor` and
- * `daemon` (`READ_VERBS`) ask it too. A verb about this machine (`MACHINE_VERBS`) and a help of one run on the orchestrator's own CLI,
- * spawned with the same words (`local.ts`), whatever context is in use; `template export --factory` among them reads the factory's parts
- * through the api first (`template-export.ts`). `--local` is refused, exit 2, naming the command typed without it, but on `doctor carry`
- * (`carryUnlocal`), and so is a word typed under a remote context that the client does not answer and this machine does not own, naming
- * `nemia --help` and `NEMIA_CONTEXT=local`: nothing is forwarded. `nemia config` reads and writes the contexts themselves, and `nemia pair
- * <url>` writes one a pairing minted the token of (`pair.ts`), whatever context is in use. A bare `nemia upgrade` under a remote context
- * upgrades this machine and names `nemia server upgrade` on stderr (`serverHint`), the client's verb that upgrades the server a context
- * names through its api (`server/upgrade.ts`).
+ * command whose words the client holds (`MOVED_COMMANDS`) is parsed, helped and run here (`commands/commanded.ts`); the client's own
+ * verbs (`CLIENT_VERBS`: `get`, `apply`, `delete`, `label`, `copy`, `explain`, `propose`, `proposals`, `decide`, `channel`, `server`) ask
+ * it whatever else is typed, each saying its own help (`channel` serves the feed to a Claude Code session over stdio,
+ * `watch/channel.ts`); and its reads `doctor` and `daemon` (`READ_VERBS`) ask it too. A verb about this machine (`MACHINE_VERBS`) and a
+ * help of one run on the orchestrator's own CLI, spawned with the same words (`local.ts`), whatever context is in use; `template export
+ * --factory` among them reads the factory's parts through the api first (`template-export.ts`). `--local` is refused, exit 2, naming the
+ * command typed without it, but on `doctor carry` (`carryUnlocal`), and so is a word typed under a remote context that the client does
+ * not answer and this machine does not own, naming `nemia --help` and `NEMIA_CONTEXT=local`: nothing is forwarded. `nemia config` reads
+ * and writes the contexts themselves, and `nemia pair <url>` writes one a pairing minted the token of (`pair.ts`), whatever context is in
+ * use. A bare `nemia upgrade` under a remote context upgrades this machine and names `nemia server upgrade` on stderr (`serverHint`), the
+ * client's verb that upgrades the server a context names through its api (`server/upgrade.ts`).
  */
 import { CONFIG_VERB, type Chosen, chosenOf, config, unheld } from './context.ts';
 import { doctor, RETIRED_VERB, retiredVerb } from './doctor.ts';
@@ -23,6 +23,9 @@ import { commanded } from './commands/commanded.ts';
 import { daemon } from './reads/daemon.ts';
 import { exportsAFactory, templateExported } from './template-export.ts';
 import { apply } from './objects/apply.ts';
+import { copy } from './objects/copy.ts';
+import { remove } from './objects/delete.ts';
+import { label } from './objects/label.ts';
 import { decide } from './objects/decide.ts';
 import { explain } from './objects/explain.ts';
 import { get } from './objects/get.ts';
@@ -41,6 +44,9 @@ const READS: Readonly<Record<ReadVerb, (args: readonly string[]) => Promise<numb
 const own = (entry: Entry): Readonly<Record<ClientVerb, (args: readonly string[]) => Promise<number>>> => ({
   get,
   apply,
+  delete: remove,
+  label,
+  copy,
   explain,
   propose,
   proposals,

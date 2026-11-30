@@ -61,7 +61,10 @@ test('every command the CLI serves her is listed, and none out of her reach nor 
     [],
   );
   for (const name of ['tick', 'up']) assert.ok(!lists(text, name), `${name} is not listed`);
-  for (const verb of CLI_VERBS) assert.ok(lists(sectionOf(text, 'Reads'), verb.name), `${verb.name} is listed as a read`);
+  for (const verb of CLI_VERBS) assert.ok(lists(text, verb.name), `${verb.name} is listed`);
+  for (const verb of CLI_VERBS.filter((v) => v.class === 'read')) {
+    assert.ok(lists(sectionOf(text, 'Reads'), verb.name), `${verb.name} is listed as a read`);
+  }
 });
 
 test('the library’s writers are listed by who answers for them: a make or an edit is hers, a removal prompts the person, a try is hers', () => {
@@ -79,6 +82,11 @@ test('the verbs the api serves beside the table are said once, each with its cla
     [
       ['decide', 'read'],
       ['get', 'read'],
+      ['apply', 'ask'],
+      ['delete', 'ask'],
+      ['label', 'act'],
+      ['copy', 'act'],
+      ['propose', 'act'],
       ['explain', 'read'],
       ['quota', 'read'],
       ['library', 'read'],
@@ -145,8 +153,13 @@ const blockOf = (text: string, name: string) => {
 };
 
 /** What a listed verb's block says of the port: its tools, or that the command line alone runs it, and why. */
-const portSaid = (c: { name: string; served?: Parameters<typeof toolsOf>[0]['served']; only?: { side: string; why: string } }) => {
-  const tools = toolsOf(c).map((t) => t.tool);
+const portSaid = (c: {
+  name: string;
+  general?: string;
+  served?: Parameters<typeof toolsOf>[0]['served'];
+  only?: { side: string; why: string };
+}) => {
+  const tools = [...toolsOf(c).map((t) => t.tool), ...('general' in c && c.general !== undefined ? [c.name] : [])];
   return tools.length > 0 ? `on the port: ${tools.join(', ')}` : `CLI only: ${c.only?.why}`;
 };
 
@@ -216,7 +229,7 @@ const unsaid = (reference: string, tools: readonly PortToolOf[]) =>
       ...lines.help.filter((line) => !has(`    ${line}`)),
       ...[lines.said].filter((line) => !has(line)),
       ...[lines.usage].filter((line) => !has(`  ${line}`)),
-      ...[lines.call].filter((line) => !has(`Calls \`${line}\`.`)),
+      ...[lines.call].filter((line) => !has(words.kind === 'general' ? `Calls ${line}.` : `Calls \`${line}\`.`)),
       ...words.keys.filter((k) => !saysKey(section.join('\n'), k.key, k.words)).map((k) => `${k.key}: ${k.words}`),
       ...lines.answers.filter((line) => !has(`- On the port: ${line}`)),
     ];
@@ -284,7 +297,10 @@ test("her skill carries decide's and quota's endpoint descriptions and arguments
     ['quota', 'server.quota'],
   ] as const) {
     const tool = PORT_TOOLS.find((t) => t.words.name === name);
-    assert.ok(tool && tool.words.endpoint === endpoint && endpoints.has(endpoint), `${name} is the port's tool of ${endpoint}`);
+    assert.ok(
+      tool && tool.words.kind === 'link' && tool.words.endpoint === endpoint && endpoints.has(endpoint),
+      `${name} is the port's tool of ${endpoint}`,
+    );
     const section = toolSectionOf(text, name);
     assert.ok(section.includes(`\n${tool.words.said}\n`), `${name} says what ${endpoint} does`);
     for (const { key, words } of tool.words.keys) assert.ok(saysKey(section, key, words), `${name} says ${key}`);

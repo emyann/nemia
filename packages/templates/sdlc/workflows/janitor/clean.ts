@@ -4,7 +4,7 @@
  *
  * For each action of the plan it reads the card, just before acting on it, as `nemia get cards/<card> -n <the plan's factory> -o json`
  * serves it, and asks
- * `cleaningOf` (proved by `contracts/clean.contract.ts`) what to do: `nemia inbox rm <card>` for a card judged done or replaced,
+ * `cleaningOf` (proved by `contracts/clean.contract.ts`) what to do: `nemia delete cards/<card>` for a card judged done or replaced,
  * `nemia apply -f <its amended file>` for a stale one, or nothing, naming why: the card is gone, started since, already amended, or
  * written since the groom check read it. Where `nemia apply` is refused because the card moved between the read and the write, the card
  * is skipped as written. Nothing a skip names fails the node. It prints a line per card and writes `clean.md` under `WF_ARTIFACTS`.
@@ -128,8 +128,8 @@ function planOf(folder: string | undefined) {
 /** Acts on `a` as `cleaningOf` says, `verb`; answers what was done, or the skip when `nemia apply` finds the card moved. */
 function act(a: Action, verb: Cleaning, folder: string, namespace: string) {
   if (verb === 'remove') {
-    const ran = nemia(['inbox', 'rm', a.card]);
-    if (ran.code !== 0) throw new Refusal(`nemia inbox rm ${a.card} failed: ${ran.err}; run the node again, it is safe to`);
+    const ran = nemia(['delete', `cards/${a.card}`]);
+    if (ran.code !== 0) throw new Refusal(`nemia delete cards/${a.card} failed: ${ran.err}; run the node again, it is safe to`);
     return verb;
   }
   if (verb === 'amend' && a.file) {

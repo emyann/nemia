@@ -156,20 +156,5 @@ export const SUBSCRIBE_WORDS = {
   class: 'act',
 } as const satisfies CommandWords;
 
-/** `nemia unsubscribe <name>`: a subscription taken away. */
-export const UNSUBSCRIBE_WORDS = {
-  name: 'unsubscribe',
-  served: [{ endpoint: 'subscriptions.unsubscribe' }],
-  usage: '<name>',
-  help: ['take the subscription <name> away: its task is told nothing more of the feed'],
-  spec: {
-    positionals: [{ key: 'name', takes: 'required', kind: 'name' }],
-    flags: [],
-    unknown: (arg) => `nemia unsubscribe takes no ${arg}: nemia unsubscribe <name>.`,
-  },
-  writes: true,
-  class: 'act',
-} as const satisfies CommandWords;
-
 /** Nemia's and the subscriptions' words, in the order the help lists them. */
-export const REST_NEMIA_WORDS = [SUBSCRIBE_WORDS, UNSUBSCRIBE_WORDS, LEVEL_WORDS] as const satisfies readonly CommandWords[];
+export const REST_NEMIA_WORDS = [SUBSCRIBE_WORDS, LEVEL_WORDS] as const satisfies readonly CommandWords[];

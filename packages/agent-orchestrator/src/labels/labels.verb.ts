@@ -1,8 +1,9 @@
 /**
- * `nemia label run` and `nemia label inbox`: a person's labels on a run or a card edited at any time, as `kubectl label` edits a
- * resource's — `key=value` sets a key, `key-` removes it, and a set that would change a value is refused without `--overwrite`. A run's
- * labels are written whole through the Run door (`runs.labels.put`), beside its record and never in it; a card's in its own frontmatter
- * through the Card door (`cards.rewrite`), every other key kept, as `nemia inbox from` writes `from:`. The rules are `labels.ts`'s.
+ * `nemia label runs/<run>` and `nemia label cards/<name>`: a person's labels on a run or a card edited at any time, as `kubectl label`
+ * edits a resource's — `key=value` sets a key, `key-` removes it, and a set that would change a value is refused without `--overwrite`. A
+ * run's labels are written whole through the Run door (`runs.labels.put`), beside its record and never in it; a card's in its own
+ * frontmatter through the Card door (`cards.rewrite`), every other key kept, as the card's whole write sets `from:`. The rules are
+ * `labels.ts`'s.
  */
 import { Effect } from 'effect';
 import { labelEdits, parseLabelEdits, type Labels } from './labels.ts';
@@ -32,14 +33,14 @@ const edited = (command: string, current: Labels, edits: readonly string[], over
 };
 
 /**
- * `nemia label run <id> <edit>... [--overwrite]`: the run's person labels edited and written whole (`runs.labels.put`), any run — in
+ * `nemia label runs/<id> <edit>... [--overwrite]`: the run's person labels edited and written whole (`runs.labels.put`), any run — in
  * flight, waiting or finished. Refused before anything is written: an id that is not a run's (`Invalid`), a run the store does not have
  * (`Missing`, naming `nemia ls`), an edit `parseLabelEdits` or `labelEdits` refuses (`Invalid`), and a value it sets that the run's
  * factory does not take for its key (`labelValuesJudged`, `Invalid`).
  */
 export const labelRun = Effect.fn('labelRun')(function* (id: string, edits: readonly string[], overwrite = false) {
-  const command = `nemia label run ${id}`;
-  const notId = idRefusal(id, 'read', 'nemia label run');
+  const command = `nemia label runs/${id}`;
+  const notId = idRefusal(id, 'read', 'nemia label runs/<run>');
   if (notId) return yield* Effect.fail(new Invalid({ message: notId }));
   const door = yield* RunDoor;
   const run = yield* door.runs.find(RunId.read(id), () => {});
@@ -54,7 +55,7 @@ export const labelRun = Effect.fn('labelRun')(function* (id: string, edits: read
 });
 
 /**
- * `nemia label inbox <name> <edit>... [--overwrite]`: the card's `labels:` edited and written back into its frontmatter, every other key
+ * `nemia label cards/<name> <edit>... [--overwrite]`: the card's `labels:` edited and written back into its frontmatter, every other key
  * and its body kept (`labelledText`), a started card's too. Refused before anything is written: a name that is not a card's (`Invalid`),
  * a card the inbox does not have (`Missing`, naming `nemia inbox` and the cards there are), a card that does not read (`tried`, its
  * reader's refusal as the failure), and an edit
@@ -62,7 +63,7 @@ export const labelRun = Effect.fn('labelRun')(function* (id: string, edits: read
  * (`labelValuesJudged`, `Invalid`).
  */
 export const labelCard = Effect.fn('labelCard')(function* (name: string, edits: readonly string[], overwrite = false) {
-  const command = `nemia label inbox ${name}`;
+  const command = `nemia label cards/${name}`;
   const notName = inboxNameRefusal(name);
   if (notName) return yield* Effect.fail(new Invalid({ message: notName }));
   const door = yield* CardDoor;

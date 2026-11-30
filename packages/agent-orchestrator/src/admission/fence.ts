@@ -36,8 +36,11 @@ const any = (name: string) => `Bash(nemia ${name}:*)`;
 export function nemiaFence(table: readonly Entry[]) {
   const unasked = (name: string) => [bare(name), any(name)];
   const fence: Fence = { allow: [], ask: [], deny: [] };
+  const seen = new Set<string>();
   for (const entry of [...table, ...CLIENT_CLASSES]) {
     const name = entry.name;
+    if (seen.has(name)) continue;
+    seen.add(name);
     const c = agentClassOf(entry);
     if (c === 'none') fence.deny.push(any(name));
     else if (c === 'ask') fence.ask.push(any(name));

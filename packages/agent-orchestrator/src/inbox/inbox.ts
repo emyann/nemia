@@ -73,7 +73,7 @@ import { cardWork, workRuns, type Worked } from './card-work.ts';
 import { afterCycle, cardWaitsOf, waitStalled, type CardLook } from './waits.ts';
 
 export type InboxCard = {
-  /** Its file's name in the inbox, minus `.md`: what `nemia inbox rm` and a start name it by. */
+  /** Its file's name in the inbox, minus `.md`: what `nemia delete cards/<name>` and a start name it by. */
   name: string;
   /** Its file's name, as a refusal names it. */
   file: string;
@@ -1164,7 +1164,7 @@ export function queuedText(card: InboxCard, at: string | null, workflow?: string
 }
 
 /**
- * A card's text with `from:` set to `runs` — or taken off, for none — every other key kept: what `nemia inbox from` writes. Written again
+ * A card's text with `from:` set to `runs` — or taken off, for none — every other key kept: what the card's whole write sets. Written again
  * as `queuedText` writes it; pure, and the text reads back as a card (`parseInboxCard`).
  * @param card The card as read.
  * @param runs The runs to write; none takes the line off.
@@ -1172,8 +1172,8 @@ export function queuedText(card: InboxCard, at: string | null, workflow?: string
 export const fromText = (card: InboxCard, runs: readonly string[]) => cardText(card, { from: fromLine(runs) });
 
 /**
- * A card's text with `labels:` set to `labels`, in key order — or taken off, for none — every other key kept: what `nemia label inbox`
- * writes. Written again as `queuedText` writes it; pure, and the text reads back as a card (`parseInboxCard`).
+ * A card's text with `labels:` set to `labels`, in key order — or taken off, for none — every other key kept: what `nemia label
+ * cards/<name>` writes. Written again as `queuedText` writes it; pure, and the text reads back as a card (`parseInboxCard`).
  * @param card The card as read.
  * @param labels The labels to write; none takes the line off.
  */

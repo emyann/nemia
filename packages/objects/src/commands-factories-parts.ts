@@ -2,7 +2,7 @@
  * The words of a factory's parts in its namespace, each its own object of the `Api`: an agent hired into a step and fired from it (`nemia
  * factory hire|fire`, the Hire), a workflow's runs scheduled and taken back (`nemia factory schedule|unschedule`, the Schedule), a card
  * trigger set and taken back (`nemia factory trigger|untrigger`, the Trigger), and its MCP servers listed, recorded and taken off (`nemia
- * factory servers`, `server add|rm`, the McpServer). Pure.
+ * get mcpservers`, `server add|rm`, the McpServer). Pure.
  */
 import { type Args, type CommandWords, type Flag, type Spec } from './command.ts';
 import { answerSpec, leftOut } from './commands-flags.ts';
@@ -253,26 +253,6 @@ export const FACTORY_UNTRIGGER_WORDS = {
     side: 'cli',
     why: "the command line's alone in the table, which routes none of it: `objects`' Api declares the Trigger's `delete`, whose handler calls this one by its `input`",
   },
-} as const satisfies CommandWords;
-
-const SERVERS_USAGE = '<factory>';
-
-/** `nemia factory servers`: a factory's recorded MCP servers, each with its state as its harness reports it now. */
-export const FACTORY_SERVERS_WORDS = {
-  name: 'factory servers',
-  served: [{ endpoint: 'mcpservers.list' }],
-  usage: SERVERS_USAGE,
-  help: ["a factory's own MCP servers, each with the state its harness reports"],
-  spec: {
-    positionals: [{ key: 'factory', takes: 'required', kind: 'name' }],
-    flags: [],
-    unknown: (arg) =>
-      `nemia factory servers lists one factory's servers, and ${arg} is a second: nemia factory servers ${SERVERS_USAGE}, once per factory.`,
-    missing: `nemia factory servers takes the factory, as nemia factory ls lists it: nemia factory servers ${SERVERS_USAGE}.`,
-  },
-  writes: false,
-  class: 'read',
-  only: { side: 'cli', why: "the api serves it as the McpServer's `list` of `objects`' Api, calling this handler" },
 } as const satisfies CommandWords;
 
 /** What `factory server sign-in` takes. */

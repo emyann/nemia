@@ -14,15 +14,14 @@
  * `subscription.verb.test.ts`'s.
  *
  * Each story is told on a store of its own (`World`): the Subscription door's and the Feed door's memory layers, made new for it
- * (`inMemory`), given to the deliverer, to `nemia subscribe` and `nemia unsubscribe` and to the hub's writer, and read and written by the
- * story through the same doors. The feed cut under its reader alone is told on the files (`onFiles`): a cut is a file written shorter
- * under a cursor, and nothing cuts a feed in memory. That story subscribes and unsubscribes through the entries' handlers
+ * (`inMemory`), given to the deliverer, to `nemia subscribe` and `nemia delete subscriptions/<name>` and to the hub's writer, and read
+ * and written by the story through the same doors. The feed cut under its reader alone is told on the files (`onFiles`): a cut is a file
+ * written shorter under a cursor, and nothing cuts a feed in memory. That story subscribes and unsubscribes through the entries' handlers
  * (`stage.main`, `typed.ts`), whose store is the files, and reads the deliverer's file there (`deliveryAtRoot`, handed the root). Its
  * files are at `ROOT`, which is the root `nemia` is given (`ENV`) and the `StoreRoot` every deliverer is given, so the command and the
- * program never name two stores;
- * the factories and their levels a floor reads are on those files too. Every subscription a story puts goes through `kept`, and the one
- * `nemia subscribe` writes is dropped as its test ends, whatever their verdict, so a story on the files leaves no subscription for the
- * next one's deliverer to follow.
+ * program never name two stores; the factories and their levels a floor reads are on those files too. Every subscription a story puts
+ * goes through `kept`, and the one `nemia subscribe` writes is dropped as its test ends, whatever their verdict, so a story on the files
+ * leaves no subscription for the next one's deliverer to follow.
  */
 import { beforeAll, describe, test } from 'vitest';
 import type { Finishes } from 'test-kit/checkpoints';
@@ -123,13 +122,11 @@ const dropSubscription = (w: World, name: string) => done(w.subs.subscriptions.d
  * the stage's engine on `w`.
  */
 const typed = async (w: World, command: typeof SUBSCRIBE | typeof UNSUBSCRIBE, argv: string[]) => {
+  if (!('spec' in command)) return runWith(stage.board().e, Effect.provide(UNSUBSCRIBE.handler({ name: argv[0] ?? '' }), w.layer) as never);
   const args = parseArgv(command.spec, argv);
   assert.ok(args, `${argv.join(' ')} reads`);
   assert.equal(command.check?.(args) ?? null, null, `${argv.join(' ')} is refused by no check`);
-  const handled =
-    command === SUBSCRIBE
-      ? SUBSCRIBE.handler(Schema.decodeUnknownSync(SUBSCRIBE.input)(args))
-      : UNSUBSCRIBE.handler(Schema.decodeUnknownSync(UNSUBSCRIBE.input)(args));
+  const handled = SUBSCRIBE.handler(Schema.decodeUnknownSync(SUBSCRIBE.input)(args));
   return runWith(stage.board().e, Effect.provide(handled, w.layer) as never);
 };
 
@@ -476,7 +473,7 @@ describe(
       await held(outer, () => deliveryAtRoot(ROOT, 'cut')?.cursor === feedSize(w), 'the cursor at the end of the new feed');
     });
     s.test("unsubscribed through nemia, its file and the deliverer's gone from the files", async () => {
-      await stage.main(['unsubscribe', 'cut']);
+      await typed(w, UNSUBSCRIBE, ['cut']);
       assert.deepEqual(listedIn(w), [], 'its file removed');
       await d.clock.adjust('5 seconds');
       await held(outer, () => deliveryAtRoot(ROOT, 'cut') === undefined, 'the deliverer drops its file once it has stopped it');

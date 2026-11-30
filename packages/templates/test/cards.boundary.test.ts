@@ -31,7 +31,11 @@ const card = (title: string, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-const PERIOD = { period: { from: '2026-09-15', to: '2026-09-28' }, against: { from: '2026-09-01', to: '2026-09-14' } };
+const PERIOD = {
+  period: { from: '2026-09-15', to: '2026-09-28' },
+  against: { from: '2026-09-01', to: '2026-09-14' },
+  skillWindow: { from: '2026-08-30', to: '2026-09-28' },
+};
 
 /** A closeout as the check is handed it (`WF_CLOSEOUT`), written to a scratch file: its path. */
 function closeoutFile(fields: Record<string, unknown>) {
@@ -44,10 +48,11 @@ function closeoutFile(fields: Record<string, unknown>) {
  * Run the script over the closeout `args` names in the world `env`, bounded, with the label rules `rules` as the check line hands them
  * (no `--labels` at all where null), in the run `wf`; its exit and streams.
  */
-function run(env: NodeJS.ProcessEnv, args: string[], rules: string | null = '', wf = 'read-the-stats-ab12') {
+function run(env: NodeJS.ProcessEnv, args: string[], rules: string | null = '', wf = 'read-the-stats-ab12', kept = '') {
   const tmp = scratch('nemia-janitor-tmp-');
   const cwd = path.dirname(env.HOME!);
-  const ran = spawnSync(process.execPath, [SCRIPT, ...args, ...(rules === null ? [] : ['--labels', rules])], {
+  const options = ['--sign-runs', '3', '--skill-window-days', '30', '--kept', kept];
+  const ran = spawnSync(process.execPath, [SCRIPT, ...args, ...(rules === null ? [] : ['--labels', rules, ...options])], {
     cwd,
     env: { ...env, WF_WORKSPACE: cwd, WF_RUN: wf, TMPDIR: tmp },
     encoding: 'utf8',
@@ -146,11 +151,12 @@ test('REFUSED: a card whose title is more than one line, or empty, files nothing
   assert.deepEqual(inbox(root), {});
 });
 
-test('REFUSED: a card of a kind that is not fence, body, skill or on-purpose files nothing, not even the card beside it', async (t) => {
+test('REFUSED: a card of a kind that is none the janitor files files nothing, not even the card beside it', async (t) => {
   const { env, root } = await world(t);
   const ran = run(env, [closeoutFile({ cards: [card('A ready card'), card('Deny agora the push', { kind: 'deny' })] })]);
   assert.equal(ran.code, 1);
-  for (const kind of ['fence', 'body', 'skill', 'on-purpose']) assert.ok(ran.err.includes(kind), `it names the kind ${kind}`);
+  for (const kind of ['fence', 'body', 'skill', 'on-purpose', 'new-skill', 'retire-skill'])
+    assert.ok(ran.err.includes(kind), `it names the kind ${kind}`);
   assert.deepEqual(inbox(root), {});
 });
 
@@ -256,5 +262,92 @@ test('REFUSED: a check line that hands no label rules, or a rule that is not one
   const bad = run(env, [closeout], 'work=fix');
   assert.equal(bad.code, 1);
   assert.ok(bad.err.includes('work=fix'), 'it names the rule');
+  assert.deepEqual(inbox(root), {});
+});
+
+/** A step's row of the stats, as `nemia stats --json` serves it, with `over` written over it. */
+const stepStats = (step: string, over: Record<string, unknown> = {}) => ({
+  step,
+  denials: [],
+  skills: [],
+  listing: { tokens: 0, unread: 0, budget: null },
+  ...over,
+});
+
+/** The stats `nemia stats` answers, written to a scratch file: `env` with the file named. */
+function withStats(env: NodeJS.ProcessEnv, all: Record<string, unknown>) {
+  const file = path.join(scratch('nemia-janitor-stats-'), 'stats.json');
+  fs.writeFileSync(file, JSON.stringify({ all }));
+  return { ...env, NEMIA_STATS_FIXTURE: file };
+}
+
+/** A card that suggests a skill, as Argus's closeout declares it. */
+const skillCard = (title: string, kind: 'new-skill' | 'retire-skill', skill: Record<string, unknown>) =>
+  card(title, {
+    kind,
+    skill: { name: 'react-aria', where: '', load: '', covers: [], steps: [], retires: '', written: 'vendored', signs: [], ...skill },
+  });
+
+const NEW = {
+  name: 'write-the-spec',
+  where: 'home',
+  load: 'Load it before you write a spec.',
+  covers: ['the spec layout'],
+  steps: ['design'],
+  written: '',
+  signs: [{ kind: 'worked-out', step: 'design', key: 'spec-layout' }],
+};
+
+test('a retire card for a skill offered and loaded by no step is filed with the skill block, and a vendored one is only taken off offer', async (t) => {
+  const { env, root } = await world(t);
+  const stats = withStats(env, { steps: [stepStats('implement', { skills: [{ skill: 'react-aria', count: 0, offered: 4 }] })] });
+  const ran = run(stats, [closeoutFile({ cards: [skillCard('Retire react-aria', 'retire-skill', {})] })]);
+  assert.equal(ran.code, 0, ran.err);
+  const [filed] = Object.values(inbox(root));
+  assert.ok(filed?.includes('Take it off offer; do not change its text.'), filed);
+  assert.ok(filed?.includes('keptSkills'), 'it says how to keep the skill');
+});
+
+test('REFUSED: a retire card for a kept skill, a loaded one or one offered to none files nothing, not even the card beside it', async (t) => {
+  const { env, root } = await world(t);
+  const offered = withStats(env, { steps: [stepStats('implement', { skills: [{ skill: 'react-aria', count: 0, offered: 4 }] })] });
+  const ready = skillCard('Retire react-aria', 'retire-skill', {});
+  assert.equal(run(offered, [closeoutFile({ cards: [ready] })], '', 'read-the-stats-ab12', 'react-aria').code, 1, 'kept');
+  const loaded = withStats(env, { steps: [stepStats('implement', { skills: [{ skill: 'react-aria', count: 2, offered: 4 }] })] });
+  assert.equal(run(loaded, [closeoutFile({ cards: [ready] })]).code, 1, 'loaded');
+  const unoffered = withStats(env, { steps: [stepStats('implement')] });
+  assert.equal(run(unoffered, [closeoutFile({ cards: [card('A ready card'), ready] })]).code, 1, 'offered to none');
+  assert.deepEqual(inbox(root), {});
+});
+
+test('a new-skill card on a sign that came back in three runs is filed with the skill, when to load it and its signs', async (t) => {
+  const { env, root } = await world(t);
+  const stats = withStats(env, {
+    steps: [stepStats('design')],
+    tallies: [{ step: 'design', tally: 'workedOut.topic=spec-layout', total: { sum: 4, tries: 4, runs: 3 } }],
+  });
+  const ran = run(stats, [closeoutFile({ cards: [skillCard('Write the spec skill', 'new-skill', NEW)] })]);
+  assert.equal(ran.code, 0, ran.err);
+  const [filed] = Object.values(inbox(root));
+  assert.ok(filed?.includes('Load it when: Load it before you write a spec.') && filed.includes('spec-layout'), filed);
+});
+
+test('REFUSED: a new-skill card on a sign seen in too few runs, or none the stats hold, files nothing', async (t) => {
+  const { env, root } = await world(t);
+  const thin = withStats(env, {
+    steps: [stepStats('design')],
+    tallies: [{ step: 'design', tally: 'workedOut.topic=spec-layout', total: { sum: 2, tries: 2, runs: 2 } }],
+  });
+  const closeout = closeoutFile({ cards: [skillCard('Write the spec skill', 'new-skill', NEW)] });
+  assert.equal(run(thin, [closeout]).code, 1, 'thin');
+  assert.equal(run(withStats(env, { steps: [stepStats('design')] }), [closeout]).code, 1, 'unseen');
+  assert.deepEqual(inbox(root), {});
+});
+
+test('REFUSED: a skill window of the wrong length, or not ending on the period, files nothing', async (t) => {
+  const { env, root } = await world(t);
+  const cards = [card('Keep git push refused')];
+  assert.equal(run(env, [closeoutFile({ cards, skillWindow: { from: '2026-09-01', to: '2026-09-28' } })]).code, 1, 'length');
+  assert.equal(run(env, [closeoutFile({ cards, skillWindow: { from: '2026-08-29', to: '2026-09-27' } })]).code, 1, 'end');
   assert.deepEqual(inbox(root), {});
 });

@@ -148,8 +148,9 @@ export const tokensAbout = (text: string) => Math.ceil(text.length / 4);
  * frontmatter does not read (`frontmatterOrNull`) as having no description and no preload.
  * @param id The skill's id, its name.
  * @param text Its SKILL.md's text.
+ * @param descriptionChars Where given, the cap on the characters of its `description` and `when_to_use` together that its listing keeps.
  */
-export function skillTurnCost(id: string, text: string) {
+export function skillTurnCost(id: string, text: string, descriptionChars?: number) {
   let block: string | null = null;
   let body = text;
   try {
@@ -161,7 +162,8 @@ export function skillTurnCost(id: string, text: string) {
     return typeof value === 'string' ? value.trim() : '';
   };
   const preload = said('preload') === 'true';
-  const listed = tokensAbout(`${id}: ${said('description')}`);
+  const described = [said('description'), said('when_to_use')].filter(Boolean).join(' ');
+  const listed = tokensAbout(`${id}: ${descriptionChars === undefined ? described : described.slice(0, descriptionChars)}`);
   const told = tokensAbout(body);
   return { preload, listed, body: told, perTurn: listed + (preload ? told : 0) };
 }

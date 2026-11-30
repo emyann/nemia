@@ -9,8 +9,8 @@
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
-/** A denied call as the runtime records it (agent-runtime's `Denial`). */
-export type DeniedCall = { readonly tool: string; readonly what?: string };
+/** A denied call as the runtime records it (agent-runtime's `Denial`): a Bash call's `command` is its redacted text. */
+export type DeniedCall = { readonly tool: string; readonly what?: string; readonly command?: string };
 
 /**
  * What `deniedCallsOf` reads of a task's view: its attempts, how each ended (its outcome, null while it runs), and what each was denied

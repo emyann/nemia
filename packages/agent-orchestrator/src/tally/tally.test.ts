@@ -1,6 +1,6 @@
 /**
  * A step's tallies (`tally.ts`), as three tables: a `tally:` line read against the step's `output:` schema (`tallyOf`), each refusal a
- * row asserting its kind and exit code; a closeout's value of a tally (`tallyIn`), null where nothing was measured and 0 where a zero
+ * row asserting its kind and exit code; a closeout's value of a tally (`tallyValuesIn`), null where nothing was measured and 0 where a zero
  * was; and the rows a step's tries total to (`tallyRowsOf`). The fixtures name a workflow of their own, and no source of the counting
  * names this repository's: the source guard at the file's end.
  */
@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Invalid } from '../refusal/refusal.ts';
 import type { OutputSchema, StepOutput } from '../step/step.ts';
-import { tallyIn, tallyOf, tallyRowsOf } from './tally.ts';
+import { tallyOf, tallyRowsOf, tallyValuesIn } from './tally.ts';
 
 const schema = (properties: OutputSchema['properties']) =>
   ({
@@ -107,7 +107,7 @@ describe("`tallyOf` reads a `tally:` line against the step's `output:` schema, a
     });
 });
 
-/** A closeout every `tallyIn` row reads. */
+/** A closeout every `tallyValuesIn` row reads. */
 const OUTPUT = {
   issues: [{ open: true }, { open: false }, {}, { open: 'true' }],
   score: 2.5,
@@ -140,8 +140,42 @@ const TALLY_IN: Array<{ name: string; tally: string; output?: Record<string, unk
   { name: 'no closeout measured no match', tally: 'issues.kind=bug', output: undefined, value: null },
 ];
 
-describe("`tallyIn` gives a closeout's value of a tally: null where nothing was measured, 0 where a zero was", () => {
-  for (const row of TALLY_IN) test(row.name, () => assert.equal(tallyIn(row.tally, 'output' in row ? row.output : OUTPUT), row.value));
+describe("`tallyValuesIn` gives a closeout's value of a tally: null where nothing was measured, 0 where a zero was", () => {
+  for (const row of TALLY_IN)
+    test(row.name, () =>
+      assert.deepEqual(tallyValuesIn(row.tally, 'output' in row ? row.output : OUTPUT), [{ tally: row.tally, value: row.value }]),
+    );
+});
+
+describe('`field.key=*` counts the items by each distinct value of their key, one tally per value', () => {
+  test('one fact per value, empty and non-string keys skipped, in the order first seen', () => {
+    assert.deepEqual(tallyValuesIn('kinds.kind=*', OUTPUT), [
+      { tally: 'kinds.kind=bug', value: 1 },
+      { tally: 'kinds.kind=idea', value: 1 },
+      { tally: 'kinds.kind=Bug', value: 1 },
+      { tally: 'kinds.kind=bug ', value: 1 },
+    ]);
+    assert.deepEqual(tallyValuesIn('kinds.kind=*', { kinds: [{ kind: 'a' }, { kind: 'a' }, { kind: null }, { kind: '' }] }), [
+      { tally: 'kinds.kind=a', value: 2 },
+    ]);
+  });
+  test('a closeout with no array, or none at all, gives no fact', () => {
+    assert.deepEqual(tallyValuesIn('kinds.kind=*', { kinds: 'x' }), []);
+    assert.deepEqual(tallyValuesIn('kinds.kind=*', undefined), []);
+  });
+  test('it is accepted on a string key and on a string-or-null key, and refused on a boolean or a missing one', () => {
+    assert.deepEqual(tallyOf('triage', 'issues.title=*, issues.note=*, issues.kind=*', triage), [
+      'issues.title=*',
+      'issues.note=*',
+      'issues.kind=*',
+    ]);
+    for (const written of ['issues.open=*', 'issues.closed=*', 'score.kind=*', 'issues=*'])
+      assert.throws(
+        () => tallyOf('triage', written, triage),
+        (err: unknown) => err instanceof Invalid && err.exitCode === 2,
+        written,
+      );
+  });
 });
 
 const DAYS = ['2026-09-01', '2026-09-02', '2026-09-03'];
@@ -150,48 +184,69 @@ const TALLY_ROWS: Array<{ name: string; tries: Parameters<typeof tallyRowsOf>[0]
   {
     name: "a step's tries total per tally over the range and per day, null on a day nothing was measured, in the order first given",
     tries: [
-      { step: 'triage', day: '2026-09-01', tallies: [{ tally: 'issues', value: 3 }] },
-      { step: 'triage', day: '2026-09-01', tallies: [{ tally: 'issues', value: 0 }] },
-      { step: 'triage', day: '2026-09-02', tallies: [{ tally: 'issues', value: null }] },
-      { step: 'check-in', day: '2026-09-02', tallies: [{ tally: 'notes', value: 2 }] },
-      { step: 'plain', day: '2026-09-02', tallies: [] },
+      { run: 'r1', step: 'triage', day: '2026-09-01', tallies: [{ tally: 'issues', value: 3 }] },
+      { run: 'r1', step: 'triage', day: '2026-09-01', tallies: [{ tally: 'issues', value: 0 }] },
+      { run: 'r1', step: 'triage', day: '2026-09-02', tallies: [{ tally: 'issues', value: null }] },
+      { run: 'r2', step: 'check-in', day: '2026-09-02', tallies: [{ tally: 'notes', value: 2 }] },
+      { run: 'r3', step: 'plain', day: '2026-09-02', tallies: [] },
     ],
     rows: [
       {
         step: 'triage',
         tally: 'issues',
-        total: { sum: 3, tries: 2 },
+        total: { sum: 3, tries: 2, runs: 1 },
         days: [
-          { day: '2026-09-01', sum: 3, tries: 2 },
-          { day: '2026-09-02', sum: null, tries: 0 },
-          { day: '2026-09-03', sum: null, tries: 0 },
+          { day: '2026-09-01', sum: 3, tries: 2, runs: 1 },
+          { day: '2026-09-02', sum: null, tries: 0, runs: 0 },
+          { day: '2026-09-03', sum: null, tries: 0, runs: 0 },
         ],
       },
       {
         step: 'check-in',
         tally: 'notes',
-        total: { sum: 2, tries: 1 },
+        total: { sum: 2, tries: 1, runs: 1 },
         days: [
-          { day: '2026-09-01', sum: null, tries: 0 },
-          { day: '2026-09-02', sum: 2, tries: 1 },
-          { day: '2026-09-03', sum: null, tries: 0 },
+          { day: '2026-09-01', sum: null, tries: 0, runs: 0 },
+          { day: '2026-09-02', sum: 2, tries: 1, runs: 1 },
+          { day: '2026-09-03', sum: null, tries: 0, runs: 0 },
         ],
       },
     ],
   },
   {
     name: 'a tally no try measured totals null over 0 tries, never 0',
-    tries: [{ step: 'triage', day: '2026-09-03', tallies: [{ tally: 'issues', value: null }] }],
+    tries: [{ run: 'r1', step: 'triage', day: '2026-09-03', tallies: [{ tally: 'issues', value: null }] }],
     rows: [
       {
         step: 'triage',
         tally: 'issues',
-        total: { sum: null, tries: 0 },
-        days: DAYS.map((day) => ({ day, sum: null, tries: 0 })),
+        total: { sum: null, tries: 0, runs: 0 },
+        days: DAYS.map((day) => ({ day, sum: null, tries: 0, runs: 0 })),
       },
     ],
   },
-  { name: 'no try declares a tally: no row', tries: [{ step: 'plain', day: '2026-09-01', tallies: [] }], rows: [] },
+  {
+    name: 'two tries of one run count as one run, and a try of another run with a value above 0 as a second',
+    tries: [
+      { run: 'r1', step: 'triage', day: '2026-09-01', tallies: [{ tally: 'issues', value: 2 }] },
+      { run: 'r1', step: 'triage', day: '2026-09-01', tallies: [{ tally: 'issues', value: 2 }] },
+      { run: 'r2', step: 'triage', day: '2026-09-01', tallies: [{ tally: 'issues', value: 1 }] },
+      { run: 'r3', step: 'triage', day: '2026-09-01', tallies: [{ tally: 'issues', value: 0 }] },
+    ],
+    rows: [
+      {
+        step: 'triage',
+        tally: 'issues',
+        total: { sum: 5, tries: 4, runs: 2 },
+        days: [
+          { day: '2026-09-01', sum: 5, tries: 4, runs: 2 },
+          { day: '2026-09-02', sum: null, tries: 0, runs: 0 },
+          { day: '2026-09-03', sum: null, tries: 0, runs: 0 },
+        ],
+      },
+    ],
+  },
+  { name: 'no try declares a tally: no row', tries: [{ run: 'r3', step: 'plain', day: '2026-09-01', tallies: [] }], rows: [] },
 ];
 
 describe("`tallyRowsOf` totals a step's tries per tally, over the range and on each of its days", () => {

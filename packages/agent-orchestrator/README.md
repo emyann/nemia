@@ -244,7 +244,7 @@ time and cost, its checks' verdicts, its waits at a gate, the calls its harness 
 skills its sessions loaded, each rule its skills declare, kept or broken, and each count its workflow
 declares over its closeouts (`tally:`). It prints tiles — the last 14 days against the 14 before — a
 row per UTC day, a row per step
-and agent, a row per call a step was refused, a row per skill a step loaded, a row per rule a step's
+and agent, a row per call a step was refused (with the runs it came back in), a row per skill a step was offered, loaded or touched the paths of (with how many tries were offered it and what it costs each turn), a row per rule a step's
 skills declare, and a row per day, step and tally.
 
 ```bash
@@ -307,10 +307,19 @@ wf stats --json                            # what GET /api/stats answers
   is gone counts none; editing it marks a skill change (below). A `rules.json` that does not read is
   refused at load and at `wf start`, naming the file and its first wrong field. A step's row lists
   each rule with its `kept` and `broken`, most broken first; a skill that declares none has no row.
+- **A step's offered skills are read off the filing**: the skills a session was offered are the names its task was filed with
+  (`enabledSkills`: its agent's, its factory home's and each added folder's), each answered by the name the step writes, so a skill
+  offered and never loaded has a row of its own with `count: 0` and the tries it was offered in (`offered`; `—` where no try's offered
+  skills were measured: a harness that keeps its own set). Its `listed` and `perTurn` are the tokens of its listing and of each turn,
+  estimated off the run's frozen copy (the step's plugin's, then the factory home's, then the repository's and each mounted folder's), its
+  `description` and `when_to_use` cut at the harness's cap (`skillListing.descriptionChars`). Each step's `listing` says the tokens of the
+  skills it was offered, on its latest try, and the budget its harness lets them fill (`skillListing.budgetFraction` of the context window the
+  task was filed with, null where none was filed). A call refused a step has `runs`, the distinct runs it came back in, and `commands`, the
+  three most frequent redacted commands (`Denial.command`) refused under it.
 - **A tally is a field of a step's closeout, counted as the run froze it**: each entry of the step's
   `tally:` ([below](#declared-output-output-and-input)) is valued on each try whose own session's closeout
   reads — an array its items, an integer or a number its value, `field.flag` the items whose boolean flag
-  is `true`, `field.key=value` the items whose string key is exactly the value — and `sum` adds the values of the day's tries, `tries` saying how many were measured. A try
+  is `true`, `field.key=value` the items whose string key is exactly the value, `field.key=*` one tally per distinct non-empty value of that key — and `sum` adds the values of the day's tries, `tries` saying how many were measured and `runs` the distinct runs whose value is above 0. A try
   with no closeout of its own (a recheck, a session that signed none), or a field absent or of another
   type at run time, measured nothing: on a day with no measured try the sum is `—`, never 0, while a
   closeout that holds an empty list measured 0. Only what the run froze at `wf start` counts: a `tally:`
@@ -1289,7 +1298,7 @@ Review the change in this workspace as a second engineer would, and look at it a
   closeouts: a field of its `output:` schema that is an array (its items are counted), an integer or a
   number (its value is summed), an array's field and a boolean of its items (the items where it is
   `true`), or an array's field, a string of its items and a value (the items whose string is exactly
-  that value): `tally: findings, findings.kind=placement`. Refused at load and at
+  that value, or `field.key=*`, one count for each value the key has): `tally: findings, findings.kind=placement, findings.rule=*`. Refused at load and at
   `wf start`, naming the step's file, the schema and the entry: a `tally:` on a step with no `output:`
   (its own or its agent's) or on a remote agent, a field the schema does not declare or declares as
   another type, a flag that is no boolean of the items of an array, a key that is no string of them, a

@@ -1,3 +1,6 @@
+- **Sign off with what you had to work out** (`workedOut`): what you found out that is written nowhere you could read, each under a topic
+  named as a skill covering it would be, lowercase words joined by dashes, and nothing else there; empty when you worked nothing out.
+  The janitor counts the topics, and suggests a skill for one that comes back in many runs.
 - **A card says what it is in its first words.** Its title opens with its initiative's short name, or else its area, then what becomes
   true: `<area>: <what becomes true>`. About 60 characters: a run's id is the slug of the first 28 or so. The areas are
   ${{ parameters.areas }}.

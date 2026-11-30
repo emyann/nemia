@@ -233,9 +233,11 @@ export type Bridge = { url: string } | { url: null; why: string };
 
 /**
  * One tool call a harness denied: the tool, and what it was asked for — a command's first word, a skill's name, a
- * file's path — when the harness said. Printed `Tool(what)`, as a permission rule is written.
+ * file's path — when the harness said. Printed `Tool(what)`, as a permission rule is written. A Bash call also carries `command`,
+ * its text with assignment values, secret-named flags, URL credentials and auth headers removed, cut at 300 characters
+ * (`deniedCommandOf`).
  */
-export type Denial = { tool: string; what?: string };
+export type Denial = { tool: string; what?: string; command?: string };
 
 /**
  * What a session at work has spent so far, as its harness said it while it ran: `usd`, the attempt's own dollars, `capUsd`, the cap

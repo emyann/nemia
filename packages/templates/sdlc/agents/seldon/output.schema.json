@@ -76,8 +76,30 @@
       }
     },
     "budgets": { "x-shape": "budgets", "description": "The budget you propose for each step of this run after yours, by its name: the dollars it may spend across its tries, and in `why` the figures of recent runs the amount went by. The approval of your gate makes them those steps' caps; the person may change any of them there." },
-    "open": { "x-shape": "questions", "description": "What is still undecided, each as a question with its options and your recommendation. Empty only when nothing is." }
+    "open": { "x-shape": "questions", "description": "What is still undecided, each as a question with its options and your recommendation. Empty only when nothing is." },
+    "workedOut": {
+      "type": "array",
+      "description": "What you had to work out that is written nowhere you could read, each under a topic named as a skill that covered it would be: lowercase words joined by dashes. Empty when you worked nothing out. Nothing else goes here.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "description": "The name a skill covering it would have, lowercase words joined by dashes."
+          },
+          "what": {
+            "type": "string",
+            "description": "What you found out, in a sentence or two."
+          }
+        },
+        "required": [
+          "topic",
+          "what"
+        ],
+        "additionalProperties": false
+      }
+    }
   },
-  "required": ["handsOver", "parts", "goal", "constraints", "approach", "placement", "changes", "steps", "tests", "risks", "decisions", "sources", "budgets", "open"],
+  "required": ["handsOver", "parts", "goal", "constraints", "approach", "placement", "changes", "steps", "tests", "risks", "decisions", "sources", "budgets", "open", "workedOut"],
   "additionalProperties": false
 }

@@ -8,6 +8,8 @@ spec:
     - name: intake
       place: git
       memoryRequest: "${{ parameters.lightMemoryRequest }}"
+      tally:
+        - workedOut.topic=*
       output:
         path: workflows/intake/route.schema.json
     - name: next

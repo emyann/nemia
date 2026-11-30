@@ -19,6 +19,20 @@
     {
       "term": "sdlc labels",
       "meaning": "the labels sdlc gives its own machinery, prefixed sdlc/ so a person tells them from their own: sdlc/stage (`backlog` or `sprint`, where the card sits in the person's planning) and sdlc/state (`refine` or `ready-to-work`, how ready it is), both read by the `front-door` trigger, and sdlc/sprint (a week, such as `w48`), a planning mark nothing reads. A card with no sdlc/stage is in the backlog, and is never queued (`packages/templates/sdlc/nemia.yaml`, `packages/templates/sdlc/workflows/front-door/README.md`)."
+    },
+    {
+      "term": "skill card",
+      "meaning": "one of the janitor's two suggestions about skills: a `new-skill` card, on a sign that came back in enough runs, or a `retire-skill` card, for a skill no step loaded in the skill window. The janitor suggests and a person approves; it adds and removes nothing (`packages/templates/sdlc/workflows/janitor/skill-cards.ts`).",
+      "type": "SkillCardKind"
+    },
+    {
+      "term": "kept skill",
+      "meaning": "a skill a person chose to keep, named in the factory parameter `keptSkills`: the janitor's check refuses a `retire-skill` card for it (`packages/templates/sdlc/nemia.yaml`).",
+      "type": "SkillCardRefusal"
+    },
+    {
+      "term": "worked out",
+      "meaning": "what a session had to work out that is written nowhere, signed off as `workedOut` under a topic named as a skill covering it would be; the stats count each topic and the runs it came back in (`packages/templates/sdlc/RULES.md`)."
     }
   ]
 }

@@ -182,7 +182,7 @@ describe("a finished run's output is parsed once across processes: nothing kept 
     assert.ok(fs.existsSync(files.kept), 'kept beside its log');
     assert.deepEqual(read?.closeout?.payload, { outcome: 'done' });
     assert.deepEqual(read?.usage, { costUsd: 0.5, apiMs: 900 });
-    assert.deepEqual(read?.denials, [{ tool: 'Bash', what: 'echo' }]);
+    assert.deepEqual(read?.denials, [{ tool: 'Bash', what: 'echo', command: `echo ${'x'.repeat(200)}` }]);
     assert.deepEqual([...seen.keys()], ['ae/s1/1']);
   });
   s.test('a fresh runner takes what the first kept beside its log, and does not read the log again', async () => {
@@ -298,7 +298,7 @@ describe('claudeStreamKept and the shipped readers over the corpus: what they re
     const killed = CONVERSATION_STREAM.split('\n').slice(0, -2).join('\n');
     const kept = claudeStreamKept(killed);
     assert.deepEqual(claudeStreamOutput(kept), claudeStreamOutput(killed));
-    assert.deepEqual(claudeStreamOutput(kept).denials, [{ tool: 'Bash', what: 'git' }]);
+    assert.deepEqual(claudeStreamOutput(kept).denials, [{ tool: 'Bash', what: 'git', command: 'git push origin main' }]);
     assert.match(kept, /git push origin main/, 'a denied call keeps its input whole');
     const lone = [stream.init, stream.denied('toolu_b', 'Bash')].join('\n');
     assert.deepEqual(

@@ -87,10 +87,16 @@ export const StepCloseout = Schema.Struct({
   ),
   tallies: List(
     Schema.Struct({
-      tally: Schema.String.annotate({ description: 'The count its step declares (`tally:`), as the step wrote it.' }),
+      tally: Schema.String.annotate({
+        description:
+          'The count its step declares (`tally:`), as the step wrote it; for a `field.key=*` entry, `field.key=<value>` of each value the closeout holds.',
+      }),
       value: Schema.NullOr(Schema.Finite).annotate({ description: 'What the count is on this closeout; null where its field is absent.' }),
     }),
-  ).annotate({ description: 'Each count its step declares, valued off this closeout, in the step order; empty where it declares none.' }),
+  ).annotate({
+    description:
+      'Each count its step declares, valued off this closeout, in the step order; empty where it declares none, and where a `field.key=*` entry finds no value.',
+  }),
   questions: List(Asked).annotate({ description: 'Its questions, by the output field they were asked under, each with its options.' }),
   raw: describedOne(Schema.Unknown, 'The closeout as it came, on a read that names every field (?fields=*); null otherwise.'),
   /**

@@ -141,7 +141,8 @@ const FILE_KEYS: Readonly<Record<string, string>> = {
 };
 
 /**
- * The one key of each tool's input a reader reads: a command (`denialOf` reads its first word), a skill, and each file tool's path
+ * The one key of each tool's input a reader reads: a command (`denialOf` reads its first word, after the redaction), a skill,
+ * and each file tool's path
  * (`FILE_KEYS`). Every other key of a call's input, and every key of another tool's, is read by none.
  * Exported only for the tests that import it.
  */
@@ -153,6 +154,27 @@ const readKeyOf = (tool: string) => (Object.hasOwn(READ_INPUT_KEYS, tool) ? READ
 /** The first word of a command, as `denialOf` names a denied one. */
 const firstWord = (command: string) => firstPiece(command.trim(), /\s+/);
 
+const COMMAND_CAP = 300;
+
+/**
+ * A denied command's text as the journal keeps it: trimmed; the value of each shell assignment (`NAME=value`, also after a `?`
+ * in a URL) replaced by `…`; the
+ * value of each flag whose name holds token, secret, password, passwd, key, auth or credential (`--x=v`, `--x v`) replaced by `…`; URL
+ * credentials (`scheme://user:pass@`) replaced; what follows `Authorization:` or `Bearer` replaced; and cut at 300 characters, ending
+ * `…` where cut. A secret passed as a bare argument can still pass.
+ * @param command The command a Bash call was denied.
+ */
+export const deniedCommandOf = (command: string) => {
+  const redacted = command
+    .trim()
+    .replace(/(^|[\s;&|(?])([A-Za-z_][A-Za-z0-9_]*)=(?:"[^"]*"|'[^']*'|[^\s&"'])*/g, '$1$2=…')
+    .replace(/(--?[\w-]*(?:token|secret|password|passwd|key|auth|credential)[\w-]*)(=|\s+)(?:"[^"]*"|'[^']*'|\S+)/gi, '$1$2…')
+    .replace(/(\b[a-z][a-z0-9+.-]*:\/\/)[^\s/@]+@/gi, '$1…@')
+    .replace(/(authorization:\s*)(?:"[^"]*"|'[^']*'|[^\s"']+(?:\s+[^\s"']+)?)/gi, '$1…')
+    .replace(/(\bbearer\s+)[^\s"']+/gi, '$1…');
+  return redacted.length > COMMAND_CAP ? `${redacted.slice(0, COMMAND_CAP - 1)}…` : redacted;
+};
+
 /**
  * A denied call as a person reads it, and as a permission rule would name it: a command by its first word
  * (`Bash(pytest)`), a skill by its name (`Skill(look)`), a file tool by its path. Any other tool, or an input that says
@@ -162,8 +184,11 @@ const denialOf = (tool: string, input: unknown) => {
   const key = readKeyOf(tool);
   const v = key === undefined ? undefined : (input as Record<string, unknown> | null | undefined)?.[key];
   const given = typeof v === 'string' && v.trim() ? v.trim() : undefined;
-  const what = tool === 'Bash' && given ? firstWord(given) : given;
-  return what ? { tool, what } : { tool };
+  if (tool === 'Bash' && given) {
+    const command = deniedCommandOf(given);
+    return { tool, what: firstWord(command), command };
+  }
+  return given ? { tool, what: given } : { tool };
 };
 
 /**

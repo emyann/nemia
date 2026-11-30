@@ -32,7 +32,8 @@ type Admitted = { waiting: Wait[]; held: RunSlot | undefined; parent: (id: strin
  * @param r What the pass read of the run (`readRun`): its steps, the engine's views and the person's answers.
  * @param assessed What `assess` judged of the run.
  * @param admission What the pass's admission said: who the run waits on, the slot that holds it, and the runs a hold waits for.
- * @param now The pass's clock, in milliseconds since the epoch: a step whose condition has stood Unknown past the patience is worded as waiting on a person.
+ * @param now The pass's clock, in milliseconds since the epoch: a step whose condition has stood Unknown past the patience is worded as
+ * waiting on a person.
  * @param lifted When the hold the pass lifted itself this pass was put, or undefined where it lifted none.
  * @param behind What the pass read of a pinned run's next filing against its pins; none where not given.
  */

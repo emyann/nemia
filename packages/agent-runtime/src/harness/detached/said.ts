@@ -29,7 +29,7 @@ import type { RunFile } from './run-file.ts';
  * version is read again from its capture. Goes up with every change to what a reader reads, as `SAID_DIGEST` does.
  * Exported only for the tests that import it.
  */
-export const SAID_VERSION = 13;
+export const SAID_VERSION = 14;
 
 /**
  * The former versions whose kept output the shipped readers would read the same but for the fields they have added since:
@@ -46,7 +46,7 @@ export const SAID_EXTENDED: readonly number[] = [];
  * `test/said.test.ts` until this is recorded again, beside a `SAID_VERSION` gone up with it.
  * Exported only for the tests that import it.
  */
-export const SAID_DIGEST = 'ace85d8c2fce2a3b79bd22c9615585121ae47a1404e20b07370a80dda35acbc7';
+export const SAID_DIGEST = '809aac55cad8ee962643e389978d026e5a539983993167383187e1688039ea26';
 
 /** What a capture is known by: its size and mtime, as `fs.statSync` gives them. */
 export type SaidKey = { size: number; mtimeMs: number };

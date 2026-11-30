@@ -147,7 +147,7 @@ export const SKILLS_STREAM = [
 ].join('\n');
 
 /**
- * A session in `/w` that read and wrote files: one read twice, one outside its folder, one denied, and a call that names no file,
+ * A session in `/w` that read and wrote files: one read twice, one outside its folder (kept by its absolute path), one denied, and a call that names no file,
  * before its result.
  */
 export const FILES_STREAM = [

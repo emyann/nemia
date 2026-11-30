@@ -334,19 +334,20 @@ const skillNamed = (input: unknown) => {
 const loadedSkills = ({ skills, denied }: StreamFacts) =>
   [...skills].flatMap(([id, input]) => (denied.has(id) ? [] : (skillNamed(input) ?? [])));
 
-/** The file a file tool's call names, as `FILE_KEYS` reads it, made relative to `cwd`: none when it names none, or one outside `cwd`. */
+/** The file a file tool's call names, as `FILE_KEYS` reads it, made relative to `cwd`, one outside `cwd` by its absolute path: none when it names none. */
 const fileIn = (cwd: string, tool: string, input: unknown) => {
   const key = readKeyOf(tool);
   const v = key === undefined ? undefined : (input as Record<string, unknown> | null | undefined)?.[key];
   if (typeof v !== 'string' || !v.trim()) return undefined;
-  const rel = path.relative(cwd, path.resolve(cwd, v.trim()));
-  return rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? rel : undefined;
+  const abs = path.resolve(cwd, v.trim());
+  const rel = path.relative(cwd, abs);
+  return rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? rel : abs;
 };
 
 /**
  * Each file a stream's session read or wrote through its file tools (`FILE_KEYS`), a subagent's calls included, once, in the
- * order first touched, relative to the folder its `system` `init` line names (`cwd`). A call the session was denied, by its event
- * or its result, touched nothing; a file outside its folder is not counted. Read only of a stream whose `init` line names a folder:
+ * order first touched, relative to the folder its `system` `init` line names (`cwd`), a file outside it by its absolute path. A call
+ * the session was denied, by its event or its result, touched nothing. Read only of a stream whose `init` line names a folder:
  * else no session is known to have started, or no path can be read against it.
  */
 const touchedFiles = (cwd: string, { files, denied }: StreamFacts) => {

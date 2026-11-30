@@ -177,7 +177,10 @@ export function removedVerb(argv: readonly string[]) {
               const mine = { ...settings[harness] };
               if (set) mine[key] = value;
               else delete mine[key];
-              return { ...spec, harnessSettings: { ...settings, [harness]: mine } };
+              if (Object.keys(mine).length) settings[harness] = mine;
+              else delete settings[harness];
+              const { harnessSettings: _held, ...rest } = spec;
+              return Object.keys(settings).length ? { ...rest, harnessSettings: settings } : rest;
             });
           }),
       };

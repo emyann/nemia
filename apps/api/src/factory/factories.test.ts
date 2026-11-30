@@ -239,7 +239,7 @@ describe('a person works in a factory with hires: the listing names what is unfi
     const { body: solo } = await workflowsListed<WorkflowListing>(app, 'factory=solo');
     const steps = loadWorkflows(path.join(repoR, 'workflows', 'alpha'));
     assert.equal(solo[0].unfilled, unfilledRefusal(steps, 'solo', 'alpha'));
-    assert.match(solo[0].unfilled ?? '', /nemia apply -f hire.yaml -n solo alpha\/implement/);
+    assert.match(solo[0].unfilled ?? '', /nemia apply -f hire.yaml -n solo \(a Hire named alpha\.implement\)/);
     assert.equal(solo[0].steps[0].spec.agent, null);
     assert.equal(solo[0].steps[0].hired, null, 'solo hires no one into it');
 

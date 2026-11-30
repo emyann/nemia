@@ -62,7 +62,7 @@ const readOf = (written: StepRead, filled: StepRead, hired: string | undefined, 
 
 /** The refusal of a step its own file and the factory's hire both fill: it names the fix. */
 const bothFill = (f: HiringFactory, workflow: string, step: string, written: string, hired: string) =>
-  `the step ${step} of ${workflow} names its own agent, ${written}, and the factory ${f.name} hires ${hired} into it too, which a start refuses: fire the hire with nemia delete hires/<workflow>.<step> -n ${f.name}/${step}, or take the agent: line out of the step`;
+  `the step ${step} of ${workflow} names its own agent, ${written}, and the factory ${f.name} hires ${hired} into it too, which a start refuses: fire the hire with nemia delete hires/${workflow}.${step} -n ${f.name}, or take the agent: line out of the step`;
 
 /** The steps of the folder `dir` by their files, for a folder that does not read: each markdown file but its README. */
 const stepFiles = (dir: string) => {

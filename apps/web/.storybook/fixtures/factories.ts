@@ -122,4 +122,4 @@ export const instruction = (store: boolean) => ({
  * @param workflow The workflow's name.
  */
 export const unfilled = (workflow: string) =>
-  `implement: no agent fills it in ${FACTORY}: nemia apply -f hire.yaml -n ${FACTORY}`;
+  `implement: no agent fills it in ${FACTORY}: nemia apply -f hire.yaml -n ${FACTORY} (a Hire named ${workflow}.implement)`;

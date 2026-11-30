@@ -459,7 +459,8 @@ export function dropStoredRun(id: string) {
 
 /**
  * The runs a page started since it read `before` (`storedRuns`) taken back by hand: each one's record, its asks, its markers, the claim
- * of the card it was started from where that claim names it, and each of its files under `runs/` (its folder): what `nemia delete runs` removes
+ * of the card it was started from where that claim names it, and each of its files under `runs/` (its folder): what `nemia
+ * delete runs` removes
  * of a run.
  * @param before The ids of the runs the store held before the page started any.
  */

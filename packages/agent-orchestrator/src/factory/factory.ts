@@ -95,7 +95,8 @@ export type Program = { readonly run: string; readonly writes: readonly string[]
  * workflows, agents, skills, wiring and instruction, when it was made from one.
  * `harnessSettings`: the settings of a harness every session of its runs' steps on it is given, when it names any (`HarnessSettings`), as
  * the file holds them: judged at a start and at the door's write, not on read. `costLines`: the cost line it sets for each workflow it
- * offers, in dollars, by the workflow's folder name (`nemia edit factories/<factory>`), when it sets any: frozen on a run of that workflow at
+ * offers, in dollars, by the workflow's folder name (`nemia edit factories/<factory>`), when it sets any: frozen on a run of
+ * that workflow at
  * its start (`Run.costLine`), said at a gate whose caps pass it, and holding auto back there; it cuts nothing. `workflowRepos`: the
  * repository each workflow it attaches
  * works on, by the workflow's folder name to the repository's folder name (`nemia edit factories/<factory>`,
@@ -138,7 +139,8 @@ export type Factory = {
  * without anyone having said so. A writable one is a git repository the factory works on (`workedOn`): a run works in it, and mounts the
  * factory's other writable ones read-only (`factoryMounts`); a read-only one is mounted for every local step of its runs
  * (`volumeMounts`). It is the factory's own, kept in its file, never in a template. `name`: the name it is served and linked under,
- * stored at `nemia apply -f volume.yaml -n <factory>`, and given on read to one an older file stores none of (`volumesNamed`, `volume/volume.ts`).
+ * stored at `nemia apply -f volume.yaml -n <factory>`, and given on read to one an older file stores none of (`volumesNamed`,
+ * `volume/volume.ts`).
  * `origin`: the git URL it was given by, its folder `clones/<host>/<path>` in the store (`cloneTarget`), which the daemon clones again
  * when the folder is gone (`clonesOnce`).
  */
@@ -472,7 +474,7 @@ export function unfilledRefusal(
     unfilled.length === 1
       ? `the step ${unfilled[0]} names no agent, and ${factory} hires none into it`
       : `${unfilled.length} steps name no agent, and ${factory} hires none into them: ${unfilled.join(', ')}`;
-  const hires = unfilled.map((s) => `nemia apply -f hire.yaml -n ${factory}/${s}`).join('; ');
+  const hires = unfilled.map((s) => `nemia apply -f hire.yaml -n ${factory} (a Hire named ${workflow}.${s})`).join('; ');
   return `${workflow}: in the factory ${factory}, ${which}. Hire an agent into ${unfilled.length === 1 ? 'it' : 'each'} — ${hires}. Nothing was started.`;
 }
 
@@ -634,7 +636,8 @@ export const scheduleRepoRefusal: ScheduleRepoRefusalOf = (ask) => {
 };
 
 /**
- * Why `factory` refuses to schedule `workflow` for its repository (`refused`, `scheduleRepoRefusal`), naming the `nemia edit factories/<factory>
+ * Why `factory` refuses to schedule `workflow` for its repository (`refused`, `scheduleRepoRefusal`), naming the `nemia edit
+ * factories/<factory>
  * --repo` that places its runs and its repositories' folder names: a `repo` set, which is retired; or a workflow the wiring places on
  * none, in `workflowRepoRefusal`'s words for why (`wiring`, `wiredRepo`'s). Then that nothing was scheduled.
  * @param factory The factory, by its name and its repositories.
@@ -670,8 +673,10 @@ export function repoNameRefusal(factory: Pick<Factory, 'name' | 'volumes'>, work
 
 /**
  * Why a repository run on `repo` cannot start in `factory`, or undefined when `repo` is one of its repositories (`workedOn`), each
- * compared as `path.resolve` spells it: a factory that works on none yet, with the `nemia apply -f volume.yaml -n <factory>` that gives it one; else the
- * factory's list named, sorted, with the `--repo` that starts it in one, or the `nemia apply -f volume.yaml -n <factory>` that gives it `repo`.
+ * compared as `path.resolve` spells it: a factory that works on none yet, with the `nemia apply -f volume.yaml -n <factory>`
+ * that gives it one; else the
+ * factory's list named, sorted, with the `--repo` that starts it in one, or the `nemia apply -f volume.yaml -n <factory>` that
+ * gives it `repo`.
  * @param factory The factory, by its name and its volumes.
  * @param repo The repository the run is asked on.
  */
@@ -1021,7 +1026,7 @@ export const unattachedDetachRefusal = (factory: Pick<Factory, 'name' | 'workflo
 export const hiredDetachRefusal = (factory: string, workflow: string, hired: readonly string[]) =>
   `${factory} hires into ${workflow}'s steps: ${[...hired].sort().join(', ')}. Fire each first — ${[...hired]
     .sort()
-    .map((step) => `nemia delete hires/<workflow>.<step> -n ${factory}`)
+    .map((hire) => `nemia delete hires/${hire.replace('/', '.')} -n ${factory}`)
     .join('; ')} — then detach it. Nothing was detached.`;
 
 /**

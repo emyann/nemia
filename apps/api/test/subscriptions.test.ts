@@ -1,5 +1,6 @@
 /**
- * A subscription to the feed on the api, as `nemia apply -f subscription.yaml` and `nemia delete subscriptions/<name>` put and take it, through their
+ * A subscription to the feed on the api, as `nemia apply -f subscription.yaml` and `nemia delete subscriptions/<name>` put and
+ * take it, through their
  * entries of the package's command table: `POST /api/subscriptions/:name` gives a long-lived task one, 201, with the level its runs'
  * factories are at least at (`atLeast`) where one is asked for; a task never filed is the package's 404, one not long-lived, minutes not
  * above zero and a floor that is no level its 422, a name taken its 409; a body that is not one, and a name that names no file, 400,

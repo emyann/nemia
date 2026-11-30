@@ -116,7 +116,7 @@ export default {
       await expectTexts(item.locator('[data-factory-repo]'), [checkout], `and says the repository ${factory} gives it, its only one`);
       await expectCount(item.getByRole('combobox', { name: 'Repository' }), 0, 'as text, never a list');
       await expectVisible(
-        item.locator('[data-unfilled]', { hasText: `nemia apply -f hire.yaml -n ${factory}/${UNFILLED}` }),
+        item.locator('[data-unfilled]', { hasText: `nemia apply -f hire.yaml -n ${factory} (a Hire named dev.${UNFILLED})` }),
         `${WORKFLOWS.good.name}'s ${UNFILLED} has no agent in ${factory}: the start says so, and the hire that fills it`,
       );
       await expectCount(item.locator(`form[aria-label="Start ${CARD}"]`), 0, 'with no Start: the api would refuse it');

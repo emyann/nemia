@@ -88,7 +88,10 @@ type Writes = {
   readonly prepared: (spec: unknown, served: Served | null) => Prepared | string;
 };
 
-/** What `nemia delete` of a Run adds to its delete: its branches merged into the base deleted too, and the unmerged ones with their work. */
+/**
+ * What `nemia delete` of a Run adds to its delete: its branches merged into the base deleted too, and the unmerged ones with
+ * their work.
+ */
 export type DeleteFlags = { readonly deleteBranches: boolean; readonly forceUnmerged: boolean };
 
 /** What `nemia copy` of an Agent names: the file it is copied from, a path on the daemon's machine, and the files it keeps as they are. */

@@ -46,7 +46,7 @@ const pairWired = (wired: string | null) =>
       ? {
           ...f,
           workflowRepos: wired === null ? {} : { dev: wired },
-          commands: { ...f.commands, attach: 'nemia edit factories\/pair' },
+          commands: { ...f.commands, attach: 'nemia edit factories/pair' },
         }
       : f,
   );

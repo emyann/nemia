@@ -232,7 +232,8 @@ export const modelsHarnesses = () => Object.keys(HARNESSES).filter((name) => dec
  *
  * Its `a2a:<name>` harnesses are what the store's `a2a-agents.json` declares and the runtime takes (`readRemote`). A file refused as it
  * stands gives none, and an entry refused gives no harness of its name: each is said on stderr and left out, so every other command —
- * `nemia ls`, `nemia up`, `nemia delete runs`, the api — works on. It is `nemia start` that refuses a step naming what was left out, in the file's
+ * `nemia ls`, `nemia up`, `nemia delete runs`, the api — works on. It is `nemia start` that refuses a step naming what was
+ * left out, in the file's
  * words. A step already filed on it runs on no other harness: the runtime routes a task whose harness it does not have to none, so one at
  * work on the agent is held, neither there nor gone, and one not yet started is refused its start (`composite` in the runtime).
  *

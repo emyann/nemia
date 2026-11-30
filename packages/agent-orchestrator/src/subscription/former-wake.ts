@@ -89,7 +89,8 @@ export function selectorsOfWake(wake: readonly string[]) {
 const RETIRED: readonly string[] = ['--wake', '--wake-word'];
 
 /**
- * Why `arg`, typed to `command` (`nemia watch`, `nemia apply -f subscription.yaml`), is a flag that no longer exists — or undefined where it is none of
+ * Why `arg`, typed to `command` (`nemia watch`, `nemia apply -f subscription.yaml`), is a flag that no longer exists — or
+ * undefined where it is none of
  * them. A line's prose is no longer matched: the message names the selector to type for the lines that wait on a person, and the keys a
  * selector takes. Pure, and asked first by the command's `unknown`.
  * @param command The command `arg` was typed to, as its message names it.

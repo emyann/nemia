@@ -1,12 +1,15 @@
 /**
- * `nemia delete runs`, told as a person's stories on `story(t)` and the stage (`staged`): a run that landed, freed by the daemon's sweep, its files
+ * `nemia delete runs`, told as a person's stories on `story(t)` and the stage (`staged`): a run that landed, freed by the
+ * daemon's sweep, its files
  * pruned and then forgotten whole — its tasks on the engine, its record and every file under its id — its branches as asked, and a second
- * `nemia delete runs` that finds no such run; runs `nemia delete runs` refuses, each by name and with its fix, exit 2, then forgets once what held each is
+ * `nemia delete runs` that finds no such run; runs `nemia delete runs` refuses, each by name and with its fix, exit 2, then
+ * forgets once what held each is
  * gone; and an engine that does not forget at once — a task not settled, a refusal whole or of one task — whose marker the passes finish
  * or warn of. What `nemia delete runs` refuses before anything is read is a table.
  *
  * What `forgetRefusal`, `notForgottenLine` and their neighbours decide is pure, in `src/forget/forget.test.ts`. A pass that read a run
- * before `nemia delete runs` forgot it stays focused in `store.test.ts` (the races there); what the runtime itself counts of what it forgot, and
+ * before `nemia delete runs` forgot it stays focused in `store.test.ts` (the races there); what the runtime itself counts of
+ * what it forgot, and
  * its own words for a harness it lacks, in `forget-runtime.boundary.test.ts`; a worktree held on git in `rm-held`, `rm-signal` and
  * `rm-walk`.
  *

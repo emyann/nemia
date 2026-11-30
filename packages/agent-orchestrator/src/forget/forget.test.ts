@@ -1,5 +1,6 @@
 /**
- * `nemia delete runs`'s pure half (`forget.ts`), as tables: why a run is not forgotten (`forgetRefusal`), and the one order its reasons and fixes
+ * `nemia delete runs`'s pure half (`forget.ts`), as tables: why a run is not forgotten (`forgetRefusal`), and the one order
+ * its reasons and fixes
  * are said in; which worktrees are a run's (`runWorktrees`), which of them a removal leaves (`heldWorktree`) and what becomes of each
  * branch (`branchFates`); what is taken as a run's id (`idRefusal`); and the line a refusal says of a run not forgotten
  * (`notForgottenLine`). A refusal is read by the facts it names — the step, the run, the command its fix names — in the order it names

@@ -180,7 +180,8 @@ export function factoryVolumesNamed(factory: Pick<Factory, 'volumes'>) {
 }
 
 /**
- * The name a volume of `path` is stored under at `nemia apply -f volume.yaml -n <factory>`, among `volumes`, the factory's others: its own where one of
+ * The name a volume of `path` is stored under at `nemia apply -f volume.yaml -n <factory>`, among `volumes`, the factory's
+ * others: its own where one of
  * that path is named already (a second add replaces it, and a link to it stays), else the first its folder gives it that none of them
  * holds, as each is named on read (`volumesNamed`), so none of theirs moves.
  * @param volumes The factory's other volumes, each with the name its file stores, where it stores one.
@@ -213,7 +214,8 @@ export const volumeNameAmong: VolumeNameAmong = (base, taken) => {
 };
 
 /**
- * What `nemia apply -f volume.yaml -n <factory>` writes of the volume named `name` among `volumes`, as they are named on read (`factoryVolumesNamed`):
+ * What `nemia apply -f volume.yaml -n <factory>` writes of the volume named `name` among `volumes`, as they are named on read
+ * (`factoryVolumesNamed`):
  * that volume with each switch `switches` gives set and the other kept (`switched`), or why nothing is written — neither switch given
  * (`unasked`), or no volume of that name (`missing`).
  * @param volumes The factory's volumes, each with its name.

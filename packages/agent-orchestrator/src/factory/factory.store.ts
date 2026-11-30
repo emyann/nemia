@@ -281,7 +281,8 @@ export const clonesOf = (volumes: readonly Volume[]) =>
  * The volumes a factory is given in the store `home`, as `nemia factory add --volume` and `apply --volume` spell them, each
  * `<path|url>:ro|:rw` (`volumeOf`): a path resolved from `cwd`, a git URL the folder its clone is kept in, `<home>/clones/<host>/<path>`,
  * which need not be there yet, with its URL as its origin; in the order given, a path given twice once, the later mark kept, each named
- * as `nemia apply -f volume.yaml -n <factory>` names one (`withVolume`). None is a factory with no volume. Refused, `Invalid`, every volume named: a
+ * as `nemia apply -f volume.yaml -n <factory>` names one (`withVolume`). None is a factory with no volume. Refused, `Invalid`,
+ * every volume named: a
  * spelling `volumeOf` refuses, and a volume `volumeRefusal` refuses among those before it. Git is never asked: the clone, and whether a
  * writable one is a repository, are the caller's.
  * @param home The store's root, under whose `clones/` a URL's clone is kept.
@@ -393,7 +394,8 @@ const noFactory = (held: FactoryHeld, name: string, notDone: string) =>
   });
 
 /**
- * `nemia delete factories/<name>`: the record of the factory `name` to remove, one that does not read included, since removing it is its fix. Refused:
+ * `nemia delete factories/<name>`: the record of the factory `name` to remove, one that does not read included, since removing
+ * it is its fix. Refused:
  * the name (`refuseName`), and a name with no factory (`Missing`), naming those there are. Answers the record's key.
  * @param held What the store holds of its factories.
  * @param name The factory's name.

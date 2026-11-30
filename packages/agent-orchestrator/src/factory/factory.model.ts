@@ -201,7 +201,10 @@ export const scheduleHeld: Same<ScheduleAsRead, typeof Schedule.Encoded> = true;
 /** @public */
 export const triggerHeld: Same<CardTriggerAsRead, typeof CardTrigger.Encoded> = true;
 
-/** A factory's hire of an agent into one step of a workflow (`nemia apply -f hire.yaml -n <factory>`): a key `<workflow>/<step>` of its hires, split. */
+/**
+ * A factory's hire of an agent into one step of a workflow (`nemia apply -f hire.yaml -n <factory>`): a key `<workflow>/<step>`
+ * of its hires, split.
+ */
 export const Hire = Schema.Struct({
   factory: FactoryName.OnRead,
   workflow: WorkflowName.OnRead,

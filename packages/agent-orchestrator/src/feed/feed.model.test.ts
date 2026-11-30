@@ -1,6 +1,7 @@
 /**
  * The feed model: a cursor is a whole byte from 0, a subscription's name refuses what `subscriptionNameRefusal` refuses and takes what
- * `nemia apply -f subscription.yaml` is given, a subscription decodes as its store reads one, a delivery as the deliverer writes one, and each kind of line
+ * `nemia apply -f subscription.yaml` is given, a subscription decodes as its store reads one, a delivery as the deliverer
+ * writes one, and each kind of line
  * decodes as the feed's writers write it.
  */
 import { describe, test } from 'vitest';

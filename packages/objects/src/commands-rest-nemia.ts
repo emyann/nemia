@@ -1,5 +1,6 @@
 /**
- * The words of Nemia's switch and of the feed's subscriptions: `level`; a subscription is written by `nemia apply` and taken back by `nemia delete`. A check here is the pure part of
+ * The words of Nemia's switch and of the feed's subscriptions: `level`; a subscription is written by `nemia apply` and taken
+ * back by `nemia delete`. A check here is the pure part of
  * what the handler refuses; what needs the orchestrator's rules or the feed's grammar (a subscription's name, a label query) the api
  * refuses, `Invalid`. The chat's `speakers`, `allow` and `disallow` are retired (`RETIRED_COMMANDS`, commands-renamed.ts). Pure.
  */

@@ -1,5 +1,6 @@
 /**
- * `nemia delete runs`, from the run's side: whether a run may be forgotten (`idRefusal`, `forgetRefusal`), what becomes of its worktrees, branches
+ * `nemia delete runs`, from the run's side: whether a run may be forgotten (`idRefusal`, `forgetRefusal`), what becomes of its
+ * worktrees, branches
  * and check logs (`runWorktrees`, `heldWorktree`, `branchFates`, `checkLogsOf`), and the line a refusal says (`notForgottenLine`). Pure:
  * what the run's place reads of its repository is handed in.
  */
@@ -18,13 +19,15 @@ import type { Held } from '../place/place.ts';
 import { engineWords, type EngineForgetting } from './forgetting/forgetting.ts';
 
 /**
- * How `nemia delete runs` treats a run's branches. Kept by default, since a branch is where the work is: `deleteBranches` deletes each one merged
+ * How `nemia delete runs` treats a run's branches. Kept by default, since a branch is where the work is: `deleteBranches`
+ * deletes each one merged
  * into the run's base branch, and `forceUnmerged`, beside it, each one that is not — and the work on it.
  */
 export type ForgetHow = { deleteBranches?: boolean; forceUnmerged?: boolean };
 
 /**
- * Why `nemia delete runs` — or `nemia prune`, `nemia hold`, or a `read` of a run's record by `command`, the `verb` — will not take this as a run's
+ * Why `nemia delete runs` — or `nemia prune`, `nemia hold`, or a `read` of a run's record by `command`, the `verb` — will not
+ * take this as a run's
  * id — or null. Pure, and asked before
  * anything is read. A run's id names records of the keyspace — `/registry/runs/<id>`, its marks under `/registry/runmarks/<id>/` — and
  * directories under `WF_ROOT` — `runs/<id>/`, `worktrees/<id>/` — so only what `runId` mints is taken: lowercase letters, digits and
@@ -51,13 +54,15 @@ export function idRefusal(id: string, verb: 'rm' | 'prune' | 'hold' | 'release' 
 }
 
 /**
- * An ask as `nemia delete runs` names it: a try (`retry`), a round (`round`) or a merge (`merge`, of the loop's target and its try, and the looping
+ * An ask as `nemia delete runs` names it: a try (`retry`), a round (`round`) or a merge (`merge`, of the loop's target and its
+ * try, and the looping
  * step it is asked of, `loop`), of which step, and its number — what `offOf` names the command that takes it back by.
  */
 export type AskName = { of: 'try' | 'round' | 'base'; step: string; n: number; loop?: string };
 
 /**
- * The command that takes an ask back, as `nemia delete runs` names it: `nemia retry <id> <step> --off`, with `--round` for a round, and `nemia
+ * The command that takes an ask back, as `nemia delete runs` names it: `nemia retry <id> <step> --off`, with `--round` for a
+ * round, and `nemia
  * refresh <id> <looping step> --base --off` for a merge.
  * @param id The run's id.
  * @param ask The ask taken back.
@@ -70,7 +75,8 @@ export const askOffLine = (id: string, ask: AskName) =>
       : `nemia refresh ${id} ${ask.loop ?? ask.step} --base --off`;
 
 /**
- * Why `nemia delete runs` will not forget this run, in words that say what to do instead — or null, when it may. Pure: handed the run with every
+ * Why `nemia delete runs` will not forget this run, in words that say what to do instead — or null, when it may. Pure: handed
+ * the run with every
  * task a pass filed and never wrote down adopted onto it — a check, a try, a round, and a step, on a cancelled run too, since a pass that
  * read it before the cancel may be filing one — the asks in its directory, and the store's other runs.
  * Every reason is named at once, so a person clears them in one go.
@@ -109,7 +115,8 @@ export const askOffLine = (id: string, ask: AskName) =>
  * @param roundAsks The asks for a round in the run's directory.
  * @param spendOf What a task's sessions cost, by its id, or undefined for a task nobody read.
  * @param offOf The command that takes an ask back (`askOffLine`).
- * @param verb The verb the fixes name: `nemia prune` is held by every reason `nemia delete runs` is (`pruneRefusal`), and its fixes end in `nemia
+ * @param verb The verb the fixes name: `nemia prune` is held by every reason `nemia delete runs` is (`pruneRefusal`), and its
+ * fixes end in `nemia
  * prune`.
  * @param command The command its fixes name, when it is more than `nemia <verb> <id>`: a prune's, with the flags it was given
  * (`pruneAgain`).
@@ -475,8 +482,10 @@ export function runWorktrees(run: Run, names: readonly string[], dir: string, li
 }
 
 /**
- * Why `nemia delete runs` leaves a worktree as it is — or null, when its place may be asked to remove it. Pure: handed what the place's inventory
- * read of it. Held by someone (`removable: 'held'`, their words in `heldBy`): the place will not remove it, and neither does `nemia delete runs`.
+ * Why `nemia delete runs` leaves a worktree as it is — or null, when its place may be asked to remove it. Pure: handed what
+ * the place's inventory
+ * read of it. Held by someone (`removable: 'held'`, their words in `heldBy`): the place will not remove it, and neither does
+ * `nemia delete runs`.
  * Off its branch (`onBranch` false, as a rebase, a bisect or a checkout of a commit leaves it, and a session stopped in the middle of
  * one): a hand-off there commits onto no branch, and removing it leaves that commit, and any the session made, on none; it is named by
  * its tip.
@@ -489,7 +498,8 @@ export function heldWorktree(w: Held) {
 }
 
 /**
- * What `nemia delete runs` does with one of the run's branches, and why: merged into its base, forced, kept by default, or kept unmerged — or git's
+ * What `nemia delete runs` does with one of the run's branches, and why: merged into its base, forced, kept by default, or
+ * kept unmerged — or git's
  * words, when it would not, or why the place's `remove` did not answer.
  */
 export type BranchFate = {
@@ -614,7 +624,8 @@ export type Forgot = {
 export type NotForgotten = Forgot & { kind: Exclude<Forgot['kind'], 'forgotten'> };
 
 /**
- * The line of a run `nemia delete runs` did not forget, which its refusal says (`forgetRefusal`): why, and what to do, and what the engine did with
+ * The line of a run `nemia delete runs` did not forget, which its refusal says (`forgetRefusal`): why, and what to do, and
+ * what the engine did with
  * its tasks (`engineWords`). A run forgotten is said by the client off what the api answers of it (`apps/cli`, `forgottenLine`). Pure.
  * @param f What `nemia delete runs` did with the run it did not forget.
  */
@@ -642,7 +653,10 @@ function leftWords(f: Forgot) {
   return f.left.map((l) => ` ${leftWord(f.id, l)}`).join(';');
 }
 
-/** What one thing still there after `nemia delete runs` is, why it is there, and what to do: `fix`, the place's command, where it has one. */
+/**
+ * What one thing still there after `nemia delete runs` is, why it is there, and what to do: `fix`, the place's command, where
+ * it has one.
+ */
 function leftWord(id: string, l: Forgot['left'][number]) {
   const fix = (lead: string) => (l.fix ? `${lead}${l.fix}` : '');
   if (l.heldBy !== undefined)
@@ -661,7 +675,8 @@ function leftWord(id: string, l: Forgot['left'][number]) {
 
 /**
  * Why a read or a removal of a path under the store failed, where it failed for more than the path's being gone or not empty — `codes`,
- * what the caller expects, `ENOENT` among them — in words naming the path; null for an expected one. What `nemia delete runs` and `nemia prune`
+ * what the caller expects, `ENOENT` among them — in words naming the path; null for an expected one. What `nemia delete runs`
+ * and `nemia prune`
  * say of what they leave behind, rather than nothing. Pure.
  * @param at The path under the store that was read or removed.
  * @param err What the read or the removal threw.

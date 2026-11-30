@@ -4,7 +4,8 @@
  * refusal.
  *
  * Each is a record of the keyspace (`src/keyspace/keyspace.store.ts`): a person's subscription at `/registry/subscriptions/<name>`, put
- * by `nemia apply -f subscription.yaml` and deleted by `nemia delete subscriptions/<name>`, stamped with when it was made (`createdAt`), and the
+ * by `nemia apply -f subscription.yaml` and deleted by `nemia delete subscriptions/<name>`, stamped with when it was made
+ * (`createdAt`), and the
  * deliverer's at `/registry/deliveries/<name>`, written and removed by the daemon alone, stamped with the subscription it is for. Its
  * cursor is still a byte of the feed, until the feed's own records. The rooted door and the memory stand-in (`subscriptionDoorMemory`,
  * `memory.store.ts`, over a keyspace in memory) are both `subscriptionRecords` under `subscriptionDoorOver`, so each write is checked the
@@ -169,7 +170,8 @@ const Bytes = Schema.Natural;
 const Word = Schema.String.check(Schema.isNonEmpty());
 
 /**
- * A subscription's file as `nemia apply -f subscription.yaml` writes it. `selectors` is optional on the file and never empty — a record holding none takes
+ * A subscription's file as `nemia apply -f subscription.yaml` writes it. `selectors` is optional on the file and never empty —
+ * a record holding none takes
  * every line, where a subscription asked for with none holds `DEFAULT_SELECTORS` — and `wake` is the former key a store written before
  * this slice holds, converted on read (`selectorsOfWake`) and never rewritten.
  */

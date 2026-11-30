@@ -88,7 +88,10 @@ export const startDue = Effect.fn('startDue')(function* (runs: readonly Run[], n
 /** What `nemia apply -f schedule.yaml -n <factory>` answers: the file written, the schedule, and the one it replaced, or null. */
 type Scheduled = { file: string; schedule: Schedule; replaced: Schedule | null };
 
-/** What `nemia apply -f schedule.yaml -n <factory>` takes: the factory, the workflow, and the Schedule's write (`objects`' `ScheduleWrite`). */
+/**
+ * What `nemia apply -f schedule.yaml -n <factory>` takes: the factory, the workflow, and the Schedule's write (`objects`'
+ * `ScheduleWrite`).
+ */
 export const ScheduleInput = Schema.Struct({ ...ScheduleWrite.fields, factory: Schema.String, workflow: Schema.String });
 export type ScheduleInput = typeof ScheduleInput.Type;
 

@@ -1,5 +1,6 @@
 /**
- * `nemia delete runs` on a store under a link. Git names a worktree by its real path, every link on the way followed, so a store reached through one
+ * `nemia delete runs` on a store under a link. Git names a worktree by its real path, every link on the way followed, so a
+ * store reached through one
  * — a home directory on another disk, or a temporary directory on macOS, `/var` in `/private/var` — reads its worktrees under a path the
  * store never wrote. The test's store is its own, at `ROOT`, given as `ENV`.
 

@@ -5,7 +5,8 @@
  * filing of implement starts its session in that copy, its workspace added beside it; and a try of it starts there again. The copy is
  * trusted by its harness's own record before its first session, in the scratch `.claude.json` the seat gives (`CLAUDE_CONFIG_DIR`):
  * at the start, again at a filing that finds it gone, never while the file does not read (the step left unfiled with a note), and
- * every record under the run's home is taken back at `nemia delete runs`; a start whose home cannot be trusted is refused, and leaves no run.
+ * every record under the run's home is taken back at `nemia delete runs`; a start whose home cannot be trusted is refused, and
+ * leaves no run.
  * What `filedConfig` makes of a home, row by row, is `src/filed/session-start/session-start.test.ts`.
  *
  * The store is the file's own, at `ROOT`, given as `ENV`.

@@ -104,8 +104,10 @@ export type Judged =
  * `askRunPlace`): one refused or not heard is no answer, never an empty one, and the prune is refused in those words
  * (`inventoryUnread`).
  *
- * Read as `nemia delete runs` reads a run (`forget`), and refused for every reason `pruneRefusal` names: a folder run, a run not over, anything
- * that holds `nemia delete runs`, a finished run not merged unless `unmerged`, a hand-off owed, and a worktree that is held, on no branch with
+ * Read as `nemia delete runs` reads a run (`forget`), and refused for every reason `pruneRefusal` names: a folder run, a run
+ * not over, anything
+ * that holds `nemia delete runs`, a finished run not merged unless `unmerged`, a hand-off owed, and a worktree that is held,
+ * on no branch with
  * something a removal would leave on none, or holds a change no commit has — or whose status does not read. No other run is asked: one
  * waiting on this run reads its record, which stays. A run once pruned is not asked its merge again for its worktrees; for its files it
  * is. A record whose workflow folder is gone is judged without its steps, and `pruneRefusal` says so.
@@ -230,7 +232,8 @@ export function dropEmpty(within: string) {
 }
 
 /**
- * Whether the run is over, what holds it as `nemia delete runs` would be held (`forgetRefusal`, worded for prune) and the hand-offs owed, once
+ * Whether the run is over, what holds it as `nemia delete runs` would be held (`forgetRefusal`, worded for prune) and the
+ * hand-offs owed, once
  * what a pass filed and never wrote down is adopted onto it; none of it, for a run whose workflow does not read.
  */
 const judgedOf = Effect.fn('prune.judged')(function* (

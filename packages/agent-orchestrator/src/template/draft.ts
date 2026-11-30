@@ -283,7 +283,7 @@ function filledBy(source: Source, workflow: string, step: StepSource, into: Gath
   const own = step.keys.agent;
   if (own !== undefined && hired !== undefined)
     into.refusals.push(
-      `${step.file}: \`agent: ${own}\` fills this step, and the factory ${source.factory?.name} hires ${hired} into it too. Take the hire back — nemia delete hires/<workflow>.<step> -n ${source.factory?.name}/${step.name} — or delete the step's \`agent:\` line. Nothing was written.`,
+      `${step.file}: \`agent: ${own}\` fills this step, and the factory ${source.factory?.name} hires ${hired} into it too. Take the hire back — nemia delete hires/${workflow}.${step.name} -n ${source.factory?.name} — or delete the step's \`agent:\` line. Nothing was written.`,
     );
   return own ?? hired;
 }

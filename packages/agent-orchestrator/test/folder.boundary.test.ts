@@ -5,7 +5,8 @@
 
  *
  * What the tests hold, beyond their names:
- * - A folder run's folders live until `nemia delete runs`, not until its end (features.md, *Decided: a folder lives as long as its run*): a run
+ * - A folder run's folders live until `nemia delete runs`, not until its end (features.md, *Decided: a folder lives as long as
+ * its run*): a run
  *   that ended on anything but success is written again in the folder it worked in. A try is filed there, a nudge continues a session
  *   tied to that directory, and what the first try left in it is what the second one works on.
  * - A folder team never reads a card's `repo:`, so a card filed with one is refused where it is written, in the words `nemia start --repo`

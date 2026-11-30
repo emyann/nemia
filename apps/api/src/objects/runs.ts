@@ -194,9 +194,11 @@ const asJson = <A>(value: A) => JSON.parse(JSON.stringify(value)) as A;
 type RemoveQuery = { readonly whole?: string; readonly deleteBranches?: string; readonly forceUnmerged?: string };
 
 /**
- * A try removed (`nemia delete runs`, a try alone, its refusals thrown), or with `whole` any run as `nemia delete runs` removes it, its branches deleted as
+ * A try removed (`nemia delete runs`, a try alone, its refusals thrown), or with `whole` any run as `nemia delete runs`
+ * removes it, its branches deleted as
  * `deleteBranches` and `forceUnmerged` ask: what the engine forgot of it, and what was done with its worktrees, branches and files
- * (`forgottenOf`), what `nemia delete runs` prints. A whole removal of a run with no record still forgets what was left under its id, and answers
+ * (`forgottenOf`), what `nemia delete runs` prints. A whole removal of a run with no record still forgets what was left under
+ * its id, and answers
  * `Missing` in words that say what it removed (`RM`'s `forgetRefusal`).
  */
 const removed = (at: At, query: RemoveQuery) =>

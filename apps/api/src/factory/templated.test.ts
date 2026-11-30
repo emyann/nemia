@@ -1,6 +1,7 @@
 /**
  * The Factory's writes that name a template or a folder, served as endpoints of `objects`' `Api` and calling the package's entries by
- * type: a factory filed (`nemia factory add`), a volume mounted and taken off (`nemia apply -f volume.yaml -n <factory>`, `rm`), a factory made from a
+ * type: a factory filed (`nemia factory add`), a volume mounted and taken off (`nemia apply -f volume.yaml -n <factory>`,
+ * `rm`), a factory made from a
  * template sent packed by `nemia template pack`'s code, named as a builtin or by its folder's whole path (`nemia factory apply`), a
  * hand-made one previewed and taken over (`nemia factory diff`, `adopt`), a templated one previewed and upgraded by the plan's digest
  * (`nemia factory diff`, `upgrade`), and a conflict's choice sent as its text (`nemia factory resolve`). Each is a story in the harness's

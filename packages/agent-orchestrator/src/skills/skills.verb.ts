@@ -111,7 +111,8 @@ const SkillChangeValue = Schema.declare(
 );
 
 /**
- * What `nemia apply -f skill.yaml`'s handler takes: the place it writes (`from`, `yours` or `factory`, and the `factory` whose tree), the skill's
+ * What `nemia apply -f skill.yaml`'s handler takes: the place it writes (`from`, `yours` or `factory`, and the `factory` whose
+ * tree), the skill's
  * name on the path where it changes one (`name`), the `version` it was read at (the `resourceVersion` the skill was served at), and
  * either its `change` or the builtin skill to `copy`
  * from the folder of builtin skills (`builtin`).

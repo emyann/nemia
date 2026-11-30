@@ -1,5 +1,6 @@
 /**
- * `nemia apply -f subscription.yaml` and `nemia delete subscriptions/<name>`: a long-lived task given a subscription to the feed, and one taken away, on
+ * `nemia apply -f subscription.yaml` and `nemia delete subscriptions/<name>`: a long-lived task given a subscription to the
+ * feed, and one taken away, on
  * `POST /api/subscriptions/:name` and `DELETE /api/subscriptions/:name` too. What a subscription is told, and when, is the daemon's
  * deliverer (`deliver.verb.ts`); its file is put and dropped through the Subscription door (`SubscriptionDoor`), at the store's root the
  * handler is given (`StoreRoot`).
@@ -9,7 +10,7 @@
  */
 import { Effect, Schema } from 'effect';
 import { SubscriptionWrite } from 'objects';
-import type { Handled, Served } from '../command/entry.verb.ts';
+import type { Handled } from '../command/entry.verb.ts';
 import { FeedDoor } from '../feed/feed.store.ts';
 import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
 import { EngineService, asked, type TaskView } from '../runtime-client.ts';
@@ -28,13 +29,15 @@ import {
 } from './subscription.ts';
 
 /**
- * What `nemia apply -f subscription.yaml` answers: the subscription put, under its name, and a sentence for each former word one of its selectors still
+ * What `nemia apply -f subscription.yaml` answers: the subscription put, under its name, and a sentence for each former word
+ * one of its selectors still
  * says (`formerHints`), none where none does.
  */
 export type Subscribed = { name: string; subscription: Subscription; hints?: string[] };
 
 /**
- * What `nemia apply -f subscription.yaml`'s handler takes: the subscription's name, and the body `POST /api/subscriptions/:name` takes (objects'
+ * What `nemia apply -f subscription.yaml`'s handler takes: the subscription's name, and the body `POST
+ * /api/subscriptions/:name` takes (objects'
  * `SubscriptionWrite`): the task, the selectors (`-l`), the minutes (`--digest-every`) and the floor (`--at-least`).
  */
 export const SubscribeInput = Schema.Struct({ name: Schema.String, ...SubscriptionWrite.fields });

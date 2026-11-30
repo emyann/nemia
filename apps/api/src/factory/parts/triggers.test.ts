@@ -1,5 +1,6 @@
 /**
- * A factory's Triggers (`/api/namespaces/<factory>/triggers/<name>`, factory/parts/triggers.ts, over `nemia apply -f trigger.yaml -n <factory>`, `untrigger`
+ * A factory's Triggers (`/api/namespaces/<factory>/triggers/<name>`, factory/parts/triggers.ts, over `nemia apply -f
+ * trigger.yaml -n <factory>`, `untrigger`
  * and `schedule`): a story of a card trigger written, read with whether it can spend quota and the cards it queues, a schedule read as
  * the time kind, and the card trigger taken back; and what a write refuses, by status alone — in a scratch store whose factory is filed
  * with the package's own verbs. A trigger whose target reaches only a script condition and card nodes reads `free`, however many cards it

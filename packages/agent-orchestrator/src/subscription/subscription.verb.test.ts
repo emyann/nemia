@@ -1,5 +1,6 @@
 /**
- * `nemia apply -f subscription.yaml` and `nemia delete subscriptions/<name>` over an engine of the test's: a long-lived task given a subscription from the
+ * `nemia apply -f subscription.yaml` and `nemia delete subscriptions/<name>` over an engine of the test's: a long-lived task
+ * given a subscription from the
  * feed's end, its command line read, and each refusal — a task never filed, one not long-lived, one settled, a name taken, a name that is
  * none, a selector the feed's grammar refuses, a flag retired with the wake words, minutes not above zero, and Nemia's own name given or
  * taken away by hand. A store of its own at `ROOT`, given as `ENV`.
@@ -16,7 +17,6 @@ import { testEngine } from 'agent-runtime/testing';
 import { SUBSCRIBE, UNSUBSCRIBE } from './subscription.verb.ts';
 import { dropSubscription, listSubscriptions, putSubscription, readDelivery, writeDelivery } from './subscription.store.ts';
 import { DEFAULT_SELECTORS } from './subscription.ts';
-import { parseArgv } from '../command/command.ts';
 import { engineOf, runWith } from '../runtime-client.ts';
 import type { Env } from '../config/config.store.ts';
 

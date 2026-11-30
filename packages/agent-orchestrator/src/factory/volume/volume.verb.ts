@@ -1,5 +1,6 @@
 /**
- * A volume written or taken off (`nemia apply`, `nemia delete` of a Volume): a folder of the person's machine, or a git URL cloned under the store, given to
+ * A volume written or taken off (`nemia apply`, `nemia delete` of a Volume): a folder of the person's machine, or a git URL
+ * cloned under the store, given to
  * a factory as a volume, marked `:ro` or `:rw`, and taken back. A writable one is a git repository the factory works on, trusted as it is
  * added unless `noTrust`; a read-only one is mounted for every local step of its runs. Written into the factory's own file through the
  * Factory door, whether or not it is made from a template: a volume is the person's, never the template's. A second write of one sets its
@@ -126,7 +127,8 @@ const workedOnStill = Effect.fn('workedOnStill')(function* (factory: Factory, at
 });
 
 /**
- * `nemia apply -f volume.yaml -n <factory>`: a folder, or a git URL cloned under the store, given to the factory, read-only (`:ro`) or writable (`:rw`), a
+ * `nemia apply -f volume.yaml -n <factory>`: a folder, or a git URL cloned under the store, given to the factory, read-only
+ * (`:ro`) or writable (`:rw`), a
  * second of one path replacing the first in its place; a writable one is then trusted unless `noTrust`. Refused before anything is
  * written: a spelling with no mark or another, or a URL `cloneTarget` refuses (`volumeOf`), the default factory and a name with no
  * factory, each `Invalid`; a writable one given again read-only while it is still worked on (`workedOnStill`, `Conflict`); a folder that
@@ -184,7 +186,8 @@ const wiredOn = (factory: Pick<Factory, 'volumes' | 'workflowRepos'>, at: string
 };
 
 /**
- * `nemia delete volumes/<name> -n <factory>`: a volume taken off a factory, by its path, or the URL it was cloned from; runs started after mount it no
+ * `nemia delete volumes/<name> -n <factory>`: a volume taken off a factory, by its path, or the URL it was cloned from; runs
+ * started after mount it no
  * more, and a run in flight keeps what it began with. Refused: a path it does not reach (`Missing`), and a writable one the wiring names
  * for a workflow or a run in play works on (`workedOnStill`, `Conflict`).
  */
@@ -217,7 +220,8 @@ export const FACTORY_VOLUME_RM: Handled<{ file: string; removed: string }> = {
 };
 
 /**
- * What `nemia apply -f volume.yaml -n <factory>` takes: the factory, the volume's name, and each switch set, as the command line types it (`on`, `off`)
+ * What `nemia apply -f volume.yaml -n <factory>` takes: the factory, the volume's name, and each switch set, as the command
+ * line types it (`on`, `off`)
  * or as the api sends it (a boolean); a switch that is neither is refused by the handler, naming its flag.
  */
 export const VolumeSetInput = Schema.Struct({
@@ -229,7 +233,8 @@ export const VolumeSetInput = Schema.Struct({
 export type VolumeSetInput = typeof VolumeSetInput.Type;
 
 /**
- * `nemia apply -f volume.yaml -n <factory>`: one volume of a factory, by its stored name (`factoryVolumesNamed`), given the switches the person sets
+ * `nemia apply -f volume.yaml -n <factory>`: one volume of a factory, by its stored name (`factoryVolumesNamed`), given the
+ * switches the person sets
  * (`volumeSwitched`), each one not given kept, its folder, mark, origin and name unmoved; a volume whose file stores no name has the one
  * it reads by stored, so no link to it moves (`withVolume`). Runs started after take it; a run in flight keeps what it began with.
  * Refused, and nothing written: a switch neither `on` nor `off` and neither switch given (`Invalid`), the default factory and a name with

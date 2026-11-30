@@ -1,5 +1,6 @@
 /**
- * What `nemia delete runs` prints of a run it forgot, worded here off what the api answers (`objects`' `RunRemoved`): one line, its worktrees
+ * What `nemia delete runs` prints of a run it forgot, worded here off what the api answers (`objects`' `RunRemoved`): one
+ * line, its worktrees
  * removed, handed off and already gone, the files removed, what became of each branch, and what the engine did with its tasks. A run not
  * forgotten — refused, held, or with no record — is the api's refusal, in its words, and is no answer here.
  */

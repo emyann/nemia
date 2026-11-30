@@ -1,5 +1,6 @@
 /**
- * `nemia delete runs` and `nemia prune` as the client (`apps/cli`, `src/commands/runs/forget.ts`) runs them over the api, a run at a time on each
+ * `nemia delete runs` and `nemia prune` as the client (`apps/cli`, `src/commands/runs/forget.ts`) runs them over the api, a
+ * run at a time on each
  * entry's handler (`RM`, `PRUNE`), for a test of what they do to the store and the engine: each run named judged on its own, a removal
  * answered as the handler's data (`forgot`, what the api answers the client to word), the prune's own lines said, and a refusal or a
  * failure said `<id>  not forgotten: …` (`not pruned`); a

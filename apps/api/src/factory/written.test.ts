@@ -1,6 +1,7 @@
 /**
  * What a write of a factory or of one of its parts says it did (`written`, `objects`' `FactoryWritten`), on its answer alone: the file
- * it wrote, whether it changed nothing, and what it replaced — the lines `nemia edit factories/<factory>`, `revisions`, `setting`, `cost-line`,
+ * it wrote, whether it changed nothing, and what it replaced — the lines `nemia edit factories/<factory>`, `revisions`,
+ * `setting`, `cost-line`,
  * `hire`, `fire`, `schedule`, `unschedule` and `server add|rm` print, which the client words from the answer; and whether `nemia factory
  * instruct --clear` took off an instruction. A story in a scratch store
  * whose factory is filed with the package's own verb; a read answers no `written`.

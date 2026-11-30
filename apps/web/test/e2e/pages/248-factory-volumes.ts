@@ -130,7 +130,8 @@ async function expectAddedThenRemoved(page: Page, folder: string) {
 export default {
   /**
    * A factory's volumes on its settings page. The page makes folders where the pictures go (`OUT`), outside the store and every factory's
-   * repositories, as `nemia apply -f volume.yaml -n <factory>` requires, and writes one into the file of FACTORIES' `hiring` beside its repository as the
+   * repositories, as `nemia apply -f volume.yaml -n <factory>` requires, and writes one into the file of FACTORIES' `hiring`
+   * beside its repository as the
    * verb writes it, `:ro`: the card lists each, in the api's order, with its mark, what it is, and the line that takes it back; its
    * CLAUDE.md switch, pressed, is written to the file and read again on. A third is given through the card's form, read only, and taken
    * back by its Remove. A factory it files with none shows the api's line to add one. It is pictured once, in the dark theme. The factory's

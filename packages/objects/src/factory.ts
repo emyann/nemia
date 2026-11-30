@@ -12,7 +12,8 @@
  * the Factory's `resourceVersion`, as a Kubernetes subresource shares its object's: a write of either moves it, as a change of its spec
  * or its status does.
  *
- * And the writes that name a template or a folder, with what each answers: a factory filed (`FactoryCreate`, `FactoryCreated`), a factory made from a template (`FactoryApplyWrite`,
+ * And the writes that name a template or a folder, with what each answers: a factory filed (`FactoryCreate`,
+ * `FactoryCreated`), a factory made from a template (`FactoryApplyWrite`,
  * `FactoryApplied`), a hand-made one taken over by one (`FactoryAdoptWrite`, `FactoryAdopted`), the preview of either change
  * (`FactoryDiffWrite`, `FactoryPlan`), an upgrade filed (`FactoryUpgradeWrite`, `FactoryUpgraded`) and a conflict's choice
  * (`FactoryResolveWrite`, `FactoryResolved`). A template travels as `TemplateGiven`: a builtin template by its name, any other packed as
@@ -20,7 +21,7 @@
  * which that machine clones under its store. Plain Schemas of JSON, as every object of this package is.
  */
 import { Schema } from 'effect';
-import { API_VERSION, ObjectMeta, describedNumber, describedOne, listOf } from './meta.ts';
+import { API_VERSION, ObjectMeta, describedNumber, listOf } from './meta.ts';
 import { FactoryWritten } from './written.ts';
 import {
   FACTORY_CONDITION_REASONS,
@@ -78,7 +79,8 @@ export type HarnessSettings = typeof HarnessSettings.Type;
  * found; its hires, `<workflow>/<step>` to an agent's name; and, where its record names them, its harness settings, its
  * revisions policy, the template it was applied from, its own level (absent where it follows the store's), and its cost line per
  * workflow: the dollars a run of that workflow should stay under, all tries and rounds included (absent where it sets none); and the
- * repository each workflow it attaches works on, by the workflow's name to the repository's folder name, absent where it names none: a workflow it names none for works on its only repository; and the values each label key
+ * repository each workflow it attaches works on, by the workflow's name to the repository's folder name, absent where it names
+ * none: a workflow it names none for works on its only repository; and the values each label key
  * it names takes (`labelValues`), absent where it names none: a label of such a key, written with another value, is refused.
  */
 export const FactorySpec = Schema.Struct({
@@ -430,7 +432,8 @@ export type TemplateGiven = typeof TemplateGiven.Type;
 
 /**
  * A factory filed (`POST /api/factories`): its name, its volumes, none or several, each a folder of the machine the api runs on by its
- * whole path or a git URL that machine clones under its store, marked `:ro` or `:rw` as `nemia apply -f volume.yaml -n <factory>` spells it, and, with
+ * whole path or a git URL that machine clones under its store, marked `:ro` or `:rw` as `nemia apply -f volume.yaml -n
+ * <factory>` spells it, and, with
  * `noTrust`, its writable volumes left untrusted. A volume refused is refused by the verb, in the command line's words.
  */
 export const FactoryCreate = Schema.Struct({

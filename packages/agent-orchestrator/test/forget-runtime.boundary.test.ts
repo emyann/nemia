@@ -1,5 +1,6 @@
 /**
- * `nemia delete runs` on the runtime itself, for what only the runtime says: what it removed of a run's tasks — their journals and their lines in
+ * `nemia delete runs` on the runtime itself, for what only the runtime says: what it removed of a run's tasks — their journals
+ * and their lines in
  * the feed, counted, and the feed read after with the lines forgotten counted — and its own words for a task that ran on a
  * harness the engine does not have, which it refuses by name, the marker kept and each pass on that engine warning of it. Everything
  * else of `nemia delete runs` and the engine is told on the engine's stand-in in `forget.test.ts`.

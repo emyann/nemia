@@ -1,7 +1,10 @@
 /**
- * `nemia delete runs` removes a repository run's worktrees through its place's `remove`, whose git runs in a process group of its own. A SIGINT to
- * `nemia delete runs` ends it and is not passed on to that group, which outlives it: a `git worktree remove` a person's ^C reached would stop
- * halfway. Once that group is gone, `nemia delete runs` again forgets the run: what the first left is read again by the place's inventory. The run
+ * `nemia delete runs` removes a repository run's worktrees through its place's `remove`, whose git runs in a process group of
+ * its own. A SIGINT to
+ * `nemia delete runs` ends it and is not passed on to that group, which outlives it: a `git worktree remove` a person's ^C
+ * reached would stop
+ * halfway. Once that group is gone, `nemia delete runs` again forgets the run: what the first left is read again by the
+ * place's inventory. The run
  * is started in this process on a scratch store, then forgotten by its entry's handler in a child whose `git` hangs on `worktree remove`
  * alone.
  * The run's store is the test's own, at `STORE`, given as `ENV`.
@@ -26,7 +29,10 @@ const STORE = path.join(DIR, 'store');
 const ENV: Env = { ...process.env, WF_ROOT: STORE };
 const runPlaced = runGiven(gitPlaceLayer, ENV);
 
-/** `nemia delete runs`'s entry and the helper that runs it on its handler, as the api runs it (`handled`), imported by the child that forgets. */
+/**
+ * `nemia delete runs`'s entry and the helper that runs it on its handler, as the api runs it (`handled`), imported by the child
+ * that forgets.
+ */
 const TYPED = path.join(import.meta.dirname, 'typed.ts');
 const RUNNER = path.join(import.meta.dirname, '..', 'src', 'runner.ts');
 const FORGET = path.join(import.meta.dirname, '..', 'src', 'forget', 'commands.verb.ts');
@@ -63,7 +69,8 @@ async function waitFor(ok: () => boolean) {
 
 /**
  * A cancelled run of one step, `implement`, on a scratch repository, with its worktree where a pass puts it — `worktrees/<id>/run`, on
- * `wf/<id>/run`, the run's own line of work, named for the run and not for the step that cut it — clean, so `nemia delete runs` asks its place to
+ * `wf/<id>/run`, the run's own line of work, named for the run and not for the step that cut it — clean, so `nemia delete
+ * runs` asks its place to
  * remove it without a hand-off.
  */
 async function aCancelledRun() {

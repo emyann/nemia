@@ -3,7 +3,8 @@
  * parses, words and prints a store verb, and its tests hold those; here a test reads what the handler answers and what it wrote.
  *
  * - `handled(ENTRY, input, …)` runs the entry's handler on the input its Schema types, over the engine, place and store the test names.
- * - `typed(argv, …)` runs a write the table no longer names (`removedVerb`, `test/removed-verbs.ts`) as the handler it stands for, else reads a command line by the entry's own words first (`objects`' spec and `check`, a former name as the name it
+ * - `typed(argv, …)` runs a write the table no longer names (`removedVerb`, `test/removed-verbs.ts`) as the handler it stands
+ * for, else reads a command line by the entry's own words first (`objects`' spec and `check`, a former name as the name it
  *   became), decodes what it parsed through the entry's `input`, and runs the handler: for a verb whose handler takes what its words
  *   parse. It takes what `main` took (`argv, engine, demand, place, env`), so a story's stage is given it as its `main`
  *   (`staged({ runWith, main: typed, engineOf, env })`). A verb whose input the client shapes before it asks (a file read where it is

@@ -1,5 +1,6 @@
 /**
- * The runners of a factory's own writes: `nemia factory add` (its volumes sent as `volumeSent` says) and `trust`. Each asks its endpoint and
+ * The runners of a factory's own writes: `nemia factory add` (its volumes sent as `volumeSent` says) and `trust`. Each asks
+ * its endpoint and
  * prints what the answer says it wrote.
  */
 import type { Args } from 'objects';

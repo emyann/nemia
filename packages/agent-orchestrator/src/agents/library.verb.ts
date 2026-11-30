@@ -26,7 +26,6 @@ import {
   definitionRevisionNow,
   definitionsSwept,
 } from '../definition-index/definition-index.store.ts';
-import { AGENTS_COPY } from '../sources/copy.verb.ts';
 
 /** The text under `key`, or undefined where none was given. */
 const textOf = (args: Args, key: string) => {
@@ -52,7 +51,8 @@ const AgentDraftValue = Schema.declare(
 );
 
 /**
- * What `nemia apply -f agent.yaml`'s handler takes: the place it writes (`from`, `yours` or `factory`, and the `factory` whose tree), the agent's
+ * What `nemia apply -f agent.yaml`'s handler takes: the place it writes (`from`, `yours` or `factory`, and the `factory` whose
+ * tree), the agent's
  * name on the path where it changes or renames one (`name`), the repository it is judged on (`repo`), the `version` it was read at, its
  * `draft`, and the result schema its `output:` names (`schema`, null for none).
  */
@@ -67,7 +67,10 @@ export const AgentWriteInput = Schema.Struct({
 });
 export type AgentWriteInput = typeof AgentWriteInput.Type;
 
-/** What `nemia delete agents/<name>`'s handler takes: the place (`yours`), the agent's name, the `version` it was read at, and the repository. */
+/**
+ * What `nemia delete agents/<name>`'s handler takes: the place (`yours`), the agent's name, the `version` it was read at, and
+ * the repository.
+ */
 export const AgentRemoveInput = Schema.Struct({
   from: Schema.String,
   name: Schema.String,

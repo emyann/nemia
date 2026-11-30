@@ -109,7 +109,10 @@ const isPort = (n: number) => Number.isSafeInteger(n) && n >= 1 && n <= 65535;
 const portRefusal = (port: string) =>
   `--callback-port (\`oauth.callbackPort\`) takes the port the OAuth app's callback is registered on, a whole number from 1 to 65535, and \`${port}\` is not one: --callback-port 8791. Nothing was recorded.`;
 
-/** What `nemia apply -f server.yaml -n <factory>` takes: the factory, the server's name, and the McpServer's write (`objects`' `McpServerWrite`). */
+/**
+ * What `nemia apply -f server.yaml -n <factory>` takes: the factory, the server's name, and the McpServer's write (`objects`'
+ * `McpServerWrite`).
+ */
 export const ServerAddInput = Schema.Struct({ ...McpServerWrite.fields, factory: Schema.String, server: Schema.String });
 export type ServerAddInput = typeof ServerAddInput.Type;
 
@@ -192,7 +195,8 @@ const maskedOrNull = (server: FactoryServers[string] | undefined) => (server ===
 type Added = { file: string; name: string; server: FactoryServers[string]; replaced: FactoryServers[string] | null };
 
 /**
- * `nemia apply -f server.yaml -n <factory>`: one remote MCP server recorded for a factory, a second of one name replacing the first. Refused before
+ * `nemia apply -f server.yaml -n <factory>`: one remote MCP server recorded for a factory, a second of one name replacing the
+ * first. Refused before
  * anything is written: a name that is no server's, a local server, and an `Authorization` header (`factoryServerRefusal`).
  */
 export const FACTORY_SERVER_ADD: Handled<Added, ServerAddInput> = {
@@ -216,7 +220,8 @@ export const FACTORY_SERVER_ADD: Handled<Added, ServerAddInput> = {
 };
 
 /**
- * `nemia delete mcpservers/<name> -n <factory>`: one server taken off a factory's record. The sign-in filed for it is left: it is held in the
+ * `nemia delete mcpservers/<name> -n <factory>`: one server taken off a factory's record. The sign-in filed for it is left: it
+ * is held in the
  * runtime's or the harness's own store, and nothing here writes it.
  */
 export const FACTORY_SERVER_RM: Handled<{ file: string; removed: string }, ServerRmInput> = {

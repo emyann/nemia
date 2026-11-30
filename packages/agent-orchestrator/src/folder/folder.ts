@@ -82,7 +82,7 @@ export const stillNeeded = {
     `card ${name} is queued to start on ${dir}: nemia inbox queue ${name} --off takes it back, and nemia inbox queue ${name} --workflow <w> then queues it on another.`,
   factory: (factory: string, name: string, hires: readonly string[]) =>
     `factory ${factory} offers ${name}, and none of its repositories has a workflow of that name: ${[
-      ...hires.map((step) => `nemia delete hires/<workflow>.<step> -n ${factory}`),
+      ...hires.map((hire) => `nemia delete hires/${hire.replace('/', '.')} -n ${factory}`),
       `nemia edit factories/${factory}`,
     ].join(', then ')}.`,
 };

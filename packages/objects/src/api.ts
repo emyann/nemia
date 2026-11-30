@@ -17,7 +17,6 @@
  * The runs, the cards, the factories, a factory's MCP servers, the agents and the skills are each listed as their `<Kind>List`, or as
  * the same page's `Table` where the request asks for one (`TABLE_ACCEPT`): two successes of one status. A watch answers no Table.
  */
-import { Schema } from 'effect';
 import { Table } from './table.ts';
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api';
 import { Template, TemplateList } from './template.ts';
@@ -166,7 +165,8 @@ class TemplatesGroup extends HttpApiGroup.make('templates').add(
 ) {}
 
 /**
- * The feed's subscriptions, which no namespace holds, listed and read; and a long-lived task given one (`nemia apply -f subscription.yaml`), and one taken
+ * The feed's subscriptions, which no namespace holds, listed and read; and a long-lived task given one (`nemia apply -f
+ * subscription.yaml`), and one taken
  * away (`nemia delete subscriptions/<name>`).
  */
 class SubscriptionsGroup extends HttpApiGroup.make('subscriptions').add(

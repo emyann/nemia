@@ -142,7 +142,7 @@ describe('`admissionOf` under her floor and at auto: below the floor denied, unr
     'nemia delete factories/pipao',
     'nemia factory instruct pipao --clear',
     'nemia factory instruction pipao --store',
-    'nemia delete hires/<workflow>.<step> -n pipao build/plan',
+    'nemia delete hires/build.plan -n pipao',
     'nemia show t && nemia hold s',
     'nemia show r 2>/dev/null',
     'nemia policy reach nemia --factory acme',

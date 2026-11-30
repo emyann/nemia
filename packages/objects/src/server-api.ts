@@ -332,7 +332,8 @@ export const Stats = Schema.Struct({
 export type Stats = typeof Stats.Type;
 
 /**
- * `POST /api/subscriptions/:name`'s body, `nemia apply -f subscription.yaml`'s task and flags: the long-lived task told, the selectors of the lines that
+ * `POST /api/subscriptions/:name`'s body, `nemia apply -f subscription.yaml`'s task and flags: the long-lived task told, the
+ * selectors of the lines that
  * wake it (`-l`; waits=person where left out), the minutes a digest waits (60), and the level a run's factory is at least at. `atLeast`
  * kept as text, so a word that is no level is refused in the package's words, a 422.
  */

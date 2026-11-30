@@ -38,7 +38,10 @@ export const Lines: Story = {
   },
 };
 
-/** A Save still out (the factory is read, then written): Writing…, the kit's small ProgressIndicator in it, the press off until the api answers. */
+/**
+ * A Save still out (the factory is read, then written): Writing…, the kit's small ProgressIndicator in it, the press off until
+ * the api answers.
+ */
 export const Writing: Story = {
   tags: ['network'],
   parameters: { msw: [http.get('/api/factories/:name', async () => delay('infinite'))] },

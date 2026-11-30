@@ -1,7 +1,8 @@
 /**
  * A run at a gate that is not its ending, as `assess` and its neighbours read it — pure, no disk, no engine: what is ready and what is
  * held (`assess`, `stepStatus`), what `nemia ls` says (`listing`), what `nemia decide` awaits (`decision`, `runReady`), what a pass
- * holds a slot for (`slotNeed`), what `nemia cancel` and `nemia delete runs` do (`cancelPlan`, `forgetRefusal`), what a step after an approved
+ * holds a slot for (`slotNeed`), what `nemia cancel` and `nemia delete runs` do (`cancelPlan`, `forgetRefusal`), what a step
+ * after an approved
  * gate is told (`composeBrief`), and a gate of a pruned run. And a send-back from such a gate: a step at its gate may be tried with words
  * (`retryable`, `retryRefusal`, `retryLines`), what its next try is told (`triedFrom`, `retrySection`), a wordless ask that no tick
  * honours at a gate (`retriesDue`, `assess`, `listing`), and a round of a loop at its gate (`roundAsk`). A gate on disk is

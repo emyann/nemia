@@ -14,16 +14,17 @@
  * `subscription.verb.test.ts`'s.
  *
  * Each story is told on a store of its own (`World`): the Subscription door's and the Feed door's memory layers, made new for it
- * (`inMemory`), given to the deliverer, to `nemia apply -f subscription.yaml` and `nemia delete subscriptions/<name>` and to the hub's writer, and read
+ * (`inMemory`), given to the deliverer, to `nemia apply -f subscription.yaml` and `nemia delete subscriptions/<name>` and to
+ * the hub's writer, and read
  * and written by the story through the same doors. The feed cut under its reader alone is told on the files (`onFiles`): a cut is a file
  * written shorter under a cursor, and nothing cuts a feed in memory. That story subscribes and unsubscribes through the entries' handlers
  * (`stage.main`, `typed.ts`), whose store is the files, and reads the deliverer's file there (`deliveryAtRoot`, handed the root). Its
  * files are at `ROOT`, which is the root `nemia` is given (`ENV`) and the `StoreRoot` every deliverer is given, so the command and the
  * program never name two stores; the factories and their levels a floor reads are on those files too. Every subscription a story puts
- * goes through `kept`, and the one `nemia apply -f subscription.yaml` writes is dropped as its test ends, whatever their verdict, so a story on the files
+ * goes through `kept`, and the one `nemia apply -f subscription.yaml` writes is dropped as its test ends, whatever their
+ * verdict, so a story on the files
  * leaves no subscription for the next one's deliverer to follow.
  */
-import { told } from './typed.ts';
 import { beforeAll, describe, test } from 'vitest';
 import type { Finishes } from 'test-kit/checkpoints';
 import { teardowns, outlived } from 'test-kit/checkpoints';
@@ -44,7 +45,6 @@ import { SubscriptionDoor, subscriptionDoorAt, readDelivery as deliveryAtRoot } 
 import { subscriptionDoorMemory } from '../src/subscription/memory.store.ts';
 import { SUBSCRIBE, UNSUBSCRIBE } from '../src/subscription/subscription.verb.ts';
 import { SubscriptionName } from '../src/feed/feed.model.ts';
-import { parseArgv } from '../src/command/command.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { DEFAULT_SELECTORS } from '../src/subscription/subscription.ts';
 import { DAEMON_STARTED, isRunLine, upgraded } from '../src/feed/feed.ts';

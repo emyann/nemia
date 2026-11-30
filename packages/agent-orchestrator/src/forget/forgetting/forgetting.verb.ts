@@ -1,8 +1,10 @@
 /**
- * The engine's tasks of a run forgotten through the runtime's `forget`: by `nemia delete runs` once the run is removed (`forgetTasks`), by the
+ * The engine's tasks of a run forgotten through the runtime's `forget`: by `nemia delete runs` once the run is removed
+ * (`forgetTasks`), by the
  * tick for what had not settled then (`finishForgetting`), and asked without removing anything (`engineForgetting` with `yes: false`).
  * A controller, reaching the runtime through the client (`runtime-client.ts`): Effect programs that require the engine as a service
- * (`EngineService`). What `nemia delete runs` has yet to see forgotten is written down as a record of the store (the Run door's `forgetting`), so a
+ * (`EngineService`). What `nemia delete runs` has yet to see forgotten is written down as a record of the store (the Run
+ * door's `forgetting`), so a
  * pass reads it again until nothing of it is left: nothing is carried between passes.
  */
 import { Cause, Effect, Result } from 'effect';
@@ -66,8 +68,10 @@ export const forgetTasks = Effect.fn('forgetTasks')(function* (id: string, taskI
 export type ForgettingLine = { text: string; warn?: true };
 
 /**
- * Once a pass: for each run `nemia delete runs` left a marker of whose record is gone, its tasks forgotten that have settled since, and the marker
- * lifted when none is left (`forgetTasks`). A marker beside a record is a `nemia delete runs` not finished, and is not touched: the run is still
+ * Once a pass: for each run `nemia delete runs` left a marker of whose record is gone, its tasks forgotten that have settled
+ * since, and the marker
+ * lifted when none is left (`forgetTasks`). A marker beside a record is a `nemia delete runs` not finished, and is not
+ * touched: the run is still
  * listed, and its views are read. Answers a line for each run the engine forgot something of, or refused; none when there is no marker,
  * and then the engine is not asked. Never fails: what fails is a line.
  */

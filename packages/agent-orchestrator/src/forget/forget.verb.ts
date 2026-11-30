@@ -1,8 +1,10 @@
 /**
- * Forgetting a run that is over (`forgetRun`, `nemia delete runs`): it reads a run as `cancelRun` does, adopting what a pass filed and never wrote
+ * Forgetting a run that is over (`forgetRun`, `nemia delete runs`): it reads a run as `cancelRun` does, adopting what a pass
+ * filed and never wrote
  * down (`tick/advance.verb.ts`), refuses by name before anything is touched, and removes through the place it is given. A
  * controller, reaching the runtime through the client (`runtime-client.ts`): an Effect program that requires the engine as a service
- * (`EngineService`), run with `runWith`. It never stops anything. `nemia delete runs` closes a task held open that waits for a word, which runs
+ * (`EngineService`), run with `runWith`. It never stops anything. `nemia delete runs` closes a task held open that waits for a
+ * word, which runs
  * nothing and is settled as it signed: no pass reads the run again to close it.
  */
 import fs from 'node:fs';
@@ -58,7 +60,8 @@ type Forgetting = Effect.Success<ReturnType<typeof readForgetting>>;
 type Worktrees = Pick<Forgot, 'removed' | 'handedOff' | 'gone' | 'left'>;
 
 /**
- * Forget a run that is over — `nemia delete runs` — or say why not and touch nothing (`forgetRefusal`). It never stops anything: calling a run off
+ * Forget a run that is over — `nemia delete runs` — or say why not and touch nothing (`forgetRefusal`). It never stops
+ * anything: calling a run off
  * is `cancel`, a decision of its own.
  *
  * Read as `cancel` reads a run: a check, a try, a round or a step a pass filed and never wrote down is adopted in memory, so it is in
@@ -68,7 +71,8 @@ type Worktrees = Pick<Forgot, 'removed' | 'handedOff' | 'gone' | 'left'>;
  *
  * Once nothing refuses, a task held open that waits for a word is closed, as no pass reads the run again to close it; one the engine
  * refuses to close, answered, settled or stopped since it was read, waits for nothing. A folder run's folders are under its own directory,
- * and go with its record: no worktree, no branch, and no git asked. A repository run goes in an order `nemia delete runs` can finish when it is
+ * and go with its record: no worktree, no branch, and no git asked. A repository run goes in an order `nemia delete runs` can
+ * finish when it is
  * interrupted and run again:
  *
  * 0. **What it left, read by its place** (`inventory`), before anything is written: its worktrees inside `worktrees/<id>` and the branches
@@ -80,7 +84,8 @@ type Worktrees = Pick<Forgot, 'removed' | 'handedOff' | 'gone' | 'left'>;
  *    ignores is not work. Then one `remove` of them all, never forced, which prunes git's list. A worktree the place will not remove —
  *    held, still dirty, on no branch with something a removal would leave on none (`heldWorktree`), or whose hand-off git refuses — is left
  *    as it is, and said why with the place's command for it (its `say`); so is one whose verb did not answer, and a directory in
- *    `worktrees/<id>` git does not know. Then the run is `held`, and nothing else is removed, so its record is there for `nemia delete runs` to find
+ * `worktrees/<id>` git does not know. Then the run is `held`, and nothing else is removed, so its record is there for `nemia
+ * delete runs` to find
  *    it by once a person has dealt with them.
  * 2. **Its branches**, as asked (`branchFates`): kept by default; deleted merged into the run's base branch, as the inventory read it —
  *    never one a hand-off just committed onto — or forced; through the place's `remove`.
@@ -183,11 +188,15 @@ const readForgetting = Effect.fn('readForgetting')(function* (e: Engine, id: str
   return { run, steps, unfrozen, views, phaseOf, asks, rounds, reader, asked, verdictOf, checkKillOf, spendOf };
 });
 
-/** The ids of the engine's tasks `nemia delete runs` forgets of `run` as `readForgetting` adopts it: each task it names (`runTasks`), once. */
+/**
+ * The ids of the engine's tasks `nemia delete runs` forgets of `run` as `readForgetting` adopts it: each task it names
+ * (`runTasks`), once.
+ */
 const forgottenIds = (run: Run) => [...new Set(runTasks(run))];
 
 /**
- * What `nemia delete runs` would forget of the engine's tasks of each of the runs `runIds`: each read as rm reads it (`readForgetting`), its ids
+ * What `nemia delete runs` would forget of the engine's tasks of each of the runs `runIds`: each read as rm reads it
+ * (`readForgetting`), its ids
  * the ones rm writes down (`forgottenIds`), counted by one dry call over all of them together (`engineForgetting`), which reads the
  * engine's feed once, and shared out by run (`forgettingOf`) in `counted`. A run that does not read is left out of the call, and said in
  * `uncounted`, with why. Removes nothing.
@@ -331,7 +340,8 @@ function deleteBranches(run: RepositoryRun, how: ForgetHow, place: RunPlaceRead,
 
 /**
  * Remove what is under `WF_ROOT` keyed by a run's id, and answer with each path removed, from `WF_ROOT`: first every record a harness
- * keeps of its home (`untrustRunHome`), said where one stays and the removal going on, so a `nemia delete runs` typed again takes them again;
+ * keeps of its home (`untrustRunHome`), said where one stays and the removal going on, so a `nemia delete runs` typed again
+ * takes them again;
  * then what the run store keeps under it (the Run door's `runs.forget`: its record, cancellation, pruning, hold, asks and own directory
  * of inputs and artifacts), its check logs (`checkLogsOf`, by the steps `names`, or without them any under its id that is no other
  * stored run's), and `worktrees/<id>` once it is empty. Nothing else, and never the engine's, which `forgetTasks` asks the engine to

@@ -1,6 +1,7 @@
 /**
  * A factory's wiring and policy planted for a test through the Factory door at the store `home`, as the person's verbs write them
- * (`nemia edit factories/<factory>`, `fire`, `revisions`): run at once, a refusal thrown as its kind. The planters the module-root writers were,
+ * (`nemia edit factories/<factory>`, `fire`, `revisions`): run at once, a refusal thrown as its kind. The planters the
+ * module-root writers were,
  * now that a factory is written only through the door. Import it after `WF_ROOT` is set, as the package's modules are.
  */
 

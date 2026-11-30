@@ -1,5 +1,6 @@
 /**
- * `nemia apply -f volume.yaml -n <factory>` (volume.verb.ts) on a store's factory of two read-only volumes, neither stored by name: a switch given is
+ * `nemia apply -f volume.yaml -n <factory>` (volume.verb.ts) on a store's factory of two read-only volumes, neither stored by
+ * name: a switch given is
  * written, the other kept, the volume's folder, mark and the other volume unmoved, and the name it reads by stored; refused, and the file
  * unchanged, for a name it does not hold, for neither switch, for a switch neither on nor off, and on the default factory.
  */

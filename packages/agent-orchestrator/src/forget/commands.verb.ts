@@ -1,5 +1,6 @@
 /**
- * `nemia delete runs` and `nemia prune`, entries of the command table: one run forgotten (`forgetRun`), or what it left on disk pruned (`prune`);
+ * `nemia delete runs` and `nemia prune`, entries of the command table: one run forgotten (`forgetRun`), or what it left on
+ * disk pruned (`prune`);
  * the CLI's runners walk the many runs each takes.
  */
 import { StoreRoot } from '../config/root.store.ts';
@@ -17,7 +18,8 @@ import { RunId } from '../record/record.model.ts';
 import { checked, type Handled, type Served } from '../command/entry.verb.ts';
 
 /**
- * What `nemia delete runs` takes of one run: the run, its two switches, and the two the api sets: `onlyTry`, removing a try alone — a run started
+ * What `nemia delete runs` takes of one run: the run, its two switches, and the two the api sets: `onlyTry`, removing a try
+ * alone — a run started
  * from an agent's page (`tryOf`) — and `refuses`, failing with what removed nothing (`forgetRefusal`) where the command line says it as
  * a line.
  */
@@ -58,7 +60,8 @@ export const forgetRefusal = (forgot: Forgot) => {
 };
 
 /**
- * A run forgotten (`nemia delete runs/<id>`): one run forgotten, judged on its own (`forget`), and what was done with it (`forgot`), a refusal included, and with its
+ * A run forgotten (`nemia delete runs/<id>`): one run forgotten, judged on its own (`forget`), and what was done with it
+ * (`forgot`), a refusal included, and with its
  * tasks on the engine (`engine`, null where nothing was removed). The api removes a try alone (`onlyTry`), and a run only once it is gone
  * (`refuses`): what `forget` refused, or held, is a `Conflict` in its words, and a run gone since a `Missing`.
  */

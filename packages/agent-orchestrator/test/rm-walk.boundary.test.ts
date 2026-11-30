@@ -1,5 +1,6 @@
 /**
- * The walk of `nemia delete runs` on the git place, at shipped defaults: a run that is over is forgotten, its worktree removed through git, what
+ * The walk of `nemia delete runs` on the git place, at shipped defaults: a run that is over is forgotten, its worktree removed
+ * through git, what
  * its failed step left uncommitted committed on its branch first, what git ignores not, and nothing a link in it leads to touched. One of
  * the three walks kept on real git.
  *

@@ -419,8 +419,8 @@ describe('REFUSED: `nemia edit factories/<factory>` and `detach`, nothing writte
         'Invalid',
         'pipao',
         'build/implement, build/review',
-        'nemia delete hires/<workflow>.<step> -n pipao build/implement',
-        'nemia delete hires/<workflow>.<step> -n pipao build/review',
+        'nemia delete hires/build.implement -n pipao',
+        'nemia delete hires/build.review -n pipao',
       ),
     );
     assert.deepEqual(bytesOf('pipao'), before);

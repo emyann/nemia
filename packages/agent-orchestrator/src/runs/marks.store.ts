@@ -2,7 +2,8 @@
  * A person's markers beside a run in the keyspace (`src/keyspace/keyspace.store.ts`): under `/registry/runmarks/<id>/` a run's
  * cancellation,
  * pruning, hold, who lifted it, labels, refresh ask and each word said to a step before it was filed (`run-keys.ts`), each the text its
- * file held, and `nemia delete runs`'s marker at `/registry/forgetting/<id>`, outside them, since it outlives the run's record. Each write that
+ * file held, and `nemia delete runs`'s marker at `/registry/forgetting/<id>`, outside them, since it outlives the run's
+ * record. Each write that
  * reads first is one transaction asking the marks' machine (`runMarkMove`). A store kept before them has its marker files imported by the
  * kind `RUN_MARK_FILES`, moved aside under `<root>/imported/`, never deleted. The Run door (`records.store.ts`) composes them onto each
  * run.
@@ -375,7 +376,8 @@ const markerRead = (marker: RunMarker) => (text: string) =>
  * `unassigned`,
  * `labels`, `refresh`) at `/registry/runmarks/<id>/<marker>`, each word of `runs/<id>.said/<n>.json` at `.../said/<n>`, and each
  * `forgetting/<id>.json`
- * of a run `nemia delete runs` forgot at `/registry/forgetting/<id>`: what the kind's import takes up, in the text each held. A labels file that
+ * of a run `nemia delete runs` forgot at `/registry/forgetting/<id>`: what the kind's import takes up, in the text each held.
+ * A labels file that
  * is no
  * object of strings, a word that is no `{ step, at, text }` and a forgetting file naming another run stay where they are, said in the
  * log, as

@@ -40,7 +40,8 @@ export type AgentCopied = { name: string; copied: string[]; reused: string[]; re
  * Judged whole before a byte is written: a file not there (`Missing`); one the store would not run, a key of another harness's agent
  * file it refuses among them, naming the line and its fix (`Invalid`); a skill found nowhere (`Missing`); a link where the agent or its
  * schema would be in the library (`Invalid`); a `--keep` naming no part of the copy (`Invalid`); and every part the library holds
- * otherwise, all named in one `Conflict` with its fix — the name in the path for the agent, `--keep` for a skill or the schema. A write that fails
+ * otherwise, all named in one `Conflict` with its fix — the name in the path for the agent, `--keep` for a skill or the
+ * schema. A write that fails
  * removes the skills, the schema and the agent this copy wrote.
  */
 const copyAgent = Effect.fn('copyAgent')(function* ({

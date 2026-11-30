@@ -1,8 +1,10 @@
 /**
  * The Factory's own writes the command line had alone, served as endpoints of `objects`' `Api` and calling the package's entries by
  * type: its revisions policy (`nemia edit factories/<factory>`), a workflow attached and
- * detached (`nemia edit factories/<factory>`, `detach`), a harness setting set and taken off (`nemia factory setting`) and the factory removed
- * (`nemia delete factories/<name>`). Each is a story in a scratch store whose factories are filed with the package's own verb: the write answered and
+ * detached (`nemia edit factories/<factory>`, `detach`), a harness setting set and taken off (`nemia factory setting`) and the
+ * factory removed
+ * (`nemia delete factories/<name>`). Each is a story in a scratch store whose factories are filed with the package's own verb:
+ * the write answered and
  * read back from disk, then its refusals, each by its status, leaving the factory's file as it was. Its places trusted again (`nemia
  * factory trust`) are trust.boundary.test.ts's, which a real repository needs.
  */

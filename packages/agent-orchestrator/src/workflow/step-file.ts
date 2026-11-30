@@ -338,7 +338,8 @@ function withoutFence<T extends Partial<Record<string, string>>>(keys: T) {
 }
 
 /**
- * An agent a factory hires into a step (`nemia apply -f hire.yaml -n <factory>`): the agent's name, the factory's, and the step as the hire names it,
+ * An agent a factory hires into a step (`nemia apply -f hire.yaml -n <factory>`): the agent's name, the factory's, and the
+ * step as the hire names it,
  * `<workflow>/<step>`.
  */
 export type Hire = { agent: string; factory: string; step: string };
@@ -347,7 +348,7 @@ export type Hire = { agent: string; factory: string; step: string };
 function attachedAgent(step: string, written: string | undefined, hired: Hire | undefined) {
   if (written !== undefined && hired !== undefined)
     refuse(
-      `${step}: \`agent: ${written}\` fills this step in every factory, and the factory ${hired.factory} hires ${hired.agent} into it too. Take the hire back — nemia delete hires/<workflow>.<step> -n ${hired.factory} — or delete the step's \`agent:\` line. Nothing was started.`,
+      `${step}: \`agent: ${written}\` fills this step in every factory, and the factory ${hired.factory} hires ${hired.agent} into it too. Take the hire back — nemia delete hires/${hired.step.replace('/', '.')} -n ${hired.factory} — or delete the step's \`agent:\` line. Nothing was started.`,
     );
   return written ?? hired?.agent;
 }

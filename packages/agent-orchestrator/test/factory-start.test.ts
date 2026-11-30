@@ -690,8 +690,8 @@ describe('a start in a factory refused step by step, each naming its fix, until 
       'build',
       'pipao',
       'implement, review',
-      'nemia apply -f hire.yaml -n pipao build/implement',
-      'nemia apply -f hire.yaml -n pipao build/review',
+      'nemia apply -f hire.yaml -n pipao (a Hire named build.implement)',
+      'nemia apply -f hire.yaml -n pipao (a Hire named build.review)',
     );
   });
   s.test("REFUSED: hires into another workflow's steps of the same names fill none of this one's", async () => {
@@ -699,7 +699,7 @@ describe('a start in a factory refused step by step, each naming its fix, until 
     hireAgentAt(ROOT, { factory: 'pipao', agent: 'implementer', step: 'other/implement' });
     hireAgentAt(ROOT, { factory: 'pipao', agent: 'reviewer', step: 'builder/review' });
     hireAgentAt(ROOT, { factory: 'pipao', agent: 'reviewer', step: 'build/review' });
-    const said = await startRefused(start, 'Invalid', 'implement', 'nemia apply -f hire.yaml -n pipao build/implement');
+    const said = await startRefused(start, 'Invalid', 'implement', 'nemia apply -f hire.yaml -n pipao (a Hire named build.implement)');
     assert.ok(!said.includes('--step build/review'), 'review is filled');
   });
   s.test('REFUSED: a hire of an agent there is not, naming the agents there are', async () => {
@@ -711,7 +711,7 @@ describe('a start in a factory refused step by step, each naming its fix, until 
       'pipao',
       '`ada`',
       'implementer, reviewer, shipper',
-      'nemia apply -f hire.yaml -n pipao build/implement',
+      'nemia apply -f hire.yaml -n pipao (a Hire named build.implement)',
     );
   });
   s.test('REFUSED: Nemia is never a hire, her folder and her words in the store being no agent', async () => {
@@ -725,14 +725,7 @@ describe('a start in a factory refused step by step, each naming its fix, until 
   s.test('REFUSED: a hire into a step whose file names its own agent, naming both and the fire', async () => {
     hireAgentAt(ROOT, { factory: 'pipao', agent: 'implementer', step: 'build/implement' });
     hireAgentAt(ROOT, { factory: 'pipao', agent: 'implementer', step: 'build/named' });
-    await startRefused(
-      start,
-      'Invalid',
-      'named',
-      '`agent: reviewer`',
-      'implementer',
-      'nemia delete hires/<workflow>.<step> -n pipao build/named',
-    );
+    await startRefused(start, 'Invalid', 'named', '`agent: reviewer`', 'implementer', 'nemia delete hires/build.named -n pipao');
     fireAgentAt(ROOT, { factory: 'pipao', step: 'build/named' });
   });
   s.test('REFUSED: a factory the store does not have is Missing, naming those it has', async () => {

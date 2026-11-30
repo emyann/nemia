@@ -337,7 +337,7 @@ test('REFUSED: a factory offering the name with nothing else to give under it, a
   await refused(
     dir,
     Conflict,
-    `${dir} is still needed: factory shop offers offered, and none of its repositories has a workflow of that name: nemia delete hires/<workflow>.<step> -n shop offered/review, then nemia edit factories/shop offered. Nothing was removed.`,
+    `${dir} is still needed: factory shop offers offered, and none of its repositories has a workflow of that name: nemia delete hires/offered.review -n shop, then nemia edit factories/shop offered. Nothing was removed.`,
   );
   fs.mkdirSync(path.join(repo, 'workflows', 'offered'), { recursive: true });
   await remove(dir);

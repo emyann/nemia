@@ -655,7 +655,10 @@ export const factories = {
   /** The instruction the store keeps for the factory `name` removed. */
   deleteInstructionWords: (name: string) =>
     call((c) => c.factories.deleteInstructionWords({ params: { name } }), write(FactoryInstruction, SETTINGS_WRITTEN)),
-  /** The factory `name` written whole: `body`'s spec as it is to be, at the `resourceVersion` it was read at; the factory as it then reads. */
+  /**
+   * The factory `name` written whole: `body`'s spec as it is to be, at the `resourceVersion` it was read at; the factory as it
+   * then reads.
+   */
   put: (name: string, body: FactoryWrite) =>
     call((c) => c.factories.put({ params: { name }, payload: body }), write(Factory, SETTINGS_WRITTEN)),
   /** The places of the factory `name` trusted, asking each harness that keeps a trust: what was asked for each place. */

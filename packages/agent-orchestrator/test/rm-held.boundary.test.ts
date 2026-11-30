@@ -1,5 +1,6 @@
 /**
- * `nemia delete runs` over what git alone holds: a worktree a person locked, a hand-off a pre-commit hook refuses with the work left staged in
+ * `nemia delete runs` over what git alone holds: a worktree a person locked, a hand-off a pre-commit hook refuses with the
+ * work left staged in
  * git's index, and a worktree on no branch. The test place models no lock, no hook, no index and no checkout on no branch, so these
  * keep the git place; the rest of `nemia delete runs` is walked in store.test.ts.
  *

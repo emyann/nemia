@@ -373,7 +373,8 @@ export const writeWorkflow = writeWorkflowOnDisk;
 
 /**
  * The steps of the draft folder `folder`, a plain path, read through the Workflow door the program is given with its agents and skills
- * found in `places`, filled with the hires `fills` where it is written for a factory: what `nemia apply -f workflow.yaml` sends the builder.
+ * found in `places`, filled with the hires `fills` where it is written for a factory: what `nemia apply -f workflow.yaml`
+ * sends the builder.
  * Refused where the folder is no workflow's (`workflowDirAt`) or does not load; anything else dies.
  */
 export const draftSteps = Effect.fn('draftSteps')(function* (folder: string, places: Places, fills?: Fills) {

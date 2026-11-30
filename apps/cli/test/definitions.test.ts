@@ -1,6 +1,7 @@
 /**
  * The definitions' verbs the client holds — `nemia policy …`, `nemia agents` and its card, sources, custom instructions and run, and the
- * general `copy`, `delete` and `apply` of the library's items — told as a person types them against a store served by the api (`served.ts`): parsed from `objects`'
+ * general `copy`, `delete` and `apply` of the library's items — told as a person types them against a store served by the api
+ * (`served.ts`): parsed from `objects`'
  * words here, a file of words read here and sent as words, each asked of the api, and printed from what it answers; under this machine's
  * context, and under a remote one pointed at the same api. Each asserts its exit code, the store changed as the verb says (read back from
  * its files or through the api), and the lines it prints. A refusal asserts its exit code and the command or file it names, never its

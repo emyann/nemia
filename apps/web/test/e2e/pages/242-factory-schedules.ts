@@ -155,7 +155,8 @@ function refuseLatest(factoryName: string, factory: Record<string, unknown>, sch
 export default {
   /**
    * A factory's schedules on its settings page, read-only. The page writes a schedule of the workflow attached to FACTORIES' `hiring` into
-   * its file, as `nemia apply -f schedule.yaml -n <factory>` writes it, and the tick's kept try of it, naming FOLDER's run as the run its last fire started:
+   * its file, as `nemia apply -f schedule.yaml -n <factory>` writes it, and the tick's kept try of it, naming FOLDER's run as
+   * the run its last fire started:
    * the Triggers section says the cron, the time zone, the brief, the next fire and the last run, a link to its page, and the line that
    * takes it back. A factory with no schedule shows the api's line to schedule one. Then the workflow is detached by hand and the kept try
    * is the tick's refusal of the latest fire: its time trigger says it, whole. The factory's file and the kept try are taken back whatever

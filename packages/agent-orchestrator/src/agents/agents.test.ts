@@ -955,7 +955,7 @@ describe('REFUSED at shipped defaults: a step and the agent it names, one row pe
       '`agent: implementer`',
       'acme',
       'reviewer',
-      'nemia delete hires/<workflow>.<step> -n acme build/implement',
+      'nemia delete hires/build.implement -n acme',
       'Nothing was started',
     ],
     [
@@ -1116,11 +1116,18 @@ describe('REFUSED at shipped defaults: a step and the agent it names, one row pe
     const unknown = refusal(() =>
       parseWorkflow('implement', '---\nplace: git\n---\nBuild it.\n', undefined, two, undefined, hire('scout')),
     );
-    names(unknown, 'acme', '`scout`', 'implementer, reviewer', 'nemia apply -f hire.yaml -n acme build/implement', 'agents/scout.md');
+    names(
+      unknown,
+      'acme',
+      '`scout`',
+      'implementer, reviewer',
+      'nemia apply -f hire.yaml -n acme (a Hire named build.implement)',
+      'agents/scout.md',
+    );
     const none = refusal(() =>
       parseWorkflow('implement', '---\nplace: git\n---\nBuild it.\n', undefined, undefined, undefined, hire('scout')),
     );
-    names(none, 'acme', 'There are none', 'nemia apply -f hire.yaml -n acme build/implement');
+    names(none, 'acme', 'There are none', 'nemia apply -f hire.yaml -n acme (a Hire named build.implement)');
     const refused: Agents = new Map([['scout', new WorkflowError('agents/scout.md: `after` is wiring.')]]);
     const broken = refusal(() =>
       parseWorkflow('implement', '---\nplace: git\n---\nBuild it.\n', undefined, refused, undefined, hire('scout')),

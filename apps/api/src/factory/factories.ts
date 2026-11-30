@@ -4,14 +4,17 @@
  * command line runs, each entry called by its `input` through `inRequest`: its rules (`nemia factory rules`), read, written and cleared;
  * its instruction, where it is kept (`nemia factory instruction`) and the words the store keeps (`nemia factory instruct`); its command
  * lines (`factoryCommandsOf`), built off the command table; its cost line per workflow, set and taken back (`nemia factory
- * cost-line`), its revisions policy (`nemia edit factories/<factory>`), a workflow attached and detached (`nemia edit factories/<factory>`, `detach`) and
+ * cost-line`), its revisions policy (`nemia edit factories/<factory>`), a workflow attached and detached (`nemia edit
+ * factories/<factory>`, `detach`) and
  * a harness setting set and taken off (`nemia factory setting`), each answered with the factory as it then reads and what the write did
  * (`written`: the file, and what it replaced); its places trusted
- * again where the store runs (`nemia factory trust`), answered with what was asked of each; and the factory removed (`nemia delete factories/<name>`),
+ * again where the store runs (`nemia factory trust`), answered with what was asked of each; and the factory removed (`nemia
+ * delete factories/<name>`),
  * answered with what was removed.
  *
  * And the writes that name a template or a folder, each answered with what its entry answers: a factory filed (`nemia factory add`), a
- * volume mounted and taken off (`nemia apply -f volume.yaml -n <factory>`, `rm`), a factory made from a template (`nemia factory apply`), a hand-made one
+ * volume mounted and taken off (`nemia apply -f volume.yaml -n <factory>`, `rm`), a factory made from a template (`nemia
+ * factory apply`), a hand-made one
  * taken over (`nemia factory adopt`), either previewed (`nemia factory diff`), an upgrade filed (`nemia factory upgrade`) and a
  * conflict's choice, sent as its text (`nemia factory resolve`); and a factory exported whole and filed from another store's export, the
  * two halves of `nemia factory move`; and a factory's home read whole for a client to render (`factoryHomeOf`, `nemia factory

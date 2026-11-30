@@ -30,6 +30,15 @@ const lineOf = (resource: string, name: string, answer: unknown) => {
   return 'id' in answer ? forgottenLine(answer as Parameters<typeof forgottenLine>[0]) : `${resource}/${name} deleted`;
 };
 
+/** What a run's branch switches refuse where they are given: another kind, or a forced one beside no `--delete-branches`. */
+function switchesRefusal(kind: string, flags: { deleteBranches: boolean; forceUnmerged: boolean }) {
+  if ((flags.deleteBranches || flags.forceUnmerged) && kind !== 'Run')
+    return 'nemia delete: --delete-branches and --force-unmerged are for runs: `nemia delete runs/<id> --delete-branches`';
+  if (flags.forceUnmerged && !flags.deleteBranches)
+    return 'nemia delete: --force-unmerged goes beside --delete-branches: `nemia delete runs/<id> --delete-branches --force-unmerged`';
+  return undefined;
+}
+
 /**
  * `nemia delete`, on the words after `delete`: answers the exit code, or throws its refusal.
  * @param args The words typed after `delete`: the resource and the objects' names, `-n`, and a run's branch switches.
@@ -45,32 +54,40 @@ export async function remove(args: readonly string[]) {
     forceUnmerged: one.rest.includes('--force-unmerged'),
   };
   const names = [one.name, ...one.rest.filter((word) => !SWITCHES.includes(word))];
-  const { resource, calls } = one;
-  if ((flags.deleteBranches || flags.forceUnmerged) && resource.kind !== 'Run')
-    throw new Refused(`nemia delete: --delete-branches and --force-unmerged are for runs: \`nemia delete runs/<id> --delete-branches\``);
-  if (flags.forceUnmerged && !flags.deleteBranches)
-    throw new Refused(
-      'nemia delete: --force-unmerged goes beside --delete-branches: `nemia delete runs/<id> --delete-branches --force-unmerged`',
-    );
+  const { resource } = one;
+  const wrong = switchesRefusal(resource.kind, flags);
+  if (wrong !== undefined) throw new Refused(wrong);
   const left: string[] = [];
   let failed = false;
   for (const name of names) {
     try {
-      const namespace = await spaceOf(one, name);
-      const call = resource.namespaced ? calls.delete?.in?.(namespace, name, flags) : calls.delete?.all?.(name, flags);
-      if (call === undefined)
-        throw new Refused(`nemia delete: ${resource.name} are not deleted by delete: see \`nemia explain ${resource.name}\``);
-      const answer = await asked('delete', call);
-      process.stdout.write(`${lineOf(resource.name, name, answer)}\n`);
+      process.stdout.write(`${await deletion(one, name, flags)}\n`);
     } catch (err) {
       if (names.length === 1) throw err;
-      process.stdout.write(`${resource.name}/${name}  not deleted: ${err instanceof Error ? err.message : String(err)}\n`);
+      process.stdout.write(`${resource.name}/${name}  not deleted: ${wordsOf(err)}\n`);
       left.push(name);
       if (!(err instanceof Refused)) failed = true;
     }
   }
   if (left.length) throw new Refused(`nemia delete: ${left.join(', ')} not deleted — each line above says why.`, failed ? 1 : 2);
   return 0;
+}
+
+/** The words of an error. */
+const wordsOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+/** The line of `name` of `one`'s resource deleted through its kind's own delete, or the refusal of a kind that has none. */
+async function deletion(
+  one: Awaited<ReturnType<typeof oneNamed>>,
+  name: string,
+  flags: { deleteBranches: boolean; forceUnmerged: boolean },
+) {
+  const { resource, calls } = one;
+  const namespace = await spaceOf(one, name);
+  const call = resource.namespaced ? calls.delete?.in?.(namespace, name, flags) : calls.delete?.all?.(name, flags);
+  if (call === undefined)
+    throw new Refused(`nemia delete: ${resource.name} are not deleted by delete: see \`nemia explain ${resource.name}\``);
+  return lineOf(resource.name, name, await asked('delete', call));
 }
 
 /** The namespace of `name` among `one`'s: where the store has no record of it, the default one, which the delete then answers for. */

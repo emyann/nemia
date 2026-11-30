@@ -1,5 +1,6 @@
 /**
- * A factory's own card triggers, written by `nemia apply -f trigger.yaml -n <factory>` and taken back by `untrigger`: entries of the command table the api
+ * A factory's own card triggers, written by `nemia apply -f trigger.yaml -n <factory>` and taken back by `untrigger`: entries
+ * of the command table the api
  * serves as a Trigger's writes, `/api/namespaces/:namespace/triggers/:name`, each judged by the wiring (`wiringRefusal`) through `wire`.
  * The trigger of the time kind is the factory's schedule, written by `nemia apply -f schedule.yaml -n <factory>`.
  */
@@ -10,7 +11,10 @@ import { triggerSelectorRefusal, untriggeredRefusal, type CardTrigger } from '..
 import { Invalid, Missing } from '../../refusal/refusal.ts';
 import { selectorsRefusal } from '../../watch/selector.ts';
 
-/** What `nemia apply -f trigger.yaml -n <factory>` takes: the factory, the trigger's name, its labelSelector, and the workflow a card naming none goes to. */
+/**
+ * What `nemia apply -f trigger.yaml -n <factory>` takes: the factory, the trigger's name, its labelSelector, and the workflow a
+ * card naming none goes to.
+ */
 export const TriggerInput = Schema.Struct({
   factory: Schema.String,
   name: Schema.String,

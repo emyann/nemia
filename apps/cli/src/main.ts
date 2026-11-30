@@ -1,7 +1,8 @@
 /**
  * `nemia`, a client of the api: every store verb asks the api serving the store the context in use names (`context.ts`) over HTTP. A
  * command whose words the client holds (`MOVED_COMMANDS`) is parsed, helped and run here (`commands/commanded.ts`); the client's own
- * verbs (`CLIENT_VERBS`: `get`, `apply`, `delete`, `label`, `copy`, `edit`, `explain`, `propose`, `proposals`, `decide`, `channel`, `server`) ask
+ * verbs (`CLIENT_VERBS`: `get`, `apply`, `delete`, `label`, `copy`, `edit`, `explain`, `propose`, `proposals`, `decide`,
+ * `channel`, `server`) ask
  * it whatever else is typed, each saying its own help (`channel` serves the feed to a Claude Code session over stdio,
  * `watch/channel.ts`); and its reads `doctor` and `daemon` (`READ_VERBS`) ask it too. A verb about this machine (`MACHINE_VERBS`) and a
  * help of one run on the orchestrator's own CLI, spawned with the same words (`local.ts`), whatever context is in use; `template export

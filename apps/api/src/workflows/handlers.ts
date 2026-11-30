@@ -24,7 +24,6 @@
 import path from 'node:path';
 import { Result, Schema } from 'effect';
 import {
-  definitionRevisionNow,
   definitionRevisionsNow,
   factoryDraftIn,
   foldersIn,
@@ -37,7 +36,6 @@ import {
   workflowSpecAt,
   workflowSpecOf,
   workflowSpecReadme,
-  workflowTaken,
   type FolderLoaded,
   workflowTable,
 } from 'agent-orchestrator';
@@ -45,12 +43,10 @@ import { WorkflowError } from 'agent-orchestrator/workflow';
 import {
   Api,
   API_VERSION,
-  Conflict,
   Invalid,
   Missing,
   type DefinitionFiles,
   type Workflow,
-  type WorkflowCreate,
   type WorkflowFile,
   WorkflowSpec,
   type WorkflowStep,
@@ -320,7 +316,10 @@ const builderRefused = (saved: Awaited<ReturnType<typeof write>>) => {
   if ('error' in saved) throw new Invalid({ error: saved.error, steps: saved.steps });
 };
 
-/** The library's workflow `name` written over from `payload`, at the version it was read at, or made where nothing holds the name, read back. */
+/**
+ * The library's workflow `name` written over from `payload`, at the version it was read at, or made where nothing holds the
+ * name, read back.
+ */
 async function libraryReplaced(s: Served, name: string, payload: WorkflowWrite) {
   const route = `PUT /api/workflows/${name}`;
   const there = thereOf(libraryHeld(s), name);

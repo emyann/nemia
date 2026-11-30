@@ -67,7 +67,8 @@ export const factoryWriteOf = Effect.fn('factoryWriteOf')(function* (home: strin
 });
 
 /**
- * Where `nemia apply -f workflow.yaml` reads the draft folder of the workflow `workflow` for the templated factory `name` from, in the store
+ * Where `nemia apply -f workflow.yaml` reads the draft folder of the workflow `workflow` for the templated factory `name`
+ * from, in the store
  * `home`: as `factoryWriteOf` judges the write, but with the factory's tree as the store, whose `workflows/` holds the agents its hires
  * name.
  * @param home The store's root folder.
@@ -135,7 +136,8 @@ const yoursWorkflowDir = Effect.fn('yoursWorkflowDir')(function* (
 const StepDrafts = Schema.declare((u: unknown): u is StepDraft[] => Array.isArray(u));
 
 /**
- * What `nemia apply -f workflow.yaml`'s handler takes: the place it writes (`from`, `yours` or `factory`, and the `factory` whose tree), the
+ * What `nemia apply -f workflow.yaml`'s handler takes: the place it writes (`from`, `yours` or `factory`, and the `factory`
+ * whose tree), the
  * folder's `name`, the repository it is judged on, the `version` it was read at, its steps (`draft`), its README, and the other files the
  * draft folder carries (`files`, a script, a schema), each by its path and with its text; `whole` where they are the whole set of the
  * folder's other text files, as a Workflow's `spec.files` is, which the api sets and the command line's `--folder` never does.
@@ -153,7 +155,10 @@ export const WorkflowWriteInput = Schema.Struct({
 });
 export type WorkflowWriteInput = typeof WorkflowWriteInput.Type;
 
-/** What `nemia delete workflows/<name>`'s handler takes: the place (`yours`), the folder's name, the `version` it was read at, and the repository. */
+/**
+ * What `nemia delete workflows/<name>`'s handler takes: the place (`yours`), the folder's name, the `version` it was read at,
+ * and the repository.
+ */
 export const WorkflowRemoveInput = Schema.Struct({
   from: Schema.String,
   name: Schema.String,

@@ -25,7 +25,7 @@ import type { StoreRoot as Root } from '../src/config/root.store.ts';
 import type { Kept, Resolved } from '../src/revisions/pin.verb.ts';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
-import { digestOf, kindsDrift, stepsDrift, type Pin } from '../src/revisions/revisions.ts';
+import { digestOf, followedSteps, kindsDrift, stepsDrift, takenOnFollow, type Pin } from '../src/revisions/revisions.ts';
 import { advanceRun, approveRun, driftNow, startRun, retryRun, runWith as runEngine } from '../src/runner.ts';
 import { addFactoryAt, attachWorkflowAt } from '../testing.ts';
 import { engineOf } from '../src/runtime-client.ts';
@@ -35,6 +35,8 @@ import { stepTaskId } from '../src/record/record.ts';
 import { stepsNow as stepsOf } from './steps-now.ts';
 import { agentFilesDir } from '../src/agents/agents.store.ts';
 import { definitionRevisionsNow } from '../src/definition-index/definition-index.store.ts';
+import type { StepSpec } from '../src/step/step.ts';
+import { budgetOf } from '../src/budget/budget.ts';
 import { behindNow, followPass, passRevisions, pinPass, resolvedNow } from '../src/revisions/pin.verb.ts';
 import { refreshRun } from '../src/revisions/pin.verb.ts';
 import { metered } from '../src/meter/tally.store.ts';
@@ -287,7 +289,7 @@ describe('a folder edited around a run: what it pins, what the index numbers, an
       b.settle(`${run.id}-build`, 'failed');
       const filedAt = pinOf(runRecord(ROOT, run.id).pinned, 'agent', t.agent)!.n;
       assert.equal(
-        (await rootedLater(followPass(runRecord(ROOT, run.id), true))).wrote,
+        (await rootedLater(followPass(runRecord(ROOT, run.id), ['build']))).wrote,
         false,
         'a filing due with no edit re-pins nothing',
       );
@@ -888,7 +890,13 @@ describe('a step that ended is judged by the fields it was filed with: a run tha
       'the run follows the edited agent',
     );
     const build = runRecord(ROOT, run.id).workflow?.find((w) => w.name === 'build');
-    assert.deepEqual(Object.keys(build?.output?.schema.properties ?? {}), ['goal', 'why'], 'and its frozen build declares both');
+    assert.deepEqual(
+      Object.keys(build?.output?.schema.properties ?? {}),
+      ['goal'],
+      'and its frozen build, filed and approved, declares what it was filed on',
+    );
+    const review = runRecord(ROOT, run.id).workflow?.find((w) => w.name === 'review');
+    assert.deepEqual(Object.keys(review?.output?.schema.properties ?? {}), ['goal', 'why'], 'while review, not filed yet, declares both');
   });
   s.test('on the pass after, build still reads signed and review is filed', async () => {
     const pass = await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
@@ -905,6 +913,7 @@ describe('a step that ended is judged by the fields it was filed with: a run tha
     const file = runKey(run.id);
     const record = JSON.parse(recordText(ROOT, file) ?? '');
     for (const name of ['build', 'review']) delete record.steps[name].declared;
+    record.workflow.find((w: { name: string }) => w.name === 'build').output.schema.properties.why = { type: 'string' };
     plantRecord(ROOT, file, JSON.stringify(record, null, 2));
     const { steps } = runRecord(ROOT, run.id);
     assert.equal(steps.build?.declared, undefined, 'build, filed on a schema that has moved since, is given none');
@@ -917,6 +926,103 @@ describe('a step that ended is judged by the fields it was filed with: a run tha
     const pass = await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
     assert.match(pass.feed.steps.find((x) => x.name === 'review')?.word ?? '', /^unsigned/, JSON.stringify(pass.feed.steps));
   });
+});
+
+describe('a run that follows a factory change keeps what it already did: its gate stays approved, its caps stand, and no step is added', () => {
+  let t!: Team;
+  let schema!: string;
+  let run!: import('../src/start/start.verb.ts').StartedRun;
+  const budgeted = (...more: string[]) => ({
+    type: 'object',
+    properties: {
+      goal: { type: 'string' },
+      budgets: { 'x-shape': 'budgets', description: 'd' },
+      ...Object.fromEntries(more.map((k) => [k, { type: 'string' }])),
+    },
+    required: ['goal', 'budgets', ...more],
+    additionalProperties: false,
+  });
+  let b!: ReturnType<typeof board>;
+  beforeAll(async () => {
+    const end = teardowns();
+    t = team();
+    schema = path.join(path.dirname(t.agentFile), `${t.agent}.schema.json`);
+    fs.writeFileSync(t.agentFile, `---\nskills: ${t.skill}\noutput: ${t.agent}.schema.json\n---\nYou build.\n`);
+    fs.writeFileSync(schema, JSON.stringify(budgeted()));
+    fs.writeFileSync(t.stepFile, `---\nplace: git\nagent: ${t.agent}\ngate: true\n---\nBuild it.\n`);
+    fs.writeFileSync(path.join(t.dir, 'review.md'), `---\nplace: git\nagent: ${t.agent}\nafter: build\nbudget: 20\n---\nReview it.\n`);
+    const repo = aRepo();
+    const factory = `follows-gated-${t.name}`;
+    addFactoryAt(ROOT, { name: factory, volumes: [repo].map((r) => `${r}:rw`) });
+    attachWorkflowAt(ROOT, { factory, workflow: t.name });
+    followed(ROOT, factory, 'follow');
+    run = await started(t.dir, repo, { factory });
+    b = board();
+    return end.end;
+  });
+  const s = story(test);
+  s.test('build signs off proposing review at $5, waits at its gate and is approved', async () => {
+    await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
+    b.settle(`${run.id}-build`, 'succeeded', {
+      closeout: { ...SIGNED, goal: 'a thing', budgets: [{ step: 'review', usd: 5, why: 'the p90' }] },
+    });
+    const held = await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
+    assert.equal(held.status, 'awaiting approval', JSON.stringify(held.waiting));
+    await runWith(b.e, approveRun(run.id, 'build'));
+  });
+  s.test(
+    'the folder gains a node the review waits on, and the agent a required field: the next pass re-pins and files nothing',
+    async () => {
+      fs.writeFileSync(path.join(t.dir, 'next.md'), `---\nplace: git\nagent: ${t.agent}\nafter: build\n---\nNext.\n`);
+      fs.writeFileSync(path.join(t.dir, 'review.md'), `---\nplace: git\nagent: ${t.agent}\nafter: next\nbudget: 20\n---\nReview it.\n`);
+      fs.writeFileSync(schema, JSON.stringify(budgeted('why')));
+      const repinned = await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
+      assert.deepEqual(repinned.tried, [], 'the pass that re-pins files nothing');
+    },
+  );
+  s.test(
+    'on the pass after, build is not asked again, review waits on build alone and holds the approved cap, and no step is added',
+    async () => {
+      const pass = await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
+      const record = runRecord(ROOT, run.id);
+      const word = pass.feed.steps.find((x) => x.name === 'build')?.word;
+      assert.ok(word, 'build is on the feed');
+      assert.doesNotMatch(word, /^unsigned/, JSON.stringify(pass.feed.steps));
+      assert.deepEqual(record.steps.build?.tries ?? [], [], 'build has no second try');
+      assert.ok(record.steps.review?.taskId, 'review is filed');
+      assert.deepEqual(
+        record.workflow?.map((w) => w.name),
+        ['build', 'review'],
+        'the run holds no next',
+      );
+      assert.deepEqual(record.workflow?.find((w) => w.name === 'review')?.after, ['build']);
+      assert.deepEqual(Object.keys(record.workflow?.find((w) => w.name === 'build')?.output?.schema.properties ?? {}), ['goal', 'budgets']);
+      assert.equal(
+        budgetOf(
+          record.workflow.find((w) => w.name === 'review')!,
+          record,
+        ),
+        5,
+        'the approved cap stands',
+      );
+    },
+  );
+});
+
+test("followedSteps hands back the frozen step itself where a step takes nothing or the folder lacks it, and the folder's content with the frozen links where it takes", () => {
+  const step = (name: string, body: string, after: string[]) => ({ name, body, after }) satisfies StepSpec;
+  const frozen = [step('a', 'old a', []), step('b', 'old b', ['a']), step('c', 'old c', ['b'])];
+  const folder = [step('a', 'new a', []), step('b', 'new b', ['c']), step('z', 'new z', [])];
+  const held = followedSteps(frozen, folder, ['b', 'c']);
+  assert.equal(held[0], frozen[0], 'a step that takes nothing is the frozen one');
+  assert.equal(held[2], frozen[2], 'a step the folder lacks is the frozen one');
+  assert.deepEqual(held[1], step('b', 'new b', ['a']), 'a taken step reads the folder and keeps its links');
+  assert.deepEqual(
+    held.map((h) => h.name),
+    ['a', 'b', 'c'],
+    'no step is added',
+  );
+  assert.deepEqual(takenOnFollow(['a', 'b', 'c'], ['a', 'b'], ['b']), ['b', 'c'], 'the step filed now and the one never filed take it');
 });
 
 /** What the `revisions` phase counted while `f` ran as one metered pass: the reads of the world a resolve made. */
@@ -1204,7 +1310,7 @@ test('a held run is read and pinned as one that files again once the hold lifts;
   await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
   b.settle(`${run.id}-build`, 'failed');
   fs.writeFileSync(t.agentFile, `---\nskills: ${t.skill}\n---\nYou build, held.\n`);
-  const follow = async (marks: object) => (await rootedLater(followPass({ ...runRecord(ROOT, run.id), ...marks }, true))).wrote;
+  const follow = async (marks: object) => (await rootedLater(followPass({ ...runRecord(ROOT, run.id), ...marks }, ['build']))).wrote;
   assert.equal(await follow(CALLED_OFF), false, 'a run called off takes no edit');
   assert.equal(await follow(PRUNED), false, 'nor does a pruned one');
   assert.equal(await follow({ hold: HOLD }), true, 'a held run with a filing due takes the edit, for the filing after the lift');

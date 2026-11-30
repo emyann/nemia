@@ -234,7 +234,7 @@ const followedDue = Effect.fnUntraced(function* (
   admission: Admission,
   revisions: PassRead['revisions'],
 ) {
-  const due = admission.ready.length + assessed.retry.length + assessed.round.length > 0;
+  const due = [...admission.ready, ...assessed.retry.map((r) => r.step), ...assessed.round.map((r) => r.target)];
   const followed = yield* followPass(run, due, revisions);
   if (!followed.wrote) return { followed, pinned: took, ready: admission.ready, retry: assessed.retry, round: assessed.round };
   return { followed, pinned: { ...took, wrote: true }, ready: [], retry: [], round: [] };

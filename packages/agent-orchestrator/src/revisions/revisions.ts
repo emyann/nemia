@@ -8,6 +8,7 @@
  */
 import { createHash } from 'node:crypto';
 import type { RevisionKind } from 'objects';
+import type { FollowedSteps, TakenOnFollow } from '../../contracts/followed-steps.contract.ts';
 
 /** The kinds a run resolves and a revision is kept for: its workflow folder, each step's agent, each skill, and the factory's rules. */
 export type { RevisionKind };
@@ -79,6 +80,41 @@ export const stepsDrift = (
         : [];
     }),
   );
+
+/**
+ * The steps of a run that take the workflow folder as it stands now when a following factory changes: a step this pass files (`due`: a step
+ * started, a retry, a round's target), and a step whose place holds no task (not among `filed`). A step whose task the run holds and that
+ * is not filed again keeps the definition it was filed on, so its closeout, its gate and the caps its approval set are judged by it.
+ * @param names The run's step names, in its order, each once.
+ * @param filed The names of the steps whose record holds a task.
+ * @param due The names of the steps this pass files.
+ */
+export const takenOnFollow: TakenOnFollow = (names, filed, due) => names.filter((n) => due.includes(n) || !filed.includes(n));
+
+/**
+ * The steps a run holds once the steps in `taken` have taken the folder's copy: a run takes new content, never a new shape. The steps it
+ * froze stay, in its order; a step in `taken` that the folder holds reads the folder's copy but keeps the links it was frozen with
+ * (`after`, `input`, `when`, `resume`, `loop`, `forEach`), set or absent as the frozen step has them; every other step is the frozen one.
+ * @param frozen The steps the run froze, in its order.
+ * @param folder The steps the folder holds now.
+ * @param taken The names of the steps that take the folder's copy.
+ */
+export const followedSteps: FollowedSteps = (frozen, folder, taken) =>
+  frozen.map((was) => {
+    const now = taken.includes(was.name) ? folder.find((f) => f.name === was.name) : undefined;
+    if (!now) return was;
+    const { after: _a, input: _i, when: _w, resume: _r, loop: _l, forEach: _f, ...content } = now;
+    const { after, input, when, resume, loop, forEach } = was;
+    return {
+      ...content,
+      after,
+      ...(input !== undefined ? { input } : {}),
+      ...(when !== undefined ? { when } : {}),
+      ...(resume !== undefined ? { resume } : {}),
+      ...(loop !== undefined ? { loop } : {}),
+      ...(forEach !== undefined ? { forEach } : {}),
+    };
+  });
 
 /**
  * A drift in words, as `nemia refresh` prints it: `agent coder: rev 5, now 6`, the numbers of a resolve it has just made. Its one caller is

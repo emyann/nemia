@@ -996,7 +996,7 @@ describe('a run that follows a factory change keeps what it already did: its gat
       assert.deepEqual(Object.keys(record.workflow?.find((w) => w.name === 'build')?.output?.schema.properties ?? {}), ['goal', 'budgets']);
       assert.equal(
         budgetOf(
-          record.workflow!.find((w) => w.name === 'review')!,
+          record.workflow.find((w) => w.name === 'review')!,
           record,
         ),
         5,

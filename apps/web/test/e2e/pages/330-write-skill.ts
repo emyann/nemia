@@ -20,7 +20,7 @@ const SKILL = {
   byHand: 'Added by hand while the page was open.',
 };
 
-const wrote = (page: Page, method: 'POST' | 'PUT', pathname: string) =>
+const wrote = (page: Page, method: 'PUT', pathname: string) =>
   page.waitForResponse((r) => r.request().method() === method && new URL(r.url()).pathname === pathname, { timeout: WAIT_MS });
 
 export default {
@@ -60,11 +60,11 @@ export default {
       await form.getByRole('textbox', { name: 'Description', exact: true }).fill(SKILL.description);
       await form.getByRole('textbox', { name: 'Instructions', exact: true }).fill(SKILL.body);
       const [answered] = await Promise.all([
-        wrote(refused, 'POST', '/api/skills'),
+        wrote(refused, 'PUT', `/api/skills/${made.skill.id}`),
         form.getByRole('button', { name: 'Create skill' }).click(),
       ]);
       const { error } = (await answered.json()) as { error?: string };
-      if (answered.status() !== 409 || !error) {
+      if (answered.status() !== 422 || !error) {
         throw new Refused(
           `a new skill named as one your library has is refused — the api answered ${answered.status()}: ${JSON.stringify(error)}`,
         );
@@ -81,10 +81,10 @@ export default {
       await settled(refused);
       await photograph(refused, path.join(OUT, `write-skill-refused-${await themeOf(refused)}.png`), { fullPage: true });
       await idle(refused);
-      const expected = `request answered 409: POST ${answered.url()}`;
+      const expected = `request answered 422: PUT ${answered.url()}`;
       const seen = problems();
       const others = seen.filter(
-        (p) => p !== expected && !/^console error: Failed to load resource: the server responded with a status of 409\b/.test(p),
+        (p) => p !== expected && !/^console error: Failed to load resource: the server responded with a status of 422\b/.test(p),
       );
       if (!seen.includes(expected) || others.length)
         throw new Refused(`the refused page saw its one refusal and nothing else — it saw:\n    ${seen.join('\n    ')}`);
@@ -113,8 +113,11 @@ export default {
       await settled(page);
       await photograph(page, path.join(OUT, `write-skill-new-${await themeOf(page)}.png`), { fullPage: true });
 
-      const [created] = await Promise.all([wrote(page, 'POST', '/api/skills'), form.getByRole('button', { name: 'Create skill' }).click()]);
-      if (created.status() !== 201)
+      const [created] = await Promise.all([
+        wrote(page, 'PUT', `/api/skills/${SKILL.name}`),
+        form.getByRole('button', { name: 'Create skill' }).click(),
+      ]);
+      if (created.status() !== 200)
         throw new Refused(`the api writes the skill — it answered ${created.status()}: ${await created.text()}`);
       const written = fs.readFileSync(skillFile, 'utf8');
       const expectedFile = [

@@ -12,7 +12,7 @@ export default {
    * dashed: its line says what it waits on in `wf ls`'s words, the run it waits on a link to that run's page. The run it waits on, in
    * another factory, brings no card onto this floor, and no edge comes into the ghost. The run is taken back. Before it, the floor's lane:
    * the factory's two queued cards, in the queue's order, the try marked on the one its factory refused, each saying the repository its
-   * factory gives its workflow — its only one; on two, `not wired`, the attach that wires it on hover, the factory's file then put back.
+   * factory gives its workflow — its only one; on two, `not wired`, the edit that wires it on hover, the factory's file then put back.
    */
   name: 'factory-chained',
   route: `/factories/${CHAINED.factory}`,
@@ -49,8 +49,12 @@ export default {
         `on two repositories, wired to neither, each ghost says it is not wired`,
       );
       const title = (await unwired.first().getAttribute('title')) ?? '';
-      if (!title.includes(`${CHAINED.factory} ${QUEUE.first.workflow} --repo`) || !title.includes(FACTORIES.bare))
-        throw new Refused(`with the attach that wires it, and the folder names, on hover — its title is ${JSON.stringify(title)}`);
+      if (
+        !title.includes(`nemia edit factories/${CHAINED.factory}`) ||
+        !title.includes(`workflowRepos.${QUEUE.first.workflow}`) ||
+        !title.includes(FACTORIES.bare)
+      )
+        throw new Refused(`with the edit that wires it, and the folder names, on hover — its title is ${JSON.stringify(title)}`);
       await settled(page);
       await photograph(lane, path.join(OUT, `factory-chained-lane-unwired-${theme}.png`));
     } finally {

@@ -23,14 +23,14 @@ const LINED = { workflow: WORKFLOWS.good.name, usd: 80 } as const;
 const route = `/api/factories/${FACTORY}/instruction`;
 const rulesRoute = `/api/factories/${FACTORY}/rules`;
 
-/** Which route a press writes: the instruction's, its words', the rules', or the cost line's of LINED's workflow. */
+/** Which route a press writes: the instruction's, its words', the rules', or the factory's own, written whole, for a cost line. */
 type Written = 'instruction' | 'words' | 'rules' | 'costLine';
 
 const ROUTES: Record<Written, string> = {
   instruction: route,
   words: `${route}/words`,
   rules: rulesRoute,
-  costLine: `/api/factories/${FACTORY}/costlines/${LINED.workflow}`,
+  costLine: `/api/factories/${FACTORY}`,
 };
 
 /** The answer to the next `method` on the route of `what`. */
@@ -123,7 +123,7 @@ async function setCostLine(page: Page, factoryName: string) {
   await expectVisible(said, 'the line, read again on a reload');
   await settled(page);
   await photograph(section, path.join(OUT, `factory-settings-cost-lines-${await themeOf(page)}.png`));
-  await wrote(page, row, 'Clear', 'DELETE', 'costLine');
+  await wrote(page, row, 'Clear', 'PUT', 'costLine');
   const left = costLinesIn(factoryName);
   if (left !== undefined && JSON.stringify(left) !== '{}')
     throw new Refused(`cleared, the factory's file keeps no line — it keeps ${JSON.stringify(left)}`);

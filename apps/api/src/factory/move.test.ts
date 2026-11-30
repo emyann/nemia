@@ -38,7 +38,7 @@ import {
   runKey,
   testPlace,
 } from 'agent-orchestrator/testing';
-import { reconcileOnce, StoreRoot, storeConfigLayer, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
+import { reconcileOnce, StoreRoot, storeConfigLayer, TokenDoor, tokenDoorAt, volumeBase } from 'agent-orchestrator';
 import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
 import { appOver, eachTest } from '../../test/placed.ts';
@@ -261,7 +261,7 @@ describe("a templated factory moved to a store of a later install: its lineage, 
     applied = await answered<FactoryApplied>(
       send(source, 'POST', '/api/factories/mill/apply', { template: { name: 'mill' }, volumes: [`${origin}:rw`], noTrust: true }),
     );
-    await answered(send(source, 'PUT', `/api/namespaces/mill/volumes/${path.basename(other)}`, { spec: { path: other, readOnly: true } }));
+    await answered(send(source, 'PUT', `/api/namespaces/mill/volumes/${volumeBase(other)}`, { spec: { path: other, readOnly: true } }));
     await reconciled(source, OLDER);
     await answered(send(source, 'PUT', '/api/namespaces/mill/schedules/press', SCHEDULE));
     const milled = await answered<{ metadata: { resourceVersion?: string }; spec: Record<string, unknown> }>(

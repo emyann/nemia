@@ -1,6 +1,6 @@
 /**
- * Whether two parts of a Factory's spec are the same, which `factoryApplyRefusal` reads to tell a held field a write changes. And the words of a refusal of one. Pure; it imports nothing of the contract that assumes `heldWords`
- * (`factory-apply.contract.ts`).
+ * Whether two parts of a Factory's spec are the same, which `factoryApplyRefusal` reads to tell a held field a write changes, and the
+ * words of a refusal of one. Pure; it imports nothing of the contract that assumes `heldWords` (`factory-apply.contract.ts`).
  */
 import type { FactorySpec } from 'objects';
 

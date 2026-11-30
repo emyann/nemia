@@ -105,6 +105,7 @@ export { approvalRefusal, approvalWordsRefusal, holdsOpen } from './gate/gate.ts
 export { admissionOrder, ceilingLines, heldRuns, inFlight, runAdmitted, slotNeed, slotWord } from './cap/cap.ts';
 export type { RunSlot } from './cap/cap.ts';
 export { resultSteps, tipBranches, tipsSeen } from './branches/index.ts';
+export { ranShape } from './workspace/worktree.store.ts';
 export { cutName, GIVEN, givenPlan, handOffDue, LINE_NAME, workspacePlan } from './workspace/workspace.ts';
 export type { Given } from './workspace/workspace.ts';
 export { saidLines, saidWord, sayRefusal } from './say/say.ts';

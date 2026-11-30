@@ -35,6 +35,7 @@ import { placeOf, type Run, type TaskPhase } from '../record/record.ts';
 import type { CheckoutInstallOf } from '../../contracts/checkout-install.contract.ts';
 import type { WorktreeDepsOf } from '../../contracts/worktree-deps.contract.ts';
 import type { InputsGiven } from '../../contracts/inputs-given.contract.ts';
+import type { RoutedApart } from '../../contracts/routed-apart.contract.ts';
 
 export type { GivenInputs } from '../../contracts/inputs-given.contract.ts';
 
@@ -445,7 +446,8 @@ export function givenPlan(run: Pick<Run, 'place' | 'isolate' | 'inputs' | 'cards
 
 /**
  * Which workspace a step needs (`WorkspacePlan`). Pure. A fan-in
- * merges onto the first of its parents by name.
+ * merges onto the first of its parents by name. Followers that a condition routes apart (`routedApart`) are one line, which `ranShape`
+ * has already made of them: the one a run takes is its parent's only follower, and inherits.
  * @param steps The workflow's steps.
  * @param step The step asked about.
  */
@@ -458,6 +460,16 @@ export function workspacePlan(steps: readonly StepSpec[], step: StepSpec) {
   const siblings = steps.filter((s) => s.after.includes(parent));
   return (siblings.length === 1 ? { kind: 'inherit', from: parent } : { kind: 'fork', from: parent }) satisfies WorkspacePlan;
 }
+
+/**
+ * Whether two followers can never both run in one run: both run on routes of one and the same condition, and no route is one both run
+ * on. A run takes one route of a condition, so such followers are no siblings at work beside each other. A follower that names no
+ * route runs on every one, and is apart from none. Pure, proved by `contracts/routed-apart.contract.ts`.
+ * @param a One follower: the condition it waits on and the routes it runs on.
+ * @param b The other follower.
+ */
+export const routedApart: RoutedApart = (a, b) =>
+  a.condition !== null && a.condition === b.condition && a.when !== null && b.when !== null && !a.when.some((route) => b.when?.includes(route));
 
 /** The leaf a run's own line of work is cut under: `worktrees/<run>/run`, on the branch its place names for that leaf. */
 export const LINE_NAME = 'run';

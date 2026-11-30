@@ -8,7 +8,8 @@
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { admissionOf, type PolicyReads, type Scope } from './admission.ts';
-import { TABLE } from '../command/commands.verb.ts';
+import { TABLE as COMMANDS } from '../command/commands.verb.ts';
+import { CLI_VERBS } from '../command/command.ts';
 import { DEFAULT_POLICY, listInForce, type PolicyRule, type Facts } from '../auto/index.ts';
 import type { Level } from '../level/level.ts';
 import type { ApproveForm } from '../gate/gate.ts';
@@ -25,6 +26,9 @@ const waitOf = (runId: string, step: string) =>
         : ('is not there' as const)) satisfies string | undefined;
 
 /** Admission's answer for a shell line, with no floor and no rules. */
+/** The table admission reads: the commands, and the general writers `apply` and `delete`, which the client types. */
+const TABLE = [...COMMANDS, ...CLI_VERBS.filter((v) => v.general === 'apply' || v.general === 'delete')];
+
 const answerOf = (command: string, tool = 'Bash') => admissionOf({ tool, input: { command }, cwd: '/w' }, TABLE, waitOf);
 
 /** Admission's decision for a shell line, or undefined for none. */
@@ -136,6 +140,16 @@ describe('`admissionOf` under her floor and at auto: below the floor denied, unr
   for (const line of [
     'nemia approve r gate',
     'nemia show r',
+    'nemia delete runs/r',
+    'nemia delete runs r --delete-branches',
+    'nemia delete factories/pipao',
+    'nemia delete hires/dev.build -n pipao',
+    'nemia delete schedules/nightly -n pipao',
+    'nemia delete triggers/push -n pipao',
+    'nemia delete mcpservers/docs -n pipao',
+    'nemia delete volumes/notes --namespace pipao',
+    'nemia apply -f hire.yaml -n pipao',
+    'nemia apply -f factory.yaml --namespace=pipao',
     'nemia start ./brief.md --factory pipao',
     'nemia level semi-auto --factory pipao --for 2h',
     'nemia factory instruct pipao --clear',

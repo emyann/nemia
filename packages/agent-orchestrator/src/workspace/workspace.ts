@@ -500,3 +500,35 @@ export function cutName(steps: readonly StepSpec[], step: StepSpec) {
   });
   return line && line.name === step.name ? LINE_NAME : step.name;
 }
+
+/**
+ * The workflow as its workspaces are cut: each condition (`routes:`) left out and a step after one waiting on the condition's first parent
+ * instead, its own workspace being that parent's; and `step` waiting only on the parents that ran — filed, or a condition's first parent
+ * that was — so a skipped one, never filed, is no line of work to merge. A follower the condition routes apart from `step` (`routedApart`:
+ * both run on routes of one condition, sharing none) is left out too, since a run takes one of them: `step` is then its parent's only
+ * follower and continues its worktree and branch. A workflow with no condition is the workflow. Pure.
+ * @param run The run's steps, which say which were filed.
+ * @param steps The run's workflow.
+ * @param step The step whose workspace is cut.
+ */
+export function ranShape(run: Pick<Run, 'steps'>, steps: readonly StepSpec[], step: StepSpec) {
+  const byName = new Map(steps.map((s) => [s.name, s]));
+  // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
+  const through = (name: string, seen: ReadonlySet<string> = new Set()): string[] => {
+    const s = byName.get(name);
+    if (s?.routes === undefined || seen.has(name)) return [name];
+    const [first] = [...s.after].sort();
+    return first === undefined ? [] : through(first, new Set([...seen, name]));
+  };
+  const parents = (s: StepSpec) => [...new Set(s.after.flatMap((a) => through(a)))];
+  const routedOf = (s: StepSpec) => ({
+    condition: s.after.find((a) => byName.get(a)?.routes !== undefined) ?? null,
+    when: s.when ?? null,
+  });
+  const shaped = steps
+    .filter((s) => s.routes === undefined && (s.name === step.name || !routedApart(routedOf(s), routedOf(step))))
+    .map((s) => ({ ...s, after: parents(s) }));
+  const filed = (name: string) => Boolean(run.steps[name]?.taskId || run.steps[name]?.workspace);
+  const ran = { ...step, after: parents(step).filter(filed) };
+  return { steps: shaped.map((s) => (s.name === step.name ? ran : s)), step: ran };
+}

@@ -103,9 +103,10 @@ test('a condition left Unknown for an hour makes the row awaiting condition, a w
   await write(w, 'Unknown', 1, 'queued');
   await pass(w);
   assert.equal(reasonOf(await rowOf(w)), 'Checking', 'fresh, the row is checking');
-  vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 59 * 60_000 });
+  const start = Date.now();
+  vi.useFakeTimers({ toFake: ['Date'], now: start + 59 * 60_000 });
   assert.equal(reasonOf(await rowOf(w)), 'Checking', 'under the patience, still checking');
-  vi.setSystemTime(Date.now() + 2 * 60_000);
+  vi.setSystemTime(start + 61 * 60_000);
   const row = await rowOf(w);
   assert.equal(reasonOf(row), 'AwaitingCondition');
   assert.equal(row && 'phase' in row ? row.phase : undefined, 'waiting');

@@ -3,7 +3,7 @@
  * `conditionOverdue`): written Unknown for the try the step is on, and Unknown since at least `patience` ago. The check keeps waiting
  * (`conditionStanding` is not changed: a verdict written later still passes or refuses it), but the step's row then says it waits on a
  * person (`AwaitingCondition`, phase `waiting`), so the feed writes a line that wakes one, where until now it waited in silence.
- * Kubernetes' Deployment says the same of a rollout past `progressDeadlineSeconds`: it reports, and stops nothing.
+ * Kubernetes' Deployment says the same of a rollout past its progress deadline: it reports, and stops nothing.
  *
  * Times are milliseconds since the epoch, the caller's parse of the written `transitionedAt` and of the pass's clock.
  */

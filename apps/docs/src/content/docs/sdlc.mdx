@@ -187,9 +187,9 @@ Once merged, the factory's base is sdlc. Later sdlc upgrades use a three-way mer
 
 Once the daemon has rendered the factory, its tree is yours to change. Four common changes are already possible:
 
-- **Leave out a workflow.** `nemia delete hires/<workflow>.<step> -n myapp janitor/argus` removes the janitor's hire, then
-  `nemia edit factories/myapp janitor` removes the workflow. A detach is rejected while the factory still hires someone into one of
-  the workflow's steps, so fire first.
+- **Leave out a workflow.** `nemia delete hires/janitor.<step> -n myapp` removes the hire of each of the janitor's steps, then
+  `nemia edit factories/myapp` takes `janitor` out of its `workflows`. A detach is rejected while the factory still hires someone into one of
+  the workflow's steps, so delete its hires first.
 - **Block a command for every step.** A step's file in the tree accepts its own `disallowedTools` line, which adds to its agent's
   fence, and a deny beats any allow. For example, if your test suite is too heavy for a shared machine: deny `npm test` on each step,
   explain in your repository's CLAUDE.md how a step runs just the test file it changed, and let your CI run the whole suite as the

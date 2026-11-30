@@ -17,8 +17,8 @@ earlier release is imported once and moved aside. The code is in `packages/agent
 
 ```bash
 nemia factory add pipao --volume ~/code/pipao:rw     # a factory that works on one repository
-nemia edit factories/pipao build                      # it offers the workflow build
-nemia apply -f hire.yaml -n pipao ada --step build/implement   # ada does build's implement step
+nemia edit factories/pipao                           # add build to its workflows: it offers the workflow build
+nemia apply -f hire.yaml -n pipao                    # a Hire named build.implement, agent ada: ada does build's implement step
 nemia start "add a flag" --workflows build --factory pipao
 ```
 
@@ -34,10 +34,9 @@ writable without someone saying so.
 
 ```sh
 nemia factory add pipao                                      # a factory with no volume yet
-nemia apply -f volume.yaml -n pipao ~/code/pipao:rw               # a repository it works on
-nemia apply -f volume.yaml -n pipao https://example.com/me/docs.git:rw
-nemia apply -f volume.yaml -n pipao /home/me/notes:ro             # every local step reads it
-nemia delete volumes//home/me/notes -n pipao
+nemia apply -f volume.yaml -n pipao                         # a Volume: path ~/code/pipao, readOnly false, a repository it works on
+nemia apply -f volume.yaml -n pipao                         # a Volume: path /home/me/notes, readOnly true, which every local step reads
+nemia delete volumes/notes -n pipao                         # take a volume off, by its name
 ```
 
 - **A writable volume is a repository the factory works on.** A run works in one of them, in its own worktree. Every other volume is
@@ -48,17 +47,16 @@ nemia delete volumes//home/me/notes -n pipao
   makes the factory work on that folder: it doesn't change which factory a start, card, or schedule lands in. Rejected: a path that
   isn't a directory, one of the factory's repositories, and a folder at or inside Nemia's store (except this volume's own clone, when you add it by URL).
 - **A factory can have no volume.** It is created, but every start in it is rejected, with a pointer to
-  `nemia apply -f volume.yaml -n <factory>:rw`, until it has a repository to work on.
+  `nemia apply -f volume.yaml -n <factory>` (a Volume with `readOnly: false`), until it has a repository to work on.
 - A run copies the volumes when it starts, so a later change only affects runs started after it. If a step's harness can't mount a
   volume, the start is rejected before anything is written.
 - Volumes are yours. They live in the factory's own file, never in a template, and `nemia factory adopt` and
   `nemia factory upgrade` keep them. `nemia factory` shows what the factory works on and lists the read-only volumes under it. The
   factory's Settings page on the board lists each volume with its mark, adds one from a path or URL with its mode, and removes one with
   Remove.
-- **Each volume has two switches**, for the sessions that start in the factory's home. `--claude-md on` loads the volume's `CLAUDE.md`
-  files (off by default), and `--skills off` hides the skills in its `.claude/skills` (on by default). Set them when you add the
-  volume, or later by the volume's name, without adding it again (`nemia get volumes -n <factory>` lists the names):
-  `nemia apply -f volume.yaml -n pipao notes --claude-md on`. A switch you don't set keeps its value. The Settings page shows both switches
+- **Each volume has two switches**, for the sessions that start in the factory's home. `claudeMd: true` loads the volume's `CLAUDE.md`
+  files (off by default), and `skills: false` hides the skills in its `.claude/skills` (on by default). Set them in the volume's file when you apply it, or later by the volume's name (`nemia get volumes -n <factory>` lists the names):
+  `nemia apply -f volume.yaml -n pipao` with `claudeMd: true` in the Volume named `notes`. A switch you don't set keeps its value. The Settings page shows both switches
   on each volume, explains what each does, and flips one when you click it. Like every volume setting, they affect runs started after
   the change, and no proposal changes them.
 - A store written by an earlier release, whose files used `"repos"` and `"origins"`, is migrated once, when its daemon starts. Each
@@ -80,8 +78,8 @@ written into a repository: for Claude Code, the settings reach the session throu
 JSON:
 
 ```sh
-nemia edit factories/pipao claude.attribution '{"commit":"","pr":""}'  # no Co-Authored-By trailer, no pull request line
-nemia edit factories/pipao claude.attribution
+nemia edit factories/pipao   # under harnessSettings, set claude.attribution to {"commit":"","pr":""}: no Co-Authored-By trailer, no pull request line
+nemia edit factories/pipao   # take the key out again to remove it
 ```
 
 - A factory can set only `claude.attribution`, `claude.includeGitInstructions`, and `claude.language`. Each changes what a session
@@ -105,8 +103,8 @@ For each workflow it offers, a factory can set a dollar amount that a run of tha
 rounds:
 
 ```sh
-nemia edit factories/pipao build 80
-nemia edit factories/pipao build
+nemia edit factories/pipao   # costLines: { build: 80 }
+nemia edit factories/pipao   # take the line out again
 ```
 
 - If a gate's caps would let the run exceed its line, the gate says so, and Nemia at `auto` never approves that gate on her own
@@ -125,7 +123,7 @@ the factory's file (`"workflows"`), and detaching removes it. Starting a workflo
 attach command that would add it (`unattachedRefusal`).
 
 Each attached workflow works on one of the factory's repositories, named by the repository's folder name:
-`nemia edit factories/pipao build --repo pipao`. A factory with one repository doesn't need the name: its workflows work on that one.
+`nemia edit factories/pipao` (`workflowRepos: { build: pipao }`). A factory with one repository doesn't need the name: its workflows work on that one.
 A factory with several repositories rejects starting a workflow that has none named, and gives the attach command that names one
 (`workflowRepo`). Attaching an already attached workflow again with `--repo` changes its repository. The name is kept in the
 factory's own file, or, if it was applied from a template, in the file of its tree that records its attached workflows
@@ -187,10 +185,10 @@ repository instead, or keep the text in your store, for a repository you'd rathe
 ## Its revisions
 
 A run keeps the workflow, agents, skills, and rules it resolved: a fix merged while it runs doesn't reach it on its own. A factory
-decides whether it should, with one key in its file, `revisions`. It works like a Pod's `imagePullPolicy`, which decides whether a
+decides whether it should, with one key in its file, `revisions`. It works like a Pod's image pull policy, which decides whether a
 container picks up a newer image:
 
-- `pinned`, the default, like `IfNotPresent`: a run keeps what it resolved the first time it started a step, until a person refreshes
+- `pinned`, the default, like a Pod's IfNotPresent: a run keeps what it resolved the first time it started a step, until a person refreshes
   it with `nemia refresh <run>`.
 - `follow`, like `Always`: every new step start, retry, or round uses the revisions the files hold at that moment, as
   `nemia refresh` would. Nothing already started runs again, and no steps are added to or removed from the run. `nemia refresh` is
@@ -200,7 +198,7 @@ container picks up a newer image:
 
 Either way, a run that hasn't started any step yet picks up the current files when it starts its first one.
 
-- `nemia edit factories/<name> follow` (or `pinned`) sets it, and `nemia factory ls` shows it under the factory.
+- `nemia edit factories/<name>` sets `revisions` to `follow` (or `pinned`), and `nemia factory ls` shows it under the factory.
 - A factory created from a template sets it in its manifest, as `spec.revisions`, which the render writes into the file of its tree
   that records its attached workflows and hires. `nemia edit factories/<factory>` writes that file afterwards.
 - The daemon reads it on every pass, so a run in progress picks up a change at its next step start.

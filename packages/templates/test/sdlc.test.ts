@@ -234,6 +234,8 @@ test('applied with no --set, each parameter takes its default', () => {
   assert.ok(fs.readFileSync(path.join(tree, 'RULES.md'), 'utf8').includes('the top-level folders of the repository'));
 });
 
+const SKILL_FLAGS = '--sign-runs "3" --skill-window-days "30" --kept ""';
+
 test("the factory's label rules reach the janitor's check and its filing as their flag, and Argus's note, either way", () => {
   for (const [name, rules] of [
     ['set', 'work=fix:fix'],
@@ -241,12 +243,12 @@ test("the factory's label rules reach the janitor's check and its filing as thei
   ] as const) {
     const check = checkOf(treeOf(name), 'janitor', 'argus');
     assert.ok(
-      check.includes(`/cards.ts" check "\${WF_CLOSEOUT:-}" --labels "${rules}" && `),
+      check.includes(`/cards.ts" check "\${WF_CLOSEOUT:-}" --labels "${rules}" ${SKILL_FLAGS} && `),
       `${name}: Argus's check holds the cards to the rules:\n${check}`,
     );
     const filing = checkOf(treeOf(name), 'janitor', 'file-cards');
     assert.ok(
-      filing.endsWith(`/cards.ts" file "\${WF_CLOSEOUT:-}" --labels "${rules}"`),
+      filing.endsWith(`/cards.ts" file "\${WF_CLOSEOUT:-}" --labels "${rules}" ${SKILL_FLAGS}`),
       `${name}: the command node after Argus files them by the rules:\n${filing}`,
     );
   }

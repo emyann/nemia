@@ -4,32 +4,10 @@
     "plan": {
       "type": "string",
       "description": "The plan you wrote before you built, in a few lines: what changes, where, and what proves it. The review reads it against the change, and a plan the work went past without saying so is a finding."
-    },
-    "workedOut": {
-      "type": "array",
-      "description": "What you had to work out that is written nowhere you could read, each under a topic named as a skill that covered it would be: lowercase words joined by dashes. Empty when you worked nothing out. Nothing else goes here.",
-      "items": {
-        "type": "object",
-        "properties": {
-          "topic": {
-            "type": "string",
-            "description": "The name a skill covering it would have, lowercase words joined by dashes."
-          },
-          "what": {
-            "type": "string",
-            "description": "What you found out, in a sentence or two."
-          }
-        },
-        "required": [
-          "topic",
-          "what"
-        ],
-        "additionalProperties": false
-      }
     }
   },
   "required": [
-    "plan", "workedOut"
+    "plan"
   ],
   "additionalProperties": false
 }

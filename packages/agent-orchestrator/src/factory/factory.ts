@@ -909,7 +909,7 @@ export const writableMountRefusal = (factory: Pick<Factory, 'name'>, where: stri
 export const volumeMountRefusal = (factory: Pick<Factory, 'name'>, where: string, why: string) =>
   `${why}\nThat folder is a volume of the factory ${factory.name}: a run in it mounts each volume for every local step, a writable one ` +
   `writable for each step whose fence writes. Hire into ${where} an agent whose harness holds the mount ` +
-  `(nemia apply -f hire.yaml -n ${factory.name} (a Hire named ${where.replace('/', '.')})); mark the volume read-only (nemia apply -f volume.yaml -n ${factory.name}:ro); ` +
+  `(nemia apply -f hire.yaml -n ${factory.name} (a Hire named ${where.replace('/', '.')})); mark the volume read-only (set spec.readOnly in volume.yaml, nemia apply -f volume.yaml -n ${factory.name}); ` +
   `or take it off (nemia delete volumes/<path> -n ${factory.name}). Nothing was written.`;
 
 /**

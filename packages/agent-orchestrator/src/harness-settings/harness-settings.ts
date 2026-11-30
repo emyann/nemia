@@ -129,45 +129,6 @@ function keyRefusal(key: string, value: unknown, factory: string) {
 export const isHarnessSettings = (settings: unknown): settings is HarnessSettings => harnessSettingsRefusal(settings, '') === undefined;
 
 /**
- * `<harness>.<key>` as a person types it, split; or why it is not one.
- * @param spelled The setting's name as typed.
- */
-export function settingKeyOf(spelled: string) {
-  const dot = spelled.indexOf('.');
-  if (dot <= 0 || dot === spelled.length - 1)
-    return `${JSON.stringify(spelled)} is no setting: name it <harness>.<key>, one of ${SETTABLE.map((k) => `${SETTINGS_HARNESS}.${k}`).join(', ')}`;
-  return { harness: spelled.slice(0, dot), key: spelled.slice(dot + 1) };
-}
-
-/**
- * `settings` with `harness`.`key` set to `value`, unjudged: the caller refuses what `harnessSettingsRefusal` refuses.
- * @param settings The settings as read, or undefined for none.
- * @param harness The harness the setting is of.
- * @param key The setting's key.
- * @param value The value to set it to.
- */
-export function withSetting(settings: SettingsAsRead | undefined, harness: string, key: string, value: unknown) {
-  const all: Record<string, unknown> = { ...settings };
-  const was = all[harness];
-  return { ...all, [harness]: { ...(isObject(was) ? was : {}), [key]: value } };
-}
-
-/**
- * `settings` without `harness`.`key`, a harness with no key left gone, and undefined when none is left.
- * @param settings The settings as read, or undefined for none.
- * @param harness The harness the setting is of.
- * @param key The setting's key.
- */
-export function withoutSetting(settings: SettingsAsRead | undefined, harness: string, key: string) {
-  const next: Record<string, Record<string, unknown>> = {};
-  for (const [h, keys] of Object.entries(settings ?? {})) {
-    const left = Object.fromEntries(Object.entries(isObject(keys) ? keys : {}).filter(([k]) => !(h === harness && k === key)));
-    if (Object.keys(left).length) next[h] = left;
-  }
-  return Object.keys(next).length ? next : undefined;
-}
-
-/**
  * The settings `settings` names, each `<harness>.<key>` with its value: what `nemia factory`, adopt's plan and a start say of them.
  * @param settings The settings as read, or undefined for none.
  */

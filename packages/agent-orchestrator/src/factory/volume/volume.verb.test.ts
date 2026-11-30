@@ -48,8 +48,8 @@ test('a switch given is written on the volume named, its name stored, its folder
   );
 });
 
-test('a second set of the other switch keeps the first, its words read as the command line types them', async () => {
-  await set({ factory: 'mill', volume: 'notes', skills: 'off' });
+test('a second set of the other switch keeps the first', async () => {
+  await set({ factory: 'mill', volume: 'notes', skills: false });
   assert.deepEqual(
     stored().find((v) => v.path === NOTES),
     { path: NOTES, readOnly: true, name: 'notes', claudeMd: true, skills: false },

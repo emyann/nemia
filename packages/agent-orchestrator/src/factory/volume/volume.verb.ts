@@ -41,8 +41,6 @@ const textOf = (args: Args, key: string) => (typeof args[key] === 'string' ? arg
 const switchOf = (args: Args | VolumeSetInput, key: 'claudeMd' | 'skills', flag: string) => {
   const given: unknown = args[key];
   if (given === undefined || typeof given === 'boolean') return given;
-  if (given === 'on') return true;
-  if (given === 'off') return false;
   return `${flag} takes true or false, not ${JSON.stringify(given)}. Nothing was changed.`;
 };
 

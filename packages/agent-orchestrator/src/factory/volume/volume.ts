@@ -1,6 +1,6 @@
 /**
- * A factory's volume as a person spells it, and why one cannot be: `nemia apply -f volume.yaml -n <factory>:ro|:rw` reads the path
- * or the git URL and its mark as docker compose's short syntax does (`volumeOf`), and refuses a volume no run should mount
+ * A factory's volume as a person spells it, and why one cannot be: `nemia apply -f volume.yaml -n <factory>` reads `spec.path` and
+ * `spec.readOnly` as the short syntax of docker compose does (`volumeOf`), and refuses a volume no run should mount
  * (`volumeRefusal`); and what a step is filed of a run's volumes (`volumeMounts`). Pure: the command (`volume.verb.ts`) looks at the disk
  * and hands in what it saw.
  */

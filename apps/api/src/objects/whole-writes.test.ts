@@ -26,7 +26,7 @@ describe("a person's library agent is made by a PUT with no version, rewritten a
       assert.equal(made.status, 200, await made.clone().text());
       const object = (await made.json()) as { metadata: { resourceVersion: string } };
       const blind = await send('PUT', '/api/agents/courier', { metadata: {}, spec: { ...spec, description: 'Carries more.' } });
-      assert.ok([409, 422].includes(blind.status), `a rewrite with no version is refused: ${blind.status}`);
+      assert.equal(blind.status, 422, 'a rewrite with no version is refused');
       const seen = await send('PUT', '/api/agents/courier', {
         metadata: { resourceVersion: object.metadata.resourceVersion },
         spec: { ...spec, description: 'Carries more.' },

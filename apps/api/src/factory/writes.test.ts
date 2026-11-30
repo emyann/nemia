@@ -1,7 +1,7 @@
 /**
  * The Factory's own writes the command line had alone, served as endpoints of `objects`' `Api` and calling the package's entries by
  * type: its revisions policy (`nemia edit factories/<factory>`), a workflow attached and
- * detached (`nemia edit factories/<factory>`, `detach`), a harness setting set and taken off (`nemia factory setting`) and the
+ * detached (`nemia edit factories/<factory>`), a harness setting set and taken off (`nemia edit factories/<factory>`) and the
  * factory removed
  * (`nemia delete factories/<name>`). Each is a story in a scratch store whose factories are filed with the package's own verb:
  * the write answered and

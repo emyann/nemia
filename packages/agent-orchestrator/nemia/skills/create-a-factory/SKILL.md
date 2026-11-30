@@ -117,6 +117,6 @@ Say what is in place and what is not, apart:
 - **Written**: each workflow, agent and skill you wrote into yours, by its file, for the person to read; and each try, with what it did.
 - **Drafted, not placed**: each schema or skill file still only in your folder.
 - **Next**, in one line: the draft to place first, where one waits; else to give it its first volume, the repository it works on —
-  `nemia apply -f volume.yaml -n <factory>:rw`, which prompts them; where it has one already, the first card to start.
+  `nemia apply -f volume.yaml -n <factory>`, which prompts them; where it has one already, the first card to start.
 
 Never call a factory complete while a draft of it waits to be placed.

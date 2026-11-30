@@ -65,6 +65,8 @@ type Applied = {
   readonly namespace: string;
   readonly labels: Readonly<Record<string, string>> | undefined;
   readonly resourceVersion: string | undefined;
+  /** Whether `--no-trust` was given: a writable volume it makes is left untrusted. */
+  readonly noTrust?: boolean;
 };
 
 /** The spec of a file read as the kind's own (`spec`, what apply compares), and its writes, each of the object it names. */
@@ -293,7 +295,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     get: { in: (namespace, name) => (c) => c.volumes.get({ params: { namespace, name } }) },
     delete: { in: (namespace, name) => (c) => c.volumes.delete({ params: { namespace, name } }) },
     writes: writable(Schema.decodeUnknownSync(VolumeSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
-      update: (a) => (c) => c.volumes.put({ ...params(a), query: {}, payload: { spec } }),
+      update: (a) => (c) => c.volumes.put({ ...params(a), query: a.noTrust === true ? { noTrust: 'true' } : {}, payload: { spec } }),
     })),
   },
   Program: {

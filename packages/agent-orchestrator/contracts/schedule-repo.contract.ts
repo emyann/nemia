@@ -2,8 +2,8 @@
  * Whether a schedule may be written into a factory for what it says of the repository its runs work on, and why not (agent-orchestrator,
  * src/factory/factory.ts, `scheduleRepoRefusal`), before anything is written. A schedule's `repo` is retired, as a card's `repo:` was: a
  * scheduled run works on the repository the factory's wiring names for its workflow (`wiredRepo`), else the factory's only one. So a
- * write that sets a `repo` the schedule had none of, or another than the one it has, is refused (`repo`, naming `nemia factory attach
- * <factory> <workflow> --repo <name>`), while one that sends an old schedule's back as it is, or leaves it out, is not; and a schedule of
+ * write that sets a `repo` the schedule had none of, or another than the one it has, is refused (`repo`, naming `nemia edit factories/<factory>`,
+ * the workflow's `workflowRepos` line), while one that sends an old schedule's back as it is, or leaves it out, is not; and a schedule of
  * a workflow the factory places on no repository — several, none wired for it — is refused (`unwired`, naming the same attach), since
  * its runs would not know where to work.
  *

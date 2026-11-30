@@ -112,7 +112,7 @@ export const volumeObject = Effect.fn('volumeObject')(function* (
   if (found === undefined)
     return yield* Effect.fail<Missing | Invalid>(
       new Missing({
-        message: `the factory ${namespace} mounts no volume ${name}: list them with nemia factory, or mount one with nemia apply -f volume.yaml -n ${namespace}:ro|:rw`,
+        message: `the factory ${namespace} mounts no volume ${name}: list them with nemia factory, or mount one with nemia apply -f volume.yaml -n ${namespace} (spec.path, spec.readOnly)`,
       }),
     );
   return found;

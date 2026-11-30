@@ -3615,7 +3615,7 @@ not what: the key widens where a step's writes reach, never what it may do. Refu
 factory, and a step whose harness holds no writable mount, Codex's, in the runtime's words (`writableMountRefusal`).
 
 A factory's volumes ride beside them: folders of the person's machine apart from its repositories, each marked read-only or writable
-(`nemia apply -f volume.yaml -n <factory>:ro|:rw`, kept as `volumes` in the factory's own file, never in a template, and kept by
+(`nemia apply -f volume.yaml -n <factory>` (spec.path, spec.readOnly), kept as `volumes` in the factory's own file, never in a template, and kept by
 adopt and upgrade). A run copies them at start onto its record as `volumes`, apart from `mounts`, so that `writable:` never widens one
 by its folder's name; each local step is filed them after the factory's repositories, a writable one writable only where the step's
 fence writes (`volumeMounts`, by `writesNothing`, the judgement `refuseUnwritable` holds `writable:` to). A step whose harness cannot
@@ -3676,7 +3676,7 @@ whole, its files and the digest a run's copy is named by (`GET /api/factories/:n
 cache under that digest and starts the person's session there, their repository added beside it (`apps/cli`, *Own session* in its
 glossary). Nothing of the store is written, and the live tree is never handed out to edit: a home changes by a proposal.
 
-Each volume has two switches, the person's (`nemia apply -f volume.yaml -n <factory>:ro|:rw --claude-md on|off --skills on|off`,
+Each volume has two switches, the person's (`nemia apply -f volume.yaml -n <factory>` (spec.claudeMd, spec.skills),
 kept by an add that names none; or one set without giving the volume again, by its stored name, by `nemia apply -f volume.yaml -n <factory>
 <volume> --claude-md on|off --skills on|off`, the Volume's PATCH, which the board's switches send, decided by `volumeSwitched`
 (`contracts/volume-switch.contract.ts`); refused in a proposal as every volume is): `claudeMd`, off by default, loads the volume's

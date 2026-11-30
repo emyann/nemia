@@ -44,6 +44,7 @@ Each prints <plural>/<name> created, configured or unchanged.
 
   -f, --filename <file|->      the file to read, - for stdin
   -n, --namespace <namespace>  the namespace (a factory) of an object whose file names none; default where neither does
+  --no-trust                   leave a writable Volume it makes untrusted, as the harness asks (nemia factory trust <factory> trusts it later)
 `;
 
 /**
@@ -105,10 +106,12 @@ export const objectsOf = (text: string, file: string, verb = 'apply') => documen
 function parsed(args: readonly string[]) {
   let file: string | undefined;
   let namespace: string | undefined;
+  let noTrust = false;
   for (let at = 0; at < args.length; at++) {
     const arg = args[at] ?? '';
     const value = args[at + 1];
-    if (arg === '-f' || arg === '--filename' || arg === '-n' || arg === '--namespace') {
+    if (arg === '--no-trust') noTrust = true;
+    else if (arg === '-f' || arg === '--filename' || arg === '-n' || arg === '--namespace') {
       if (value === undefined) throw new Refused(`nemia apply: ${arg} takes a value after it; see \`nemia apply --help\``);
       if (arg === '-f' || arg === '--filename') file = value;
       else namespace = value;
@@ -116,7 +119,7 @@ function parsed(args: readonly string[]) {
     } else throw new Refused(`nemia apply: ${arg} is no option of apply; see \`nemia apply --help\``);
   }
   if (file === undefined) throw new Refused('nemia apply: name the file to write, `nemia apply -f <file>`, or `-f -` for stdin');
-  return { file, namespace };
+  return { file, namespace, noTrust };
 }
 
 /** What happened to one object, as apply prints it. */
@@ -251,6 +254,7 @@ async function applied(
   { object, listed }: { object: unknown; listed: boolean },
   resources: readonly APIResource[],
   namespace: string | undefined,
+  noTrust: boolean,
 ) {
   const read = readOf(object, resources, namespace);
   const { resource, name } = read;
@@ -269,7 +273,7 @@ async function applied(
     { create: create !== undefined, update: update !== undefined, upsert: writes?.upsert === true },
     whole,
   );
-  const at = appliedAt(read, served);
+  const at = { ...appliedAt(read, served), noTrust };
   const said = (word: Said) => `${resource.name}/${name} ${word}`;
   if (action === 'no-create' || action === 'no-update') throw refusal(read, action, writes?.madeBy);
   if (action === 'create' && create !== undefined) await asked('apply', create(at));
@@ -302,14 +306,14 @@ export async function apply(args: readonly string[]) {
     process.stdout.write(APPLY_HELP);
     return 0;
   }
-  const { file, namespace } = parsed(args);
+  const { file, namespace, noTrust } = parsed(args);
   const objects = documentsOf(textOf(file), file);
   if (objects.length === 0) throw new Refused(`nemia apply: ${file} holds no object: write one, then \`nemia apply -f ${file}\``);
   const resources = await discovered('apply');
   let code = 0;
   for (const object of objects) {
     try {
-      process.stdout.write(`${await applied(object, resources, namespace)}\n`);
+      process.stdout.write(`${await applied(object, resources, namespace, noTrust)}\n`);
     } catch (err) {
       if (!(err instanceof Refused)) throw err;
       process.stderr.write(`${err.message}\n`);

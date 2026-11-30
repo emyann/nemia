@@ -46,7 +46,7 @@ on — the workflows it offers and the agents it hires into their steps:
                  workflows, agents, skills, wiring (factory.json) and NEMIA.md the factory runs from, yours to
                  change after — and writes the factory's status, a record (/registry/applied/<name>): the version, the digest and the
                  conditions Applied and ConflictsPending. Its instruct writes the
-                 tree, and nemia workflows, agents and skills write into it with --factory <name>. Its places
+                 tree, and nemia apply writes a workflow, an agent or a skill into it with -n <name>. Its places
                  are trusted as nemia factory add trusts them, unless --no-trust.
   nemia factory adopt takes a factory you made by hand over by a template, in place (nemia factory adopt --help). On
                  such a factory, nemia factory diff previews the takeover and prints the digest --plan takes.

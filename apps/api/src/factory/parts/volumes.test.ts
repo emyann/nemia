@@ -1,6 +1,6 @@
 /**
- * A factory's volume's switches on the board (`PATCH /api/namespaces/<factory>/volumes/<name>`, factory/parts/volumes.ts, over `nemia
- * factory volume set`): a story of a switch set and then the other, each answered as the Volume read again with the file written; and
+ * A factory's volume's switches on the board (`PUT /api/namespaces/<factory>/volumes/<name>`, factory/parts/volumes.ts, over `nemia apply -f
+ * volume.yaml`): a story of a switch set and then the other, each answered as the Volume read again with the file written; and
  * what a write refuses — in a scratch store whose factory is filed with the package's own verbs. Every write is read back from the
  * factory's file, and every refusal leaves it as it was.
  */
@@ -71,6 +71,12 @@ describe("a person turns a volume's CLAUDE.md on, then its skills off, by writin
 describe("REFUSED: what a volume's write refuses, the factory file as it was", () => {
   test('a switch that is no boolean is a 400', async () => {
     await refused(() => send('PUT', VOLUME, written({ claudeMd: 'on' })), 400);
+  });
+  test('a new volume named other than its folder gives is a 422, naming the name to write', async () => {
+    await refused(
+      () => send('PUT', '/api/namespaces/mill/volumes/docs', written({ path: path.join(path.dirname(notes), 'elsewhere') })),
+      422,
+    );
   });
   test('the default factory is a 409', async () => {
     await refused(() => send('PUT', '/api/namespaces/default/volumes/notes', written({ claudeMd: true })), 409);

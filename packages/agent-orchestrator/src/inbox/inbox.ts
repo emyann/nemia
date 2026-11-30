@@ -16,7 +16,7 @@
  * written on the card; a start by hand still starts it, saying which had not released. `nemia start --after <run>` still waits on runs.
  *
  * `repo:` is retired: a card names its factory and its workflow, never a repository, and the factory's wiring places its run (`nemia
- * factory attach <factory> <workflow> --repo <name>`). A new one is refused where a card is filed or written whole; an old card's still
+ * edit factories/<factory>`, its `workflowRepos` line). A new one is refused where a card is filed or written whole; an old card's still
  * reads, lists and is said as not read at its start (`ignoredRepoLine`), whatever it names.
  *
  * `queued:` marks a card to start on its own (`nemia inbox queue`): the time it was queued, which orders the queue. The tick starts the

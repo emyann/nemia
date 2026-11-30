@@ -12,6 +12,7 @@ import {
   informerMemo,
   verifiesRest,
   volumeList,
+  volumeBase,
   volumeObject,
   volumeTable,
 } from 'agent-orchestrator';
@@ -59,6 +60,10 @@ export const volumesHandlers = readsBounded(Api, 'volumes', (handlers) =>
           if (!path.isAbsolute(spec.path) && !/^[a-z][a-z0-9+.-]*:\/\/|^git@/i.test(spec.path))
             throw new Invalid({
               message: `${route}: spec.path names a folder of the machine the api runs on by its whole path, or a git URL, and ${spec.path} is neither: give it from /, or as a URL.`,
+            });
+          if (path.isAbsolute(spec.path) && name !== volumeBase(spec.path))
+            throw new Invalid({
+              message: `${route}: a volume is named by its folder, and ${spec.path} is ${volumeBase(spec.path)}: set metadata.name to ${volumeBase(spec.path)} in the file, and nemia apply it again.`,
             });
           const added = await s.inRequest(
             FACTORY_VOLUME_ADD.handler({

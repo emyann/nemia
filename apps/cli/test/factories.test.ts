@@ -150,7 +150,10 @@ describe('a person files a factory, wires its parts, sees each in the listing, a
     const notes = path.join(here, 'notes');
     const name = 'notes';
     const volume = (spec: object) => filed(name, 'Volume', { path: notes, readOnly: true, ...spec }, 'mill');
-    assert.match(await out(['apply', '-f', await volume({})]), /^volumes\/notes created$/m);
+    const misnamed = await nemia(['apply', '-f', await filed('docs', 'Volume', { path: notes, readOnly: true }, 'mill')]);
+    assert.equal(misnamed.code, 2);
+    assert.ok(misnamed.err.includes('metadata.name to notes'), misnamed.err);
+    assert.match(await out(['apply', '--no-trust', '-f', await volume({})]), /^volumes\/notes created$/m);
     assert.match(await out(['factory', 'ls']), new RegExp(`^ +volume ${notes} :ro$`, 'm'));
     assert.match(await out(['apply', '-f', await volume({ claudeMd: true, skills: false })]), /^volumes\/notes configured$/m);
     assert.match(await out(['get', 'volumes/notes', '-n', 'mill', '-o', 'yaml']), /claudeMd: true\n[\s\S]*skills: false/);
@@ -200,6 +203,8 @@ describe('a person files a factory, wires its parts, sees each in the listing, a
         spec.hires = { 'make/code': 'implementer' };
       }).catch((err: Error) => err.message);
       assert.match(served, /nemia apply/, 'the refusal names the apply of a Hire');
+      const hired = await nemia(['apply', '-f', await filed('mill', 'Factory', { hires: { 'make/code': 'implementer' }, volumes: [] })]);
+      assert.equal(hired.code, 2);
       const ghost = await nemia(['apply', '-f', await filed('ghost', 'Factory', { hires: {}, volumes: [] })]);
       assert.equal(ghost.code, 2);
       assert.ok(ghost.err.includes('nemia factory add'), ghost.err);

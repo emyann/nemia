@@ -1,21 +1,11 @@
 /**
  * A factory's harness settings: which keys a factory may set (`harnessSettingsRefusal`), and what a Claude Code step is filed with
- * (`filedSettings`), one table each, a row per input; and the keys and the harness `objects`' help of `nemia factory setting` names,
- * held to this table's own.
+ * (`filedSettings`), one table each, a row per input.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Schema } from 'effect';
-import { FACTORY_SETTABLE, FACTORY_SETTINGS_HARNESS } from 'objects';
-import {
-  filedSettings,
-  harnessSettingsRefusal,
-  SETTABLE,
-  SETTINGS_HARNESS,
-  settingKeyOf,
-  withoutSetting,
-  withSetting,
-} from './harness-settings.ts';
+import { filedSettings, harnessSettingsRefusal, SETTABLE, SETTINGS_HARNESS } from './harness-settings.ts';
 import { HarnessSettings } from './harness-settings.model.ts';
 
 describe('a factory sets the allowed Claude Code settings alone, each of its type', () => {
@@ -63,24 +53,4 @@ describe('a Claude Code step is filed the allowed settings, its own laid over th
   });
   test('a hand-edited record’s widening key is never filed', () =>
     assert.deepEqual(JSON.parse(filedSettings({ ...off, permissions: { allow: ['Bash(*)'] } }, undefined) ?? ''), off));
-});
-
-describe('a setting is named <harness>.<key>, set and taken off', () => {
-  test('split at its first dot', () => assert.deepEqual(settingKeyOf('claude.attribution'), { harness: 'claude', key: 'attribution' }));
-  test('no dot is refused', () => assert.equal(typeof settingKeyOf('attribution'), 'string'));
-  test('set beside the others', () =>
-    assert.deepEqual(withSetting({ claude: { language: 'french' } }, 'claude', 'attribution', false), {
-      claude: { language: 'french', attribution: false },
-    }));
-  test('the last taken off leaves none', () =>
-    assert.equal(withoutSetting({ claude: { attribution: false } }, 'claude', 'attribution'), undefined));
-  test('one taken off keeps the rest', () =>
-    assert.deepEqual(withoutSetting({ claude: { attribution: false, language: 'x' } }, 'claude', 'attribution'), {
-      claude: { language: 'x' },
-    }));
-});
-
-test("the help of `nemia factory setting` names this table's keys and harness, the words the client prints", () => {
-  assert.deepEqual([...FACTORY_SETTABLE].sort(), [...SETTABLE].sort());
-  assert.equal(FACTORY_SETTINGS_HARNESS, SETTINGS_HARNESS);
 });

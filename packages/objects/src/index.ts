@@ -703,7 +703,6 @@ export {
   FACTORY_WORDS,
 } from './commands-factories.ts';
 export { FACTORY_SERVER_SIGN_IN_WORDS } from './commands-factories-parts.ts';
-export { FACTORY_SETTABLE, FACTORY_SETTINGS_HARNESS } from './commands-factories-settings.ts';
 export {
   APPLY_USAGE,
   FACTORY_ADOPT_WORDS,

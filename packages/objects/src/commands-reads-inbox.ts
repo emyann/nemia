@@ -8,8 +8,6 @@ export const INBOX_MANUAL = `nemia inbox [--all] [--search <words>] [--phase <ph
 nemia inbox -l <key>=<value>... [--all] [--show-labels] [-L <key>]...
 nemia inbox add "<idea>"|<file> [--workflow <name>] [--factory <name>] [--after <card>]... [--label <key=value>]...
 nemia inbox queue <name> [--workflow <w>] [--off]
-nemia inbox from <name> <run>... | --off
-nemia inbox rm <name>
 
 An inbox is cards before they are started: \${WF_ROOT:-~/.agent-workflows}/inbox/, one <name>.md per card, beside
 runs/. A card is a plan's card with two differences — its keys optional, and its after: names cards, not steps:
@@ -52,15 +50,12 @@ needs you, with the fix: nemia inbox resend <card>, nemia release <run> for the 
   nemia inbox queue marks a card to start on its own: each pass, once every run has been advanced and a run slot is
                  free (WF_MAX_RUNS; always, with no cap), the tick starts the oldest queued card, one per pass, on its
                  workflow:, in its factory:, on the repository its wiring names for the workflow (a card of no factory
-                 on the directory nemia up runs in). --workflow writes the key too; --off, or nemia inbox rm, takes the
+                 on the directory nemia up runs in). --workflow writes the key too; --off, or nemia delete cards/<name>, takes the
                  card back. nemia inbox says queued and its place; a start the package refused is said there and on nemia
                  up's line, and the card is not tried again until it is edited or queued again, or its factory's wiring
                  names it another repository; a start that failed otherwise is said once, and tried again on the next
                  pass.
-  nemia inbox from  sets the runs a card's run is handed as context (from:), each by its id, succeeded or still in
-                 flight: what each concluded is read when the run's steps are filed, and none is waited on.
-                 --off takes the key off.
-  nemia inbox rm    drops a card without starting it. A name with no card says so, and which cards there are.
+  nemia delete cards/<name>  drops a card without starting it. A name with no card says so, and which cards there are.
 
 Refused by name: a key a card does not have, a key set to nothing, a queued: that is not a time or is on a card
 with no workflow:, a gate: naming more than one step or saying true, a factory: that is not a factory's name, an after: naming a card twice or itself — and,

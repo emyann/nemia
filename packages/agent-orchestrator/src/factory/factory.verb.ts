@@ -58,10 +58,10 @@ import { FACTORY_COST_LINES } from './cost-line/cost-line.verb.ts';
 
 /**
  * A factory's own MCP servers, kept beside it as the record `/registry/servers/<name>`, not in its own: one entry per server, with the
- * server's wire facts and the facts of the OAuth client it signs in through, and never a secret. An agent's `mcp:` line resolves a
- * name against that record before the checkout's `.mcp.json`, and the record's servers are handed to a step's session inline, byte
- * for byte as `mcpServerOf` spells them, so the sign-in the harness filed is found. `nemia factory servers` lists them with the state
- * the harness reports; `server add` records a remote one and `server rm` takes one off (`servers/servers.verb.ts`).
+ * server's wire facts and the facts of the OAuth client it signs in through, and never a secret. An agent's `mcp:` line resolves a name
+ * against that record before the checkout's `.mcp.json`, and the record's servers are handed to a step's session inline, byte for byte as
+ * `mcpServerOf` spells them, so the sign-in the harness filed is found. `nemia get mcpservers -n <factory>` lists them with the state the
+ * harness reports; `server add` records a remote one and `server rm` takes one off (`servers/servers.verb.ts`).
  */
 
 /** The text under `key`: what the spec read there. */

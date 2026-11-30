@@ -87,7 +87,7 @@ export type CardDoorShape = {
  */
 const cardTaken = (name: string, file: string) =>
   new Conflict({
-    message: `a card ${name} is filed already (${file}): file the new one under another name, or drop that one with nemia inbox rm ${name}`,
+    message: `a card ${name} is filed already (${file}): file the new one under another name, or drop that one with nemia delete cards/${name}`,
   });
 
 /**

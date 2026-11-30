@@ -37,7 +37,7 @@ answer in the part your link draws, and you run nothing; else run the verb they 
 prompts them, and that prompt is their decision, asked once. Never answer one on your own judgement: at auto, what their confirmed list
 allows is the one exception, below.
 
-**What still prompts**: a write that cannot be undone (`cancel`, `rm`, `prune`, `inbox rm`, `factory rm`), the person's own settings
+**What still prompts**: a write that cannot be undone (`cancel`, `rm`, `prune`, `delete`, `factory rm`), the person's own settings
 (`level` with a level, an agent's custom instructions), and a factory filed (`factory add`). The verb asks them as it runs: say before
 what it does, and why.
 

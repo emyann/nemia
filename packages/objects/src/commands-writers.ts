@@ -143,11 +143,7 @@ const SKILLS_WRITE_USAGE = '(user | factory) [<name>] --file <SKILL.md> [--facto
 /** `nemia skills write`: a skill of the person's library written from its SKILL.md, or proposed to a templated factory. */
 export const SKILLS_WRITE_WORDS = {
   name: 'skills write',
-  served: [
-    { endpoint: 'skills.createLibrary' },
-    { endpoint: 'skills.replaceLibrary', as: 'skills_replace' },
-    { endpoint: 'skills.copyLibrary', as: 'skills_copy' },
-  ],
+  served: [{ endpoint: 'skills.createLibrary' }, { endpoint: 'skills.replaceLibrary', as: 'skills_replace' }],
   usage: SKILLS_WRITE_USAGE,
   help: [
     'a skill of the user library, or of a templated --factory, written from its',

@@ -1,7 +1,8 @@
 /**
  * The subscriptions group's handlers (`objects`' `Api`): the feed's subscriptions, which no namespace holds, listed and read as objects
- * through the package's Subscription door (`subscriptionList`, `subscriptionObject`), at the app's `StoreRoot`; and a long-lived task given
- * one and one taken away, by `nemia subscribe`'s and `nemia unsubscribe`'s entries (`SUBSCRIBE`, `UNSUBSCRIBE`), called by type.
+ * through the package's Subscription door (`subscriptionList`, `subscriptionObject`), at the app's `StoreRoot`; and a long-lived task
+ * given one and one taken away, by `nemia subscribe`'s and `nemia delete subscriptions/<name>`'s entries (`SUBSCRIBE`, `UNSUBSCRIBE`),
+ * called by type.
  *
  * - `POST /api/subscriptions/:name` — the body `{ task, selectors?, digestEvery?, atLeast? }` (objects' `SubscriptionWrite`), `selectors`
  *   a list as `-l` given many times, `atLeast` the level a run's factory is at least at for its lines to be carried, stored as the

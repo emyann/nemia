@@ -134,7 +134,6 @@ const STRAY: ReadonlyArray<readonly [string, readonly string[], 'missing' | 'fla
   ['inbox add', ['an idea'], 'missing'],
   ['inbox queue', ['card'], 'missing'],
   ['inbox resend', ['card'], 'missing'],
-  ['inbox rm', ['card'], 'missing'],
   ['factory', [], 'flag'],
   ['factory ls', [], 'flag'],
   ['factory add', ['f'], 'missing'],

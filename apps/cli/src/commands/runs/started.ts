@@ -102,7 +102,7 @@ const ownLines = (id: string, { models, labels, labelsLeftOut = [] }: RunStarted
     : []),
   ...labelsLeftOut.map(
     ({ key, values }) =>
-      `label ${key} not inherited: ${values.map((v) => `${v.run} has ${key}=${v.value}`).join(', ')} — set it with nemia label run ${id} ${key}=<value>`,
+      `label ${key} not inherited: ${values.map((v) => `${v.run} has ${key}=${v.value}`).join(', ')} — set it with nemia label runs/${id} ${key}=<value>`,
   ),
 ];
 

@@ -473,7 +473,8 @@ test("REFUSED, a person's exit before anything is pushed: a run whose labels mat
     const r = pr(at, verb, args, { WF_LABELS: JSON.stringify({ work: 'chore', area: 'api' }) });
     assert.equal(r.code, PERSONS, `${verb}: ${r.out}`);
     assert.ok(r.err.startsWith('nemia pr: '), `${verb}: a refusal of the script's, not a crash:\n${r.err}`);
-    for (const word of ['work', 'fix', 'cleanup', 'nemia label run']) assert.ok(r.err.includes(word), `${verb}: naming ${word}:\n${r.err}`);
+    for (const word of ['work', 'fix', 'cleanup', 'nemia label runs/'])
+      assert.ok(r.err.includes(word), `${verb}: naming ${word}:\n${r.err}`);
     assert.doesNotMatch(r.err, TAGGED, `${verb}: a person labels the run`);
     assert.equal(tip(at.bare!, at.branch), null, `${verb}: nothing is pushed`);
     assert.deepEqual(labelCalls(r.calls), [], `${verb}: no label is added or removed`);

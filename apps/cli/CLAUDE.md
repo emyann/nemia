@@ -2,7 +2,7 @@
 
 `nemia` and `wf` as a person types them. Every store verb is a moved command: its words are `objects`' (`COMMAND_WORDS`, the names
 `MOVED_COMMANDS`), and it is parsed, helped, run and printed here through the api under every context. Its reads (`READ_VERBS` in
-`src/verbs.ts`: `doctor` and `daemon`) and its own verbs (`CLIENT_VERBS`: `get`, `apply`, `explain`, over every kind the api serves,
+`src/verbs.ts`: `doctor` and `daemon`) and its own verbs (`CLIENT_VERBS`: `get`, `apply`, `delete`, `label`, `copy`, `explain`, over every kind the api serves,
 `propose` and `proposals`, `decide`, `channel` and `server`) ask the api serving the store over HTTP. A verb about this machine (`MACHINE_VERBS`) and a help
 of one run on the orchestrator's own CLI, spawned with the same words (`src/local.ts`), whatever the context. Nothing is forwarded: a
 word typed under a remote context that the client does not answer and this machine does not own is refused, exit 2, naming `nemia

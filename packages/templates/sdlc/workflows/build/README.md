@@ -96,7 +96,7 @@ which the run gives every session and check), by the rules the factory's `pullRe
 removes any other a rule could give, so a relabelled card is followed and a label a person put on that no rule gives is left alone,
 through REST and never `gh pr edit`. A malformed rule, or a label a rule gives that the repository lacks, is the check's refusal before
 anything is pushed. The server's label tool, `issue_write`, replaces a pull request's whole list, so it stays refused to Grace and the labels stay with the check: the pull request is unlabelled from Grace's create until the check's push, and a CI job that reads labels only when the pull request is opened sees none. The rules reach the check as `--labels`. Where there are rules and the run's labels match none of them, the push refuses before anything is pushed, exit 78,
-a person's, naming each key the rules read, the values they take and the `nemia label run <run> <key>=<value> --overwrite` that sets one: a pull
+a person's, naming each key the rules read, the values they take and the `nemia label runs/<run> <key>=<value> --overwrite` that sets one: a pull
 request no rule labels would fail a check that reads its labels, and only the merge would find out. A pull request opened by hand is labelled by it too. The factory's `labelValues` parameter (`key=value` words, the values
 `pullRequestLabels` reads) refuses that same label earlier, when the card is filed or labelled, so the run never reaches the push with it.
 

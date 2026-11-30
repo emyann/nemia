@@ -40,7 +40,7 @@ const inboxSaid = (
   typed: string,
 ) =>
   listed
-    ? `\nstart one: nemia start <name> [--workflows <w>] [--factory <f>] — queue one: nemia inbox queue <name> — drop one: nemia inbox rm <name>${next === undefined ? '' : `\nmore: nemia inbox ${typed}--continue ${next}`}`
+    ? `\nstart one: nemia start <name> [--workflows <w>] [--factory <f>] — queue one: nemia inbox queue <name> — drop one: nemia delete cards/<name>${next === undefined ? '' : `\nmore: nemia inbox ${typed}--continue ${next}`}`
     : ended
       ? `no card in play${selector.length ? ` matches -l ${selector.join(' -l ')}` : ''}, and ${ended} whose run ended — list them with nemia inbox --all`
       : selector.length || narrowed

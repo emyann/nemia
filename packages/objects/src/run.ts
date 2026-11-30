@@ -78,8 +78,8 @@ const StepReason = Schema.Literals(STEP_REASONS);
 /**
  * The run's name, its namespace (its factory, `default` for none), when it was made, and the labels it is found by, one map
  * (`metadataLabels`): its `workflow`, the `factory` it was started in (`default` for the default one, as the feed says it), and a
- * person's labels on it (`nemia label run`), as `-l` selects them; its `resourceVersion`, opaque, moved by every change of what is served
- * of it. `namespace` and `resourceVersion` are absent on an object served before the Run had them.
+ * person's labels on it (`nemia label runs/<run>`), as `-l` selects them; its `resourceVersion`, opaque, moved by every change of what is
+ * served of it. `namespace` and `resourceVersion` are absent on an object served before the Run had them.
  */
 export const RunMetadata = Schema.Struct({
   name: Schema.String.annotate({ description: "The run's id, as nemia ls lists it." }),
@@ -90,7 +90,7 @@ export const RunMetadata = Schema.Struct({
   ),
   creationTimestamp: Schema.String.annotate({ description: 'When the run was made, an ISO 8601 time.' }),
   labels: Schema.Record(Schema.String, Schema.String).annotate({
-    description: "The labels the run is found by (-l): its workflow, its factory, and a person's own (nemia label run).",
+    description: "The labels the run is found by (-l): its workflow, its factory, and a person's own (nemia label runs/<run>).",
   }),
   resourceVersion: Schema.optionalKey(
     Schema.String.annotate({

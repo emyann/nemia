@@ -28,10 +28,19 @@ const streams = (schema: unknown) => {
   return typeof inner === 'object' && inner !== null && '_tag' in inner && inner._tag === 'StreamSse';
 };
 
+/**
+ * The most tools the port lists, which only shrinks: the tool reduction brings the port down tool by tool (the general verbs fold the
+ * per-kind ones), and a limit raised is a finding. Lower it with every tool taken off.
+ */
+const TOOL_CEILING = 155;
+
 /** The tools, as the port serves them. */
 const TOOLS = portTools(TABLE, CLI_VERBS, Api);
+
+/** The tools that call one endpoint each, a link's. */
+const LINKED = TOOLS.filter((t) => t.kind === 'link');
 const tool = (name: string) => {
-  const found = TOOLS.find((t) => t.name === name);
+  const found = LINKED.find((t) => t.name === name);
   assert.ok(found, `the port serves a tool ${name}`);
   return found;
 };
@@ -45,10 +54,32 @@ test('every link of the command table and of the verbs the CLI runs by hand is a
     assert.ok(![...endpoint.success].some(streams), `${link.tool}'s endpoint ${link.endpoint} answers no stream`);
   }
   assert.deepEqual(
-    TOOLS.map((t) => t.name),
+    LINKED.map((t) => t.name),
     links.map((l) => l.tool),
     'one tool per link, in the tables order',
   );
+});
+
+test('the port lists no more tools than its ceiling, which only shrinks', () => {
+  assert.ok(
+    TOOLS.length <= TOOL_CEILING,
+    `${TOOLS.length} tools listed, the ceiling ${TOOL_CEILING}: fold one into a general verb, or lower the ceiling`,
+  );
+});
+
+test('each general verb is one tool, whatever kinds the Api serves, hinted by the method of its verb', () => {
+  const general = TOOLS.filter((t) => t.kind === 'general');
+  assert.deepEqual(
+    general.map((t) => [t.name, t.annotations.readOnlyHint]),
+    [
+      ['get', true],
+      ['apply', false],
+      ['delete', false],
+      ['label', false],
+      ['copy', false],
+    ],
+  );
+  for (const t of general) assert.ok(t.inputSchema.required?.includes('resource'), `${t.name} takes a resource`);
 });
 
 test('no tool name is served twice', () => {
@@ -134,15 +165,12 @@ test('REFUSED: a link to an endpoint that streams, and a key the path, the query
   assert.throws(() => portTools([], [{ ...entry, served: [{ endpoint: 'probe.twice' as ApiEndpointName }] }], TWICE), /name/);
 });
 
-test('every list tool answers a Table, ls_run, a read of one, does not; inbox, closeout, try and decide send their narrowing defaults', () => {
-  for (const list of ['ls', 'inbox', 'agents', 'skills', 'factory', 'factory_servers'])
-    assert.equal(tool(list).table, true, `${list} answers a Table`);
-  assert.equal(tool('ls_run').table, false);
+test('every list tool answers a Table; inbox, closeout, try and decide send their narrowing defaults', () => {
+  for (const list of ['ls', 'inbox', 'agents', 'skills', 'factory']) assert.equal(tool(list).table, true, `${list} answers a Table`);
   assert.deepEqual(tool('inbox').defaults, { fieldSelector: 'status.inPlay=true' });
   assert.deepEqual(tool('ls').defaults, {});
   for (const narrow of ['closeout', 'try']) assert.deepEqual(tool(narrow).defaults, { fields: '' }, `${narrow} reads a closeout narrowly`);
   assert.deepEqual(tool('decide').defaults, { diffs: '' }, "decide answers each diff's path and counts");
-  assert.ok(tool('inbox_card').pathKeys.includes('name'), 'inbox_card reads one card by its name');
 });
 
 test('REFUSED: a link that sends by default a key its endpoint’s query does not take', () => {
@@ -238,7 +266,7 @@ const saidOfEndpoint = (name: ApiEndpointName) => {
 
 test("every tool says its endpoint's description as a paragraph of its own, after its verb's help and before its usage line", () => {
   const entries = new Map([...TABLE, ...CLI_VERBS].map((e) => [e.name, e] as const));
-  for (const t of TOOLS) {
+  for (const t of LINKED) {
     const entry = entries.get(t.entry);
     assert.ok(entry, t.name);
     const lines = t.description.split('\n');

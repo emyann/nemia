@@ -323,7 +323,7 @@ test('nemia start prints the run it started, worded off the answer, line for lin
         'waits on: r-0 — nothing is filed until each has succeeded (nemia release <run> lets one go)',
         'reads: r-0 — handed what it concluded, as context; not waited on',
         "reads: r-9, still in flight — what it has when this run's steps are filed is handed, not succeeded, not judged",
-        'label team not inherited: r-0 has team=core, r-9 has team=edge — set it with nemia label run r-2 team=<value>',
+        'label team not inherited: r-0 has team=core, r-9 has team=edge — set it with nemia label runs/r-2 team=<value>',
         "run 'nemia tick' (or 'nemia up') to start it",
         'Paused since t by ann: upgrade — nothing runs and nothing new starts; nemia resume resumes it: nothing of this run is filed until then',
         'dev/implement.md still writes `nudge`',

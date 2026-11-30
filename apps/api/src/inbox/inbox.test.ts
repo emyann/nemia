@@ -654,7 +654,7 @@ describe("a person files cards, in a factory and out of one, lists them, opens a
       assert.deepEqual(inboxFiles(), before, 'read, and nothing written');
     },
   );
-  s.test("the Card's delete drops a card as `nemia inbox rm` does, answers it as it was, and leaves the others", async () => {
+  s.test("the Card's delete drops a card as `nemia delete cards/<name>` does, answers it as it was, and leaves the others", async () => {
     clear();
     const kept = onStore(addToInbox({ text: 'Keep this one' }));
     const gone = onStore(addToInbox({ text: 'Drop this one' }));

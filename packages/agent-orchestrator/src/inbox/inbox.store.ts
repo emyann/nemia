@@ -294,12 +294,12 @@ export const queueInInbox = Effect.fn('queueInInbox')(function* (name: string, h
   return queued({ card: now, file, ...(place ? { place } : {}), of: order.length, was: 'queued', factoryRepo });
 });
 
-/** What `nemia inbox rm` did: the card's file removed, or no card of that name, and the cards the inbox has. */
+/** What `nemia delete cards/<name>` did: the card's file removed, or no card of that name, and the cards the inbox has. */
 export type InboxDropped = { removed: true; file: string } | { removed: false; cards: string[] };
 
 /**
- * `nemia inbox rm`: a card dropped without being started. Refused, exit 2, for a name that is not a card's (`inboxNameRefusal`). A name
- * with no card is normal — dropped already, or never filed — and says which cards there are.
+ * `nemia delete cards/<name>`: a card dropped without being started. Refused, exit 2, for a name that is not a card's
+ * (`inboxNameRefusal`). A name with no card is normal — dropped already, or never filed — and says which cards there are.
  */
 export const dropFromInbox = Effect.fn('dropFromInbox')(function* (name: string) {
   const refused = inboxNameRefusal(name);
@@ -313,7 +313,7 @@ export const dropFromInbox = Effect.fn('dropFromInbox')(function* (name: string)
         Effect.die(
           Object.assign(
             new Error(
-              `nemia inbox rm: the card ${name} (${file}) could not be removed — ${(err as Error).message}. Nothing was dropped: fix what stops it and drop it again.`,
+              `nemia delete cards/<name>: the card ${name} (${file}) could not be removed — ${(err as Error).message}. Nothing was dropped: fix what stops it and drop it again.`,
             ),
             { exitCode: 1 },
           ),

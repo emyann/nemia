@@ -435,8 +435,8 @@ export const fileCard = async ({
 };
 
 /**
- * Drop a card without starting it, as the CLI's `inbox rm <name>` does (the Card's `delete`). Rejects with the api's refusal in full: the
- * package's words for a card that is not there, or for a name that is not a card's.
+ * Drop a card without starting it, as deleting a card from the CLI does (the Card's `delete`). Rejects with the api's refusal
+ * in full: the package's words for a card that is not there, or for a name that is not a card's.
  * @param card The card to drop: its name and its factory.
  */
 export async function dropCard(card: CardRef) {
@@ -509,11 +509,11 @@ export const startCard = (
 };
 
 /**
- * Set the runs a card's run is handed as context, as the CLI's `inbox from <name> <run>...` does — or, with none, take its `from:` off, as
- * `--off` does: the card read as it now stands, then written whole (`cards.replace`) with its spec but `from`, `queued` as read, its labels
- * and the `resourceVersion` it was read at, so a card changed in between is refused, not overwritten. Resolves with the card as it now
- * reads; rejects with the api's refusal in full: a card that is not there or was started, a run the store does not have, a card changed
- * since it was read — or the api's own about the request.
+ * Set the runs a card's run is handed as context, as writing the card whole does — or, with none, take its `from:` off, as
+ * writing it with none does: the card read as it now stands, then written whole (`cards.replace`) with its spec but `from`, `queued` as
+ * read, its labels and the `resourceVersion` it was read at, so a card changed in between is refused, not overwritten. Resolves with
+ * the card as it now reads; rejects with the api's refusal in full: a card that is not there or was started, a run the store does not
+ * have, a card changed since it was read — or the api's own about the request.
  * @param card The card whose `from:` is set: its name and its factory.
  * @param runs The ids of the runs its run is handed; none takes the line off.
  */

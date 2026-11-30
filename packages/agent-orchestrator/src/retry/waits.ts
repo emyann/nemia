@@ -22,6 +22,7 @@ export const WAITS_ON_PERSON: Record<StepReason, boolean> = {
   AwaitingApproval: true,
   AwaitingAnswer: true,
   AwaitingRound: true,
+  AwaitingCondition: false,
   OverBudget: true,
   BudgetExhausted: true,
   Unsigned: false,

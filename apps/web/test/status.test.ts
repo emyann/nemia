@@ -37,6 +37,7 @@ const PHASE: Record<StepReason, StepPhase> = {
   AwaitingApproval: 'waiting',
   AwaitingAnswer: 'waiting',
   AwaitingRound: 'waiting',
+  AwaitingCondition: 'waiting',
   OverBudget: 'waiting',
   BudgetExhausted: 'waiting',
   Unsigned: 'waiting',

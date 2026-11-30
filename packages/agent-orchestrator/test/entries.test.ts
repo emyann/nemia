@@ -864,6 +864,7 @@ const PINNED: Record<string, string[]> = {
     'prunedWords',
     'pruningBytes',
     'questionsOf',
+    'ranShape',
     'refusedCheck',
     'remoteBrief',
     'resultSteps',

@@ -6,7 +6,8 @@
  * one notification of the Event, and none written before; a selector; a cursor file resumed with no line lost or repeated, and past the
  * resume cap one notice in place of the lines; a saved cursor the feed cannot be read from; the api killed under the channel and started
  * again, its `up` saying whether a DaemonStarted was written meanwhile, and saying it cannot tell where the feed was replaced; and the
- * refusals, exit 2.
+ * refusals, exit 2. And, from an api of the test's own (`framesOver`), a frame this nemia does not decode: still sent as far as it
+ * reads, or said skipped.
  *
  * Every child is bounded (`timeout`) and killed when its test is done; every wait is on what it counts, never on a length of time.
  */
@@ -14,6 +15,8 @@ import { test, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { Client, type JSONRPCMessage, ReadBuffer, serializeMessage, type Transport } from '@modelcontextprotocol/client';
@@ -390,6 +393,66 @@ test('a cursor the replaced feed cannot be read from while the api was down ends
   await c.got((all) => all.some((n) => n.meta.notice === 'missed') || undefined);
   const up = await c.got((all) => all.find((n) => n.meta.notice === 'up'));
   assert.equal(up.meta.restarted, 'unknown');
+});
+
+/**
+ * An api of the test's own over `root`, its url in the store's lease: it answers the readiness probe 404 (no release said), a page of
+ * events at resourceVersion 100, and a watch that sends a BOOKMARK at 100 and then each of `frames` as one server-sent message.
+ */
+async function framesOver(t: TestContext, root: string, frames: readonly string[]) {
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+    if (url.pathname !== '/api/events') return void res.writeHead(404).end();
+    if (url.searchParams.get('watch') !== 'true')
+      return void res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ metadata: { resourceVersion: '100' } }));
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    const bookmark = { type: 'BOOKMARK', object: { apiVersion: 'nemia/v1', kind: 'EventList', metadata: { resourceVersion: '100' } } };
+    for (const data of [JSON.stringify(bookmark), ...frames]) res.write(`data: ${data}\n\n`);
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.onTestFinished(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  fs.writeFileSync(
+    path.join(root, 'daemon.json'),
+    `${JSON.stringify({ url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` })}\n`,
+  );
+}
+
+test('a line of a reason this nemia does not know reaches the session with its message and a notice; one it cannot read is said skipped', async (t) => {
+  const store = storeOf();
+  const message = 'awaiting condition · round 2 of 5, try 6 · waits on condition ci, written Unknown';
+  const newer = {
+    type: 'ADDED',
+    object: {
+      apiVersion: 'nemia/v1',
+      kind: 'Event',
+      metadata: { name: 'e-120', namespace: 'nemia', resourceVersion: '120', creationTimestamp: '2026-11-30T18:31:19.000Z' },
+      involved: { kind: 'Step', name: 'r-1/implement' },
+      reason: 'AwaitingCondition',
+      type: 'Normal',
+      source: 'nemia',
+      message,
+      waits: 'person',
+    },
+  };
+  await framesOver(t, store.root, [JSON.stringify(newer), JSON.stringify({ type: 'ADDED', object: { kind: 'Event' } })]);
+  const file = path.join(store.root, 'cursor');
+  const c = await channel(t, store.root, ['-l', 'waits=person', '--cursor-file', file]);
+  const skipped = await c.got((all) => all.find((n) => n.meta.notice === 'skipped'));
+  const unread = c.notices.find((n) => n.meta.notice === 'unread');
+  assert.ok(unread, `the line reached the session: ${JSON.stringify(c.notices)}`);
+  assert.ok(unread.content.startsWith(message), "the body opens with the line's message");
+  assert.match(unread.content, /`nemia upgrade <tag>`/, 'it says how to bring nemia level');
+  assert.equal(unread.meta.reason, 'AwaitingCondition');
+  assert.equal(unread.meta.waits, 'person');
+  assert.equal(unread.meta.involved_name, 'r-1/implement');
+  assert.equal(unread.meta.resource_version, '120');
+  assert.equal(skipped.meta.skipped, '1');
+  assert.equal(skipped.meta.after, '120', 'the cursor of the last line read before it');
+  assert.ok(skipped.content.includes(skippedRead({ selectors: ['waits=person'] }, '120', 'local')), 'the command that prints it');
+  assert.equal(fs.readFileSync(file, 'utf8').trim(), '120', 'the cursor kept no further than the last line sent');
 });
 
 test('an unknown flag is refused, exit 2, naming the usage; --help prints it', async (t) => {

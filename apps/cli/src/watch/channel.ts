@@ -12,7 +12,9 @@
  * observed (`channel-liveness.ts`): a stretch the channel's own process did not run, no answer since a time, and on reconnect the lines
  * written meanwhile, whether a `DaemonStarted` is among them (read by a watch of its own, whatever the selectors) and those that wait on
  * a person; and a refusal of the api
- * (a selector, a namespace), said on stderr and in a notice, then exit 2. Every notice waits until the session has opened the connection,
+ * (a selector, a namespace), said on stderr and in a notice, then exit 2. A frame this nemia does not decode as an Event (a reason a newer
+ * server added) is still sent: its message and the attributes that read, with a notice of how to bring nemia level, else one notice of
+ * the line skipped and where to read it. Every notice waits until the session has opened the connection,
  * as Claude Code drops one sent before. The words of Claude Code's channels are this file's alone.
  */
 import fs from 'node:fs';
@@ -27,7 +29,7 @@ import { CONTEXT_VARIABLE, chosenOf, LOCAL_CONTEXT } from '../context.ts';
 import { served } from '../daemon.ts';
 import { Refused } from '../refused.ts';
 import { servedAt } from '../where.ts';
-import { downNotice, gapAtLoss, gapOf, upNotice, zoneOf, type Gap } from './channel-liveness.ts';
+import { downNotice, gapAtLoss, gapOf, upNotice, zoneOf, type Gap, type HeldLine } from './channel-liveness.ts';
 import { kept, RECONNECT_EVERY, savedIn, SIGNALS } from './watch.ts';
 
 /** The most lines of a backlog a resumed channel sends; past it, one notice says how many it skipped and where to read them. */
@@ -131,8 +133,10 @@ function channelInstructions(selectors: readonly string[], namespace: string | u
       'reason (what happened, the word a selector takes), type (Normal or Warning), source (whose deed it is), at (when it was written), ' +
       'resource_version (the cursor just after it), and where the event carries them namespace, waits (who it waits on: waits="person" ' +
       'asks a person), on, via, call and try.',
-    'A tag with a notice attribute is the channel speaking of itself: notice="skipped" (lines written while it was stopped, past what it ' +
-      'sends on a resume: the tag says how many and from which resource_version to read them), "missed" (it started over from now, and ' +
+    'A tag with a notice attribute is the channel speaking of itself: notice="unread" (a line written by a server newer than this ' +
+      'nemia, which reads it only in part: its message, the attributes that read, and how to bring nemia level), "skipped" (lines it did ' +
+      'not send: written while it was stopped, past what it sends on a resume, or a line it cannot read at all; the tag says how many and ' +
+      'from which resource_version to read them), "missed" (it started over from now, and ' +
       'lines may have been missed), "down" (the channel lost the store\'s api: it says only what it observed, either that its own process ' +
       'did not run from one time to another, its clock having jumped, or that it has had no answer from the api since a time; it names no ' +
       'cause), "up" (the api answers again: how many lines were written meanwhile and after which resource_version, whether the ' +
@@ -277,6 +281,73 @@ function framesOf(text: string) {
 
 const decodeWatched = Schema.decodeUnknownSync(Schema.fromJsonString(watchEventOf(Event)));
 
+/** A line of the feed as the channel sends it: its notice, the cursor just after it where it reads one, and what an `up` says of it. */
+type Line = { readonly notice: Notice; readonly cursor: string | undefined; readonly said: HeldLine };
+
+/** An Event's line. */
+const lineOf = (event: Event) => ({ notice: channelNotice(event), cursor: event.metadata.resourceVersion, said: event }) satisfies Line;
+
+/** What a person types to bring this nemia level with the server that wrote a line it does not read. */
+const LEVEL =
+  "Type `nemia version` here and on the server's machine, then bring the older one level: this machine with `nemia upgrade <tag>`, " +
+  'the server with `nemia server upgrade <tag>`. Then start the channel again.';
+
+/** The value at `key` of `of` where it is an object; none else. */
+const fieldOf = (of: unknown, key: string) =>
+  typeof of === 'object' && of !== null ? new Map<string, unknown>(Object.entries(of)).get(key) : undefined;
+
+/** The value at `keys` within `of` as a string: a string as it is, a number written out; none where it is neither. */
+function textAt(of: unknown, keys: readonly string[]) {
+  const value = keys.reduce(fieldOf, of);
+  return typeof value === 'string' ? value : typeof value === 'number' ? String(value) : undefined;
+}
+
+/** Each attribute of an Event's tag and where its value lies in the Event, as `channelNotice` says them. */
+const ATTRIBUTES = [
+  ['involved_kind', ['involved', 'kind']],
+  ['involved_name', ['involved', 'name']],
+  ['reason', ['reason']],
+  ['type', ['type']],
+  ['source', ['source']],
+  ['at', ['metadata', 'creationTimestamp']],
+  ['resource_version', ['metadata', 'resourceVersion']],
+  ['namespace', ['metadata', 'namespace']],
+  ['waits', ['waits']],
+  ['on', ['on']],
+  ['via', ['via']],
+  ['call', ['call']],
+  ['try', ['try']],
+] as const;
+
+/**
+ * A frame this nemia does not decode as an Event, as far as it reads: its message, and each attribute whose value reads, with a notice
+ * that the server wrote a line this nemia is too old to read whole and how to bring it level; none where it has no message.
+ */
+function unreadLine(data: string, why: string) {
+  const object = fieldOf(jsonOf(data), 'object');
+  const message = textAt(object, ['message']);
+  if (message === undefined) return undefined;
+  const meta = Object.fromEntries(
+    ATTRIBUTES.flatMap(([name, keys]) => {
+      const value = textAt(object, keys);
+      return value === undefined ? [] : [[name, value]];
+    }),
+  );
+  const content =
+    `${message}\n\nThis line was written by a server newer than this nemia, which reads it only in part (${why}): its message is above, ` +
+    `and its attributes are those that read. ${LEVEL}`;
+  return {
+    notice: { content, meta: { ...meta, notice: 'unread' } },
+    cursor: meta.resource_version,
+    said: {
+      involved: { kind: meta.involved_kind ?? '', name: meta.involved_name ?? '' },
+      reason: meta.reason ?? '',
+      waits: meta.waits,
+      message,
+    },
+  } satisfies Line;
+}
+
 /** `word` as a shell reads it back unchanged: in single quotes, each quote of its own closed, escaped and opened again. */
 const quoted = (word: string) => `'${word.replaceAll("'", `'\\''`)}'`;
 
@@ -306,10 +377,10 @@ export function skippedRead(asked: ChannelAsked, from: string, context: string) 
  * Sends the backlog `held` a watch opened at `from` sent before its first BOOKMARK: each Event where they are the cap or fewer, else one
  * notice of how many were skipped, from where, and how to read them.
  */
-function released(f: Following, held: readonly Event[], from: string) {
+function released(f: Following, held: readonly Line[], from: string) {
   const most = resumeMost();
   if (held.length <= most) {
-    for (const event of held) sent(f, channelNotice(event), event.metadata.resourceVersion);
+    for (const line of held) sent(f, line.notice, line.cursor);
     return;
   }
   const content =
@@ -330,35 +401,64 @@ const contextName = () => {
  * reached the api again after losing it, the daemon's starts written meanwhile (none where they could not be read, or where the watch
  * opened from another cursor than the one held at the loss: after a 410, or a loss with no cursor, what lies between is unread).
  */
-type Opened = { held: Event[] | undefined; readonly from: string; readonly back?: { restarts: readonly Event[] | undefined } };
+type Opened = {
+  held: Line[] | undefined;
+  readonly from: string;
+  last: string;
+  readonly back?: { restarts: readonly Event[] | undefined };
+};
 
-/** One frame of an open watch: an Event sent (or held, before the first BOOKMARK), a BOOKMARK's cursor kept and the backlog released. */
+/** A line held before the first BOOKMARK, else sent, its cursor kept once it is; the cursor of the last line read moved to its own. */
+function lineTaken(f: Following, line: Line, state: Opened) {
+  state.last = line.cursor ?? state.last;
+  if (state.held !== undefined) return void state.held.push(line);
+  f.cursor = line.cursor ?? f.cursor;
+  sent(f, line.notice, line.cursor);
+}
+
+/**
+ * A frame this nemia does not decode, said on stderr and to the session: as an unread line where its message reads, else as one line
+ * skipped, from which cursor to read it and how. No cursor is kept past it but by the notice of it, sent in its turn.
+ */
+function unread(f: Following, data: string, state: Opened, why: string) {
+  console.error(`nemia channel: a frame of the watch is no event this nemia reads (${why})`);
+  const line = unreadLine(data, why);
+  if (line !== undefined) return lineTaken(f, line, state);
+  const content =
+    `A line was written that this nemia cannot read at all (${why}), so none of it was sent. It is the line after resourceVersion ` +
+    `${state.last}, and \`${skippedRead(f.asked, state.last, contextName())}\` prints it. ${LEVEL}`;
+  sent(f, noticeOf('skipped', content, { skipped: '1', after: state.last }));
+}
+
+/** One frame of an open watch: a line sent (or held, before the first BOOKMARK), a BOOKMARK's cursor kept and the backlog released. */
 function onFrame(f: Following, data: string, state: Opened) {
   let watched: ReturnType<typeof decodeWatched>;
   try {
     watched = decodeWatched(data);
   } catch (err) {
-    console.error(`nemia channel: a frame of the watch is no event this nemia reads, skipped (${(err as Error).message.slice(0, 200)})`);
-    return;
+    return unread(f, data, state, (err as Error).message.split('\n')[0]?.slice(0, 200) ?? '');
   }
   if (watched.type === 'BOOKMARK') {
-    if (state.held !== undefined && state.back !== undefined) reached(f, state.held, state.from, state.back.restarts);
+    if (state.held !== undefined && state.back !== undefined)
+      reached(
+        f,
+        state.held.map((line) => line.said),
+        state.from,
+        state.back.restarts,
+      );
     if (state.held !== undefined) released(f, state.held, state.from);
     state.held = undefined;
     f.cursor = watched.object.metadata.resourceVersion;
+    state.last = f.cursor;
     sent(f, undefined, f.cursor);
-  } else if (watched.type === 'ADDED' && state.held !== undefined) state.held.push(watched.object);
-  else if (watched.type === 'ADDED') {
-    f.cursor = watched.object.metadata.resourceVersion;
-    sent(f, channelNotice(watched.object), f.cursor);
-  }
+  } else if (watched.type === 'ADDED') lineTaken(f, lineOf(watched.object), state);
 }
 
 /** Reads an open watch until it drops: a watch never ends of itself. */
 async function readOn(f: Following, body: ReadableStream<Uint8Array>, from: string, back: Opened['back']) {
   const reader = body.getReader();
   const decoder = new TextDecoder();
-  const state: Opened = { held: [], from, ...(back === undefined ? {} : { back }) };
+  const state: Opened = { held: [], from, last: from, ...(back === undefined ? {} : { back }) };
   let text = '';
   try {
     for (;;) {
@@ -388,7 +488,7 @@ function lost(f: Following, why: string) {
 }
 
 /** The api reached again, said at the first BOOKMARK of the watch that reached it, with what the lines written meanwhile show. */
-function reached(f: Following, held: readonly Event[], from: string, restarts: readonly Event[] | undefined) {
+function reached(f: Following, held: readonly HeldLine[], from: string, restarts: readonly Event[] | undefined) {
   f.live = 'up';
   f.gap = undefined;
   sent(f, upNotice({ base: f.base, from, held, restarts, zone: zoneOf() }));

@@ -94,11 +94,22 @@ export function downNotice(lost: Lost) {
   return { content, meta } satisfies LivenessNotice;
 }
 
+/**
+ * A line held while the api was down, as far as the channel read it: an Event, or a line of a shape this nemia does not read, its words
+ * as the server wrote them.
+ */
+export type HeldLine = {
+  readonly involved: { readonly kind: string; readonly name: string };
+  readonly reason: string;
+  readonly waits?: string | undefined;
+  readonly message: string;
+};
+
 /** What the channel read once the api answered again. */
 export type Found = {
   readonly base: string;
   readonly from: string;
-  readonly held: readonly Event[];
+  readonly held: readonly HeldLine[];
   readonly restarts: readonly Event[] | undefined;
   readonly zone: string | undefined;
 };
@@ -112,8 +123,8 @@ function restartsSaid(restarts: readonly Event[] | undefined, zone: string | und
 }
 
 /** Each run and step among `held` whose last line waits on a person, one line each, in the order they were written. */
-function waitingSaid(held: readonly Event[]) {
-  const last = new Map<string, Event>();
+function waitingSaid(held: readonly HeldLine[]) {
+  const last = new Map<string, HeldLine>();
   for (const e of held) {
     last.delete(e.involved.name);
     last.set(e.involved.name, e);

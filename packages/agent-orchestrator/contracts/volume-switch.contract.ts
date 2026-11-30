@@ -1,6 +1,6 @@
 /**
  * A volume's switches set (agent-orchestrator, src/factory/volume/volume.ts): `nemia apply -f volume.yaml -n <factory>` (its `claudeMd` and
- * `skills`), and the Volume's PATCH the board sends, set one volume's two switches without giving it again. `volumeSwitched`
+ * `skills`), and the board's switches, which PUT the Volume, set one volume's two switches without giving it again. `volumeSwitched`
  * decides, from the factory's volumes as they are named on read (`factoryVolumesNamed`), the volume's name and the switches given, what
  * the verb writes: the volume with the switches given and every other part kept (`switched`), or why nothing is written — no switch given
  * (`unasked`), or no volume of the factory holds that name (`missing`). A switch not given keeps what the volume had, as a second

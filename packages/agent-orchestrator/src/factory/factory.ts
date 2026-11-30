@@ -710,7 +710,7 @@ export function outsideRefusal(factory: Pick<Factory, 'name' | 'volumes'>, repo:
   if (!worked.length)
     return `${repo}: the factory ${factory.name} works on no repository yet: give it one to work on with ${volumeAddLine(factory.name)}. Nothing was started.`;
   const sorted = [...worked].sort();
-  return `${repo}: the factory ${factory.name} works on ${sorted.join(', ')}, and this repository is not one of them. Name one of them — --repo ${sorted[0]} — or give the factory this one to work on: nemia apply -f volume.yaml -n ${factory.name}:rw. Nothing was started.`;
+  return `${repo}: the factory ${factory.name} works on ${sorted.join(', ')}, and this repository is not one of them. Name one of them — --repo ${sorted[0]} — or give the factory this one to work on: nemia apply -f volume.yaml -n ${factory.name} (spec.path the repository, spec.readOnly false). Nothing was started.`;
 }
 
 /** A factory one of whose repositories holds a folder, and that repository, as `path.resolve` spells it: the run's root there. */
@@ -793,7 +793,7 @@ export const factoryMountRefusal = (factory: Pick<Factory, 'name'>, where: strin
   `${why}\nThat folder is the factory ${factory.name}'s: a run in it mounts every repository of the factory but its own, read-only, ` +
   `for each local step, and none is left off by hand. Hire into ${where} an agent whose harness holds the mount ` +
   `(nemia apply -f hire.yaml -n ${factory.name} (a Hire named ${where.replace('/', '.')})); move or rename the folder, then file the factory again on its new path ` +
-  `(nemia delete volumes/<path> -n ${factory.name}, then nemia apply -f volume.yaml -n ${factory.name}:rw, and attach again); ` +
+  `(nemia delete volumes/<path> -n ${factory.name}, then nemia apply -f volume.yaml -n ${factory.name} (spec.path the repository, spec.readOnly false), and attach again); ` +
   `or start it in a factory whose repositories that step's harness can hold. Nothing was written.`;
 
 /**

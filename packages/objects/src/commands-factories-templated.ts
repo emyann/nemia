@@ -31,7 +31,7 @@ export const VOLUMES = {
  */
 export const retiredRepo = (verb: 'add' | 'apply', arg: string) =>
   arg === '--repo' || arg.startsWith('--repo=')
-    ? `nemia factory ${verb} does not take --repo: a repository a factory works on is a writable volume. Give it with --volume <path|url>:rw, or after with nemia apply -f volume.yaml -n <factory>:rw. Nothing was filed.`
+    ? `nemia factory ${verb} does not take --repo: a repository a factory works on is a writable volume. Give it with --volume <path|url>:rw, or after with nemia apply -f volume.yaml -n <factory> (spec.path the repository, spec.readOnly false). Nothing was filed.`
     : undefined;
 
 /** Why the command line takes a verb of a template by its arguments: the api serves it, a template traveling by its name or packed. */

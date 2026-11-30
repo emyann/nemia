@@ -1,8 +1,8 @@
 /**
  * The repository a run of a workflow works on in a factory (agent-orchestrator, src/factory/factory.ts, `workflowRepo`): a card names a
  * factory and a workflow and nothing about repositories, and a brief's `--repo` only finds the factory, so the factory alone places the
- * run. Each workflow it attaches works on one of its repositories, named in its wiring by the repository's folder name (`nemia factory
- * attach <factory> <workflow> --repo <name>`), as a step's `writable:` names one; a workflow it names none for works on the factory's
+ * run. Each workflow it attaches works on one of its repositories, named in its wiring by the repository's folder name (`workflowRepos` in the
+ * Factory, `nemia edit factories/<factory>`), as a step's `writable:` names one; a workflow it names none for works on the factory's
  * only repository.
  *
  * A factory's repositories are its writable volumes: a factory may have none yet, made before its first volume is added.
@@ -10,8 +10,8 @@
  * Refused, closed: a factory with no writable volume at all (`none`), said by its caller with the `nemia apply -f volume.yaml` of
  * a writable Volume that
  * gives it one, whatever its wiring names; a factory of several repositories whose wiring names none for the workflow (`unwired`), a
- * name no repository of the factory has (`unknown`), and a name two of them share (`shared`): each said by its caller with the `nemia
- * factory attach … --repo` that fixes it. Pure: the caller hands each repository with its folder name (`path.basename` of the path as
+ * name no repository of the factory has (`unknown`), and a name two of them share (`shared`): each said by its caller with the
+ * `workflowRepos` edit (`nemia edit factories/<factory>`) that fixes it. Pure: the caller hands each repository with its folder name (`path.basename` of the path as
  * `path.resolve` spells it), so no law reads a path.
  */
 import { type Implementation, spec } from '@emyann/tsverify';

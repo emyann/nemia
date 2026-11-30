@@ -3551,7 +3551,7 @@ now: the cards it queues and those that clash, or a time trigger's next fire.
 - **A run started in a factory records it**: `"factory": "pipao"` on its record, frozen at `wf start` beside the `repo` a repository run
   records, and `wf start` says it (`factory: pipao, on /home/me/code/pipao`). A run in the default factory records no `factory`,
   and a record that names none — every one written before — is the default factory's: read as it is, and never rewritten.
-- **A factory's wiring gives the run its repository**: the one `wf factory attach <f> <workflow> --repo <name>` names for the
+- **A factory's wiring gives the run its repository**: the one the factory's `workflowRepos` names (`nemia edit factories/<f>`) for the
   workflow, else the factory's only one (`wiredRepo`). `wf start "add a flag" --workflows build --factory pipao` runs there
   from any directory, and resolves `--workflows build` there. A brief's `--repo` only finds the factory: where the wiring places
   the run on another repository, the start says so (`--repo <given> only found the factory <f>: <workflow> works on <repo>`). A
@@ -3679,8 +3679,8 @@ cache under that digest and starts the person's session there, their repository 
 glossary). Nothing of the store is written, and the live tree is never handed out to edit: a home changes by a proposal.
 
 Each volume has two switches, the person's (`nemia apply -f volume.yaml -n <factory>` (spec.claudeMd, spec.skills),
-kept by an add that names none; or one set without giving the volume again, by its stored name, by `nemia apply -f volume.yaml -n <factory>
-<volume> --claude-md on|off --skills on|off`, the Volume's PATCH, which the board's switches send, decided by `volumeSwitched`
+kept by an add that names none; or one set without giving the volume again, by its stored name, by the board's switches, which PUT the Volume
+with the mark it holds and the switches given, decided by `volumeSwitched`
 (`contracts/volume-switch.contract.ts`); refused in a proposal as every volume is): `claudeMd`, off by default, loads the volume's
 CLAUDE.md files into the sessions that start in the home (Claude Code's `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD`, one switch for
 every added folder, so each other added folder is named in the settings' `claudeMdExcludes`, beside the step's own, which Claude Code

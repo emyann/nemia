@@ -295,7 +295,7 @@ function workflowPlaceRefusal(home: string, at: string, repo?: string, known = N
   const holder = path.dirname(at);
   const store = path.resolve(home, 'workflows');
   if (isWorkflowsHolderAt(home, holder, known, repo)) return undefined;
-  return `${at} is not a workflow in the store's workflows/ (${path.join(store, '<name>')}) nor in a repository's the store knows (<repo>/workflows/<name>, for a factory's repo), and writing a workflow removes the files of the steps it no longer has. Write it to a folder in one of the two, give its repository to a factory (nemia apply -f volume.yaml -n <factory>:rw), or pass { anywhere: true } to write ${at} all the same.`;
+  return `${at} is not a workflow in the store's workflows/ (${path.join(store, '<name>')}) nor in a repository's the store knows (<repo>/workflows/<name>, for a factory's repo), and writing a workflow removes the files of the steps it no longer has. Write it to a folder in one of the two, give its repository to a factory (nemia apply -f volume.yaml -n <factory> (spec.path the repository, spec.readOnly false)), or pass { anywhere: true } to write ${at} all the same.`;
 }
 
 /**

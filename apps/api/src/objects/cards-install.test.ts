@@ -17,7 +17,7 @@ import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
 import type { Running } from 'agent-orchestrator';
 import { addFactory, attachWorkflow, cardNames, keysUnder, runFolderNames } from 'agent-orchestrator/testing';
-import type { Card, CardList, Factory } from 'objects';
+import type { Card, CardList } from 'objects';
 import { appOf, liveOf } from '../app.ts';
 import { ApiConfig } from '../layer.ts';
 

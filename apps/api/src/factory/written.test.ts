@@ -16,8 +16,6 @@ import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
 import { app } from '../app.ts';
 
-type Factory = import('objects').Factory;
-type Hire = import('objects').Hire;
 type Schedule = import('objects').Schedule;
 type McpServer = import('objects').McpServer;
 type FactoryInstruction = import('objects').FactoryInstruction;

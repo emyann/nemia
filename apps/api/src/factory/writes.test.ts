@@ -67,7 +67,6 @@ describe('a person removes a factory: its file is gone and the answer says so, a
 
 describe('a person writes a factory whole by PUT, at the version it was read at; a factory not filed, a changed hire or volume, and a stale version are refused', () => {
   const s = story(test);
-  /** The factory `name` as the api serves it, to be written back changed. */
   const read = (name: string) => answered<Factory>(app.request(`/api/factories/${name}`));
   s.test('a PUT of the Factory read, its cost line set, answers the Factory and is written in its file', async () => {
     const was = await read('mill');

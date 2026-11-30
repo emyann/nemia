@@ -6,18 +6,20 @@
  * for an earlier try never decides a later one. The store is the file's own, at `ROOT`.
  */
 import { runRecord } from '../testing.ts';
-import { test } from 'vitest';
+import { afterEach, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { Effect } from 'effect';
 import path from 'node:path';
 import { testPlace } from '../place/memory/index.ts';
 import { testEngine } from 'agent-runtime/testing';
 import { eachTest, runGiven, runOver } from './placed.ts';
 import { scratch } from 'test-kit/scratch';
 import { teamCopy } from './team.ts';
-import { advanceRun, CONDITION, decideRun, startRun, runWith as runEngine } from '../src/runner.ts';
+import { advanceRun, CONDITION, decideRun, readFeed, startRun, tickRun, runWith as runEngine } from '../src/runner.ts';
 import { runsListed } from '../src/list/list.verb.ts';
 import { engineOf } from '../src/runtime-client.ts';
+import { isRunLine } from '../src/feed/feed.ts';
 import type { Env } from '../src/config/config.store.ts';
 
 const ROOT = scratch('wf-condition-');
@@ -91,6 +93,36 @@ test('with nothing written the step is checking and files no check, its row nami
   await write(w, 'Unknown', 1, 'queued');
   await pass(w);
   assert.deepEqual(checks(w), [], 'Unknown decides nothing');
+});
+
+afterEach(() => vi.useRealTimers());
+
+/** The reason a listed row carries, where it carries one. */
+const reasonOf = (row: Awaited<ReturnType<typeof rowOf>>) => (row && 'reason' in row ? row.reason : undefined);
+
+test('a condition left Unknown for an hour makes the row awaiting condition, a wait on a person, with its note and the check still waiting', async () => {
+  const w = await signedOff();
+  await write(w, 'Unknown', 1, 'queued');
+  await pass(w);
+  assert.equal(reasonOf(await rowOf(w)), 'Checking', 'fresh, the row is checking');
+  const start = Date.now();
+  vi.useFakeTimers({ toFake: ['Date'], now: start + 59 * 60_000 });
+  assert.equal(reasonOf(await rowOf(w)), 'Checking', 'under the patience, still checking');
+  vi.setSystemTime(start + 61 * 60_000);
+  const row = await rowOf(w);
+  assert.equal(reasonOf(row), 'AwaitingCondition');
+  assert.equal(row && 'phase' in row ? row.phase : undefined, 'waiting');
+  assert.match(row && 'note' in row ? String(row.note) : '', /nemia condition/);
+  assert.deepEqual(checks(w), [], 'the check keeps waiting');
+  Object.assign(w.e, { tick: () => Effect.succeed({ tasks: 0, actions: [], running: {}, views: [] }), tallied: undefined });
+  await runWith(w.e, tickRun());
+  const line = readFeed(ROOT, 0)
+    .lines.filter(isRunLine)
+    .find((l) => l.step === 'implement' && l.reason === 'AwaitingCondition');
+  assert.equal(line?.waits, 'person', 'the feed says it and waits on a person');
+  await write(w, 'True', 1, 'green');
+  await pass(w);
+  assert.equal(checks(w).length, 1, 'a verdict written late still decides it');
 });
 
 test('a True written for the try files the check that passes the step, and the next pass files the review', async () => {

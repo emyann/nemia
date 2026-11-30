@@ -5,6 +5,7 @@
  * (`personConditions`, `withConditions`, `unconditioned`), as a person's route is (`src/route/person-route.ts`). Pure: the verb writes,
  * the pass reads, and nothing is carried between them.
  */
+import type { ConditionOverdue } from '../../contracts/condition-overdue.contract.ts';
 import type { ConditionStanding } from '../../contracts/condition-standing.contract.ts';
 import type { ConditionWriter } from '../program/program.ts';
 import type { ConditionWriteRefusalOf } from '../../contracts/condition-write.contract.ts';
@@ -171,3 +172,42 @@ export const conditionWaitWords = (
       return `waits on condition ${name}, ${said}: its writer, the program ${writer.program}, ${fix}; or write it: ${byHand}`;
     })
     .join(' · ');
+
+/** How long a condition may stay written Unknown before the step says it waits on a person: an hour, in milliseconds. */
+export const CONDITION_PATIENCE = 3_600_000;
+
+/**
+ * Whether a check has waited too long on a condition written Unknown: written Unknown for the try the step is on, and Unknown since at
+ * least `patience` ago. The check keeps waiting (`conditionStanding` is unchanged); only what the step says moves. Proved by
+ * `contracts/condition-overdue.contract.ts`.
+ * @param written What was written for the condition, its status's last move as milliseconds since the epoch, or null where nothing was.
+ * @param current The try the step is on, from 1.
+ * @param now The pass's clock, in milliseconds since the epoch.
+ * @param patience How long Unknown may stand, in milliseconds.
+ */
+export const conditionOverdue: ConditionOverdue = (written, current, now, patience) =>
+  written !== null && written.try === current && written.status === 'Unknown' && now - written.since >= patience;
+
+/**
+ * The conditions a step's checks wait on that are overdue now: each written Unknown for the try the step is on since `CONDITION_PATIENCE`
+ * or longer. A time that does not parse is not overdue.
+ * @param run The run, whose step record holds what was written for the try the step is on.
+ * @param step The step's name.
+ * @param names The conditions the step's checks wait on.
+ * @param now The pass's clock, in milliseconds since the epoch.
+ */
+export const overdueConditions = (run: Pick<Run, 'steps'>, step: string, names: readonly string[], now: number) =>
+  names.filter((name) => {
+    const written = writtenFor(run, step, name);
+    const since = written === null ? Number.NaN : Date.parse(written.transitionedAt);
+    return (
+      written !== null &&
+      Number.isFinite(since) &&
+      conditionOverdue(
+        { status: written.status, try: written.try, since },
+        (run.steps[step]?.tries?.length ?? 0) + 1,
+        now,
+        CONDITION_PATIENCE,
+      )
+    );
+  });

@@ -35,6 +35,7 @@ import { placeOf, type Run, type TaskPhase } from '../record/record.ts';
 import type { CheckoutInstallOf } from '../../contracts/checkout-install.contract.ts';
 import type { WorktreeDepsOf } from '../../contracts/worktree-deps.contract.ts';
 import type { InputsGiven } from '../../contracts/inputs-given.contract.ts';
+import type { RoutedApart } from '../../contracts/routed-apart.contract.ts';
 
 export type { GivenInputs } from '../../contracts/inputs-given.contract.ts';
 
@@ -445,7 +446,8 @@ export function givenPlan(run: Pick<Run, 'place' | 'isolate' | 'inputs' | 'cards
 
 /**
  * Which workspace a step needs (`WorkspacePlan`). Pure. A fan-in
- * merges onto the first of its parents by name.
+ * merges onto the first of its parents by name. Followers that a condition routes apart (`routedApart`) are one line, which `ranShape`
+ * has already made of them: the one a run takes is its parent's only follower, and inherits.
  * @param steps The workflow's steps.
  * @param step The step asked about.
  */
@@ -458,6 +460,20 @@ export function workspacePlan(steps: readonly StepSpec[], step: StepSpec) {
   const siblings = steps.filter((s) => s.after.includes(parent));
   return (siblings.length === 1 ? { kind: 'inherit', from: parent } : { kind: 'fork', from: parent }) satisfies WorkspacePlan;
 }
+
+/**
+ * Whether two followers can never both run in one run: both run on routes of one and the same condition, and no route is one both run
+ * on. A run takes one route of a condition, so such followers are no siblings at work beside each other. A follower that names no
+ * route runs on every one, and is apart from none. Pure, proved by `contracts/routed-apart.contract.ts`.
+ * @param a One follower: the condition it waits on and the routes it runs on.
+ * @param b The other follower.
+ */
+export const routedApart: RoutedApart = (a, b) =>
+  a.condition !== null &&
+  a.condition === b.condition &&
+  a.when !== null &&
+  b.when !== null &&
+  !a.when.some((route) => b.when?.includes(route));
 
 /** The leaf a run's own line of work is cut under: `worktrees/<run>/run`, on the branch its place names for that leaf. */
 export const LINE_NAME = 'run';
@@ -483,4 +499,36 @@ export function cutName(steps: readonly StepSpec[], step: StepSpec) {
     return plan.kind === 'fork' && plan.from === null;
   });
   return line && line.name === step.name ? LINE_NAME : step.name;
+}
+
+/**
+ * The workflow as its workspaces are cut: each condition (`routes:`) left out and a step after one waiting on the condition's first parent
+ * instead, its own workspace being that parent's; and `step` waiting only on the parents that ran — filed, or a condition's first parent
+ * that was — so a skipped one, never filed, is no line of work to merge. A follower the condition routes apart from `step` (`routedApart`:
+ * both run on routes of one condition, sharing none) is left out too, since a run takes one of them: `step` is then its parent's only
+ * follower and continues its worktree and branch. A workflow with no condition is the workflow. Pure.
+ * @param run The run's steps, which say which were filed.
+ * @param steps The run's workflow.
+ * @param step The step whose workspace is cut.
+ */
+export function ranShape(run: Pick<Run, 'steps'>, steps: readonly StepSpec[], step: StepSpec) {
+  const byName = new Map(steps.map((s) => [s.name, s]));
+  // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
+  const through = (name: string, seen: ReadonlySet<string> = new Set()): string[] => {
+    const s = byName.get(name);
+    if (s?.routes === undefined || seen.has(name)) return [name];
+    const [first] = [...s.after].sort();
+    return first === undefined ? [] : through(first, new Set([...seen, name]));
+  };
+  const parents = (s: StepSpec) => [...new Set(s.after.flatMap((a) => through(a)))];
+  const routedOf = (s: StepSpec) => ({
+    condition: s.after.find((a) => byName.get(a)?.routes !== undefined) ?? null,
+    when: s.when ?? null,
+  });
+  const shaped = steps
+    .filter((s) => s.routes === undefined && (s.name === step.name || !routedApart(routedOf(s), routedOf(step))))
+    .map((s) => ({ ...s, after: parents(s) }));
+  const filed = (name: string) => Boolean(run.steps[name]?.taskId || run.steps[name]?.workspace);
+  const ran = { ...step, after: parents(step).filter(filed) };
+  return { steps: shaped.map((s) => (s.name === step.name ? ran : s)), step: ran };
 }

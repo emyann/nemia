@@ -8,7 +8,7 @@
 import { RunId } from '../record/record.model.ts';
 import type { Refusal } from '../refusal/refusal.ts';
 import fs from 'node:fs';
-import { Effect } from 'effect';
+import { Clock, Effect } from 'effect';
 import { EngineService, denialText, over, type Engine, type TaskView } from '../runtime-client.ts';
 import { wordFeed } from '../feed/word-feed.verb.ts';
 import type { StepSpec } from '../workflow.ts';
@@ -187,7 +187,15 @@ export const advancePass = Effect.fn('advancePass')(
     const closer = closerOf(e, reads.views);
     const closeNotes = yield* closeHeldOpen(ran, reads, closer);
     const admission = yield* admit(e, ran, slot, reads, assessed, parents);
-    const feed = wordFeed(ran, reads, assessed, admission, lift.lifted, yield* behindNow(ran, assessed.status === 'succeeded', revisions));
+    const feed = wordFeed(
+      ran,
+      reads,
+      assessed,
+      admission,
+      yield* Clock.currentTimeMillis,
+      lift.lifted,
+      yield* behindNow(ran, assessed.status === 'succeeded', revisions),
+    );
     const { followed, pinned, ...due } = yield* followedDue(ran, took, assessed, admission, revisions);
 
     const notes: string[] = [...askNotes, ...handed.collected, ...lacking.notes, ...lift.notes, ...closeNotes];

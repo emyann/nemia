@@ -6,7 +6,7 @@
 import { StoreRoot } from '../config/root.store.ts';
 import { StoreConfig } from '../config/config.store.ts';
 import { realReleasesDir } from '../release/release.store.ts';
-import { Cause, Effect, Exit } from 'effect';
+import { Cause, Clock, Effect, Exit } from 'effect';
 import { EngineService, asked, over, unreadableJournal, type Engine, type TaskView } from '../runtime-client.ts';
 import type { RunSlot } from '../cap/cap.ts';
 import { runSlots } from '../cap/cap.verb.ts';
@@ -123,6 +123,7 @@ export const listReading = Effect.fnUntraced(function* (e: Engine, run: Run, how
   const assessOf = (on: Run) => assess({ ...read, run: on }) satisfies Assessment;
   const parent = how.parent ?? (yield* parentsRead(run).pipe(over(e)));
   const scripted = base.signedOff;
+  const now = yield* Clock.currentTimeMillis;
   const listed = listing({
     steps: how.shown ?? steps,
     read,
@@ -139,6 +140,7 @@ export const listReading = Effect.fnUntraced(function* (e: Engine, run: Run, how
     deniedOf: deniedOf(views),
     ...(how.releases === undefined ? {} : { ranOnOf: ranOnOf(views, how.releases) }),
     writerOf: how.writerOf,
+    now,
     parkedOf: (taskId) => parkedOf(views.get(taskId)),
     memoryOf: (taskId) => killedMemoryOf(views.get(taskId)),
     holds: holdsOf(run, parent),

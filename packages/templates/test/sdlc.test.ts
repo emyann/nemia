@@ -19,7 +19,7 @@ import path from 'node:path';
 import yaml from 'js-yaml';
 import { FACTORY_APPLY, loadWorkflows } from 'agent-orchestrator';
 import { parseAgent, parseFolder, parseWorkflow, splitFrontmatter } from 'agent-orchestrator/workflow';
-import { assess } from 'agent-orchestrator/run';
+import { assess, ranShape, workspacePlan } from 'agent-orchestrator/run';
 import { PERSONS_EXIT } from '../sdlc/carried/exec.ts';
 import { scratch } from 'test-kit/scratch';
 import { copyOf, filesUnder, handled, nemia, rendered, SDLC, storeEnv } from './template.ts';
@@ -382,6 +382,17 @@ function loaded(name: string, workflow: string) {
   const store = TREES[name]?.store ?? '';
   return loadWorkflows(path.join(tree, 'workflows', workflow), { home: store }, { factory: 'sdlc', workflow, agents });
 }
+
+test("build's implement and start-parts, the followers of next that route apart, continue design's workspace, so implement is on the run's branch", () => {
+  const steps = loaded('set', 'build');
+  const run = { steps: { design: { taskId: 't-design', workspace: '/wt/run', branch: 'wf/r-1/run' } } };
+  for (const name of ['implement', 'start-parts']) {
+    const follower = steps.find((s) => s.name === name);
+    assert.ok(follower, `${name} is a step of build`);
+    const cut = ranShape(run, steps, follower);
+    assert.deepEqual(workspacePlan(cut.steps, cut.step), { kind: 'inherit', from: 'design' }, `${name} continues design's branch`);
+  }
+});
 
 test('every workflow sdlc ships loads as a start loads it, each way, every step and node naming its place or waiting', () => {
   const workflows = fs

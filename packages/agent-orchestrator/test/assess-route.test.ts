@@ -11,8 +11,7 @@ import { assess } from '../src/tick/assess.ts';
 import { runWords } from '../src/route/routed/routed-words.ts';
 import { listedWords, routedRows } from '../src/route/routed/routed-lines.ts';
 import { retryable } from '../src/retry/retry.ts';
-import { ranShape } from '../src/workspace/worktree.store.ts';
-import { workspacePlan } from '../src/workspace/workspace.ts';
+import { ranShape, workspacePlan } from '../src/workspace/workspace.ts';
 import type { Closeout } from '../src/closeout/closeout.ts';
 import type { Run, StepRecord, TaskPhase } from '../src/record/record.ts';
 import type { StepSpec } from '../src/step/step.ts';
@@ -109,6 +108,39 @@ test('a step after a condition is cut from the condition’s first parent, and a
   const shaped = ranShape(r, TRIAGE, notes);
   assert.deepEqual(shaped.step.after, ['build-web']);
   assert.notEqual(workspacePlan(shaped.steps, shaped.step).kind, 'merge');
+});
+
+describe('followers a condition routes apart are one line of work', () => {
+  const CHOSEN: StepSpec[] = [
+    step('plan'),
+    { ...step('choose', ['plan']), routes: ['a', 'b'], route: { kind: 'table', from: 'plan.kind', table: { a: 'a', b: 'b' } } },
+    { ...step('x', ['choose']), when: ['a'] },
+    { ...step('y', ['choose']), when: ['b'] },
+  ];
+  const filed = { steps: { plan: { taskId: 't-plan', workspace: '/wt/run', branch: 'wf/r-1/run' } } };
+  const planOf = (steps: StepSpec[], name: string) => {
+    const s = steps.find((x) => x.name === name);
+    assert.ok(s);
+    const shaped = ranShape(filed, steps, s);
+    return workspacePlan(shaped.steps, shaped.step);
+  };
+  test('the one a run takes continues its parent’s workspace', () => {
+    assert.deepEqual(planOf(CHOSEN, 'x'), { kind: 'inherit', from: 'plan' });
+    assert.deepEqual(planOf(CHOSEN, 'y'), { kind: 'inherit', from: 'plan' });
+  });
+  test('a follower on every route of the condition still forks beside a routed one', () => {
+    assert.deepEqual(planOf(TRIAGE, 'build-web'), { kind: 'fork', from: 'plan' });
+  });
+  test('followers of two conditions are not apart, whatever their route words', () => {
+    const two: StepSpec[] = [
+      step('plan'),
+      { ...step('c1', ['plan']), routes: ['a', 'b'], route: { kind: 'table', from: 'plan.kind', table: { a: 'a', b: 'b' } } },
+      { ...step('c2', ['plan']), routes: ['a', 'b'], route: { kind: 'table', from: 'plan.kind', table: { a: 'a', b: 'b' } } },
+      { ...step('x', ['c1']), when: ['a'] },
+      { ...step('y', ['c2']), when: ['b'] },
+    ];
+    assert.deepEqual(planOf(two, 'x'), { kind: 'fork', from: 'plan' });
+  });
 });
 
 test('a route in ends: skips everything after the condition, and the run succeeds', () => {

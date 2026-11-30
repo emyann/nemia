@@ -163,7 +163,7 @@ const ROWS: Row[] = [
     pass: true,
   },
   {
-    name: 'the labels file, as nemia label run writes it',
+    name: 'the labels file, as nemia label runs/<run> writes it',
     make: () => resting(),
     plant: (run) => plantMarker(ROOT, run.id, 'labels', JSON.stringify({ team: 'core' })),
   },

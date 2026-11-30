@@ -67,10 +67,16 @@ export type Command<D extends object = Readonly<Record<string, unknown>>, I = Ar
  * A command the client holds (`objects`' `COMMAND_WORDS`), as the table keeps it: its words spread, `input` and `handler`, which the api
  * calls, and no `print`: the client (`apps/cli`) parses, words and prints it, from what the api answers.
  */
-export type Served<D extends object = Readonly<Record<string, unknown>>, I = Args> = CommandSpec &
-  InputOf<I> & {
-    handler(args: I, kept?: Kept): Effect.Effect<D, Refusal, EngineService | PlaceService | StoreRoot | StoreConfig>;
-  };
+export type Served<D extends object = Readonly<Record<string, unknown>>, I = Args> = CommandSpec & Handled<D, I>;
+
+/**
+ * What an api endpoint calls by its exported name where no command of the table says the words: `input`, the keys its handler takes
+ * (`InputOf`), and `handler`, which answers data. A write or a read the general verbs reach (`get`, `apply`, `delete`, `label`, `copy`)
+ * is one of these, never an entry of the table.
+ */
+export type Handled<D extends object = Readonly<Record<string, unknown>>, I = Args> = InputOf<I> & {
+  handler(args: I, kept?: Kept): Effect.Effect<D, Refusal, EngineService | PlaceService | StoreRoot | StoreConfig>;
+};
 
 /**
  * A command the CLI serves alone and runs itself, by its runner (`RUNS` in `cli/main.ts`): its spec, and no handler. A runner may run a

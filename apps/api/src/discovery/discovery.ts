@@ -5,16 +5,11 @@
  * resource's singular, its kind in lower case, and the list's envelope. Computed once: the `Api` does not change while the api runs.
  */
 import { Effect } from 'effect';
-import { API_VERSION, Api, type APIResourceList, type ApiRoute, KINDS, RESOURCE_PLURALS, resourcesOf, routeOf } from 'objects';
+import { API_VERSION, Api, type APIResourceList, KINDS, kindRoutesOf, RESOURCE_PLURALS, resourcesOf } from 'objects';
 import { readsBounded } from '../objects/answer-bound.ts';
 
 /** Every route of the `Api` discovery reads: each endpoint's method and path, those `routeOf` reads as a resource's. */
-const routes: ApiRoute[] = Object.values(Api.groups).flatMap((group) =>
-  Object.values(group.endpoints).flatMap((endpoint) => {
-    const route = routeOf(endpoint.method, endpoint.path);
-    return route === null ? [] : [route];
-  }),
-);
+const routes = kindRoutesOf(Api, Object.values(RESOURCE_PLURALS));
 
 /** What `GET /api` answers. */
 const discovered: APIResourceList = {

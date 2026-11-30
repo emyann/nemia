@@ -40,7 +40,7 @@ import { testEngine } from 'agent-runtime/testing';
 import type { Engine } from '../src/runtime-client.ts';
 import type { Run } from '../src/run.ts';
 import { inboxLines, queueLine, type InboxListing } from '../src/inbox/inbox.ts';
-import { INBOX_ADD, type InboxAddInput } from '../src/inbox/commands.verb.ts';
+import { INBOX_ADD, INBOX_RM, type InboxAddInput } from '../src/inbox/commands.verb.ts';
 import { handled, typed } from './typed.ts';
 import { scratch } from 'test-kit/scratch';
 import { TEAM } from './team.ts';
@@ -855,7 +855,7 @@ describe('a card becomes a run: filed with its factory and its gate, queued, it 
     assert.equal(runLines((await decisionOn(stage, run.id)).run).fromNote, `from inbox card ${name}`);
   });
   s.test(
-    '`--off` and `nemia inbox rm` take a card back, and a free slot starts nothing — nor a card never queued; `--workflow` writes both',
+    '`--off` and `nemia delete cards/<name>` take a card back, and a free slot starts nothing — nor a card never queued; `--workflow` writes both',
     async () => {
       await runWith(b.e, cancelRun(run.id));
       b.settle(`${run.id}-implement`, 'stopped');
@@ -868,7 +868,7 @@ describe('a card becomes a run: filed with its factory and its gate, queued, it 
       const runs = listRuns(ROOT).length;
       assert.deepEqual([(await runWith(b.e, tickRun())).queue, listRuns(ROOT).length], [undefined, runs], 'taken back: not started');
       await queuedBy(bare.card.name);
-      await verb(['inbox', 'rm', bare.card.name]);
+      await handled(INBOX_RM, { name: bare.card.name }, { e: stage.board().e, place: stage.place().place, env: ENV });
       assert.deepEqual(
         [(await runWith(b.e, tickRun())).queue, listRuns(ROOT).length],
         [undefined, runs],
@@ -886,7 +886,7 @@ describe('a card becomes a run: filed with its factory and its gate, queued, it 
       refusedAs('Invalid', `--workflow ${folder}`, 'Nothing was queued.'),
     );
     assert.equal(cardAt(card.file), before);
-    await verb(['inbox', 'rm', card.card.name]);
+    await handled(INBOX_RM, { name: card.card.name }, { e: stage.board().e, place: stage.place().place, env: ENV });
   });
   s.test('a queued card that names no factory starts on the repository the daemon runs in, as `nemia start` takes `.`', async () => {
     const daemons = aRepoWith('dev');

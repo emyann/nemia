@@ -1,8 +1,8 @@
 /**
- * `nemia subscribe` and `nemia unsubscribe` over an engine of the test's: a long-lived task given a subscription from the feed's end, its
- * command line read, and each refusal — a task never filed, one not long-lived, one settled, a name taken, a name that is none, a selector
- * the feed's grammar refuses, a flag retired with the wake words, minutes not above zero, and Nemia's own name given or taken away by
- * hand. A store of its own at `ROOT`, given as `ENV`.
+ * `nemia subscribe` and `nemia delete subscriptions/<name>` over an engine of the test's: a long-lived task given a subscription from the
+ * feed's end, its command line read, and each refusal — a task never filed, one not long-lived, one settled, a name taken, a name that is
+ * none, a selector the feed's grammar refuses, a flag retired with the wake words, minutes not above zero, and Nemia's own name given or
+ * taken away by hand. A store of its own at `ROOT`, given as `ENV`.
  */
 import { storeGiven } from '../../test/config-given.ts';
 import { describe, test } from 'vitest';
@@ -41,14 +41,12 @@ const e = {
  * it, then handed to its handler over `e`.
  */
 const typed = async <D extends object>(command: typeof SUBSCRIBE | typeof UNSUBSCRIBE, argv: string[]) => {
+  if (!('spec' in command)) return (await runWith(e, storeGiven(ROOT, ENV)(UNSUBSCRIBE.handler({ name: argv[0] ?? '' })) as never)) as D;
   const args = parseArgv(command.spec, argv);
   assert.ok(args, `${argv.join(' ')} reads`);
   const refused = command.check?.(args);
   if (refused) throw Object.assign(new Error(refused), { exitCode: 2 });
-  const handled =
-    command === SUBSCRIBE
-      ? SUBSCRIBE.handler(Schema.decodeUnknownSync(SUBSCRIBE.input)(args))
-      : UNSUBSCRIBE.handler(Schema.decodeUnknownSync(UNSUBSCRIBE.input)(args));
+  const handled = SUBSCRIBE.handler(Schema.decodeUnknownSync(SUBSCRIBE.input)(args));
   return (await runWith(e, storeGiven(ROOT, ENV)(handled) as never)) as D;
 };
 
@@ -141,7 +139,7 @@ describe('REFUSED: nemia subscribe and unsubscribe refuse what they cannot put, 
   });
   test('REFUSED: a name taken, a name that is none, a selector the feed has no key for and minutes not above zero, before anything is put', async () => {
     await typed(SUBSCRIBE, ['taken', 'nemia']);
-    assert.match(await refusal(() => typed(SUBSCRIBE, ['taken', 'nemia'])), /already named taken: nemia unsubscribe taken/);
+    assert.match(await refusal(() => typed(SUBSCRIBE, ['taken', 'nemia'])), /already named taken: nemia delete subscriptions\/taken/);
     assert.match(await refusal(() => typed(SUBSCRIBE, ['../up', 'nemia'])), /is no subscription's name/);
     assert.match(await refusal(() => typed(UNSUBSCRIBE, ['../up'])), /is no subscription's name/);
     assert.match(await refusal(() => typed(SUBSCRIBE, ['n', 'nemia', '-l', 'message=boom'])), /\bmessage\b.*-l <key>=<value>/);

@@ -8,10 +8,10 @@
 import { AGENTS_RM_WORDS, AGENTS_RUN_WORDS, AGENTS_WRITE_WORDS } from 'objects';
 import { Effect, Schema } from 'effect';
 import { tried } from '../runtime-client.ts';
-import type { Args, Flag, Positional, Spec } from '../command/command.ts';
+import type { Args } from '../command/command.ts';
 import { yoursOrRefused } from '../yours/yours.ts';
 import { templatedOf } from '../factory/door/factories.store.ts';
-import type { Command, Served } from '../command/entry.verb.ts';
+import type { Command, Handled, Served } from '../command/entry.verb.ts';
 import type { AgentPlace, AgentReading } from '../roster/roster.ts';
 import { definitionRevisionsNow } from '../definition-index/definition-index.store.ts';
 import { agentRead } from '../roster/roster.store.ts';
@@ -34,23 +34,6 @@ const textOf = (args: Args, key: string) => {
   const value = args[key];
   return typeof value === 'string' ? value : undefined;
 };
-
-/** A text flag under `key`, as the api hands it. */
-const keyed = (key: string) => ({ flag: `--${key}`, kind: 'text', key }) satisfies Flag;
-
-/** The spec of an entry served on the api alone: its positionals, and its text flags by key. */
-const apiSpec = (positionals: readonly Positional[], keys: readonly string[]) =>
-  ({
-    positionals,
-    flags: keys.map(keyed),
-    unknown: (arg) => `the board's agents take no ${arg}.`,
-  }) satisfies Spec;
-
-/** The place an agent is read from, and its name, as the api's path names them. */
-const PLACE_AND_NAME: readonly Positional[] = [
-  { key: 'from', takes: 'required', kind: 'name' },
-  { key: 'name', takes: 'required', kind: 'name' },
-];
 
 /** What `nemia agents`' handler takes: the repository whose agents it lists beside yours, `.` where none is named. */
 export const AgentsInput = Schema.Struct({ repo: Schema.optionalKey(Schema.String) });
@@ -179,18 +162,7 @@ export const AGENTS_TRY: Served<{ id: string }, AgentTryInput> = {
  * One agent of the agents folder the api resolved (`dir`), its skills found as a start on `repo` finds them (`agent`), or null where the
  * folder has no file of its name. Its `version` is its revision in `namespace`, the library's where none is given.
  */
-export const AGENTS_READ: Command<{ agent: AgentReading | null }> = {
-  name: 'agents read',
-  served: [{ endpoint: 'agents.get' }],
-  usage: '<from> <name>',
-  help: ['one agent, read for its page'],
-  spec: apiSpec(PLACE_AND_NAME, ['dir', 'repo', 'namespace']),
-  writes: false,
-  class: 'read',
-  only: {
-    side: 'api',
-    why: "the board's agent page reads one agent with its versions and users; at the command line, nemia agents lists them",
-  },
+export const AGENTS_READ: Handled<{ agent: AgentReading | null }> = {
   handler: (args) =>
     Effect.gen(function* () {
       const root = yield* StoreRoot;
@@ -202,14 +174,10 @@ export const AGENTS_READ: Command<{ agent: AgentReading | null }> = {
       });
       return { agent };
     }),
-  print: () => [],
 };
 
 /** The board's agent library entries, in the order the table lists them. */
-export const LIBRARY_ENTRIES: readonly (Command | Served)[] = [
-  AGENTS_WRITE,
-  AGENTS_COPY,
-  AGENTS_REMOVE,
-  AGENTS_TRY,
-  AGENTS_READ,
-] as readonly (Command | Served)[];
+export const LIBRARY_ENTRIES: readonly (Command | Served)[] = [AGENTS_WRITE, AGENTS_COPY, AGENTS_REMOVE, AGENTS_TRY] as readonly (
+  | Command
+  | Served
+)[];

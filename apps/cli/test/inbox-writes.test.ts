@@ -1,6 +1,7 @@
 /**
- * The inbox's writes and the labels the client holds — `nemia inbox add`, `inbox queue`, `inbox resend`, `inbox from`, `inbox edit`, `inbox
- * rm`, `label inbox` and `label run` — told as a person types them, against a store served by the api (`served.ts`), under this machine's
+ * The inbox's writes and the labels the client holds — `nemia inbox add`, `inbox queue`, `inbox resend`, `inbox edit`,
+ * `delete cards/<name>`, `label cards/<name>` and `label runs/<name>` — told as a person types them, against a store served by the api
+ * (`served.ts`), under this machine's
  * context and under a remote one pointed at another: each exit code, the card's file on the store as the verb leaves it, and the lines it
  * prints. An idea or a card's text given as a file is read on the machine it is typed on and its text sent; a folder, one word that reads
  * as a path to no file, and a workflow given as a path are refused, exit 2, before anything is asked. A card's files: an idea file's
@@ -23,7 +24,7 @@ import { type Said, servedStore, write } from './served.ts';
 const CLI = path.join(import.meta.dirname, '..', 'bin', 'nemia.ts');
 const IDEAS = scratch('nemia-inbox-ideas-');
 
-/** A run's record of one step, `r-ctx`, a card's `from:` names and `label run` labels. */
+/** A run's record of one step, `r-ctx`, `label runs` labels. */
 const RUN = JSON.stringify({
   id: 'r-ctx',
   repo: '/code/app',
@@ -94,15 +95,6 @@ async function lifeOfACard(run: (argv: readonly string[]) => Promise<Said>, root
   ok(again, 'inbox queue --off, again');
   assert.equal(again.out, `${name}  not queued — nothing to take back\n`);
 
-  const from = await run(['inbox', 'from', name, 'r-ctx']);
-  ok(from, 'inbox from');
-  assert.equal(from.out, `${name}  from: r-ctx — its run is handed what each concluded, as context, and waits on none (${name}.md)\n`);
-  assert.match(cardOn(root, name) ?? '', /\nfrom: r-ctx\n/);
-  const off = await run(['inbox', 'from', name, '--off']);
-  ok(off, 'inbox from --off');
-  assert.equal(off.out, `${name}  from: taken off (was r-ctx)\n`);
-  assert.doesNotMatch(cardOn(root, name) ?? '', /from:/);
-
   const text = path.join(path.dirname(idea), `${name}-edited.md`);
   write(text, '---\nworkflow: dev\n---\n# Cache the engine views, retitled\n\nOnly between passes.\n');
   const edited = await run(['inbox', 'edit', name, text]);
@@ -124,8 +116,8 @@ async function lifeOfACard(run: (argv: readonly string[]) => Promise<Said>, root
   assert.doesNotMatch(cardOn(root, name) ?? '', /workflow:/, 'a key the text leaves out is taken off');
   assert.match(cardOn(root, name) ?? '', /team: core\n---\nCache the engine views\n\nAs typed\.\n$/);
 
-  const labelled = await run(['label', 'inbox', name, 'tier=one', 'team-']);
-  ok(labelled, 'label inbox');
+  const labelled = await run(['label', `cards/${name}`, 'tier=one', 'team-']);
+  ok(labelled, 'label cards');
   assert.deepEqual(labelled.out.split('\n'), [
     `card ${name}  tier=one set`,
     `card ${name}  team removed (was core)`,
@@ -134,11 +126,11 @@ async function lifeOfACard(run: (argv: readonly string[]) => Promise<Said>, root
   ]);
   assert.match(cardOn(root, name) ?? '', /\n {2}tier: one\n/);
 
-  const dropped = await run(['inbox', 'rm', name]);
-  ok(dropped, 'inbox rm');
-  assert.equal(dropped.out, `${name}  dropped, and nothing started — ${name}.md removed\n`);
+  const dropped = await run(['delete', `cards/${name}`]);
+  ok(dropped, 'delete cards/<name>');
+  assert.equal(dropped.out, `cards/${name} deleted\n`);
   assert.equal(cardOn(root, name), null, 'the card is gone');
-  const none = await run(['inbox', 'rm', name]);
+  const none = await run(['delete', `cards/${name}`]);
   assert.equal(none.code, 2, `a card not there is the api's Missing: ${none.err}`);
   assert.ok(none.err.includes(name), none.err);
 }
@@ -238,15 +230,15 @@ test('a card carries the picture its idea file names beside it and a --file, and
   assert.equal(none.code, 2, none.err);
 });
 
-test('`nemia label run` edits a run of the store, a line per key, then its labels; a change without --overwrite is refused', async () => {
-  const set = await store.nemia(['label', 'run', 'r-ctx', 'team=core']);
+test('`nemia label runs/<run>` edits a run of the store, a line per key, then its labels; a change without --overwrite is refused', async () => {
+  const set = await store.nemia(['label', 'runs/r-ctx', 'team=core']);
   ok(set, 'label run');
   assert.deepEqual(set.out.split('\n'), ['run r-ctx  team=core set', 'run r-ctx  labels: team=core', '']);
   assert.deepEqual(JSON.parse(markerText(store.root, 'r-ctx', 'labels') ?? ''), { team: 'core' });
-  const refused = await store.nemia(['label', 'run', 'r-ctx', 'team=infra']);
+  const refused = await store.nemia(['label', 'runs/r-ctx', 'team=infra']);
   assert.equal(refused.code, 2, refused.err);
   assert.ok(refused.err.includes('--overwrite'), refused.err);
-  const changed = await store.nemia(['label', 'run', 'r-ctx', 'team=infra', '--overwrite']);
+  const changed = await store.nemia(['label', 'runs/r-ctx', 'team=infra', '--overwrite']);
   ok(changed, 'label run --overwrite');
   assert.equal(changed.out.split('\n')[0], 'run r-ctx  team=infra changed (was core)');
 });
@@ -293,9 +285,8 @@ test("REFUSED, exit 2, before anything is asked: a folder or a path to no file a
     [['inbox', 'resend', 'some-card', '--workflow', '/abs/dev'], /--workflow <name>/],
     [['resend', 'some-run', '--workflow', '/abs/dev'], /--workflow <name>/],
     [['resend'], /nemia resend/],
-    [['inbox', 'from', 'some-card'], /nemia inbox from/],
     [['inbox', 'edit', 'some-card', IDEAS], /nemia inbox edit/],
-    [['label', 'inbox', 'some-card'], /key=value/],
+    [['label', 'cards/some-card'], /key=value/],
   ] as const) {
     const said = await store.nemia(argv);
     assert.equal(said.code, 2, `nemia ${argv.join(' ')}: ${said.err}`);

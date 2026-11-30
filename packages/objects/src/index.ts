@@ -252,7 +252,8 @@ export {
 } from './mcp-server.ts';
 export { type ApiShape, type EndpointKeys, type EndpointShape, UNTAKEN_QUERY, endpointKeysOf, endpointOf } from './endpoint-keys.ts';
 export { jsonBodied } from './write-body.ts';
-export { type DescribedApi, type ToolWords, PORT_PAGE, toolDescriptionOf, toolLinesOf, toolWordsOf, toolsOf } from './tool-words.ts';
+export { PORT_PAGE, routeToolOf, toolDescriptionOf, toolLinesOf, toolWordsOf, toolsOf } from './tool-words.ts';
+export type { DescribedApi, GeneralVerb, GeneralWords, LinkWords, ToolWords } from './tool-words.ts';
 export { GUIDANCE, type Guidance, portInstructions, shellGuidance } from './guidance.ts';
 export { headline } from './headline.ts';
 export { Answered, apiClient, type ApiClient, type ApiClientOptions, READ_BOUND_MS, timedOut, uploadBoundMs } from './api-client.ts';
@@ -331,9 +332,11 @@ export {
   type KindPlural,
   type Resource,
   type RouteMethod,
+  kindRoutesOf,
   resourcesOf,
   routeOf,
 } from './discovery.ts';
+export { endpointsOfVerbs, kindRouteOf, type KindAsk, type KindRoute, type KindScope } from './kind-route.ts';
 export {
   ApprovedByOf,
   Proposal,
@@ -704,17 +707,10 @@ export {
   INBOX_DETACH_WORDS,
   INBOX_FILES_WORDS,
   INBOX_EDIT_WORDS,
-  INBOX_FROM_WORDS,
   INBOX_QUEUE_WORDS,
   INBOX_RESEND_WORDS,
-  INBOX_RM_WORDS,
   INBOX_WORDS,
-  LABEL_INBOX_WORDS,
-  LABEL_RUN_WORDS,
   filesNamed,
-  labelEdits,
-  noEdits,
-  runsNamed,
 } from './commands-inbox.ts';
 export { CardLabelLeftOut, CardQueue, CardResend, CardResent, RunResend, RunResent } from './card.ts';
 export {
@@ -731,12 +727,7 @@ export {
 } from './commands-factories.ts';
 export { FACTORY_FIRE_WORDS, FACTORY_HIRE_WORDS, FACTORY_SCHEDULE_WORDS, FACTORY_UNSCHEDULE_WORDS } from './commands-factories-parts.ts';
 export { FACTORY_TRIGGER_WORDS, FACTORY_UNTRIGGER_WORDS } from './commands-factories-parts.ts';
-export {
-  FACTORY_SERVER_ADD_WORDS,
-  FACTORY_SERVER_RM_WORDS,
-  FACTORY_SERVERS_WORDS,
-  FACTORY_SERVER_SIGN_IN_WORDS,
-} from './commands-factories-parts.ts';
+export { FACTORY_SERVER_ADD_WORDS, FACTORY_SERVER_RM_WORDS, FACTORY_SERVER_SIGN_IN_WORDS } from './commands-factories-parts.ts';
 export {
   FACTORY_COST_LINE_RM_WORDS,
   FACTORY_COST_LINE_SET_WORDS,
@@ -788,7 +779,7 @@ export { CAPABILITIES_WORDS, MILESTONES_WORDS, REPOSITORY_WORDS, SERVER_READ_WOR
 export { SERVER_UPGRADES_WORDS, SERVER_VERSION_WORDS, STORE_WORDS } from './commands-rest-server.ts';
 export { getReadsOf, type GetRead, type ReadReason, readsUnlinked, UNLINKED_READS, unlinkedReadsOf } from './read-verbs.ts';
 export type { UnlinkedBreak, UnlinkedBreakReason } from './read-verbs.ts';
-export { LEVEL_FORM, LEVEL_WORDS, SUBSCRIBE_FORM, SUBSCRIBE_WORDS, UNSUBSCRIBE_WORDS, levelWritten } from './commands-rest-nemia.ts';
+export { LEVEL_FORM, LEVEL_WORDS, SUBSCRIBE_FORM, SUBSCRIBE_WORDS, levelWritten } from './commands-rest-nemia.ts';
 export { BOARD_LINK_WORDS, OPEN_WORDS, PAIRINGS_APPROVE_WORDS, PAIRINGS_LS_WORDS } from './commands-rest-pairing.ts';
 export { TOKEN_ADD_WORDS, TOKEN_LS_WORDS, TOKEN_RM_WORDS } from './commands-rest-tokens.ts';
 export { Actor, actorWords, Token, TokenList, TokenMint, TokenMinted, TokensGroup } from './token.ts';

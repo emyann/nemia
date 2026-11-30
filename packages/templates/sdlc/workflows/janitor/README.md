@@ -49,7 +49,7 @@ writes, in the step's artifacts, `groom.md`, every verdict with its reasons, and
 the api serves it with each fact amended, and `groom/plan.json`, the act on each done, replaced or stale card with the version it was read at.
 
 The command node `clean-inbox` (`clean.ts`, told the groom check's files folder as `WF_PARENT_ARTIFACTS`) acts on that plan once the gate is approved:
-`nemia inbox rm <card>` for a done or replaced card, `nemia apply -f <the file>` for a stale one. A card gone, started since, already amended or written since the
+`nemia delete cards/<card>` for a done or replaced card, `nemia apply -f <the file>` for a stale one. A card gone, started since, already amended or written since the
 groom check read it is skipped and named in its report, `clean.md`; the run does not fail for it. Run again on the same plan, it changes nothing more.
 
 A regular run reads closely only the cards filed or edited in its period, or whose paths, verbs or names the period's commits on the

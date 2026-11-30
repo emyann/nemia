@@ -19,7 +19,7 @@
  *   label no rule gives — a person's — is left as it is; each through REST (`issues/<n>/labels`), never `gh pr edit`, and the labels set
  *   are printed. A malformed rule, a `WF_LABELS` that is no JSON object of strings, and a label a rule gives that the repository lacks are
  *   refused before anything is pushed, and so is a run whose labels match none of the rules, a person's, naming each key the rules
- *   read, the values they take and the `nemia label run <run> <key>=<value> --overwrite` that sets one: such a pull request would carry
+ *   read, the values they take and the `nemia label runs/<run> <key>=<value> --overwrite` that sets one: such a pull request would carry
  *   no label a rule gives, and a check that reads its labels would fail where only the merge finds out. An empty or absent `--labels`
  *   labels nothing, and so does a check with no `WF_LABELS` at all, a run of an older Nemia, saying so.
  * - No verb waits on CI: the CI context of the pull request's head is a condition (`ci`) that `ci-watch.ts`, sdlc's program, writes, and
@@ -280,13 +280,14 @@ function labelPlan(rules: readonly LabelRule[], run: string) {
 
 /**
  * Why a run whose labels match none of `rules` is refused: each key the rules read, the run's value of it and the values the rules take,
- * and the `nemia label run` that sets one. A pull request no rule labels fails a check that reads its labels, found out at the merge.
+ * and the `nemia label runs/<run>` that sets one. A pull request no rule labels fails a check that reads its labels, found out at the
+ * merge.
  */
 function unmatched(rules: readonly LabelRule[], ofRun: Record<string, string>, run: string) {
   const has = (key: string) => (Object.hasOwn(ofRun, key) ? `${key}=${ofRun[key]}` : `no ${key}`);
   const takes = (key: string) => `${key}=${rules.flatMap((rule) => (rule.key === key ? [rule.value] : [])).join('|')}`;
   const keys = [...new Set(rules.map((rule) => rule.key))].map((key) => `\n  the run has ${has(key)}; the rules take ${takes(key)}`);
-  const fix = `\n  label the run with one, \`nemia label run ${run} <key>=<value> --overwrite\`, then type this again`;
+  const fix = `\n  label the run with one, \`nemia label runs/${run} <key>=<value> --overwrite\`, then type this again`;
   return `this run's labels match none of the factory's label rules, so its pull request would carry no label:${keys.join('')}${fix}`;
 }
 

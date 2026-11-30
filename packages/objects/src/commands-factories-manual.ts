@@ -19,7 +19,7 @@ nemia factory hire <factory> <agent> --step <workflow>/<step>
 nemia factory fire <factory> --step <workflow>/<step>
 nemia factory schedule <factory> <workflow> --cron <expr> --brief <text> [--tz <zone>]
 nemia factory unschedule <factory> <workflow>
-nemia factory servers <factory>
+nemia get mcpservers -n <factory>
 nemia factory server add <factory> <server> --url <address> [--transport http|sse] [--header <name>=<value> ...] [--client-id <id>] [--callback-port <port>]
 nemia factory server rm <factory> <server>
 ${VOLUME_FORMS}

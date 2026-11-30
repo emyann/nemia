@@ -25,7 +25,6 @@ export const REFUSED_WORDS: readonly string[] = [
 export const PENDING: readonly { readonly name: string; readonly decision: 8 }[] = [
   { name: 'decide', decision: 8 },
   { name: 'agents card', decision: 8 },
-  { name: 'agents read', decision: 8 },
 ];
 
 /** The flags no command may take, each renamed by decision 7 and still read as its former spelling (`RENAMED_FLAGS`). */

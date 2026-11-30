@@ -4,9 +4,10 @@
  * as the api calls them — `nemia cancel`, `nemia show`, `nemia logs` and `nemia approve` of a loop — over a store and a repository of
  * their own, on the test place; the lines a person reads of them are the client's (`apps/cli/test/runs-lines.test.ts`).
  *
- * The root test below types `factory servers default`: a `factory servers` read is the factory's own existence (`factoryThere`) and its
- * record, both through the Factory door at the root the handler is given as it is typed (`StoreRoot`, `storeConfigLayer` of the
- * process's environment), which is what that test pins. `default` has a record and no file, so the test plants only the record.
+ * The root test below runs the handler of a factory's servers (`FACTORY_SERVERS`) on `default`: that read is the factory's own existence
+ * (`factoryThere`) and its record, both through the Factory door at the root the handler is given as it is typed (`StoreRoot`,
+ * `storeConfigLayer` of the process's environment), which is what that test pins. `default` has a record and no file, so the test plants
+ * only the record.
  */
 import { recordText, runRecord, writeFactoryServers, writeRun } from '../../testing.ts';
 import { beforeAll, describe, test, vi, type TestContext } from 'vitest';
@@ -23,6 +24,7 @@ import { aliased, main } from './main.ts';
 import { HELP, WF_HINT } from './flags.ts';
 import { SHOW } from '../object/commands.verb.ts';
 import { handled, typed as handlerOf } from '../../test/typed.ts';
+import { FACTORY_SERVERS } from '../factory/servers/servers.verb.ts';
 import type { Env } from '../config/config.store.ts';
 
 const ROOT = scratch('wf-main-');
@@ -148,7 +150,7 @@ test('a read is run against the root the process names when it is typed, not one
   const other = scratch('wf-main-other-');
   writeFactoryServers(other, 'default', { github: { type: 'http', url: 'https://api.githubcopilot.com/mcp/' } });
   const was = process.env.WF_ROOT;
-  const read = async () => JSON.stringify(await handlerOf(['factory', 'servers', 'default'], e, undefined, stand().place));
+  const read = async () => JSON.stringify(await handled(FACTORY_SERVERS, { factory: 'default' }, { e, place: stand().place }));
   try {
     process.env.WF_ROOT = other;
     assert.ok(

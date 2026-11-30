@@ -18,7 +18,19 @@ export type ReadVerb = (typeof READ_VERBS)[number];
  * (`src/watch/channel.ts`), and `server`, the daemon a context names asked about itself through its api (`nemia server upgrade`,
  * `src/server/upgrade.ts`), never `service`, this machine's login unit, which is a machine verb: no process answers them.
  */
-export const CLIENT_VERBS = ['get', 'apply', 'explain', 'propose', 'proposals', 'decide', 'channel', 'server'] as const;
+export const CLIENT_VERBS = [
+  'get',
+  'apply',
+  'delete',
+  'label',
+  'copy',
+  'explain',
+  'propose',
+  'proposals',
+  'decide',
+  'channel',
+  'server',
+] as const;
 
 /** One of `CLIENT_VERBS`. */
 export type ClientVerb = (typeof CLIENT_VERBS)[number];

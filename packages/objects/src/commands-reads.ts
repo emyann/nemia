@@ -42,7 +42,7 @@ const outputRefused = (command: string, args: Args) => {
 
 /**
  * `nemia show`: the run as one object, `nemia/v1`'s `Run`, as JSON, with a line on stderr pointing to `--raw`; `--raw`, its record. Its
- * tool is the record's read (`runs.record`); the object is `ls_run`'s.
+ * tool is the record's read (`runs.record`); the object is `get runs <run>`'s.
  */
 export const SHOW_WORDS = {
   name: 'show',
@@ -162,7 +162,7 @@ const lsRefused = (args: Args) => {
  */
 export const LS_WORDS = {
   name: 'ls',
-  served: [{ endpoint: 'runs.listAll' }, { endpoint: 'runs.show', as: 'ls_run' }],
+  served: [{ endpoint: 'runs.listAll' }],
   usage: '[<runId>] [-l <key>=<value>] [--show-labels] [-L <key>] [-o wide]',
   help: [
     'runs and their steps — a run waiting on another says waiting on <run>,',
@@ -272,15 +272,12 @@ export const INBOX_READ_WORDS = {
     ],
     apart: (_value, flag) => (flag === '-L' ? LABEL_COLUMN_TAKES : flag === '--sort' ? INBOX_SORT_TAKES : INBOX_QUERY_TAKES),
     unknown: (arg) =>
-      `${CLI} inbox does not take ${arg}. It lists the inbox — ${CLI} inbox — files a card with ${CLI} inbox add "<idea>", queues one with ${CLI} inbox queue <name>, and drops one with ${CLI} inbox rm <name> (${CLI} inbox --help).`,
+      `${CLI} inbox does not take ${arg}. It lists the inbox — ${CLI} inbox — files a card with ${CLI} inbox add "<idea>", queues one with ${CLI} inbox queue <name>, and drops one with ${CLI} delete cards/<name> (${CLI} inbox --help).`,
   },
   check: (args) => outputRefused('inbox', args) ?? sortRefused(args),
   writes: false,
   class: 'read',
-  served: [
-    { endpoint: 'cards.listAll', query: { fieldSelector: 'status.inPlay=true' } },
-    { endpoint: 'cards.getAll', as: 'inbox_card' },
-  ],
+  served: [{ endpoint: 'cards.listAll', query: { fieldSelector: 'status.inPlay=true' } }],
   only: {
     side: 'cli',
     why: "the command line's listing: the api's list of the Card (`GET /api/cards`, `objects`' Api) is the package's `cardList`, never this handler, and prints its rows as a Table (`cardTable`)",

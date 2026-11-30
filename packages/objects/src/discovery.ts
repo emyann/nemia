@@ -67,6 +67,36 @@ export const routeOf = (method: string, path: string) => {
   };
 };
 
+/** An endpoint of an `Api` as `kindRoutesOf` reads it: its method and path, with its own name where `routeOf` reads it as a route. */
+type RoutedApi = {
+  readonly groups: Readonly<
+    Record<
+      string,
+      {
+        readonly identifier: string;
+        readonly endpoints: Readonly<Record<string, { readonly method: string; readonly path: string; readonly identifier: string }>>;
+      }
+    >
+  >;
+};
+
+/**
+ * Every route of `api` that `routeOf` reads under the plural of a kind, in the `Api`'s order, each beside the endpoint it is,
+ * `<group>.<endpoint>`: the one reading of the `Api`'s routes, which discovery lists as resources and the MCP port's general verbs find a
+ * kind's endpoint among (`kindRouteOf`). A route of a plural no kind has (a probe, a token, a folder list) is no kind's, and is left out.
+ * @param api The Api whose endpoints are read.
+ * @param plurals The plural of each kind the api serves (`RESOURCE_PLURALS`).
+ */
+export const kindRoutesOf = (api: RoutedApi, plurals: readonly string[]) =>
+  Object.values(api.groups).flatMap((group) =>
+    Object.values(group.endpoints).flatMap((endpoint) => {
+      const route = routeOf(endpoint.method, endpoint.path);
+      return route === null || !plurals.includes(route.plural)
+        ? []
+        : [{ ...route, endpoint: `${group.identifier}.${endpoint.identifier}` }];
+    }),
+  );
+
 /** Every verb, in the order discovery names them. */
 const VERBS: readonly ResourceVerb[] = RESOURCE_VERBS;
 

@@ -1,8 +1,8 @@
 /**
- * A subscription to the feed on the api, as `nemia subscribe` and `nemia unsubscribe` put and take it, through their entries of the
- * package's command table: `POST /api/subscriptions/:name` gives a long-lived task one, 201, with the level its runs' factories are at
- * least at (`atLeast`) where one is asked for; a task never filed is the package's 404, one not long-lived, minutes not above zero and a
- * floor that is no level its 422, a name taken its 409; a body that is not one, and a name that names no file, 400,
+ * A subscription to the feed on the api, as `nemia subscribe` and `nemia delete subscriptions/<name>` put and take it, through their
+ * entries of the package's command table: `POST /api/subscriptions/:name` gives a long-lived task one, 201, with the level its runs'
+ * factories are at least at (`atLeast`) where one is asked for; a task never filed is the package's 404, one not long-lived, minutes not
+ * above zero and a floor that is no level its 422, a name taken its 409; a body that is not one, and a name that names no file, 400,
  * before anything is written; `DELETE /api/subscriptions/:name` takes it away, and a second is its 404; and a page on another site is
  * refused by the guard.
  *
@@ -69,7 +69,7 @@ describe('A person subscribes a long-lived task: given by its words or the defau
       assert.deepEqual(own.body.subscription, { task: 'nemia', selectors: ['reason=CheckPassed', 'agent=ada'], digestEvery: 15, from: 0 });
       const taken = await asked('POST', 'watch', { task: 'nemia' });
       assert.equal(taken.status, 409);
-      assert.match(String(taken.body.error), /^a subscription is already named watch: nemia unsubscribe watch removes it first/);
+      assert.match(String(taken.body.error), /^a subscription is already named watch: nemia delete subscriptions\/watch removes it first/);
       assert.deepEqual(await asked('DELETE', 'watch'), { status: 200, body: { name: 'watch' } });
       assert.equal(held('watch') !== undefined, false, 'the record removed');
       const again = await asked('DELETE', 'watch');

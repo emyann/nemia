@@ -22,7 +22,7 @@ const { name: COMMAND } = INBOX_ADD_WORDS;
 const leftOutLines = (card: Card) =>
   (card.status.labelsLeftOut ?? []).map(
     ({ key, values }) =>
-      `label ${key} not inherited: ${values.map((v) => `${v.run} has ${key}=${v.value}`).join(', ')} — set it with nemia label inbox ${card.metadata.name} ${key}=<value>`,
+      `label ${key} not inherited: ${values.map((v) => `${v.run} has ${key}=${v.value}`).join(', ')} — set it with nemia label cards/${card.metadata.name} ${key}=<value>`,
   );
 
 /**

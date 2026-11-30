@@ -1,6 +1,6 @@
 /**
  * A factory's MCP servers as objects (`McpServer`, `McpServerList`, from `objects`), in the factory's namespace: its record as `nemia
- * factory servers` lists it (`FACTORY_SERVERS`), each header's value masked (`maskedHeaders`), never a secret served, and the state the
+ * get mcpservers` lists it (`FACTORY_SERVERS`), each header's value masked (`maskedHeaders`), never a secret served, and the state the
  * harness reports read live, in one ask for the list; why the states were not read, where the look failed, is each server's
  * `status.error`. The default factory records none. And Nemia's builtin servers (`builtinServerList`), each with its spec alone and no
  * namespace: a server a factory may record, offered, not one any factory has; its headers as Nemia gives
@@ -77,7 +77,7 @@ export const mcpServerObject = Effect.fn('mcpServerObject')(function* (home: str
   if (found === undefined)
     return yield* Effect.fail<Missing | Invalid>(
       new Missing({
-        message: `no server ${name} in the factory ${namespace}: list them with nemia factory servers ${namespace}, or record it with nemia factory server add ${namespace} ${name} --url <address>`,
+        message: `no server ${name} in the factory ${namespace}: list them with nemia get mcpservers -n ${namespace}, or record it with nemia factory server add ${namespace} ${name} --url <address>`,
       }),
     );
   return found;

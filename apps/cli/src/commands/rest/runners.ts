@@ -12,7 +12,7 @@ import { quota } from './quota.ts';
 import { concluded, logs, memory } from './reads.ts';
 import { capabilities, milestones, repository, serverUpgrades, serverVersion, store } from './server.ts';
 import { stats } from './stats.ts';
-import { subscribe, unsubscribe } from './subscriptions.ts';
+import { subscribe } from './subscriptions.ts';
 import { tokenAdd, tokenLs, tokenRm } from './tokens.ts';
 
 /** Each of the group's commands' runner. */
@@ -30,7 +30,6 @@ export const REST_RUNNERS: Readonly<Record<RestCommand, Runner>> = {
   store,
   milestones,
   subscribe,
-  unsubscribe,
   level,
   memory,
   'pairings ls': pairingsLs,

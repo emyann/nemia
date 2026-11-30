@@ -1,5 +1,5 @@
 /**
- * The words of the inbox's writes and the labels: inbox add, queue, resend, from and rm; label run and label inbox. Each is in
+ * The words of the inbox's writes: inbox add, queue, resend, edit, attach, detach and files. Each is in
  * `INBOX_WORDS`, the client's to parse, word and run (`apps/cli/src/commands/inbox/`), and the orchestrator's entry spreads its words
  * beside its handler, which the api's Card and Run verbs call. Pure.
  */
@@ -176,47 +176,8 @@ export const INBOX_RESEND_WORDS = {
 } as const satisfies CommandWords;
 
 /**
- * The runs `args` names, as `nemia inbox from` takes them: none for `--off`.
- * @param args The command line's arguments, by key: its runs under runs.
- */
-export const runsNamed = (args: Args) => (Array.isArray(args.runs) ? args.runs.map(String) : []);
-
-/** `nemia inbox from`'s spec: the card's name, then the runs it is handed as context, or `--off`. */
-const FROM_SPEC: Spec = {
-  positionals: [
-    { key: 'name', takes: 'required', kind: 'name' },
-    { key: 'runs', takes: 'many', kind: 'name' },
-  ],
-  flags: [{ flag: '--off', kind: 'switch', key: 'off' }],
-  unknown: (arg) =>
-    `${CLI} inbox from does not take ${arg}. It takes the card's name, then the runs it is handed as context by id, or --off to take its from: off.`,
-  missing: `${CLI} inbox from takes the name of the card, as ${CLI} inbox lists it: ${CLI} inbox from <name> <run>... or --off.`,
-};
-
-/** `nemia inbox from`: the runs a card's run is handed as context (its `from:`) set, or with `--off` taken off. */
-export const INBOX_FROM_WORDS = {
-  name: 'inbox from',
-  served: [{ endpoint: 'cards.update' }],
-  usage: '<name> <run>... | --off',
-  help: ['set the runs a card is handed as context (from:), read and', 'never waited on; --off takes them off'],
-  spec: FROM_SPEC,
-  check: (args) => {
-    if (args.off === true) return runsNamed(args).length ? '--off takes the from: off, and the runs set it: give one of them.' : null;
-    return runsNamed(args).length
-      ? null
-      : `${CLI} inbox from takes the runs the card is handed as context, by id — ${CLI} inbox from <name> <run>... — or --off to take them off.`;
-  },
-  writes: true,
-  class: 'act',
-  only: {
-    side: 'cli',
-    why: "the api writes a card's `from:` with the rest of it, the Card's `update` of `objects`' Api, never through this entry's handler: the client reads the card and writes it whole",
-  },
-} as const satisfies CommandWords;
-
-/**
  * `nemia inbox edit`: a card's body and keys replaced by a card's text — its file as it is to be, typed or a file — read as the card's own
- * file is read; its name kept, its labels left to `nemia label inbox`.
+ * file is read; its name kept, its labels left to `nemia label cards/<name>`.
  */
 export const INBOX_EDIT_WORDS = {
   name: 'inbox edit',
@@ -224,7 +185,7 @@ export const INBOX_EDIT_WORDS = {
   usage: '<name> "<card>"|<file>',
   help: [
     "replace a card's body and keys with a card's text, typed or a file;",
-    'the card keeps its name, and its labels: nemia label inbox edits those',
+    'the card keeps its name; its labels are edited by nemia label cards/<name>',
   ],
   spec: {
     positionals: [
@@ -241,90 +202,6 @@ export const INBOX_EDIT_WORDS = {
   only: {
     side: 'cli',
     why: "the api serves it as the Card's `edit` of `objects`' Api (`/api/namespaces/:namespace/cards/:name/source`), which calls this entry's handler: no route of its own",
-  },
-} as const satisfies CommandWords;
-
-/** `nemia inbox rm`: one card dropped without starting it. */
-export const INBOX_RM_WORDS = {
-  name: 'inbox rm',
-  served: [{ endpoint: 'cards.delete' }],
-  usage: '<name>',
-  help: ['drop a card without starting it'],
-  spec: {
-    positionals: [{ key: 'name', takes: 'required', kind: 'name' }],
-    flags: [],
-    unknown: (arg) => `${CLI} inbox rm drops one card, and ${arg} is a second: ${CLI} inbox rm <name>, once per card.`,
-    missing: `${CLI} inbox rm takes the name of the card to drop, as ${CLI} inbox lists it: ${CLI} inbox rm <name>.`,
-  },
-  writes: true,
-  class: 'ask',
-  only: {
-    side: 'cli',
-    why: "the api serves it as the Card's `delete` of `objects`' Api, which calls this entry's handler: no route of its own",
-  },
-} as const satisfies CommandWords;
-
-/**
- * The edits under `labels`, in the order given.
- * @param args The command line's arguments, by key: its edits under labels.
- */
-export const labelEdits = (args: Args) => (Array.isArray(args.labels) ? args.labels.map(String) : []);
-
-/** A label command's spec: the run or card, then its edits, and `--overwrite`. */
-const labelSpec = (command: string, what: string, key: string, lists: string) =>
-  ({
-    positionals: [
-      { key, takes: 'required', kind: 'name' },
-      { key: 'labels', takes: 'many', kind: 'text' },
-    ],
-    flags: [{ flag: '--overwrite', kind: 'switch', key: 'overwrite' }],
-    unknown: (arg) =>
-      `${command} does not take ${arg}. It takes the ${what}, then its edits — key=value to set a key, key- to remove one — and --overwrite to change a value: ${command} <${key}> team=core.`,
-    missing: `${command} takes the ${what} first, as ${lists} lists it, then its edits: ${command} <${key}> team=core [--overwrite].`,
-  }) satisfies Spec;
-
-/**
- * The refusal of a label command given no edit, or null where it was given one.
- * @param command The label command's line, as its refusal names it (nemia label run).
- * @param key What the edits come after on the command line, as its refusal says it (run, card).
- */
-export const noEdits = (command: string, key: string) => (args: Args) =>
-  labelEdits(args).length ? null : `${command} takes the edits to make after the ${key}: key=value to set a key, key- to remove one.`;
-
-/** `nemia label run`: a run's person labels edited, as `kubectl label` spells it. */
-export const LABEL_RUN_WORDS = {
-  name: 'label run',
-  served: [{ endpoint: 'runs.labels' }],
-  usage: '<runId> <key=value|key->... [--overwrite]',
-  help: [
-    "edit a run's labels: key=value sets a key, key- removes it; changing a",
-    `value takes --overwrite. ${CLI} ls -l selects by them, and the feed's`,
-    'lines written after carry them',
-  ],
-  spec: labelSpec(`${CLI} label run`, 'run', 'runId', `${CLI} ls`),
-  check: noEdits(`${CLI} label run`, 'run'),
-  writes: true,
-  class: 'act',
-  only: { side: 'cli', why: "the api serves it as the Run's `labels` of `objects`' Api, calling this handler" },
-} as const satisfies CommandWords;
-
-/** `nemia label inbox`: an inbox card's `labels:` edited, every other key and its body kept. */
-export const LABEL_INBOX_WORDS = {
-  name: 'label inbox',
-  served: [{ endpoint: 'cards.labels' }],
-  usage: '<name> <key=value|key->... [--overwrite]',
-  help: [
-    "edit an inbox card's labels: key=value sets a key, key- removes it;",
-    `changing a value takes --overwrite. ${CLI} inbox -l selects by them, and`,
-    'the run the card starts is created with them',
-  ],
-  spec: labelSpec(`${CLI} label inbox`, 'card', 'name', `${CLI} inbox`),
-  check: noEdits(`${CLI} label inbox`, 'card'),
-  writes: true,
-  class: 'act',
-  only: {
-    side: 'cli',
-    why: "the api serves it as the Card's `labels` of `objects`' Api, which calls this entry's handler: no route of its own",
   },
 } as const satisfies CommandWords;
 
@@ -427,12 +304,8 @@ export const INBOX_WORDS = [
   INBOX_ADD_WORDS,
   INBOX_QUEUE_WORDS,
   INBOX_RESEND_WORDS,
-  INBOX_FROM_WORDS,
   INBOX_EDIT_WORDS,
-  INBOX_RM_WORDS,
   INBOX_ATTACH_WORDS,
   INBOX_DETACH_WORDS,
   INBOX_FILES_WORDS,
-  LABEL_RUN_WORDS,
-  LABEL_INBOX_WORDS,
 ] as const satisfies readonly CommandWords[];

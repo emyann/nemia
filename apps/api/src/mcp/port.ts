@@ -73,7 +73,8 @@ import {
   TASKS_EXTENSION,
   taskAnswerOf,
 } from './tasks.ts';
-import { type PortTool, portTools } from './tools.ts';
+import { generalCallOf } from './general.ts';
+import { type CalledTool, type PortTool, portTools } from './tools.ts';
 import { type FeedViews, feedViews } from './views.ts';
 
 /** How often a pending call is told as progress, where its caller gave a progress token: under any host's idle bound. */
@@ -129,7 +130,7 @@ const jsonOf = (text: string) => Option.getOrUndefined(Schema.decodeUnknownOptio
  * @param from The request to the port that carried the call, whose address and Authorization are taken.
  * @param signal What aborts the request, where one is given.
  */
-function requestOf(tool: PortTool, args: Readonly<Record<string, unknown>>, from: Request, signal?: AbortSignal) {
+function requestOf(tool: CalledTool, args: Readonly<Record<string, unknown>>, from: Request, signal?: AbortSignal) {
   const filled = tool.path.replace(/:([A-Za-z]+)/g, (_, key: string) => encodeURIComponent(asText(args[key])));
   const url = new URL(filled, from.url);
   for (const key of tool.queryKeys) {
@@ -153,7 +154,7 @@ function requestOf(tool: PortTool, args: Readonly<Record<string, unknown>>, from
  * @param tool The tool called: its link's defaults and its endpoint's keys.
  * @param args The call's arguments, by key.
  */
-function argsSent(tool: PortTool, args: Readonly<Record<string, unknown>>) {
+function argsSent(tool: CalledTool, args: Readonly<Record<string, unknown>>) {
   const absent = (key: string) => args[key] === undefined || args[key] === null;
   const sent: Record<string, unknown> = { ...args };
   for (const [key, value] of Object.entries(tool.defaults)) if (absent(key)) sent[key] = value;
@@ -169,7 +170,7 @@ const isTable = (json: unknown): json is Table =>
  * The text a `Table` is answered as: its lines as `nemia <verb> -o wide` prints them, then the token of the next page where there is one;
  * where it has no row, a line saying so and the defaults `tool` sent that `args` did not lift.
  */
-const tableText = (tool: PortTool, table: Table, args: Readonly<Record<string, unknown>>) => {
+const tableText = (tool: CalledTool, table: Table, args: Readonly<Record<string, unknown>>) => {
   const lines = tableLines(table, { wide: true, showLabels: true, columns: [] });
   const sent = Object.entries(tool.defaults).filter(([key, value]) => args[key] === value);
   const none =
@@ -183,13 +184,13 @@ const tableText = (tool: PortTool, table: Table, args: Readonly<Record<string, u
 };
 
 /** How `tool`'s endpoint is bounded (`objects`' `READS`), where it is a read. */
-const readOf = (tool: PortTool) => (tool.method === 'GET' ? (READS as Readonly<Record<string, ReadBound>>)[tool.endpoint] : undefined);
+const readOf = (tool: CalledTool) => (tool.method === 'GET' ? (READS as Readonly<Record<string, ReadBound>>)[tool.endpoint] : undefined);
 
 /**
  * The key that counts the page `args` asks of `tool`: a list's `limit`; a read from a cursor's `last` where the call asks the last
  * events, its `limit` otherwise; none for a read of neither.
  */
-const countKeyOf = (tool: PortTool, args: Readonly<Record<string, unknown>>) => {
+const countKeyOf = (tool: CalledTool, args: Readonly<Record<string, unknown>>) => {
   const shape = readOf(tool)?.shape;
   if (shape === 'cursor' && tool.queryKeys.includes('last') && args.last !== undefined && args.last !== null) return 'last';
   return tool.queryKeys.includes('limit') && (shape === undefined || shape === 'page' || shape === 'cursor') ? 'limit' : null;
@@ -198,7 +199,7 @@ const countKeyOf = (tool: PortTool, args: Readonly<Record<string, unknown>>) => 
 /**
  * The page `args` asks for, as `answerFit` judges it: its count (`countKeyOf`, no longer than `PAGE_MOST`), or null where it asks none.
  */
-const pageOf = (tool: PortTool, args: Readonly<Record<string, unknown>>) => {
+const pageOf = (tool: CalledTool, args: Readonly<Record<string, unknown>>) => {
   const key = countKeyOf(tool, args);
   if (key === null) return null;
   const count = Number(args[key]);
@@ -211,7 +212,7 @@ const sizeOf = (result: CallToolResult) =>
   (result.structuredContent === undefined ? 0 : JSON.stringify(result.structuredContent).length);
 
 /** A 2xx's `text`, read as `json`, as `tool`'s result: a `Table` as its lines alone, any other JSON as text and as `structuredContent`. */
-const answered = (tool: PortTool, args: Readonly<Record<string, unknown>>, text: string, json: unknown) => {
+const answered = (tool: CalledTool, args: Readonly<Record<string, unknown>>, text: string, json: unknown) => {
   if (tool.table && isTable(json)) return { content: [{ type: 'text', text: tableText(tool, json, args) }] } satisfies CallToolResult;
   const structured = Array.isArray(json) ? { items: json } : Predicate.isObject(json) ? json : undefined;
   return {
@@ -226,7 +227,7 @@ const answered = (tool: PortTool, args: Readonly<Record<string, unknown>>, text:
  * and as `structuredContent` (a list as `{ items }`), or its text alone where it is not JSON; anything else the tool's error, the body's
  * `error` sentence its text.
  */
-async function answerOf(tool: PortTool, args: Readonly<Record<string, unknown>>, from: Request, app: Fetching, signal?: AbortSignal) {
+async function answerOf(tool: CalledTool, args: Readonly<Record<string, unknown>>, from: Request, app: Fetching, signal?: AbortSignal) {
   const request = requestOf(tool, args, from, signal);
   const res = await app.fetch(request);
   if (res.ok && readOf(tool)?.shape === 'bytes') {
@@ -244,11 +245,12 @@ async function answerOf(tool: PortTool, args: Readonly<Record<string, unknown>>,
 }
 
 /**
- * A call of `tool` with `args`, answered by `app`'s own fetch of its endpoint (`answerOf`), sent with its link's defaults and the port's
- * page (`argsSent`), and held under `ANSWER_BOUND` (`answerFit`): a page past it asked again shorter — a list's `limit` halved, a read
- * from a cursor's `last` or `limit` (`countKeyOf`) — any other answer past it refused with how to narrow it (`pastTheBound`, the read's
- * own keys in `READS`), its body left out. A path name not given is refused before any request, naming it; a card's file given inline is
- * uploaded first (`inlined`, files.ts), and its upload refused is the call's error.
+ * A call of `tool` with `args`: a general tool's is handed to the endpoint of the kind it names (`generalCallOf`, general.ts) and
+ * answered as that endpoint's tool is; any other is answered by `app`'s own fetch of its endpoint (`answerOf`), sent with its link's
+ * defaults and the port's page (`argsSent`), and held under `ANSWER_BOUND` (`answerFit`): a page past it asked again shorter — a list's
+ * `limit` halved, a read from a cursor's `last` or `limit` (`countKeyOf`) — any other answer past it refused with how to narrow it
+ * (`pastTheBound`, the read's own keys in `READS`), its body left out. A path name not given is refused before any request, naming it; a
+ * card's file given inline is uploaded first (`inlined`, files.ts), and its upload refused is the call's error.
  * @param tool The tool called.
  * @param args The call's arguments, by key.
  * @param from The request to the port that carried the call.
@@ -256,6 +258,22 @@ async function answerOf(tool: PortTool, args: Readonly<Record<string, unknown>>,
  * @param signal What aborts the call, where one is given.
  */
 export async function called(tool: PortTool, args: Readonly<Record<string, unknown>>, from: Request, app: Fetching, signal?: AbortSignal) {
+  if (tool.kind !== 'general') return calledLink(tool, args, from, app, signal);
+  const call = generalCallOf(tool, args);
+  if (call.kind === 'refused') return failed(call.message) satisfies CallToolResult as CallToolResult;
+  return calledLink(call.tool, call.args, from, app, signal);
+}
+
+/**
+ * A call of `tool`, a tool of one endpoint (a link's, or the endpoint a general call found), with `args`, answered by `app`'s own fetch
+ * of it (`answerOf`): as `called` says for every tool.
+ * @param tool The tool of one endpoint called.
+ * @param args The call's arguments, by key.
+ * @param from The request to the port that carried the call.
+ * @param app The app whose fetch answers the call.
+ * @param signal What aborts the call, where one is given.
+ */
+async function calledLink(tool: CalledTool, args: Readonly<Record<string, unknown>>, from: Request, app: Fetching, signal?: AbortSignal) {
   const missing = tool.pathKeys.filter((key) => args[key] === undefined || args[key] === null || args[key] === '');
   if (missing.length > 0)
     return failed(

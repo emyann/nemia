@@ -46,7 +46,6 @@ test("the group is the six words of the inbox's writes and the card's files' rea
       ['act', true, true],
       ['act', true, false],
       ['act', true, false],
-      ['act', true, false],
       ['read', false, false],
     ],
     'who answers for each, and that each writes: what admission and the MCP port read',

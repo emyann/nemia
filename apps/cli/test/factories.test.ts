@@ -128,11 +128,11 @@ describe('a person files a factory, wires its parts, sees each in the listing, a
   });
   s.test('a hire is applied, seen in the listing, and taken back by delete', async () => {
     assert.match(
-      await out(['apply', '-f', await filed('make.code', 'Hire', { agent: 'implementer' }, 'mill')]),
+      await out(['apply', '-f', await filed('make.code', 'Hire', { workflow: 'make', step: 'code', agent: 'implementer' }, 'mill')]),
       /^hires\/make\.code created$/m,
     );
     assert.match(
-      await out(['apply', '-f', await filed('make.code', 'Hire', { agent: 'reviewer' }, 'mill')]),
+      await out(['apply', '-f', await filed('make.code', 'Hire', { workflow: 'make', step: 'code', agent: 'reviewer' }, 'mill')]),
       /^hires\/make\.code configured$/m,
     );
     assert.match(await out(['factory']), /^ +make\/code ← reviewer$/m);

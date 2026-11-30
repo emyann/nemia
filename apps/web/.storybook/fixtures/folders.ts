@@ -46,7 +46,7 @@ export const ACME_COMMANDS: FactoryCommands = {
   attach: `nemia edit factories/${ACME}`,
   rm: `nemia delete factories/${ACME}`,
   add: `nemia factory add ${ACME}`,
-  schedule: `nemia schedule add <workflow> -n ${ACME}`,
+  schedule: `nemia apply -f schedule.yaml -n ${ACME}`,
   trust: `nemia factory trust ${ACME}`,
   volume: `nemia apply -f volume.yaml -n ${ACME}`,
   trigger: `nemia apply -f trigger.yaml -n ${ACME}`,

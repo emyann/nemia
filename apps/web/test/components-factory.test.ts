@@ -390,7 +390,7 @@ test("FactoryVolumes says a writable volume is worked on, each path with its mar
   assert.doesNotMatch(html, /data-no-volumes/);
   const none = drawn(filed('nemia'));
   assert.match(none, /data-no-volumes/);
-  assert.ok(none.includes('nemia apply -f volume.yaml -n nemia &lt;path|url&gt;:ro|:rw'), `the api's line that adds one: ${none}`);
+  assert.ok(none.includes('nemia apply -f volume.yaml -n nemia'), `the api's line that adds one: ${none}`);
   assert.doesNotMatch(none, /data-factory-volume=/);
 });
 

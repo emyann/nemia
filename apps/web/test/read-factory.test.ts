@@ -174,9 +174,9 @@ const millView: Factory = {
     attach: 'nemia edit factories/mill',
     rm: 'nemia delete factories/mill',
     add: 'nemia factory add mill <repo>',
-    schedule: 'nemia schedule mill <workflow> <cron>',
+    schedule: 'nemia apply -f schedule.yaml -n mill',
     trust: 'nemia factory trust mill',
-    volume: 'nemia factory volume mill <path>',
+    volume: 'nemia apply -f volume.yaml -n mill',
     trigger: 'nemia apply -f trigger.yaml -n mill=<value> --to <workflow>',
     home: null,
   },
@@ -217,7 +217,7 @@ const millSchedules: FactorySchedule[] = [
     next: '2026-10-05T09:00:00.000Z',
     last: { run: 'r-1', at: '2026-09-28T09:00:00.000Z' },
     refused: null,
-    commands: { unschedule: 'nemia unschedule mill build' },
+    commands: { unschedule: 'nemia delete schedules/build -n mill' },
   },
 ];
 

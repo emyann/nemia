@@ -62,7 +62,7 @@ export const factoryView = (name: string, isDefault = false) => ({
     attach: `nemia edit factories/${name}`,
     rm: `nemia delete factories/${name}`,
     add: `nemia factory add ${name} --volume /work/nemia:rw`,
-    schedule: `nemia schedule add <workflow> -n ${name}`,
+    schedule: `nemia apply -f schedule.yaml -n ${name}`,
     trust: `nemia factory trust ${name}`,
     volume: `nemia volume add <name> -n ${name}`,
     trigger: `nemia apply -f trigger.yaml -n ${name}`,

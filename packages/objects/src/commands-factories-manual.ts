@@ -33,7 +33,7 @@ on — the workflows it offers and the agents it hires into their steps:
   nemia factory add files a factory: its name a lowercase slug (letters, digits, dashes; 40 at most), and its
                  volumes, none or several, --volume <path|url>:ro|:rw each, a directory written as an
                  absolute path or a git URL Nemia clones, named once: a writable one is a git repository the
-                 factory works on. Volumes are added and removed after too (nemia factory volume). Each
+                 factory works on. Volumes are added and removed after too (nemia apply -f volume.yaml). Each
                  writable volume is then trusted for every harness that keeps a trust of a folder, so the
                  place's own settings apply to the sessions of its steps: the place, what the
                  trust grants and how to take it back are printed, and nothing for a place already trusted.

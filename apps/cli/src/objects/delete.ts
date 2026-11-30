@@ -27,7 +27,8 @@ const SWITCHES = ['--delete-branches', '--force-unmerged'];
 /** What the api answers of a delete, said: a run forgotten has its own line, the rest the resource and name. */
 const lineOf = (resource: string, name: string, answer: unknown) => {
   if (resource !== 'runs' || typeof answer !== 'object' || answer === null) return `${resource}/${name} deleted`;
-  if ('missing' in answer) return `${name}  ${String(answer.missing)}`;
+  if ('missing' in answer)
+    return String(answer.missing).startsWith(`${name}  `) ? String(answer.missing) : `${name}  ${String(answer.missing)}`;
   return 'id' in answer ? forgottenLine(answer as Parameters<typeof forgottenLine>[0]) : `${resource}/${name} deleted`;
 };
 

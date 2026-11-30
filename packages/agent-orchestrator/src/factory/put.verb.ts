@@ -14,7 +14,7 @@ import { StoreRoot } from '../config/root.store.ts';
 import { harnessSettingsRefusal } from '../harness-settings/harness-settings.ts';
 import { costLineRefusal } from './cost-line/cost-line.ts';
 import { factoryObject } from './object/factory.verb.ts';
-import { factoryApplyRefusal } from './factory-apply.ts';
+import { factoryApplyRefusal } from './apply/factory-apply.ts';
 
 /** What a factory's write takes: the factory, its spec as it is to be, and the `resourceVersion` it was read at. */
 export const FactoryPutInput = Schema.Struct({

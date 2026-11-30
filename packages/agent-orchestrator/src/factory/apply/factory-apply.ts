@@ -2,9 +2,8 @@
  * Whether a Factory written whole goes on (`factoryApplyRefusal`): the pure judgement of `PUT /api/factories/<name>`, which `nemia apply`
  * of a Factory sends. Its laws are `contracts/factory-apply.contract.ts`'s.
  */
-import { sameRecord, sameTemplate, sameVolumes } from './factory-same.ts';
-import { heldWords } from './held-words.ts';
-import type { FactoryHeldField, HeldRefusal } from '../../contracts/factory-apply.contract.ts';
+import { heldWords, sameRecord, sameTemplate, sameVolumes } from '../same/factory-same.ts';
+import type { FactoryHeldField, HeldRefusal } from '../../../contracts/factory-apply.contract.ts';
 import type { FactorySpec } from 'objects';
 
 /** The parts of a Factory's spec a write leaves as served: all `factoryApplyRefusal` reads of the spec. */

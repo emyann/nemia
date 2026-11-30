@@ -7,7 +7,7 @@
  *
  * The store's library, in no namespace (`/api/skills`): the person's skills beside the builtins, each with the factories that use it
  * (`libraryUsers`) and, on the person's copy of a builtin, whether the builtin changed since (`builtinChanged`). Writes are the person's,
- * at the library alone (`writeGoes`), through `skills write`: made, written whole or its `preload:` alone at the
+ * at the library alone (`writeGoes`), through `nemia apply`: made, written whole or its `preload:` alone at the
  * `metadata.resourceVersion` it was read at — its `spec.files`, where given, the whole set of the folder's other text files, so one left
  * out is removed and a file that is not text left —, a builtin one copied to the person's (`copyLibrary`, a replace of a builtin copying
  * it first), and one removed unless a factory uses it. A write sent to a namespace is refused, naming its way. `files` lists a skill's

@@ -15,7 +15,8 @@
  * folder's other text files — the whole set of them where given, so one it leaves out is removed; its `spec.readme` written as given
  * where it opens with a frontmatter of its own, and under the README's own frontmatter where it is the instruction alone
  * (`workflowSpecReadme`, which a proposal's apply writes by too); — a stale one is a 409 — and removed at
- * the `?resourceVersion=` it was read at (`workflows rm`), unless a factory attaches it. The builder's refusal of a step is an `Invalid`
+ * the `?resourceVersion=` it was read at (`nemia delete workflows/<name>`), unless a factory attaches it. The builder's
+ * refusal of a step is an `Invalid`
  * naming the steps (`steps`).
  *
  * A step of one is read for its page (`step`, step/step.ts) in the namespace's factory, its folder the one the namespace serves of that

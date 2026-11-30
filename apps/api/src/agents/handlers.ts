@@ -4,7 +4,7 @@
  * it, the hires that fill a step with it and the factories that do (`inFactory`), and the revision it stands at.
  *
  * Writes are yours, in `default` alone (`writeGoes`): made, written at the `metadata.resourceVersion` it was read at (a `metadata.name`
- * other than the path's renames it) and removed at the `?resourceVersion=` it was read at, through `agents write` and `agents rm`; a
+ * other than the path's renames it) and removed at the `?resourceVersion=` it was read at, through `nemia apply` and `nemia delete`; a
  * removal of one a step still names is the package's `Conflict`, with its `users`. A try (`agents run`) starts a run of one of yours; the
  * repository's is refused with the copy that makes it yours. Its card is `agents card`'s.
  *

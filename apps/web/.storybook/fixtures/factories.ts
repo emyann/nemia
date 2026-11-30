@@ -90,7 +90,7 @@ export const volumes: FactoryVolume[] = [
     origin: null,
     claudeMd: false,
     skills: true,
-    commands: { rm: `nemia volume rm notes -n ${FACTORY}` },
+    commands: { rm: `nemia delete volumes/notes -n ${FACTORY}` },
   },
   {
     path: '/srv/scratch',
@@ -99,7 +99,7 @@ export const volumes: FactoryVolume[] = [
     origin: null,
     claudeMd: false,
     skills: true,
-    commands: { rm: `nemia volume rm scratch -n ${FACTORY}` },
+    commands: { rm: `nemia delete volumes/scratch -n ${FACTORY}` },
   },
 ];
 

@@ -342,7 +342,8 @@ export const removeFactoryAt = (home: string, name: string) => {
 };
 
 /**
- * `nemia factory hire` at the store `home`: the agent `opts.agent` hired into the step `opts.step`; answers the record's key and the agent
+ * a Hire applied (`nemia apply -f hire.yaml`) at the store `home`: the agent `opts.agent` hired into the step `opts.step`;
+ * answers the record's key and the agent
  * it replaced.
  * @param home The store's root folder.
  * @param opts The factory's name, the agent, the step as `<workflow>/<step>`, and the store whose `workflows/` is looked in, `home` absent.
@@ -359,7 +360,8 @@ export const hireAgentAt = (home: string, opts: { factory: string; agent: string
 };
 
 /**
- * `nemia factory fire` at the store `home`: the hire into `opts.step` taken back; answers the record's key and the agent fired.
+ * a Hire deleted (`nemia delete hires/<name>`) at the store `home`: the hire into `opts.step` taken back; answers the record's
+ * key and the agent fired.
  * @param home The store's root folder.
  * @param opts The factory's name and the step as `<workflow>/<step>`.
  */
@@ -371,7 +373,8 @@ export const fireAgentAt = (home: string, opts: { factory: string; step: string 
 };
 
 /**
- * `nemia factory attach` at the store `home`: the workflow `opts.workflow` attached, on the repository `opts.repo` where one is named.
+ * a workflow added to the factory's `workflows` (`nemia edit factories/<factory>`) at the store `home`: the workflow
+ * `opts.workflow` attached, on the repository `opts.repo` where one is named.
  * @param home The store's root folder.
  * @param opts The factory's name, the workflow's folder name, and the folder name of the repository its runs work on, where one is named.
  */
@@ -391,7 +394,8 @@ export const setInstructionAt = (home: string, opts: { factory: string; at: Inst
 });
 
 /**
- * `nemia factory schedule` at the store `home`: the schedule of `opts.workflow` written, one already there replaced.
+ * a Schedule applied (`nemia apply -f schedule.yaml`) at the store `home`: the schedule of `opts.workflow` written, one
+ * already there replaced.
  * @param home The store's root folder.
  * @param opts The factory's name, the workflow's folder name, the cron, the brief, the retired repository and the time zone, where given.
  */
@@ -409,7 +413,7 @@ export const setScheduleAt = (
 };
 
 /**
- * `nemia factory unschedule` at the store `home`: the schedule of `opts.workflow` taken off.
+ * a Schedule deleted (`nemia delete schedules/<workflow>`) at the store `home`: the schedule of `opts.workflow` taken off.
  * @param home The store's root folder.
  * @param opts The factory's name and the workflow's folder name.
  */

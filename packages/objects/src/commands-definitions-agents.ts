@@ -1,5 +1,6 @@
 /**
- * The words of the agents' verbs the client holds but `agents write` (`commands-writers.ts`): the listing and one agent's card, where agent
+ * The words of the agents' verbs the client holds but the general `apply` (`commands-writers.ts`): the listing and one agent's
+ * card, where agent
  * files are and one copied into the person's library, a person's custom instructions for one, and one of the library's removed and tried.
  * Listed by `commands-definitions.ts`. Pure.
  */

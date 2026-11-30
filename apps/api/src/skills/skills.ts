@@ -440,7 +440,7 @@ function bodyOf(file: string, text: string) {
 }
 
 /**
- * A skill of yours written into the library through the table's `skills write` (`SKILLS_WRITE`): `change` at the `version` it was read at,
+ * A skill of yours written into the library through the general `nemia apply` (`SKILLS_WRITE`): `change` at the `version` it was read at,
  * none for a skill made, `name` the skill's name on the path. Throws what the package refuses, which the one map answers by its kind.
  * @param s The request's services, its caller and the place it is answered in.
  * @param change The skill's change, as the table's write takes it.

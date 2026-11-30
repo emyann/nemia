@@ -404,7 +404,7 @@ export type Writing = {
 };
 
 /**
- * A folder written through the package (`WORKFLOWS_WRITE`, the table's `workflows write`), with the schemas pasted for it, or its
+ * A folder written through the package (`WORKFLOWS_WRITE`, the general `nemia apply`), with the schemas pasted for it, or its
  * refusal (422, with the steps it names), then read back from disk.
  *
  * Judged whole before a byte is written: the steps' names by `writeWorkflow` itself, which refuses them before anything; the schemas and

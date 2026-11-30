@@ -2,7 +2,8 @@
  * The hires group's handlers (`objects`' `Api`): a factory's Hires as objects, in its namespace, one per step it offers, named
  * `<workflow>.<step>` — a page of them (`hireList`), one (`hireObject`) — an agent hired into the step (`nemia apply -f
  * hire.yaml -n <factory>`) and fired
- * from it (`factory fire`), each answered with what it wrote and the agent it replaced or fired (`written`). A name two steps join to is
+ * from it (`nemia delete hires/<name>`), each answered with what it wrote and the agent it replaced or fired (`written`). A
+ * name two steps join to is
  * read and written by neither: `Conflict`, naming both and the fix.
  */
 import { FACTORY_FIRE, FACTORY_HIRE, hireList, hireObject, hireTable } from 'agent-orchestrator';

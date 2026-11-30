@@ -64,7 +64,7 @@ export const factoryView = (name: string, isDefault = false) => ({
     add: `nemia factory add ${name} --volume /work/nemia:rw`,
     schedule: `nemia apply -f schedule.yaml -n ${name}`,
     trust: `nemia factory trust ${name}`,
-    volume: `nemia volume add <name> -n ${name}`,
+    volume: `nemia apply -f volume.yaml -n ${name}`,
     trigger: `nemia apply -f trigger.yaml -n ${name}`,
     home: null,
   },

@@ -6,7 +6,8 @@
  * lines (`factoryCommandsOf`), built off the command table; its cost line per workflow, set and taken back (`nemia factory
  * cost-line`), its revisions policy (`nemia edit factories/<factory>`), a workflow attached and detached (`nemia edit
  * factories/<factory>`, `detach`) and
- * a harness setting set and taken off (`nemia factory setting`), each answered with the factory as it then reads and what the write did
+ * a harness setting set and taken off (`nemia edit factories/<factory>`), each answered with the factory as it then reads and
+ * what the write did
  * (`written`: the file, and what it replaced); its places trusted
  * again where the store runs (`nemia factory trust`), answered with what was asked of each; and the factory removed (`nemia
  * delete factories/<name>`),

@@ -1,7 +1,7 @@
 /**
  * The workflow folders as entries of the command table, each through the Workflow door (`WorkflowDoor`, run at the store's root
  * (`StoreRoot`) its handler is given): a folder of yours written from its steps (`WORKFLOWS_WRITE`) and removed (`WORKFLOWS_REMOVE`), each
- * checked against the version it was read at — the client (`apps/cli`) holds `workflows write`'s words (`objects`' `COMMAND_WORDS`) and
+ * checked against the version it was read at — the client (`apps/cli`) holds the writes' words (`objects`' `COMMAND_WORDS`) and
  * sends the steps the api read off its draft folder, as the builder sends its own; and one step of a folder (`WORKFLOWS_STEP`), on the api
  * alone. The folders the board lists are loaded by the program the api runs itself (`foldersLoaded`), handed its factory whole. The api
  * resolves which folder a read names, and words the board's answer around what each answers.

@@ -200,7 +200,7 @@ export const Cloned: Story = {
     await userEvent.type(within(page).getByRole('textbox', { name: /Address/ }), 'git@github.com:you/acme.git');
     await userEvent.click(within(page).getByRole('button', { name: 'Clone it' }));
     await loaded(canvasElement, 'trust');
-    await expect(sent[sent.length - 1]?.body).toEqual({ volume: 'git@github.com:you/acme.git:rw', noTrust: true });
+    await expect(sent[sent.length - 1]?.body).toEqual({ spec: { path: 'git@github.com:you/acme.git', readOnly: false }, noTrust: true });
   },
 };
 

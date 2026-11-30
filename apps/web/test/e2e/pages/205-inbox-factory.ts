@@ -46,9 +46,9 @@ async function openStart(page: Page) {
 
 /**
  * The card's start with the factory's file, as `factoryName` holds it now, on two repositories — the checkout and FACTORIES.bare's folder
- * — first wiring its workflow to none: the start says it is not wired, naming the edit that wires it and both folder names, with no repository and no
- * Start; then wiring it to the checkout's folder name: the start says the checkout as text. Never a Repository list. The caller writes the
- * file back.
+ * — first wiring its workflow to none: the start says it is not wired, naming the edit that wires it and both folder names, with no
+ * repository and no Start; then wiring it to the checkout's folder name: the start says the checkout as text. Never a Repository list.
+ * The caller writes the file back.
  */
 async function wiredOnTwo(page: Page, factoryName: string, theme: string) {
   const factory = FACTORIES.hiring.name;

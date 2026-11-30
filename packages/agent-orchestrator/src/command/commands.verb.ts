@@ -19,7 +19,7 @@ import { CANCEL } from '../cancel/commands.verb.ts';
 import { HOLD, RELEASE } from '../wait/commands.verb.ts';
 import { ASSIGN } from '../assignee/commands.verb.ts';
 import { WAIT } from '../await/commands.verb.ts';
-import { PRUNE, RM } from '../forget/commands.verb.ts';
+import { PRUNE } from '../forget/commands.verb.ts';
 import { TICK, UP } from '../tick/commands.verb.ts';
 import { AGENTS_SOURCES } from '../sources/sources.verb.ts';
 import { type Command, type Ran, type Served, tableEntry } from './entry.verb.ts';
@@ -32,7 +32,6 @@ import { TEMPLATES } from '../template/template.verb.ts';
 import { INBOXES } from '../inbox/commands.verb.ts';
 import { CONCLUDED, START } from '../start/commands.verb.ts';
 import { PAUSE_ENTRIES } from '../pause/pause-timeout.verb.ts';
-import { SUBSCRIBE } from '../subscription/subscription.verb.ts';
 import { PASSES } from '../meter/passes.verb.ts';
 import { LEVEL } from '../nemia/level.verb.ts';
 import { MEMORY } from '../nemia/memory.verb.ts';
@@ -94,10 +93,8 @@ export const COMMANDS: readonly (Command | Served)[] = [
   tableEntry(RELEASE),
   tableEntry(ASSIGN),
   WAIT,
-  RM,
   PRUNE,
   ...PAUSE_ENTRIES,
-  SUBSCRIBE,
   LEVEL,
   MEMORY,
   ...POLICY_ENTRIES,

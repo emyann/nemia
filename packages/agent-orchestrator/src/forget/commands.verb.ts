@@ -10,11 +10,11 @@ import { pruneLines, type Pruning } from './prune/prune.ts';
 import { prune } from './prune/prune.verb.ts';
 import { Conflict, Missing } from '../refusal/refusal.ts';
 import { Effect, Schema } from 'effect';
-import { PRUNE_WORDS, RM_WORDS, rmRefusal, RunPrune } from 'objects';
+import { PRUNE_WORDS, RunPrune } from 'objects';
 import { tryOf } from '../summary/reads.verb.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
-import { checked, type Served } from '../command/entry.verb.ts';
+import { checked, type Handled, type Served } from '../command/entry.verb.ts';
 
 /**
  * What `nemia rm` takes of one run: the run, its two switches, and the two the api sets: `onlyTry`, removing a try alone — a run started
@@ -58,16 +58,19 @@ export const forgetRefusal = (forgot: Forgot) => {
 };
 
 /**
- * `nemia rm`: one run forgotten, judged on its own (`forget`), and what was done with it (`forgot`), a refusal included, and with its
+ * A run forgotten (`nemia delete runs/<id>`): one run forgotten, judged on its own (`forget`), and what was done with it (`forgot`), a refusal included, and with its
  * tasks on the engine (`engine`, null where nothing was removed). The api removes a try alone (`onlyTry`), and a run only once it is gone
  * (`refuses`): what `forget` refused, or held, is a `Conflict` in its words, and a run gone since a `Missing`.
  */
-export const RM: Served<{ id: string; removed: boolean; engine: EngineForgetting | null; forgot: Forgot }, RmInput> = {
-  ...RM_WORDS,
+export const RM: Handled<{ id: string; removed: boolean; engine: EngineForgetting | null; forgot: Forgot }, RmInput> = {
   input: RmInput,
   handler: Effect.fnUntraced(function* (input: RmInput) {
     const home = yield* StoreRoot;
-    yield* checked(rmRefusal(input));
+    yield* checked(
+      input.forceUnmerged === true && input.deleteBranches !== true
+        ? "forceUnmerged forces deleteBranches to delete a branch not merged into its run's base branch, and alone deletes nothing: nemia delete runs/<id> --delete-branches --force-unmerged."
+        : null,
+    );
     const { runId } = input;
     if (input.onlyTry === true) yield* tryAlone(runId, home);
     const forgot = yield* forgetRun(runId, {

@@ -186,14 +186,14 @@ class SubscriptionsGroup extends HttpApiGroup.make('subscriptions').add(
     OpenApi.Description,
     "Reads one of the feed's subscriptions by its name: the long-lived task it feeds and what of the feed it carries. Answers the Subscription.",
   ),
-  HttpApiEndpoint.post('subscribe', '/api/subscriptions/:name', {
+  HttpApiEndpoint.put('put', '/api/subscriptions/:name', {
     params: subscriptionParams,
     payload: SubscriptionWrite,
-    success: Subscribed.pipe(Schema.annotate({ httpApiStatus: 201 })),
+    success: Subscribed,
     error: [...objectErrors, Failed],
   }).annotate(
     OpenApi.Description,
-    "Gives a long-lived task a subscription to the feed under the name in the path: the lines its selectors and level keep, said to it from the feed's end, in digests where asked. It gives the feed to a long-lived task of this store's engine alone, and is no way for a client outside it to be told of the feed. Answers Subscribed with a 201, the subscription as written.",
+    "Makes or rewrites a long-lived task's subscription to the feed under the name in the path: the lines its selectors and level keep, said to it from the feed's end, in digests where asked. It gives the feed to a long-lived task of this store's engine alone, and is no way for a client outside it to be told of the feed. Answers Subscribed, the subscription as written.",
   ),
   HttpApiEndpoint.delete('unsubscribe', '/api/subscriptions/:name', {
     params: subscriptionParams,

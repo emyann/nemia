@@ -6,7 +6,6 @@
  * alone. The folders the board lists are loaded by the program the api runs itself (`foldersLoaded`), handed its factory whole. The api
  * resolves which folder a read names, and words the board's answer around what each answers.
  */
-import { WORKFLOWS_RM_WORDS, WORKFLOWS_WRITE_WORDS } from 'objects';
 import { StoreRoot } from '../config/root.store.ts';
 import path from 'node:path';
 import { definitionJudged, definitionRevisionNow, definitionsSwept } from '../definition-index/definition-index.store.ts';
@@ -15,7 +14,7 @@ import { Cause, Effect, Exit, Schema } from 'effect';
 import { tried } from '../runtime-client.ts';
 import { WorkflowDoor, type CarriedFile } from './workflows.store.ts';
 import type { Flag, Positional, Spec } from '../command/command.ts';
-import type { Command, Served } from '../command/entry.verb.ts';
+import type { Command, Handled, Served } from '../command/entry.verb.ts';
 import { yoursOrRefused } from '../yours/yours.ts';
 import { workflowNameRefusal, workedOn } from '../factory/factory.ts';
 import { FactoryDoor, factoryOrNone, templatedOf } from '../factory/door/factories.store.ts';
@@ -186,8 +185,7 @@ export type WorkflowStepInput = typeof WorkflowStepInput.Type;
  * the api's write of a Workflow's `spec.files` does: then a text file not carried is removed. Answers what was written, and the version the
  * folder is at now.
  */
-export const WORKFLOWS_WRITE: Command<WorkflowWritten & { version: string }, WorkflowWriteInput> = {
-  ...WORKFLOWS_WRITE_WORDS,
+export const WORKFLOWS_WRITE: Handled<WorkflowWritten & { version: string }, WorkflowWriteInput> = {
   input: WorkflowWriteInput,
   handler: ({ draft: steps, readme, files, whole, version, ...where }) =>
     Effect.flatMap(StoreRoot, (home) =>
@@ -218,7 +216,6 @@ export const WORKFLOWS_WRITE: Command<WorkflowWritten & { version: string }, Wor
         };
       }),
     ),
-  print: () => [],
 };
 
 /**
@@ -256,8 +253,7 @@ const usersOf = Effect.fn('usersOf')(function* (dir: string) {
  * (`workflowVersionRefusal`). Refused, with nothing removed, while a run, a queued card or a factory still needs it (`usersOf`), each
  * named with the command that frees it.
  */
-export const WORKFLOWS_REMOVE: Served<WorkflowRemoved, WorkflowRemoveInput> = {
-  ...WORKFLOWS_RM_WORDS,
+export const WORKFLOWS_REMOVE: Handled<WorkflowRemoved, WorkflowRemoveInput> = {
   input: WorkflowRemoveInput,
   handler: ({ version, ...where }) =>
     Effect.flatMap(StoreRoot, (home) =>
@@ -344,7 +340,4 @@ export const WORKFLOWS_STEP: Command<{ step: StepSpec | null; steps: string[] },
 };
 
 /** The board's workflow entries, in the order the table lists them. */
-export const WORKFLOW_ENTRIES: readonly (Command | Served)[] = [WORKFLOWS_WRITE, WORKFLOWS_REMOVE, WORKFLOWS_STEP] as readonly (
-  | Command
-  | Served
-)[];
+export const WORKFLOW_ENTRIES: readonly (Command | Served)[] = [WORKFLOWS_STEP] as readonly (Command | Served)[];

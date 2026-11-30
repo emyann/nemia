@@ -5,7 +5,6 @@
  * (`SKILLS_WRITE`), its words the client's (`objects`' `COMMAND_WORDS`), served through the api. The api resolves which folders a read
  * names, guards each write, and words the board's answer around what each entry answers.
  */
-import { SKILLS_WRITE_WORDS } from 'objects';
 import path from 'node:path';
 import { Effect, Schema } from 'effect';
 import { tried } from '../runtime-client.ts';
@@ -128,8 +127,7 @@ export const SkillWriteInput = Schema.Struct({
 });
 export type SkillWriteInput = typeof SkillWriteInput.Type;
 
-export const SKILLS_WRITE: Command<SkillWritten | SkillCopied, SkillWriteInput> = {
-  ...SKILLS_WRITE_WORDS,
+export const SKILLS_WRITE: Handled<SkillWritten | SkillCopied, SkillWriteInput> = {
   input: SkillWriteInput,
   handler: ({ from, name, factory, version, change, copy, builtin = '' }) =>
     Effect.gen(function* () {
@@ -165,7 +163,6 @@ export const SKILLS_WRITE: Command<SkillWritten | SkillCopied, SkillWriteInput> 
       yield* definitionsSwept();
       return { ...written, version: String(yield* definitionRevisionNow('Skill', namespace, SkillName.read(change.name))) };
     }),
-  print: () => [],
 };
 
 /**
@@ -185,4 +182,4 @@ export const skillRemoved = Effect.fn('skillRemoved')(function* (library: string
 });
 
 /** The board's skill entries, in the order the table lists them. */
-export const SKILL_ENTRIES: readonly Command[] = [SKILLS_LIST, SKILLS_WRITE] as readonly Command[];
+export const SKILL_ENTRIES: readonly Command[] = [SKILLS_LIST] as readonly Command[];

@@ -1,7 +1,7 @@
 /**
  * The Volume: a folder of the person's machine a factory mounts for every local step of its runs, served as an object in the factory's
- * namespace by its stored name; its switches are written by a PATCH on it (`nemia factory volume set`), and the rest by `nemia factory
- * volume add|rm`. Its `spec` is its path and whether steps only
+ * namespace by its stored name; written by a PUT on it (`nemia apply`) and taken off by a DELETE (`nemia delete`). Its `spec` is its
+ * path, the git URL it was cloned from where it was given by one, and whether steps only
  * read it; its `status` whether the folder is there, why a run would refuse it, and the runs in play that mount it.
  */
 import { Schema } from 'effect';
@@ -12,6 +12,9 @@ import { FactoryWritten } from './written.ts';
 export const VolumeSpec = Schema.Struct({
   path: Schema.String.annotate({ description: "The folder's absolute path on the machine." }),
   readOnly: Schema.Boolean.annotate({ description: 'Whether steps only read the folder (:ro) rather than write it too (:rw).' }),
+  origin: Schema.optionalKey(
+    Schema.String.annotate({ description: 'The git URL the folder was cloned from; absent where it was given by its path.' }),
+  ),
   claudeMd: Schema.optionalKey(
     Schema.Boolean.annotate({ description: "Whether the volume's CLAUDE.md files reach the factory's sessions; absent is off." }),
   ),
@@ -54,17 +57,12 @@ export const VolumeList = listOf('Volume', Volume);
 export type VolumeList = typeof VolumeList.Type;
 
 /**
- * The switches a write of a volume sets (`PATCH /api/namespaces/:namespace/volumes/:name`), each absent where it is not given and kept
- * then as the volume had it: whether its CLAUDE.md files reach the factory's sessions, and whether its skills are offered to them.
+ * A volume written (`PUT /api/namespaces/:namespace/volumes/:name`, what `nemia apply` sends): its spec as it is to be. A volume the
+ * factory does not have is mounted, `path` a folder of the machine the api runs on by its whole path or a git URL that machine clones;
+ * one it has is given its mark and its switches, and refused a `path` other than the one it mounts. Writable new ones are trusted for
+ * the harnesses that keep a trust, unless `noTrust` says not to.
  */
-export const VolumeSwitchesWrite = Schema.Struct({
-  claudeMd: Schema.optionalKey(
-    Schema.Boolean.annotate({ description: "Whether the volume's CLAUDE.md files reach the factory's sessions; absent keeps it." }),
-  ),
-  skills: Schema.optionalKey(
-    Schema.Boolean.annotate({
-      description: "Whether the skills of the volume's .claude/skills are offered to the factory's sessions; absent keeps it.",
-    }),
-  ),
-}).annotate({ description: "The volume's switches to set, each absent where it keeps what the volume had." });
-export type VolumeSwitchesWrite = typeof VolumeSwitchesWrite.Type;
+export const VolumeApply = Schema.Struct({
+  spec: VolumeSpec.annotate({ description: 'The volume as it is to be: a new one by its path or git URL, an existing one by its mark and switches.' }),
+}).annotate({ description: 'A volume written whole.' });
+export type VolumeApply = typeof VolumeApply.Type;

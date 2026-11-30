@@ -4,8 +4,7 @@
  * The trigger of the time kind is the factory's schedule, written by `nemia factory schedule`.
  */
 import { Effect, Schema } from 'effect';
-import { FACTORY_TRIGGER_WORDS, FACTORY_UNTRIGGER_WORDS } from 'objects';
-import { tableEntry, type Served } from '../../command/entry.verb.ts';
+import { type Handled } from '../../command/entry.verb.ts';
 import { wire } from '../wiring/wire.verb.ts';
 import { triggerSelectorRefusal, untriggeredRefusal, type CardTrigger } from '../factory.ts';
 import { Invalid, Missing } from '../../refusal/refusal.ts';
@@ -28,8 +27,7 @@ export type UntriggerInput = typeof UntriggerInput.Type;
 type Triggered = { file: string; trigger: CardTrigger; replaced: CardTrigger | null };
 
 /** `nemia factory trigger`: a card trigger, which queues each card of the factory its selector selects. */
-export const FACTORY_TRIGGER: Served<Triggered, TriggerInput> = {
-  ...FACTORY_TRIGGER_WORDS,
+export const FACTORY_TRIGGER: Handled<Triggered, TriggerInput> = {
   input: TriggerInput,
   handler: ({ factory, name, labelSelector, to }) =>
     Effect.gen(function* () {
@@ -46,8 +44,7 @@ export const FACTORY_TRIGGER: Served<Triggered, TriggerInput> = {
 };
 
 /** `nemia factory untrigger`: a factory's own card trigger taken back. */
-export const FACTORY_UNTRIGGER: Served<{ file: string; cleared: CardTrigger }, UntriggerInput> = {
-  ...FACTORY_UNTRIGGER_WORDS,
+export const FACTORY_UNTRIGGER: Handled<{ file: string; cleared: CardTrigger }, UntriggerInput> = {
   input: UntriggerInput,
   handler: ({ factory, name }) =>
     Effect.gen(function* () {
@@ -58,6 +55,3 @@ export const FACTORY_UNTRIGGER: Served<{ file: string; cleared: CardTrigger }, U
       return { file, cleared };
     }),
 };
-
-/** `nemia factory trigger` and `untrigger`'s entries, in the order `nemia`'s help lists them. */
-export const FACTORY_TRIGGERS: readonly Served[] = [tableEntry(FACTORY_TRIGGER), tableEntry(FACTORY_UNTRIGGER)];

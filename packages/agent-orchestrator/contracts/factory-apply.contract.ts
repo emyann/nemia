@@ -8,14 +8,18 @@
  * repository each works on, its harness settings, its revisions policy, its cost lines, its label values, its radius and its first
  * workflow — is the write's to change. Its kind is the api's answer; its words are nobody's law.
  */
-import { type Implementation, spec } from '@emyann/tsverify';
+import { assume, type Implementation, spec } from '@emyann/tsverify';
 import type { FactorySpec } from 'objects';
+import { sameRecord, sameTemplate, sameVolumes } from '../src/factory/factory-same.ts';
 
 /** A field of a Factory's spec that a write of the Factory leaves as it is served, each written its own way. */
 export type FactoryHeldField = 'hires' | 'volumes' | 'template' | 'level';
 
 /** The held fields, in the order a refusal names them: the code keeps its own list, which `fieldsInOrder` holds to this one. */
 const FACTORY_HELD_FIELDS: readonly FactoryHeldField[] = ['hires', 'volumes', 'template', 'level'];
+
+/** Where a held field stands in the order a refusal names them. */
+const rank = (f: FactoryHeldField) => (f === 'hires' ? 0 : f === 'volumes' ? 1 : f === 'template' ? 2 : 3);
 
 /**
  * A refusal of a Factory's write: Missing where no factory has the name, or Invalid naming each held field the write changes, in
@@ -25,33 +29,12 @@ export type FactoryApplyRefused =
   | { readonly kind: 'Missing'; readonly message: string }
   | { readonly kind: 'Invalid'; readonly fields: readonly FactoryHeldField[]; readonly message: string };
 
-/** Whether two records hold the same keys, each with the same value. */
-const sameRecord = <V>(a: Readonly<Record<string, V>>, b: Readonly<Record<string, V>>) => {
-  const keys = Object.keys(a);
-  return keys.length === Object.keys(b).length && keys.every((k) => Object.hasOwn(b, k) && a[k] === b[k]);
-};
-
-/** Whether two volumes lists hold the same volumes, field by field, in the same order. */
-const sameVolumes = (a: FactorySpec['volumes'], b: FactorySpec['volumes']) =>
-  a.length === b.length &&
-  a.every((v, i) => {
-    const w = b[i];
-    return (
-      w !== undefined &&
-      v.path === w.path &&
-      v.readOnly === w.readOnly &&
-      v.name === w.name &&
-      v.origin === w.origin &&
-      v.claudeMd === w.claudeMd &&
-      v.skills === w.skills
-    );
-  });
-
-/** Whether two templates are the same: both absent, or the same source, version and parameters. */
-const sameTemplate = (a: FactorySpec['template'], b: FactorySpec['template']) =>
-  a === undefined || b === undefined
-    ? a === b
-    : a.source === b.source && a.version === b.version && sameRecord(a.params, b.params);
+/** What a part of a spec being the same is: some pure function, which the laws read no further. */
+export const sameness = [
+  assume(sameRecord, { pure: true }),
+  assume(sameVolumes, { pure: true }),
+  assume(sameTemplate, { pure: true }),
+];
 
 /** Whether `given` changes the held field `field` of `served`. */
 const changes = (served: FactorySpec, given: FactorySpec, field: FactoryHeldField) =>
@@ -92,7 +75,7 @@ const factoryApplyRefusalSpec = spec<(served: FactorySpec | null, given: Factory
       condition: ({ output }) =>
         output === null ||
         output.kind === 'Missing' ||
-        output.fields.every((f, i) => i === 0 || FACTORY_HELD_FIELDS.indexOf(output.fields[i - 1] ?? f) < FACTORY_HELD_FIELDS.indexOf(f)),
+        output.fields.every((f, i) => i === 0 || rank(output.fields[i - 1] ?? f) < rank(f)),
     },
   },
 });

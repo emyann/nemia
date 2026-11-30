@@ -1,11 +1,12 @@
 /**
  * The volumes group's handlers (`objects`' `Api`): a factory's volumes as objects, in its namespace — a page of them (`volumeList`), one
- * (`volumeObject`) — each with the runs in play that mount it, judged off the app's informer; and one's switches set by a PATCH
- * (`nemia factory volume set`), answered as it reads after with the file written (`written`). `nemia factory volume add` and `rm`, which
- * take a folder by its whole path, are the factories group's.
+ * (`volumeObject`) — each with the runs in play that mount it, judged off the app's informer; and one written (`nemia apply`: mounted
+ * where the factory has none by the name, its mark and switches set where it has one) and taken off (`nemia delete`), each answered with
+ * the file written (`written`). A folder is named by its whole path, or a git URL the machine clones.
  */
-import { FACTORY_VOLUME_SET, informerMemo, verifiesRest, volumeList, volumeObject, volumeTable } from 'agent-orchestrator';
+import { Invalid, FACTORY_VOLUME_ADD, FACTORY_VOLUME_RM, FACTORY_VOLUME_SET, informerMemo, verifiesRest, volumeList, volumeObject, volumeTable } from 'agent-orchestrator';
 import { listOrTable } from '../../objects/table.ts';
+import path from 'node:path';
 import { Api } from 'objects';
 import type { Served } from '../../layer.ts';
 import { factoryNamed, queryOf } from './parts.ts';
@@ -36,11 +37,59 @@ export const volumesHandlers = readsBounded(Api, 'volumes', (handlers) =>
         return s.inRequest(volumeObject(s.e, howOf(s), namespace, name));
       }),
     )
-    .handle('patch', ({ params: { namespace, name }, payload }) =>
+    .handle('put', ({ params: { namespace, name }, query, payload: { spec } }) =>
       answered(async (s) => {
-        factoryNamed(`PATCH /api/namespaces/${namespace}/volumes/${name}`, namespace);
-        const { file } = await s.inRequest(FACTORY_VOLUME_SET.handler({ factory: namespace, volume: name, ...payload }));
+        const route = `PUT /api/namespaces/${namespace}/volumes/${name}`;
+        factoryNamed(route, namespace);
+        const held = await s.inRequest(volumeObject(s.e, howOf(s), namespace, name)).then(
+          (one) => one,
+          () => undefined,
+        );
+        if (held === undefined) {
+          if (!path.isAbsolute(spec.path) && !/^[a-z][a-z0-9+.-]*:\/\/|^git@/i.test(spec.path))
+            throw new Invalid({
+              message: `${route}: spec.path names a folder of the machine the api runs on by its whole path, or a git URL, and ${spec.path} is neither: give it from /, or as a URL.`,
+            });
+          const added = await s.inRequest(
+            FACTORY_VOLUME_ADD.handler({
+              factory: namespace,
+              volume: `${spec.path}:${spec.readOnly ? 'ro' : 'rw'}`,
+              noTrust: query.noTrust === 'true',
+              claudeMd: spec.claudeMd,
+              skills: spec.skills,
+            }),
+          );
+          const stored = added.volume.name ?? name;
+          return { ...(await s.inRequest(volumeObject(s.e, howOf(s), namespace, stored))), written: { file: added.file } };
+        }
+        if (spec.path !== held.spec.path && spec.path !== held.spec.origin)
+          throw new Invalid({
+            message: `${route}: a volume's path is never changed, and ${name} mounts ${held.spec.path}: take it off with nemia delete volumes/${name} -n ${namespace}, then nemia apply the volume with its new path.`,
+          });
+        let file = '';
+        if (spec.readOnly !== held.spec.readOnly)
+          file = (
+            await s.inRequest(
+              FACTORY_VOLUME_ADD.handler({
+                factory: namespace,
+                volume: `${held.spec.path}:${spec.readOnly ? 'ro' : 'rw'}`,
+                noTrust: query.noTrust === 'true',
+              }),
+            )
+          ).file;
+        if ((spec.claudeMd !== undefined && spec.claudeMd !== held.spec.claudeMd) || (spec.skills !== undefined && spec.skills !== held.spec.skills))
+          file = (
+            await s.inRequest(FACTORY_VOLUME_SET.handler({ factory: namespace, volume: name, claudeMd: spec.claudeMd, skills: spec.skills }))
+          ).file;
         return { ...(await s.inRequest(volumeObject(s.e, howOf(s), namespace, name))), written: { file } };
+      }),
+    )
+    .handle('delete', ({ params: { namespace, name } }) =>
+      answered(async (s) => {
+        factoryNamed(`DELETE /api/namespaces/${namespace}/volumes/${name}`, namespace);
+        const before = await s.inRequest(volumeObject(s.e, howOf(s), namespace, name));
+        const { file } = await s.inRequest(FACTORY_VOLUME_RM.handler({ factory: namespace, path: before.spec.path }));
+        return { ...before, written: { file } };
       }),
     ),
 );

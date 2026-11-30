@@ -195,7 +195,7 @@ export const readOnlyVolumes = (factory: Pick<Factory, 'volumes'>) => factory.vo
  * The line that gives a factory its first repository to work on, as every refusal of a factory with none names it.
  * @param factory The factory's name.
  */
-export const volumeAddLine = (factory: string) => `nemia factory volume add ${factory} <path|url>:rw`;
+export const volumeAddLine = (factory: string) => `nemia apply -f volume.yaml -n ${factory}, a Volume whose spec.path is a <path|url> and whose readOnly is false`;
 
 /**
  * The volumes of `factory` as a run mounts them, each as `path.resolve` spells it, sorted, once each: the first named of a path given
@@ -354,7 +354,8 @@ export type FactoryWrite =
   | 'adopt'
   | 'volume'
   | 'setting'
-  | 'cost-line';
+  | 'cost-line'
+  | 'write';
 
 /** What to do in place of `nemia factory <verb>` on the default factory. */
 const INSTEAD: Record<FactoryWrite, string> = {
@@ -377,6 +378,7 @@ const INSTEAD: Record<FactoryWrite, string> = {
   volume: 'It mounts no volume, and no run is started in it: add one to a factory nemia factory ls lists.',
   setting: 'It holds no harness settings, and no run is started in it: set one on a factory nemia factory ls lists.',
   'cost-line': 'It sets no cost line, and no run is started in it: set one on a factory nemia factory ls lists.',
+  write: 'Write a factory nemia factory ls lists.',
   adopt:
     'It holds every run and card that names no factory: take over a factory nemia factory ls lists, or make one with nemia factory apply.',
 };

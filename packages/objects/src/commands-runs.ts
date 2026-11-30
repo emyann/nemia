@@ -22,7 +22,7 @@ import {
 import { ASSIGN_WORDS, assignRefusal } from './commands-runs-assign.ts';
 import { CONDITION_WORDS } from './commands-runs-condition.ts';
 import { APPROVE_WORDS, approveRefusal, RETRY_WORDS, retryRefusal, SAY_WORDS } from './commands-runs-answer.ts';
-import { PRUNE_WORDS, RM_WORDS, rmRefusal } from './commands-runs-forget.ts';
+import { PRUNE_WORDS } from './commands-runs-forget.ts';
 import { PAUSE_TIMEOUT_WORDS, PAUSE_WORDS, pauseRefusal, pauseTimeoutCheck, RESUME_WORDS, timeoutRefusal } from './commands-runs-pause.ts';
 import { START_WORDS } from './commands-runs-start.ts';
 
@@ -41,7 +41,6 @@ export {
   RESEND_WORDS,
   RESUME_WORDS,
   RETRY_WORDS,
-  RM_WORDS,
   ROUTE_WORDS,
   SAY_WORDS,
   START_WORDS,
@@ -54,7 +53,6 @@ export {
   pauseTimeoutCheck,
   refreshRefusal,
   retryRefusal,
-  rmRefusal,
   timeoutRefusal,
   waitRefusal,
 };
@@ -74,7 +72,6 @@ export const RUN_WORDS = [
   ASSIGN_WORDS,
   RESEND_WORDS,
   WAIT_WORDS,
-  RM_WORDS,
   PRUNE_WORDS,
   PAUSE_WORDS,
   PAUSE_TIMEOUT_WORDS,

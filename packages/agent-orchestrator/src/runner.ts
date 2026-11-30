@@ -485,7 +485,6 @@ export {
   INBOX_ADD,
   INBOX_ATTACH,
   INBOX_DETACH,
-  INBOX_EDIT,
   INBOX_QUEUE,
   INBOX_RESEND,
   INBOX_RM,
@@ -493,7 +492,6 @@ export {
 } from './inbox/commands.verb.ts';
 export { FACTORY_INSTRUCT, FACTORY_INSTRUCTION, factoryInstruction, type FactoryInstruction } from './factory/instruction.verb.ts';
 export { FACTORY_RULES, factoryRules, type FactoryRules } from './factory/rules/rules.verb.ts';
-export { FACTORY_COST_LINE_RM, FACTORY_COST_LINE_SET } from './factory/cost-line/cost-line.verb.ts';
 /**
  * A factory's own MCP servers: the entries that list its record with each server's state, record one and take one off, and the name
  * rule the board shares.
@@ -507,15 +505,13 @@ export { BUILTIN_SERVERS, builtinServers } from './factory/servers/servers.store
 export { serverSignIn, serverSignInCallback, serverSignInState, serverSignOut } from './factory/servers/sign-in.verb.ts';
 export { AGENTS_CUSTOM } from './custom/custom.verb.ts';
 export { POLICY_PROPOSE } from './auto/auto.verb.ts';
-export type { Command, Ran, Served } from './command/entry.verb.ts';
+export type { Command, Handled, Ran, Served } from './command/entry.verb.ts';
 /**
- * The table's entries the api calls by type, each with its `input` (`Command<D, I>`): `factory hire` and `factory fire`, the Hire's writes;
- * and the Factory's own writes, a workflow attached and detached, its revisions policy, its removal, the trust of its places and its
- * harness settings.
+ * The table's entries the api calls by type, each with its `input` (`Command<D, I>`): a Hire's writes (`FACTORY_HIRE`, `FACTORY_FIRE`);
+ * and the Factory's own writes, the factory written whole, its removal and the trust of its places.
  */
-export { FACTORY_ATTACH, FACTORY_DETACH, FACTORY_FIRE, FACTORY_HIRE, FACTORY_REVISIONS, FACTORY_RM } from './factory/factory.verb.ts';
+export { FACTORY_FIRE, FACTORY_HIRE, FACTORY_PUT, FACTORY_RM } from './factory/factory.verb.ts';
 export { FACTORY_TRUST } from './trust/trust.verb.ts';
-export { FACTORY_SETTING_RM, FACTORY_SETTING_SET } from './harness-settings/harness-settings.verb.ts';
 export { LS } from './list/commands.verb.ts';
 export { REFRESH } from './revisions/commands.verb.ts';
 export { RETRY } from './retry/commands.verb.ts';

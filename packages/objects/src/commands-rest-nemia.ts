@@ -1,10 +1,9 @@
 /**
- * The words of Nemia's switch and of the feed's subscriptions: `level`, `subscribe` and `unsubscribe`. A check here is the pure part of
+ * The words of Nemia's switch and of the feed's subscriptions: `level`; a subscription is written by `nemia apply` and taken back by `nemia delete`. A check here is the pure part of
  * what the handler refuses; what needs the orchestrator's rules or the feed's grammar (a subscription's name, a label query) the api
  * refuses, `Invalid`. The chat's `speakers`, `allow` and `disallow` are retired (`RETIRED_COMMANDS`, commands-renamed.ts). Pure.
  */
 import type { Args, CommandWords } from './command.ts';
-import { SELECTOR_FLAG_FORM } from './commands-flags.ts';
 import { DEFAULT_NAMESPACE } from './meta.ts';
 import { LEVELS } from './words.ts';
 
@@ -96,65 +95,5 @@ export const LEVEL_WORDS = {
   only: { side: 'cli', why: "the api serves it as the nemia group's `level` and `setLevel` of `objects`' Api, calling this handler" },
 } as const satisfies CommandWords;
 
-/** How `nemia subscribe` is typed, as its refusals end on it. */
-export const SUBSCRIBE_FORM = 'nemia subscribe <name> <task> [-l <key>=<value>]... [--digest-every <minutes>] [--at-least <level>]';
-
-/** The flags a feed's reader once took for a list of words, retired for `-l`. */
-const RETIRED_WAKE = ['--wake', '--wake-word'];
-
-/** Why `arg` is a flag `nemia subscribe` no longer takes, naming what to type now; undefined where it is none of them. */
-const retiredWake = (arg: string) => {
-  const flag = arg.split('=')[0] ?? arg;
-  if (!RETIRED_WAKE.includes(flag)) return undefined;
-  return (
-    `nemia subscribe no longer takes ${flag}: the feed's lines are no longer matched on their prose but chosen by the keys they name — ` +
-    `type -l waits=person for the lines that wait on a person, or -l reason=<code> for one reason. ${SELECTOR_FLAG_FORM}`
-  );
-};
-
-/** `nemia subscribe`: a long-lived task given a subscription to the feed. */
-export const SUBSCRIBE_WORDS = {
-  name: 'subscribe',
-  served: [{ endpoint: 'subscriptions.subscribe' }],
-  usage: '<name> <task> [-l <key>=<value>]... [--digest-every <minutes>] [--at-least <level>]',
-  help: [
-    "give the engine's long-lived task <task> a subscription to the feed,",
-    'named <name>, from its end: a line one of its selectors takes is said to',
-    'it at once, and the rest folded into a digest said with the next wake,',
-    'or after --digest-every minutes (default 60) with none.',
-    '-l: the lines it takes, given again for another (default:',
-    'waits=person, the lines that wait on a person). Refused for a task not',
-    'long-lived.',
-    "--at-least: only the lines of runs whose factory's level is at least",
-    `this (${LEVELS.join(', ')}), read as each line is delivered.`,
-  ],
-  spec: {
-    positionals: [
-      { key: 'name', takes: 'required', kind: 'name' },
-      { key: 'task', takes: 'required', kind: 'name' },
-    ],
-    flags: [
-      {
-        flag: '-l',
-        kind: 'text',
-        key: 'selectors',
-        many: true,
-        takes: `nemia subscribe -l takes a label query of the feed's lines: ${SELECTOR_FLAG_FORM}`,
-      },
-      { flag: '--digest-every', kind: 'amount', key: 'digestEvery', takes: 'the minutes a digest waits for a wake', form: SUBSCRIBE_FORM },
-      {
-        flag: '--at-least',
-        kind: 'name',
-        key: 'atLeast',
-        takes: `--at-least takes a level, one of ${LEVELS.join(', ')}: ${SUBSCRIBE_FORM}.`,
-      },
-    ],
-    unknown: (arg) => retiredWake(arg) ?? `nemia subscribe does not take ${arg}: ${SUBSCRIBE_FORM}.`,
-    missing: `nemia subscribe takes the subscription's name and the task it tells: ${SUBSCRIBE_FORM}.`,
-  },
-  writes: true,
-  class: 'act',
-} as const satisfies CommandWords;
-
 /** Nemia's and the subscriptions' words, in the order the help lists them. */
-export const REST_NEMIA_WORDS = [SUBSCRIBE_WORDS, LEVEL_WORDS] as const satisfies readonly CommandWords[];
+export const REST_NEMIA_WORDS = [LEVEL_WORDS] as const satisfies readonly CommandWords[];

@@ -26,7 +26,6 @@ import {
   INBOX_ADD,
   INBOX_ATTACH,
   INBOX_DETACH,
-  INBOX_EDIT,
   INBOX_QUEUE,
   INBOX_RESEND,
   INBOX_RM,
@@ -166,12 +165,6 @@ export const cardsHandlers = readsBounded(Api, 'cards', (handlers) =>
     .handle('update', ({ params: { namespace, name }, payload }) =>
       answered(async (s) => {
         await s.inRequest(replaceCard(name, namespace, payload));
-        return cardIn(s, namespace, name);
-      }),
-    )
-    .handle('edit', ({ params: { namespace, name }, payload }) =>
-      answered(async (s) => {
-        await s.inRequest(INBOX_EDIT.handler({ name, namespace, ...payload }));
         return cardIn(s, namespace, name);
       }),
     )

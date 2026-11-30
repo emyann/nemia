@@ -345,18 +345,16 @@ function agentReadOf({ name, files }: DefinitionFiles) {
   return { metadata: { name: agent }, spec: { role, description, keys, skills, harnessPrompt, mcp, output, instructions: body } };
 }
 
-/** The agent `payload` names made in the user library, read back. */
-async function libraryCreated(s: Served, payload: AgentWrite) {
-  const name = named('POST /api/agents', payload.metadata.name);
-  writeGoes('library', 'create', thereOf(await libraryHeld(s), name));
-  await saved(s, agentDraftOf(draftBodyOf(payload.spec), name));
-  return libraryAt(s, name, 'user');
-}
-
-/** The library's agent `name` written over from `payload`, read back. */
+/** The library's agent `name` written over from `payload`, or made where nothing holds the name, read back. */
 async function libraryReplaced(s: Served, name: string, payload: AgentWrite) {
   const route = `PUT /api/agents/${name}`;
-  writeGoes('library', 'replace', thereOf(await libraryHeld(s), name));
+  const there = thereOf(await libraryHeld(s), name);
+  if (there === 'none') {
+    writeGoes('library', 'create', there);
+    await saved(s, agentDraftOf(draftBodyOf(payload.spec), named(route, name)));
+    return libraryAt(s, name, 'user');
+  }
+  writeGoes('library', 'replace', there);
   const version = versioned(route, payload.metadata.resourceVersion);
   const to = payload.metadata.name === undefined ? name : named(route, payload.metadata.name);
   const given = agentDraftOf(draftBodyOf(payload.spec), to);
@@ -421,11 +419,10 @@ export const agentsHandlers = readsBounded(Api, 'agents', (handlers) =>
       ),
     )
     .handle('getLibrary', ({ params: { name }, query }) => answeredWriteIn(LIBRARY, (s) => libraryAt(s, name, originIn(s, query.origin))))
-    .handle('createLibrary', ({ payload }) => answeredWriteIn(LIBRARY, (s) => libraryCreated(s, payload)))
     .handle('replaceLibrary', ({ params: { name }, payload }) => answeredWriteIn(LIBRARY, (s) => libraryReplaced(s, name, payload)))
     .handle('deleteLibrary', ({ params: { name }, query }) => answeredWriteIn(LIBRARY, (s) => libraryRemoved(s, name, query)))
     .handle('tryLibrary', ({ params: { name }, payload }) => answeredWriteIn(LIBRARY, (s) => triedIn(s, name, payload.brief)))
-    .handle('copyLibrary', ({ payload }) => answered((s) => s.inRequest(AGENTS_COPY.handler(payload))))
+    .handle('copyLibrary', ({ params: { name }, payload }) => answered((s) => s.inRequest(AGENTS_COPY.handler({ ...payload, name }))))
     .handle('card', ({ params: { namespace, name }, query }) => answeredWriteIn(namespace, (s) => cardIn(s, namespace, name, query.origin)))
     .handle('read', ({ payload }) => answered(async () => agentReadOf(payload)))
     .handle('sources', ({ query }) => answered((s) => s.inRequest(AGENTS_SOURCES.handler(query))))

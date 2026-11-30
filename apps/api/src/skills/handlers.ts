@@ -322,21 +322,16 @@ function skillReadOf({ name, files }: DefinitionFiles) {
   return { metadata: { name: skill }, spec: rest.length > 0 ? { ...spec, files: rest } : spec };
 }
 
-/** The skill `payload` names made in the user library, read back. */
-async function libraryCreated(s: Served, payload: SkillWrite) {
-  const route = 'POST /api/skills';
-  const name = payload.metadata.name;
-  if (name === undefined || !('spec' in payload))
-    throw new Invalid({ error: `${route} makes a skill from its name and its spec: ${SHAPE}.` });
-  writeGoes('library', 'create', thereOf(await libraryHeld(s), name));
-  await written(s, draftOf(payload.spec, name, route), { version: null });
-  return libraryAt(s, name, 'user');
-}
-
 /** The library's skill `name` written over from `payload`, a builtin copied to the user library first, read back. */
 async function libraryReplaced(s: Served, name: string, payload: SkillWrite) {
   const route = `PUT /api/skills/${name}`;
   const there = thereOf(await libraryHeld(s), name);
+  if (there === 'none') {
+    if (!('spec' in payload)) throw new Invalid({ error: `${route} makes a skill from its spec: ${SHAPE}.` });
+    writeGoes('library', 'create', there);
+    await written(s, draftOf(payload.spec, name, route), { version: null });
+    return libraryAt(s, name, 'user');
+  }
   writeGoes('library', 'replace', there);
   const read = payload.metadata.resourceVersion;
   if (read === undefined)
@@ -395,7 +390,6 @@ export const skillsHandlers = readsBounded(Api, 'skills', (handlers) =>
       ),
     )
     .handle('getLibrary', ({ params: { name }, query }) => answeredWriteIn(LIBRARY, (s) => libraryAt(s, name, originIn(s, query.origin))))
-    .handle('createLibrary', ({ payload }) => answeredWriteIn(LIBRARY, (s) => libraryCreated(s, payload)))
     .handle('replaceLibrary', ({ params: { name }, payload }) => answeredWriteIn(LIBRARY, (s) => libraryReplaced(s, name, payload)))
     .handle('deleteLibrary', ({ params: { name }, query }) =>
       answeredWriteIn(LIBRARY, async (s) => {

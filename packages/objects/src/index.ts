@@ -171,7 +171,6 @@ export {
   CardStart,
   CardStatus,
   CardWrite,
-  CardEdit,
   CARD_WAIT_KINDS,
   CardWait,
   type CardKey,
@@ -183,17 +182,15 @@ export {
   Factory,
   FactoryCommands,
   FactoryCondition,
-  FactoryCostLineWrite,
   FactoryInstruction,
   FactoryInstructionWords,
   FactoryInstructionWrite,
   FactoryList,
   FactoryPlaceTrust,
   FactoryRemoved,
-  FactoryRevisionsWrite,
+  FactoryWrite,
   FactoryRules,
   FactoryRulesWrite,
-  FactorySettingWrite,
   FactorySpec,
   FactoryStatus,
   FactoryTemplate,
@@ -205,9 +202,6 @@ export {
   TemplateGiven,
   FactoryCreate,
   FactoryCreated,
-  VolumeWrite,
-  VolumeAdded,
-  VolumeRemoved,
   FactoryApplyWrite,
   FactoryApplied,
   FactoryAdoptWrite,
@@ -261,7 +255,7 @@ export { Schedule, ScheduleFired, ScheduleList, ScheduleSpec, ScheduleStatus, Sc
 export { TRIGGER_QUOTAS, Trigger, TriggerList, TriggerSpec, TriggerTarget, TriggerWrite } from './trigger.ts';
 export { Hire, HireList, HireSetting, HireSettings, HireSpec, HireStatus, HireWrite } from './hire.ts';
 export { LibraryAdd, LibraryAddList, LibraryAddSpec, LibraryAddStatus } from './library.ts';
-export { Volume, VolumeList, VolumeSpec, VolumeStatus, VolumeSwitchesWrite } from './volume.ts';
+export { Volume, VolumeList, VolumeSpec, VolumeStatus, VolumeApply } from './volume.ts';
 export {
   Api,
   type ApiEndpointName,
@@ -645,14 +639,6 @@ export {
   type RunCommand,
 } from './commands.ts';
 export {
-  AGENTS_WRITE_WORDS,
-  FROM,
-  SKILLS_WRITE_WORDS,
-  WORKFLOWS_WRITE_WORDS,
-  WRITER_WORDS,
-  cliPath,
-  factoryFlag,
-  versionFlag,
   writerSpec,
 } from './commands-writers.ts';
 export { RENAMED, RENAMED_FLAGS, RETIRED_COMMANDS, renamedIn, retiredIn, type Renamed } from './commands-renamed.ts';
@@ -684,7 +670,6 @@ export {
   RESEND_WORDS,
   RESUME_WORDS,
   RETRY_WORDS,
-  RM_WORDS,
   ROUTE_WORDS,
   RUN_WORDS,
   SAY_WORDS,
@@ -697,7 +682,6 @@ export {
   pauseTimeoutCheck,
   refreshRefusal,
   retryRefusal,
-  rmRefusal,
   timeoutRefusal,
   waitRefusal,
 } from './commands-runs.ts';
@@ -706,7 +690,6 @@ export {
   INBOX_ATTACH_WORDS,
   INBOX_DETACH_WORDS,
   INBOX_FILES_WORDS,
-  INBOX_EDIT_WORDS,
   INBOX_QUEUE_WORDS,
   INBOX_RESEND_WORDS,
   INBOX_WORDS,
@@ -715,29 +698,16 @@ export {
 export { CardLabelLeftOut, CardQueue, CardResend, CardResent, RunResend, RunResent } from './card.ts';
 export {
   FACTORY_ADD_WORDS,
-  FACTORY_ATTACH_WORDS,
-  FACTORY_DETACH_WORDS,
   FACTORY_COMMANDS_WORDS,
   FACTORY_LIST_WORDS,
   FACTORY_LS_WORDS,
-  FACTORY_REVISIONS_WORDS,
-  FACTORY_RM_WORDS,
   FACTORY_TRUST_WORDS,
   FACTORY_WORDS,
 } from './commands-factories.ts';
-export { FACTORY_FIRE_WORDS, FACTORY_HIRE_WORDS, FACTORY_SCHEDULE_WORDS, FACTORY_UNSCHEDULE_WORDS } from './commands-factories-parts.ts';
-export { FACTORY_TRIGGER_WORDS, FACTORY_UNTRIGGER_WORDS } from './commands-factories-parts.ts';
-export { FACTORY_SERVER_ADD_WORDS, FACTORY_SERVER_RM_WORDS, FACTORY_SERVER_SIGN_IN_WORDS } from './commands-factories-parts.ts';
+export { FACTORY_SERVER_SIGN_IN_WORDS } from './commands-factories-parts.ts';
 export {
-  FACTORY_COST_LINE_RM_WORDS,
-  FACTORY_COST_LINE_SET_WORDS,
   FACTORY_SETTABLE,
-  FACTORY_SETTING_RM_WORDS,
-  FACTORY_SETTING_SET_WORDS,
   FACTORY_SETTINGS_HARNESS,
-  FACTORY_VOLUME_ADD_WORDS,
-  FACTORY_VOLUME_RM_WORDS,
-  FACTORY_VOLUME_SET_WORDS,
 } from './commands-factories-settings.ts';
 export {
   APPLY_USAGE,
@@ -758,13 +728,10 @@ export {
   POLICY_RM_WORDS,
   POLICY_WORDS,
   WORKFLOWS_KEYS_WORDS,
-  WORKFLOWS_RM_WORDS,
 } from './commands-definitions.ts';
 export {
   AGENTS_CARD_WORDS,
-  AGENTS_COPY_WORDS,
   AGENTS_CUSTOM_WORDS,
-  AGENTS_RM_WORDS,
   AGENTS_RUN_WORDS,
   AGENTS_SOURCES_WORDS,
   AGENTS_WORDS,
@@ -779,7 +746,7 @@ export { CAPABILITIES_WORDS, MILESTONES_WORDS, REPOSITORY_WORDS, SERVER_READ_WOR
 export { SERVER_UPGRADES_WORDS, SERVER_VERSION_WORDS, STORE_WORDS } from './commands-rest-server.ts';
 export { getReadsOf, type GetRead, type ReadReason, readsUnlinked, UNLINKED_READS, unlinkedReadsOf } from './read-verbs.ts';
 export type { UnlinkedBreak, UnlinkedBreakReason } from './read-verbs.ts';
-export { LEVEL_FORM, LEVEL_WORDS, SUBSCRIBE_FORM, SUBSCRIBE_WORDS, levelWritten } from './commands-rest-nemia.ts';
+export { LEVEL_FORM, LEVEL_WORDS, levelWritten } from './commands-rest-nemia.ts';
 export { BOARD_LINK_WORDS, OPEN_WORDS, PAIRINGS_APPROVE_WORDS, PAIRINGS_LS_WORDS } from './commands-rest-pairing.ts';
 export { TOKEN_ADD_WORDS, TOKEN_LS_WORDS, TOKEN_RM_WORDS } from './commands-rest-tokens.ts';
 export { Actor, actorWords, Token, TokenList, TokenMint, TokenMinted, TokensGroup } from './token.ts';

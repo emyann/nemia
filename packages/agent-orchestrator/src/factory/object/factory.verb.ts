@@ -287,8 +287,8 @@ const named = (name: string) => {
 };
 
 /**
- * The lines a person types for the factory `name`, built off the command table: a workflow attached, its file removed and filed again,
- * a workflow scheduled, its places trusted again, a volume mounted, a card trigger written; and of the factory's own parts, each
+ * The lines a person types for the factory `name`: its object edited and written whole, its record removed and filed again, a workflow
+ * scheduled or a card trigger written from a file, its places trusted again, a volume mounted; and of the factory's own parts, each
  * schedule taken back, by its workflow, and each volume unmounted, by its name.
  * @param factory The factory as its parts read it.
  * @param schedules The workflows the factory schedules, each by its folder name.
@@ -296,19 +296,15 @@ const named = (name: string) => {
 export const factoryCommands = (factory: FiledFactory, schedules: readonly string[]) => {
   const name = factory.metadata.name;
   return {
-    attach: commandLine(named('factory attach'), { factory: name }),
-    rm: commandLine(named('factory rm'), { factory: name }),
+    attach: `nemia edit factories/${name}`,
+    rm: `nemia delete factories/${name}`,
     add: commandLine(named('factory add'), { name }, { volumes: '<path|url>:rw' }),
-    schedule: commandLine(named('factory schedule'), { factory: name }, { cron: '<expr>', brief: '<text>' }),
+    schedule: `nemia apply -f schedule.yaml -n ${name}`,
     trust: commandLine(named('factory trust'), { factory: name }),
-    volume: commandLine(named('factory volume add'), { factory: name, volume: '<path|url>:ro|:rw' }),
-    trigger: commandLine(named('factory trigger'), { factory: name }, { labelSelector: '<key>=<value>', to: '<workflow>' }),
-    unschedule: Object.fromEntries(
-      schedules.map((workflow) => [workflow, commandLine(named('factory unschedule'), { factory: name, workflow })]),
-    ),
-    volumeRm: Object.fromEntries(
-      factory.spec.volumes.map((v) => [v.name ?? v.path, commandLine(named('factory volume rm'), { factory: name, path: v.path })]),
-    ),
+    volume: `nemia apply -f volume.yaml -n ${name}`,
+    trigger: `nemia apply -f trigger.yaml -n ${name}`,
+    unschedule: Object.fromEntries(schedules.map((workflow) => [workflow, `nemia delete schedules/${workflow} -n ${name}`])),
+    volumeRm: Object.fromEntries(factory.spec.volumes.map((v) => [v.name ?? v.path, `nemia delete volumes/${v.name ?? v.path} -n ${name}`])),
   };
 };
 

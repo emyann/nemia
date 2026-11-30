@@ -12,14 +12,12 @@ import { READ_WORDS } from './commands-reads.ts';
 import { REST_WORDS } from './commands-rest.ts';
 import { RUN_WORDS } from './commands-runs.ts';
 import { LIBRARY_WORDS_ALL } from './commands-library.ts';
-import { WRITER_WORDS } from './commands-writers.ts';
 
 /** The words of every command the client holds, group by group. */
 const WORDS = [
   ...RUN_WORDS,
   ...INBOX_WORDS,
   ...FACTORY_WORDS,
-  ...WRITER_WORDS,
   ...DEFINITION_WORDS,
   ...LIBRARY_WORDS_ALL,
   ...READ_WORDS,

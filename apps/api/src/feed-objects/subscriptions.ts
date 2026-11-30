@@ -43,7 +43,7 @@ export const subscriptionsHandlers = readsBounded(Api, 'subscriptions', (handler
       ),
     )
     .handle('get', ({ params: { name } }) => answered((s) => s.inRequest(subscriptionObject(name))))
-    .handle('subscribe', ({ params: { name }, payload }) =>
+    .handle('put', ({ params: { name }, payload }) =>
       Effect.andThen(
         misnamed(name),
         answeredWrite((s) => s.inRequest(SUBSCRIBE.handler({ ...payload, name }))),

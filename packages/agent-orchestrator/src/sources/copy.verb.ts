@@ -5,12 +5,12 @@
  * door's copy, each checked there as any write is. A part the library already holds as it is, is reused.
  */
 import path from 'node:path';
-import { Effect } from 'effect';
+import { Effect, Schema } from 'effect';
 import { tried } from '../runtime-client.ts';
-import type { Served } from '../command/entry.verb.ts';
+import type { Handled } from '../command/entry.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { Conflict, Invalid } from '../refusal/refusal.ts';
-import { AGENTS_COPY_WORDS, AgentCopy } from 'objects';
+import { AgentCopy } from 'objects';
 import { yourSkillsDir, yoursOf } from '../yours/yours.ts';
 import { AgentDoor } from '../agents/agent-door.store.ts';
 import { SkillDoor } from '../skills/skill-door.store.ts';
@@ -40,7 +40,7 @@ export type AgentCopied = { name: string; copied: string[]; reused: string[]; re
  * Judged whole before a byte is written: a file not there (`Missing`); one the store would not run, a key of another harness's agent
  * file it refuses among them, naming the line and its fix (`Invalid`); a skill found nowhere (`Missing`); a link where the agent or its
  * schema would be in the library (`Invalid`); a `--keep` naming no part of the copy (`Invalid`); and every part the library holds
- * otherwise, all named in one `Conflict` with its fix — `--as` for the agent, `--keep` for a skill or the schema. A write that fails
+ * otherwise, all named in one `Conflict` with its fix — the name in the path for the agent, `--keep` for a skill or the schema. A write that fails
  * removes the skills, the schema and the agent this copy wrote.
  */
 const copyAgent = Effect.fn('copyAgent')(function* ({
@@ -136,14 +136,17 @@ const writeCopy = (source: Source, skills: readonly SourceSkill[], parts: readon
   });
 
 /**
- * `nemia agents copy`: an agent file copied into your library (`copyAgent`). Its handler takes objects' `AgentCopy`, the body of
- * `POST /api/namespaces/default/agents/copy`, which the api calls it by: `file`, `as` and `keep`, as the command line's flags spell them.
+ * An agent file copied into your library (`copyAgent`), under `name`. Its handler takes `name` and objects' `AgentCopy`, the body of
+ * `POST /api/agents/<name>/copy`, which the api calls it by: `file` and `keep`.
  */
-export const AGENTS_COPY: Served<AgentCopied, AgentCopy> = {
-  ...AGENTS_COPY_WORDS,
-  input: AgentCopy,
-  handler: ({ file, as, keep = [] }) =>
+/** What the copy takes: the name it takes in the library, and the body the api is sent. */
+export const AgentCopyInput = Schema.Struct({ name: Schema.String, ...AgentCopy.fields });
+export type AgentCopyInput = typeof AgentCopyInput.Type;
+
+export const AGENTS_COPY: Handled<AgentCopied, AgentCopyInput> = {
+  input: AgentCopyInput,
+  handler: ({ name, file, keep = [] }) =>
     Effect.gen(function* () {
-      return yield* copyAgent({ file, ...(as !== undefined && { as }), keep: [...keep], home: yield* StoreRoot });
+      return yield* copyAgent({ file, as: name, keep: [...keep], home: yield* StoreRoot });
     }),
 };

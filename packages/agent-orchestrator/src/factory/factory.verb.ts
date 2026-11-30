@@ -1,29 +1,18 @@
 /**
  * `nemia factory`, each of its forms an entry of the command table, its words `objects`' (`FACTORY_WORDS`), which the client (`apps/cli`)
  * parses, words and prints: the store's factories listed — bare, which the api serves as the Factory's list of `objects`, and `ls` —
- * then filed, which the api serves as the Factory's `create`; given workflows and relieved of them, its revisions policy written and
- * removed, which the api serves as the Factory's `attach`, `detach`, `setRevisions` and `delete`, each typed by its `input`; hired into
- * and fired from, which the api serves as a Hire's writes, `/api/namespaces/:namespace/hires/<workflow>.<step>`; and its instruction's
- * two verbs (instruction.verb.ts), which the api serves. Their handlers answer data, which the api encodes.
+ * then filed, which the api serves as the Factory's `create`; and its instruction's two verbs (instruction.verb.ts), which the api serves.
+ * Beside them the handlers the api calls where no command's words say them (`Handled`): a factory written whole (`FACTORY_PUT`, the
+ * Factory's `put`), removed (`FACTORY_RM`), and hired into and fired from (a Hire's writes, `/api/namespaces/:namespace/hires/<workflow>.<step>`).
+ * Their handlers answer data, which the api encodes.
  */
 import { setting } from '../config/config.store.ts';
 import { Effect, Schema } from 'effect';
-import {
-  FACTORY_ADD_WORDS,
-  FACTORY_ATTACH_WORDS,
-  FACTORY_DETACH_WORDS,
-  FACTORY_FIRE_WORDS,
-  FACTORY_HIRE_WORDS,
-  FACTORY_LIST_WORDS,
-  FACTORY_LS_WORDS,
-  FACTORY_REVISIONS_WORDS,
-  FACTORY_RM_WORDS,
-  HireWrite,
-} from 'objects';
+import { FACTORY_ADD_WORDS, FACTORY_LIST_WORDS, FACTORY_LS_WORDS, FactorySpec, HireWrite } from 'objects';
 import { tried } from '../runtime-client.ts';
-import { Missing } from '../refusal/refusal.ts';
+import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
 import type { Args } from '../command/command.ts';
-import { tableEntry, type Served } from '../command/entry.verb.ts';
+import { tableEntry, type Handled, type Served } from '../command/entry.verb.ts';
 import {
   REVISIONS_POLICIES,
   unhiredFireRefusal,
@@ -33,7 +22,7 @@ import {
   type RevisionsPolicy,
   type Volume,
 } from './factory.ts';
-import { clonesOf, factoriesDirAt, FactoryDoor, filedFactory, refuseName, volumesGiven } from './door/factories.store.ts';
+import { clonesOf, factoriesDirAt, FactoryDoor, filedFactory, refuseName, volumesGiven, wiringChecked } from './door/factories.store.ts';
 import { cloned } from './clones/clones.verb.ts';
 import { volumesTrusted, writableRooted } from './volume/volume.verb.ts';
 import { ownAgentRefusal } from './wiring/own-agent.store.ts';
@@ -44,17 +33,15 @@ import { removeInstructionFolder } from './instruction.store.ts';
 import { FACTORY_INSTRUCT, FACTORY_INSTRUCTION } from './instruction.verb.ts';
 import { FACTORY_RULES } from './rules/rules.verb.ts';
 import { TEMPLATED_FACTORY_VERBS } from '../adopt/templated.verb.ts';
-import { FACTORY_SCHEDULES } from './schedule/schedule.verb.ts';
-import { FACTORY_TRIGGERS } from './trigger/trigger.verb.ts';
 import { scheduleRun, schedulesListed, type ScheduleRuns } from './schedule/listed.store.ts';
 import type { ScheduleListed } from './schedule/schedule.ts';
 import { keptRuns } from '../runs/runs.store.ts';
 import type { PlaceTrust, Untrusted } from '../trust/trust.ts';
 import { FACTORY_TRUST, untrustedPlaces } from '../trust/trust.verb.ts';
-import { FACTORY_SERVER_VERBS } from './servers/servers.verb.ts';
-import { FACTORY_VOLUMES } from './volume/volume.verb.ts';
-import { FACTORY_SETTINGS } from '../harness-settings/harness-settings.verb.ts';
-import { FACTORY_COST_LINES } from './cost-line/cost-line.verb.ts';
+import { harnessSettingsRefusal } from '../harness-settings/harness-settings.ts';
+import { costLineRefusal } from './cost-line/cost-line.ts';
+import { factoryObject } from './object/factory.verb.ts';
+import { factoryApplyRefusal } from './factory-apply.ts';
 
 /**
  * A factory's own MCP servers, kept beside it as the record `/registry/servers/<name>`, not in its own: one entry per server, with the
@@ -129,35 +116,6 @@ export const FACTORY_ADD: Served<{ name: string; volumes: readonly Volume[]; fil
     }),
 };
 
-/**
- * What `nemia factory attach` and `detach` take: the factory, the workflow by its folder's name, and for an attach the folder name of the
- * repository its runs work on (`repo`), where one is named.
- */
-export const WorkflowWireInput = Schema.Struct({
-  factory: Schema.String,
-  workflow: Schema.String,
-  repo: Schema.optional(Schema.String),
-});
-export type WorkflowWireInput = typeof WorkflowWireInput.Type;
-
-/** `nemia factory attach`: one workflow attached to one factory, or said to be attached already. */
-export const FACTORY_ATTACH: Served<{ file: string; already: boolean }, WorkflowWireInput> = {
-  ...FACTORY_ATTACH_WORDS,
-  input: WorkflowWireInput,
-  handler: ({ factory, workflow, repo }) =>
-    Effect.map(wire(factory, { verb: 'attach', workflow, ...(repo === undefined ? {} : { repo }) }), ({ was, now, file }) => ({
-      file,
-      already: now === was,
-    })),
-};
-
-/** `nemia factory detach`: one workflow taken from one factory. */
-export const FACTORY_DETACH: Served<{ file: string }, WorkflowWireInput> = {
-  ...FACTORY_DETACH_WORDS,
-  input: WorkflowWireInput,
-  handler: ({ factory, workflow }) => Effect.map(wire(factory, { verb: 'detach', workflow }), ({ file }) => ({ file })),
-};
-
 /** What `nemia factory hire` takes: the factory, the agent (the Hire's write, `objects`' `HireWrite`), and the step it is hired into. */
 export const HireInput = Schema.Struct({ ...HireWrite.fields, factory: Schema.String, step: Schema.String });
 export type HireInput = typeof HireInput.Type;
@@ -167,8 +125,7 @@ export const FireInput = Schema.Struct({ factory: Schema.String, step: Schema.St
 export type FireInput = typeof FireInput.Type;
 
 /** `nemia factory hire`: one agent hired into one step, and the agent it replaced, if any. */
-export const FACTORY_HIRE: Served<{ file: string; replaced: string | null }, HireInput> = {
-  ...FACTORY_HIRE_WORDS,
+export const FACTORY_HIRE: Handled<{ file: string; replaced: string | null }, HireInput> = {
   input: HireInput,
   handler: ({ factory: named, agent, step }) =>
     Effect.gen(function* () {
@@ -180,8 +137,7 @@ export const FACTORY_HIRE: Served<{ file: string; replaced: string | null }, Hir
 };
 
 /** `nemia factory fire`: one step's hire taken back. */
-export const FACTORY_FIRE: Served<{ file: string; fired: string }, FireInput> = {
-  ...FACTORY_FIRE_WORDS,
+export const FACTORY_FIRE: Handled<{ file: string; fired: string }, FireInput> = {
   input: FireInput,
   handler: ({ factory, step }) =>
     Effect.gen(function* () {
@@ -200,8 +156,7 @@ export type FactoryRmInput = typeof FactoryRmInput.Type;
  * `nemia factory rm`: one factory's file removed, then the instruction the store keeps for it, its folder whole (`instruction`, null for
  * none). Refused as `removeFactory` refuses, before the folder is touched.
  */
-export const FACTORY_RM: Served<{ file: string; instruction: string | null }, FactoryRmInput> = {
-  ...FACTORY_RM_WORDS,
+export const FACTORY_RM: Handled<{ file: string; instruction: string | null }, FactoryRmInput> = {
   input: FactoryRmInput,
   handler: ({ factory: name }) =>
     Effect.gen(function* () {
@@ -213,24 +168,69 @@ export const FACTORY_RM: Served<{ file: string; instruction: string | null }, Fa
     }),
 };
 
-/** What `nemia factory revisions` takes: the factory, and the policy, one of `REVISIONS_POLICIES`. */
-export const RevisionsInput = Schema.Struct({ factory: Schema.String, revisions: Schema.Literals(REVISIONS_POLICIES) });
-export type RevisionsInput = typeof RevisionsInput.Type;
+/** What a factory's write takes: the factory, its spec as it is to be, and the `resourceVersion` it was read at. */
+export const FactoryPutInput = Schema.Struct({
+  factory: Schema.String,
+  spec: FactorySpec,
+  resourceVersion: Schema.optionalKey(Schema.String),
+});
+export type FactoryPutInput = typeof FactoryPutInput.Type;
 
 /**
- * `nemia factory revisions`: whether a factory's runs follow merged revisions, written, with what it said before. A policy that is
- * neither of the two is refused by the command line's `check` and by the api's payload, each before anything is read.
+ * A factory written whole (`PUT /api/factories/<name>`): its workflows and the repository each works on, its harness settings,
+ * revisions policy, cost lines, label values, radius and first workflow, in one write of its record, at the `resourceVersion` it was read
+ * at. Refused before anything is written: `Missing` for a name no factory has (`factoryApplyRefusal`), `Invalid` for a change of its
+ * hires, volumes, template or level, or a part the wiring or the settings refuse, `Conflict` for a record that moved since it was read.
  */
-export const FACTORY_REVISIONS: Served<{ file: string; was: RevisionsPolicy | null }, RevisionsInput> = {
-  ...FACTORY_REVISIONS_WORDS,
-  input: RevisionsInput,
-  handler: ({ factory: name, revisions }) =>
+export const FACTORY_PUT: Handled<{ file: string; was: RevisionsPolicy | null }, FactoryPutInput> = {
+  input: FactoryPutInput,
+  handler: ({ factory: name, spec, resourceVersion }) =>
     Effect.gen(function* () {
-      yield* tried(() => refuseName(name, 'revisions'));
+      yield* tried(() => refuseName(name, 'write'));
+      const home = yield* StoreRoot;
+      const served = yield* factoryObject(home, name).pipe(Effect.catch((e) => (e instanceof Missing ? Effect.succeed(null) : Effect.fail(e))));
+      const refusal = factoryApplyRefusal(served === null ? null : served.spec, spec);
+      if (refusal !== null)
+        return yield* Effect.fail(refusal.kind === 'Missing' ? new Missing({ message: refusal.message }) : new Invalid({ message: refusal.message }));
+      if (served !== null && resourceVersion !== undefined && resourceVersion !== served.metadata.resourceVersion)
+        return yield* Effect.fail(
+          new Conflict({
+            message: `${name} changed since it was read at ${resourceVersion}: read it again, nemia get factories/${name} -o yaml, and write that. Nothing was written.`,
+          }),
+        );
       const door = yield* FactoryDoor;
-      const factory = yield* filedFactory(name, 'revisions');
-      const file = yield* door.factories.rewrite({ ...factory, revisions });
-      return { file, was: factory.revisions ?? null };
+      const was = yield* filedFactory(name, 'write');
+      const { harnessSettings: _s, revisions: _r, costLines: _c, labelValues: _l, radius: _d, firstWorkflow: _f, ...kept } = was;
+      const lines = Object.entries(spec.costLines ?? {});
+      let next: Factory = { ...kept, ...(lines.length ? { costLines: Object.fromEntries(lines.filter(([w]) => was.workflows.includes(w))) } : {}) };
+      const wanted = spec.workflows;
+      if (wanted !== undefined) {
+        for (const workflow of was.workflows.filter((w) => !wanted.includes(w)))
+          next = yield* tried(() => wiringChecked(next, { verb: 'detach', workflow }));
+        for (const workflow of wanted) {
+          const repo = spec.workflowRepos?.[workflow];
+          if (!was.workflows.includes(workflow) || repo !== was.workflowRepos?.[workflow])
+            next = yield* tried(() => wiringChecked(next, { verb: 'attach', workflow, ...(repo === undefined ? {} : { repo }) }));
+        }
+      }
+      for (const [workflow, usd] of lines) {
+        const refused = costLineRefusal(next, workflow, usd);
+        if (refused !== undefined) return yield* Effect.fail(new Invalid({ message: refused }));
+      }
+      const harnessSettings = spec.harnessSettings;
+      const refusedSettings = harnessSettings === undefined ? undefined : harnessSettingsRefusal(harnessSettings, name);
+      if (refusedSettings) return yield* Effect.fail(new Invalid({ message: `${refusedSettings}. Nothing was changed.` }));
+      next = {
+        ...next,
+        ...(lines.length ? { costLines: Object.fromEntries(lines) } : {}),
+        ...(harnessSettings === undefined || Object.keys(harnessSettings).length === 0 ? {} : { harnessSettings }),
+        ...(spec.revisions === undefined ? {} : { revisions: spec.revisions }),
+        ...(spec.labelValues === undefined ? {} : { labelValues: spec.labelValues }),
+        ...(spec.radius === undefined ? {} : { radius: spec.radius }),
+        ...(spec.firstWorkflow === undefined ? {} : { firstWorkflow: spec.firstWorkflow }),
+      };
+      const file = yield* door.factories.rewrite(next);
+      return { file, was: was.revisions ?? null };
     }),
 };
 
@@ -240,20 +240,8 @@ export const FACTORIES: readonly Served[] = [
   tableEntry(FACTORY_LS),
   tableEntry(FACTORY_ADD),
   ...TEMPLATED_FACTORY_VERBS,
-  tableEntry(FACTORY_ATTACH),
-  tableEntry(FACTORY_DETACH),
-  tableEntry(FACTORY_HIRE),
-  tableEntry(FACTORY_FIRE),
-  ...FACTORY_SCHEDULES,
-  ...FACTORY_TRIGGERS,
-  ...FACTORY_SERVER_VERBS,
-  ...FACTORY_VOLUMES,
-  ...FACTORY_SETTINGS,
-  ...FACTORY_COST_LINES,
   tableEntry(FACTORY_RULES),
   tableEntry(FACTORY_INSTRUCTION),
   tableEntry(FACTORY_INSTRUCT),
-  tableEntry(FACTORY_REVISIONS),
   tableEntry(FACTORY_TRUST),
-  tableEntry(FACTORY_RM),
 ];

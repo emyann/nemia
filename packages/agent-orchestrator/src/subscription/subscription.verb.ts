@@ -8,7 +8,7 @@
  * the subscription's news starts.
  */
 import { Effect, Schema } from 'effect';
-import { SUBSCRIBE_WORDS, SubscriptionWrite } from 'objects';
+import { SubscriptionWrite } from 'objects';
 import type { Handled, Served } from '../command/entry.verb.ts';
 import { FeedDoor } from '../feed/feed.store.ts';
 import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
@@ -116,8 +116,7 @@ const subscribe = Effect.fn('subscribe')(function* (input: SubscribeInput) {
 });
 
 /** `nemia subscribe`: a long-lived task given a subscription to the feed (`subscribe`). */
-export const SUBSCRIBE: Served<Subscribed, SubscribeInput> = {
-  ...SUBSCRIBE_WORDS,
+export const SUBSCRIBE: Handled<Subscribed, SubscribeInput> = {
   input: SubscribeInput,
   handler: (input) => subscribe(input),
 };

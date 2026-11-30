@@ -320,37 +320,23 @@ const builderRefused = (saved: Awaited<ReturnType<typeof write>>) => {
   if ('error' in saved) throw new Invalid({ error: saved.error, steps: saved.steps });
 };
 
-/** The workflow `payload` names made in the user library with its first step, read back. */
-async function libraryCreated(s: Served, payload: WorkflowCreate) {
-  const { name } = payload.metadata;
-  const route = 'POST /api/workflows';
-  const there = thereOf(libraryHeld(s), name);
-  writeGoes('library', 'create', there);
-  const wrong = workflowNameRefusal(name);
-  if (wrong !== undefined) throw new Invalid({ error: `${route}: ${wrong}` });
-  if (payload.spec.steps.length === 0)
-    throw new Invalid({ error: `${route}: a workflow is made with its first step. Send ${SHAPE}, with one step at least.` });
-  const steps = draftsOf(payload.spec.steps, route);
-  const at = writing(s, name, undefined);
-  if (there === 'user')
-    throw new Conflict({
-      error: workflowTaken(at.dir, String(await s.inRequest(definitionRevisionNow('Workflow', undefined, name)))),
-      users: [],
-    });
-  builderRefused(await write(at, steps, workflowSpecReadme(at.dir, payload.spec), [], payload.spec.files));
-  return libraryAt(s, name, 'user');
-}
-
-/** The library's workflow `name` written over from `payload`, at the version it was read at, read back. */
+/** The library's workflow `name` written over from `payload`, at the version it was read at, or made where nothing holds the name, read back. */
 async function libraryReplaced(s: Served, name: string, payload: WorkflowWrite) {
   const route = `PUT /api/workflows/${name}`;
-  writeGoes('library', 'replace', thereOf(libraryHeld(s), name));
+  const there = thereOf(libraryHeld(s), name);
+  writeGoes('library', there === 'none' ? 'create' : 'replace', there);
+  if (there === 'none') {
+    const wrong = workflowNameRefusal(name);
+    if (wrong !== undefined) throw new Invalid({ error: `${route}: ${wrong}` });
+    if (payload.spec.steps.length === 0)
+      throw new Invalid({ error: `${route}: a workflow is made with its first step. Send ${SHAPE}, with one step at least.` });
+  }
   const steps = draftsOf(payload.spec.steps, route);
   const schemas = schemasOf(payload.schemas, route, SHAPE);
   if ('status' in schemas) throw readerRefused(schemas);
   const files = filesOf(payload.spec.files, schemas, route);
   const given = payload.metadata?.resourceVersion;
-  if (given === undefined)
+  if (given === undefined && there !== 'none')
     throw new Invalid({
       error: `${route} takes the \`metadata.resourceVersion\` the Workflow was read at, so a folder changed since is not written over: ${SHAPE}.`,
     });
@@ -399,7 +385,6 @@ export const workflowsHandlers = readsBounded(Api, 'workflows', (handlers) =>
       ),
     )
     .handle('getLibrary', ({ params: { name }, query }) => answeredWriteIn(LIBRARY, (s) => libraryAt(s, name, originIn(s, query.origin))))
-    .handle('createLibrary', ({ payload }) => answeredWriteIn(LIBRARY, (s) => libraryCreated(s, payload)))
     .handle('replaceLibrary', ({ params: { name }, payload }) => answeredWriteIn(LIBRARY, (s) => libraryReplaced(s, name, payload)))
     .handle('deleteLibrary', ({ params: { name }, query }) =>
       answeredWriteIn(LIBRARY, async (s) => {

@@ -6,7 +6,7 @@
  */
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api';
-import { Card, CardAttach, CardFile, CardList, CardQueue, CardResend, CardResent, CardStart, CardWrite, CardEdit } from './card.ts';
+import { Card, CardAttach, CardFile, CardList, CardQueue, CardResend, CardResent, CardStart, CardWrite } from './card.ts';
 import { Table } from './table.ts';
 import { LabelEdit, Labelled } from './labels.ts';
 import { cardParams, cardNameParams, namespaceParams, cardListQuery } from './api-params.ts';
@@ -57,15 +57,6 @@ export class CardsGroup extends HttpApiGroup.make('cards').add(
   }).annotate(
     OpenApi.Description,
     'Writes a card whole from the CardWrite body, its name kept, and reads it again. Answers the Card as it is now.',
-  ),
-  HttpApiEndpoint.put('edit', '/api/namespaces/:namespace/cards/:name/source', {
-    params: cardParams,
-    payload: CardEdit,
-    success: CardObject,
-    error: objectErrors,
-  }).annotate(
-    OpenApi.Description,
-    "Writes a card from its file's text, frontmatter and body, refused where the card changed since the resourceVersion given, and reads it again. Answers the Card as it is now.",
   ),
   HttpApiEndpoint.post('create', '/api/namespaces/:namespace/cards', {
     params: namespaceParams,

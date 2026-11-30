@@ -185,7 +185,12 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
             ...(deleteBranches ? { deleteBranches: 'true' as const } : {}),
             ...(forceUnmerged ? { forceUnmerged: 'true' as const } : {}),
           },
-        }),
+        }).pipe(
+          Effect.catchIf(
+            (err): err is Missing => err instanceof Missing,
+            (missing) => Effect.succeed({ missing: missing.error }),
+          ),
+        ),
     },
     label: { in: (namespace, name, payload) => (c) => c.runs.labels({ params: { namespace, name }, payload }) },
   },

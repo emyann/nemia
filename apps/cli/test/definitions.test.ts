@@ -1,6 +1,6 @@
 /**
- * The definitions' verbs the client holds — `nemia policy …`, `nemia agents` and its card, sources, custom instructions, copy, rm and
- * run, and `nemia workflows rm` — told as a person types them against a store served by the api (`served.ts`): parsed from `objects`'
+ * The definitions' verbs the client holds — `nemia policy …`, `nemia agents` and its card, sources, custom instructions and run, and the
+ * general `copy`, `delete` and `apply` of the library's items — told as a person types them against a store served by the api (`served.ts`): parsed from `objects`'
  * words here, a file of words read here and sent as words, each asked of the api, and printed from what it answers; under this machine's
  * context, and under a remote one pointed at the same api. Each asserts its exit code, the store changed as the verb says (read back from
  * its files or through the api), and the lines it prints. A refusal asserts its exit code and the command or file it names, never its
@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { stringify } from 'yaml';
 import { scratch } from 'test-kit/scratch';
 import { ambient } from './ambient.ts';
 import { configWritten } from '../src/context.ts';
@@ -57,14 +58,6 @@ const ok = (said: Said, what: string) => {
   assert.equal(said.code, 0, `${what}: ${said.err}`);
   return said.out;
 };
-
-/** The version the api serves `kind`'s `name` at, read through `nemia get`. */
-async function versionOf(kind: string, name: string) {
-  const read = JSON.parse(ok(await store.nemia(['get', kind, name, '-o', 'json']), `get ${kind} ${name}`)) as {
-    metadata: { resourceVersion: string };
-  };
-  return read.metadata.resourceVersion;
-}
 
 const PROPOSAL = JSON.stringify({
   rules: [{ id: 'tries', answer: 'retry', steps: ['implement'], when: ['checked'] }],
@@ -166,31 +159,34 @@ test("`nemia agents custom`: an agent's words written from stdin, read bare, lis
   assert.match(nowhere.err, /nowhere\.md/);
 });
 
-test('`nemia agents copy` copies a file into yours, said where it came from; `agents rm` removes it at its version; `agents run` starts a try', async () => {
-  const copied = ok(await store.nemia(['agents', 'copy', path.join(LOOSE, 'critic.md')]), 'copy');
-  assert.match(copied, /^critic copied into your library: agents\/critic\.md$/m);
-  assert.match(copied, /^give it to a step: nemia factory hire <factory> critic --step <workflow>\/<step>$/m);
+test('`nemia copy agents/<name> --file` copies a file into yours under the name typed; `delete agents/<name>` removes it; `agents run` starts a try', async () => {
+  const copied = ok(await store.nemia(['copy', 'agents/critic', '--file', path.join(LOOSE, 'critic.md')]), 'copy');
+  assert.equal(copied, 'agents/critic copied into your library\n');
   assert.ok(fs.existsSync(path.join(store.root, 'workflows', 'agents', 'critic.md')));
   assert.match(ok(await store.nemia(['agents']), 'listed'), new RegExp(`^ {3}copied from ${path.join(LOOSE, 'critic.md')} at \\S+$`, 'm'));
+  const nowhere = await store.nemia(['copy', 'agents/critic', '--file', path.join(LOOSE, 'nowhere.md')]);
+  assert.notEqual(nowhere.code, 0, nowhere.out);
 
-  const removed = ok(await store.nemia(['agents', 'rm', 'user', 'critic', '--version', await versionOf('agent', 'critic')]), 'rm');
-  assert.equal(removed, `removed from ${path.join(store.root, 'workflows', 'agents')}: critic.md\n`);
+  assert.equal(ok(await store.nemia(['delete', 'agents/critic']), 'delete'), 'agents/critic deleted\n');
   assert.equal(fs.existsSync(path.join(store.root, 'workflows', 'agents', 'critic.md')), false);
 
   const started = ok(await store.nemia(['agents', 'run', 'user', 'archivist', '--brief', 'File the notes.']), 'run');
   const id = /^(\S+) {2}a try of archivist started: nemia ls shows how it goes, and its page on the board$/m.exec(started)?.[1];
   assert.ok(id !== undefined, started);
   assert.ok(recordText(store.root, runKey(id)) !== undefined, 'its run is in the store');
-
-  const stale = await store.nemia(['agents', 'rm', 'user', 'archivist', '--version', '0000000000000000']);
-  assert.equal(stale.code, 1, `a stale version is the api's Conflict: ${stale.err}`);
-  assert.ok(fs.existsSync(path.join(store.root, 'workflows', 'agents', 'archivist.md')), 'left as it was');
 });
 
-test('`nemia workflows rm` removes a folder of yours at its version, printing the files it held', async () => {
-  const removed = ok(await store.nemia(['workflows', 'rm', 'user', 'errand', '--version', await versionOf('workflow', 'errand')]), 'rm');
-  assert.equal(removed, `removed ${path.join(store.root, 'workflows', 'errand')}: go.md\n`);
+test('`nemia delete workflows/<name>` removes a folder of yours; `apply` of an Agent, a Skill or a Workflow makes it where none is, and rewrites it', async () => {
+  assert.equal(ok(await store.nemia(['delete', 'workflows/errand']), 'delete'), 'workflows/errand deleted\n');
   assert.equal(fs.existsSync(path.join(store.root, 'workflows', 'errand')), false);
+  const file = path.join(scratch('nemia-definitions-apply-'), 'agent.yaml');
+  const agent = (description: string) =>
+    stringify({ apiVersion: 'nemia/v1', kind: 'Agent', metadata: { name: 'scribe' }, spec: { description, instructions: 'Write it down.' } });
+  write(file, agent('Takes notes.'));
+  assert.equal(ok(await store.nemia(['apply', '-f', file]), 'apply'), 'agents/scribe created\n');
+  assert.ok(fs.existsSync(path.join(store.root, 'workflows', 'agents', 'scribe.md')));
+  write(file, agent('Takes notes, twice.'));
+  assert.equal(ok(await store.nemia(['apply', '-f', file]), 'apply again'), 'agents/scribe configured\n');
 });
 
 test('under a remote context pointed at the served store: the same verbs land there, a path typed as the daemon reads it', async () => {
@@ -214,8 +210,7 @@ test('under a remote context pointed at the served store: the same verbs land th
   assert.match(ok(await nemia(['agents', '--repo', THEIRS], env), 'agents'), /^outrider {2}repo {2}Rides out\.$/m);
   ok(await nemia(['agents', 'custom', 'archivist', '--file', '-'], env, 'Far away.\n'), 'custom');
   assert.equal(fs.readFileSync(path.join(exposed.root, 'custom-instructions', 'archivist.md'), 'utf8'), 'Far away.\n');
-  const version = /"resourceVersion":\s*"([^"]+)"/.exec(ok(await nemia(['get', 'workflow', 'errand', '-o', 'json'], env), 'get'))?.[1];
-  ok(await nemia(['workflows', 'rm', 'user', 'errand', '--version', version ?? ''], env), 'workflows rm');
+  ok(await nemia(['delete', 'workflows/errand'], env), 'delete workflows');
   assert.equal(fs.existsSync(path.join(exposed.root, 'workflows', 'errand')), false, 'removed on the remote store');
   assert.equal(fs.existsSync(env.WF_ROOT ?? ''), false, "nothing read or made on this machine's store");
 });

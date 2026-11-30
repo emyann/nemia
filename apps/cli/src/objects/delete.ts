@@ -24,10 +24,11 @@ instruction and rules, a run forgotten whole. \`nemia explain <resource>\` says 
 const SWITCHES = ['--delete-branches', '--force-unmerged'];
 
 /** What the api answers of a delete, said: a run forgotten has its own line, the rest the resource and name. */
-const lineOf = (resource: string, name: string, answer: unknown) =>
-  resource === 'runs' && typeof answer === 'object' && answer !== null && 'id' in answer
-    ? forgottenLine(answer as Parameters<typeof forgottenLine>[0])
-    : `${resource}/${name} deleted`;
+const lineOf = (resource: string, name: string, answer: unknown) => {
+  if (resource !== 'runs' || typeof answer !== 'object' || answer === null) return `${resource}/${name} deleted`;
+  if ('missing' in answer) return `${name}  ${String(answer.missing)}`;
+  return 'id' in answer ? forgottenLine(answer as Parameters<typeof forgottenLine>[0]) : `${resource}/${name} deleted`;
+};
 
 /**
  * `nemia delete`, on the words after `delete`: answers the exit code, or throws its refusal.

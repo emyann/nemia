@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { parse, stringify } from 'yaml';
 import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
 import { type Said, servedStore, write } from './served.ts';
@@ -30,8 +31,8 @@ write(path.join(here, 'RULES.md'), 'Say what you changed.\n');
 write(path.join(here, 'NEMIA.md'), 'The mill presses drafts.\n');
 
 /** `nemia <argv>` typed in `here` on the store's environment, `stdin` its input, waited on for its end. */
-function nemia(argv: readonly string[], stdin = '') {
-  const child = spawn(process.execPath, [CLI, ...argv], { cwd: here, env: store.env, stdio: ['pipe', 'pipe', 'pipe'] });
+function nemia(argv: readonly string[], stdin = '', env: NodeJS.ProcessEnv = {}) {
+  const child = spawn(process.execPath, [CLI, ...argv], { cwd: here, env: { ...store.env, ...env }, stdio: ['pipe', 'pipe', 'pipe'] });
   let out = '';
   let err = '';
   child.stdout.on('data', (chunk) => (out += chunk));
@@ -41,6 +42,25 @@ function nemia(argv: readonly string[], stdin = '') {
     child.on('error', reject);
     child.on('close', (code) => resolve({ code, out, err }));
   }) satisfies Promise<Said>;
+}
+
+/** A file holding one object of `kind` named `name`, in `namespace` where given, at `version` where given; its path. */
+function filed(name: string, kind: string, spec: object, namespace?: string, version?: string) {
+  const file = path.join(here, `${kind}-${name}.yaml`);
+  const metadata = { name, ...(namespace === undefined ? {} : { namespace }), ...(version === undefined ? {} : { resourceVersion: version }) };
+  write(file, stringify({ apiVersion: 'nemia/v1', kind, metadata, spec }));
+  return Promise.resolve(file);
+}
+
+/** `apply` of the factory `name` as served, its spec changed by `change`: what it printed, or the refusal's words thrown. */
+async function edited(name: string, change: (spec: Record<string, unknown>) => void) {
+  const read = parse(await out(['get', 'factories', name, '-o', 'yaml']));
+  change(read.spec);
+  const file = path.join(here, `edited-${name}.yaml`);
+  write(file, stringify(read));
+  const said = await nemia(['apply', '-f', file]);
+  if (said.code !== 0) throw new Error(said.err);
+  return said.out;
 }
 
 /** What `argv` printed, its exit 0 asserted. */
@@ -65,89 +85,66 @@ describe('a person files a factory, wires its parts, sees each in the listing, a
     assert.match(said, /^filed: \/registry\/factories\/mill$/m);
     assert.match(await out(['factory', 'ls']), new RegExp(`^mill +${repo}$`, 'm'));
   });
-  s.test('`factory attach` attaches the workflow, and says so again unchanged; `hire` and `fire` fill its step', async () => {
-    assert.match(await out(['factory', 'attach', 'mill', 'make']), /^mill  attached make$/m);
-    assert.match(await out(['factory', 'attach', 'mill', 'make']), /^unchanged: /m);
-    const folder = path.basename(repo);
-    assert.match(
-      await out(['factory', 'attach', 'mill', 'make', '--repo', folder]),
-      new RegExp(`^mill  (already )?attached make, works on ${folder}$`, 'm'),
-      '--repo names the repository its runs work on, said on its line',
-    );
-    assert.match(await out(['factory', 'hire', 'mill', 'implementer', '--step', 'make/code']), /^mill  make\/code ← implementer$/m);
-    assert.match(
-      await out(['factory', 'hire', 'mill', 'reviewer', '--step', 'make/code']),
-      /^mill  make\/code ← reviewer \(was implementer\)$/m,
-    );
+  s.test('a factory is written whole by apply: its workflows, settings and cost lines, at the version it was read at', async () => {
+    const changed = await edited('mill', (spec) => {
+      spec.workflows = ['make'];
+      spec.harnessSettings = { claude: { language: 'french' } };
+      spec.costLines = { make: 80 };
+    });
+    assert.match(changed, /^factories\/mill configured$/m);
     const listed = await out(['factory']);
     assert.match(listed, /^ +workflows: make$/m);
-    assert.match(listed, /^ +make\/code ← reviewer$/m);
-    assert.match(await out(['factory', 'fire', 'mill', '--step', 'make/code']), /^mill  make\/code  fired reviewer$/m);
+    assert.match(listed, /^ +cost line make \$80\.00$/m);
+    assert.match(await out(['apply', '-f', await filed('mill', 'Factory', { workflows: ['make'], hires: {}, volumes: [{ path: repo, readOnly: false }], harnessSettings: { claude: { language: 'french' } }, costLines: { make: 80 } })]), /^factories\/mill unchanged$/m);
+    await edited('mill', (spec) => {
+      spec.revisions = 'follow';
+      spec.harnessSettings = undefined;
+      spec.costLines = { make: 12.5 };
+    });
+    const again = await out(['factory']);
+    assert.match(again, /^ +cost line make \$12\.50$/m);
+    assert.doesNotMatch(again, /claude\.language/);
+    await edited('mill', (spec) => {
+      spec.revisions = 'pinned';
+      spec.costLines = undefined;
+    });
   });
-  s.test('`factory schedule` schedules the workflow, the listing says its next fire, and `unschedule` takes it back', async () => {
-    assert.match(
-      await out(['factory', 'schedule', 'mill', 'make', '--cron', '0 9 * * 1', '--brief', 'Read the stats']),
-      /^mill  make at 0 9 \* \* 1$/m,
-    );
-    assert.match(await out(['factory', 'schedule', 'mill', 'make', '--cron', '0 8 * * 1', '--brief', 'Read']), /\(was 0 9 \* \* 1\)$/m);
-    const listed = await out(['factory', 'ls']);
-    assert.match(listed, /^ +schedule make  0 8 \* \* 1  "Read"$/m);
-    assert.match(listed, /^ +next \S+, in \S+  last none$/m);
-    assert.match(await out(['factory', 'unschedule', 'mill', 'make']), /^mill  make no longer at 0 8 \* \* 1$/m);
+  s.test('a hire is applied, seen in the listing, and taken back by delete', async () => {
+    assert.match(await out(['apply', '-f', await filed('make.code', 'Hire', { agent: 'implementer' }, 'mill')]), /^hires\/make\.code created$/m);
+    assert.match(await out(['apply', '-f', await filed('make.code', 'Hire', { agent: 'reviewer' }, 'mill')]), /^hires\/make\.code configured$/m);
+    assert.match(await out(['factory']), /^ +make\/code ← reviewer$/m);
+    assert.equal(await out(['delete', 'hires/make.code', '-n', 'mill']), 'hires/make.code deleted\n');
   });
-  s.test("`delete schedules/<name>` takes a schedule back by the kind's own delete, and a second one finds none", async () => {
-    await out(['factory', 'schedule', 'mill', 'make', '--cron', '0 9 * * 1', '--brief', 'Read the stats']);
+  s.test('a schedule is applied, the listing says its next fire, and delete takes it back; a second one finds none', async () => {
+    const make = (cron: string) => filed('make', 'Schedule', { cron, brief: 'Read the stats' }, 'mill');
+    assert.match(await out(['apply', '-f', await make('0 9 * * 1')]), /^schedules\/make created$/m);
+    assert.match(await out(['apply', '-f', await make('0 8 * * 1')]), /^schedules\/make configured$/m);
+    assert.match(await out(['factory', 'ls']), /^ +schedule make  0 8 \* \* 1  "Read the stats"$/m);
     assert.equal(await out(['delete', 'schedules/make', '-n', 'mill']), 'schedules/make deleted\n');
     assert.notEqual((await nemia(['delete', 'schedules/make', '-n', 'mill'])).code, 0);
   });
-  s.test('`factory volume add` mounts a folder typed relative by its whole path; `volume rm` takes it off typed so too', async () => {
+  s.test('a volume is applied by its whole path, its switches rewritten, and delete takes it off; a changed path is refused', async () => {
     const notes = path.join(here, 'notes');
-    assert.match(await out(['factory', 'volume', 'add', 'mill', 'notes:ro']), new RegExp(`^mill  volume ${notes} :ro$`, 'm'));
+    const name = 'notes';
+    const volume = (spec: object) => filed(name, 'Volume', { path: notes, readOnly: true, ...spec }, 'mill');
+    assert.match(await out(['apply', '-f', await volume({})]), /^volumes\/notes created$/m);
     assert.match(await out(['factory', 'ls']), new RegExp(`^ +volume ${notes} :ro$`, 'm'));
-    assert.match(await out(['factory', 'volume', 'rm', 'mill', 'notes']), new RegExp(`^mill  volume ${notes} removed$`, 'm'));
+    assert.match(await out(['apply', '-f', await volume({ claudeMd: true, skills: false })]), /^volumes\/notes configured$/m);
+    assert.match(await out(['factory', 'ls']), new RegExp(`^ +volume ${notes} :ro --claude-md on --skills off$`, 'm'));
+    const elsewhere = await nemia(['apply', '-f', await filed(name, 'Volume', { path: repo, readOnly: true }, 'mill')]);
+    assert.equal(elsewhere.code, 2);
+    assert.ok(elsewhere.err.includes('nemia delete volumes/notes'), elsewhere.err);
+    assert.equal(await out(['delete', 'volumes/notes', '-n', 'mill']), 'volumes/notes deleted\n');
   });
-  s.test('`factory volume add --claude-md on --skills off` sets the switches, and an add again that names none keeps them', async () => {
-    const notes = path.join(here, 'notes');
-    const switched = new RegExp(`^mill  volume ${notes} :ro --claude-md on --skills off$`, 'm');
-    assert.match(await out(['factory', 'volume', 'add', 'mill', 'notes:ro', '--claude-md', 'on', '--skills', 'off']), switched);
-    assert.match(await out(['factory', 'volume', 'add', 'mill', 'notes:ro']), switched);
-    assert.match(
-      await out(['factory', 'volume', 'add', 'mill', 'notes:ro', '--skills', 'on']),
-      new RegExp(`^mill  volume ${notes} :ro --claude-md on$`, 'm'),
-    );
-    await out(['factory', 'volume', 'rm', 'mill', 'notes']);
-  });
-  s.test(
-    "`factory volume set` sets a switch by the volume's name, an add again keeps it; REFUSED: a name it holds no volume of, and neither switch",
-    async () => {
-      const notes = path.join(here, 'notes');
-      await out(['factory', 'volume', 'add', 'mill', 'notes:ro']);
-      const set = await out(['factory', 'volume', 'set', 'mill', 'notes', '--claude-md', 'on']);
-      assert.match(set, new RegExp(`^mill  volume ${notes} :ro --claude-md on$`, 'm'));
-      assert.match(set, /^changed: /m);
-      assert.match(
-        await out(['factory', 'volume', 'add', 'mill', 'notes:ro']),
-        new RegExp(`^mill  volume ${notes} :ro --claude-md on$`, 'm'),
-      );
-      const ghost = await nemia(['factory', 'volume', 'set', 'mill', 'ghost', '--skills', 'off']);
-      assert.notEqual(ghost.code, 0);
-      assert.ok(ghost.err.includes('notes'), `the refusal names the volumes the factory holds: ${ghost.err}`);
-      await refused(['factory', 'volume', 'set', 'mill', 'notes'], 2, '--claude-md');
-      await out(['factory', 'volume', 'rm', 'mill', 'notes']);
-    },
-  );
-  s.test('`factory setting` and `cost-line` set and take off what the runs are given, each seen in the listing', async () => {
-    assert.match(
-      await out(['factory', 'setting', 'set', 'mill', 'claude.language', '"french"']),
-      /^mill  setting claude\.language "french"$/m,
-    );
-    assert.match(await out(['factory', 'cost-line', 'set', 'mill', 'make', '80']), /^mill  cost line make \$80\.00$/m);
-    assert.match(await out(['factory', 'cost-line', 'set', 'mill', 'make', '12.50']), /^mill  cost line make \$12\.50 \(was \$80\.00\)$/m);
-    const listed = await out(['factory']);
-    assert.match(listed, /^ +setting claude\.language "french"$/m);
-    assert.match(listed, /^ +cost line make \$12\.50$/m);
-    assert.match(await out(['factory', 'setting', 'rm', 'mill', 'claude.language']), /^mill  setting claude\.language removed$/m);
-    assert.match(await out(['factory', 'cost-line', 'rm', 'mill', 'make']), /^mill  cost line make removed$/m);
+  s.test('a server is applied, `get mcpservers` lists it, and delete takes it off', async () => {
+    const server = (url: string) => filed('docs', 'McpServer', { type: 'http', url, headers: { 'X-Team': 'mill' } }, 'mill');
+    assert.match(await out(['apply', '-f', await server('https://a.example/mcp')]), /^mcpservers\/docs created$/m);
+    assert.match(await out(['apply', '-f', await server('https://b.example/mcp')]), /^mcpservers\/docs configured$/m);
+    const listed = await out(['get', 'mcpservers', '-n', 'mill']);
+    assert.match(listed, /^NAME +TYPE +URL +STATE +TOOLS +ERROR/m);
+    assert.match(listed, /^docs +http +https:\/\/b\.example\/mcp +\S+/m);
+    assert.equal(await out(['delete', 'mcpservers/docs', '-n', 'mill']), 'mcpservers/docs deleted\n');
+    assert.doesNotMatch(await out(['get', 'mcpservers', '-n', 'mill']), /docs/);
   });
   s.test('`factory rules` writes the words of stdin, prints them bare, and removes them with --clear', async () => {
     assert.match(await out(['factory', 'rules', 'mill', '--file', '-'], 'Keep it short.\n'), /^mill: rules written to /m);
@@ -184,26 +181,36 @@ describe('a person files a factory, wires its parts, sees each in the listing, a
     assert.match(await out(['factory', 'ls']), /^ +revisions: pinned$/m);
     assert.equal((await nemia(['factory', 'trust', 'mill'])).code, 0);
   });
-  s.test(
-    'REFUSED, exit 2: a hire with no step, a header with no value, a callback port with no client, before anything is asked',
-    async () => {
-      await refused(['factory', 'hire', 'mill', 'implementer'], 2, '--step');
-      await refused(['factory', 'server', 'add', 'mill', 'docs', '--url', 'https://a.example/mcp', '--header', 'novalue'], 2, 'novalue');
-      await refused(
-        ['factory', 'server', 'add', 'mill', 'docs', '--url', 'https://a.example/mcp', '--callback-port', '8791'],
-        2,
-        '--client-id',
-      );
-      await refused(['factory', 'rules', 'mill', '--file', 'nowhere.md'], 2, path.join(here, 'nowhere.md'));
-      await refused(['factory', 'cost-line', 'set', 'mill', 'make', 'lots'], 2, 'lots');
-    },
-  );
-  s.test('REFUSED by the api in its words: a workflow the factory has not attached, a step it does not offer', async () => {
-    assert.notEqual((await nemia(['factory', 'detach', 'mill', 'nowhere'])).code, 0);
-    assert.notEqual((await nemia(['factory', 'hire', 'mill', 'implementer', '--step', 'nowhere/code'])).code, 0);
+  s.test('REFUSED, exit 2: a file that is not a spec, a rules file that is not there, before anything is asked', async () => {
+    const notASpec = await nemia(['apply', '-f', await filed('docs', 'McpServer', { url: 'https://a.example/mcp' }, 'mill')]);
+    assert.equal(notASpec.code, 2);
+    await refused(['factory', 'rules', 'mill', '--file', 'nowhere.md'], 2, path.join(here, 'nowhere.md'));
   });
-  s.test('`factory rm` removes it, and the listing holds the default alone', async () => {
-    assert.match(await out(['factory', 'rm', 'mill']), /^mill  removed — /m);
+  s.test('REFUSED, exit 2, by the api: an apply of a factory whose hires differ is Invalid, and one that is not filed is Missing', async () => {
+    const served = await edited('mill', (spec) => {
+      spec.hires = { 'make/code': 'implementer' };
+    }).catch((err: Error) => err.message);
+    assert.match(served, /nemia apply/, 'the refusal names the apply of a Hire');
+    const ghost = await nemia(['apply', '-f', await filed('ghost', 'Factory', { hires: {}, volumes: [] })]);
+    assert.equal(ghost.code, 2);
+    assert.ok(ghost.err.includes('nemia factory add'), ghost.err);
+    const stale = await nemia(['apply', '-f', await filed('mill', 'Factory', { hires: {}, volumes: [{ path: repo, readOnly: false }] }, undefined, '1')]);
+    assert.equal(stale.code, 1, 'a stale version is a Conflict, exit 1');
+  });
+  s.test('`nemia edit` opens the object in the editor and applies what it leaves; a file left as it was writes nothing', async () => {
+    const same = await nemia(['edit', 'factories/mill'], '', { EDITOR: 'true' });
+    assert.equal(same.code, 0, same.err);
+    assert.match(same.out, /^factories\/mill unchanged/m);
+    const script = path.join(here, 'editor.sh');
+    write(script, '#!/bin/sh\nsed -i.bak "s/revisions: .*/revisions: follow/" "$1"\n');
+    fs.chmodSync(script, 0o755);
+    const changed = await nemia(['edit', 'factories/mill'], '', { EDITOR: script });
+    assert.equal(changed.code, 0, changed.err);
+    assert.match(changed.out, /^factories\/mill configured$/m);
+    assert.match(await out(['factory', 'ls']), /^ +revisions: follow$/m);
+  });
+  s.test('`delete factories/mill` removes it, and the listing holds the default alone', async () => {
+    assert.equal(await out(['delete', 'factories/mill']), 'factories/mill deleted\n');
     const listed = await out(['factory', 'ls']);
     assert.doesNotMatch(listed, /^mill /m);
     assert.match(listed, /^default  every run and card that names no factory/m);

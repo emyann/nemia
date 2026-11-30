@@ -76,7 +76,7 @@ const lists = async (env: NodeJS.ProcessEnv, name: string) => new RegExp(`^${nam
 test('a factory moved to the store another context names: filed there, then the trust there and the removal here named', async () => {
   const said = await typed(here, ['factory', 'move', 'mill', '--to', 'far', '--repo', `${MILL}=${MILL_THERE}`]);
   assert.match(said.out, /^ +NEMIA_CONTEXT=far nemia factory trust mill$/m, 'the trust on the target is named');
-  assert.match(said.out, /NEMIA_CONTEXT=local nemia factory rm mill$/m, 'the removal on the source is named');
+  assert.match(said.out, /NEMIA_CONTEXT=local nemia delete factories\/mill$/m, 'the removal on the source is named');
   assert.match(said.out, /polish-it ← polish-it/, 'the card that followed is named by its old name');
   assert.ok(await lists(there, 'mill'), 'the target lists the factory');
   assert.ok(await lists(here, 'mill'), 'the source keeps it until it is removed there');

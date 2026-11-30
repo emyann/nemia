@@ -58,7 +58,7 @@ function movedLines(from: string, to: string, exp: FactoryExport, filed: Factory
     `  trust its places there, which the move left untrusted (${filed.untrusted.join(', ')}):`,
     `    ${under(to, `nemia factory trust ${filed.name}`)}`,
     `  once it runs there, remove it here:`,
-    `    ${under(from, `nemia factory rm ${filed.name}`)}`,
+    `    ${under(from, `nemia delete factories/${filed.name}`)}`,
   ];
 }
 

@@ -1,5 +1,5 @@
 /**
- * The inbox's writes and the labels the client holds — `nemia inbox add`, `inbox queue`, `inbox resend`, `inbox edit`,
+ * The inbox's writes and the labels the client holds — `nemia inbox add`, `inbox queue`, `inbox resend`,
  * `delete cards/<name>`, `label cards/<name>` and `label runs/<name>` — told as a person types them, against a store served by the api
  * (`served.ts`), under this machine's
  * context and under a remote one pointed at another: each exit code, the card's file on the store as the verb leaves it, and the lines it
@@ -95,27 +95,6 @@ async function lifeOfACard(run: (argv: readonly string[]) => Promise<Said>, root
   ok(again, 'inbox queue --off, again');
   assert.equal(again.out, `${name}  not queued — nothing to take back\n`);
 
-  const text = path.join(path.dirname(idea), `${name}-edited.md`);
-  write(text, '---\nworkflow: dev\n---\n# Cache the engine views, retitled\n\nOnly between passes.\n');
-  const edited = await run(['inbox', 'edit', name, text]);
-  ok(edited, 'inbox edit');
-  assert.deepEqual(edited.out.split('\n'), [
-    `${name}  Cache the engine views, retitled  workflow: dev`,
-    `edited: ${name}.md — its name kept, ${name}`,
-    '',
-  ]);
-  assert.match(
-    cardOn(root, name) ?? '',
-    /\nworkflow: dev\n[^]*team: core\n---\n# Cache the engine views, retitled\n\nOnly between passes\.\n$/,
-  );
-  const same = await run(['inbox', 'edit', name, text]);
-  ok(same, 'inbox edit, again');
-  assert.equal(same.out.split('\n')[1], `unchanged: ${name}.md already reads as that text`);
-  const typed = await run(['inbox', 'edit', name, 'Cache the engine views\n\nAs typed.']);
-  ok(typed, 'inbox edit, typed');
-  assert.doesNotMatch(cardOn(root, name) ?? '', /workflow:/, 'a key the text leaves out is taken off');
-  assert.match(cardOn(root, name) ?? '', /team: core\n---\nCache the engine views\n\nAs typed\.\n$/);
-
   const labelled = await run(['label', `cards/${name}`, 'tier=one', 'team-']);
   ok(labelled, 'label cards');
   assert.deepEqual(labelled.out.split('\n'), [
@@ -152,23 +131,6 @@ test('a card filed with --after names each card it waits on, written as its afte
   const name = nameIn(added.out);
   assert.match(added.out, /^ {2}after: first-a1b2, zero-c3d4 — /m);
   assert.match(cardOn(store.root, name) ?? '', /^after: first-a1b2, zero-c3d4$/m);
-});
-
-test('a card edited keeps the after: its text names, said with the wait it had, and a text with none takes the wait off, said', async () => {
-  const added = await store.nemia(['inbox', 'add', 'Land the third slice', '--after', 'first-a1b2']);
-  ok(added, 'inbox add --after');
-  const name = nameIn(added.out);
-  const text = path.join(IDEAS, `${name}-after.md`);
-  write(text, '---\nafter: other-c3d4\n---\nLand the third slice\n');
-  const moved = await store.nemia(['inbox', 'edit', name, text]);
-  ok(moved, 'inbox edit, after: changed');
-  assert.match(moved.out, /^ {2}after: other-c3d4 — queued and started once each has succeeded \(was first-a1b2\)$/m);
-  assert.match(cardOn(store.root, name) ?? '', /^after: other-c3d4$/m);
-  const off = await store.nemia(['inbox', 'edit', name, 'Land the third slice\n']);
-  ok(off, 'inbox edit, no after:');
-  assert.match(off.out, /^ {2}after: taken off — it waited on other-c3d4/m);
-  assert.doesNotMatch(off.out, /next pass/, 'a card not queued may not start');
-  assert.doesNotMatch(cardOn(store.root, name) ?? '', /^after:/m);
 });
 
 test('a card carries the picture its idea file names beside it and a --file, and names the one in a folder it does not; attach, files, --get and detach', async () => {
@@ -278,14 +240,12 @@ test("REFUSED, exit 2, before anything is asked: a folder or a path to no file a
     [['inbox', 'add', IDEAS], /nemia inbox add/],
     [['inbox', 'add', path.join(IDEAS, 'no-such.md')], /no-such\.md/],
     [['inbox', 'add', 'no-such.md'], /no-such\.md/],
-    [['inbox', 'edit', 'some-card', path.join(IDEAS, 'gone', 'card')], /nemia inbox edit/],
     [['inbox', 'add', 'An idea', '--workflow', './workflows/dev'], /--workflow <name>/],
     [['inbox', 'queue', 'some-card', '--workflow', '/abs/dev'], /--workflow <name>/],
     [['inbox', 'queue', 'some-card', '--workflow', 'dev', '--off'], /--off/],
     [['inbox', 'resend', 'some-card', '--workflow', '/abs/dev'], /--workflow <name>/],
     [['resend', 'some-run', '--workflow', '/abs/dev'], /--workflow <name>/],
     [['resend'], /nemia resend/],
-    [['inbox', 'edit', 'some-card', IDEAS], /nemia inbox edit/],
     [['label', 'cards/some-card'], /key=value/],
   ] as const) {
     const said = await store.nemia(argv);

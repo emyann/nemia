@@ -520,11 +520,11 @@ describe('a former word or flag is run as what it became, with a hint, and a lin
       ['accept', 'r1', '--message', '--round'],
       ['approve', 'r1', '--message', '--round'],
     ],
-    ['a former name of two words', ['agents', 'remove', 'x'], ['agents', 'rm', 'x']],
+    ['a former name of two words', ['agents', 'try', 'x'], ['agents', 'run', 'x']],
     ['a renamed group and its renamed verb, put to the name it became at last', ['auto', 'drop', 'r1', '3'], ['policy', 'rm', 'r1', '3']],
     ['plan, now start with its folder', ['plan', './f', '--repo', '.'], ['start', './f', '--repo', '.']],
     ['a line in the new words', ['retry', 'r1', '--round'], undefined],
-    ['a two-word line in the new words', ['agents', 'rm', 'x'], undefined],
+    ['a two-word line in the new words', ['agents', 'run', 'x'], undefined],
     ['--nudge on another command is not renamed', ['say', 'r1', 's', '--nudge'], undefined],
   ];
   for (const [name, typed, now] of rows)

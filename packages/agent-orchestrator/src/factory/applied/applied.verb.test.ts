@@ -473,7 +473,7 @@ describe("what a templated factory's verbs read and write: its tree's wiring, in
     );
     const tree = fs.readFileSync(path.join(treeDir(ROOT, 'wired'), 'factory.json'), 'utf8');
     const notes = scratch('wf-applied-volume-');
-    await main(['factory', 'volume', 'add', 'wired', `${notes}:ro`], noEngine());
+    await told(['factory', 'volume', 'add', 'wired', `${notes}:ro`], noEngine());
     const file = JSON.parse(factoryText(ROOT, 'wired') ?? '');
     const volume = { path: notes, readOnly: true, name: path.basename(notes).toLowerCase() };
     assert.deepEqual(file.volumes.at(-1), volume, "a volume is the factory's own, in its file, under the name its folder gives it");
@@ -495,7 +495,7 @@ describe("what a templated factory's verbs read and write: its tree's wiring, in
       main(['factory', 'instruction', 'told', '--store'], noEngine()),
       refusedWith('Invalid', /its instruction is its tree's NEMIA\.md/),
     );
-    await main(['factory', 'rm', 'told'], noEngine());
+    await told(['factory', 'rm', 'told'], noEngine());
     assert.deepEqual(
       filed().filter((f) => f.startsWith('told') || f.includes('/told')),
       [],
@@ -680,7 +680,7 @@ describe("a boolean that follows a host (whenOrigin) is set by the factory's fir
     await apply('overruled', dir, repoWithTeam(), '--set', 'budget=3', '--set', 'follow=true');
     assert.equal(templated('overruled').template.params.follow, true, "the person's --set is written after the volume's");
     const before = templated('overruled').template;
-    await main(['factory', 'volume', 'add', 'overruled', `${repoWithTeam()}:rw`], noEngine());
+    await told(['factory', 'volume', 'add', 'overruled', `${repoWithTeam()}:rw`], noEngine());
     assert.deepEqual(templated('overruled').template, before, 'a second writable volume leaves the parameter as it was');
   });
   test("volume add of a factory's first writable volume files follow=false at the same version, and answers it", async () => {
@@ -689,7 +689,7 @@ describe("a boolean that follows a host (whenOrigin) is set by the factory's fir
     await main(['factory', 'apply', 'later', '--template', dir, '--volume', `${notes}:ro`, '--set', 'budget=3'], noEngine());
     const before = templated('later').template;
     assert.equal(before.params.follow, true, 'a read-only volume sets nothing');
-    await main(['factory', 'volume', 'add', 'later', `${repoWithTeam()}:rw`], noEngine());
+    await told(['factory', 'volume', 'add', 'later', `${repoWithTeam()}:rw`], noEngine());
     assert.deepEqual(templated('later').template, { ...before, params: { ...before.params, follow: false } });
   });
 });

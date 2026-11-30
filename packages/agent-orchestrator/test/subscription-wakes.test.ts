@@ -23,6 +23,7 @@
  * goes through `kept`, and the one `nemia apply -f subscription.yaml` writes is dropped as its test ends, whatever their verdict, so a story on the files
  * leaves no subscription for the next one's deliverer to follow.
  */
+import { told } from './typed.ts';
 import { beforeAll, describe, test } from 'vitest';
 import type { Finishes } from 'test-kit/checkpoints';
 import { teardowns, outlived } from 'test-kit/checkpoints';

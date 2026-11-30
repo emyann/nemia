@@ -9,6 +9,7 @@
  * A factory filed, given workflows, hires and a schedule, listed, started in and removed is a person's story, in
  * `test/factory-start.test.ts`; names and lines are pure, in `factory.test.ts`. Its store is at `ROOT`, given as `ENV`.
  */
+import { told } from '../../test/typed.ts';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -191,7 +192,7 @@ describe('REFUSED: `nemia delete factories/<name>`, nothing removed', () => {
   for (const [row, name, tag, facts] of rows)
     test(row, async () => {
       pipao();
-      await assert.rejects(main(['factory', 'rm', name], noEngine()), refused(tag, ...facts));
+      await assert.rejects(told(['factory', 'rm', name], noEngine()), refused(tag, ...facts));
       assert.deepEqual(filed(), ['pipao']);
     });
 });
@@ -303,19 +304,19 @@ describe('REFUSED: `nemia apply -f hire.yaml -n <factory>` and `fire`, nothing w
   const rows: Array<[string, () => unknown, 'Missing' | 'Conflict' | 'Invalid', string[]]> = [
     [
       'a hire in the default factory is a Conflict, a plain session filling its steps',
-      () => main(['factory', 'hire', 'default', 'ada', '--step', 'build/implement'], noEngine()),
+      () => told(['factory', 'hire', 'default', 'ada', '--step', 'build/implement'], noEngine()),
       'Conflict',
       ['`default`', 'nemia apply -f hire.yaml -n <factory>'],
     ],
     [
       'a fire in the default factory is a Conflict',
-      () => main(['factory', 'fire', 'default', '--step', 'build/implement'], noEngine()),
+      () => told(['factory', 'fire', 'default', '--step', 'build/implement'], noEngine()),
       'Conflict',
       ['`default`', 'nemia delete hires/<workflow>.<step> -n <factory>'],
     ],
     [
       'a hire in no factory is Missing, naming those there are',
-      () => main(['factory', 'hire', 'nope', 'ada', '--step', 'build/implement'], noEngine()),
+      () => told(['factory', 'hire', 'nope', 'ada', '--step', 'build/implement'], noEngine()),
       'Missing',
       ['nope', 'pipao'],
     ],
@@ -365,7 +366,7 @@ describe('REFUSED: `nemia apply -f hire.yaml -n <factory>` and `fire`, nothing w
     fs.writeFileSync(path.join(yours, 'yours.md'), '---\nagent: agora\n---\nSay it.\n');
     try {
       await assert.rejects(
-        main(['factory', 'hire', 'pipao', 'ada', '--step', 'build/named'], noEngine()),
+        told(['factory', 'hire', 'pipao', 'ada', '--step', 'build/named'], noEngine()),
         refused('Conflict', '`agent: reviewer`', path.join(theirs, 'named.md')),
       );
       assert.throws(
@@ -450,14 +451,14 @@ describe('REFUSED: an attach naming a repository the factory has no folder of th
     const repo = shop();
     const before = bytesOf('shop');
     await assert.rejects(
-      main(['factory', 'attach', 'shop', 'dev', '--repo', 'nope'], noEngine()),
+      told(['factory', 'attach', 'shop', 'dev', '--repo', 'nope'], noEngine()),
       refused('Invalid', 'nope', 'nemia edit factories/shop dev --repo', path.basename(repo)),
     );
     assert.deepEqual(bytesOf('shop'), before);
   });
   test("its folder's name is kept in the factory's own file, and a detach takes it off with the workflow", async () => {
     const repo = shop();
-    await main(['factory', 'attach', 'shop', 'dev', '--repo', path.basename(repo)], noEngine());
+    await told(['factory', 'attach', 'shop', 'dev', '--repo', path.basename(repo)], noEngine());
     assert.deepEqual(fileOf('shop').workflowRepos, { dev: path.basename(repo) });
     assert.deepEqual(readFactoryAt(ROOT, 'shop').workflowRepos, { dev: path.basename(repo) });
     detached(ROOT, 'shop', 'dev');
@@ -487,19 +488,19 @@ describe('REFUSED: `nemia apply -f schedule.yaml -n <factory>` and `unschedule`,
     ["the factory's own repository set, retired all the same", (repo) => setScheduleAt(ROOT, { ...at, repo }), 'Invalid', () => [attach]],
     [
       'a bad cron through the command line',
-      () => main(['factory', 'schedule', 'pipao', 'janitor', '--cron', '61 * * * *', '--brief', 'Read the stats'], noEngine()),
+      () => told(['factory', 'schedule', 'pipao', 'janitor', '--cron', '61 * * * *', '--brief', 'Read the stats'], noEngine()),
       'Invalid',
       () => ['--cron "61 * * * *"', '59'],
     ],
     [
       'a repository through the command line, its flag retired',
-      () => main(['factory', 'schedule', at.factory, at.workflow, '--cron', at.cron, '--brief', 'x', '--repo', '/elsewhere'], noEngine()),
+      () => told(['factory', 'schedule', at.factory, at.workflow, '--cron', at.cron, '--brief', 'x', '--repo', '/elsewhere'], noEngine()),
       'Invalid',
       () => [attach],
     ],
     [
       'a bad zone through the command line',
-      () => main(['factory', 'schedule', 'pipao', 'janitor', '--cron', '0 9 * * 1', '--brief', 'x', '--tz', 'Not/AZone'], noEngine()),
+      () => told(['factory', 'schedule', 'pipao', 'janitor', '--cron', '0 9 * * 1', '--brief', 'x', '--tz', 'Not/AZone'], noEngine()),
       'Invalid',
       () => ['--tz Not/AZone'],
     ],
@@ -590,7 +591,7 @@ describe("a factory's revisions: pinned when its file says nothing, written by `
   test('absent reads pinned; the verb writes follow, every other key kept, and ls reads it', async () => {
     pipao('build');
     assert.equal(revisionsOf(readFactoryAt(ROOT, 'pipao')), 'pinned', 'a factory that says nothing keeps its runs pinned');
-    await main(['factory', 'revisions', 'pipao', 'follow'], noEngine());
+    await told(['factory', 'revisions', 'pipao', 'follow'], noEngine());
     assert.deepEqual(
       [fileOf('pipao').revisions, fileOf('pipao').workflows, revisionsOf(readFactoryAt(ROOT, 'pipao'))],
       ['follow', ['build'], 'follow'],

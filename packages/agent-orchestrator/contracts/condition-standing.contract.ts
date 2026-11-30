@@ -6,8 +6,9 @@
  *
  * Kubernetes' readiness gate: a Pod lists the condition types it waits on, and a controller writes each on the Pod's status. Here the
  * condition is written for one try of the step (`try`), so a verdict written for an earlier try, or a recheck's, is never read as the
- * current try's: it reads as not written yet. `Unknown` is the writer's own "not yet". No deadline: a wait is said on the step, never
- * cut short by the pass, as no readiness gate is.
+ * current try's: it reads as not written yet. `Unknown` is the writer's own "not yet". No deadline: a wait is never cut short by the
+ * pass, as no readiness gate is; one written Unknown too long is said to a person instead (`conditionOverdue`,
+ * contracts/condition-overdue.contract.ts), and the check still waits.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { ConditionStatus } from 'objects';

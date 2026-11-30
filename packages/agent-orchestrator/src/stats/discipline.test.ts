@@ -107,6 +107,22 @@ const TOUCHED: Array<{ name: string; view: Parameters<typeof filesTouchedOf>[0];
   { name: 'an end that does not say its files: unmeasured', view: viewOf(ended({ files: ['a.ts'] }), ended()), files: null },
   { name: 'no attempt ended: unmeasured', view: viewOf({ ended: null, files: ['a.ts'] }), files: null },
   { name: 'no view: unmeasured', view: undefined, files: null },
+  {
+    name: 'a session in its workspace: a file inside is relative, one outside is left out',
+    view: { state: { cwd: '/w', attempts: [ended({ files: ['a.ts', '/w/b.ts', '/elsewhere/c.ts'] })] } },
+    files: ['a.ts', 'b.ts'],
+  },
+  {
+    name: "a session started in the home, working in the workspace the filing named: the workspace's files are relative to it, the home's are left out",
+    view: {
+      state: {
+        cwd: '/h',
+        config: { env: { WF_WORKSPACE: '/w' } },
+        attempts: [ended({ files: ['/w/apps/web/a.tsx', '.claude/skills/x/SKILL.md', '/elsewhere/c.ts'] })],
+      },
+    },
+    files: ['apps/web/a.tsx'],
+  },
 ];
 
 describe('`skillsLoadedOf` and `filesTouchedOf`: what a session loaded and touched, measured only where every ended attempt says', () => {
@@ -114,11 +130,11 @@ describe('`skillsLoadedOf` and `filesTouchedOf`: what a session loaded and touch
   for (const row of TOUCHED) test(`files: ${row.name}`, () => assert.deepEqual(filesTouchedOf(row.view), row.files));
 });
 
-const APPLIES = new Map<string, string[]>([
-  ['change-the-board', ['apps/web/**']],
-  ['look', []],
-  ['effect', ['apps/api/src/**', 'packages/agent-runtime/src/**']],
-]);
+const APPLIES = [
+  { skill: 'change-the-board', globs: ['apps/web/**'] },
+  { skill: 'look', globs: [] },
+  { skill: 'effect', globs: ['apps/api/src/**', 'packages/agent-runtime/src/**'] },
+];
 
 const DUE: Array<{ name: string; files: string[] | null; due: ReturnType<typeof skillsDueOf> }> = [
   {

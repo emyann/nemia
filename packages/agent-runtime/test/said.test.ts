@@ -123,7 +123,7 @@ describe("a kept output beside a finished run's log: taken for it while its key 
     runOf(dir, 'ae/s8/2', none);
     for (const said of ['read from the log', 'taken from what was kept']) {
       const seen = await observe(spec, dir);
-      assert.deepEqual(seen.get('ae/s8/1')?.files, ['apps/web/a.tsx', 'b.ts', 'n.ipynb'], said);
+      assert.deepEqual(seen.get('ae/s8/1')?.files, ['apps/web/a.tsx', 'b.ts', '/elsewhere/c.ts', 'n.ipynb'], said);
       assert.deepEqual(seen.get('ae/s8/2')?.files, [], said);
     }
     assert.equal(reads.n, 2, 'each log read once');

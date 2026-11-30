@@ -2546,8 +2546,8 @@ describe("claudeStreamOutput: what claude -p's stream says as it happens — its
   test("claude -p's stream says each file its session read or wrote through its file tools, once, relative to its folder", () => {
     assert.deepEqual(
       claudeStreamOutput(FILES_STREAM).files,
-      ['apps/web/a.tsx', 'b.ts', 'n.ipynb'],
-      'a file read again is one; one outside its folder, one denied, and a call naming no file are none',
+      ['apps/web/a.tsx', 'b.ts', '/elsewhere/c.ts', 'n.ipynb'],
+      'a file read again is one; one outside its folder is kept by its absolute path; one denied and a call naming no file are none',
     );
   });
   test('a stream says the files its session touched only when its init line names its folder', () => {

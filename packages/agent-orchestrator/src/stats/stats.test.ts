@@ -174,7 +174,8 @@ function readOf(id: string, steps: readonly StepSpec[], tries: Record<string, Tr
     skillsOf: (taskId: string) => skills.get(taskId) ?? null,
     filesOf: (taskId: string) => files.get(taskId) ?? null,
     rulesOf: (_step: StepSpec) => new Map() satisfies ReadonlyMap<string, readonly SkillRule[]>,
-    appliesOf: (_step: StepSpec) => new Map() satisfies ReadonlyMap<string, readonly string[]>,
+    appliesOf: (_step: StepSpec) => [] as Array<{ skill: string; globs: string[] }>,
+    homeApplies: [] as Array<{ skill: string; globs: string[] }>,
     deadlineOf: (taskId: string) => deadlines.get(taskId) ?? null,
     memoryOf: (taskId: string) => memories.get(taskId) ?? { peak: null, askedBytes: null },
     closeoutOfTask: (taskId: string) => {
@@ -224,8 +225,12 @@ const JOBS_NOW = new Date(`${JOBS_DAY}T20:00:00.000Z`);
 const applying = <R extends ReturnType<typeof readOf>>(r: R, applies: Record<string, Record<string, string[]>>) =>
   ({
     ...r,
-    appliesOf: (s: StepSpec) => new Map(Object.entries(applies[s.name] ?? {})),
+    appliesOf: (s: StepSpec) => Object.entries(applies[s.name] ?? {}).map(([skill, globs]) => ({ skill, globs })),
   }) satisfies R;
+
+/** `r`, the run's frozen home holding skills that declare the paths `applies`, by skill. */
+const homing = <R extends ReturnType<typeof readOf>>(r: R, applies: Record<string, string[]>) =>
+  ({ ...r, homeApplies: Object.entries(applies).map(([skill, globs]) => ({ skill, globs })) }) satisfies R;
 
 const readWithRead: SkillRule = { id: 'read-with-read', says: 'Read a file with Read', breaks: ['Bash(cat:*)', 'Bash(head:*)'] };
 const checksBare: SkillRule = { id: 'checks-bare', says: 'Run a check bare', breaks: ['Bash(cd:*)'] };
@@ -592,6 +597,29 @@ describe("`factsOf`: one run's timeline and record as a fact per try that ended,
               { skill: 'effect', touched: true },
             ],
           ],
+        );
+      },
+    },
+    {
+      name: "a skill of the run's frozen home is due on a try offered it, touched or not, and on no try whose offer was not measured",
+      check: () => {
+        const r = homing(
+          readOf('home', planner, {
+            design: [
+              { end: at(1), skills: [], offered: ['h'], files: ['apps/web/src/a.tsx'] },
+              { end: at(2), skills: [], files: ['apps/web/src/a.tsx'] },
+            ],
+          }),
+          { h: ['apps/web/**'] },
+        );
+        assert.deepEqual(
+          factsOf(r).tries.map((x) => x.due),
+          [[{ skill: 'h', touched: true }], []],
+        );
+        const rows = statsOf(factsOfAll(r), {}, NOW).all.steps[0]?.skills.filter((x) => x.skill === 'h');
+        assert.deepEqual(
+          rows?.map((x) => [x.touched, x.loadedWhenTouched]),
+          [[1, 0]],
         );
       },
     },

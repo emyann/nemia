@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import { freezeHomeFiles, homeFilesDir, homeFilesOf, startFoundAt } from './frozen.store.ts';
+import { freezeHomeFiles, homeFilesDir, homeFilesOf, homeSkillApplies, startFoundAt } from './frozen.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
 
 /** A factory's tree holding `home/`, with the files given, by their paths from it. */
@@ -44,6 +44,17 @@ describe("freezeHomeFiles: a run's copy of its factory's home, and what a filing
     assert.equal(freezeHomeFiles(store, { id: 'r-2' }, scratch('wf-home-bare-')), undefined);
     assert.equal(fs.existsSync(homeFilesDir(store, { id: 'r-2' })), false);
     assert.deepEqual(startFoundAt(store, { id: 'r-2' }, '/wt'), {});
+  });
+  test("a home skill's applies: is read off the run's frozen copy, a skill declaring none left out, and a run with no home has none", () => {
+    const store = scratch('wf-home-store-');
+    const tree = treeWith({
+      '.claude/skills/a/SKILL.md': '---\nname: a\napplies: ["apps/web/**"]\n---\n',
+      '.claude/skills/b/SKILL.md': '---\nname: b\n---\n',
+    });
+    const run = { id: 'r-3' };
+    const homeFiles = freezeHomeFiles(store, run, tree);
+    assert.deepEqual(homeSkillApplies(store, { ...run, homeFiles }), [{ skill: 'a', globs: ['apps/web/**'] }]);
+    assert.deepEqual(homeSkillApplies(store, { id: 'r-4' }), []);
   });
   test('a link in the home is refused before anything is copied', () => {
     const tree = treeWith({ 'CLAUDE.md': '# home\n' });

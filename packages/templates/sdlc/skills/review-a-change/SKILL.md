@@ -22,8 +22,10 @@ description: "Review a change in this repository as a second engineer would: aga
    Read a file with Read, list a folder with Glob and search with Grep; never `grep` or a pipe in
    Bash. `cat`, `head`, `tail`, `wc`, `cut` and `ls` read a file or a folder inside the workspace, and your fence refuses each one a path outside it; never `sed`, `awk`, `find`, `sort`, `uniq` or `tee`, which can write a file or run a program, nor `wc --files0-from`, which reads the paths a file lists. Otherwise Bash runs only the checks and reads your step names and git's read-only questions, each bare, one per call, and never a write —
    the change (`git diff`, `git log`, `git show`), the workspace (`git status`), a line's author (`git blame`), what git tracks
-   (`git ls-files`), a name resolved (`git rev-parse`) and where a commit stands (`git merge-base`, `git branch --contains`). Search the
-   working tree with Grep, and a revision with `git grep <pattern> <rev>`, the one search no tool here can do. Whether main is merged
+   (`git ls-files`), a name resolved (`git rev-parse`) and where a commit stands (`git merge-base`, `git branch --contains`). Search
+   the repository with Grep and list it with Glob; keep git for the change and its history (`git diff`, `git log`, `git show`, `git
+   blame`). Your fence refuses a `git grep` whose line holds a capital O (its pager option, `fences/read-only.deny.yaml`), `git -C`,
+   and git after a `cd`. A revision alone is searched by `git grep <pattern> <rev>`, the one search no tool here can do. Whether main is merged
    into the branch is `git merge-base --is-ancestor <commit> HEAD`, answered by its exit code alone, so ask it with nothing after it,
    never `; echo $?` or `&& echo`; `git branch --contains <commit>` answers in words. Read, Grep and Glob reach this workspace, by
    paths from its root, and each folder your brief says you may read — those the steps before you handed over — under its own path;

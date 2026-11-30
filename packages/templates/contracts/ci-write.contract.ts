@@ -41,9 +41,11 @@ export type Red = 'change' | 'rerun' | 'again';
 /**
  * What the watcher does for the condition: `nothing` (no write, no call that acts); `pass`, write `True`; `refuse`, write `False`;
  * `wait`, write `Unknown` with why, where it differs from what is written; `rerun`, re-run the red run's failed jobs, then write
- * `Unknown`; `dispatch`, dispatch the workflow of the run GitHub queued at the head and never started, then write `Unknown`.
+ * `Unknown`; `dispatch`, dispatch the workflow of the run GitHub queued at the head and never started, then write `Unknown`; `refresh`,
+ * merge the base into the run's branch and derive the factory's own files again (`refresh.ts`, as the landing does), push the result
+ * and write `Unknown` while CI judges it, or write `False` where the refresh refuses, as where the conflict lies outside those files.
  */
-export type Act = 'nothing' | 'pass' | 'refuse' | 'wait' | 'rerun' | 'dispatch';
+export type Act = 'nothing' | 'pass' | 'refuse' | 'wait' | 'rerun' | 'dispatch' | 'refresh';
 
 /** What the watcher read for the condition `ci` of a step's try. */
 export type HeadRead = {
@@ -52,6 +54,12 @@ export type HeadRead = {
   /** `True` or `False` is written for the try the step is on. */
   readonly decided: boolean;
   readonly pull: Pull;
+  /**
+   * The factory names a refresh (`landingRefresh`, handed to the watcher as `--refresh`): a command of its own that derives files from
+   * the tree (`landingDerives`), which a merge of the base brings up to date with no session; and the step works in a workspace of its
+   * own, where the merge is made. A land step, a wait node with none, is the landing program's to refresh, at its `turn`.
+   */
+  readonly refreshes: boolean;
   /**
    * The open pull request's head is the tip of the run's result branch in the run's repository: the commit the step's checks judged.
    * Read only where `pull` is `open` or `conflicting`.
@@ -119,10 +127,17 @@ const headWriteSpec = spec<(read: HeadRead) => Act>({
     },
     refusesAConflictOrARedNoSecondRunWouldChange: {
       description:
-        "False is written exactly where the step's pull request conflicts with its base, or its head is red and the red is the change's or already re-run once",
+        "False is written exactly where the step's pull request conflicts with its base and the factory names no refresh, or its head is red and the red is the change's or already re-run once",
       condition: ({ input: [r], output }) =>
         (output === 'refuse') ===
-        (live(r) && r.ours && (r.pull === 'conflicting' || (r.pull === 'open' && r.ci === 'failed' && r.red !== 'rerun'))),
+        (live(r) &&
+          r.ours &&
+          ((r.pull === 'conflicting' && !r.refreshes) || (r.pull === 'open' && r.ci === 'failed' && r.red !== 'rerun'))),
+    },
+    refreshesAConflictWhereTheFactoryDerivesFiles: {
+      description:
+        "The base is merged into the run's branch and the factory's files derived again exactly where the step's pull request conflicts with its base and the factory names a refresh: a conflict only in files the factory derives costs no try",
+      condition: ({ input: [r], output }) => (output === 'refresh') === (live(r) && r.ours && r.pull === 'conflicting' && r.refreshes),
     },
     rerunsARedOnceOnItsFirstAttempt: {
       description:
@@ -178,6 +193,10 @@ const mergeWriteSpec = spec<(read: MergeRead) => Act>({
     neverDispatchesOnTheBase: {
       description: 'Nothing is dispatched at the merge: a push to the base starts its own runs',
       condition: ({ output }) => output !== 'dispatch',
+    },
+    neverRefreshesAtTheMerge: {
+      description: 'Nothing is refreshed at the merge: the run has landed, and its branch is no longer brought up to the base',
+      condition: ({ output }) => output !== 'refresh',
     },
   },
 });

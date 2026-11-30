@@ -1,5 +1,7 @@
 /**
- * The landing refresh, which `land.ts`, sdlc's landing program, runs for the condition `turn` where the factory names a command that
+ * The refresh of a branch onto its base, which two programs run: `land.ts`, sdlc's landing program, for the condition `turn`, and
+ * `ci-watch.ts` for the condition `ci` of a round whose pull request conflicts with its base, so a conflict only in derived files costs
+ * the try nothing. It runs where the factory names a command that
  * derives files of its own (`--refresh <cmd>`, the paths it owns `--derives <paths>`) and the run's pull request lacks the base: two
  * runs that change one derived file side by side (a version, a digest) would otherwise meet at the landing as a conflict no review can
  * answer, since what the second must write depends on what the first landed. So the base is merged into the run's branch here, in the
@@ -134,7 +136,7 @@ function tried(at: string, a: Asked, spent: number) {
   if (ran.status !== 0)
     throw new Refusal(
       `the factory's refresh (\`${a.command}\`) ${ended(ran.status)} on the base merged ` +
-        `into \`${a.branch}\`, so the landing took the merge back and pushed nothing. It said:\n${(ran.stderr || ran.error?.message || '').trim()}\n` +
+        `into \`${a.branch}\`, so the refresh took the merge back and pushed nothing. It said:\n${(ran.stderr || ran.error?.message || '').trim()}\n` +
         `  Fix what it names on the branch, or run it by hand in \`${at}\` after \`git merge --no-ff --no-commit origin/${a.onto}\`` +
         `${a.install ? '' : ": a refresh that needs what the base added to the dependencies names the factory's install in `landingInstall`"}.\n${a.retry}`,
     );
@@ -168,7 +170,7 @@ function tried(at: string, a: Asked, spent: number) {
 
 /** The merge in `at` committed and pushed to the branch, never forced: the head pushed. Takes the commit back where the push failed. */
 function pushed(at: string, a: Asked) {
-  gitAt(at, 'the refreshed merge', 'commit', '-q', '--no-verify', '-m', `Merge ${a.onto} into ${a.branch} at the landing`);
+  gitAt(at, 'the refreshed merge', 'commit', '-q', '--no-verify', '-m', `Merge ${a.onto} into ${a.branch}, its derived files refreshed`);
   const head = gitAt(at, 'the refreshed head', 'rev-parse', 'HEAD');
   const push = run('git', ['push', 'origin', `${head}:refs/heads/${a.branch}`]);
   if (push.status !== 0) {

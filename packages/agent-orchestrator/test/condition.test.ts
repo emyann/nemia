@@ -95,17 +95,20 @@ test('with nothing written the step is checking and files no check, its row nami
 
 afterEach(() => vi.useRealTimers());
 
+/** The reason a listed row carries, where it carries one. */
+const reasonOf = (row: Awaited<ReturnType<typeof rowOf>>) => (row && 'reason' in row ? row.reason : undefined);
+
 test('a condition left Unknown for an hour makes the row awaiting condition, a wait on a person, with its note and the check still waiting', async () => {
   const w = await signedOff();
   await write(w, 'Unknown', 1, 'queued');
   await pass(w);
-  assert.equal((await rowOf(w))?.reason, 'Checking', 'fresh, the row is checking');
+  assert.equal(reasonOf(await rowOf(w)), 'Checking', 'fresh, the row is checking');
   vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 59 * 60_000 });
-  assert.equal((await rowOf(w))?.reason, 'Checking', 'under the patience, still checking');
+  assert.equal(reasonOf(await rowOf(w)), 'Checking', 'under the patience, still checking');
   vi.setSystemTime(Date.now() + 2 * 60_000);
   const row = await rowOf(w);
-  assert.equal(row?.reason, 'AwaitingCondition');
-  assert.equal(row?.phase, 'waiting');
+  assert.equal(reasonOf(row), 'AwaitingCondition');
+  assert.equal(row && 'phase' in row ? row.phase : undefined, 'waiting');
   assert.match(row && 'note' in row ? String(row.note) : '', /nemia condition/);
   assert.deepEqual(checks(w), [], 'the check keeps waiting');
   await write(w, 'True', 1, 'green');

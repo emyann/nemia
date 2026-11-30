@@ -2,7 +2,8 @@
  * `nemia stats` (`statsRun`): the flow numbers of every run in the store (`statsOf`), off each run's record and the engine's view of every
  * task of every try, each viewed once, the calls each session was refused, the skills it loaded and the files it touched read off the
  * same views (`deniedCallsOf`, `skillsLoadedOf`, `filesTouchedOf`), each try's counts read off its own task's closeout (`taskCloseout`),
- * and the rules and paths each step's skills declare read off their frozen copies (`renderedSkillRules`, `renderedSkillApplies`): no
+ * and the rules and paths each step's skills declare read off their frozen copies (`renderedSkillRules`, `renderedSkillApplies`, and
+ * the run's frozen home's `homeSkillApplies`): no
  * session's log nor transcript, and no skill of the checkout. A controller, reaching the runtime through the client (`runtime-client.ts`):
  * an Effect program that requires the engine as a service (`EngineService`), run by a caller with `runWith`. It writes nothing. It keeps
  * nothing between
@@ -29,7 +30,7 @@ import { phaseOfView } from '../views/views-words.ts';
 import { tryMemoryOf } from '../out-of-memory/index.ts';
 import { agentFilesDir, renderedSkillApplies, renderedSkillRules, renderedSkillVersions } from '../agents/agents.store.ts';
 import { pluginOf, skillTurnCost } from '../agents/agents.ts';
-import { homeFilesDir } from '../frozen/frozen.store.ts';
+import { homeFilesDir, homeSkillApplies } from '../frozen/frozen.store.ts';
 import { DEFAULT_HARNESS, declarationOf } from '../harness/harness.ts';
 import { bareSkillOf } from '../keys/index.ts';
 import { followedFeed } from '../rest/rest.verb.ts';
@@ -126,6 +127,7 @@ const runFacts = Effect.fnUntraced(function* (e: Engine, run: Run, steps: StepSp
   const { views } = yield* taskPhasesRead(run).pipe(over(e));
   const everyTry = yield* everyTryOf(e, run, views);
   const merged = mergedRun(run, steps, standingReader(yield* standingSnapshot()));
+  const homeApplies = homeSkillApplies(home, run);
   const settled = [...everyTry.values()].every((v) => Boolean(v.state.settled));
   const of = factsOf({
     run,
@@ -146,6 +148,7 @@ const runFacts = Effect.fnUntraced(function* (e: Engine, run: Run, steps: StepSp
     filesOf: (taskId) => filesTouchedOf(everyTry.get(taskId)),
     rulesOf: (step) => renderedSkillRules(home, run, step),
     appliesOf: (step) => renderedSkillApplies(home, run, step),
+    homeApplies,
     closeoutOfTask: (taskId) => taskCloseout(everyTry, taskId),
     merged,
     memoryOf: (taskId) => tryMemoryOf(everyTry.get(taskId)?.state.attempts ?? []),

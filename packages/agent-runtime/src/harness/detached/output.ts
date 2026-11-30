@@ -334,7 +334,7 @@ const skillNamed = (input: unknown) => {
 const loadedSkills = ({ skills, denied }: StreamFacts) =>
   [...skills].flatMap(([id, input]) => (denied.has(id) ? [] : (skillNamed(input) ?? [])));
 
-/** The file a file tool's call names, as `FILE_KEYS` reads it, made relative to `cwd`, one outside `cwd` by its absolute path: none when it names none. */
+/** The file a file tool's call names (`FILE_KEYS`), relative to `cwd`, one outside it by its absolute path: none if it names none. */
 const fileIn = (cwd: string, tool: string, input: unknown) => {
   const key = readKeyOf(tool);
   const v = key === undefined ? undefined : (input as Record<string, unknown> | null | undefined)?.[key];

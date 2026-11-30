@@ -25,7 +25,9 @@ import { gateWaitOf, tryEndOf, type Timeline, type TimelineTry } from '../timeli
 import { healthOf, type Health } from '../series/series.ts';
 import { marksOf, type Mark, type RunFrozen } from './marks.ts';
 import type { Selectors } from '../watch/selector.ts';
+import type { SkillApplies } from '../../contracts/due-applies.contract.ts';
 import {
+  dueAppliesOf,
   denialRowsOf,
   inLoadOrder,
   ruleRowsOf,
@@ -69,12 +71,13 @@ export type RunKeys = { run: string; factory: string; workflow: string; repo: st
  * `denied` names each call its session was refused, one per call; null for a try that ran no session of its own (a recheck's), and for a
  * session an end of which does not say its denials (`deniedCallsOf`: a harness that cannot say, an older journal). `skills` names
  * each skill its session loaded, one per load, `[]` for none; null for a try with no session of its own, and for a session an end of which
- * does not say what it loaded (`skillsLoadedOf`). `due` holds each of the step's frozen skills that declares paths (`applies:`), and
- * whether a file the session read or wrote is one of them (`skillsDueOf`); null for a try with no session of its own, and where an end of
- * it does not say its files. `rules` holds each rule the step's frozen skills declare, kept or broken by `denied` (`rulesOfTry`), `[]` with
- * none declared; null where `denied` is. `tallies` holds each count the frozen step declares (`tally:`), valued off its session's own
- * closeout (`tallyValuesIn`): `[]` with none declared, and each value null for a try with no session of its own or whose
- * closeout does not hold it; a `field.key=*` entry has no value there, so no fact.
+ * does not say what it loaded (`skillsLoadedOf`). `due` holds each of the step's frozen skills, and each skill of the run's frozen home its
+ * session was offered, that declares paths (`applies:`), and whether a file the session read or wrote is one of them (`skillsDueOf`);
+ * null for a try with no session of its own, and where an end of it does not say its files. `rules` holds each rule the step's frozen
+ * skills declare, kept or broken by `denied` (`rulesOfTry`), `[]` with none declared; null where `denied` is. `tallies` holds each
+ * count the frozen step declares (`tally:`), valued off its session's own closeout (`tallyValuesIn`): `[]` with none declared, and
+ * each value null for a try with no session of its own or whose closeout does not hold it;
+ * a `field.key=*` entry has no value there, so no fact.
  */
 export type TryFact = RunKeys & {
   day: string;
@@ -240,7 +243,8 @@ export type Facts = { tries: TryFact[]; runs: RunFact[]; frozen: RunFrozen[] };
  * A run's timeline and record, and what `factsOf` reads beyond them: whether a task succeeded, each check's verdict, each step's
  * closeout, every call a session's task was refused, one per call, worded as a permission rule (`Bash(git push)`), and every skill it
  * loaded, one per load, null where an end of it does not say (`skillsLoadedOf`), and every file it touched, null where an end does not
- * say (`filesTouchedOf`); the rules each skill a step froze declares, by skill, and the paths each declares (`applies:`), by skill;
+ * say (`filesTouchedOf`); the rules each skill a step froze declares, by skill, and the paths each declares (`applies:`), by skill, of the
+ * step's own skills (`appliesOf`) and of the run's frozen home (`homeApplies`);
  * the closeout a task's current turn made, undefined where it made none that reads; and the deadline in seconds a task was filed with,
  * null where it was filed with none.
  */
@@ -259,7 +263,8 @@ export type RunRead = {
   skillsOf: (taskId: string, given: readonly string[]) => string[] | null;
   filesOf: (taskId: string) => string[] | null;
   rulesOf: (step: StepSpec) => ReadonlyMap<string, readonly SkillRule[]>;
-  appliesOf: (step: StepSpec) => ReadonlyMap<string, readonly string[]>;
+  appliesOf: (step: StepSpec) => readonly SkillApplies[];
+  homeApplies: readonly SkillApplies[];
   closeoutOfTask: (taskId: string) => Closeout | undefined;
   memoryOf: (taskId: string) => TryMemory;
   merged: boolean | null;
@@ -309,7 +314,7 @@ function sessionFactsOf(r: RunRead, step: StepSpec, t: TimelineTry, denied: stri
       })) ?? null,
     listingBudget: task !== undefined && offered !== null ? r.budgetOf(step, task) : null,
     skills: task === undefined ? null : r.skillsOf(task, given),
-    due: task === undefined ? null : skillsDueOf(r.filesOf(task), r.appliesOf(step)),
+    due: task === undefined ? null : skillsDueOf(r.filesOf(task), dueAppliesOf(r.appliesOf(step), r.homeApplies, offered)),
   } satisfies Pick<TryFact, 'deniedCommands' | 'offered' | 'listingBudget' | 'skills' | 'due'>;
 }
 

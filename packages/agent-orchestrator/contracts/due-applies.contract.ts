@@ -31,9 +31,14 @@ const dueAppliesSpec = spec<
       condition: ({ input: [rendered], output }) => rendered.every((r) => heldAs(output, r)),
     },
     anOfferedHomeSkillCounts: {
-      description: 'A skill of the home the try was offered, and the step renders no copy of, is counted with the globs the home names',
+      description: 'A skill of the home the try was offered, and the step renders no copy of, is counted',
       condition: ({ input: [rendered, home, offered], output }) =>
-        home.every((h) => named(rendered, h.skill) || !offeredOn(offered, h.skill) || heldAs(output, h)),
+        home.every((h) => named(rendered, h.skill) || !offeredOn(offered, h.skill) || named(output, h.skill)),
+    },
+    aHomeSkillKeepsItsGlobs: {
+      description: 'A skill counted that the step renders no copy of is counted with the globs the home names',
+      condition: ({ input: [rendered, home], output }) =>
+        output.every((o) => named(rendered, o.skill) || home.some((h) => h.skill === o.skill && sameGlobs(h.globs, o.globs))),
     },
     anUnofferedHomeSkillDoesNot: {
       description: 'A skill of the home the try was not offered, or whose offer was not measured, is not counted',

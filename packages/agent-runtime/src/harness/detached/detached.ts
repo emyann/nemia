@@ -209,7 +209,10 @@ export type HarnessOutput = {
   denials?: Denial[];
   /** Each skill the session loaded, one per call: `[]` when it loaded none. Absent when the harness cannot say. */
   skills?: string[];
-  /** Each file the session read or wrote, once, relative to its folder, one outside it by its absolute path: `[]` when it touched none. Absent when the harness cannot say. */
+  /**
+   * Each file the session read or wrote, once, relative to its folder, one outside it by its absolute path: `[]` when it touched none.
+   * Absent when the harness cannot say.
+   */
   files?: string[];
   /**
    * What the session really ran on, as its own start line resolved the alias it was asked for — `config.model` is what was asked,

@@ -135,7 +135,10 @@ export const MadeARepository: Story = {
     await loaded(canvasElement, 'init');
     await userEvent.click(within(page).getByRole('button', { name: 'Yes, make it one' }));
     await loaded(canvasElement, 'trust');
-    await expect(sent.slice(before).map((s) => s.route)).toEqual(['POST /api/folders/repository', `PUT /api/namespaces/${ACME}/volumes/notes`]);
+    await expect(sent.slice(before).map((s) => s.route)).toEqual([
+      'POST /api/folders/repository',
+      `PUT /api/namespaces/${ACME}/volumes/notes`,
+    ]);
     await expect(sent[sent.length - 1]?.body).toEqual({ spec: { path: '/home/you/code/notes', readOnly: false }, noTrust: true });
   },
 };

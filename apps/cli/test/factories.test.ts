@@ -47,7 +47,11 @@ function nemia(argv: readonly string[], stdin = '', env: NodeJS.ProcessEnv = {})
 /** A file holding one object of `kind` named `name`, in `namespace` where given, at `version` where given; its path. */
 function filed(name: string, kind: string, spec: object, namespace?: string, version?: string) {
   const file = path.join(here, `${kind}-${name}.yaml`);
-  const metadata = { name, ...(namespace === undefined ? {} : { namespace }), ...(version === undefined ? {} : { resourceVersion: version }) };
+  const metadata = {
+    name,
+    ...(namespace === undefined ? {} : { namespace }),
+    ...(version === undefined ? {} : { resourceVersion: version }),
+  };
   write(file, stringify({ apiVersion: 'nemia/v1', kind, metadata, spec }));
   return Promise.resolve(file);
 }
@@ -95,7 +99,20 @@ describe('a person files a factory, wires its parts, sees each in the listing, a
     const listed = await out(['factory']);
     assert.match(listed, /^ +workflows: make$/m);
     assert.match(listed, /^ +cost line make \$80\.00$/m);
-    assert.match(await out(['apply', '-f', await filed('mill', 'Factory', { workflows: ['make'], hires: {}, volumes: [{ path: repo, readOnly: false }], harnessSettings: { claude: { language: 'french' } }, costLines: { make: 80 } })]), /^factories\/mill unchanged$/m);
+    assert.match(
+      await out([
+        'apply',
+        '-f',
+        await filed('mill', 'Factory', {
+          workflows: ['make'],
+          hires: {},
+          volumes: [{ path: repo, readOnly: false }],
+          harnessSettings: { claude: { language: 'french' } },
+          costLines: { make: 80 },
+        }),
+      ]),
+      /^factories\/mill unchanged$/m,
+    );
     await edited('mill', (spec) => {
       spec.revisions = 'follow';
       spec.harnessSettings = undefined;
@@ -110,8 +127,14 @@ describe('a person files a factory, wires its parts, sees each in the listing, a
     });
   });
   s.test('a hire is applied, seen in the listing, and taken back by delete', async () => {
-    assert.match(await out(['apply', '-f', await filed('make.code', 'Hire', { agent: 'implementer' }, 'mill')]), /^hires\/make\.code created$/m);
-    assert.match(await out(['apply', '-f', await filed('make.code', 'Hire', { agent: 'reviewer' }, 'mill')]), /^hires\/make\.code configured$/m);
+    assert.match(
+      await out(['apply', '-f', await filed('make.code', 'Hire', { agent: 'implementer' }, 'mill')]),
+      /^hires\/make\.code created$/m,
+    );
+    assert.match(
+      await out(['apply', '-f', await filed('make.code', 'Hire', { agent: 'reviewer' }, 'mill')]),
+      /^hires\/make\.code configured$/m,
+    );
     assert.match(await out(['factory']), /^ +make\/code ← reviewer$/m);
     assert.equal(await out(['delete', 'hires/make.code', '-n', 'mill']), 'hires/make.code deleted\n');
   });
@@ -186,17 +209,24 @@ describe('a person files a factory, wires its parts, sees each in the listing, a
     assert.equal(notASpec.code, 2);
     await refused(['factory', 'rules', 'mill', '--file', 'nowhere.md'], 2, path.join(here, 'nowhere.md'));
   });
-  s.test('REFUSED, exit 2, by the api: an apply of a factory whose hires differ is Invalid, and one that is not filed is Missing', async () => {
-    const served = await edited('mill', (spec) => {
-      spec.hires = { 'make/code': 'implementer' };
-    }).catch((err: Error) => err.message);
-    assert.match(served, /nemia apply/, 'the refusal names the apply of a Hire');
-    const ghost = await nemia(['apply', '-f', await filed('ghost', 'Factory', { hires: {}, volumes: [] })]);
-    assert.equal(ghost.code, 2);
-    assert.ok(ghost.err.includes('nemia factory add'), ghost.err);
-    const stale = await nemia(['apply', '-f', await filed('mill', 'Factory', { hires: {}, volumes: [{ path: repo, readOnly: false }] }, undefined, '1')]);
-    assert.equal(stale.code, 1, 'a stale version is a Conflict, exit 1');
-  });
+  s.test(
+    'REFUSED, exit 2, by the api: an apply of a factory whose hires differ is Invalid, and one that is not filed is Missing',
+    async () => {
+      const served = await edited('mill', (spec) => {
+        spec.hires = { 'make/code': 'implementer' };
+      }).catch((err: Error) => err.message);
+      assert.match(served, /nemia apply/, 'the refusal names the apply of a Hire');
+      const ghost = await nemia(['apply', '-f', await filed('ghost', 'Factory', { hires: {}, volumes: [] })]);
+      assert.equal(ghost.code, 2);
+      assert.ok(ghost.err.includes('nemia factory add'), ghost.err);
+      const stale = await nemia([
+        'apply',
+        '-f',
+        await filed('mill', 'Factory', { hires: {}, volumes: [{ path: repo, readOnly: false }] }, undefined, '1'),
+      ]);
+      assert.equal(stale.code, 1, 'a stale version is a Conflict, exit 1');
+    },
+  );
   s.test('`nemia edit` opens the object in the editor and applies what it leaves; a file left as it was writes nothing', async () => {
     const same = await nemia(['edit', 'factories/mill'], '', { EDITOR: 'true' });
     assert.equal(same.code, 0, same.err);

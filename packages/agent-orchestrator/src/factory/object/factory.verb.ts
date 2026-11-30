@@ -304,7 +304,9 @@ export const factoryCommands = (factory: FiledFactory, schedules: readonly strin
     volume: `nemia apply -f volume.yaml -n ${name}`,
     trigger: `nemia apply -f trigger.yaml -n ${name}`,
     unschedule: Object.fromEntries(schedules.map((workflow) => [workflow, `nemia delete schedules/${workflow} -n ${name}`])),
-    volumeRm: Object.fromEntries(factory.spec.volumes.map((v) => [v.name ?? v.path, `nemia delete volumes/${v.name ?? v.path} -n ${name}`])),
+    volumeRm: Object.fromEntries(
+      factory.spec.volumes.map((v) => [v.name ?? v.path, `nemia delete volumes/${v.name ?? v.path} -n ${name}`]),
+    ),
   };
 };
 

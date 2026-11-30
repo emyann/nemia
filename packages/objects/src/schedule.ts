@@ -21,7 +21,9 @@ export const ScheduleSpec = Schema.Struct({
     Schema.String.annotate({ description: "Retired: read and ignored, since the factory's wiring places a scheduled run." }),
   ),
   tz: Schema.optionalKey(Schema.String.annotate({ description: 'The time zone the cron is read in.' })),
-}).annotate({ description: 'What the person set (nemia apply -f schedule.yaml -n <factory>): the cron, the brief each run is asked, and the time zone.' });
+}).annotate({
+  description: 'What the person set (nemia apply -f schedule.yaml -n <factory>): the cron, the brief each run is asked, and the time zone.',
+});
 export type ScheduleSpec = typeof ScheduleSpec.Type;
 
 /** A scheduled run: its id, and when it was started. */

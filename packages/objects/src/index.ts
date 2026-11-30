@@ -638,9 +638,7 @@ export {
   type RestCommand,
   type RunCommand,
 } from './commands.ts';
-export {
-  writerSpec,
-} from './commands-writers.ts';
+export { writerSpec } from './commands-writers.ts';
 export { RENAMED, RENAMED_FLAGS, RETIRED_COMMANDS, renamedIn, retiredIn, type Renamed } from './commands-renamed.ts';
 export {
   SELECTOR_FLAG_FORM,
@@ -705,10 +703,7 @@ export {
   FACTORY_WORDS,
 } from './commands-factories.ts';
 export { FACTORY_SERVER_SIGN_IN_WORDS } from './commands-factories-parts.ts';
-export {
-  FACTORY_SETTABLE,
-  FACTORY_SETTINGS_HARNESS,
-} from './commands-factories-settings.ts';
+export { FACTORY_SETTABLE, FACTORY_SETTINGS_HARNESS } from './commands-factories-settings.ts';
 export {
   APPLY_USAGE,
   FACTORY_ADOPT_WORDS,

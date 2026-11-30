@@ -24,7 +24,8 @@ function optionsOf(rest: readonly string[]) {
   for (let at = 0; at < rest.length; at++) {
     const option = rest[at];
     const value = rest[at + 1];
-    if (option !== '--file' && option !== '--keep') throw new Refused(`nemia copy: ${option} is a second word: \`nemia copy <resource>/<name>\`, once per item`);
+    if (option !== '--file' && option !== '--keep')
+      throw new Refused(`nemia copy: ${option} is a second word: \`nemia copy <resource>/<name>\`, once per item`);
     if (value === undefined) throw new Refused(`nemia copy: ${option} takes a value: \`nemia copy agents/<name> --file <path>\``);
     if (option === '--file') file = pathSent(value);
     else keep.push(value);

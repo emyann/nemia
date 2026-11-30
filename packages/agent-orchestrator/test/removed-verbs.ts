@@ -76,7 +76,12 @@ export function removedVerb(argv: readonly string[]) {
     return {
       handler: () =>
         Effect.forEach(positionals, (runId) =>
-          RM.handler({ runId, deleteBranches: given.includes('delete-branches'), forceUnmerged: given.includes('force-unmerged'), refuses: true }),
+          RM.handler({
+            runId,
+            deleteBranches: given.includes('delete-branches'),
+            forceUnmerged: given.includes('force-unmerged'),
+            refuses: true,
+          }),
         ),
     };
   }
@@ -164,7 +169,8 @@ export function removedVerb(argv: readonly string[]) {
             const set = verb === 'setting set';
             const value = yield* Effect.try({
               try: () => (set ? (JSON.parse(b) as unknown) : undefined),
-              catch: () => new Invalid({ message: `${b} is no JSON: a setting's value is JSON, as "french" or false. Nothing was changed.` }),
+              catch: () =>
+                new Invalid({ message: `${b} is no JSON: a setting's value is JSON, as "french" or false. Nothing was changed.` }),
             });
             return yield* rewritten(factory, (spec) => {
               const settings = { ...(spec.harnessSettings as Record<string, Record<string, unknown>> | undefined) };

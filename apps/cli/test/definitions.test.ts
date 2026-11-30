@@ -125,7 +125,7 @@ test('`nemia agents` lists yours and the repository --repo names, with what each
 
   const sources = ok(await store.nemia(['agents', 'sources', '--path', LOOSE]), 'sources');
   assert.match(sources, /^ {2}critic {2}Critiques it\. {2}/m);
-  assert.match(sources, /^copy one into your library: nemia copy agents/<name> --file <file> \[--as <name>\]$/m);
+  assert.match(sources, /^copy one into your library: nemia copy agents\/<name> --file <file>$/m);
 
   const ghost = await store.nemia(['agents', 'card', 'ghost']);
   assert.equal(ghost.code, 2, ghost.err);
@@ -181,7 +181,12 @@ test('`nemia delete workflows/<name>` removes a folder of yours; `apply` of an A
   assert.equal(fs.existsSync(path.join(store.root, 'workflows', 'errand')), false);
   const file = path.join(scratch('nemia-definitions-apply-'), 'agent.yaml');
   const agent = (description: string) =>
-    stringify({ apiVersion: 'nemia/v1', kind: 'Agent', metadata: { name: 'scribe' }, spec: { description, instructions: 'Write it down.' } });
+    stringify({
+      apiVersion: 'nemia/v1',
+      kind: 'Agent',
+      metadata: { name: 'scribe' },
+      spec: { description, instructions: 'Write it down.' },
+    });
   write(file, agent('Takes notes.'));
   assert.equal(ok(await store.nemia(['apply', '-f', file]), 'apply'), 'agents/scribe created\n');
   assert.ok(fs.existsSync(path.join(store.root, 'workflows', 'agents', 'scribe.md')));

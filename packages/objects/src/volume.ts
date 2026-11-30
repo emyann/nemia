@@ -63,6 +63,8 @@ export type VolumeList = typeof VolumeList.Type;
  * the harnesses that keep a trust, unless `noTrust` says not to.
  */
 export const VolumeApply = Schema.Struct({
-  spec: VolumeSpec.annotate({ description: 'The volume as it is to be: a new one by its path or git URL, an existing one by its mark and switches.' }),
+  spec: VolumeSpec.annotate({
+    description: 'The volume as it is to be: a new one by its path or git URL, an existing one by its mark and switches.',
+  }),
 }).annotate({ description: 'A volume written whole.' });
 export type VolumeApply = typeof VolumeApply.Type;

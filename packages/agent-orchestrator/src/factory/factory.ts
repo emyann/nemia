@@ -195,7 +195,8 @@ export const readOnlyVolumes = (factory: Pick<Factory, 'volumes'>) => factory.vo
  * The line that gives a factory its first repository to work on, as every refusal of a factory with none names it.
  * @param factory The factory's name.
  */
-export const volumeAddLine = (factory: string) => `nemia apply -f volume.yaml -n ${factory}, a Volume whose spec.path is a <path|url> and whose readOnly is false`;
+export const volumeAddLine = (factory: string) =>
+  `nemia apply -f volume.yaml -n ${factory}, a Volume whose spec.path is a <path|url> and whose readOnly is false`;
 
 /**
  * The volumes of `factory` as a run mounts them, each as `path.resolve` spells it, sorted, once each: the first named of a path given

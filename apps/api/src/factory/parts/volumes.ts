@@ -4,7 +4,17 @@
  * where the factory has none by the name, its mark and switches set where it has one) and taken off (`nemia delete`), each answered with
  * the file written (`written`). A folder is named by its whole path, or a git URL the machine clones.
  */
-import { Invalid, FACTORY_VOLUME_ADD, FACTORY_VOLUME_RM, FACTORY_VOLUME_SET, informerMemo, verifiesRest, volumeList, volumeObject, volumeTable } from 'agent-orchestrator';
+import {
+  Invalid,
+  FACTORY_VOLUME_ADD,
+  FACTORY_VOLUME_RM,
+  FACTORY_VOLUME_SET,
+  informerMemo,
+  verifiesRest,
+  volumeList,
+  volumeObject,
+  volumeTable,
+} from 'agent-orchestrator';
 import { listOrTable } from '../../objects/table.ts';
 import path from 'node:path';
 import { Api } from 'objects';
@@ -77,9 +87,14 @@ export const volumesHandlers = readsBounded(Api, 'volumes', (handlers) =>
               }),
             )
           ).file;
-        if ((spec.claudeMd !== undefined && spec.claudeMd !== held.spec.claudeMd) || (spec.skills !== undefined && spec.skills !== held.spec.skills))
+        if (
+          (spec.claudeMd !== undefined && spec.claudeMd !== held.spec.claudeMd) ||
+          (spec.skills !== undefined && spec.skills !== held.spec.skills)
+        )
           file = (
-            await s.inRequest(FACTORY_VOLUME_SET.handler({ factory: namespace, volume: name, claudeMd: spec.claudeMd, skills: spec.skills }))
+            await s.inRequest(
+              FACTORY_VOLUME_SET.handler({ factory: namespace, volume: name, claudeMd: spec.claudeMd, skills: spec.skills }),
+            )
           ).file;
         return { ...(await s.inRequest(volumeObject(s.e, howOf(s), namespace, name))), written: { file } };
       }),

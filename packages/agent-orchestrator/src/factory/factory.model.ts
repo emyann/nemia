@@ -119,7 +119,9 @@ export const Factory = Schema.Struct({
       const unoffered = [...Object.keys(factory.hires).map(workflowOf), ...Object.keys(factory.schedules)].find(
         (workflow) => !offered.includes(workflow),
       );
-      return unoffered === undefined || `it hires into or schedules ${unoffered}, which it does not offer: nemia edit factories/<factory> it`;
+      return (
+        unoffered === undefined || `it hires into or schedules ${unoffered}, which it does not offer: nemia edit factories/<factory> it`
+      );
     }),
     Schema.makeFilter((factory) => {
       const offered: ReadonlyArray<string> = factory.workflows;

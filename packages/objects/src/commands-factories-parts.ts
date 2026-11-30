@@ -19,4 +19,3 @@ export const FACTORY_SERVER_SIGN_IN_WORDS = {
   writes: false,
   class: 'read',
 } as const satisfies CommandWords;
-

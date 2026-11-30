@@ -39,14 +39,7 @@ import { Schedule, ScheduleList, ScheduleWrite } from './schedule.ts';
 import { Trigger, TriggerList, TriggerWrite } from './trigger.ts';
 import { Program, ProgramList } from './program.ts';
 import { Volume, VolumeApply, VolumeList } from './volume.ts';
-import {
-  cardParams,
-  namespaceParams,
-  factoryParams,
-  factoryOwnParams,
-  libraryParams,
-  libraryAddParams,
-} from './api-params.ts';
+import { cardParams, namespaceParams, factoryParams, factoryOwnParams, libraryParams, libraryAddParams } from './api-params.ts';
 import { listQuery, objectErrors } from './api-errors.ts';
 
 /** The factory's kinds and a page of each, named so that the document holds each as a component. */
@@ -530,7 +523,9 @@ export class VolumesGroup extends HttpApiGroup.make('volumes').add(
     params: cardParams,
     query: {
       noTrust: Schema.optionalKey(
-        Schema.String.annotate({ description: 'true to leave a new writable volume untrusted, which a harness that keeps a trust is otherwise asked for.' }),
+        Schema.String.annotate({
+          description: 'true to leave a new writable volume untrusted, which a harness that keeps a trust is otherwise asked for.',
+        }),
       ),
     },
     payload: VolumeApply,
@@ -538,13 +533,16 @@ export class VolumesGroup extends HttpApiGroup.make('volumes').add(
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Writes a volume of a factory: one it does not have is mounted, its path a folder of this machine by its whole path or a git URL it clones, and a writable one is trusted unless ?noTrust=true; one it has is given the mark and switches the body gives, and a path other than the one it mounts is Invalid. Answers the Volume as it reads after, with the file written.",
+    'Writes a volume of a factory: one it does not have is mounted, its path a folder of this machine by its whole path or a git URL it clones, and a writable one is trusted unless ?noTrust=true; one it has is given the mark and switches the body gives, and a path other than the one it mounts is Invalid. Answers the Volume as it reads after, with the file written.',
   ),
   HttpApiEndpoint.delete('delete', '/api/namespaces/:namespace/volumes/:name', {
     params: cardParams,
     success: VolumeObject,
     error: objectErrors,
-  }).annotate(OpenApi.Description, "Takes a volume off a factory, by its stored name. Answers the Volume as it was, with the file written."),
+  }).annotate(
+    OpenApi.Description,
+    'Takes a volume off a factory, by its stored name. Answers the Volume as it was, with the file written.',
+  ),
 ) {}
 
 /** A factory's programs, in its namespace: the long-lived commands its template declares, each with where its task runs now. */

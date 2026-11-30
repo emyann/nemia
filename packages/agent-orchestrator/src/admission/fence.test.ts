@@ -97,11 +97,7 @@ test("REFUSED for an agent: a factory's definition written by hand is out of her
       `${name} is an entry of the table, or a form of one`,
     );
   const denied = (line: string) => fence.deny.some((rule) => reaches(rule, line));
-  for (const line of [
-    'nemia factory rules acme --file r.md',
-    'nemia factory instruct acme --file i.md',
-  ])
-    assert.ok(denied(line), line);
+  for (const line of ['nemia factory rules acme --file r.md', 'nemia factory instruct acme --file i.md']) assert.ok(denied(line), line);
   assert.ok(!denied('nemia factory rules acme'), 'the rules still read bare');
   const allowed = (line: string) => fence.allow.some((rule) => reaches(rule, unassigned(line)));
   assert.ok(allowed('nemia propose -f change.yaml -n acme'));

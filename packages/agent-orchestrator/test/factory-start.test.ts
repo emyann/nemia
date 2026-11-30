@@ -290,18 +290,21 @@ describe('a factory from nothing to a run: filed, given workflows, hires and a s
       assert.ok(listed && !('error' in listed) && listed.workflows.length === 0, 'it has attached, hired and scheduled none');
     },
   );
-  s.test('`nemia edit factories/<factory>` adds a workflow by name, sorted and once, keeping every other key; detach takes it back', async () => {
-    plantKey(ROOT, file, JSON.stringify({ ...fileOf('pipao'), later: { kept: true } }));
-    await typedFrom(ROOT, ['factory', 'attach', 'pipao', 'intake']);
-    attachWorkflowAt(ROOT, { factory: 'pipao', workflow: 'build' });
-    attachWorkflowAt(ROOT, { factory: 'pipao', workflow: 'notes' });
-    const before = recordText(ROOT, file);
-    await typedFrom(ROOT, ['factory', 'attach', 'pipao', 'build']);
-    assert.deepEqual(attachWorkflowAt(ROOT, { factory: 'pipao', workflow: 'build' }), { file, already: true });
-    assert.deepEqual(recordText(ROOT, file), before, 'an attach of one attached already writes nothing');
-    assert.deepEqual(readFactoryAt(ROOT, 'pipao').workflows, ['build', 'intake', 'notes']);
-    assert.deepEqual(factoryFiles(), ['pipao'], 'no hidden file left behind');
-  });
+  s.test(
+    '`nemia edit factories/<factory>` adds a workflow by name, sorted and once, keeping every other key; detach takes it back',
+    async () => {
+      plantKey(ROOT, file, JSON.stringify({ ...fileOf('pipao'), later: { kept: true } }));
+      await typedFrom(ROOT, ['factory', 'attach', 'pipao', 'intake']);
+      attachWorkflowAt(ROOT, { factory: 'pipao', workflow: 'build' });
+      attachWorkflowAt(ROOT, { factory: 'pipao', workflow: 'notes' });
+      const before = recordText(ROOT, file);
+      await typedFrom(ROOT, ['factory', 'attach', 'pipao', 'build']);
+      assert.deepEqual(attachWorkflowAt(ROOT, { factory: 'pipao', workflow: 'build' }), { file, already: true });
+      assert.deepEqual(recordText(ROOT, file), before, 'an attach of one attached already writes nothing');
+      assert.deepEqual(readFactoryAt(ROOT, 'pipao').workflows, ['build', 'intake', 'notes']);
+      assert.deepEqual(factoryFiles(), ['pipao'], 'no hidden file left behind');
+    },
+  );
   s.test(
     '`nemia apply -f hire.yaml -n <factory>` files one agent a step, a second hire replacing the first; fire takes one back and keeps the rest',
     async () => {
@@ -722,7 +725,14 @@ describe('a start in a factory refused step by step, each naming its fix, until 
   s.test('REFUSED: a hire into a step whose file names its own agent, naming both and the fire', async () => {
     hireAgentAt(ROOT, { factory: 'pipao', agent: 'implementer', step: 'build/implement' });
     hireAgentAt(ROOT, { factory: 'pipao', agent: 'implementer', step: 'build/named' });
-    await startRefused(start, 'Invalid', 'named', '`agent: reviewer`', 'implementer', 'nemia delete hires/<workflow>.<step> -n pipao build/named');
+    await startRefused(
+      start,
+      'Invalid',
+      'named',
+      '`agent: reviewer`',
+      'implementer',
+      'nemia delete hires/<workflow>.<step> -n pipao build/named',
+    );
     fireAgentAt(ROOT, { factory: 'pipao', step: 'build/named' });
   });
   s.test('REFUSED: a factory the store does not have is Missing, naming those it has', async () => {

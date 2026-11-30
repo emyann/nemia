@@ -188,10 +188,14 @@ export const FACTORY_PUT: Handled<{ file: string; was: RevisionsPolicy | null },
     Effect.gen(function* () {
       yield* tried(() => refuseName(name, 'write'));
       const home = yield* StoreRoot;
-      const served = yield* factoryObject(home, name).pipe(Effect.catch((e) => (e instanceof Missing ? Effect.succeed(null) : Effect.fail(e))));
+      const served = yield* factoryObject(home, name).pipe(
+        Effect.catch((e) => (e instanceof Missing ? Effect.succeed(null) : Effect.fail(e))),
+      );
       const refusal = factoryApplyRefusal(served === null ? null : served.spec, spec);
       if (refusal !== null)
-        return yield* Effect.fail(refusal.kind === 'Missing' ? new Missing({ message: refusal.message }) : new Invalid({ message: refusal.message }));
+        return yield* Effect.fail(
+          refusal.kind === 'Missing' ? new Missing({ message: refusal.message }) : new Invalid({ message: refusal.message }),
+        );
       if (served !== null && resourceVersion !== undefined && resourceVersion !== served.metadata.resourceVersion)
         return yield* Effect.fail(
           new Conflict({
@@ -202,7 +206,10 @@ export const FACTORY_PUT: Handled<{ file: string; was: RevisionsPolicy | null },
       const was = yield* filedFactory(name, 'write');
       const { harnessSettings: _s, revisions: _r, costLines: _c, labelValues: _l, radius: _d, firstWorkflow: _f, ...kept } = was;
       const lines = Object.entries(spec.costLines ?? {});
-      let next: Factory = { ...kept, ...(lines.length ? { costLines: Object.fromEntries(lines.filter(([w]) => was.workflows.includes(w))) } : {}) };
+      let next: Factory = {
+        ...kept,
+        ...(lines.length ? { costLines: Object.fromEntries(lines.filter(([w]) => was.workflows.includes(w))) } : {}),
+      };
       const wanted = spec.workflows;
       if (wanted !== undefined) {
         for (const workflow of was.workflows.filter((w) => !wanted.includes(w)))

@@ -37,7 +37,8 @@ export const factoryApplyRefusal: FactoryApplyRefusal = (served, given) => {
   if (served === null)
     return {
       kind: 'Missing',
-      message: 'no such factory: a factory is made by nemia factory add <name> [--volume <path|url>:rw], never by a write. Nothing was written.',
+      message:
+        'no such factory: a factory is made by nemia factory add <name> [--volume <path|url>:rw], never by a write. Nothing was written.',
     };
   const fields = HELD_FIELDS.filter((f) => changes(served, given, f));
   if (fields.length === 0) return null;

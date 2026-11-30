@@ -5,16 +5,7 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import {
-  CommandRefused,
-  INBOX_ADD_WORDS,
-  INBOX_EDIT_WORDS,
-  INBOX_QUEUE_WORDS,
-  INBOX_RESEND_WORDS,
-  INBOX_WORDS,
-  parseArgv,
-  type CommandWords,
-} from 'objects';
+import { CommandRefused, INBOX_ADD_WORDS, INBOX_QUEUE_WORDS, INBOX_RESEND_WORDS, INBOX_WORDS, parseArgv, type CommandWords } from 'objects';
 
 /** What `words` read of `argv`, its `check` run on it: the arguments, or the refusal's words where it refused. */
 const read = (words: CommandWords, argv: readonly string[]) => {
@@ -42,7 +33,6 @@ test("the group is the seven words of the inbox's writes and the card's files' r
       ['inbox add', ['cards.create']],
       ['inbox queue', ['cards.queue', 'cards.unqueue']],
       ['inbox resend', ['cards.resend']],
-      ['inbox edit', ['cards.edit']],
       ['inbox attach', ['cards.attach']],
       ['inbox detach', ['cards.detach']],
       ['inbox files', ['cards.getAll']],
@@ -118,14 +108,4 @@ test('`nemia inbox queue` takes the card, then --workflow <name> or --off, never
   refuses(INBOX_QUEUE_WORDS, ['card', 'another'], 'another is a second', 'nemia inbox queue <name>');
   refuses(INBOX_QUEUE_WORDS, ['card', '--workflow'], '--workflow <name>');
   refuses(INBOX_QUEUE_WORDS, [], 'nemia inbox queue <name>');
-});
-
-test('`nemia edit cards/<name>` takes the card and its text, one argument each', () => {
-  assert.deepEqual(read(INBOX_EDIT_WORDS, ['card', 'An idea, retitled.']), { name: 'card', source: 'An idea, retitled.' });
-  assert.deepEqual(read(INBOX_EDIT_WORDS, ['card', '--', '---\nworkflow: build\n---\nAn idea.']), {
-    name: 'card',
-    source: '---\nworkflow: build\n---\nAn idea.',
-  });
-  refuses(INBOX_EDIT_WORDS, ['card'], 'nemia edit cards/<name> ./card.md');
-  refuses(INBOX_EDIT_WORDS, ['card', 'an', 'idea'], 'nemia edit cards/<name> "<card>"');
 });

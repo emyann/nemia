@@ -222,7 +222,11 @@ export const addVolumeUntrusted = (name: string, volume: string) => addVolume(na
 
 /** The name a volume is given where it is mounted: the last segment of its path or URL, without a `.git` ending. */
 export const volumeNamed = (where: string) =>
-  where.replace(/\/+$/, '').replace(/\.git$/, '').split(/[/:]/).pop() || 'volume';
+  where
+    .replace(/\/+$/, '')
+    .replace(/\.git$/, '')
+    .split(/[/:]/)
+    .pop() || 'volume';
 
 /**
  * The volume `volume` given to the factory `name`: a path or a git URL, marked `:ro` or `:rw`, a writable one trusted unless `untrusted`.

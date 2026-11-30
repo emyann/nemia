@@ -100,7 +100,8 @@ export const AGENTS_WRITE: Handled<AgentWritten, AgentWriteInput> = {
   handler: ({ from, name, factory, version, draft, schema, ...given }) =>
     Effect.gen(function* () {
       const root = yield* StoreRoot;
-      const tree = from === 'factory' && factory !== undefined ? (yield* templatedOf(factory, 'nemia apply -f agent.yaml')).tree : undefined;
+      const tree =
+        from === 'factory' && factory !== undefined ? (yield* templatedOf(factory, 'nemia apply -f agent.yaml')).tree : undefined;
       const repo = tree ?? given.repo;
       const dir = yield* tried(() =>
         yoursOrRefused('nemia apply -f agent.yaml', 'agents', from, name ?? null, repo ?? '', root, { factory, treeOf: () => tree ?? '' }),

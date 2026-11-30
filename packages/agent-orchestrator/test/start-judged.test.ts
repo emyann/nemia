@@ -376,7 +376,11 @@ describe("nemia start copies the workflow folder whole into the run's own, read-
     }
     assert.deepEqual(fs.readdirSync(path.join(ROOT, 'runs', id, 'workflow')), [record.workflowFiles], 'one copy, no sibling left');
     rooted.runs.forget(id);
-    assert.equal(fs.existsSync(path.join(ROOT, 'runs', id)), false, '`nemia delete runs` removes the copy with the run, its files unwritable');
+    assert.equal(
+      fs.existsSync(path.join(ROOT, 'runs', id)),
+      false,
+      '`nemia delete runs` removes the copy with the run, its files unwritable',
+    );
   });
   test('REFUSED: a link in the folder, named, and neither a run directory nor a record is left', async () => {
     const dir = folder('linked', lines({ implement: '' }));

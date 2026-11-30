@@ -140,7 +140,8 @@ const inputOf = (argv: readonly string[]) => {
 
 /** The words `argv` stand for, decoded through the entry's `input` and handed to its handler over the stage's engine on `w`. */
 const typed = async (w: World, command: typeof SUBSCRIBE | typeof UNSUBSCRIBE, argv: string[]) => {
-  if (command === UNSUBSCRIBE) return runWith(stage.board().e, Effect.provide(UNSUBSCRIBE.handler({ name: argv[0] ?? '' }), w.layer) as never);
+  if (command === UNSUBSCRIBE)
+    return runWith(stage.board().e, Effect.provide(UNSUBSCRIBE.handler({ name: argv[0] ?? '' }), w.layer) as never);
   const handled = SUBSCRIBE.handler(Schema.decodeUnknownSync(SUBSCRIBE.input)(inputOf(argv)));
   return runWith(stage.board().e, Effect.provide(handled, w.layer) as never);
 };

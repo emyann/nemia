@@ -56,7 +56,13 @@ export async function edit(args: readonly string[]) {
       process.stdout.write(`${resource.name}/${name} unchanged: nothing was written\n`);
       return 0;
     }
-    return await apply(['-f', file, ...(one.namespace === undefined && served.metadata.namespace === undefined ? [] : ['-n', served.metadata.namespace ?? one.namespace ?? DEFAULT_NAMESPACE])]);
+    return await apply([
+      '-f',
+      file,
+      ...(one.namespace === undefined && served.metadata.namespace === undefined
+        ? []
+        : ['-n', served.metadata.namespace ?? one.namespace ?? DEFAULT_NAMESPACE]),
+    ]);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

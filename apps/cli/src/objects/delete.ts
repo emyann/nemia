@@ -49,7 +49,9 @@ export async function remove(args: readonly string[]) {
   if ((flags.deleteBranches || flags.forceUnmerged) && resource.kind !== 'Run')
     throw new Refused(`nemia delete: --delete-branches and --force-unmerged are for runs: \`nemia delete runs/<id> --delete-branches\``);
   if (flags.forceUnmerged && !flags.deleteBranches)
-    throw new Refused('nemia delete: --force-unmerged goes beside --delete-branches: `nemia delete runs/<id> --delete-branches --force-unmerged`');
+    throw new Refused(
+      'nemia delete: --force-unmerged goes beside --delete-branches: `nemia delete runs/<id> --delete-branches --force-unmerged`',
+    );
   const left: string[] = [];
   let failed = false;
   for (const name of names) {
@@ -57,9 +59,7 @@ export async function remove(args: readonly string[]) {
       const namespace = await spaceOf(one, name);
       const call = resource.namespaced ? calls.delete?.in?.(namespace, name, flags) : calls.delete?.all?.(name, flags);
       if (call === undefined)
-        throw new Refused(
-          `nemia delete: ${resource.name} are not deleted by delete: see \`nemia explain ${resource.name}\``,
-        );
+        throw new Refused(`nemia delete: ${resource.name} are not deleted by delete: see \`nemia explain ${resource.name}\``);
       const answer = await asked('delete', call);
       process.stdout.write(`${lineOf(resource.name, name, answer)}\n`);
     } catch (err) {
@@ -69,8 +69,7 @@ export async function remove(args: readonly string[]) {
       if (!(err instanceof Refused)) failed = true;
     }
   }
-  if (left.length)
-    throw new Refused(`nemia delete: ${left.join(', ')} not deleted — each line above says why.`, failed ? 1 : 2);
+  if (left.length) throw new Refused(`nemia delete: ${left.join(', ')} not deleted — each line above says why.`, failed ? 1 : 2);
   return 0;
 }
 

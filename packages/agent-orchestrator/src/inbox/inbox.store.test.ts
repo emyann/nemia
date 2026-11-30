@@ -460,31 +460,28 @@ describe('a person parks ideas in the inbox, lists them, starts them and drops t
       );
     },
   );
-  s.test(
-    "a card's `from:` is set by its text, and its run is handed it as context before `--from`'s, a run both name once",
-    async () => {
-      emptyInbox();
-      const repo = aRepoWith('dev');
-      writeRecord('source-a1');
-      writeRecord('source-b2');
-      const card = addToInbox({ text: '---\nfrom: source-a1\n---\nRead the sources', workflow: 'dev' });
-      assert.match(cardAt(card.file), /^from: source-a1$/m);
-      const again = addToInbox({ text: '---\nfrom: source-a1\n---\nRead the sources again', workflow: 'dev' });
-      card.card.name = again.card.name;
-      card.file = again.file;
+  s.test("a card's `from:` is set by its text, and its run is handed it as context before `--from`'s, a run both name once", async () => {
+    emptyInbox();
+    const repo = aRepoWith('dev');
+    writeRecord('source-a1');
+    writeRecord('source-b2');
+    const card = addToInbox({ text: '---\nfrom: source-a1\n---\nRead the sources', workflow: 'dev' });
+    assert.match(cardAt(card.file), /^from: source-a1$/m);
+    const again = addToInbox({ text: '---\nfrom: source-a1\n---\nRead the sources again', workflow: 'dev' });
+    card.card.name = again.card.name;
+    card.file = again.file;
 
-      const started = await runPlaced(
-        startFromInbox({
-          name: card.card.name,
-          workflow: 'dev',
-          callerRepo: repo,
-          context: ['source-b2', 'source-a1'],
-        }),
-      );
-      assert.deepEqual(runRecord(ROOT, started.run.id).context, ['source-a1', 'source-b2']);
-      assert.equal(runRecord(ROOT, started.run.id).after, undefined, 'it waits on none');
-    },
-  );
+    const started = await runPlaced(
+      startFromInbox({
+        name: card.card.name,
+        workflow: 'dev',
+        callerRepo: repo,
+        context: ['source-b2', 'source-a1'],
+      }),
+    );
+    assert.deepEqual(runRecord(ROOT, started.run.id).context, ['source-a1', 'source-b2']);
+    assert.equal(runRecord(ROOT, started.run.id).after, undefined, 'it waits on none');
+  });
   s.test(
     "a person's start of a card whose after: names a card not released starts it all the same, answering the cards it had waited on",
     async () => {
@@ -534,11 +531,7 @@ describe('REFUSED by name at shipped defaults: `nemia inbox add` and `nemia dele
       'names b-1x2y twice',
     ],
     "an --after that is no card's name, to addToInbox": [() => addToInbox({ text: 'an idea', after: ['../up'] }), '`after: ../up`'],
-    'a repo given, to addToInbox': [
-      () => addToInbox({ text: 'an idea', repo: ROOT }),
-      ROOT,
-      'nemia edit factories/<factory>',
-    ],
+    'a repo given, to addToInbox': [() => addToInbox({ text: 'an idea', repo: ROOT }), ROOT, 'nemia edit factories/<factory>'],
     'a file whose frontmatter says repo:': [
       () => added({ idea: fs.readFileSync(withRepo, 'utf8') }),
       `\`repo: ${ROOT}\``,

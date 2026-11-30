@@ -650,7 +650,7 @@ test("cardRepo, factoryRepoOf: the repository a card's factory wires for its wor
   assert.deepEqual(cardRepo(card('pair', 'good', '/r/app'), factories), { repo: '/r/docs' }, "never the card's repo:, which is retired");
   const unwired = cardRepo(card('pair', 'other'), factories);
   assert.ok(unwired !== null && 'refused' in unwired && unwired.refused === 'unwired', 'several, and none named for it');
-  assert.match(unwired.why, /nemia edit factories/pair other --repo/);
+  assert.match(unwired.why, /nemia edit factories\/pair other --repo/);
   assert.equal(cardRepo(card('pair', null), factories), null, 'several, and no workflow named: its start picks one');
   assert.equal(cardRepo(card('pair', '/code/app/workflows/good'), factories), null, 'a path is no workflow name');
   assert.equal(cardRepo(card('broken', 'good'), factories), null, 'a factory that does not read');

@@ -177,20 +177,24 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
       all: (name) => (c) => c.runs.show({ params: { name } }),
     },
     delete: {
-      in: (namespace, name, { deleteBranches, forceUnmerged }) => (c) =>
-        c.runs.delete({
-          params: { namespace, name },
-          query: {
-            whole: 'true',
-            ...(deleteBranches ? { deleteBranches: 'true' as const } : {}),
-            ...(forceUnmerged ? { forceUnmerged: 'true' as const } : {}),
-          },
-        }).pipe(
-          Effect.catchIf(
-            (err): err is Missing => err instanceof Missing,
-            (missing) => Effect.succeed({ missing: missing.error }),
-          ),
-        ),
+      in:
+        (namespace, name, { deleteBranches, forceUnmerged }) =>
+        (c) =>
+          c.runs
+            .delete({
+              params: { namespace, name },
+              query: {
+                whole: 'true',
+                ...(deleteBranches ? { deleteBranches: 'true' as const } : {}),
+                ...(forceUnmerged ? { forceUnmerged: 'true' as const } : {}),
+              },
+            })
+            .pipe(
+              Effect.catchIf(
+                (err): err is Missing => err instanceof Missing,
+                (missing) => Effect.succeed({ missing: missing.error }),
+              ),
+            ),
     },
     label: { in: (namespace, name, payload) => (c) => c.runs.labels({ params: { namespace, name }, payload }) },
   },
@@ -317,8 +321,10 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     list: { in: (namespace, s) => (c) => everyPage((page) => c.agents.list({ params: { namespace }, query: query(s, page) })) },
     get: { in: (namespace, name) => (c) => c.agents.get({ params: { namespace, name }, query: {} }) },
     copy: {
-      all: (name, { file, keep }) => (c) =>
-        c.agents.copyLibrary({ params: { name }, payload: { file: file ?? '', ...(keep.length > 0 ? { keep: [...keep] } : {}) } }),
+      all:
+        (name, { file, keep }) =>
+        (c) =>
+          c.agents.copyLibrary({ params: { name }, payload: { file: file ?? '', ...(keep.length > 0 ? { keep: [...keep] } : {}) } }),
     },
     delete: {
       in: (namespace, name) => (c) =>
@@ -360,13 +366,10 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     list: { all: (s) => (c) => everyPage((page) => c.subscriptions.listAll({ query: query(s, page) })) },
     get: { all: (name) => (c) => c.subscriptions.get({ params: { name } }) },
     delete: { all: (name) => (c) => c.subscriptions.unsubscribe({ params: { name } }) },
-    writes: writable(
-      Schema.decodeUnknownSync(SubscriptionSpec),
-      { create: false, update: true, upsert: true, labels: false },
-      (spec) => ({
-        update: (a) => (c) =>
-          c.subscriptions
-            .put({
+    writes: writable(Schema.decodeUnknownSync(SubscriptionSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
+      update: (a) => (c) =>
+        c.subscriptions
+          .put({
             params: { name: a.name },
             payload: {
               task: spec.task,
@@ -374,10 +377,9 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
               digestEvery: spec.digestEvery,
               ...(spec.scope === undefined ? {} : { atLeast: spec.scope.atLeast }),
             },
-            })
-            .pipe(Effect.flatMap(() => c.subscriptions.get({ params: { name: a.name } }))),
-      }),
-    ),
+          })
+          .pipe(Effect.flatMap(() => c.subscriptions.get({ params: { name: a.name } }))),
+    })),
   },
   Proposal: {
     list: { in: (namespace, s) => (c) => everyPage((page) => c.proposals.list({ params: { namespace }, query: query(s, page) })) },

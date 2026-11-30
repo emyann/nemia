@@ -19,4 +19,3 @@ export const settingsAt = (factory: Factory | undefined) => {
   if (isHarnessSettings(settings)) return Effect.succeed(settings);
   return Effect.fail(new Invalid({ message: harnessSettingsRefusal(settings, factory.name) ?? 'its harness settings do not read' }));
 };
-

@@ -30,11 +30,7 @@ export type FactoryApplyRefused =
   | { readonly kind: 'Invalid'; readonly fields: readonly FactoryHeldField[]; readonly message: string };
 
 /** What a part of a spec being the same is: some pure function, which the laws read no further. */
-export const sameness = [
-  assume(sameRecord, { pure: true }),
-  assume(sameVolumes, { pure: true }),
-  assume(sameTemplate, { pure: true }),
-];
+export const sameness = [assume(sameRecord, { pure: true }), assume(sameVolumes, { pure: true }), assume(sameTemplate, { pure: true })];
 
 /** Whether `given` changes the held field `field` of `served`. */
 const changes = (served: FactorySpec, given: FactorySpec, field: FactoryHeldField) =>
@@ -73,9 +69,7 @@ const factoryApplyRefusalSpec = spec<(served: FactorySpec | null, given: Factory
     fieldsInOrder: {
       description: 'An Invalid names each field once, in the order of FACTORY_HELD_FIELDS',
       condition: ({ output }) =>
-        output === null ||
-        output.kind === 'Missing' ||
-        output.fields.every((f, i) => i === 0 || rank(output.fields[i - 1] ?? f) < rank(f)),
+        output === null || output.kind === 'Missing' || output.fields.every((f, i) => i === 0 || rank(output.fields[i - 1] ?? f) < rank(f)),
     },
   },
 });

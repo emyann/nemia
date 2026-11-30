@@ -162,7 +162,6 @@ export const POLICY_REACH_WORDS = {
   class: 'read',
 } as const satisfies CommandWords;
 
-
 /** `nemia workflows keys`: every key a workflow's step takes, with its kind and what it means. */
 export const WORKFLOWS_KEYS_WORDS = {
   name: 'workflows keys',

@@ -2,7 +2,8 @@
  * The volumes group's handlers (`objects`' `Api`): a factory's volumes as objects, in its namespace — a page of them (`volumeList`), one
  * (`volumeObject`) — each with the runs in play that mount it, judged off the app's informer; and one written (`nemia apply`: mounted
  * where the factory has none by the name, its mark and switches set where it has one) and taken off (`nemia delete`), each answered with
- * the file written (`written`). A folder is named by its whole path, or a git URL the machine clones; the name written is the one the add stores it under, or the write is taken back and refused.
+ * the file written (`written`). A folder is named by its whole path, or a git URL the machine clones; the name written is the one the
+ * add stores it under, or the write is taken back and refused.
  */
 import {
   Invalid,

@@ -27,6 +27,7 @@ const repo = path.join(here, 'mill');
 write(path.join(repo, 'workflows', 'make', 'code.md'), '---\nplace: git\n---\nDo code.\n');
 execFileSync('git', ['init', '-q'], { cwd: repo });
 fs.mkdirSync(path.join(here, 'notes'));
+execFileSync('git', ['init', '-q'], { cwd: path.join(here, 'notes') });
 write(path.join(here, 'RULES.md'), 'Say what you changed.\n');
 write(path.join(here, 'NEMIA.md'), 'The mill presses drafts.\n');
 
@@ -149,15 +150,19 @@ describe('a person files a factory, wires its parts, sees each in the listing, a
   s.test('a volume is applied by its whole path, its switches rewritten, and delete takes it off; a changed path is refused', async () => {
     const notes = path.join(here, 'notes');
     const name = 'notes';
-    const volume = (spec: object) => filed(name, 'Volume', { path: notes, readOnly: true, ...spec }, 'mill');
+    const volume = (spec: object) => filed(name, 'Volume', { path: notes, readOnly: false, ...spec }, 'mill');
     const misnamed = await nemia(['apply', '-f', await filed('docs', 'Volume', { path: notes, readOnly: true }, 'mill')]);
     assert.equal(misnamed.code, 2);
     assert.ok(misnamed.err.includes('metadata.name to notes'), misnamed.err);
     assert.match(await out(['apply', '--no-trust', '-f', await volume({})]), /^volumes\/notes created$/m);
-    assert.match(await out(['factory', 'ls']), new RegExp(`^ +volume ${notes} :ro$`, 'm'));
+    assert.match(
+      await out(['factory', 'ls']),
+      new RegExp(`not trusted for Claude Code: ${notes} `),
+      '--no-trust leaves the writable volume untrusted',
+    );
     assert.match(await out(['apply', '-f', await volume({ claudeMd: true, skills: false })]), /^volumes\/notes configured$/m);
     assert.match(await out(['get', 'volumes/notes', '-n', 'mill', '-o', 'yaml']), /claudeMd: true\n[\s\S]*skills: false/);
-    const elsewhere = await nemia(['apply', '-f', await filed(name, 'Volume', { path: repo, readOnly: true }, 'mill')]);
+    const elsewhere = await nemia(['apply', '-f', await filed(name, 'Volume', { path: repo, readOnly: false }, 'mill')]);
     assert.equal(elsewhere.code, 2);
     assert.ok(elsewhere.err.includes('nemia delete volumes/notes'), elsewhere.err);
     assert.equal(await out(['delete', 'volumes/notes', '-n', 'mill']), 'volumes/notes deleted\n');

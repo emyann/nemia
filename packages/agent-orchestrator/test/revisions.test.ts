@@ -25,7 +25,7 @@ import type { StoreRoot as Root } from '../src/config/root.store.ts';
 import type { Kept, Resolved } from '../src/revisions/pin.verb.ts';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
-import { digestOf, kindsDrift, stepsDrift, type Pin } from '../src/revisions/revisions.ts';
+import { digestOf, followedSteps, kindsDrift, stepsDrift, takenOnFollow, type Pin } from '../src/revisions/revisions.ts';
 import { advanceRun, approveRun, driftNow, startRun, retryRun, runWith as runEngine } from '../src/runner.ts';
 import { addFactoryAt, attachWorkflowAt } from '../testing.ts';
 import { engineOf } from '../src/runtime-client.ts';
@@ -35,6 +35,7 @@ import { stepTaskId } from '../src/record/record.ts';
 import { stepsNow as stepsOf } from './steps-now.ts';
 import { agentFilesDir } from '../src/agents/agents.store.ts';
 import { definitionRevisionsNow } from '../src/definition-index/definition-index.store.ts';
+import type { StepSpec } from '../src/step/step.ts';
 import { budgetOf } from '../src/budget/budget.ts';
 import { behindNow, followPass, passRevisions, pinPass, resolvedNow } from '../src/revisions/pin.verb.ts';
 import { refreshRun } from '../src/revisions/pin.verb.ts';
@@ -984,7 +985,9 @@ describe('a run that follows a factory change keeps what it already did: its gat
     async () => {
       const pass = await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
       const record = runRecord(ROOT, run.id);
-      assert.doesNotMatch(pass.feed.steps.find((x) => x.name === 'build')?.word ?? '', /^unsigned/, JSON.stringify(pass.feed.steps));
+      const word = pass.feed.steps.find((x) => x.name === 'build')?.word;
+      assert.ok(word, 'build is on the feed');
+      assert.doesNotMatch(word, /^unsigned/, JSON.stringify(pass.feed.steps));
       assert.deepEqual(record.steps.build?.tries ?? [], [], 'build has no second try');
       assert.ok(record.steps.review?.taskId, 'review is filed');
       assert.deepEqual(
@@ -1004,6 +1007,22 @@ describe('a run that follows a factory change keeps what it already did: its gat
       );
     },
   );
+});
+
+test("followedSteps hands back the frozen step itself where a step takes nothing or the folder lacks it, and the folder's content with the frozen links where it takes", () => {
+  const step = (name: string, body: string, after: string[]) => ({ name, body, after }) satisfies StepSpec;
+  const frozen = [step('a', 'old a', []), step('b', 'old b', ['a']), step('c', 'old c', ['b'])];
+  const folder = [step('a', 'new a', []), step('b', 'new b', ['c']), step('z', 'new z', [])];
+  const held = followedSteps(frozen, folder, ['b', 'c']);
+  assert.equal(held[0], frozen[0], 'a step that takes nothing is the frozen one');
+  assert.equal(held[2], frozen[2], 'a step the folder lacks is the frozen one');
+  assert.deepEqual(held[1], step('b', 'new b', ['a']), 'a taken step reads the folder and keeps its links');
+  assert.deepEqual(
+    held.map((h) => h.name),
+    ['a', 'b', 'c'],
+    'no step is added',
+  );
+  assert.deepEqual(takenOnFollow(['a', 'b', 'c'], ['a', 'b'], ['b']), ['b', 'c'], 'the step filed now and the one never filed take it');
 });
 
 /** What the `revisions` phase counted while `f` ran as one metered pass: the reads of the world a resolve made. */

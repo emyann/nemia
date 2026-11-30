@@ -220,15 +220,27 @@ export const factorySchedulesQuery = (name: string) =>
  */
 export const addVolumeUntrusted = (name: string, volume: string) => addVolume(name, volume, true);
 
-/** The name a volume is given where it is mounted: the last segment of its path or URL, without a `.git` ending.
+/**
+ * The name a volume is given where it is mounted: for a folder of the machine, its basename as a slug, lowercase letters, digits and
+ * dashes, as the api names one; for a git URL, its last segment without a `.git` ending.
  * @param where The volume's path or git URL, without its mark.
  */
 export const volumeNamed = (where: string) =>
-  where
-    .replace(/\/+$/, '')
-    .replace(/\.git$/, '')
-    .split(/[/:]/)
-    .pop() || 'volume';
+  where.startsWith('/')
+    ? (where
+        .replace(/\/+$/, '')
+        .split('/')
+        .pop()
+        ?.toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '') ??
+        '') ||
+      'volume'
+    : where
+        .replace(/\/+$/, '')
+        .replace(/\.git$/, '')
+        .split(/[/:]/)
+        .pop() || 'volume';
 
 /**
  * The volume `volume` given to the factory `name`: a path or a git URL, marked `:ro` or `:rw`, a writable one trusted unless `untrusted`.

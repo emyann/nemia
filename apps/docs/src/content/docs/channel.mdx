@@ -52,7 +52,11 @@ Enterprise organization, an administrator must turn channels on first, with the 
   store), with the channel's selectors quoted (and, for a namespace, its factory). A person can type it in a terminal, and the
   session's agent can run it through its shell. Then the channel continues with new lines.
 - **What it says about itself.** A tag with a `notice` attribute comes from the channel itself:
-  - `skipped`: the lines beyond the cap.
+  - `unread`: a line written by a server newer than this nemia, which reads it only in part (for example, a reason it does not
+    know yet). The channel still sends it: its message, the attributes it could read, and how to bring nemia up to the server's
+    release (`nemia version` on both machines, then `nemia upgrade <tag>` here or `nemia server upgrade <tag>` on the server).
+  - `skipped`: lines the channel did not send. Either they are beyond the cap on a resume, or it is one line it could not read at
+    all. The notice says how many, the `resource_version` they start after, and the command that prints them.
   - `missed`: the saved position couldn't be resumed because the feed was replaced, so it started over from now.
   - `down`: the channel lost the API. It says only what it saw, and never guesses a cause such as sleep, the network or the server.
     If its own clock jumped (the channel did not run for a while), it says so with both times, for example "The channel did not run

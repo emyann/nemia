@@ -74,8 +74,7 @@ export type RunKeys = { run: string; factory: string; workflow: string; repo: st
  * it does not say its files. `rules` holds each rule the step's frozen skills declare, kept or broken by `denied` (`rulesOfTry`), `[]` with
  * none declared; null where `denied` is. `tallies` holds each count the frozen step declares (`tally:`), valued off its session's own
  * closeout (`tallyValuesIn`): `[]` with none declared, and each value null for a try with no session of its own or whose
- * closeout does not hold
- * it.
+ * closeout does not hold it; a `field.key=*` entry has no value there, so no fact.
  */
 export type TryFact = RunKeys & {
   day: string;
@@ -338,7 +337,7 @@ function tryFactsOf(r: RunRead) {
           ...sessionFactsOf(r, step, t, denied),
           rules: rulesOfTry(denied, r.rulesOf(step)),
           tallies: (step.tally ?? []).flatMap((tally) =>
-            t.session ? tallyValuesIn(tally, r.closeoutOfTask(t.session.taskId)?.output) : [{ tally, value: null }],
+            tallyValuesIn(tally, t.session ? r.closeoutOfTask(t.session.taskId)?.output : undefined),
           ),
           checks: checkFactsOf(r, t),
           pictures: t.try === 1 ? picturesHanded(r.run.steps[step.name]?.pictures) : null,

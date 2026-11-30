@@ -311,7 +311,7 @@ function inboxTitles() {
 }
 
 /** The card's text as `nemia inbox add` files it: its title first, then the correction, the evidence and who filed it. */
-export const textOf = (card: Card, { period, against }: { period: Period; against: Period }) =>
+const textOf = (card: Card, { period, against }: { period: Period; against: Period }) =>
   [
     card.title.trim(),
     '',

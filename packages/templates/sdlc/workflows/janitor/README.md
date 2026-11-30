@@ -20,7 +20,7 @@ check reads `nemia stats --json --factory <the card's factory> --from --to` over
 not support (`skill-cards.ts`, `skillCardVerdict`). A skill of a factory's home is filed as a card all the same, and applied by hand.
 
 **Keeping a skill.** Nothing remembers a card a person removed, so a skill to keep is named in the factory parameter `keptSkills` (bare names apart by
-spaces): the check refuses a `retire-skill` card for any of them, and each retire card says so.
+spaces): the check refuses a `retire-skill` card for any of them, and each retire card says so. Add one with
 `nemia factory upgrade <factory> --to <version> --set "keptSkills=<the names>"`.
 
 Argus is gated: the run waits for one approval, after his checks pass, and the person reads `groom.md` there. Sent back, nothing is filed, removed or amended. Once approved, the two nodes after him run side by side, each acting as Argus with no session.

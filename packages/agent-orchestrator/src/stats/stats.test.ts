@@ -690,6 +690,28 @@ describe("`factsOf`: one run's timeline and record as a fact per try that ended,
       },
     },
     {
+      name: 'a `field.key=*` entry gives a fact per value its session named, and none for a recheck, so no row is named `*`',
+      check: () => {
+        const each = [step('triage', [], { by: 'sorter', tally: ['issues.kind=*'] })];
+        const r = readOf('each', each, {
+          triage: [
+            { end: at(1, DAY_BEFORE), check: 'refused', closeout: { issues: [{ kind: 'bug' }, { kind: 'bug' }, { kind: 'idea' }] } },
+            { end: at(2, DAY_BEFORE), check: 'passed', recheck: true },
+          ],
+        });
+        assert.deepEqual(
+          factsOf(r).tries.map((x) => x.tallies),
+          [
+            [
+              { tally: 'issues.kind=bug', value: 2 },
+              { tally: 'issues.kind=idea', value: 1 },
+            ],
+            [],
+          ],
+        );
+      },
+    },
+    {
       name: 'a step that declares no tally gives none, whatever its closeout holds',
       check: () =>
         assert.deepEqual(factsOf(readOf('plain', planner, { design: [{ end: at(1), closeout: { issues: [1] } }] })).tries[0].tallies, []),

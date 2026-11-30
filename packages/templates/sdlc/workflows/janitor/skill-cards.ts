@@ -4,16 +4,7 @@
  * for, over the janitor's skill window, to what one card needs, and hands them here. Pure and never run alone (`node skill-cards.ts`
  * does nothing): `node cards.ts` imports it. The words of a refusal are `cards.ts`'s; this decides which.
  */
-import type {
-  Retires,
-  SignFound,
-  SkillCardFacts,
-  SkillCardKind,
-  SkillCardVerdict,
-  SkillCardVerdictOf,
-} from '../../../contracts/skill-cards.contract.ts';
-
-export type { SkillCardFacts, SkillCardKind, SkillCardVerdict };
+import type { Retires, SignFound, SkillCardFacts, SkillCardKind, SkillCardVerdictOf } from '../../../contracts/skill-cards.contract.ts';
 
 /**
  * One sign a new-skill card cites: a refused call, a review finding's rule, or a topic a session worked out, in the step it was
@@ -54,7 +45,7 @@ const bareOf = (name: string) => name.slice(name.lastIndexOf(':') + 1);
  * How many tokens a skill's listing would add: its name and its `load` line, four characters a token, as the stats count a listing.
  * @param skill The skill the card names.
  */
-export const listedTokensOf = (skill: SkillOfCard) => Math.ceil(`${skill.name}: ${skill.load}`.length / 4);
+const listedTokensOf = (skill: SkillOfCard) => Math.ceil(`${skill.name}: ${skill.load}`.length / 4);
 
 /**
  * The tries a skill was offered in on one step, and its loads there, over the step rows of that step.

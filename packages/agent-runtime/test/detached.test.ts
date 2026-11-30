@@ -2388,12 +2388,24 @@ describe("claudeStreamOutput: what claude -p's stream says as it happens — its
     const table: Array<[string, string, string]> = [
       ['a plain command is kept as given', '  git -C /r status ', 'git -C /r status'],
       ['an assignment loses its value', 'TOKEN=abc curl x', 'TOKEN=… curl x'],
+      [
+        'the first parameter of a query string loses its value too',
+        'curl "https://api/x?api_key=SECRET&token=T"',
+        'curl "https://api/x?api_key=…&token=…"',
+      ],
       ['a flag with a secret name loses its value after a space', 'tool --token abc run', 'tool --token … run'],
       ['a flag with a secret name loses its value after =', 'tool --password=abc run', 'tool --password=… run'],
       ['URL credentials go', 'git clone https://me:pw@host/r.git', 'git clone https://…@host/r.git'],
       ['a Bearer header goes', 'curl -H "Authorization: Bearer abc.def" x', 'curl -H "Authorization: …" x'],
     ];
     for (const [why, given, kept] of table) assert.equal(deniedCommandOf(given), kept, why);
+    assert.deepEqual(
+      claudeResultOutput(
+        resultLine({ permission_denials: [{ tool_name: 'Bash', tool_use_id: 'toolu_a', tool_input: { command: 'TOKEN=abc curl x' } }] }),
+      ).denials,
+      [{ tool: 'Bash', what: 'TOKEN=…', command: 'TOKEN=… curl x' }],
+      'the call is named by the redacted text, so the secret is in neither the name nor the command',
+    );
     const long = deniedCommandOf(`echo ${'a'.repeat(400)}`);
     assert.equal(long.length, 300, 'cut at 300 characters');
     assert.ok(long.endsWith('…'), 'and says so');

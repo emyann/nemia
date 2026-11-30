@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { CI_URL, type Called, type Rule, ghIn, gitIn } from './origin.ts';
+import { DERIVED, listed, parents, stands, world } from './land.ts';
 
 const SCRIPT = path.join(import.meta.dirname, '..', 'sdlc', 'carried', 'ci-watch.ts');
 
@@ -97,6 +98,10 @@ function pass(runs: string, rules: readonly Rule[], more: Record<string, string>
       HOME: bin,
       GIT_CONFIG_GLOBAL: '/dev/null',
       GIT_CONFIG_NOSYSTEM: '1',
+      GIT_AUTHOR_NAME: 't',
+      GIT_AUTHOR_EMAIL: 't@t',
+      GIT_COMMITTER_NAME: 't',
+      GIT_COMMITTER_EMAIL: 't@t',
       NEMIA_RUNS: file,
       NEMIA_LOG: log,
       ...gh.env(),
@@ -379,4 +384,73 @@ test('the land step’s ci condition, once the pull request is merged, writes Tr
     r.written.map((w) => [w.name, w.status]),
     [['ci', 'True']],
   );
+});
+
+/** The refresh a fixture gives the factory: it derives the one file, and the paths it owns, as flags of the watcher. */
+const REFRESH = ['--refresh', `printf 'cut\\n' > ${DERIVED} && git add ${DERIVED}`, '--derives', DERIVED];
+
+/** The tip of the run `r-1`'s result branch on the fixture's bare origin. */
+const remoteTip = (w: ReturnType<typeof world>) => gitIn(w.bare, 'rev-parse', BRANCH).trim();
+
+test('a conflict only in derived files is refreshed with no session: the base merged in, the file cut again, pushed, ci Unknown', () => {
+  const w = world('derived');
+  const run = w.runs['r-1'];
+  const conflicting = [{ when: 'pr list', out: JSON.stringify([listed('r-1', run.tip, 'CONFLICTING')]) }];
+  const r = pass(runOf(implement(run.run)), conflicting, {}, ['--wait-on-ci', 'true', ...REFRESH]);
+  assert.equal(r.code, 0, r.err);
+  const pushed = remoteTip(w);
+  assert.notEqual(pushed, run.tip, 'the branch moved on the remote');
+  assert.deepEqual(parents(w.repo, pushed), [run.tip, w.moved]);
+  assert.equal(fs.readFileSync(path.join(run.run, DERIVED), 'utf8'), 'cut\n');
+  assert.equal(gitIn(run.run, 'rev-parse', 'HEAD').trim(), pushed);
+  assert.deepEqual([stands(run.run).clean, stands(run.run).merging], [true, false]);
+  assert.deepEqual(
+    r.written.map((x) => [x.name, x.status]),
+    [['ci', 'Unknown']],
+  );
+  assert.ok(r.written[0]?.message.includes(pushed.slice(0, 12)), 'names the head CI will judge');
+});
+
+test('REFUSED: a conflict outside the derived files writes False, pushes nothing and leaves the worktree clean on its tip', () => {
+  const w = world('other');
+  const run = w.runs['r-1'];
+  const conflicting = [{ when: 'pr list', out: JSON.stringify([listed('r-1', run.tip, 'CONFLICTING')]) }];
+  const r = pass(runOf(implement(run.run)), conflicting, {}, ['--wait-on-ci', 'true', ...REFRESH]);
+  assert.equal(r.code, 0, r.err);
+  assert.deepEqual(
+    r.written.map((x) => [x.name, x.status]),
+    [['ci', 'False']],
+  );
+  assert.ok(r.written[0]?.message.includes('git merge main-worktree/HEAD'), 'says the merge to type');
+  assert.equal(remoteTip(w), run.tip);
+  assert.equal(gitIn(run.run, 'rev-parse', 'HEAD').trim(), run.tip);
+  assert.deepEqual([stands(run.run).clean, stands(run.run).merging], [true, false]);
+});
+
+test('a conflict where the factory names no refresh writes False and pushes nothing', () => {
+  const w = world('derived');
+  const run = w.runs['r-1'];
+  const conflicting = [{ when: 'pr list', out: JSON.stringify([listed('r-1', run.tip, 'CONFLICTING')]) }];
+  const r = pass(runOf(implement(run.run)), conflicting, {}, ['--wait-on-ci', 'true', '--refresh', '']);
+  assert.equal(r.code, 0, r.err);
+  assert.deepEqual(
+    r.written.map((x) => [x.name, x.status]),
+    [['ci', 'False']],
+  );
+  assert.equal(remoteTip(w), run.tip);
+});
+
+test('a step with no workspace of its own (the land step) is never refreshed here: False, nothing pushed', () => {
+  const w = world('derived');
+  const run = w.runs['r-1'];
+  const conflicting = [{ when: 'pr list', out: JSON.stringify([listed('r-1', run.tip, 'CONFLICTING')]) }];
+  const landing = step('land', run.run, { workspace: null, branch: null }, [served('ci', false, { name: 'ci' })]);
+  const first = step('implement', run.run, { status: 'finished' }, []);
+  const r = pass(runOf(first, landing), conflicting, {}, ['--wait-on-ci', 'true', ...REFRESH]);
+  assert.equal(r.code, 0, r.err);
+  assert.deepEqual(
+    r.written.map((x) => [x.step, x.status]),
+    [['land', 'False']],
+  );
+  assert.equal(remoteTip(w), run.tip);
 });

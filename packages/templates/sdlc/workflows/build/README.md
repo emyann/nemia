@@ -56,7 +56,8 @@ read again for up to 30 s before the refusal — then runs the round check, then
 reachable over Tailscale only, so no webhook reaches it) and, for each step of the factory's unfinished runs that is checking and has reached a condition
 (`conditionDue`: every check before it passed on this try, so `push` proved the pull request's head is the step's commit), reads GitHub and writes the
 condition for the try: `True` where the context passed at the head, `False` where it is red and the red is the change's, or the pull request conflicts with
-its base (a merge of the base, named), `Unknown` with words where it waits (still running, none reported, none open: the step stays `checking`
+its base and no refresh can answer it (a merge of the base, named; where the factory names a refresh and the step has a workspace, the program first merges the base,
+derives the factory's files again as the landing does and pushes, writing `Unknown` while CI judges that head, and `False` only where the refresh refuses, as for a conflict outside `landingDerives`), `Unknown` with words where it waits (still running, none reported, none open: the step stays `checking`
 and its note says why). It reads only the latest run of each check on the head, so a failure a later run of the same check superseded is neither judged
 nor listed, and writes nothing for a head that is not the tip of the run's result branch. A red the context judged is first told apart by the logs of its
 red jobs: where a job GitHub concluded failed has a log that names a line that failed it (a test, a type error, a lint rule), the change's, which a
@@ -113,7 +114,7 @@ runs one at a time and writes `turn` and `landed`; `ci-watch` writes `ci` and `b
   derived paths, and otherwise commits it and pushes the branch with no force. So two runs that change one derived file side by side both
   land: the landed commit differs from the reviewed head only in the files `landingDerives` names.
 - `ci` is CI at the head that will be merged, refreshed or not: the `ci-watch` program writes it, with its one re-run of a red that is not the
-  change's.
+  change's. The refresh of a round's conflicting pull request is made for the `ci` of the implement step; the land step's is this `turn`.
 - `landed` is the merge. On GitHub the program merges this run's own pull request with a merge commit (`gh pr merge --merge
   --match-head-commit <head>`, never `--delete-branch`: GitHub deletes the head branch) whose message is the pull request's title and
   description, then fast-forwards the repository's checkout where it is clean on the base and behind. It merges nothing but a pull request

@@ -385,8 +385,8 @@ test("FactoryVolumes says a writable volume is worked on, each path with its mar
   assert.match(notes, /data-volume-switch="skills"/, 'and its skills switch');
   assert.match(html, /data-volume-switches-reach/, 'said once: a switch reaches the runs started after it');
   assert.match(html, /data-volume-form/, 'the form that gives one');
-  assert.ok(notes.includes('nemia delete volumes/<name> -n nemia /home/me/notes'), "the api's line that takes it back");
-  assert.ok(scratch.includes('nemia delete volumes/<name> -n nemia /home/me/scratch'));
+  assert.ok(notes.includes('nemia delete volumes//home/me/notes -n nemia'), "the api's line that takes it back");
+  assert.ok(scratch.includes('nemia delete volumes//home/me/scratch -n nemia'));
   assert.doesNotMatch(html, /data-no-volumes/);
   const none = drawn(filed('nemia'));
   assert.match(none, /data-no-volumes/);
@@ -418,7 +418,7 @@ test("a factory's cost lines: a row per workflow it offers, its line or none, an
   assert.doesNotMatch(fallback, /data-cost-line=|<input/);
   const bare = await routedWith(createElement(FactoryCostLines, { factory: filed('nemia', { workflows: [] }) }), []);
   assert.match(bare, /data-no-cost-lines/);
-  assert.ok(bare.includes('nemia edit factories/nemia &lt;workflow&gt;'), `with no workflow, the api's line that attaches one: ${bare}`);
+  assert.ok(bare.includes('nemia edit factories/nemia'), `with no workflow, the api's line that attaches one: ${bare}`);
 });
 
 test('REFUSED: the start of a card that names no factory draws no start form before a factory is picked — a Factory list with nothing chosen; and with no factory to offer, the line that files one', async () => {

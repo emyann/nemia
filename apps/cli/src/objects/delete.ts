@@ -4,6 +4,7 @@
  * resource whose kind has no delete here is refused, naming `nemia explain` for what it takes. Each object is judged on its own, a line
  * each, and once every one has had its say the verb exits 2 naming those left, or 1 where one failed otherwise.
  */
+import { Effect } from 'effect';
 import { DEFAULT_NAMESPACE, Missing } from 'objects';
 import { asked } from '../objects.ts';
 import { Refused } from '../refused.ts';
@@ -92,10 +93,15 @@ async function deletion(
 
 /** The namespace of `name` among `one`'s: where the store has no record of it, the default one, which the delete then answers for. */
 async function spaceOf(one: Awaited<ReturnType<typeof oneNamed>>, name: string) {
-  try {
-    return await namespaceOf('delete', { ...one, name });
-  } catch (err) {
-    if (err instanceof Missing) return DEFAULT_NAMESPACE;
-    throw err;
-  }
+  const read = one.resource.namespaced && one.namespace === undefined ? one.calls.get.all?.(name) : undefined;
+  if (read === undefined) return namespaceOf('delete', { ...one, name });
+  return asked('delete', (c) =>
+    read(c).pipe(
+      Effect.map((found) => found.metadata.namespace ?? DEFAULT_NAMESPACE),
+      Effect.catchIf(
+        (err): err is Missing => err instanceof Missing,
+        () => Effect.succeed(DEFAULT_NAMESPACE),
+      ),
+    ),
+  );
 }

@@ -305,9 +305,14 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     get: { in: (namespace, name) => (c) => c.workflows.get({ params: { namespace, name }, query: {} }) },
     delete: {
       in: (namespace, name) => (c) =>
-        namespace === DEFAULT_NAMESPACE
-          ? c.workflows.deleteLibrary({ params: { name }, query: {} })
-          : c.workflows.delete({ params: { namespace, name }, query: {} }),
+        c.workflows.get({ params: { namespace, name }, query: {} }).pipe(
+          Effect.flatMap((was) => {
+            const query = { resourceVersion: was.metadata.resourceVersion };
+            return namespace === DEFAULT_NAMESPACE
+              ? c.workflows.deleteLibrary({ params: { name }, query })
+              : c.workflows.delete({ params: { namespace, name }, query });
+          }),
+        ),
     },
     writes: writable(Schema.decodeUnknownSync(WorkflowSpec), { create: true, update: true, upsert: false, labels: false }, (spec) => ({
       create: (a) => (c) =>
@@ -331,9 +336,14 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     },
     delete: {
       in: (namespace, name) => (c) =>
-        namespace === DEFAULT_NAMESPACE
-          ? c.agents.deleteLibrary({ params: { name }, query: {} })
-          : c.agents.delete({ params: { namespace, name }, query: {} }),
+        c.agents.get({ params: { namespace, name }, query: {} }).pipe(
+          Effect.flatMap((was) => {
+            const query = { resourceVersion: was.metadata.resourceVersion };
+            return namespace === DEFAULT_NAMESPACE
+              ? c.agents.deleteLibrary({ params: { name }, query })
+              : c.agents.delete({ params: { namespace, name }, query });
+          }),
+        ),
     },
     writes: writable(Schema.decodeUnknownSync(AgentSpec), { create: true, update: true, upsert: false, labels: false }, (spec) => ({
       create: (a) => (c) =>

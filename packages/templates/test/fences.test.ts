@@ -407,7 +407,7 @@ test('REFUSED: a nemia line naming a verb of another class, or none, is named', 
     'Bash(nemia inbox add:*): inbox add is not a read',
     'Bash(nemia nosuch:*): no verb nosuch',
   ]);
-  assert.deepEqual(storeBreaks(['Bash(nemia delete runs:*)']), ['Bash(nemia delete runs:*): rm is not a read']);
+  assert.deepEqual(storeBreaks(['Bash(nemia delete runs:*)']), ['Bash(nemia delete runs:*): no verb delete runs']);
 });
 
 test("the writers' rendered fences refuse a push, a forced delete, gh, a kill, a session by hand, a harness's settings and a script in the page", () => {

@@ -26,7 +26,7 @@ const refuses = (words: CommandWords, argv: readonly string[], ...named: string[
   for (const n of named) assert.ok(String(said).includes(n), `${n} is not named in: ${String(said)}`);
 };
 
-test("the group is the seven words of the inbox's writes and the card's files' read, in the order the help lists them, each linking the endpoint its runner calls", () => {
+test("the group is the six words of the inbox's writes and the card's files' read, in the order the help lists them, each linking the endpoint its runner calls", () => {
   assert.deepEqual(
     INBOX_WORDS.map((w) => [w.name, w.served.map((l) => l.endpoint)]),
     [

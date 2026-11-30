@@ -106,7 +106,7 @@ describe('a person files a factory, wires its parts, sees each in the listing, a
         await filed('mill', 'Factory', {
           workflows: ['make'],
           hires: {},
-          volumes: [{ path: repo, readOnly: false }],
+          volumes: [{ name: 'mill', path: repo, readOnly: false }],
           harnessSettings: { claude: { language: 'french' } },
           costLines: { make: 80 },
         }),
@@ -222,7 +222,7 @@ describe('a person files a factory, wires its parts, sees each in the listing, a
       const stale = await nemia([
         'apply',
         '-f',
-        await filed('mill', 'Factory', { hires: {}, volumes: [{ path: repo, readOnly: false }] }, undefined, '1'),
+        await filed('mill', 'Factory', { hires: {}, volumes: [{ name: 'mill', path: repo, readOnly: false }] }, undefined, '1'),
       ]);
       assert.equal(stale.code, 1, 'a stale version is a Conflict, exit 1');
     },

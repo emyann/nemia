@@ -37,7 +37,7 @@ nemia factory add pipao                                      # a factory with no
 nemia apply -f volume.yaml -n pipao ~/code/pipao:rw               # a repository it works on
 nemia apply -f volume.yaml -n pipao https://example.com/me/docs.git:rw
 nemia apply -f volume.yaml -n pipao /home/me/notes:ro             # every local step reads it
-nemia delete volumes/<name> -n pipao /home/me/notes
+nemia delete volumes//home/me/notes -n pipao
 ```
 
 - **A writable volume is a repository the factory works on.** A run works in one of them, in its own worktree. Every other volume is

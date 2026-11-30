@@ -3775,7 +3775,7 @@ wiring names for the workflow (`nemia edit factories/<factory>`), else the facto
 
 ```bash
 nemia apply -f schedule.yaml -n nemia janitor --cron "0 9 * * 1" --brief "Read the stats" --tz America/Montreal
-nemia delete schedules/<workflow> -n nemia janitor
+nemia delete schedules/janitor -n nemia
 ```
 
 ```json

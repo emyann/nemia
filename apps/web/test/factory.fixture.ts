@@ -351,7 +351,7 @@ export const factoryCommands = (name = 'mill', over: Partial<FactoryCommands> = 
     volume: `nemia factory volume ${name} <path>`,
     trigger: `nemia apply -f trigger.yaml -n ${name}=<value> --to <workflow>`,
     unschedule: { build: `nemia unschedule ${name} build` },
-    volumeRm: { notes: `nemia delete volumes/<name> -n ${name} notes`, mill: `nemia delete volumes/<name> -n ${name} mill` },
+    volumeRm: { notes: `nemia delete volumes/notes -n ${name}`, mill: `nemia delete volumes/mill -n ${name}` },
     ...over,
   }) satisfies FactoryCommands;
 

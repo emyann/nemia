@@ -601,9 +601,9 @@ describe('a person reads the factories: the default first, each by name, a broke
         );
         const commands = (await get<FactoryCommands>('/api/factories/vols/commands')).body;
         assert.deepEqual(commands.volumeRm, {
-          alpha: 'nemia delete volumes/<name> -n vols /tmp/x/alpha',
-          notes: 'nemia delete volumes/<name> -n vols /tmp/x/notes',
-          zeta: 'nemia delete volumes/<name> -n vols /tmp/x/zeta',
+          alpha: 'nemia delete volumes//tmp/x/alpha -n vols',
+          notes: 'nemia delete volumes//tmp/x/notes -n vols',
+          zeta: 'nemia delete volumes//tmp/x/zeta -n vols',
         });
         assert.equal(commands.volume, 'nemia apply -f volume.yaml -n vols:ro|:rw');
       } finally {
@@ -714,7 +714,7 @@ describe('a person schedules a workflow in a factory: listed with its next fire 
         assert.match(alpha?.status.since ?? '', /^2026-10-08T12:00:00/, 'filed when it was scheduled');
         assert.deepEqual((await get<Schedule>(route)).body, alpha, 'got as it is listed');
         assert.deepEqual((await get<FactoryCommands>('/api/factories/solo/commands')).body.unschedule, {
-          alpha: 'nemia delete schedules/<workflow> -n solo alpha',
+          alpha: 'nemia delete schedules/alpha -n solo',
         });
         for (const name of ['default', 'hired', 'pair']) assert.deepEqual(await schedulesOf(name), [], `${name} answers no schedule`);
       } finally {

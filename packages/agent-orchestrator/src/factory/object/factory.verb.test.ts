@@ -159,8 +159,8 @@ test("a factory's commands are the lines a person types for it, with each schedu
     trust: 'nemia factory trust acme',
     volume: 'nemia apply -f volume.yaml -n acme:ro|:rw',
     trigger: 'nemia apply -f trigger.yaml -n acme=<value> --to <workflow>',
-    unschedule: { nightly: 'nemia delete schedules/<workflow> -n acme nightly' },
-    volumeRm: { a: 'nemia delete volumes/<name> -n acme /data/a', [volumeBase(repo)]: `nemia delete volumes/${repo} -n acme` },
+    unschedule: { nightly: 'nemia delete schedules/nightly -n acme' },
+    volumeRm: { a: 'nemia delete volumes//data/a -n acme', [volumeBase(repo)]: `nemia delete volumes/${repo} -n acme` },
   });
   assert.match(factoryCommands(m, []).attach, /^nemia edit factories\/acme/);
 });

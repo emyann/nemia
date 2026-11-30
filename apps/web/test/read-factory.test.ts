@@ -190,7 +190,7 @@ const millView: Factory = {
       origin: null,
       claudeMd: false,
       skills: true,
-      commands: { rm: 'nemia delete volumes/<name> -n mill notes' },
+      commands: { rm: 'nemia delete volumes/notes -n mill' },
     },
     {
       path: '/work/mill',
@@ -199,7 +199,7 @@ const millView: Factory = {
       origin: null,
       claudeMd: false,
       skills: true,
-      commands: { rm: 'nemia delete volumes/<name> -n mill mill' },
+      commands: { rm: 'nemia delete volumes/mill -n mill' },
     },
   ],
   costLines: {},
@@ -368,14 +368,22 @@ describe("a factory's writes: its rules, a hire and a fire, each at its own rout
       { method: 'DELETE', url: '/api/factories/the%20mill/rules', body: {} },
     ]);
   });
-  test("a cost line is set and cleared at its workflow's route under the factory, and read back as the Factory", async (t) => {
+  test('a cost line is set and cleared by writing the Factory read just before, at the version it was read at', async (t) => {
     const sent = serving(t, () => factoryObject({ spec: { costLines: { build: 80 } } }));
     assert.deepEqual((await setCostLine('the mill', 'build', 80)).spec.costLines, { build: 80 });
     await clearCostLine('the mill', 'build');
-    assert.deepEqual(sent, [
-      { method: 'PUT', url: '/api/factories/the%20mill/costlines/build', body: { usd: 80 } },
-      { method: 'DELETE', url: '/api/factories/the%20mill/costlines/build', body: {} },
-    ]);
+    const put = (body: unknown) => (body as { spec: { costLines?: unknown }; metadata: unknown }).spec.costLines;
+    assert.deepEqual(
+      sent.map((r) => [r.method, r.url]),
+      [
+        ['GET', '/api/factories/the%20mill'],
+        ['PUT', '/api/factories/the%20mill'],
+        ['GET', '/api/factories/the%20mill'],
+        ['PUT', '/api/factories/the%20mill'],
+      ],
+    );
+    assert.deepEqual([put(sent[1]?.body), put(sent[3]?.body)], [{ build: 80 }, undefined]);
+    assert.deepEqual((sent[1]?.body as { metadata: unknown }).metadata, { resourceVersion: '0123456789abcdef' });
   });
   test("a hire and a fire are sent to the step's Hire, named <workflow>.<step>, and read back as the Hire", async (t) => {
     let answer: unknown = hireObject();

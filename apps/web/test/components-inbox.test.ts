@@ -65,7 +65,7 @@ test("a card's start in a factory of two repositories shows the one its wiring g
   assert.doesNotMatch(wired, />Repository<\/label>|<option value="\/r\/a">/, 'no repository picker');
   const unwired = await start(null);
   assert.match(unwired, /data-unwired="unwired"/);
-  assert.match(unwired, /nemia edit factories\/pair dev --repo <name>, one of a, b/, 'naming the attach that wires it');
+  assert.match(unwired, /nemia edit factories\/pair \(workflowRepos\.dev: one of a, b\)/, 'naming the attach that wires it');
   assert.doesNotMatch(unwired, /data-factory-repo|>Repository<\/label>/, 'and no repository to start on, nor to pick');
 });
 
@@ -83,6 +83,6 @@ test("a queued card's ghost says the repository its factory wires for its workfl
   assert.match(await lane('b'), /data-ghost-repo="true"[^>]*title="\/r\/b"[^>]*>b<\/span>/);
   const unwired = await lane(null);
   assert.match(unwired, /data-ghost-repo="not wired"[^>]*>not wired<\/span>/);
-  assert.match(unwired, /title="[^"]*nemia edit factories\/pair dev --repo/, 'the attach on hover');
+  assert.match(unwired, /title="[^"]*nemia edit factories\/pair \(workflowRepos\.dev/, 'the attach on hover');
   assert.doesNotMatch(unwired, /daemon/);
 });

@@ -47,7 +47,7 @@ const ADD_FLAGS: readonly Flag[] = [
 ];
 
 /** Why `nemia inbox add` takes no `--repo`: a card names its factory and its workflow, and the factory's wiring places its run. */
-const ADD_REPO_REFUSAL = `${CLI} inbox add does not take --repo: a card names its factory and its workflow, never a repository, and its run works on the repository the factory names for the workflow. File the idea with --factory <factory> --workflow <workflow>, and name the repository on the factory: ${CLI} factory attach <factory> <workflow> --repo <name>. Nothing was filed.`;
+const ADD_REPO_REFUSAL = `${CLI} inbox add does not take --repo: a card names its factory and its workflow, never a repository, and its run works on the repository the factory names for the workflow. File the idea with --factory <factory> --workflow <workflow>, and name the repository on the factory: ${CLI} edit factories/<factory> (its workflowRepos). Nothing was filed.`;
 
 /** `nemia inbox add`'s spec: the idea, then its flags; `--repo` refused (`ADD_REPO_REFUSAL`). */
 const ADD_SPEC: Spec = {

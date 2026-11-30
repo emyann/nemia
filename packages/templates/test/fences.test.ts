@@ -6,6 +6,8 @@
  *   denies (`read-only.allow.yaml`, `read-only.deny.yaml`): git's questions and the text tools, a proposal of a change, and the denies of
  *   what those would let git write a file, run a program or read outside the repository by, and of every form of gh and of an
  *   assignment before nemia.
+ * - The four read the store through nemia's reads (`store-reads.allow.yaml`), each verb classed `read`, and none of its writes: each
+ *   measures the store it judges.
  * - The four read a tool's own help and version (`help.allow.yaml`): gh's by `gh help <core command>`, never `gh <x> --help`, which can
  *   run an alias or an extension, and claude's by exact lines. These are not gh's reads below: the writers keep every gh refused.
  * - None of the four allows a `gh` beyond a tool's help: Agora reads the pull request through the GitHub server, never `gh`.
@@ -43,9 +45,6 @@ const STORE = '//srv/nemia-store';
 
 /** The agents of the team that read the repository and never write it. */
 const READ_ONLY = ['agora', 'argus', 'iris', 'seldon'];
-
-/** The agents that take the store's reads (`store-reads.allow.yaml`): intake's and the janitor's. */
-const STORE_READERS = ['argus', 'iris'];
 
 /** The writers, whose fences refuse what no run of theirs may do. */
 const WRITERS = ['grace'];
@@ -117,6 +116,7 @@ function shortOf(fences: Record<string, Fence>, root: string) {
         ...(skills.includes('git') ? [] : [`${agent}: names no git skill`]),
         ...lacks(agent, linesOf('read-only.allow.yaml'), allowed, 'allows no'),
         ...lacks(agent, HELP, allowed, 'allows no'),
+        ...lacks(agent, linesOf('store-reads.allow.yaml'), allowed, 'allows no'),
         ...lacks(agent, linesOf('read-only.deny.yaml'), denied, 'denies no'),
         ...allowed.filter((rule) => rule.startsWith('Bash(gh') && !HELP.includes(rule)).map((rule) => `${agent}: allows gh, ${rule}`),
       ];
@@ -132,7 +132,6 @@ function shortOf(fences: Record<string, Fence>, root: string) {
           .denied.filter((rule) => rule.includes(`${root}/runs`))
           .map((rule) => `${agent}: denies its runs, ${rule}`),
       ]),
-    ...STORE_READERS.flatMap((agent) => lacks(agent, linesOf('store-reads.allow.yaml'), fence(agent).allowed, 'allows no')),
     ...WRITERS.flatMap((agent) =>
       lacks(agent, [...linesOf('writers.deny.yaml'), ...linesOf('run-code.deny.yaml')], fence(agent).denied, 'denies no'),
     ),
@@ -181,12 +180,11 @@ test('REFUSED: a line cut from a fence file is named on every agent that takes t
       ...READ_ONLY.flatMap((agent) => [
         `${agent}: allows no Bash(git merge-base:*)`,
         `${agent}: allows no Bash(gh help pr:*)`,
+        `${agent}: allows no Bash(nemia get:*)`,
         `${agent}: denies no Bash(*=* nemia *)`,
         `${agent}: denies no Bash(git *--output*)`,
       ]),
       'agora: denies no mcp__playwright__browser_snapshot(filename:*)',
-      'argus: allows no Bash(nemia get:*)',
-      'iris: allows no Bash(nemia get:*)',
       'grace: denies no Bash(git push:*)',
       `grace: denies no Edit(${STORE}/inbox/**)`,
       'seldon: denies no mcp__playwright__browser_snapshot(filename:*)',
@@ -371,14 +369,14 @@ const NEVER_STORE: Call[] = [
   'nemia inbox --all; nemia inbox queue c-1',
 ].map(bash);
 
-test("the store readers' rendered fences run the store's reads and none of their writes; the others run none", () => {
+test("the read-only agents' rendered fences run the store's reads and none of their writes", () => {
   for (const way of ['shipped', 'github'])
     for (const agent of READ_ONLY) {
       const { allowed, denied } = fencesOf(way)[agent];
       const fence = { allow: allowed, deny: denied };
       assert.deepEqual(
         runsUnder(fence, STORE_READ_CALLS),
-        STORE_READERS.includes(agent) ? STORE_READ_CALLS.map((call) => `Bash(${call.command})`) : [],
+        STORE_READ_CALLS.map((call) => `Bash(${call.command})`),
         `${way}: ${agent} reads`,
       );
       assert.deepEqual(runsUnder(fence, NEVER_STORE), [], `${way}: ${agent} writes nothing`);

@@ -10,7 +10,7 @@
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { WrittenStatus } from './condition-standing.contract.ts';
 
-/** What the store holds of a condition written for a step, as this judgement reads it: its status, its try, and when its status last moved. */
+/** What the store holds of a condition written for a step, as this judgement reads it: its status, its try, and when its status moved. */
 export type WrittenSince = { readonly status: WrittenStatus; readonly try: number; readonly since: number };
 
 /** The last moment a date holds, in milliseconds since the epoch. */
@@ -24,7 +24,10 @@ const unknownForThisTry = (written: WrittenSince | null, current: number) =>
   written !== null && written.try === current && written.status === 'Unknown';
 
 const conditionOverdueSpec = spec<(written: WrittenSince | null, current: number, now: number, patience: number) => boolean>({
-  /** A try is counted from 1; the clock, the patience and the time a status moved are whole milliseconds within a date's range (so their difference is exact), the patience above zero. */
+  /**
+   * A try is counted from 1; the clock, the patience and the time a status moved are whole milliseconds within a date's range (so their
+   * difference is exact), the patience above zero.
+   */
   requires: ({ input: [written, current, now, patience] }) =>
     Number.isInteger(current) &&
     current >= 1 &&

@@ -1415,8 +1415,10 @@ The rule is git's, and `assess` decides it as a pure function:
 | the step | gets |
 |---|---|
 | the only thing following its only predecessor | **inherit** — same directory, same branch. The line of work continues, and `resume:` still makes sense. |
-| one of several siblings | **fork** — its own worktree, branched from where it starts |
+| one of several siblings that can run beside it | **fork** — its own worktree, branched from where it starts |
 | waiting on several steps | **merge** — its own worktree with all of their branches merged in |
+
+Followers that a condition routes apart are not siblings: when two steps wait on one condition and name routes of it with none in common (`when: a` and `when: b`), a run takes one of them, so the one it takes is its parent's only follower and **inherits** (`routedApart`, applied by `ranShape`). A follower with no `when:` runs on every route and still forks beside a routed one.
 
 **`after: a, b` already meant "wait for both". It now also means "and give me both."** No new key:
 the thing the author asked for is the thing they get.
@@ -2323,7 +2325,7 @@ checks:
   (`conditionStanding`, proved by `contracts/condition-standing.contract.ts`).
 - **The step's own session never writes it**: the api refuses it `Forbidden` (`own-step`), and a condition no check of the step waits on,
   or a try the step is not on (`Conflict`), likewise (`conditionWriteRefusal`, proved by `contracts/condition-write.contract.ts`).
-  There is no deadline on the wait: a step that waits is not hung, and says what it waits on in its note in `nemia ls`.
+  A wait is never cut short: a step that waits is not hung, and says what it waits on in its note in `nemia ls`. Past `CONDITION_PATIENCE` (an hour) of a condition written Unknown, the step reads `awaiting condition` (reason `AwaitingCondition`, phase `waiting`), a wait on a person, so the feed writes a line that wakes one; the check keeps waiting, and a verdict written later still decides it.
 - **A decided condition is filed as a check's task of its own**, which prints the message and exits 0 or 1, so the verdict, the output
   handed to the next try and `retries:` read it as they read any check.
 - **A condition is kept as a file of the run's asks** (`condition-<step>~<try>~<name>`), read on every pass and laid on the step's record

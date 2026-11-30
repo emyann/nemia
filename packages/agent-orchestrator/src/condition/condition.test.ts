@@ -6,7 +6,15 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { conditionAsk, conditionWaitWords, personConditions, unconditioned, withConditions, writtenFor } from './condition.ts';
+import {
+  conditionAsk,
+  conditionWaitWords,
+  overdueConditions,
+  personConditions,
+  unconditioned,
+  withConditions,
+  writtenFor,
+} from './condition.ts';
 import type { ConditionWritten, Run } from '../record/record.ts';
 
 const written = (over: Partial<ConditionWritten> = {}) =>
@@ -84,5 +92,21 @@ describe('conditionWaitWords', () => {
 
   test('says nothing of a condition that is decided', () => {
     assert.equal(conditionWaitWords(withConditions(run(0), [written()]), 'run-1', 'merge', ['ci']), '');
+  });
+});
+
+describe('overdueConditions', () => {
+  const HOUR = 3_600_000;
+  const since = Date.parse('2026-11-26T10:00:00.000Z');
+  const unknown = withConditions(run(0), [written({ status: 'Unknown' })]);
+  test('names a condition written Unknown for the try, once the patience has stood', () => {
+    assert.deepEqual(overdueConditions(unknown, 'merge', ['ci'], since + HOUR - 1), []);
+    assert.deepEqual(overdueConditions(unknown, 'merge', ['ci'], since + HOUR), ['ci']);
+  });
+  test('never a verdict, nothing written, or another try’s word', () => {
+    const late = since + 2 * HOUR;
+    assert.deepEqual(overdueConditions(withConditions(run(0), [written({ status: 'False' })]), 'merge', ['ci'], late), []);
+    assert.deepEqual(overdueConditions(run(0), 'merge', ['ci'], late), []);
+    assert.deepEqual(overdueConditions(withConditions(run(1), [written({ status: 'Unknown' })]), 'merge', ['ci'], late), []);
   });
 });

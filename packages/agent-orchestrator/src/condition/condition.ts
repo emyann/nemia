@@ -203,6 +203,11 @@ export const overdueConditions = (run: Pick<Run, 'steps'>, step: string, names: 
     return (
       written !== null &&
       Number.isFinite(since) &&
-      conditionOverdue({ status: written.status, try: written.try, since }, (run.steps[step]?.tries?.length ?? 0) + 1, now, CONDITION_PATIENCE)
+      conditionOverdue(
+        { status: written.status, try: written.try, since },
+        (run.steps[step]?.tries?.length ?? 0) + 1,
+        now,
+        CONDITION_PATIENCE,
+      )
     );
   });

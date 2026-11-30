@@ -104,6 +104,7 @@ const WAIT_WORDS: readonly Case[] = [
   { kind: 'Step', word: PAUSE_WAIT, note: 'its check is filed on nemia resume', reason: 'Waiting', on: 'pause' },
   { kind: 'Step', word: waitWord([{ run: 'r-2' }]), reason: 'Waiting', on: 'run' },
   { kind: 'Step', word: waitWord([{ run: 'r-2' }, { run: 'r-3' }]), reason: 'Waiting', on: 'run' },
+  { kind: 'Step', word: 'awaiting condition', reason: 'AwaitingCondition' },
 ];
 
 /**
@@ -282,10 +283,10 @@ describe('reasonOf names a reason for every word the package writes, only of a k
     const entries = REASON_CODES.flatMap((reason) => kindsOf(reason).map((kind) => `${reason}/${kind}`));
     assert.equal(
       entries.length,
-      61,
-      "the table the owner named has 61 entries: a run's assignee adds three (AssigneePut, AssigneeGivenBack, AssigneeLapsed), a factory's library adds two of them, a card its triggers clash on two more (TriggersClash, ClashSettled), and a card's stalled wait two more (CardWaitStalled, CardWaitFreed)",
+      63,
+      "the table the owner named has 63 entries: a run's assignee adds three (AssigneePut, AssigneeGivenBack, AssigneeLapsed), a factory's library adds two of them, a card its triggers clash on two more (TriggersClash, ClashSettled), and a card's stalled wait two more (CardWaitStalled, CardWaitFreed)",
     );
-    assert.equal(REASON_CODES.length, 50, 'of 50 distinct codes');
+    assert.equal(REASON_CODES.length, 51, 'of 51 distinct codes');
     assert.deepEqual(
       entries.filter((entry) => !reached.has(entry)),
       [],
@@ -300,6 +301,7 @@ const PERSON = [
   'AwaitingApproval',
   'AwaitingAnswer',
   'AwaitingRound',
+  'AwaitingCondition',
   'OverBudget',
   'BudgetExhausted',
   'Unsigned',

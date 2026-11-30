@@ -469,7 +469,11 @@ export function workspacePlan(steps: readonly StepSpec[], step: StepSpec) {
  * @param b The other follower.
  */
 export const routedApart: RoutedApart = (a, b) =>
-  a.condition !== null && a.condition === b.condition && a.when !== null && b.when !== null && !a.when.some((route) => b.when?.includes(route));
+  a.condition !== null &&
+  a.condition === b.condition &&
+  a.when !== null &&
+  b.when !== null &&
+  !a.when.some((route) => b.when?.includes(route));
 
 /** The leaf a run's own line of work is cut under: `worktrees/<run>/run`, on the branch its place names for that leaf. */
 export const LINE_NAME = 'run';

@@ -7,7 +7,7 @@ import { slotWord, type RunSlot } from '../cap/cap.ts';
 import { waitingOnNeedsWord, type NeedWaited } from '../needs/index.ts';
 import type { ToDecide } from '../ending/ending.ts';
 import { stepChecks, type StepSpec } from '../step/step.ts';
-import { conditionWaitWords } from '../condition/condition.ts';
+import { conditionWaitWords, overdueConditions } from '../condition/condition.ts';
 import type { ConditionWriter } from '../program/program.ts';
 import type { AttemptMemory, EnginePhase } from '../views/views-words.ts';
 import { memoryBytesWord, outOfMemory, outOfMemoryWords } from '../out-of-memory/index.ts';
@@ -204,6 +204,11 @@ export interface ListingInput {
    */
   readonly writerOf?: ((condition: string) => ConditionWriter) | undefined;
   /**
+   * The pass's clock, in milliseconds since the epoch. A `checking` step whose check waits on a condition written Unknown for
+   * `CONDITION_PATIENCE` or longer says `awaiting condition` (reason `AwaitingCondition`, phase `waiting`). Left out, no row is overdue.
+   */
+  readonly now?: number | undefined;
+  /**
    * Whether each task's session is parked (`parkedOf` in views-words.ts): held at its hook with the call it stopped `after`, or ended
    * with the call it `cut`. A parked step at work says `paused` (`pausedWord`), reason `Paused`, in place of the engine's word. Left out,
    * none is.
@@ -317,16 +322,21 @@ const admissionNoted = ({ read, admissionWaitOf }: ListingInput, listed: Listing
 
 /**
  * Each step's note with what a `checking` row waits on (`conditionWaitWords`), after the note's own words: for a step whose check waits
- * on a condition that is not decided, which of its factory's programs writes it and whether that task runs (`writerOf`), and what to type.
+ * on a condition that is not decided, which of its factory's programs writes it and whether that task runs (`writerOf`), and what to
+ * type. A condition Unknown past the patience
+ * (`overdueConditions`, with `now`) makes the row `awaiting condition`, a wait on a person.
  */
-const conditionNoted = ({ steps, read, writerOf }: ListingInput, listed: Listing) => ({
+const conditionNoted = ({ steps, read, writerOf, now }: ListingInput, listed: Listing) => ({
   ...listed,
   steps: listed.steps.map((s) => {
     const spec = steps.find((one) => one.name === s.name);
     if (spec === undefined || s.message !== 'checking') return s;
     const names = stepChecks(spec).flatMap((c) => (c.condition === undefined ? [] : [c.condition]));
     const words = conditionWaitWords(read.run, read.run.id, s.name, names, writerOf);
-    return words ? { ...s, note: [s.note, words].filter(Boolean).join(' · ') } : s;
+    const overdue = now !== undefined && overdueConditions(read.run, s.name, names, now).length > 0;
+    const { reason: _reason, phase: _phase, on: _on, via: _via, ...rest } = s;
+    const row = overdue ? { ...rest, message: 'awaiting condition', ...coded({ reason: 'AwaitingCondition' }) } : s;
+    return words ? { ...row, note: [s.note, words].filter(Boolean).join(' · ') } : row;
   }),
 });
 

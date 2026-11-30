@@ -6,7 +6,7 @@
  * for an earlier try never decides a later one. The store is the file's own, at `ROOT`.
  */
 import { runRecord } from '../testing.ts';
-import { test } from 'vitest';
+import { afterEach, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -91,6 +91,26 @@ test('with nothing written the step is checking and files no check, its row nami
   await write(w, 'Unknown', 1, 'queued');
   await pass(w);
   assert.deepEqual(checks(w), [], 'Unknown decides nothing');
+});
+
+afterEach(() => vi.useRealTimers());
+
+test('a condition left Unknown for an hour makes the row awaiting condition, a wait on a person, with its note and the check still waiting', async () => {
+  const w = await signedOff();
+  await write(w, 'Unknown', 1, 'queued');
+  await pass(w);
+  assert.equal((await rowOf(w))?.reason, 'Checking', 'fresh, the row is checking');
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 59 * 60_000 });
+  assert.equal((await rowOf(w))?.reason, 'Checking', 'under the patience, still checking');
+  vi.setSystemTime(Date.now() + 2 * 60_000);
+  const row = await rowOf(w);
+  assert.equal(row?.reason, 'AwaitingCondition');
+  assert.equal(row?.phase, 'waiting');
+  assert.match(row && 'note' in row ? String(row.note) : '', /nemia condition/);
+  assert.deepEqual(checks(w), [], 'the check keeps waiting');
+  await write(w, 'True', 1, 'green');
+  await pass(w);
+  assert.equal(checks(w).length, 1, 'a verdict written late still decides it');
 });
 
 test('a True written for the try files the check that passes the step, and the next pass files the review', async () => {

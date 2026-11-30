@@ -1,11 +1,10 @@
 /**
  * What the factory group's runners share: the words a parsed argument holds (`textOf`), a repository as it is sent (`repoSent`: a git
- * URL as typed, a folder through `pathSent`), what a write's answer says it wrote (`writtenOf`), the trust asked for a factory's places
+ * URL as typed, a folder through `pathSent`), the trust asked for a factory's places
  * (`trustedLines`), dollars and a time from now as a person reads them. Ported word for word from the orchestrator's printers
  * (`trust/trust.ts`, `money/money.ts`, `reads/standing.ts`'s `fireWord`), as the old path printed them. Pure but for `pathSent`.
  */
-import type { Args, FactoryPlaceTrust, FactoryWritten } from 'objects';
-import { Refused } from '../../refused.ts';
+import type { Args, FactoryPlaceTrust } from 'objects';
 import { pathSent, textArg } from '../requests.ts';
 
 /**
@@ -47,19 +46,6 @@ export const worksOnLine = (volumes: readonly { readonly path: string; readonly 
     .filter((v) => !v.readOnly)
     .map((v) => v.path)
     .join(', ') || 'works on no repository yet';
-
-/**
- * What a write's answer says it wrote (`written`); refused, naming the restart, where the daemon answers none, being older than this
- * client.
- * @param answer The api's answer to the write, whose `written` says what it wrote.
- * @param command The command's name, said in the refusal.
- */
-export function writtenOf(answer: { readonly written?: FactoryWritten }, command: string) {
-  if (answer.written !== undefined) return answer.written;
-  throw new Refused(
-    `nemia ${command}: the daemon answered no record of its write, being older than this client: restart it, nemia service restart`,
-  );
-}
 
 /** The command that asks the trust of a factory's places again. */
 const trustCommandOf = (factory: string) => `nemia factory trust ${factory}`;

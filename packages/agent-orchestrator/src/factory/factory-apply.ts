@@ -27,6 +27,7 @@ const changes = (served: FactoryHeld, given: FactoryHeld, field: FactoryHeldFiel
  * Invalid naming each held field changed, null where the rest alone changes.
  * @param held Whether the store holds a factory of the name.
  * @param changed Which of the hires, volumes, template and level the write changes.
+ * @public
  */
 export const heldRefusal: HeldRefusal = (held, changed) => {
   if (!held)

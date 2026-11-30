@@ -92,10 +92,10 @@ type Writes = {
  * What `nemia delete` of a Run adds to its delete: its branches merged into the base deleted too, and the unmerged ones with
  * their work.
  */
-export type DeleteFlags = { readonly deleteBranches: boolean; readonly forceUnmerged: boolean };
+type DeleteFlags = { readonly deleteBranches: boolean; readonly forceUnmerged: boolean };
 
 /** What `nemia copy` of an Agent names: the file it is copied from, a path on the daemon's machine, and the files it keeps as they are. */
-export type CopyOptions = { readonly file: string | undefined; readonly keep: readonly string[] };
+type CopyOptions = { readonly file: string | undefined; readonly keep: readonly string[] };
 
 /**
  * How a kind is called: listed (its page, or its `Table` where the request asks one: `AS_TABLE`) and read, in a namespace and across

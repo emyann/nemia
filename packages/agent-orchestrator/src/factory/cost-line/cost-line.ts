@@ -33,16 +33,6 @@ export function costLineRefusal(factory: Pick<Factory, 'name' | 'workflows'>, wo
 }
 
 /**
- * Why `factory` takes back no line of `workflow`: it sets none, naming those it sets.
- * @param factory The factory, by its name and the cost lines it sets.
- * @param workflow The workflow's folder name.
- */
-export const unsetCostLineRefusal = (factory: Pick<Factory, 'name' | 'costLines'>, workflow: string) => {
-  const set = Object.keys(factory.costLines ?? {}).sort();
-  return `${factory.name} sets no cost line for ${workflow}. ${set.length ? `It sets one for: ${set.join(', ')}.` : 'It sets none.'} Nothing was changed.`;
-};
-
-/**
  * `lines` with `usd` for `workflow`, an earlier line of it replaced.
  * @param lines The factory's cost lines, or undefined where it sets none.
  * @param workflow The workflow's folder name.

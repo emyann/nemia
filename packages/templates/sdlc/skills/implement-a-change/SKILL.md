@@ -27,6 +27,9 @@ description: "Build a change from its spec in this repository: tests first where
    touched where a file alone does not say enough, each as the repository's instructions say how; then the checks the repository's
    instructions say a session runs whole. Never more than they say: where your step has a check, it runs the rest outside your
    session, and a failing test you did not run comes back as its refusal, answered in the next try. Green is the floor, not the bar.
+   Run every command from the workspace's root, never after a `cd`: a package's typecheck with the package's folder given to the
+   compiler as its project (and its tests' folder too, where its tests have a config of their own), the lint as the repository's
+   instructions name it from the root. A `cd`, other than the one into your workspace in a call of its own, is refused.
    You run as a job, and a turn you end is your last: run each long command in the foreground, where one call may take 10 minutes,
    or with `run_in_background`, and wait for it before you sign off. Never wrap a command in `timeout` or `( … )`: your step refuses
    both. Stop only what you started, by the pid you kept (`$!`, then `kill <pid>`); never `pkill` or `killall`, since other runs share

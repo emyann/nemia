@@ -1,5 +1,5 @@
 /**
- * What `nemia rm` prints of a run it forgot, worded here off what the api answers (`objects`' `RunRemoved`): one line, its worktrees
+ * What `nemia delete runs` prints of a run it forgot, worded here off what the api answers (`objects`' `RunRemoved`): one line, its worktrees
  * removed, handed off and already gone, the files removed, what became of each branch, and what the engine did with its tasks. A run not
  * forgotten — refused, held, or with no record — is the api's refusal, in its words, and is no answer here.
  */
@@ -94,12 +94,12 @@ function branchWords({ id, branches = [], base: named }: RunRemoved) {
         ? ''
         : 'git' in why
           ? `kept ${branch}: git would not delete it — ${why.git}`
-          : `kept ${branch}: the place's remove did not answer — ${why.unread}; nemia rm ${id} again deletes it once it does`,
+          : `kept ${branch}: the place's remove did not answer — ${why.unread}; nemia delete runs/${id} again deletes it once it does`,
     ),
   ].filter(Boolean);
 }
 
-/** What `nemia rm` did with the run's worktrees, branches and files. */
+/** What `nemia delete runs` did with the run's worktrees, branches and files. */
 function storeLine(r: RunRemoved) {
   const files = r.files?.length ? `removed ${r.files.join(', ')}` : '';
   const unfrozen = r.unfrozen ? `its workflow was never frozen, and ${r.unfrozen}` : '';
@@ -120,7 +120,7 @@ function storeLine(r: RunRemoved) {
 }
 
 /**
- * The one line `nemia rm` prints of a run it forgot: what it did with the run, then what the engine did with its tasks.
+ * The one line `nemia delete runs` prints of a run it forgot: what it did with the run, then what the engine did with its tasks.
  * @param r What the api answers of the run removed.
  */
 export function forgottenLine(r: RunRemoved) {

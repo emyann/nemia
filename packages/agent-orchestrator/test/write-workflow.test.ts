@@ -230,7 +230,7 @@ describe('REFUSED at shipped defaults, with the folder as it was, before a byte 
   const nowhere = [
     "is not a workflow in the store's workflows/",
     '<repo>/workflows/<name>',
-    'nemia factory volume add <factory> <repo>:rw',
+    'nemia apply -f volume.yaml -n <factory>:rw',
     '{ anywhere: true }',
   ];
   const file = path.join(STORE, 'a-file');

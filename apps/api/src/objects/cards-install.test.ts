@@ -108,7 +108,7 @@ describe('on an install, a card is placed by its factory, or filed with no repos
     const res = await send(`/api/namespaces/mill/cards/${name}/start?repo=${encodeURIComponent(millRepo)}`, 'POST', {});
     const answer = await res.text();
     assert.equal(res.status, 422, answer);
-    assert.ok(answer.includes('nemia factory attach'), answer);
+    assert.ok(answer.includes('nemia edit factories/<factory>'), answer);
   });
   s.test("an attach names the repository a workflow works on by its folder's name, and one sent with no repo keeps it", async () => {
     const wired = await send('/api/factories/mill/workflows/dev', 'PUT', { repo: path.basename(millRepo) });

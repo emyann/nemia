@@ -27,7 +27,7 @@ export const strandedCardRefusal = (name: string, cards: readonly AdoptedCard[])
  * @param workflows The workflows it schedules that the template does not offer.
  */
 export const strandedScheduleRefusal = (name: string, workflows: readonly string[]) =>
-  `${name} schedules ${workflows.join(', ')}, which the template does not offer: unschedule ${workflows.length === 1 ? 'it' : 'each'} first — ${workflows.map((w) => `nemia factory unschedule ${name} ${w}`).join('; ')} — then preview again.`;
+  `${name} schedules ${workflows.join(', ')}, which the template does not offer: unschedule ${workflows.length === 1 ? 'it' : 'each'} first — ${workflows.map((w) => `nemia delete schedules/${w} -n ${name}`).join('; ')} — then preview again.`;
 
 /**
  * Why the factory `name` is not taken over: its folders `folders` (`applied`, `tree`) are there already, and are not the render.

@@ -268,7 +268,7 @@ describe('`nemia prune` of a run that landed: listed with its size until --yes, 
     assert.ok((await runWith(b.e, prune(run.id))).worktrees[0].bytes > 0, 'what the worktree holds is counted');
   });
   s.test(
-    'with --yes its worktree is removed, its record, closeout, branch, files and asks kept; `nemia ls` and `nemia decide`, once a pass has read where it stands, say it is pruned; a tick files nothing; a second prune has nothing to do; `nemia rm` still forgets it',
+    'with --yes its worktree is removed, its record, closeout, branch, files and asks kept; `nemia ls` and `nemia decide`, once a pass has read where it stands, say it is pruned; a tick files nothing; a second prune has nothing to do; `nemia delete runs` still forgets it',
     async () => {
       const { run, repo, wt, branch } = await aFinished(b, { merged: true });
       fs.mkdirSync(path.join(ROOT, 'runs', run.id, 'artifacts', 'implement'), { recursive: true });
@@ -315,7 +315,7 @@ describe('`nemia prune` of a run that landed: listed with its size until --yes, 
       assert.equal(again.kind, 'nothing');
       names(again.nothing, pruned.at, 'nemia prune');
       assert.equal(runRecord(ROOT, run.id).pruned!.at, pruned.at, 'a prune with nothing to do leaves the marker as it was');
-      assert.equal((await runWith(b.e, forgetRun(run.id))).kind, 'forgotten', '`nemia rm` still forgets it');
+      assert.equal((await runWith(b.e, forgetRun(run.id))).kind, 'forgotten', '`nemia delete runs` still forgets it');
       assert.ok(markerText(ROOT, run.id, 'pruned') === undefined, 'and the marker goes with it');
     },
   );
@@ -584,15 +584,15 @@ describe('`nemia prune` refused, then let through: what holds it is named with t
     await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
     assert.equal((await runWith(b.e, prune(run.id, { yes: true, unmerged: true }))).kind, 'pruned');
   });
-  s.test('REFUSED: a folder run — its folders are its work, kept until `nemia rm`', async () => {
+  s.test('REFUSED: a folder run — its folders are its work, kept until `nemia delete runs`', async () => {
     const run = await aFolderRun(b);
     const refused = await runWith(b.e, prune(run.id, { yes: true, unmerged: true }));
     assert.equal(refused.kind, 'refused');
-    names(refused.refusal, 'a folder run', `nemia rm ${run.id}`);
+    names(refused.refusal, 'a folder run', `nemia delete runs/${run.id}`);
     assert.ok(markerText(ROOT, run.id, 'pruned') === undefined);
   });
   s.test(
-    'REFUSED: whatever holds `nemia rm` — a step at its gate, named with its approval, and an ask no pass has spent on a run landed as a pass read it, with the file that takes it back — until each is answered',
+    'REFUSED: whatever holds `nemia delete runs` — a step at its gate, named with its approval, and an ask no pass has spent on a run landed as a pass read it, with the file that takes it back — until each is answered',
     async () => {
       const { run, wt } = await atItsGate(b);
       assert.equal((await runWith(b.e, decideRun(run.id))).decision.kind, 'awaiting', 'over, as `decide` reads it: not refused as running');

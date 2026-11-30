@@ -44,7 +44,7 @@ export type ScheduleStarted =
 export function scheduleLine(s: ScheduleStarted) {
   const named = `${s.factory}/${s.workflow}`;
   if ('refused' in s) {
-    return `${named} not started for its fire at ${s.due}: ${s.refused} — not tried again until its next fire: fix what it says, or nemia factory unschedule ${s.factory} ${s.workflow}`;
+    return `${named} not started for its fire at ${s.due}: ${s.refused} — not tried again until its next fire: fix what it says, or nemia delete schedules/${s.workflow} -n ${s.factory}`;
   }
   if ('failed' in s) {
     return `${named} not started for its fire at ${s.due}: ${s.failed} — not a refusal: tried again on the next pass, and said again only if it fails otherwise`;

@@ -646,7 +646,7 @@ export type Spent = {
  * asks and files; no method lets one writer write the other's, but the tick's settle of the asks its record answers and a hold lifted. The
  * Run door (`RunDoor`, `src/runs/runs.store.ts`) answers each method as an Effect: over the keyspace (`src/runs/records.store.ts`), and
  * over the memory stand-in (`memory.store.ts`), which keeps this plain shape. What the tick's pass and a person's verbs read and write of
- * the store, grouped as `runs`, `asks`, `holds`, `said`, `labels`, `refresh` and `forgetting`, the tasks `nemia rm` has yet to see the
+ * the store, grouped as `runs`, `asks`, `holds`, `said`, `labels`, `refresh` and `forgetting`, the tasks `nemia delete runs` has yet to see the
  * engine forget; and the inbox, `inbox`: a person's cards, which their verbs write, and the tick's tries of a queued card's start, which
  * the tick alone writes.
  */
@@ -711,7 +711,7 @@ export type RunStore = {
      */
     readonly forget: (id: string) => string[];
     /**
-     * The id of every run whose record file is in the store, read or not, sorted: what `nemia rm` keeps another run's check logs by,
+     * The id of every run whose record file is in the store, read or not, sorted: what `nemia delete runs` keeps another run's check logs by,
      * where `list` would leave out a record that does not read. None when there is no store.
      */
     readonly ids: () => string[];
@@ -815,7 +815,7 @@ export type RunStore = {
   };
   readonly forgetting: {
     /**
-     * Write down the engine's tasks `nemia rm` forgets of the run, before anything of it is removed: `nemia rm`'s alone, whole over the
+     * Write down the engine's tasks `nemia delete runs` forgets of the run, before anything of it is removed: `nemia delete runs`'s alone, whole over the
      * marker there, through a hidden file renamed over it. Throws what the filesystem throws.
      */
     readonly write: (id: string, taskIds: readonly string[]) => void;
@@ -823,7 +823,7 @@ export type RunStore = {
     readonly read: (id: string) => string[] | undefined;
     /** The runs a marker stands for, by id. None when there is none. */
     readonly list: () => string[];
-    /** Take the run's marker away, there or not: `nemia rm` once its tasks are forgotten, or the tick once it forgot what had waited. */
+    /** Take the run's marker away, there or not: `nemia delete runs` once its tasks are forgotten, or the tick once it forgot what had waited. */
     readonly lift: (id: string) => void;
     /** Where a person finds the run's marker: the path a message names for them to read or remove. */
     readonly where: (id: string) => string;

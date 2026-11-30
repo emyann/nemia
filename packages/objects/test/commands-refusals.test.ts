@@ -45,7 +45,7 @@ function refusedBy(name: string, argv: readonly string[]) {
 }
 
 test('volume set sets a switch, and is refused, naming its switches, where it is given neither', () => {
-  names(refusedBy('factory volume set', ['mill', 'notes']), 'nemia factory volume set mill notes', '--claude-md', '--skills');
+  names(refusedBy('factory volume set', ['mill', 'notes']), 'nemia apply -f volume.yaml -n mill notes', '--claude-md', '--skills');
   assert.equal(refusedBy('factory volume set', ['mill', 'notes', '--claude-md', 'on']), null);
   assert.equal(refusedBy('factory volume set', ['mill', 'notes', '--skills', 'off']), null);
 });
@@ -214,7 +214,7 @@ const REFUSALS: readonly Refused[] = [
         `rm, a flag it does not take: ${(argv as string[]).join(' ')}`,
         'rm',
         argv as string[],
-        [`nemia rm does not take ${arg as string}.`, '--delete-branches', '--force-unmerged'],
+        [`nemia delete runs does not take ${arg as string}.`, '--delete-branches', '--force-unmerged'],
       ] satisfies Refused,
   ),
   ...[['a', '--force-unmerged'], ['--force-unmerged']].map(
@@ -226,7 +226,7 @@ const REFUSALS: readonly Refused[] = [
         ['--force-unmerged forces --delete-branches', 'alone deletes nothing'],
       ] satisfies Refused,
   ),
-  ['rm, --delete-branches naming no run', 'rm', ['--delete-branches'], ['nemia rm <runId> [<runId> ...]', 'nemia ls']],
+  ['rm, --delete-branches naming no run', 'rm', ['--delete-branches'], ['nemia delete runs/<runId>', 'nemia ls']],
   ['rm, nothing: its runner prints the help', 'rm', [], null],
   ['rm, a run with both switches', 'rm', ['a', '--delete-branches', '--force-unmerged'], null],
   ...[

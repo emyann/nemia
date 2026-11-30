@@ -3,7 +3,7 @@
  * `agents rm`, `agents run`, `skills write`, `workflows write` and `workflows rm`, sent as the board sends it, hands its entry's
  * handler only the keys its spec gives a handler — its positionals and its flags but those the command line alone takes — and is
  * answered as it would be. The package's `test/writers-cli.test.ts` holds the command line to the same keys. And a name yours has taken
- * is refused in `workflowTaken`'s one sentence by the Workflow's `create`, the one route the board and `nemia workflows write` (the
+ * is refused in `workflowTaken`'s one sentence by the Workflow's `create`, the one route the board and `nemia apply -f workflow.yaml` (the
  * client's, `apps/cli`) both write through. A factory's tree, the writers' place `factory`, is the command line's alone: each writer's
  * route refuses it before its handler.
  */

@@ -1,7 +1,7 @@
 /**
  * What the Run door keeps beside the keyspace in files under the store's root: a run's files directory (`runs/<id>/artifacts`), and the
  * store's pause composed onto a run read (`paused`). A run's record, its claim, its asks and its person's markers (cancellation, pruning,
- * hold, labels, what was said before a step was filed, a refresh ask, `nemia rm`'s marker) are records of the keyspace
+ * hold, labels, what was said before a step was filed, a refresh ask, `nemia delete runs`'s marker) are records of the keyspace
  * (`src/runs/records.store.ts`): the Run door (`src/runs/runs.store.ts`) is the one way src reads and writes a run
  * (`test/run-store.test.ts`).
  */

@@ -9,7 +9,7 @@
  * repository's is refused with the copy that makes it yours. Its card is `agents card`'s.
  *
  * Beside the objects, each through its entry of the package's, called by type: where agent files are looked for (`sources`, `nemia agents
- * sources`), in no namespace; one copied into yours (`copy`, `nemia agents copy`), in `default` alone; and a person's custom instructions
+ * sources`), in no namespace; one copied into yours (`copy`, `nemia copy agents/<name> --file <file>`), in `default` alone; and a person's custom instructions
  * for an agent (`instructions`, `nemia agents custom`), one record per agent's name, told to whichever agent of that name a run finds:
  * read in any namespace — a file there that does not read answered with why, beside no words — and written and cleared in `default`
  * alone. A run reads them once, at its start, so a write or a clear reaches only the runs started after it. A name in a path is refused

@@ -1,8 +1,8 @@
 /**
- * `nemia rm` on the runtime itself, for what only the runtime says: what it removed of a run's tasks — their journals and their lines in
+ * `nemia delete runs` on the runtime itself, for what only the runtime says: what it removed of a run's tasks — their journals and their lines in
  * the feed, counted, and the feed read after with the lines forgotten counted — and its own words for a task that ran on a
  * harness the engine does not have, which it refuses by name, the marker kept and each pass on that engine warning of it. Everything
- * else of `nemia rm` and the engine is told on the engine's stand-in in `forget.test.ts`.
+ * else of `nemia delete runs` and the engine is told on the engine's stand-in in `forget.test.ts`.
  *
  * Walked through `plainEngine` over the runtime's files store under a scratch root and a harness the test signs by hand, on the git
  * place. One engine serves the file, since a pass reads every run of the store, but for `lacking`, the runtime's engine over the same
@@ -160,13 +160,13 @@ const finished = async () => {
 
 const markerOf = (id: string) => forgettingKey(id);
 
-/** Whether the `nemia rm` marker at `key` stands. */
+/** Whether the `nemia delete runs` marker at `key` stands. */
 const stands = (key: string) => recordText(ROOT, key) !== undefined;
 
-/** `nemia rm <args>`, as the client runs it over the api, on the engine `engine`: what it answered of each run, and its error. */
+/** `nemia delete runs/<args>`, as the client runs it over the api, on the engine `engine`: what it answered of each run, and its error. */
 const typedOn = (_t: TestContext, engine: Engine, ...args: string[]) => forgetTyped((effect) => runWith(engine, effect), ROOT, args);
 
-test("`nemia rm` of a repository run that is over forgets every task of it on the engine, its earlier try and its check among them, says so, and leaves no marker; the feed then read with the lines forgotten counted, the kept run's filings on it", async () => {
+test("`nemia delete runs` of a repository run that is over forgets every task of it on the engine, its earlier try and its check among them, says so, and leaves no marker; the feed then read with the lines forgotten counted, the kept run's filings on it", async () => {
   const { run, tasks } = await finished();
   const kept = await signed(oneStep('harness: codex'), SIGNED);
   const before = forgets.length;
@@ -195,7 +195,7 @@ test("`nemia rm` of a repository run that is over forgets every task of it on th
   );
 });
 
-test("an engine without the harness a task ran on refuses it by name: `nemia rm` says it refused, in the runtime's words, the marker kept; each pass on that engine warns of it with how a person removes the marker", async (t) => {
+test("an engine without the harness a task ran on refuses it by name: `nemia delete runs` says it refused, in the runtime's words, the marker kept; each pass on that engine warns of it with how a person removes the marker", async (t) => {
   const run = await signed(oneStep('harness: codex'), SIGNED);
   const task = `${run.id}-implement`;
   const said = await typedOn(t, lacking, 'rm', run.id);

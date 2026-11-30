@@ -95,10 +95,10 @@ export type Program = { readonly run: string; readonly writes: readonly string[]
  * workflows, agents, skills, wiring and instruction, when it was made from one.
  * `harnessSettings`: the settings of a harness every session of its runs' steps on it is given, when it names any (`HarnessSettings`), as
  * the file holds them: judged at a start and at the door's write, not on read. `costLines`: the cost line it sets for each workflow it
- * offers, in dollars, by the workflow's folder name (`nemia factory cost-line set`), when it sets any: frozen on a run of that workflow at
+ * offers, in dollars, by the workflow's folder name (`nemia edit factories/<factory>`), when it sets any: frozen on a run of that workflow at
  * its start (`Run.costLine`), said at a gate whose caps pass it, and holding auto back there; it cuts nothing. `workflowRepos`: the
  * repository each workflow it attaches
- * works on, by the workflow's folder name to the repository's folder name (`nemia factory attach <factory> <workflow> --repo <name>`,
+ * works on, by the workflow's folder name to the repository's folder name (`nemia edit factories/<factory>`,
  * `workflowRepo`), when it names any; kept, as an attach writes it, in its own file, or in its tree's wiring (`factory.json`) where it is
  * made from a template, so an upgrade keeps it; never in the template, which knows no person's folders. `generation`: the count of
  * changes to its spec, Kubernetes' `metadata.generation`, counted by the door's writes (`generationWritten`, `door/generation.ts`), when
@@ -138,7 +138,7 @@ export type Factory = {
  * without anyone having said so. A writable one is a git repository the factory works on (`workedOn`): a run works in it, and mounts the
  * factory's other writable ones read-only (`factoryMounts`); a read-only one is mounted for every local step of its runs
  * (`volumeMounts`). It is the factory's own, kept in its file, never in a template. `name`: the name it is served and linked under,
- * stored at `nemia factory volume add`, and given on read to one an older file stores none of (`volumesNamed`, `volume/volume.ts`).
+ * stored at `nemia apply -f volume.yaml -n <factory>`, and given on read to one an older file stores none of (`volumesNamed`, `volume/volume.ts`).
  * `origin`: the git URL it was given by, its folder `clones/<host>/<path>` in the store (`cloneTarget`), which the daemon clones again
  * when the folder is gone (`clonesOnce`).
  */
@@ -471,7 +471,7 @@ export function unfilledRefusal(
     unfilled.length === 1
       ? `the step ${unfilled[0]} names no agent, and ${factory} hires none into it`
       : `${unfilled.length} steps name no agent, and ${factory} hires none into them: ${unfilled.join(', ')}`;
-  const hires = unfilled.map((s) => `nemia factory hire ${factory} <agent> --step ${workflow}/${s}`).join('; ');
+  const hires = unfilled.map((s) => `nemia apply -f hire.yaml -n ${factory}/${s}`).join('; ');
   return `${workflow}: in the factory ${factory}, ${which}. Hire an agent into ${unfilled.length === 1 ? 'it' : 'each'} — ${hires}. Nothing was started.`;
 }
 
@@ -484,7 +484,7 @@ export function unfilledRefusal(
 export function unattachedRefusal(factory: Pick<Factory, 'name' | 'workflows'>, workflow: string) {
   if (factory.workflows.includes(workflow)) return undefined;
   const offers = factory.workflows.length ? `it offers: ${[...factory.workflows].sort().join(', ')}` : 'it offers none yet';
-  return `${workflow}: the factory ${factory.name} does not offer this workflow — ${offers}. Attach it: nemia factory attach ${factory.name} ${workflow}. Nothing was started.`;
+  return `${workflow}: the factory ${factory.name} does not offer this workflow — ${offers}. Attach it: nemia edit factories/${factory.name}. Nothing was started.`;
 }
 
 /**
@@ -494,7 +494,7 @@ export function unattachedRefusal(factory: Pick<Factory, 'name' | 'workflows'>, 
  * @param workflow The workflow's folder name.
  */
 export const unattachedHireRefusal = (factory: string, workflow: string) =>
-  `${factory} does not offer the workflow ${workflow}, so it hires no one into its steps. Attach it first — nemia factory attach ${factory} ${workflow} — then hire.`;
+  `${factory} does not offer the workflow ${workflow}, so it hires no one into its steps. Attach it first — nemia edit factories/${factory} — then hire.`;
 
 /**
  * Why no agent can be hired into the step of `workflow` in `factory`, or null where one can, judged in this order: the default factory,
@@ -583,7 +583,7 @@ export const namedRepos = (factory: Pick<Factory, 'volumes'>) => workedOn(factor
 const repoNames = (factory: Pick<Factory, 'volumes'>) => [...new Set(namedRepos(factory).map((r) => r.name))].sort().join(', ');
 
 /**
- * Why `factory` gives `workflow` no repository (`refused`, `workflowRepo`), with the `nemia factory attach … --repo` that fixes it, naming
+ * Why `factory` gives `workflow` no repository (`refused`, `workflowRepo`), with the `nemia edit factories/<factory>` that fixes it, naming
  * its repositories' folder names to choose from; then what was not done.
  * @param factory The factory, by its name and its repositories.
  * @param workflow The workflow's folder name.
@@ -598,7 +598,7 @@ function workflowRepoRefusal(
 ) {
   if (refused === 'none')
     return `the factory ${factory.name} works on no repository yet: give it one to work on with ${volumeAddLine(factory.name)}. ${notDone}`;
-  const fix = `nemia factory attach ${factory.name} ${workflow} --repo <name>, one of ${repoNames(factory)}`;
+  const fix = `nemia edit factories/${factory.name}, one of ${repoNames(factory)}`;
   if (refused === 'unwired')
     return `the factory ${factory.name} works on several repositories and names none for ${workflow}: ${fix}. ${notDone}`;
   if (refused === 'unknown')
@@ -633,7 +633,7 @@ export const scheduleRepoRefusal: ScheduleRepoRefusalOf = (ask) => {
 };
 
 /**
- * Why `factory` refuses to schedule `workflow` for its repository (`refused`, `scheduleRepoRefusal`), naming the `nemia factory attach …
+ * Why `factory` refuses to schedule `workflow` for its repository (`refused`, `scheduleRepoRefusal`), naming the `nemia edit factories/<factory>
  * --repo` that places its runs and its repositories' folder names: a `repo` set, which is retired; or a workflow the wiring places on
  * none, in `workflowRepoRefusal`'s words for why (`wiring`, `wiredRepo`'s). Then that nothing was scheduled.
  * @param factory The factory, by its name and its repositories.
@@ -648,7 +648,7 @@ export function scheduleRepoRefusalWords(
   wiring: WorkflowRepoRefusal = 'unwired',
 ) {
   if (refused === 'unwired') return workflowRepoRefusal(factory, workflow, wiring, 'Nothing was scheduled.');
-  return `A schedule names no repository: its runs work on the one the factory ${factory.name}'s wiring names for ${workflow}, else its only one. Leave --repo out, and place its runs with nemia factory attach ${factory.name} ${workflow} --repo <name>, one of ${repoNames(factory)}. Nothing was scheduled.`;
+  return `A schedule names no repository: its runs work on the one the factory ${factory.name}'s wiring names for ${workflow}, else its only one. Leave --repo out, and place its runs with nemia edit factories/${factory.name}, one of ${repoNames(factory)}. Nothing was scheduled.`;
 }
 
 /**
@@ -664,13 +664,13 @@ export function repoNameRefusal(factory: Pick<Factory, 'name' | 'volumes'>, work
     count === 0
       ? `${name} is the folder name of none of the factory ${factory.name}'s repositories`
       : `${name} is the folder name of ${count} of the factory ${factory.name}'s repositories, so it cannot tell which`;
-  return `${why}: nemia factory attach ${factory.name} ${workflow} --repo <name>, one of ${repoNames(factory)}. Nothing was attached.`;
+  return `${why}: nemia edit factories/${factory.name}, one of ${repoNames(factory)}. Nothing was attached.`;
 }
 
 /**
  * Why a repository run on `repo` cannot start in `factory`, or undefined when `repo` is one of its repositories (`workedOn`), each
- * compared as `path.resolve` spells it: a factory that works on none yet, with the `nemia factory volume add` that gives it one; else the
- * factory's list named, sorted, with the `--repo` that starts it in one, or the `nemia factory volume add` that gives it `repo`.
+ * compared as `path.resolve` spells it: a factory that works on none yet, with the `nemia apply -f volume.yaml -n <factory>` that gives it one; else the
+ * factory's list named, sorted, with the `--repo` that starts it in one, or the `nemia apply -f volume.yaml -n <factory>` that gives it `repo`.
  * @param factory The factory, by its name and its volumes.
  * @param repo The repository the run is asked on.
  */
@@ -680,7 +680,7 @@ export function outsideRefusal(factory: Pick<Factory, 'name' | 'volumes'>, repo:
   if (!worked.length)
     return `${repo}: the factory ${factory.name} works on no repository yet: give it one to work on with ${volumeAddLine(factory.name)}. Nothing was started.`;
   const sorted = [...worked].sort();
-  return `${repo}: the factory ${factory.name} works on ${sorted.join(', ')}, and this repository is not one of them. Name one of them — --repo ${sorted[0]} — or give the factory this one to work on: nemia factory volume add ${factory.name} ${path.resolve(repo)}:rw. Nothing was started.`;
+  return `${repo}: the factory ${factory.name} works on ${sorted.join(', ')}, and this repository is not one of them. Name one of them — --repo ${sorted[0]} — or give the factory this one to work on: nemia apply -f volume.yaml -n ${factory.name}:rw. Nothing was started.`;
 }
 
 /** A factory one of whose repositories holds a folder, and that repository, as `path.resolve` spells it: the run's root there. */
@@ -726,7 +726,7 @@ export function noFactoryRefusal(at: string, names: readonly string[], fix: stri
   const skipped = unread.length
     ? ` These factories' files do not read, and were not looked at: ${[...unread].sort().join(', ')} (nemia factory ls).`
     : '';
-  return `${path.resolve(at)}: no factory works on this folder, and every run is started in a factory. Name the factory — ${fix}, ${choices(names)} — or file one on this repository and attach the workflow to it: nemia factory add <name> --volume <root>:rw, then nemia factory attach <name> <workflow>.${skipped} Nothing was started.`;
+  return `${path.resolve(at)}: no factory works on this folder, and every run is started in a factory. Name the factory — ${fix}, ${choices(names)} — or file one on this repository and attach the workflow to it: nemia factory add <name> --volume <root>:rw, then nemia edit factories/<name>.${skipped} Nothing was started.`;
 }
 
 /**
@@ -762,8 +762,8 @@ export const defaultStartRefusal = (fix: string, names: readonly string[]) =>
 export const factoryMountRefusal = (factory: Pick<Factory, 'name'>, where: string, why: string) =>
   `${why}\nThat folder is the factory ${factory.name}'s: a run in it mounts every repository of the factory but its own, read-only, ` +
   `for each local step, and none is left off by hand. Hire into ${where} an agent whose harness holds the mount ` +
-  `(nemia factory hire ${factory.name} <agent> --step ${where}); move or rename the folder, then file the factory again on its new path ` +
-  `(nemia factory volume rm ${factory.name} <path>, then nemia factory volume add ${factory.name} <new path>:rw, and attach again); ` +
+  `(nemia apply -f hire.yaml -n ${factory.name}); move or rename the folder, then file the factory again on its new path ` +
+  `(nemia delete volumes/<path> -n ${factory.name}, then nemia apply -f volume.yaml -n ${factory.name}:rw, and attach again); ` +
   `or start it in a factory whose repositories that step's harness can hold. Nothing was written.`;
 
 /**
@@ -866,7 +866,7 @@ export function writableRefusal(
  */
 export const writableMountRefusal = (factory: Pick<Factory, 'name'>, where: string, why: string) =>
   `${why}\nThat folder is the factory ${factory.name}'s, and ${where} names it in \`writable:\`, so the run would mount it writable for that ` +
-  `step. Hire into ${where} an agent whose harness holds a writable mount (nemia factory hire ${factory.name} <agent> --step ${where}), ` +
+  `step. Hire into ${where} an agent whose harness holds a writable mount (nemia apply -f hire.yaml -n ${factory.name}), ` +
   `or delete the name from \`writable:\`, so the step only reads the folder. Nothing was written.`;
 
 /**
@@ -879,8 +879,8 @@ export const writableMountRefusal = (factory: Pick<Factory, 'name'>, where: stri
 export const volumeMountRefusal = (factory: Pick<Factory, 'name'>, where: string, why: string) =>
   `${why}\nThat folder is a volume of the factory ${factory.name}: a run in it mounts each volume for every local step, a writable one ` +
   `writable for each step whose fence writes. Hire into ${where} an agent whose harness holds the mount ` +
-  `(nemia factory hire ${factory.name} <agent> --step ${where}); mark the volume read-only (nemia factory volume add ${factory.name} <path>:ro); ` +
-  `or take it off (nemia factory volume rm ${factory.name} <path>). Nothing was written.`;
+  `(nemia apply -f hire.yaml -n ${factory.name}); mark the volume read-only (nemia apply -f volume.yaml -n ${factory.name}:ro); ` +
+  `or take it off (nemia delete volumes/<path> -n ${factory.name}). Nothing was written.`;
 
 /**
  * A factory's read-only volumes as `nemia factory ls` lists them under its line, `volume /home/me/notes :ro`: its writable ones are on
@@ -1020,7 +1020,7 @@ export const unattachedDetachRefusal = (factory: Pick<Factory, 'name' | 'workflo
 export const hiredDetachRefusal = (factory: string, workflow: string, hired: readonly string[]) =>
   `${factory} hires into ${workflow}'s steps: ${[...hired].sort().join(', ')}. Fire each first — ${[...hired]
     .sort()
-    .map((step) => `nemia factory fire ${factory} --step ${step}`)
+    .map((step) => `nemia delete hires/<workflow>.<step> -n ${factory}`)
     .join('; ')} — then detach it. Nothing was detached.`;
 
 /**
@@ -1029,7 +1029,7 @@ export const hiredDetachRefusal = (factory: string, workflow: string, hired: rea
  * @param workflow The workflow's folder name.
  */
 export const scheduledDetachRefusal = (factory: string, workflow: string) =>
-  `${factory} schedules ${workflow}: unschedule it first — nemia factory unschedule ${factory} ${workflow} — then detach it. Nothing was detached.`;
+  `${factory} schedules ${workflow}: unschedule it first — nemia delete schedules/${workflow} -n ${factory} — then detach it. Nothing was detached.`;
 
 /**
  * Why `factory` cannot be relieved of `workflow` while it sets a cost line for it: the line taken back, then the detach.
@@ -1037,7 +1037,7 @@ export const scheduledDetachRefusal = (factory: string, workflow: string) =>
  * @param workflow The workflow's folder name.
  */
 export const costLinedDetachRefusal = (factory: string, workflow: string) =>
-  `${factory} sets a cost line for ${workflow}: take it back first — nemia factory cost-line rm ${factory} ${workflow} — then detach it. Nothing was detached.`;
+  `${factory} sets a cost line for ${workflow}: take it back first — nemia edit factories/${factory} — then detach it. Nothing was detached.`;
 
 /**
  * Why `factory` fires no one from `step`: it hires no one there, naming the steps it hires into.
@@ -1056,7 +1056,7 @@ export const unhiredFireRefusal = (factory: string, step: string, hires: Hires) 
  * @param workflow The workflow's folder name.
  */
 export const unofferedScheduleRefusal = (factory: string, workflow: string) =>
-  `${factory} does not offer the workflow ${workflow}, so it schedules none of its runs. Attach it first — nemia factory attach ${factory} ${workflow} — then schedule it. Nothing was scheduled.`;
+  `${factory} does not offer the workflow ${workflow}, so it schedules none of its runs. Attach it first — nemia edit factories/${factory} — then schedule it. Nothing was scheduled.`;
 
 /**
  * Why `factory` unschedules nothing of `workflow`: it does not schedule it, naming those it does.
@@ -1073,7 +1073,7 @@ export const unscheduledRefusal = (factory: string, workflow: string, scheduled:
  * @param workflow The workflow's folder name the trigger targets.
  */
 export const unofferedTriggerRefusal = (factory: string, workflow: string) =>
-  `${factory} does not offer the workflow ${workflow}, so no trigger of it can queue a card there. Attach it first — nemia factory attach ${factory} ${workflow} — or name another with --to. Nothing was triggered.`;
+  `${factory} does not offer the workflow ${workflow}, so no trigger of it can queue a card there. Attach it first — nemia edit factories/${factory} — or name another with --to. Nothing was triggered.`;
 
 /**
  * Why `factory` untriggers nothing under `name`: it has no trigger of its own by that name, naming those it has.
@@ -1091,7 +1091,7 @@ export const untriggeredRefusal = (factory: string, name: string, triggers: read
  * @param triggers The names of the triggers that target it.
  */
 export const triggeredDetachRefusal = (factory: string, workflow: string, triggers: readonly string[]) =>
-  `${factory} triggers ${workflow} by ${triggers.join(', ')}: take each back first — nemia factory untrigger ${factory} ${triggers[0] ?? '<name>'} — then detach it. Nothing was detached.`;
+  `${factory} triggers ${workflow} by ${triggers.join(', ')}: take each back first — nemia delete triggers/${triggers[0] ?? '<name>'} -n ${factory} — then detach it. Nothing was detached.`;
 
 /**
  * Why `factory` cannot detach `workflow`: its template's triggers `triggers` send cards to it, and would queue them on a workflow it no
@@ -1109,7 +1109,7 @@ export const templateTriggeredDetachRefusal = (factory: string, workflow: string
  * @param name The trigger's name.
  */
 export const triggerNameTakenRefusal = (factory: string, name: string) =>
-  `${factory} schedules the workflow ${name}, which is its trigger of the time kind by that name: name the card trigger otherwise — nemia factory trigger ${factory} <another> --labels <labelSelector> --to <workflow>. Nothing was triggered.`;
+  `${factory} schedules the workflow ${name}, which is its trigger of the time kind by that name: name the card trigger otherwise — nemia apply -f trigger.yaml -n ${factory}. Nothing was triggered.`;
 
 /**
  * Why a trigger's selector is refused: what the selector's grammar says of it, then that nothing was triggered.
@@ -1123,7 +1123,7 @@ export const triggerSelectorRefusal = (refusal: string) => `--labels: ${refusal}
  * @param file The file of the factory already there.
  */
 export const takenFactoryRefusal = (name: string, file: string) =>
-  `There is a factory ${name} already, at ${file}, and it was left as it was. See it with nemia factory ls; to name other repositories, nemia factory rm ${name}, then add it again; to put a template onto it in place, keeping its cards and runs, nemia factory diff ${name} --template <name|folder|archive>, then nemia factory adopt.`;
+  `There is a factory ${name} already, at ${file}, and it was left as it was. See it with nemia factory ls; to name other repositories, nemia delete factories/${name}, then add it again; to put a template onto it in place, keeping its cards and runs, nemia factory diff ${name} --template <name|folder|archive>, then nemia factory adopt.`;
 
 /**
  * Why the wiring of a templated factory `name` is not written: its tree, at `tree`, is not rendered yet; then what was not done.

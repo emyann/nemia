@@ -46,7 +46,7 @@ Generated from the command table and the Api, never edited by hand: from the rep
     repository holds --repo, else the daemon's own repository, when one
     factory alone does; none, or two, is refused, naming the fix. In a
     factory the run works on the repository it names for the workflow
-    (nemia factory attach <factory> <workflow> --repo <name>), else its
+    (nemia edit factories/<factory>), else its
     only one: --repo only finds the factory, and the start says so where
     it differs
     The default factory is history only: --factory default is refused
@@ -118,7 +118,7 @@ Its arguments:
     repository holds --repo, else the daemon's own repository, when one
     factory alone does; none, or two, is refused, naming the fix. In a
     factory the run works on the repository it names for the workflow
-    (nemia factory attach <factory> <workflow> --repo <name>), else its
+    (nemia edit factories/<factory>), else its
     only one: --repo only finds the factory, and the start says so where
     it differs
     The default factory is history only: --factory default is refused
@@ -297,7 +297,7 @@ Its arguments:
 ## inbox_edit
 
 ```text
-  nemia inbox edit <name> "<card>"|<file>
+  nemia edit cards/<name> "<card>"|<file>
     replace a card's body and keys with a card's text, typed or a file;
     the card keeps its name; its labels are edited by nemia label cards/<name>
 ```
@@ -525,7 +525,7 @@ Its arguments:
 ## factory_attach
 
 ```text
-  nemia factory attach <factory> <workflow> [--repo <name>]
+  nemia edit factories/<factory> [--repo <name>]
     offer a workflow in a factory, by its folder's name: a factory offers
     only the workflows attached to it; --repo names the repository its runs
     work on, by folder name, required where the factory has several
@@ -544,7 +544,7 @@ Its arguments:
 ## factory_detach
 
 ```text
-  nemia factory detach <factory> <workflow>
+  nemia edit factories/<factory>
     take a workflow back, once no hire fills its steps
 ```
 
@@ -560,7 +560,7 @@ Its arguments:
 ## factory_hire
 
 ```text
-  nemia factory hire <factory> <agent> --step <workflow>/<step>
+  nemia apply -f hire.yaml -n <factory>/<step>
     hire an agent into a workflow's step: one a step, a second replaces it
 ```
 
@@ -577,7 +577,7 @@ Its arguments:
 ## factory_fire
 
 ```text
-  nemia factory fire <factory> --step <workflow>/<step>
+  nemia delete hires/<workflow>.<step> -n <factory>/<step>
     take a step's hire back
 ```
 
@@ -593,7 +593,7 @@ Its arguments:
 ## factory_schedule
 
 ```text
-  nemia factory schedule <factory> <workflow> --cron <expr> --brief <text> [--tz <zone>]
+  nemia apply -f schedule.yaml -n <factory> [--tz <zone>]
     start a run of an attached workflow at each fire of a cron, by the
     daemon, at every level; a second replaces the first
 ```
@@ -614,7 +614,7 @@ Its arguments:
 ## factory_unschedule
 
 ```text
-  nemia factory unschedule <factory> <workflow>
+  nemia delete schedules/<workflow> -n <factory>
     take a workflow's schedule back: the daemon starts it no more
 ```
 
@@ -630,7 +630,7 @@ Its arguments:
 ## factory_trigger
 
 ```text
-  nemia factory trigger <factory> <name> --labels <labelSelector> --to <workflow>
+  nemia apply -f trigger.yaml -n <factory>
     queue each card of the factory whose labels its labelSelector matches, in
     the order filed: on the card's own workflow, else on --to; a second replaces the first
 ```
@@ -649,7 +649,7 @@ Its arguments:
 ## factory_untrigger
 
 ```text
-  nemia factory untrigger <factory> <name>
+  nemia delete triggers/<name> -n <factory>
     take a factory's own card trigger back: the cards it queued wait unqueued
 ```
 
@@ -665,7 +665,7 @@ Its arguments:
 ## factory_server_add
 
 ```text
-  nemia factory server add <factory> <server> --url <address> [--transport http|sse] [--header <name>=<value> ...] [--client-id <id>] [--callback-port <port>]
+  nemia apply -f server.yaml -n <factory> [--transport http|sse] [--header <name>=<value> ...] [--client-id <id>] [--callback-port <port>]
     record a remote MCP server for a factory: its steps' sessions are
     handed it, and an agent `mcp:` line names it
 ```
@@ -686,7 +686,7 @@ Its arguments:
 ## factory_server_rm
 
 ```text
-  nemia factory server rm <factory> <server>
+  nemia delete mcpservers/<server> -n <factory>
     take a server off a factory's record
 ```
 
@@ -702,7 +702,7 @@ Its arguments:
 ## factory_volume_add
 
 ```text
-  nemia factory volume add <factory> <path|url>:ro|:rw [--no-trust] [--claude-md on|off] [--skills on|off]
+  nemia apply -f volume.yaml -n <factory>:ro|:rw [--no-trust] [--claude-md on|off] [--skills on|off]
     give a factory a volume: a folder or a git URL, read-only (:ro) or writable
     (:rw), a writable one a repository it works on, trusted unless --no-trust
 ```
@@ -714,7 +714,7 @@ Calls `POST /api/factories/:factory/volumes`.
 Its arguments:
 
 - factory (<factory> at a shell): The factory's name.
-- volume (<volume> at a shell): The folder of the machine the api runs on, by its whole path, or a git URL it clones, marked :ro or :rw, as `nemia factory volume add` spells it.
+- volume (<volume> at a shell): The folder of the machine the api runs on, by its whole path, or a git URL it clones, marked :ro or :rw, as `nemia apply -f volume.yaml -n <factory>` spells it.
 - noTrust (--no-trust at a shell): Whether to leave a writable volume untrusted.
 - claudeMd (--claude-md at a shell): Whether the volume's CLAUDE.md files reach the factory's sessions; absent keeps what it had, off for a new one.
 - skills (--skills at a shell): Whether the volume's skills are offered to the factory's sessions; absent keeps what it had, on for a new one.
@@ -722,7 +722,7 @@ Its arguments:
 ## factory_volume_set
 
 ```text
-  nemia factory volume set <factory> <volume> [--claude-md on|off] [--skills on|off]
+  nemia apply -f volume.yaml -n <factory> [--claude-md on|off] [--skills on|off]
     set a volume's switches, by its stored name: whether its memory files load
     and its skills are offered to the factory's sessions; one not given is kept
 ```
@@ -741,7 +741,7 @@ Its arguments:
 ## factory_volume_rm
 
 ```text
-  nemia factory volume rm <factory> <path>
+  nemia delete volumes/<path> -n <factory>
     take a volume off a factory, by its path
 ```
 
@@ -757,7 +757,7 @@ Its arguments:
 ## factory_setting_set
 
 ```text
-  nemia factory setting set <factory> <harness>.<key> <json>
+  nemia edit factories/<factory>.<key> <json>
     give every session of a factory's runs on a harness one of its settings,
     claude.attribution among them; its value is JSON
 ```
@@ -775,7 +775,7 @@ Its arguments:
 ## factory_setting_rm
 
 ```text
-  nemia factory setting rm <factory> <harness>.<key>
+  nemia edit factories/<factory>.<key>
     take a harness setting off a factory, by its key
 ```
 
@@ -791,7 +791,7 @@ Its arguments:
 ## factory_cost-line_set
 
 ```text
-  nemia factory cost-line set <factory> <workflow> <usd>
+  nemia edit factories/<factory>
     set what a run of a workflow may cost before its gate says so, in dollars:
     a gate whose caps pass it is said, and never approved unasked at auto
 ```
@@ -809,7 +809,7 @@ Its arguments:
 ## factory_cost-line_rm
 
 ```text
-  nemia factory cost-line rm <factory> <workflow>
+  nemia edit factories/<factory>
     take a workflow's cost line off a factory
 ```
 
@@ -975,7 +975,7 @@ Its arguments:
 ## factory_revisions
 
 ```text
-  nemia factory revisions <name> follow|pinned
+  nemia edit factories/<name> follow|pinned
     whether a factory's runs follow merged revisions at each filing (follow)
     or keep them until nemia refresh (pinned, the default)
 ```
@@ -1008,7 +1008,7 @@ Its arguments:
 ## factory_rm
 
 ```text
-  nemia factory rm <name>
+  nemia delete factories/<name>
     remove a factory's file, and the instruction and the rules the store
     keeps for it
 ```
@@ -1177,7 +1177,7 @@ Its arguments:
     and the steps the run has are neither added to nor removed. Refused of
     a run that has filed nothing, which resolves afresh at its first filing
     anyway, of one already on the newest revision of every kind, and of one
-    whose factory follows revisions (nemia factory revisions), whose every
+    whose factory follows revisions (nemia edit factories/<factory>), whose every
     filing takes them with no refresh;
     --base: take the base instead — a loop's work that no longer merges
     cleanly goes back to merge it, once, on the next tick, on the round it
@@ -1745,7 +1745,7 @@ Calls `DELETE /api/nemia/instructions`.
 ## agents_write
 
 ```text
-  nemia agents write (user | factory) [<name>] --file <name>.md [--factory <name>] [--version <v>]
+  nemia apply -f agent.yaml (user | factory) [<name>] --file <name>.md [--factory <name>] [--version <v>]
     an agent of the user library, or of a templated --factory, written from its file:
     <name> is the agent it changes or renames, at the --version it was
     read at; none, a new one
@@ -1763,7 +1763,7 @@ Its arguments:
 ## agents_replace
 
 ```text
-  nemia agents write (user | factory) [<name>] --file <name>.md [--factory <name>] [--version <v>]
+  nemia apply -f agent.yaml (user | factory) [<name>] --file <name>.md [--factory <name>] [--version <v>]
     an agent of the user library, or of a templated --factory, written from its file:
     <name> is the agent it changes or renames, at the --version it was
     read at; none, a new one
@@ -1782,7 +1782,7 @@ Its arguments:
 ## agents_copy
 
 ```text
-  nemia agents copy <file> [--as <name>] [--keep <part>]...
+  nemia copy agents/<name> --file <file> [--as <name>] [--keep <part>]...
     an agent file copied into the store's library, with its schema and skills;
     a part the library holds otherwise stops it: --as or --keep
 ```
@@ -1800,7 +1800,7 @@ Its arguments:
 ## agents_rm
 
 ```text
-  nemia agents rm user <name> --version <v>
+  nemia delete agents/<name>
     an agent of the user library removed, at the --version it was read at
 ```
 
@@ -1859,7 +1859,7 @@ Its arguments:
 ## skills_write
 
 ```text
-  nemia skills write (user | factory) [<name>] --file <SKILL.md> [--factory <name>] [--version <v>]
+  nemia apply -f skill.yaml (user | factory) [<name>] --file <SKILL.md> [--factory <name>] [--version <v>]
     a skill of the user library, or of a templated --factory, written from its
     SKILL.md: <name> is the skill it changes, at the --version it was
     read at; none, a new one
@@ -1878,7 +1878,7 @@ Its arguments:
 ## skills_replace
 
 ```text
-  nemia skills write (user | factory) [<name>] --file <SKILL.md> [--factory <name>] [--version <v>]
+  nemia apply -f skill.yaml (user | factory) [<name>] --file <SKILL.md> [--factory <name>] [--version <v>]
     a skill of the user library, or of a templated --factory, written from its
     SKILL.md: <name> is the skill it changes, at the --version it was
     read at; none, a new one
@@ -2073,7 +2073,7 @@ Its arguments:
 ## rm
 
 ```text
-  nemia rm <runId> [<runId> ...] [--delete-branches [--force-unmerged]]
+  nemia delete runs/<runId>]
     forget runs that are over, a line each: a run's worktrees removed
     through git, what one held uncommitted committed first, then its
     record and every file under WF_ROOT keyed by its id. Refused while
@@ -2093,7 +2093,7 @@ Its arguments:
 
 - namespace: The namespace, a run's factory (default for one that names none).
 - name: The run's name.
-- whole: true to remove a run of a workflow as nemia rm does, its worktrees removed through git and its branches kept; left out, only a try is removed.
+- whole: true to remove a run of a workflow as nemia delete runs does, its worktrees removed through git and its branches kept; left out, only a try is removed.
 - deleteBranches (--delete-branches at a shell): true to delete its branches merged into its base too.
 - forceUnmerged (--force-unmerged at a shell): true, beside deleteBranches, to delete the unmerged ones too, with their work.
 
@@ -2238,7 +2238,7 @@ Calls `GET /api/pause/now`.
 ## subscribe
 
 ```text
-  nemia subscribe <name> <task> [-l <key>=<value>]... [--digest-every <minutes>] [--at-least <level>]
+  nemia apply -f subscription.yaml... [--digest-every <minutes>] [--at-least <level>]
     give the engine's long-lived task <task> a subscription to the feed,
     named <name>, from its end: a line one of its selectors takes is said to
     it at once, and the rest folded into a digest said with the next wake,
@@ -2645,7 +2645,7 @@ Calls `GET /api/daemon`.
 ## workflows_write
 
 ```text
-  nemia workflows write (user | factory) <name> --folder <draft> [--factory <name>] [--version <v>]
+  nemia apply -f workflow.yaml (user | factory) <name> --folder <draft> [--factory <name>] [--version <v>]
     a workflow folder of the user library, or of a templated --factory, written from
     a draft folder, its steps, README, scripts and schemas, leaving a file
     it does not carry; one there already, at the --version it was read at
@@ -2663,7 +2663,7 @@ Its arguments:
 ## workflows_replace
 
 ```text
-  nemia workflows write (user | factory) <name> --folder <draft> [--factory <name>] [--version <v>]
+  nemia apply -f workflow.yaml (user | factory) <name> --folder <draft> [--factory <name>] [--version <v>]
     a workflow folder of the user library, or of a templated --factory, written from
     a draft folder, its steps, README, scripts and schemas, leaving a file
     it does not carry; one there already, at the --version it was read at
@@ -2683,7 +2683,7 @@ Its arguments:
 ## workflows_rm
 
 ```text
-  nemia workflows rm user <name> --version <v>
+  nemia delete workflows/<name>
     a workflow folder of the user library removed, at the --version it was read at
 ```
 

@@ -47,7 +47,7 @@ const refusalOf = (refusal: CardWriteRefusal, card: InboxCard, file: string, sta
       });
     case 'repo':
       return new Invalid({
-        message: `spec.repo of the card ${card.name} is retired: a card names its factory and its workflow, and the factory places its run. Send the card's repo back as read (${card.repo ?? 'unset'}) or leave it out, and name the workflow's repository with nemia factory attach <factory> <workflow> --repo <name>`,
+        message: `spec.repo of the card ${card.name} is retired: a card names its factory and its workflow, and the factory places its run. Send the card's repo back as read (${card.repo ?? 'unset'}) or leave it out, and name the workflow's repository with nemia edit factories/<factory>`,
       });
     case 'empty':
       return new Invalid({

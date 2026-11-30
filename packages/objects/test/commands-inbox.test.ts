@@ -95,8 +95,8 @@ test('REFUSED by `nemia inbox add`: no idea, two, a flag it does not take, --rep
   refuses(INBOX_ADD_WORDS, ['--workflow', 'dev'], 'takes the idea, first', 'nemia inbox add "<idea>"');
   refuses(INBOX_ADD_WORDS, ['an idea', '--workflow'], 'nemia inbox add "<idea>" --workflow <name>');
   refuses(INBOX_ADD_WORDS, ['an idea', '--workflow='], 'nemia inbox add "<idea>" --workflow <name>');
-  refuses(INBOX_ADD_WORDS, ['an idea', '--repo', 'a'], 'does not take --repo', 'nemia factory attach <factory> <workflow> --repo <name>');
-  refuses(INBOX_ADD_WORDS, ['an idea', '--repo=a'], 'does not take --repo', 'nemia factory attach <factory> <workflow> --repo <name>');
+  refuses(INBOX_ADD_WORDS, ['an idea', '--repo', 'a'], 'does not take --repo', 'nemia edit factories/<factory>');
+  refuses(INBOX_ADD_WORDS, ['an idea', '--repo=a'], 'does not take --repo', 'nemia edit factories/<factory>');
   refuses(INBOX_ADD_WORDS, ['an idea', '--factory', 'a', '--factory', 'b'], 'nemia inbox add takes --factory once');
   refuses(INBOX_ADD_WORDS, ['an idea', '--workflows', 'dev'], 'does not take --workflows', '--workflow <name>', '--factory <name>');
   refuses(INBOX_ADD_WORDS, ['an', 'idea'], 'idea is a second', 'nemia inbox add "<idea>"');
@@ -120,12 +120,12 @@ test('`nemia inbox queue` takes the card, then --workflow <name> or --off, never
   refuses(INBOX_QUEUE_WORDS, [], 'nemia inbox queue <name>');
 });
 
-test('`nemia inbox edit` takes the card and its text, one argument each', () => {
+test('`nemia edit cards/<name>` takes the card and its text, one argument each', () => {
   assert.deepEqual(read(INBOX_EDIT_WORDS, ['card', 'An idea, retitled.']), { name: 'card', source: 'An idea, retitled.' });
   assert.deepEqual(read(INBOX_EDIT_WORDS, ['card', '--', '---\nworkflow: build\n---\nAn idea.']), {
     name: 'card',
     source: '---\nworkflow: build\n---\nAn idea.',
   });
-  refuses(INBOX_EDIT_WORDS, ['card'], 'nemia inbox edit <name> ./card.md');
-  refuses(INBOX_EDIT_WORDS, ['card', 'an', 'idea'], 'nemia inbox edit <name> "<card>"');
+  refuses(INBOX_EDIT_WORDS, ['card'], 'nemia edit cards/<name> ./card.md');
+  refuses(INBOX_EDIT_WORDS, ['card', 'an', 'idea'], 'nemia edit cards/<name> "<card>"');
 });

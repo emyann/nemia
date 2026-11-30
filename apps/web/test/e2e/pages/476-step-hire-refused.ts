@@ -51,7 +51,7 @@ export default {
       ]);
       const { error } = (await answered.json()) as { error?: string };
       const sentence = error ?? '';
-      if (answered.status() !== 404 || !sentence.includes(`nemia factory attach ${FACTORY}`))
+      if (answered.status() !== 404 || !sentence.includes(`nemia edit factories/${FACTORY}`))
         throw new Refused(`the api refuses the hire in the package's words — it answered ${answered.status()}: ${error}`);
       const unhired = refused.locator('[data-hire-unhired]');
       await expectVisible(unhired, 'the creator says the agent is created but not hired');

@@ -77,7 +77,7 @@ describe('selectorsOfWake converts a stored wake list to what each word was sele
 });
 
 test('REFUSED: each retired flag, by name, with the selector to type and the keys one takes; a flag the table does not know is none', () => {
-  for (const command of ['nemia watch', 'nemia subscribe'])
+  for (const command of ['nemia watch', 'nemia apply -f subscription.yaml'])
     for (const arg of ['--wake', '--wake-word', '--wake=1', '--wake-word=blocked']) {
       const said = retiredWakeRefusal(command, arg) ?? '';
       assert.ok(said.startsWith(`${command} no longer takes ${arg.split('=')[0]}`), said);

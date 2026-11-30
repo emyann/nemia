@@ -1,5 +1,5 @@
 /**
- * `nemia rm` and `nemia prune` as the client (`apps/cli`, `src/commands/runs/forget.ts`) runs them over the api, a run at a time on each
+ * `nemia delete runs` and `nemia prune` as the client (`apps/cli`, `src/commands/runs/forget.ts`) runs them over the api, a run at a time on each
  * entry's handler (`RM`, `PRUNE`), for a test of what they do to the store and the engine: each run named judged on its own, a removal
  * answered as the handler's data (`forgot`, what the api answers the client to word), the prune's own lines said, and a refusal or a
  * failure said `<id>  not forgotten: …` (`not pruned`); a
@@ -14,7 +14,7 @@ import { listRuns } from '../testing.ts';
 import type { Forgot } from '../src/run.ts';
 
 /**
- * What a command typed printed, a line each; of `nemia rm`, what the handler answered of each run it forgot, in the order named
+ * What a command typed printed, a line each; of `nemia delete runs`, what the handler answered of each run it forgot, in the order named
  * (`forgot`); and the error it ended with, if it did.
  */
 export type Typed = { printed: string[]; forgot: Forgot[]; error: (Error & { exitCode?: number; _tag?: string }) | undefined };
@@ -61,7 +61,7 @@ function read(entry: typeof RM | typeof PRUNE, rest: readonly string[]) {
   return read;
 }
 
-/** `nemia rm <runId>... [--delete-branches [--force-unmerged]]`, a run at a time on `RM`, refusing as the api does. */
+/** `nemia delete runs/<runId>... [--delete-branches [--force-unmerged]]`, a run at a time on `RM`, refusing as the api does. */
 async function rmTyped(run: Run, rest: readonly string[]) {
   const typed = read(RM, rest);
   if ('refused' in typed) return typed.refused;
@@ -152,10 +152,10 @@ async function pruneTyped(run: Run, home: string, rest: readonly string[]) {
   }
 }
 
-/** `nemia rm …` or `nemia prune …` (`argv`, its verb first), as the client runs it, on the store `home` over `run`. */
+/** `nemia delete runs` or `nemia prune …` (`argv`, its verb first), as the client runs it, on the store `home` over `run`. */
 export function forgetTyped(run: Run, home: string, argv: readonly string[]) {
   const [verb, ...rest] = argv;
   if (verb === 'rm') return rmTyped(run, rest) satisfies Promise<Typed>;
   if (verb === 'prune') return pruneTyped(run, home, rest) satisfies Promise<Typed>;
-  throw new Error(`forgetTyped runs nemia rm and nemia prune, and was given ${verb}: run it through the stage's main`);
+  throw new Error(`forgetTyped runs nemia delete runs and nemia prune, and was given ${verb}: run it through the stage's main`);
 }

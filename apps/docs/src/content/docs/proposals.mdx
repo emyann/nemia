@@ -5,7 +5,7 @@ description: How an agent changes a factory's definitions - the agent proposes, 
 
 A proposal is a change to a factory's definitions, made all at once. It carries the same objects `nemia apply -f` takes, each read at
 the version it changes, and writes them all together once the change is approved. It is how an agent changes what a factory is made
-of. An agent never writes a definition itself: the commands that would (`nemia factory hire`, `nemia agents write`, and the others
+of. An agent never writes a definition itself: the commands that would (`nemia apply -f hire.yaml -n <factory>`, `nemia apply -f agent.yaml`, and the others
 that write a factory's definitions) are out of its reach, so it proposes instead.
 
 **It owns** the objects it carries, who proposed them and why, when they apply, and what happened to them.

@@ -35,7 +35,7 @@ export type SkillJudged = SourceSkill & { library: DefinitionThere; source: stri
 
 /** The fix of an agent file the copy does not read: the line deleted from a copy of the file, and that copy copied. */
 const deleteFix = (file: string) =>
-  `To copy it all the same, copy ${file} somewhere of yours, delete that line there, and copy from that path: nemia agents copy <that path>.`;
+  `To copy it all the same, copy ${file} somewhere of yours, delete that line there, and copy from that path: nemia copy agents/<name> --file <that path>.`;
 
 /**
  * The agent file `file`, read: refused as `Missing` where it is not there, and as `Invalid` where it is no agent the store would run.

@@ -86,7 +86,7 @@ export function readServersAt(file: string, fix: string) {
  * @param name The factory's name.
  */
 export const serversOf = (text: string | undefined, name: string) =>
-  (serversIn(text, serversKey(name), `add the server again with nemia factory server add ${name} <server> --url <address>`)?.servers ??
+  (serversIn(text, serversKey(name), `add the server again with nemia apply -f server.yaml -n ${name}`)?.servers ??
     {}) satisfies FactoryServers;
 
 /**

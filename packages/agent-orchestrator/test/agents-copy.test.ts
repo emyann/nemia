@@ -1,5 +1,5 @@
 /**
- * `nemia agents copy`, told as a person's stories on the stage (`story.ts`): an agent copied into the library with its schema and skills,
+ * `nemia copy agents/<name> --file <file>`, told as a person's stories on the stage (`story.ts`): an agent copied into the library with its schema and skills,
  * hired into a step and frozen on a run under its new name, copied again as it is or once its source moved, and said on `nemia agents`
  * with where it came from; then a repository's agents, listed by `nemia agents sources` and each copied as a start would find its skills.
  * And a table: each copy the library or its source cannot take, refused by its kind and exit 2 before a byte is written, and a write

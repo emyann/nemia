@@ -59,7 +59,7 @@ test('REFUSED: a server the record does not hold is Missing, and a port another 
   writeFactoryServers(ROOT, DEFAULT_NAMESPACE, { github: GITHUB, twin: { ...GITHUB, url: 'https://twin.example/mcp' } });
   const missing = await refusal(runWith(engineOf(engine.layer), serverSignIn(DEFAULT_NAMESPACE, 'gitlab', ROOT)));
   assert.equal(missing._tag, 'Missing');
-  assert.match(missing.message, /records no server `gitlab`.*nemia factory server add/);
+  assert.match(missing.message, /records no server `gitlab`.*nemia apply -f server.yaml -n <factory>/);
   await runWith(engineOf(engine.layer), serverSignIn(DEFAULT_NAMESPACE, 'github', ROOT));
   const held = await refusal(runWith(engineOf(engine.layer), serverSignIn(DEFAULT_NAMESPACE, 'twin', ROOT)));
   assert.equal(held._tag, 'Conflict');

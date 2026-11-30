@@ -401,7 +401,7 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                repository holds --repo, else the daemon's own repository, when one
                                factory alone does; none, or two, is refused, naming the fix. In a
                                factory the run works on the repository it names for the workflow
-                               (nemia factory attach <factory> <workflow> --repo <name>), else its
+                               (nemia edit factories/<factory>), else its
                                only one: --repo only finds the factory, and the start says so where
                                it differs
                                The default factory is history only: --factory default is refused
@@ -436,7 +436,7 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                the run is cancelled when it waits on you. A run a card started: nemia inbox resend
                                each tool's words: tools.md#resend
                                on the port: resend
-  nemia inbox edit <name> "<card>"|<file>
+  nemia edit cards/<name> "<card>"|<file>
                                replace a card's body and keys with a card's text, typed or a file;
                                the card keeps its name; its labels are edited by nemia label cards/<name>
                                each tool's words: tools.md#inbox_edit
@@ -477,7 +477,7 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                and the steps the run has are neither added to nor removed. Refused of
                                a run that has filed nothing, which resolves afresh at its first filing
                                anyway, of one already on the newest revision of every kind, and of one
-                               whose factory follows revisions (nemia factory revisions), whose every
+                               whose factory follows revisions (nemia edit factories/<factory>), whose every
                                filing takes them with no refresh;
                                --base: take the base instead — a loop's work that no longer merges
                                cleanly goes back to merge it, once, on the next tick, on the round it
@@ -501,13 +501,13 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                agent's words reach the step under its name, never as yours
                                each tool's words: tools.md#say
                                on the port: say
-  nemia agents write (user | factory) [<name>] --file <name>.md [--factory <name>] [--version <v>]
+  nemia apply -f agent.yaml (user | factory) [<name>] --file <name>.md [--factory <name>] [--version <v>]
                                an agent of the user library, or of a templated --factory, written from its file:
                                <name> is the agent it changes or renames, at the --version it was
                                read at; none, a new one
                                each tool's words: tools.md#agents_write, tools.md#agents_replace
                                on the port: agents_write, agents_replace
-  nemia agents copy <file> [--as <name>] [--keep <part>]...
+  nemia copy agents/<name> --file <file> [--as <name>] [--keep <part>]...
                                an agent file copied into the store's library, with its schema and skills;
                                a part the library holds otherwise stops it: --as or --keep
                                each tool's words: tools.md#agents_copy
@@ -517,7 +517,7 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                capped at $1
                                each tool's words: tools.md#agents_run
                                on the port: agents_run
-  nemia skills write (user | factory) [<name>] --file <SKILL.md> [--factory <name>] [--version <v>]
+  nemia apply -f skill.yaml (user | factory) [<name>] --file <SKILL.md> [--factory <name>] [--version <v>]
                                a skill of the user library, or of a templated --factory, written from its
                                SKILL.md: <name> is the skill it changes, at the --version it was
                                read at; none, a new one
@@ -591,7 +591,7 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                next pass files what waits
                                each tool's words: tools.md#resume
                                on the port: resume
-  nemia subscribe <name> <task> [-l <key>=<value>]... [--digest-every <minutes>] [--at-least <level>]
+  nemia apply -f subscription.yaml... [--digest-every <minutes>] [--at-least <level>]
                                give the engine's long-lived task <task> a subscription to the feed,
                                named <name>, from its end: a line one of its selectors takes is said to
                                it at once, and the rest folded into a digest said with the next wake,
@@ -615,7 +615,7 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                the url the api serves at, from its lease. --json: the whole answer
                                each tool's words: tools.md#daemon
                                on the port: daemon
-  nemia workflows write (user | factory) <name> --folder <draft> [--factory <name>] [--version <v>]
+  nemia apply -f workflow.yaml (user | factory) <name> --folder <draft> [--factory <name>] [--version <v>]
                                a workflow folder of the user library, or of a templated --factory, written from
                                a draft folder, its steps, README, scripts and schemas, leaving a file
                                it does not carry; one there already, at the --version it was read at
@@ -671,80 +671,80 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                a choice; the daemon merges once each has one and each proposal applied
                                each tool's words: tools.md#factory_resolve
                                on the port: factory_resolve
-  nemia factory attach <factory> <workflow> [--repo <name>]
+  nemia edit factories/<factory> [--repo <name>]
                                offer a workflow in a factory, by its folder's name: a factory offers
                                only the workflows attached to it; --repo names the repository its runs
                                work on, by folder name, required where the factory has several
                                each tool's words: tools.md#factory_attach
                                on the port: factory_attach
-  nemia factory detach <factory> <workflow>
+  nemia edit factories/<factory>
                                take a workflow back, once no hire fills its steps
                                each tool's words: tools.md#factory_detach
                                on the port: factory_detach
-  nemia factory hire <factory> <agent> --step <workflow>/<step>
+  nemia apply -f hire.yaml -n <factory>/<step>
                                hire an agent into a workflow's step: one a step, a second replaces it
                                each tool's words: tools.md#factory_hire
                                on the port: factory_hire
-  nemia factory fire <factory> --step <workflow>/<step>
+  nemia delete hires/<workflow>.<step> -n <factory>/<step>
                                take a step's hire back
                                each tool's words: tools.md#factory_fire
                                on the port: factory_fire
-  nemia factory schedule <factory> <workflow> --cron <expr> --brief <text> [--tz <zone>]
+  nemia apply -f schedule.yaml -n <factory> [--tz <zone>]
                                start a run of an attached workflow at each fire of a cron, by the
                                daemon, at every level; a second replaces the first
                                each tool's words: tools.md#factory_schedule
                                on the port: factory_schedule
-  nemia factory unschedule <factory> <workflow>
+  nemia delete schedules/<workflow> -n <factory>
                                take a workflow's schedule back: the daemon starts it no more
                                each tool's words: tools.md#factory_unschedule
                                on the port: factory_unschedule
-  nemia factory trigger <factory> <name> --labels <labelSelector> --to <workflow>
+  nemia apply -f trigger.yaml -n <factory>
                                queue each card of the factory whose labels its labelSelector matches, in
                                the order filed: on the card's own workflow, else on --to; a second replaces the first
                                each tool's words: tools.md#factory_trigger
                                on the port: factory_trigger
-  nemia factory untrigger <factory> <name>
+  nemia delete triggers/<name> -n <factory>
                                take a factory's own card trigger back: the cards it queued wait unqueued
                                each tool's words: tools.md#factory_untrigger
                                on the port: factory_untrigger
-  nemia factory server add <factory> <server> --url <address> [--transport http|sse] [--header <name>=<value> ...] [--client-id <id>] [--callback-port <port>]
+  nemia apply -f server.yaml -n <factory> [--transport http|sse] [--header <name>=<value> ...] [--client-id <id>] [--callback-port <port>]
                                record a remote MCP server for a factory: its steps' sessions are
                                handed it, and an agent `mcp:` line names it
                                each tool's words: tools.md#factory_server_add
                                on the port: factory_server_add
-  nemia factory server rm <factory> <server>
+  nemia delete mcpservers/<server> -n <factory>
                                take a server off a factory's record
                                each tool's words: tools.md#factory_server_rm
                                on the port: factory_server_rm
-  nemia factory volume add <factory> <path|url>:ro|:rw [--no-trust] [--claude-md on|off] [--skills on|off]
+  nemia apply -f volume.yaml -n <factory>:ro|:rw [--no-trust] [--claude-md on|off] [--skills on|off]
                                give a factory a volume: a folder or a git URL, read-only (:ro) or writable
                                (:rw), a writable one a repository it works on, trusted unless --no-trust
                                each tool's words: tools.md#factory_volume_add
                                on the port: factory_volume_add
-  nemia factory volume set <factory> <volume> [--claude-md on|off] [--skills on|off]
+  nemia apply -f volume.yaml -n <factory> [--claude-md on|off] [--skills on|off]
                                set a volume's switches, by its stored name: whether its memory files load
                                and its skills are offered to the factory's sessions; one not given is kept
                                each tool's words: tools.md#factory_volume_set
                                on the port: factory_volume_set
-  nemia factory volume rm <factory> <path>
+  nemia delete volumes/<path> -n <factory>
                                take a volume off a factory, by its path
                                each tool's words: tools.md#factory_volume_rm
                                on the port: factory_volume_rm
-  nemia factory setting set <factory> <harness>.<key> <json>
+  nemia edit factories/<factory>.<key> <json>
                                give every session of a factory's runs on a harness one of its settings,
                                claude.attribution among them; its value is JSON
                                each tool's words: tools.md#factory_setting_set
                                on the port: factory_setting_set
-  nemia factory setting rm <factory> <harness>.<key>
+  nemia edit factories/<factory>.<key>
                                take a harness setting off a factory, by its key
                                each tool's words: tools.md#factory_setting_rm
                                on the port: factory_setting_rm
-  nemia factory cost-line set <factory> <workflow> <usd>
+  nemia edit factories/<factory>
                                set what a run of a workflow may cost before its gate says so, in dollars:
                                a gate whose caps pass it is said, and never approved unasked at auto
                                each tool's words: tools.md#factory_cost-line_set
                                on the port: factory_cost-line_set
-  nemia factory cost-line rm <factory> <workflow>
+  nemia edit factories/<factory>
                                take a workflow's cost line off a factory
                                each tool's words: tools.md#factory_cost-line_rm
                                on the port: factory_cost-line_rm
@@ -753,7 +753,7 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                Nemia is to know of it and no step is told, or remove it with --clear
                                each tool's words: tools.md#factory_instruct, tools.md#factory_instruct_delete
                                on the port: factory_instruct, factory_instruct_delete
-  nemia factory revisions <name> follow|pinned
+  nemia edit factories/<name> follow|pinned
                                whether a factory's runs follow merged revisions at each filing (follow)
                                or keep them until nemia refresh (pinned, the default)
                                each tool's words: tools.md#factory_revisions
@@ -763,7 +763,7 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                place's own settings apply to them
                                each tool's words: tools.md#factory_trust
                                on the port: factory_trust
-  nemia factory rm <name>
+  nemia delete factories/<name>
                                remove a factory's file, and the instruction and the rules the store
                                keeps for it
                                each tool's words: tools.md#factory_rm
@@ -780,7 +780,7 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                write the folder a template's archive holds at <dir>/<name>, each file's
                                bytes and mode as packed
                                CLI only: a template is a folder on the machine nemia runs on; the board reads none yet
-  nemia agents rm user <name> --version <v>
+  nemia delete agents/<name>
                                an agent of the user library removed, at the --version it was read at
                                each tool's words: tools.md#agents_rm
                                on the port: agents_rm
@@ -788,7 +788,7 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                stop what it has in flight; file nothing more
                                each tool's words: tools.md#cancel
                                on the port: cancel
-  nemia rm <runId> [<runId> ...] [--delete-branches [--force-unmerged]]
+  nemia delete runs/<runId>]
                                forget runs that are over, a line each: a run's worktrees removed
                                through git, what one held uncommitted committed first, then its
                                record and every file under WF_ROOT keyed by its id. Refused while
@@ -911,7 +911,7 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                line form, under the folders given or the store's own. --check: write
                                nothing, and exit 1 where a rewrite is due
                                CLI only: it rewrites files on the machine nemia runs on, folders a person names among them
-  nemia workflows rm user <name> --version <v>
+  nemia delete workflows/<name>
                                a workflow folder of the user library removed, at the --version it was read at
                                each tool's words: tools.md#workflows_rm
                                on the port: workflows_rm

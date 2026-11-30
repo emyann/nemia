@@ -1,6 +1,6 @@
 /**
  * What the engine forgot of a run's tasks, or without `yes` would forget (`engineForgetting` in `forgetting.verb.ts`): one call's answer
- * over many tasks (`EngineAnswer`), each run's share of it (`forgettingOf`), and the words `nemia rm`, `nemia prune` and the tick say of
+ * over many tasks (`EngineAnswer`), each run's share of it (`forgettingOf`), and the words `nemia delete runs`, `nemia prune` and the tick say of
  * it (`engineWords`). Pure.
  */
 import { sizeOf } from '../../artifacts/artifacts.ts';
@@ -74,13 +74,13 @@ export const forgettingRefused = (f: EngineForgetting) => f.refused.length > 0 |
 /** `n` tasks, in words. */
 const tasksWord = (n: number) => `${n} task${n === 1 ? '' : 's'}`;
 
-/** What `nemia rm` says it forgot of the run `id`'s tasks, or, `dry`, what `nemia prune` says it would; empty when it forgot none. */
+/** What `nemia delete runs` says it forgot of the run `id`'s tasks, or, `dry`, what `nemia prune` says it would; empty when it forgot none. */
 const forgotWords = (f: EngineForgetting, id: string, dry: boolean) => {
   const n = f.forgotten.length;
   if (!n) return '';
   const size = `${sizeOf(f.journalBytes)} of journal, ${f.feedLines} feed line${f.feedLines === 1 ? '' : 's'}`;
   return dry
-    ? `the engine keeps ${tasksWord(n)} of it (${size}): nemia rm ${id} forgets them`
+    ? `the engine keeps ${tasksWord(n)} of it (${size}): nemia delete runs/${id} forgets them`
     : `the engine forgot ${tasksWord(n)} of it (${size})`;
 };
 
@@ -112,7 +112,7 @@ const refusalWords = (f: EngineForgetting, marker: string, dry: boolean) => {
 };
 
 /**
- * What `nemia rm` says the engine did with the run `id`'s tasks, or, `dry`, what `nemia prune` says it would: the tasks forgotten with
+ * What `nemia delete runs` says the engine did with the run `id`'s tasks, or, `dry`, what `nemia prune` says it would: the tasks forgotten with
  * their journals' size and feed lines, what their harness keeps, what waits and why, and what the engine refused with the marker it
  * leaves, which only a person removes. Empty when the engine keeps no task of the run.
  * @param f What the engine did with the run's tasks, or would.
@@ -124,9 +124,9 @@ export function engineWords(f: EngineForgetting, { id, dry = false }: { id: stri
 }
 
 /**
- * What `nemia prune` says of the run `id` whose tasks it could not count, since reading it as `nemia rm` does failed with `why`.
+ * What `nemia prune` says of the run `id` whose tasks it could not count, since reading it as `nemia delete runs` does failed with `why`.
  * @param id The run's id.
  * @param why Why the read failed, in words.
  */
 export const uncountedWords = (id: string, why: string) =>
-  `${id}: what nemia rm would forget of the engine's tasks of it was not counted: ${why}`;
+  `${id}: what nemia delete runs would forget of the engine's tasks of it was not counted: ${why}`;

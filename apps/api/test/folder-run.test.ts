@@ -197,7 +197,7 @@ describe("a folder run read on the board: listed by its kind and place, its page
     );
     assert.deepEqual(
       decision.commands,
-      [{ label: 'forget it', command: 'nemia rm f-notes', said: 'forgets the run with its folders and files', step: null }],
+      [{ label: 'forget it', command: 'nemia delete runs f-notes', said: 'forgets the run with its folders and files', step: null }],
       'what `nemia decide` offers instead: the one command, and nothing to merge or delete (cli/main.ts, !git)',
     );
     for (const said of [...decision.commands.flatMap((c) => [c.command, c.said ?? '']), decision.overBudget ?? '']) {
@@ -409,7 +409,7 @@ describe('a folder team as the board finds and files for it, the repository a pl
       });
       assert.equal(refused.status, 422, 'a repo is retired for every team');
       const { error } = (await refused.json()) as { error: string };
-      names(error, notARepo, 'nemia factory attach');
+      names(error, notARepo, 'nemia edit factories/<factory>');
       assert.deepEqual(cardNames(root).length, 1, 'nothing more written');
     },
   );

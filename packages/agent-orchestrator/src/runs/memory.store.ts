@@ -3,7 +3,7 @@
  * `runDoorOver` as the files layer is, so the writes are checked the one way on both. A test gives it its program — `Effect.provide(
  * program, runDoorMemory())` — where it needs a run to exist and nothing of the disk; the walks of `test/run-walks.ts` hold it to what
  * the keyspace answers. A run's keys (`where`, `forget`) are named as the keyspace names them (`run-keys.ts`), its markers' keys under
- * `/registry/runmarks/<id>/`, and a `nemia rm` marker's `/registry/forgetting/<id>`.
+ * `/registry/runmarks/<id>/`, and a `nemia delete runs` marker's `/registry/forgetting/<id>`.
  *
  * A test's alone: no file of `src` imports it (`test/boundary.test.ts`, `STAND_INS`). What it holds no
  * file for, it answers as a store with none: no files directory, and no pause.

@@ -430,7 +430,7 @@ export type TemplateGiven = typeof TemplateGiven.Type;
 
 /**
  * A factory filed (`POST /api/factories`): its name, its volumes, none or several, each a folder of the machine the api runs on by its
- * whole path or a git URL that machine clones under its store, marked `:ro` or `:rw` as `nemia factory volume add` spells it, and, with
+ * whole path or a git URL that machine clones under its store, marked `:ro` or `:rw` as `nemia apply -f volume.yaml -n <factory>` spells it, and, with
  * `noTrust`, its writable volumes left untrusted. A volume refused is refused by the verb, in the command line's words.
  */
 export const FactoryCreate = Schema.Struct({

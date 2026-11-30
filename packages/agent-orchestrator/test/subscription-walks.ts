@@ -20,7 +20,7 @@ type Door = SubscriptionDoorShape;
 
 const nameOf = (name: string) => SubscriptionName.read(name) satisfies SubscriptionName;
 
-/** A subscription as `nemia subscribe` puts one. */
+/** A subscription as `nemia apply -f subscription.yaml` puts one. */
 export const aSubscription = (task = 'nemia-1', more: Partial<Subscription> = {}) =>
   ({
     task,

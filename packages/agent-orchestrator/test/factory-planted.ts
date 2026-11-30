@@ -1,6 +1,6 @@
 /**
  * A factory's wiring and policy planted for a test through the Factory door at the store `home`, as the person's verbs write them
- * (`nemia factory detach`, `fire`, `revisions`): run at once, a refusal thrown as its kind. The planters the module-root writers were,
+ * (`nemia edit factories/<factory>`, `fire`, `revisions`): run at once, a refusal thrown as its kind. The planters the module-root writers were,
  * now that a factory is written only through the door. Import it after `WF_ROOT` is set, as the package's modules are.
  */
 
@@ -15,14 +15,14 @@ import { type Refusal } from '../src/refusal/refusal.ts';
 const atOnce = <A>(home: string, program: Effect.Effect<A, Refusal>) =>
   Effect.runSync(Effect.provideService(program, StoreRoot, home)) satisfies A;
 
-/** The workflow `workflow` taken from the factory `factory`, as `nemia factory detach` takes it: the file written back. */
+/** The workflow `workflow` taken from the factory `factory`, as `nemia edit factories/<factory>` takes it: the file written back. */
 export const detached = (home: string, factory: string, workflow: string) =>
   atOnce(
     home,
     Effect.map(wire(factory, { verb: 'detach', workflow }), ({ file }) => file),
   );
 
-/** Whether the factory `factory`'s runs follow merged revisions, written as `nemia factory revisions` writes it: the file. */
+/** Whether the factory `factory`'s runs follow merged revisions, written as `nemia edit factories/<factory>` writes it: the file. */
 export const followed = (home: string, factory: string, revisions: RevisionsPolicy) =>
   atOnce(
     home,

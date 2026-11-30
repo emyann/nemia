@@ -1,5 +1,5 @@
 /**
- * A draft of a factory's own workflow read for that factory (`POST /api/workflows/read?factory=`), as `nemia workflows write factory`
+ * A draft of a factory's own workflow read for that factory (`POST /api/workflows/read?factory=`), as `nemia apply -f workflow.yaml`
  * sends it: each step the factory hires an agent into is read as if its file named that agent, as a run's start reads it, so a step
  * with `skills:` and no `agent:` line of its own reads; and the draft then proposed and approved writes the tree. A step the factory hires
  * no one into keeps its refusal, and so does the hired step read with no factory named.
@@ -127,7 +127,7 @@ test('REFUSED: a step the factory hires no one into, with `skills:`; and the hir
   }
 });
 
-test('a factory on two repositories reads its draft with no `?repo=`, as `nemia workflows write factory` sends it, which takes none', async () => {
+test('a factory on two repositories reads its draft with no `?repo=`, as `nemia apply -f workflow.yaml` sends it, which takes none', async () => {
   const res = await post('/api/workflows/read?factory=twofold', { name: 'hired', files: filesOf({}, TWOFOLD) });
   const answer = (await res.json()) as WorkflowCreate;
   assert.equal(res.status, 200, JSON.stringify(answer));

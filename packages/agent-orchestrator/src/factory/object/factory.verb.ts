@@ -187,7 +187,7 @@ const filedOf = Effect.fn('filedOf')(function* (listing: FactoryListing, home: s
 });
 
 /**
- * The default factory's object: with no volume (a volume is a factory's own, given with `nemia factory volume add`), offering every
+ * The default factory's object: with no volume (a volume is a factory's own, given with `nemia apply -f volume.yaml -n <factory>`), offering every
  * workflow (no `workflows`), hiring no one, keeping no file.
  * @param home The store's root, whose time of birth is the default factory's.
  * @param at The revisions of the Factory kind.

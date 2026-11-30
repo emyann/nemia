@@ -708,7 +708,7 @@ describe("a person files cards, in a factory and out of one, lists them, opens a
       const before = runFiles();
       const unwired = await startCard({ card: alone.name }, JSON_TYPE, 'pair');
       assert.equal(unwired.status, 422, 'pair names no repository for solo: never a guess');
-      names(((await unwired.json()) as Refused).error, 'nemia factory attach pair solo --repo', path.basename(second));
+      names(((await unwired.json()) as Refused).error, 'nemia edit factories/pair solo --repo', path.basename(second));
       assert.deepEqual(runFiles(), before, 'nothing written');
       assert.ok(cards().includes(`${alone.name}.md`), 'the card stays');
 
@@ -868,7 +868,7 @@ describe("what a filing, a card's page or a drop refuses, writing nothing", () =
     ] as const) {
       const res = await file({ body: 'An idea', factory, workflow: 'dev', repo: about });
       assert.equal(res.status, 422, `${factory} ${about}: a card's \`repo\` is retired`);
-      names(((await res.json()) as Refused).error, about, 'nemia factory attach');
+      names(((await res.json()) as Refused).error, about, 'nemia edit factories/<factory>');
     }
     for (const [factory, workflow] of [
       ['pair', 'nope'],
@@ -877,7 +877,7 @@ describe("what a filing, a card's page or a drop refuses, writing nothing", () =
     ] as const) {
       const res = await file({ body: 'An idea', factory, workflow });
       assert.equal(res.status, 422, `${factory} does not attach ${workflow}`);
-      names(((await res.json()) as Refused).error, workflow, `nemia factory attach ${factory} ${workflow}`);
+      names(((await res.json()) as Refused).error, workflow, `nemia edit factories/${factory}`);
     }
     assert.deepEqual(cards(), []);
   });

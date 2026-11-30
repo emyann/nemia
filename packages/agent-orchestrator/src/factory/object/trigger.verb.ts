@@ -161,7 +161,7 @@ export const triggerObject = Effect.fn('triggerObject')(function* (
   if (found === undefined)
     return yield* Effect.fail<Missing | Invalid>(
       new Missing({
-        message: `the factory ${namespace} has no trigger ${name}: set one with nemia factory trigger ${namespace} ${name} --labels <labelSelector> --to <workflow>`,
+        message: `the factory ${namespace} has no trigger ${name}: set one with nemia apply -f trigger.yaml -n ${namespace}`,
       }),
     );
   return found;

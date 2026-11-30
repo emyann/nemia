@@ -97,7 +97,7 @@ export type AgentReading = {
   /** The file of a person's custom instructions for it, in the store read (`customInstructionsFile`); null when they wrote none. */
   custom: string | null;
   /**
-   * Where an agent of yours was copied from (`nemia agents copy`): the file, the version it was at then, and whether it is that version
+   * Where an agent of yours was copied from (`nemia copy agents/<name> --file <file>`): the file, the version it was at then, and whether it is that version
    * now, has changed since or is gone. Null for an agent never copied, and for every agent of a repository.
    */
   copied: AgentCopiedFrom | null;

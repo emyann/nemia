@@ -34,7 +34,7 @@ const recorded = (factory: string, server: string, home: string, verb: string) =
       if (found === undefined)
         return yield* Effect.fail(
           new Missing({
-            message: `${factory} records no server \`${server}\`, so none was ${verb}. Add it first: nemia factory server add ${factory} ${server} --url <address>, or add the library's: nemia library add McpServer ${server} --factory ${factory}.`,
+            message: `${factory} records no server \`${server}\`, so none was ${verb}. Add it first: nemia apply -f server.yaml -n ${factory}, or add the library's: nemia library add McpServer ${server} --factory ${factory}.`,
           }),
         );
       return mcpServerOf(found);

@@ -8,7 +8,7 @@ export type AgentSourcePlace = 'repository' | 'library' | 'harness' | 'path';
 
 /**
  * One agent file the store knows of: where it was found (`place`, and `repo` for a repository's), its folder and file, its name, what it
- * says it is for, its version (`agentVersion`, what `nemia agents copy` records), and, for one that does not read, why.
+ * says it is for, its version (`agentVersion`, what `nemia copy agents/<name> --file <file>` records), and, for one that does not read, why.
  */
 export type AgentSource = {
   place: AgentSourcePlace;

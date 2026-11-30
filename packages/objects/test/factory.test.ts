@@ -104,15 +104,15 @@ test("a cost line's write takes its dollars and answers the factory; REFUSED: a 
 
 test("the Api's commands answer the old route's lines, with unschedule by workflow and volume rm by volume name", () => {
   const commands = {
-    attach: 'nemia factory attach mill <workflow>',
-    rm: 'nemia factory rm mill',
+    attach: 'nemia edit factories/mill',
+    rm: 'nemia delete factories/mill',
     add: 'nemia factory add mill --volume <path|url>:rw',
-    schedule: 'nemia factory schedule mill <workflow> --cron <expr> --brief <text>',
+    schedule: 'nemia apply -f schedule.yaml -n mill',
     trust: 'nemia factory trust mill',
-    volume: 'nemia factory volume add mill <path|url>:ro|:rw',
-    trigger: 'nemia factory trigger mill <name> --labels <key>=<value> --to <workflow>',
-    unschedule: { build: 'nemia factory unschedule mill build' },
-    volumeRm: { data: 'nemia factory volume rm mill /a/data' },
+    volume: 'nemia apply -f volume.yaml -n mill:ro|:rw',
+    trigger: 'nemia apply -f trigger.yaml -n mill=<value> --to <workflow>',
+    unschedule: { build: 'nemia delete schedules/<workflow> -n mill build' },
+    volumeRm: { data: 'nemia delete volumes/<name> -n mill /a/data' },
   };
   assert.deepEqual(answered('factories', 'commands', commands), commands);
   assert.deepEqual(answered('factories', 'commands', { ...commands, unschedule: {}, volumeRm: {} }), {

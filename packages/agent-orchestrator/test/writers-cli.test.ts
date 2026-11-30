@@ -223,7 +223,7 @@ describe('a person writes their library: an agent, a skill and a workflow, each 
     assert.equal(fs.existsSync(path.join(agents, 'scribe.md')), false);
     at = renamed.version;
   });
-  s.test('nemia agents rm removes it at the version it was read at', async () => {
+  s.test('nemia delete agents/removes it at the version it was read at', async () => {
     assert.deepEqual(await answered('agents', 'remove', 'user', 'notary', '--version', at), { dir: agents, removed: ['notary.md'] });
     assert.equal(fs.existsSync(path.join(agents, 'notary.md')), false);
   });
@@ -240,7 +240,7 @@ describe('a person writes their library: an agent, a skill and a workflow, each 
     assert.match(fs.readFileSync(path.join(YOURS, 'skills', 'tidy', 'SKILL.md'), 'utf8'), /Tidy a folder well\./);
   });
   s.test(
-    "workflows write's handler writes a draft folder into yours and changes it at its version; nemia workflows rm removes it at its version",
+    "workflows write's handler writes a draft folder into yours and changes it at its version; nemia delete workflows/removes it at its version",
     async () => {
       const folder = draftWorkflow('notes');
       const made = await handled(WORKFLOWS_WRITE.handler({ from: 'user', name: 'notes', ...(await workflowInput('notes', folder)) }));
@@ -385,7 +385,7 @@ describe('REFUSED at shipped defaults: a writer, by its kind and exit 2, naming 
       () => [
         'Invalid',
         handler(AGENTS_WRITE.handler({ from: 'repo', draft: archivist, schema: null })),
-        'nemia agents write',
+        'nemia apply -f agent.yaml',
         ...repo('agents'),
         'only yours is written',
         'copy the file into',
@@ -413,7 +413,7 @@ describe('REFUSED at shipped defaults: a writer, by its kind and exit 2, naming 
       () => [
         'Invalid',
         typedAt(['agents', 'remove', 'repo', 'archivist', '--version', agentAt]),
-        'nemia agents rm',
+        'nemia delete agents/<name>',
         ...repo('agents'),
         'only yours is written',
         'copy the file into',
@@ -441,7 +441,7 @@ describe('REFUSED at shipped defaults: a writer, by its kind and exit 2, naming 
       () => [
         'Invalid',
         handler(SKILLS_WRITE.handler({ from: 'repo', change: sweep })),
-        'nemia skills write',
+        'nemia apply -f skill.yaml',
         ...repo('skills'),
         'only your library is written',
         'copy its folder into the repository',
@@ -452,7 +452,7 @@ describe('REFUSED at shipped defaults: a writer, by its kind and exit 2, naming 
       () => [
         'Invalid',
         handler(WORKFLOWS_WRITE.handler({ from: 'user', name: '../review', ...triage })),
-        'nemia workflows write',
+        'nemia apply -f workflow.yaml',
         "`../review` is not a workflow's name",
       ],
     ],
@@ -461,7 +461,7 @@ describe('REFUSED at shipped defaults: a writer, by its kind and exit 2, naming 
       () => [
         'Invalid',
         handler(WORKFLOWS_WRITE.handler({ from: 'repo', name: 'review', ...triage })),
-        'nemia workflows write',
+        'nemia apply -f workflow.yaml',
         ...repo('workflows'),
         'only yours is written',
         'copy the folder into',
@@ -472,7 +472,7 @@ describe('REFUSED at shipped defaults: a writer, by its kind and exit 2, naming 
       () => [
         'Invalid',
         typedAt(['workflows', 'remove', 'user', 'agents', '--version', workflowAt]),
-        'nemia workflows rm: agents/ holds',
+        'nemia delete workflows/<name>: agents/ holds',
         "Name the workflow's folder",
       ],
     ],
@@ -481,7 +481,7 @@ describe('REFUSED at shipped defaults: a writer, by its kind and exit 2, naming 
       () => [
         'Invalid',
         typedAt(['workflows', 'remove', 'repo', 'triage', '--version', workflowAt]),
-        'nemia workflows rm',
+        'nemia delete workflows/<name>',
         ...repo('workflows'),
         'only yours is written',
         'copy the folder into',

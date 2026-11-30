@@ -166,7 +166,7 @@ class TemplatesGroup extends HttpApiGroup.make('templates').add(
 ) {}
 
 /**
- * The feed's subscriptions, which no namespace holds, listed and read; and a long-lived task given one (`nemia subscribe`), and one taken
+ * The feed's subscriptions, which no namespace holds, listed and read; and a long-lived task given one (`nemia apply -f subscription.yaml`), and one taken
  * away (`nemia delete subscriptions/<name>`).
  */
 class SubscriptionsGroup extends HttpApiGroup.make('subscriptions').add(

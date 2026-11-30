@@ -52,7 +52,7 @@ const AgentDraftValue = Schema.declare(
 );
 
 /**
- * What `nemia agents write`'s handler takes: the place it writes (`from`, `yours` or `factory`, and the `factory` whose tree), the agent's
+ * What `nemia apply -f agent.yaml`'s handler takes: the place it writes (`from`, `yours` or `factory`, and the `factory` whose tree), the agent's
  * name on the path where it changes or renames one (`name`), the repository it is judged on (`repo`), the `version` it was read at, its
  * `draft`, and the result schema its `output:` names (`schema`, null for none).
  */
@@ -67,7 +67,7 @@ export const AgentWriteInput = Schema.Struct({
 });
 export type AgentWriteInput = typeof AgentWriteInput.Type;
 
-/** What `nemia agents rm`'s handler takes: the place (`yours`), the agent's name, the `version` it was read at, and the repository. */
+/** What `nemia delete agents/<name>`'s handler takes: the place (`yours`), the agent's name, the `version` it was read at, and the repository. */
 export const AgentRemoveInput = Schema.Struct({
   from: Schema.String,
   name: Schema.String,
@@ -100,10 +100,10 @@ export const AGENTS_WRITE: Handled<AgentWritten, AgentWriteInput> = {
   handler: ({ from, name, factory, version, draft, schema, ...given }) =>
     Effect.gen(function* () {
       const root = yield* StoreRoot;
-      const tree = from === 'factory' && factory !== undefined ? (yield* templatedOf(factory, 'nemia agents write')).tree : undefined;
+      const tree = from === 'factory' && factory !== undefined ? (yield* templatedOf(factory, 'nemia apply -f agent.yaml')).tree : undefined;
       const repo = tree ?? given.repo;
       const dir = yield* tried(() =>
-        yoursOrRefused('nemia agents write', 'agents', from, name ?? null, repo ?? '', root, { factory, treeOf: () => tree ?? '' }),
+        yoursOrRefused('nemia apply -f agent.yaml', 'agents', from, name ?? null, repo ?? '', root, { factory, treeOf: () => tree ?? '' }),
       );
       const sidecar: AgentSidecar | null | undefined = schema;
       const door = yield* AgentDoor;
@@ -131,7 +131,7 @@ export const AGENTS_REMOVE: Handled<AgentRemoved, AgentRemoveInput> = {
   handler: ({ from, name, version, repo }) =>
     Effect.gen(function* () {
       const root = yield* StoreRoot;
-      const dir = yield* tried(() => yoursOrRefused('nemia agents rm', 'agents', from, name, repo ?? '', root));
+      const dir = yield* tried(() => yoursOrRefused('nemia delete agents/<name>', 'agents', from, name, repo ?? '', root));
       const door = yield* AgentDoor;
       const at = { dir, ...(repo !== undefined && { repo }) };
       const there = yield* door.agents.there(AgentName.read(name), at);

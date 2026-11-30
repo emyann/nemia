@@ -250,7 +250,7 @@ describe('what nemia factory adopt refuses, each with nothing written', () => {
     const plan = await planOf(t, 'timed');
     await nothingWritten(
       ['factory', 'adopt', 'timed', '--template', dir, '--plan', plan],
-      refusedWith('Conflict', /nemia factory unschedule timed gone/),
+      refusedWith('Conflict', /nemia delete schedules/<workflow> -n timed gone/),
     );
   });
   test('a tree already there with other bytes: Conflict, naming the folder', async (t) => {

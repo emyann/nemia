@@ -532,7 +532,7 @@ test('`nemia cancel` reads a closeout that does not read as the run does: an uns
   assert.ok(runRecord(ROOT, run.id).cancelledAt);
 });
 
-test('`nemia rm` of a run whose step waits for a word closes its task: no pass reads the run again to close it', async () => {
+test('`nemia delete runs` of a run whose step waits for a word closes its task: no pass reads the run again to close it', async () => {
   const { run, e } = await signedPlan({}, BLOCKED);
   const forgot = await runWith(e, forgetRun(run.id));
   assert.equal(forgot.kind, 'forgotten', forgot.refusal);

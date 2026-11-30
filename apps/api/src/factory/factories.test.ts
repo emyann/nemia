@@ -184,7 +184,7 @@ describe('placeFor: the repository and the factory a request is answered on, and
     saysAll(said(named.body), [
       `${own}: the factory pair works on ${sorted.join(', ')}`,
       `?factory=pair&repo=${sorted[0]}`,
-      `nemia factory volume add pair ${own}:rw.`,
+      `nemia apply -f volume.yaml -n pair:rw.`,
     ]);
     assert.doesNotMatch(said(named.body), /default factory/, "only the factory's own fix");
     const fallen = await workflowsListed<never>(app, 'factory=pair');
@@ -239,7 +239,7 @@ describe('a person works in a factory with hires: the listing names what is unfi
     const { body: solo } = await workflowsListed<WorkflowListing>(app, 'factory=solo');
     const steps = loadWorkflows(path.join(repoR, 'workflows', 'alpha'));
     assert.equal(solo[0].unfilled, unfilledRefusal(steps, 'solo', 'alpha'));
-    assert.match(solo[0].unfilled ?? '', /nemia factory hire solo <agent> --step alpha\/implement/);
+    assert.match(solo[0].unfilled ?? '', /nemia apply -f hire.yaml -n solo alpha\/implement/);
     assert.equal(solo[0].steps[0].spec.agent, null);
     assert.equal(solo[0].steps[0].hired, null, 'solo hires no one into it');
 
@@ -347,7 +347,7 @@ describe('a person works in a factory with hires: the listing names what is unfi
         brief: 'Add a cache',
       });
       assert.equal(unwired.status, 422);
-      saysAll(said(await unwired.json()), ['nemia factory attach twin alpha --repo', path.basename(repoR), path.basename(repoS)]);
+      saysAll(said(await unwired.json()), ['nemia edit factories/twin alpha --repo', path.basename(repoR), path.basename(repoS)]);
       assert.deepEqual(runFiles(), before, 'nothing written');
 
       attachWorkflow({ factory: 'twin', workflow: 'alpha', repo: path.basename(repoR) });
@@ -474,7 +474,7 @@ describe('POST /api/namespaces/default/runs as shipped: the factory a start that
       workflow: 'delta',
     });
     assert.equal(placed.status, 422, "a card's run is placed by its factory's wiring, never by ?repo=");
-    saysAll(said(await placed.json()), [card.name, '--repo', 'nemia factory attach']);
+    saysAll(said(await placed.json()), [card.name, '--repo', 'nemia edit factories/<factory>']);
     assert.ok(
       onStore(readInbox()).some((c) => c.name === card.name),
       'the card is still there',
@@ -501,15 +501,15 @@ describe('a person reads the factories: the default first, each by name, a broke
         );
         const byName = (name: string) => body.items.find((f) => f.metadata.name === name);
         const commandsOf = (name: string) => ({
-          attach: `nemia factory attach ${name} <workflow>`,
-          rm: `nemia factory rm ${name}`,
+          attach: `nemia edit factories/${name}`,
+          rm: `nemia delete factories/${name}`,
           add: `nemia factory add ${name} --volume <path|url>:rw`,
-          schedule: `nemia factory schedule ${name} <workflow> --cron <expr> --brief <text>`,
+          schedule: `nemia apply -f schedule.yaml -n ${name}`,
           trust: `nemia factory trust ${name}`,
-          volume: `nemia factory volume add ${name} <path|url>:ro|:rw`,
-          trigger: `nemia factory trigger ${name} <name> --labels <key>=<value> --to <workflow>`,
+          volume: `nemia apply -f volume.yaml -n ${name}:ro|:rw`,
+          trigger: `nemia apply -f trigger.yaml -n ${name}=<value> --to <workflow>`,
           unschedule: {},
-          volumeRm: name === 'hired' ? { [path.basename(repoR).toLowerCase()]: `nemia factory volume rm hired ${repoR}` } : {},
+          volumeRm: name === 'hired' ? { [path.basename(repoR).toLowerCase()]: `nemia delete volumes/${repoR} -n hired` } : {},
         });
         assert.deepEqual(byName('default')?.spec, { hires: {}, volumes: [] }, 'no workflows: it offers every one, on no repository');
         assert.deepEqual(byName('default')?.status, { conditions: [], untrusted: [] });
@@ -601,11 +601,11 @@ describe('a person reads the factories: the default first, each by name, a broke
         );
         const commands = (await get<FactoryCommands>('/api/factories/vols/commands')).body;
         assert.deepEqual(commands.volumeRm, {
-          alpha: 'nemia factory volume rm vols /tmp/x/alpha',
-          notes: 'nemia factory volume rm vols /tmp/x/notes',
-          zeta: 'nemia factory volume rm vols /tmp/x/zeta',
+          alpha: 'nemia delete volumes/<name> -n vols /tmp/x/alpha',
+          notes: 'nemia delete volumes/<name> -n vols /tmp/x/notes',
+          zeta: 'nemia delete volumes/<name> -n vols /tmp/x/zeta',
         });
-        assert.equal(commands.volume, 'nemia factory volume add vols <path|url>:ro|:rw');
+        assert.equal(commands.volume, 'nemia apply -f volume.yaml -n vols:ro|:rw');
       } finally {
         dropFactory(root, 'vols');
       }
@@ -714,7 +714,7 @@ describe('a person schedules a workflow in a factory: listed with its next fire 
         assert.match(alpha?.status.since ?? '', /^2026-10-08T12:00:00/, 'filed when it was scheduled');
         assert.deepEqual((await get<Schedule>(route)).body, alpha, 'got as it is listed');
         assert.deepEqual((await get<FactoryCommands>('/api/factories/solo/commands')).body.unschedule, {
-          alpha: 'nemia factory unschedule solo alpha',
+          alpha: 'nemia delete schedules/<workflow> -n solo alpha',
         });
         for (const name of ['default', 'hired', 'pair']) assert.deepEqual(await schedulesOf(name), [], `${name} answers no schedule`);
       } finally {

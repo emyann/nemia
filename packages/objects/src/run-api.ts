@@ -88,7 +88,7 @@ const removeQuery = {
   whole: Schema.optionalKey(
     Schema.String.annotate({
       description:
-        'true to remove a run of a workflow as nemia rm does, its worktrees removed through git and its branches kept; left out, only a try is removed.',
+        'true to remove a run of a workflow as nemia delete runs does, its worktrees removed through git and its branches kept; left out, only a try is removed.',
     }),
   ),
   deleteBranches: Schema.optionalKey(Schema.String.annotate({ description: 'true to delete its branches merged into its base too.' })),
@@ -115,7 +115,7 @@ const takenLater = <S extends Schema.Top>(answer: S) => answer.pipe(Schema.annot
 /**
  * The run object, listed across namespaces (`/api/runs`) and in one, read in one and across all by its name (`/api/runs/:name`), what is
  * read beside it; and its named actions, each in its namespace alone: started, removed — a try alone, a run started
- * from an agent's page, any other being `nemia rm`'s — refreshed, pruned, its labels edited, held and its hold lifted, and a step of it
+ * from an agent's page, any other being `nemia delete runs`'s — refreshed, pruned, its labels edited, held and its hold lifted, and a step of it
  * tried again, approved, routed — a condition's route given by hand — and said words to. A run's namespace is its factory, `default`
  * for one that names none: a run addressed under another is `Missing`. A start in `default` is placed in the factory whose repository
  * holds the folder `?repo=` names; with none it is refused, naming `?factory=`.

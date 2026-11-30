@@ -80,7 +80,7 @@ export function folderPlacedAt(home: string, name: string, files: readonly TreeF
   if (refused !== undefined) throw new Invalid({ message: refused });
   const taken = () =>
     new Conflict({
-      message: `${dir} is there already, and a factory's folder is placed only where none is: remove the factory with nemia factory rm ${name}, or move it under another name. Nothing was placed.`,
+      message: `${dir} is there already, and a factory's folder is placed only where none is: remove the factory with nemia delete factories/${name}, or move it under another name. Nothing was placed.`,
     });
   if (fs.lstatSync(dir, { throwIfNoEntry: false }) !== undefined) throw taken();
   const staged = path.join(path.dirname(dir), `.${name}.${process.pid}.${randomBytes(4).toString('hex')}`);

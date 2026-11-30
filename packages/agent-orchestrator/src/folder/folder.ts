@@ -76,13 +76,13 @@ export const linkRefusal = (file: string, what: string) =>
  * (`card`), and a factory that offers its name with nothing else to give under it, with its hires into it (`factory`).
  */
 export const stillNeeded = {
-  run: (id: string, dir: string) => `run ${id} froze no workflow at its start and reads its steps from ${dir}: nemia rm ${id} forgets it.`,
+  run: (id: string, dir: string) => `run ${id} froze no workflow at its start and reads its steps from ${dir}: nemia delete runs/${id} forgets it.`,
   card: (name: string, dir: string) =>
     `card ${name} is queued to start on ${dir}: nemia inbox queue ${name} --off takes it back, and nemia inbox queue ${name} --workflow <w> then queues it on another.`,
   factory: (factory: string, name: string, hires: readonly string[]) =>
     `factory ${factory} offers ${name}, and none of its repositories has a workflow of that name: ${[
-      ...hires.map((step) => `nemia factory fire ${factory} --step ${step}`),
-      `nemia factory detach ${factory} ${name}`,
+      ...hires.map((step) => `nemia delete hires/<workflow>.<step> -n ${factory}`),
+      `nemia edit factories/${factory}`,
     ].join(', then ')}.`,
 };
 

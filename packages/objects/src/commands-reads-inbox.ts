@@ -24,14 +24,14 @@ runs/. A card is a plan's card with two differences — its keys optional, and i
     Cache the engine's views between passes.
 
 A card names its factory and its workflow, never a repository: its run works on the repository the factory's
-wiring names for the workflow, else on its only one (nemia factory attach <factory> <workflow> --repo <name>).
+wiring names for the workflow, else on its only one (nemia edit factories/<factory>).
 An old card's repo: is retired: it still reads and lists, and no start reads it.
 
 A card that names cards in its after: waits on them: no trigger queues it and the tick starts none of it until
 each has succeeded — its own run, or, for a card a run passed its work on to (a workflow node's card, nemia inbox
 resend), that card's. nemia inbox says waiting on <card>, at the card its work stands at, and its state; a wait
 only a person can release (a card the store does not know, a cycle, a run ended without succeeding or a start refused) says
-needs you, with the fix: nemia inbox resend <card>, nemia release <run> for the run it waits on, nemia inbox edit <name> to change after:, or nemia start
+needs you, with the fix: nemia inbox resend <card>, nemia release <run> for the run it waits on, nemia edit cards/<name> to change after:, or nemia start
 <name>, which starts it all the same and says which cards had not succeeded.
 
   nemia inbox       lists a page of the cards still in play (--limit <n> sets its size; the last line names the --continue

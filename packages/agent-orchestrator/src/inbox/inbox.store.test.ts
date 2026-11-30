@@ -545,18 +545,18 @@ describe('REFUSED by name at shipped defaults: `nemia inbox add` and `nemia dele
     'a repo given, to addToInbox': [
       () => addToInbox({ text: 'an idea', repo: ROOT }),
       ROOT,
-      'nemia factory attach <factory> <workflow> --repo <name>',
+      'nemia edit factories/<factory>',
     ],
     'a file whose frontmatter says repo:': [
       () => added({ idea: fs.readFileSync(withRepo, 'utf8') }),
       `\`repo: ${ROOT}\``,
-      'nemia factory attach <factory> <workflow> --repo <name>',
+      'nemia edit factories/<factory>',
     ],
     '--workflow given as a path': [() => add('an idea', '--workflow', './flows/dev'), './flows/dev', 'Nothing was filed.'],
     'a file whose workflow: is a path': [() => added({ idea: fs.readFileSync(byPath, 'utf8') }), '../workflows/dev', 'Nothing was filed.'],
     'a workflow its factory does not attach, naming the attach': [
       () => add('an idea', '--factory', 'f', '--workflow', 'ui'),
-      'nemia factory attach f ui',
+      'nemia edit factories/f ui',
       'Nothing was filed.',
     ],
     "a factory that is not a factory's name, to addToInbox": [
@@ -701,7 +701,7 @@ describe('REFUSED by name at shipped defaults: `nemia start` of an inbox card, b
       () => starting(other.file, '--repo', repo),
       'Invalid',
       'does not take --repo',
-      'nemia factory attach <factory> <workflow> --repo <name>',
+      'nemia edit factories/<factory>',
     ],
     "the card's workflow does not load": () => [
       () => starting(nope.file),

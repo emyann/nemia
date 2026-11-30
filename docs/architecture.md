@@ -242,7 +242,7 @@ api is the daemon, and Nemia's session turns it off (`NEMIA_DAEMON_START=off`).
 read and removed only by `sweep` (`agent-runtime/src/core/engine/bodies.ts`, `ae sweep`). Where a brief is cut is the orchestrator's
 (`briefParts`, `src/brief/parts.ts`), filed beside the whole brief as a hint the runtime refuses unless the parts join into it.
 A task's journal, its session files and its feed lines are removed only by `forget` (`agent-runtime/src/service/forget.ts`,
-`ae forget`), and only of a settled task; a body still only by `sweep`. Which tasks a run removed had is the orchestrator's: `nemia rm`
+`ae forget`), and only of a settled task; a body still only by `sweep`. Which tasks a run removed had is the orchestrator's: `nemia delete runs`
 asks `forget` of every task its record names, and the tick asks again for one that had not settled (`src/forget/forgetting/forgetting.verb.ts`).
 What all of it takes on the disk is the runtime's to say, by task (`kept`, `agent-runtime/src/service/kept.ts`): the harness it was
 filed on, a task's journal, the bodies it is first to name, its sessions' output kept whole, its harness's other files, and the harness's own record of each session its journal names by id, never one
@@ -276,7 +276,7 @@ printing `daemon down` and `daemon up` as the store's liveness changes (`livenes
 line of the feed. `--json` prints each line whole with its cursor; `-l` keeps the lines a selector takes — `-l waits=person` the lines that wait on a
 person.
 
-**Subscriptions** are the feed said to a long-lived task: `nemia subscribe <name> <task>` (`src/subscription/subscription.verb.ts`,
+**Subscriptions** are the feed said to a long-lived task: `nemia apply -f subscription.yaml` (`src/subscription/subscription.verb.ts`,
 also `POST /api/subscriptions/:name`) puts a record at `/registry/subscriptions/<name>` of the keyspace, the person's, and the daemon's deliverer (`deliver`
 in `src/subscription/deliver.verb.ts`, forked by `up`) follows the feed for each, writing where it is beside it
 (`/registry/deliveries/<name>`, its one writer, stamped with the subscription it is for). A subscription's filter is a list of selectors in the same grammar `nemia
@@ -497,7 +497,7 @@ which no file of `src` imports: `STAND_INS` in `test/boundary.test.ts`). On the 
 `/registry/runs/<id>`, its card's claim the one at `/registry/claims/<card>` naming it, and each ask a person writes the one at
 `/registry/asks/<id>/<name>`, spent under `done/<name>` (`src/runs/run-keys.ts`); a person's markers are records beside them under
 `/registry/runmarks/<id>/` (`cancelled`, `pruned`, `hold`, `unheld`, `labels`, `refresh`, each word said at `said/<n>`; `src/runs/marks.store.ts`),
-and `nemia rm`'s marker at `/registry/forgetting/<id>`, outside them, since it outlives the run's record; every read composes the markers
+and `nemia delete runs`'s marker at `/registry/forgetting/<id>`, outside them, since it outlives the run's record; every read composes the markers
 onto the run, and the run's stamp is the revisions of its record, asks and markers. Writes that belong together are one transaction
 (`within`, `src/keyspace/keyspace.store.ts`): a run created with its card's claim, a pass's record written with the asks it spent
 (`runs.settle`), a guarded marker write asking the marks' machine first (`runMarkMove`), a run forgotten with its claim, its asks and its
@@ -517,7 +517,7 @@ are imported by the keyspace's open whenever `runs/` or `started/` moved since t
 transaction, a key already held never written over, and every file read moved aside under `<root>/imported/`, never deleted; a claim
 whose run has no record, or one from another card, is moved aside unimported, and a file larger than a record holds stops the import
 whole. A run from a card is created once: the claim is written with the record or neither is, and a second run from the card is refused
-`Conflict` (`cardStartedTwice`). Forgetting a run (`runs.forget`, `nemia rm`) removes the claim that names it. The memory stand-in refuses
+`Conflict` (`cardStartedTwice`). Forgetting a run (`runs.forget`, `nemia delete runs`) removes the claim that names it. The memory stand-in refuses
 the same off its map. It is the Run door's to hold, not the Card door's: only this door can tell whether a claim's run still has a record.
 
 **The Factory door.** A factory — its file, and the level, rules and servers the store keeps beside it — is read and written through

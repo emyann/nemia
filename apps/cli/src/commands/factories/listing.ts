@@ -131,7 +131,7 @@ function listingLines(factories: readonly Factory[], beside: ReadonlyMap<string,
         ? [`${o.metadata.name.padEnd(width)}  ${o.status.error}`]
         : factoryLines(o, beside.get(o.metadata.name) ?? none, width, now),
     ),
-    "\nfile one: nemia factory add <name> [--volume <path|url>:rw] — remove one: nemia factory rm <name> — in the daemon's store",
+    "\nfile one: nemia factory add <name> [--volume <path|url>:rw] — remove one: nemia delete factories/<name> — in the daemon's store",
   ] satisfies string[];
 }
 

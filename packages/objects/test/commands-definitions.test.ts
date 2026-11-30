@@ -64,7 +64,7 @@ test("REFUSED, before anything is asked: each of nemia agents' lines a person mi
       'a key the api alone takes: agents rm --repo',
       AGENTS_RM_WORDS,
       ['user', 'plain', '--repo', 'x'],
-      ['nemia agents rm takes no --repo', 'nemia agents rm user <name> --version <v>'],
+      ['nemia delete agents/takes no --repo', 'nemia delete agents/<name>'],
     ],
   ];
   for (const [row, words, argv, facts] of rows) naming(refusalOf(words, argv), facts, row);

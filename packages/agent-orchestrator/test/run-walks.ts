@@ -4,7 +4,7 @@
  * onto it and written back with none; a record gone is not made again; whether a run is there, taken and called off; the stamps a pass
  * compares; an ask of each kind written once at its name, read, consumed and answered from; a hold, a refresh ask and a prune marker put
  * and taken back; a run's labels put whole and taken away by an empty map; words said before a step was filed kept each, in order; a
- * cancellation kept as first written; a run forgotten; the markers of what `nemia rm` forgets. And the write check: a new run or one
+ * cancellation kept as first written; a run forgotten; the markers of what `nemia delete runs` forgets. And the write check: a new run or one
  * written back that breaks an invariant of the model's `Run` is refused `Invalid` and nothing is written, and a new run at an id already
  * made is refused `Conflict`, the first left as it was, as is a second run from one card while the first stands.
  *

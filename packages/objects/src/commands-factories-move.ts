@@ -96,7 +96,7 @@ export const FACTORY_MOVE_WORDS = {
   help: [
     "move a factory to the store another context names: its file, its tree's",
     'edits and its unstarted cards; its repositories cloned there, left',
-    'untrusted; the source kept until nemia factory rm',
+    'untrusted; the source kept until nemia delete factories/<name>',
   ],
   spec: MOVE_SPEC,
   check: moveRefused,

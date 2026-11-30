@@ -80,7 +80,7 @@ const spelled = (former: string) => {
 };
 
 /**
- * The hint for each former code `selector` names, typed to `nemia watch -l` or `nemia subscribe`: the code is still read, and what to
+ * The hint for each former code `selector` names, typed to `nemia watch -l` or `nemia apply -f subscription.yaml`: the code is still read, and what to
  * type instead. Empty where it names none. Pure.
  * @param selector The selector as typed.
  */

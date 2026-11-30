@@ -41,7 +41,7 @@ On their no, where none fits, or where the one that fits lists a problem, say so
 
 ## 3. Create it
 
-`nemia factory add <name> --volume <path|url>:rw`, a `--volume` for each repository it works on, as an absolute path or a git URL, and `:ro` for a folder every step only reads. A factory may be filed with none and given its volumes after, with `nemia factory volume add <name> <path|url>:rw`.
+`nemia factory add <name> --volume <path|url>:rw`, a `--volume` for each repository it works on, as an absolute path or a git URL, and `:ro` for a folder every step only reads. A factory may be filed with none and given its volumes after, with `nemia apply -f volume.yaml -n <name>:rw`.
 
 A factory has its own level, `nemia level <level> --factory <name>`, and follows the store's until it has one. Its level is the person's
 to set: you never raise it.
@@ -53,16 +53,16 @@ what it writes and why, then run it. Write the file or folder in your own folder
 read it, then write it into yours from there:
 
 - an agent: `drafts/<factory>/agents/<name>.md`, with the result schema its `output:` names beside it —
-  `nemia agents write yours --file drafts/<factory>/agents/<name>.md`;
-- a skill: `drafts/<factory>/skills/<name>/SKILL.md` — `nemia skills write yours --file drafts/<factory>/skills/<name>/SKILL.md`;
+  `nemia apply -f agent.yaml drafts/<factory>/agents/<name>.md`;
+- a skill: `drafts/<factory>/skills/<name>/SKILL.md` — `nemia apply -f skill.yaml drafts/<factory>/skills/<name>/SKILL.md`;
 - a workflow: `drafts/<factory>/<workflow>/`, a markdown file per step, its keys in its frontmatter, its README, and any script its
   `check:` runs or schema its `output:` names beside them, written too —
-  `nemia workflows write yours <workflow> --folder drafts/<factory>/<workflow>`.
+  `nemia apply -f workflow.yaml drafts/<factory>/<workflow>`.
 
 An agent the person already has, in another factory's repository or in their library, is recruited with the `recruit-or-create` skill, not
 written again. To start from one that exists, copy it there and change the copy. To change one in yours, write it again with `--version`,
 the version it was read at: a write without one, of a name there already, is refused naming the version it is at now — read it again, and
-write your change on what it holds. `nemia agents rm` and `nemia workflows rm` take one back, at its version too.
+write your change on what it holds. `nemia delete agents/<name>` and `nemia delete workflows/<name>` take one back, at its version too.
 
 **Two things no verb writes**: a workflow's own `*.schema.json`, beside its steps, and a skill's files beside its SKILL.md. Draft those
 in the same folder, show the person each, and ask them to place it — on the board, or copied into yours by hand. Keep a pending fact
@@ -73,12 +73,12 @@ before work depends on it.
 
 ## 5. Attach its workflows
 
-`nemia factory attach <factory> <workflow>`, by the workflow's folder name, once it is written. `nemia factory detach` takes one back.
+`nemia edit factories/<factory>`, by the workflow's folder name, once it is written. `nemia edit factories/<factory>` takes one back.
 
 ## 6. Hire agents into steps
 
-Who to hire into a step, find with the `recruit-or-create` skill. `nemia factory hire <factory> <agent> --step <workflow>/<step>`, one agent
-a step; `nemia factory fire <factory> --step <workflow>/<step>` takes a hire back. A step whose own file names its `agent:` takes no hire.
+Who to hire into a step, find with the `recruit-or-create` skill. `nemia apply -f hire.yaml -n <factory>/<step>`, one agent
+a step; `nemia delete hires/<workflow>.<step> -n <factory>/<step>` takes a hire back. A step whose own file names its `agent:` takes no hire.
 
 ## 7. Its rules, and its instruction
 
@@ -117,6 +117,6 @@ Say what is in place and what is not, apart:
 - **Written**: each workflow, agent and skill you wrote into yours, by its file, for the person to read; and each try, with what it did.
 - **Drafted, not placed**: each schema or skill file still only in your folder.
 - **Next**, in one line: the draft to place first, where one waits; else to give it its first volume, the repository it works on —
-  `nemia factory volume add <factory> <path|url>:rw`, which prompts them; where it has one already, the first card to start.
+  `nemia apply -f volume.yaml -n <factory>:rw`, which prompts them; where it has one already, the first card to start.
 
 Never call a factory complete while a draft of it waits to be placed.

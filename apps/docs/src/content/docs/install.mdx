@@ -271,7 +271,7 @@ lockfile change, and takes one `node_modules` on disk. A failed install is retri
 told to run `npm ci`. If a repository's install needs an environment variable (for an install script), set it in the daemon's
 environment. A repository without a `package-lock.json` gets nothing installed.
 
-From a laptop with a remote context, the same command (and `nemia factory apply … --volume <url>:rw`, or `nemia factory volume add`)
+From a laptop with a remote context, the same command (and `nemia factory apply … --volume <url>:rw`, or `nemia apply -f volume.yaml -n <factory>`)
 creates the factory on the server. The server clones the repository with its own credentials, so set up the SSH key or credential
 helper there, not on your laptop.
 

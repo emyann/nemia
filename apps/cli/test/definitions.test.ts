@@ -125,7 +125,7 @@ test('`nemia agents` lists yours and the repository --repo names, with what each
 
   const sources = ok(await store.nemia(['agents', 'sources', '--path', LOOSE]), 'sources');
   assert.match(sources, /^ {2}critic {2}Critiques it\. {2}/m);
-  assert.match(sources, /^copy one into your library: nemia agents copy <file> \[--as <name>\]$/m);
+  assert.match(sources, /^copy one into your library: nemia copy agents/<name> --file <file> \[--as <name>\]$/m);
 
   const ghost = await store.nemia(['agents', 'card', 'ghost']);
   assert.equal(ghost.code, 2, ghost.err);

@@ -716,7 +716,7 @@ export const repoFor = (name: string | undefined, named: string | undefined, fal
 /**
  * The repository a run of the workflow named `workflow` works on in the factory `name` (`wiredRepo`): the one its wiring names by folder
  * name, else its only one; none for the default factory, which is no file and has no wiring. Refused, `Invalid`, in
- * `workflowRepoRefusal`'s words naming `nemia factory attach <factory> <workflow> --repo <name>`: a
+ * `workflowRepoRefusal`'s words naming `nemia edit factories/<factory>`: a
  * factory of several repositories that names none for it, or a name none or two of them have; and as `start` refuses the factory.
  * @param name The factory's name.
  * @param workflow The workflow's name.

@@ -144,7 +144,7 @@ async function expectRefused(page: Page, why: string) {
 function refuseLatest(factoryName: string, factory: Record<string, unknown>, schedule: object, tries: string) {
   const workflows = (factory.workflows as string[]).filter((w) => w !== WORKFLOW).sort();
   const offers = workflows.length ? `it offers: ${workflows.join(', ')}` : 'it offers none yet';
-  const attach = `nemia factory attach ${FACTORY} ${WORKFLOW}`;
+  const attach = `nemia edit factories/${FACTORY}`;
   const why = `${WORKFLOW}: the factory ${FACTORY} does not offer this workflow — ${offers}. Attach it: ${attach}. Nothing was started.`;
   storeFactory(factoryName, `${JSON.stringify({ ...factory, workflows, schedules: { [WORKFLOW]: schedule } }, null, 2)}\n`);
   const kept = { due: latestFire(Date.now()), at: new Date().toISOString(), why, refused: true };
@@ -155,7 +155,7 @@ function refuseLatest(factoryName: string, factory: Record<string, unknown>, sch
 export default {
   /**
    * A factory's schedules on its settings page, read-only. The page writes a schedule of the workflow attached to FACTORIES' `hiring` into
-   * its file, as `nemia factory schedule` writes it, and the tick's kept try of it, naming FOLDER's run as the run its last fire started:
+   * its file, as `nemia apply -f schedule.yaml -n <factory>` writes it, and the tick's kept try of it, naming FOLDER's run as the run its last fire started:
    * the Triggers section says the cron, the time zone, the brief, the next fire and the last run, a link to its page, and the line that
    * takes it back. A factory with no schedule shows the api's line to schedule one. Then the workflow is detached by hand and the kept try
    * is the tick's refusal of the latest fire: its time trigger says it, whole. The factory's file and the kept try are taken back whatever

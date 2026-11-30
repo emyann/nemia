@@ -146,4 +146,4 @@ in a terminal, `git diff main...<the run's branch>`, until it does.
 ## Start one
 
 `nemia start "<the card>" --workflows quick --factory <factory>`, or a card of the inbox with `workflow: quick`. The factory lists
-the workflow once it is attached: `nemia factory attach <factory> quick`.
+the workflow once it is attached: `nemia edit factories/<factory> quick`.

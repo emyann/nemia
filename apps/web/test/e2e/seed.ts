@@ -621,7 +621,7 @@ export const FOLDER = {
   /** What `review` gave back, which changed nothing. */
   verdict: 'The note holds: nothing in it is claimed beyond what it says it is unsure of.',
   /** The one command `wf decide` offers a run with no repository, which the board offers too. */
-  forget: 'nemia rm a-note-on-the-tides-e2e15',
+  forget: 'nemia delete runs/a-note-on-the-tides-e2e15',
   /** The factory it was started in, FACTORIES' `hiring`: the one run not in the default factory. */
   factory: 'nemia',
 } as const;

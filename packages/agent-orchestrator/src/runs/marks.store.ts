@@ -2,7 +2,7 @@
  * A person's markers beside a run in the keyspace (`src/keyspace/keyspace.store.ts`): under `/registry/runmarks/<id>/` a run's
  * cancellation,
  * pruning, hold, who lifted it, labels, refresh ask and each word said to a step before it was filed (`run-keys.ts`), each the text its
- * file held, and `nemia rm`'s marker at `/registry/forgetting/<id>`, outside them, since it outlives the run's record. Each write that
+ * file held, and `nemia delete runs`'s marker at `/registry/forgetting/<id>`, outside them, since it outlives the run's record. Each write that
  * reads first is one transaction asking the marks' machine (`runMarkMove`). A store kept before them has its marker files imported by the
  * kind `RUN_MARK_FILES`, moved aside under `<root>/imported/`, never deleted. The Run door (`records.store.ts`) composes them onto each
  * run.
@@ -116,7 +116,7 @@ const put = (tx: KeyTxn, key: string, value: string) =>
 const drop = (tx: KeyTxn, key: string) =>
   Effect.flatMap(tx.get(key), (there) => (there === undefined ? Effect.succeed(false) : Effect.as(tx.write(key, remove), true)));
 
-/** What `nemia rm` writes of a run it forgets: any key beside these is left unread. */
+/** What `nemia delete runs` writes of a run it forgets: any key beside these is left unread. */
 const forgettingIn = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Struct({ run: Schema.String, taskIds: Schema.Array(Schema.String) })),
 );
@@ -212,7 +212,7 @@ const releasedMethods = ({ inside }: Marking) =>
       ),
   }) satisfies Shape['released'];
 
-/** What `nemia rm` wrote down of the tasks of a run it forgets. */
+/** What `nemia delete runs` wrote down of the tasks of a run it forgets. */
 const forgettingMethods = ({ inside, held }: Marking) =>
   ({
     write: (id, taskIds) =>
@@ -341,7 +341,7 @@ export function markerMethods(home: string, open: Opened, held: Held) {
   };
 }
 
-/** Where `nemia rm` wrote down the engine's tasks of the runs it forgot, `forgetting/<id>.json` each. */
+/** Where `nemia delete runs` wrote down the engine's tasks of the runs it forgot, `forgetting/<id>.json` each. */
 const forgettingAt = (home: string) => path.join(home, 'forgetting');
 
 /** The marker files a run had beside its record, by the ending its file's name has: what the kind's import reads. */
@@ -375,7 +375,7 @@ const markerRead = (marker: RunMarker) => (text: string) =>
  * `unassigned`,
  * `labels`, `refresh`) at `/registry/runmarks/<id>/<marker>`, each word of `runs/<id>.said/<n>.json` at `.../said/<n>`, and each
  * `forgetting/<id>.json`
- * of a run `nemia rm` forgot at `/registry/forgetting/<id>`: what the kind's import takes up, in the text each held. A labels file that
+ * of a run `nemia delete runs` forgot at `/registry/forgetting/<id>`: what the kind's import takes up, in the text each held. A labels file that
  * is no
  * object of strings, a word that is no `{ step, at, text }` and a forgetting file naming another run stay where they are, said in the
  * log, as

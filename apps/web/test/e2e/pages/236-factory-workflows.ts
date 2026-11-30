@@ -266,7 +266,7 @@ export default {
 
       await goto(page, `/workflows/repo/${good.name}?factory=${FACTORIES.bare}`);
       await expectVisible(
-        page.locator(`[data-not-offered="${FACTORIES.bare}"]`, { hasText: `nemia factory attach ${FACTORIES.bare}` }),
+        page.locator(`[data-not-offered="${FACTORIES.bare}"]`, { hasText: `nemia edit factories/${FACTORIES.bare}` }),
         `${FACTORIES.bare}, which does not offer ${good.name}, says so, with the line that attaches it`,
       );
       await shoot('not-offered');

@@ -1,5 +1,5 @@
 /**
- * `nemia rm` and `nemia prune`, entries of the command table: one run forgotten (`forgetRun`), or what it left on disk pruned (`prune`);
+ * `nemia delete runs` and `nemia prune`, entries of the command table: one run forgotten (`forgetRun`), or what it left on disk pruned (`prune`);
  * the CLI's runners walk the many runs each takes.
  */
 import { StoreRoot } from '../config/root.store.ts';
@@ -17,7 +17,7 @@ import { RunId } from '../record/record.model.ts';
 import { checked, type Handled, type Served } from '../command/entry.verb.ts';
 
 /**
- * What `nemia rm` takes of one run: the run, its two switches, and the two the api sets: `onlyTry`, removing a try alone — a run started
+ * What `nemia delete runs` takes of one run: the run, its two switches, and the two the api sets: `onlyTry`, removing a try alone — a run started
  * from an agent's page (`tryOf`) — and `refuses`, failing with what removed nothing (`forgetRefusal`) where the command line says it as
  * a line.
  */
@@ -32,7 +32,7 @@ export type RmInput = typeof RmInput.Type;
 
 /**
  * Refused of a removal of a try alone (`onlyTry`) for any other run: a repository run's worktrees and branches are a person's to read
- * before they go, and `nemia rm` says what it hands off and what it leaves.
+ * before they go, and `nemia delete runs` says what it hands off and what it leaves.
  */
 const tryAlone = Effect.fnUntraced(function* (runId: string, home: string) {
   const run = yield* (yield* RunDoor).runs.find(RunId.read(runId), () => {});
@@ -40,7 +40,7 @@ const tryAlone = Effect.fnUntraced(function* (runId: string, home: string) {
   if (tryOf(run, home)) return;
   return yield* Effect.fail(
     new Conflict({
-      message: `${run.id} is a run of ${run.workflowDir}, and only a try — a run started from an agent's page — is removed here. Remove it with \`nemia rm ${run.id}\`, which says what it hands off and what it leaves.`,
+      message: `${run.id} is a run of ${run.workflowDir}, and only a try — a run started from an agent's page — is removed here. Remove it with \`nemia delete runs/${run.id}\`, which says what it hands off and what it leaves.`,
     }),
   );
 });

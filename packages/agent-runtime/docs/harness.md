@@ -83,7 +83,7 @@ the orchestrator's code holds a fact today, it is named beside it.
   `\*` is read as an escape, unused yet.
 - **A project's allow rules are dropped in a directory Claude Code has not trusted**: measure a rule in a trusted checkout. A run's
   frozen home is trusted by the orchestrator before its first session, so its settings' allows apply, and its records are taken back at
-  `nemia rm` (`untrustFolder`; *A session in one folder, working on another*).
+  `nemia delete runs` (`untrustFolder`; *A session in one folder, working on another*).
 - **`--bg` in a folder nobody opened is refused at spawn** ("Workspace not trusted. Run `claude` in <dir> once…", 2.1.289); trust is
   kept per path in `.claude.json` (`src/harness/claude/trust.ts`): read by `trustedFolder`, written by `trustFolder`, one key, under
   the main checkout's root the caller names, and taken back by `untrustFolder`, every key at or under a folder Nemia made and is
@@ -312,7 +312,7 @@ Measured by the operator on **Claude Code 2.1.328, 2026-11-19**, `claude -p --se
 
 So the orchestrator trusts a run's home under its own record (`trustFolder`) as `nemia start` makes it and again at any filing that
 finds it untrusted, refuses the start where the record cannot be written, and takes back every record at or under `runs/<id>/home`
-at `nemia rm` (`untrustFolder`), Claude Code's own records of each folder a session started in included.
+at `nemia delete runs` (`untrustFolder`), Claude Code's own records of each folder a session started in included.
 
 Not measured yet, and leaned on (the card that added the home, `factory: where a session starts, and the folder it works on`):
 

@@ -116,15 +116,15 @@ export const FACTORY_ADD: Served<{ name: string; volumes: readonly Volume[]; fil
     }),
 };
 
-/** What `nemia factory hire` takes: the factory, the agent (the Hire's write, `objects`' `HireWrite`), and the step it is hired into. */
+/** What `nemia apply -f hire.yaml -n <factory>` takes: the factory, the agent (the Hire's write, `objects`' `HireWrite`), and the step it is hired into. */
 export const HireInput = Schema.Struct({ ...HireWrite.fields, factory: Schema.String, step: Schema.String });
 export type HireInput = typeof HireInput.Type;
 
-/** What `nemia factory fire` takes: the factory, and the step whose hire is taken back. */
+/** What `nemia delete hires/<workflow>.<step> -n <factory>` takes: the factory, and the step whose hire is taken back. */
 export const FireInput = Schema.Struct({ factory: Schema.String, step: Schema.String });
 export type FireInput = typeof FireInput.Type;
 
-/** `nemia factory hire`: one agent hired into one step, and the agent it replaced, if any. */
+/** `nemia apply -f hire.yaml -n <factory>`: one agent hired into one step, and the agent it replaced, if any. */
 export const FACTORY_HIRE: Handled<{ file: string; replaced: string | null }, HireInput> = {
   input: HireInput,
   handler: ({ factory: named, agent, step }) =>
@@ -136,7 +136,7 @@ export const FACTORY_HIRE: Handled<{ file: string; replaced: string | null }, Hi
     }),
 };
 
-/** `nemia factory fire`: one step's hire taken back. */
+/** `nemia delete hires/<workflow>.<step> -n <factory>`: one step's hire taken back. */
 export const FACTORY_FIRE: Handled<{ file: string; fired: string }, FireInput> = {
   input: FireInput,
   handler: ({ factory, step }) =>
@@ -148,12 +148,12 @@ export const FACTORY_FIRE: Handled<{ file: string; fired: string }, FireInput> =
     }),
 };
 
-/** What `nemia factory rm` takes: the factory, by its name. */
+/** What `nemia delete factories/<name>` takes: the factory, by its name. */
 export const FactoryRmInput = Schema.Struct({ factory: Schema.String });
 export type FactoryRmInput = typeof FactoryRmInput.Type;
 
 /**
- * `nemia factory rm`: one factory's file removed, then the instruction the store keeps for it, its folder whole (`instruction`, null for
+ * `nemia delete factories/<name>`: one factory's file removed, then the instruction the store keeps for it, its folder whole (`instruction`, null for
  * none). Refused as `removeFactory` refuses, before the folder is touched.
  */
 export const FACTORY_RM: Handled<{ file: string; instruction: string | null }, FactoryRmInput> = {

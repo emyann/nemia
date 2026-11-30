@@ -323,9 +323,9 @@ describe('what a try refuses, and what it is fenced to: the default factory, rul
       assert.equal((await objectOf(app(), run.id)).spec.try, null);
       const res = await remove(run.id);
       const body = (await res.json()) as { error: string };
-      assert.equal(res.status, 409, "the board removes only a try: another run is `nemia rm`'s, which says what it leaves");
+      assert.equal(res.status, 409, "the board removes only a try: another run is `nemia delete runs`'s, which says what it leaves");
       assert.match(body.error, /only a try/);
-      assert.match(body.error, new RegExp(`nemia rm ${run.id}`));
+      assert.match(body.error, new RegExp(`nemia delete runs/${run.id}`));
       assert.ok(recordText(root, runKey(run.id)) !== undefined, 'and it is still there');
     } finally {
       dropRecord(root, runKey(run.id));

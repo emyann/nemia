@@ -1,7 +1,7 @@
 /**
  * The filings a pass made and died before writing down, adopted onto the run's record in memory (`adoptChecks`, `adoptTries`,
  * `adoptRounds`, `unrecordedSteps`), and the one read every caller adopts through (`readAndAdopt`): the tick's pass, `nemia cancel`,
- * `nemia rm` and `nemia prune` read a run as the pass does and adopt what it filed, so each judges the same run. They write the record by
+ * `nemia delete runs` and `nemia prune` read a run as the pass does and adopt what it filed, so each judges the same run. They write the record by
  * the tick's own judgement: only `advance` writes the json, and the verbs keep what is adopted in memory. A controller.
  */
 import { Effect } from 'effect';
@@ -133,7 +133,7 @@ export type AdoptHow = RunReadHow & { readonly unrecorded?: boolean };
  * rm` and `nemia prune` read and adopt through. Answers with the read, the notes its asks' read said, and every step adopted.
  *
  * @param how With `unrecorded`, the steps a pass filed and never recorded (`unrecordedSteps`) are adopted too, each a look at the engine
- *   for every ready step: asked where they must be stopped or kept — `nemia rm`, `nemia prune`, and the pass of a cancelled run — and by
+ *   for every ready step: asked where they must be stopped or kept — `nemia delete runs`, `nemia prune`, and the pass of a cancelled run — and by
  *   no pass that will file them, which costs a ready step no look.
  */
 export const readAndAdopt = Effect.fnUntraced(function* (e: Engine, run: Run, how: AdoptHow = {}) {

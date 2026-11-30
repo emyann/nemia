@@ -198,7 +198,7 @@ function workflowSources(root: string, names: readonly string[], factory: string
   return names.flatMap((name) => {
     if (!held.has(name)) {
       refusals.push(
-        `the factory ${factory} attaches ${name}, and ${root} holds no workflow ${name}: write it there, or detach it — nemia factory detach ${factory} ${name}.`,
+        `the factory ${factory} attaches ${name}, and ${root} holds no workflow ${name}: write it there, or detach it — nemia edit factories/${factory}.`,
       );
       return [];
     }

@@ -10,7 +10,7 @@
   "terms": [
     {
       "term": "Card",
-      "meaning": "an idea on its way to a run: a short markdown brief in the inbox, started as a run, and kept there after it starts. It names its factory and its workflow, never a repository: the factory's wiring places its run (`nemia factory attach <factory> <workflow> --repo <name>`).",
+      "meaning": "an idea on its way to a run: a short markdown brief in the inbox, started as a run, and kept there after it starts. It names its factory and its workflow, never a repository: the factory's wiring places its run (`nemia edit factories/<factory>`).",
       "type": "Card",
       "see": {
         "label": "From a card to a branch",
@@ -39,7 +39,7 @@
     },
     {
       "term": "Card name",
-      "meaning": "a card's name: its file's in the inbox, without its extension, which `nemia inbox` lists and a start names it by; drawn from its first line when it is filed and kept when it is edited (`nemia inbox edit`), so it may no longer read as its title.",
+      "meaning": "a card's name: its file's in the inbox, without its extension, which `nemia inbox` lists and a start names it by; drawn from its first line when it is filed and kept when it is edited (`nemia edit cards/<name>`), so it may no longer read as its title.",
       "type": "CardName"
     },
     {

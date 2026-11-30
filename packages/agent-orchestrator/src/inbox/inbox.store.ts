@@ -101,7 +101,7 @@ export const filedNames = () =>
  * `factory` a factory's name. The card is filed exclusively (`cards.add`): a name another card took meanwhile (`Conflict`) is drawn again.
  *
  * Refused `Invalid` before anything is written: a `repo` given, or a `repo:` in the text — retired: a card names its factory and its
- * workflow, and the factory's wiring places its run (`retiredRepoRefusal`, naming `nemia factory attach`); a `workflow` that is no
+ * workflow, and the factory's wiring places its run (`retiredRepoRefusal`, naming `nemia edit factories/<factory>`); a `workflow` that is no
  * workflow's name (`cardWorkflowRefusal`); and in a factory filed, a workflow it does not attach (`unattachedRefusal`, naming the attach).
  * A factory not filed is the start's to refuse.
  *

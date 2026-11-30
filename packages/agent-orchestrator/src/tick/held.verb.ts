@@ -60,7 +60,7 @@ export const answerHeld = Effect.fn('answerHeld')(function* (
 });
 
 /**
- * Close each step's task held open that waits for a word, for a verb that ends what the run waits on — `nemia cancel`, `nemia rm` — at once
+ * Close each step's task held open that waits for a word, for a verb that ends what the run waits on — `nemia cancel`, `nemia delete runs` — at once
  * rather than on the next pass. A close is no stop: nothing is running, and the engine settles the task as it signed. Only a step's current
  * task can wait: a try or a round filed as a task of its own closed the one before it. What the engine refuses is returned, worded, and a
  * cancelled run's next pass closes it again (the sweep in `advancePass`).

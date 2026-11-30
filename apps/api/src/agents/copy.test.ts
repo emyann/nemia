@@ -1,5 +1,5 @@
 /**
- * An agent file copied into your library (`POST /api/agents/copy`, `nemia agents copy`'s entry), the agent
+ * An agent file copied into your library (`POST /api/agents/copy`, `nemia copy agents/<name> --file <file>`'s entry), the agent
  * files the store knows read on `GET /api/agent-sources`, and where a copy came from on `GET /api/namespaces/default/agents` — in a
  * scratch store, from a
  * scratch folder. Every write is read back from disk, and every refusal is made to refuse, asserted on its words, with yours as it was.

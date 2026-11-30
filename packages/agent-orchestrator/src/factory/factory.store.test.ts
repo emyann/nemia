@@ -183,9 +183,9 @@ describe('REFUSED: `nemia factory add`, nothing filed', () => {
     });
 });
 
-describe('REFUSED: `nemia factory rm`, nothing removed', () => {
+describe('REFUSED: `nemia delete factories/<name>`, nothing removed', () => {
   const rows: Array<[string, string, 'Missing' | 'Conflict' | 'Invalid', string[]]> = [
-    ['the default factory is a Conflict', 'default', 'Conflict', ['nemia factory rm']],
+    ['the default factory is a Conflict', 'default', 'Conflict', ['nemia delete factories/<name>']],
     ['a name that is no slug is Invalid', '../runs', 'Invalid', ['`../runs`']],
   ];
   for (const [row, name, tag, facts] of rows)
@@ -205,13 +205,13 @@ describe('REFUSED: `nemia factory` typed with a subcommand, a flag or an argumen
         'frob',
         'nemia factory ls',
         'nemia factory add <name> [--volume <path|url>:rw]',
-        'nemia factory attach <factory> <workflow>',
-        'nemia factory detach <factory> <workflow>',
-        'nemia factory hire <factory> <agent> --step',
-        'nemia factory fire <factory> --step <workflow>/<step>',
+        'nemia edit factories/<factory>',
+        'nemia edit factories/<factory>',
+        'nemia apply -f hire.yaml -n <factory>',
+        'nemia delete hires/<workflow>.<step> -n <factory>/<step>',
         '--cron <expr> --brief <text>',
-        'nemia factory unschedule <factory> <workflow>',
-        'nemia factory rm <name>',
+        'nemia delete schedules/<workflow> -n <factory>',
+        'nemia delete factories/<name>',
       ],
     ],
     [['add', 'pipao', '--rep', '/x'], ['--rep']],
@@ -222,60 +222,60 @@ describe('REFUSED: `nemia factory` typed with a subcommand, a flag or an argumen
     [['add', 'acme', '--template=mill', '--volume', '/x:rw'], ['nemia factory apply <name> --template']],
     [
       ['hire', 'pipao', 'ada'],
-      ['nemia factory hire', '--step'],
+      ['nemia apply -f hire.yaml -n <factory>', '--step'],
     ],
     [
       ['hire', 'pipao'],
-      ['nemia factory hire', '<agent>'],
+      ['nemia apply -f hire.yaml -n <factory>', '<agent>'],
     ],
     [
       ['hire', 'pipao', 'ada', '--step', 'build/a', '--step', 'build/b'],
-      ['nemia factory hire', '--step'],
+      ['nemia apply -f hire.yaml -n <factory>', '--step'],
     ],
     [
       ['hire', 'pipao', 'ada', '--step', 'build/a', '--stp', 'x'],
-      ['nemia factory hire', '--stp'],
+      ['nemia apply -f hire.yaml -n <factory>', '--stp'],
     ],
     [
       ['hire', 'pipao', 'ada', 'otto', '--step', 'build/a'],
-      ['nemia factory hire', 'otto'],
+      ['nemia apply -f hire.yaml -n <factory>', 'otto'],
     ],
     [
       ['fire', 'pipao'],
-      ['nemia factory fire', '--step'],
+      ['nemia delete hires/<workflow>.<step> -n <factory>', '--step'],
     ],
     [
       ['fire', 'pipao', 'ada', '--step', 'build/a'],
-      ['nemia factory fire', 'ada'],
+      ['nemia delete hires/<workflow>.<step> -n <factory>', 'ada'],
     ],
     [
       ['fire', '--step', 'build/a'],
-      ['nemia factory fire', '<factory>'],
+      ['nemia delete hires/<workflow>.<step> -n <factory>', '<factory>'],
     ],
     [
       ['attach', 'pipao'],
-      ['nemia factory attach', '<workflow>'],
+      ['nemia edit factories/<factory>', '<workflow>'],
     ],
-    [['attach'], ['nemia factory attach']],
+    [['attach'], ['nemia edit factories/<factory>']],
     [
       ['attach', 'pipao', 'build', 'extra'],
-      ['nemia factory attach', 'extra'],
+      ['nemia edit factories/<factory>', 'extra'],
     ],
     [
       ['attach', 'pipao', 'build', '--x'],
-      ['nemia factory attach', '--x'],
+      ['nemia edit factories/<factory>', '--x'],
     ],
     [
       ['detach', 'pipao'],
-      ['nemia factory detach', '<workflow>'],
+      ['nemia edit factories/<factory>', '<workflow>'],
     ],
     [
       ['detach', '--step', 'build'],
-      ['nemia factory detach', '--step'],
+      ['nemia edit factories/<factory>', '--step'],
     ],
     [
       ['schedule', 'pipao', 'janitor', '--cron', '0 9 * * 1'],
-      ['nemia factory schedule', '--brief'],
+      ['nemia apply -f schedule.yaml -n <factory>', '--brief'],
     ],
   ];
   for (const [argv, facts] of rows)
@@ -299,19 +299,19 @@ const hiring = () => {
   return bytesOf('pipao');
 };
 
-describe('REFUSED: `nemia factory hire` and `fire`, nothing written', () => {
+describe('REFUSED: `nemia apply -f hire.yaml -n <factory>` and `fire`, nothing written', () => {
   const rows: Array<[string, () => unknown, 'Missing' | 'Conflict' | 'Invalid', string[]]> = [
     [
       'a hire in the default factory is a Conflict, a plain session filling its steps',
       () => main(['factory', 'hire', 'default', 'ada', '--step', 'build/implement'], noEngine()),
       'Conflict',
-      ['`default`', 'nemia factory hire'],
+      ['`default`', 'nemia apply -f hire.yaml -n <factory>'],
     ],
     [
       'a fire in the default factory is a Conflict',
       () => main(['factory', 'fire', 'default', '--step', 'build/implement'], noEngine()),
       'Conflict',
-      ['`default`', 'nemia factory fire'],
+      ['`default`', 'nemia delete hires/<workflow>.<step> -n <factory>'],
     ],
     [
       'a hire in no factory is Missing, naming those there are',
@@ -382,7 +382,7 @@ describe('REFUSED: `nemia factory hire` and `fire`, nothing written', () => {
   });
 });
 
-describe('REFUSED: `nemia factory attach` and `detach`, nothing written', () => {
+describe('REFUSED: `nemia edit factories/<factory>` and `detach`, nothing written', () => {
   for (const verb of ['attach', 'detach'] as const) {
     const change = (workflow: string, factory = 'pipao') =>
       verb === 'attach' ? attachWorkflowAt(ROOT, { factory, workflow }) : detached(ROOT, factory, workflow);
@@ -418,8 +418,8 @@ describe('REFUSED: `nemia factory attach` and `detach`, nothing written', () => 
         'Invalid',
         'pipao',
         'build/implement, build/review',
-        'nemia factory fire pipao --step build/implement',
-        'nemia factory fire pipao --step build/review',
+        'nemia delete hires/<workflow>.<step> -n pipao build/implement',
+        'nemia delete hires/<workflow>.<step> -n pipao build/review',
       ),
     );
     assert.deepEqual(bytesOf('pipao'), before);
@@ -451,7 +451,7 @@ describe('REFUSED: an attach naming a repository the factory has no folder of th
     const before = bytesOf('shop');
     await assert.rejects(
       main(['factory', 'attach', 'shop', 'dev', '--repo', 'nope'], noEngine()),
-      refused('Invalid', 'nope', 'nemia factory attach shop dev --repo', path.basename(repo)),
+      refused('Invalid', 'nope', 'nemia edit factories/shop dev --repo', path.basename(repo)),
     );
     assert.deepEqual(bytesOf('shop'), before);
   });
@@ -465,9 +465,9 @@ describe('REFUSED: an attach naming a repository the factory has no folder of th
   });
 });
 
-describe('REFUSED: `nemia factory schedule` and `unschedule`, nothing written', () => {
+describe('REFUSED: `nemia apply -f schedule.yaml -n <factory>` and `unschedule`, nothing written', () => {
   const at = { factory: 'pipao', workflow: 'janitor', cron: '0 9 * * 1', brief: 'Read the stats' };
-  const attach = `nemia factory attach ${at.factory} ${at.workflow} --repo`;
+  const attach = `nemia edit factories/${at.factory}`;
   const rows: Array<[string, (repo: string) => unknown, 'Missing' | 'Invalid', (repo: string) => string[]]> = [
     [
       'a cron Cron does not read, quoting it',
@@ -547,7 +547,7 @@ describe('a factory file that does not read: listed with why, the others still l
     const listed = await listedBy();
     const [empty, old, made, torn] = listed;
     assert.deepEqual([empty?.[0], old?.[0], torn?.[0], listed.length], ['empty', 'old', 'torn', 4]);
-    names(String(empty?.[1]), factoryKey('empty'), '`volumes`', 'nemia factory rm empty');
+    names(String(empty?.[1]), factoryKey('empty'), '`volumes`', 'nemia delete factories/empty');
     names(String(old?.[1]), factoryKey('old'), 'nemia up');
     assert.deepEqual(made, ['pipao', [repo]]);
     assert.ok(String(torn?.[1]).startsWith(factoryKey('torn')) && /JSON/.test(String(torn?.[1])));
@@ -586,7 +586,7 @@ describe('a factory file that does not read: listed with why, the others still l
     });
 });
 
-describe("a factory's revisions: pinned when its file says nothing, written by `nemia factory revisions`, and a third value refused", () => {
+describe("a factory's revisions: pinned when its file says nothing, written by `nemia edit factories/<factory>`, and a third value refused", () => {
   test('absent reads pinned; the verb writes follow, every other key kept, and ls reads it', async () => {
     pipao('build');
     assert.equal(revisionsOf(readFactoryAt(ROOT, 'pipao')), 'pinned', 'a factory that says nothing keeps its runs pinned');

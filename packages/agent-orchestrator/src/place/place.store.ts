@@ -165,7 +165,7 @@ export class PlaceService extends Context.Service<PlaceService, Place>()('orches
   static readonly layer = (place: Place) => Layer.succeed(PlaceService)(PlaceService.of(place)) satisfies Layer.Layer<PlaceService>;
 }
 
-/** A started repository run's place as `nemia rm` and `nemia prune` read it: the place, its `say`, and what its inventory read. */
+/** A started repository run's place as `nemia delete runs` and `nemia prune` read it: the place, its `say`, and what its inventory read. */
 export type RunPlaceRead = { readonly place: Place; readonly say: PlaceDeclared['say']; readonly inventory: Inventory };
 
 /**

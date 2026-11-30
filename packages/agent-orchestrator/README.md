@@ -1183,7 +1183,7 @@ loop asks for a round that would file it again.
 Only what the engine measured counts, so a step with a budget whose tries have no cost on them reads as it would without one. The rule is
 the same on every Claude Code step — the tries together, against the cap — and the harness keeps it too, each session handed what is left.
 
-**A factory sets a cost line per workflow.** `nemia factory cost-line set <factory> <workflow> <usd>` writes what a run of a workflow
+**A factory sets a cost line per workflow.** `nemia edit factories/<factory>` writes what a run of a workflow
 the factory offers may cost before its gate says so (`costLines` in the factory's own file, never a template's; `cost-line rm` takes it
 back, and a workflow with a line is not detached until it is). It is frozen on a run at its start (`Run.costLine`), so a line set later
 reaches the runs started after it. At each gate that sets budgets, the most the run may cost under its caps — what it has spent, each
@@ -1427,7 +1427,7 @@ of their own, and each keeps its step's name: `worktrees/<id>/<step>` on `wf/<id
 
 The run's branch is **not** `wf/<id>`: git keeps refs as files, so a ref `wf/<id>` cannot sit beside
 the refs `wf/<id>/<step>` a fork cuts. Keeping a leaf under `worktrees/<id>/` and `wf/<id>/` leaves
-both shapes where every reader of these names already looks — `nemia rm`, `nemia prune`, the daemon's
+both shapes where every reader of these names already looks — `nemia delete runs`, `nemia prune`, the daemon's
 sweep, the disk reading, the place's inventory prefix, the frozen scripts — so none of them learns a
 second shape, and a run already in flight keeps the paths and branch its record holds.
 
@@ -3092,7 +3092,7 @@ two and the keys a feed line or a selector reads itself (`run`, `step`, `agent`,
   `nemia label runs/<id> team=core old-` and `nemia label cards/<name> …`, kubectl's shape, a changed value taking `--overwrite`; and the
   board, on a card's page and a run's.
 - **Where they are kept**: a card's in its own file; a run's in `/registry/runmarks/<id>/labels`, a person's record beside the run's, composed on read
-  and never written into it, so a relabel never races the tick's rewrite of the record. `nemia rm` removes it.
+  and never written into it, so a relabel never races the tick's rewrite of the record. `nemia delete runs` removes it.
 - **Inherited once, at creation**: from the card and from every `--after` and `--from` run. A key the runs agree on is copied, the
   card's beat the runs', a typed `--label` beats both and `--label key-` drops one; a key two runs disagree on is left out, and the start
   says so with the `nemia label runs/<run>` to type.
@@ -3320,7 +3320,7 @@ run 'wf tick' (or 'wf up') to start it
   the factory the card is started in ([below](#factories-a-named-grouping-in-the-store--wf-factory)); a card that names none
   starts only with `--factory` ([*Every run in a factory*](#every-run-in-a-factory)). A sixth, `from: a-1x2y, b-3z4w`, names the
   runs the card is handed as context when it starts, as `--from` names them ([above](#context-without-a-wait-wf-start---from)):
-  `nemia inbox edit` writes it with the card's whole text, refused for a run the store does not have, and a text with no `from:`
+  `nemia edit cards/<name>` writes it with the card's whole text, refused for a run the store does not have, and a text with no `from:`
   takes it back; a started card is not rewritten. A seventh, `model: implement=fable, review=opus`, names the model a step of its workflow
   runs on in the run it starts, and in no other run, as `--model` names it ([*A step's model for one run*](#a-steps-model-for-one-run-wf-start---model)).
 - **A card names its factory and its workflow, never a repository.** The factory's wiring places its run: the repository it
@@ -3353,7 +3353,7 @@ run 'wf tick' (or 'wf up') to start it
   pictures, is shown the pictures among them in its first message (`picturesShown`, `src/filed/pictures/pictures.ts`, proved by
   `contracts/pictures-shown.contract.ts`; the harness argument `pictures`), each held back named in its brief with why, and both
   written on the step's record (`pictures`), which the stats count.
-- **`nemia inbox edit <name> <file>`, or `nemia inbox edit <name> -- "<card>"`, changes a card where it lives.** It takes a
+- **`nemia edit cards/<name>`, or `nemia edit cards/<name> "<card>"`, changes a card where it lives.** It takes a
   card's text, frontmatter and body, as `status.source` serves it, and reads it as the card's own file is read: a key no card has,
   or one whose value does not read, is refused by name, and nothing is written. The body and the keys `workflow:`, `gate:`,
   `model:`, `from:` and `after:` are the text's, a key left out taken off; the card keeps its name, so every reference to it still
@@ -3525,7 +3525,7 @@ be (the workflow's `agents/`, the repository's, the store's).
 
 A factory's triggers are served as one object, `Trigger`, of two kinds: its schedules, the `time` kind, each named by its workflow,
 and its card triggers, the `cards` kind, each a label selector over its cards and the workflow it targets, kept under `triggers` in
-the factory's own file (`nemia factory trigger <factory> <name> --labels <labelSelector> --to <workflow>`, `nemia factory untrigger`) or
+the factory's own file (`nemia apply -f trigger.yaml -n <factory>`, `nemia delete triggers/<name> -n <factory>`) or
 rendered from its template's `triggers` into its tree, where one whose selector renders empty is left out; the factory's own wins on a
 shared name. Both are judged with the factory's wiring (`wiringRefusal`): a trigger targets only a workflow the factory offers and is
 never named as a workflow it schedules, and a workflow a trigger targets is not detached. Each says whether it can spend quota: `spends`
@@ -3605,7 +3605,7 @@ not what: the key widens where a step's writes reach, never what it may do. Refu
 factory, and a step whose harness holds no writable mount, Codex's, in the runtime's words (`writableMountRefusal`).
 
 A factory's volumes ride beside them: folders of the person's machine apart from its repositories, each marked read-only or writable
-(`nemia factory volume add <factory> <path>:ro|:rw`, kept as `volumes` in the factory's own file, never in a template, and kept by
+(`nemia apply -f volume.yaml -n <factory>:ro|:rw`, kept as `volumes` in the factory's own file, never in a template, and kept by
 adopt and upgrade). A run copies them at start onto its record as `volumes`, apart from `mounts`, so that `writable:` never widens one
 by its folder's name; each local step is filed them after the factory's repositories, a writable one writable only where the step's
 fence writes (`volumeMounts`, by `writesNothing`, the judgement `refuseUnwritable` holds `writable:` to). A step whose harness cannot
@@ -3613,7 +3613,7 @@ hold one is refused at `wf start` (`volumeMountRefusal`). A writable volume is n
 reverts what a step writes there, and the brief, `wf start` and `nemia factory` say so.
 
 A factory's harness settings ride beside them too: settings of a harness every session of its runs' steps on it is given, on top of
-the repository's own (`nemia factory setting set <factory> <harness>.<key> <json>`, kept as `harnessSettings` in the factory's own file,
+the repository's own (`nemia edit factories/<factory>.<key> <json>`, kept as `harnessSettings` in the factory's own file,
 never in a template, and kept by adopt and upgrade). A factory sets `claude.attribution`, `claude.includeGitInstructions` and
 `claude.language` alone (`SETTABLE`, `src/harness-settings/harness-settings.ts`): each changes what a session writes or
 says and none what it may reach or run, and every other key is refused at the Factory door, at `wf start` and at each filing
@@ -3656,7 +3656,7 @@ trusted by its harness's own record before its first session (`trustRunHome`, `s
 `trustFolder`): `nemia start` trusts it for each harness of a step that starts there, and each filing of such a step — its first, a try
 that is no answer to a held session, a round — reads the trust again and gives it where it has gone. A trust that cannot be written
 refuses the start `Invalid`, nothing left of the run, and leaves a step unfiled with a note, `<step>: not filed — <why and the fix>`,
-until a pass finds the file mended. `nemia rm` takes back every record at or under the run's `home/` before its files go
+until a pass finds the file mended. `nemia delete runs` takes back every record at or under the run's `home/` before its files go
 (`untrustRunHome`, the runtime's `untrustFolder`), the harness's own records of each folder a session started in included, so its file
 does not grow with every run; one it cannot take back is said, and the removal goes on.
 
@@ -3666,8 +3666,8 @@ whole, its files and the digest a run's copy is named by (`GET /api/factories/:n
 cache under that digest and starts the person's session there, their repository added beside it (`apps/cli`, *Own session* in its
 glossary). Nothing of the store is written, and the live tree is never handed out to edit: a home changes by a proposal.
 
-Each volume has two switches, the person's (`nemia factory volume add <factory> <path|url>:ro|:rw --claude-md on|off --skills on|off`,
-kept by an add that names none; or one set without giving the volume again, by its stored name, by `nemia factory volume set <factory>
+Each volume has two switches, the person's (`nemia apply -f volume.yaml -n <factory>:ro|:rw --claude-md on|off --skills on|off`,
+kept by an add that names none; or one set without giving the volume again, by its stored name, by `nemia apply -f volume.yaml -n <factory>
 <volume> --claude-md on|off --skills on|off`, the Volume's PATCH, which the board's switches send, decided by `volumeSwitched`
 (`contracts/volume-switch.contract.ts`); refused in a proposal as every volume is): `claudeMd`, off by default, loads the volume's
 CLAUDE.md files into the sessions that start in the home (Claude Code's `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD`, one switch for
@@ -3767,15 +3767,15 @@ stateDiagram-v2
 ```
 <!-- diagram:proposal:end -->
 
-### Schedules: `nemia factory schedule` and `nemia factory unschedule`
+### Schedules: `nemia apply -f schedule.yaml -n <factory>` and `nemia delete schedules/<workflow> -n <factory>`
 
 A factory can start a workflow it has attached on its own, at each fire of a cron. The schedule sits on the attachment, in the factory's
 file, since a run needs a factory and a repository and only the attachment knows both: its run works on the repository the factory's
-wiring names for the workflow (`nemia factory attach <factory> <workflow> --repo <name>`), else the factory's only one, as a card's does:
+wiring names for the workflow (`nemia edit factories/<factory>`), else the factory's only one, as a card's does:
 
 ```bash
-nemia factory schedule nemia janitor --cron "0 9 * * 1" --brief "Read the stats" --tz America/Montreal
-nemia factory unschedule nemia janitor
+nemia apply -f schedule.yaml -n nemia janitor --cron "0 9 * * 1" --brief "Read the stats" --tz America/Montreal
+nemia delete schedules/<workflow> -n nemia janitor
 ```
 
 ```json
@@ -4851,7 +4851,7 @@ for the same reason, and so does the `wf` command.
 
 | path | |
 |---|---|
-| `db/state.db` | the store's keyspace: a run's record, the tick's to write — `slotHeldAt` among it, once the cap on runs in flight held the run, and `gates` from its start; beside it the claim it holds on its card and a person's asks — retry and round asks, approvals at a gate, and acceptances of a loop out of rounds; a person's markers are records beside it, under `/registry/runmarks/<id>/` (`cancelled`, `pruned`, `hold`, `unheld`, `assignee`, `unassigned`, `labels`, `refresh`, `said/<n>`), and `nemia rm`'s at `/registry/forgetting/<id>`; the factories, their levels, servers and status are records under `/registry/` too |
+| `db/state.db` | the store's keyspace: a run's record, the tick's to write — `slotHeldAt` among it, once the cap on runs in flight held the run, and `gates` from its start; beside it the claim it holds on its card and a person's asks — retry and round asks, approvals at a gate, and acceptances of a loop out of rounds; a person's markers are records beside it, under `/registry/runmarks/<id>/` (`cancelled`, `pruned`, `hold`, `unheld`, `assignee`, `unassigned`, `labels`, `refresh`, `said/<n>`), and `nemia delete runs`'s at `/registry/forgetting/<id>`; the factories, their levels, servers and status are records under `/registry/` too |
 | `imported/` | a store's files from before the keyspace — a run's (`runs/<id>.json`, `runs/<id>.asks/`, `started/<card>.json`), its markers (`runs/<id>.cancelled` and the rest, `runs/<id>.said/`, `forgetting/<id>.json`) and the factories' (`factories/<name>.json`, and `level.json`, `servers.json` and `status.json` in a factory's folder) — moved aside once imported, never deleted |
 | `runs/<id>/` | the run's own files, outside every git workspace: `inputs/` (`wf start --input`, and `inputs/cards/` for `--card`) and `artifacts/<step>/`, each mounted read-only on the steps of a run handed this one (`--from`); a folder run's (`place: folder`) steps work here too, in `work/<step>/`, each given a copy of what its brief names in `work/<step>/given/` |
 | `inbox/` | cards before they are started, one `<name>.md` each (`wf inbox`); a card started leaves it |

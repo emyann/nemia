@@ -1,5 +1,5 @@
 /**
- * `nemia subscribe` and `nemia delete subscriptions/<name>` over an engine of the test's: a long-lived task given a subscription from the
+ * `nemia apply -f subscription.yaml` and `nemia delete subscriptions/<name>` over an engine of the test's: a long-lived task given a subscription from the
  * feed's end, its command line read, and each refusal — a task never filed, one not long-lived, one settled, a name taken, a name that is
  * none, a selector the feed's grammar refuses, a flag retired with the wake words, minutes not above zero, and Nemia's own name given or
  * taken away by hand. A store of its own at `ROOT`, given as `ENV`.
@@ -73,7 +73,7 @@ const handed = async <D extends object>(args: Record<string, unknown>) => {
   return (await runWith(e, storeGiven(ROOT, ENV)(SUBSCRIBE.handler(args as never)) as never)) as D;
 };
 
-describe("nemia subscribe and unsubscribe: a long-lived task subscribed from the feed's end, by the default or its own selectors, a floor, and taken away", () => {
+describe("nemia apply -f subscription.yaml and unsubscribe: a long-lived task subscribed from the feed's end, by the default or its own selectors, a floor, and taken away", () => {
   test("a long-lived task is subscribed from the feed's end, told by the default selector every 60 minutes unless told otherwise", async () => {
     fs.writeFileSync(feed, '{"at":"2026-10-05T10:00:00.000Z","run":"r-1","word":"running"}\n');
     const asked = await typed<{ name: string; subscription: object }>(SUBSCRIBE, ['watch', 'nemia']);
@@ -118,17 +118,17 @@ describe("nemia subscribe and unsubscribe: a long-lived task subscribed from the
     assert.match(await refusal(() => typed(SUBSCRIBE, ['n', 'nemia', '--at-least', 'on'])), /^--at-least takes a level/);
     assert.deepEqual(listSubscriptions(ROOT), [], 'nothing put');
   });
-  test("an unsubscribe removes the subscription, not its deliverer's file; a name with none is refused, naming nemia subscribe", async () => {
+  test("an unsubscribe removes the subscription, not its deliverer's file; a name with none is refused, naming nemia apply -f subscription.yaml", async () => {
     await typed(SUBSCRIBE, ['gone', 'nemia']);
     writeDelivery(ROOT, 'gone', { of: { task: 'nemia', from: 0 }, cursor: 0, digest: [] });
     assert.deepEqual(await typed(UNSUBSCRIBE, ['gone']), { name: 'gone' });
     assert.equal(readDelivery(ROOT, 'gone')?.cursor, 0, "the deliverer's file is its own to drop");
     assert.deepEqual(listSubscriptions(ROOT), []);
-    assert.match(await refusal(() => typed(UNSUBSCRIBE, ['gone'])), /^no subscription is named gone: nemia subscribe gone <task>/);
+    assert.match(await refusal(() => typed(UNSUBSCRIBE, ['gone'])), /^no subscription is named gone: nemia apply -f subscription.yaml/);
   });
 });
 
-describe('REFUSED: nemia subscribe and unsubscribe refuse what they cannot put, by name, before anything is put', () => {
+describe('REFUSED: nemia apply -f subscription.yaml and unsubscribe refuse what they cannot put, by name, before anything is put', () => {
   test('REFUSED: a task never filed, one not long-lived and one settled, each naming how a long-lived task is filed', async () => {
     const nowhere = await refusal(() => typed(SUBSCRIBE, ['a', 'nowhere']));
     assert.match(nowhere, /^no task nowhere is filed on the store's engine/);
@@ -172,7 +172,7 @@ describe('REFUSED: nemia subscribe and unsubscribe refuse what they cannot put, 
       ['n', 'nemia', '--wake-word=blocked'],
     ]) {
       const said = await refusal(() => typed(SUBSCRIBE, argv));
-      assert.match(said, /^nemia subscribe no longer takes --wake/, argv.join(' '));
+      assert.match(said, /^nemia apply -f subscription.yaml longer takes --wake/, argv.join(' '));
       assert.match(said, /-l waits=person/);
     }
     assert.deepEqual(listSubscriptions(ROOT), [], 'nothing put');

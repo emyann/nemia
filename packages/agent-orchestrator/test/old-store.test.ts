@@ -2,7 +2,7 @@
  * The oldest store still read, as one story on the stage (`story.ts`): `test/fixtures/old-store/` is a store as earlier ticks left it, its
  * runs in the oldest shapes `runRecord` still reads. The story copies it into a scratch store, `@ROOT@` and `@BASE@` in its records made
  * that store's root and its repository's first commit, and never writes the fixture; then it walks the copy through a pass, `nemia ls`,
- * `nemia decide` and `nemia rm`, and reads each record back under the names its keys have now.
+ * `nemia decide` and `nemia delete runs`, and reads each record back under the names its keys have now.
  *
  * What each run holds:
  * - `tides`, a repository run frozen while the lists were `disallow:` and `allow:` (`FORMER_KEYS`), its agent's harness prompt under
@@ -79,7 +79,7 @@ const listed = async () => {
   }
 };
 
-describe('the oldest store still works: a pass, `nemia ls`, `nemia decide` and `nemia rm` over it, and each record written back under the names it has now', () => {
+describe('the oldest store still works: a pass, `nemia ls`, `nemia decide` and `nemia delete runs` over it, and each record written back under the names it has now', () => {
   let b!: import('./story.ts').Board;
   let fixtureBytes!: string;
   beforeAll(() => {
@@ -328,7 +328,7 @@ describe('the oldest store still works: a pass, `nemia ls`, `nemia decide` and `
       assert.doesNotMatch((again.hints ?? []).join('\n'), /former name|is read as `/, 'renamed, the start answers no line to rename');
     },
   );
-  s.test('`nemia rm` forgets a run of the old store, and the others stay', async () => {
+  s.test('`nemia delete runs` forgets a run of the old store, and the others stay', async () => {
     const forgot = await stage.runWith(b.e, RM.handler({ runId: 'notes' }));
     assert.deepEqual([forgot.id, forgot.removed], ['notes', true]);
     assert.equal(recordText(ROOT, runKey('notes')) !== undefined, false, 'its record is gone');

@@ -553,7 +553,7 @@ describe("a person's acts and the runtime's faults on a run, each said once off 
         .slice(before)
         .map((l) => [l.run, l.step, l.word]),
       [[other.id, undefined, 'removed']],
-      "`nemia rm` removes the record, and the feed keeps the run's lines: the next pass says it is gone, once",
+      "`nemia delete runs` removes the record, and the feed keeps the run's lines: the next pass says it is gone, once",
     );
     assert.deepEqual(recordFeed(ROOT, judged(await tick()), { memo: freshFeedMemo() }).lines, [], 'a restarted daemon reads it as gone');
   });

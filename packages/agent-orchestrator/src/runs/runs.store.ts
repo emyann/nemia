@@ -1,6 +1,6 @@
 /**
  * The Run door: the one way a program reads and writes a run — its record, its claim on the card it was started from, a person's asks of
- * it, and the markers a person keeps beside it (holds, refresh asks, the markers of what `nemia rm` forgets) — an Effect service,
+ * it, and the markers a person keeps beside it (holds, refresh asks, the markers of what `nemia delete runs` forgets) — an Effect service,
  * `RunDoor`,
  * whose methods take a run's id as `RunId` and answer an Effect failing with a refusal. Its shape is the run store's (`RunStore`,
  * `record/record.ts`); the inbox is the Card door's (`src/cards/cards.store.ts`).

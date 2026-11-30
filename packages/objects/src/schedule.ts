@@ -12,7 +12,7 @@ import { FactoryWritten } from './written.ts';
 /**
  * What a person set: the cron, five or six fields; the brief each run is asked; the zone. A scheduled run works on the repository the
  * factory's wiring names for its workflow. `repo` is retired, kept in the schema as `nemia/v1` only adds: an old schedule's is read and
- * ignored, sent back as it is, and a write that sets or changes it is refused, naming `nemia factory attach`.
+ * ignored, sent back as it is, and a write that sets or changes it is refused, naming `nemia edit factories/<factory>`.
  */
 export const ScheduleSpec = Schema.Struct({
   cron: Schema.String.annotate({ description: 'The cron, five or six fields, its runs start at.' }),
@@ -21,7 +21,7 @@ export const ScheduleSpec = Schema.Struct({
     Schema.String.annotate({ description: "Retired: read and ignored, since the factory's wiring places a scheduled run." }),
   ),
   tz: Schema.optionalKey(Schema.String.annotate({ description: 'The time zone the cron is read in.' })),
-}).annotate({ description: 'What the person set (nemia factory schedule): the cron, the brief each run is asked, and the time zone.' });
+}).annotate({ description: 'What the person set (nemia apply -f schedule.yaml -n <factory>): the cron, the brief each run is asked, and the time zone.' });
 export type ScheduleSpec = typeof ScheduleSpec.Type;
 
 /** A scheduled run: its id, and when it was started. */

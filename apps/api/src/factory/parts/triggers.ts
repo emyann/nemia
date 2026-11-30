@@ -1,8 +1,8 @@
 /**
  * The triggers group's handlers (`objects`' `Api`): a factory's triggers as objects, in its namespace — a page of them (`triggerList`),
  * one (`triggerObject`), a schedule's runs read through the app's memo (`ReadMemo.records.factories`) — written and taken back. A card
- * trigger is written by `nemia factory trigger` and taken back by `untrigger`; one of the time kind is the factory's schedule of the
- * workflow it names, written by `nemia factory schedule` and taken back by `unschedule`, so it is named by its target: a time write whose
+ * trigger is written by `nemia apply -f trigger.yaml -n <factory>` and taken back by `untrigger`; one of the time kind is the factory's schedule of the
+ * workflow it names, written by `nemia apply -f schedule.yaml -n <factory>` and taken back by `unschedule`, so it is named by its target: a time write whose
  * name is not its target's is refused `Invalid` (a 422).
  */
 import {

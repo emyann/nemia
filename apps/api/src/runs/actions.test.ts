@@ -175,10 +175,10 @@ function aGitTry(id: string, repo: string, git?: ReturnType<typeof aGitRepo>) {
   return worktree;
 }
 
-/** What `nemia rm <id>` answers for one run, as the CLI asks the entry once for each run it is given. */
+/** What `nemia delete runs/<id>` answers for one run, as the CLI asks the entry once for each run it is given. */
 function rmTyped(id: string) {
   const args = parseArgv(RM.spec, [id]);
-  assert.ok(args && RM.check?.(args) == null, `nemia rm ${id} passes its check`);
+  assert.ok(args && RM.check?.(args) == null, `nemia delete runs/${id} passes its check`);
   return runWith(engine(process.env), RM.handler({ runId: id }));
 }
 
@@ -268,7 +268,7 @@ describe('an action on its endpoint answers what its `nemia` entry answers: the 
     assert.match(said, /implement closes no loop[^]*nemia retry r-api-noloop implement --message/);
     assert.deepEqual([asked('r-api-noloop'), asked('r-cli-noloop')], [[], []]);
   });
-  test('a try removed on its route answers what `nemia rm` answers: removed, its worktree gone through its place, its branch kept, and what the engine forgot', async () => {
+  test('a try removed on its route answers what `nemia delete runs` answers: removed, its worktree gone through its place, its branch kept, and what the engine forgot', async () => {
     const repo = fs.mkdtempSync(path.join(root, 'repo-'));
     const git = aGitRepo(repo);
     const cli = aGitTry('r-cli-rm', repo, git);
@@ -294,7 +294,7 @@ describe('an action on its endpoint answers what its `nemia` entry answers: the 
     );
     assert.ok(recordText(root, runKey('r-api-rm')) === undefined && recordText(root, runKey('r-cli-rm')) === undefined);
   });
-  test("REFUSED at shipped defaults: a try whose repository its place cannot read — no git repository — is a 409 in `nemia rm`'s words, never removed as one with nothing left, and its record kept", async () => {
+  test("REFUSED at shipped defaults: a try whose repository its place cannot read — no git repository — is a 409 in `nemia delete runs`'s words, never removed as one with nothing left, and its record kept", async () => {
     const plain = fs.mkdtempSync(path.join(root, 'plain-'));
     aGitTry('r-cli-unread', plain);
     aGitTry('r-api-unread', plain);
@@ -308,7 +308,7 @@ describe('an action on its endpoint answers what its `nemia` entry answers: the 
       said,
     );
     assert.ok(
-      said.endsWith('nothing was touched, as nothing says what is there: nemia rm r-api-unread again once the place reads it'),
+      said.endsWith('nothing was touched, as nothing says what is there: nemia delete runs r-api-unread again once the place reads it'),
       said,
     );
     assert.ok(recordText(root, runKey('r-api-unread')) !== undefined && recordText(root, runKey('r-cli-unread')) !== undefined);
@@ -339,16 +339,16 @@ describe('what an action ignores of its body, and the removals the board will no
       assert.equal((await post(route, body)).status, 404, route);
     assert.deepEqual(asked('r-retired'), [], 'nothing written');
   });
-  test('REFUSED at shipped defaults: a run that is no try, removed on the board — a 409 naming `nemia rm`, and the record kept', async () => {
+  test('REFUSED at shipped defaults: a run that is no try, removed on the board — a 409 naming `nemia delete runs`, and the record kept', async () => {
     gatedRun('r-no-try');
     const res = await remove('r-no-try');
     assert.equal(res.status, 409);
     const said = ((await res.json()) as { error: string }).error;
-    for (const fact of ['only a try', `a run of ${path.join(root, 'no-such-workflow')}`, '`nemia rm r-no-try`'])
+    for (const fact of ['only a try', `a run of ${path.join(root, 'no-such-workflow')}`, '`nemia delete runs r-no-try`'])
       assert.ok(said.includes(fact), `${fact} in ${said}`);
     assert.ok(recordText(root, runKey('r-no-try')) !== undefined, 'the record is kept');
   });
-  test('REFUSED at shipped defaults: a try whose worktree its place will not remove — held — is a 409 naming the worktree, how to let it go and `nemia rm`, and its record kept', async () => {
+  test('REFUSED at shipped defaults: a try whose worktree its place will not remove — held — is a 409 naming the worktree, how to let it go and `nemia delete runs`, and its record kept', async () => {
     const id = 'r-held-try';
     const repo = fs.mkdtempSync(path.join(root, 'repo-'));
     const git = aGitRepo(repo);
@@ -358,7 +358,7 @@ describe('what an action ignores of its body, and the removals the board will no
     assert.equal(res.status, 409);
     const said = ((await res.json()) as { error: string }).error;
     assert.ok(said.startsWith(`${id}  not forgotten: ${worktree} is held (a person holds it)`), said);
-    for (const fact of [`git -C ${repo} worktree unlock ${worktree}`, `nemia rm ${id} again`])
+    for (const fact of [`git -C ${repo} worktree unlock ${worktree}`, `nemia delete runs/${id} again`])
       assert.ok(said.includes(fact), `${fact} in ${said}`);
     assert.ok(recordText(root, runKey(id)) !== undefined, 'the record is kept');
     assert.ok(fs.existsSync(worktree), 'and the worktree');

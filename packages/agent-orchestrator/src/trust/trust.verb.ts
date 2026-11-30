@@ -74,7 +74,7 @@ function placesOf(all: readonly FactoryListing[], name: string) {
     });
   if ('error' in found)
     throw new Missing({
-      message: `${found.file} ${found.error}, so the factory ${name} names no place to trust: fix or remove the file (nemia factory rm ${name}). Nothing was trusted.`,
+      message: `${found.file} ${found.error}, so the factory ${name} names no place to trust: fix or remove the file (nemia delete factories/${name}). Nothing was trusted.`,
     });
   return workedOn(found);
 }

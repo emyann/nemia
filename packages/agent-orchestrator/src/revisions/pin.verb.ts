@@ -568,7 +568,7 @@ export const refreshRun = Effect.fn('refresh')(function* (id: string) {
   if (yield* follows(run, read))
     return yield* Effect.fail(
       new Conflict({
-        message: `run ${id} is in the factory ${run.factory}, which follows revisions: its every filing takes what the files hold, so there is nothing to refresh. To keep a run's revisions until a refresh, nemia factory revisions ${run.factory} pinned. Nothing was written.`,
+        message: `run ${id} is in the factory ${run.factory}, which follows revisions: its every filing takes what the files hold, so there is nothing to refresh. To keep a run's revisions until a refresh, nemia edit factories/${run.factory} pinned. Nothing was written.`,
       }),
     );
   const resolved = yield* refreshedNow(run, read);

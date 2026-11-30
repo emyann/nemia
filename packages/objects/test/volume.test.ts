@@ -20,7 +20,7 @@ const gone = {
   ...mounted,
   metadata: { ...mounted.metadata, name: 'data-2' },
   spec: { path: '/b/data', readOnly: false },
-  status: { present: false, refused: '/b/data is gone: nemia factory volume rm mill /b/data', runs: [] },
+  status: { present: false, refused: '/b/data is gone: nemia delete volumes/<name> -n mill /b/data', runs: [] },
 } as const;
 
 test("the Api's get answers a volume and its list a page of them, every key kept, absent keys left absent; another kind refused", () => {

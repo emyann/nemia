@@ -40,7 +40,7 @@ export type HarnessSettings = Readonly<Record<string, FactorySettings>>;
 /** A factory's harness settings as its file holds them, unjudged: the file reads whatever a person wrote, and a start judges it. */
 export type SettingsAsRead = Readonly<Record<string, unknown>>;
 
-const SERVERS = "an agent's mcp: line and nemia factory server add";
+const SERVERS = "an agent's mcp: line and nemia apply -f server.yaml -n <factory>";
 const RUNS = 'a program it runs';
 const OWN_SETTINGS = "the repository's own settings file";
 
@@ -89,17 +89,17 @@ const isAllowed = (key: string): key is FactorySetting => (SETTABLE as readonly 
 /**
  * Why `settings`, a factory's `harnessSettings` as it was written, cannot be given to its runs: not an object; a harness other than the
  * default one; a key off `SETTABLE`, naming where a widening one is owned; a value of the wrong type. Each names the fix, by
- * `nemia factory setting rm`. Undefined: none, or every key allowed.
+ * `nemia edit factories/<factory>`. Undefined: none, or every key allowed.
  * @param settings The factory's harness settings as written, or undefined where it names none.
  * @param factory The factory's name, as a refusal names it.
  */
 export function harnessSettingsRefusal(settings: unknown, factory: string) {
   if (settings === undefined) return undefined;
-  if (!isObject(settings)) return `the harness settings of ${factory} are no object: write them with nemia factory setting set`;
+  if (!isObject(settings)) return `the harness settings of ${factory} are no object: write them with nemia edit factories/<factory>`;
   for (const [harness, keys] of Object.entries(settings)) {
     if (harness !== SETTINGS_HARNESS)
       return `the harness settings of ${factory} name ${harness}, where only ${SETTINGS_HARNESS} takes settings from a factory: remove ${harness} from its file`;
-    if (!isObject(keys)) return `the ${harness} settings of ${factory} are no object: write them with nemia factory setting set`;
+    if (!isObject(keys)) return `the ${harness} settings of ${factory} are no object: write them with nemia edit factories/<factory>`;
     const refused = Object.entries(keys)
       .map(([key, value]) => keyRefusal(key, value, factory))
       .find((why) => why !== undefined);
@@ -111,7 +111,7 @@ export function harnessSettingsRefusal(settings: unknown, factory: string) {
 /** Why the setting `key` of `factory` cannot be `value`: a key off the list, naming where it is owned, or a wrong value. */
 function keyRefusal(key: string, value: unknown, factory: string) {
   const named = `${SETTINGS_HARNESS}.${key}`;
-  const rm = `nemia factory setting rm ${factory} ${named}`;
+  const rm = `nemia edit factories/${factory}`;
   if (!isAllowed(key)) {
     const owner = OWNED_ELSEWHERE[key];
     const owned =
@@ -119,7 +119,7 @@ function keyRefusal(key: string, value: unknown, factory: string) {
     return `a factory does not set ${named}${owned}: it sets ${SETTABLE.join(', ')} alone. ${rm}`;
   }
   const wrong = valueRefusal(key, value);
-  return wrong && `${named} of ${factory} ${wrong}: nemia factory setting set ${factory} ${named} <json>, or ${rm}`;
+  return wrong && `${named} of ${factory} ${wrong}: nemia edit factories/${factory}, or ${rm}`;
 }
 
 /**

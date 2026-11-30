@@ -175,7 +175,7 @@ function factoryFile(held: FactoryHeld, name: string) {
   } catch (err) {
     return {
       file,
-      error: `is not JSON (${(err as Error).message}): nemia factory rm ${name}, then add it again.`,
+      error: `is not JSON (${(err as Error).message}): nemia delete factories/${name}, then add it again.`,
     } satisfies FileRead as FileRead;
   }
   if (isFormer(raw))
@@ -189,7 +189,7 @@ function factoryFile(held: FactoryHeld, name: string) {
   const field = where.length ? `\`${where.map(String).join('.')}\`` : 'the whole';
   return {
     file,
-    error: `does not read as a factory: ${field} ${words}. nemia factory rm ${name}, then add it again.`,
+    error: `does not read as a factory: ${field} ${words}. nemia delete factories/${name}, then add it again.`,
   } satisfies FileRead as FileRead;
 }
 
@@ -281,7 +281,7 @@ export const clonesOf = (volumes: readonly Volume[]) =>
  * The volumes a factory is given in the store `home`, as `nemia factory add --volume` and `apply --volume` spell them, each
  * `<path|url>:ro|:rw` (`volumeOf`): a path resolved from `cwd`, a git URL the folder its clone is kept in, `<home>/clones/<host>/<path>`,
  * which need not be there yet, with its URL as its origin; in the order given, a path given twice once, the later mark kept, each named
- * as `nemia factory volume add` names one (`withVolume`). None is a factory with no volume. Refused, `Invalid`, every volume named: a
+ * as `nemia apply -f volume.yaml -n <factory>` names one (`withVolume`). None is a factory with no volume. Refused, `Invalid`, every volume named: a
  * spelling `volumeOf` refuses, and a volume `volumeRefusal` refuses among those before it. Git is never asked: the clone, and whether a
  * writable one is a repository, are the caller's.
  * @param home The store's root, under whose `clones/` a URL's clone is kept.
@@ -393,7 +393,7 @@ const noFactory = (held: FactoryHeld, name: string, notDone: string) =>
   });
 
 /**
- * `nemia factory rm`: the record of the factory `name` to remove, one that does not read included, since removing it is its fix. Refused:
+ * `nemia delete factories/<name>`: the record of the factory `name` to remove, one that does not read included, since removing it is its fix. Refused:
  * the name (`refuseName`), and a name with no factory (`Missing`), naming those there are. Answers the record's key.
  * @param held What the store holds of its factories.
  * @param name The factory's name.
@@ -613,7 +613,7 @@ export function wiringChecked(factory: Factory, change: WiringChange, onDisk: (f
  * Why the schedule `opts` cannot be written into `factory`, or undefined, beyond what `wiringRefusal` judges, each ending in what was not
  * done: a cron or zone `Cron` does not read, or a cron that never fires, quoting it (`firesOf`); an empty brief; and what
  * `scheduleRepoRefusal` refuses of its repository — a `repo` set or changed, which is retired, or a workflow the factory's wiring places
- * on none of its repositories (`wiredRepo`) — naming the `nemia factory attach` that places its runs.
+ * on none of its repositories (`wiredRepo`) — naming the `nemia edit factories/<factory>` that places its runs.
  */
 function scheduleRefusal(factory: Factory, opts: { workflow: string; cron: string; brief: string; repo?: string; tz?: string }) {
   const notDone = 'Nothing was scheduled.';

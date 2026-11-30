@@ -189,7 +189,7 @@ export function ownerObjects(
       const removed = agentHiresFired(owner.name, hiresIn(ours.get(WIRING_FILE)), hiresIn(texts.get(WIRING_FILE)));
       if ('stillHired' in removed)
         throw new Invalid({
-          message: `nemia factory resolve: your choices remove the agent ${owner.name}, which the upgraded wiring still hires into ${removed.stillHired.join(', ')}: keep the agent, --ours or --file <path> on its conflict, or fire its hires, nemia factory fire <workflow>.<step>. ${keptLine(factory, owner)}`,
+          message: `nemia factory resolve: your choices remove the agent ${owner.name}, which the upgraded wiring still hires into ${removed.stillHired.join(', ')}: keep the agent, --ours or --file <path> on its conflict, or fire its hires, nemia delete hires/<workflow>.<step> -n <workflow>.<step>. ${keptLine(factory, owner)}`,
         });
       return [...removed.fire.map(fired), object(undefined)];
     }

@@ -62,12 +62,12 @@ const placesOf = ({ repo }: Pick<Where, 'repo'>, home: string | undefined) => ({
  * @param workflow The workflow's name.
  */
 export const factoryWriteOf = Effect.fn('factoryWriteOf')(function* (home: string, name: string, workflow: string) {
-  const { factory, tree } = yield* templatedOf(name, 'nemia workflows write').pipe(Effect.provideService(StoreRoot, home));
+  const { factory, tree } = yield* templatedOf(name, 'nemia apply -f workflow.yaml').pipe(Effect.provideService(StoreRoot, home));
   return { places: { repo: workedOn(factory)[0] ?? tree, home }, fills: factoryFills(home, factory, workflow).fills };
 });
 
 /**
- * Where `nemia workflows write` reads the draft folder of the workflow `workflow` for the templated factory `name` from, in the store
+ * Where `nemia apply -f workflow.yaml` reads the draft folder of the workflow `workflow` for the templated factory `name` from, in the store
  * `home`: as `factoryWriteOf` judges the write, but with the factory's tree as the store, whose `workflows/` holds the agents its hires
  * name.
  * @param home The store's root folder.
@@ -75,7 +75,7 @@ export const factoryWriteOf = Effect.fn('factoryWriteOf')(function* (home: strin
  * @param workflow The workflow's name.
  */
 export const factoryDraftOf = Effect.fn('factoryDraftOf')(function* (home: string, name: string, workflow: string) {
-  const { factory } = yield* templatedOf(name, 'nemia workflows write').pipe(Effect.provideService(StoreRoot, home));
+  const { factory } = yield* templatedOf(name, 'nemia apply -f workflow.yaml').pipe(Effect.provideService(StoreRoot, home));
   return factoryDraftIn(home, factory, workflow);
 });
 
@@ -135,7 +135,7 @@ const yoursWorkflowDir = Effect.fn('yoursWorkflowDir')(function* (
 const StepDrafts = Schema.declare((u: unknown): u is StepDraft[] => Array.isArray(u));
 
 /**
- * What `nemia workflows write`'s handler takes: the place it writes (`from`, `yours` or `factory`, and the `factory` whose tree), the
+ * What `nemia apply -f workflow.yaml`'s handler takes: the place it writes (`from`, `yours` or `factory`, and the `factory` whose tree), the
  * folder's `name`, the repository it is judged on, the `version` it was read at, its steps (`draft`), its README, and the other files the
  * draft folder carries (`files`, a script, a schema), each by its path and with its text; `whole` where they are the whole set of the
  * folder's other text files, as a Workflow's `spec.files` is, which the api sets and the command line's `--folder` never does.
@@ -153,7 +153,7 @@ export const WorkflowWriteInput = Schema.Struct({
 });
 export type WorkflowWriteInput = typeof WorkflowWriteInput.Type;
 
-/** What `nemia workflows rm`'s handler takes: the place (`yours`), the folder's name, the `version` it was read at, and the repository. */
+/** What `nemia delete workflows/<name>`'s handler takes: the place (`yours`), the folder's name, the `version` it was read at, and the repository. */
 export const WorkflowRemoveInput = Schema.Struct({
   from: Schema.String,
   name: Schema.String,
@@ -190,7 +190,7 @@ export const WORKFLOWS_WRITE: Handled<WorkflowWritten & { version: string }, Wor
   handler: ({ draft: steps, readme, files, whole, version, ...where }) =>
     Effect.flatMap(StoreRoot, (home) =>
       Effect.gen(function* () {
-        const dir = yield* yoursWorkflowDir('nemia workflows write', where, home);
+        const dir = yield* yoursWorkflowDir('nemia apply -f workflow.yaml', where, home);
         const { places, fills } = yield* writeJudgedOf(where, home);
         const carried: CarriedFile[] | undefined = files && files.map((f) => ({ ...f }));
         const door = yield* WorkflowDoor;
@@ -258,7 +258,7 @@ export const WORKFLOWS_REMOVE: Handled<WorkflowRemoved, WorkflowRemoveInput> = {
   handler: ({ version, ...where }) =>
     Effect.flatMap(StoreRoot, (home) =>
       Effect.gen(function* () {
-        const dir = yield* yoursWorkflowDir('nemia workflows rm', where, home);
+        const dir = yield* yoursWorkflowDir('nemia delete workflows/<name>', where, home);
         const users = yield* usersOf(dir);
         const { places } = yield* writeJudgedOf(where, home);
         const door = yield* WorkflowDoor;

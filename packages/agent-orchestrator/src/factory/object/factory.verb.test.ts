@@ -152,17 +152,17 @@ test("a factory's commands are the lines a person types for it, with each schedu
   const m = byName('acme');
   assert.ok(m);
   assert.deepEqual(factoryCommands(m, ['nightly']), {
-    attach: 'nemia factory attach acme <workflow>',
-    rm: 'nemia factory rm acme',
+    attach: 'nemia edit factories/acme',
+    rm: 'nemia delete factories/acme',
     add: 'nemia factory add acme --volume <path|url>:rw',
-    schedule: 'nemia factory schedule acme <workflow> --cron <expr> --brief <text>',
+    schedule: 'nemia apply -f schedule.yaml -n acme',
     trust: 'nemia factory trust acme',
-    volume: 'nemia factory volume add acme <path|url>:ro|:rw',
-    trigger: 'nemia factory trigger acme <name> --labels <key>=<value> --to <workflow>',
-    unschedule: { nightly: 'nemia factory unschedule acme nightly' },
-    volumeRm: { a: 'nemia factory volume rm acme /data/a', [volumeBase(repo)]: `nemia factory volume rm acme ${repo}` },
+    volume: 'nemia apply -f volume.yaml -n acme:ro|:rw',
+    trigger: 'nemia apply -f trigger.yaml -n acme=<value> --to <workflow>',
+    unschedule: { nightly: 'nemia delete schedules/<workflow> -n acme nightly' },
+    volumeRm: { a: 'nemia delete volumes/<name> -n acme /data/a', [volumeBase(repo)]: `nemia delete volumes/${repo} -n acme` },
   });
-  assert.match(factoryCommands(m, []).attach, /^nemia factory attach acme/);
+  assert.match(factoryCommands(m, []).attach, /^nemia edit factories/acme/);
 });
 
 test('a factory whose template declares a boolean that follows a host is told how to follow it, and one whose template declares none is not', () => {

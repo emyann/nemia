@@ -16,7 +16,7 @@ import type { CardFile } from 'objects';
 /**
  * What a card filed (`POST /api/namespaces/:namespace/cards`) files: its body, its workflow by name, its factory, its labels, the cards it
  * waits on (`after`) and its files, each a File uploaded to the card's namespace first, by its id. A card
- * names its factory and its workflow, and nothing about repositories: the factory places its run (`nemia factory attach <factory>
+ * names its factory and its workflow, and nothing about repositories: the factory places its run (`nemia edit factories/<factory>
  * <workflow> --repo <name>`), so no repository is read here and an api with none of its own files a card all the same.
  *
  * Refused: a `factory` the store `home` does not have, a 404 naming those it has, or a name that is no slug, a 422 (`factoryOrNone`),

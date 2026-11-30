@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import type { Forgot } from 'agent-orchestrator';
 import { forgottenOf } from './forgotten.ts';
 
-/** A run `nemia rm` forgot, with nothing done but what `more` says. */
+/** A run `nemia delete runs` forgot, with nothing done but what `more` says. */
 const forgot = (more: Partial<Forgot> = {}) =>
   ({
     id: 'r-1',
@@ -18,7 +18,7 @@ const forgot = (more: Partial<Forgot> = {}) =>
     ...more,
   }) satisfies Forgot;
 
-describe('a removal answers each key of what `nemia rm` did with the run, and leaves out a key it has nothing for', () => {
+describe('a removal answers each key of what `nemia delete runs` did with the run, and leaves out a key it has nothing for', () => {
   test('every key: worktrees, hand-offs, those gone, files, each branch’s fate, base, repository, isolate and why it never froze', () => {
     const branches: Forgot['branches'] = [
       { branch: 'wf/r-1/a', deleted: true, why: 'merged' },

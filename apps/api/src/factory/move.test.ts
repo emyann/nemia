@@ -11,7 +11,7 @@
  * at the path given, its card filed with no `repo:` or `queued:` and naming its old name; the source is unchanged to the byte; and an
  * upgrade to the target's version merges against the base that moved, the tree's edit kept. The hand move mounted the volume on another
  * factory's clone, which lives inside the store: given the target's clone of `quarry`, the import is refused naming `--volume`, as
- * `nemia factory volume add` refuses any folder inside the store. Refused too: a session's token whose session has ended, as create
+ * `nemia apply -f volume.yaml -n <factory>` refuses any folder inside the store. Refused too: a session's token whose session has ended, as create
  * refuses it, and a name the target holds, each leaving the target with no factory file, folder or card of it.
  */
 import { root, seatPerson } from '../../test/harness.ts';

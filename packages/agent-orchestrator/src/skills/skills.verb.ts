@@ -111,7 +111,7 @@ const SkillChangeValue = Schema.declare(
 );
 
 /**
- * What `nemia skills write`'s handler takes: the place it writes (`from`, `yours` or `factory`, and the `factory` whose tree), the skill's
+ * What `nemia apply -f skill.yaml`'s handler takes: the place it writes (`from`, `yours` or `factory`, and the `factory` whose tree), the skill's
  * name on the path where it changes one (`name`), the `version` it was read at (the `resourceVersion` the skill was served at), and
  * either its `change` or the builtin skill to `copy`
  * from the folder of builtin skills (`builtin`).
@@ -132,9 +132,9 @@ export const SKILLS_WRITE: Handled<SkillWritten | SkillCopied, SkillWriteInput> 
   handler: ({ from, name, factory, version, change, copy, builtin = '' }) =>
     Effect.gen(function* () {
       const root = yield* StoreRoot;
-      const tree = from === 'factory' && factory !== undefined ? (yield* templatedOf(factory, 'nemia skills write')).tree : '';
+      const tree = from === 'factory' && factory !== undefined ? (yield* templatedOf(factory, 'nemia apply -f skill.yaml')).tree : '';
       const library = yield* tried(() =>
-        yoursOrRefused('nemia skills write', 'skills', from, name ?? null, '', root, { factory, treeOf: () => tree }),
+        yoursOrRefused('nemia apply -f skill.yaml', 'skills', from, name ?? null, '', root, { factory, treeOf: () => tree }),
       );
       const door = yield* SkillDoor;
       if (copy !== undefined) {
@@ -145,7 +145,7 @@ export const SKILLS_WRITE: Handled<SkillWritten | SkillCopied, SkillWriteInput> 
       if (change === undefined)
         return yield* Effect.fail(
           new Invalid({
-            message: 'nemia skills write takes the skill to write, its SKILL.md: nemia skills write yours --file <SKILL.md>.',
+            message: 'nemia apply -f skill.yaml the skill to write, its SKILL.md: nemia apply -f skill.yaml.',
           }),
         );
       const judged = SkillName.read(name ?? change.name);

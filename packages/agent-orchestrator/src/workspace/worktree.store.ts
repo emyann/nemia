@@ -5,7 +5,7 @@
  *
  * Beneath the controllers, beside `record.store.ts`: it imports neither the engine nor a controller, and `runner.ts` re-exports what the
  * package exports of it. What reads a branch once the run has one — its standing, its diff — is `branches.store.ts`'s, and a step's
- * hand-off the place's `handoff`; `nemia rm`'s removal is `forget.verb.ts`'s.
+ * hand-off the place's `handoff`; `nemia delete runs`'s removal is `forget.verb.ts`'s.
  */
 import fs from 'node:fs';
 import path from 'node:path';

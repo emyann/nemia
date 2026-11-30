@@ -5,7 +5,7 @@
 
  *
  * What the tests hold, beyond their names:
- * - A folder run's folders live until `nemia rm`, not until its end (features.md, *Decided: a folder lives as long as its run*): a run
+ * - A folder run's folders live until `nemia delete runs`, not until its end (features.md, *Decided: a folder lives as long as its run*): a run
  *   that ended on anything but success is written again in the folder it worked in. A try is filed there, a nudge continues a session
  *   tied to that directory, and what the first try left in it is what the second one works on.
  * - A folder team never reads a card's `repo:`, so a card filed with one is refused where it is written, in the words `nemia start --repo`
@@ -136,9 +136,9 @@ const ENV: Env = { ...process.env, WF_ROOT: ROOT };
 
 /** Run `id`'s decision over this file's store, `ENV`, on the git place, as the api reads it (`decisionOf`). */
 const decisionAt = (e: Engine, id: string) => decisionOf(e, id, { place: builtinGitPlace, env: ENV });
-/** The one command a folder run's decision offers: `nemia rm`, which forgets it with its folders. */
+/** The one command a folder run's decision offers: `nemia delete runs`, which forgets it with its folders. */
 const forgetOffered = (id: string) => [
-  { label: 'forget it', command: `nemia rm ${id}`, said: 'forgets the run with its folders and files', step: null },
+  { label: 'forget it', command: `nemia delete runs/${id}`, said: 'forgets the run with its folders and files', step: null },
 ];
 /** An inbox verb run at this test's store root, as `nemia` gives it one: its answer, or its refusal thrown. */
 const atRoot = <A, E>(program: Effect.Effect<A, E, StoreRoot | StoreConfig>) => Effect.runSync(storeGiven(ROOT, ENV)(program));
@@ -319,7 +319,7 @@ test('a git team is still a repository run: from a directory that is no reposito
   fs.rmSync(GIT_ASKED, { force: true });
 });
 
-test('a folder run advances, is decided and is forgotten with no git: each step works in its folder, the next continues it, and nemia rm takes it all', async () => {
+test('a folder run advances, is decided and is forgotten with no git: each step works in its folder, the next continues it, and nemia delete runs takes it all', async () => {
   const run = await runPlaced(startRun({ brief: 'a note on tides', repo: NOT_A_REPO, workflowDir: TEAM }));
   const { e, tasks, settle } = board();
 

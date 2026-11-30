@@ -561,7 +561,7 @@ describe('a run held until another succeeds: said by every screen with why and w
     },
   );
   s.test(
-    'REFUSED: nemia rm of a run another holds on names the hold to lift; nemia rm of a held run takes its hold with it',
+    'REFUSED: nemia delete runs of a run another holds on names the hold to lift; nemia delete runs of a held run takes its hold with it',
     async (sub) => {
       const other = await aRunning(b, repo);
       const heldOn = await aStarted(repo, 'waits for the other');

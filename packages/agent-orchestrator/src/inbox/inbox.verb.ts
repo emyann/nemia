@@ -132,7 +132,7 @@ type InboxStarted = { run: StartedRun; card: InboxCard; ignoredRepo?: string; qu
  * Refused by name, `Invalid`: a `workflow` given that is no workflow's name (`cardWorkflowRefusal`); none named — none at all, or an old
  * card's path — naming the workflows offered and the card by its name, which a start takes on this machine and on another's alike
  * (`noWorkflowRefusal`); a workflow the factory does not offer (`unattachedRefusal`) or names no repository for (`workflowRepoRefusal`'s
- * words, naming `nemia factory attach <factory> <workflow> --repo <name>`); and a card's workflow whose folder does not load, in the card's
+ * words, naming `nemia edit factories/<factory>`); and a card's workflow whose folder does not load, in the card's
  * words.
  */
 const cardPlace = Effect.fn('cardPlace')(function* (

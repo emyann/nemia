@@ -85,18 +85,18 @@ export const startDue = Effect.fn('startDue')(function* (runs: readonly Run[], n
   return (refused ? { ...at, refused: why } : { ...at, failed: why, again: false }) satisfies ScheduleStarted;
 });
 
-/** What `nemia factory schedule` answers: the file written, the schedule, and the one it replaced, or null. */
+/** What `nemia apply -f schedule.yaml -n <factory>` answers: the file written, the schedule, and the one it replaced, or null. */
 type Scheduled = { file: string; schedule: Schedule; replaced: Schedule | null };
 
-/** What `nemia factory schedule` takes: the factory, the workflow, and the Schedule's write (`objects`' `ScheduleWrite`). */
+/** What `nemia apply -f schedule.yaml -n <factory>` takes: the factory, the workflow, and the Schedule's write (`objects`' `ScheduleWrite`). */
 export const ScheduleInput = Schema.Struct({ ...ScheduleWrite.fields, factory: Schema.String, workflow: Schema.String });
 export type ScheduleInput = typeof ScheduleInput.Type;
 
-/** What `nemia factory unschedule` takes: the factory, and the workflow whose schedule is taken back. */
+/** What `nemia delete schedules/<workflow> -n <factory>` takes: the factory, and the workflow whose schedule is taken back. */
 export const UnscheduleInput = Schema.Struct({ factory: Schema.String, workflow: Schema.String });
 export type UnscheduleInput = typeof UnscheduleInput.Type;
 
-/** `nemia factory schedule`: a workflow the factory has attached, started by the daemon at each fire of its cron. */
+/** `nemia apply -f schedule.yaml -n <factory>`: a workflow the factory has attached, started by the daemon at each fire of its cron. */
 export const FACTORY_SCHEDULE: Handled<Scheduled, ScheduleInput> = {
   input: ScheduleInput,
   handler: ({ factory, workflow, cron, brief, repo, tz }) => {
@@ -109,7 +109,7 @@ export const FACTORY_SCHEDULE: Handled<Scheduled, ScheduleInput> = {
   },
 };
 
-/** `nemia factory unschedule`: a workflow's schedule taken back. */
+/** `nemia delete schedules/<workflow> -n <factory>`: a workflow's schedule taken back. */
 export const FACTORY_UNSCHEDULE: Handled<{ file: string; cleared: Schedule }, UnscheduleInput> = {
   input: UnscheduleInput,
   handler: ({ factory, workflow }) => {

@@ -38,6 +38,7 @@ import { linkRefusal } from '../folder/folder.ts';
 import { agentUsers } from '../folder/folder.store.ts';
 import { agentVersion } from './read.store.ts';
 import { copySkillFiles, preloads, readSkillRules, skillsFor, skillVersion } from '../skills/read.store.ts';
+import type { SkillApplies } from '../../contracts/due-applies.contract.ts';
 import { appliesOf, type SkillRule } from '../skills/skills.ts';
 import { isWorkflowsHolderAt } from '../folder/write.store.ts';
 import { NO_KNOWN, type Known } from '../folder/known.store.ts';
@@ -153,24 +154,22 @@ export function renderedSkillRules(home: string, run: Pick<Run, 'id'>, step: Ste
 }
 
 /**
- * The paths of the work (`appliesOf`) each skill `nemia start` rendered for a step of `run` declares, by the name the skill's line writes,
- * read off its copy's SKILL.md in the step's folder (`agentFilesDir`): a skill whose copy is not there, or that declares none, is left
- * out.
+ * The paths of the work (`appliesOf`) each skill `nemia start` rendered for a step of `run` declares, in the order the agent's `skills:`
+ * gives them, by the name the skill's line writes, read off its copy's SKILL.md in the step's folder (`agentFilesDir`): a skill whose
+ * copy is not there, or that declares none, is left out.
  * @param home The store's root.
  * @param run The run, by its id.
  * @param step The step whose rendered skills are read.
  */
 export function renderedSkillApplies(home: string, run: Pick<Run, 'id'>, step: StepSpec) {
   const agent = step.agent;
-  if (!agent?.skills) return new Map() satisfies Map<string, string[]> as Map<string, string[]>;
+  if (!agent?.skills) return [] satisfies SkillApplies[] as SkillApplies[];
   const skills = path.join(agentFilesDir(home, run, step.name), pluginOf(agent.name), 'skills');
-  return new Map(
-    agent.skills.flatMap((name) => {
-      const file = path.join(skills, bareSkillOf(name), 'SKILL.md');
-      const globs = fs.existsSync(file) ? appliesOf(fs.readFileSync(file, 'utf8')) : [];
-      return globs.length ? [[name, globs] as const] : [];
-    }),
-  ) satisfies Map<string, string[]>;
+  return agent.skills.flatMap((skill) => {
+    const file = path.join(skills, bareSkillOf(skill), 'SKILL.md');
+    const globs = fs.existsSync(file) ? appliesOf(fs.readFileSync(file, 'utf8')) : [];
+    return globs.length ? [{ skill, globs }] : [];
+  }) satisfies SkillApplies[];
 }
 
 /**

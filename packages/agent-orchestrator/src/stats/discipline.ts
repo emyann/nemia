@@ -4,13 +4,17 @@
  * denials. And the skills a try
  * loaded: every skill each ended attempt of a session loaded, one per load, where each ended attempt says (`skillsLoadedOf`).
  * And the skills a try was offered (`skillsOfferedOf`), loaded or not. And the skills a try was due to load: those whose
- * `applies:` names a file its sessions read or wrote (`filesTouchedOf`, `skillsDueOf`).
+ * `applies:` names a file its sessions read or wrote in the folder they worked on (`filesTouchedOf`, `skillsDueOf`), counted over the
+ * skills the step rendered and the skills of the run's frozen home the try was offered (`dueAppliesOf`).
  * And the rules those skills declare (`SkillRule`): on each try whose denials were measured, a rule is broken when a call the try was
  * denied matches one of its `breaks`, as a `disallowedTools:` rule matches a call (`disallowedBy`), and kept otherwise — "no refused call
  * matched", not "followed" (`rulesOfTry`, `ruleRowsOf`). Pure: `stats.verb.ts` hands the views and each step's frozen skills' rules here,
  * and words each call with the runtime's `denialText`.
  */
+import path from 'node:path';
 import type { DeniedCallsOf } from '../../contracts/denials-measured.contract.ts';
+import type { DueAppliesOf, SkillApplies } from '../../contracts/due-applies.contract.ts';
+import { WORKSPACE } from '../filed/filed.ts';
 import type {
   Distinct,
   SeenNames,
@@ -78,36 +82,67 @@ export function skillsOfferedOf(view: OfferedClock | undefined, given: readonly 
   return [...new Set(listed.map((name) => bareSkillOf(name)).map((bare) => written.get(bare) ?? bare))];
 }
 
-/** What `filesTouchedOf` reads of a task's view: its attempts, whether each ended, and the files each touched, where its end says. */
-export type FilesClock = { state: { attempts: ReadonlyArray<{ ended: unknown; files?: readonly string[] }> } };
+/**
+ * The skills a try is counted against by the paths of their work: each skill the step's agent rendered, and each skill of the run's frozen
+ * home the try's session was offered that the step renders no copy of; the step's own copy is the one counted where both name a skill.
+ * Typed by its contract.
+ * @param rendered The globs each skill the step rendered declares, each skill once.
+ * @param home The globs each skill of the run's frozen home declares, each skill once.
+ * @param offered The skills the try's session was offered, or null where they were not measured.
+ */
+export const dueAppliesOf: DueAppliesOf = (rendered, home, offered) => {
+  const extra = home.filter((h) => offered !== null && offered.includes(h.skill) && !rendered.some((r) => r.skill === h.skill));
+  return [...rendered, ...extra];
+};
 
 /**
- * Every file a task's sessions read or wrote, each once, in the order first touched over its attempts that ended; `[]` where they touched
- * none. Null, not measured, where `skillsLoadedOf` would be: no view, no attempt ended, or an ended attempt whose end does not say its
- * files.
+ * What `filesTouchedOf` reads of a task's view: its attempts, whether each ended, and the files each touched, where its end says; and
+ * the folder its session started in (`cwd`) and the environment it was filed with, where the filing named its workspace.
+ */
+export type FilesClock = {
+  state: {
+    cwd?: string;
+    config?: { env?: Readonly<Record<string, string>> };
+    attempts: ReadonlyArray<{ ended: unknown; files?: readonly string[] }>;
+  };
+};
+
+/**
+ * Every file a task's sessions read or wrote, each once, in the order first touched over its attempts that ended, each from the folder
+ * the session worked on: its workspace (`WF_WORKSPACE`, where the filing set it for a session started in a home), else the folder it
+ * started in. A file inside it is relative, one outside it, the home's own among them, is left out. A view with no folder keeps its
+ * relative files as they are and leaves out an absolute one. `[]` where they touched none. Null, not measured, where `skillsLoadedOf`
+ * would be: no view, no attempt ended, or an ended attempt whose end does not say its files.
  * @param view The task's view, its attempts among it, or undefined where there is none.
  */
 export function filesTouchedOf(view: FilesClock | undefined) {
   const ends = (view?.state.attempts ?? []).filter((a) => a.ended !== null && a.ended !== undefined);
   if (!ends.length || !ends.every((a) => a.files !== undefined)) return null;
-  return [...new Set(ends.flatMap((a) => [...(a.files ?? [])]))];
+  const started = view?.state.cwd;
+  const worked = view?.state.config?.env?.[WORKSPACE] ?? started;
+  const within = (file: string) => {
+    if (started === undefined || worked === undefined) return path.isAbsolute(file) ? [] : [file];
+    const rel = path.relative(worked, path.resolve(started, file));
+    return rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? [rel] : [];
+  };
+  return [...new Set(ends.flatMap((a) => (a.files ?? []).flatMap(within)))];
 }
 
 /** One skill that declares the paths of its work (`applies:`), on one try: whether the try touched one of them. */
 export type DueFact = DueSkill;
 
 /**
- * Each skill that declares paths (`applies`, by skill, `[]` for none declared), in the order declared, and whether a file the try touched
- * (`files`) is one of them (`appliesMatch`). Null where the try's files were not measured, so an unmeasured try is never counted as
- * untouched; a skill that declares no path gives none.
+ * Each skill that declares paths (`applies`), in the order given, and whether a file the try touched (`files`) is one of them
+ * (`appliesMatch`). Null where the try's files were not measured, so an unmeasured try is never counted as untouched; a skill that
+ * declares no path gives none.
  * @param files The files the try touched, or null where they were not measured.
- * @param applies The globs each skill's `applies:` declares, by skill.
+ * @param applies The globs each skill's `applies:` declares.
  */
-export function skillsDueOf(files: readonly string[] | null, applies: ReadonlyMap<string, readonly string[]>) {
+export function skillsDueOf(files: readonly string[] | null, applies: readonly SkillApplies[]) {
   if (files === null) return null;
-  return [...applies]
-    .filter(([, globs]) => globs.length)
-    .map(([skill, globs]) => ({ skill, touched: files.some((f) => appliesMatch(f, globs)) }));
+  return applies
+    .filter(({ globs }) => globs.length)
+    .map(({ skill, globs }) => ({ skill, touched: files.some((f) => appliesMatch(f, globs)) }));
 }
 
 /** One rule of one skill on one try: whether a call the try was denied broke it, and each call that did, one per call (`by`). */

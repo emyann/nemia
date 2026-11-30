@@ -120,8 +120,8 @@ export type Sighting = {
    */
   skills?: string[];
   /**
-   * Every file the session read or wrote through its file tools, once, relative to its folder: `[]` when it touched none. Absent
-   * when the harness cannot say. **Carried, never judged**: `decide` does not read it.
+   * Every file the session read or wrote through its file tools, once, relative to its folder, one outside it by its absolute path:
+   * `[]` when it touched none. Absent when the harness cannot say. **Carried, never judged**: `decide` does not read it.
    */
   files?: string[];
   /**
@@ -616,7 +616,10 @@ export type Attempt = {
   denials?: Denial[];
   /** The skills its session loaded, `[]` for none, when its harness said. Carried, never read. */
   skills?: string[];
-  /** The files its session read or wrote, relative to its folder, `[]` for none, when its harness said. Carried, never read. */
+  /**
+   * The files its session read or wrote, relative to its folder (one outside it by its absolute path), `[]` for none, when its harness
+   * said. Carried, never read.
+   */
   files?: string[];
   /**
    * What its session really ran on, as its harness resolved the alias the task asked for, when its harness said. Absent from an

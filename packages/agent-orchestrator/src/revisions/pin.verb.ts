@@ -5,8 +5,9 @@
  * factory's rules — digests each as the package already digests it, numbers each at the definition's revision in the run's namespace
  * (the definition index's, swept first where the pass pins) and answers with the run's pins. `resolvedNow` does that for a run that has
  * filed nothing, reading the folder again so an edit made while the run waited reaches its first step;
- * `refreshedNow` does it for a run that has filed, keeping the step set it already names — on a person's ask, or
- * where the run's factory follows revisions (`revisions: follow`) and a filing is due (`followPass`). `refreshRun` is
+ * `refreshedNow` does it for a run that has filed, keeping the steps and links it already names — on a person's ask (every step's
+ * content), or where the run's factory follows revisions (`revisions: follow`) and a filing is due (`followPass`: the steps that file take
+ * it). `refreshRun` is
  * `nemia refresh <run>`: it writes a person's ask that the next pass re-pins on. `driftNow` is what the run's next filing would take,
  * against its pins, read and numbered without a write: the board's band, and, for a pinned run, the feed's `revisions behind`
  * (`behindNow`).
@@ -44,7 +45,7 @@ import type { SkillsFound } from '../agents/agents.ts';
 import { endedForGood, type Run, type Spent } from '../record/record.ts';
 import { repoAllows, type Allows } from '../trust/allows.verb.ts';
 import { definitionRevisionsNow, definitionsSwept } from '../definition-index/definition-index.store.ts';
-import { kindsDrift, stepsDrift, type Drift, type KindName, type Pin } from './revisions.ts';
+import { followedSteps, kindsDrift, stepsDrift, takenOnFollow, type Drift, type KindName, type Pin } from './revisions.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { firstPiece } from '../piece/piece.ts';
@@ -322,23 +323,26 @@ export const resolvedNow = Effect.fn('resolvedNow')(function* (
 });
 
 /**
- * The run's steps and kinds resolved again for a run that has filed, on a person's ask: the folder's copy of each step the run already
- * names, in the order the run has them, and a step the folder no longer has kept as the run froze it — the verb takes new content, never a
- * new step set. Undefined where the folder does not load, so the run keeps what it froze and its pins.
+ * The run's steps and kinds resolved again for a run that has filed, on a person's ask: the folder's copy of each step in `taken` the
+ * run already
+ * names, in the order the run has them, with the links the run froze (`followedSteps`), and a step the folder no longer has kept as the run
+ * froze it — the verb takes new content, never a new step set or shape. Undefined where the folder does not load, so the run keeps what
+ * it froze and its pins.
  */
-const refreshedNow = Effect.fn('refreshedNow')(function* (run: Run, given?: PassRevisions) {
+const refreshedNow = Effect.fn('refreshedNow')(function* (run: Run, taken: readonly string[], given?: PassRevisions) {
   const read = yield* readOr(given);
-  const steps = yield* refreshedSteps(run, read);
+  const steps = yield* refreshedSteps(run, read, taken);
   return steps && ({ steps, pins: yield* pinsOf(run, steps, read) } satisfies Resolved);
 });
 
-/** The steps a filed run's next filing would take (`refreshedNow`'s): undefined where the folder does not load. */
-const refreshedSteps = (run: Run, read: PassRevisions) =>
-  Effect.flatMap(folderNow(run, read), (found) => {
-    if (!found) return Effect.succeed(undefined);
-    const byName = new Map(found.map((s) => [s.name, s]));
-    return Effect.map(Effect.orDie(stepsOf(run)), (steps) => steps.map((s) => byName.get(s.name) ?? s));
-  });
+/** The steps a filed run's next filing would take (`refreshedNow`'s, `followedSteps`): undefined where the folder does not load. */
+const refreshedSteps = (run: Run, read: PassRevisions, taken: readonly string[]) =>
+  Effect.flatMap(folderNow(run, read), (found) =>
+    found ? Effect.map(Effect.orDie(stepsOf(run)), (frozen) => followedSteps(frozen, found, taken)) : Effect.succeed(undefined),
+  );
+
+/** The names of the steps a run holds, in its order: every step takes the folder's content, as a person's ask or a drift read gives it. */
+const everyStep = (run: Run) => Effect.map(Effect.orDie(stepsOf(run)), (steps) => steps.map((s) => s.name));
 
 /**
  * What the run's next filing would take that its pins and its filed steps' pins are not (`kindsDrift`, `stepsDrift`): the kinds resolved
@@ -361,7 +365,7 @@ const pinsNow = (run: Run, read: PassRevisions) =>
   !hasStarted(run) || !run.pinned?.length
     ? Effect.succeed([])
     : Effect.gen(function* () {
-        const steps = yield* refreshedSteps(run, read);
+        const steps = yield* refreshedSteps(run, read, yield* everyStep(run));
         return steps ? yield* pinsOf(run, steps, read, read.looked) : [];
       }).pipe(Effect.catchCause(() => Effect.succeed<Pin[]>([])));
 
@@ -504,7 +508,7 @@ const follows = (run: Run, read: PassRevisions) =>
  */
 const refreshDue = Effect.fnUntraced(function* (run: Run, read: PassRevisions) {
   if (!(yield* (yield* RunDoor).refresh.stands(RunId.read(run.id)))) return NOTHING;
-  const resolved = yield* refreshedNow(run, read);
+  const resolved = yield* refreshedNow(run, yield* everyStep(run), read);
   if (!resolved)
     return {
       wrote: false,
@@ -518,25 +522,41 @@ const refreshDue = Effect.fnUntraced(function* (run: Run, read: PassRevisions) {
 });
 
 /**
- * Follow (`revisions: follow`): a filed run whose pass has a filing due — a step, a retry, a round (`filing`) — takes its kinds as the
- * files hold them now, as `nemia refresh` would, before anything of it is filed. The pass that re-pins files nothing, and the next one,
- * which the record's write wakes, files on the new pins, its brief and prompt read from them; so every filing is filed on the files as
- * they stood when it was due, and what was already filed is not run again.
+ * Follow (`revisions: follow`): a filed run whose pass has a filing due — `due`, the names of the steps the pass files: a step started, a
+ * retry, a round's target — takes its kinds as the files hold them now before anything of it is filed. The pass that re-pins files
+ * nothing, and the next one, which the record's write wakes, files on the new pins, its brief and prompt read from them.
+ *
+ * A run takes new content, never a new shape, and a step takes it at its own filing (`takenOnFollow`, `followedSteps`): the steps due, and
+ * those whose place holds no task, read the folder's copy; a step whose task the run holds keeps the definition it was filed on, so a
+ * signed-off step is not asked to sign off again, an approved gate stays approved with the caps it set, and no step is added or linked
+ * to another the run never filed. The run is re-pinned where the pins moved, or where a step that takes the folder's copy differs from
+ * the one it holds.
  *
  * A run with nothing due is never resolved: a finished run, or one stopped on a person, keeps the pins and the prompts its steps were
  * given, whatever reaches it a full pass (a restarted daemon, a stamp moved), and a run at rest acts on no pass a memo would have
- * skipped. Level-triggered: it reads the factory, the files and the run's pins on the pass, and writes only where the pins moved, so a
+ * skipped. Level-triggered: it reads the factory, the files and the run's pins on the pass, and writes only where something moved, so a
  * due filing with no edit is filed on that pass. A folder that does not load, and a factory that no longer reads (`follows`), leave the
- * run what it had, unsaid, since it would be said on every pass. A held run has no filing due, so it is left alone by `filing` alone,
- * its pins kept for the lift; one called off or pruned is left alone whatever it is handed (`endedForGood`).
+ * run what it had, unsaid, since it would be said on every pass. A held run has no filing due, so it is left alone by `due` alone, its
+ * pins kept for the lift; one called off or pruned is left alone whatever it is handed (`endedForGood`).
+ * @param run The run, changed where it takes the files.
+ * @param due The names of the steps this pass files: none, and the run is left alone.
+ * @param given What this pass reads once for every run it resolves (`PassRevisions`).
  */
-export const followPass = Effect.fn('followPass')(function* (run: Run, filing: boolean, given?: PassRevisions) {
-  if (!filing || endedForGood(run) || !hasStarted(run)) return NOTHING;
+export const followPass = Effect.fn('followPass')(function* (run: Run, due: readonly string[], given?: PassRevisions) {
+  if (!due.length || endedForGood(run) || !hasStarted(run)) return NOTHING;
   const read = yield* readOr(given);
   if (!(yield* follows(run, read))) return NOTHING;
   return yield* Effect.gen(function* () {
-    const resolved = yield* refreshedNow(run, read);
-    if (!resolved || isDeepStrictEqual([...(run.pinned ?? [])], resolved.pins)) return NOTHING;
+    const frozen = yield* Effect.orDie(stepsOf(run));
+    const names = frozen.map((step) => step.name);
+    const filed = names.filter((name) => run.steps[name]?.taskId != null);
+    const resolved = yield* refreshedNow(run, takenOnFollow(names, filed, due), read);
+    if (
+      !resolved ||
+      (isDeepStrictEqual([...(run.pinned ?? [])], resolved.pins) &&
+        isDeepStrictEqual(JSON.parse(JSON.stringify(resolved.steps)), JSON.parse(JSON.stringify(frozen))))
+    )
+      return NOTHING;
     yield* renderAgain(run, resolved.steps, read);
     run.workflow = resolved.steps;
     run.pinned = resolved.pins;
@@ -571,7 +591,7 @@ export const refreshRun = Effect.fn('refresh')(function* (id: string) {
         message: `run ${id} is in the factory ${run.factory}, which follows revisions: its every filing takes what the files hold, so there is nothing to refresh. To keep a run's revisions until a refresh, nemia edit factories/${run.factory} pinned. Nothing was written.`,
       }),
     );
-  const resolved = yield* refreshedNow(run, read);
+  const resolved = yield* refreshedNow(run, yield* everyStep(run), read);
   if (!resolved)
     return yield* Effect.fail(
       new Conflict({

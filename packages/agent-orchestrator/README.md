@@ -286,8 +286,11 @@ wf stats --json                            # what GET /api/stats answers
   tries that loaded it (`tries`).
 - **A skill that says where its work is is counted against the tries that touched it**: a SKILL.md's
   `applies:` names globs of the checkout (`["apps/web/**"]`), read off the copy `wf start` froze with
-  the run's agent. The runtime writes `files` on an attempt's end where its harness can say (a `claude`
-  job): each file its session read or wrote through its file tools, relative to its folder. A try
+  the run's agent, or, for a skill the factory's home offers, off the run's frozen home, and counted
+  only on a try whose session was offered it. The runtime writes `files` on an attempt's end where its
+  harness can say (a `claude` job): each file its session read or wrote through its file tools,
+  relative to its folder, or by its absolute path outside it; the stats measure them from the folder
+  the session works on, its workspace, even when it started in the home. A try
   touched the skill when one of its files matches one glob (`**` across folders, `*` and `?` within
   one); its files are measured as its loads are, never read as none. `when touched` is `<loaded> of
   <touched>`: of the tries that touched the skill's paths, how many loaded it. A skill touched in many
@@ -786,7 +789,7 @@ examples: ["Use this when a change is written and nobody has read it yet."]
 | `tags` | `tags:`, a list; the id when there is none, since A2A marks tags REQUIRED |
 | `examples` | `examples:`, a list, only when given |
 
-`applies:`, a one-line JSON list of globs of the checkout, is no card entry: `wf stats` reads it off the run's frozen copy and
+`applies:`, a one-line JSON list of globs of the checkout, is no card entry: `wf stats` reads it off the step's frozen copy, or the run's frozen home for a home skill, and
 counts the tries that touched those paths against those that loaded the skill (*What the runs add up to*, above). Claude Code
 ignores the key, and it is not Claude Code's `paths:`, which hides a skill from the listing until a matching file is read: a skill
 with `applies:` is listed from the start, as any other.

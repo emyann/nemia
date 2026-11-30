@@ -808,7 +808,8 @@ one per call — a subagent's included — by its name without its plugin's (`wr
 denied load left out. `[]` is a session that loaded none; the key is absent where the harness cannot say: Codex,
 and a job that ended before it was read. It carries `files` too: each file its
 session read or wrote through its file tools (`Read`, `Edit`, `Write`, `MultiEdit`, `NotebookEdit`), a subagent's included, once,
-relative to the folder its `init` line names, a denied call and a file outside that folder left out. `[]` is a session that
+relative to the folder its `init` line names, a file outside that folder by its absolute path (so a session started in one folder
+that works in another, a mounted workspace, still says what it touched there), a denied call left out. `[]` is a session that
 touched none; absent where `skills` is, and where the `init` line names no folder.
 
 **An attempt says what it runs on.** Each attempt carries `image`, the code its session's process runs — the real folder of the runtime

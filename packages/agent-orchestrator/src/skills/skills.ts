@@ -2,7 +2,7 @@
  * A skill on an agent: the entry an agent's card lists for it (`skillEntryOf`), a SKILL.md written back from a draft (`renderSkill`,
  * `skillDraftOf`), the paths of its other text files judged (`skillFilesRefusal`), its `preload:` line switched alone (`withPreload`), a
  * rule it declares (`SkillRule`), and the paths of the work it is for (`appliesOf`, `appliesMatch`): its `applies:` line, globs from the
- * folder a session runs in, which `nemia stats` reads to tell a try that touched them; the harness ignores it.
+ * folder a session works on, its workspace, which `nemia stats` reads to tell a try that touched them; the harness ignores it.
  */
 import type { LookedUp, LookupRoot } from '../../contracts/lookup.contract.ts';
 import { FRONTMATTER, refuse, SKILLS_FOLDER, splitFrontmatter } from '../step/step.ts';
@@ -278,7 +278,7 @@ export function withPreload(file: string, text: string, on: boolean) {
 
 /**
  * The globs a SKILL.md's `applies:` key names (`text`, the whole file): a YAML list of globs, or one glob, each from the folder a session
- * runs in (`apps/web/**`). `[]` where it names none, or holds anything else — a map, an empty item — or the frontmatter does not read,
+ * works on (`apps/web/**`). `[]` where it names none, or holds anything else — a map, an empty item — or the frontmatter does not read,
  * a block in the former line form among them.
  * @param text The SKILL.md's whole text.
  */
@@ -317,8 +317,8 @@ const globPattern = (glob: string) =>
   );
 
 /**
- * Whether the file `file`, a path from the folder a session ran in, is one of the paths `globs` name (`appliesOf`).
- * @param file A path from the folder a session ran in.
+ * Whether the file `file`, a path from the folder a session worked on, is one of the paths `globs` name (`appliesOf`).
+ * @param file A path from the folder a session worked on.
  * @param globs The globs a SKILL.md's `applies:` names.
  */
 export const appliesMatch = (file: string, globs: readonly string[]) => globs.some((g) => globPattern(g).test(file));

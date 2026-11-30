@@ -190,18 +190,26 @@ container picks up a newer image:
 
 - `pinned`, the default, like a Pod's IfNotPresent: a run keeps what it resolved the first time it started a step, until a person refreshes
   it with `nemia refresh <run>`.
-- `follow`, like `Always`: every new step start, retry, or round uses the revisions the files hold at that moment, as
-  `nemia refresh` would. Nothing already started runs again, and no steps are added to or removed from the run. `nemia refresh` is
-  rejected for such a run, since there is nothing to request. A step already started is judged by what it started with. If its
-  agent's output schema gains a field later, the step only owes that field on its next start (a retry or a round), never on a try
-  that has ended. So following a revision never turns a signed-off step back into an unsigned one.
+- `follow`, like `Always`: each step uses the files as they are when it starts, retries, or begins a new round.
+  `nemia refresh` is rejected for such a run, since there is nothing to request.
+
+A run in progress takes a change to its factory's files (an edit, a merge, or `nemia factory upgrade`) like this, in a factory that
+follows:
+
+- A step that hasn't started takes the new definition when it starts.
+- A retry or a new round takes the new definition at that moment.
+- A step that has already started keeps the definition it started with: its instructions, output, gate, and check. A step that
+  signed off stays signed off, and an approved gate stays approved, with the budgets approved there. A new required field in an
+  agent's output is owed on the next start of that step, never by a step that has ended.
+- The run keeps its steps and how they connect. No step is added, a step that was removed from the files is kept, and each step keeps
+  the steps it waits on and reads from, whatever the new files say.
 
 Either way, a run that hasn't started any step yet picks up the current files when it starts its first one.
 
 - `nemia edit factories/<name>` sets `revisions` to `follow` (or `pinned`), and `nemia factory ls` shows it under the factory.
 - A factory created from a template sets it in its manifest, as `spec.revisions`, which the render writes into the file of its tree
   that records its attached workflows and hires. `nemia edit factories/<factory>` writes that file afterwards.
-- The daemon reads it on every pass, so a run in progress picks up a change at its next step start.
+- The daemon reads it on every pass, so a run in progress takes a change to the files at the next step start, retry, or round, as above.
 
 ## Change a template's parameter
 

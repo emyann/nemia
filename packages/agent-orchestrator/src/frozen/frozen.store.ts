@@ -12,7 +12,9 @@ import { createHash } from 'node:crypto';
 import { ADDED_FOLDER_READS } from 'agent-runtime/vocabulary';
 import fs from 'node:fs';
 import path from 'node:path';
+import type { SkillApplies } from '../../contracts/due-applies.contract.ts';
 import type { Run } from '../record/record.ts';
+import { appliesOf } from '../skills/skills.ts';
 import { runsDir } from '../record/record.store.ts';
 import { carriedFilesRoot, homeFilesRoot, workflowFilesRoot } from '../record/places.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
@@ -223,16 +225,40 @@ export const startFoundAt = (home: string, run: Pick<Run, 'id' | 'homeFiles' | '
  * `SKILL.md`, sorted, once each; none where it has none or cannot be read.
  * @param folder The folder.
  */
-const projectSkillsIn = (folder: string) => {
-  const names = new Set<string>();
+const projectSkillsIn = (folder: string) => [...projectSkillFilesIn(folder).keys()].sort();
+
+/**
+ * Each skill a harness lists of a folder, by name, to its `SKILL.md`: each folder of a harness's skills folder (`ADDED_FOLDER_READS`'
+ * `skills`) that holds one, the first harness holding a name winning; none where it has none or cannot be read.
+ * @param folder The folder.
+ */
+const projectSkillFilesIn = (folder: string) => {
+  const files = new Map<string, string>();
   for (const reads of Object.values(ADDED_FOLDER_READS)) {
     const dir = path.join(folder, ...reads.skills);
     try {
-      for (const name of fs.readdirSync(dir))
-        if (fs.statSync(path.join(dir, name, 'SKILL.md'), { throwIfNoEntry: false })?.isFile() === true) names.add(name);
+      for (const name of fs.readdirSync(dir)) {
+        const file = path.join(dir, name, 'SKILL.md');
+        if (!files.has(name) && fs.statSync(file, { throwIfNoEntry: false })?.isFile() === true) files.set(name, file);
+      }
     } catch {
       continue;
     }
   }
-  return [...names].sort();
+  return files;
+};
+
+/**
+ * The paths of the work (`appliesOf`) each skill of the run's frozen home declares, by skill name, sorted by name, read off the run's own
+ * copy (`homeFilesDir`) and never the factory's live home: a skill declaring none is left out, and a run that froze no home has none.
+ * @param home The store's root.
+ * @param run The run: its id and its frozen home.
+ */
+export const homeSkillApplies = (home: string, run: Pick<Run, 'id' | 'homeFiles'>) => {
+  if (run.homeFiles === undefined) return [] satisfies SkillApplies[] as SkillApplies[];
+  const files = projectSkillFilesIn(homeFilesDir(home, run, run.homeFiles));
+  return [...files]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([skill, file]) => ({ skill, globs: appliesOf(fs.readFileSync(file, 'utf8')) }))
+    .filter(({ globs }) => globs.length > 0) satisfies SkillApplies[];
 };

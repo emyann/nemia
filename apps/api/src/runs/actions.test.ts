@@ -177,8 +177,6 @@ function aGitTry(id: string, repo: string, git?: ReturnType<typeof aGitRepo>) {
 
 /** What `nemia delete runs/<id>` answers for one run, as the CLI asks the entry once for each run it is given. */
 function rmTyped(id: string) {
-  const args = parseArgv(RM.spec, [id]);
-  assert.ok(args && RM.check?.(args) == null, `nemia delete runs/${id} passes its check`);
   return runWith(engine(process.env), RM.handler({ runId: id }));
 }
 

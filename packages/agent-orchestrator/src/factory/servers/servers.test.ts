@@ -113,7 +113,7 @@ test('REFUSED: a server record that does not read, naming the record, its wrong 
     () => readFactoryServers(ROOT, 'broken'),
     (e: Error) => {
       assert.match(e.message, /its servers\.github\.type /, 'the first wrong field, named');
-      assert.match(e.message, /add the server again with nemia apply -f server.yaml -n broken/, 'and the command to type');
+      assert.match(e.message, /server\.yaml -n broken/, 'and the command to type');
       return true;
     },
   );

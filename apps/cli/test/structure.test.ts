@@ -16,7 +16,7 @@
  * - **One process** (`spawn`): `src/local.ts` alone names the orchestrator's CLI entries (`agent-orchestrator/bin`, `/bin/wf`), which it
  *   resolves and never imports, and alone imports `node:child_process` beside `src/browser.ts` (`BROWSER`), which runs this machine's
  *   browser opener for `nemia open`, and `src/home/session.ts` (`SESSION`), which starts the person's own session for `nemia factory
- *   home`; the daemon on demand spawns through it.
+ *   home`, and `src/objects/edit.ts` (`EDITOR`), which runs the person's editor for `nemia edit`; the daemon on demand spawns through it.
  * - **The feed's stream under `src/watch/`** (`feed`): no other file names `/api/feed/stream` or an `EventSource`.
  * - **Nothing forwarded**: no file of `apps/cli/src` spells `FORWARD_VARIABLES` or `NEMIA_SERVER`, the variables a command line was
  *   once forwarded to another machine's api by; the orchestrator's side is its entries' pins (`packages/agent-orchestrator/test/
@@ -44,6 +44,9 @@ const BROWSER = 'src/browser.ts';
 
 /** And the one that starts the person's own Claude Code session in a factory's home, with their terminal, for `nemia factory home`. */
 const SESSION = 'src/home/session.ts';
+
+/** And the one that runs the person's editor on an object's file, for `nemia edit`. */
+const EDITOR = 'src/objects/edit.ts';
 const WATCH = 'src/watch/';
 
 /** The harness SDKs, each the runtime's alone. */
@@ -180,7 +183,7 @@ function importBreak(file: string, { spec, way }: Named) {
     return { file, rule: 'objects', fix: `import what ${spec} names from the entry, '${OBJECTS}'` } satisfies Break | undefined;
   if (spec === 'node:child_process' || spec === 'child_process')
     return (
-      file === LOCAL || file === BROWSER || file === SESSION
+      file === LOCAL || file === BROWSER || file === SESSION || file === EDITOR
         ? undefined
         : { file, rule: 'spawn', fix: `spawn through ${LOCAL}'s spawned, the client's one process` }
     ) satisfies Break | undefined;
@@ -371,6 +374,11 @@ test("REFUSED: the orchestrator's CLI named, or a process spawned, outside src/l
   assert.deepEqual(ruled(importBreaks(plantedIn('src/daemon.ts', "import { spawn } from 'node:child_process';"))), ['src/daemon.ts spawn']);
   assert.deepEqual(ruled(importBreaks(plantedIn(BROWSER, "import { spawn } from 'node:child_process';"))), [], `the opener in ${BROWSER}`);
   assert.deepEqual(ruled(importBreaks(plantedIn(SESSION, "import { spawn } from 'node:child_process';"))), [], `the session in ${SESSION}`);
+  assert.deepEqual(
+    ruled(importBreaks(plantedIn(EDITOR, "import { spawnSync } from 'node:child_process';"))),
+    [],
+    `the editor in ${EDITOR}`,
+  );
   assert.deepEqual(
     ruled(importBreaks(plantedIn('src/home/copy.ts', "import { spawn } from 'node:child_process';"))),
     ['src/home/copy.ts spawn'],

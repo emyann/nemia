@@ -10,7 +10,7 @@
  * two specs (`factoryApplyRefusal`), handed here as the four booleans.
  */
 import { assume, type Implementation, spec } from '@emyann/tsverify';
-import { heldWords } from '../src/factory/factory-same.ts';
+import { heldWords } from '../src/factory/held-words.ts';
 
 /** A field of a Factory's spec that a write of the Factory leaves as it is served, each written its own way. */
 export type FactoryHeldField = 'hires' | 'volumes' | 'template' | 'level';

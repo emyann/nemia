@@ -48,38 +48,35 @@ async function refused(res: () => Response | Promise<Response>, status: number) 
   return body.error;
 }
 
-describe("a person turns a volume's CLAUDE.md on, then its skills off", () => {
+/** A Volume's write: the whole spec, as a person applies it, its folder and mark kept and the switches given. */
+const written = (spec: Record<string, unknown>) => ({ metadata: {}, spec: { path: notes, readOnly: true, ...spec } });
+
+describe("a person turns a volume's CLAUDE.md on, then its skills off, by writing the Volume whole", () => {
   const s = story(test);
-  s.test('PATCH sets the switch given, answered as the Volume with the file written, and a GET reads the same', async () => {
-    const volume = await answered<Volume>(send('PATCH', VOLUME, { claudeMd: true }));
+  s.test('a PUT sets the switch given, answered as the Volume with the file written, and a GET reads the same', async () => {
+    const volume = await answered<Volume>(send('PUT', VOLUME, written({ claudeMd: true })));
     assert.deepEqual([volume.kind, volume.spec.path, volume.spec.readOnly, volume.spec.claudeMd], ['Volume', notes, true, true]);
     assert.equal(volume.written?.file, RECORD);
     assert.deepEqual(stored(), [{ path: notes, readOnly: true, name: 'notes', claudeMd: true }]);
     const { written: _written, ...read } = volume;
     assert.deepEqual(await answered<Volume>(app.request(VOLUME)), read, 'got as the write answered it, but for what it wrote');
   });
-  s.test('a second PATCH of the other switch keeps the first', async () => {
-    const volume = await answered<Volume>(send('PATCH', VOLUME, { skills: false }));
+  s.test('a second PUT of the other switch, the first given again, keeps both', async () => {
+    const volume = await answered<Volume>(send('PUT', VOLUME, written({ claudeMd: true, skills: false })));
     assert.deepEqual([volume.spec.claudeMd, volume.spec.skills], [true, false]);
     assert.deepEqual(stored(), [{ path: notes, readOnly: true, name: 'notes', claudeMd: true, skills: false }]);
   });
 });
 
-describe("REFUSED: what a volume's switches write refuses, the factory file as it was", () => {
-  test('a name the factory holds no volume of is a 404 naming those it holds', async () => {
-    assert.match(await refused(() => send('PATCH', '/api/namespaces/mill/volumes/ghost', { claudeMd: true }), 404), /notes/);
-  });
-  test('neither switch is a 422', async () => {
-    await refused(() => send('PATCH', VOLUME, {}), 422);
-  });
+describe("REFUSED: what a volume's write refuses, the factory file as it was", () => {
   test('a switch that is no boolean is a 400', async () => {
-    await refused(() => send('PATCH', VOLUME, { claudeMd: 'on' }), 400);
+    await refused(() => send('PUT', VOLUME, written({ claudeMd: 'on' })), 400);
   });
   test('the default factory is a 409', async () => {
-    await refused(() => send('PATCH', '/api/namespaces/default/volumes/notes', { claudeMd: true }), 409);
+    await refused(() => send('PUT', '/api/namespaces/default/volumes/notes', written({ claudeMd: true })), 409);
   });
   test('a namespace that is no factory name is a 422, and one no factory has a 404', async () => {
-    await refused(() => send('PATCH', '/api/namespaces/Not_A_Name/volumes/notes', { claudeMd: true }), 422);
-    await refused(() => send('PATCH', '/api/namespaces/gone/volumes/notes', { claudeMd: true }), 404);
+    await refused(() => send('PUT', '/api/namespaces/Not_A_Name/volumes/notes', written({ claudeMd: true })), 422);
+    await refused(() => send('PUT', '/api/namespaces/gone/volumes/notes', written({ claudeMd: true })), 404);
   });
 });

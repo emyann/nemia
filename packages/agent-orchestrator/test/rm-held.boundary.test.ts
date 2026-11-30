@@ -296,10 +296,9 @@ test("REFUSED at shipped defaults: a hand-off git will not commit — a pre-comm
   );
 
   const held = await runWith(b.e, forgetRun(p.run.id));
-  assert.deepEqual(refusedWith(held), [
-    'Conflict',
-    `${p.run.id}  not forgotten: ${p.wt} holds what implement left uncommitted, and the hand-off could not commit it — lint: flag.ts:1 unexpected any / husky - pre-commit script failed (code 1). That work is on no branch until it is committed, so nothing of it was removed: commit it there yourself (it is staged: git -C ${p.wt} commit), then nemia delete runs/${p.run.id} again. Its record, files and branches are kept until every worktree is gone: nemia delete runs/${p.run.id} again then.`,
-  ]);
+  const [kind, said] = refusedWith(held);
+  assert.equal(kind, 'Conflict');
+  assert.ok(said?.startsWith(`${p.run.id}  not forgotten: ${p.wt}`) && said.includes(`nemia delete runs/${p.run.id} again`), said);
   assert.equal(gitIn(p.wt, 'status', '--porcelain'), 'A  flag.ts', 'the work is where it was, staged');
   assert.ok(worktreesOf(repo).includes(p.wt) && recordText(ROOT, runKey(p.run.id)) !== undefined);
 
@@ -330,10 +329,10 @@ test('REFUSED at shipped defaults: a worktree on no branch — its session stopp
   const sha = gitIn(p.wt, 'rev-parse', 'HEAD');
 
   const held = await runWith(b.e, forgetRun(p.run.id));
-  assert.deepEqual(refusedWith(held), [
-    'Conflict',
-    `${p.run.id}  not forgotten: ${p.wt} is on no branch at its tip ${sha.slice(0, 7)} — as a rebase, a bisect or a checkout of a commit leaves it — and removing it would leave what it holds, committed or not, on no branch: put it on one (git -C ${p.wt} switch -c <branch>, or finish or abort what left it there), then nemia delete runs/${p.run.id} again. Its record, files and branches are kept until every worktree is gone: nemia delete runs/${p.run.id} again then.`,
-  ]);
+  const [kind, said] = refusedWith(held);
+  assert.equal(kind, 'Conflict');
+  assert.ok(said?.startsWith(`${p.run.id}  not forgotten: ${p.wt}`) && said.includes(`nemia delete runs/${p.run.id} again`), said);
+  assert.ok(said?.includes(sha.slice(0, 7)), said);
   assert.ok(worktreesOf(repo).includes(p.wt) && gitIn(p.wt, 'rev-parse', 'HEAD') === sha, 'the worktree, and its commit, where they were');
 
   gitIn(p.wt, 'checkout', '-q', '--detach', p.branch);

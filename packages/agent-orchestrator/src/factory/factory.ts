@@ -67,9 +67,9 @@ export type Schedule = { cron: string; brief: string; repo?: string; tz?: string
 export type CardTrigger = { selector: string; target: { kind: 'Workflow'; name: string }; since: string };
 
 /**
- * Whether a factory's runs take what is merged while they run, as a Pod's `imagePullPolicy` says whether a container takes a newer
- * image: `follow` (Kubernetes' `Always`), every new filing of a run — a step, a retry, a round — is filed on the workflow, agents,
- * skills and rules as the files hold them then; `pinned` (`IfNotPresent`), a run keeps what it resolved at its first filing until
+ * Whether a factory's runs take what is merged while they run, as a Pod's image pull policy says whether a container takes a newer
+ * image: `follow` (Kubernetes' Always), every new filing of a run — a step, a retry, a round — is filed on the workflow, agents,
+ * skills and rules as the files hold them then; `pinned` (IfNotPresent), a run keeps what it resolved at its first filing until
  * `nemia refresh`. Pinned when the factory says nothing.
  */
 export const REVISIONS_POLICIES = ['follow', 'pinned'] as const satisfies readonly RevisionsPolicy[];

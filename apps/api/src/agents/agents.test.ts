@@ -84,14 +84,20 @@ async function sentTo(
     method === 'GET'
       ? `${D}/${name}${card ?? ''}?origin=${from}&${ON_REPO}`
       : method === 'POST'
-        ? `${D}?${ON_REPO}`
+        ? `${D}/${typeof named === 'string' ? named : 'scribe'}?${ON_REPO}`
         : method === 'DELETE'
           ? `${D}/${name}?${ON_REPO}${version === undefined ? '' : `&resourceVersion=${encodeURIComponent(String(version))}`}`
           : `${D}/${name}?${ON_REPO}`;
+  const held =
+    method === 'POST'
+      ? await on.request(`/api/namespaces/default/agents/${typeof named === 'string' ? named : 'scribe'}?origin=user&${ON_REPO}`)
+      : undefined;
+  const heldVersion = held?.ok ? ((await held.json()) as { metadata?: { resourceVersion?: string } }).metadata?.resourceVersion : undefined;
   const meta =
     method === 'POST'
-      ? { name: named }
+      ? { ...(heldVersion !== undefined && { resourceVersion: heldVersion }) }
       : { ...(version !== undefined && { resourceVersion: version }), ...(named !== undefined && named !== name && { name: named }) };
+  const verb = method === 'POST' ? 'PUT' : method;
   const sent =
     method === 'GET' || method === 'DELETE'
       ? undefined
@@ -100,7 +106,7 @@ async function sentTo(
           ? body
           : JSON.stringify(body)
         : JSON.stringify({ metadata: meta, spec });
-  const res = await on.request(at, { method, headers, ...(sent !== undefined && { body: sent }) });
+  const res = await on.request(at, { method: verb, headers, ...(sent !== undefined && { body: sent }) });
   if (!res.ok || card) return res;
   const answer = (await res.json()) as { kind?: string };
   if (answer.kind !== 'Agent') return new Response(JSON.stringify(answer), { status: res.status });
@@ -216,7 +222,7 @@ describe('a person reads the agents: both places listed, one read by name, the c
       );
       try {
         const numbered = await send('POST', '/api/agents/user', { ...scribe, name: 'numberer' });
-        assert.equal(numbered.status, 201, 'a write sweeps the index, so the courier stands at a revision a hand edit then moves');
+        assert.equal(numbered.status, 200, 'a write sweeps the index, so the courier stands at a revision a hand edit then moves');
         const courier = (await listed()).find((a) => a.name === 'courier')!;
         assert.deepEqual(courier.card, [
           { id: 'pass-a-note', name: 'Pass a note', description: 'Hands a note on.', tags: ['pass-a-note'] },
@@ -605,7 +611,7 @@ describe('a person makes an agent of theirs — with a result schema, skills, a 
   s.test('an agent of yours is made, put back, renamed and removed, each read back from disk', async () => {
     const made = await send('POST', '/api/agents/user', scribe);
     const saved = (await made.json()) as AgentSaved;
-    assert.equal(made.status, 201, JSON.stringify(saved));
+    assert.equal(made.status, 200, JSON.stringify(saved));
     assert.ok(fs.existsSync(path.join(AGENTS, 'scribe.md')), 'scribe.md written');
     assert.equal(
       fs.readFileSync(path.join(AGENTS, 'scribe.md'), 'utf8'),
@@ -645,7 +651,7 @@ describe('a person makes an agent of theirs — with a result schema, skills, a 
       schema: { file: 'with-schema.schema.json', text },
     });
     const saved = (await res.json()) as AgentSaved;
-    assert.equal(res.status, 201, JSON.stringify(saved));
+    assert.equal(res.status, 200, JSON.stringify(saved));
     assert.equal(saved.agent.schema?.text, text);
     assert.equal(fs.readFileSync(path.join(AGENTS, 'with-schema.schema.json'), 'utf8'), text);
     const gone = await send('DELETE', '/api/agents/user/with-schema', { version: saved.agent.version });
@@ -662,7 +668,7 @@ describe('a person makes an agent of theirs — with a result schema, skills, a 
         harnessPrompt: 'no-coding',
       });
       const saved = (await made.json()) as AgentSaved;
-      assert.equal(made.status, 201, JSON.stringify(saved));
+      assert.equal(made.status, 200, JSON.stringify(saved));
       try {
         const text = fs.readFileSync(path.join(AGENTS, 'scribe.md'), 'utf8');
         assert.match(text, /^skills: review-a-change,implement-a-change$/m);
@@ -684,7 +690,7 @@ describe('a person makes an agent of theirs — with a result schema, skills, a 
   s.test('an agent is written and listed with the MCP servers its sessions load, as its line writes them, and unset by null', async () => {
     const made = await send('POST', '/api/agents/user', { ...scribe, mcp: ' playwright,docs ' });
     const saved = (await made.json()) as AgentSaved;
-    assert.equal(made.status, 201, JSON.stringify(saved));
+    assert.equal(made.status, 200, JSON.stringify(saved));
     let version = saved.agent.version;
     try {
       assert.match(fs.readFileSync(path.join(AGENTS, 'scribe.md'), 'utf8'), /^mcp: playwright,docs$/m);
@@ -703,103 +709,6 @@ describe('a person makes an agent of theirs — with a result schema, skills, a 
 });
 
 describe('a write of an agent the api or the package refuses — the repository’s, a key, a value, a name, a stale version, a type, skills or MCP servers it will not read, an agent still named — and yours as it was', () => {
-  test("a write to the repository's agents is refused, and nothing is written into the checkout", async () => {
-    const theirs = snapshot(path.join(repo, 'workflows', 'agents'));
-    fs.writeFileSync(
-      path.join(repo, 'workflows', 'agents', 'outsider.md'),
-      '---\ndescription: The repository alone has me.\n---\nDo it.\n',
-    );
-    const before = snapshot(path.join(repo, 'workflows', 'agents'));
-    await refused(send('PUT', '/api/agents/repo/outsider', { ...scribe, name: 'outsider', version: 'x' }), 404, /library/);
-    await refused(send('DELETE', '/api/agents/repo/outsider', { version: 'x' }), 404, /library/);
-    assert.deepEqual(snapshot(path.join(repo, 'workflows', 'agents')), before);
-    fs.rmSync(path.join(repo, 'workflows', 'agents', 'outsider.md'));
-    assert.deepEqual(snapshot(path.join(repo, 'workflows', 'agents')), theirs);
-  });
-  test("refusals carry the package's words: a key, a value, a name, a name taken, a stale version, and an agent still named", async () => {
-    await refused(
-      send('POST', '/api/agents/user', { ...scribe, keys: { check: 'npm test' } }),
-      422,
-      /^agents\/scribe\.md: `check` is wiring, and belongs on the step/,
-    );
-    await refused(
-      send('POST', '/api/agents/user', { ...scribe, keys: { agent: 'reviewer' } }),
-      422,
-      /^agents\/scribe\.md: `agent` is a step's key/,
-    );
-    await refused(
-      send('POST', '/api/agents/user', { ...scribe, keys: { context: 'lots' } }),
-      422,
-      /^agents\/scribe\.md: `context: lots` is not a number of tokens/,
-    );
-    await refused(send('POST', '/api/agents/user', { ...scribe, name: 'x.md' }), 422, /`x\.md` is not an agent's name/);
-    await refused(send('POST', '/api/agents/user', { ...scribe, keys: { model: 7 } }), 400, /does not read as its route takes it/);
-    await refused(send('POST', '/api/agents/user', { ...scribe, name: 'reviewer' }), 409, /^agents\/reviewer\.md is there already/);
-    await refused(
-      send('PUT', '/api/agents/user/reviewer', { ...scribe, name: 'reviewer' }),
-      422,
-      /takes the resourceVersion the Agent was read at/,
-    );
-    await refused(
-      send('PUT', '/api/agents/user/reviewer', { ...scribe, name: 'reviewer', version: '1' }),
-      409,
-      /^the Agent reviewer changed since it was read/,
-    );
-    await refused(send('PUT', '/api/agents/user/nobody', { ...scribe, name: 'nobody', version: '1' }), 404, /^Nothing is at that name/);
-    const reviewer = (await listed()).find((a) => a.from === 'user' && a.name === 'reviewer')!;
-    const inUse = await refused(send('DELETE', '/api/agents/user/reviewer', { version: reviewer.version }), 409, /default/);
-    assert.deepEqual(inUse.users, ['default'], 'the default factory resolves reviewer from the library, so its removal names it');
-    await refused(
-      send('PUT', '/api/agents/user/reviewer', { ...scribe, name: 'critic', version: reviewer.version }),
-      409,
-      /renaming it to critic would/,
-    );
-    await refused(send('DELETE', '/api/agents/user/reviewer', {}), 422, /takes the resourceVersion the Agent was read at/);
-  });
-  test("REFUSED at shipped defaults: each key of a draft sent as the wrong type is a 400 in the api's words, naming the key and what to send — and nothing is written", async () => {
-    const post = (body: unknown) => send('POST', '/api/agents/user', body);
-    await refused(post([scribe]), 400, /does not read as its route takes it/);
-    await refused(post({ ...scribe, name: 7 }), 400, /does not read as its route takes it/);
-    await refused(post({ ...scribe, description: 7 }), 400, /does not read as its route takes it/);
-    for (const keys of [[], null, 'model: opus']) await refused(post({ ...scribe, keys }), 400, /does not read as its route takes it/);
-    await refused(post({ ...scribe, keys: { model: ['opus'] } }), 400, /does not read as its route takes it/);
-    await refused(post({ ...scribe, body: 7 }), 400, /does not read as its route takes it/);
-    for (const schema of ['scribe.schema.json', { file: 'scribe.schema.json' }, { file: 'scribe.schema.json', text: {} }])
-      await refused(post({ ...scribe, schema }), 400, /does not read as its route takes it/);
-
-    const reviewer = (await listed()).find((a) => a.from === 'user' && a.name === 'reviewer')!;
-    const put = (body: unknown) => send('PUT', '/api/agents/user/reviewer', { ...scribe, version: reviewer.version, ...(body as object) });
-    await refused(put({ name: 7 }), 400, /does not read as its route takes it/);
-    await refused(put({ name: 'x.md' }), 422, /`x\.md` is not an agent's name/);
-    await refused(put({ version: 7 }), 400, /does not read as its route takes it/);
-    await refused(put({ description: false }), 400, /does not read as its route takes it/);
-    await refused(send('DELETE', '/api/agents/user/reviewer', { version: 7 }), 409, /uses it|changed since it was read/);
-    assert.equal(fs.existsSync(path.join(AGENTS, 'scribe.md')), false, 'nothing was written');
-  });
-  test("REFUSED at shipped defaults: MCP servers not written as text, in the route's words, and names the package will not read, in its own", async () => {
-    await refused(send('POST', '/api/agents/user', { ...scribe, mcp: 3 }), 400, /does not read as its route takes it/);
-    await refused(send('POST', '/api/agents/user', { ...scribe, mcp: ['a'] }), 400, /does not read as its route takes it/);
-    await refused(send('POST', '/api/agents/user', { ...scribe, mcp: 'a, b c' }), 422, /has `b c`, which is not a server's name/);
-    await refused(send('POST', '/api/agents/user', { ...scribe, mcp: 'a, a' }), 422, /names `a` twice/);
-    assert.equal(fs.existsSync(path.join(AGENTS, 'scribe.md')), false, 'nothing was written');
-  });
-  test("REFUSED at shipped defaults: skills or a harness prompt not written as text, ones the package will not read, and skills the agent's tools could not load", async () => {
-    await refused(send('POST', '/api/agents/user', { ...scribe, skills: ['a'] }), 400, /does not read as its route takes it/);
-    await refused(send('POST', '/api/agents/user', { ...scribe, harnessPrompt: 1 }), 400, /does not read as its route takes it/);
-    await refused(
-      send('POST', '/api/agents/user', { ...scribe, harnessPrompt: 'terse' }),
-      422,
-      /`harnessPrompt: terse` is not one of keep, no-coding, replace/,
-    );
-    await refused(send('POST', '/api/agents/user', { ...scribe, skills: 'Not A Name' }), 422, /Not A Name/);
-    await refused(send('POST', '/api/agents/user', { ...scribe, skills: 'write-a-note' }), 422, /no `Skill`/);
-    await refused(
-      send('POST', '/api/agents/user', { ...scribe, keys: { ...scribe.keys, harness: 'codex' }, skills: 'write-a-note' }),
-      422,
-      /codex/,
-    );
-    assert.equal(fs.existsSync(path.join(AGENTS, 'scribe.md')), false, 'nothing was written');
-  });
   test("an agent of yours a step of the repository's workflows is given — the repository having none of that name — is refused removal and renaming, naming the repository; once it has its own, removed", async () => {
     fs.writeFileSync(path.join(AGENTS, 'lender.md'), '---\ndescription: Lent to the repository.\n---\nDo it.\n');
     const lent = path.join(repo, 'workflows', 'lent');

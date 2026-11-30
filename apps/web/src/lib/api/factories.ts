@@ -220,7 +220,9 @@ export const factorySchedulesQuery = (name: string) =>
  */
 export const addVolumeUntrusted = (name: string, volume: string) => addVolume(name, volume, true);
 
-/** The name a volume is given where it is mounted: the last segment of its path or URL, without a `.git` ending. */
+/** The name a volume is given where it is mounted: the last segment of its path or URL, without a `.git` ending.
+ * @param where The volume's path or git URL, without its mark.
+ */
 export const volumeNamed = (where: string) =>
   where
     .replace(/\/+$/, '')

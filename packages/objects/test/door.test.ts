@@ -98,24 +98,17 @@ test("a factory's sub-resources are served under its path: rules, instruction, i
     );
 });
 
-test("the namespaced kinds a person writes take PUT and DELETE by name; a Volume's switches alone are written in its namespace, by PATCH, and it is mounted and taken off under its factory's path", () => {
-  for (const kind of ['mcpservers', 'schedules', 'hires'])
+test('the namespaced kinds a person writes take PUT and DELETE by name, a Volume among them, and a factory has no write path of its own for its volumes', () => {
+  for (const kind of ['mcpservers', 'schedules', 'hires', 'volumes'])
     for (const method of ['PUT', 'DELETE'])
       assert.ok(
         endpoints.some((e) => e.method === method && e.path === `/api/namespaces/:namespace/${kind}/:name`),
         `${method} ${kind}`,
       );
   assert.deepEqual(
-    endpoints
-      .filter((e) => e.method !== 'GET' && e.path.startsWith('/api/namespaces/') && e.path.includes('/volumes'))
-      .map((e) => `${e.method} ${e.path}`),
-    ['PATCH /api/namespaces/:namespace/volumes/:name'],
+    endpoints.filter((e) => e.method !== 'GET' && e.path === '/api/factories/:factory/volumes').map((e) => e.method),
+    [],
   );
-  for (const method of ['POST', 'DELETE'])
-    assert.ok(
-      endpoints.some((e) => e.method === method && e.path === '/api/factories/:factory/volumes'),
-      `${method} a factory's volumes`,
-    );
 });
 
 test('Card has its CardList, of kind CardList, and list endpoints across namespaces and in one', () => {

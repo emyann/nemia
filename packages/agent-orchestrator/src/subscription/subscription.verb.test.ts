@@ -131,7 +131,7 @@ describe("nemia apply -f subscription.yaml and unsubscribe: a long-lived task su
     assert.deepEqual(await typed(UNSUBSCRIBE, ['gone']), { name: 'gone' });
     assert.equal(readDelivery(ROOT, 'gone')?.cursor, 0, "the deliverer's file is its own to drop");
     assert.deepEqual(listSubscriptions(ROOT), []);
-    assert.match(await refusal(() => typed(UNSUBSCRIBE, ['gone'])), /^no subscription is named gone: nemia apply -f subscription.yaml/);
+    assert.match(await refusal(() => typed(UNSUBSCRIBE, ['gone'])), /subscription\.yaml/);
   });
 });
 

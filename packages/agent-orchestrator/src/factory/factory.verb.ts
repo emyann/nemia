@@ -9,13 +9,13 @@
  */
 import { setting } from '../config/config.store.ts';
 import { Effect, Schema } from 'effect';
-import { FACTORY_ADD_WORDS, FACTORY_LIST_WORDS, FACTORY_LS_WORDS, FactorySpec, HireWrite } from 'objects';
+import { FACTORY_ADD_WORDS, FACTORY_LIST_WORDS, FACTORY_LS_WORDS, HireWrite } from 'objects';
 import { tried } from '../runtime-client.ts';
-import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import { Missing } from '../refusal/refusal.ts';
 import type { Args } from '../command/command.ts';
 import { tableEntry, type Handled, type Served } from '../command/entry.verb.ts';
-import { unhiredFireRefusal, workedOn, type Factory, type FactoryListing, type RevisionsPolicy, type Volume } from './factory.ts';
-import { clonesOf, factoriesDirAt, FactoryDoor, filedFactory, refuseName, volumesGiven, wiringChecked } from './door/factories.store.ts';
+import { unhiredFireRefusal, workedOn, type Factory, type FactoryListing, type Volume } from './factory.ts';
+import { clonesOf, factoriesDirAt, FactoryDoor, refuseName, volumesGiven } from './door/factories.store.ts';
 import { cloned } from './clones/clones.verb.ts';
 import { volumesTrusted, writableRooted } from './volume/volume.verb.ts';
 import { ownAgentRefusal } from './wiring/own-agent.store.ts';
@@ -31,10 +31,6 @@ import type { ScheduleListed } from './schedule/schedule.ts';
 import { keptRuns } from '../runs/runs.store.ts';
 import type { PlaceTrust, Untrusted } from '../trust/trust.ts';
 import { FACTORY_TRUST, untrustedPlaces } from '../trust/trust.verb.ts';
-import { harnessSettingsRefusal } from '../harness-settings/harness-settings.ts';
-import { costLineRefusal } from './cost-line/cost-line.ts';
-import { factoryObject } from './object/factory.verb.ts';
-import { factoryApplyRefusal } from './factory-apply.ts';
 
 /**
  * A factory's own MCP servers, kept beside it as the record `/registry/servers/<name>`, not in its own: one entry per server, with the
@@ -162,96 +158,6 @@ export const FACTORY_RM: Handled<{ file: string; instruction: string | null }, F
       const door = yield* FactoryDoor;
       const file = yield* door.factories.remove(FactoryName.read(name));
       return { file, instruction: yield* tried(() => removeInstructionFolder(home, name)) };
-    }),
-};
-
-/** What a factory's write takes: the factory, its spec as it is to be, and the `resourceVersion` it was read at. */
-export const FactoryPutInput = Schema.Struct({
-  factory: Schema.String,
-  spec: FactorySpec,
-  resourceVersion: Schema.optionalKey(Schema.String),
-});
-export type FactoryPutInput = typeof FactoryPutInput.Type;
-
-/**
- * The refusal of a write of `spec` over the factory `name` as it is served (null when none is), read at `resourceVersion`: Missing,
- * Invalid or Conflict.
- */
-function putRefusal(
-  name: string,
-  served: { spec: FactorySpec; metadata: { resourceVersion: string } } | null,
-  spec: FactorySpec,
-  resourceVersion: string | undefined,
-) {
-  const refusal = factoryApplyRefusal(served === null ? null : served.spec, spec);
-  if (refusal !== null)
-    return refusal.kind === 'Missing' ? new Missing({ message: refusal.message }) : new Invalid({ message: refusal.message });
-  if (served !== null && resourceVersion !== undefined && resourceVersion !== served.metadata.resourceVersion)
-    return new Conflict({
-      message: `${name} changed since it was read at ${resourceVersion}: read it again, nemia get factories/${name} -o yaml, and write that. Nothing was written.`,
-    });
-  return null;
-}
-
-/** `was` given the workflows and their repositories `spec` names, each attach or detach checked by the wiring. */
-const wired = (was: Factory, spec: FactorySpec, lines: ReadonlyArray<readonly [string, number]>) =>
-  Effect.gen(function* () {
-    const { harnessSettings: _s, revisions: _r, costLines: _c, labelValues: _l, radius: _d, firstWorkflow: _f, ...kept } = was;
-    let next: Factory = {
-      ...kept,
-      ...(lines.length ? { costLines: Object.fromEntries(lines.filter(([w]) => was.workflows.includes(w))) } : {}),
-    };
-    const wanted = spec.workflows;
-    if (wanted === undefined) return next;
-    for (const workflow of was.workflows.filter((w) => !wanted.includes(w)))
-      next = yield* tried(() => wiringChecked(next, { verb: 'detach', workflow }));
-    for (const workflow of wanted) {
-      const repo = spec.workflowRepos?.[workflow];
-      if (!was.workflows.includes(workflow) || repo !== was.workflowRepos?.[workflow])
-        next = yield* tried(() => wiringChecked(next, { verb: 'attach', workflow, ...(repo === undefined ? {} : { repo }) }));
-    }
-    return next;
-  });
-
-/**
- * A factory written whole (`PUT /api/factories/<name>`): its workflows and the repository each works on, its harness settings,
- * revisions policy, cost lines, label values, radius and first workflow, in one write of its record, at the `resourceVersion` it was read
- * at. Refused before anything is written: `Missing` for a name no factory has (`factoryApplyRefusal`), `Invalid` for a change of its
- * hires, volumes, template or level, or a part the wiring or the settings refuse, `Conflict` for a record that moved since it was read.
- */
-export const FACTORY_PUT: Handled<{ file: string; was: RevisionsPolicy | null }, FactoryPutInput> = {
-  input: FactoryPutInput,
-  handler: ({ factory: name, spec, resourceVersion }) =>
-    Effect.gen(function* () {
-      yield* tried(() => refuseName(name, 'write'));
-      const home = yield* StoreRoot;
-      const served = yield* factoryObject(home, name).pipe(
-        Effect.catch((e) => (e instanceof Missing ? Effect.succeed(null) : Effect.fail(e))),
-      );
-      const refusal = putRefusal(name, served, spec, resourceVersion);
-      if (refusal !== null) return yield* Effect.fail(refusal);
-      const door = yield* FactoryDoor;
-      const was = yield* filedFactory(name, 'write');
-      const lines = Object.entries(spec.costLines ?? {});
-      const base = yield* wired(was, spec, lines);
-      for (const [workflow, usd] of lines) {
-        const refused = costLineRefusal(base, workflow, usd);
-        if (refused !== undefined) return yield* Effect.fail(new Invalid({ message: refused }));
-      }
-      const harnessSettings = spec.harnessSettings;
-      const refusedSettings = harnessSettings === undefined ? undefined : harnessSettingsRefusal(harnessSettings, name);
-      if (refusedSettings) return yield* Effect.fail(new Invalid({ message: `${refusedSettings}. Nothing was changed.` }));
-      const next: Factory = {
-        ...base,
-        ...(lines.length ? { costLines: Object.fromEntries(lines) } : {}),
-        ...(harnessSettings === undefined || Object.keys(harnessSettings).length === 0 ? {} : { harnessSettings }),
-        ...(spec.revisions === undefined ? {} : { revisions: spec.revisions }),
-        ...(spec.labelValues === undefined ? {} : { labelValues: spec.labelValues }),
-        ...(spec.radius === undefined ? {} : { radius: spec.radius }),
-        ...(spec.firstWorkflow === undefined ? {} : { firstWorkflow: spec.firstWorkflow }),
-      };
-      const file = yield* door.factories.rewrite(next);
-      return { file, was: was.revisions ?? null };
     }),
 };
 

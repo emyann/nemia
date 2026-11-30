@@ -56,9 +56,9 @@ const SPECS = {
 
 /** The person's own settings of a Factory, each with what the person types to change it: no proposal carries one. */
 const PERSONS_SETTINGS: Readonly<Record<string, string>> = {
-  volumes: 'nemia apply -f volume.yaml -n <factory>, nemia apply -f volume.yaml -n <factory> and nemia delete volumes/<name> -n <factory>',
-  harnessSettings: 'nemia edit factories/<factory> and nemia edit factories/<factory>',
-  costLines: 'nemia edit factories/<factory> and nemia edit factories/<factory>',
+  volumes: 'nemia apply -f volume.yaml -n <factory> and nemia delete volumes/<name> -n <factory>',
+  harnessSettings: 'nemia edit factories/<factory>',
+  costLines: 'nemia edit factories/<factory>',
   revisions: 'nemia edit factories/<factory>',
   template: 'nemia factory upgrade <factory>',
   level: 'nemia level <level> --factory <factory>',

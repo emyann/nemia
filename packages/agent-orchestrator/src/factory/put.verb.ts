@@ -1,0 +1,107 @@
+/**
+ * A factory written whole (`nemia apply -f factory.yaml`, `PUT /api/factories/<name>`, the Factory's `put`): the handler the api calls
+ * where no command's words say it. It reads the served factory (`factoryObject`) to judge a write against what is held, which is why it
+ * is a file of its own: the served object's reader reads the command table, which lists the factory's entries (`factory.verb.ts`).
+ */
+import { Effect, Schema } from 'effect';
+import { FactorySpec } from 'objects';
+import { tried } from '../runtime-client.ts';
+import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import type { Handled } from '../command/entry.verb.ts';
+import type { Factory, RevisionsPolicy } from './factory.ts';
+import { FactoryDoor, filedFactory, refuseName, wiringChecked } from './door/factories.store.ts';
+import { StoreRoot } from '../config/root.store.ts';
+import { harnessSettingsRefusal } from '../harness-settings/harness-settings.ts';
+import { costLineRefusal } from './cost-line/cost-line.ts';
+import { factoryObject } from './object/factory.verb.ts';
+import { factoryApplyRefusal } from './factory-apply.ts';
+
+/** What a factory's write takes: the factory, its spec as it is to be, and the `resourceVersion` it was read at. */
+export const FactoryPutInput = Schema.Struct({
+  factory: Schema.String,
+  spec: FactorySpec,
+  resourceVersion: Schema.optionalKey(Schema.String),
+});
+export type FactoryPutInput = typeof FactoryPutInput.Type;
+
+/**
+ * The refusal of a write of `spec` over the factory `name` as it is served (null when none is), read at `resourceVersion`: Missing,
+ * Invalid or Conflict.
+ */
+function putRefusal(
+  name: string,
+  served: { spec: FactorySpec; metadata: { resourceVersion: string } } | null,
+  spec: FactorySpec,
+  resourceVersion: string | undefined,
+) {
+  const refusal = factoryApplyRefusal(served === null ? null : served.spec, spec);
+  if (refusal !== null)
+    return refusal.kind === 'Missing' ? new Missing({ message: refusal.message }) : new Invalid({ message: refusal.message });
+  if (served !== null && resourceVersion !== undefined && resourceVersion !== served.metadata.resourceVersion)
+    return new Conflict({
+      message: `${name} changed since it was read at ${resourceVersion}: read it again, nemia get factories/${name} -o yaml, and write that. Nothing was written.`,
+    });
+  return null;
+}
+
+/** `was` given the workflows and their repositories `spec` names, each attach or detach checked by the wiring. */
+const wired = (was: Factory, spec: FactorySpec, lines: ReadonlyArray<readonly [string, number]>) =>
+  Effect.gen(function* () {
+    const { harnessSettings: _s, revisions: _r, costLines: _c, labelValues: _l, radius: _d, firstWorkflow: _f, ...kept } = was;
+    let next: Factory = {
+      ...kept,
+      ...(lines.length ? { costLines: Object.fromEntries(lines.filter(([w]) => was.workflows.includes(w))) } : {}),
+    };
+    const wanted = spec.workflows;
+    if (wanted === undefined) return next;
+    for (const workflow of was.workflows.filter((w) => !wanted.includes(w)))
+      next = yield* tried(() => wiringChecked(next, { verb: 'detach', workflow }));
+    for (const workflow of wanted) {
+      const repo = spec.workflowRepos?.[workflow];
+      if (!was.workflows.includes(workflow) || repo !== was.workflowRepos?.[workflow])
+        next = yield* tried(() => wiringChecked(next, { verb: 'attach', workflow, ...(repo === undefined ? {} : { repo }) }));
+    }
+    return next;
+  });
+
+/**
+ * A factory written whole (`PUT /api/factories/<name>`): its workflows and the repository each works on, its harness settings,
+ * revisions policy, cost lines, label values, radius and first workflow, in one write of its record, at the `resourceVersion` it was read
+ * at. Refused before anything is written: `Missing` for a name no factory has (`factoryApplyRefusal`), `Invalid` for a change of its
+ * hires, volumes, template or level, or a part the wiring or the settings refuse, `Conflict` for a record that moved since it was read.
+ */
+export const FACTORY_PUT: Handled<{ file: string; was: RevisionsPolicy | null }, FactoryPutInput> = {
+  input: FactoryPutInput,
+  handler: ({ factory: name, spec, resourceVersion }) =>
+    Effect.gen(function* () {
+      yield* tried(() => refuseName(name, 'write'));
+      const home = yield* StoreRoot;
+      const served = yield* factoryObject(home, name).pipe(
+        Effect.catch((e) => (e instanceof Missing ? Effect.succeed(null) : Effect.fail(e))),
+      );
+      const refusal = putRefusal(name, served, spec, resourceVersion);
+      if (refusal !== null) return yield* Effect.fail(refusal);
+      const door = yield* FactoryDoor;
+      const was = yield* filedFactory(name, 'write');
+      const lines = Object.entries(spec.costLines ?? {});
+      const base = yield* wired(was, spec, lines);
+      for (const [workflow, usd] of lines) {
+        const refused = costLineRefusal(base, workflow, usd);
+        if (refused !== undefined) return yield* Effect.fail(new Invalid({ message: refused }));
+      }
+      const harnessSettings = spec.harnessSettings;
+      const refusedSettings = harnessSettings === undefined ? undefined : harnessSettingsRefusal(harnessSettings, name);
+      if (refusedSettings) return yield* Effect.fail(new Invalid({ message: `${refusedSettings}. Nothing was changed.` }));
+      const next: Factory = {
+        ...base,
+        ...(lines.length ? { costLines: Object.fromEntries(lines) } : {}),
+        ...(harnessSettings === undefined || Object.keys(harnessSettings).length === 0 ? {} : { harnessSettings }),
+        ...(spec.revisions === undefined ? {} : { revisions: spec.revisions }),
+        ...(spec.labelValues === undefined ? {} : { labelValues: spec.labelValues }),
+        ...(spec.radius === undefined ? {} : { radius: spec.radius }),
+        ...(spec.firstWorkflow === undefined ? {} : { firstWorkflow: spec.firstWorkflow }),
+      };
+      const file = yield* door.factories.rewrite(next);
+      return { file, was: was.revisions ?? null };
+    }),
+};

@@ -45,7 +45,7 @@ const rewritten = (name: string, change: (spec: Record<string, unknown>) => Reco
   Effect.gen(function* () {
     const home = yield* StoreRoot;
     const served = yield* factoryObject(home, name);
-    const spec = change({ ...served.spec } as Record<string, unknown>);
+    const spec = change({ ...served.spec });
     return yield* FACTORY_PUT.handler({ factory: name, spec: spec as never, resourceVersion: served.metadata.resourceVersion });
   });
 

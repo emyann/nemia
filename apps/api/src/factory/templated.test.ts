@@ -20,7 +20,7 @@ import { pathToFileURL } from 'node:url';
 import { Effect, Layer } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
 import { BuiltinTemplates, addFactory, factoryText, testPlace } from 'agent-orchestrator/testing';
-import { reconcileOnce, sentTemplatesDir, StoreRoot, templateGiven } from 'agent-orchestrator';
+import { reconcileOnce, sentTemplatesDir, StoreRoot, templateGiven, volumeBase } from 'agent-orchestrator';
 import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
 import { appOver, eachTest } from '../../test/placed.ts';
@@ -134,7 +134,9 @@ describe('a person files a factory over the api, then mounts a volume and takes 
     await refused('tiles', () => send('POST', '/api/factories', { name: 'tiles', volumes: [`${repo}:rw`], noTrust: true }), 409);
   });
   s.test("a volume mounted read-only is written in the factory's file by a PUT of the Volume; its DELETE takes it off", async () => {
-    const added = await answered<Volume>(send('PUT', '/api/namespaces/tiles/volumes/data', { spec: { path: data, readOnly: true } }));
+    const added = await answered<Volume>(
+      send('PUT', `/api/namespaces/tiles/volumes/${volumeBase(data)}`, { spec: { path: data, readOnly: true } }),
+    );
     assert.deepEqual([added.spec.path, added.spec.readOnly, added.written?.file === undefined], [data, true, false]);
     assert.equal(JSON.parse(fileOf('tiles') ?? '{}').volumes.length, 2, 'beside the repository it works on');
     const removed = await answered<Volume>(

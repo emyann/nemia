@@ -186,6 +186,7 @@ const PINNED: Record<string, string[]> = {
     'CEILINGS',
     'FACTORY_ADD',
     'cloneTarget',
+    'volumeBase',
     'FACTORY_ADOPT',
     'FACTORY_APPLY',
     'factoryExported',

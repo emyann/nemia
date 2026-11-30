@@ -533,7 +533,7 @@ describe("`idRefusal` takes only what `runId` mints — lowercase letters, digit
     });
   test('REFUSED: any other name, a path or a dot among them, is told what an id is made of', () => {
     for (const id of ['..', '.', '', '-r', 'R-XYZ', 'r_xyz', 'r.xyz', 'r xyz', 'runs/r-1', 'r-xyz.json.json'])
-      names(idRefusal(id), JSON.stringify(id), 'WF_ROOT', 'nemia delete runs/add-a-flag-x1y2');
+      names(idRefusal(id), JSON.stringify(id), 'WF_ROOT', 'nemia delete runs add-a-flag-x1y2');
   });
   test('REFUSED: the verb it is asked for is the command it names', () => {
     for (const id of ['../x', 'r-1.pruned']) names(idRefusal(id, 'prune'), 'nemia prune');

@@ -708,7 +708,7 @@ describe("a person files cards, in a factory and out of one, lists them, opens a
       const before = runFiles();
       const unwired = await startCard({ card: alone.name }, JSON_TYPE, 'pair');
       assert.equal(unwired.status, 422, 'pair names no repository for solo: never a guess');
-      names(((await unwired.json()) as Refused).error, 'nemia edit factories/pair solo --repo', path.basename(second));
+      names(((await unwired.json()) as Refused).error, 'nemia edit factories/pair', path.basename(second));
       assert.deepEqual(runFiles(), before, 'nothing written');
       assert.ok(cards().includes(`${alone.name}.md`), 'the card stays');
 

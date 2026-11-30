@@ -439,7 +439,7 @@ describe("REFUSED at nemia start: a factory's folder a step cannot be filed, eac
       "That folder is the factory spaced's",
       'nemia apply -f hire.yaml -n spaced (a Hire named plain.implement)',
       'nemia delete volumes/<path> -n spaced',
-      'nemia apply -f volume.yaml -n spaced:rw',
+      'nemia apply -f volume.yaml -n spaced',
       'start it in a factory',
       'Nothing was written.',
     );

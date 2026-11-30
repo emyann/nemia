@@ -1116,14 +1116,7 @@ describe('REFUSED at shipped defaults: a step and the agent it names, one row pe
     const unknown = refusal(() =>
       parseWorkflow('implement', '---\nplace: git\n---\nBuild it.\n', undefined, two, undefined, hire('scout')),
     );
-    names(
-      unknown,
-      'acme',
-      '`scout`',
-      'implementer, reviewer',
-      'nemia apply -f hire.yaml -n acme (a Hire named build.implement)',
-      'agents/scout.md',
-    );
+    names(unknown, 'acme', '`scout`', 'implementer, reviewer', 'nemia apply -f hire.yaml -n acme', 'agents/scout.md');
     const none = refusal(() =>
       parseWorkflow('implement', '---\nplace: git\n---\nBuild it.\n', undefined, undefined, undefined, hire('scout')),
     );

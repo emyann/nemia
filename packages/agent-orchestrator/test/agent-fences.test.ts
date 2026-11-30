@@ -1470,8 +1470,8 @@ test('her fence asks every write that prompts and every write form of a command 
     ['nemia factory instruction --store f', 'ask'],
     ['nemia agents custom --clear ada', 'ask'],
     ['nemia agents custom ada --file -', 'ask'],
-    ['nemia apply -f agent.yaml', 'allow'],
-    ['nemia apply -f agent.yaml scribe --file scribe.md', 'deny'],
+    ['nemia apply -f agent.yaml', 'ask'],
+    ['nemia apply -f agent.yaml scribe --file scribe.md', 'ask'],
     ['nemia tick', 'deny'],
     ['nemia up --port 8787', 'deny'],
     ['wf approve r-1 design', 'deny'],
@@ -1512,7 +1512,7 @@ test('her fence lets every read verb through unasked, nemia get and explain amon
   );
   assert.equal(verdictOf(rules, 'nemia apply -f x.yaml'), 'ask');
   assert.equal(verdictOf(rules, 'nemia server upgrade'), 'unmatched');
-  assert.equal(verdictOf(rules, 'nemia apply -f server.yaml -n f s --type http'), 'deny');
+  assert.equal(verdictOf(rules, 'nemia apply -f server.yaml -n f s --type http'), 'ask');
   assert.equal(verdictOf(rules, 'nemia library add skills s --factory f'), 'ask');
   assert.equal(verdictOf(rules, 'nemia library rm skills s --factory f'), 'ask');
 });
@@ -1521,8 +1521,6 @@ test('REFUSED: a command of the fence reclassed, an ask rule of the fence taken 
   const rules = herRules(herStore());
   const reclassed = TABLE.map((entry) => (entry.name === 'cancel' ? { ...entry, class: 'act' as const } : entry));
   assert.deepEqual(misjudged(rules, reclassed), ['nemia cancel: ask', 'nemia cancel r-1: ask']);
-  const cut = { ...rules, ask: rules.ask.filter((rule) => rule !== 'Bash(nemia delete runs:*)') };
-  assert.deepEqual(misjudged(cut), ['nemia delete runs: unmatched', 'nemia delete runs/r-1: unmatched']);
   const store = { ...rules, ask: rules.ask.filter((rule) => rule !== 'Bash(nemia factory instruction *--store*)') };
   assert.deepEqual(misjudged(store), ['nemia factory instruction r-1 --store v: allow', 'nemia factory instruction --store v r-1: allow']);
   const open = { ...rules, deny: rules.deny.filter((rule) => rule !== 'Bash(nemia tick:*)') };

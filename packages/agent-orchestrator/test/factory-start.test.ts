@@ -330,8 +330,8 @@ describe('a factory from nothing to a run: filed, given workflows, hires and a s
       const f = path.basename(file, '.json');
       const typed = ['factory', 'schedule', f, 'notes', '--cron', '0 9 * * 1', '--brief', 'Read the stats'];
       const before = JSON.stringify(fileOf(f));
-      await refusedBy(() => typedFrom(ROOT, typed), 'Invalid', `nemia edit factories/${f} notes --repo`, path.basename(a));
-      await refusedBy(() => typedFrom(ROOT, [...typed, '--repo', a]), 'Invalid', `nemia edit factories/${f} notes --repo`);
+      await refusedBy(() => typedFrom(ROOT, typed), 'Invalid', `nemia edit factories/${f}`, path.basename(a));
+      await refusedBy(() => typedFrom(ROOT, [...typed, '--repo', a]), 'Invalid', `nemia edit factories/${f}`);
       assert.equal(JSON.stringify(fileOf(f)), before);
     },
   );
@@ -680,7 +680,7 @@ describe('a start in a factory refused step by step, each naming its fix, until 
       'dev',
       'pipao',
       'build',
-      'nemia edit factories/pipao dev',
+      'nemia edit factories/pipao',
     );
   });
   s.test('REFUSED: once attached, every step no one fills, a hire line for each', async () => {
@@ -690,7 +690,7 @@ describe('a start in a factory refused step by step, each naming its fix, until 
       'build',
       'pipao',
       'implement, review',
-      'nemia apply -f hire.yaml -n pipao (a Hire named build.implement)',
+      'nemia apply -f hire.yaml -n pipao',
       'nemia apply -f hire.yaml -n pipao (a Hire named build.review)',
     );
   });
@@ -699,7 +699,7 @@ describe('a start in a factory refused step by step, each naming its fix, until 
     hireAgentAt(ROOT, { factory: 'pipao', agent: 'implementer', step: 'other/implement' });
     hireAgentAt(ROOT, { factory: 'pipao', agent: 'reviewer', step: 'builder/review' });
     hireAgentAt(ROOT, { factory: 'pipao', agent: 'reviewer', step: 'build/review' });
-    const said = await startRefused(start, 'Invalid', 'implement', 'nemia apply -f hire.yaml -n pipao (a Hire named build.implement)');
+    const said = await startRefused(start, 'Invalid', 'implement', 'nemia apply -f hire.yaml -n pipao');
     assert.ok(!said.includes('--step build/review'), 'review is filled');
   });
   s.test('REFUSED: a hire of an agent there is not, naming the agents there are', async () => {
@@ -711,7 +711,7 @@ describe('a start in a factory refused step by step, each naming its fix, until 
       'pipao',
       '`ada`',
       'implementer, reviewer, shipper',
-      'nemia apply -f hire.yaml -n pipao (a Hire named build.implement)',
+      'nemia apply -f hire.yaml -n pipao',
     );
   });
   s.test('REFUSED: Nemia is never a hire, her folder and her words in the store being no agent', async () => {
@@ -738,7 +738,7 @@ describe('a start in a factory refused step by step, each naming its fix, until 
       'Invalid',
       other,
       `--repo ${repo}`,
-      `nemia apply -f volume.yaml -n pipao:rw`,
+      `nemia apply -f volume.yaml -n pipao`,
     );
     assert.ok(!said.includes('default factory'), "only the factory's own fix");
   });
@@ -939,7 +939,7 @@ describe('an inbox card started in its factory, or refused with the card kept', 
       await startRefused(
         () => runPlaced(startFromInbox({ name: 'in-duo', workflow: 'build', callerRepo: first, isolate: false })),
         'Invalid',
-        'nemia edit factories/duo --repo',
+        'nemia edit factories/duo',
         path.basename(first),
         path.basename(second),
       );
@@ -1063,13 +1063,13 @@ describe("a card and a brief work on the repository the factory's wiring names, 
     await startRefused(
       () => startTypedFrom(ROOT, ['start', 'pick']),
       'Invalid',
-      'nemia edit factories/f dev --repo',
+      'nemia edit factories/f',
       path.basename(a),
       path.basename(b),
     );
     assert.ok(cardText(ROOT, path.basename(card, '.md')) !== null, 'the card is kept');
   });
-  s.test("after `nemia edit factories/f dev --repo <b>`, a card's run works on b; an old card's repo: is said and not read", async () => {
+  s.test("after `nemia edit factories/f <b>`, a card's run works on b; an old card's repo: is said and not read", async () => {
     await typedFrom(ROOT, ['factory', 'attach', 'f', 'dev', '--repo', path.basename(b)]);
     const run = runRecord(ROOT, startedId(await startTypedFrom(ROOT, ['start', 'pick'])));
     assert.deepEqual([run.factory, run.repo, run.workflowDir], ['f', b, path.join(b, 'workflows', 'dev')]);
@@ -1131,11 +1131,11 @@ describe('a factory with no writable volume: a start refused naming the volume a
   const s = story(test);
   const startIn = () => startTypedFrom(ROOT, ['start', 'build it', '--workflows', build, '--factory', 'empty', '--no-worktree']);
   s.test('REFUSED: no volume at all, naming the volume add with :rw', async () => {
-    await startRefused(startIn, 'Invalid', 'nemia apply -f volume.yaml -n empty:rw');
+    await startRefused(startIn, 'Invalid', 'nemia apply -f volume.yaml -n empty');
   });
   s.test('REFUSED: a read-only volume alone works on nothing, naming the same add', async () => {
     await typedFrom(ROOT, ['factory', 'volume', 'add', 'empty', `${notes}:ro`]);
-    await startRefused(startIn, 'Invalid', 'nemia apply -f volume.yaml -n empty:rw');
+    await startRefused(startIn, 'Invalid', 'nemia apply -f volume.yaml -n empty');
   });
   s.test('given one writable volume, a start works on it, and mounts the read-only one', async () => {
     await typedFrom(ROOT, ['factory', 'volume', 'add', 'empty', `${repo}:rw`]);

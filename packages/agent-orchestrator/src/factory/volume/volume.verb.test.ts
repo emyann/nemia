@@ -61,8 +61,8 @@ test('REFUSED, nothing written: a name the factory does not hold (Missing, namin
 });
 
 test('REFUSED, nothing written: neither switch, and a switch neither on nor off (Invalid, naming the flag)', async () => {
-  await refused(set({ factory: 'mill', volume: 'notes' }), 'Invalid', '--claude-md');
-  await refused(set({ factory: 'mill', volume: 'notes', claudeMd: 'maybe' }), 'Invalid', '--claude-md');
+  await refused(set({ factory: 'mill', volume: 'notes' }), 'Invalid', 'claudeMd');
+  await refused(set({ factory: 'mill', volume: 'notes', claudeMd: 'maybe' }), 'Invalid', 'claudeMd');
 });
 
 test('REFUSED: the default factory, which keeps no volumes', async () => {

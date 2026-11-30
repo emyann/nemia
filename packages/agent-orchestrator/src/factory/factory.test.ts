@@ -133,7 +133,7 @@ describe('what a refused start names: the factory, the workflow, the steps, the 
     names(why, 'build', 'pipao', '2', 'implement, ship', 'nemia apply -f hire.yaml -n pipao (a Hire named build.implement)');
     names(why, 'nemia apply -f hire.yaml -n pipao (a Hire named build.ship)');
     assert.doesNotMatch(why!, /build\/review|build\/ask|default factory|plain session/);
-    assert.ok(why!.indexOf('--step build/implement') < why!.indexOf('--step build/ship'), why);
+    assert.ok(why!.indexOf('build.implement') < why!.indexOf('build.ship'), why);
     assert.equal(unfilledRefusal(steps.slice(1, 3), 'pipao', 'build'), undefined);
     names(unfilledRefusal(steps.slice(0, 1), 'pipao', 'build'), 'pipao', 'implement');
     const routed = [

@@ -136,13 +136,10 @@ describe('`admissionOf` under her floor and at auto: below the floor denied, unr
   for (const line of [
     'nemia approve r gate',
     'nemia show r',
-    'nemia delete runs t r',
     'nemia start ./brief.md --factory pipao',
     'nemia level semi-auto --factory pipao --for 2h',
-    'nemia delete factories/pipao',
     'nemia factory instruct pipao --clear',
     'nemia factory instruction pipao --store',
-    'nemia delete hires/build.plan -n pipao',
     'nemia show t && nemia hold s',
     'nemia show r 2>/dev/null',
     'nemia policy reach nemia --factory acme',

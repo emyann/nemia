@@ -644,7 +644,7 @@ describe('`nemia delete runs` refused, then allowed: each run that holds it name
         const { printed, error } = await typed('rm', `${id}${suffix}`);
         assert.equal(error?.exitCode, 2, suffix);
         assert.equal(printed.length, 1);
-        names(printed[0], `${id}${suffix}  not forgotten`, suffix, `nemia delete runs/${id}.`);
+        names(printed[0], `${id}${suffix}  not forgotten`, suffix, `nemia delete runs ${id}.`);
       }
       assert.ok(
         recordText(ROOT, runKey(id)) !== undefined &&
@@ -680,7 +680,7 @@ describe('`nemia delete runs` refused, then allowed: each run that holds it name
             Effect.provide(EngineService.layer(engine)),
           ),
         );
-      names(String(await recovered(e(), '../x')), '"../x"', 'nemia delete runs/add-a-flag-x1y2');
+      names(String(await recovered(e(), '../x')), '"../x"', 'nemia delete runs add-a-flag-x1y2');
       plantRecord(ROOT, runKey('garbled'), '{ not json');
       names(String(await recovered(e(), 'garbled')), 'is not JSON');
       assert.ok(recordText(ROOT, runKey('garbled')) !== undefined, 'and nothing removed');
@@ -732,7 +732,7 @@ describe('REFUSED before any run is read: what `nemia delete runs` does not take
       const { printed, error } = await typed('rm', id);
       assert.equal(error?.exitCode, 2, '`..` would be the store itself');
       assert.equal(printed.length, 1);
-      names(printed[0], `${id}  not forgotten`, JSON.stringify(id), 'WF_ROOT', 'nemia delete runs/add-a-flag-x1y2');
+      names(printed[0], `${id}  not forgotten`, JSON.stringify(id), 'WF_ROOT', 'nemia delete runs add-a-flag-x1y2');
       assert.ok(recordText(ROOT, runKey(p.run.id)) !== undefined && under('worktrees', p.run.id, LINE_NAME));
     });
 });

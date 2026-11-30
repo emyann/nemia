@@ -286,7 +286,7 @@ describe('REFUSED: `nemia edit factories/<factory>` and `detach`, nothing writte
       pipao();
       await assert.rejects(
         main(['factory', verb, 'default', 'build'], noEngine()),
-        refused('Conflict', '`default`', `nemia factory ${verb}`),
+        refused('Conflict', '`default`', 'nemia edit factories/<name>'),
       );
     });
     test(`${verb} in no factory is Missing, naming those there are`, async () => {

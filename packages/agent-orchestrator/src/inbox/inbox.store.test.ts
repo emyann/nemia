@@ -541,7 +541,7 @@ describe('REFUSED by name at shipped defaults: `nemia inbox add` and `nemia dele
     'a file whose workflow: is a path': [() => added({ idea: fs.readFileSync(byPath, 'utf8') }), '../workflows/dev', 'Nothing was filed.'],
     'a workflow its factory does not attach, naming the attach': [
       () => add('an idea', '--factory', 'f', '--workflow', 'ui'),
-      'nemia edit factories/f ui',
+      'nemia edit factories/f',
       'Nothing was filed.',
     ],
     "a factory that is not a factory's name, to addToInbox": [

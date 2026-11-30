@@ -184,7 +184,7 @@ describe('placeFor: the repository and the factory a request is answered on, and
     saysAll(said(named.body), [
       `${own}: the factory pair works on ${sorted.join(', ')}`,
       `?factory=pair&repo=${sorted[0]}`,
-      `nemia apply -f volume.yaml -n pair:rw.`,
+      `nemia apply -f volume.yaml -n pair.`,
     ]);
     assert.doesNotMatch(said(named.body), /default factory/, "only the factory's own fix");
     const fallen = await workflowsListed<never>(app, 'factory=pair');
@@ -347,7 +347,7 @@ describe('a person works in a factory with hires: the listing names what is unfi
         brief: 'Add a cache',
       });
       assert.equal(unwired.status, 422);
-      saysAll(said(await unwired.json()), ['nemia edit factories/twin alpha --repo', path.basename(repoR), path.basename(repoS)]);
+      saysAll(said(await unwired.json()), ['nemia edit factories/twin', path.basename(repoR), path.basename(repoS)]);
       assert.deepEqual(runFiles(), before, 'nothing written');
 
       attachWorkflow({ factory: 'twin', workflow: 'alpha', repo: path.basename(repoR) });

@@ -260,7 +260,7 @@ export const FACTORY_VOLUME_SET: Handled<{ file: string; name: string }, VolumeS
       if (switched.kind === 'unasked')
         return yield* Effect.fail(
           new Invalid({
-            message: `nemia apply -f volume.yaml -n sets a switch, and was given neither: nemia apply -f volume.yaml -n ${name} ${'claudeMd'} on|off, or ${'skills'} on|off. Nothing was changed.`,
+            message: `a write of the volume ${volume} of ${name} sets a switch, and was given neither: claudeMd on|off, or skills on|off, in nemia apply -f volume.yaml -n ${name}. Nothing was changed.`,
           }),
         );
       if (switched.kind === 'missing')

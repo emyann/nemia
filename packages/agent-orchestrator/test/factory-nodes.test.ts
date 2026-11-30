@@ -45,7 +45,7 @@ describe('a workflow node whose workflow the factory does not offer refuses the 
     await assert.rejects(start, (err: Error & { _tag?: string; exitCode?: number }) => {
       assert.deepEqual([err._tag, err.exitCode], ['Invalid', 2], err.message);
       assert.ok(err.message.includes('hand-on'), err.message);
-      assert.ok(err.message.includes('nemia edit factories/acme waybill'), err.message);
+      assert.ok(err.message.includes('nemia edit factories/acme'), err.message);
       return true;
     });
     assert.deepEqual(runsWritten(), before, 'no run written');

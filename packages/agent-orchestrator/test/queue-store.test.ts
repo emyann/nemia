@@ -1006,7 +1006,7 @@ describe("the queue's failures: a card whose start is refused — its workflow g
       const refused = await runWith(b.e, tickRun({ repo: daemons }));
       assert.ok(refused.queue && 'refused' in refused.queue, JSON.stringify(refused.queue));
       assert.equal(refused.queue.on, undefined, 'tried on no daemon');
-      names(refused.queue.refused, 'nemia edit factories/duo dev --repo', path.basename(first), path.basename(second));
+      names(refused.queue.refused, 'nemia edit factories/duo', path.basename(first), path.basename(second));
       assert.equal(atRoot(Effect.flatMap(CardDoor, (door) => door.tries.list())).get('duo-card')?.repo, '', 'remembered on none');
       assert.deepEqual([(await runWith(b.e, tickRun({ repo: daemons }))).queue, listRuns(ROOT)], [undefined, []], 'passed over');
       attachWorkflowAt(ROOT, { factory: 'duo', workflow: 'dev', repo: path.basename(second) });
@@ -1059,7 +1059,7 @@ describe("the queue's failures: a card whose start is refused — its workflow g
       assert.ok(refused.queue && 'refused' in refused.queue, JSON.stringify(refused.queue));
       assert.equal(refused.queue.on, undefined, "the card's factory names the repository, not the daemon");
       assert.ok(refused.queue.refused.startsWith('dev: the factory solo does not offer this workflow'), refused.queue.refused);
-      names(refused.queue.refused, 'nemia edit factories/solo dev');
+      names(refused.queue.refused, 'nemia edit factories/solo');
       assert.equal(atRoot(Effect.flatMap(CardDoor, (door) => door.tries.list())).get('unattached-card')?.repo, solo);
       assert.deepEqual(
         [(await runWith(b.e, tickRun({ repo: daemons }))).queue, listRuns(ROOT)],
@@ -1176,7 +1176,7 @@ describe('REFUSED by name at shipped defaults: `nemia inbox queue` of a name wit
     ],
     [
       'a workflow its factory does not attach, naming the attach',
-      () => [() => queue(bare.card.name, '--workflow', 'triage'), 'Invalid', ['nemia edit factories/solo triage', 'Nothing was queued.']],
+      () => [() => queue(bare.card.name, '--workflow', 'triage'), 'Invalid', ['nemia edit factories/solo', 'Nothing was queued.']],
     ],
     [
       'a card already queued',

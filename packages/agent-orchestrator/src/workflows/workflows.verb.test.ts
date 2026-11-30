@@ -203,7 +203,7 @@ test("REFUSED: a repository's workflow is not removed here, nor a folder nested 
   const fromRepo = WORKFLOWS_REMOVE.handler({ from: 'repo', name: 'shared', version: 'v1', repo });
   await assert.rejects(runWith(e(), fromRepo), (err: Error) => {
     assert.ok(err instanceof Invalid, `${err.name}: ${err.message}`);
-    assert.ok(err.message.startsWith(`nemia delete workflows/refuses `), err.message);
+    assert.ok(err.message.startsWith(`nemia delete workflows/<name> refuses `), err.message);
     assert.ok(err.message.includes(`(${path.join(repo, 'workflows')})`), err.message);
     assert.ok(err.message.includes(`only yours is written, in ${yours}`), err.message);
     assert.ok(err.message.includes(`\`cp -r ${theirs} ${yours}/\``), err.message);
@@ -294,7 +294,7 @@ test('REFUSED: a run that froze no workflow reads it from the folder, and one th
   await refused(
     dir,
     Conflict,
-    `${dir} is still needed: run r-reads froze no workflow at its start and reads its steps from ${dir}: nemia delete runs r-reads forgets it. Nothing was removed.`,
+    `${dir} is still needed: run r-reads froze no workflow at its start and reads its steps from ${dir}: nemia delete runs/r-reads forgets it. Nothing was removed.`,
   );
   runFiles.runs.forget('r-reads');
   runOn('r-froze', dir, true);
@@ -337,7 +337,7 @@ test('REFUSED: a factory offering the name with nothing else to give under it, a
   await refused(
     dir,
     Conflict,
-    `${dir} is still needed: factory shop offers offered, and none of its repositories has a workflow of that name: nemia delete hires/offered.review -n shop, then nemia edit factories/shop offered. Nothing was removed.`,
+    `${dir} is still needed: factory shop offers offered, and none of its repositories has a workflow of that name: nemia delete hires/offered.review -n shop, then nemia edit factories/shop. Nothing was removed.`,
   );
   fs.mkdirSync(path.join(repo, 'workflows', 'offered'), { recursive: true });
   await remove(dir);

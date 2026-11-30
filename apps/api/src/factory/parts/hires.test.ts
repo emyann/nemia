@@ -118,7 +118,7 @@ describe('the Hire writes: what a hire or a fire refuses, the factory file as it
     stepIn(root, WORKFLOW, 'code');
     const said = await refused(() => send('PUT', '/api/namespaces/default/hires/make.code', { agent: 'implementer' }), 409);
     assert.ok(said.startsWith('`default` is the default factory'), said);
-    assert.ok(said.includes('nemia apply -f hire.yaml -n does not take it'), said);
+    assert.ok(said.includes('nemia apply of a Hire does not take it'), said);
   });
   test('a step of a workflow the factory does not offer is no Hire of it, a 404 naming the attach that offers it', async () => {
     stepIn(folder, 'triage', 'frame');

@@ -1,5 +1,5 @@
 /**
- * An agent file copied into your library (`POST /api/agents/copy`, `nemia copy agents/<name> --file <file>`'s entry), the agent
+ * An agent file copied into your library (`POST /api/agents/<name>/copy`, `nemia copy agents/<name> --file <file>`'s entry), the agent
  * files the store knows read on `GET /api/agent-sources`, and where a copy came from on `GET /api/namespaces/default/agents` — in a
  * scratch store, from a
  * scratch folder. Every write is read back from disk, and every refusal is made to refuse, asserted on its words, with yours as it was.
@@ -43,12 +43,11 @@ function source(name: string, keys: string[], body = 'Scout the ground.') {
 }
 
 const json = { 'content-type': 'application/json' };
-const copy = (body: unknown) =>
-  app.request('/api/agents/copy', {
-    method: 'POST',
-    headers: json,
-    body: typeof body === 'string' ? body : JSON.stringify(body),
-  });
+const copy = (body: unknown) => {
+  const { as, ...payload } = (typeof body === 'object' && body !== null ? body : {}) as { as?: string; file?: string };
+  const named = as ?? path.basename(String(payload.file ?? 'x'), '.md');
+  return app.request(`/api/agents/${named}/copy`, { method: 'POST', headers: json, body: JSON.stringify(payload) });
+};
 
 /** What yours holds: each file under the library's agents and skills, by its path, and the copies' records. */
 const held = () =>

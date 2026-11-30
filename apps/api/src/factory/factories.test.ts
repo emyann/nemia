@@ -184,7 +184,7 @@ describe('placeFor: the repository and the factory a request is answered on, and
     saysAll(said(named.body), [
       `${own}: the factory pair works on ${sorted.join(', ')}`,
       `?factory=pair&repo=${sorted[0]}`,
-      `nemia apply -f volume.yaml -n pair.`,
+      `nemia apply -f volume.yaml -n pair`,
     ]);
     assert.doesNotMatch(said(named.body), /default factory/, "only the factory's own fix");
     const fallen = await workflowsListed<never>(app, 'factory=pair');
@@ -507,7 +507,7 @@ describe('a person reads the factories: the default first, each by name, a broke
           schedule: `nemia apply -f schedule.yaml -n ${name}`,
           trust: `nemia factory trust ${name}`,
           volume: `nemia apply -f volume.yaml -n ${name}:ro|:rw`,
-          trigger: `nemia apply -f trigger.yaml -n ${name}=<value> --to <workflow>`,
+          trigger: `nemia apply -f trigger.yaml -n ${name}`,
           unschedule: {},
           volumeRm: name === 'hired' ? { [path.basename(repoR).toLowerCase()]: `nemia delete volumes/${repoR} -n hired` } : {},
         });
@@ -605,7 +605,7 @@ describe('a person reads the factories: the default first, each by name, a broke
           notes: 'nemia delete volumes//tmp/x/notes -n vols',
           zeta: 'nemia delete volumes//tmp/x/zeta -n vols',
         });
-        assert.equal(commands.volume, 'nemia apply -f volume.yaml -n vols:ro|:rw');
+        assert.equal(commands.volume, 'nemia apply -f volume.yaml -n vols');
       } finally {
         dropFactory(root, 'vols');
       }
@@ -757,33 +757,6 @@ describe('a person schedules a workflow in a factory: listed with its next fire 
     assert.equal(((await del.json()) as Schedule).metadata.name, 'alpha');
     assert.deepEqual(await schedulesOf('solo'), []);
     assert.equal((await app.request(route, { method: 'DELETE', headers: json, body: '{}' })).status, 404, 'none left to take back');
-  });
-});
-
-describe("a person sets a workflow's cost line on a factory: the Factory answers it, a DELETE takes it back, and a bad write is refused", () => {
-  const s = story(test);
-  const route = '/api/factories/solo/costlines/alpha';
-  const json = { 'content-type': 'application/json' };
-  const put = (url: string, body: unknown) => app.request(url, { method: 'PUT', headers: json, body: JSON.stringify(body) });
-  const linesOfSolo = async () => (await get<Factory>('/api/factories/solo')).body.spec.costLines;
-  s.test('a PUT of { usd } answers the Factory with the line, and its DELETE answers it without', async () => {
-    const set = await put(route, { usd: 80 });
-    assert.equal(set.status, 200, said(await set.clone().json()));
-    assert.deepEqual(((await set.json()) as Factory).spec.costLines, { alpha: 80 });
-    assert.deepEqual(await linesOfSolo(), { alpha: 80 }, 'got as it was answered');
-    const del = await app.request(route, { method: 'DELETE', headers: json, body: '{}' });
-    assert.equal(del.status, 200, said(await del.clone().json()));
-    assert.equal(((await del.json()) as Factory).spec.costLines, undefined);
-    assert.equal((await app.request(route, { method: 'DELETE', headers: json, body: '{}' })).status, 404, 'no line left to take back');
-  });
-  s.test('REFUSED: an amount as words is a 400, and nothing is set', async () => {
-    assert.equal((await put(route, { usd: '80' })).status, 400);
-    assert.equal(await linesOfSolo(), undefined);
-  });
-  s.test('REFUSED: a workflow the factory does not offer, and an amount not above zero, are Invalid, and nothing is set', async () => {
-    assert.equal((await put('/api/factories/solo/costlines/gamma', { usd: 80 })).status, 422);
-    assert.equal((await put(route, { usd: 0 })).status, 422);
-    assert.equal(await linesOfSolo(), undefined);
   });
 });
 

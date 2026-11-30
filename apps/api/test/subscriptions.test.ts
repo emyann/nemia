@@ -1,7 +1,7 @@
 /**
  * A subscription to the feed on the api, as `nemia apply -f subscription.yaml` and `nemia delete subscriptions/<name>` put and
  * take it, through their
- * entries of the package's command table: `POST /api/subscriptions/:name` gives a long-lived task one, 201, with the level its runs'
+ * entries of the package's command table: `PUT /api/subscriptions/:name` gives a long-lived task one, 201, with the level its runs'
  * factories are at least at (`atLeast`) where one is asked for; a task never filed is the package's 404, one not long-lived, minutes not
  * above zero and a floor that is no level its 422, a name taken its 409; a body that is not one, and a name that names no file, 400,
  * before anything is written; `DELETE /api/subscriptions/:name` takes it away, and a second is its 404; and a page on another site is
@@ -60,15 +60,15 @@ describe('A person subscribes a long-lived task: given by its words or the defau
   s.test(
     'a long-lived task is given a subscription, 201, by its words or the defaults; a name taken is a 409; it is taken away, then a 404',
     async () => {
-      const put = await asked('POST', 'watch', { task: 'nemia' });
+      const put = await asked('PUT', 'watch', { task: 'nemia' });
       assert.equal(put.status, 201);
       const subscription = { task: 'nemia', selectors: [...DEFAULT_SELECTORS], digestEvery: 60, from: 0 };
       assert.deepEqual(put.body, { name: 'watch', subscription });
       assert.deepEqual(held('watch'), subscription, "the store's record holds it");
-      const own = await asked('POST', 'own', { task: 'nemia', selectors: ['reason=CheckPassed', 'agent=ada'], digestEvery: 15 });
+      const own = await asked('PUT', 'own', { task: 'nemia', selectors: ['reason=CheckPassed', 'agent=ada'], digestEvery: 15 });
       assert.equal(own.status, 201);
       assert.deepEqual(own.body.subscription, { task: 'nemia', selectors: ['reason=CheckPassed', 'agent=ada'], digestEvery: 15, from: 0 });
-      const taken = await asked('POST', 'watch', { task: 'nemia' });
+      const taken = await asked('PUT', 'watch', { task: 'nemia' });
       assert.equal(taken.status, 409);
       assert.match(String(taken.body.error), /^a subscription is already named watch: nemia delete subscriptions\/watch removes it first/);
       assert.deepEqual(await asked('DELETE', 'watch'), { status: 200, body: { name: 'watch' } });
@@ -80,7 +80,7 @@ describe('A person subscribes a long-lived task: given by its words or the defau
     },
   );
   s.test('a selectors list sent empty comes to the default: nothing is stored with a filter that takes every line', async () => {
-    const blank = await asked('POST', 'blank', { task: 'nemia', selectors: [] });
+    const blank = await asked('PUT', 'blank', { task: 'nemia', selectors: [] });
     assert.equal(blank.status, 201);
     assert.deepEqual((blank.body.subscription as { selectors: string[] }).selectors, [...DEFAULT_SELECTORS]);
     assert.deepEqual(held('blank')?.selectors, [...DEFAULT_SELECTORS], "the store's record holds it");
@@ -89,16 +89,16 @@ describe('A person subscribes a long-lived task: given by its words or the defau
   s.test(
     'REFUSED: a task never filed is a 404, one not long-lived, a selector refused and minutes not above zero a 422, each before anything is written',
     async () => {
-      const nowhere = await asked('POST', 'a', { task: 'nowhere' });
+      const nowhere = await asked('PUT', 'a', { task: 'nowhere' });
       assert.equal(nowhere.status, 404);
       assert.match(String(nowhere.body.error), /^no task nowhere is filed on the store's engine: file it long-lived/);
-      const job = await asked('POST', 'a', { task: 'job' });
+      const job = await asked('PUT', 'a', { task: 'job' });
       assert.equal(job.status, 422);
       assert.match(String(job.body.error), /^the task job is not long-lived.*restartPolicy: Always/);
-      const zero = await asked('POST', 'a', { task: 'nemia', digestEvery: 0 });
+      const zero = await asked('PUT', 'a', { task: 'nemia', digestEvery: 0 });
       assert.equal(zero.status, 422);
       assert.match(String(zero.body.error), /^--digest-every takes the minutes a digest waits for a wake/);
-      const nokey = await asked('POST', 'a', { task: 'nemia', selectors: ['message=boom'] });
+      const nokey = await asked('PUT', 'a', { task: 'nemia', selectors: ['message=boom'] });
       assert.equal(nokey.status, 422);
       assert.match(String(nokey.body.error), /\bmessage\b/, 'the refusal names the key no selector reads');
       assert.equal(held('a') !== undefined, false, 'nothing written');
@@ -106,7 +106,7 @@ describe('A person subscribes a long-lived task: given by its words or the defau
   );
   s.test('REFUSED: a body that is not a subscription, and a name that names no file, 400 before anything is written', async () => {
     const refusedAt = async (body: unknown, field: string) => {
-      const answer = await asked('POST', 'b', body);
+      const answer = await asked('PUT', 'b', body);
       assert.equal(answer.status, 400);
       assert.equal(answer.body.field, field, 'the key it refused');
       assert.match(String(answer.body.error), /GET \/openapi\/v3\/nemia\/v1/, 'and where the shape is said');
@@ -115,7 +115,7 @@ describe('A person subscribes a long-lived task: given by its words or the defau
     await refusedAt({}, 'payload.task');
     await refusedAt({ task: 'nemia', selectors: 'waits=person' }, 'payload.selectors');
     await refusedAt({ task: 'nemia', digestEvery: 'soon' }, 'payload.digestEvery');
-    const dotted = await asked('POST', '..up', { task: 'nemia' });
+    const dotted = await asked('PUT', '..up', { task: 'nemia' });
     assert.equal(dotted.status, 400);
     assert.match(String(dotted.body.error), /is no subscription's name/);
     assert.equal((await asked('DELETE', '..up')).status, 400);
@@ -124,7 +124,7 @@ describe('A person subscribes a long-lived task: given by its words or the defau
   s.test(
     "a subscription is stored with the floor its runs' factories must be at, and takes the level the package knows alone",
     async () => {
-      const put = await asked('POST', 'floored', { task: 'nemia', atLeast: 'auto' });
+      const put = await asked('PUT', 'floored', { task: 'nemia', atLeast: 'auto' });
       assert.equal(put.status, 201);
       assert.deepEqual(
         (put.body.subscription as { scope?: unknown }).scope,
@@ -134,7 +134,7 @@ describe('A person subscribes a long-lived task: given by its words or the defau
       assert.deepEqual((held('floored') as { scope?: unknown }).scope, { atLeast: 'auto' }, "the store's file holds it too");
       assert.equal((await asked('DELETE', 'floored')).status, 200);
 
-      const none = await asked('POST', 'open', { task: 'nemia' });
+      const none = await asked('PUT', 'open', { task: 'nemia' });
       assert.equal(none.status, 201);
       assert.equal(
         (none.body.subscription as { scope?: unknown }).scope,
@@ -147,10 +147,10 @@ describe('A person subscribes a long-lived task: given by its words or the defau
   s.test(
     "REFUSED: a floor that is no level is a 422 in the package's words, naming --at-least and the levels; one of the wrong type a 400 naming the key",
     async () => {
-      const nonsense = await asked('POST', 'd', { task: 'nemia', atLeast: 'nonsense' });
+      const nonsense = await asked('PUT', 'd', { task: 'nemia', atLeast: 'nonsense' });
       assert.equal(nonsense.status, 422);
       assert.match(String(nonsense.body.error), /^--at-least takes a level, one of .*, and "nonsense" is none/);
-      const numbered = await asked('POST', 'd', { task: 'nemia', atLeast: 7 });
+      const numbered = await asked('PUT', 'd', { task: 'nemia', atLeast: 7 });
       assert.equal(numbered.status, 400);
       assert.equal(numbered.body.field, 'payload.atLeast');
       assert.equal(held('d') !== undefined, false, 'nothing written');

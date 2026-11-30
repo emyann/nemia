@@ -138,7 +138,7 @@ describe('a person files a factory over the api, then mounts a volume and takes 
     assert.deepEqual([added.spec.path, added.spec.readOnly, added.written?.file === undefined], [data, true, false]);
     assert.equal(JSON.parse(fileOf('tiles') ?? '{}').volumes.length, 2, 'beside the repository it works on');
     const removed = await answered<Volume>(
-      app().request('/api/namespaces/tiles/volumes/data', { method: 'DELETE', headers: json, body: '{}' }),
+      app().request(`/api/namespaces/tiles/volumes/${added.metadata.name}`, { method: 'DELETE', headers: json, body: '{}' }),
     );
     assert.equal(removed.spec.path, data);
     assert.deepEqual(

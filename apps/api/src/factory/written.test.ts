@@ -44,26 +44,6 @@ async function answered<T>(res: Response | Promise<Response>) {
 
 describe('each write of a factory and its parts says the file it wrote and what it replaced; a read says nothing of a write', () => {
   const s = story(test);
-  s.test('a workflow attached says its file, and attached again that it was so already; a detach says the file', async () => {
-    const route = '/api/factories/wrote/workflows/make';
-    assert.deepEqual((await answered<Factory>(send('PUT', route))).written, { file: FILE, already: false });
-    assert.deepEqual((await answered<Factory>(send('PUT', route))).written, { file: FILE, already: true });
-    assert.equal((await answered<Factory>(app.request('/api/factories/wrote'))).written, undefined, 'a read says no write');
-  });
-  s.test('a revisions policy says the policy it replaced, none at first', async () => {
-    const route = '/api/factories/wrote/revisions';
-    assert.deepEqual((await answered<Factory>(send('PUT', route, { revisions: 'follow' }))).written, { file: FILE, was: null });
-    assert.deepEqual((await answered<Factory>(send('PUT', route, { revisions: 'pinned' }))).written, { file: FILE, was: 'follow' });
-  });
-  s.test('a cost line says the dollars it replaced, and its removal the file; a setting set and taken off says its file', async () => {
-    const route = '/api/factories/wrote/costlines/make';
-    assert.deepEqual((await answered<Factory>(send('PUT', route, { usd: 80 }))).written, { file: FILE, replaced: null });
-    assert.deepEqual((await answered<Factory>(send('PUT', route, { usd: 90 }))).written, { file: FILE, replaced: 80 });
-    assert.deepEqual((await answered<Factory>(send('DELETE', route))).written, { file: FILE });
-    const setting = '/api/factories/wrote/settings/claude.language';
-    assert.deepEqual((await answered<Factory>(send('PUT', setting, { value: '"french"' }))).written, { file: FILE });
-    assert.deepEqual((await answered<Factory>(send('DELETE', setting))).written, { file: FILE });
-  });
   s.test('a hire says the agent it replaced, and a fire the agent fired', async () => {
     const route = '/api/namespaces/wrote/hires/make.code';
     assert.deepEqual((await answered<Hire>(send('PUT', route, { agent: 'implementer' }))).written, { file: FILE, was: null });

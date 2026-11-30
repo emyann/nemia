@@ -261,10 +261,18 @@ describe("a templated factory moved to a store of a later install: its lineage, 
     applied = await answered<FactoryApplied>(
       send(source, 'POST', '/api/factories/mill/apply', { template: { name: 'mill' }, volumes: [`${origin}:rw`], noTrust: true }),
     );
-    await answered(send(source, 'POST', '/api/factories/mill/volumes', { volume: `${other}:ro` }));
+    await answered(send(source, 'PUT', `/api/namespaces/mill/volumes/${path.basename(other)}`, { spec: { path: other, readOnly: true } }));
     await reconciled(source, OLDER);
     await answered(send(source, 'PUT', '/api/namespaces/mill/schedules/press', SCHEDULE));
-    await answered(send(source, 'PUT', '/api/factories/mill/costlines/press', { usd: 4 }));
+    const milled = await answered<{ metadata: { resourceVersion?: string }; spec: Record<string, unknown> }>(
+      send(source, 'GET', '/api/factories/mill'),
+    );
+    await answered(
+      send(source, 'PUT', '/api/factories/mill', {
+        metadata: { resourceVersion: milled.metadata.resourceVersion },
+        spec: { ...milled.spec, costLines: { press: 4 } },
+      }),
+    );
     await answered(send(source, 'PUT', '/api/namespaces/mill/mcpservers/tracker', SERVER));
     await answered(send(source, 'PUT', '/api/factories/mill/rules', { words: 'Keep drafts short.\n' }));
     sourceTree = path.join(source.home, 'factories', 'mill', 'tree');

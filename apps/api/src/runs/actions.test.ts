@@ -306,7 +306,7 @@ describe('an action on its endpoint answers what its `nemia` entry answers: the 
       said,
     );
     assert.ok(
-      said.endsWith('nothing was touched, as nothing says what is there: nemia delete runs r-api-unread again once the place reads it'),
+      said.endsWith('nothing was touched, as nothing says what is there: nemia delete runs/r-api-unread again once the place reads it'),
       said,
     );
     assert.ok(recordText(root, runKey('r-api-unread')) !== undefined && recordText(root, runKey('r-cli-unread')) !== undefined);
@@ -342,7 +342,7 @@ describe('what an action ignores of its body, and the removals the board will no
     const res = await remove('r-no-try');
     assert.equal(res.status, 409);
     const said = ((await res.json()) as { error: string }).error;
-    for (const fact of ['only a try', `a run of ${path.join(root, 'no-such-workflow')}`, '`nemia delete runs r-no-try`'])
+    for (const fact of ['only a try', `a run of ${path.join(root, 'no-such-workflow')}`, '`nemia delete runs/r-no-try`'])
       assert.ok(said.includes(fact), `${fact} in ${said}`);
     assert.ok(recordText(root, runKey('r-no-try')) !== undefined, 'the record is kept');
   });

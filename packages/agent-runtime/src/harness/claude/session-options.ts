@@ -182,7 +182,7 @@ const askedOf = (r: SpawnRequest) =>
  *   their `text_delta`s and nothing else (`attached-follow.ts`); the capture goes on dropping them;
  * - the mode, `auto` unless the task names one; the servers on `Options.mcpServers` (`sdk.d.ts:2109`) and nothing but them
  *   (`Options.strictMcpConfig`, `sdk.d.ts:2515`) — the SDK sends that map on the `initialize` request
- *   (`mcpServersDelivery`'s default from 0.3.333, `--await-initialize`), which keeps a server's `env` and `headers` off the command
+ *   (the SDK's default delivery from 0.3.333, `--await-initialize`), which keeps a server's `env` and `headers` off the command
  *   line, and Claude Code expands a `${NAME:-default}` in a server's arguments there as it did from an argv config (measured
  *   2.1.306 on argv, `test/live.test.ts` holds it on the new delivery), so the
  *   checkout's own `--output-dir` still resolves — no Chrome; `--setting-sources project`; Claude

@@ -117,7 +117,7 @@ describe("get, the run page's reads: each decodes what the api gives, keeps out 
     const read = await readTranscript('r-1', 'implement');
     assert.deepEqual(read, transcript());
     assert.equal(Object.hasOwn(read.events[0], 'tool') || Object.hasOwn(read.events[0], 'result'), false);
-    answering(t, LIFECYCLE_PATH);
+    answering(t, { path: LIFECYCLE_PATH });
     assert.deepEqual(await readPath(), LIFECYCLE_PATH);
     const [, unguarded] = (await readPath()).lifecycle.edges;
     assert.equal(Object.hasOwn(unguarded, 'guard'), false, 'an edge under no guard is read without one');

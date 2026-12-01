@@ -88,13 +88,16 @@ function standIn(stand: Stand, upgrades = true) {
         res.end(JSON.stringify(body));
       };
       if (url === '/api/health') return json(200, { ok: true, release: stand.release });
-      if (url === '/api/version')
-        return json(200, {
-          version: stand.release.slice(1),
-          release: { kind: 'install', root: '/srv/nemia', tag: stand.release },
-          ...(stand.latest === undefined ? {} : { latest: stand.latest }),
-        });
       if (!upgrades) return json(404, {});
+      if (url === '/api/server')
+        return json(200, {
+          version: {
+            version: stand.release.slice(1),
+            release: { kind: 'install', root: '/srv/nemia', tag: stand.release },
+            ...(stand.latest === undefined ? {} : { latest: stand.latest }),
+          },
+          upgrades: { previous: stand.previous, last: null },
+        });
       if (url === '/api/upgrades' && req.method === 'POST') {
         const { tag } = JSON.parse(text) as { tag: string };
         stand.posted.push(tag);
@@ -102,7 +105,6 @@ function standIn(stand: Stand, upgrades = true) {
         if (tag === 'v-forbidden') return json(403, { error: 'a session may not upgrade the server' });
         return json(200, upgradeOf(tag, 'pending'));
       }
-      if (url === '/api/upgrades') return json(200, { previous: stand.previous, last: null });
       const output = /^\/api\/upgrades\/up-([^/]+)\/output$/.exec(url);
       if (output?.[1] !== undefined) {
         const open = (stand.opens.get(output[1]) ?? 0) + 1;
@@ -266,7 +268,7 @@ test('a server that never says its upgrade ended within the bound: exit 1, namin
   assert.match(said.err, /`nemia doctor`/);
 });
 
-test('REFUSED: a server older than the upgrade through its api, which serves no /api/upgrades, exit 2 naming `nemia upgrade <tag>`', async () => {
+test('REFUSED: a server older than the upgrade through its api, which serves no /api/server, exit 2 naming `nemia upgrade <tag>`', async () => {
   const stand = freshStand();
   const said = await nemia(['server', 'upgrade', 'v2.0.0'], aLaptop('nemia-su-old-', await started(stand, false)));
   assert.equal(said.code, 2, said.err);
@@ -274,15 +276,13 @@ test('REFUSED: a server older than the upgrade through its api, which serves no 
   assert.deepEqual(stand.posted, []);
 });
 
-test('`nemia server --help` prints the usage, which keeps `nemia service` apart; with no subcommand, or another, a usage refusal', async () => {
+test('`nemia server upgrade --help` prints the usage, which keeps `nemia service` apart; a flag it does not take is a usage refusal', async () => {
   const env = aLaptop('nemia-su-help-', 'http://127.0.0.1:9');
-  const help = await nemia(['server', '--help'], env);
+  const help = await nemia(['server', 'upgrade', '--help'], env);
   assert.equal(help.code, 0, help.err);
   assert.match(help.out, /nemia server upgrade/);
   assert.match(help.out, /nemia service/);
-  for (const argv of [['server'], ['server', 'reboot'], ['server', 'upgrade', '--force']]) {
-    const said = await nemia(argv, env);
-    assert.equal(said.code, 2, `${argv.join(' ')}: ${said.err}`);
-    assert.match(said.err, /nemia server upgrade/, 'the usage named');
-  }
+  const said = await nemia(['server', 'upgrade', '--force'], env);
+  assert.equal(said.code, 2, said.err);
+  assert.match(said.err, /nemia server upgrade/, 'the usage named');
 });

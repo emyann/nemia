@@ -1,8 +1,10 @@
 /**
  * `nemia version`: which release this `nemia` runs, which one the store's pointer names, which one the daemon runs, read off its lease,
  * which releases and harness versions the sessions at work run on, read off the engine's records of their attempts, and the newest
- * release the store's release check read, where it is newer (`latestRelease`, which the api's `GET /api/version` answers too).
- * The command the CLI serves alone, since the api answers its own release at `GET /api/version`. Also where the running code is found
+ * release the store's release check read, where it is newer (`latestRelease`, which the api's `GET /api/server?include=version` answers
+ * too).
+ * The command the CLI serves alone, since the api answers its own release at `GET /api/server?include=version`. Also where the running
+ * code is found
  * (`runningRelease`), for the trial guard, the lease and the api.
  */
 import { StoreRoot } from '../config/root.store.ts';
@@ -123,7 +125,7 @@ const VERSION: Command<Versions> = {
   },
   writes: false,
   class: 'read',
-  only: { side: 'cli', why: 'it says which code the command runs from; the api answers its own at GET /api/version' },
+  only: { side: 'cli', why: 'it says which code the command runs from; the api answers its own at GET /api/server?include=version' },
   handler: (_args) => Effect.flatMap(StoreRoot, (home) => versions(home)),
   print: (data, args) => {
     if (args.json !== true) return data.lines;

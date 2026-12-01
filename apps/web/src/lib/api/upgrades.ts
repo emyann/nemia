@@ -1,13 +1,14 @@
 /**
- * The server's upgrades, as `objects` says them (`UpgradesGroup`): the read (`GET /api/upgrades`: the release going back goes to, and the
+ * The server's upgrades, as `objects` says them (`UpgradesGroup`): the read (`GET /api/server?include=upgrades`: the release going back
+ * goes to, and the
  * store's last upgrade), an upgrade started (`POST /api/upgrades`, an `Upgrade`), and its output followed as server-sent events at
  * `upgradeOutputPath`, each event's data decoded by `objects`' schema of it (`UPGRADE_STREAM_SCHEMAS`).
  */
 import { queryOptions } from '@tanstack/react-query';
 import type { Schema } from 'effect';
-import { Upgrade, UpgradesRead } from 'objects';
+import { ServerRead, Upgrade } from 'objects';
 import { retryUnlessGone } from './gone.ts';
-import { call, read, write } from './objects.ts';
+import { call, partOf, read, write } from './objects.ts';
 
 /** How often the read is made again while the store's last upgrade is at work: its end is seen within this, stream or none. */
 const UPGRADING_EVERY_MS = 2_000;
@@ -18,7 +19,8 @@ const UPGRADING_EVERY_MS = 2_000;
  */
 export const upgradesQuery = queryOptions({
   queryKey: ['upgrades'],
-  queryFn: () => call((c) => c.upgrades.read(), read(UpgradesRead)),
+  queryFn: () =>
+    call((c) => c.server.server({ query: { include: 'upgrades' } }), read(ServerRead)).then((r) => partOf(r.upgrades, 'upgrades')),
   refetchInterval: (query) => {
     const phase = query.state.data?.last?.phase;
     return phase === 'pending' || phase === 'running' ? UPGRADING_EVERY_MS : false;

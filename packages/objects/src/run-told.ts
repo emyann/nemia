@@ -1,5 +1,5 @@
 /**
- * What a step was told, a sub-resource of a run (`GET /api/runs/:runId/steps/:step/told`): its brief by layer and its task by part.
+ * What a step was told, a sub-resource of a run (`GET /api/runs/:runId/steps/:step?include=told`): its brief by layer and its task by part.
  */
 import { Schema } from 'effect';
 import { HANDED_HOW, TASK_SOURCES, TOLD_VIA } from './words.ts';
@@ -69,7 +69,7 @@ const TaskPart = Schema.Union([
 
 /**
  * What a step was told (`toldOf`, told.verb.ts): its own body in the workflow (null where none shows it), its brief, by layer, and its
- * task by part: `GET /api/runs/:runId/steps/:step/told`.
+ * task by part: `GET /api/runs/:runId/steps/:step?include=told`.
  */
 export const StepTold = Schema.Struct({
   body: NullString.annotate({ description: "The step's own body in the workflow; null where none shows it." }),

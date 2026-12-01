@@ -1,5 +1,5 @@
 /**
- * `nemia pairings ls`, `nemia pairings approve` and `nemia board link` at the server's shell, each run on its entry's handler
+ * `nemia pairings ls`, `nemia pairings approve` and `nemia open` at the server's shell, each run on its entry's handler
  * (`test/typed.ts`) on a scratch store: a pairing a client asked for is approved by the code it shows and claimed after, a link is
  * minted under the board's address or `--base`, and nothing answered holds a token. What the client prints of them is `apps/cli`'s
  * `rest.test.ts`'s. Refusals are asserted by their kind, never by their sentence.
@@ -50,12 +50,12 @@ test('nemia pairings approve <code> approves the pairing the client shows, which
   });
 });
 
-test('nemia board link mints a link of the board under its address, or under --base, which the browser claims once; no token', async () => {
-  const printed = await answered(['board', 'link']);
+test('nemia open mints a link of the board under its address, or under --base, which the browser claims once; no token', async () => {
+  const printed = await answered(['open']);
   const url = new URL((JSON.parse(printed) as { url: string }).url);
   assert.ok(url.searchParams.has('link'));
   assert.equal(`${url.origin}/`, new URL(boardBase(undefined, process.env)).href, "no api ticks this store: the process's bind and port");
-  const based = await answered(['board', 'link', '--base', 'http://box.tailnet:9000']);
+  const based = await answered(['open', '--base', 'http://box.tailnet:9000']);
   const other = new URL((JSON.parse(based) as { url: string }).url);
   assert.equal(other.origin, 'http://box.tailnet:9000');
   const claimed = linkNow(ROOT, other.searchParams.get('link') ?? '', Date.now());

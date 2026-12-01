@@ -323,10 +323,12 @@ export function linkMarked(home: string, secret: string, nowMs: number) {
   const text = textOf(file);
   const link = text === undefined ? undefined : linkIn(text);
   if (link === undefined)
-    throw new Missing({ message: 'no first-visit link is kept under that secret: nemia board link, at the server, prints a new one.' });
+    throw new Missing({
+      message: 'no first-visit link is kept under that secret: nemia open --no-browser, at the server, prints a new one.',
+    });
   const phase = ticketState({ createdAtMs: link.createdAtMs, ttlMs: link.ttlMs, needsApproval: false, ...claimedOf(file) }, nowMs);
   if (phase === 'claimed' || phase === 'expired')
-    throw claimRefusal(phase, 'first-visit link', 'nemia board link, at the server, prints a new one');
+    throw claimRefusal(phase, 'first-visit link', 'nemia open --no-browser, at the server, prints a new one');
   return markTaken(file, boardName(nowMs), nowMs);
 }
 

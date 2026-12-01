@@ -64,7 +64,7 @@ test('the OpenAPI document is 3.1.0, defines `Run`, and imports back into a Sche
   };
   assert.equal(doc.openapi, '3.1.0');
   assert.ok(doc.components.schemas.Run, 'the document defines Run');
-  assert.ok(doc.paths['/api/runs/{runId}/steps/{step}/tries/{try}/closeout'], "it names the closeout's route");
+  assert.ok(doc.paths['/api/runs/{runId}/steps/{step}'], "it names the step's route");
   assert.deepEqual(
     (doc.paths['/api/runs/{name}'] as { get?: { responses: Record<string, { content: unknown }> } } | undefined)?.get?.responses['200']
       ?.content,
@@ -273,10 +273,8 @@ test("the document holds the RunList, a run in its namespace, and each of the ru
 /** The component each read of a run and of its steps answers with, by its endpoint's group and name. */
 const ANSWERS = {
   'runs.show': 'Run',
-  'steps.tries': 'StepTries',
-  'steps.try': 'StepTry',
-  'steps.closeout': 'TryCloseout',
-  'steps.told': 'StepTold',
+  'runs.record': 'RunRecordRead',
+  'steps.step': 'StepRead',
   'steps.transcript': 'StepTranscript',
 } as const;
 

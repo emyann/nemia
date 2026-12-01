@@ -1,7 +1,8 @@
 /**
  * The daemon's release check: on an archive install, a sweep `up` forks once its first pass has answered, which asks the install's
  * download base for the newest release (`<source>/latest/download/latest.json`) and keeps what it read in `releases/latest.json`, then
- * again every `RELEASE_CHECK_EVERY`; `nemia version` and the api's `GET /api/version` read it (`latestRelease`). It sends nothing but a
+ * again every `RELEASE_CHECK_EVERY`; `nemia version` and the api's `GET /api/server?include=version` read it (`latestRelease`). It sends
+ * nothing but a
  * generic client name (`CLIENT_NAME`). None for a checkout or a release built from a repository, which have no download base, and none
  * where `NEMIA_RELEASE_CHECK=off`. Level-triggered: each check reads the install and the setting afresh and writes what it read whole.
  */

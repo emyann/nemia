@@ -1,5 +1,5 @@
 /**
- * The words of pairing and first-visit links: `nemia pairings ls`, `nemia pairings approve`, `nemia board link` and `nemia open`. The
+ * The words of pairing and first-visit links: `nemia pairings ls`, `nemia pairings approve` and `nemia open`. The
  * api serves each endpoint with a handler of its own, which judges the caller a person before it approves or mints; the writes are out
  * of an agent's reach (class `none`), since a pairing approved or a link minted ends in a person's token. Pure.
  */
@@ -51,55 +51,30 @@ export const PAIRINGS_APPROVE_WORDS = {
   served: [{ endpoint: 'pairings.approve' }],
 } as const satisfies CommandWords;
 
-/** How `nemia board link` is typed, as its refusals end on it. */
-const LINK_SHAPE = 'nemia board link [--base <url>]';
-
-/** `nemia board link [--base <url>]`: a first-visit link to the board, opened once. */
-export const BOARD_LINK_WORDS = {
-  name: 'board link',
-  usage: '[--base <url>]',
-  help: [
-    'a first-visit link to the board, opened once within ten minutes: the',
-    'browser that opens it is signed in with a token of yours minted then,',
-    'named board-<day>. Printed under where the api serves (its bound',
-    'address, or localhost); --base <url> prints it under another, the name',
-    'you reach the board by (a browser keeps one cookie per host name).',
-    'nemia open opens it in your browser instead',
-  ],
-  spec: {
-    positionals: [],
-    flags: [
-      { flag: '--base', kind: 'text', key: 'base', takes: `--base takes the board's address, like --base http://box:8787: ${LINK_SHAPE}.` },
-    ],
-    unknown: (arg) => `nemia board link does not take ${arg}: ${LINK_SHAPE}.`,
-  },
-  writes: true,
-  class: 'none',
-  only: CLI_ALONE,
-  served: [{ endpoint: 'links.mint' }],
-} as const satisfies CommandWords;
-
 /** How `nemia open` is typed, as its refusals end on it. */
-const OPEN_SHAPE = 'nemia open [--base <url>]';
+const OPEN_SHAPE = 'nemia open [--base <url>] [--no-browser]';
 
 /**
- * `nemia open [--base <url>]`: the board opened in this machine's browser, signed in by a first-visit link minted for it, and the link
+ * `nemia open [--base <url>] [--no-browser]`: the board opened in this machine's browser, signed in by a first-visit link minted for it,
+ * and the link
  * printed where no browser opens.
  */
 export const OPEN_WORDS = {
   name: 'open',
-  usage: '[--base <url>]',
+  usage: '[--base <url>] [--no-browser]',
   help: [
     "open the board in this machine's browser, signed in: a first-visit link",
     'is minted (a token of yours, named board-<day>) and opened, under',
     'localhost on this machine, or the server a remote context names. Where',
     'no browser can be opened the link is printed, to open once within ten',
-    'minutes; --base <url> mints it under the name you reach the board by',
+    'minutes; --base <url> mints it under the name you reach the board by;',
+    '--no-browser opens nothing and prints the link, once, to open elsewhere',
   ],
   spec: {
     positionals: [],
     flags: [
       { flag: '--base', kind: 'text', key: 'base', takes: `--base takes the board's address, like --base http://box:8787: ${OPEN_SHAPE}.` },
+      { flag: '--no-browser', kind: 'switch', key: 'noBrowser', only: { side: 'cli', why: 'the api mints the link and opens nothing' } },
     ],
     unknown: (arg) => `nemia open does not take ${arg}: ${OPEN_SHAPE}.`,
   },
@@ -110,9 +85,4 @@ export const OPEN_WORDS = {
 } as const satisfies CommandWords;
 
 /** The pairing commands' words, in the order the help lists them. */
-export const REST_PAIRING_WORDS = [
-  PAIRINGS_LS_WORDS,
-  PAIRINGS_APPROVE_WORDS,
-  BOARD_LINK_WORDS,
-  OPEN_WORDS,
-] as const satisfies readonly CommandWords[];
+export const REST_PAIRING_WORDS = [PAIRINGS_LS_WORDS, PAIRINGS_APPROVE_WORDS, OPEN_WORDS] as const satisfies readonly CommandWords[];

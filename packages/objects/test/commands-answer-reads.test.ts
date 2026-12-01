@@ -12,8 +12,8 @@ import {
   FACTORY_COMMANDS_WORDS,
   FACTORY_SERVER_SIGN_IN_WORDS,
   LIBRARY_WORDS,
-  LINES_WORDS,
   parseArgv,
+  RECORD_WORDS,
   SERVER_READ_WORDS,
   WORKFLOWS_KEYS_WORDS,
   type Args,
@@ -23,7 +23,7 @@ import {
 /** The verbs whose words are read here, each by its words. */
 const READS: readonly CommandWords[] = [
   ...SERVER_READ_WORDS,
-  LINES_WORDS,
+  RECORD_WORDS,
   FACTORY_COMMANDS_WORDS,
   FACTORY_SERVER_SIGN_IN_WORDS,
   WORKFLOWS_KEYS_WORDS,
@@ -31,7 +31,7 @@ const READS: readonly CommandWords[] = [
 
 /** The positionals each verb is given where it takes some. */
 const POSITIONALS: Readonly<Record<string, readonly string[]>> = {
-  lines: ['r-1'],
+  record: ['r-1'],
   'factory commands': ['f'],
   'factory server sign-in': ['f', 's'],
 };

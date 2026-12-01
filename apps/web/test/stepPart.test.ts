@@ -23,13 +23,12 @@ type Step = RunDetail['steps'][number];
 
 const NOW = new Date('2026-09-30T05:20:00.000Z');
 
-/** A file served under the step's files. */
 /** A file a step's folder lists, as the api serves it: its path in that folder, the name it is served by, and its link under `route`. */
 const served = (name: string, route: 'files' | 'artifacts' = 'artifacts') => ({
   path: route === 'artifacts' ? `/store/runs/r-1/artifacts/design/${name}` : `/work/r-1/design/${name}`,
   relativePath: name,
   name,
-  url: `/api/runs/r-1/steps/design/${route}/${name}`,
+  url: `/api/runs/r-1/steps/design/files/${name}${route === 'files' ? '?from=folder' : ''}`,
   kind: 'text' as const,
   size: 1,
 });
@@ -260,7 +259,7 @@ test("a file the closeout named is its folders' served copy, matched by its path
   const files = stepFilesOf(design());
   assert.deepEqual(
     files.named.map((f) => [f.relativePath, 'url' in f ? f.url : null]),
-    [['spec.md', '/api/runs/r-1/steps/design/artifacts/spec.md']],
+    [['spec.md', '/api/runs/r-1/steps/design/files/spec.md']],
     'the workspace path resolves to its name in the artifacts folder',
   );
   assert.deepEqual(
@@ -281,7 +280,7 @@ test("a file the closeout named is its folders' served copy, matched by its path
   };
   assert.deepEqual(
     stepFilesOf(both).named.map((f) => ('url' in f ? f.url : null)),
-    ['/api/runs/r-1/steps/design/artifacts/spec.md', '/api/runs/r-1/steps/design/artifacts/shot.png'],
+    ['/api/runs/r-1/steps/design/files/spec.md', '/api/runs/r-1/steps/design/files/shot.png'],
     'a file named by its workspace path and one by its absolute path each find their listed copy',
   );
   assert.deepEqual(
@@ -304,7 +303,7 @@ test("a named file is matched by its path from the step's folder alone, never by
   const moved = by([{ path: '/elsewhere/shot.png', relativePath: 'shot.png' }]);
   assert.deepEqual(
     moved.named.map((f) => ('url' in f ? f.url : null)),
-    ['/api/runs/r-1/steps/design/artifacts/shot.png'],
+    ['/api/runs/r-1/steps/design/files/shot.png'],
     'an equal path from the folder matches, whatever the server calls it',
   );
 });

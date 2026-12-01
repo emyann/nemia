@@ -46,7 +46,7 @@ async function opens(page: Page) {
   if (work.text.startsWith('0 runs')) throw new Refused(`the seeded store has a run in flight — the api's light answer makes ${work.text}`);
   await expectTexts(bar.locator('[data-at-work-sentence]'), [work.title], 'what is at work across every factory, whole');
   await expectVisible(bar.locator('[data-quota="fresh"]'), 'the quota');
-  const served = await answer<Version>(page, '/api/version');
+  const served = await answer<{ version: Version }>(page, '/api/server?include=version').then((r) => r.version);
   const root = path.join(import.meta.dirname, '..', '..', '..', '..', '..', 'package.json');
   const release = (JSON.parse(fs.readFileSync(root, 'utf8')) as { version: string }).version;
   if (served.version !== release) throw new Refused(`the api serves version ${served.version}, not the release's ${release}`);

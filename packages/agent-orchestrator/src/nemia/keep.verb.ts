@@ -105,7 +105,8 @@ export const NEMIA_PRIORITY = 1_000_000;
 
 /**
  * What her session is told first, once filed: what she does while the person writes to her, and, while a factory is above `manual`
- * (`operating`), that the feed is said to her; and that she reads the quota with `nemia quota`, a verb of her fence, which sends her
+ * (`operating`), that the feed is said to her; and that she reads the quota with `nemia daemon --include quota`, a verb of her fence,
+ * which sends her
  * session token as every `nemia` she runs does.
  */
 const nemiaBrief = (operating: boolean) =>
@@ -114,7 +115,7 @@ const nemiaBrief = (operating: boolean) =>
     ...(operating ? ['The feed is said to you when it needs the person.'] : []),
     "At auto, `nemia policy nemia` lists the answers the person's confirmed rules let you give unasked; propose rules from their custom",
     'instruction with `nemia policy propose nemia --file -`.',
-    'The quota and its pace: `nemia quota`.',
+    'The quota and its pace: `nemia daemon --include quota`.',
   ].join(' ');
 
 /**

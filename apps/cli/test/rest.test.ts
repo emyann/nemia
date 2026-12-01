@@ -1,7 +1,8 @@
 /**
  * The rest of the store's verbs the client holds, typed as a person types them under this machine's context, against one seeded store
- * served by the api (`served.ts`): `nemia concluded`, `logs`, `passes`, `series`, `memory`, the retired `chat speakers|allow|disallow`
- * and `say --as`, `level`, `subscribe`, `unsubscribe`, `pairings ls|approve`, `board link` and `stats`, each its exit code, what it
+ * served by the api (`served.ts`): `nemia record --include concluded`, `logs`, `daemon --include passes`, `series`, `memory`, the retired
+ * `chat speakers|allow|disallow`
+ * and `say --as`, `level`, `subscribe`, `unsubscribe`, `pairings ls|approve`, `open --no-browser` and `stats`, each its exit code, what it
  * changed in the store, and the lines it prints. The same verbs under a remote context are `rest-remote.test.ts`'s.
  *
  * Each refusal asserts its exit code and the command or the name it names, never its sentence.
@@ -72,12 +73,11 @@ const typed = async (argv: readonly string[], code = 0) => {
   return said;
 };
 
-test('`nemia concluded <run>` prints the section a run started --from it would be handed; a run the store has not is refused', async () => {
-  const said = await typed(['concluded', 'r-done']);
-  assert.match(said.out, /^## From run r-done/m);
+test('`nemia record <run> --include concluded` prints the section a run started --from it would be handed; a run the store has not is refused', async () => {
+  const said = await typed(['record', 'r-done', '--include', 'concluded']);
+  assert.match(said.out, /## From run r-done/m);
   assert.match(said.out, /Say what was concluded\./);
-  assert.doesNotMatch(said.out, /^\n/, 'its leading blank lines dropped');
-  const none = await typed(['concluded', 'r-nobody'], 2);
+  const none = await typed(['record', 'r-nobody', '--include', 'concluded'], 2);
   assert.match(none.err, /r-nobody/);
 });
 
@@ -87,11 +87,13 @@ test('`nemia logs <run> <step>` says a step not filed has not run yet; a step th
   assert.match(none.err, /ghost/);
 });
 
-test('`nemia passes` and `nemia series` say nothing is kept yet, print the whole answer with --json, and refuse a bound that is none', async () => {
-  assert.match((await typed(['passes'])).out, /^no pass is kept yet: nemia up/);
-  const passes = JSON.parse((await typed(['passes', '--json'])).out) as { recent: unknown[]; summary: unknown };
+test('`nemia daemon --include passes` and `nemia series` say nothing is kept yet, print the whole answer with --json, and refuse a bound that is none', async () => {
+  assert.match((await typed(['daemon', '--include', 'passes'])).out, /^no pass is kept yet: nemia up/);
+  const { passes } = JSON.parse((await typed(['daemon', '--include', 'passes', '--json'])).out) as {
+    passes: { recent: unknown[]; summary: unknown };
+  };
   assert.deepEqual([passes.recent, passes.summary], [[], null]);
-  assert.match((await typed(['passes', '--last', '0'], 2)).err, /--last/);
+  assert.match((await typed(['daemon', '--include', 'passes', '--last', '0'], 2)).err, /--last/);
   assert.match((await typed(['series'])).out, /^nothing is kept for 24h yet/);
   assert.equal((JSON.parse((await typed(['series', '--range', '7d', '--json'])).out) as { range: string }).range, '7d');
   assert.match((await typed(['series', '--range', '2w'], 2)).err, /--range/);
@@ -152,7 +154,7 @@ test('`nemia apply` gives a long-lived task a subscription and `delete` takes it
   assert.equal(held(), undefined);
 });
 
-test('`nemia pairings approve <code>` approves the pairing a client asked for, which `pairings ls` lists; `board link` prints a link once', async () => {
+test('`nemia pairings approve <code>` approves the pairing a client asked for, which `pairings ls` lists; `open --no-browser` prints a link once', async () => {
   assert.equal((await typed(['pairings', 'ls'])).out, 'no pairing is kept: a client asks for one with nemia pair <url>\n');
   const asked = (await (
     await fetch(`${store.url}/api/pairings`, {
@@ -165,7 +167,7 @@ test('`nemia pairings approve <code>` approves the pairing a client asked for, w
   assert.match(approved.out, /^approved laptop's pairing: it claims its token on its next ask, until \S+$/m);
   assert.match((await typed(['pairings', 'ls'])).out, /^\S+ {2}laptop {2}claimable {2}expires \S+$/m, 'approved, it waits for its claim');
   assert.match((await typed(['pairings', 'approve', 'ZZZZ-ZZZZ'], 2)).err, /ZZZZ/);
-  const link = await typed(['board', 'link', '--base', 'http://box:8787']);
+  const link = await typed(['open', '--no-browser', '--base', 'http://box:8787']);
   const [url, note] = link.out.split('\n');
   assert.match(url ?? '', /^http:\/\/box:8787\//);
   assert.match(note ?? '', /^open it once, until \S+: it signs that browser in, and no other$/);

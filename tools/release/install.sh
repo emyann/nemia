@@ -11,7 +11,7 @@
 #
 # On a laptop, with neither --serve, --bind nor --client, it asks nothing: it starts Nemia now on this machine alone (nemia daemon
 # --json, the read that starts this store's daemon on demand, bound to 127.0.0.1), with no login service, mints the board's single-use
-# first-visit link under http://localhost:<port>/welcome (nemia board link --base) and opens it in the browser (open on macOS, xdg-open on Linux where a
+# first-visit link under http://localhost:<port>/welcome (nemia open --no-browser --base) and opens it in the browser (open on macOS, xdg-open on Linux where a
 # display is set; --no-open opens nothing, and a failure to open fails nothing), then prints a short summary of what it did, ending on
 # the link, and nemia service install named for starting at login. The summary is coloured where stdout is a terminal whose TERM is not
 # dumb, or FORCE_COLOR is set; a set NO_COLOR keeps it plain whatever else (https://no-color.org, https://force-color.org).
@@ -19,7 +19,7 @@
 # On a server, said by --serve or by a --bind, it asks, or reads from its flags under --yes: starting at login, and the address to bind,
 # picked from the private ones nemia service addresses lists or typed (a public or wildcard one refused but with --public). A bind
 # exposes the store: this machine's own person token is minted straight into the local context's file and never printed, and the
-# board's single-use first-visit link (nemia board link) is printed in its place. With --client it starts no
+# board's single-use first-visit link (nemia open --no-browser) is printed in its place. With --client it starts no
 # service and pairs this machine with its server (nemia pair <url>), or takes a token by --token-file. A release carries no harness
 # and the installer asks for no harness's sign-in: the server and client paths end on nemia doctor, the read of what is in place and
 # what is missing, whose exit fails no install, and a harness is activated after, on the board's Setup page or by nemia doctor fix
@@ -316,7 +316,7 @@ laptop() {
     fi
   fi
   # The loopback is named localhost, as a person types it on their own machine; the board's cookie is kept per host name, so the link
-  # opened and every one nemia board link prints after it name it alike. The api takes it, and a browser that tries ::1 first comes
+  # opened and every one nemia open --no-browser prints after it name it alike. The api takes it, and a browser that tries ::1 first comes
   # to 127.0.0.1, where the daemon listens.
   case $url in
     http://127.0.0.1:* | http://127.0.0.1) url=http://localhost${url#http://127.0.0.1} ;;
@@ -324,10 +324,10 @@ laptop() {
   esac
   welcome=$url/welcome
   if [ "$started" = 1 ]; then
-    if "$nemia" board link --base "$welcome" >"$work/link"; then
+    if "$nemia" open --no-browser --base "$welcome" >"$work/link"; then
       link=$(awk '/^https?:\/\// { print; exit }' "$work/link")
     fi
-    [ -n "$link" ] || warn "no first-visit link was made: run nemia board link --base $welcome"
+    [ -n "$link" ] || warn "no first-visit link was made: run nemia open --no-browser --base $welcome"
   fi
   if [ -n "$link" ] && [ "$open" = 1 ]; then
     if [ "$os" = darwin ] && has open; then
@@ -379,12 +379,12 @@ laptop() {
     printf '  Nemia is open in your browser to finish there, at:\n\n    %s\n' "$welcome"
   elif [ -n "$link" ]; then
     printf '  Open Nemia to finish in your browser:\n\n    %s\n\n' "$link"
-    printf '  It opens once, within ten minutes; nemia board link --base %s makes another.\n' "$welcome"
+    printf '  It opens once, within ten minutes; nemia open --no-browser --base %s makes another.\n' "$welcome"
   elif [ "$started" = 1 ]; then
     printf '  Open Nemia to finish in your browser:\n\n    %s\n' "$welcome"
   else
     printf '  Once it runs (nemia up, in a terminal of its own), make the link that finishes in your browser:\n\n'
-    printf '    nemia board link --base %s\n' "$welcome"
+    printf '    nemia open --no-browser --base %s\n' "$welcome"
   fi
   printf '\n  Later: nemia doctor says what is in place · nemia --help\n'
   printf '         nemia service install starts Nemia at login\n\n'
@@ -497,9 +497,9 @@ if [ "$service" = 1 ]; then
       esac
     fi
     if [ -n "$board_base" ]; then
-      "$nemia" board link --base "$board_base" || warn "no first-visit link was made: run nemia board link --base $board_base once Nemia is up"
+      "$nemia" open --no-browser --base "$board_base" || warn "no first-visit link was made: run nemia open --no-browser --base $board_base once Nemia is up"
     else
-      warn "$bind is every interface, which names no address to open: run nemia board link --base http://<the address your browser uses>:8787"
+      warn "$bind is every interface, which names no address to open: run nemia open --no-browser --base http://<the address your browser uses>:8787"
     fi
     say "on another machine: install with --client --server http://<this machine's address>:8787, then approve its code here with nemia pairings approve <code>"
   fi

@@ -140,8 +140,8 @@ test("REFUSED: a card of the daemon's inbox that names no workflow, started with
 async function daemonLine(url: string, token?: string) {
   const answer = await fetch(`${url}/api/daemon`, token === undefined ? {} : { headers: { authorization: `Bearer ${token}` } });
   assert.equal(answer.status, 200);
-  const { line } = (await answer.json()) as { line: string };
-  return line;
+  const { daemon } = (await answer.json()) as { daemon: { line: string } };
+  return daemon.line;
 }
 
 test("`nemia daemon` prints the line of the daemon the context names, under this machine's context and a remote one, exit 0", async () => {

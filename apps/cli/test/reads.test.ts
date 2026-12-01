@@ -1,6 +1,6 @@
 /**
  * The moved reads over HTTP, on one seeded store served by an api started with `--no-tick` on a free port, each parsed against its words
- * in `objects`. `nemia show` prints the run object and `show --raw` its record; `closeout` and `closeout --try` print a try's closeout a
+ * in `objects`. `nemia record` prints a run's record and the parts beside it; `step` and `step --try` print a try's closeout a
  * field a line, and what its printer (`closeoutPrinted`) says of the answers the seed holds none of are rows of `CLOSEOUT_PRINTED`, typed
  * by the api's Schema; `nemia ls <run>` prints the run off its object (`GET /api/runs/:name`), its steps' lines and what it asks of you,
  * under this machine's context and under a remote one pointed at the same api — each held to the lines the in-process reads printed of the
@@ -22,11 +22,11 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { CHECK_OUTPUT_PAGE, type CheckOutput, LIST_PAGE, type StepCloseout, type TryCloseout } from 'objects';
+import { CHECK_OUTPUT_PAGE, type CheckOutput, LIST_PAGE, type StepCloseout, type StepTry } from 'objects';
 import { ambient } from './ambient.ts';
 import { configWritten } from '../src/context.ts';
 import { checkOutputPrinted } from '../src/reads/check-output.ts';
-import { closeoutPrinted } from '../src/reads/closeout.ts';
+import { closeoutPrinted } from '../src/reads/step.ts';
 import { scratch } from 'test-kit/scratch';
 
 const CLI = path.join(import.meta.dirname, '..', 'bin', 'nemia.ts');
@@ -463,21 +463,15 @@ test('`nemia inbox -l … -L <key>`: the cards either selector takes, each with 
   assert.doesNotMatch(either.out, /^hold-the-reads /m, 'and neither takes a card with no labels');
 });
 
-test('`nemia show <run>` prints the run object, nemia/v1, with the line that points to --raw; `--raw` prints its record', async () => {
+test("`nemia record <run>` prints the run's record, its brief and each step body cut short, and, by --include, the lines kept beside it", async () => {
   const before = api.said().length;
-  const shown = await nemia(['show', RUN]);
-  assert.equal(shown.code, 0, shown.err);
-  const object = JSON.parse(shown.out) as { apiVersion: string; kind: string; metadata: { name: string; labels: Record<string, string> } };
-  assert.equal(object.apiVersion, 'nemia/v1');
-  assert.equal(object.kind, 'Run');
-  assert.equal(object.metadata.name, RUN);
-  assert.deepEqual(object.metadata.labels, { team: 'core', workflow: 'no-such-workflow', factory: 'default' });
-  assert.equal(shown.err, `nemia show prints the run as one object; \`nemia show --raw ${RUN}\` prints its record.\n`);
-  assert.match(api.said().slice(before), /\/api\/runs\/r-parity\b/, 'it asked the api');
-  const raw = await nemia(['show', RUN, '--raw']);
+  const raw = await nemia(['record', RUN, '--json']);
   assert.equal(raw.code, 0, raw.err);
   assert.equal(raw.err, '');
-  const record = JSON.parse(raw.out) as { id: string; brief: string; workflow: { name: string; body: string }[]; labels: object };
+  const { record, ...beside } = JSON.parse(raw.out) as {
+    record: { id: string; brief: string; workflow: { name: string; body: string }[]; labels: object };
+  };
+  assert.deepEqual(beside, {}, 'no part beside the record, where none is asked');
   assert.equal(record.id, RUN);
   assert.equal(
     record.brief,
@@ -494,17 +488,15 @@ test('`nemia show <run>` prints the run object, nemia/v1, with the line that poi
   );
   assert.deepEqual(record.labels, { team: 'core' });
   assert.match(api.said().slice(before), /\/api\/runs\/r-parity\/record\b/, 'it asked the record');
+  const more = JSON.parse((await nemia(['record', RUN, '--include', 'record,lines', '--json'])).out) as object;
+  assert.deepEqual(Object.keys(more), ['record', 'lines'], 'each part asked');
 });
 
-test("`nemia closeout <run> <step> [--try <n>]` prints a try's closeout a field a line: the latest by default, or the one named", async () => {
+test("`nemia step <run> <step> [--try <n>]` prints a try's closeout a field a line: the latest by default, or the one named", async () => {
   for (const [argv, out, route] of [
-    [['closeout', RUN, 'build'], 'try 2: done: Built it.\n\nartifacts:\n  NOTES.md\n', /\/api\/runs\/r-parity\/steps\/build\/tries/],
-    [['closeout', RUN, 'build', '--try', '1'], 'try 1: done: A first cut.\n', /\/api\/runs\/r-parity\/steps\/build\/tries\/1\/closeout/],
-    [
-      ['closeout', RUN, 'review'],
-      'try 1: blocked: Half reviewed.\nneeds: Which database?\n',
-      /\/api\/runs\/r-parity\/steps\/review\/tries/,
-    ],
+    [['step', RUN, 'build'], 'try 2: done: Built it.\n\nartifacts:\n  NOTES.md\n', /\/api\/runs\/r-parity\/steps\/build\b/],
+    [['step', RUN, 'build', '--try', '1'], 'try 1: done: A first cut.\n', /\/api\/runs\/r-parity\/steps\/build\b/],
+    [['step', RUN, 'review'], 'try 1: blocked: Half reviewed.\nneeds: Which database?\n', /\/api\/runs\/r-parity\/steps\/review\b/],
   ] as const) {
     const before = api.said().length;
     const read = await nemia(argv);
@@ -540,7 +532,7 @@ const bare: StepCloseout = {
  */
 const CLOSEOUT_PRINTED: readonly {
   what: string;
-  read: TryCloseout;
+  read: Pick<StepTry, 'try' | 'closeout' | 'unreadable'>;
   said: readonly string[];
   under?: readonly (readonly [string, string])[];
   lines?: number;
@@ -631,7 +623,7 @@ const CLOSEOUT_PRINTED: readonly {
 ];
 
 for (const { what, read, said, under = [], lines } of CLOSEOUT_PRINTED) {
-  test(`\`nemia closeout\` prints ${what}`, () => {
+  test(`\`nemia step\` prints ${what}`, () => {
     const printed = closeoutPrinted(read, 'implement');
     for (const fact of said)
       assert.ok(
@@ -823,7 +815,7 @@ test('REFUSED: `nemia ls <run>` beside -l, and -o with another output, exit 2 na
 });
 
 test("REFUSED: an unknown run is the api's refusal, exit 2, naming the command that lists the runs", async () => {
-  const shown = await nemia(['show', 'no-such-run']);
+  const shown = await nemia(['record', 'no-such-run']);
   assert.equal(shown.code, 2, shown.err);
   assert.match(shown.err, /no-such-run/);
   assert.match(shown.err, /nemia ls/);
@@ -852,7 +844,7 @@ test('REFUSED: a bare 404 — an api older than this nemia, that serves none of 
 test('REFUSED: with no api serving the store and none started, each read exits 2 naming `nemia up`, never `--local`', async (t) => {
   lease(undefined);
   t.onTestFinished(() => lease(api.url));
-  for (const argv of [['show', RUN], ['closeout', RUN, 'build'], ['ls'], ['inbox']]) {
+  for (const argv of [['record', RUN], ['step', RUN, 'build'], ['ls'], ['inbox']]) {
     const read = await nemia(argv);
     assert.equal(read.code, 2, `${argv.join(' ')}: ${read.err}`);
     assert.match(read.err, /`nemia up`/, argv.join(' '));

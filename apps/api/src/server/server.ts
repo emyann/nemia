@@ -1,49 +1,43 @@
 /**
  * The server group's handlers (`objects`' `Api`, `ServerGroup`): the server and the machine, the store's pause and the feed followed, each
- * calling the orchestrator by type — an entry of its table with its input (`PASSES`, `SERIES`, `STATS`, `PAUSE`, …) or a plain function —
+ * calling the orchestrator by type — an entry of its table with its input (`SERIES`, `STATS`, `PAUSE`, …) or a plain function —
  * through the request's services (`inRequest`), every refusal answered by the one map (`answered`, objects/refused.ts).
  *
  * - `GET /api/health` — `{ ok: true }` while the api answers.
- * - `GET /api/version` — `{ version, release, latest? }`, the release's version (`VERSION`, the root package.json's), the code the
- *   api runs (`RELEASE`), a checkout or an install: what the board's bottom bar says; and the newest release the daemon's release check
- *   read, where it read one (`latestRelease`), which the board says when it is newer.
+ * - `GET /api/server?include=` — the server, in the parts named (all four where none): `version` (`{ version, release, latest? }`: the
+ *   release's version (`VERSION`), the code the api runs (`RELEASE`), and the newest release the daemon's release check read,
+ *   `latestRelease`), `upgrades` (the release going back goes to and the last upgrade, `upgradesRead`), `store` (your store's folders,
+ *   how a factory is filed in it and how Nemia is turned on, `yourStore`) and `milestones` (`milestonesNow`). 400 for a name that
+ *   is no part.
  * - `GET /api/capabilities` — what the repository offers a step, read from the checkout on each request (capabilities/capabilities.ts), and
  *   what each step of each workflow gets of it (capabilities/reach.ts). Each MCP server the settings enable is started and asked for its
  *   tools once while the app runs (`McpAsker`); one that fails is an `error` on its entry, never a failed request.
- * - `GET /api/repository` — the repository a start runs in, as the request's `?factory=` and `?repo=` resolve it: what the start form
- *   lists the runs of, for a run to wait on. A factory's repository: in the default factory, which reads none, it is refused, `Invalid`,
- *   naming the `?factory=` that picks one (`repoNeeded`).
- * - `GET /api/store` — your store's folders, how a factory is filed in it and how Nemia is turned on (`yourStore`, workflows/yours.ts),
- *   under the request's store root.
- * - `GET /api/ceilings` — the cap on runs in flight the daemon's last pass ran with, and the runs it counts and holds (`ceilingsOf`): what
- *   the Factory says over its floor. 422 for a `WF_MAX_RUNS` in the api's environment that is not a count, before any pass wrote the
- *   daemon's.
- * - `GET /api/passes` — what the recent passes of the tick cost, as `nemia passes --json` prints it (`PASSES`): read off the store's
- *   `tick-recent.json`, which the ticking process keeps. `?last=<n>` keeps the last n; 422 for one that is not a whole number from 1.
  * - `GET /api/series` — the system's series over a range, as `nemia series --json` prints it (`SERIES`), a past day off the app's memo
  *   while its file has not moved; `?range=24h` (the default), `7d`, `30d` or `all`, 422 for another.
  * - `GET /api/metrics` — the process's metrics (`metricsOf`), in the registry of the app's runtime: the files the runtime read for each
  *   request by its route's pattern (`api.poll.reads`), and the pass's only where this process ticks.
- * - `GET /api/daemon` — whether a nemia up ticks the store, and since when, and when it last passed (`readDaemon`), never written. 500 for
- *   a daemon.json that is there and cannot be read (`Failed`).
- * - `GET /api/quota` — the subscription's quota, as the engine's `quota` answers it for the default harness, asked at most once a keep
- *   however many boards read (`QuotaAsker`). Every case is a 200 with a sentence.
+ * - `GET /api/daemon?include=&last=` — the daemon (`readDaemon`: whether a nemia up ticks the store, and since when, and when it last
+ *   passed, never written; 500 for a daemon.json that cannot be read) and, in the parts named, `quota` (the engine's quota for the
+ *   default harness, asked at most once a keep however many boards read, `QuotaAsker`: every case a sentence, and only asked where
+ *   named, so a read of the daemon never waits on its ask), `ceilings` (the cap on runs in flight and the runs it counts and holds,
+ *   `ceilingsOf`: 422 for a
+ *   `WF_MAX_RUNS` that is not a count) and `passes` (the recent passes of the tick, `passesNow`; `?last=<n>` keeps the last n, 422 for
+ *   one that is not a whole number from 1). `daemon` alone where none is named; 400 for a name that is no part.
  * - `GET /api/models` — the models each harness lists, as the daemon last recorded them (`modelsOf`).
  * - `GET /api/stats` — the flow numbers of every run in the store, as `nemia stats --json` prints them (`statsOf`, stats/stats.ts).
- * - `GET /api/pause` — the store's pause, what still finishes under it, each session it parked and each check it holds (`PAUSED`).
- * - `GET /api/pause/now` — what a pause at once would stop, `{ interrupts, cost }` (`PAUSE_NOW`), read off one view of the engine.
- * - `GET /api/pause/timeout` — the store's pause timeout in force, as bare `nemia pause-timeout` says it (`PAUSE_TIMEOUT`): `{ timeout,
- *   wrote }`, `timeout` its milliseconds, whether the store's file set it and since when; ten minutes where none is set. 422 for a file
- *   that does not read (`Invalid`), naming how to set it again.
+ * - `GET /api/pause?include=` — the store's pause, what still finishes under it, each session it parked and each check it holds (`paused`,
+ *   `PAUSED`), and in the parts named the store's pause timeout in force (`timeout`, `{ timeout, wrote }`, ten minutes where none is set;
+ *   422 for a file that does not read) and what a pause at once would stop (`now`, `{ interrupts, cost }`, `pauseNowOf`, off one view of
+ *   the engine). `paused` alone where none is named; 400 for a name that is no part.
  * - `PUT /api/pause/timeout` — the store's pause timeout set, as `nemia pause-timeout <d>` sets it (`PAUSE_TIMEOUT`), its body
  *   `{ timeout }` (objects' `PauseTimeoutWrite`, as `10m`): what each later pause, restart and upgrade gives a call in flight. 422 for a
  *   timeout out of its form (`Invalid`), nothing written.
  * - `POST /api/pause` — the store paused, as `nemia pause` pauses it (`PAUSE`), its body `{ why?, by?, timeout?, now? }` (objects'
  *   `PauseWrite`): every session parks at its tool call's end within `timeout` (the store's where left out), written on the pause as
  *   `timeoutMs`; with `now`, it pauses at once (`pauseNow`), keeping a pause that stands, and answers `{ pause, kept, interrupted,
- *   skipped }`. The verb takes no yes: the board asks its own question, reading `GET /api/pause/now`. Refuses what `nemia pause` refuses
- *   of its arguments — `why` or `by` blank or over its cap, a timeout out of its form or given with `now` — with 422 (`Invalid`), and a
- *   pause that stands without `now` with 409 (`Conflict`).
+ *   skipped }`. The verb takes no yes: the board asks its own question, reading `GET /api/pause?include=now`. Refuses what `nemia pause`
+ *   refuses of its arguments — `why` or `by` blank or over its cap, a timeout out of its form or given with `now` — with 422
+ *   (`Invalid`), and a pause that stands without `now` with 409 (`Conflict`).
  * - `DELETE /api/pause` — the store's pause lifted, as `nemia resume` lifts it (`RESUME`), and the sessions' drain with it; it reads no
  *   body. None standing is a 404 (`Missing`). Its 200 is `{ pause }`, the pause lifted.
  * - `GET /api/feed/stream` — the workflow feed followed, as server-sent events (`feedOpened`, gauges/feed.ts).
@@ -63,13 +57,15 @@ import {
   latestRelease,
   leaseRelease,
   listedAt,
-  PASSES,
+  milestonesNow,
+  passesNow,
   PAUSE,
-  PAUSE_NOW,
+  pauseNowOf,
   PAUSE_TIMEOUT,
   PAUSED,
   RESUME,
   runningRelease,
+  upgradesRead,
   SERIES,
   VERSION,
   WAIT,
@@ -77,15 +73,15 @@ import {
   type WaitAnswer,
 } from 'agent-orchestrator';
 import { DEFAULT_HARNESS } from 'agent-orchestrator/workflow';
-import { Api, type Health } from 'objects';
+import { Api, DAEMON_PARTS, type Health, PAUSED_PARTS, SERVER_PARTS } from 'objects';
 import { capabilitiesWithSteps, pageRead, unreadAnswer } from '../capabilities/index.ts';
-import { repoNeeded } from '../factory/place.ts';
 import { ceilingsOf, feedOpened, metricsOf, modelsOf, readDaemon } from '../gauges/index.ts';
 import { answeredWrite, ServedNow } from '../objects/refused.ts';
 import { statsOf } from '../stats/stats.ts';
 import { engineRead } from '../store.ts';
 import { yourStore } from '../workflows/index.ts';
 import { readsBounded } from '../objects/answer-bound.ts';
+import { partsOf } from '../objects/included.ts';
 
 /**
  * `work` over the request's services, a refusal answered as the one map says, and any other failure a 500 in its own words (`Failed`), as
@@ -127,6 +123,67 @@ const waitSent = ({ ended, lines, cursor }: WaitAnswer) => {
   };
 };
 
+/**
+ * `GET /api/server`: the parts of `include` (all of them where it names none), each read as its endpoint says.
+ * @param include The query's `include`, as it was sent.
+ */
+const serverRead = (include: string | undefined) => {
+  return answeredWrite(async (s) => {
+    const parts = partsOf(include, SERVER_PARTS, SERVER_PARTS);
+    const { home } = s;
+    const latest = parts.includes('version') ? latestRelease(home, RUNNING) : undefined;
+    return {
+      ...(parts.includes('version')
+        ? { version: latest === undefined ? { version: VERSION, release: RELEASE } : { version: VERSION, release: RELEASE, latest } }
+        : {}),
+      ...(parts.includes('upgrades') ? { upgrades: await s.inRequest(upgradesRead()) } : {}),
+      ...(parts.includes('store') ? { store: yourStore(home) } : {}),
+      ...(parts.includes('milestones') ? { milestones: await s.inRequest(milestonesNow()) } : {}),
+    };
+  });
+};
+
+/**
+ * `GET /api/daemon`: the parts of `include` (the daemon where it names none); the quota is asked only where it is named, so the daemon read
+ * never waits on its ask or its backoff.
+ * @param include The query's `include`, as it was sent.
+ * @param last The query's `last`: how many of the recent passes to keep.
+ */
+const daemonRead = (include: string | undefined, last: string | undefined) => {
+  return answeredWrite(async (s) => {
+    const parts = partsOf(include, DAEMON_PARTS, ['daemon']);
+    return {
+      ...(parts.includes('daemon') ? { daemon: readDaemon(s.home) } : {}),
+      ...(parts.includes('quota')
+        ? {
+            quota: await s.quota({
+              env: s.env,
+              harness: DEFAULT_HARNESS,
+              ask: () => engineRead('quota', s.e.quota(DEFAULT_HARNESS)),
+            }),
+          }
+        : {}),
+      ...(parts.includes('ceilings') ? { ceilings: await ceilingsOf(s) } : {}),
+      ...(parts.includes('passes') ? { passes: await s.inRequest(passesNow(last === undefined ? {} : { last })) } : {}),
+    };
+  });
+};
+
+/**
+ * `GET /api/pause`: the parts of `include` (the pause where it names none): the pause, its timeout and what a pause at once would stop.
+ * @param include The query's `include`, as it was sent.
+ */
+const pausedRead = (include: string | undefined) => {
+  return answered(async (s) => {
+    const parts = partsOf(include, PAUSED_PARTS, ['paused']);
+    return {
+      ...(parts.includes('paused') ? { paused: await s.inRequest(PAUSED.handler({})) } : {}),
+      ...(parts.includes('timeout') ? { timeout: await s.inRequest(PAUSE_TIMEOUT.handler({})) } : {}),
+      ...(parts.includes('now') ? { now: await s.inRequest(pauseNowOf({ records: { pause: s.memo.records.pause } })) } : {}),
+    };
+  });
+};
+
 export const serverHandlers = readsBounded(Api, 'server', (handlers) =>
   handlers
     .handle('health', () =>
@@ -135,12 +192,7 @@ export const serverHandlers = readsBounded(Api, 'server', (handlers) =>
         return healthOf(running);
       }),
     )
-    .handle('version', () =>
-      answered(async ({ home }) => {
-        const latest = latestRelease(home, RUNNING);
-        return latest === undefined ? { version: VERSION, release: RELEASE } : { version: VERSION, release: RELEASE, latest };
-      }),
-    )
+    .handle('server', ({ query: { include } }) => serverRead(include))
     .handle('capabilities', () =>
       answered(async (s) => {
         const { e, placeService, config, env, home, mcp, inRequest, trace } = s;
@@ -149,25 +201,16 @@ export const serverHandlers = readsBounded(Api, 'server', (handlers) =>
         return capabilitiesWithSteps(read.repo, { e, placeService, config, trace, env, home, asker: mcp, inRequest });
       }),
     )
-    .handle('repository', () => answered(async (s) => ({ repo: repoNeeded(s) })))
-    .handle('store', () => answered(async ({ home }) => yourStore(home)))
-    .handle('ceilings', () => answered(ceilingsOf))
-    .handle('passes', ({ query: { last } }) => answered((s) => s.inRequest(PASSES.handler(last === undefined ? {} : { last }))))
     .handle('series', ({ query: { range } }) =>
       answered((s) => s.inRequest(SERIES.handler(range === undefined ? {} : { range }, { series: s.memo.series }))),
     )
     .handle('metrics', () => answered(async (s) => metricsOf(await s.inRequest(Metric.snapshot))))
-    .handle('daemon', () => answeredWrite(async ({ home }) => readDaemon(home)))
-    .handle('quota', () =>
-      answered(({ e, env, quota }) => quota({ env, harness: DEFAULT_HARNESS, ask: () => engineRead('quota', e.quota(DEFAULT_HARNESS)) })),
-    )
+    .handle('daemon', ({ query: { include, last } }) => daemonRead(include, last))
     .handle('models', () => answered(async ({ home }) => modelsOf(home)))
     .handle('stats', ({ query: { labelSelector, ...query }, request }) =>
       answered((s) => statsOf({ ...query, selector: [...[labelSelector ?? []].flat(), ...selectorsOf(request)] }, s)),
     )
-    .handle('paused', () => answered((s) => s.inRequest(PAUSED.handler({}))))
-    .handle('pauseNow', () => answered((s) => s.inRequest(PAUSE_NOW.handler({}, { records: { pause: s.memo.records.pause } }))))
-    .handle('pauseTimeout', () => answered((s) => s.inRequest(PAUSE_TIMEOUT.handler({}))))
+    .handle('paused', ({ query: { include } }) => pausedRead(include))
     .handle('setPauseTimeout', ({ payload }) => answeredWrite((s) => s.inRequest(PAUSE_TIMEOUT.handler(payload))))
     .handle('pause', ({ payload }) => answeredWrite((s) => s.inRequest(PAUSE.handler({ ...payload, actor: actorOf(s.caller) }))))
     .handle('resume', () => answeredWrite((s) => s.inRequest(RESUME.handler({ actor: actorOf(s.caller) }))))

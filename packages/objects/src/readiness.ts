@@ -10,7 +10,6 @@ import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from 'effect/ht
 import { BadRequest, Conflict, Failed, Forbidden, Invalid, Missing } from './api-errors.ts';
 import { describedNumber } from './meta.ts';
 import { HarnessCheck, HarnessTurn, TurnStart } from './harness-check.ts';
-import { Milestones } from './milestones.ts';
 import { ReadinessFix } from './readiness-fix.ts';
 
 export { ReadinessFix } from './readiness-fix.ts';
@@ -236,9 +235,5 @@ export class ReadinessGroup extends HttpApiGroup.make('readiness').add(
   }).annotate(
     OpenApi.Description,
     "Reads a check turn by its id: running until it settles, then passed on the harness's answer with what it cost, or failed saying why. Answers the HarnessTurn.",
-  ),
-  HttpApiEndpoint.get('milestones', '/api/readiness/milestones', { success: Milestones, error: [Invalid, Failed] }).annotate(
-    OpenApi.Description,
-    'Reads where the store stands on the way to its first run that succeeded: a harness, a factory, a volume and a run that succeeded, each done by what the store holds now. Answers Milestones.',
   ),
 ) {}

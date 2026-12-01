@@ -2,7 +2,7 @@
  * `nemia`, a client of the api: every store verb asks the api serving the store the context in use names (`context.ts`) over HTTP. A
  * command whose words the client holds (`MOVED_COMMANDS`) is parsed, helped and run here (`commands/commanded.ts`); the client's own
  * verbs (`CLIENT_VERBS`: `get`, `apply`, `delete`, `label`, `copy`, `edit`, `explain`, `propose`, `proposals`, `decide`,
- * `channel`, `server`) ask
+ * `channel`) ask
  * it whatever else is typed, each saying its own help (`channel` serves the feed to a Claude Code session over stdio,
  * `watch/channel.ts`); and its reads `doctor` and `daemon` (`READ_VERBS`) ask it too. A verb about this machine (`MACHINE_VERBS`) and a
  * help of one run on the orchestrator's own CLI, spawned with the same words (`local.ts`), whatever context is in use; `template export
@@ -11,7 +11,8 @@
  * not answer and this machine does not own, naming `nemia --help` and `NEMIA_CONTEXT=local`: nothing is forwarded. `nemia config` reads
  * and writes the contexts themselves, and `nemia pair <url>` writes one a pairing minted the token of (`pair.ts`), whatever context is in
  * use. A bare `nemia upgrade` under a remote context upgrades this machine and names `nemia server upgrade` on stderr (`serverHint`), the
- * client's verb that upgrades the server a context names through its api (`server/upgrade.ts`).
+ * subcommand of `server` that upgrades the server a context names through its api (`server/upgrade.ts`), which `routed` runs before the
+ * moved command `server`, the read.
  */
 import { CONFIG_VERB, type Chosen, chosenOf, config, unheld } from './context.ts';
 import { doctor, RETIRED_VERB, retiredVerb } from './doctor.ts';
@@ -55,7 +56,6 @@ const own = (entry: Entry): Readonly<Record<ClientVerb, (args: readonly string[]
   proposals,
   decide: (args) => decide(args, (argv) => main(argv, entry)),
   channel,
-  server,
 });
 
 /** Whether `name` is one of `MOVED_COMMANDS`, whose words the client holds. */
@@ -149,6 +149,7 @@ async function routed(argv: readonly string[], name: string, entry: Entry): Prom
   if (chosen.kind === 'refused' && !ofTheMachine(name)) throw unheld(chosen.name);
   if (route === 'process') return exportsAFactory(argv) ? templateExported(argv, entry) : spawnedHere(argv, entry, help, chosen);
   if (entry === 'wf') process.stderr.write(`${WF_HINT}\n`);
+  if (name === 'server' && argv[1] === 'upgrade') return server(argv.slice(1));
   if (isMoved(name)) return commanded(name, argv.slice(name.split(' ').length));
   const verb = Object.entries(own(entry)).find(([word]) => word === name)?.[1];
   if (verb !== undefined) return verb(argv.slice(1));

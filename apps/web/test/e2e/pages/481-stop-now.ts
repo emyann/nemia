@@ -24,7 +24,7 @@ const PLAIN_WHY = 'merging by hand on main';
 const COST =
   "Stopping now cuts a session's tool call, and it continues as the same try, told which call was cut; a check runs again from its start.";
 
-/** What `GET /api/pause/now` answers, each interrupt with the task it stops, which the board does not read. */
+/** What the `now` part of `GET /api/pause?include=now` answers, each interrupt with the task it stops, which the board does not read. */
 type NowRead = { interrupts: Array<Interrupt & { taskId: string }>; cost: string };
 
 /** Every file under `dir`, by its path from the store, with its bytes; none where `dir` is not there. */
@@ -72,14 +72,14 @@ async function confirmOpened(page: Page) {
   await popoverOf(page).getByRole('button', { name: 'Stop now…' }).click();
   await expectTexts(popoverOf(page).getByRole('heading'), ['Stop all factories now'], 'Stop now… asks before it acts');
   await expectVisible(popoverOf(page).locator('[data-pause-cost]'), 'once read, the confirm says what it costs');
-  return apiRead<NowRead>(page, '/api/pause/now');
+  return (await apiRead<{ now: NowRead }>(page, '/api/pause?include=now')).now;
 }
 
 export default {
   /**
    * All factories paused at once from the top bar, as `wf pause --now --yes` does (`POST /api/pause` with `now`). With a session at
    * work, Stop now…, offered beside Pause… while all factories run, names each run's step it stops — the api's read
-   * (`GET /api/pause/now`) — and says what that costs. Confirmed, the
+   * (`GET /api/pause?include=now`) — and says what that costs. Confirmed, the
    * pause's file holds its why; a session it named is asked no stop and no try, its call cut by the sessions' drain so it goes on as the
    * same try on the resume, while a check it named is asked to stop and has the try that runs it again beside its run; the popover
    * reads Pausing, each named check stopping and tried again on the resume. From Pausing, after
@@ -129,7 +129,7 @@ export default {
         if (kind === 'check' && !ask) throw new Refused(`${run}'s ${step}: the try that runs its check again is asked beside its run`);
       }
       const checks = read.interrupts.filter((i) => i.kind === 'check');
-      const paused = await apiRead<Paused>(page, '/api/pause');
+      const { paused } = await apiRead<{ paused: Paused }>(page, '/api/pause?include=paused');
       const stopping = paused.finishing.filter((f) => f.stopping && f.resumed);
       if (stopping.length !== checks.length)
         throw new Refused(`each check it named is stopping, tried again on the resume — the api reads ${JSON.stringify(paused.finishing)}`);

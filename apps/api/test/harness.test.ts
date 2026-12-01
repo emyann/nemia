@@ -184,9 +184,9 @@ test("REFUSED under the daemon's per-session and serving variables: a test file 
   assert.deepEqual(seen(false), daemons, 'the probe reads what it is given, so the absence above is the harness');
 });
 
-test("REFUSED, whatever the daemon's: a test that leaves WF_MAX_RUNS to the harness is answered 422 by GET /api/ceilings, naming the variable to set", async () => {
+test("REFUSED, whatever the daemon's: a test that leaves WF_MAX_RUNS to the harness is answered 422 by GET /api/daemon?include=ceilings, naming the variable to set", async () => {
   fs.rmSync(path.join(root, 'tick.json'), { force: true });
-  const res = await app.request('/api/ceilings');
+  const res = await app.request('/api/daemon?include=ceilings');
   assert.equal(res.status, 422, await res.clone().text());
   assert.equal(
     ((await res.json()) as { error: string }).error,

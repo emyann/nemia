@@ -53,7 +53,7 @@ async function get() {
   assert.equal(res.status, 200, await res.clone().text());
   const after = fs.existsSync(FILE) ? { text: fs.readFileSync(FILE, 'utf8'), mtimeMs: fs.statSync(FILE).mtimeMs } : undefined;
   assert.deepEqual(after, before, 'the api reads daemon.json and never writes it');
-  return (await res.json()) as Daemon;
+  return ((await res.json()) as { daemon: Daemon }).daemon;
 }
 
 /** What a pass cost as the tick writes it (`recordPassCost`), at `at`, with what it could not read of a harness. */

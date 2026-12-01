@@ -7,10 +7,10 @@
  */
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import type { Run, RunList, RunUnjudged } from 'objects';
-import { Concluded as ConcludedAnswer, type RunClock, type RunOutcome, type StepCost } from 'objects';
+import { RunRecordRead, type RunClock, type RunOutcome, type StepCost } from 'objects';
 import { pace } from '../feed.ts';
 import { selectorKey } from './selector.ts';
-import { call, read, runs, type RunListQuery } from './objects.ts';
+import { call, partOf, read, runs, type RunListQuery } from './objects.ts';
 import { factoryIn } from './namespace.ts';
 import { runViewOf, type RunView, type UnjudgedRun } from './judged.ts';
 import type { FinishedPageRead, ReadsOnToday } from '../../../contracts/finished-today.contract.ts';
@@ -284,13 +284,17 @@ export const finishedPagesQuery = () =>
   });
 
 /**
- * What a run would hand as context now (`GET /api/runs/:runId/concluded`): read again with the runs, since a source in flight moves on.
+ * What a run would hand as context now (`GET /api/runs/:runId/record?include=concluded`): read again with the runs, since a source in
+ * flight moves on.
  * @param id The run's id.
  */
 export const concludedQuery = (id: string) =>
   queryOptions({
     queryKey: ['runs', id, 'concluded'],
-    queryFn: () => call((c) => c.runs.concluded({ params: { name: id } }), read(ConcludedAnswer)),
+    queryFn: () =>
+      call((c) => c.runs.record({ params: { name: id }, query: { include: 'concluded' } }), read(RunRecordRead)).then((r) =>
+        partOf(r.concluded, 'concluded'),
+      ),
   });
 
 /**

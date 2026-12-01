@@ -102,7 +102,7 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.profile
 ## 4. The board
 
 On your laptop, open the first-visit link the installer printed, `http://<address>:8787/?link=…`, within ten minutes. It signs that
-browser in once, and the board keeps the token in a cookie that scripts can't read. `nemia board link` on the server creates another
+browser in once, and the board keeps the token in a cookie that scripts can't read. `nemia open --no-browser` on the server creates another
 link. With `--base` and the address your browser uses, it prints the link with that name, since a browser keeps one cookie per host
 name. A store with no harness and no factory opens on the welcome page, which activates a harness and verifies it with two checks.
 Alternatively, click _Pair this browser_ on the board's sign-in page, and approve the code it shows with

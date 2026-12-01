@@ -228,7 +228,7 @@ for (const era of ERAS)
     const client = await connected(app, era);
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name);
-    for (const name of ['wait', 'hold', 'cancel', 'decide', 'quota']) assert.ok(names.includes(name), name);
+    for (const name of ['wait', 'hold', 'cancel', 'decide', 'daemon']) assert.ok(names.includes(name), name);
     const hold = tools.find((t) => t.name === 'hold');
     assert.equal(hold?.annotations?.readOnlyHint, false);
     assert.equal(hold?.inputSchema.type, 'object');
@@ -248,11 +248,11 @@ for (const era of ERAS)
   });
 
 for (const era of ERAS)
-  test(`${era}: tools/call quota answers the subscription's quota, a state the api declares`, async () => {
+  test(`${era}: tools/call daemon with include quota answers the subscription's quota, a state the api declares`, async () => {
     const client = await connected(app, era);
-    const result = await client.callTool({ name: 'quota', arguments: {} });
+    const result = await client.callTool({ name: 'daemon', arguments: { include: 'quota' } });
     assert.notEqual(result.isError, true, textOf(result));
-    const state = (result.structuredContent as { state?: string } | undefined)?.state ?? '';
+    const state = (result.structuredContent as { quota?: { state?: string } } | undefined)?.quota?.state ?? '';
     assert.ok((QUOTA_STATES as readonly string[]).includes(state), state);
     await client.close();
   });
@@ -266,7 +266,7 @@ for (const era of ERAS)
     assert.ok(instructions.length > 0, 'the port sends instructions');
     assert.ok(instructions.length <= INSTRUCTIONS_BOUND, `${instructions.length} characters, at most ${INSTRUCTIONS_BOUND}`);
     const named = [...instructions.matchAll(/`([a-z][a-z_-]*)`/g)].map((m) => m[1]);
-    for (const name of ['ls', 'show', 'decide', 'approve', 'retry', 'inbox_add', 'inbox_start', 'say', 'closeout', 'try'])
+    for (const name of ['ls', 'get', 'record', 'decide', 'approve', 'retry', 'inbox_add', 'inbox_start', 'say', 'step'])
       assert.ok(named.includes(name), `the instructions name ${name}`);
     for (const name of named) assert.ok(names.has(name), `${name}, named by the instructions, is a tool the port lists`);
     assert.ok(instructions.includes('skill://operate/SKILL.md'), 'the instructions point at the operate skill');
@@ -636,7 +636,7 @@ test("a tool that reads a file hands it over as a resource_link, never its bytes
   fs.writeFileSync(path.join(files, 'notes.md'), notes);
   fs.writeFileSync(path.join(files, 'shot.png'), picture);
   const client = await connected(app);
-  const result = await client.callTool({ name: 'step_artifact', arguments: { runId: id, step: 'implement', file: 'notes.md' } });
+  const result = await client.callTool({ name: 'step_file', arguments: { runId: id, step: 'implement', file: 'notes.md' } });
   assert.notEqual(result.isError, true, textOf(result));
   const content = result.content as { type: string; uri?: string; name?: string; mimeType?: string; text?: string }[];
   assert.deepEqual(
@@ -644,12 +644,12 @@ test("a tool that reads a file hands it over as a resource_link, never its bytes
     ['resource_link'],
   );
   const [link] = content;
-  assert.equal(link?.uri, `nemia:///api/runs/${id}/steps/implement/artifacts/notes.md`);
+  assert.equal(link?.uri, `nemia:///api/runs/${id}/steps/implement/files/notes.md`);
   assert.equal(link?.name, 'notes.md');
   assert.equal(JSON.stringify(result).includes('One fact a line'), false, 'no byte of the file in the answer');
   const read = await client.readResource({ uri: link?.uri ?? '' });
   assert.equal((read.contents[0] as { text?: string }).text, notes);
-  const shot = await client.readResource({ uri: `nemia:///api/runs/${id}/steps/implement/artifacts/shot.png` });
+  const shot = await client.readResource({ uri: `nemia:///api/runs/${id}/steps/implement/files/shot.png` });
   assert.equal((shot.contents[0] as { blob?: string }).blob, picture.toString('base64'));
   await client.close();
 });
@@ -661,7 +661,7 @@ test('REFUSED: a link read past the bound answers no content and names the path 
   fs.mkdirSync(files, { recursive: true });
   const notes = '# Notes\n\nOne fact a line, and more of them.\n';
   fs.writeFileSync(path.join(files, 'notes.md'), notes);
-  const uri = `nemia:///api/runs/${id}/steps/implement/artifacts/notes.md`;
+  const uri = `nemia:///api/runs/${id}/steps/implement/files/notes.md`;
   const filePath = fileUriOf(uri) ?? assert.fail(`${uri} names a file the api serves`);
   const from = new Request('http://127.0.0.1:8787/mcp', { headers: { authorization: `Bearer ${personToken}` } });
   const under = await fileRead(uri, filePath, from, app(), notes.length);
@@ -670,7 +670,7 @@ test('REFUSED: a link read past the bound answers no content and names the path 
   assert.equal(past.kind, 'refused');
   assert.equal('content' in past, false, 'no byte of it answered');
   assert.ok(past.kind === 'refused' && past.message.includes(`GET ${filePath}`), 'naming the path that reads it whole');
-  const gone = `nemia:///api/runs/${id}/steps/implement/artifacts/gone.md`;
+  const gone = `nemia:///api/runs/${id}/steps/implement/files/gone.md`;
   const missing = await fileRead(gone, fileUriOf(gone) ?? assert.fail(`${gone} names a file the api serves`), from, app());
   assert.equal(missing.kind, 'refused', 'a file the api does not have is refused, not read');
   assert.ok(missing.kind === 'refused' && missing.message.includes('404'), "with the api's status");

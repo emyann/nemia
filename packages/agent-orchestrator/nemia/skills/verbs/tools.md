@@ -149,21 +149,6 @@ Its arguments:
 - noWorktree (--no-worktree at a shell): Whether the run works with no worktree of its own (--no-worktree).
 - inputs (--input at a shell): The files handed to its steps (`--input <file>`), each by its name.
 
-## concluded
-
-```text
-  nemia concluded <runId>
-    what a run started with --from <runId> would be handed of it, now
-```
-
-Reads what a run started now with this run as context would be handed: whether it has succeeded, and its ## From run section. Answers Concluded.
-
-Calls `GET /api/runs/:name/concluded`.
-
-Its arguments:
-
-- name: The run's name, found among the runs the store lists in any namespace.
-
 ## inbox
 
 ```text
@@ -909,44 +894,6 @@ Its arguments:
 - On the port: Answers a line per item, as `ls -o wide` prints them.
 - On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
 
-## show
-
-```text
-  nemia show <runId> [--raw]
-    the run as one object (nemia/v1 Run); --raw: its record, and
-    what each step was told
-```
-
-Reads the run's record as the store keeps it, its brief and each frozen step's body cut short. Answers RunRecord.
-
-Calls `GET /api/runs/:name/record`.
-
-Its arguments:
-
-- name: The run's name, found among the runs the store lists in any namespace.
-
-## closeout
-
-```text
-  nemia closeout <runId> <step> [--try <n>]
-    what a step's try signed off with: its latest, or --try <n>
-```
-
-Reads what one try of a run's step signed off with, its output narrowed to the fields asked and its body a page at a time, or why it does not read. Answers TryCloseout.
-
-Calls `GET /api/runs/:runId/steps/:step/tries/:try/closeout`.
-
-Its arguments:
-
-- runId (<runId> at a shell): The run's id, found among the runs the store lists in any namespace.
-- step (<step> at a shell): The step's name.
-- try (--try at a shell): The try's number, from 1.
-- fields: The fields of the closeout's output to answer, comma-separated, * for every one, an empty one naming none; not given, the fields whose JSON is short.
-- bodyFrom: The character the closeout body starts at; 0 where not given.
-- bodyLimit: How many characters of the closeout body to answer.
-
-- On the port: Sends fields= where the call gives no fields: give it to ask otherwise.
-
 ## check-output
 
 ```text
@@ -974,66 +921,6 @@ Its arguments:
 - limit (--limit at a shell): How many lines to answer from there, or before it; never with last.
 - last (--last at a shell): How many of the last lines to answer; never with from, before or limit.
 - match (--match at a shell): A text the lines answered contain, as it is, compared case-insensitively; every line where not given.
-
-## tries
-
-```text
-  nemia tries <runId> <step>
-    a step's tries
-    the port's alone: no `nemia` verb runs it at a shell
-```
-
-Reads a run's step's tries, earliest first and the current one last, each with its task, where it stands, its attempts, check and closeout, the closeout's output narrowed to the fields asked. Answers StepTries.
-
-Calls `GET /api/runs/:runId/steps/:step/tries`.
-
-Its arguments:
-
-- runId (<runId> at a shell): The run's id, found among the runs the store lists in any namespace.
-- step (<step> at a shell): The step's name.
-- fields: The fields of the closeout's output to answer, comma-separated, * for every one, an empty one naming none; not given, the fields whose JSON is short.
-- bodyFrom: The character the closeout body starts at; 0 where not given.
-- bodyLimit: How many characters of the closeout body to answer.
-
-## try
-
-```text
-  nemia try <runId> <step> <try>
-    one try of a step
-    the port's alone: no `nemia` verb runs it at a shell
-```
-
-Reads one try of a run's step whole: its round, its task, where it stands, its attempts, its check, its closeout or why that does not read, and a person's answer to it. Answers StepTry.
-
-Calls `GET /api/runs/:runId/steps/:step/tries/:try`.
-
-Its arguments:
-
-- runId (<runId> at a shell): The run's id, found among the runs the store lists in any namespace.
-- step (<step> at a shell): The step's name.
-- try (<try> at a shell): The try's number, from 1.
-- fields: The fields of the closeout's output to answer, comma-separated, * for every one, an empty one naming none; not given, the fields whose JSON is short.
-- bodyFrom: The character the closeout body starts at; 0 where not given.
-- bodyLimit: How many characters of the closeout body to answer.
-
-- On the port: Sends fields= where the call gives no fields: give it to ask otherwise.
-
-## told
-
-```text
-  nemia told <runId> <step>
-    what a step was told
-    the port's alone: no `nemia` verb runs it at a shell
-```
-
-Reads what a run's step was told: its own body in the workflow, its brief by layer, and its task by part. Answers StepTold.
-
-Calls `GET /api/runs/:runId/steps/:step/told`.
-
-Its arguments:
-
-- runId (<runId> at a shell): The run's id, found among the runs the store lists in any namespace.
-- step (<step> at a shell): The step's name.
 
 ## logs
 
@@ -1081,33 +968,15 @@ Its arguments:
 - ofRepo: Keep the facts of this repository.
 - labelSelector: A label query, given once or again: keep the runs whose labels one of them takes.
 
-## step_artifact
-
-```text
-  nemia step artifact <runId> <step> <name>
-    one file of a step's files directory
-    the port's alone: no `nemia` verb runs it at a shell
-```
-
-Reads a file a run's step left in its files directory, at its top or in a folder beneath it, by its path there (encoded whole as one segment, its `/` as `%2F`), as the bytes on disk with the headers that serve an agent's file safely. Answers the file, or Gone where a prune removed it.
-
-Calls `GET /api/runs/:runId/steps/:step/artifacts/:file`.
-
-Its arguments:
-
-- runId (<runId> at a shell): The run's id, found among the runs the store lists in any namespace.
-- step (<step> at a shell): The step's name.
-- file: The file's path under the step's folder, encoded whole as one segment of the request's path, its `/` as `%2F` (`e2e%2Fbar.png`). One that climbs out (`..`), is absolute, or passes a link is refused.
-
 ## step_file
 
 ```text
-  nemia step file <runId> <step> <name>
-    one file of a folder step's own folder
+  nemia step file <runId> <step> <name> [--from artifacts|folder]
+    one file of a step's files directory, or of a folder step's own folder
     the port's alone: no `nemia` verb runs it at a shell
 ```
 
-Reads a file of a folder step's own folder, at its top or in a folder beneath it, by its path there (encoded whole as one segment, its `/` as `%2F`), as the bytes on disk with the headers that serve an agent's file safely. Answers the file.
+Reads a file a run's step left, at its top or in a folder beneath it, by its path there (encoded whole as one segment, its `/` as `%2F`): from its files directory (artifacts, where `from` is not given) or from a folder step's own folder (folder), as the bytes on disk with the headers that serve an agent's file safely. Answers the file, or Gone where a prune removed it from the files directory.
 
 Calls `GET /api/runs/:runId/steps/:step/files/:file`.
 
@@ -1116,24 +985,7 @@ Its arguments:
 - runId (<runId> at a shell): The run's id, found among the runs the store lists in any namespace.
 - step (<step> at a shell): The step's name.
 - file: The file's path under the step's folder, encoded whole as one segment of the request's path, its `/` as `%2F` (`e2e%2Fbar.png`). One that climbs out (`..`), is absolute, or passes a link is refused.
-
-## step_path
-
-```text
-  nemia step path <runId> <step>
-    the path of a step's task through the runtime's lifecycle
-    the port's alone: no `nemia` verb runs it at a shell
-```
-
-Reads the path one try of a run's step walked through the runtime's lifecycle, the latest try where none is asked. Answers StepPath: its task, the task's path and the lifecycle it walks.
-
-Calls `GET /api/runs/:runId/steps/:step/path`.
-
-Its arguments:
-
-- runId (<runId> at a shell): The run's id, found among the runs the store lists in any namespace.
-- step (<step> at a shell): The step's name.
-- try: The try's number, from 1; the latest where not given.
+- from (--from at a shell): Where the file is read: artifacts, the step's files directory where not given, or folder, a folder step's own folder.
 
 ## step_transcript
 
@@ -1158,37 +1010,6 @@ Its arguments:
 
 - On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
 - On the port: Sends last=50 where the call gives no last: give it to ask otherwise.
-
-## ceilings
-
-```text
-  nemia ceilings
-    the cap on runs in flight, the runs it counts and the runs it holds
-    the port's alone: no `nemia` verb runs it at a shell
-```
-
-Reads the run slots: what the daemon's last pass ran with, the cap on runs in flight, the runs that count against it and those it holds, and what the last pass cost. Answers Ceilings.
-
-Calls `GET /api/ceilings`.
-
-## passes
-
-```text
-  nemia passes [--last <n>] [--json]
-    what the recent passes of the tick cost: their median and slowest
-    time, a histogram of their times, where the time went phase by
-    phase, and what the last saw — the runs in the store, its journal
-    reads, the sessions queued and admitted. --last <n>: the last n
-    passes only; --json: the whole answer
-```
-
-Reads the daemon's recent passes, oldest first, with the histogram of their lengths, their phases and a summary. Answers PassesRead.
-
-Calls `GET /api/passes`.
-
-Its arguments:
-
-- last (--last at a shell): How many of the recent passes to read.
 
 ## series
 
@@ -1686,21 +1507,6 @@ Its arguments:
     pause a timeout of its own
 ```
 
-Reads the store's pause timeout in force, how long a tool call in flight is given to end when the store is paused or restarted before it is cut. Answers PauseTimeoutAnswer.
-
-Calls `GET /api/pause/timeout`.
-
-## pause_timeout_set
-
-```text
-  nemia pause-timeout [<d>]
-    the store's pause timeout: how long nemia pause, nemia service restart and
-    nemia upgrade give each tool call in flight to end before it is cut; bare,
-    the timeout in force (10m by default); given one, sets it: digits and s, m
-    or h, from 1s to 23h, as 90s, 10m or 2h. nemia pause --timeout <d> gives one
-    pause a timeout of its own
-```
-
 Sets the store's pause timeout from the body. Answers PauseTimeoutAnswer, the timeout in force and that this call wrote it.
 
 Calls `PUT /api/pause/timeout`.
@@ -1729,21 +1535,13 @@ Calls `DELETE /api/pause`.
     the port's alone: no `nemia` verb runs it at a shell
 ```
 
-Reads the store's pause, or null where none stands, with each task still finishing under it and each session and check it holds. Answers Paused.
+Reads the store's pause, or null where none stands, with each task still finishing under it and each session and check it holds; by `include`, also the pause timeout in force and what a pause at once would cut and cost. paused alone where none is named. Answers PausedRead.
 
 Calls `GET /api/pause`.
 
-## pause_now
+Its arguments:
 
-```text
-  nemia pause now
-    what a pause at once would stop, each task at work, and what that costs
-    the port's alone: no `nemia` verb runs it at a shell
-```
-
-Reads what a pause at once would cut, each task at work, and what that costs. Answers PauseNowRead.
-
-Calls `GET /api/pause/now`.
+- include: The parts the read answers, comma-separated; the read's own where none is named.
 
 ## level
 
@@ -1804,25 +1602,13 @@ Its arguments:
     words. Read only: her session alone writes them
 ```
 
-Reads the facts Nemia keeps: the folder they are in and their names. Answers NemiaMemory.
+Reads the facts Nemia keeps: the folder they are in and their names, and with `fact` that one fact with its words. Answers NemiaMemory.
 
 Calls `GET /api/nemia/memory`.
 
-## memory_fact
-
-```text
-  nemia memory [<fact>]
-    what Nemia keeps of the store: bare, her facts' names; given one, its
-    words. Read only: her session alone writes them
-```
-
-Reads one of the facts Nemia keeps, by its name, with its words. Answers NemiaMemory.
-
-Calls `GET /api/nemia/memory/:fact`.
-
 Its arguments:
 
-- fact (<fact> at a shell): The name of the fact asked.
+- fact (<fact> at a shell): The name of one fact, to read it with its words.
 
 ## policy
 
@@ -2036,35 +1822,16 @@ Its arguments:
 
 - code (<code> at a shell): The pairing's short code, as the client shows it, in either case, with or without its dash.
 
-## board_link
-
-```text
-  nemia board link [--base <url>]
-    a first-visit link to the board, opened once within ten minutes: the
-    browser that opens it is signed in with a token of yours minted then,
-    named board-<day>. Printed under where the api serves (its bound
-    address, or localhost); --base <url> prints it under another, the name
-    you reach the board by (a browser keeps one cookie per host name).
-    nemia open opens it in your browser instead
-```
-
-Mints a single-use first-visit link the browser that opens it claims, with no approval. Answers LinkMinted, once: the link to open and when it lapses.
-
-Calls `POST /api/links`.
-
-Its arguments:
-
-- base (--base at a shell): The base the link is printed under; the board's own address where left out.
-
 ## open
 
 ```text
-  nemia open [--base <url>]
+  nemia open [--base <url>] [--no-browser]
     open the board in this machine's browser, signed in: a first-visit link
     is minted (a token of yours, named board-<day>) and opened, under
     localhost on this machine, or the server a remote context names. Where
     no browser can be opened the link is printed, to open once within ten
-    minutes; --base <url> mints it under the name you reach the board by
+    minutes; --base <url> mints it under the name you reach the board by;
+    --no-browser opens nothing and prints the link, once, to open elsewhere
 ```
 
 Mints a single-use first-visit link the browser that opens it claims, with no approval. Answers LinkMinted, once: the link to open and when it lapses.
@@ -2115,15 +1882,22 @@ Its arguments:
 ## daemon
 
 ```text
-  nemia daemon [--json]
+  nemia daemon [--include <parts>] [--last <n>] [--json]
     the store's daemon, started where none ticks it (as any command that
     ticks starts it, unless NEMIA_DAEMON_START=off): its state, its pid and
-    the url the api serves at, from its lease. --json: the whole answer
+    the url the api serves at, from its lease. --include <parts>: also the
+    quota (quota), the run slots (ceilings) and the recent passes (passes),
+    comma-separated; --last <n>: the last n passes. --json: the whole answer
 ```
 
-Reads the store's daemon as its file says itself: where it stands, who started it, where it serves and when it last moved. Answers Daemon.
+Reads the store's daemon, as its file says itself (where it stands, who started it, where it serves and when it last moved) and, by `include`, the subscription's quota, the run slots and the recent passes. daemon alone where none is named; the quota is asked only where named. Answers DaemonRead.
 
 Calls `GET /api/daemon`.
+
+Its arguments:
+
+- include (--include at a shell): The parts the read answers, comma-separated; the read's own where none is named.
+- last (--last at a shell): How many of the recent passes to read, for the passes part.
 
 ## workflows_step
 
@@ -2290,19 +2064,6 @@ Its arguments:
 Reads every resource the api serves, read off its own definition: each one's name, singular, kind, scope and verbs, as Kubernetes' /api says them. Answers APIResourceList.
 
 Calls `GET /api`.
-
-## quota
-
-```text
-  nemia quota [--json]
-    the subscription's quota: each window's used share and when it
-    resets, or the api's sentence why there is none; --json: the whole
-    answer
-```
-
-Reads the subscription's quota as the board is given it: its windows when fresh, or why there are none. Answers Quota.
-
-Calls `GET /api/quota`.
 
 ## library
 
@@ -2508,45 +2269,70 @@ Its arguments:
 - name (<name> at a shell): The library item's name, unique in the store's library for its kind.
 - origin: The one origin asked for, whose definitions are served shadowed or not, each saying what shadows it; absent, every origin.
 
-## lines
+## record
 
 ```text
-  nemia lines <runId> [--json]
-    the lines a run keeps: its decide and refresh lines, each step's,
-    the card it came from, as YAML; --json: as JSON
+  nemia record <runId> [--include <parts>] [--json]
+    a run's record and what is kept beside it, as YAML; --include <parts>,
+    comma-separated: record (the default), lines (the decide and refresh lines,
+    each step's, the card it came from) and concluded (what a run started with
+    --from <runId> would be handed of it); --json: as JSON
 ```
 
-Reads the lines kept beside the run object: its decide and refresh lines, each step's, the card it came from and its workflow's page address. Answers RunLines, constant for a run.
+Reads a run's record as the store keeps it, its brief and each frozen step's body cut short (record); the lines kept beside the run object, its decide and refresh lines, each step's, the card it came from and its workflow's page address (lines); and what a run started now with this run as context would be handed, whether it has succeeded and its ## From run section (concluded). The parts named by include, record where none is. Answers RunRecordRead.
 
-Calls `GET /api/runs/:name/lines`.
+Calls `GET /api/runs/:name/record`.
 
 Its arguments:
 
 - name: The run's name, found among the runs the store lists in any namespace.
+- include (--include at a shell): The parts the read answers, comma-separated: record, lines, concluded; record where none is named.
 
-## server_version
-
-```text
-  nemia server version [--json]
-    the release the server runs and the newest it knows of, as YAML;
-    --json: as JSON. nemia version is this machine's
-```
-
-Reads the release the api runs, the code it was built from, and the newest release the daemon knows of. Answers VersionAnswer.
-
-Calls `GET /api/version`.
-
-## server_upgrades
+## step
 
 ```text
-  nemia server upgrades [--json]
-    the server's last upgrade and the release going back goes to, as
-    YAML; --json: as JSON
+  nemia step <runId> <step> [--try <n>] [--include <parts>] [--json]
+    what a step's try signed off with: its latest, or --try <n>; --include <parts>,
+    comma-separated: tries (the default), told (what the step was told, its brief
+    by layer and its task by part) and path (the path its task walked through the
+    runtime's lifecycle); the other parts as YAML, --json: all as JSON
 ```
 
-Reads the release going back would go to and the store's last upgrade. Answers UpgradesRead.
+Reads a run's step, in the parts named by include (tries where none is): its tries, earliest first and the current one last, or the one try asked, each with its task, where it stands, its attempts, check, its closeout (its output narrowed to the fields asked and its body a page at a time) or why that does not read, and a person's answer to it; what the step was told (its own body in the workflow, its brief by layer and its task by part); and the path its task walked through the runtime's lifecycle. Answers StepRead.
 
-Calls `GET /api/upgrades`.
+Calls `GET /api/runs/:runId/steps/:step`.
+
+Its arguments:
+
+- runId (<runId> at a shell): The run's id, found among the runs the store lists in any namespace.
+- step (<step> at a shell): The step's name.
+- try (--try at a shell): The try's number, from 1: its tries part holds that one try, and its path part is that try's; every try and the latest try's path where not given.
+- include (--include at a shell): The parts the read answers, comma-separated: tries, told, path; tries where none is named.
+- fields: The fields of the closeout's output to answer, comma-separated, * for every one, an empty one naming none; not given, the fields whose JSON is short.
+- bodyFrom: The character the closeout body starts at; 0 where not given.
+- bodyLimit: How many characters of the closeout body to answer.
+
+- On the port: Sends fields= where the call gives no fields: give it to ask otherwise.
+
+## server
+
+```text
+  nemia server [--include <parts>] [--json]
+    the server: the release it runs and the newest it knows of (version),
+    the release going back goes to and its last upgrade (upgrades), the store's
+    folders of definitions and the lines that file a factory and turn Nemia on
+    (store), and how far the store is towards its first run that succeeded
+    (milestones). --include <parts>: only those, comma-separated, all four
+    where none; as YAML, --json: as JSON. nemia version is this machine's
+```
+
+Reads the server: the release the api runs and the newest known, the releases kept and the upgrade under way, your store's folders and the line that turns Nemia on, and where the store stands on the way to its first run that succeeded. `include` names the parts, from version, upgrades, store and milestones; all four where none. Answers ServerRead.
+
+Calls `GET /api/server`.
+
+Its arguments:
+
+- include (--include at a shell): The parts the read answers, comma-separated; the read's own where none is named.
 
 ## capabilities
 
@@ -2564,47 +2350,6 @@ Its arguments:
 
 - factory (--factory at a shell): The factory the request is answered in.
 - repo (--repo at a shell): The repository of that factory the request is answered in.
-
-## repository
-
-```text
-  nemia repository [--factory <factory>] [--repo <path>] [--json]
-    the repository a factory works in, as the server reads it, as YAML;
-    --json: as JSON
-```
-
-Reads the repository a start runs in, as the request's ?factory= and ?repo= resolve it. Answers RepositoryAnswer.
-
-Calls `GET /api/repository`.
-
-Its arguments:
-
-- factory (--factory at a shell): The factory the request is answered in.
-- repo (--repo at a shell): The repository of that factory the request is answered in.
-
-## store
-
-```text
-  nemia store [--json]
-    where the store keeps its workflows, agents and skills, with the
-    commands that file a factory and turn Nemia on, as YAML; --json: as JSON
-```
-
-Reads your store's folders of workflows, agents and skills, the line that files a factory in it and the line that turns Nemia on. Answers YourStore.
-
-Calls `GET /api/store`.
-
-## milestones
-
-```text
-  nemia milestones [--json]
-    how far the store is towards its first run that succeeded, each milestone
-    done or not, as YAML; --json: as JSON
-```
-
-Reads where the store stands on the way to its first run that succeeded: a harness, a factory, a volume and a run that succeeded, each done by what the store holds now. Answers Milestones.
-
-Calls `GET /api/readiness/milestones`.
 
 ## factory_commands
 

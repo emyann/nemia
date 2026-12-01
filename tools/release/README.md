@@ -44,7 +44,7 @@ last release, those whose merge commit is in `<last tag>..origin/main` (`bump`);
 in the pull request's body. The next version (`nextVersion`) is the last bumped, never below `FIRST`, `1.0.0`: the last tag today is
 `v0.3.0`, so the first release is `v1.0.0`. The version lives in the root `package.json` `version` and the lockfile's root (its
 `version` and `packages[""].version`), written as npm writes them. It is the version a person reads: `nemia version`'s first line,
-`GET /api/version` and the board's bottom bar read the root `package.json` (`agent-orchestrator`'s `VERSION`), which the archive holds
+`GET /api/server?include=version` and the board's bottom bar read the root `package.json` (`agent-orchestrator`'s `VERSION`), which the archive holds
 at the same place as a checkout, and `tools/guards/test/release.test.ts` holds that read to the file the bump writes.
 
 ## The verbs that write
@@ -124,7 +124,7 @@ is taken), refuses an archive whose sum differs, unpacks it into
 the old one, and links `~/.local/bin/nemia` and the store's `tools/bin/nemia` to `releases/current/bin/nemia`, the second so a step's
 session, whose PATH starts with the tools folder, runs the `nemia` its settings allow. Then it takes one of three paths. On a laptop (no `--serve`, `--bind` or `--client`) it asks nothing: it starts Nemia now on
 127.0.0.1 (`nemia daemon --json`, the read that starts the store's daemon on demand) with no login service, mints a first-visit link
-under `http://localhost:<port>/welcome` (the loopback named as a person types it) (`nemia board link --base`), opens it (`open` on macOS, `xdg-open` on Linux with a display; `--no-open` opens
+under `http://localhost:<port>/welcome` (the loopback named as a person types it) (`nemia open --no-browser --base`), opens it (`open` on macOS, `xdg-open` on Linux with a display; `--no-open` opens
 nothing, and a failure to open fails nothing) and ends on a summary of what it did and that link, coloured only on a terminal or with
 `FORCE_COLOR`, never with `NO_COLOR`. On a server (`--serve`, or a `--bind`) it asks, or with `--yes` reads its flags: starting at login (`nemia service install --size auto`, `--no-service` to skip,
 `loginctl enable-linger` on Linux), and the address to bind (`--bind`, after which `nemia token add` prints the first person token).

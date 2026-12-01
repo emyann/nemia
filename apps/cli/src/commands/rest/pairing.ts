@@ -1,11 +1,11 @@
 /**
  * Pairing and first-visit links, the person's side: `nemia pairings ls` (`pairings.list`), the pairings the store keeps, never a code;
- * `nemia pairings approve <code>` (`pairings.approve`), the pairing a client shows approved; `nemia board link [--base <url>]`
- * (`links.mint`), a first-visit link printed once, on stdout; and `nemia open [--base <url>]` (`links.mint`), the same link opened in
- * this machine's browser (`src/browser.ts`), printed only where none opens. The api judges the caller a person before it approves or
+ * `nemia pairings approve <code>` (`pairings.approve`), the pairing a client shows approved; `nemia open [--base <url>] [--no-browser]`
+ * (`links.mint`), a first-visit link opened in this machine's browser
+ * (`src/browser.ts`), printed where none opens, or where `--no-browser` says so. The api judges the caller a person before it approves or
  * mints; no answer carries a token.
  */
-import { type Args, BOARD_LINK_WORDS, OPEN_WORDS, PAIRINGS_APPROVE_WORDS, PAIRINGS_LS_WORDS } from 'objects';
+import { type Args, OPEN_WORDS, PAIRINGS_APPROVE_WORDS, PAIRINGS_LS_WORDS } from 'objects';
 import { displayed, opened, openerOf } from '../../browser.ts';
 import { chosenOf } from '../../context.ts';
 import { asked } from '../../objects.ts';
@@ -37,17 +37,6 @@ export async function pairingsApprove(args: Args) {
 }
 
 /**
- * `nemia board link`'s runner: the link, under `--base` where given, else where the api says the board is, and how long it holds.
- * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
- */
-export async function boardLink(args: Args) {
-  const base = textArg(args, 'base');
-  const { url, expiresAt } = await asked(BOARD_LINK_WORDS.name, (c) => c.links.mint({ payload: base === undefined ? {} : { base } }));
-  said([url, `open it once, until ${expiresAt}: it signs that browser in, and no other`]);
-  return 0;
-}
-
-/**
  * `nemia open`'s runner: a first-visit link minted under `--base` where given, else the remote context's server (the address this
  * machine reaches it at), else where the api says the board is (`localhost` on this machine), and opened in this machine's browser. Where
  * it opened, the board's address is printed without the link's secret; where no opener is tried or the one tried fails, the link is
@@ -58,6 +47,10 @@ export async function boardOpen(args: Args) {
   const chosen = chosenOf();
   const base = textArg(args, 'base') ?? (chosen.kind === 'remote' ? chosen.server : undefined);
   const { url, expiresAt } = await asked(OPEN_WORDS.name, (c) => c.links.mint({ payload: base === undefined ? {} : { base } }));
+  if (args.noBrowser === true) {
+    said([url, `open it once, until ${expiresAt}: it signs that browser in, and no other`]);
+    return 0;
+  }
   const opener = openerOf(process.platform, displayed(process.env));
   if (opener.kind === 'open' && (await opened(opener.program, url, process.env))) {
     said([`opened the board at ${new URL(url).origin} in your browser, signed in`]);

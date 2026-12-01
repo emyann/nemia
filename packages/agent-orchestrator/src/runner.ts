@@ -402,9 +402,10 @@ export { ASSIGN } from './assignee/commands.verb.ts';
 export { WAIT, type WaitInput } from './await/commands.verb.ts';
 export type { WaitAnswer, Waited } from './await/await.verb.ts';
 export { PRUNE, RM } from './forget/commands.verb.ts';
-export { CHECK_OUTPUT, CLOSEOUT, LOGS, SHOW, TOLD, TRIES, TRY } from './object/commands.verb.ts';
+export { CHECK_OUTPUT, LOGS, recordOf } from './object/commands.verb.ts';
+export { stepTold, stepTries, stepTry } from './object/run.verb.ts';
 export { STATS } from './stats/commands.verb.ts';
-export { STEP_ARTIFACT, STEP_FILE, STEP_PATH, STEP_TRANSCRIPT } from './steps/commands.verb.ts';
+export { STEP_FILE, stepPathOf, STEP_TRANSCRIPT } from './steps/commands.verb.ts';
 export {
   transcriptAskedRead,
   transcriptCursorOf,
@@ -416,7 +417,7 @@ export {
   type TranscriptAt,
   type TranscriptPaged,
 } from './transcript-page/transcript-page.ts';
-export { runObject, type RunObjectAnswer, type TryCloseout } from './object/run.verb.ts';
+export { runObject, type RunObjectAnswer } from './object/run.verb.ts';
 export { runLines, type RunLines, type StepCommands } from './object/lines.verb.ts';
 export { cardList, cardObject, cardTable, cardWriteRefusal, replaceCard, type CardQuery, type CardReplaced } from './object/card.verb.ts';
 export { runIn, runList, runNamespace, type RunQuery } from './run-list/run-list.verb.ts';
@@ -469,7 +470,7 @@ export {
   templateTree,
   TemplateRenders,
 } from './template/object/template.verb.ts';
-export { cardRepoRefusal, CONCLUDED, START, StartInput, startedFacts } from './start/commands.verb.ts';
+export { cardRepoRefusal, concludedOf, START, StartInput, startedFacts } from './start/commands.verb.ts';
 export { sentInputRefusal, sentInputsRemoved, sentInputsWritten, type SentInput } from './start/sent.store.ts';
 export {
   FileDoor,
@@ -622,10 +623,10 @@ export { ProposalDoor, type ProposalDoorShape } from './proposal/proposal.store.
 export { delegationGet, delegationPut, delegationRemove, delegationsList } from './delegation/delegation.verb.ts';
 export { DelegationDoor, type DelegationDoorShape } from './delegation/delegation.store.ts';
 export { decisionRead, diffFiles, DIFF_LINES, runDecision, type DecisionRead } from './decide/decision.verb.ts';
-export { CEILINGS } from './cap/commands.verb.ts';
-export { PAUSE, PAUSE_NOW, PAUSED, RESUME } from './pause/commands.verb.ts';
+export { slotsRead } from './cap/slots-read.verb.ts';
+export { PAUSE, pauseNowOf, PAUSED, RESUME } from './pause/commands.verb.ts';
 export { TIMEOUT as PAUSE_TIMEOUT } from './pause/pause-timeout.verb.ts';
-export { PASSES } from './meter/passes.verb.ts';
+export { passesNow } from './meter/passes.verb.ts';
 export { SERIES } from './series/commands.verb.ts';
 export { SUBSCRIBE, UNSUBSCRIBE } from './subscription/subscription.verb.ts';
 export { FACTORY_ADD } from './factory/factory.verb.ts';

@@ -25,7 +25,7 @@ questions each step waiting on you asks, numbered as --answer <n>=<letter> names
 commands left to you, numbered. At a terminal it asks which to run: a nemia command runs as you would
 type it, its placeholders asked first; a git command is printed and never run.
 
-A step's closeout is \`nemia closeout <runId> <step>\`; its steps and waits, \`nemia ls <runId>\`.`;
+A step's closeout is \`nemia step <runId> <step>\`; its steps and waits, \`nemia ls <runId>\`.`;
 
 /** Where `decide` reads a person's answer, whether it asks at all, and how it runs a command it offers. */
 export type DecideIo = {

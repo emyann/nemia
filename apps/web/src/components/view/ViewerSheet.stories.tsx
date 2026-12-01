@@ -111,7 +111,7 @@ export const ReadingTheFile: Story = {
             path: '/wf/runs/r-1/artifacts/design/plan.md',
             relativePath: 'plan.md',
             name: 'plan.md',
-            url: '/api/runs/r-1/steps/design/artifacts/plan.md',
+            url: '/api/runs/r-1/steps/design/files/plan.md',
             kind: 'text',
             size: 2_048,
           }}

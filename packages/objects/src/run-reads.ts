@@ -1,6 +1,6 @@
 /**
  * What the run object's reads answer beside the run itself (`RunsGroup`, run-api.ts): the lines a person types about it (`RunLines`), what
- * a run started with it as context would be handed (`Concluded`), its record as `nemia show --raw` prints it (`RunRecord`), and what
+ * a run started with it as context would be handed (`Concluded`), its record as `nemia record` prints it (`RunRecord`), and what
  * `nemia ls` lists (`RunsListed`). The last two are the orchestrator's own reads, said here as the JSON objects they are: a client of
  * them prints them as the orchestrator does, until each is a `Table` of its list (`table.ts`).
  */
@@ -59,6 +59,19 @@ export const Concluded = Schema.Struct({
 });
 export type Concluded = typeof Concluded.Type;
 
-/** A run's record as `nemia show --raw` prints it: its brief cut at 120 characters and each frozen step's body at 60. */
+/** A run's record as `nemia record` prints it: its brief cut at 120 characters and each frozen step's body at 60. */
 export const RunRecord = Schema.Record(Schema.String, Schema.Unknown).annotate({ identifier: 'RunRecord' });
 export type RunRecord = typeof RunRecord.Type;
+
+/** The parts of the run record read (`GET /api/runs/:name/record?include=`): the record, the lines kept beside it and what it concludes. */
+export const RECORD_PARTS = ['record', 'lines', 'concluded'] as const;
+
+/** What `GET /api/runs/:name/record` answers: each part asked, and none other. */
+export const RunRecordRead = Schema.Struct({
+  record: Schema.optionalKey(RunRecord.annotate({ description: "The run's record, its brief and each frozen step's body cut short." })),
+  lines: Schema.optionalKey(
+    RunLines.annotate({ description: "The command lines kept beside the run, and the address of its workflow's page." }),
+  ),
+  concluded: Schema.optionalKey(Concluded.annotate({ description: 'What a run started with this one as context would be handed of it.' })),
+}).annotate({ identifier: 'RunRecordRead' });
+export type RunRecordRead = typeof RunRecordRead.Type;

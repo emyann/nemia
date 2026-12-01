@@ -1,9 +1,9 @@
 import type * as RunObject from 'objects';
+import type { RunRecordRead } from 'objects';
 import path from 'node:path';
 import type { Locator, Page, Request } from 'playwright';
 import { photograph, reachClock, themeOf, rowsAnswered, stepBar } from '../board.ts';
 import { expectCount, expectNone, expectVisible, idle, Refused } from '../checks.ts';
-import type { RunLines } from '../../../src/lib/api/run.ts';
 import { agentRowOf } from '../../../src/lib/api/agents.ts';
 import { agentOf } from '../../../src/lib/api/judged.ts';
 import { runDetailOf } from '../../../src/lib/runView.ts';
@@ -63,22 +63,22 @@ async function expected(page: Page, run: string, step: string) {
   const [runs, object, lines, agents] = await Promise.all([
     rowsAnswered(page),
     answer<RunObject.Run>(page, at),
-    answer<RunLines>(page, `${at}/lines`),
+    answer<RunRecordRead>(page, `${at}/record?include=lines`).then((r) => r.lines!),
     answer<RunObject.AgentList>(page, '/api/namespaces/default/agents?origin=user').then((list) => list.items.map(agentRowOf)),
   ]);
   const row = runs.find((r) => r.id === run);
   if (!row) throw new Refused(`the api lists the run in flight ${run}`);
   const names = object.status.steps.map((s) => s.name);
-  const sub = (name: string, what: 'tries' | 'told') => `${at}/steps/${encodeURIComponent(name)}/${what}`;
+  const sub = (name: string, what: 'tries' | 'told') => `${at}/steps/${encodeURIComponent(name)}?include=${what}`;
   const [tries, told] = await Promise.all([
     Promise.all(names.map((name) => answer<Partial<RunObject.StepTries>>(page, sub(name, 'tries')))),
-    Promise.all(names.map((name) => answer<RunObject.StepTold | { error: string }>(page, sub(name, 'told')))),
+    Promise.all(names.map((name) => answer<{ told: RunObject.StepTold } | { error: string }>(page, sub(name, 'told')))),
   ]);
   const detail = runDetailOf(
     object,
     lines,
     Object.fromEntries(names.map((name, i) => [name, tries[i].tries ?? []])),
-    Object.fromEntries(names.map((name, i) => [name, 'error' in told[i] ? null : told[i]])),
+    Object.fromEntries(names.map((name, i) => [name, 'error' in told[i] ? null : told[i].told])),
   );
   return stepCardOf({ run: row, step, detail, agents, unchecked: () => true, now: new Date() });
 }

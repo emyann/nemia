@@ -3,7 +3,7 @@
  * board's Settings and the MCP port's `upgrade` tool upgrade it (`POST /api/upgrades`), never this machine's install, which is `nemia
  * upgrade`'s. `server` is the daemon a context names, reached through its api; `nemia service` is this machine's login unit.
  *
- * It reads the server's releases (`GET /api/version`, `GET /api/upgrades`), chooses the release (`upgradeTarget`), starts the upgrade,
+ * It reads the server's releases (`GET /api/server?include=version,upgrades`), chooses the release (`upgradeTarget`), starts the upgrade,
  * then follows its output (`GET /api/upgrades/:id/output`) through the daemon's restart: a stream that ends without its `ended` is the
  * daemon going down, waited for until it answers again (`BACK_WITHIN_MS`) and opened again, its output printed once though a reopened
  * stream sends it from its first byte. The release the server says once it is back is said at the end, and, where this nemia is now of
@@ -78,29 +78,29 @@ const TARGET_REFUSED: Readonly<Record<UpgradeTargetRefusal, string>> = {
     'the server has read no newer release to name (its release check is off, or it runs from a checkout): type `nemia server upgrade <tag>`',
 };
 
-/** A server older than the remote upgrade, which serves no `/api/upgrades`: refused, naming the upgrade on its own machine. */
+/** A server older than the remote upgrade, which serves no `/api/server`: refused, naming the upgrade on its own machine. */
 const predates = (base: string) =>
   new Refused(
-    `nemia server upgrade: the server at ${base} is older than the upgrade through its api (it serves no /api/upgrades). Upgrade it once on its own machine, \`nemia upgrade <tag>\`, then type \`nemia server upgrade\` from here`,
+    `nemia server upgrade: the server at ${base} is older than the upgrade through its api (it serves no /api/server). Upgrade it once on its own machine, \`nemia upgrade <tag>\`, then type \`nemia server upgrade\` from here`,
   );
 
-/** The server's releases as `upgradeTarget` reads them; `unserved` where it serves no `/api/upgrades`. */
+/** The server's releases as `upgradeTarget` reads them; `unserved` where it serves no `/api/server`. */
 async function readOf(env: NodeJS.ProcessEnv) {
-  const [version, upgrades] = await Promise.all([
-    askedAcross(ASKED_AS, (client) => client.server.version(), env),
-    askedAcross(
-      ASKED_AS,
-      (client) =>
-        client.upgrades.read().pipe(
-          Effect.catchIf(
-            (err) => err instanceof Answered && err.status === 404,
-            () => Effect.succeed('unserved' as const),
-          ),
+  const read = await askedAcross(
+    ASKED_AS,
+    (client) =>
+      client.server.server({ query: { include: 'version,upgrades' } }).pipe(
+        Effect.catchIf(
+          (err) => err instanceof Answered && err.status === 404,
+          () => Effect.succeed('unserved' as const),
         ),
-      env,
-    ),
-  ]);
-  return upgrades === 'unserved' ? upgrades : readFrom(version, upgrades);
+      ),
+    env,
+  );
+  if (read === 'unserved') return read;
+  if (read.version === undefined || read.upgrades === undefined)
+    throw new Error('the api answered no version or upgrades part of the server read: ask it again.');
+  return readFrom(read.version, read.upgrades);
 }
 
 /** `version` and `upgrades` as `upgradeTarget` reads them. */
@@ -263,7 +263,6 @@ export async function server(
     seams.speak.out(`${USAGE.join('\n')}\n`);
     return 0;
   }
-  if (args[0] !== 'upgrade') throw misused(args[0] === undefined ? 'it takes a subcommand' : `it has no subcommand ${args[0]}`);
   return upgrade(args.slice(1), env, seams);
 }
 

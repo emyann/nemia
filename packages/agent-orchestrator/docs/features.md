@@ -2539,7 +2539,7 @@ stateDiagram-v2
   narrowest allow that would have let the call through, or says the deny stands. The denials `nemia stats` counts are its own read of the
   same views, each ended attempt's calls one by one (`deniedCallsOf` in `src/stats/discipline.ts`, read by `src/stats/stats.verb.ts`),
   null, not measured, where an ended attempt's record does not say its denials.
-- **Her quota and her spend**: she reads the quota with `nemia quota`, told it in her first message, a read of her fence derived from
+- **Her quota and her spend**: she reads the quota with `nemia daemon --include quota`, told it in her first message, a read of her fence derived from
   the verbs the api serves beside the table (`CLI_VERBS`), which sends her session token as every `nemia` she runs does; no call of
   hers reaches the api but through a verb. `nemia level` says what her ended sessions
   cost (`spend`), counted as a step's are (`taskSpend`).

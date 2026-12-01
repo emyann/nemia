@@ -205,9 +205,9 @@ describe('an install unpacked from an archive, its source an address: the page r
     };
     const fallback = factories.items.find((f) => f.metadata.name === 'default');
     assert.deepEqual(fallback?.spec.volumes, [], 'the default factory lists no volume, never the address');
-    const refused = await app.request('/api/repository');
-    assert.equal(refused.status, 422);
-    namesNoAddress(await refused.json());
+    const answer = await page('?factory=default');
+    assert.equal(answer.repo, undefined, 'no repository is read');
+    namesNoAddress(answer);
   });
   s.test('one factory filed on one repository: the page reads it, with no factory named', async () => {
     repoA = repoWithSkill('a');

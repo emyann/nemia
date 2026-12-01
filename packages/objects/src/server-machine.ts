@@ -61,8 +61,8 @@ export const HeldRun = Schema.Struct({
 });
 
 /**
- * `GET /api/ceilings`: what the daemon's last pass ran with (`last`), the cap a run is judged by (`cap`, 0 for none), the runs that count
- * against it (`inFlight`, null with no cap), the runs it holds (`held`), and what the last pass cost (`pass`).
+ * `GET /api/daemon?include=ceilings`: what the daemon's last pass ran with (`last`), the cap a run is judged by (`cap`, 0 for none),
+ * the runs that count against it (`inFlight`, null with no cap), the runs it holds (`held`), and what the last pass cost (`pass`).
  */
 export const Ceilings = Schema.Struct({
   last: OrNull(
@@ -106,7 +106,7 @@ export const RecentPass = Schema.Struct({
   disk: Schema.optionalKey(Json('The disk the pass measured, as the meter reads it; absent where it was not.')),
 });
 
-/** `GET /api/passes`: the recent passes, oldest first, the histogram over `bounds`, the phases' parts and the summary. */
+/** `GET /api/daemon?include=passes`: the recent passes, oldest first, the histogram over `bounds`, the phases' parts and the summary. */
 export const PassesRead = Schema.Struct({
   recent: Schema.Array(RecentPass).annotate({ description: 'The recent passes of the tick, oldest first.' }),
   histogram: Schema.Array(
@@ -246,7 +246,10 @@ export const QuotaWindow = Schema.Struct({
 });
 export type QuotaWindow = typeof QuotaWindow.Type;
 
-/** `GET /api/quota`: the subscription's quota as the board is given it, every case a 200 with a sentence (`said`) but `fresh`. */
+/**
+ * `GET /api/daemon?include=quota`: the subscription's quota as the board is given it, every case a 200 with a sentence (`said`) but
+ * `fresh`.
+ */
 export const Quota = Schema.Struct({
   state: Schema.Literals(QUOTA_STATES).annotate({ description: 'Where the quota stands: fresh with its windows, or why there are none.' }),
   askedAt: OrNull(Schema.String, 'When the held answer was asked, as an ISO 8601 time; null while none is held.'),

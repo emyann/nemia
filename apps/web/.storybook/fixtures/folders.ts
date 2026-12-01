@@ -128,9 +128,12 @@ export const volumeStore = ({ held = false, keepsTrust = true }: { held?: boolea
     ),
     http.get('/api/factories/:name', () => HttpResponse.json(factoryHeld(store))),
     http.get('/api/factories/:name/commands', () => HttpResponse.json(ACME_COMMANDS)),
-    http.get('/api/readiness/milestones', () =>
-      HttpResponse.json(milestones(done() ? 'done' : 'next', store.volumes.some((v) => !v.readOnly))),
-    ),
+    http.get('/api/server', ({ request }) => {
+      const part = new URL(request.url).searchParams.get('include');
+      return HttpResponse.json(
+        part === null || part.split(',').includes('milestones') ? { milestones: milestones(done() ? 'done' : 'next', store.volumes.some((v) => !v.readOnly)) } : {},
+      );
+    }),
     http.get('/api/readiness', () => HttpResponse.json(READINESS)),
     http.get('/api/folders', ({ request }) => {
       const typed = new URL(request.url).searchParams.get('path') ?? '';

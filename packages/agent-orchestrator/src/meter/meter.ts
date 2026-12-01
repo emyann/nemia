@@ -386,7 +386,8 @@ export const passSummary = (recent: readonly RecentPass[]) => {
 };
 
 /**
- * What `nemia passes` and `GET /api/passes` answer: the recent passes, oldest first, and of them the histogram over `bounds`, the parts
+ * What `nemia daemon --include passes` and `GET /api/daemon?include=passes` answer: the recent passes, oldest first, and of them the
+ * histogram over `bounds`, the parts
  * and the summary.
  */
 export type PassesRead = {

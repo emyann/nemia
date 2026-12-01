@@ -129,7 +129,7 @@ export const pauseTimeoutCheck = (args: Args) => {
 /** `nemia pause-timeout`: the store's pause timeout, read bare and written given a duration. */
 export const PAUSE_TIMEOUT_WORDS = {
   name: 'pause-timeout',
-  served: [{ endpoint: 'server.pauseTimeout' }, { endpoint: 'server.setPauseTimeout', as: 'pause_timeout_set' }],
+  served: [{ endpoint: 'server.setPauseTimeout', as: 'pause_timeout_set' }],
   usage: '[<d>]',
   help: [
     "the store's pause timeout: how long nemia pause, nemia service restart and",

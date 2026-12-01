@@ -68,7 +68,7 @@ export const linksHandlers = readsBounded(Api, 'links', (handlers) =>
   handlers
     .handle('mint', ({ payload }) =>
       ticketed((s, nowMs) => {
-        personOnly(s, 'POST /api/links', '`nemia board link`');
+        personOnly(s, 'POST /api/links', '`nemia open`');
         return linkMinted(s.home, payload.base ?? boardBase(leasedUrl(s.home), s.env), nowMs);
       }),
     )

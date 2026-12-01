@@ -74,7 +74,7 @@ test("a run at rest read through the objects' handler is kept in the app's infor
 });
 
 test("a step's tries read through the objects' handler judge the run through the same informer", async () => {
-  const res = await app().request(`/api/runs/${GATED}/steps/implement/tries`);
+  const res = await app().request(`/api/runs/${GATED}/steps/implement`);
   assert.equal(res.status, 200);
   assert.ok(informer().runs.has(GATED), "the sub-resource kept the run in the app's informer");
 });

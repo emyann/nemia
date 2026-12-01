@@ -1,5 +1,6 @@
 /**
- * What the board's Settings offers of the server's release (`upgradeOffers`, src/lib/upgrade.ts), off `GET /api/version` as it is now:
+ * What the board's Settings offers of the server's release (`upgradeOffers`, src/lib/upgrade.ts), off
+ * `GET /api/server?include=version` as it is now:
  * the Upgrade button, where the daemon's release check read a newer release, and the Back button, where an older release is installed
  * and the store's floor lets the server go back to it — or that Back is refused, with the api's words naming the oldest it may go to.
  * Level-triggered: an upgrade still at work, started here, in another browser or by an agent on the MCP port, takes both buttons away
@@ -7,7 +8,10 @@
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
-/** What the offers read of `GET /api/version`: a newer release read, the release going back would go to, and an upgrade at work. */
+/**
+ * What the offers read of `GET /api/server?include=version`: a newer release read, the release going back would go to, and an upgrade
+ * at work.
+ */
 export type UpgradeOffersRead = {
   /** The release check read a release newer than the one the server runs (`latest.newer`). */
   readonly newer: boolean;

@@ -6,6 +6,7 @@
  * factory step reads (`Pages/Welcome factory`).
  */
 import { http, HttpResponse } from 'msw';
+import { partsAt } from './parts';
 import type { Fix, HarnessCheck, HarnessTurn, Milestones, Quota, ReadinessPiece } from 'objects';
 
 /** The harness's install piece, in `state`, carrying `checks` where it is met. */
@@ -138,8 +139,8 @@ const STARTED: Fix = { id: 'fix-1', need: 'claude', phase: 'pending', output: ''
 /** The handlers of a store whose readiness reads `pieces`, whose install is started and followed while it runs, and whose turn runs. */
 const answering = (pieces: ReadinessPiece[], milestones: Milestones = FRESH_MILESTONES) => [
   http.get('/api/readiness', () => HttpResponse.json(read(pieces))),
-  http.get('/api/readiness/milestones', () => HttpResponse.json(milestones)),
-  http.get('/api/quota', () => HttpResponse.json(QUOTA)),
+  partsAt('/api/server', { milestones }),
+  partsAt('/api/daemon', { quota: QUOTA }),
   http.post('/api/readiness/fixes', () => HttpResponse.json(STARTED)),
   http.get('/api/readiness/fixes/:id/output', () =>
     new HttpResponse('event: output\ndata: added 1 package in 2s\n\n', { headers: { 'content-type': 'text/event-stream' } }),
@@ -176,18 +177,21 @@ export const checkFailed = answering([
 export const harnessReady = answering([install('met', [VERSION, TURN_PASSED]), signIn('met'), NO_FACTORY], FACTORY_NEXT);
 
 /** The milestones read alone, the factory next: what the factory step reads before a factory is filed. */
-export const factoryNext = [http.get('/api/readiness/milestones', () => HttpResponse.json(FACTORY_NEXT))];
+export const factoryNext = [partsAt('/api/server', { milestones: FACTORY_NEXT })];
 
 /** The milestones read alone, a factory filed: what the factory step reads once the store holds one. */
-export const factoryFiled = [http.get('/api/readiness/milestones', () => HttpResponse.json(FACTORY_FILED))];
+export const factoryFiled = [partsAt('/api/server', { milestones: FACTORY_FILED })];
 
 /** The milestones read alone, a factory filed and given a volume: a store the step opens on whose factory already has its folder. */
-export const volumeGiven = [http.get('/api/readiness/milestones', () => HttpResponse.json(VOLUME_DONE))];
+export const volumeGiven = [partsAt('/api/server', { milestones: VOLUME_DONE })];
 
 /** Whether Nemia has filed the factory in her chat: a story's play sets it, as her chat would file it, while the step watches. */
 export const herFiling = { filed: false };
 
 /** The milestones read alone, the factory next until `herFiling.filed`, then filed: the store as her chat changes it. */
 export const filedInHerChat = [
-  http.get('/api/readiness/milestones', () => HttpResponse.json(herFiling.filed ? FACTORY_FILED : FACTORY_NEXT)),
+  http.get('/api/server', ({ request }) => {
+    const part = new URL(request.url).searchParams.get('include');
+    return HttpResponse.json(part === null || part.split(',').includes('milestones') ? { milestones: herFiling.filed ? FACTORY_FILED : FACTORY_NEXT } : {});
+  }),
 ];

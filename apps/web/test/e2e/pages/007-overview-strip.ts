@@ -68,7 +68,7 @@ async function expected(page: Page) {
     openAnswered(page),
     everyFinished(page),
     factoriesAnswered(page),
-    answer<Ceilings>(page, '/api/ceilings'),
+    answer<{ ceilings: Ceilings }>(page, '/api/daemon?include=ceilings').then((r) => r.ceilings),
   ]);
   const { now, dayStart } = await page.evaluate(() => {
     const day = new Date();
@@ -182,7 +182,7 @@ export default {
       if (said('succeeded') !== want.succeeded || said('failed') !== want.failed)
         throw new Refused(`Succeeded and Failed agree with the finished page's today: ${said('succeeded')} and ${said('failed')}`);
       await expectTexts(strip.locator('[data-strip-readout]'), [readoutOf(want)], 'the readout says what is at work against the caps');
-      const dot = daemonDot(await answer<Daemon>(page, '/api/daemon'), null, new Date());
+      const dot = daemonDot((await answer<{ daemon: Daemon }>(page, '/api/daemon')).daemon, null, new Date());
       await expectTexts(strip.locator('[data-strip-daemon]'), [dot.word], "the daemon's tag says what the api judged of it");
       await expectTexts(strip.locator('[data-strip-agents]'), [agentsSaid(want)], 'the agents at work, of those of the factories');
       if (!want.rows.some((row) => row.agent === NEIGHBOUR.agent))

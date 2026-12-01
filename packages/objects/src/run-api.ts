@@ -8,7 +8,7 @@ import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api';
 import { BadRequest, Conflict, Forbidden, Invalid, listQuery, Missing, Unjudged, WriteFailed } from './api-errors.ts';
 import { Table } from './table.ts';
-import { Concluded, RunLines, RunRecord } from './run-reads.ts';
+import { RunRecordRead } from './run-reads.ts';
 import { LabelEdit, Labelled } from './labels.ts';
 import { Run, RunList } from './run.ts';
 import { RunResend, RunResent } from './card.ts';
@@ -293,21 +293,20 @@ export class RunsGroup extends HttpApiGroup.make('runs').add(
     OpenApi.Description,
     'Reads one run by its name in any namespace, judged into the run object. Answers the Run; one whose tasks do not all read is Unjudged.',
   ),
-  HttpApiEndpoint.get('lines', '/api/runs/:name/lines', { params: nameParams, success: RunLines, error: [Missing] }).annotate(
-    OpenApi.Description,
-    "Reads the lines kept beside the run object: its decide and refresh lines, each step's, the card it came from and its workflow's page address. Answers RunLines, constant for a run.",
-  ),
-  HttpApiEndpoint.get('concluded', '/api/runs/:name/concluded', {
+  HttpApiEndpoint.get('record', '/api/runs/:name/record', {
     params: nameParams,
-    success: Concluded,
-    error: [Missing, Invalid],
+    query: {
+      include: Schema.optionalKey(
+        Schema.String.annotate({
+          description: 'The parts the read answers, comma-separated: record, lines, concluded; record where none is named.',
+        }),
+      ),
+    },
+    success: RunRecordRead,
+    error: [BadRequest, Missing, Invalid],
   }).annotate(
     OpenApi.Description,
-    'Reads what a run started now with this run as context would be handed: whether it has succeeded, and its ## From run section. Answers Concluded.',
-  ),
-  HttpApiEndpoint.get('record', '/api/runs/:name/record', { params: nameParams, success: RunRecord, error: [Missing, Invalid] }).annotate(
-    OpenApi.Description,
-    "Reads the run's record as the store keeps it, its brief and each frozen step's body cut short. Answers RunRecord.",
+    "Reads a run's record as the store keeps it, its brief and each frozen step's body cut short (record); the lines kept beside the run object, its decide and refresh lines, each step's, the card it came from and its workflow's page address (lines); and what a run started now with this run as context would be handed, whether it has succeeded and its ## From run section (concluded). The parts named by include, record where none is. Answers RunRecordRead.",
   ),
   HttpApiEndpoint.get('decision', '/api/runs/:runId/decision', {
     params: { runId: Schema.String.annotate({ description: "The run's id." }) },

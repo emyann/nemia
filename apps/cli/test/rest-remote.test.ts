@@ -62,12 +62,12 @@ test("under a remote context, each verb reads and writes that context's store, p
   assert.match((await typed(['memory'])).out, /^ {2}feed-cursor$/m);
   assert.match((await typed(['chat', 'allow', 'operator'], 2)).err, /nemia token add/, 'retired, here as there');
   assert.match((await typed(['level'])).out, /^Nemia: the store at manual$/m);
-  assert.match((await typed(['passes'])).out, /^no pass is kept yet/);
+  assert.match((await typed(['daemon', '--include', 'passes'])).out, /^no pass is kept yet/);
   assert.match((await typed(['series'])).out, /^nothing is kept for 24h yet/);
   assert.match((await typed(['stats', '--line'])).out, /^stats, last 14 days/);
   assert.match((await typed(['pairings', 'ls'])).out, /^no pairing is kept/);
-  assert.match((await typed(['board', 'link', '--base', 'http://box:8787'])).out, /^http:\/\/box:8787\//);
-  assert.match((await typed(['concluded', 'r-nobody'], 2)).err, /r-nobody/);
+  assert.match((await typed(['open', '--no-browser', '--base', 'http://box:8787'])).out, /^http:\/\/box:8787\//);
+  assert.match((await typed(['record', 'r-nobody', '--include', 'concluded'], 2)).err, /r-nobody/);
   assert.match((await typed(['delete', 'subscriptions/away'], 2)).err, /away/);
   assert.equal(fs.existsSync(env.WF_ROOT ?? ''), false, "nothing read or made on this machine's store");
 });

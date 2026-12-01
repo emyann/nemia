@@ -1310,7 +1310,7 @@ test("a plan's approach is prose, its files a table, its steps a list; the files
       path: shot,
       relativePath: 'runs-light.png',
       name: 'runs-light.png',
-      url: '/api/runs/r-1/steps/review/artifacts/runs-light.png',
+      url: '/api/runs/r-1/steps/review/files/runs-light.png',
       kind: 'image' as const,
       size: 2048,
     },
@@ -1390,7 +1390,7 @@ test('a try whose statement could not be read says so in its Said, why, and show
 });
 
 test("a closeout's picture is a thumbnail captioned by its name, which names its link, its own alt empty; every other file it serves the kit's assist chip, with its size where it is no text; a bare path the path; each opening in a new tab where no step is named", () => {
-  const url = (name: string) => `/api/runs/r-1/steps/shoot/artifacts/${name}`;
+  const url = (name: string) => `/api/runs/r-1/steps/shoot/files/${name}`;
   const dir = '/wf/runs/r-1/artifacts/shoot';
   const html = renderToStaticMarkup(
     createElement(Artifacts, {

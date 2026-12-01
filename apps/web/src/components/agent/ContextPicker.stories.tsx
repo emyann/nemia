@@ -26,7 +26,7 @@ const meta: Meta<typeof ContextPicker> = {
   component: ContextPicker,
   args: { selected: [], onChange: fn(), label: 'Reads' },
   parameters: {
-    msw: [...nothingWaits, http.get('/api/runs/:name/concluded', () => HttpResponse.json(HANDS))],
+    msw: [...nothingWaits, http.get('/api/runs/:name/record', () => HttpResponse.json({ concluded: HANDS }))],
   },
 };
 export default meta;

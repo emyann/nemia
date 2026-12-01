@@ -16,7 +16,7 @@ const meta: Meta<typeof FinishedTable> = {
   component: FinishedTable,
   args: { page: PAGE, trail: [] },
   tags: ['network'],
-  parameters: { msw: [http.get('/api/runs/:name/lines', ({ params }) => HttpResponse.json(linesOf(String(params.name))))] },
+  parameters: { msw: [http.get('/api/runs/:name/record', ({ params }) => HttpResponse.json({ lines: linesOf(String(params.name)) }))] },
   render: (args) => (
     <div style={{ width: 1100 }}>
       <FinishedTable {...args} />

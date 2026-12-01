@@ -12,6 +12,9 @@ import type { PageSpec } from '../visit.ts';
 import { OUT, store } from '../world.ts';
 
 /** The machine bar's pause: its one button. */
+/** Whether `url` is the read of the store's pause (`GET /api/pause?include=paused`), never what a pause at once would stop. */
+const pausedRead = (url: URL) => url.pathname === '/api/pause' && url.searchParams.get('include') === 'paused';
+
 const pauseOf = (page: Page) => page.locator('footer[data-machine-bar] button[data-pause]');
 
 /** The pause's popover. */
@@ -158,7 +161,7 @@ export default {
       if (put.timeoutMs !== 600_000)
         throw new Refused(`the pause carries the store's timeout, 10 min by default — its file holds ${JSON.stringify(put.timeoutMs)}`);
       if (put.why !== WHY) throw new Refused(`the pause's file holds the why given, "${WHY}" — it holds ${JSON.stringify(put.why)}`);
-      const read = (await (await page.request.get(new URL('/api/pause', page.url()).href)).json()) as Paused;
+      const read = ((await (await page.request.get(new URL('/api/pause?include=paused', page.url()).href)).json()) as { paused: Paused }).paused;
       const count = read.finishing.length;
       const sessions = read.finishing.filter((f) => f.kind === 'session').length;
       if (count === 0) throw new Refused("the seeded store has sessions at work, which finish under the pause — the api's read names none");
@@ -189,9 +192,9 @@ export default {
       await expectCount(popover, 0, 'Escape closes the popover');
 
       const calling = { run: FAKE.id, step: FAKE.refused, kind: 'session', calling: 'Bash' };
-      await page.route('**/api/pause', (route) =>
+      await page.route(pausedRead, (route) =>
         route.request().method() === 'GET'
-          ? route.fulfill({ json: { pause: put, finishing: [calling], parked: [], held: [] } })
+          ? route.fulfill({ json: { paused: { pause: put, finishing: [calling], parked: [], held: [] } } })
           : route.fallback(),
       );
       await page.reload({ waitUntil: 'load' });
@@ -203,13 +206,13 @@ export default {
         'a session in a tool call is named by its call, which a restart of the daemon waits for',
       );
       await page.keyboard.press('Escape');
-      await page.unroute('**/api/pause');
+      await page.unroute(pausedRead);
 
       const held = { run: FAKE.id, step: FAKE.refused };
       const alsoHeld = { run: GATED.id, step: 'ship' };
-      await page.route('**/api/pause', (route) =>
+      await page.route(pausedRead, (route) =>
         route.request().method() === 'GET'
-          ? route.fulfill({ json: { pause: put, finishing: [], parked: [], held: [alsoHeld, held] } })
+          ? route.fulfill({ json: { paused: { pause: put, finishing: [], parked: [], held: [alsoHeld, held] } } })
           : route.fallback(),
       );
       await page.reload({ waitUntil: 'load' });
@@ -233,7 +236,7 @@ export default {
       );
       await page.keyboard.press('Escape');
       await heldRun(page, theme);
-      await page.unroute('**/api/pause');
+      await page.unroute(pausedRead);
       await page.reload({ waitUntil: 'load' });
       await idle(page);
 
@@ -250,7 +253,7 @@ export default {
       if (fs.existsSync(file)) throw new Refused(`Resume took the pause away once the api answered — ${file} is still there`);
       await expectCount(popover, 0, 'the popover closes once the api answered');
     } finally {
-      await page.unroute('**/api/pause');
+      await page.unroute(pausedRead);
       fs.rmSync(file, { force: true });
       fs.rmSync(`${file}.lifted`, { force: true });
       if (size) await page.setViewportSize(size);

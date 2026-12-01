@@ -35,20 +35,19 @@ export default {
     try {
       const { problems } = watch(other);
       let started = 0;
-      await other.route('**/api/version', async (route) => {
+      await other.route('**/api/server?include=version', async (route) => {
         const response = await route.fetch();
-        const served = (await response.json()) as Record<string, unknown>;
+        const served = (await response.json()) as { version: Record<string, unknown> };
         const latest = { version: NEWER, newer: true, tag: TAG, notes: `https://example.com/releases/${TAG}` };
-        await route.fulfill({ response, json: { ...served, latest } });
+        await route.fulfill({ response, json: { version: { ...served.version, latest } } });
+      });
+      await other.route('**/api/server?include=upgrades', async (route) => {
+        const previous = { tag: PREVIOUS, refused: `the store was written by a newer release than ${PREVIOUS}` };
+        await route.fulfill({ json: { upgrades: { previous, last: null } } });
       });
       await other.route('**/api/upgrades', async (route) => {
-        if (route.request().method() !== 'GET') {
-          started += 1;
-          await route.abort();
-          return;
-        }
-        const previous = { tag: PREVIOUS, refused: `the store was written by a newer release than ${PREVIOUS}` };
-        await route.fulfill({ json: { previous, last: null } });
+        started += 1;
+        await route.abort();
       });
       await other.goto(new URL('/settings', page.url()).href, { waitUntil: 'load' });
       await idle(other);

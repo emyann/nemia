@@ -13,7 +13,9 @@
  * - a request `attachedOptions` refuses never starts Claude Code: the bin leaves 1 with the refusal's own words, which the worker
  *   records as an attempt that could not start;
  * - a SIGTERM aborts the session: the bin ends, and the Claude Code it started is gone with it;
- * - a `rate_limit_event` the session receives is kept on the heard file the runner named, as the store's newest (`keepHeard`).
+ * - a `rate_limit_event` the session receives is kept on the heard file the runner named, as the store's newest (`keepHeard`);
+ * - a task that asked for Code Mode is ended where Claude Code refused it with a reason word, and goes on where Claude Code says a
+ *   continued session runs without it, with no reason word, its words on stderr.
  *
  * A boundary test: real processes, the bin's and the Claude Code the SDK spawns for it, and nothing of either stood in for.
  */
@@ -137,15 +139,28 @@ describe('the job bin, run as the worker runs it: denied by Claude Code, refused
       [['seven_day', 40, 'allowed']],
     );
   });
-  test('a task that asked for Code Mode and was refused by Claude Code leaves 1 with its reason, and the SDK put the switch in the settings env', async () => {
+  const WITHOUT = "Code Mode is on, but this session isn't using it, so it continues with the ordinary tools. New sessions use Code Mode.";
+  test.each([
+    {
+      case: 'refused with a reason word: the job leaves 1 with its reason',
+      notice: { code_mode_refusal: 'admin_unread', text: 'Code Mode is not available.', priority: 'high', color: 'warning' },
+      code: 1,
+      said: /admin_unread/,
+    },
+    {
+      case: 'a continued session told it goes on without, no reason word: the job goes on, leaves 0, and says so in Claude Code’s words',
+      notice: { text: WITHOUT, priority: 'medium' },
+      code: 0,
+      said: /this session isn't using it/,
+    },
+  ])('a task that asked for Code Mode, $case, and the SDK put the switch in the settings env', async ({ notice, code: left, said }) => {
     const dir = scratch('ae-job-bin-');
     const lines = [
       {
         type: 'system',
         subtype: 'notification',
         key: 'code-mode-opt-in',
-        code_mode_refusal: 'admin_unread',
-        text: 'Code Mode is not available.',
+        ...notice,
         uuid: 'a0000000-0000-4000-8000-000000000001',
         session_id: 's',
       },
@@ -157,8 +172,9 @@ describe('the job bin, run as the worker runs it: denied by Claude Code, refused
         uuid: 'a0000000-0000-4000-8000-000000000002',
         session_id: 's',
       },
+      { type: 'result', subtype: 'success', is_error: false, result: 'ok', session_id: 's' },
     ].map((l) => JSON.stringify(l));
-    const claude = standIn(dir, `process.stdout.write(${JSON.stringify(`${lines.join('\n')}\n`)}, () => setInterval(() => {}, 1000));`);
+    const claude = standIn(dir, `process.stdout.write(${JSON.stringify(`${lines.join('\n')}\n`)}, () => process.exit(0));`);
     const at = requestFile(dir, { name: 'ae/t/5', brief: 'b', cwd: dir, config: { claude: { codeMode: true } } });
 
     const { code, err } = await ranBin(at, { AE_CLAUDE_EXECUTABLE: claude });
@@ -166,8 +182,8 @@ describe('the job bin, run as the worker runs it: denied by Claude Code, refused
     const argv = JSON.parse(fs.readFileSync(path.join(dir, 'argv.json'), 'utf8')) as string[];
     const settings = JSON.parse(sdkArgValue(argv, '--settings') ?? '{}') as { env?: Record<string, string> };
     assert.equal(settings.env?.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE, '1', `the switch rides the settings' env: ${argv.join(' ')}`);
-    assert.equal(code, 1, err);
-    assert.match(err, /admin_unread/, err);
+    assert.equal(code, left, err);
+    assert.match(err, said, err);
   });
   test('a SIGTERM ends the session: the bin leaves, and the Claude Code it started is gone with it', async (t) => {
     const dir = scratch('ae-job-bin-');

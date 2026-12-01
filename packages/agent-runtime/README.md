@@ -904,10 +904,10 @@ A Claude Code session spawned with no MCP flags loads every server the operator 
 (`~/.claude.json`) and their claude.ai connectors — mail, calendar, drive — beside the checkout's
 `.mcp.json` (measured on 2.1.270, from the `init` event of `claude -p`). An unattended step could
 reach whatever the person who started the engine can. So every `claude` spawn
-is `--strict-mcp-config`, which loads only what `--mcp-config` names — and `--no-chrome`, below. The
-runner names:
+is `--strict-mcp-config`, which loads only the servers the session is given (on the SDK's `Options.mcpServers`, sent on the `initialize` request, never as
+`--mcp-config`) — and `--no-chrome`, below. The runner gives:
 
-| the task | `--mcp-config` | the session has |
+| the task | servers given | the session has |
 |---|---|---|
 | no `mcp`, no `.mcp.json` in its `cwd` | nothing | no MCP server at all |
 | a `.mcp.json` in its `cwd` | `<cwd>/.mcp.json` — strict alone would drop it | the repository's servers |
@@ -997,7 +997,7 @@ person's allow rules, so a job in a person's checkout is fenced as it would be i
 default mode, allow and deny rules, `additionalDirectories`, enabled plugins, `~/.claude/skills`, hooks, `statusLine`, `outputStyle`, `model`,
 `effortLevel`, `env`, `attribution` or `autoMode` profile. So a job does the same whoever runs the engine, and an agent's own skills do
 not share Claude Code's 8,000-character skill listing with a person's (the owner's decision of 2026-09-25). What the runtime gives on the
-command line still reaches it: `--permission-mode`, `--tools`, the allow and deny lists, `--mcp-config`, and `config.claude`'s `--settings`
+command line still reaches it: `--permission-mode`, `--tools`, the allow and deny lists, and `config.claude`'s `--settings`
 and `--plugin-dir`. Claude Code's auto memory still loads; it is keyed by the repository.
 
 A project's allow rules hold only in a directory Claude Code trusts. A worktree is trusted as its repository is. A setting a job needs goes in

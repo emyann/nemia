@@ -218,9 +218,9 @@ the orchestrator's code holds a fact today, it is named beside it.
   `spawnClaudeCodeProcess`, so a job on the stand-in (`AE_CLAUDE_EXECUTABLE`) and an attached session, which spawns its own child,
   never see it. On 0.3.323 the SDK also adds it for a new option, `managedSettingsViaInitialize`, which nothing here sets.
 - **The SDK joins most of the flags it builds for Claude Code as `--flag=value`, and a few as two arguments** (0.3.308, read off
-  `sdk.mjs`, 2026-10-22, and re-read on 0.3.316, 2026-11-01, and on 0.3.322, 2026-11-11, on 0.3.323, 2026-11-13, and on 0.3.325, 2026-11-14, unchanged; the change landed in 0.3.295): joined for the mode,
+  `sdk.mjs`, 2026-10-22, and re-read on 0.3.316, 2026-11-01, and on 0.3.322, 2026-11-11, on 0.3.323, 2026-11-13, on 0.3.325, 2026-11-14, and on 0.3.333, 2026-12-01, unchanged; the change landed in 0.3.295): joined for the mode,
   the prompts, the tool lists, the setting sources,
-  `--add-dir`, `--plugin-dir`, `--resume`, `--model`, `--effort`; two arguments for `--mcp-config`, `--managed-settings` and every
+  `--add-dir`, `--plugin-dir`, `--resume`, `--model`, `--effort`; two arguments for `--managed-settings` and every
   `extraArgs` key, `--settings` among them — those it joins only where the value itself opens with a dash — beside the four it opens
   with (`--output-format stream-json --verbose --input-format stream-json`). A test that read such a value as
   `argv[argv.indexOf(flag) + 1]` answered `argv[0]` without failing, since `indexOf` gives -1; both packages that read an SDK-written
@@ -523,7 +523,7 @@ directory with no trust dialog. `headersHelper` is not declared on `McpHttpServe
 rides: re-measure it at each SDK bump. The helper refreshes a due token under `<file>.lock` (an exclusive create of `{pid, start, id}`; a lock
 whose holder is gone is broken; `refreshLockOf`, proved by `contracts/mcp-token.contract.ts`), reads the file again once it holds the lock,
 and bounds itself inside the 10 seconds (`HELPER_BOUNDS`). **Measured:** by `test/mcp-token-helper.boundary.test.ts`, that a call after
-expiry carries the refreshed token, with a stand-in that runs the helper as the docs say, and that the SDK passes the key onto `--mcp-config`.
+expiry carries the refreshed token, with a stand-in that runs the helper as the docs say, and that the SDK carries the key on the `initialize` request, never on a command line.
 **Not measured:** the real Claude Code's re-run on a 401 and its acceptance of the key on an inline server; the first long session after this
 lands is that measurement, and a difference is written here.
 

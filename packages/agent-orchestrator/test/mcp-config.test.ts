@@ -289,8 +289,8 @@ test('the server starts as configured, from the repository root, and offers brow
 
 /**
  * A fake `claude` in a new folder, first on PATH while `f` runs: it writes the argv of the session it is started for to
- * `args`, the first line of its stdin (the `initialize` request) to `args.init`, and answers `auth status` signed in, as the runtime
- * asks before a job's spawn.
+ * `args`, the first line of its stdin (the `initialize` control request) to `args.init`, and answers `auth status` signed in, as the
+ * runtime asks before a job's spawn.
  */
 const withFakeClaude = async <T>(f: (args: string, claude: string) => Promise<T>) => {
   const bin = scratch('wf-mcp-bin-');
@@ -357,8 +357,8 @@ const sessionArgv = async (t: Parameters<typeof until>[0], agent: string, own = 
       'the fake Claude Code task settled',
       { everyMs: 50 },
     );
-    const init = JSON.parse(fs.readFileSync(`${args}.init`, 'utf8')) as { mcpServers?: Record<string, unknown> };
-    return { cwd, args: fs.readFileSync(args, 'utf8').replace(/\n$/, '').split('\n'), servers: init.mcpServers ?? {} };
+    const init = JSON.parse(fs.readFileSync(`${args}.init`, 'utf8')) as { request?: { mcpServers?: Record<string, unknown> } };
+    return { cwd, args: fs.readFileSync(args, 'utf8').replace(/\n$/, '').split('\n'), servers: init.request?.mcpServers ?? {} };
   });
 };
 

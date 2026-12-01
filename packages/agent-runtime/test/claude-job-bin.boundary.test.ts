@@ -167,7 +167,7 @@ describe('the job bin, run as the worker runs it: denied by Claude Code, refused
     const settings = JSON.parse(sdkArgValue(argv, '--settings') ?? '{}') as { env?: Record<string, string> };
     assert.equal(settings.env?.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE, '1', `the switch rides the settings' env: ${argv.join(' ')}`);
     assert.equal(code, 1, err);
-    assert.match(err, /admin_unread/, "the reason is Claude Code's own word, not a session that ended with no result");
+    assert.match(err, /admin_unread/, err);
   });
   test('a SIGTERM ends the session: the bin leaves, and the Claude Code it started is gone with it', async (t) => {
     const dir = scratch('ae-job-bin-');

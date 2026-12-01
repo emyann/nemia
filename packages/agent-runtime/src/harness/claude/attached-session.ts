@@ -747,17 +747,17 @@ export const startSession = (
     if (live.limited) rewrite(root, live);
     killGroup(live.run.childPid);
     endScopeOf(live.run.cgroup);
-    for (const why of noCodeMode) process.stderr.write(`[ae] ${run.name}: ${why}\n`);
     if (abort.signal.aborted) end = 'canceled';
-    if (!live.letGo && (live.run.state === 'working' || live.run.state === 'idle')) rewrite(root, live, { state: end });
+    if (!live.letGo && (live.run.state === 'working' || live.run.state === 'idle'))
+      rewrite(root, live, { state: end, ...(noCodeMode[0] === undefined ? {} : { codeModeRefusal: noCodeMode[0] }) });
   })();
   return live;
 };
 
 /**
  * Takes each message of the session as it comes (`took`), opens its claude.ai bridge on its first where its request asked for one
- * (`bridgeOn`), and ends the loop at the `init` of a session that asked for Code Mode and has no `REPL` (`codeModeWatch`), the reason
- * pushed on `noCodeMode`.
+ * (`bridgeOn`), and ends the loop at the `init` of a session that asked for Code Mode and that Claude Code refused (`codeModeWatch`), the
+ * reason pushed on `noCodeMode`.
  */
 const followed = async (root: string, live: Live, q: AsyncIterable<SDKMessage>, r: SpawnRequest, name: string, noCodeMode: string[]) => {
   let bridging = bridgeAsked(r);

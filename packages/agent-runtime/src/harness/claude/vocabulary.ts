@@ -175,8 +175,8 @@ export type ClaudeFlags = {
   /**
    * Claude Code's experimental Code Mode: the session gets the `REPL` tool, with which the agent writes one JavaScript program that makes
    * many tool calls, each passing the fence a direct call passes. Never a flag: it is `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` in the `env` of
-   * the session's settings (`attachedOptions`), the one place headless Claude Code takes it. A session that asked and starts without
-   * `REPL` is ended (`codeModeStartOf`).
+   * the session's settings (`attachedOptions`), the one place headless Claude Code takes it. A session that asked and that Claude Code
+   * refuses (its `code-mode-opt-in` notice) is ended (`codeModeStartOf`).
    */
   codeMode?: true;
   [flag: string]: string | number | true | string[] | undefined;

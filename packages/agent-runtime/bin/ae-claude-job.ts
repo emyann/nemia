@@ -30,8 +30,8 @@
  *   request is awaited before the next message is printed: a job's one turn ends after its bridge is up, as measured on Agent SDK
  *   0.3.308 (`docs/harness.md`, *The claude.ai bridge*). No bridge never fails the job: the session runs on, and the file says why.
  * - Where the task asks for Code Mode (`claude.codeMode`, experimental), `attachedOptions` switches it on in the session's settings, and
- *   the session's `system`/`init` is read for the `REPL` tool it brings (`codeModeWatch`): Claude Code that cannot give it starts with
- *   the ordinary tools, and the job is ended with the reason on stderr, exit 1, rather than run as it was not asked.
+ *   the session's messages are watched for the refusal Claude Code says before its `init` (`codeModeWatch`): Claude Code that cannot give
+ *   it starts with the ordinary tools, and the job is ended with its reason and text on stderr, exit 1, rather than run as not asked.
  * - Where the runner names a hold file and the store's sessions' drain (`io.holdFile`, `io.drainFile`), the job is held by that drain as an
  *   attached session is by its holder's (`jobHoldOf`, `src/harness/claude/job-hooks.ts`, through what the two share in `job-hold.ts`): a
  *   call in flight when it is put finishes, and the next call of the main thread waits at its `PreToolUse` hook (the SDK's

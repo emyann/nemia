@@ -328,24 +328,25 @@ export const CODE_MODE_TOOL = 'REPL';
 export const codeModeAsked = (task: { config?: { claude?: ClaudeFlags } }) => task.config?.claude?.codeMode === true;
 
 /**
- * Whether a session started in Code Mode as its task asked, read off its `init`: refused where it asked and the session has no
- * `REPL` (Claude Code that cannot give Code Mode starts with the ordinary tools and says so on a line of its own), never run on
- * without it. Proved by `contracts/code-mode.contract.ts`.
+ * Whether a session started in Code Mode as its task asked, read off the refusal Claude Code says before its `init`: refused where it asked
+ * and Claude Code said one (a `system`/`notification` with the key `code-mode-opt-in`, then the ordinary tools), never run on without it.
+ * Measured on 2.1.333: a session in Code Mode lists no `REPL` on its `init`, so the tools are no sign of it. Proved by
+ * `contracts/code-mode.contract.ts`.
  * @param asked Whether the task asked for Code Mode.
- * @param init What the `init` message says: the session's tools and the Claude Code version.
+ * @param said What Claude Code said of why it started without it, or undefined where it said nothing.
  */
-export const codeModeStartOf: CodeModeStartOf = (asked, init) => {
+export const codeModeStartOf: CodeModeStartOf = (asked, said) => {
   if (!asked) return { kind: 'unasked' };
-  return init.tools.includes(CODE_MODE_TOOL) ? { kind: 'on' } : { kind: 'refused', version: init.version };
+  return said === undefined ? { kind: 'on' } : { kind: 'refused', reason: said.reason, text: said.text };
 };
 
 /**
- * Why a session that asked for Code Mode was ended: it started without `REPL`.
- * @param version The Claude Code version its `init` named, absent from an older one.
- * @param said What Claude Code itself said of why it started without Code Mode (its `code-mode-opt-in` notification), where it said.
+ * Why a session that asked for Code Mode was ended: Claude Code refused it, in its own words.
+ * @param reason Claude Code's word for the refusal (`code_mode_refusal`).
+ * @param text What Claude Code said.
  */
-export const codeModeRefusal = (version: string | undefined, said?: string) =>
-  `\`claude.codeMode\` asked for Code Mode, and Claude Code ${version ?? '(version unknown)'} started the session without the REPL tool${said === undefined ? '' : ` (Claude Code said: ${said})`}: it needs Claude Code 2.1.333 or later and a model, an account and a gateway that take it. Move to a Claude Code and a model that do, or take \`codeMode\` off.`;
+export const codeModeRefusal = (reason: string, text: string) =>
+  `\`claude.codeMode\` asked for Code Mode, and Claude Code refused it (${reason}): ${text} Move to a Claude Code, a model and an account that take Code Mode (2.1.333 or later), or take \`codeMode\` off.`;
 
 /**
  * Why Code Mode cannot be asked together with what the task also gives — or `undefined`: Remote Control and settings as a file path

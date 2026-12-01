@@ -77,7 +77,7 @@ Every call a program makes passes the same rules as a direct call: the agent's a
 admission. A call that is denied inside a program is refused and recorded as a denial. A program stops after ten minutes.
 
 Code Mode may change or be removed in any Claude Code release. A step that asks for it where it is not available is refused, and a
-session that starts without `REPL` is ended with its reason; it never runs on without it. It cannot be used with `remote: true`, and a
+session that Claude Code starts without Code Mode is ended with Claude Code's reason; it never runs on without it. It cannot be used with `remote: true`, and a
 deny rule for `REPL` is refused.
 
 To turn it off, delete the `codeMode` line. A session already started in Code Mode can be resumed only with Code Mode on, so a step

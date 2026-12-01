@@ -436,12 +436,16 @@ Measured on haiku, by a throwaway probe kept outside the repository.
 `REPL`. So `attachedOptions` puts it in `settings.env`, over any `env` the settings hold, and never in `Options.env` (a commit message of
 the SDK bump that says `Options.env` is wrong). A closed `tools` list gets `REPL` added, since Claude Code refuses a closed list without it.
 
-Claude Code that cannot give Code Mode does not fail: it says so and starts with the ordinary tools. So the job (`bin/ae-claude-job.ts`)
-and a held session read the `init` message's `tools` (`codeModeStartOf`, `contracts/code-mode.contract.ts`) and end a session that asked
-and has no `REPL`, with the reason on stderr (a job leaves 1). `claudeRefuses` refuses at filing what cannot hold with it: Remote Control,
+Claude Code that cannot give Code Mode does not fail: it says so and starts with the ordinary tools. On a
+`system`/`notification` with the key `code-mode-opt-in` (`code_mode_refusal`, a reason word such as `admin_unread`, and a text), written
+before `init`. A session that does start in Code Mode writes none, and **its `init`'s `tools` does not list `REPL`** (measured by the operator
+on 2.1.333, through `claude -p` and `query()`; the first design read `init`'s tools and was wrong). So the job (`bin/ae-claude-job.ts`) and a
+held session judge the start by that notification (`codeModeWatch`, `codeModeStartOf`, `contracts/code-mode.contract.ts`) and end a session
+that asked and was refused, with Claude Code's reason and text on stderr (a job leaves 1). `claudeRefuses` refuses at filing what cannot hold with it: Remote Control,
 settings given as a file path (the runtime rewrites no file), and a deny of `REPL`. Another harness refuses the key by its `claude` block.
 A session started in Code Mode resumes only with it on. A program stops after ten minutes unless it runs in the background. Re-check
-that `init` lists `REPL` at each SDK bump.
+that the refusal is still said as a `code-mode-opt-in` notification at each SDK bump. Calls a program makes reach Claude Code's permission rules
+and a `PreToolUse` hook as ordinary `Bash` calls (measured by the operator).
 
 ## The MCP sign-in affordances
 

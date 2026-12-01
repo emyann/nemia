@@ -1,7 +1,7 @@
 /**
  * What a harness says of the MCP servers it was handed: the other half of `mcp.ts`, which is about the config handed in.
  *
- * `mcpServerStatus()` is a method on the Agent SDK's `query()` object (`sdk.d.ts:3209`), so a state can be read only from inside a
+ * `mcpServerStatus()` is a method on the Agent SDK's `query()` object (`sdk.d.ts:3411`), so a state can be read only from inside a
  * session. A session's first answer can be `pending`, since MCP startup is not blocking (measured 0.3.308): the hosted GitHub server,
  * handed with no token, answered `pending` at 0.4 s and `needs-auth` from 3.4 s on, in one session (`docs/harness.md`). So the read
  * asks again in the same session while any server is `pending` (`settledStatus`), once a second, for at most `MCP_SETTLE_MS`, and
@@ -22,9 +22,10 @@ import type { RemoteMcpServer } from './seam.ts';
 import { withoutTelemetry } from './telemetry.ts';
 
 /**
- * The five words a harness has for a server's state, as the SDK reports them (`sdk.d.ts:1348-1403`), carried and never re-worded.
- * Re-read on SDK 0.3.316, 0.3.322, 0.3.323 and 0.3.325 and unchanged; `McpServerStatus` carries `config`, `scope` and `source` beside them,
- * which nobody here reads (`docs/harness.md`, *The MCP sign-in affordances*).
+ * The five words a harness has for a server's state, as the SDK reports them (`sdk.d.ts:1365-1420`), carried and never re-worded.
+ * Re-read on SDK 0.3.316, 0.3.322, 0.3.323, 0.3.325 and 0.3.333 and unchanged;
+ * `McpServerStatus` carries `config`, `scope` and `source` beside them, which nobody here reads (`docs/harness.md`,
+ * *The MCP sign-in affordances*).
  */
 export const MCP_STATES = ['connected', 'needs-auth', 'failed', 'pending', 'disabled'] as const;
 

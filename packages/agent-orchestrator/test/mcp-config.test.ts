@@ -13,7 +13,9 @@
  *
  * A step's session loads only the servers its agent's `mcp:` line and its own name: a step is a Claude Code job, which runs on the Agent
  * SDK, so the argv read here is the one the SDK itself gives Claude Code — a fake `claude` the engine is handed as its executable
- * records it, and the servers come inline on it. A session of a step and an agent that name none is named no MCP config in a checkout
+ * records it and the first line of its stdin, the SDK's `initialize` request, which carries the servers (`mcpServers`, the SDK's
+ * default delivery from 0.3.333; never the command line).
+ * A session of a step and an agent that name none is named no MCP config in a checkout
  * that has one, and a step that names one over an agent that names none is named that one alone and no rule that allows a tool of it.
  *
  * The last test runs against the real harness — skipped unless `AE_LIVE=1`, because it spends money. It files a task at shipped defaults:
@@ -286,8 +288,9 @@ test('the server starts as configured, from the repository root, and offers brow
 });
 
 /**
- * A fake `claude` in a new folder, first on PATH while `f` runs: it writes the argv of the session it is started for to `args`, and
- * answers `auth status` signed in, as the runtime asks before a job's spawn.
+ * A fake `claude` in a new folder, first on PATH while `f` runs: it writes the argv of the session it is started for to
+ * `args`, the first line of its stdin (the `initialize` request) to `args.init`, and answers `auth status` signed in, as the runtime
+ * asks before a job's spawn.
  */
 const withFakeClaude = async <T>(f: (args: string, claude: string) => Promise<T>) => {
   const bin = scratch('wf-mcp-bin-');
@@ -299,7 +302,7 @@ const withFakeClaude = async <T>(f: (args: string, claude: string) => Promise<T>
       'case "$1" in',
       '  agents) echo "[]" ;;',
       `  auth) echo '{"loggedIn":true}' ;;`,
-      `  *) printf '%s\\n' "$@" > '${args}'; exit 1 ;;`,
+      `  *) printf '%s\\n' "$@" > '${args}'; IFS= read -r first; printf '%s' "$first" > '${args}.init'; exit 1 ;;`,
       'esac',
       '',
     ].join('\n'),
@@ -312,15 +315,6 @@ const withFakeClaude = async <T>(f: (args: string, claude: string) => Promise<T>
   } finally {
     process.env.PATH = prev;
   }
-};
-
-/** The MCP configs Claude Code is named on the argv `args`: every value after `--mcp-config` up to the next flag. */
-const mcpConfigsOf = (args: string[]) => {
-  const at = args.indexOf('--mcp-config');
-  if (at === -1) return [];
-  const rest = args.slice(at + 1);
-  const end = rest.findIndex((a) => a.startsWith('-'));
-  return end === -1 ? rest : rest.slice(0, end);
 };
 
 /**
@@ -363,7 +357,8 @@ const sessionArgv = async (t: Parameters<typeof until>[0], agent: string, own = 
       'the fake Claude Code task settled',
       { everyMs: 50 },
     );
-    return { cwd, args: fs.readFileSync(args, 'utf8').replace(/\n$/, '').split('\n') };
+    const init = JSON.parse(fs.readFileSync(`${args}.init`, 'utf8')) as { mcpServers?: Record<string, unknown> };
+    return { cwd, args: fs.readFileSync(args, 'utf8').replace(/\n$/, '').split('\n'), servers: init.mcpServers ?? {} };
   });
 };
 
@@ -371,50 +366,37 @@ test(
   'a session of an agent that names no server, in a checkout whose .mcp.json names one, is started with none loaded',
   WAITED,
   async (t) => {
-    const { args } = await sessionArgv(t, 'description: Looks.\n');
-    assert.deepEqual(mcpConfigsOf(args), [], "no MCP config is named, the checkout's least of all");
+    const { args, servers } = await sessionArgv(t, 'description: Looks.\n');
+    assert.deepEqual(servers, {}, "no server is sent, the checkout's least of all");
+    assert.ok(!args.includes('--mcp-config'), 'and none is named on the command line');
     assert.ok(args.includes('--strict-mcp-config'), 'and strict, so nothing loads in its place');
   },
 );
 
 test("a session of an agent that names one of its checkout's servers is started with that one alone", WAITED, async (t) => {
-  const { cwd, args } = await sessionArgv(t, 'mcp: repo\n');
-  assert.notEqual(mcpConfigsOf(args)[0], path.join(cwd, '.mcp.json'), "not the checkout's file, which names another too");
-  assert.deepEqual(loadedConfig(args), { mcpServers: { repo: { command: 'repo-server' } } });
+  const { args, servers } = await sessionArgv(t, 'mcp: repo\n');
+  assert.ok(!args.includes('--mcp-config'), "not the checkout's file, nor any on the command line");
+  assert.deepEqual(servers, { repo: { command: 'repo-server' } });
 });
 
-/**
- * The one MCP config named on `args`, parsed: the Agent SDK hands a job's servers inline, as the JSON of the config itself, and a file
- * named there is read as well, so this says what the session loads whichever it is given.
- */
-const loadedConfig = (args: string[]) => {
-  const configs = mcpConfigsOf(args);
-  assert.equal(configs.length, 1, JSON.stringify(configs));
-  const one = configs[0];
-  return JSON.parse(one.trimStart().startsWith('{') ? one : fs.readFileSync(one, 'utf8')) as { mcpServers: Record<string, unknown> };
-};
-
-/** The servers the one MCP config named on `args` holds, by name, in its order. */
-const serversLoaded = (args: string[]) => Object.keys(loadedConfig(args).mcpServers);
-
 test('a session of a step that names a server, filled by an agent that names none, is started with that one alone', WAITED, async (t) => {
-  const { cwd, args } = await sessionArgv(t, 'description: Looks.\n', 'mcp: repo\n');
-  assert.notEqual(mcpConfigsOf(args)[0], path.join(cwd, '.mcp.json'), "not the checkout's file, which names another too");
-  assert.deepEqual(loadedConfig(args), { mcpServers: { repo: { command: 'repo-server' } } });
+  const { args, servers } = await sessionArgv(t, 'description: Looks.\n', 'mcp: repo\n');
+  assert.ok(!args.includes('--mcp-config'), "not the checkout's file, nor any on the command line");
+  assert.deepEqual(servers, { repo: { command: 'repo-server' } });
   assert.ok(args.includes('--strict-mcp-config'));
 });
 
 test("a session loads its agent's servers and its step's, and one both name once", WAITED, async (t) => {
-  assert.deepEqual(serversLoaded((await sessionArgv(t, 'mcp: other\n', 'mcp: repo\n')).args).sort(), ['other', 'repo']);
-  assert.deepEqual(serversLoaded((await sessionArgv(t, 'mcp: repo\n', 'mcp: repo\n')).args), ['repo']);
+  assert.deepEqual(Object.keys((await sessionArgv(t, 'mcp: other\n', 'mcp: repo\n')).servers).sort(), ['other', 'repo']);
+  assert.deepEqual(Object.keys((await sessionArgv(t, 'mcp: repo\n', 'mcp: repo\n')).servers), ['repo']);
 });
 
 test(
   'loading a server allows none of its tools: a dontAsk session of a step that names one is started in dontAsk with no rule for it',
   WAITED,
   async (t) => {
-    const { args } = await sessionArgv(t, 'permissionMode: dontAsk\nallowedTools: Read\n', 'mcp: repo\n');
-    assert.deepEqual(serversLoaded(args), ['repo'], 'the server is loaded');
+    const { args, servers } = await sessionArgv(t, 'permissionMode: dontAsk\nallowedTools: Read\n', 'mcp: repo\n');
+    assert.deepEqual(Object.keys(servers), ['repo'], 'the server is loaded');
     assert.equal(sdkArgValue(args, '--permission-mode'), 'dontAsk', 'in the mode that denies what no rule allows');
     assert.deepEqual(
       args.filter((arg) => arg.includes('mcp__')),

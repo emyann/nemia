@@ -181,7 +181,7 @@ type SdkError = { errorClass?: unknown; exitCode?: unknown; signal?: unknown; me
 
 /**
  * How the SDK joins a child's stderr to the message of a process that exited badly or was killed (read off 0.3.316, 0.3.322,
- * 0.3.323 and 0.3.325, unchanged).
+ * 0.3.323, 0.3.325 and 0.3.333, unchanged).
  */
 const STDERR_TAIL = '. stderr: ';
 

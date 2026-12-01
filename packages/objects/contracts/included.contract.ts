@@ -48,9 +48,7 @@ const includedOfSpec = spec<(asked: readonly string[] | null, parts: readonly st
     answersWhatWasAsked: {
       description: 'Where parts are named, the call answers each part named and none it did not name',
       condition: ({ input: [asked], output }) =>
-        output.kind !== 'included' ||
-        noneAsked(asked) ||
-        (asked !== null && within(asked, output.parts) && within(output.parts, asked)),
+        output.kind !== 'included' || noneAsked(asked) || (asked !== null && within(asked, output.parts) && within(output.parts, asked)),
     },
     defaultsWhereNoneAsked: {
       description: "Where no part is named, the call answers the read's defaults and nothing else",

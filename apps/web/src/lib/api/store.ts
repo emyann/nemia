@@ -1,4 +1,6 @@
-/** Your store, as the api reads it (`GET /api/server?include=store`), read through the objects' client as `objects` says it (`YourStore`). */
+/**
+ * Your store, as the api reads it (`GET /api/server?include=store`), read through the objects' client as `objects` says it (`YourStore`).
+ */
 import { queryOptions } from '@tanstack/react-query';
 import { ServerRead } from 'objects';
 import { call, partOf, read } from './objects.ts';

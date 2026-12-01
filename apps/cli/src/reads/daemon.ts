@@ -26,7 +26,7 @@ type Asked = { readonly include: string | undefined; readonly last: string | und
  * word is refused, exit 2, naming its usage.
  * @param args The words typed after `daemon`.
  */
-const askedOf = (args: readonly string[]): Asked => {
+const askedOf = (args: readonly string[]) => {
   let include: string | undefined;
   let last: string | undefined;
   let json = false;
@@ -41,7 +41,7 @@ const askedOf = (args: readonly string[]): Asked => {
       else last = value;
     } else throw new Refused(`nemia daemon does not take ${arg}: ${SHAPE}.`);
   }
-  return { include, last, json };
+  return { include, last, json } satisfies Asked;
 };
 
 /**

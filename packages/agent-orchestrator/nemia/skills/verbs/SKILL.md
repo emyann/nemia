@@ -23,12 +23,12 @@ flight, what waits on a person, starting or filing work, approving or retrying a
 
 Start with:
 - `nemia ls` for the state of the runs and their steps; a run's state is one of waiting, inFlight, finished.
-- `nemia show <runId>` for one run as a whole object.
+- `nemia get runs/<runId> -o json` for one run as a whole object, `nemia record <runId>` for its record.
 - `nemia decide <runId>` for what a run produced and the choice it leaves a person.
 - `nemia approve` to let a step waiting at its gate hand on, `nemia retry` to try it again.
 - `nemia inbox add` to file a card, `nemia start <card>` to start a run from one.
 - `nemia say` to tell a running step's session something.
-- `nemia closeout` for what a step's try signed off with, `--try <n>` for an earlier one.
+- `nemia step <runId> <step>` for what a step's try signed off with, `--try <n>` for an earlier one.
 
 How you are told of the feed without polling: inside, while some factory is above `manual`, your subscription to the feed wakes you
 with each line that waits on a person, the rest folded into a digest. At a shell, `nemia watch` follows the feed, and
@@ -43,10 +43,6 @@ token of the next. A refusal says what to do next.
 They write nothing: run them unasked, as often as you need. One that sets with some words prompts the person given them.
 
 ```text
-  nemia concluded <runId>
-                               what a run started with --from <runId> would be handed of it, now
-                               each tool's words: tools.md#concluded
-                               on the port: concluded
   nemia inbox
                                a page of the cards still in play: name, first line, workflow when set,
                                and started as <runId>, <phase> (nemia inbox --help); --all: those whose
@@ -111,15 +107,6 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                wide: every column, each step among them
                                each tool's words: tools.md#ls
                                on the port: ls
-  nemia show <runId> [--raw]
-                               the run as one object (nemia/v1 Run); --raw: its record, and
-                               what each step was told
-                               each tool's words: tools.md#show
-                               on the port: show
-  nemia closeout <runId> <step> [--try <n>]
-                               what a step's try signed off with: its latest, or --try <n>
-                               each tool's words: tools.md#closeout
-                               on the port: closeout
   nemia check-output <runId> <step> [--try <n>] [--check <name>] [--stderr] [--from <n> | --before <n>] [--limit <n>] [--last <n>] [--match <text>]
                                what a step's try's check printed, its latest try or --try <n>, the check
                                named by --check <name> where the step has several:
@@ -293,11 +280,20 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                given a kind and a name, that item whole, as YAML (--json: as JSON)
                                each tool's words: tools.md#library, tools.md#library_agents, tools.md#library_mcpservers, tools.md#library_workflows, tools.md#library_adds, tools.md#library_skill, tools.md#library_agent, tools.md#library_mcpserver, tools.md#library_workflow
                                on the port: library, library_agents, library_mcpservers, library_workflows, library_adds, library_skill, library_agent, library_mcpserver, library_workflow
-  nemia lines <runId> [--json]
-                               the lines a run keeps: its decide and refresh lines, each step's,
-                               the card it came from, as YAML; --json: as JSON
-                               each tool's words: tools.md#lines
-                               on the port: lines
+  nemia record <runId> [--include <parts>] [--json]
+                               a run's record and what is kept beside it, as YAML; --include <parts>,
+                               comma-separated: record (the default), lines (the decide and refresh lines,
+                               each step's, the card it came from) and concluded (what a run started with
+                               --from <runId> would be handed of it); --json: as JSON
+                               each tool's words: tools.md#record
+                               on the port: record
+  nemia step <runId> <step> [--try <n>] [--include <parts>] [--json]
+                               what a step's try signed off with: its latest, or --try <n>; --include <parts>,
+                               comma-separated: tries (the default), told (what the step was told, its brief
+                               by layer and its task by part) and path (the path its task walked through the
+                               runtime's lifecycle); the other parts as YAML, --json: all as JSON
+                               each tool's words: tools.md#step
+                               on the port: step
   nemia server [--include <parts>] [--json]
                                the server: the release it runs and the newest it knows of (version),
                                the release going back goes to and its last upgrade (upgrades), the store's

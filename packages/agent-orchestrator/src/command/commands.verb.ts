@@ -47,11 +47,7 @@ import { POLICY_ENTRIES } from '../auto/auto.verb.ts';
 import { POLICY_REACH } from '../reach/reach.verb.ts';
 
 /** The reads of the store, in the order `nemia`'s help lists them. */
-const READS: readonly (Command | Served)[] = [
-  tableEntry(CHECK_OUTPUT),
-  LOGS,
-  STATS,
-];
+const READS: readonly (Command | Served)[] = [tableEntry(CHECK_OUTPUT), LOGS, STATS];
 
 /** The commands the CLI serves alone and runs itself, in the order `nemia`'s help lists them. */
 const RAN: readonly Ran[] = [TICK, UP];

@@ -98,7 +98,8 @@ async function readOf(env: NodeJS.ProcessEnv) {
     env,
   );
   if (read === 'unserved') return read;
-  if (read.version === undefined || read.upgrades === undefined) throw new Error('the api answered no version or upgrades part of the server read: ask it again.');
+  if (read.version === undefined || read.upgrades === undefined)
+    throw new Error('the api answered no version or upgrades part of the server read: ask it again.');
   return readFrom(read.version, read.upgrades);
 }
 

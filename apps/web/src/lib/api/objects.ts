@@ -94,7 +94,6 @@ import {
   SignedOut,
   SignInStarted,
   SignInState,
-  StepTold,
   Table,
   TABLE_ACCEPT,
   StepRead,

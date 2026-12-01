@@ -1,5 +1,6 @@
 /**
- * The words of the reads of the server and the store that the board makes and no other verb linked: `server` and `capabilities`. Each prints the api's answer as YAML, or as JSON with `--json`, and links the
+ * The words of the reads of the server and the store that the board makes and no other verb linked: `server` and `capabilities`. Each
+ * prints the api's answer as YAML, or as JSON with `--json`, and links the
  * one endpoint it reads, so the MCP port has its tool and Nemia's shell its allow. Pure.
  */
 import { CLI, type CommandWords, type Flag } from './command.ts';
@@ -54,15 +55,21 @@ export const SERVER_WORDS = {
     '(milestones). --include <parts>: only those, comma-separated, all four',
     "where none; as YAML, --json: as JSON. nemia version is this machine's",
   ],
-  spec: answerSpec('server', '[--include <parts>] [--json]', [], [
-    {
-      flag: '--include',
-      kind: 'text',
-      key: 'include',
-      takes: '--include takes the parts to read, comma-separated: version, upgrades, store, milestones: nemia server --include version,store',
-      twice: 'nemia server takes --include once: list the parts comma-separated.',
-    },
-  ]),
+  spec: answerSpec(
+    'server',
+    '[--include <parts>] [--json]',
+    [],
+    [
+      {
+        flag: '--include',
+        kind: 'text',
+        key: 'include',
+        takes:
+          '--include takes the parts to read, comma-separated: version, upgrades, store, milestones: nemia server --include version,store',
+        twice: 'nemia server takes --include once: list the parts comma-separated.',
+      },
+    ],
+  ),
   writes: false,
   class: 'read',
 } as const satisfies CommandWords;

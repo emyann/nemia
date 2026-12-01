@@ -98,7 +98,8 @@ const object = async (id: string) =>
   await runWith(e(), Effect.provideService(runObject(runRecord(ROOT, id), { memo: { said: new Map() } }), StoreRoot, ROOT));
 
 /** What the effect answers, given the store's root, as the api's handlers run it. */
-const viaRoot = <A, E, R>(read: Effect.Effect<A, E, R>) => runWith(e(), Effect.provideService(read, StoreRoot, ROOT) as never) as Promise<A>;
+const viaRoot = <A, E, R>(read: Effect.Effect<A, E, R>) =>
+  runWith(e(), Effect.provideService(read, StoreRoot, ROOT) as never) as Promise<A>;
 
 /** What a promise rejects with. */
 const refusal = async (p: Promise<unknown>) => {
@@ -188,18 +189,14 @@ test('the sub-resources of a step: its tries, one, its closeout and what it was 
   ] as const) {
     assert.deepEqual(Schema.decodeUnknownSync(schema)(answer), answer, `the answer decodes whole through ${name}`);
   }
-  for (const asked of [
-    viaRoot(stepTries(id, 'ghost')),
-    viaRoot(stepTry(id, 'work', '9')),
-    viaRoot(stepTold(id, 'ghost')),
-  ]) {
+  for (const asked of [viaRoot(stepTries(id, 'ghost')), viaRoot(stepTry(id, 'work', '9')), viaRoot(stepTold(id, 'ghost'))]) {
     const err = await refusal(asked);
     assert.ok(err instanceof Missing, 'refused as missing');
     assert.equal(err.exitCode, 2);
   }
 });
 
-test("the record read answers the record", async () => {
+test('the record read answers the record', async () => {
   const id = await started({ work: null });
   const raw = await viaRoot(recordOf(id));
   assert.equal((raw as { id?: string }).id, id);

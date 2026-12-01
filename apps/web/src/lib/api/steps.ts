@@ -153,7 +153,8 @@ export const stepPathQuery = (
     queryKey: ['runs', runId, 'path', step, tryNumber ?? 'current', ...(tryNumber === null ? [stamp] : [])],
     queryFn: () =>
       call(
-        (c) => c.steps.step({ params: { runId, step }, query: { include: 'path', ...(tryNumber === null ? {} : { try: String(tryNumber) }) } }),
+        (c) =>
+          c.steps.step({ params: { runId, step }, query: { include: 'path', ...(tryNumber === null ? {} : { try: String(tryNumber) }) } }),
         read(StepRead),
       ).then((r) => partOf(r.path, 'path')),
     placeholderData: keepPreviousData,

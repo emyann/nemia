@@ -68,6 +68,7 @@ export const turnQuery = (id: string) =>
 /** The store's milestones on the way to its first run that succeeded, read as often as the readiness read. */
 export const milestonesQuery = queryOptions({
   queryKey: ['readiness', 'milestones'],
-  queryFn: () => call((c) => c.server.server({ query: { include: 'milestones' } }), read(ServerRead)).then((r) => partOf(r.milestones, 'milestones')),
+  queryFn: () =>
+    call((c) => c.server.server({ query: { include: 'milestones' } }), read(ServerRead)).then((r) => partOf(r.milestones, 'milestones')),
   refetchInterval: READINESS_EVERY_MS,
 });

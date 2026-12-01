@@ -1,6 +1,8 @@
 /**
- * `nemia daemon --include quota` against a served store (`served.ts`) whose api is told of a Claude Code that is not there, so the quota cannot be asked
- * for: the verb reaches `GET /api/daemon?include=quota` with the person's token (the gate refuses a call with none), decodes the `Quota` it answers,
+ * `nemia daemon --include quota` against a served store (`served.ts`) whose api is told of a Claude Code that is not there, so the quota
+ * cannot be asked
+ * for: the verb reaches `GET /api/daemon?include=quota` with the person's token (the gate refuses a call with none), decodes the `Quota`
+ * it answers,
  * and prints the api's own sentence. Its own store, so the environment that leaves the quota unanswered touches no other test's.
  */
 import { afterAll, test } from 'vitest';

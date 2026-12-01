@@ -80,7 +80,10 @@ export const DAEMON: Command<DaemonAnswer> = {
   writes: true,
   class: 'act',
   ticks: true,
-  only: { side: 'cli', why: 'the api is the daemon: it answers where it stands, and the quota, the run slots and the passes, at GET /api/daemon, the endpoint it links' },
+  only: {
+    side: 'cli',
+    why: 'the api is the daemon: it answers where it stands, and the quota, the run slots and the passes, at GET /api/daemon, the endpoint it links',
+  },
   served: [{ endpoint: 'server.daemon' }],
   handler: () => daemonRead(),
   print: (data, args) => {

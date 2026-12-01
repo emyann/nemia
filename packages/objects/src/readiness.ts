@@ -10,7 +10,6 @@ import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from 'effect/ht
 import { BadRequest, Conflict, Failed, Forbidden, Invalid, Missing } from './api-errors.ts';
 import { describedNumber } from './meta.ts';
 import { HarnessCheck, HarnessTurn, TurnStart } from './harness-check.ts';
-import { Milestones } from './milestones.ts';
 import { ReadinessFix } from './readiness-fix.ts';
 
 export { ReadinessFix } from './readiness-fix.ts';

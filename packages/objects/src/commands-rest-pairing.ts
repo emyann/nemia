@@ -55,7 +55,8 @@ export const PAIRINGS_APPROVE_WORDS = {
 const OPEN_SHAPE = 'nemia open [--base <url>] [--no-browser]';
 
 /**
- * `nemia open [--base <url>] [--no-browser]`: the board opened in this machine's browser, signed in by a first-visit link minted for it, and the link
+ * `nemia open [--base <url>] [--no-browser]`: the board opened in this machine's browser, signed in by a first-visit link minted for it,
+ * and the link
  * printed where no browser opens.
  */
 export const OPEN_WORDS = {
@@ -84,8 +85,4 @@ export const OPEN_WORDS = {
 } as const satisfies CommandWords;
 
 /** The pairing commands' words, in the order the help lists them. */
-export const REST_PAIRING_WORDS = [
-  PAIRINGS_LS_WORDS,
-  PAIRINGS_APPROVE_WORDS,
-  OPEN_WORDS,
-] as const satisfies readonly CommandWords[];
+export const REST_PAIRING_WORDS = [PAIRINGS_LS_WORDS, PAIRINGS_APPROVE_WORDS, OPEN_WORDS] as const satisfies readonly CommandWords[];

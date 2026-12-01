@@ -1,6 +1,7 @@
 /**
  * The upgrades group's handlers (`objects`' `UpgradesGroup`): the server's upgrade to a release, started from Settings or the MCP port as
- * a job of the engine that outlives the daemon it restarts, read and followed, each the orchestrator's own (`startUpgrade`, `upgradeOf`, `followUpgrade`) run over the request's services (`inRequest`), its refusals answered by the one map
+ * a job of the engine that outlives the daemon it restarts, read and followed, each the orchestrator's own (`startUpgrade`, `upgradeOf`,
+ * `followUpgrade`) run over the request's services (`inRequest`), its refusals answered by the one map
  * (`answeredWrite`, objects/refused.ts).
  *
  * - `POST /api/upgrades` — `nemia upgrade <tag>` filed on the engine as a command task (`startUpgrade`), answered as it is filed

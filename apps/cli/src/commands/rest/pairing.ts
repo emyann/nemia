@@ -1,6 +1,7 @@
 /**
  * Pairing and first-visit links, the person's side: `nemia pairings ls` (`pairings.list`), the pairings the store keeps, never a code;
- * `nemia pairings approve <code>` (`pairings.approve`), the pairing a client shows approved; `nemia open [--base <url>] [--no-browser]` (`links.mint`), a first-visit link opened in this machine's browser
+ * `nemia pairings approve <code>` (`pairings.approve`), the pairing a client shows approved; `nemia open [--base <url>] [--no-browser]`
+ * (`links.mint`), a first-visit link opened in this machine's browser
  * (`src/browser.ts`), printed where none opens, or where `--no-browser` says so. The api judges the caller a person before it approves or
  * mints; no answer carries a token.
  */

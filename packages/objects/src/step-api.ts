@@ -280,7 +280,9 @@ export const STEP_PARTS = ['tries', 'told', 'path'] as const;
 
 /** What `GET /api/runs/:runId/steps/:step` answers: each part asked, and none other. */
 export const StepRead = Schema.Struct({
-  tries: Schema.optionalKey(List(StepTry).annotate({ description: "The step's tries, earliest first, the current one last; the one try asked where `try` is." })),
+  tries: Schema.optionalKey(
+    List(StepTry).annotate({ description: "The step's tries, earliest first, the current one last; the one try asked where `try` is." }),
+  ),
   told: Schema.optionalKey(StepTold),
   path: Schema.optionalKey(StepPath),
 }).annotate({ identifier: 'StepRead' });
@@ -302,8 +304,17 @@ export class StepsGroup extends HttpApiGroup.make('steps').add(
   HttpApiEndpoint.get('step', '/api/runs/:runId/steps/:step', {
     params: stepParams,
     query: {
-      try: Schema.optionalKey(Schema.String.annotate({ description: "The try's number, from 1: its tries part holds that one try, and its path part is that try's; every try and the latest try's path where not given." })),
-      include: Schema.optionalKey(Schema.String.annotate({ description: 'The parts the read answers, comma-separated: tries, told, path; tries where none is named.' })),
+      try: Schema.optionalKey(
+        Schema.String.annotate({
+          description:
+            "The try's number, from 1: its tries part holds that one try, and its path part is that try's; every try and the latest try's path where not given.",
+        }),
+      ),
+      include: Schema.optionalKey(
+        Schema.String.annotate({
+          description: 'The parts the read answers, comma-separated: tries, told, path; tries where none is named.',
+        }),
+      ),
       ...closeoutQuery,
     },
     success: StepRead,
@@ -333,7 +344,12 @@ export class StepsGroup extends HttpApiGroup.make('steps').add(
   HttpApiEndpoint.get('file', '/api/runs/:runId/steps/:step/files/:file', {
     params: fileParams,
     query: {
-      from: Schema.optionalKey(Schema.Literals(STEP_FILE_FROM).annotate({ description: "Where the file is read: artifacts, the step's files directory where not given, or folder, a folder step's own folder." })),
+      from: Schema.optionalKey(
+        Schema.Literals(STEP_FILE_FROM).annotate({
+          description:
+            "Where the file is read: artifacts, the step's files directory where not given, or folder, a folder step's own folder.",
+        }),
+      ),
     },
     success: StepFile,
     error: [BadRequest, Missing, Gone],

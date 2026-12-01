@@ -1,4 +1,7 @@
-/** `GET /api/server?include=store` (yours.ts): your store's folders under the root of the app asked, and the line that files a factory, off the table. */
+/**
+ * `GET /api/server?include=store` (yours.ts): your store's folders under the root of the app asked, and the line that files a factory,
+ * off the table.
+ */
 import '../../test/harness.ts';
 import { root, seatPerson } from '../../test/harness.ts';
 import { test } from 'vitest';

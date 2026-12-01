@@ -3,7 +3,8 @@
  * `POST /api/pause` pauses the store, `GET /api/pause` reads it back with what finishes and the checks it holds, a second
  * pause is the package's 409, `DELETE /api/pause` lifts it, and a second lift is its 404; the cordon's former route is gone; a body
  * that is not a pause, and words `nemia pause` refuses, are refused before the store is written; and a page on another site is refused by
- * the guard. `GET /api/pause?include=now` says what a pause at once would stop, and `POST /api/pause` with `now` stops it, keeping a pause that
+ * the guard. `GET /api/pause?include=now` says what a pause at once would stop, and `POST /api/pause` with `now` stops it, keeping a
+ * pause that
  * stands.
  *
  * At shipped defaults: the api's own engine over the harness's scratch store (`root`); the pause at once, an engine of the test's own

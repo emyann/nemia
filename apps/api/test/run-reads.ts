@@ -1,9 +1,11 @@
 /**
  * The api tests' reads of a run: the run object (`GET /api/runs/:id`, `RunAnswer`), a step of it by name, and the object's sub-resources —
- * the step read's parts (a step's tries, one try with its closeout, and what the step was told) — each on its route and named by the package's type of its answer.
+ * the step read's parts (a step's tries, one try with its closeout, and what the step was told) — each on its route and named by the
+ * package's type of its answer.
  * A read that does not answer 200 throws, naming the route and what it answered, so a test reads the field it means and nothing else.
  *
- * `linesOf` is the lines read beside the object (`…/record?include=lines`, `RunLinesAnswer`), for what the object leaves out on purpose — the lines a
+ * `linesOf` is the lines read beside the object (`…/record?include=lines`, `RunLinesAnswer`), for what the object leaves out on purpose —
+ * the lines a
  * person types (`decide`, `refresh`, each step's `approve`, `retry` and `say`), `fromNote` and `workflowPage`.
  *
  * `runListOf` is the RunList (`GET /api/runs`), plain and its first page (`LIST_PAGE`) unless a query says otherwise: its items are

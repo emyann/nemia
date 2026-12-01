@@ -7,7 +7,8 @@
  * - `GET /api/server?include=` — the server, in the parts named (all four where none): `version` (`{ version, release, latest? }`: the
  *   release's version (`VERSION`), the code the api runs (`RELEASE`), and the newest release the daemon's release check read,
  *   `latestRelease`), `upgrades` (the release going back goes to and the last upgrade, `upgradesRead`), `store` (your store's folders,
- *   how a factory is filed in it and how Nemia is turned on, `yourStore`) and `milestones` (`milestonesNow`). 400 for a name that is no part.
+ *   how a factory is filed in it and how Nemia is turned on, `yourStore`) and `milestones` (`milestonesNow`). 400 for a name that is no
+ * part.
  * - `GET /api/capabilities` — what the repository offers a step, read from the checkout on each request (capabilities/capabilities.ts), and
  *   what each step of each workflow gets of it (capabilities/reach.ts). Each MCP server the settings enable is started and asked for its
  *   tools once while the app runs (`McpAsker`); one that fails is an `error` on its entry, never a failed request.
@@ -15,16 +16,19 @@
  *   while its file has not moved; `?range=24h` (the default), `7d`, `30d` or `all`, 422 for another.
  * - `GET /api/metrics` — the process's metrics (`metricsOf`), in the registry of the app's runtime: the files the runtime read for each
  *   request by its route's pattern (`api.poll.reads`), and the pass's only where this process ticks.
- * - `GET /api/daemon?include=&last=` — the daemon (`readDaemon`: whether a nemia up ticks the store, and since when, and when it last passed,
+ * - `GET /api/daemon?include=&last=` — the daemon (`readDaemon`: whether a nemia up ticks the store, and since when, and when it last
+ * passed,
  *   never written; 500 for a daemon.json that cannot be read) and, in the parts named, `quota` (the engine's quota for the default harness,
  *   asked at most once a keep however many boards read, `QuotaAsker`: every case a sentence, and only asked where named, so a read of the
  *   daemon never waits on its ask), `ceilings` (the cap on runs in flight and the runs it counts and holds, `ceilingsOf`: 422 for a
- *   `WF_MAX_RUNS` that is not a count) and `passes` (the recent passes of the tick, `passesNow`; `?last=<n>` keeps the last n, 422 for one that
+ *   `WF_MAX_RUNS` that is not a count) and `passes` (the recent passes of the tick, `passesNow`; `?last=<n>` keeps the last n, 422 for
+ * one that
  *   is not a whole number from 1). `daemon` alone where none is named; 400 for a name that is no part.
  * - `GET /api/models` — the models each harness lists, as the daemon last recorded them (`modelsOf`).
  * - `GET /api/stats` — the flow numbers of every run in the store, as `nemia stats --json` prints them (`statsOf`, stats/stats.ts).
  * - `GET /api/pause?include=` — the store's pause, what still finishes under it, each session it parked and each check it holds (`paused`,
- *   `PAUSED`), and in the parts named the store's pause timeout in force (`timeout`, `{ timeout, wrote }`, ten minutes where none is set; 422
+ *   `PAUSED`), and in the parts named the store's pause timeout in force (`timeout`, `{ timeout, wrote }`, ten minutes where none is set;
+ * 422
  *   for a file that does not read) and what a pause at once would stop (`now`, `{ interrupts, cost }`, `pauseNowOf`, off one view of the
  *   engine). `paused` alone where none is named; 400 for a name that is no part.
  * - `PUT /api/pause/timeout` — the store's pause timeout set, as `nemia pause-timeout <d>` sets it (`PAUSE_TIMEOUT`), its body
@@ -33,7 +37,8 @@
  * - `POST /api/pause` — the store paused, as `nemia pause` pauses it (`PAUSE`), its body `{ why?, by?, timeout?, now? }` (objects'
  *   `PauseWrite`): every session parks at its tool call's end within `timeout` (the store's where left out), written on the pause as
  *   `timeoutMs`; with `now`, it pauses at once (`pauseNow`), keeping a pause that stands, and answers `{ pause, kept, interrupted,
- *   skipped }`. The verb takes no yes: the board asks its own question, reading `GET /api/pause?include=now`. Refuses what `nemia pause` refuses
+ *   skipped }`. The verb takes no yes: the board asks its own question, reading `GET /api/pause?include=now`. Refuses what `nemia pause`
+ * refuses
  *   of its arguments — `why` or `by` blank or over its cap, a timeout out of its form or given with `now` — with 422 (`Invalid`), and a
  *   pause that stands without `now` with 409 (`Conflict`).
  * - `DELETE /api/pause` — the store's pause lifted, as `nemia resume` lifts it (`RESUME`), and the sessions' drain with it; it reads no
@@ -121,6 +126,63 @@ const waitSent = ({ ended, lines, cursor }: WaitAnswer) => {
   };
 };
 
+/**
+ * `GET /api/server`: the parts of `include` (all of them where it names none), each read as its endpoint says.
+ * @param include The query's `include`, as it was sent.
+ */
+const serverRead = (include: string | undefined) => {
+  const parts = partsOf(include, SERVER_PARTS, SERVER_PARTS);
+  return answeredWrite(async (s) => {
+    const { home } = s;
+    const latest = parts.includes('version') ? latestRelease(home, RUNNING) : undefined;
+    return {
+      ...(parts.includes('version')
+        ? { version: latest === undefined ? { version: VERSION, release: RELEASE } : { version: VERSION, release: RELEASE, latest } }
+        : {}),
+      ...(parts.includes('upgrades') ? { upgrades: await s.inRequest(upgradesRead()) } : {}),
+      ...(parts.includes('store') ? { store: await yourStore(home) } : {}),
+      ...(parts.includes('milestones') ? { milestones: await s.inRequest(milestonesNow()) } : {}),
+    };
+  });
+};
+
+/**
+ * `GET /api/daemon`: the parts of `include` (the daemon where it names none); the quota is asked only where it is named, so the daemon read
+ * never waits on its ask or its backoff.
+ * @param include The query's `include`, as it was sent.
+ * @param last The query's `last`: how many of the recent passes to keep.
+ */
+const daemonRead = (include: string | undefined, last: string | undefined) => {
+  const parts = partsOf(include, DAEMON_PARTS, ['daemon']);
+  return answeredWrite(async (s) => ({
+    ...(parts.includes('daemon') ? { daemon: await readDaemon(s.home) } : {}),
+    ...(parts.includes('quota')
+      ? {
+          quota: await s.quota({
+            env: s.env,
+            harness: DEFAULT_HARNESS,
+            ask: () => engineRead('quota', s.e.quota(DEFAULT_HARNESS)),
+          }),
+        }
+      : {}),
+    ...(parts.includes('ceilings') ? { ceilings: await ceilingsOf(s) } : {}),
+    ...(parts.includes('passes') ? { passes: await s.inRequest(passesNow(last === undefined ? {} : { last })) } : {}),
+  }));
+};
+
+/**
+ * `GET /api/pause`: the parts of `include` (the pause where it names none): the pause, its timeout and what a pause at once would stop.
+ * @param include The query's `include`, as it was sent.
+ */
+const pausedRead = (include: string | undefined) => {
+  const parts = partsOf(include, PAUSED_PARTS, ['paused']);
+  return answered(async (s) => ({
+    ...(parts.includes('paused') ? { paused: await s.inRequest(PAUSED.handler({})) } : {}),
+    ...(parts.includes('timeout') ? { timeout: await s.inRequest(PAUSE_TIMEOUT.handler({})) } : {}),
+    ...(parts.includes('now') ? { now: await s.inRequest(pauseNowOf({ records: { pause: s.memo.records.pause } })) } : {}),
+  }));
+};
+
 export const serverHandlers = readsBounded(Api, 'server', (handlers) =>
   handlers
     .handle('health', () =>
@@ -129,21 +191,7 @@ export const serverHandlers = readsBounded(Api, 'server', (handlers) =>
         return healthOf(running);
       }),
     )
-    .handle('server', ({ query: { include } }) => {
-      const parts = partsOf(include, SERVER_PARTS, SERVER_PARTS);
-      return answeredWrite(async (s) => {
-        const { home } = s;
-        const latest = parts.includes('version') ? latestRelease(home, RUNNING) : undefined;
-        return {
-          ...(parts.includes('version')
-            ? { version: latest === undefined ? { version: VERSION, release: RELEASE } : { version: VERSION, release: RELEASE, latest } }
-            : {}),
-          ...(parts.includes('upgrades') ? { upgrades: await s.inRequest(upgradesRead()) } : {}),
-          ...(parts.includes('store') ? { store: await yourStore(home) } : {}),
-          ...(parts.includes('milestones') ? { milestones: await s.inRequest(milestonesNow()) } : {}),
-        };
-      });
-    })
+    .handle('server', ({ query: { include } }) => serverRead(include))
     .handle('capabilities', () =>
       answered(async (s) => {
         const { e, placeService, config, env, home, mcp, inRequest, trace } = s;
@@ -156,35 +204,12 @@ export const serverHandlers = readsBounded(Api, 'server', (handlers) =>
       answered((s) => s.inRequest(SERIES.handler(range === undefined ? {} : { range }, { series: s.memo.series }))),
     )
     .handle('metrics', () => answered(async (s) => metricsOf(await s.inRequest(Metric.snapshot))))
-    .handle('daemon', ({ query: { include, last } }) => {
-      const parts = partsOf(include, DAEMON_PARTS, ['daemon']);
-      return answeredWrite(async (s) => ({
-        ...(parts.includes('daemon') ? { daemon: await readDaemon(s.home) } : {}),
-        ...(parts.includes('quota')
-          ? {
-              quota: await s.quota({
-                env: s.env,
-                harness: DEFAULT_HARNESS,
-                ask: () => engineRead('quota', s.e.quota(DEFAULT_HARNESS)),
-              }),
-            }
-          : {}),
-        ...(parts.includes('ceilings') ? { ceilings: await ceilingsOf(s) } : {}),
-        ...(parts.includes('passes') ? { passes: await s.inRequest(passesNow(last === undefined ? {} : { last })) } : {}),
-      }));
-    })
+    .handle('daemon', ({ query: { include, last } }) => daemonRead(include, last))
     .handle('models', () => answered(async ({ home }) => modelsOf(home)))
     .handle('stats', ({ query: { labelSelector, ...query }, request }) =>
       answered((s) => statsOf({ ...query, selector: [...[labelSelector ?? []].flat(), ...selectorsOf(request)] }, s)),
     )
-    .handle('paused', ({ query: { include } }) => {
-      const parts = partsOf(include, PAUSED_PARTS, ['paused']);
-      return answered(async (s) => ({
-        ...(parts.includes('paused') ? { paused: await s.inRequest(PAUSED.handler({})) } : {}),
-        ...(parts.includes('timeout') ? { timeout: await s.inRequest(PAUSE_TIMEOUT.handler({})) } : {}),
-        ...(parts.includes('now') ? { now: await s.inRequest(pauseNowOf({ records: { pause: s.memo.records.pause } })) } : {}),
-      }));
-    })
+    .handle('paused', ({ query: { include } }) => pausedRead(include))
     .handle('setPauseTimeout', ({ payload }) => answeredWrite((s) => s.inRequest(PAUSE_TIMEOUT.handler(payload))))
     .handle('pause', ({ payload }) => answeredWrite((s) => s.inRequest(PAUSE.handler({ ...payload, actor: actorOf(s.caller) }))))
     .handle('resume', () => answeredWrite((s) => s.inRequest(RESUME.handler({ actor: actorOf(s.caller) }))))

@@ -25,7 +25,8 @@ export const LOGS_WORDS = {
 } as const satisfies CommandWords;
 
 /** What `--last` takes, as its refusal says it. */
-export const LAST_TAKES = '--last takes how many of the recent passes to read, a whole number from 1: nemia daemon --include passes --last <n>';
+export const LAST_TAKES =
+  '--last takes how many of the recent passes to read, a whole number from 1: nemia daemon --include passes --last <n>';
 
 /** What `--range` takes, as its refusal says it. */
 export const RANGE_TAKES = `--range takes ${SERIES_RANGES.join(', ')}: nemia series --range 7d`;

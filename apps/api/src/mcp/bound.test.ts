@@ -268,7 +268,11 @@ test('REFUSED: a closeout whose body alone is past the bound is an error naming 
   assert.ok(!answer.text.includes('fields'), 'never the fields, which the call sent naming none, the least it asks');
   const paged = await call(client, 'step', { runId: LONG_CLOSEOUT, step: 'step-0', try: '1', bodyLimit: '10000' });
   assert.equal(paged.isError, false, 'its body read by a page as it says fits');
-  assert.equal((paged.structured as { tries: Array<{ closeout: { bodyNext?: number } }> }).tries[0]?.closeout.bodyNext, 10_000, 'the page after it is named');
+  assert.equal(
+    (paged.structured as { tries: Array<{ closeout: { bodyNext?: number } }> }).tries[0]?.closeout.bodyNext,
+    10_000,
+    'the page after it is named',
+  );
 });
 
 test('a step transcript past the bound is asked again with its last halved, as a list is asked again with its limit halved', async () => {
@@ -310,12 +314,17 @@ test("step answers a closeout narrowly, its output's fields named and left out, 
     const narrow = await call(client, tool, { runId: WIDE_CLOSEOUT, step: 'step-0', try: '1' });
     assert.equal(narrow.isError, false, narrow.text.slice(0, 300));
     assert.ok(narrow.size <= ANSWER_BOUND, `${tool} answered ${narrow.size} characters`);
-    const read = { closeout: (narrow.structured as { tries: Array<{ closeout: { summary: string; output: object; outputLeftOut: string[] } }> }).tries[0]!.closeout };
+    const read = {
+      closeout: (narrow.structured as { tries: Array<{ closeout: { summary: string; output: object; outputLeftOut: string[] } }> })
+        .tries[0]!.closeout,
+    };
     assert.equal(read.closeout.summary, 'Planned.', `${tool}: what a person decides on is answered`);
     assert.deepEqual(read.closeout.output, {}, `${tool}: no output field unless named`);
     assert.deepEqual(read.closeout.outputLeftOut.sort(), ['budget', 'plan'], `${tool}: the fields left out are named`);
     const asked = await call(client, tool, { runId: WIDE_CLOSEOUT, step: 'step-0', try: '1', fields: 'budget' });
-    const named = { closeout: (asked.structured as { tries: Array<{ closeout: { output: object; outputLeftOut: string[] } }> }).tries[0]!.closeout };
+    const named = {
+      closeout: (asked.structured as { tries: Array<{ closeout: { output: object; outputLeftOut: string[] } }> }).tries[0]!.closeout,
+    };
     assert.deepEqual([named.closeout.output, named.closeout.outputLeftOut], [{ budget: 30 }, ['plan']], `${tool}: a field asked by name`);
   }
 });

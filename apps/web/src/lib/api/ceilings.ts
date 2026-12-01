@@ -1,5 +1,6 @@
 /**
- * The cap on runs in flight and what the daemon's last pass cost (`GET /api/daemon?include=ceilings`), read through the objects' client as `objects`
+ * The cap on runs in flight and what the daemon's last pass cost (`GET /api/daemon?include=ceilings`), read through the objects' client
+ * as `objects`
  * says it (`Ceilings`, `PassCost`).
  */
 import { queryOptions } from '@tanstack/react-query';
@@ -65,6 +66,9 @@ const ceilingsOf = (answer: CeilingsAnswer) =>
 /** The cap and the last pass: polled at `pace`, since the feed carries no pass of the daemon. */
 export const ceilingsQuery = queryOptions({
   queryKey: ['ceilings'],
-  queryFn: () => call((c) => c.server.daemon({ query: { include: 'ceilings' } }), read(DaemonRead)).then((r) => ceilingsOf(partOf(r.ceilings, 'ceilings'))),
+  queryFn: () =>
+    call((c) => c.server.daemon({ query: { include: 'ceilings' } }), read(DaemonRead)).then((r) =>
+      ceilingsOf(partOf(r.ceilings, 'ceilings')),
+    ),
   refetchInterval: () => pace(5_000),
 });

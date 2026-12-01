@@ -496,19 +496,19 @@ const fileOf = (runId: string, step: string, name: string, from: (typeof STEP_FI
 
 /** The path of the task of the step's try `tried` (`STEP_PATH`), the current one's for none, cut to that try's turn (`pathToTurn`). */
 const pathRead = async (s: Served, runId: string, step: string, tried: string | undefined) => {
-    const { run } = await stepOf(s, runId, step);
-    const asked = tryOfStep(run, step, tried);
-    if ('error' in asked) throw asked.status === 400 ? new BadRequest({ error: asked.error }) : new Missing({ error: asked.error });
-    if (!asked.taskId) return { taskId: null, try: asked.try, path: [], lifecycle: lifecycleGraph() };
-    try {
-      const whole = await s.inRequest(stepPathOf({ runId: run.id, step, task: asked.taskId }));
-      return { taskId: asked.taskId, try: asked.try, path: pathToTurn(whole.path, asked.turn), lifecycle: lifecycleGraph() };
-    } catch (err) {
-      const why = err instanceof Error ? err.message : String(err);
-      throw new ReadFailed({
-        error: `Could not read the journal of task ${asked.taskId} (step '${step}', try ${asked.try}): ${why}. \`nemia ls\` reads the same record from the command line.`,
-      });
-    }
+  const { run } = await stepOf(s, runId, step);
+  const asked = tryOfStep(run, step, tried);
+  if ('error' in asked) throw asked.status === 400 ? new BadRequest({ error: asked.error }) : new Missing({ error: asked.error });
+  if (!asked.taskId) return { taskId: null, try: asked.try, path: [], lifecycle: lifecycleGraph() };
+  try {
+    const whole = await s.inRequest(stepPathOf({ runId: run.id, step, task: asked.taskId }));
+    return { taskId: asked.taskId, try: asked.try, path: pathToTurn(whole.path, asked.turn), lifecycle: lifecycleGraph() };
+  } catch (err) {
+    const why = err instanceof Error ? err.message : String(err);
+    throw new ReadFailed({
+      error: `Could not read the journal of task ${asked.taskId} (step '${step}', try ${asked.try}): ${why}. \`nemia ls\` reads the same record from the command line.`,
+    });
+  }
 };
 
 /**

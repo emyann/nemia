@@ -1,5 +1,6 @@
 /**
- * GET /api/daemon?include=quota: the plan's usage as the engine's `quota` answers it — here through the harness's `claude`, which answers as Claude Code
+ * GET /api/daemon?include=quota: the plan's usage as the engine's `quota` answers it — here through the harness's `claude`, which answers
+ * as Claude Code
  * 2.1.278 did when recorded (`fixtures/get-usage-*.json`) — kept for a while, one ask at a time, and each way it can fail said in a
  * sentence; the pure judgement under it (`quotaOf`); and that the read starts no process of its own.
  */
@@ -771,4 +772,23 @@ test('REFUSED: the quota read starts no process: the engine asks', () => {
   const text = fs.readFileSync(path.join(import.meta.dirname, 'quota.ts'), 'utf8');
   assert.match(text, /export function makeQuota\s*\(/, 'the file read is the quota asker');
   assert.deepEqual(starts(text), [], 'gauges/quota.ts asks the engine, and starts no claude itself');
+});
+
+test('the daemon read asks the quota only where include names it: the daemon, the ceilings and the passes never wait on its ask', async () => {
+  fresh();
+  let asks = 0;
+  const counting: ReadQuota = (opts) => {
+    asks += 1;
+    return readQuota(opts);
+  };
+  const on = appAsking(counting);
+  for (const include of [undefined, 'daemon', 'ceilings', 'passes', 'daemon,ceilings,passes']) {
+    const res = await on.request(include === undefined ? '/api/daemon' : `/api/daemon?include=${include}`);
+    assert.equal(res.status, 200, `${include}: ${await res.clone().text()}`);
+  }
+  assert.equal(asks, 0, 'no ask began for a read that did not name the quota');
+  const named = await on.request('/api/daemon?include=daemon,quota');
+  assert.equal(named.status, 200, await named.clone().text());
+  assert.deepEqual(Object.keys((await named.json()) as object), ['daemon', 'quota'], 'the parts named, in the order the api keeps');
+  assert.equal(asks, 1, 'the quota asked once, where it was named');
 });

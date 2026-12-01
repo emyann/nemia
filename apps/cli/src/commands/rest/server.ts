@@ -1,5 +1,6 @@
 /**
- * The runners of the server's and the store's own reads (`objects`' `SERVER_READ_WORDS`): `server` and `capabilities`, each the api's answer printed as YAML, or JSON with `--json` (`answered`).
+ * The runners of the server's and the store's own reads (`objects`' `SERVER_READ_WORDS`): `server` and `capabilities`, each the api's
+ * answer printed as YAML, or JSON with `--json` (`answered`).
  */
 import type { Args } from 'objects';
 import { answered } from '../answer.ts';
@@ -26,4 +27,3 @@ export const server = (args: Args) => {
  * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
  */
 export const capabilities = (args: Args) => answered('capabilities', args, (c) => c.server.capabilities({ query: placeOf(args) }));
-

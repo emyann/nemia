@@ -18,11 +18,15 @@ import { AS_TABLE, tableAsked, tableOf } from './table.ts';
 
 /** The store's pause, the part of the pause read the board and `ls` show. */
 const pausedOf = (client: ObjectsClient) =>
-  client.server.paused({ query: {} }).pipe(Effect.flatMap(({ paused }) => (paused === undefined ? Effect.die('the api answered no pause') : Effect.succeed(paused))));
+  client.server
+    .paused({ query: {} })
+    .pipe(Effect.flatMap(({ paused }) => (paused === undefined ? Effect.die('the api answered no pause') : Effect.succeed(paused))));
 
 /** The daemon, the part of the daemon read `ls` shows: its lease line and how old the result branches are. */
 const daemonOf = (client: ObjectsClient) =>
-  client.server.daemon({ query: {} }).pipe(Effect.flatMap(({ daemon }) => (daemon === undefined ? Effect.die('the api answered no daemon') : Effect.succeed(daemon))));
+  client.server
+    .daemon({ query: {} })
+    .pipe(Effect.flatMap(({ daemon }) => (daemon === undefined ? Effect.die('the api answered no daemon') : Effect.succeed(daemon))));
 
 /** What `nemia ls` says beside the runs: the pause, each factory's schedules, and the daemon. */
 const standing = (client: ObjectsClient) =>
@@ -53,11 +57,7 @@ const standing = (client: ObjectsClient) =>
 async function oneRun(name: string, how: TableAsked, env: NodeJS.ProcessEnv) {
   const [run, around] = await Promise.all([
     asked('ls', (client) => client.runs.show({ params: { name } }), env),
-    asked(
-      'ls',
-      (client) => Effect.all({ paused: pausedOf(client), daemon: daemonOf(client) }, { concurrency: 'unbounded' }),
-      env,
-    ),
+    asked('ls', (client) => Effect.all({ paused: pausedOf(client), daemon: daemonOf(client) }, { concurrency: 'unbounded' }), env),
   ]);
   for (const line of [
     ...pausedLines(around.paused, new Date()),

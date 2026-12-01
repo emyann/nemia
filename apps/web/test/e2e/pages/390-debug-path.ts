@@ -32,7 +32,9 @@ export default {
     await expectCount(panel.locator('[data-machine]'), 0, 'closed, it draws nothing of the lifecycle');
 
     const url = new URL(`/api/runs/${FAKE.id}/steps/${SESSION.step}?include=path`, page.url()).href;
-    const served = ((await (await page.request.get(url)).json()) as { path: { taskId: string; path: Array<{ state: string; event: string }> } }).path;
+    const served = (
+      (await (await page.request.get(url)).json()) as { path: { taskId: string; path: Array<{ state: string; event: string }> } }
+    ).path;
     const said = served.path.map((s) => `${s.state} ← ${s.event}`);
     if (served.taskId !== `${FAKE.id}-${SESSION.step}` || said.join(' | ') !== WORDS.join(' | '))
       throw new Refused(`the api serves the seeded journal's path — ${served.taskId}: ${said.join(', ')}`);

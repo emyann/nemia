@@ -2,7 +2,8 @@
  * The queue, as the board reads and writes it, told as a story of cards queued and taken back, one table of what the queue refuses, and a
  * story of the ceilings: the Card's `spec.queued` and `status.lastStart` (`GET /api/cards`); the Card's `queue` and `unqueue` verbs
  * (`POST /api/namespaces/:namespace/cards/:name/queue` and `…/unqueue`, objects/cards.ts), a card queued and taken off the queue through
- * the package's `nemia inbox queue` entry; and GET /api/daemon?include=ceilings (app.ts), the cap the daemon's last pass ran with and the runs it counts
+ * the package's `nemia inbox queue` entry; and GET /api/daemon?include=ceilings (app.ts), the cap the daemon's last pass ran with and the
+ * runs it counts
  * and holds, held to the package's `runSlots` — in the harness's scratch store (`root`) and a scratch repository. The api and the
  * package's programs are given this file's environment (`ENV`), with no `WF_MAX_RUNS`, so no cap comes from the shell.
  */

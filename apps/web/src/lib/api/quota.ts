@@ -1,4 +1,7 @@
-/** The subscription's quota (`GET /api/daemon?include=quota`), read through the objects' client as `objects` says it (`Quota`, `QuotaWindow`). */
+/**
+ * The subscription's quota (`GET /api/daemon?include=quota`), read through the objects' client as `objects` says it (`Quota`,
+ * `QuotaWindow`).
+ */
 import { queryOptions } from '@tanstack/react-query';
 import { DaemonRead } from 'objects';
 import { call, partOf, read } from './objects.ts';

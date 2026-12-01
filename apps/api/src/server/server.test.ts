@@ -1,7 +1,8 @@
 /**
  * The server group over HTTP: `GET /api/feed/wait`, `nemia wait` as a long poll — the feed read from a cursor until a line a selector
  * takes, answered as Events with the cursor to wait again from, or refused before anything is read; and the store's pause timeout, read
- * (`GET /api/pause?include=timeout`) and set (`PUT`) as `nemia pause-timeout` reads and sets it, a timeout out of its form refused unwritten.
+ * (`GET /api/pause?include=timeout`) and set (`PUT`) as `nemia pause-timeout` reads and sets it, a timeout out of its form refused
+ * unwritten.
  *
  * The store is the harness's scratch one (`root`, test/harness.ts); its feed is written by the package's own writer (`emitFeed`) on the
  * app's runtime, as the daemon in the api's process writes it, so a wait open on the app is handed the line from the app's hub.
@@ -100,7 +101,10 @@ describe("GET /api/pause?include=timeout and PUT /api/pause/timeout read and set
   test('read with none set: ten minutes, the default, written by no call', async () => {
     const res = await app.request('/api/pause?include=timeout');
     assert.equal(res.status, 200, await res.clone().text());
-    assert.deepEqual(((await res.json()) as { timeout: PauseTimeoutAnswer }).timeout, { timeout: { ms: 600_000, set: false }, wrote: false });
+    assert.deepEqual(((await res.json()) as { timeout: PauseTimeoutAnswer }).timeout, {
+      timeout: { ms: 600_000, set: false },
+      wrote: false,
+    });
   });
   test('set to 15m: written, and a read then answers it with when it was set', async () => {
     const res = await putTimeout({ timeout: '15m' });
@@ -117,4 +121,23 @@ describe("GET /api/pause?include=timeout and PUT /api/pause/timeout read and set
     assert.equal((await putTimeout({})).status, 400);
     assert.equal(fs.readFileSync(file, 'utf8'), before, 'nothing written');
   });
+});
+
+describe('the fuller reads of the server answer each part asked, and refuse a part they do not have as a 400 naming it', () => {
+  for (const [path, parts] of [
+    ['/api/server', ['version', 'upgrades', 'store', 'milestones']],
+    ['/api/daemon', ['daemon', 'ceilings', 'passes']],
+    ['/api/pause', ['paused', 'timeout', 'now']],
+  ] as const) {
+    test(`GET ${path}: each part alone is a body of that part, and an unknown part is refused`, async () => {
+      for (const part of parts) {
+        const res = await app.request(`${path}?include=${part}`);
+        assert.equal(res.status, 200, `${part}: ${await res.clone().text()}`);
+        assert.deepEqual(Object.keys((await res.json()) as object), [part], `${part} alone`);
+      }
+      const refused = await app.request(`${path}?include=${parts[0]},nonesuch`);
+      assert.equal(refused.status, 400);
+      assert.ok(((await refused.json()) as { error: string }).error.includes('nonesuch'), 'it names the part');
+    });
+  }
 });

@@ -70,7 +70,9 @@ export default {
       const steps = read.status.steps.map((s) => (s.name === FAKE.refused ? { ...s, ...PARKED_WORDS } : s));
       return route.fulfill({ json: { ...read, status: { ...read.status, steps } } });
     });
-    await page.route(pauseRead, (route) => (route.request().method() === 'GET' ? route.fulfill({ json: { paused: PAUSED } }) : route.fallback()));
+    await page.route(pauseRead, (route) =>
+      route.request().method() === 'GET' ? route.fulfill({ json: { paused: PAUSED } }) : route.fallback(),
+    );
     try {
       await page.goto(new URL(`/runs/${FAKE.id}`, page.url()).href, { waitUntil: 'load' });
       await idle(page);

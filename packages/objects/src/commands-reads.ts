@@ -61,7 +61,7 @@ export const RECORD_WORDS = {
   usage: '<runId> [--include <parts>] [--json]',
   help: [
     "a run's record and what is kept beside it, as YAML; --include <parts>,",
-    "comma-separated: record (the default), lines (the decide and refresh lines,",
+    'comma-separated: record (the default), lines (the decide and refresh lines,',
     "each step's, the card it came from) and concluded (what a run started with",
     '--from <runId> would be handed of it); --json: as JSON',
   ],
@@ -81,7 +81,7 @@ export const STEP_WORDS = {
   help: [
     "what a step's try signed off with: its latest, or --try <n>; --include <parts>,",
     'comma-separated: tries (the default), told (what the step was told, its brief',
-    "by layer and its task by part) and path (the path its task walked through the",
+    'by layer and its task by part) and path (the path its task walked through the',
     "runtime's lifecycle); the other parts as YAML, --json: all as JSON",
   ],
   spec: {

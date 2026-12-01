@@ -1,5 +1,6 @@
 /**
- * What a step was told, by layer, as the run object's sub-resource answers it (`GET /api/runs/:id/steps/:step?include=told`, `layers`): each
+ * What a step was told, by layer, as the run object's sub-resource answers it (`GET /api/runs/:id/steps/:step?include=told`, `layers`):
+ * each
  * layer from what the run froze at `nemia start` — the agent's instructions and skills, the person's custom instructions, the factory's
  * rules, the step's note, the skill and the deny its line adds, and the task — never from the agent's, the custom instructions', the
  * rules' or the step's file as it is now; and none for a record that froze no workflow. On the stand-ins: the runtime's test engine and

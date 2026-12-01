@@ -609,7 +609,8 @@ export const QUOTA_ASKS_MS = 2 * 15_000;
 const QUOTA_ANSWER_MS = QUOTA_ASKS_MS + 2_000;
 
 /**
- * Reloads `page` and waits for the board's `GET /api/daemon?include=quota` answered in `state`, the state the page's change makes, then for the page to
+ * Reloads `page` and waits for the board's `GET /api/daemon?include=quota` answered in `state`, the state the page's change makes, then
+ * for the page to
  * idle. It waits on the state, never on a time compared between the e2e's clock and the api's, which steps: at its keep of 0 the api
  * answers a read only from an ask begun after the read came, and each change a quota page makes gives a state other than the one before
  * it. A page that wrote the same state twice in a row would pass on an answer from before its change. Refuses, naming the state it waited
@@ -619,7 +620,13 @@ export async function reloadForQuota(page: Page, state: string) {
   const seen: string[] = [];
   const answered = page.waitForResponse(
     async (r) => {
-      if (r.request().method() !== 'GET' || new URL(r.url()).pathname !== '/api/daemon' || r.url().includes('include=') === false || !r.ok()) return false;
+      if (
+        r.request().method() !== 'GET' ||
+        new URL(r.url()).pathname !== '/api/daemon' ||
+        r.url().includes('include=') === false ||
+        !r.ok()
+      )
+        return false;
       const { quota } = (await r.json()) as { quota?: { state?: unknown; askedAt?: unknown } };
       if (quota === undefined) return false;
       seen.push(`${String(quota.state)} asked at ${String(quota.askedAt)}`);

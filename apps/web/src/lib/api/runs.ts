@@ -284,13 +284,17 @@ export const finishedPagesQuery = () =>
   });
 
 /**
- * What a run would hand as context now (`GET /api/runs/:runId/record?include=concluded`): read again with the runs, since a source in flight moves on.
+ * What a run would hand as context now (`GET /api/runs/:runId/record?include=concluded`): read again with the runs, since a source in
+ * flight moves on.
  * @param id The run's id.
  */
 export const concludedQuery = (id: string) =>
   queryOptions({
     queryKey: ['runs', id, 'concluded'],
-    queryFn: () => call((c) => c.runs.record({ params: { name: id }, query: { include: 'concluded' } }), read(RunRecordRead)).then((r) => partOf(r.concluded, 'concluded')),
+    queryFn: () =>
+      call((c) => c.runs.record({ params: { name: id }, query: { include: 'concluded' } }), read(RunRecordRead)).then((r) =>
+        partOf(r.concluded, 'concluded'),
+      ),
   });
 
 /**

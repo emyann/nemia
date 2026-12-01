@@ -70,7 +70,8 @@ const whole = (client: ObjectsClient, runId: string, step: string, read: StepTry
   });
 
 /**
- * Prints what the try of the step `args` names signed off with, its latest where no `--try` is given, or the parts `--include` names; answers 0.
+ * Prints what the try of the step `args` names signed off with, its latest where no `--try` is given, or the parts `--include` names;
+ * answers 0.
  * @param args The command's words as parsed against `STEP_WORDS`: the run, the step, `--try`, `--include` and `--json`.
  */
 export async function step(args: Args) {
@@ -80,7 +81,10 @@ export async function step(args: Args) {
   const include = textArg(args, 'include');
   if (include !== undefined || switchArg(args, 'json'))
     return answered('step', args, (c) =>
-      c.steps.step({ params: { runId, step: name }, query: { ...(tryNo === undefined ? {} : { try: tryNo }), ...(include === undefined ? {} : { include }) } }),
+      c.steps.step({
+        params: { runId, step: name },
+        query: { ...(tryNo === undefined ? {} : { try: tryNo }), ...(include === undefined ? {} : { include }) },
+      }),
     );
   const read = await asked('step', (client) =>
     Effect.flatMap(
@@ -90,7 +94,9 @@ export async function step(args: Args) {
       (n) =>
         n === undefined
           ? Effect.succeed(undefined)
-          : Effect.flatMap(tryRead(client, runId, name, n, WHOLE), (first) => (first === undefined ? Effect.succeed(undefined) : whole(client, runId, name, first))),
+          : Effect.flatMap(tryRead(client, runId, name, n, WHOLE), (first) =>
+              first === undefined ? Effect.succeed(undefined) : whole(client, runId, name, first),
+            ),
     ),
   );
   if (read === undefined)

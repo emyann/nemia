@@ -1,7 +1,9 @@
 /**
- * Context without a wait, as the board reads and writes it: `GET /api/runs/:runId/record?include=concluded`, the section a run started with `--from` would
+ * Context without a wait, as the board reads and writes it: `GET /api/runs/:runId/record?include=concluded`, the section a run started
+ * with `--from` would
  * be handed; the Card's `PUT`, a card's `spec.from` set and taken off; and a step's `taskParts` on
- * `GET /api/runs/:id/steps/:step?include=told`, each `## From run` section labelled by how the run was handed it — in the harness's scratch store
+ * `GET /api/runs/:id/steps/:step?include=told`, each `## From run` section labelled by how the run was handed it — in the harness's
+ * scratch store
  * (`root`), on the stand-ins: the runtime's test engine and the test place.
  */
 import { root } from './harness.ts';

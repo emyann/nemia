@@ -1,5 +1,6 @@
 /**
- * The rest of the store's plain reads, each one endpoint asked and its answer printed: `nemia logs <runId> <step>` (`steps.log`), the step's session output, as
+ * The rest of the store's plain reads, each one endpoint asked and its answer printed: `nemia logs <runId> <step>` (`steps.log`), the
+ * step's session output, as
  * many of its last lines as the api answers; and `nemia memory [<fact>]` (`nemia.memory`), the facts Nemia keeps or one
  * fact's words.
  */

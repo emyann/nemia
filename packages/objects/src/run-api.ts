@@ -296,7 +296,11 @@ export class RunsGroup extends HttpApiGroup.make('runs').add(
   HttpApiEndpoint.get('record', '/api/runs/:name/record', {
     params: nameParams,
     query: {
-      include: Schema.optionalKey(Schema.String.annotate({ description: 'The parts the read answers, comma-separated: record, lines, concluded; record where none is named.' })),
+      include: Schema.optionalKey(
+        Schema.String.annotate({
+          description: 'The parts the read answers, comma-separated: record, lines, concluded; record where none is named.',
+        }),
+      ),
     },
     success: RunRecordRead,
     error: [BadRequest, Missing, Invalid],

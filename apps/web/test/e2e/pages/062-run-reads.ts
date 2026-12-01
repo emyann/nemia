@@ -34,7 +34,8 @@ export default {
     const asked: string[] = [];
     const heard = (request: Request) => {
       const url = new URL(request.url());
-      if (request.method() === 'GET' && url.pathname.startsWith(`/api/runs/${RUN}`)) asked.push(`${url.pathname}${url.searchParams.has('include') ? `#${url.searchParams.get('include')}` : ''}`);
+      if (request.method() === 'GET' && url.pathname.startsWith(`/api/runs/${RUN}`))
+        asked.push(`${url.pathname}${url.searchParams.has('include') ? `#${url.searchParams.get('include')}` : ''}`);
     };
     const object = `/api/runs/${RUN}`;
     const lines = `/api/runs/${RUN}/record#lines`;

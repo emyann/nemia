@@ -61,12 +61,19 @@ const KEPT_ACTS: ReadonlySet<string> = new Set([
  */
 const READ_THROUGH: ReadonlySet<string> = new Set(['server.daemon']);
 
+/**
+ * `entry` as the floor judges the endpoint `endpoint` it links: a read where the endpoint is one of `READ_THROUGH`, else itself.
+ * @param entry The command entry that links the endpoint.
+ * @param endpoint The endpoint, its group and name joined by a dot.
+ */
+const judgedAs = (entry: AdmissionEntry, endpoint: string) => (READ_THROUGH.has(endpoint) ? ({ ...entry, class: 'read' } as const) : entry);
+
 /** Each endpoint the table's entries link (`<group>.<endpoint>`), with every entry that links it. */
 const LINKED: ReadonlyMap<string, readonly AdmissionEntry[]> = (() => {
   const linked = new Map<string, AdmissionEntry[]>();
   for (const entry of TABLED)
     for (const link of entry.served ?? [])
-      linked.set(link.endpoint, [...(linked.get(link.endpoint) ?? []), READ_THROUGH.has(link.endpoint) ? { ...entry, class: 'read' } : entry]);
+      linked.set(link.endpoint, [...(linked.get(link.endpoint) ?? []), judgedAs(entry, link.endpoint)]);
   for (const entry of TABLED)
     if (entry.general !== undefined)
       for (const endpoint of endpointsOfVerbs(ROUTES, askedBy(entry.general)))

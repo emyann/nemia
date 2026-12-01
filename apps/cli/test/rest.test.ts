@@ -1,6 +1,7 @@
 /**
  * The rest of the store's verbs the client holds, typed as a person types them under this machine's context, against one seeded store
- * served by the api (`served.ts`): `nemia record --include concluded`, `logs`, `daemon --include passes`, `series`, `memory`, the retired `chat speakers|allow|disallow`
+ * served by the api (`served.ts`): `nemia record --include concluded`, `logs`, `daemon --include passes`, `series`, `memory`, the retired
+ * `chat speakers|allow|disallow`
  * and `say --as`, `level`, `subscribe`, `unsubscribe`, `pairings ls|approve`, `open --no-browser` and `stats`, each its exit code, what it
  * changed in the store, and the lines it prints. The same verbs under a remote context are `rest-remote.test.ts`'s.
  *
@@ -88,7 +89,9 @@ test('`nemia logs <run> <step>` says a step not filed has not run yet; a step th
 
 test('`nemia daemon --include passes` and `nemia series` say nothing is kept yet, print the whole answer with --json, and refuse a bound that is none', async () => {
   assert.match((await typed(['daemon', '--include', 'passes'])).out, /^no pass is kept yet: nemia up/);
-  const { passes } = JSON.parse((await typed(['daemon', '--include', 'passes', '--json'])).out) as { passes: { recent: unknown[]; summary: unknown } };
+  const { passes } = JSON.parse((await typed(['daemon', '--include', 'passes', '--json'])).out) as {
+    passes: { recent: unknown[]; summary: unknown };
+  };
   assert.deepEqual([passes.recent, passes.summary], [[], null]);
   assert.match((await typed(['daemon', '--include', 'passes', '--last', '0'], 2)).err, /--last/);
   assert.match((await typed(['series'])).out, /^nothing is kept for 24h yet/);

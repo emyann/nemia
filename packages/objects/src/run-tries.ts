@@ -242,4 +242,3 @@ export const StepTries = Schema.Struct({
   tries: List(StepTry).annotate({ description: "The step's tries, earliest first, the current one last." }),
 }).annotate({ identifier: 'StepTries' });
 export type StepTries = typeof StepTries.Type;
-

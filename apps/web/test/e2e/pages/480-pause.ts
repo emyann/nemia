@@ -161,7 +161,8 @@ export default {
       if (put.timeoutMs !== 600_000)
         throw new Refused(`the pause carries the store's timeout, 10 min by default — its file holds ${JSON.stringify(put.timeoutMs)}`);
       if (put.why !== WHY) throw new Refused(`the pause's file holds the why given, "${WHY}" — it holds ${JSON.stringify(put.why)}`);
-      const read = ((await (await page.request.get(new URL('/api/pause?include=paused', page.url()).href)).json()) as { paused: Paused }).paused;
+      const read = ((await (await page.request.get(new URL('/api/pause?include=paused', page.url()).href)).json()) as { paused: Paused })
+        .paused;
       const count = read.finishing.length;
       const sessions = read.finishing.filter((f) => f.kind === 'session').length;
       if (count === 0) throw new Refused("the seeded store has sessions at work, which finish under the pause — the api's read names none");

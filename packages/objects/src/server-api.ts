@@ -547,7 +547,9 @@ export type ServerRead = typeof ServerRead.Type;
 
 /** The query of a fuller read: `include`, the parts it answers, comma-separated, as JSON:API's `include` names them. */
 const IncludeQuery = {
-  include: Schema.optionalKey(Schema.String.annotate({ description: "The parts the read answers, comma-separated; the read's own where none is named." })),
+  include: Schema.optionalKey(
+    Schema.String.annotate({ description: "The parts the read answers, comma-separated; the read's own where none is named." }),
+  ),
 };
 
 /** The server, the machine, the store's pause and the feed followed. */
@@ -601,7 +603,11 @@ export class ServerGroup extends HttpApiGroup.make('server').add(
     OpenApi.Description,
     "Reads the flow numbers of every run in the store over the range and filters asked: each group's, the runs that did not read, and the system's health. Answers Stats.",
   ),
-  HttpApiEndpoint.get('paused', '/api/pause', { query: IncludeQuery, success: PausedRead, error: [BadRequest, Missing, ...readErrors] }).annotate(
+  HttpApiEndpoint.get('paused', '/api/pause', {
+    query: IncludeQuery,
+    success: PausedRead,
+    error: [BadRequest, Missing, ...readErrors],
+  }).annotate(
     OpenApi.Description,
     "Reads the store's pause, or null where none stands, with each task still finishing under it and each session and check it holds; by `include`, also the pause timeout in force and what a pause at once would cut and cost. paused alone where none is named. Answers PausedRead.",
   ),

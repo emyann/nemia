@@ -32,7 +32,7 @@ const streams = (schema: unknown) => {
  * The most tools the port lists, which only shrinks: the tool reduction brings the port down tool by tool (the general verbs fold the
  * per-kind ones), and a limit raised is a finding. Lower it with every tool taken off.
  */
-const TOOL_CEILING = 113;
+const TOOL_CEILING = 106;
 
 /** The tools, as the port serves them. */
 const TOOLS = portTools(TABLE, CLI_VERBS, Api);

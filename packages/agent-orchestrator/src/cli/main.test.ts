@@ -248,7 +248,6 @@ test('nemia cancel of a run with nothing filed yet stops nothing', async () => {
 });
 
 test('the record read answers the record, the brief and each step body cut short', async () => {
-  const b = board();
   const brief = `${'a long brief, '.repeat(12)}and more`;
   const run = await runPlaced(startRun({ brief, repo: aRepo(), workflowDir: oneStep() }));
   const raw = await runPlaced(recordOf(run.id));

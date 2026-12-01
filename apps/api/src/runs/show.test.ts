@@ -74,7 +74,11 @@ test("GET /api/runs/:name/record answers the run's record as nemia record prints
   const res = await app().request(`/api/runs/${R}/record`);
   assert.equal(res.status, 200);
   const printed = await runWith(engine(), recordOf(R));
-  assert.deepEqual(await res.json(), { record: JSON.parse(JSON.stringify(printed)) }, 'the record nemia record prints, and no part beside it');
+  assert.deepEqual(
+    await res.json(),
+    { record: JSON.parse(JSON.stringify(printed)) },
+    'the record nemia record prints, and no part beside it',
+  );
   assert.deepEqual(
     Object.keys((await (await app().request(`/api/runs/${R}/record?include=record,lines,concluded`)).json()) as object),
     ['record', 'lines', 'concluded'],

@@ -1,5 +1,6 @@
 /**
- * The step read on its route (`GET /api/runs/:runId/steps/:step`): by `include`, a step's tries, or the one try `try` names with its closeout,
+ * The step read on its route (`GET /api/runs/:runId/steps/:step`): by `include`, a step's tries, or the one try `try` names with its
+ * closeout,
  * what it was told and the path of its task, each part the package's read; a part it does not have is a 400, and a step or a try the run
  * does not have a 404.
  *

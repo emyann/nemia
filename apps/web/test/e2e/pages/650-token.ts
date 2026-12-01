@@ -33,7 +33,8 @@ const keptIn = async (context: BrowserContext) => (await context.cookies()).find
 export default {
   /**
    * On a store marked exposed (`WF_EXPOSED=1`), as on every store, a browser with no token is shown the token page in place of every
-   * page: the way in it names (`nemia open --no-browser`), a field that hides what is pasted, and the press that sends it. A token the store
+   * page: the way in it names (`nemia open --no-browser`), a field that hides what is pasted, and the press that sends it. A token the
+   * store
    * does not keep is refused there and the page stays; one of the person's minted on the store (`mintPersonToken`, as `nemia token add`
    * mints one) is kept by the api as an HttpOnly cookie, and the page loads again to the runs. Settings' Forget has the api clear it,
    * and the token page is back. A second seat serves the worker's store marked exposed, in a browser context of its own with no cookie,

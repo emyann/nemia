@@ -1,6 +1,7 @@
 /**
  * The cap on runs in flight, and the runs it counts and holds, and what the last pass cost: what the Factory says over its floor
- * (`GET /api/daemon?include=ceilings`, the server group). And the process's metrics as JSON (`GET /api/metrics`, `metricsOf`): each `{ name, type,
+ * (`GET /api/daemon?include=ceilings`, the server group). And the process's metrics as JSON (`GET /api/metrics`, `metricsOf`): each `{
+ * name, type,
  * description, attributes }` and its value — a counter's `count`, a gauge's `value`, or a histogram's `count`, `sum`, `min`, `max` and
  * `buckets`, each the observations at most `le`, counted from the first bucket on (cumulative, as OpenTelemetry's are not). Its `type` is
  * Effect's own word for the kind; a kind the api keeps none of is answered with its name and kind alone.

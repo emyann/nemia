@@ -37,7 +37,8 @@ const reload = () => window.location.reload();
  * loopback included, of a browser that sends none. On a store served on this machine alone (`asked.exposed` false) it asks for no token:
  * it names the one command that opens the board here signed in (`OPEN_WORDS`), with a press that copies it and one that
  * reloads, and keeps the paste field folded in a closed disclosure, for someone handed a token (an outside operator, a step's served
- * board). On a store marked exposed it says why it asks, the way in (`OPEN_WORDS` with `--no-browser`, typed on the store's machine, whose link signs
+ * board). On a store marked exposed it says why it asks, the way in (`OPEN_WORDS` with `--no-browser`, typed on the store's machine,
+ * whose link signs
  * the browser in), the api's own words, which say where a token of the person's is minted, and the field; under the form, the other way
  * in: this browser paired by a code the person approves (`PairBrowser`), no token pasted. Either way, over it, a first-visit link this
  * page was opened on and the api refused (`LinkRefusal`). A pasted token is sent to the api, which keeps it as this browser's cookie

@@ -247,25 +247,33 @@ export const START: Served<Started, StartInput> = {
   }),
 };
 
-/** What the record read's `concluded` part answers: the run, whether it has succeeded, and the section a root handed it as context would be handed now. */
+/**
+ * What the record read's `concluded` part answers: the run, whether it has succeeded, and the section a root handed it as context would
+ * be handed now.
+ */
 type Concluded = { run: string; succeeded: boolean; section: string };
 
 /**
  * What a run started now with `--from <run>` would be handed of it — the `## From run <id>` section its roots
  * would read, made as the tick makes it (`parentCloseouts`, `contextSection`), labelled succeeded or not succeeded, not judged, as
  * `parentOf`
- * reads it now. The board's preview of a run picked as context, the record read's `concluded` part (`nemia record --include concluded`). Refused with `Invalid` for an id that is not a run's (`idRefusal`), before
+ * reads it now. The board's preview of a run picked as context, the record read's `concluded` part (`nemia record --include concluded`).
+ * Refused with `Invalid` for an id that is not a run's (`idRefusal`), before
  * the store is read, and with `Missing` for a run the store does not have.
  */
 export const concludedOf = Effect.fnUntraced(function* (id: string) {
-    const notId = idRefusal(id, 'read', 'nemia record --include concluded');
-    if (notId) throw new Invalid({ message: notId });
-    if (!(yield* (yield* RunDoor).runs.exists(RunId.read(id))))
-      throw new Missing({ message: `nemia record ${id} --include concluded: the store has no run ${id}. It takes a run by its id — nemia ls lists them.` });
-    const [parent] = yield* parentCloseouts(yield* EngineService, [id], 'read');
-    if (parent === undefined)
-      throw new Missing({ message: `nemia record ${id} --include concluded: nothing was read of run ${id}. See what it holds with nemia ls ${id}.` });
-    return { run: id, succeeded: parent.succeeded, section: contextSection(parent) } satisfies Concluded;
+  const notId = idRefusal(id, 'read', 'nemia record --include concluded');
+  if (notId) throw new Invalid({ message: notId });
+  if (!(yield* (yield* RunDoor).runs.exists(RunId.read(id))))
+    throw new Missing({
+      message: `nemia record ${id} --include concluded: the store has no run ${id}. It takes a run by its id — nemia ls lists them.`,
+    });
+  const [parent] = yield* parentCloseouts(yield* EngineService, [id], 'read');
+  if (parent === undefined)
+    throw new Missing({
+      message: `nemia record ${id} --include concluded: nothing was read of run ${id}. See what it holds with nemia ls ${id}.`,
+    });
+  return { run: id, succeeded: parent.succeeded, section: contextSection(parent) } satisfies Concluded;
 });
 
 /**

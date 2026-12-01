@@ -78,7 +78,10 @@ export const STEP_FILE: Command<{ folder: string | null; file: Buffer | null }, 
   spec: stepSpec(NAME, ['from']),
   writes: false,
   class: 'read',
-  only: { side: 'api', why: "the board links each file a step's closeout named and each file a folder step's folder holds; at the command line a person opens the file" },
+  only: {
+    side: 'api',
+    why: "the board links each file a step's closeout named and each file a folder step's folder holds; at the command line a person opens the file",
+  },
   input: StepFileInput,
   handler: Effect.fnUntraced(function* ({ runId, step, name, from }: StepFileInput) {
     const run = yield* (yield* RunDoor).runs.find(RunId.read(runId), () => {});

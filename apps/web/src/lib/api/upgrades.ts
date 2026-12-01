@@ -18,7 +18,8 @@ const UPGRADING_EVERY_MS = 2_000;
  */
 export const upgradesQuery = queryOptions({
   queryKey: ['upgrades'],
-  queryFn: () => call((c) => c.server.server({ query: { include: 'upgrades' } }), read(ServerRead)).then((r) => partOf(r.upgrades, 'upgrades')),
+  queryFn: () =>
+    call((c) => c.server.server({ query: { include: 'upgrades' } }), read(ServerRead)).then((r) => partOf(r.upgrades, 'upgrades')),
   refetchInterval: (query) => {
     const phase = query.state.data?.last?.phase;
     return phase === 'pending' || phase === 'running' ? UPGRADING_EVERY_MS : false;

@@ -78,7 +78,10 @@ export const stepToldQuery = (id: string, step: string, stamp: string) =>
 export const runLinesQuery = (id: string) =>
   queryOptions({
     queryKey: ['runs', id, 'lines'],
-    queryFn: () => call((c) => c.runs.record({ params: { name: id }, query: { include: 'lines' } }), read(RunRecordRead)).then((r) => partOf(r.lines, 'lines')),
+    queryFn: () =>
+      call((c) => c.runs.record({ params: { name: id }, query: { include: 'lines' } }), read(RunRecordRead)).then((r) =>
+        partOf(r.lines, 'lines'),
+      ),
     staleTime: Infinity,
     retry: retryUnlessGone,
   });

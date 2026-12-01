@@ -1,5 +1,6 @@
 /**
- * The run object's reads at the command line, entries of the command table: what a step's check printed (`nemia check-output`) and `nemia logs`
+ * The run object's reads at the command line, entries of the command table: what a step's check printed (`nemia check-output`) and `nemia
+ * logs`
  * (a step's session output); and the run's record, read as `nemia record` prints it.
  */
 import { RunId } from '../record/record.model.ts';

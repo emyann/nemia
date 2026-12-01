@@ -10,7 +10,7 @@ import { BadRequest, fieldsNamed, includedOf } from 'objects';
  * @param parts Every part the read has.
  * @param defaults The parts a call answers where it names none.
  */
-export const partsOf = <P extends string>(include: string | undefined, parts: readonly P[], defaults: readonly P[]): readonly P[] => {
+export const partsOf = <P extends string>(include: string | undefined, parts: readonly P[], defaults: readonly P[]) => {
   const judged = includedOf(include === undefined ? null : fieldsNamed(include), parts, defaults);
   if (judged.kind === 'refused')
     throw new BadRequest({ error: `${judged.unknown} is no part of this read: include takes ${parts.join(', ')}.` });

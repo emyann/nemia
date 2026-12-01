@@ -1,5 +1,6 @@
 /**
- * A step's task's path through the runtime's lifecycle over HTTP: GET /api/runs/:id/steps/:step?include=path, the current try's by default and
+ * A step's task's path through the runtime's lifecycle over HTTP: GET /api/runs/:id/steps/:step?include=path, the current try's by
+ * default and
  * an earlier try's by number, held to the journal this file seeds.
  *
  * At shipped defaults: the api's own engine over the harness's store (`root`), which this file seeds, and its fake `claude` first on PATH.
@@ -153,7 +154,11 @@ describe("A person reads a step's path, try by try: none before it is filed, the
       'failed <- settled',
     ]);
     const current = await get('/api/runs/r-retried/steps/implement?include=path&try=2');
-    assert.deepEqual(current.body, (await get('/api/runs/r-retried/steps/implement?include=path')).body, 'the current try, asked by number');
+    assert.deepEqual(
+      current.body,
+      (await get('/api/runs/r-retried/steps/implement?include=path')).body,
+      'the current try, asked by number',
+    );
   });
   s.test('an earlier try of a task held open runs to the answer that opened the next turn; a recheck is the same turn', async () => {
     const first = (await get('/api/runs/r-held/steps/implement?include=path&try=1')).body;

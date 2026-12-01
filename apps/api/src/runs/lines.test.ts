@@ -1,5 +1,6 @@
 /**
- * `GET /api/runs/:runId/record?include=lines` answers the run's command lines (`runLines`) and the address of its workflow's page, off its record:
+ * `GET /api/runs/:runId/record?include=lines` answers the run's command lines (`runLines`) and the address of its workflow's page, off
+ * its record:
  * what the run object leaves out, read once for a run beside it.
  *
  * On the stand-ins: the runtime's test engine and the test place, under the records this file seeds.

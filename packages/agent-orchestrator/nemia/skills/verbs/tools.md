@@ -149,21 +149,6 @@ Its arguments:
 - noWorktree (--no-worktree at a shell): Whether the run works with no worktree of its own (--no-worktree).
 - inputs (--input at a shell): The files handed to its steps (`--input <file>`), each by its name.
 
-## concluded
-
-```text
-  nemia concluded <runId>
-    what a run started with --from <runId> would be handed of it, now
-```
-
-Reads what a run started now with this run as context would be handed: whether it has succeeded, and its ## From run section. Answers Concluded.
-
-Calls `GET /api/runs/:name/concluded`.
-
-Its arguments:
-
-- name: The run's name, found among the runs the store lists in any namespace.
-
 ## inbox
 
 ```text
@@ -909,44 +894,6 @@ Its arguments:
 - On the port: Answers a line per item, as `ls -o wide` prints them.
 - On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
 
-## show
-
-```text
-  nemia show <runId> [--raw]
-    the run as one object (nemia/v1 Run); --raw: its record, and
-    what each step was told
-```
-
-Reads the run's record as the store keeps it, its brief and each frozen step's body cut short. Answers RunRecord.
-
-Calls `GET /api/runs/:name/record`.
-
-Its arguments:
-
-- name: The run's name, found among the runs the store lists in any namespace.
-
-## closeout
-
-```text
-  nemia closeout <runId> <step> [--try <n>]
-    what a step's try signed off with: its latest, or --try <n>
-```
-
-Reads what one try of a run's step signed off with, its output narrowed to the fields asked and its body a page at a time, or why it does not read. Answers TryCloseout.
-
-Calls `GET /api/runs/:runId/steps/:step/tries/:try/closeout`.
-
-Its arguments:
-
-- runId (<runId> at a shell): The run's id, found among the runs the store lists in any namespace.
-- step (<step> at a shell): The step's name.
-- try (--try at a shell): The try's number, from 1.
-- fields: The fields of the closeout's output to answer, comma-separated, * for every one, an empty one naming none; not given, the fields whose JSON is short.
-- bodyFrom: The character the closeout body starts at; 0 where not given.
-- bodyLimit: How many characters of the closeout body to answer.
-
-- On the port: Sends fields= where the call gives no fields: give it to ask otherwise.
-
 ## check-output
 
 ```text
@@ -974,66 +921,6 @@ Its arguments:
 - limit (--limit at a shell): How many lines to answer from there, or before it; never with last.
 - last (--last at a shell): How many of the last lines to answer; never with from, before or limit.
 - match (--match at a shell): A text the lines answered contain, as it is, compared case-insensitively; every line where not given.
-
-## tries
-
-```text
-  nemia tries <runId> <step>
-    a step's tries
-    the port's alone: no `nemia` verb runs it at a shell
-```
-
-Reads a run's step's tries, earliest first and the current one last, each with its task, where it stands, its attempts, check and closeout, the closeout's output narrowed to the fields asked. Answers StepTries.
-
-Calls `GET /api/runs/:runId/steps/:step/tries`.
-
-Its arguments:
-
-- runId (<runId> at a shell): The run's id, found among the runs the store lists in any namespace.
-- step (<step> at a shell): The step's name.
-- fields: The fields of the closeout's output to answer, comma-separated, * for every one, an empty one naming none; not given, the fields whose JSON is short.
-- bodyFrom: The character the closeout body starts at; 0 where not given.
-- bodyLimit: How many characters of the closeout body to answer.
-
-## try
-
-```text
-  nemia try <runId> <step> <try>
-    one try of a step
-    the port's alone: no `nemia` verb runs it at a shell
-```
-
-Reads one try of a run's step whole: its round, its task, where it stands, its attempts, its check, its closeout or why that does not read, and a person's answer to it. Answers StepTry.
-
-Calls `GET /api/runs/:runId/steps/:step/tries/:try`.
-
-Its arguments:
-
-- runId (<runId> at a shell): The run's id, found among the runs the store lists in any namespace.
-- step (<step> at a shell): The step's name.
-- try (<try> at a shell): The try's number, from 1.
-- fields: The fields of the closeout's output to answer, comma-separated, * for every one, an empty one naming none; not given, the fields whose JSON is short.
-- bodyFrom: The character the closeout body starts at; 0 where not given.
-- bodyLimit: How many characters of the closeout body to answer.
-
-- On the port: Sends fields= where the call gives no fields: give it to ask otherwise.
-
-## told
-
-```text
-  nemia told <runId> <step>
-    what a step was told
-    the port's alone: no `nemia` verb runs it at a shell
-```
-
-Reads what a run's step was told: its own body in the workflow, its brief by layer, and its task by part. Answers StepTold.
-
-Calls `GET /api/runs/:runId/steps/:step/told`.
-
-Its arguments:
-
-- runId (<runId> at a shell): The run's id, found among the runs the store lists in any namespace.
-- step (<step> at a shell): The step's name.
 
 ## logs
 
@@ -1081,33 +968,15 @@ Its arguments:
 - ofRepo: Keep the facts of this repository.
 - labelSelector: A label query, given once or again: keep the runs whose labels one of them takes.
 
-## step_artifact
-
-```text
-  nemia step artifact <runId> <step> <name>
-    one file of a step's files directory
-    the port's alone: no `nemia` verb runs it at a shell
-```
-
-Reads a file a run's step left in its files directory, at its top or in a folder beneath it, by its path there (encoded whole as one segment, its `/` as `%2F`), as the bytes on disk with the headers that serve an agent's file safely. Answers the file, or Gone where a prune removed it.
-
-Calls `GET /api/runs/:runId/steps/:step/artifacts/:file`.
-
-Its arguments:
-
-- runId (<runId> at a shell): The run's id, found among the runs the store lists in any namespace.
-- step (<step> at a shell): The step's name.
-- file: The file's path under the step's folder, encoded whole as one segment of the request's path, its `/` as `%2F` (`e2e%2Fbar.png`). One that climbs out (`..`), is absolute, or passes a link is refused.
-
 ## step_file
 
 ```text
-  nemia step file <runId> <step> <name>
-    one file of a folder step's own folder
+  nemia step file <runId> <step> <name> [--from artifacts|folder]
+    one file of a step's files directory, or of a folder step's own folder
     the port's alone: no `nemia` verb runs it at a shell
 ```
 
-Reads a file of a folder step's own folder, at its top or in a folder beneath it, by its path there (encoded whole as one segment, its `/` as `%2F`), as the bytes on disk with the headers that serve an agent's file safely. Answers the file.
+Reads a file a run's step left, at its top or in a folder beneath it, by its path there (encoded whole as one segment, its `/` as `%2F`): from its files directory (artifacts, where `from` is not given) or from a folder step's own folder (folder), as the bytes on disk with the headers that serve an agent's file safely. Answers the file, or Gone where a prune removed it from the files directory.
 
 Calls `GET /api/runs/:runId/steps/:step/files/:file`.
 
@@ -1116,24 +985,7 @@ Its arguments:
 - runId (<runId> at a shell): The run's id, found among the runs the store lists in any namespace.
 - step (<step> at a shell): The step's name.
 - file: The file's path under the step's folder, encoded whole as one segment of the request's path, its `/` as `%2F` (`e2e%2Fbar.png`). One that climbs out (`..`), is absolute, or passes a link is refused.
-
-## step_path
-
-```text
-  nemia step path <runId> <step>
-    the path of a step's task through the runtime's lifecycle
-    the port's alone: no `nemia` verb runs it at a shell
-```
-
-Reads the path one try of a run's step walked through the runtime's lifecycle, the latest try where none is asked. Answers StepPath: its task, the task's path and the lifecycle it walks.
-
-Calls `GET /api/runs/:runId/steps/:step/path`.
-
-Its arguments:
-
-- runId (<runId> at a shell): The run's id, found among the runs the store lists in any namespace.
-- step (<step> at a shell): The step's name.
-- try: The try's number, from 1; the latest where not given.
+- from (--from at a shell): Where the file is read: artifacts, the step's files directory where not given, or folder, a folder step's own folder.
 
 ## step_transcript
 
@@ -2417,21 +2269,50 @@ Its arguments:
 - name (<name> at a shell): The library item's name, unique in the store's library for its kind.
 - origin: The one origin asked for, whose definitions are served shadowed or not, each saying what shadows it; absent, every origin.
 
-## lines
+## record
 
 ```text
-  nemia lines <runId> [--json]
-    the lines a run keeps: its decide and refresh lines, each step's,
-    the card it came from, as YAML; --json: as JSON
+  nemia record <runId> [--include <parts>] [--json]
+    a run's record and what is kept beside it, as YAML; --include <parts>,
+    comma-separated: record (the default), lines (the decide and refresh lines,
+    each step's, the card it came from) and concluded (what a run started with
+    --from <runId> would be handed of it); --json: as JSON
 ```
 
-Reads the lines kept beside the run object: its decide and refresh lines, each step's, the card it came from and its workflow's page address. Answers RunLines, constant for a run.
+Reads a run's record as the store keeps it, its brief and each frozen step's body cut short (record); the lines kept beside the run object, its decide and refresh lines, each step's, the card it came from and its workflow's page address (lines); and what a run started now with this run as context would be handed, whether it has succeeded and its ## From run section (concluded). The parts named by include, record where none is. Answers RunRecordRead.
 
-Calls `GET /api/runs/:name/lines`.
+Calls `GET /api/runs/:name/record`.
 
 Its arguments:
 
 - name: The run's name, found among the runs the store lists in any namespace.
+- include (--include at a shell): The parts the read answers, comma-separated: record, lines, concluded; record where none is named.
+
+## step
+
+```text
+  nemia step <runId> <step> [--try <n>] [--include <parts>] [--json]
+    what a step's try signed off with: its latest, or --try <n>; --include <parts>,
+    comma-separated: tries (the default), told (what the step was told, its brief
+    by layer and its task by part) and path (the path its task walked through the
+    runtime's lifecycle); the other parts as YAML, --json: all as JSON
+```
+
+Reads a run's step, in the parts named by include (tries where none is): its tries, earliest first and the current one last, or the one try asked, each with its task, where it stands, its attempts, check, its closeout (its output narrowed to the fields asked and its body a page at a time) or why that does not read, and a person's answer to it; what the step was told (its own body in the workflow, its brief by layer and its task by part); and the path its task walked through the runtime's lifecycle. Answers StepRead.
+
+Calls `GET /api/runs/:runId/steps/:step`.
+
+Its arguments:
+
+- runId (<runId> at a shell): The run's id, found among the runs the store lists in any namespace.
+- step (<step> at a shell): The step's name.
+- try (--try at a shell): The try's number, from 1: its tries part holds that one try, and its path part is that try's; every try and the latest try's path where not given.
+- include (--include at a shell): The parts the read answers, comma-separated: tries, told, path; tries where none is named.
+- fields: The fields of the closeout's output to answer, comma-separated, * for every one, an empty one naming none; not given, the fields whose JSON is short.
+- bodyFrom: The character the closeout body starts at; 0 where not given.
+- bodyLimit: How many characters of the closeout body to answer.
+
+- On the port: Sends fields= where the call gives no fields: give it to ask otherwise.
 
 ## server
 

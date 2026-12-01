@@ -61,7 +61,8 @@
  *   `cardList`: `GET /api/namespaces/:name/cards?limit=500`, the factory's cards, as `inbox` reads every card.
  *   `libraryAgents`, `librarySkills`: `GET /api/agents` and `/api/skills` at the store's level, over apps as `runList` is, each item
  *   with the factories that use it, the library's reverse lookup over every factory.
- *   `ceilings`: `GET /api/ceilings`, the same way, and `ceilingsAfterPass` the same asked after a pass has filled the app's informer, as
+ *   `ceilings`: `GET /api/daemon?include=ceilings`, the same way, and `ceilingsAfterPass` the same asked after a pass has filled the
+ * app's informer, as
  *   `runListAfterPass` is.
  *   `tokenList`: `GET /api/tokens`, the person's standing tokens, over apps as `runList` is: each call's own token read besides.
  *
@@ -612,8 +613,8 @@ async function measure(asked: Asked, root: string, fence: Fence) {
     ...(await factoryLists(ofFactory)),
     libraryAgents: await overApps(fresh, (app) => get(app, '/api/agents?limit=500'), repeat),
     librarySkills: await overApps(fresh, (app) => get(app, '/api/skills?limit=500'), repeat),
-    ceilings: await overApps(fresh, (app) => get(app, '/api/ceilings'), repeat),
-    ceilingsAfterPass: await overApps(passed, (app) => get(app, '/api/ceilings'), repeat),
+    ceilings: await overApps(fresh, (app) => get(app, '/api/daemon?include=ceilings'), repeat),
+    ceilingsAfterPass: await overApps(passed, (app) => get(app, '/api/daemon?include=ceilings'), repeat),
     tokenList: await overApps(fresh, (app) => get(app, '/api/tokens'), repeat),
   };
   const chat = await chatMeasured(orch, place, fence, env, repeat);

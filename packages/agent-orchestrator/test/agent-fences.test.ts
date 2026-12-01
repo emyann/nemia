@@ -1454,7 +1454,7 @@ test('her fence asks every write that prompts and every write form of a command 
   assert.deepEqual(misjudged(rules), []);
   const owed: [string, Verdict][] = [
     ['nemia ls', 'allow'],
-    ['nemia show r-1', 'allow'],
+    ['nemia record r-1', 'allow'],
     ['nemia level', 'allow'],
     ['nemia factory instruction f', 'allow'],
     ['nemia agents custom ada --repo /code/app', 'allow'],
@@ -1483,10 +1483,9 @@ test('her fence asks every write that prompts and every write form of a command 
   );
 });
 
-test('her fence lets the quota through by its verb, unasked, and no call of the api by any other way', () => {
+test('her fence has no verb of its own for the quota, which the daemon read carries, and lets no call of the api through by any other way', () => {
   const rules = herRules(herStore());
-  assert.equal(verdictOf(rules, 'nemia quota'), 'allow');
-  assert.equal(verdictOf(rules, 'nemia quota --json'), 'allow');
+  assert.equal(verdictOf(rules, 'nemia quota'), 'unmatched');
   assert.equal(verdictOf(rules, 'nemia decide r-1'), 'allow');
   assert.notEqual(verdictOf(rules, 'curl -s http://127.0.0.1:8787/api/quota'), 'allow');
 });
@@ -1496,12 +1495,10 @@ test('her fence lets every read verb through unasked, nemia get and explain amon
   const reads = [
     'nemia get workflows build -n f -o yaml',
     'nemia explain workflows.spec',
-    'nemia server version',
-    'nemia server upgrades --json',
+    'nemia server --include version,upgrades --json',
     'nemia library skills s',
-    'nemia lines r-1',
+    'nemia record r-1 --include lines',
     'nemia capabilities --factory f',
-    'nemia milestones',
     'nemia factory commands f',
     'nemia factory server sign-in f s',
     'nemia workflows keys',
@@ -1511,7 +1508,7 @@ test('her fence lets every read verb through unasked, nemia get and explain amon
     [],
   );
   assert.equal(verdictOf(rules, 'nemia apply -f x.yaml'), 'ask');
-  assert.equal(verdictOf(rules, 'nemia server upgrade'), 'unmatched');
+  assert.equal(verdictOf(rules, 'nemia server upgrade'), 'ask');
   assert.equal(verdictOf(rules, 'nemia apply -f server.yaml -n f s --type http'), 'ask');
   assert.equal(verdictOf(rules, 'nemia library add skills s --factory f'), 'ask');
   assert.equal(verdictOf(rules, 'nemia library rm skills s --factory f'), 'ask');

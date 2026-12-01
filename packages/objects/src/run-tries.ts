@@ -1,6 +1,6 @@
 /**
  * A step's tries, its sub-resources beside the run object: each try whole (`StepTry`), the tries of a step (`StepTries`), what a try signed
- * off with (`StepCloseout`, `TryCloseout`) or why that does not read (`StepUnreadable`), and a closeout read narrowly
+ * off with (`StepCloseout`) or why that does not read (`StepUnreadable`), and a closeout read narrowly
  * (`closeoutNarrowed`). Cut from `run.ts`, whose step they are of. Plain JSON, as every object of this package is.
  */
 import { Schema } from 'effect';
@@ -237,20 +237,8 @@ export const StepTry = Schema.Struct({
   .annotate({ identifier: 'StepTry' });
 export type StepTry = typeof StepTry.Type;
 
-/** A step's tries, earliest first, the current one last: `GET /api/runs/:runId/steps/:step/tries`. */
+/** A step's tries, earliest first, the current one last, the `tries` part of the step read (`GET /api/runs/:runId/steps/:step`). */
 export const StepTries = Schema.Struct({
   tries: List(StepTry).annotate({ description: "The step's tries, earliest first, the current one last." }),
 }).annotate({ identifier: 'StepTries' });
 export type StepTries = typeof StepTries.Type;
-
-/** What a try of a step signed off with, or why it does not read (each null where there is none): `…/tries/:try/closeout`. */
-export const TryCloseout = Schema.Struct({
-  try: Schema.Finite.annotate({ description: "The try's number, from 1." }),
-  closeout: Schema.NullOr(StepCloseout).annotate({
-    description: 'What the try signed off with; null where there is none or it does not read.',
-  }),
-  unreadable: Schema.NullOr(StepUnreadable).annotate({
-    description: 'Why its closeout does not read; null where it reads or there is none.',
-  }),
-}).annotate({ identifier: 'TryCloseout' });
-export type TryCloseout = typeof TryCloseout.Type;

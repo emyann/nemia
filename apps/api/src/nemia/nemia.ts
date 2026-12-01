@@ -51,8 +51,7 @@ export const nemiaHandlers = readsBounded(Api, 'nemia', (handlers) =>
   handlers
     .handle('level', () => answered((s) => s.inRequest(LEVEL.handler({}))))
     .handle('setLevel', ({ payload }) => answeredWrite((s) => s.inRequest(LEVEL.handler(payload))))
-    .handle('memory', () => answered((s) => s.inRequest(MEMORY.handler({}))))
-    .handle('fact', ({ params: { fact } }) => answered((s) => s.inRequest(MEMORY.handler({ fact }))))
+    .handle('memory', ({ query: { fact } }) => answered((s) => s.inRequest(MEMORY.handler(fact === undefined ? {} : { fact }))))
     .handle('policy', ({ params: { name } }) => answered((s) => s.inRequest(POLICY.handler({ name }))))
     .handle('confirmRule', ({ params: { name, id }, payload: { words } }) =>
       answeredWrite((s) => s.inRequest(POLICY_CONFIRM.handler({ name, id, words }))),

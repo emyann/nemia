@@ -21,10 +21,10 @@ export default {
     const other = await page.context().newPage();
     try {
       const { problems } = watch(other);
-      await other.route('**/api/version', async (route) => {
+      await other.route('**/api/server?include=version', async (route) => {
         const response = await route.fetch();
-        const served = (await response.json()) as Record<string, unknown>;
-        await route.fulfill({ response, json: { ...served, latest: { version: NEWER, newer: true } } });
+        const served = (await response.json()) as { version: Record<string, unknown> };
+        await route.fulfill({ response, json: { version: { ...served.version, latest: { version: NEWER, newer: true } } } });
       });
       await other.goto(new URL('/runs', page.url()).href, { waitUntil: 'load' });
       await idle(other);

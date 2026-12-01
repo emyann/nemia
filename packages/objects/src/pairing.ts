@@ -3,7 +3,7 @@
  * person to copy. Each group holds both sides of its handshake. A pairing (`PairingsGroup`): a client asks for one with no token
  * (`POST /api/pairings`), shows its short code, the person approves it from the server's shell or a signed-in board (`POST
  * /api/pairings/approve`, the code in the body), and the client claims it with the secret it was answered (`POST
- * /api/pairings/:id/claim`). A first-visit link (`LinksGroup`): the person mints one (`POST /api/links`, `nemia board link`), which
+ * /api/pairings/:id/claim`). A first-visit link (`LinksGroup`): the person mints one (`POST /api/links`, `nemia open --no-browser`), which
  * needs no approval, and the browser that opens it claims it (`POST /api/links/claim`), which sets the board's cookie as `POST
  * /api/session` does. The ask and the two claims need no token, each judging its own secret (apps/api's `needOf`); the list, the approval
  * and the mint need one.

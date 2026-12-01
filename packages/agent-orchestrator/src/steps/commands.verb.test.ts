@@ -11,7 +11,7 @@ import { testEngine } from 'agent-runtime/testing';
 import { testPlace } from '../../place/memory/index.ts';
 import { eachTest, runGiven, runOver } from '../../test/placed.ts';
 import { heldUnasked } from '../../test/unasked.ts';
-import { STEP_ARTIFACT, STEP_FILE } from './commands.verb.ts';
+import { STEP_FILE } from './commands.verb.ts';
 import { startRun, runWith as runEngine } from '../runner.ts';
 import { engineOf } from '../runtime-client.ts';
 import type { Env } from '../config/config.store.ts';
@@ -50,7 +50,10 @@ test("a step's file is read off the run the store lists, never off a path made o
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'notes.md'), 'notes');
   const asked = { step: 'implement', name: 'notes.md' };
-  assert.equal((await runWith(noEngine(), STEP_ARTIFACT.handler({ runId: started.id, ...asked }))).file?.toString(), 'notes');
-  assert.deepEqual(await runWith(noEngine(), STEP_ARTIFACT.handler({ runId: `x/../${started.id}`, ...asked })), { file: null });
-  assert.deepEqual(await runWith(noEngine(), STEP_FILE.handler({ runId: started.id, ...asked })), { folder: null, file: null });
+  assert.equal((await runWith(noEngine(), STEP_FILE.handler({ runId: started.id, ...asked }))).file?.toString(), 'notes');
+  assert.deepEqual(await runWith(noEngine(), STEP_FILE.handler({ runId: `x/../${started.id}`, ...asked })), { folder: null, file: null });
+  assert.deepEqual(await runWith(noEngine(), STEP_FILE.handler({ runId: started.id, ...asked, from: 'folder' })), {
+    folder: null,
+    file: null,
+  });
 });

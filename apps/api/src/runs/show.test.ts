@@ -1,7 +1,6 @@
 /**
- * `GET /api/runs/:name` answers the run as one object (`nemia show`'s, the package's `Run`), the run's one entry served on both sides,
- * and takes no view. `GET /api/runs/:name/record` answers the record as `nemia show --raw` prints it,, the read `nemia show --raw` prints
- * from as a client of the api.
+ * `GET /api/runs/:name` answers the run as one object (`nemia get runs/<name>`'s, the package's `Run`) and takes no view.
+ * `GET /api/runs/:name/record` answers the record part as `nemia record` prints it, and the parts it is asked for beside it.
  *
  * On the stand-ins: the runtime's test engine, its task filed and settled by hand, and the test place, under the records this file seeds.
  */
@@ -13,7 +12,7 @@ import path from 'node:path';
 import { Effect, Schema } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
 import { plantRecord, runKey, testPlace } from 'agent-orchestrator/testing';
-import { COMMANDS, RunObject } from 'agent-orchestrator';
+import { recordOf, RunObject } from 'agent-orchestrator';
 import type { Run as RunAnswer } from 'objects';
 import { appOver, beforeEachTest, eachTest, engineFor, runOver } from '../../test/placed.ts';
 
@@ -48,9 +47,7 @@ beforeEachTest(() => {
   });
 });
 
-const SHOW = COMMANDS.find((c) => c.name === 'show');
-
-test("the run's route answers the run object, nemia/v1's Run, as nemia show prints it", async () => {
+test("the run's route answers the run object, nemia/v1's Run, as nemia get runs/<name> prints it", async () => {
   const res = await app().request(`/api/runs/${R}`);
   assert.equal(res.status, 200);
   const body = (await res.json()) as RunAnswer;
@@ -58,10 +55,6 @@ test("the run's route answers the run object, nemia/v1's Run, as nemia show prin
   assert.equal(body.apiVersion, 'nemia/v1');
   assert.equal(body.kind, 'Run');
   assert.equal(body.metadata.name, R);
-  const handler = SHOW?.handler?.bind(SHOW);
-  assert.ok(handler, 'show has a handler');
-  const shown = await runWith(engine(), handler({ runId: R }));
-  assert.deepEqual(body, JSON.parse(JSON.stringify(shown)), 'one judgement serves both sides: the api answers what nemia show prints');
 });
 
 test('REFUSED: no such run, or a path made of an id, is a 404', async () => {
@@ -77,12 +70,20 @@ test('the run takes no view: `?view=` and `?raw=` are no query of its endpoint, 
   }
 });
 
-test("GET /api/runs/:name/record answers the run's record as nemia show --raw prints it; no such run a 404", async () => {
+test("GET /api/runs/:name/record answers the run's record as nemia record prints it; no such run a 404, a part it has not a 400", async () => {
   const res = await app().request(`/api/runs/${R}/record`);
   assert.equal(res.status, 200);
-  const handler = SHOW?.handler?.bind(SHOW);
-  assert.ok(handler, 'show has a handler');
-  const printed = await runWith(engine(), handler({ runId: R, raw: true }));
-  assert.deepEqual(await res.json(), JSON.parse(JSON.stringify(printed)), 'the record nemia show --raw prints');
+  const printed = await runWith(engine(), recordOf(R));
+  assert.deepEqual(
+    await res.json(),
+    { record: JSON.parse(JSON.stringify(printed)) },
+    'the record nemia record prints, and no part beside it',
+  );
+  assert.deepEqual(
+    Object.keys((await (await app().request(`/api/runs/${R}/record?include=record,lines,concluded`)).json()) as object),
+    ['record', 'lines', 'concluded'],
+    'each part asked',
+  );
+  assert.equal((await app().request(`/api/runs/${R}/record?include=nonesuch`)).status, 400, 'a part it has not');
   assert.equal((await app().request('/api/runs/r-nowhere/record')).status, 404, 'no such run');
 });

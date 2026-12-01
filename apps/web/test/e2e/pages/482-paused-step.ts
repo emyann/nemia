@@ -46,7 +46,7 @@ const PAUSED: Paused = {
 const fakeRead = (url: URL) => url.pathname === `/api/runs/${FAKE.id}`;
 
 /** Whether `url` is the read of the store's pause, never what a pause at once would stop. */
-const pauseRead = (url: URL) => url.pathname === '/api/pause';
+const pauseRead = (url: URL) => url.pathname === '/api/pause' && url.searchParams.get('include') === 'paused';
 
 /** The top bar's pause: its one button. */
 const pauseOf = (page: Page) => page.locator('footer[data-machine-bar] button[data-pause]');
@@ -70,7 +70,9 @@ export default {
       const steps = read.status.steps.map((s) => (s.name === FAKE.refused ? { ...s, ...PARKED_WORDS } : s));
       return route.fulfill({ json: { ...read, status: { ...read.status, steps } } });
     });
-    await page.route(pauseRead, (route) => (route.request().method() === 'GET' ? route.fulfill({ json: PAUSED }) : route.fallback()));
+    await page.route(pauseRead, (route) =>
+      route.request().method() === 'GET' ? route.fulfill({ json: { paused: PAUSED } }) : route.fallback(),
+    );
     try {
       await page.goto(new URL(`/runs/${FAKE.id}`, page.url()).href, { waitUntil: 'load' });
       await idle(page);

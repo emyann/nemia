@@ -90,7 +90,7 @@ test('REFUSED: a list asked with a query of the wrong shape — a key given twic
 });
 
 test('REFUSED: a path the routes hand the objects and they serve nothing on is a 404 `{ error }` naming where the paths are listed', async () => {
-  for (const at of ['/api/namespaces/%ZZ/cards', '/api/runs/x/steps/y/tries/%E0']) {
+  for (const at of ['/api/namespaces/%ZZ/cards', '/api/runs/x/steps/y/files/%E0']) {
     const { status, error } = await refusal(await app.request(at));
     assert.equal(status, 404, at);
     names(error, '/openapi/v3/nemia/v1');

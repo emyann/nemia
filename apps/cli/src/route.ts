@@ -19,8 +19,8 @@ export { CLIENT_VERBS, type ClientVerb, READ_VERBS, type ReadVerb } from './verb
  * The verbs about the machine this client runs on, never a remote daemon's (`objects`' `MACHINE_VERBS`, where the orchestrator's guard
  * reads them too), and the commands whose words this client holds (`objects`' `MOVED_COMMANDS`, the names of its `COMMAND_WORDS`): each
  * of those parsed, helped, run and printed here through the api, under every context. `upgrade` upgrades this machine's install
- * under a remote context too: the server a context names is upgraded by `nemia server upgrade`, one of `CLIENT_VERBS`. Said here for the
- * contract and the code to read.
+ * under a remote context too: the server a context names is upgraded by `nemia server upgrade`, a subcommand of the moved command
+ * `server`. Said here for the contract and the code to read.
  */
 export { MACHINE_VERBS, MOVED_COMMANDS };
 

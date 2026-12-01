@@ -72,7 +72,7 @@ test("a start by a token of the person's files the upgrade and answers it pendin
   const read = (await (await send('GET', `/api/upgrades/${upgrade.id}`)).json()) as Upgrade;
   assert.equal(read.phase, 'succeeded');
   assert.equal(read.exitCode, 0);
-  const last = ((await (await send('GET', '/api/upgrades')).json()) as UpgradesRead).last;
+  const last = ((await (await send('GET', '/api/server?include=upgrades')).json()) as { upgrades: UpgradesRead }).upgrades.last;
   assert.equal(last?.id, upgrade.id);
 
   const stream = await send('GET', `/api/upgrades/${upgrade.id}/output`);
@@ -118,18 +118,18 @@ test('REFUSED: a tag below the floor is a 409, a tag no folder is named by a 422
   assert.deepEqual(engine().filings, [], 'nothing filed');
 });
 
-test('GET /api/upgrades names the release going back goes to, with refused where the floor refuses it', async (t) => {
+test('GET /api/server?include=upgrades names the release going back goes to, with refused where the floor refuses it', async (t) => {
   for (const tag of ['v1.1.0', 'v1.2.0']) {
     const dir = path.join(root, 'releases', tag);
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'release.json'), JSON.stringify({ tag, commit: 'c0ffee', source: 'file:///base', builtAt: '' }));
     t.onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
   }
-  const allowed = await send('GET', '/api/upgrades');
+  const allowed = await send('GET', '/api/server?include=upgrades');
   assert.equal(allowed.status, 200, await allowed.clone().text());
-  assert.deepEqual(((await allowed.json()) as UpgradesRead).previous, { tag: 'v1.2.0' });
+  assert.deepEqual(((await allowed.json()) as { upgrades: UpgradesRead }).upgrades.previous, { tag: 'v1.2.0' });
   floorAt(t, 'v1.3.0');
-  const refused = ((await (await send('GET', '/api/upgrades')).json()) as UpgradesRead).previous;
+  const refused = ((await (await send('GET', '/api/server?include=upgrades')).json()) as { upgrades: UpgradesRead }).upgrades.previous;
   assert.equal(refused?.tag, 'v1.2.0');
   assert.equal(typeof refused?.refused, 'string', 'the floor refuses going back');
 });

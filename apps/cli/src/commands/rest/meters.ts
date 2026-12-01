@@ -1,9 +1,9 @@
 /**
- * What the tick costs, as the api keeps it: `nemia passes [--last <n>] [--json]` (`server.passes`), the recent passes, a histogram of
- * their times and where the time went phase by phase; and `nemia series [--range <r>] [--json]` (`server.series`), the system's series
+ * What the tick costs, as the api keeps it: the recent passes, a histogram of their times and where the time went phase by phase
+ * (`nemia daemon --include passes`, `server.daemon`); and `nemia series [--range <r>] [--json]` (`server.series`), the system's series
  * over a range. Each prints the whole answer as JSON with `--json`, else in words.
  */
-import { type Args, PASSES_WORDS, type PassesRead, SERIES_WORDS, type SeriesRead } from 'objects';
+import { type Args, type PassesRead, SERIES_WORDS, type SeriesRead } from 'objects';
 import { asked } from '../../objects.ts';
 import { said, switchArg, textArg } from '../requests.ts';
 
@@ -17,7 +17,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 const bucketWord = (b: PassesRead['histogram'][number], bounds: readonly number[]) =>
   b.le === null ? `> ${bounds.at(-1)} ms` : `≤ ${b.le} ms`;
 
-/** `nemia passes`' lines: the summary, the histogram a row a bucket from the first to the last with passes, and the parts. */
+/** The passes' lines: the summary, the histogram a row a bucket from the first to the last with passes, and the parts. */
 export const passesLines = ({ recent, histogram, parts, summary, bounds }: PassesRead) => {
   const [oldest] = recent;
   if (!summary || !oldest) return ['no pass is kept yet: nemia up, or the api, ticks the store and keeps its last passes'];
@@ -69,17 +69,6 @@ export const seriesLines = (read: SeriesRead) =>
 
 /** The answer as `--json` prints it: the whole of it, indented. */
 const jsonLines = (answer: unknown) => [JSON.stringify(answer, null, 2)];
-
-/**
- * `nemia passes`' runner: the recent passes, the last `--last` of them where given.
- * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
- */
-export async function passes(args: Args) {
-  const last = textArg(args, 'last');
-  const read = await asked(PASSES_WORDS.name, (c) => c.server.passes({ query: last === undefined ? {} : { last } }));
-  said(switchArg(args, 'json') ? jsonLines(read) : passesLines(read));
-  return 0;
-}
 
 /**
  * `nemia series`' runner: the system's series over `--range`, 24h where none is given.

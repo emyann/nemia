@@ -14,6 +14,7 @@ import {
   type PauseTimeoutAnswer,
   RESUME_WORDS,
 } from 'objects';
+import { Effect } from 'effect';
 import { asked } from '../../objects.ts';
 import { said, switchArg, textArg } from '../requests.ts';
 
@@ -84,9 +85,9 @@ export const nowLines = (interrupts: readonly Interrupt[], standing: boolean, co
  */
 export async function pause(args: Args) {
   const command = PAUSE_WORDS.name;
-  const now = switchArg(args, 'now') ? await asked(command, (c) => c.server.pauseNow()) : undefined;
+  const now = switchArg(args, 'now') ? (await asked(command, (c) => c.server.paused({ query: { include: 'now' } }))).now : undefined;
   if (now !== undefined && !switchArg(args, 'yes')) {
-    const standing = (await asked(command, (c) => c.server.paused())).pause !== null;
+    const standing = (await asked(command, (c) => c.server.paused({ query: {} }))).paused?.pause !== null;
     said(nowLines(now.interrupts, standing, now.cost));
     return 0;
   }
@@ -128,8 +129,11 @@ export const timeoutLines = ({ timeout, wrote }: PauseTimeoutAnswer) => [
 export async function pauseTimeout(args: Args) {
   const timeout = textArg(args, 'timeout');
   const answer = await asked(PAUSE_TIMEOUT_WORDS.name, (c) =>
-    timeout === undefined ? c.server.pauseTimeout() : c.server.setPauseTimeout({ payload: { timeout } }),
+    timeout === undefined
+      ? c.server.paused({ query: { include: 'timeout' } }).pipe(Effect.map((read) => read.timeout))
+      : c.server.setPauseTimeout({ payload: { timeout } }),
   );
+  if (answer === undefined) throw new Error('the api answered no timeout part of the pause read: ask it again.');
   said(timeoutLines(answer));
   return 0;
 }

@@ -5,7 +5,7 @@ import type { StepArtifact } from '@/lib/api/tries';
 import { FolderTree } from './FolderTree';
 
 /** Where the api serves a file of the implement step's folder: its path under it encoded whole, as the listing's `url` says. */
-const servedAt = (rel: string) => `/api/runs/r-k2rq/steps/implement/artifacts/${encodeURIComponent(rel)}`;
+const servedAt = (rel: string) => `/api/runs/r-k2rq/steps/implement/files/${encodeURIComponent(rel)}`;
 
 /** The picture the api answers for each picture of the folder: a bar on a dark ground, as a stand-in for a photo. */
 const PICTURE =
@@ -34,7 +34,7 @@ const FOLDER: StepArtifact[] = [
 
 const pictures = [
   http.get(
-    '/api/runs/r-k2rq/steps/implement/artifacts/:file',
+    '/api/runs/r-k2rq/steps/implement/files/:file',
     () => new HttpResponse(PICTURE, { headers: { 'content-type': 'image/svg+xml' } }),
   ),
 ];

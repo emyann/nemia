@@ -7,6 +7,7 @@
  * story makes its own store (`firstCardStore`); `filed` holds what the page wrote, in order.
  */
 import { delay, http, HttpResponse } from 'msw';
+import { partsAt } from './parts';
 import type { Card, CardStarted, Factory, FactoryList, FactoryVolume, Milestones, Quota, Workflow, WorkflowList } from 'objects';
 import { UNSET } from '../../src/lib/builder';
 
@@ -163,8 +164,8 @@ export const firstCardStore = ({ workflows = ['build', 'quick'], origin, mergedR
       HttpResponse.json({ apiVersion: 'nemia/v1', kind: 'ScheduleList', metadata: {}, items: [] }),
     ),
     http.get('/api/stats', () => HttpResponse.json(statsOf(mergedRuns))),
-    http.get('/api/quota', () => HttpResponse.json(QUOTA)),
-    http.get('/api/readiness/milestones', () => HttpResponse.json(milestonesOf(succeeded))),
+    partsAt('/api/daemon', { quota: QUOTA }),
+    partsAt('/api/server', { milestones: milestonesOf(succeeded) }),
     http.post('/api/namespaces/:namespace/cards', async ({ request }) => {
       const body = await bodyOf(request);
       filed.push({ route: 'POST cards', body });

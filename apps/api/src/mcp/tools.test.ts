@@ -32,7 +32,7 @@ const streams = (schema: unknown) => {
  * The most tools the port lists, which only shrinks: the tool reduction brings the port down tool by tool (the general verbs fold the
  * per-kind ones), and a limit raised is a finding. Lower it with every tool taken off.
  */
-const TOOL_CEILING = 124;
+const TOOL_CEILING = 106;
 
 /** The tools, as the port serves them. */
 const TOOLS = portTools(TABLE, CLI_VERBS, Api);
@@ -158,11 +158,11 @@ test('REFUSED: a link to an endpoint that streams, and a key the path, the query
   assert.throws(() => portTools([], [{ ...entry, served: [{ endpoint: 'probe.twice' as ApiEndpointName }] }], TWICE), /name/);
 });
 
-test('every list tool answers a Table; inbox, closeout, try and decide send their narrowing defaults', () => {
+test('every list tool answers a Table; inbox, step and decide send their narrowing defaults', () => {
   for (const list of ['ls', 'inbox', 'agents', 'skills', 'factory']) assert.equal(tool(list).table, true, `${list} answers a Table`);
   assert.deepEqual(tool('inbox').defaults, { fieldSelector: 'status.inPlay=true' });
   assert.deepEqual(tool('ls').defaults, {});
-  for (const narrow of ['closeout', 'try']) assert.deepEqual(tool(narrow).defaults, { fields: '' }, `${narrow} reads a closeout narrowly`);
+  for (const narrow of ['step']) assert.deepEqual(tool(narrow).defaults, { fields: '' }, `${narrow} reads a closeout narrowly`);
   assert.deepEqual(tool('decide').defaults, { diffs: '' }, "decide answers each diff's path and counts");
 });
 
@@ -320,7 +320,7 @@ test('upgrade follows the upgrade it starts through GET /api/upgrades/:id, and w
 test("REFUSED: a link's task the port could not answer: a follow of a POST, a stream or a read of no id; an again with no from", () => {
   const entry = { name: 'probe', usage: '', help: ['a probe'], class: 'read' as const };
   const follow = { kind: 'follow', idKey: 'id', phaseKey: 'phase', sinceKey: 'startedAt', succeeded: ['succeeded'], failed: [] } as const;
-  for (const read of ['upgrades.start', 'upgrades.output', 'upgrades.read'] as const)
+  for (const read of ['upgrades.start', 'upgrades.output', 'server.server'] as const)
     assert.throws(
       () => portTools([], [{ ...entry, served: [{ endpoint: 'upgrades.start', task: { ...follow, read } }] }], Api),
       Error,

@@ -91,7 +91,9 @@ describe("get, the Factory's and the inbox's reads: each decodes what the api gi
     assert.deepEqual(entry, inboxEntry({ queued: { at: '2026-09-30T05:01:00.000Z', place: null } }), 'a started card has no place');
 
     const pass = passCost();
-    answering(t, ceilings({ pass: { ...pass, harnesses: { claude: { ...pass.harnesses.claude, colour: 'blue' } as never } } }));
+    answering(t, {
+      ceilings: ceilings({ pass: { ...pass, harnesses: { claude: { ...pass.harnesses.claude, colour: 'blue' } as never } } }),
+    });
     const read = await readCeilings();
     assert.equal(Object.hasOwn(read.pass?.harnesses.claude ?? {}, 'colour'), false);
     assert.deepEqual(read, ceilings());
@@ -129,9 +131,9 @@ describe("get, the Factory's and the inbox's reads: each decodes what the api gi
   });
   test('the last pass reads with what it saw, and one an older tick wrote without it stays without', async (t) => {
     const seen = ceilings({ pass: passCost({ runs: 43, tasks: 3, queued: 1, admitted: 2 }) });
-    answering(t, seen);
+    answering(t, { ceilings: seen });
     assert.deepEqual(await readCeilings(), seen);
-    answering(t, ceilings());
+    answering(t, { ceilings: ceilings() });
     assert.equal(Object.hasOwn((await readCeilings()).pass ?? {}, 'runs'), false);
   });
   test("a clear's answer reads with whether a file was removed, the FactoryRules' own key", async (t) => {

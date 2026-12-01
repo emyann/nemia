@@ -11,7 +11,7 @@
  * The stand-in Node is also the stand-in `nemia` of the steps after the unpacking: given `STUB_LOG`, it logs each verb it is asked,
  * answers `daemon --json` with a daemon on 127.0.0.1 (or exits 1 under `STUB_DAEMON=down`), `service addresses` with one address of
  * each kind, `token add` with a person token (on its `Authorization:` line and
- * another), `board link` with a link, `doctor` with a missing piece and exit 1, and keeps the token file `config set-context` was
+ * another), `open --no-browser` with a link, `doctor` with a missing piece and exit 1, and keeps the token file `config set-context` was
  * handed beside the log. A release carries no harness: an archive `pack` makes from a tree npm put the SDK's platform package in holds
  * none, and the installer asks for no harness's credential. A person's answers are lines of a file named by `NEMIA_INSTALL_TTY`,
  * which the installer reads in place of its terminal; `loginctl`, `systemctl` and the browser's openers `open` and `xdg-open` are
@@ -51,7 +51,7 @@ const STUB = [
   '    printf "fd7a::1 tailscale0 unique-local\\n203.0.113.5 eth1 public\\n" ;;',
   '  "token add") printf "minted person-secret-1 for %s\\nAuthorization: Bearer person-secret-1\\n" "$3" ;;',
   '  "config set-context") if [ "$3" = local ]; then cat "$5" >"$STUB_LOG.local"; ls -l "$5" | cut -c1-10 >"$STUB_LOG.mode"; fi ;;',
-  '  "board link") printf "%s/link/first-visit\\nopen it once\\n" "${4:-http://127.0.0.1:8787}" ;;',
+  '  "open --no-browser") printf "%s/link/first-visit\\nopen it once\\n" "${4:-http://127.0.0.1:8787}" ;;',
   '  "doctor ") printf "harness missing: nemia doctor fix <harness>\\n"; exit 1 ;;',
   'esac',
   '',
@@ -286,7 +286,7 @@ onHost(
     assert.equal(ran.kept('mode'), '-rw-------\n', 'a file only its owner reads');
     assert.equal(fs.existsSync(set.slice('config set-context local --token-file '.length)), false, 'and the file is gone after');
 
-    assert.ok(ran.asked.includes('board link --base http://192.168.1.20:8787'), ran.asked.join('\n'));
+    assert.ok(ran.asked.includes('open --no-browser --base http://192.168.1.20:8787'), ran.asked.join('\n'));
     assert.match(ran.out, /http:\/\/192\.168\.1\.20:8787\/link\/first-visit/, 'the first-visit link is printed');
     assert.equal(ran.asked.at(-1), 'doctor', 'the install ends on the doctor read, its exit 1 no failure of the install');
   },
@@ -297,15 +297,15 @@ onHost('a typed address is taken, and the 1 of the offer binds this machine alon
   const typed = run(['--serve'], ['', '10.0.0.7']);
   assert.equal(typed.status, 0, typed.out);
   assert.ok(typed.asked.includes('service install --size auto --bind 10.0.0.7'), typed.asked.join('\n'));
-  assert.ok(typed.asked.includes('board link --base http://10.0.0.7:8787'), 'the link is made under the bind, not the lease');
+  assert.ok(typed.asked.includes('open --no-browser --base http://10.0.0.7:8787'), 'the link is made under the bind, not the lease');
   const v6 = run(['--serve'], ['', 'fd7a::7']);
-  assert.ok(v6.asked.includes('board link --base http://[fd7a::7]:8787'), v6.asked.join('\n'));
+  assert.ok(v6.asked.includes('open --no-browser --base http://[fd7a::7]:8787'), v6.asked.join('\n'));
 
   const alone = run(['--serve'], ['', '1']);
   assert.equal(alone.status, 0, alone.out);
   assert.ok(alone.asked.includes('service install --size auto'), alone.asked.join('\n'));
   assert.equal(
-    alone.asked.some((line) => line.startsWith('token add') || line.startsWith('board link')),
+    alone.asked.some((line) => line.startsWith('token add') || line.startsWith('open --no-browser')),
     false,
     alone.asked.join('\n'),
   );
@@ -318,7 +318,7 @@ onHost(
     const run = server();
     const ran = run([], ['n', '2']);
     assert.equal(ran.status, 0, ran.out);
-    assert.deepEqual(ran.asked, ['daemon --json', 'board link --base http://localhost:8787/welcome'], 'no service, token or doctor');
+    assert.deepEqual(ran.asked, ['daemon --json', 'open --no-browser --base http://localhost:8787/welcome'], 'no service, token or doctor');
     assert.deepEqual(ran.opened, ['http://localhost:8787/welcome/link/first-visit']);
     assert.doesNotMatch(ran.out, /Start Nemia at login|Pick a number/, 'no question is put');
     assert.match(ran.stdout, /http:\/\/localhost:8787\/welcome/);
@@ -395,7 +395,7 @@ onHost('REFUSED: a public or wildcard bind exits 1 with no service installed, un
   const acknowledged = run(['--yes', '--bind', '203.0.113.5', '--public', '--board-base', 'https://nemia.example.org']);
   assert.equal(acknowledged.status, 0, acknowledged.out);
   assert.ok(acknowledged.asked.includes('service install --size auto --bind 203.0.113.5 --public'), acknowledged.asked.join('\n'));
-  assert.ok(acknowledged.asked.includes('board link --base https://nemia.example.org'), acknowledged.asked.join('\n'));
+  assert.ok(acknowledged.asked.includes('open --no-browser --base https://nemia.example.org'), acknowledged.asked.join('\n'));
   assert.match(acknowledged.out, /https:\/\/nemia\.example\.org\/link\/first-visit/);
   assert.doesNotMatch(acknowledged.out, /person-secret-1|Authorization:/);
 });

@@ -15,6 +15,8 @@ import { describedNumber, describedOne } from './meta.ts';
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from 'effect/http-api';
 import { BadRequest, Conflict, Failed, Invalid, Missing } from './api-errors.ts';
 import { HarnessModels } from './models.ts';
+import { Milestones } from './milestones.ts';
+import { UpgradesRead } from './upgrade.ts';
 import { Ceilings, Daemon, Metrics, PassesRead, Quota, SeriesRead } from './server-machine.ts';
 import { FEED_LINE_EVENTS, type FeedStreamEventName, FINISHING_KINDS, INTERRUPT_KINDS, STATS_BY } from './words.ts';
 import { SubscriptionScope } from './subscription.ts';
@@ -80,7 +82,8 @@ export const LatestRelease = Schema.Struct({
 export type LatestRelease = typeof LatestRelease.Type;
 
 /**
- * `GET /api/version`: the release's version (the root package.json's), the code the api runs, and the newest release the daemon
+ * `GET /api/server?include=version`: the release's version (the root package.json's), the code the api runs, and the newest release the
+ * daemon
  * knows of (`latest`), which the board and `nemia version` say when it is newer.
  */
 export const VersionAnswer = Schema.Struct({
@@ -90,13 +93,7 @@ export const VersionAnswer = Schema.Struct({
 });
 export type VersionAnswer = typeof VersionAnswer.Type;
 
-/** `GET /api/repository`: the repository a start runs in, as the request's `?factory=` and `?repo=` resolve it. */
-export const RepositoryAnswer = Schema.Struct({
-  repo: Schema.String.annotate({ description: 'The repository a start runs in, as the request resolves it.' }),
-});
-export type RepositoryAnswer = typeof RepositoryAnswer.Type;
-
-/** `GET /api/store`: your store's folders, the line that files a factory in it and the line that turns Nemia on. */
+/** `GET /api/server?include=store`: your store's folders, the line that files a factory in it and the line that turns Nemia on. */
 export const YourStore = Schema.Struct({
   workflows: Schema.String.annotate({ description: "The folder of the store's workflows." }),
   agents: Schema.String.annotate({ description: "The folder of the store's agents." }),
@@ -217,7 +214,7 @@ export const Paused = Schema.Struct({
 });
 export type Paused = typeof Paused.Type;
 
-/** `GET /api/pause/now`: what a pause at once would cut, each task at work, and the sentence of what that costs. */
+/** `GET /api/pause?include=now`: what a pause at once would cut, each task at work, and the sentence of what that costs. */
 export const PauseNowRead = Schema.Struct({
   interrupts: Schema.Array(Interrupt).annotate({ description: 'Each task a pause at once would cut.' }),
   cost: Schema.String.annotate({ description: 'The sentence of what that costs.' }),
@@ -273,6 +270,7 @@ export const PauseTimeoutAnswer = Schema.Struct({
   wrote: Schema.Boolean.annotate({ description: 'Whether this call wrote it (PUT); false for a read.' }),
 }).annotate({
   identifier: 'PauseTimeoutAnswer',
+  description: "The store's pause timeout, as set or by default, and whether this call wrote it.",
 });
 export type PauseTimeoutAnswer = typeof PauseTimeoutAnswer.Type;
 
@@ -508,15 +506,65 @@ const placeQuery = {
  */
 const readErrors = [Invalid, Failed];
 
+/** The parts of the daemon read (`GET /api/daemon?include=`): the daemon itself, the quota, the run slots and the passes. */
+export const DAEMON_PARTS = ['daemon', 'quota', 'ceilings', 'passes'] as const;
+
+/** What `GET /api/daemon` answers: each part asked, and none other. */
+export const DaemonRead = Schema.Struct({
+  daemon: Schema.optionalKey(
+    Daemon.annotate({ description: "Where the store's daemon stands: its state, its holder, its pid and the url it serves at." }),
+  ),
+  quota: Schema.optionalKey(
+    Quota.annotate({ description: "The subscription's quota, asked of the harness only where this part is named." }),
+  ),
+  ceilings: Schema.optionalKey(Ceilings.annotate({ description: 'The cap on runs in flight, and the runs it counts and holds.' })),
+  passes: Schema.optionalKey(PassesRead.annotate({ description: 'The recent passes of the tick, their histogram, parts and summary.' })),
+}).annotate({ identifier: 'DaemonRead' });
+export type DaemonRead = typeof DaemonRead.Type;
+
+/** The parts of the pause read (`GET /api/pause?include=`): the pause, its timeout and what a pause at once would cut. */
+export const PAUSED_PARTS = ['paused', 'timeout', 'now'] as const;
+
+/** What `GET /api/pause` answers: each part asked, and none other. */
+export const PausedRead = Schema.Struct({
+  paused: Schema.optionalKey(
+    Paused.annotate({ description: 'Whether the store is paused, and what finishes, parks or is held under it.' }),
+  ),
+  timeout: Schema.optionalKey(PauseTimeoutAnswer),
+  now: Schema.optionalKey(PauseNowRead.annotate({ description: 'What a pause at once would stop now.' })),
+}).annotate({ identifier: 'PausedRead' });
+export type PausedRead = typeof PausedRead.Type;
+
+/** The parts of the server read (`GET /api/server?include=`): the version, the upgrades, the store and the milestones. */
+export const SERVER_PARTS = ['version', 'upgrades', 'store', 'milestones'] as const;
+
+/** What `GET /api/server` answers: each part asked, and none other. */
+export const ServerRead = Schema.Struct({
+  version: Schema.optionalKey(
+    VersionAnswer.annotate({
+      description: 'The version of the release the api runs, and the code it runs, with the newer release its check read.',
+    }),
+  ),
+  upgrades: Schema.optionalKey(UpgradesRead.annotate({ description: 'The release going back would go to, and the last upgrade filed.' })),
+  store: Schema.optionalKey(
+    YourStore.annotate({ description: "The store's folders under the app's root, and the lines that file a factory." }),
+  ),
+  milestones: Schema.optionalKey(Milestones.annotate({ description: 'The milestones a store passes, in their order, one of them next.' })),
+}).annotate({ identifier: 'ServerRead' });
+export type ServerRead = typeof ServerRead.Type;
+
+/** The query of a fuller read: `include`, the parts it answers, comma-separated, as JSON:API's `include` names them. */
+const IncludeQuery = {
+  include: Schema.optionalKey(
+    Schema.String.annotate({ description: "The parts the read answers, comma-separated; the read's own where none is named." }),
+  ),
+};
+
 /** The server, the machine, the store's pause and the feed followed. */
 export class ServerGroup extends HttpApiGroup.make('server').add(
   HttpApiEndpoint.get('health', '/api/health', { success: Health }).annotate(
     OpenApi.Description,
     'Says the api answers, and the version it runs where it knows it. Answers Health.',
-  ),
-  HttpApiEndpoint.get('version', '/api/version', { success: VersionAnswer, error: readErrors }).annotate(
-    OpenApi.Description,
-    'Reads the release the api runs, the code it was built from, and the newest release the daemon knows of. Answers VersionAnswer.',
   ),
   HttpApiEndpoint.get('capabilities', '/api/capabilities', {
     query: placeQuery,
@@ -525,30 +573,6 @@ export class ServerGroup extends HttpApiGroup.make('server').add(
   }).annotate(
     OpenApi.Description,
     "Reads what the repository the request's ?factory= and ?repo= resolve offers a step: its skills, agents, MCP servers and permission rules, the read-only commands, and what each step of each workflow gets. Answers the capabilities, or why no repository was read.",
-  ),
-  HttpApiEndpoint.get('repository', '/api/repository', {
-    query: placeQuery,
-    success: RepositoryAnswer,
-    error: [Missing, ...readErrors],
-  }).annotate(
-    OpenApi.Description,
-    "Reads the repository a start runs in, as the request's ?factory= and ?repo= resolve it. Answers RepositoryAnswer.",
-  ),
-  HttpApiEndpoint.get('store', '/api/store', { success: YourStore, error: readErrors }).annotate(
-    OpenApi.Description,
-    "Reads your store's folders of workflows, agents and skills, the line that files a factory in it and the line that turns Nemia on. Answers YourStore.",
-  ),
-  HttpApiEndpoint.get('ceilings', '/api/ceilings', { success: Ceilings, error: readErrors }).annotate(
-    OpenApi.Description,
-    "Reads the run slots: what the daemon's last pass ran with, the cap on runs in flight, the runs that count against it and those it holds, and what the last pass cost. Answers Ceilings.",
-  ),
-  HttpApiEndpoint.get('passes', '/api/passes', {
-    query: { last: Schema.optionalKey(Schema.String.annotate({ description: 'How many of the recent passes to read.' })) },
-    success: PassesRead,
-    error: readErrors,
-  }).annotate(
-    OpenApi.Description,
-    "Reads the daemon's recent passes, oldest first, with the histogram of their lengths, their phases and a summary. Answers PassesRead.",
   ),
   HttpApiEndpoint.get('series', '/api/series', {
     query: {
@@ -564,13 +588,20 @@ export class ServerGroup extends HttpApiGroup.make('server').add(
     OpenApi.Description,
     "Reads every metric of the api's runtime, by name and then attributes. Answers the list of metrics.",
   ),
-  HttpApiEndpoint.get('daemon', '/api/daemon', { success: Daemon, error: readErrors }).annotate(
+  HttpApiEndpoint.get('server', '/api/server', { query: IncludeQuery, success: ServerRead, error: [BadRequest, ...readErrors] }).annotate(
     OpenApi.Description,
-    "Reads the store's daemon as its file says itself: where it stands, who started it, where it serves and when it last moved. Answers Daemon.",
+    "Reads the server: the release the api runs and the newest known, the releases kept and the upgrade under way, your store's folders and the line that turns Nemia on, and where the store stands on the way to its first run that succeeded. `include` names the parts, from version, upgrades, store and milestones; all four where none. Answers ServerRead.",
   ),
-  HttpApiEndpoint.get('quota', '/api/quota', { success: Quota, error: readErrors }).annotate(
+  HttpApiEndpoint.get('daemon', '/api/daemon', {
+    query: {
+      ...IncludeQuery,
+      last: Schema.optionalKey(Schema.String.annotate({ description: 'How many of the recent passes to read, for the passes part.' })),
+    },
+    success: DaemonRead,
+    error: [BadRequest, ...readErrors],
+  }).annotate(
     OpenApi.Description,
-    "Reads the subscription's quota as the board is given it: its windows when fresh, or why there are none. Answers Quota.",
+    "Reads the store's daemon, as its file says itself (where it stands, who started it, where it serves and when it last moved) and, by `include`, the subscription's quota, the run slots and the recent passes. daemon alone where none is named; the quota is asked only where named. Answers DaemonRead.",
   ),
   HttpApiEndpoint.get('models', '/api/models', { success: HarnessModels, error: readErrors }).annotate(
     OpenApi.Description,
@@ -580,17 +611,13 @@ export class ServerGroup extends HttpApiGroup.make('server').add(
     OpenApi.Description,
     "Reads the flow numbers of every run in the store over the range and filters asked: each group's, the runs that did not read, and the system's health. Answers Stats.",
   ),
-  HttpApiEndpoint.get('paused', '/api/pause', { success: Paused, error: [Missing, ...readErrors] }).annotate(
+  HttpApiEndpoint.get('paused', '/api/pause', {
+    query: IncludeQuery,
+    success: PausedRead,
+    error: [BadRequest, Missing, ...readErrors],
+  }).annotate(
     OpenApi.Description,
-    "Reads the store's pause, or null where none stands, with each task still finishing under it and each session and check it holds. Answers Paused.",
-  ),
-  HttpApiEndpoint.get('pauseNow', '/api/pause/now', { success: PauseNowRead, error: [Missing, ...readErrors] }).annotate(
-    OpenApi.Description,
-    'Reads what a pause at once would cut, each task at work, and what that costs. Answers PauseNowRead.',
-  ),
-  HttpApiEndpoint.get('pauseTimeout', '/api/pause/timeout', { success: PauseTimeoutAnswer, error: readErrors }).annotate(
-    OpenApi.Description,
-    "Reads the store's pause timeout in force, how long a tool call in flight is given to end when the store is paused or restarted before it is cut. Answers PauseTimeoutAnswer.",
+    "Reads the store's pause, or null where none stands, with each task still finishing under it and each session and check it holds; by `include`, also the pause timeout in force and what a pause at once would cut and cost. paused alone where none is named. Answers PausedRead.",
   ),
   HttpApiEndpoint.put('setPauseTimeout', '/api/pause/timeout', {
     payload: PauseTimeoutWrite,

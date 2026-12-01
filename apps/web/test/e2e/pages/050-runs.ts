@@ -886,7 +886,9 @@ async function workflowsSay(page: Page, finished: FinishedPage) {
   }));
   const pages = await Promise.all(
     finished.runs.map(
-      async (run) => (await answered<{ workflowPage: WorkflowPageAddress | null }>(page, `/api/runs/${run.id}/lines`)).workflowPage,
+      async (run) =>
+        (await answered<{ lines: { workflowPage: WorkflowPageAddress | null } }>(page, `/api/runs/${run.id}/record?include=lines`)).lines
+          .workflowPage,
     ),
   );
   const wrong = finished.runs.flatMap((run, i) => {

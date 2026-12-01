@@ -1,6 +1,6 @@
 /**
- * The words of the reads of the server and the store that the board makes and no other verb linked: `server version`, `server upgrades`,
- * `capabilities`, `repository`, `store` and `milestones`. Each prints the api's answer as YAML, or as JSON with `--json`, and links the
+ * The words of the reads of the server and the store that the board makes and no other verb linked: `server` and `capabilities`. Each
+ * prints the api's answer as YAML, or as JSON with `--json`, and links the
  * one endpoint it reads, so the MCP port has its tool and Nemia's shell its allow. Pure.
  */
 import { CLI, type CommandWords, type Flag } from './command.ts';
@@ -31,31 +31,6 @@ const PLACE_USAGE = '[--factory <factory>] [--repo <path>] [--json]';
 /** The words of a read answered in a place: `--factory`, `--repo` and `--json`. */
 const placeSpec = (verb: string) => answerSpec(verb, PLACE_USAGE, [], placeFlags(verb));
 
-/** The words of a read that takes `--json` alone. */
-const bareSpec = (verb: string) => answerSpec(verb, '[--json]');
-
-/** `nemia server version`: the release the server a context names runs, and the newest it knows of. */
-export const SERVER_VERSION_WORDS = {
-  name: 'server version',
-  served: [{ endpoint: 'server.version' }],
-  usage: '[--json]',
-  help: ['the release the server runs and the newest it knows of, as YAML;', "--json: as JSON. nemia version is this machine's"],
-  spec: bareSpec('server version'),
-  writes: false,
-  class: 'read',
-} as const satisfies CommandWords;
-
-/** `nemia server upgrades`: the release going back goes to, and the server's last upgrade. */
-export const SERVER_UPGRADES_WORDS = {
-  name: 'server upgrades',
-  served: [{ endpoint: 'upgrades.read' }],
-  usage: '[--json]',
-  help: ["the server's last upgrade and the release going back goes to, as", 'YAML; --json: as JSON'],
-  spec: bareSpec('server upgrades'),
-  writes: false,
-  class: 'read',
-} as const satisfies CommandWords;
-
 /** `nemia capabilities`: what a factory's steps may be given, in a place. */
 export const CAPABILITIES_WORDS = {
   name: 'capabilities',
@@ -67,48 +42,37 @@ export const CAPABILITIES_WORDS = {
   class: 'read',
 } as const satisfies CommandWords;
 
-/** `nemia repository`: the repository a factory works in, as the server reads it. */
-export const REPOSITORY_WORDS = {
-  name: 'repository',
-  served: [{ endpoint: 'server.repository' }],
-  usage: PLACE_USAGE,
-  help: ['the repository a factory works in, as the server reads it, as YAML;', '--json: as JSON'],
-  spec: placeSpec('repository'),
-  writes: false,
-  class: 'read',
-} as const satisfies CommandWords;
-
-/** `nemia store`: the store's folders of definitions, and the lines that file a factory and turn Nemia on. */
-export const STORE_WORDS = {
-  name: 'store',
-  served: [{ endpoint: 'server.store' }],
-  usage: '[--json]',
+/** `nemia server`: the server's version, upgrades, store and milestones, each part asked by `--include`. */
+export const SERVER_WORDS = {
+  name: 'server',
+  served: [{ endpoint: 'server.server' }],
+  usage: '[--include <parts>] [--json]',
   help: [
-    'where the store keeps its workflows, agents and skills, with the',
-    'commands that file a factory and turn Nemia on, as YAML; --json: as JSON',
+    'the server: the release it runs and the newest it knows of (version),',
+    "the release going back goes to and its last upgrade (upgrades), the store's",
+    'folders of definitions and the lines that file a factory and turn Nemia on',
+    '(store), and how far the store is towards its first run that succeeded',
+    '(milestones). --include <parts>: only those, comma-separated, all four',
+    "where none; as YAML, --json: as JSON. nemia version is this machine's",
   ],
-  spec: bareSpec('store'),
-  writes: false,
-  class: 'read',
-} as const satisfies CommandWords;
-
-/** `nemia milestones`: how far the store is on the way to its first run that succeeded. */
-export const MILESTONES_WORDS = {
-  name: 'milestones',
-  served: [{ endpoint: 'readiness.milestones' }],
-  usage: '[--json]',
-  help: ['how far the store is towards its first run that succeeded, each milestone', 'done or not, as YAML; --json: as JSON'],
-  spec: bareSpec('milestones'),
+  spec: answerSpec(
+    'server',
+    '[--include <parts>] [--json]',
+    [],
+    [
+      {
+        flag: '--include',
+        kind: 'text',
+        key: 'include',
+        takes:
+          '--include takes the parts to read, comma-separated: version, upgrades, store, milestones: nemia server --include version,store',
+        twice: 'nemia server takes --include once: list the parts comma-separated.',
+      },
+    ],
+  ),
   writes: false,
   class: 'read',
 } as const satisfies CommandWords;
 
 /** The group's words, in the order the help lists them. */
-export const SERVER_READ_WORDS = [
-  SERVER_VERSION_WORDS,
-  SERVER_UPGRADES_WORDS,
-  CAPABILITIES_WORDS,
-  REPOSITORY_WORDS,
-  STORE_WORDS,
-  MILESTONES_WORDS,
-] as const satisfies readonly CommandWords[];
+export const SERVER_READ_WORDS = [SERVER_WORDS, CAPABILITIES_WORDS] as const satisfies readonly CommandWords[];

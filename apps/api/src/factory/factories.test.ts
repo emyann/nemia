@@ -219,17 +219,18 @@ describe('placeFor: the repository and the factory a request is answered on, and
     const fallen = await workflowsListed<never>(app, 'factory=owned');
     assert.equal(fallen.status, 422, JSON.stringify(fallen.body));
     saysAll(said(fallen.body), [...sorted, `?factory=owned&repo=${sorted[0]}`]);
-    const repository = await get<unknown>('/api/repository?factory=owned');
-    assert.equal(repository.status, 422, 'nor does GET /api/repository fill it in');
-    const named = await get<{ repo: string }>(`/api/repository?factory=owned&repo=${encodeURIComponent(own)}`);
-    assert.deepEqual(named.body, { repo: own }, 'named with ?repo=, the factory reads it');
+    const repository = await get<{ repo?: string }>('/api/capabilities?factory=owned');
+    assert.equal(repository.body.repo, undefined, 'nor does GET /api/capabilities fill it in');
+    const named = await get<{ repo?: string }>(`/api/capabilities?factory=owned&repo=${encodeURIComponent(own)}`);
+    assert.equal(named.body.repo, own, 'named with ?repo=, the factory reads it');
   });
-  test("GET /api/repository answers the factory's repository, and with no factory named is a 422 naming ?factory=, never the api's own", async () => {
-    assert.deepEqual((await get<{ repo: string }>('/api/repository?factory=solo')).body, { repo: repoR });
-    const plain = await get<unknown>('/api/repository');
-    assert.equal(plain.status, 422, JSON.stringify(plain.body));
-    saysAll(said(plain.body), ['?factory=<name>', 'nemia factory add']);
-    assert.ok(!said(plain.body).includes(own), "the api's own is never answered");
+  test("GET /api/capabilities answers the factory's repository, and with no factory named reads none and names the fix, never the api's own", async () => {
+    assert.equal((await get<{ repo?: string }>('/api/capabilities?factory=solo')).body.repo, repoR);
+    const plain = await get<{ repo?: string; unread?: { reason: string } }>('/api/capabilities');
+    assert.equal(plain.status, 200, JSON.stringify(plain.body));
+    assert.equal(plain.body.repo, undefined);
+    assert.equal(plain.body.unread?.reason, 'several-factories', 'the page says it read no repository');
+    assert.ok(!JSON.stringify(plain.body).includes(own), "the api's own is never answered");
   });
 });
 

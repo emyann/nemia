@@ -8,14 +8,14 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import {
   CHECK_OUTPUT_WORDS,
-  CLOSEOUT_WORDS,
   CommandRefused,
   INBOX_READ_WORDS,
   LS_WORDS,
   parseArgv,
   READ_WORDS,
+  RECORD_WORDS,
   selectorFlag,
-  SHOW_WORDS,
+  STEP_WORDS,
   WATCH_WORDS,
   type Args,
   type CommandWords,
@@ -63,27 +63,31 @@ function argsOf(words: CommandWords, argv: readonly string[]) {
 test('the group lists each read once, in the order the help lists them', () => {
   assert.deepEqual(
     READ_WORDS.map((w) => w.name),
-    ['inbox', 'ls', 'show', 'lines', 'closeout', 'check-output', 'watch'],
+    ['inbox', 'ls', 'record', 'step', 'check-output', 'watch'],
   );
 });
 
 describe('a read takes its flag wherever it stands among its positionals, before them as after', () => {
   const rows: ReadonlyArray<readonly [string, CommandWords, readonly string[], readonly string[]]> = [
-    ['show --raw', SHOW_WORDS, ['r-1', '--raw'], ['--raw', 'r-1']],
-    ['closeout --try', CLOSEOUT_WORDS, ['r-1', 'impl', '--try', '1'], ['--try', '1', 'r-1', 'impl']],
+    ['record --include', RECORD_WORDS, ['r-1', '--include', 'lines'], ['--include', 'lines', 'r-1']],
+    ['step --try', STEP_WORDS, ['r-1', 'impl', '--try', '1'], ['--try', '1', 'r-1', 'impl']],
     ['ls -o wide', LS_WORDS, ['r-1', '-o', 'wide'], ['-o', 'wide', 'r-1']],
   ];
   for (const [row, words, after, before] of rows) test(row, () => assert.deepEqual(argsOf(words, before), argsOf(words, after)));
 });
 
-describe('show and closeout: a run, a step and a try read; REFUSED: a word or a flag more, naming what each takes', () => {
-  test('show, a run raw', () => assert.deepEqual(argsOf(SHOW_WORDS, ['r', '--raw']), { runId: 'r', raw: true }));
-  test('show, a flag where the run stands', () => refused(SHOW_WORDS, ['--x'], "nemia show takes one run's id", 'not --x.'));
-  test('show, a word more', () => refused(SHOW_WORDS, ['r', 'extra'], "nemia show takes one run's id", 'not extra.'));
-  test('show, a second run behind its flag', () => refused(SHOW_WORDS, ['--raw', 'r-1', 'r-2'], 'nemia show', 'not r-2.'));
-  test('closeout, a try', () => assert.deepEqual(argsOf(CLOSEOUT_WORDS, ['r', 's', '--try', '2']), { runId: 'r', step: 's', try: '2' }));
-  test('closeout, a word more', () => refused(CLOSEOUT_WORDS, ['r', 's', 'extra'], 'nemia closeout', 'not extra.'));
-  test('closeout, --try twice', () => refused(CLOSEOUT_WORDS, ['r', 's', '--try', '1', '--try', '2'], 'nemia closeout takes --try once'));
+describe('record and step: a run, a step, a try and the parts read; REFUSED: a word or a flag more, naming what each takes', () => {
+  test('record, parts', () =>
+    assert.deepEqual(argsOf(RECORD_WORDS, ['r', '--include', 'record,lines']), { runId: 'r', include: 'record,lines' }));
+  test('record, a flag where the run stands', () => refused(RECORD_WORDS, ['--x'], 'nemia record'));
+  test('record, a word more', () => refused(RECORD_WORDS, ['r', 'extra'], 'nemia record', 'extra'));
+  test('record, --include twice', () =>
+    refused(RECORD_WORDS, ['r', '--include', 'a', '--include', 'b'], 'nemia record takes --include once'));
+  test('step, a try', () => assert.deepEqual(argsOf(STEP_WORDS, ['r', 's', '--try', '2']), { runId: 'r', step: 's', try: '2' }));
+  test('step, parts', () =>
+    assert.deepEqual(argsOf(STEP_WORDS, ['r', 's', '--include', 'told,path']), { runId: 'r', step: 's', include: 'told,path' }));
+  test('step, a word more', () => refused(STEP_WORDS, ['r', 's', 'extra'], 'nemia step', 'not extra.'));
+  test('step, --try twice', () => refused(STEP_WORDS, ['r', 's', '--try', '1', '--try', '2'], 'nemia step takes --try once'));
 });
 
 describe('check-output: a try, a stream, a page and a match read; REFUSED: the last lines beside a start or a limit, a flag twice', () => {

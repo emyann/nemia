@@ -1,26 +1,15 @@
 /**
- * The rest of the store's plain reads, each one endpoint asked and its answer printed: `nemia concluded <runId>` (`runs.concluded`), the
- * section a run started with `--from <runId>` would be handed; `nemia logs <runId> <step>` (`steps.log`), the step's session output, as
- * many of its last lines as the api answers; and `nemia memory [<fact>]` (`nemia.memory`, `nemia.fact`), the facts Nemia keeps or one
+ * The rest of the store's plain reads, each one endpoint asked and its answer printed: `nemia logs <runId> <step>` (`steps.log`), the
+ * step's session output, as
+ * many of its last lines as the api answers; and `nemia memory [<fact>]` (`nemia.memory`), the facts Nemia keeps or one
  * fact's words.
  */
-import { type Args, CONCLUDED_WORDS, LOG_TAIL, LOGS_WORDS, MEMORY_WORDS, NemiaMemory } from 'objects';
+import { type Args, LOG_TAIL, LOGS_WORDS, MEMORY_WORDS, NemiaMemory } from 'objects';
 import { asked } from '../../objects.ts';
 import { said, textArg } from '../requests.ts';
 
 /** The text under `key`, which the spec requires: refused by the parse before a runner where it is left out. */
 const required = (args: Args, key: string) => textArg(args, key) ?? '';
-
-/**
- * `nemia concluded <runId>`'s runner: the section it would be handed, its leading blank lines dropped.
- * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
- */
-export async function concluded(args: Args) {
-  const name = required(args, 'runId');
-  const { section } = await asked(CONCLUDED_WORDS.name, (c) => c.runs.concluded({ params: { name } }));
-  said([section.replace(/^\n+/, '')]);
-  return 0;
-}
 
 /**
  * `nemia logs <runId> <step>`'s runner: the step's session output, its last `LOG_TAIL.most` lines, or that it has not run yet where it
@@ -48,12 +37,12 @@ const memoryLines = (data: typeof NemiaMemory.Type) => {
 };
 
 /**
- * `nemia memory [<fact>]`'s runner: bare, the facts she keeps (`nemia.memory`); given one, its words (`nemia.fact`).
+ * `nemia memory [<fact>]`'s runner: bare, the facts she keeps (`nemia.memory`); given one, its words (`nemia.memory?fact=`).
  * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
  */
 export async function memory(args: Args) {
   const fact = textArg(args, 'fact');
-  const data = await asked(MEMORY_WORDS.name, (c) => (fact === undefined ? c.nemia.memory() : c.nemia.fact({ params: { fact } })));
+  const data = await asked(MEMORY_WORDS.name, (c) => c.nemia.memory({ query: fact === undefined ? {} : { fact } }));
   said(memoryLines(data));
   return 0;
 }

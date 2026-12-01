@@ -237,9 +237,9 @@ describe("the api's own answers: its health and its version", () => {
     assert.deepEqual(await res.json(), { ok: true });
   });
   test("the version answers: the release's version, a non-empty string, and the code the api runs, this checkout", async () => {
-    const res = await app.request('/api/version');
+    const res = await app.request('/api/server?include=version');
     assert.equal(res.status, 200);
-    const body = (await res.json()) as { version: string; release: unknown };
+    const { version: body } = (await res.json()) as { version: { version: string; release: unknown } };
     assert.deepEqual(body, {
       version: VERSION,
       release: { kind: 'checkout', root: path.resolve(import.meta.dirname, '..', '..', '..') },
@@ -2657,7 +2657,7 @@ describe("a step's files: a closeout's files with where they are served, each se
         path: path.join(dir, name),
         relativePath: name,
         name,
-        url: `/api/runs/r-52/steps/shoot/artifacts/${encodeURIComponent(name)}`,
+        url: `/api/runs/r-52/steps/shoot/files/${encodeURIComponent(name)}`,
         kind,
         size,
       });
@@ -2681,7 +2681,7 @@ describe("a step's files: a closeout's files with where they are served, each se
       );
       const nested = shoot.closeout.artifacts[5];
       assert.ok(nested && 'url' in nested, 'the nested file carries its url');
-      assert.equal(nested.url, '/api/runs/r-52/steps/shoot/artifacts/sub%2Fdeep.png', 'its path encoded whole, one segment');
+      assert.equal(nested.url, '/api/runs/r-52/steps/shoot/files/sub%2Fdeep.png', 'its path encoded whole, one segment');
       assert.deepEqual(Buffer.from(await (await app.request(nested.url)).arrayBuffer()), PNG, 'and its url serves it');
       assert.deepEqual((await triesOf(app, 'r-52', 'shoot'))[0].closeout?.artifacts, shoot.closeout.artifacts);
     },
@@ -2690,7 +2690,7 @@ describe("a step's files: a closeout's files with where they are served, each se
     "a step's file is served by its path under the directory, with its type and no caching — and a path that climbs out, is absolute, passes a link or is not there is refused",
     async () => {
       const { dir } = seedFiles();
-      const base = '/api/runs/r-52/steps/shoot/artifacts';
+      const base = '/api/runs/r-52/steps/shoot/files';
 
       const image = await app.request(`${base}/shot.png`);
       assert.equal(image.status, 200);
@@ -2748,9 +2748,9 @@ describe("a step's files: a closeout's files with where they are served, each se
         const res = await app.request(`${base}/${name}`);
         assert.equal(res.status, 404, `${what}, ${name}: not a regular file under the directory`);
       }
-      const noRun = (await (await app.request('/api/runs/no-such-run/steps/shoot/artifacts/shot.png')).json()) as { error: string };
+      const noRun = (await (await app.request('/api/runs/no-such-run/steps/shoot/files/shot.png')).json()) as { error: string };
       assert.match(noRun.error, /No run 'no-such-run'/, 'no such run');
-      assert.equal((await app.request('/api/runs/r-52/steps/deploy/artifacts/shot.png')).status, 404, 'no such step');
+      assert.equal((await app.request('/api/runs/r-52/steps/deploy/files/shot.png')).status, 404, 'no such step');
     },
   );
   s.test(
@@ -2781,7 +2781,7 @@ describe("a step's files: a closeout's files with where they are served, each se
         );
         assert.deepEqual((await triesOf(app, 'r-52', 'shoot'))[0].closeout?.artifacts, shoot.closeout.artifacts);
 
-        const base = '/api/runs/r-52/steps/shoot/artifacts';
+        const base = '/api/runs/r-52/steps/shoot/files';
         for (const name of ['shot.png', 'gone.png']) {
           const gone = await app.request(`${base}/${name}`);
           assert.equal(gone.status, 410, name);
@@ -2804,7 +2804,7 @@ describe("a step's files: a closeout's files with where they are served, each se
         dropMarker(root, 'r-52', 'pruned');
       }
       seedFiles();
-      const missing = await app.request('/api/runs/r-52/steps/shoot/artifacts/gone.png');
+      const missing = await app.request('/api/runs/r-52/steps/shoot/files/gone.png');
       assert.equal(missing.status, 404, 'its files back, unpruned: a file the directory lacks is missing, a 404, and says so');
       assert.match(((await missing.json()) as { error: string }).error, /has no file 'gone\.png' in its files directory/);
       assert.ok(fs.existsSync(path.join(dir, 'shot.png')));

@@ -395,7 +395,7 @@ test('nemia start prints the run it started, worded off the answer, line for lin
     [
       'an api that says nothing of the run',
       { id: 'r-4' },
-      ["r-4  started on the daemon — nemia show r-4 reads it, and the daemon's next pass files its first step"],
+      ["r-4  started on the daemon — nemia get runs/r-4 reads it, and the daemon's next pass files its first step"],
     ],
   ];
   for (const [what, answer, lines] of rows) assert.deepEqual(startedLines(answer, new Date('2026-11-12T00:00:00Z')), lines, what);

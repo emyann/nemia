@@ -1,25 +1,9 @@
 /**
- * The words of the rest of the store's reads: `concluded`, `logs`, `passes`, `series`, `quota` and `memory`, each a read of one
+ * The words of the rest of the store's reads: `logs`, `series` and `memory`, each a read of one
  * endpoint the client prints. Pure.
  */
 import type { CommandWords } from './command.ts';
 import { SERIES_RANGES } from './words.ts';
-
-/** `nemia concluded <runId>`: what a run started with `--from <runId>` would be handed of it, now. */
-export const CONCLUDED_WORDS = {
-  name: 'concluded',
-  served: [{ endpoint: 'runs.concluded' }],
-  usage: '<runId>',
-  help: ['what a run started with --from <runId> would be handed of it, now'],
-  spec: {
-    positionals: [{ key: 'runId', takes: 'required', kind: 'name' }],
-    flags: [],
-    unknown: (arg) => `nemia concluded reads one run, and ${arg} is not it: nemia concluded <runId>.`,
-    missing: 'nemia concluded takes the run to read, by its id: nemia concluded <runId> — nemia ls lists them.',
-  },
-  writes: false,
-  class: 'read',
-} as const satisfies CommandWords;
 
 /** `nemia logs <runId> <step>`: the session output of a step's current task. */
 export const LOGS_WORDS = {
@@ -41,32 +25,8 @@ export const LOGS_WORDS = {
 } as const satisfies CommandWords;
 
 /** What `--last` takes, as its refusal says it. */
-export const LAST_TAKES = '--last takes how many of the recent passes to read, a whole number from 1: nemia passes --last <n>';
-
-/** `nemia passes`: the recent passes of the tick, a histogram of their times and where it went, phase by phase. */
-export const PASSES_WORDS = {
-  name: 'passes',
-  served: [{ endpoint: 'server.passes' }],
-  usage: '[--last <n>] [--json]',
-  help: [
-    'what the recent passes of the tick cost: their median and slowest',
-    'time, a histogram of their times, where the time went phase by',
-    'phase, and what the last saw — the runs in the store, its journal',
-    'reads, the sessions queued and admitted. --last <n>: the last n',
-    'passes only; --json: the whole answer',
-  ],
-  spec: {
-    positionals: [],
-    flags: [
-      { flag: '--last', kind: 'text', key: 'last', takes: LAST_TAKES, twice: 'nemia passes takes --last once.' },
-      { flag: '--json', kind: 'switch', key: 'json', only: { side: 'cli', why: 'the api answers the whole answer, as JSON' } },
-    ],
-    unknown: (arg) => `nemia passes does not take ${arg}. It takes --last <n> and --json.`,
-    apart: () => LAST_TAKES,
-  },
-  writes: false,
-  class: 'read',
-} as const satisfies CommandWords;
+export const LAST_TAKES =
+  '--last takes how many of the recent passes to read, a whole number from 1: nemia daemon --include passes --last <n>';
 
 /** What `--range` takes, as its refusal says it. */
 export const RANGE_TAKES = `--range takes ${SERIES_RANGES.join(', ')}: nemia series --range 7d`;
@@ -96,32 +56,10 @@ export const SERIES_WORDS = {
   class: 'read',
 } as const satisfies CommandWords;
 
-/**
- * `nemia quota`: the subscription's quota as the api reads it, each window's used share and when it resets, or the api's sentence why
- * there is none. The api answers every state with a 200 (`Quota`), so the read is the api's own (its keep and its backoff).
- */
-export const QUOTA_WORDS = {
-  name: 'quota',
-  served: [{ endpoint: 'server.quota' }],
-  usage: '[--json]',
-  help: [
-    "the subscription's quota: each window's used share and when it",
-    "resets, or the api's sentence why there is none; --json: the whole",
-    'answer',
-  ],
-  spec: {
-    positionals: [],
-    flags: [{ flag: '--json', kind: 'switch', key: 'json', only: { side: 'cli', why: 'the api answers the whole answer, as JSON' } }],
-    unknown: (arg) => `nemia quota does not take ${arg}. It takes --json: nemia quota [--json].`,
-  },
-  writes: false,
-  class: 'read',
-} as const satisfies CommandWords;
-
 /** `nemia memory [<fact>]`: the facts Nemia keeps, or one fact's words. */
 export const MEMORY_WORDS = {
   name: 'memory',
-  served: [{ endpoint: 'nemia.memory' }, { endpoint: 'nemia.fact', as: 'memory_fact' }],
+  served: [{ endpoint: 'nemia.memory' }],
   usage: '[<fact>]',
   help: ["what Nemia keeps of the store: bare, her facts' names; given one, its", 'words. Read only: her session alone writes them'],
   spec: {
@@ -131,5 +69,5 @@ export const MEMORY_WORDS = {
   },
   writes: false,
   class: 'read',
-  only: { side: 'cli', why: "the api serves it as the nemia group's `memory` and `fact` of `objects`' Api, calling this handler" },
+  only: { side: 'cli', why: "the api serves it as the nemia group's `memory` of `objects`' Api, calling this handler" },
 } as const satisfies CommandWords;

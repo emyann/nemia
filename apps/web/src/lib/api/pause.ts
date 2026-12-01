@@ -1,12 +1,13 @@
 /**
  * The store's pause (`GET`, `POST` and `DELETE /api/pause`, the package's `paused`, `pause` and `resume`), and what a pause at once would
- * stop (`GET /api/pause/now`, the package's `pause now`), read through the objects' client as `objects` says them (`Paused`, `Pause`,
+ * stop (`GET /api/pause?include=now`, the package's `pause now`), read through the objects' client as `objects` says them (`Paused`,
+ * `Pause`,
  * `Interrupt`, `PauseNowRead`, `PauseAnswer`, `Resumed`).
  */
 import { queryOptions } from '@tanstack/react-query';
-import { PauseAnswer, PauseNowRead, Paused, Resumed } from 'objects';
+import { PauseAnswer, Paused, PausedRead, Resumed } from 'objects';
 import { pace } from '../feed.ts';
-import { call, read, write } from './objects.ts';
+import { call, partOf, read, write } from './objects.ts';
 
 export type { Interrupt, Pause, Paused } from 'objects';
 
@@ -25,7 +26,7 @@ export type PauseHeld = Paused['held'][number];
  */
 export const pauseQuery = queryOptions({
   queryKey: ['pause'],
-  queryFn: () => call((c) => c.server.paused(), read(Paused)),
+  queryFn: () => call((c) => c.server.paused({ query: { include: 'paused' } }), read(PausedRead)).then((r) => partOf(r.paused, 'paused')),
   refetchInterval: () => pace(5_000),
 });
 
@@ -35,7 +36,7 @@ export const pauseQuery = queryOptions({
  */
 export const pauseNowQuery = queryOptions({
   queryKey: ['pause', 'now'],
-  queryFn: () => call((c) => c.server.pauseNow(), read(PauseNowRead)),
+  queryFn: () => call((c) => c.server.paused({ query: { include: 'now' } }), read(PausedRead)).then((r) => partOf(r.now, 'now')),
   gcTime: 0,
 });
 

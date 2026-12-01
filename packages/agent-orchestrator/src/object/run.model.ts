@@ -57,7 +57,6 @@ export {
   StepTry,
   StepUnreadable,
   StepUsed,
-  TryCloseout,
   TryShort,
 } from 'objects';
 

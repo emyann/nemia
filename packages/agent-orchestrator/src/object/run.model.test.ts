@@ -17,7 +17,6 @@ import {
   StepTries,
   StepTry,
   StepUsed,
-  TryCloseout,
   TryShort,
 } from './run.model.ts';
 import type { judgedFields } from '../summary/summary.verb.ts';
@@ -28,7 +27,6 @@ import type * as Tries from '../resource/tries.verb.ts';
 import type { StepCheck as CheckType } from '../resource/checks.verb.ts';
 import type { StepUsed as UsedType } from '../resource/usage.ts';
 import type { toldOf } from '../resource/told.verb.ts';
-import type { TryCloseout as CloseoutAnswer } from './run.verb.ts';
 import type { StepStatus } from '../record/record.ts';
 import type { RetryMode } from '../retry/index.ts';
 
@@ -57,7 +55,6 @@ const subResourcesSame = [
   true satisfies Same<StepTries, { tries: Tries.StepTry[] }>,
   true satisfies Same<StepCloseout, Tries.StepCloseout>,
   true satisfies Same<StepAttempts, Tries.StepAttempts>,
-  true satisfies Same<TryCloseout, CloseoutAnswer>,
   true satisfies Same<StepCheck, CheckType>,
   true satisfies Same<StepUsed, UsedType>,
   true satisfies Same<StepTold, ReturnType<typeof toldOf> & { body: string | null }>,

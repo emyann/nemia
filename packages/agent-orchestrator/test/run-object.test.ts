@@ -1,9 +1,9 @@
 /**
  * The run as one object (`runObject`), on runs started and advanced over the stand-ins in several phases: it decodes through
  * `RunObject.Run`; its status's judged fields are the list's row's for the same run, from the one function both call (`judgedFields`);
- * and each step's current try is the short of what the try's own entry answers (`TRY`, `tryShort`). Then the sub-resources of a run's
- * step through their entries of the command table — its tries, one try, its closeout (`nemia closeout`) and what it was told — and an
- * unknown step or try refused by its kind, exit 2. And `nemia show`: the object by default, the record with `--raw`.
+ * and each step's current try is the short of what the try's own entry answers (`stepTry`, `tryShort`). Then the sub-resources of a run's
+ * step through their reads — its tries, one try, its closeout and what it was told — and an
+ * unknown step or try refused by its kind, exit 2. And the record read.
  *
  * The store is the file's own, at `ROOT`, given as `ENV`; each test empties the store's runs first.
  */
@@ -20,13 +20,11 @@ import { eachTest, runGiven, runOver } from './placed.ts';
 import { howOf } from '../src/summary/how.verb.ts';
 import { runsSummarized, type RunSummary } from '../src/summary/summary.verb.ts';
 import { EngineService as RunsEngine, engineOf } from '../src/runtime-client.ts';
-import { SHOW, TRIES, TRY, CLOSEOUT, TOLD } from '../src/object/commands.verb.ts';
-import { advanceRun, startRun, runWith as runEngine, RunObject, runObject } from '../src/runner.ts';
+import { advanceRun, recordOf, startRun, stepTold, stepTries, stepTry, runWith as runEngine, RunObject, runObject } from '../src/runner.ts';
 import { tryShort } from '../src/object/run.verb.ts';
 import { artifactsDir } from '../src/record/record.store.ts';
 import { Missing } from '../src/refusal/refusal.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
-import type { StepTry } from '../src/resource/tries.verb.ts';
 import type { Env } from '../src/config/config.store.ts';
 
 const ROOT = scratch('wf-run-object-');
@@ -99,8 +97,9 @@ const threeRuns = async () => {
 const object = async (id: string) =>
   await runWith(e(), Effect.provideService(runObject(runRecord(ROOT, id), { memo: { said: new Map() } }), StoreRoot, ROOT));
 
-const handled = <D>(entry: { handler: (...a: never[]) => unknown }, args: Record<string, string>) =>
-  runWith(e(), (entry.handler as (a: Record<string, string>, env: Env, home: string) => never)(args, ENV, ROOT)) satisfies Promise<D>;
+/** What the effect answers, given the store's root, as the api's handlers run it. */
+const viaRoot = <A, E, R>(read: Effect.Effect<A, E, R>) =>
+  runWith(e(), Effect.provideService(read, StoreRoot, ROOT) as never) as Promise<A>;
 
 /** What a promise rejects with. */
 const refusal = async (p: Promise<unknown>) => {
@@ -160,8 +159,8 @@ test('runObject: the run as one object, its status the list’s judged fields, i
     for (const step of run.status.steps) {
       if (step.current === null) continue;
       compared++;
-      const one = await handled<StepTry>(TRY, { runId: id, step: step.name, try: String(step.current.try) });
-      assert.deepEqual(step.current, tryShort(one), `${id}/${step.name}: the current try is the TRY entry's`);
+      const one = await viaRoot(stepTry(id, step.name, String(step.current.try)));
+      assert.deepEqual(step.current, tryShort(one), `${id}/${step.name}: the current try is the one the step read answers`);
     }
   }
   assert.equal(phases.size, 3, 'three runs in three phases');
@@ -172,43 +171,34 @@ test('the sub-resources of a step: its tries, one, its closeout and what it was 
   const id = await started({ work: null });
   engine().settle(`${id}-work`, 'succeeded', { closeout: SIGNED });
   await advanced(id);
-  const tries = await handled<{ tries: StepTry[] }>(TRIES, { runId: id, step: 'work' });
+  const tries = await viaRoot(stepTries(id, 'work'));
   assert.deepEqual(
     tries.tries.map((t) => t.try),
     [1],
   );
-  const closeout = await handled<{ try: number; closeout: { summary: string } | null }>(CLOSEOUT, { runId: id, step: 'work' });
-  assert.equal(closeout.try, 1, 'the latest try by default');
-  assert.equal(closeout.closeout?.summary, 'did it');
-  const told = await handled<{ told: string | null; body: string | null }>(TOLD, { runId: id, step: 'work' });
+  const one = await viaRoot(stepTry(id, 'work'));
+  assert.equal(one.try, 1, 'the latest try by default');
+  assert.equal(one.closeout?.summary, 'did it');
+  const told = await viaRoot(stepTold(id, 'work'));
   assert.equal(typeof told.told, 'string');
   assert.ok(told.body?.includes('work it'), 'what it was told carries its own body in the workflow');
-  const one = await handled<StepTry>(TRY, { runId: id, step: 'work' });
   for (const [answer, schema, name] of [
     [tries, RunObject.StepTries, 'StepTries'],
     [one, RunObject.StepTry, 'StepTry'],
-    [closeout, RunObject.TryCloseout, 'TryCloseout'],
     [told, RunObject.StepTold, 'StepTold'],
   ] as const) {
     assert.deepEqual(Schema.decodeUnknownSync(schema)(answer), answer, `the answer decodes whole through ${name}`);
   }
-  for (const asked of [
-    handled(TRIES, { runId: id, step: 'ghost' }),
-    handled(TRY, { runId: id, step: 'work', try: '9' }),
-    handled(CLOSEOUT, { runId: id, step: 'work', try: '9' }),
-    handled(TOLD, { runId: id, step: 'ghost' }),
-  ]) {
+  for (const asked of [viaRoot(stepTries(id, 'ghost')), viaRoot(stepTry(id, 'work', '9')), viaRoot(stepTold(id, 'ghost'))]) {
     const err = await refusal(asked);
     assert.ok(err instanceof Missing, 'refused as missing');
     assert.equal(err.exitCode, 2);
   }
 });
 
-test("nemia show's handler answers the object, nemia/v1's Run; with raw, the record", async () => {
+test('the record read answers the record', async () => {
   const id = await started({ work: null });
-  const shown = await handled<object>(SHOW, { runId: id });
-  assert.deepEqual([(shown as { apiVersion?: string }).apiVersion, (shown as { kind?: string }).kind], ['nemia/v1', 'Run']);
-  const raw = await handled<object>(SHOW, { runId: id, raw: true } as never);
+  const raw = await viaRoot(recordOf(id));
   assert.equal((raw as { id?: string }).id, id);
   assert.ok('steps' in raw);
 });
@@ -226,7 +216,7 @@ test("a git run's step lists every file of its artifacts folder, named or not, u
   assert.equal(listed?.error, null);
   assert.deepEqual(
     listed?.files.map((f) => ('url' in f ? f.url : f.path)),
-    ['notes.md', 'shot.png'].map((name) => `/api/runs/${id}/steps/work/artifacts/${name}`),
+    ['notes.md', 'shot.png'].map((name) => `/api/runs/${id}/steps/work/files/${name}`),
     "both files, the run's own closeout.json left out",
   );
   for (const f of listed?.files ?? []) {
@@ -266,6 +256,6 @@ test("a run's spec says each step's declared fields in order, with their shapes,
   ]);
   engine().settle(`${id}-work`, 'succeeded', { closeout: { ...SIGNED, pr: 'https://x.test/pr/1', notes: 'n', head: null } });
   await advanced(id);
-  const closeout = await handled<{ closeout: { shapes?: object } | null }>(CLOSEOUT, { runId: id, step: 'work' });
+  const closeout = await viaRoot(stepTry(id, 'work'));
   assert.deepEqual(closeout.closeout?.shapes, { pr: 'link', head: 'commit' });
 });

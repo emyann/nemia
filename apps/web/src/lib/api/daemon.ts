@@ -3,9 +3,9 @@
  * `objects` says it (`Daemon`): `ticking` alone moves the runs.
  */
 import { queryOptions } from '@tanstack/react-query';
-import { Daemon } from 'objects';
+import { DaemonRead } from 'objects';
 import { pace } from '../feed.ts';
-import { call, read } from './objects.ts';
+import { call, partOf, read } from './objects.ts';
 
 export type { Daemon } from 'objects';
 
@@ -15,6 +15,6 @@ export type { Daemon } from 'objects';
  */
 export const daemonQuery = queryOptions({
   queryKey: ['daemon'],
-  queryFn: () => call((c) => c.server.daemon(), read(Daemon)),
+  queryFn: () => call((c) => c.server.daemon({ query: { include: 'daemon' } }), read(DaemonRead)).then((r) => partOf(r.daemon, 'daemon')),
   refetchInterval: () => pace(5_000),
 });

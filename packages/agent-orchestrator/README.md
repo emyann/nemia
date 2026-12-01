@@ -4,7 +4,7 @@ A workflow is **a folder of markdown files**. One file is one step. It runs on
 [`agent-runtime`](../agent-runtime), and it is the proof that the engine's boundary is real: this
 package uses the runtime's `Engine` service, `file`, `tick`, `view`, `stop`, `logs` and nothing else.
 
-`nemia` (and `wf`, its alias) is the client in [`apps/cli`](../../apps/cli): a moved read — `show`, `closeout`, `ls`, the inbox's
+`nemia` (and `wf`, its alias) is the client in [`apps/cli`](../../apps/cli): a moved read — `record`, `step`, `ls`, the inbox's
 read, `watch` — asks the api serving the store, starting its daemon on demand; every other verb, a help, and a read typed with
 `--local` run on this package's own CLI, `bin/nemia.ts`, which the client spawns with the same words. The commands below read the
 same either way.
@@ -4209,15 +4209,15 @@ written to `$WF_ROOT/tick-stats.json`, over the last pass's. Nothing decides on 
 - **Measuring is measured.** The counting done inside the pass, composing its cost and writing the file are the cost's `overheadMs`,
   and said as `measuring`. On a copy of a working store's 191 run records (2026-09-25, a fake engine), a pass took 470 to 600 ms and
   measuring it 1.8 to 2.9 ms, under half a percent; git took 400 to 480 ms of the pass, in 233 processes, and the records 13 to 28 ms for
-  their 2.8 MB. Outside a pass the readers count nothing, at the price of one comparison. The api serves the last pass beside the ceilings (`/api/ceilings`), and the Factory's header says `a pass takes N ms`.
+  their 2.8 MB. Outside a pass the readers count nothing, at the price of one comparison. The api serves the last pass beside the ceilings (`/api/daemon?include=ceilings`), and the Factory's header says `a pass takes N ms`.
 - **The last 150 passes are kept** in `$WF_ROOT/tick-recent.json`, oldest first (`RECENT_KEPT`, `src/meter/meter.ts`): each pass's
   time and its phases' times, the run records it read and those answered from rest, the journals it read, and what it saw — the runs
   the store listed, the tasks not settled, the sessions queued and admitted (`Seen`). The tick alone writes it, through a hidden file and a
   rename (`recordRecentPass`, `src/daemon/daemon.store.ts`); an entry that does not read is left out, and a restarted daemon goes on from
-  the file. `wf passes [--last <n>] [--json]` (`nemia passes`, `src/meter/passes.verb.ts`) reads it: the passes counted in a histogram
+  the file. `wf passes [--last <n>] [--json]` (`nemia daemon --include passes`, `src/meter/passes.verb.ts`) reads it: the passes counted in a histogram
   over `PASS_BOUNDS` (10 ms to 5 s, and one bucket past the last), what the time went to, phase by phase on average and heaviest first,
   and the median, the slowest, the journal reads and what the last pass saw (`passHistogram`, `passParts`, `passSummary`); `--last` takes
-  a whole number from 1, and anything else is refused as `Invalid`. The api serves the same at `GET /api/passes` (`?last=<n>`).
+  a whole number from 1, and anything else is refused as `Invalid`. The api serves the same at `GET /api/daemon?include=passes` (`&last=<n>`).
 - **The ticking process keeps Effect metrics of its passes** (`PASS_METRICS`, `recordPassMetrics` in `src/meter/meter.verb.ts`), in
   memory, in the registry of the runtime that ticks: `pass.duration` and `pass.phase.duration` (by `phase`), histograms in ms over
   `PASS_BOUNDS`; `pass.journal_reads`; and the gauges `store.runs`, `sessions.queued` and `sessions.admitted`, as the last pass saw them.
@@ -4496,7 +4496,7 @@ What is under `WF_ROOT` (`~/.agent-workflows` by default), and what `wf rm` does
 | `checks/<id>-<step>[-try<n>]-check.stderr`, `.stdout` | a check's streams, from before the runtime kept them | the check | removed |
 | `worktrees/<id>/run/` (`worktrees/<id>/<step>/` for a fork) | the run's line of work, or a fork's, with its own `node_modules` | the tick (`git worktree add`) | committed, then removed through git |
 | `tick-stats.json` | what the last pass cost, phase by phase, the tick's to write (`src/meter/meter.ts`): what `wf up --stats`, the api and the Factory's header read |
-| `tick-recent.json` | the last 150 passes, oldest first, each its time, phases and what it saw (`RecentPass`): what `wf passes` and the api's `GET /api/passes` read | the tick (`recordRecentPass`), through a hidden file and a rename, the oldest dropped past 150 | not touched |
+| `tick-recent.json` | the last 150 passes, oldest first, each its time, phases and what it saw (`RecentPass`): what `wf passes` and the api's `GET /api/daemon?include=passes` read | the tick (`recordRecentPass`), through a hidden file and a rename, the oldest dropped past 150 | not touched |
 | `models.json` | the models each harness lists, by canonical id, as the harness answered the daemon (`recordedModels`): what a load, a start, a retry and the template lint judge a model by, and what `GET /api/models` serves | the daemon, at its start and every hour (`askedModels`), a harness's answer replacing its own entry whole | not touched |
 | `feed.jsonl` | what the tick judged of each run and step, a line each time it changed, and a line each time a daemon takes the store (`nemia watch`) | the daemon: its tick, and `up`'s start | kept: the run's lines stay, and the next pass writes its one `removed` |
 | `forgetting/<id>.json` | the engine's tasks of a run `wf rm` removed, until the engine forgets them | `wf rm`; the tick lifts it | written, then lifted once each task is forgotten |
@@ -4640,7 +4640,7 @@ A step's `model:` is its workflow's, and so every run's. A run can be told other
 once per step, or an inbox card's `model: <step>=<model>, …`, a `--model` for the same step taken over the card's. The models are
 frozen on the run's record as `models`, by step, and set on the steps it freezes, so every filing of the step reads its model where it
 reads a step's `model:` — a retry and a round included, `wf retry --model` still starting a fresh session on another — and the board's
-Details and `nemia show` say it as the step's. A revision the run takes after it (`wf refresh`, a factory that follows revisions)
+Details and `nemia get runs/<run>` say it as the step's. A revision the run takes after it (`wf refresh`, a factory that follows revisions)
 keeps them (`withModels`). Its other steps, and every other run of the workflow, keep their agents' models: the Kubernetes test, a
 Pod's container takes its image per Pod. `wf start` says them (`models: implement=fable`).
 

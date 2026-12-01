@@ -2,7 +2,8 @@
  * The queue, as the board reads and writes it, told as a story of cards queued and taken back, one table of what the queue refuses, and a
  * story of the ceilings: the Card's `spec.queued` and `status.lastStart` (`GET /api/cards`); the Card's `queue` and `unqueue` verbs
  * (`POST /api/namespaces/:namespace/cards/:name/queue` and `…/unqueue`, objects/cards.ts), a card queued and taken off the queue through
- * the package's `nemia inbox queue` entry; and GET /api/ceilings (app.ts), the cap the daemon's last pass ran with and the runs it counts
+ * the package's `nemia inbox queue` entry; and GET /api/daemon?include=ceilings (app.ts), the cap the daemon's last pass ran with and the
+ * runs it counts
  * and holds, held to the package's `runSlots` — in the harness's scratch store (`root`) and a scratch repository. The api and the
  * package's programs are given this file's environment (`ENV`), with no `WF_MAX_RUNS`, so no cap comes from the shell.
  */
@@ -464,9 +465,9 @@ function writeRun(id: string, minute: number, fields: { after?: string[]; taskId
 const tickWrote = (c: { sessions: number; runs: number }) => fs.writeFileSync(path.join(root, 'tick.json'), JSON.stringify(c, null, 2));
 
 const ceilings = async () => {
-  const res = await app.request('/api/ceilings');
+  const res = await app.request('/api/daemon?include=ceilings');
   assert.equal(res.status, 200, await res.clone().text());
-  return (await res.json()) as Ceilings;
+  return ((await res.json()) as { ceilings: Ceilings }).ceilings;
 };
 
 /** The runs the package's own `runSlots` holds, on the same store, the runs waited on read off `standing.json`, as the api answers them. */
@@ -576,7 +577,7 @@ describe("a person reads the ceilings: no cap, then the cap of the daemon's last
       );
 
       ENV.WF_MAX_RUNS = 'two';
-      const res = await app.request('/api/ceilings');
+      const res = await app.request('/api/daemon?include=ceilings');
       assert.equal(res.status, 422, 'an Invalid, as every route answers one');
       const notCount = ((await res.json()) as { error: string }).error;
       for (const fact of ['WF_MAX_RUNS=two is not a count.', 'WF_MAX_RUNS=2']) assert.ok(notCount.includes(fact), `${fact}: ${notCount}`);

@@ -114,15 +114,15 @@ test("a step's counts are whole numbers: a tail, a body's page and its start tha
   for (const url of [
     `${at}/log?tail=0`,
     `${at}/log?tail=x`,
-    `${at}/tries/1/closeout?bodyLimit=0`,
-    `${at}/tries/1/closeout?bodyFrom=-1`,
-    `${at}/tries/1?bodyFrom=1.5`,
-    `${at}/tries?bodyLimit=x`,
+    `${at}?try=1&bodyLimit=0`,
+    `${at}?try=1&bodyFrom=-1`,
+    `${at}?try=1&bodyFrom=1.5`,
+    `${at}?bodyLimit=x`,
   ]) {
     const res = await shipped().request(url);
     assert.equal(res.status, 422, url);
     assert.equal(typeof ((await res.json()) as { error?: unknown }).error, 'string', `${url} says why in \`error\``);
   }
-  for (const url of [`${at}/log?tail=100000`, `${at}/tries/1/closeout?bodyLimit=100000000&bodyFrom=0`, `${at}/tries?fields=*`])
+  for (const url of [`${at}/log?tail=100000`, `${at}?try=1&bodyLimit=100000000&bodyFrom=0`, `${at}?fields=*`])
     assert.equal((await shipped().request(url)).status, 200, url);
 });

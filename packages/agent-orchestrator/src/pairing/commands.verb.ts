@@ -8,7 +8,7 @@
  * tickets have marked the claim.
  */
 import { Effect } from 'effect';
-import { BOARD_LINK_WORDS, OPEN_WORDS, PAIRINGS_APPROVE_WORDS, PAIRINGS_LS_WORDS } from 'objects';
+import { OPEN_WORDS, PAIRINGS_APPROVE_WORDS, PAIRINGS_LS_WORDS } from 'objects';
 import type { LinkMinted, Pairing, PairingClaimed, PairingList } from 'objects';
 import type { Args } from '../command/command.ts';
 import type { Served } from '../command/entry.verb.ts';
@@ -108,11 +108,8 @@ const linkHandler = (args: Args) =>
     tried(() => linkMinted(home, typeof args.base === 'string' ? args.base : boardBase(leaseUrl(home), process.env), Date.now())),
   );
 
-/** `nemia board link [--base <url>]`. */
-const BOARD_LINK: Served<LinkMinted> = { ...BOARD_LINK_WORDS, handler: linkHandler };
-
-/** `nemia open [--base <url>]`: the same link, which the client opens in this machine's browser. */
+/** `nemia open [--base <url>] [--no-browser]`: a link, which the client opens in this machine's browser or prints. */
 const OPEN: Served<LinkMinted> = { ...OPEN_WORDS, handler: linkHandler };
 
 /** The pairing commands, in the order `nemia`'s help lists them. */
-export const PAIRING_COMMANDS: readonly Served[] = [PAIRINGS_LS, PAIRINGS_APPROVE, BOARD_LINK, OPEN] as readonly Served[];
+export const PAIRING_COMMANDS: readonly Served[] = [PAIRINGS_LS, PAIRINGS_APPROVE, OPEN] as readonly Served[];

@@ -1,12 +1,13 @@
 /**
  * The cap on runs in flight, and the runs it counts and holds, and what the last pass cost: what the Factory says over its floor
- * (`GET /api/ceilings`, the server group). And the process's metrics as JSON (`GET /api/metrics`, `metricsOf`): each `{ name, type,
+ * (`GET /api/daemon?include=ceilings`, the server group). And the process's metrics as JSON (`GET /api/metrics`, `metricsOf`): each `{
+ * name, type,
  * description, attributes }` and its value — a counter's `count`, a gauge's `value`, or a histogram's `count`, `sum`, `min`, `max` and
  * `buckets`, each the observations at most `le`, counted from the first bucket on (cumulative, as OpenTelemetry's are not). Its `type` is
  * Effect's own word for the kind; a kind the api keeps none of is answered with its name and kind alone.
  */
 import type { Metric } from 'effect';
-import { CEILINGS, lastCeilings, lastPassCost, slotWord } from 'agent-orchestrator';
+import { lastCeilings, lastPassCost, slotsRead, slotWord } from 'agent-orchestrator';
 import type { Ceilings, MetricRead } from 'objects';
 import type { Served } from '../layer.ts';
 
@@ -14,7 +15,7 @@ export type { Ceilings, MetricRead };
 
 /**
  * The cap on runs in flight, and the runs it counts and holds (objects' `Ceilings`), as the package judges them between passes
- * (`CEILINGS`, the table's entry whose handler is `slotsRead`) — every run read as a pass reads it, off one look at the harnesses — with
+ * (`slotsRead`) — every run read as a pass reads it, off one look at the harnesses — with
  * what the last pass ran with (`last`, `lastCeilings`: null before any pass wrote them) and cost (`pass`, `lastPassCost`). Read through
  * the request's engine; the cap, before any pass wrote one, is the store's settings' `maxRuns` (`StoreConfig`, which `inRequest` gives from
  * the app's layer, `storeConfigLayer(env)`: `WF_MAX_RUNS`). Over the app's informer
@@ -24,7 +25,7 @@ export type { Ceilings, MetricRead };
  * @param s The request's services, its caller and the place it is answered in.
  */
 export async function ceilingsOf(s: Served) {
-  const { cap, inFlight, held } = await s.inRequest(CEILINGS.handler({}));
+  const { cap, inFlight, held } = await s.inRequest(slotsRead());
   return {
     last: lastCeilings(s.home) ?? null,
     cap,

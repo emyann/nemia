@@ -124,7 +124,7 @@ const waitedOnLine = (card: string, waitedOn: readonly string[]) =>
 
 /** The line of a start whose api said nothing of the run: it started, and what reads it. */
 const bareLine = (id: string) =>
-  `${id}  started on the daemon — nemia show ${id} reads it, and the daemon's next pass files its first step`;
+  `${id}  started on the daemon — nemia get runs/${id} reads it, and the daemon's next pass files its first step`;
 
 /**
  * What `nemia start` prints of the run `answer` says was started: its facts in words, then what stands beside it.

@@ -53,3 +53,8 @@
 # Any assignment before nemia: an allow is matched with it stripped, so a session could drop its session token and propose, or
 # approve, as the person.
 - Bash(*=* nemia *)
+# `nemia step` reads what a step concluded, bare or with `--try`, through the store-reads allow. `--include` asks its other parts (what
+# the step was told by layer, the path its task walked, every try whole) and `--json` its whole answer: the api served those to a
+# person's token alone before `nemia step` took them, so the allow does not reach them.
+- Bash(nemia step *--include*)
+- Bash(nemia step *--json*)

@@ -39,12 +39,12 @@ service that starts it at login. It opens the board's welcome page in your brows
 summary ends with a link to that page at `http://localhost:8787/welcome`. This first-visit link signs that browser in to the board.
 It works once, within ten minutes. The installer opens the browser with `open` on macOS, and with `xdg-open` on Linux when a display
 is set. If no browser opens, open the printed link yourself (under WSL, in your Windows browser).
-`nemia board link --base http://localhost:8787/welcome` creates a new link. `--no-open` opens nothing. To start Nemia at login later,
+`nemia open --no-browser --base http://localhost:8787/welcome` creates a new link. `--no-open` opens nothing. To start Nemia at login later,
 run `nemia service install`. The summary is plain text when the output isn't a terminal or `NO_COLOR` is set.
 
 After that, `nemia open` opens the board in your browser, signed in, at any time, with no token to copy. It creates a first-visit
 link and opens it on `localhost`, or prints it if no browser can be opened. The board stays signed in while you use it, until thirty
-days after your last visit or until you sign the browser out in Settings. `nemia board link` still prints a link without opening it.
+days after your last visit or until you sign the browser out in Settings. `nemia open --no-browser` still prints a link without opening it.
 
 Other options:
 
@@ -88,7 +88,7 @@ address.
 A store bound beyond this machine is marked as exposed. Every caller then needs a personal token, including the board and the server's
 own `nemia`. The installer creates the server's own token directly in its local context, without printing it, so `nemia ls` and the
 other commands still work there. Instead of a token, it prints a first-visit link: open it within ten minutes, and that browser is
-signed in to the board. It works once. `nemia board link` creates another. Use `--base <url>` to print it with the name your browser
+signed in to the board. It works once. `nemia open --no-browser` creates another. Use `--base <url>` to print it with the name your browser
 uses, such as a Tailscale name or a proxy's, since a browser keeps one cookie per host name. If you bound the daemon by hand, keep a
 token for the server's own `nemia` in a file:
 

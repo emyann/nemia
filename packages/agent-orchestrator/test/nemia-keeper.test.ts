@@ -298,10 +298,10 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
       assert.equal('closeoutSchema' in spec || 'closeoutSchema' in spec.config, false, 'no closeout: she never ends');
       assert.ok((spec.config.allowedTools as string[]).includes(`Edit(/${memoryDir(ROOT)}/**)`), 'her memory hers to write');
       const allowed = spec.config.allowedTools as string[];
-      assert.ok(allowed.includes('Bash(nemia quota)'), 'the quota hers to read, by its verb');
+      assert.ok(allowed.includes('Bash(nemia daemon)'), 'the quota hers to read, a part of the daemon read');
       assert.ok(allowed.includes('Bash(nemia decide)'), 'the verbs the api serves beside the table are in her fence');
-      const reads = ['get', 'explain', 'library', 'lines', 'server version', 'server upgrades', 'capabilities', 'repository', 'store'];
-      for (const name of [...reads, 'milestones', 'factory commands', 'factory server sign-in', 'workflows keys'])
+      const reads = ['get', 'explain', 'library', 'record', 'step', 'server', 'capabilities'];
+      for (const name of [...reads, 'factory commands', 'factory server sign-in', 'workflows keys'])
         assert.ok(allowed.includes(`Bash(nemia ${name}:*)`), `nemia ${name} hers to read, by its verb`);
       const curls = allowed.filter((rule) => /^Bash\(curl\b/.test(rule));
       assert.deepEqual(curls, [], 'no call of hers reaches the api but through a verb');
@@ -309,7 +309,7 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
       assert.match(token, /^[A-Za-z0-9_-]{43}$/, 'her session token in her environment');
       assert.deepEqual(readToken(ROOT, token), { agent: 'nemia', factory: null, run: null, step: null, attempt: 1, task: first });
       const brief = (spec as unknown as { brief: string }).brief;
-      assert.match(brief, /`nemia quota`/);
+      assert.match(brief, /`nemia daemon --include quota`/);
       assert.ok(!brief.includes('curl') && !brief.includes('/api/'), 'her brief hands her no call of the api but a verb');
       assert.match((spec as unknown as { brief: string }).brief, /feed/, 'operating: told the feed is said to her');
       const own = spec.config[DEFAULT_HARNESS] as { remoteControl: boolean; appendSystemPromptFile: string; settings: string };

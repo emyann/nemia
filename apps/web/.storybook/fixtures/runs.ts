@@ -473,7 +473,7 @@ const answering = (open: Run[], counts: { waiting: number; inFlight: number; fin
   http.get('/api/runs', ({ request }) =>
     HttpResponse.json(asksFinished(request) ? finishedOf(counts) : listOf(open, counts)),
   ),
-  http.get('/api/runs/:name/lines', ({ params }) => HttpResponse.json(linesOf(String(params.name)))),
+  http.get('/api/runs/:name/record', ({ params }) => HttpResponse.json({ lines: linesOf(String(params.name)) })),
 ];
 
 /** A run whose implement failed, waiting on nobody: the targets have none, and a part's story draws it. */

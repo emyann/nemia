@@ -4,7 +4,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { Artifacts } from './Artifacts';
 
 /** Where the api serves a file of the implement step's files directory: its path under it encoded whole, as the closeout's `url` says. */
-const servedAt = (rel: string) => `/api/runs/r-k2rq/steps/implement/artifacts/${encodeURIComponent(rel)}`;
+const servedAt = (rel: string) => `/api/runs/r-k2rq/steps/implement/files/${encodeURIComponent(rel)}`;
 
 /** The picture the api answers for the nested file: a bar on a dark ground, in the default paint alone, as a stand-in for a photo. */
 const PICTURE =
@@ -50,7 +50,7 @@ export const NestedPicture: Story = {
   },
   parameters: {
     msw: [
-      http.get('/api/runs/r-k2rq/steps/implement/artifacts/:file', ({ params }) =>
+      http.get('/api/runs/r-k2rq/steps/implement/files/:file', ({ params }) =>
         decodeURIComponent(String(params.file)) === 'e2e/bar-sheet-narrow-dark.png'
           ? new HttpResponse(PICTURE, { headers: { 'content-type': 'image/svg+xml' } })
           : new HttpResponse(null, { status: 404 }),

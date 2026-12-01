@@ -94,10 +94,9 @@ import {
   SignedOut,
   SignInStarted,
   SignInState,
-  StepTold,
   Table,
   TABLE_ACCEPT,
-  StepTries,
+  StepRead,
   Skill,
   SkillFiles,
   TemplateList,
@@ -111,7 +110,6 @@ import {
   type DefinitionOrigin,
   LIST_PAGE,
   BODY_PAGE,
-  TryCloseout,
   type StepTry,
   FileObject,
   type RunInput,
@@ -231,6 +229,16 @@ export const read = <A>(schema: Schema.Decoder<A>, query?: Record<string, string
     refuse: (words, status) => new ReadRefusal(words, status),
     ...(query ? { query } : {}),
   }) satisfies How<A>;
+
+/**
+ * The part of a fuller read the api was asked for (`?include=`): the part, or an error where the api answered none of it.
+ * @param part The part of the answer.
+ * @param name The part's name, which the error says.
+ */
+export const partOf = <A>(part: A | undefined, name: string) => {
+  if (part === undefined) throw new Error(`The api answered no ${name} part: read it again.`);
+  return part;
+};
 
 /** What a refusal of a write is built as: the api's words, its status, and its answer whole, which a refusal may read more of. */
 export type Refuse = (words: string, status: number, answer: unknown) => Error;
@@ -376,13 +384,13 @@ async function bodyWhole(runId: string, step: string, at: StepTry) {
     const { bodyNext: from, ...had } = closeout;
     const next = await call(
       (c) =>
-        c.steps.closeout({
-          params: { runId, step, try: String(at.try) },
-          query: { bodyFrom: String(from), bodyLimit: String(BODY_PAGE.most) },
+        c.steps.step({
+          params: { runId, step },
+          query: { include: 'tries', try: String(at.try), bodyFrom: String(from), bodyLimit: String(BODY_PAGE.most) },
         }),
-      read(TryCloseout),
+      read(StepRead),
     );
-    const page = next.closeout;
+    const page = next.tries?.[0]?.closeout ?? null;
     if (page === null) break;
     closeout = {
       ...had,
@@ -400,11 +408,12 @@ export const steps = {
    * `bodyNext` (`bodyWhole`).
    */
   tries: async (runId: string, step: string) => {
-    const listed = await call((c) => c.steps.tries({ params: { runId, step }, query: { fields: '*' } }), read(StepTries));
-    return { ...listed, tries: await Promise.all(listed.tries.map((t) => bodyWhole(runId, step, t))) };
+    const listed = await call((c) => c.steps.step({ params: { runId, step }, query: { include: 'tries', fields: '*' } }), read(StepRead));
+    return { tries: await Promise.all(partOf(listed.tries, 'tries').map((t) => bodyWhole(runId, step, t))) };
   },
   /** What a step was told. */
-  told: (runId: string, step: string) => call((c) => c.steps.told({ params: { runId, step } }), read(StepTold)),
+  told: (runId: string, step: string) =>
+    call((c) => c.steps.step({ params: { runId, step }, query: { include: 'told' } }), read(StepRead)).then((r) => partOf(r.told, 'told')),
   /** A page of what the check of a step's try printed on one stream, as `query` cuts it: from a line, the last lines, a match. */
   checkOutput: (runId: string, step: string, tryNo: number, query: CheckOutputQuery) =>
     call((c) => c.steps.checkOutput({ params: { runId, step, try: String(tryNo) }, query }), read(CheckOutput)),

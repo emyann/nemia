@@ -22,7 +22,6 @@
  *   installed or not signed in, naming the fix; 403 for a session's token, since a turn spends the person's money or quota (`personOnly`).
  * - `GET /api/readiness/turns/:id` — the turn as it stands (`turnOf`): running, passed on its answer with its cost, or failed saying why.
  *   404 for an id no turn was started under.
- * - `GET /api/readiness/milestones` — where the store stands on the way to its first run that succeeded (`milestonesNow`).
  */
 import { Context, Effect, Stream } from 'effect';
 import { readsBounded } from '../objects/answer-bound.ts';
@@ -30,7 +29,6 @@ import {
   followFix,
   fixOf,
   liveFacts,
-  milestonesNow,
   readinessOf,
   startFix,
   startTurn,
@@ -73,7 +71,6 @@ export const readinessHandlers = readsBounded(Api, 'readiness', (handlers) =>
       }),
     )
     .handle('turnOf', ({ params }) => answeredWrite((s) => s.inRequest(turnOf(params.id))))
-    .handle('milestones', () => answeredWrite((s) => s.inRequest(milestonesNow())))
     .handle('fixOutput', ({ params }) =>
       answered(async (s) => {
         const context = await s.inRequest(Effect.context());

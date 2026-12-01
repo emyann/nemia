@@ -1,10 +1,9 @@
 /**
  * The upgrades group's handlers (`objects`' `UpgradesGroup`): the server's upgrade to a release, started from Settings or the MCP port as
- * a job of the engine that outlives the daemon it restarts, read and followed, each the orchestrator's own (`upgradesRead`,
- * `startUpgrade`, `upgradeOf`, `followUpgrade`) run over the request's services (`inRequest`), its refusals answered by the one map
+ * a job of the engine that outlives the daemon it restarts, read and followed, each the orchestrator's own (`startUpgrade`, `upgradeOf`,
+ * `followUpgrade`) run over the request's services (`inRequest`), its refusals answered by the one map
  * (`answeredWrite`, objects/refused.ts).
  *
- * - `GET /api/upgrades` — the release going back goes to, with the floor's words where it refuses it, and the store's last upgrade.
  * - `POST /api/upgrades` — `nemia upgrade <tag>` filed on the engine as a command task (`startUpgrade`), answered as it is filed
  *   (`pending`), under the app's one permit (`UpgradeStarts`). Refused 422 (`Invalid`) for a tag no release folder is named by; 409
  *   (`Conflict`) while an upgrade is at work and for a tag older than the oldest release that reads the store; 403 (`Forbidden`) for a
@@ -17,7 +16,7 @@
  *   fails on the way ends the stream, and a `GET` of the upgrade says where it stands.
  */
 import { Effect, Stream } from 'effect';
-import { followUpgrade, startUpgrade, upgradeOf, upgradesRead, type UpgradeFollowed } from 'agent-orchestrator';
+import { followUpgrade, startUpgrade, upgradeOf, type UpgradeFollowed } from 'agent-orchestrator';
 import { Api, type UpgradeStreamEvent } from 'objects';
 import { readsBounded } from '../objects/answer-bound.ts';
 import { answered, answeredWrite } from '../objects/refused.ts';
@@ -35,7 +34,6 @@ const eventOf = (followed: UpgradeFollowed) =>
 
 export const upgradesHandlers = readsBounded(Api, 'upgrades', (handlers) =>
   handlers
-    .handle('read', () => answeredWrite((s) => s.inRequest(upgradesRead())))
     .handle('start', ({ payload }) =>
       answeredWrite((s) => {
         personOnly(s, 'POST /api/upgrades', `\`nemia upgrade ${payload.tag}\``);

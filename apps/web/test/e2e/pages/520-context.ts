@@ -154,8 +154,8 @@ async function onTheFactory(page: Page) {
  * must say each of: it draws the section the api answers, not an account of it.
  */
 async function quotedOf(page: Page, id: string) {
-  const answer = await page.request.get(new URL(`/api/runs/${id}/concluded`, page.url()).href);
-  const { section } = (await answer.json()) as { section: string };
+  const answer = await page.request.get(new URL(`/api/runs/${id}/record?include=concluded`, page.url()).href);
+  const { section } = ((await answer.json()) as { concluded: { section: string } }).concluded;
   const quoted: string[] = [];
   let fence: string | null = null;
   for (const line of section.split('\n')) {

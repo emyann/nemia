@@ -34,7 +34,8 @@ import {
   type AttachedState,
 } from './attached-file.ts';
 import { bridgeDue, bridgeStateOf, enableBridge } from './session-bridge.ts';
-import { bridgeAsked, codeModeAsked, codeModeRefusal, codeModeStartOf } from './vocabulary.ts';
+import { bridgeAsked, codeModeAsked } from './vocabulary.ts';
+import { codeModeWatch } from './code-mode.ts';
 import { callStarted, firstCall, HOOK_HOLD_S, inside, type CallsInFlight } from './job-hold.ts';
 import { claudeStreamKept, initLineKept } from '../detached/output.ts';
 import type { InitRead } from '../../../contracts/capture.contract.ts';
@@ -737,37 +738,39 @@ export const startSession = (
   live.q = q as Live['q'];
   live.done = (async () => {
     let end: AttachedState = 'failed';
-    let bridging = bridgeAsked(r);
-    let refused = false;
-    let codeModeSaid: string | undefined;
+    const noCodeMode: string[] = [];
     try {
-      for await (const m of q) {
-        took(root, live, m);
-        if (m.type === 'system' && m.subtype === 'notification' && m.key === 'code-mode-opt-in') codeModeSaid = m.text;
-        if (m.type === 'system' && m.subtype === 'init') {
-          const start = codeModeStartOf(codeModeAsked(r), { tools: m.tools, version: m.claude_code_version });
-          if (start.kind === 'refused') {
-            process.stderr.write(`[ae] ${run.name}: ${codeModeRefusal(start.version, codeModeSaid)}\n`);
-            refused = true;
-            abort.abort();
-            break;
-          }
-        }
-        if (bridging && bridgeDue(m)) {
-          bridging = false;
-          await bridgeOn(root, live, q, run.name);
-        }
-      }
+      await followed(root, live, q, r, run.name, noCodeMode);
     } catch {
       end = abort.signal.aborted ? 'canceled' : 'failed';
     }
     if (live.limited) rewrite(root, live);
     killGroup(live.run.childPid);
     endScopeOf(live.run.cgroup);
-    if (abort.signal.aborted) end = refused ? 'failed' : 'canceled';
+    for (const why of noCodeMode) process.stderr.write(`[ae] ${run.name}: ${why}\n`);
+    if (abort.signal.aborted) end = 'canceled';
     if (!live.letGo && (live.run.state === 'working' || live.run.state === 'idle')) rewrite(root, live, { state: end });
   })();
   return live;
+};
+
+/**
+ * Takes each message of the session as it comes (`took`), opens its claude.ai bridge on its first where its request asked for one
+ * (`bridgeOn`), and ends the loop at the `init` of a session that asked for Code Mode and has no `REPL` (`codeModeWatch`), the reason
+ * pushed on `noCodeMode`.
+ */
+const followed = async (root: string, live: Live, q: AsyncIterable<SDKMessage>, r: SpawnRequest, name: string, noCodeMode: string[]) => {
+  let bridging = bridgeAsked(r);
+  const codeMode = codeModeWatch(codeModeAsked(r), (why) => noCodeMode.push(why));
+  for await (const m of q) {
+    took(root, live, m);
+    codeMode(m);
+    if (noCodeMode.length) return;
+    if (bridging && bridgeDue(m)) {
+      bridging = false;
+      await bridgeOn(root, live, q, name);
+    }
+  }
 };
 
 /**

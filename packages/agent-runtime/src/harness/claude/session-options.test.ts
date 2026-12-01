@@ -334,7 +334,7 @@ const ROWS: { name: string; check: () => void }[] = [
       });
       assert.ok(given.settings && typeof given.settings === 'object');
       assert.deepEqual(given.settings.env, { KEPT: '1', CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1' });
-      assert.ok(given.tools?.includes('REPL'));
+      assert.ok(Array.isArray(given.tools) && given.tools.includes('REPL'));
       assert.equal('code-mode' in (given.extraArgs ?? {}), false);
       assert.equal(given.env?.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE, undefined);
     },
@@ -345,7 +345,7 @@ const ROWS: { name: string; check: () => void }[] = [
       const given = attachedOptions({ ...RICH, config: { tools: ['Read'], claude: { appendSystemPromptFile: APPEND } } });
       assert.ok(given.settings && typeof given.settings === 'object');
       assert.equal('env' in given.settings, false);
-      assert.equal(given.tools?.includes('REPL'), false);
+      assert.equal(Array.isArray(given.tools) && given.tools.includes('REPL'), false);
     },
   },
   {

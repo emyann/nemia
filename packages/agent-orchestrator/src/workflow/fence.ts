@@ -104,9 +104,9 @@ export const FENCE_KEYS = ['tools', 'allowedTools', 'disallowedTools', 'permissi
 export const OVERRIDE_KEYS = [...FENCE_KEYS, 'skills', 'mcp'] as const satisfies readonly StepKey[];
 
 /**
- * The properties of the harness an agent runs on: the model, the effort, the context window, Code Mode and the harness itself. Always a step's to
- * override, whatever its agent says, so a factory runs any step on another model without forking the agent; never a word of the agent's
- * `overridable:` line, which refuses one.
+ * The properties of the harness an agent runs on: the model, the effort, the context window, Code Mode and the harness itself. Always a
+ * step's to override, whatever its agent says, so a factory runs any step on another model without forking the agent; never a word of the
+ * agent's `overridable:` line, which refuses one.
  */
 export const HARNESS_PROPERTIES = ['model', 'effort', 'context', 'codeMode', 'harness'] as const satisfies readonly HarnessProperty[];
 

@@ -415,7 +415,9 @@ describe('each key a step has: read as written, and refused blank, twice or with
 
     reads('codeMode: true', 'implement', 'codeMode: true', { codeMode: true }),
     reads('codeMode: false, kept', 'implement', 'codeMode: false', { codeMode: false }),
-    ...['yes', 'on', 'True'].map((word) => refuses(`codeMode: ${word}`, 'implement', `codeMode: ${word}`, `\`codeMode: ${word}\` is not \`true\` or \`false\``)),
+    ...['yes', 'on', 'True'].map((word) =>
+      refuses(`codeMode: ${word}`, 'implement', `codeMode: ${word}`, `\`codeMode: ${word}\` is not \`true\` or \`false\``),
+    ),
     refuses('codeMode: twice', 'implement', 'codeMode: true\ncodeMode: false', '`codeMode` is set twice'),
 
     reads('denials: fail, on a claude job', 'review', 'denials: fail', { denials: 'fail' }),
@@ -925,6 +927,7 @@ const EVERY: Record<
   model: 'opus',
   effort: 'xhigh',
   context: '200000',
+  codeMode: 'true',
   permissionMode: 'dontAsk',
   tools: 'Read, Grep,Glob , Bash',
   disallowedTools: 'Bash(npm run build), SendMessage',

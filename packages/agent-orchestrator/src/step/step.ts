@@ -107,10 +107,10 @@ export type StepSpec = {
    */
   context?: number;
   /**
-   * `codeMode: true`: Claude Code's experimental Code Mode, filed as `config.claude.codeMode`. The session is given the `REPL` tool, with which
-   * the agent writes one JavaScript program that makes many tool calls, each passing the fence a direct call passes. A harness property, so a
-   * step may always set it. Refused at `nemia start` on a harness with no Code Mode, and a session that cannot start with it is ended rather than
-   * run without it. Experimental: it may change or go in any Claude Code release; take the line out to turn it off.
+   * `codeMode: true`: Claude Code's experimental Code Mode, filed as `config.claude.codeMode`. The session is given the `REPL` tool, with
+   * which the agent writes one JavaScript program that makes many tool calls, each passing the fence a direct call passes. A harness
+   * property, so a step may always set it. Refused at `nemia start` on a harness with no Code Mode, and a session that cannot start with it
+   * is ended rather than run without it. Experimental: it may change or go in any Claude Code release; take the line out to turn it off.
    */
   codeMode?: boolean;
   /**

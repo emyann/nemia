@@ -18,7 +18,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Options } from '@anthropic-ai/claude-agent-sdk';
 import type { SpawnRequest } from '../seam.ts';
-import { CODE_MODE_TOOL, CLAUDE_DEFAULT_MODE, claudeAllows, claudeDenies, claudeFlagName, worktreeName, type ClaudeFlags } from './vocabulary.ts';
+import {
+  CODE_MODE_TOOL,
+  CLAUDE_DEFAULT_MODE,
+  claudeAllows,
+  claudeDenies,
+  claudeFlagName,
+  worktreeName,
+  type ClaudeFlags,
+} from './vocabulary.ts';
 import { admittedFlags } from './admission.ts';
 import { memorylessSettings } from './memory.ts';
 import { claudeTelemetryEnv } from './telemetry.ts';
@@ -106,7 +114,7 @@ const promptOf = (cwd: string, append: string | undefined, replace: string | und
   } satisfies Options['systemPrompt'];
 };
 
-/** The variable that switches Claude Code's experimental Code Mode on, which headless Claude Code takes only in the `env` of its settings. */
+/** The variable that switches Claude Code's experimental Code Mode on: headless Claude Code takes it only in the `env` of its settings. */
 const CODE_MODE_VARIABLE = 'CLAUDE_CODE_EXPERIMENTAL_CODE_MODE';
 
 /**
@@ -115,9 +123,7 @@ const CODE_MODE_VARIABLE = 'CLAUDE_CODE_EXPERIMENTAL_CODE_MODE';
  * A settings file's path is left as it is: `claudeRefuses` refused that ask at filing.
  */
 const withCodeMode = (settings: Options['settings']) =>
-  typeof settings === 'object'
-    ? { ...settings, env: { ...settings.env, [CODE_MODE_VARIABLE]: '1' } }
-    : settings;
+  typeof settings === 'object' ? { ...settings, env: { ...settings.env, [CODE_MODE_VARIABLE]: '1' } } : settings;
 
 /**
  * `config.claude` as `extraArgs` takes it, each flag by its name without `--`, with its plugin folders apart, its settings apart
@@ -163,7 +169,8 @@ const fenceOf = (c: SpawnRequest['config'], served: boolean) => {
   const denies = claudeDenies(c);
   const allows = claudeAllows(c);
   const withSearch = c?.tools && served && !c.tools.includes(TOOL_SEARCH) ? [...c.tools, TOOL_SEARCH] : c?.tools;
-  const tools = withSearch && c?.claude?.codeMode === true && !withSearch.includes(CODE_MODE_TOOL) ? [...withSearch, CODE_MODE_TOOL] : withSearch;
+  const tools =
+    withSearch && c?.claude?.codeMode === true && !withSearch.includes(CODE_MODE_TOOL) ? [...withSearch, CODE_MODE_TOOL] : withSearch;
   return {
     ...(tools ? { tools } : {}),
     ...(denies.length ? { disallowedTools: denies } : {}),

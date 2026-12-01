@@ -1,6 +1,6 @@
 /**
  * A stand-in for Claude Code as the Agent SDK runs it (`pathToClaudeCodeExecutable`), speaking the SDK's stdio protocol as
- * `@anthropic-ai/claude-agent-sdk` 0.3.325 does: control requests both ways (`initialize`, `hook_callback`, `can_use_tool`,
+ * `@anthropic-ai/claude-agent-sdk` 0.3.333 does: control requests both ways (`initialize`, `hook_callback`, `can_use_tool`,
  * `interrupt`, `remote_control`, `get_usage` — that one answered by `usageAnswer` from the recorded answer `STANDIN_USAGE` names,
  * after `STANDIN_USAGE_MS`), and stream-json lines out. What it does is its plan, `STANDIN_PLAN` (`Plan`), and what it saw it
  * writes into `STANDIN_DIR`: `argv.jsonl` (each start's arguments), `initialize.jsonl` (each `initialize` request's payload, the
@@ -14,7 +14,7 @@
  *
  * Its session id is `stand-in-session`, its plan's `id` where it gives one, or the one `--resume=<id>` names, as the SDK writes it.
  *
- * Its cost is Claude Code's as the SDK documents `total_cost_usd` (`sdk.d.ts:6343-6346`) and `docs/harness.md` measures it: a running
+ * Its cost is Claude Code's as the SDK documents `total_cost_usd` (`sdk.d.ts:6441-6443`) and `docs/harness.md` measures it: a running
  * total of this process, each turn charged its plan's `cost` as it starts — so an interrupted turn has spent it — and each result
  * printing the total so far. Once its stdin ends, after the turn an interrupt cut prints its result, it saves that total as a
  * `cost-state` line in `cost-state.jsonl` of its folder, where Claude Code saves one in its transcript; a `--resume=<id>` starts
@@ -46,11 +46,12 @@ import readline from 'node:readline';
  * `$CLAUDE_CONFIG_DIR/projects/stand-in/<sessionId>.jsonl`, before the result. `id` is the session id it answers under, so two
  * sessions of one test process keep their transcripts apart.
  *
- * `mcp` makes it act as Claude Code's MCP client for the remote servers its `--mcp-config` names (https://code.claude.com/docs/en/mcp,
- * *Use dynamic headers for authentication*): `mcp.calls` times, once the file `mcp-call` appears in its folder, it posts to each such
- * server's `url` with the server's static `headers`, then the JSON its `headersHelper` printed laid over them — the helper run by `sh -c`
- * once per connection, in the session's cwd with `CLAUDE_CODE_MCP_SERVER_NAME` and `CLAUDE_CODE_MCP_SERVER_URL`, given up on after
- * 10 seconds. A 401 or 403 runs the helper again, reconnects and retries the call once. Each answer's status is a line of `mcp.jsonl`.
+ * `mcp` makes it act as Claude Code's MCP client for the remote servers its `initialize` request names (`mcpServers`, where the
+ * SDK sends them from 0.3.333, not on argv) (https://code.claude.com/docs/en/mcp, *Use dynamic headers for authentication*):
+ * `mcp.calls` times, once the file `mcp-call` appears in its folder, it posts to each such server's `url` with the server's
+ * static `headers`, then the JSON its `headersHelper` printed laid over them — the helper run by `sh -c` once per connection, in
+ * the session's cwd with `CLAUDE_CODE_MCP_SERVER_NAME` and `CLAUDE_CODE_MCP_SERVER_URL`, given up on after 10 seconds. A 401 or
+ * 403 runs the helper again, reconnects and retries the call once. Each answer's status is a line of `mcp.jsonl`.
  *
  * `turns` says what it does after its first result: `one`, close its stdin as a job does, and `many`, keep it open and work each
  * further user message as another turn, as a session on streaming input does. `fold` works a message that came while a turn ran into
@@ -96,7 +97,7 @@ type Plan = {
    * `left` of its folder: what a command a session ran leaves behind, which only its scope still holds.
    */
   leave?: boolean;
-  /** Call the remote MCP servers of `--mcp-config`, `calls` times, each once the file `mcp-call` appears. */
+  /** Call the remote MCP servers of the `initialize` request, `calls` times, each once the file `mcp-call` appears. */
   mcp?: { calls: number };
 };
 
@@ -328,15 +329,15 @@ const helped = (helper: string, name: string, url: string) =>
     });
   });
 
+/** The servers the `initialize` request carried, by name. */
+let served: Record<string, { url?: string; headers?: Record<string, string>; headersHelper?: string }> = {};
+
 /** The headers each remote server was last connected with, by name: the helper runs at a connection, not at each call. */
 const connected = new Map<string, Record<string, string>>();
 
-/** One call to every remote server of `--mcp-config`, as Claude Code makes it, and each answer's status noted in `mcp.jsonl`. */
+/** One call to every remote server of the `initialize` request, as Claude Code makes it, and each answer's status noted in `mcp.jsonl`. */
 const mcpCalled = async () => {
-  const config = JSON.parse(argv[argv.indexOf('--mcp-config') + 1] ?? '{}') as {
-    mcpServers?: Record<string, { url?: string; headers?: Record<string, string>; headersHelper?: string }>;
-  };
-  for (const [name, server] of Object.entries(config.mcpServers ?? {})) {
+  for (const [name, server] of Object.entries(served)) {
     const url = server.url;
     if (url === undefined) continue;
     const connect = async () => {
@@ -409,17 +410,19 @@ const bridged = (request: { enabled?: unknown; reattach_session_id?: unknown }) 
 };
 
 /** The answer to a control request the SDK sent, by its subtype: what the stand-in says back as its `response`. */
-const answered = (request: { subtype?: string; hooks?: typeof hooks } & Record<string, unknown>) => {
+const answered = (request: { subtype?: string; hooks?: typeof hooks; mcpServers?: unknown } & Record<string, unknown>) => {
   note('taken.jsonl', { subtype: request.subtype ?? null, ...request });
   if (request.subtype === 'initialize') {
     hooks = request.hooks ?? {};
     note('initialize.jsonl', request);
+    served = (request.mcpServers ?? {}) as typeof served;
   }
   if (request.subtype === 'interrupt') {
     interrupted = true;
     return ({ still_queued: [] }) satisfies object;
   }
   if (request.subtype !== 'initialize' && process.env.STANDIN_NO_BRIDGE !== '1') return bridged(request as Parameters<typeof bridged>[0]) satisfies object;
+  if (request.subtype === 'initialize') return ({ mcp_servers_applied: true }) satisfies object;
   return ({}) satisfies object;
 };
 

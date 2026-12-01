@@ -904,10 +904,10 @@ A Claude Code session spawned with no MCP flags loads every server the operator 
 (`~/.claude.json`) and their claude.ai connectors — mail, calendar, drive — beside the checkout's
 `.mcp.json` (measured on 2.1.270, from the `init` event of `claude -p`). An unattended step could
 reach whatever the person who started the engine can. So every `claude` spawn
-is `--strict-mcp-config`, which loads only what `--mcp-config` names — and `--no-chrome`, below. The
-runner names:
+is `--strict-mcp-config`, which loads only the servers the session is given (on the SDK's `Options.mcpServers`, sent on the `initialize` request, never as
+`--mcp-config`) — and `--no-chrome`, below. The runner gives:
 
-| the task | `--mcp-config` | the session has |
+| the task | servers given | the session has |
 |---|---|---|
 | no `mcp`, no `.mcp.json` in its `cwd` | nothing | no MCP server at all |
 | a `.mcp.json` in its `cwd` | `<cwd>/.mcp.json` — strict alone would drop it | the repository's servers |
@@ -925,15 +925,12 @@ itself is journalled as filed, like every field on the task, so a secret in it i
 
 **An attached session names no file.** The table above is of a job on its own process. An attached session's servers are the merged map itself, on the
 Agent SDK's `Options.mcpServers` with `Options.strictMcpConfig` (`everyMcpServer`,
-`attachedOptions`), and the SDK compiles that onto the Claude Code child's argv as inline JSON on
-`--mcp-config`. So the owner-only 0600 line is the other paths': on this one a server's `env` or
-`headers` value is in the child's `/proc/<pid>/cmdline`, readable by every user of the machine, and
-the runner writes no MCP file at all — it clears a stale one at each spawn, for a session an older
-runtime started. A `${NAME:-default}` in a server's arguments is expanded all the same
-(measured on Claude Code 2.1.306: a variable the task's `env` set came back expanded, and one
-nothing sets came back as its default), so the repository's own
-`--output-dir ${WF_STEP_FILES:-/tmp/playwright-mcp}` still writes outside the workspace here, and an
-inline map is no worse than a file for it.
+`attachedOptions`), and the SDK sends it to the Claude Code child on the `initialize` request over stdin (`mcpServersDelivery`,
+whose default is `'initialize'` from SDK 0.3.333; `'argv'` is deprecated and not set here). So a server's `env` or `headers` value is
+on no command line, and the runtime writes no MCP file at all — it clears a stale one at each spawn, for a session an older
+runtime started. The 0600 line of the other paths holds here as well, by another way. A `${NAME:-default}` in a server's arguments is expanded
+all the same (measured on Claude Code 2.1.306 on the old argv delivery, and held on the new one by `test/live.test.ts`), so the repository's own
+`--output-dir ${WF_STEP_FILES:-/tmp/playwright-mcp}` still writes outside the workspace here.
 
 A `.mcp.json` that is not JSON ends the attempt `unstartable`, naming the file: named on the command
 line, it stops Claude Code before a session exists. With `worktree`, the file named is the `cwd`'s
@@ -1000,7 +997,7 @@ person's allow rules, so a job in a person's checkout is fenced as it would be i
 default mode, allow and deny rules, `additionalDirectories`, enabled plugins, `~/.claude/skills`, hooks, `statusLine`, `outputStyle`, `model`,
 `effortLevel`, `env`, `attribution` or `autoMode` profile. So a job does the same whoever runs the engine, and an agent's own skills do
 not share Claude Code's 8,000-character skill listing with a person's (the owner's decision of 2026-09-25). What the runtime gives on the
-command line still reaches it: `--permission-mode`, `--tools`, the allow and deny lists, `--mcp-config`, and `config.claude`'s `--settings`
+command line still reaches it: `--permission-mode`, `--tools`, the allow and deny lists, and `config.claude`'s `--settings`
 and `--plugin-dir`. Claude Code's auto memory still loads; it is keyed by the repository.
 
 A project's allow rules hold only in a directory Claude Code trusts. A worktree is trusted as its repository is. A setting a job needs goes in
@@ -1168,7 +1165,7 @@ agent-orchestrator gives — `appendSystemPromptFile`, `systemPromptFile`, `plug
 plugin directory of the step's own, and the runtime reads none of it: `domain.ts` and `engine.ts` never open `config`.
 
 An **attached** session has no command line of the runtime's making, so each of those keys reaches it on the Agent SDK's own
-`Options` where the SDK has one (`attachedOptions`, SDK 0.3.325): `appendSystemPromptFile` and `systemPromptFile` as
+`Options` where the SDK has one (`attachedOptions`, SDK 0.3.333): `appendSystemPromptFile` and `systemPromptFile` as
 `systemPrompt` — the file's text, read when the session is spawned, appended to the `claude_code` preset or in place of it, from the
 task's own `cwd` where the path is relative, as Claude Code resolved the flag's path from inside the child and as `pluginDir` is
 resolved —
@@ -1180,7 +1177,7 @@ here — a flag only Claude Code has, which is what this bag is for. The context
 `claude.settings` is a file's path: there is no settings object of the runtime's to put it in, and the runtime rewrites no
 settings file. Both reach the same window (measured against Claude Code on SDK 0.3.270, and carried: 150000 asked either way,
 `rawMaxTokens: 150000`; a session asked for neither got the model's 200000. `Settings.autoCompactWindow` and `--autocompact` are
-both still there on 0.3.325, `sdk.d.ts:9750` and the CLI's own flag, so what moved is neither option).
+both still there on 0.3.333, `sdk.d.ts:10087` and the CLI's own flag, so what moved is neither option).
 
 `file()` refuses a `claude` that is not an object of camelCase keys, two letters or more, whose values each say one thing
 on the command line (`false`, `null`, `''`, an object and an empty list do not); a flag the runtime gives itself

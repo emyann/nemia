@@ -175,7 +175,7 @@ describe('a long-lived attached session takes turns, is interrupted, parks betwe
     assert.equal(
       init.appendSystemPrompt,
       'you are the agent',
-      "the agent's own prompt is appended on the initialize request (`sdk.d.ts:4874`), as its text and not its file's path",
+      "the agent's own prompt is appended on the initialize request (`sdk.d.ts:5052`), as its text and not its file's path",
     );
     const [argv] = lines(dir, 'argv.jsonl') as string[][];
     assert.ok(!argv.includes('--append-system-prompt-file'), "the prompt is no flag: the SDK carries it in the session's init");
@@ -490,13 +490,15 @@ describe(
       assert.ok(!argv.includes('--append-system-prompt-file'), "the prompt is no longer a flag: the SDK carries it in the session's init");
       assert.ok(!argv.includes('--system-prompt'), "no prompt of ours is spawned: the preset is Claude Code's own");
     });
-    s.test('its servers ride the child’s argv as inline JSON, strict, and the window rides the settings', () => {
+    s.test('its servers ride the initialize request, never the child’s argv, strict, and the window rides the settings', () => {
       const [argv] = lines(dir, 'argv.jsonl') as string[][];
+      const [init] = lines(dir, 'initialize.jsonl') as { mcpServers?: unknown }[];
       assert.deepEqual(
-        JSON.parse(sdkArgValue(argv, '--mcp-config')),
-        { mcpServers: { probe: { command: 'probe-server', args: ['--once'] } } },
-        'the servers themselves, inline, where the runtime used to name a file of its own',
+        init?.mcpServers,
+        { probe: { command: 'probe-server', args: ['--once'] } },
+        'the servers themselves, on the initialize request, where their env and headers stay off the command line',
       );
+      assert.ok(!argv.includes('--mcp-config'), 'and no --mcp-config on the argv');
       assert.ok(argv.includes('--strict-mcp-config'), '`strictMcpConfig` is still the fence');
       assert.equal(fs.existsSync(stale), false, 'a config an older runtime left under this name is cleared at the spawn, never read');
       assert.ok(!argv.includes('--autocompact'), 'the window is no flag of ours any more');

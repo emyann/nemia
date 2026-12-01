@@ -280,6 +280,14 @@ export const CODE_MODE_VARIABLE = 'CLAUDE_CODE_EXPERIMENTAL_CODE_MODE';
 export const CLAUDE_ENV_KNOBS = {
   owned: [...Object.keys(CLAUDE_JOB_ENV), CODE_MODE_VARIABLE, CLAUDE_SIGN_IN.variable, ...TELEMETRY_VARIABLES],
   ownedPrefixes: TELEMETRY_PREFIXES,
+  fixes: [
+    { names: [CODE_MODE_VARIABLE], fix: 'Write `codeMode: true` on the agent or the step, and delete the line' },
+    {
+      names: TELEMETRY_VARIABLES,
+      prefixes: TELEMETRY_PREFIXES,
+      fix: "Telemetry is the runtime's: write `tracing: false` on the agent or the step to drop the tracing beta, and delete the line",
+    },
+  ],
 };
 
 /**

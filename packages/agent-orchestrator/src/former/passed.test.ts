@@ -56,6 +56,10 @@ describe('a harness block passes its variables and flags through, with no word o
     assert.deepEqual(stepOn('').passed, parseAgent('writer', AGENT).passed);
   });
 
+  test("a step that runs on another harness than the agent's block passes to is refused, naming the agent's file", () => {
+    assert.ok(refusal(() => stepOn('harness: codex\n')).includes('writer.md'));
+  });
+
   test('a step on its agent writes back only what it passed itself', () => {
     const text = renderStep(stepOn("claude:\n  env:\n    OTHER: '3'\n"));
     assert.ok(text.includes('OTHER'), text);

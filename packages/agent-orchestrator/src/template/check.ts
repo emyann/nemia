@@ -7,6 +7,7 @@
  */
 import { HARNESS_KNOBS, passRefusal } from 'agent-runtime/vocabulary';
 import { DEFAULT_HARNESS, fenceKeyOf, isRemoteHarness, REMOTE_PREFIX } from '../harness/harness.ts';
+import { NEMIA_OPTIONS, NEMIA_VARIABLE_PREFIXES } from '../former/former.ts';
 import { givenSkillOf, PLACES, STORE_READS } from '../keys/index.ts';
 import { harnessModelJudged, HARNESS_PROPERTIES, listedFor, modelWords, OVERRIDABLE, type ModelLists } from '../workflow/index.ts';
 import { selectorsRefusal } from '../watch/selector.ts';
@@ -489,6 +490,7 @@ function profileRefusals(file: string, at: At, harness: string, profile: Record<
 function optionRefusal(knobs: Knobs, key: string) {
   if (HARNESS_FENCE_KEYS.includes(key)) return `${key} is a fence key, read by nemia: write it under fence, never in options.`;
   if ((PROFILE_KEYS as readonly string[]).includes(key)) return `${key} is a key of the block: write it beside options, never in it.`;
+  if (Object.hasOwn(NEMIA_OPTIONS, key)) return `${key} is a word Nemia has: write ${NEMIA_OPTIONS[key]} instead, and remove it.`;
   return passRefusal(knobs, 'option', key)?.message;
 }
 
@@ -497,7 +499,8 @@ function optionRefusal(knobs: Knobs, key: string) {
  * refuses to pass through (`passRefusal`).
  */
 function variableRefusal(knobs: Knobs, name: string) {
-  if (/^(WF_|NEMIA_)/.test(name)) return `${name} is a variable Nemia sets on every session: remove it.`;
+  if (NEMIA_VARIABLE_PREFIXES.some((prefix) => name.startsWith(prefix)))
+    return `${name} is a variable Nemia sets on every session: remove it.`;
   return passRefusal(knobs, 'env', name)?.message;
 }
 

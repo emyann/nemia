@@ -15,13 +15,17 @@ import type { PassRefusal } from '../../contracts/harness-pass.contract.ts';
  */
 export const passRefusal: PassRefusal = (knobs, kind, name) => {
   if (kind === 'env') {
-    if (knobs.env.owned.includes(name) || knobs.env.ownedPrefixes.some((prefix) => name.startsWith(prefix)))
+    if (knobs.env.owned.includes(name) || knobs.env.ownedPrefixes.some((prefix) => name.startsWith(prefix))) {
+      const fix = knobs.env.fixes?.find((group) => group.names.includes(name) || group.prefixes?.some((prefix) => name.startsWith(prefix)));
       return {
         reason: 'owned',
         message:
-          'The runtime sets this variable on the session itself (its telemetry, its token, its memory, or a switch a layer above has a word for), and the session would have it twice. Take it out of `env`, or use the word the layer above has for it, such as `tracing:` or `codeMode:`: ' +
+          'The runtime sets this variable on the session itself, and the session would have it twice. ' +
+          (fix?.fix ?? 'Delete the line') +
+          ': ' +
           name,
       };
+    }
     return undefined;
   }
   if (knobs.flags.owned.includes(name))
@@ -35,7 +39,7 @@ export const passRefusal: PassRefusal = (knobs, kind, name) => {
     return {
       reason: 'fence',
       message:
-        "This flag would widen the session's fence or load what it runs (a plugin, settings, subagents), and a fence only narrows. Take it out of `options`; settings go in the checkout's own settings file: " +
+        "This flag would widen the session's fence or load what it runs (a plugin, settings, subagents), and a fence only narrows. Take it out of `options`; settings go in the checkout's .claude/settings.json: " +
         name,
     };
   if (knobs.flags.only !== undefined && !knobs.flags.only.includes(name))

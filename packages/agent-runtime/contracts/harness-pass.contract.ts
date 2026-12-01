@@ -16,11 +16,15 @@ import { type Implementation, spec } from '@emyann/tsverify';
 
 /**
  * A harness's knobs for what passes through to it: the variables the runtime sets on its sessions, by name and by family (a prefix), and
- * its flags the runtime gives itself (`owned`), those that would widen its fence (`fenced`), and, for a harness that reads only some of
- * its flags, those (`only`).
+ * (`fixes` saying, for a group of them, what to write instead), its flags the runtime gives itself (`owned`), those that would widen
+ * its fence (`fenced`), and, for a harness that reads only some of its flags, those (`only`).
  */
 export type PassKnobs = {
-  readonly env: { readonly owned: readonly string[]; readonly ownedPrefixes: readonly string[] };
+  readonly env: {
+    readonly owned: readonly string[];
+    readonly ownedPrefixes: readonly string[];
+    readonly fixes?: ReadonlyArray<{ readonly names: readonly string[]; readonly prefixes?: readonly string[]; readonly fix: string }>;
+  };
   readonly flags: { readonly owned: readonly string[]; readonly fenced: readonly string[]; readonly only?: readonly string[] };
 };
 

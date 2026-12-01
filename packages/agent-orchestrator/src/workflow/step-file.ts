@@ -177,7 +177,7 @@ export function parseWorkflow(
   const output = mergedOutput(name, agent.name, outputOf(name, agent.keys.output, agent.read), outputOf(name, meta.output, read));
   const resolved = { ...inherited, ...meta };
   delete resolved.output;
-  const { step, agentDenies } = withAgentDenies(stepFrom(name, resolved, body, read, spelled, output), meta, agent, fenced);
+  const { step, agentDenies } = withAgentDenies(name, stepFrom(name, resolved, body, read, spelled, output), meta, agent, fenced);
   agentStepRefusal(name, agent, meta, step, skills);
   refuseUnwritable(step, agent.name);
   const added = step.skills?.filter((skill) => !agent.skills?.includes(skill));
@@ -251,11 +251,35 @@ function commandNode(
  * `disallowedTools:` line and its agent denies anything, its own rules then each of the agent's they do not cover (`deniesWith`), and
  * the agent's apart, which the step's provenance keeps (`StepAgent.agentDenies`). Any other step as it was read, with none apart.
  */
-function withAgentDenies(step: StepSpec, own: Partial<Record<StepKey, string>>, agent: Agent, fenced: FenceBlock | undefined) {
+function withAgentDenies(
+  name: string,
+  step: StepSpec,
+  own: Partial<Record<StepKey, string>>,
+  agent: Agent,
+  fenced: FenceBlock | undefined,
+) {
   const agentDenies = own.disallowedTools === undefined ? [] : agentDeniesOf(agent);
+  refuseStrandedPassed(name, step, agent);
   const withPassed = { ...step, ...passedOf({ passed: passedOver(agent.passed, fenced?.passed) }) };
   if (!agentDenies.length) return { step: withPassed };
   return { step: { ...withPassed, disallowedTools: deniesWith(step.disallowedTools ?? [], agentDenies) }, agentDenies };
+}
+
+/**
+ * Refuses step `step` whose agent `agent` passes variables or flags through its harness's block where the step runs on another
+ * harness, or on a remote one: the runtime files them for the agent's harness alone, so they would be written and never reach a session.
+ * @param name The step's name.
+ * @param step The step, resolved over its agent.
+ * @param agent The agent it acts as.
+ */
+function refuseStrandedPassed(name: string, step: StepSpec, agent: Agent) {
+  if (agent.passed === undefined) return;
+  const own = agent.keys.harness;
+  const runs = step.harness;
+  if ((runs ?? 'claude') !== (own ?? 'claude') || (runs !== undefined && isRemoteHarness(runs)))
+    refuse(
+      `${name}: ${AGENTS_FOLDER}/${agent.name}.md passes \`env\` or \`options\` through its \`${own ?? 'claude'}:\` block, and the step runs on ${runs ?? 'the default harness'}, which would never receive them. Run the step on ${own ?? 'claude'}, or delete the block's \`env\` and \`options\` from the agent's file.`,
+    );
 }
 
 /** `passed` as a step's field, or nothing where it passes nothing. */

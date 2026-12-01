@@ -266,10 +266,10 @@ function blockFence(step: string, entry: FrontmatterEntry) {
 const passedOf = (passed: HarnessPassed | undefined) => (passed === undefined ? {} : { passed });
 
 /** The variables Nemia sets on every session itself, by family: the session's own token and memory, its files, where it is served. */
-const NEMIA_VARIABLE_PREFIXES: readonly string[] = ['WF_', 'NEMIA_'];
+export const NEMIA_VARIABLE_PREFIXES: readonly string[] = ['WF_', 'NEMIA_'];
 
 /** The keys of a block's `options` that a word of Nemia's gives, each with the word to write instead. */
-const NEMIA_OPTIONS: Readonly<Record<string, string>> = {
+export const NEMIA_OPTIONS: Readonly<Record<string, string>> = {
   appendSystemPromptFile: '`harnessPrompt:` on the agent',
   systemPromptFile: '`harnessPrompt:` on the agent',
   codeMode: '`codeMode:`',

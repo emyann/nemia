@@ -136,10 +136,16 @@ describe('a job whose MCP server’s token lapsed while it ran keeps calling the
     assert.equal(JSON.parse(fs.readFileSync(tokenFileOf(root, 'github', server), 'utf8')).accessToken, 'at-2');
 
     const argv = fs.readFileSync(path.join(dir, 'argv.jsonl'), 'utf8');
-    assert.ok(argv.includes('headersHelper') && argv.includes(path.basename(HELPER)), 'argv carries the helper command');
-    assert.ok(argv.includes(tokenFileOf(root, 'github', server)), 'and the token file’s path');
+    const initialize = fs.readFileSync(path.join(dir, 'initialize.jsonl'), 'utf8');
+    assert.ok(
+      initialize.includes('headersHelper') && initialize.includes(path.basename(HELPER)),
+      'the initialize request carries the helper command',
+    );
+    assert.ok(initialize.includes(tokenFileOf(root, 'github', server)), 'and the token file’s path');
+    assert.ok(!argv.includes('headersHelper'), 'and no command line does');
     const written = filesUnder(root, path.join(root, TOKENS_FOLDER)).filter((f) => /at-[12]|rt-[12]/.test(fs.readFileSync(f, 'utf8')));
     assert.deepEqual(written, [], 'no token, access or refresh, is in the journal, a run file, a request file or the stand-in’s argv');
+    assert.ok(!/at-[12]|rt-[12]/.test(initialize), 'nor on the initialize request');
   });
 });
 

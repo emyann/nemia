@@ -1044,8 +1044,8 @@ test.skipIf(skip)(
       assert.deepEqual(
         given,
         ['expanded', 'defaulted'],
-        'a `${NAME:-default}` in a server\u2019s arguments is expanded where the servers ride `Options.mcpServers` inline, as it is ' +
-          'from a config file: the repository\u2019s own `${WF_STEP_FILES:-/tmp/playwright-mcp}` still names a folder outside the workspace',
+        'a `${NAME:-default}` in a server\u2019s arguments is expanded where the servers ride `Options.mcpServers` on the `initialize` request, as it was on argv and from a config file: ' +
+          'the repository\u2019s own `${WF_STEP_FILES:-/tmp/playwright-mcp}` still names a folder outside the workspace',
       );
     } finally {
       await Effect.runPromise(Scope.close(scope, Exit.void));

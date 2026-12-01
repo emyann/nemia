@@ -3,7 +3,7 @@
  *
  * The SDK spells a flag's value two ways, and which way is its own choice: `--flag=value` for nearly everything it builds (the
  * mode, the prompts, the tool lists, the setting sources, `--add-dir`, `--plugin-dir`, `--resume`), and `--flag value` for
- * `--mcp-config`, `--managed-settings` and every `extraArgs` key, `--settings` among them. SDK 0.3.295 moved the first group to the
+ * `--managed-settings` and every `extraArgs` key, `--settings` among them. SDK 0.3.295 moved the first group to the
  * joined form, which read as `args[args.indexOf(flag) + 1]` silently answered `args[0]` — `indexOf` gives `-1`, and `-1 + 1` is a
  * real index. So a test of the argv a step's session was started with reads it here, in both forms, and is refused where the flag is
  * not there at all. The runtime's own copy, for its own tests, is `packages/agent-runtime/test/sdk-argv.ts`.

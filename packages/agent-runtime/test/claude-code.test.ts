@@ -487,7 +487,7 @@ describe("REFUSED at the door: Claude Code's flags on the wrong harness, a flag 
     );
   });
   test('REFUSED: Code Mode beside a bridge, settings as a file, or a deny of REPL; Code Mode alone is taken', () => {
-    const asks = (config: object) => claudeRefuses({ brief: 'b', cwd: '/r', config: config as never });
+    const asks = (config: object) => claudeRefuses({ brief: 'b', cwd: '/r', config: config });
     assert.equal(asks({ claude: { codeMode: true } }), undefined);
     assert.equal(asks({ claude: { codeMode: true }, disallowedTools: ['Bash(touch:*)'] }), undefined);
     assert.match(asks({ claude: { codeMode: true, remoteControl: true } }) ?? '', /codeMode/);

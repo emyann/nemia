@@ -647,7 +647,7 @@ const OWN_CHECK = 'check: npm test && npm run typecheck\nskills: look';
 const OWN_FENCE = `${OWN_CHECK}\nclaude:\n  fence:\n    disallowedTools: Bash(*:4318*), Bash(*:4317*)`;
 
 /**
- * A factory `name` applied from the tests' team at 0.1.0, then edited in its tree as `nemia workflows write factory` edits it: a file
+ * A factory `name` applied from the tests' team at 0.1.0, then edited in its tree as `nemia apply -f workflow.yaml` edits it: a file
  * added to dev, and dev's implement given `own`, another check and a skill only the factory's repository holds, as the nemia factory's
  * overlays give one; the person and the template's 0.2.0 each changing a line of dev's script, the upgrade filed: its conflicts.
  */

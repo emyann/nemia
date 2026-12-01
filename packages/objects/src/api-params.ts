@@ -43,14 +43,6 @@ export const libraryAddParams = {
 
 /** A factory, by its name. */
 export const factoryParams = { name: Schema.String.annotate({ description: "The factory's name." }) };
-export const factoryWorkflowParams = {
-  ...factoryParams,
-  workflow: Schema.String.annotate({ description: 'The name of the workflow, as the factory attaches it.' }),
-};
-export const factorySettingParams = {
-  ...factoryParams,
-  setting: Schema.String.annotate({ description: 'The name of the harness setting.' }),
-};
 
 /** The path of a factory's write that a command of the factory's own spells `<factory>`: its name, under that key. */
 export const factoryOwnParams = { factory: Schema.String.annotate({ description: "The factory's name." }) };

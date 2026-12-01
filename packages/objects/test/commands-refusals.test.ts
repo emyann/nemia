@@ -44,12 +44,6 @@ function refusedBy(name: string, argv: readonly string[]) {
   }
 }
 
-test('volume set sets a switch, and is refused, naming its switches, where it is given neither', () => {
-  names(refusedBy('factory volume set', ['mill', 'notes']), 'nemia factory volume set mill notes', '--claude-md', '--skills');
-  assert.equal(refusedBy('factory volume set', ['mill', 'notes', '--claude-md', 'on']), null);
-  assert.equal(refusedBy('factory volume set', ['mill', 'notes', '--skills', 'off']), null);
-});
-
 test('retry --off takes back an ask and asks nothing: refused beside each flag that asks, taken alone and with --round', () => {
   for (const asks of [
     ['--fresh'],
@@ -137,14 +131,9 @@ const STRAY: ReadonlyArray<readonly [string, readonly string[], 'missing' | 'fla
   ['factory', [], 'flag'],
   ['factory ls', [], 'flag'],
   ['factory add', ['f'], 'missing'],
-  ['factory attach', ['f', 'w'], 'flag'],
-  ['factory detach', ['f', 'w'], 'flag'],
-  ['factory hire', ['f', 'a'], 'missing'],
-  ['factory fire', ['f'], 'missing'],
   ['factory rules', ['f'], 'missing'],
   ['factory instruction', ['f'], 'missing'],
   ['factory instruct', ['f'], 'missing'],
-  ['factory rm', ['f'], 'missing'],
   ['agents custom', ['scribe'], 'flag'],
   ['pause', [], 'flag'],
   ['resume', [], 'flag'],
@@ -203,32 +192,6 @@ const REFUSALS: readonly Refused[] = [
   ['resume, a flag', 'resume', ['--all'], ['nemia resume takes no --all', 'whoever paused it']],
   ['resume, nothing', 'resume', [], null],
 
-  ...[
-    [['a', '--bad'], '--bad'],
-    [['-x'], '-x'],
-    [['a', '-x', 'b'], '-x'],
-    [['a', '--delete-branches=yes'], '--delete-branches=yes'],
-  ].map(
-    ([argv, arg]) =>
-      [
-        `rm, a flag it does not take: ${(argv as string[]).join(' ')}`,
-        'rm',
-        argv as string[],
-        [`nemia rm does not take ${arg as string}.`, '--delete-branches', '--force-unmerged'],
-      ] satisfies Refused,
-  ),
-  ...[['a', '--force-unmerged'], ['--force-unmerged']].map(
-    (argv) =>
-      [
-        `rm, --force-unmerged alone: ${argv.join(' ')}`,
-        'rm',
-        argv,
-        ['--force-unmerged forces --delete-branches', 'alone deletes nothing'],
-      ] satisfies Refused,
-  ),
-  ['rm, --delete-branches naming no run', 'rm', ['--delete-branches'], ['nemia rm <runId> [<runId> ...]', 'nemia ls']],
-  ['rm, nothing: its runner prints the help', 'rm', [], null],
-  ['rm, a run with both switches', 'rm', ['a', '--delete-branches', '--force-unmerged'], null],
   ...[
     [['--artifact'], '--artifact'],
     [['a', '-x'], '-x'],

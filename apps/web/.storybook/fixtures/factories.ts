@@ -12,13 +12,13 @@ import { FACTORY, factoryView } from './proposals';
 export const homeLine = `nemia factory home ${FACTORY}`;
 
 /** The line that schedules one of its workflows, as the api answers it on `FactoryCommands.schedule`. */
-export const scheduleLine = `nemia factory schedule ${FACTORY} <workflow> --cron <cron> --brief <brief>`;
+export const scheduleLine = `nemia apply -f schedule.yaml -n ${FACTORY}`;
 
 /** The line that takes back its schedule of `workflow`, as the api answers it on a schedule's `commands.unschedule`. */
-export const unscheduleLine = (workflow: string) => `nemia factory unschedule ${FACTORY} ${workflow}`;
+export const unscheduleLine = (workflow: string) => `nemia delete schedules/${workflow} -n ${FACTORY}`;
 
 /** The line that writes a card trigger of the factory, as the api answers it on `FactoryCommands.trigger`. */
-export const triggerLine = `nemia factory trigger ${FACTORY} <name> --labels <key>=<value> --to <workflow>`;
+export const triggerLine = `nemia apply -f trigger.yaml -n ${FACTORY}`;
 
 /**
  * The block of the factory `name` on the Factories canvas: on one repository, two runs in flight, one waiting on the person; or, given
@@ -90,7 +90,7 @@ export const volumes: FactoryVolume[] = [
     origin: null,
     claudeMd: false,
     skills: true,
-    commands: { rm: `nemia volume rm notes -n ${FACTORY}` },
+    commands: { rm: `nemia delete volumes/notes -n ${FACTORY}` },
   },
   {
     path: '/srv/scratch',
@@ -99,7 +99,7 @@ export const volumes: FactoryVolume[] = [
     origin: null,
     claudeMd: false,
     skills: true,
-    commands: { rm: `nemia volume rm scratch -n ${FACTORY}` },
+    commands: { rm: `nemia delete volumes/scratch -n ${FACTORY}` },
   },
 ];
 
@@ -122,4 +122,4 @@ export const instruction = (store: boolean) => ({
  * @param workflow The workflow's name.
  */
 export const unfilled = (workflow: string) =>
-  `implement: no agent fills it in ${FACTORY}: nemia factory hire ${FACTORY} <agent> --step ${workflow}/implement`;
+  `implement: no agent fills it in ${FACTORY}: nemia apply -f hire.yaml -n ${FACTORY} (a Hire named ${workflow}.implement)`;

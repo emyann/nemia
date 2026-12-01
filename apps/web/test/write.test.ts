@@ -267,7 +267,7 @@ describe("each family of writes: its answer decoded, an answer unread refused wi
     const err = await rejection(createAgent({ ...agentDraft, keys: { model: 'opus', tools: null, effort: undefined } }));
     assert.ok(err instanceof UnreadAnswer && !(err instanceof AgentRefusal), String(err));
     assert.ok(
-      /^POST \/api\/agents answered what this board does not read: at [\w.]+, the value is missing\./.test(err.message),
+      /^PUT \/api\/agents\/implementer answered what this board does not read: at [\w.]+, the value is missing\./.test(err.message),
       err.message,
     );
     assert.ok(err.message.includes('The agent may be written'), err.message);

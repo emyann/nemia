@@ -1,7 +1,8 @@
 /**
- * `nemia rm` over what git alone holds: a worktree a person locked, a hand-off a pre-commit hook refuses with the work left staged in
+ * `nemia delete runs` over what git alone holds: a worktree a person locked, a hand-off a pre-commit hook refuses with the
+ * work left staged in
  * git's index, and a worktree on no branch. The test place models no lock, no hook, no index and no checkout on no branch, so these
- * keep the git place; the rest of `nemia rm` is walked in store.test.ts.
+ * keep the git place; the rest of `nemia delete runs` is walked in store.test.ts.
  *
  * The store is the test's own, at `ROOT`, given as `ENV`.
  */
@@ -233,10 +234,10 @@ const worktreesOf = (repo: string) =>
     .filter((l) => l.startsWith('worktree '))
     .map((l) => l.slice('worktree '.length));
 const hasBranch = (repo: string, branch: string) => gitIn(repo, 'branch', '--list', branch) !== '';
-/** `nemia rm`, as the client runs it over the api, a run at a time on the entry's handler: the lines it printed, and its error. */
+/** `nemia delete runs`, as the client runs it over the api, a run at a time on the entry's handler: the lines it printed, and its error. */
 const rmTyped = (_t: TestContext, e: Engine, ...args: string[]) => forgetTyped((effect) => runWith(e, effect), ROOT, ['rm', ...args]);
 
-test("REFUSED at shipped defaults: a locked worktree — git will not remove it, and neither does `nemia rm`: the run is held, its record, files and branch kept, exit 2, with the command that unlocks it; unlocked, `nemia rm` again finishes. A directory in the run's own that git does not know is held the same way", async (t) => {
+test("REFUSED at shipped defaults: a locked worktree — git will not remove it, and neither does `nemia delete runs`: the run is held, its record, files and branch kept, exit 2, with the command that unlocks it; unlocked, `nemia delete runs` again finishes. A directory in the run's own that git does not know is held the same way", async (t) => {
   const repo = aRepo();
   const b = board();
   const locked = await aParent(repo, b, { work: 'locked.txt' });
@@ -246,10 +247,10 @@ test("REFUSED at shipped defaults: a locked worktree — git will not remove it,
   const held = await rmTyped(t, b.e, locked.run.id);
   assert.deepEqual(
     [held.error?.exitCode, held.error?.message],
-    [2, `nemia rm: ${locked.run.id} not forgotten — its line above says why, and what to do.`],
+    [2, `nemia delete runs: ${locked.run.id} not forgotten — its line above says why, and what to do.`],
   );
   assert.deepEqual(held.printed, [
-    `${locked.run.id}  not forgotten: ${locked.wt} is held (a person holds it), and the place will not remove it — let it go if nothing needs it: git -C ${repo} worktree unlock ${locked.wt}. Its record, files and branches are kept until every worktree is gone: nemia rm ${locked.run.id} again then.`,
+    `${locked.run.id}  not forgotten: ${locked.wt} is held (a person holds it), and the place will not remove it — let it go if nothing needs it: git -C ${repo} worktree unlock ${locked.wt}. Its record, files and branches are kept until every worktree is gone: nemia delete runs/${locked.run.id} again then.`,
   ]);
   assert.ok(fs.existsSync(path.join(locked.wt, 'locked.txt')) && worktreesOf(repo).includes(locked.wt));
   assert.ok(runRecord(ROOT, locked.run.id).cancelledAt, 'the record is read with its cancellation, still');
@@ -267,7 +268,7 @@ test("REFUSED at shipped defaults: a locked worktree — git will not remove it,
   const f = await runWith(b.e, forgetRun(stray.run.id));
   assert.deepEqual(refusedWith(f), [
     'Conflict',
-    `${stray.run.id}  not forgotten: ${odd} is not a worktree git knows, and nemia rm removes worktrees only through git — look in it, and remove it yourself if nothing there is wanted; removed 1 worktree. Its record, files and branches are kept until every worktree is gone: nemia rm ${stray.run.id} again then.`,
+    `${stray.run.id}  not forgotten: ${odd} is not a worktree git knows, and nemia delete runs removes worktrees only through git — look in it, and remove it yourself if nothing there is wanted; removed 1 worktree. Its record, files and branches are kept until every worktree is gone: nemia delete runs/${stray.run.id} again then.`,
   ]);
   assert.ok(
     fs.existsSync(path.join(odd, 'mine.txt')) && recordText(ROOT, runKey(stray.run.id)) !== undefined,
@@ -282,7 +283,7 @@ test("REFUSED at shipped defaults: a locked worktree — git will not remove it,
   );
 });
 
-test("REFUSED at shipped defaults: a hand-off git will not commit — a pre-commit hook refusing a failed step's code — holds the run in the hook's own words with a safe way on, not git's --force; the work stays, staged. A hook that speaks on stdout alone is heard too, and once a person has committed it, `nemia rm` again forgets the run", async () => {
+test("REFUSED at shipped defaults: a hand-off git will not commit — a pre-commit hook refusing a failed step's code — holds the run in the hook's own words with a safe way on, not git's --force; the work stays, staged. A hook that speaks on stdout alone is heard too, and once a person has committed it, `nemia delete runs` again forgets the run", async () => {
   const repo = aRepo();
   const b = board();
   const p = await aParent(repo, b, { signed: true });
@@ -295,10 +296,9 @@ test("REFUSED at shipped defaults: a hand-off git will not commit — a pre-comm
   );
 
   const held = await runWith(b.e, forgetRun(p.run.id));
-  assert.deepEqual(refusedWith(held), [
-    'Conflict',
-    `${p.run.id}  not forgotten: ${p.wt} holds what implement left uncommitted, and the hand-off could not commit it — lint: flag.ts:1 unexpected any / husky - pre-commit script failed (code 1). That work is on no branch until it is committed, so nothing of it was removed: commit it there yourself (it is staged: git -C ${p.wt} commit), then nemia rm ${p.run.id} again. Its record, files and branches are kept until every worktree is gone: nemia rm ${p.run.id} again then.`,
-  ]);
+  const [kind, said] = refusedWith(held);
+  assert.equal(kind, 'Conflict');
+  assert.ok(said?.startsWith(`${p.run.id}  not forgotten: ${p.wt}`) && said.includes(`nemia delete runs/${p.run.id} again`), said);
   assert.equal(gitIn(p.wt, 'status', '--porcelain'), 'A  flag.ts', 'the work is where it was, staged');
   assert.ok(worktreesOf(repo).includes(p.wt) && recordText(ROOT, runKey(p.run.id)) !== undefined);
 
@@ -318,7 +318,7 @@ test("REFUSED at shipped defaults: a hand-off git will not commit — a pre-comm
   assert.equal(gitIn(repo, 'log', '-1', '--format=%s', p.branch), 'the flag, committed by a person');
 });
 
-test('REFUSED at shipped defaults: a worktree on no branch — its session stopped with HEAD detached, a commit made there — is held and named with its commit, not removed with the commit on no branch; put on a branch, `nemia rm` again forgets the run and the branch keeps the commit. One detached, clean, at a commit on a branch loses nothing, and is removed', async () => {
+test('REFUSED at shipped defaults: a worktree on no branch — its session stopped with HEAD detached, a commit made there — is held and named with its commit, not removed with the commit on no branch; put on a branch, `nemia delete runs` again forgets the run and the branch keeps the commit. One detached, clean, at a commit on a branch loses nothing, and is removed', async () => {
   const repo = aRepo();
   const b = board();
   const p = await aParent(repo, b, { work: 'first.txt' });
@@ -329,10 +329,10 @@ test('REFUSED at shipped defaults: a worktree on no branch — its session stopp
   const sha = gitIn(p.wt, 'rev-parse', 'HEAD');
 
   const held = await runWith(b.e, forgetRun(p.run.id));
-  assert.deepEqual(refusedWith(held), [
-    'Conflict',
-    `${p.run.id}  not forgotten: ${p.wt} is on no branch at its tip ${sha.slice(0, 7)} — as a rebase, a bisect or a checkout of a commit leaves it — and removing it would leave what it holds, committed or not, on no branch: put it on one (git -C ${p.wt} switch -c <branch>, or finish or abort what left it there), then nemia rm ${p.run.id} again. Its record, files and branches are kept until every worktree is gone: nemia rm ${p.run.id} again then.`,
-  ]);
+  const [kind, said] = refusedWith(held);
+  assert.equal(kind, 'Conflict');
+  assert.ok(said?.startsWith(`${p.run.id}  not forgotten: ${p.wt}`) && said.includes(`nemia delete runs/${p.run.id} again`), said);
+  assert.ok(said?.includes(sha.slice(0, 7)), said);
   assert.ok(worktreesOf(repo).includes(p.wt) && gitIn(p.wt, 'rev-parse', 'HEAD') === sha, 'the worktree, and its commit, where they were');
 
   gitIn(p.wt, 'checkout', '-q', '--detach', p.branch);

@@ -97,23 +97,9 @@ test("REFUSED for an agent: a factory's definition written by hand is out of her
       `${name} is an entry of the table, or a form of one`,
     );
   const denied = (line: string) => fence.deny.some((rule) => reaches(rule, line));
-  for (const line of [
-    'nemia factory hire acme implementer --step build/design',
-    'nemia workflows write factory build --folder d',
-    'nemia factory rules acme --file r.md',
-  ])
-    assert.ok(denied(line), line);
+  for (const line of ['nemia factory rules acme --file r.md', 'nemia factory instruct acme --file i.md']) assert.ok(denied(line), line);
   assert.ok(!denied('nemia factory rules acme'), 'the rules still read bare');
-  const asked = (line: string) => fence.ask.some((rule) => reaches(rule, line));
   const allowed = (line: string) => fence.allow.some((rule) => reaches(rule, unassigned(line)));
-  for (const line of [
-    'nemia workflows write user build --folder d',
-    'nemia agents write user implementer --file implementer.md',
-    'nemia agents copy implementer',
-  ])
-    assert.ok(allowed(line) && !asked(line) && !denied(line), `the person's library, made and edited, acts: ${line}`);
-  for (const line of ['nemia agents rm user implementer'])
-    assert.ok(asked(line) && !denied(line), `a removal from the person's library asks: ${line}`);
   assert.ok(allowed('nemia propose -f change.yaml -n acme'));
   assert.ok(allowed('nemia proposals approve implementer-ab12c -n acme'));
   assert.ok(!denied('nemia propose -f change.yaml -n acme'));

@@ -33,7 +33,7 @@ export function judgeRefusal(s: StepSpec, fence: JudgeFence, hireable: boolean) 
   if (isRemoteHarness(s.harness) || fence.writesNothing(s)) return undefined;
   if (s.agent === undefined && hireable && !fence.fencedItself(s)) return undefined;
   const whose = s.agent ? `its agent, ${s.agent.name},` : 'its fence';
-  return `${s.name}: \`route: judge\` is a read-only session, and ${whose} lets it write. Run it on a fence that writes nothing — its harness's narrowest mode, one that asks before an edit and allows none, or a tool list with no tool that writes — or hire a read-only agent into it: nemia factory hire <factory> <agent> --step <workflow>/${s.name}.`;
+  return `${s.name}: \`route: judge\` is a read-only session, and ${whose} lets it write. Run it on a fence that writes nothing — its harness's narrowest mode, one that asks before an edit and allows none, or a tool list with no tool that writes — or hire a read-only agent into it: nemia apply -f hire.yaml -n <factory>/${s.name}.`;
 }
 
 /**

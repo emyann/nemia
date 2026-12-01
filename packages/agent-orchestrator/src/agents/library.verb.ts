@@ -1,11 +1,10 @@
 /**
- * The agent library as entries of the command table: an agent of yours written (`AGENTS_WRITE`, `writeAgent`), copied in from a file
- * (`AGENTS_COPY`, `copyAgent`), removed (`AGENTS_REMOVE`, `removeAgent`) and tried on a short brief (`AGENTS_TRY`, `tryAgent`), served on
- * both sides — the client (`apps/cli`) holds `agents write`'s words (`objects`' `COMMAND_WORDS`) and sends the form the api read off the
- * agent's file, the board sends its own — and one agent read for its page (`AGENTS_READ`, `agentRead`), on the api alone. The api guards
+ * The agent library: an agent of yours written (`AGENTS_WRITE`, `writeAgent`) and removed (`AGENTS_REMOVE`, `removeAgent`), which the api
+ * calls by its Agent's `replaceLibrary` and `deleteLibrary`, and tried on a short brief (`AGENTS_TRY`, `tryAgent`), an entry of the command
+ * table — and one agent read for its page (`AGENTS_READ`, `agentRead`), on the api alone. The api guards
  * each write and words the board's answer around what each entry answers.
  */
-import { AGENTS_RM_WORDS, AGENTS_RUN_WORDS, AGENTS_WRITE_WORDS } from 'objects';
+import { AGENTS_RUN_WORDS } from 'objects';
 import { Effect, Schema } from 'effect';
 import { tried } from '../runtime-client.ts';
 import type { Args } from '../command/command.ts';
@@ -27,7 +26,6 @@ import {
   definitionRevisionNow,
   definitionsSwept,
 } from '../definition-index/definition-index.store.ts';
-import { AGENTS_COPY } from '../sources/copy.verb.ts';
 
 /** The text under `key`, or undefined where none was given. */
 const textOf = (args: Args, key: string) => {
@@ -53,7 +51,8 @@ const AgentDraftValue = Schema.declare(
 );
 
 /**
- * What `nemia agents write`'s handler takes: the place it writes (`from`, `yours` or `factory`, and the `factory` whose tree), the agent's
+ * What `nemia apply -f agent.yaml`'s handler takes: the place it writes (`from`, `yours` or `factory`, and the `factory` whose
+ * tree), the agent's
  * name on the path where it changes or renames one (`name`), the repository it is judged on (`repo`), the `version` it was read at, its
  * `draft`, and the result schema its `output:` names (`schema`, null for none).
  */
@@ -68,7 +67,10 @@ export const AgentWriteInput = Schema.Struct({
 });
 export type AgentWriteInput = typeof AgentWriteInput.Type;
 
-/** What `nemia agents rm`'s handler takes: the place (`yours`), the agent's name, the `version` it was read at, and the repository. */
+/**
+ * What `nemia delete agents/<name>`'s handler takes: the place (`yours`), the agent's name, the `version` it was read at, and
+ * the repository.
+ */
 export const AgentRemoveInput = Schema.Struct({
   from: Schema.String,
   name: Schema.String,
@@ -96,16 +98,16 @@ export type AgentTryInput = typeof AgentTryInput.Type;
  * renamed from — none given for the agent of the draft's own name with no version, a new one. Written to the tree of the factory
  * `--factory` names for the place `factory`. Refused, as `Invalid`, for a place but those two (`yoursOrRefused`).
  */
-export const AGENTS_WRITE: Command<AgentWritten, AgentWriteInput> = {
-  ...AGENTS_WRITE_WORDS,
+export const AGENTS_WRITE: Handled<AgentWritten, AgentWriteInput> = {
   input: AgentWriteInput,
   handler: ({ from, name, factory, version, draft, schema, ...given }) =>
     Effect.gen(function* () {
       const root = yield* StoreRoot;
-      const tree = from === 'factory' && factory !== undefined ? (yield* templatedOf(factory, 'nemia agents write')).tree : undefined;
+      const tree =
+        from === 'factory' && factory !== undefined ? (yield* templatedOf(factory, 'nemia apply -f agent.yaml')).tree : undefined;
       const repo = tree ?? given.repo;
       const dir = yield* tried(() =>
-        yoursOrRefused('nemia agents write', 'agents', from, name ?? null, repo ?? '', root, { factory, treeOf: () => tree ?? '' }),
+        yoursOrRefused('nemia apply -f agent.yaml', 'agents', from, name ?? null, repo ?? '', root, { factory, treeOf: () => tree ?? '' }),
       );
       const sidecar: AgentSidecar | null | undefined = schema;
       const door = yield* AgentDoor;
@@ -125,17 +127,15 @@ export const AGENTS_WRITE: Command<AgentWritten, AgentWriteInput> = {
       yield* definitionsSwept();
       return { ...written, version: String(yield* definitionRevisionNow('Agent', namespace, AgentName.read(draft.name))) };
     }),
-  print: () => [],
 };
 
 /** An agent of yours removed through the Agent door, against the `version` it was read at, which a removal without it names. */
-export const AGENTS_REMOVE: Served<AgentRemoved, AgentRemoveInput> = {
-  ...AGENTS_RM_WORDS,
+export const AGENTS_REMOVE: Handled<AgentRemoved, AgentRemoveInput> = {
   input: AgentRemoveInput,
   handler: ({ from, name, version, repo }) =>
     Effect.gen(function* () {
       const root = yield* StoreRoot;
-      const dir = yield* tried(() => yoursOrRefused('nemia agents rm', 'agents', from, name, repo ?? '', root));
+      const dir = yield* tried(() => yoursOrRefused('nemia delete agents/<name>', 'agents', from, name, repo ?? '', root));
       const door = yield* AgentDoor;
       const at = { dir, ...(repo !== undefined && { repo }) };
       const there = yield* door.agents.there(AgentName.read(name), at);
@@ -176,8 +176,5 @@ export const AGENTS_READ: Handled<{ agent: AgentReading | null }> = {
     }),
 };
 
-/** The board's agent library entries, in the order the table lists them. */
-export const LIBRARY_ENTRIES: readonly (Command | Served)[] = [AGENTS_WRITE, AGENTS_COPY, AGENTS_REMOVE, AGENTS_TRY] as readonly (
-  | Command
-  | Served
-)[];
+/** The board's agent library entry, in the order the table lists them. */
+export const LIBRARY_ENTRIES: readonly (Command | Served)[] = [AGENTS_TRY] as readonly (Command | Served)[];

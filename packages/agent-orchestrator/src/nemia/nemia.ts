@@ -33,7 +33,10 @@ export type NemiaSession = { tasks: string[]; idleSince?: string; rested?: strin
 /** The level a factory is worked on by her from: below it, her subscription carries none of its lines and admission denies her its runs. */
 export const NEMIA_FLOOR: Level = 'semi-auto';
 
-/** The name of her subscription to the feed, which the keeper alone puts and drops: refused to `nemia subscribe` and `unsubscribe`. */
+/**
+ * The name of her subscription to the feed, which the keeper alone puts and drops: refused to `nemia apply -f
+ * subscription.yaml` and `unsubscribe`.
+ */
 export const NEMIA_SUBSCRIPTION = 'nemia';
 
 /**

@@ -413,7 +413,7 @@ const runFields = {
    */
   harnessSettings: Schema.optional(HarnessSettings),
   /**
-   * The cost line the factory set for the run's workflow (`costLines`, `nemia factory cost-line set`), in dollars, frozen at start so a
+   * The cost line the factory set for the run's workflow (`costLines`, `nemia edit factories/<factory>`), in dollars, frozen at start so a
    * later change to the factory changes no run started. A gate whose caps let the run cost more says so (`GateBudgets.line`,
    * `pastTheLine`), and no rule of auto approves it unasked (`withinBudget`); it cuts nothing. Absent: none set for the workflow, and in
    * the default factory.
@@ -443,7 +443,7 @@ const runFields = {
    * A person's labels on the run (`nemia label runs/<run>`, and what `nemia start` copied once, at creation): free `key=value` pairs,
    * never a closed key (`factory`, `workflow`), which the run's whole map adds itself (`metadataLabels`). Composed onto every read of the
    * store from a record of its own, `/registry/runmarks/<id>/labels` (`composedRun` in record.store.ts), never written into the record,
-   * and removed by `nemia rm` with the run. Absent on a run nobody labelled.
+   * and removed by `nemia delete runs` with the run. Absent on a run nobody labelled.
    */
   labels: Schema.optional(Schema.Record(Schema.String, Schema.String)),
   /**
@@ -451,7 +451,7 @@ const runFields = {
    * when, and the words as said (`text`, an agent's in the frame that names it, as the engine journals words said to a session). Kept for
    * the step's first try, whose brief carries them (`saidBeforeSection`), and for no try after. Composed onto every read of the store from
    * records of their own, `/registry/runmarks/<id>/said/<n>` (`composedRun` in record.store.ts), never written into the record, and
-   * removed by `nemia rm`
+   * removed by `nemia delete runs`
    * with the run. Absent on a run nobody said anything to before a step ran.
    */
   saidBefore: Schema.optional(Schema.Record(Schema.String, Schema.Array(SaidBefore))),

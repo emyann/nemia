@@ -220,12 +220,12 @@ export default {
       await settled(page);
       await photograph(page, path.join(OUT, `agents-new-${await themeOf(page)}.png`), { fullPage: true });
       const [created] = await Promise.all([
-        page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/agents', {
+        page.waitForResponse((r) => r.request().method() === 'PUT' && new URL(r.url()).pathname === `/api/agents/${made.name}`, {
           timeout: WAIT_MS,
         }),
         form.getByRole('button', { name: 'Create agent' }).click(),
       ]);
-      if (created.status() !== 201) throw new Refused(`the api makes the agent — it answered ${created.status()}: ${await created.text()}`);
+      if (created.status() !== 200) throw new Refused(`the api makes the agent — it answered ${created.status()}: ${await created.text()}`);
       await page.waitForURL((url) => url.pathname === agentPath('user', made.name), { timeout: WAIT_MS });
       const written = `---\ndescription: ${made.description}\nskills: ${made.skills}\nmcp: fixture\nmodel: ${made.model}\nclaude:\n  fence:\n    tools: ${made.tools}\n---\n${made.body}\n`;
       if (!fs.existsSync(madeFile) || fs.readFileSync(madeFile, 'utf8') !== written)

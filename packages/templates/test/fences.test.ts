@@ -347,7 +347,7 @@ const NEVER_STORE: Call[] = [
   'nemia inbox add "an idea"',
   'nemia inbox queue c-1',
   'nemia inbox resend c-1 --workflow build',
-  'nemia inbox edit c-1 -f card.md',
+  'nemia edit cards/c-1 card.md',
   'nemia inbox attach c-1 a.png',
   'nemia inbox detach c-1 a.png',
   'nemia inbox files c-1 --get a.png',
@@ -359,7 +359,7 @@ const NEVER_STORE: Call[] = [
   'nemia approve r-1 next',
   'nemia retry r-1 intake',
   'nemia cancel r-1',
-  'nemia rm r-1',
+  'nemia delete runs/r-1',
   'nemia watch',
   'nemia watch --once --cursor-file c',
   'nemia factory apply f --template t',
@@ -407,7 +407,7 @@ test('REFUSED: a nemia line naming a verb of another class, or none, is named', 
     'Bash(nemia inbox add:*): inbox add is not a read',
     'Bash(nemia nosuch:*): no verb nosuch',
   ]);
-  assert.deepEqual(storeBreaks(['Bash(nemia rm:*)']), ['Bash(nemia rm:*): rm is not a read']);
+  assert.deepEqual(storeBreaks(['Bash(nemia delete runs:*)']), ['Bash(nemia delete runs:*): no verb delete runs']);
 });
 
 test("the writers' rendered fences refuse a push, a forced delete, gh, a kill, a session by hand, a harness's settings and a script in the page", () => {

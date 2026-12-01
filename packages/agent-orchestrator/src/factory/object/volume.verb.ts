@@ -1,7 +1,8 @@
 /**
  * A factory's volumes as objects (`Volume`, `VolumeList`, from `objects`), in the factory's namespace, each by the name its file keeps
  * or, for an entry written before names were, the one `factoryVolumesNamed` reads it as: its spec the path and its mark; its status
- * whether the folder is there and, where a mount of it would be refused now, why (`volumeRefusal`, the words `nemia factory volume add`
+ * whether the folder is there and, where a mount of it would be refused now, why (`volumeRefusal`, the words `nemia apply -f
+ * volume.yaml -n <factory>`
  * refuses in), and the runs in play whose record mounts the path (`mountingRuns`, judged through the informer): a run ended is not
  * among them. The default factory mounts none.
  */
@@ -111,7 +112,7 @@ export const volumeObject = Effect.fn('volumeObject')(function* (
   if (found === undefined)
     return yield* Effect.fail<Missing | Invalid>(
       new Missing({
-        message: `the factory ${namespace} mounts no volume ${name}: list them with nemia factory, or mount one with nemia factory volume add ${namespace} <path|url>:ro|:rw`,
+        message: `the factory ${namespace} mounts no volume ${name}: list them with nemia factory, or mount one with nemia apply -f volume.yaml -n ${namespace} (spec.path, spec.readOnly)`,
       }),
     );
   return found;

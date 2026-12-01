@@ -1,6 +1,7 @@
 /**
  * The Factory's writes that name a template or a folder, served as endpoints of `objects`' `Api` and calling the package's entries by
- * type: a factory filed (`nemia factory add`), a volume mounted and taken off (`nemia factory volume add`, `rm`), a factory made from a
+ * type: a factory filed (`nemia factory add`), a volume mounted and taken off (`nemia apply -f volume.yaml -n <factory>`,
+ * `rm`), a factory made from a
  * template sent packed by `nemia template pack`'s code, named as a builtin or by its folder's whole path (`nemia factory apply`), a
  * hand-made one previewed and taken over (`nemia factory diff`, `adopt`), a templated one previewed and upgraded by the plan's digest
  * (`nemia factory diff`, `upgrade`), and a conflict's choice sent as its text (`nemia factory resolve`). Each is a story in the harness's
@@ -19,15 +20,14 @@ import { pathToFileURL } from 'node:url';
 import { Effect, Layer } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
 import { BuiltinTemplates, addFactory, factoryText, testPlace } from 'agent-orchestrator/testing';
-import { reconcileOnce, sentTemplatesDir, StoreRoot, templateGiven } from 'agent-orchestrator';
+import { reconcileOnce, sentTemplatesDir, StoreRoot, templateGiven, volumeBase } from 'agent-orchestrator';
 import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
 import { appOver, eachTest } from '../../test/placed.ts';
 import { OBJECT_BODY_LIMIT } from '../objects/serve.ts';
 
 type FactoryCreated = import('objects').FactoryCreated;
-type VolumeAdded = import('objects').VolumeAdded;
-type VolumeRemoved = import('objects').VolumeRemoved;
+type Volume = import('objects').Volume;
 type FactoryApplied = import('objects').FactoryApplied;
 type FactoryAdopted = import('objects').FactoryAdopted;
 type FactoryPlan = import('objects').FactoryPlan;
@@ -133,27 +133,24 @@ describe('a person files a factory over the api, then mounts a volume and takes 
     await refused('default', () => send('POST', '/api/factories', { name: 'default', volumes: [`${repo}:rw`], noTrust: true }), 409);
     await refused('tiles', () => send('POST', '/api/factories', { name: 'tiles', volumes: [`${repo}:rw`], noTrust: true }), 409);
   });
-  s.test("a volume mounted read-only is written in the factory's file; its DELETE by path takes it off", async () => {
-    const added = await answered<VolumeAdded>(send('POST', '/api/factories/tiles/volumes', { volume: `${data}:ro` }));
-    assert.deepEqual([added.volume.path, added.volume.readOnly, added.was], [data, true, null]);
-    assert.equal(JSON.parse(fileOf('tiles') ?? '{}').volumes.length, 2, 'beside the repository it works on');
-    const removed = await answered<VolumeRemoved>(
-      app().request(`/api/factories/tiles/volumes?path=${encodeURIComponent(data)}`, { method: 'DELETE', headers: json, body: '{}' }),
+  s.test("a volume mounted read-only is written in the factory's file by a PUT of the Volume; its DELETE takes it off", async () => {
+    const added = await answered<Volume>(
+      send('PUT', `/api/namespaces/tiles/volumes/${volumeBase(data)}`, { spec: { path: data, readOnly: true } }),
     );
-    assert.equal(removed.removed, data);
+    assert.deepEqual([added.spec.path, added.spec.readOnly, added.written?.file === undefined], [data, true, false]);
+    assert.equal(JSON.parse(fileOf('tiles') ?? '{}').volumes.length, 2, 'beside the repository it works on');
+    const removed = await answered<Volume>(
+      app().request(`/api/namespaces/tiles/volumes/${added.metadata.name}`, { method: 'DELETE', headers: json, body: '{}' }),
+    );
+    assert.equal(removed.spec.path, data);
     assert.deepEqual(
       JSON.parse(fileOf('tiles') ?? '{}').volumes.map((v: { path: string }) => v.path),
       [repo],
     );
   });
-  s.test('REFUSED: a volume with no mark or named from where the api runs is a 422, a path it does not mount a 404', async () => {
-    await refused('tiles', () => send('POST', '/api/factories/tiles/volumes', { volume: data }), 422);
-    await refused('tiles', () => send('POST', '/api/factories/tiles/volumes', { volume: 'data:ro' }), 422);
-    await refused(
-      'tiles',
-      () => app().request(`/api/factories/tiles/volumes?path=${encodeURIComponent(data)}`, { method: 'DELETE', headers: json, body: '{}' }),
-      404,
-    );
+  s.test('REFUSED: a volume named from where the api runs is a 422, a volume the factory does not mount a 404 on its DELETE', async () => {
+    await refused('tiles', () => send('PUT', '/api/namespaces/tiles/volumes/data', { spec: { path: 'data', readOnly: true } }), 422);
+    await refused('tiles', () => app().request('/api/namespaces/tiles/volumes/data', { method: 'DELETE', headers: json, body: '{}' }), 404);
   });
 });
 

@@ -1,5 +1,5 @@
 /**
- * A command asks the place it is handed, as it talks to the engine it is handed: `nemia start` and `nemia rm` on their entries'
+ * A command asks the place it is handed, as it talks to the engine it is handed: `nemia start` and `nemia delete runs` on their entries'
  * handlers, as the api calls them, and the run's decision read as the api reads it (`decisionRead`), in this process over the test
  * place, on a repository git never made. No file of `src/cli` names the git place but
  * `main`, once, as the place it takes when it is handed none (`placeNamed`), which holds the commands this file does not type.
@@ -97,7 +97,7 @@ test('a run started, read once a pass has read where its branch stands, and remo
 
   const forgot = await forgetTyped((effect) => runWith(engineOf(engine().layer), effect), ROOT, ['rm', id]);
   assert.equal(forgot.error, undefined, forgot.printed.join('\n'));
-  assert.equal(recordText(ROOT, runKey(id)) !== undefined, false, 'nemia rm forgot the run');
+  assert.equal(recordText(ROOT, runKey(id)) !== undefined, false, 'nemia delete runs forgot the run');
   assert.equal(fs.existsSync(workspace), false, 'its workspace removed by the place it was handed');
   assert.notEqual(world.tip(repo, `wf/${id}/${LINE_NAME}`), base, 'what the step left handed off on its branch first');
 });

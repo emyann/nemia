@@ -46,7 +46,7 @@ Generated from the command table and the Api, never edited by hand: from the rep
     repository holds --repo, else the daemon's own repository, when one
     factory alone does; none, or two, is refused, naming the fix. In a
     factory the run works on the repository it names for the workflow
-    (nemia factory attach <factory> <workflow> --repo <name>), else its
+    (nemia edit factories/<factory>), else its
     only one: --repo only finds the factory, and the start says so where
     it differs
     The default factory is history only: --factory default is refused
@@ -118,7 +118,7 @@ Its arguments:
     repository holds --repo, else the daemon's own repository, when one
     factory alone does; none, or two, is refused, naming the fix. In a
     factory the run works on the repository it names for the workflow
-    (nemia factory attach <factory> <workflow> --repo <name>), else its
+    (nemia edit factories/<factory>), else its
     only one: --repo only finds the factory, and the start says so where
     it differs
     The default factory is history only: --factory default is refused
@@ -293,25 +293,6 @@ Its arguments:
 - namespace: The namespace, a run's factory (default for one that names none).
 - name: The run's name.
 - workflow (--workflow at a shell): The workflow the card sent on is queued on, by name; absent, it names none, for its factory's card triggers.
-
-## inbox_edit
-
-```text
-  nemia inbox edit <name> "<card>"|<file>
-    replace a card's body and keys with a card's text, typed or a file;
-    the card keeps its name; its labels are edited by nemia label cards/<name>
-```
-
-Writes a card from its file's text, frontmatter and body, refused where the card changed since the resourceVersion given, and reads it again. Answers the Card as it is now.
-
-Calls `PUT /api/namespaces/:namespace/cards/:name/source`.
-
-Its arguments:
-
-- namespace: The namespace the object is in: the name of its factory, default for one that names none.
-- name (<name> at a shell): The object's name, unique in its namespace for its kind.
-- source (<source> at a shell): The card's file as it is to be, frontmatter and body, as status.source serves it and nemia inbox add reads a file.
-- resourceVersion: The version the card was read at; the write is refused where the card has changed since.
 
 ## inbox_attach
 
@@ -522,306 +503,6 @@ Its arguments:
 - theirs (--theirs at a shell): Whether to take the template's side.
 - text: The words the conflict becomes: the text of a file, never its path.
 
-## factory_attach
-
-```text
-  nemia factory attach <factory> <workflow> [--repo <name>]
-    offer a workflow in a factory, by its folder's name: a factory offers
-    only the workflows attached to it; --repo names the repository its runs
-    work on, by folder name, required where the factory has several
-```
-
-Attaches a workflow to a factory, on the repository the body names where it has several. Answers the Factory as it reads after, with the file written.
-
-Calls `PUT /api/factories/:name/workflows/:workflow`.
-
-Its arguments:
-
-- name: The factory's name.
-- workflow (<workflow> at a shell): The name of the workflow, as the factory attaches it.
-- repo (--repo at a shell): The folder name of the repository of the factory its runs work on, required where the factory has several; absent to keep what its wiring names.
-
-## factory_detach
-
-```text
-  nemia factory detach <factory> <workflow>
-    take a workflow back, once no hire fills its steps
-```
-
-Detaches a workflow from a factory. Answers the Factory as it reads after, with the file written.
-
-Calls `DELETE /api/factories/:name/workflows/:workflow`.
-
-Its arguments:
-
-- name: The factory's name.
-- workflow (<workflow> at a shell): The name of the workflow, as the factory attaches it.
-
-## factory_hire
-
-```text
-  nemia factory hire <factory> <agent> --step <workflow>/<step>
-    hire an agent into a workflow's step: one a step, a second replaces it
-```
-
-Hires the agent the body names into the step. Answers the Hire as it reads after, with the file written and the agent it replaced.
-
-Calls `PUT /api/namespaces/:namespace/hires/:name`.
-
-Its arguments:
-
-- namespace: The namespace the object is in: the name of its factory, default for one that names none.
-- name: The object's name, unique in its namespace for its kind.
-- agent (<agent> at a shell): The agent to hire into the step.
-
-## factory_fire
-
-```text
-  nemia factory fire <factory> --step <workflow>/<step>
-    take a step's hire back
-```
-
-Fires the agent hired into the step. Answers the Hire as it reads after, with the file written and the agent it fired.
-
-Calls `DELETE /api/namespaces/:namespace/hires/:name`.
-
-Its arguments:
-
-- namespace: The namespace the object is in: the name of its factory, default for one that names none.
-- name: The object's name, unique in its namespace for its kind.
-
-## factory_schedule
-
-```text
-  nemia factory schedule <factory> <workflow> --cron <expr> --brief <text> [--tz <zone>]
-    start a run of an attached workflow at each fire of a cron, by the
-    daemon, at every level; a second replaces the first
-```
-
-Writes a factory's schedule of the workflow named in the path, the cron the body sends. Answers the Schedule as it reads after, with the file written and the cron it replaced.
-
-Calls `PUT /api/namespaces/:namespace/schedules/:name`.
-
-Its arguments:
-
-- namespace: The namespace the object is in: the name of its factory, default for one that names none.
-- name: The object's name, unique in its namespace for its kind.
-- cron (--cron at a shell): The cron, five or six fields, its runs start at.
-- brief (--brief at a shell): The brief each run is asked.
-- repo (--repo at a shell): Retired: read and ignored, since the factory's wiring places a scheduled run.
-- tz (--tz at a shell): The time zone the cron is read in.
-
-## factory_unschedule
-
-```text
-  nemia factory unschedule <factory> <workflow>
-    take a workflow's schedule back: the daemon starts it no more
-```
-
-Takes back a factory's schedule of the workflow named in the path. Answers the Schedule as it was, with the file written.
-
-Calls `DELETE /api/namespaces/:namespace/schedules/:name`.
-
-Its arguments:
-
-- namespace: The namespace the object is in: the name of its factory, default for one that names none.
-- name: The object's name, unique in its namespace for its kind.
-
-## factory_trigger
-
-```text
-  nemia factory trigger <factory> <name> --labels <labelSelector> --to <workflow>
-    queue each card of the factory whose labels its labelSelector matches, in
-    the order filed: on the card's own workflow, else on --to; a second replaces the first
-```
-
-Writes a factory's trigger named in the path: a card labelSelector and its target, or a cron, named by its workflow, which writes the schedule. Answers the Trigger as it reads after, with the file written.
-
-Calls `PUT /api/namespaces/:namespace/triggers/:name`.
-
-Its arguments:
-
-- namespace: The namespace the object is in: the name of its factory, default for one that names none.
-- name (<name> at a shell): The object's name, unique in its namespace for its kind.
-- when: When the trigger fires: at each fire of a cron (time), or on each card its labelSelector matches (cards).
-- target: What the trigger sends what it matches to: a workflow its factory offers.
-
-## factory_untrigger
-
-```text
-  nemia factory untrigger <factory> <name>
-    take a factory's own card trigger back: the cards it queued wait unqueued
-```
-
-Takes back a factory's own trigger named in the path, a schedule of the time kind. Answers the Trigger as it was, with the file written.
-
-Calls `DELETE /api/namespaces/:namespace/triggers/:name`.
-
-Its arguments:
-
-- namespace: The namespace the object is in: the name of its factory, default for one that names none.
-- name (<name> at a shell): The object's name, unique in its namespace for its kind.
-
-## factory_server_add
-
-```text
-  nemia factory server add <factory> <server> --url <address> [--transport http|sse] [--header <name>=<value> ...] [--client-id <id>] [--callback-port <port>]
-    record a remote MCP server for a factory: its steps' sessions are
-    handed it, and an agent `mcp:` line names it
-```
-
-Records an MCP server in a factory under the name in the path, a header sent as the mask keeping the value stored. Answers the McpServer as it reads after, with the file written and the address it replaced.
-
-Calls `PUT /api/namespaces/:namespace/mcpservers/:name`.
-
-Its arguments:
-
-- namespace: The namespace the object is in: the name of its factory, default for one that names none.
-- name: The object's name, unique in its namespace for its kind.
-- type: The transport; http where none is given.
-- url (--url at a shell): The server's url.
-- headers: Its headers by name; a value sent as HEADER_MASK keeps the value the server holds.
-- oauth: The OAuth client it signs in with.
-
-## factory_server_rm
-
-```text
-  nemia factory server rm <factory> <server>
-    take a server off a factory's record
-```
-
-Takes an MCP server off a factory. Answers the McpServer as it was, with the file written.
-
-Calls `DELETE /api/namespaces/:namespace/mcpservers/:name`.
-
-Its arguments:
-
-- namespace: The namespace the object is in: the name of its factory, default for one that names none.
-- name: The object's name, unique in its namespace for its kind.
-
-## factory_volume_add
-
-```text
-  nemia factory volume add <factory> <path|url>:ro|:rw [--no-trust] [--claude-md on|off] [--skills on|off]
-    give a factory a volume: a folder or a git URL, read-only (:ro) or writable
-    (:rw), a writable one a repository it works on, trusted unless --no-trust
-```
-
-Gives a factory a volume: a folder of this machine by its whole path, or a git URL it clones, marked :ro or :rw; a writable one is a repository the factory works on. Answers VolumeAdded.
-
-Calls `POST /api/factories/:factory/volumes`.
-
-Its arguments:
-
-- factory (<factory> at a shell): The factory's name.
-- volume (<volume> at a shell): The folder of the machine the api runs on, by its whole path, or a git URL it clones, marked :ro or :rw, as `nemia factory volume add` spells it.
-- noTrust (--no-trust at a shell): Whether to leave a writable volume untrusted.
-- claudeMd (--claude-md at a shell): Whether the volume's CLAUDE.md files reach the factory's sessions; absent keeps what it had, off for a new one.
-- skills (--skills at a shell): Whether the volume's skills are offered to the factory's sessions; absent keeps what it had, on for a new one.
-
-## factory_volume_set
-
-```text
-  nemia factory volume set <factory> <volume> [--claude-md on|off] [--skills on|off]
-    set a volume's switches, by its stored name: whether its memory files load
-    and its skills are offered to the factory's sessions; one not given is kept
-```
-
-Sets the switches of one of a factory's volumes, by its stored name: those the body gives, the others kept, its folder and mark unmoved. Answers the Volume as it reads after, with the file written.
-
-Calls `PATCH /api/namespaces/:namespace/volumes/:name`.
-
-Its arguments:
-
-- namespace: The namespace the object is in: the name of its factory, default for one that names none.
-- name: The object's name, unique in its namespace for its kind.
-- claudeMd (--claude-md at a shell): Whether the volume's CLAUDE.md files reach the factory's sessions; absent keeps it.
-- skills (--skills at a shell): Whether the skills of the volume's .claude/skills are offered to the factory's sessions; absent keeps it.
-
-## factory_volume_rm
-
-```text
-  nemia factory volume rm <factory> <path>
-    take a volume off a factory, by its path
-```
-
-Takes the volume mounted at ?path= off a factory. Answers VolumeRemoved.
-
-Calls `DELETE /api/factories/:factory/volumes`.
-
-Its arguments:
-
-- factory (<factory> at a shell): The factory's name.
-- path (<path> at a shell): The folder of the machine the api runs on whose volume is taken off, as it was mounted.
-
-## factory_setting_set
-
-```text
-  nemia factory setting set <factory> <harness>.<key> <json>
-    give every session of a factory's runs on a harness one of its settings,
-    claude.attribution among them; its value is JSON
-```
-
-Sets one harness setting of a factory to the value the body sends. Answers the Factory as it reads after, with the file written and what it replaced.
-
-Calls `PUT /api/factories/:name/settings/:setting`.
-
-Its arguments:
-
-- name: The factory's name.
-- setting (<setting> at a shell): The name of the harness setting.
-- value (<value> at a shell): The setting's value as JSON text, as the command line takes it.
-
-## factory_setting_rm
-
-```text
-  nemia factory setting rm <factory> <harness>.<key>
-    take a harness setting off a factory, by its key
-```
-
-Takes one harness setting off a factory. Answers the Factory as it reads after, with the file written and what it replaced.
-
-Calls `DELETE /api/factories/:name/settings/:setting`.
-
-Its arguments:
-
-- name: The factory's name.
-- setting (<setting> at a shell): The name of the harness setting.
-
-## factory_cost-line_set
-
-```text
-  nemia factory cost-line set <factory> <workflow> <usd>
-    set what a run of a workflow may cost before its gate says so, in dollars:
-    a gate whose caps pass it is said, and never approved unasked at auto
-```
-
-Sets the cost line of one of a factory's workflows, the dollars a run of it should stay under. Answers the Factory as it reads after, with the file written and what it replaced.
-
-Calls `PUT /api/factories/:name/costlines/:workflow`.
-
-Its arguments:
-
-- name: The factory's name.
-- workflow (<workflow> at a shell): The name of the workflow, as the factory attaches it.
-- usd (<usd> at a shell): The dollars a run of the workflow should stay under.
-
-## factory_cost-line_rm
-
-```text
-  nemia factory cost-line rm <factory> <workflow>
-    take a workflow's cost line off a factory
-```
-
-Takes back the cost line of one of a factory's workflows. Answers the Factory as it reads after, with the file written and what it replaced.
-
-Calls `DELETE /api/factories/:name/costlines/:workflow`.
-
-Its arguments:
-
-- name: The factory's name.
-- workflow (<workflow> at a shell): The name of the workflow, as the factory attaches it.
-
 ## factory_rules
 
 ```text
@@ -972,23 +653,6 @@ Its arguments:
 
 - name: The factory's name.
 
-## factory_revisions
-
-```text
-  nemia factory revisions <name> follow|pinned
-    whether a factory's runs follow merged revisions at each filing (follow)
-    or keep them until nemia refresh (pinned, the default)
-```
-
-Sets a factory's revisions policy: whether its runs follow merged revisions of their workflow or keep the one they started on. Answers the Factory as it reads after, with the file written and what it replaced.
-
-Calls `PUT /api/factories/:name/revisions`.
-
-Its arguments:
-
-- name: The factory's name.
-- revisions (<revisions> at a shell): Whether the factory's runs follow merged revisions or keep them.
-
 ## factory_trust
 
 ```text
@@ -1000,22 +664,6 @@ Its arguments:
 Trusts a factory's places again where the store runs, asking each harness that keeps a trust. Answers FactoryTrusted, what was asked for each place.
 
 Calls `POST /api/factories/:name/trust`.
-
-Its arguments:
-
-- name: The factory's name.
-
-## factory_rm
-
-```text
-  nemia factory rm <name>
-    remove a factory's file, and the instruction and the rules the store
-    keeps for it
-```
-
-Removes a factory: its file, and the folder of the instruction and rules the store kept for it; a trust given to its places is left. Answers FactoryRemoved.
-
-Calls `DELETE /api/factories/:name`.
 
 Its arguments:
 
@@ -1177,7 +825,7 @@ Its arguments:
     and the steps the run has are neither added to nor removed. Refused of
     a run that has filed nothing, which resolves afresh at its first filing
     anyway, of one already on the newest revision of every kind, and of one
-    whose factory follows revisions (nemia factory revisions), whose every
+    whose factory follows revisions (nemia edit factories/<factory>), whose every
     filing takes them with no refresh;
     --base: take the base instead — a loop's work that no longer merges
     cleanly goes back to merge it, once, on the next tick, on the round it
@@ -1742,78 +1390,6 @@ Clears Nemia's custom instructions. Answers NemiaInstructionsCleared, with wheth
 
 Calls `DELETE /api/nemia/instructions`.
 
-## agents_write
-
-```text
-  nemia agents write (user | factory) [<name>] --file <name>.md [--factory <name>] [--version <v>]
-    an agent of the user library, or of a templated --factory, written from its file:
-    <name> is the agent it changes or renames, at the --version it was
-    read at; none, a new one
-```
-
-Makes an agent in the person's library; a factory resolves it once it adds it.
-
-Calls `POST /api/agents`.
-
-Its arguments:
-
-- metadata: The metadata a write hands back: its name and the resourceVersion it read.
-- spec: The agent as its file says it: its role, description, harness keys, skills, MCP servers, output schema and instructions.
-
-## agents_replace
-
-```text
-  nemia agents write (user | factory) [<name>] --file <name>.md [--factory <name>] [--version <v>]
-    an agent of the user library, or of a templated --factory, written from its file:
-    <name> is the agent it changes or renames, at the --version it was
-    read at; none, a new one
-```
-
-Writes an agent of the person's library whole, at the resourceVersion it was read at; a builtin's is written as the person's copy, which shadows it.
-
-Calls `PUT /api/agents/:name`.
-
-Its arguments:
-
-- name (<name> at a shell): The library item's name, unique in the store's library for its kind.
-- metadata: The metadata a write hands back: its name and the resourceVersion it read.
-- spec: The agent as its file says it: its role, description, harness keys, skills, MCP servers, output schema and instructions.
-
-## agents_copy
-
-```text
-  nemia agents copy <file> [--as <name>] [--keep <part>]...
-    an agent file copied into the store's library, with its schema and skills;
-    a part the library holds otherwise stops it: --as or --keep
-```
-
-Copies an agent file the store knows of into the person's library.
-
-Calls `POST /api/agents/copy`.
-
-Its arguments:
-
-- file (<file> at a shell): The agent file to copy into your library, by its path as the sources list it.
-- as (--as at a shell): The name it takes in your library; left out, its own.
-- keep (--keep at a shell): Each skill or schema of the copy whose library's version stays, by name.
-
-## agents_rm
-
-```text
-  nemia agents rm user <name> --version <v>
-    an agent of the user library removed, at the --version it was read at
-```
-
-Removes an agent of the person's library; refused with a 409 naming each factory that uses it, and a builtin is never removed.
-
-Calls `DELETE /api/agents/:name`.
-
-Its arguments:
-
-- name (<name> at a shell): The library item's name, unique in the store's library for its kind.
-- resourceVersion: The resourceVersion the object was read at; the removal is refused where the files now hold another.
-- repo: The path on the api's machine of a repository a factory works on, or a folder under one, read as that repository; absent, the person's library and the builtins alone.
-
 ## agents_run
 
 ```text
@@ -1855,45 +1431,6 @@ Its arguments:
 
 - On the port: Answers a line per item, as `skills -o wide` prints them.
 - On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
-
-## skills_write
-
-```text
-  nemia skills write (user | factory) [<name>] --file <SKILL.md> [--factory <name>] [--version <v>]
-    a skill of the user library, or of a templated --factory, written from its
-    SKILL.md: <name> is the skill it changes, at the --version it was
-    read at; none, a new one
-```
-
-Makes a skill in the person's library; a factory resolves it once it adds it.
-
-Calls `POST /api/skills`.
-
-Its arguments:
-
-- metadata: The metadata a write hands back: its name and the resourceVersion it read.
-- spec: The skill as its SKILL.md says it: its title, description, tags, examples, whether it is preloaded, its body, and its folder's other text files.
-- preload: Whether the skill is loaded whole every turn.
-
-## skills_replace
-
-```text
-  nemia skills write (user | factory) [<name>] --file <SKILL.md> [--factory <name>] [--version <v>]
-    a skill of the user library, or of a templated --factory, written from its
-    SKILL.md: <name> is the skill it changes, at the --version it was
-    read at; none, a new one
-```
-
-Writes a skill of the person's library whole, at the resourceVersion it was read at; a builtin's is written as the person's copy, which shadows it.
-
-Calls `PUT /api/skills/:name`.
-
-Its arguments:
-
-- name (<name> at a shell): The library item's name, unique in the store's library for its kind.
-- metadata: The metadata a write hands back: its name and the resourceVersion it read.
-- spec: The skill as its SKILL.md says it: its title, description, tags, examples, whether it is preloaded, its body, and its folder's other text files.
-- preload: Whether the skill is loaded whole every turn.
 
 ## cancel
 
@@ -2070,33 +1607,6 @@ Its arguments:
 - from (--from at a shell): The cursor to read from; the feed's end when none.
 - for (--for at a shell): The bound, as `nemia wait --for` takes it (30s, 4m).
 
-## rm
-
-```text
-  nemia rm <runId> [<runId> ...] [--delete-branches [--force-unmerged]]
-    forget runs that are over, a line each: a run's worktrees removed
-    through git, what one held uncommitted committed first, then its
-    record and every file under WF_ROOT keyed by its id. Refused while
-    a task of it is in flight, anything is due to be filed or asked
-    for, or a run waiting on it has not started. Its branches are kept:
-    --delete-branches deletes those merged into the run's base branch,
-    and --force-unmerged beside it the others, with their work. Then
-    the engine forgets the run's tasks: their journals and session
-    files; one not settled yet is forgotten by the next passes
-```
-
-Removes a try, a run started from an agent's page; with whole=true, any run as a whole: its worktrees removed through git, its branches kept unless deleteBranches asks. Answers RunRemoved: what the engine forgot of it and what became of its worktrees, branches and files.
-
-Calls `DELETE /api/namespaces/:namespace/runs/:name`.
-
-Its arguments:
-
-- namespace: The namespace, a run's factory (default for one that names none).
-- name: The run's name.
-- whole: true to remove a run of a workflow as nemia rm does, its worktrees removed through git and its branches kept; left out, only a try is removed.
-- deleteBranches (--delete-branches at a shell): true to delete its branches merged into its base too.
-- forceUnmerged (--force-unmerged at a shell): true, beside deleteBranches, to delete the unmerged ones too, with their work.
-
 ## prune
 
 ```text
@@ -2234,33 +1744,6 @@ Calls `GET /api/pause`.
 Reads what a pause at once would cut, each task at work, and what that costs. Answers PauseNowRead.
 
 Calls `GET /api/pause/now`.
-
-## subscribe
-
-```text
-  nemia subscribe <name> <task> [-l <key>=<value>]... [--digest-every <minutes>] [--at-least <level>]
-    give the engine's long-lived task <task> a subscription to the feed,
-    named <name>, from its end: a line one of its selectors takes is said to
-    it at once, and the rest folded into a digest said with the next wake,
-    or after --digest-every minutes (default 60) with none.
-    -l: the lines it takes, given again for another (default:
-    waits=person, the lines that wait on a person). Refused for a task not
-    long-lived.
-    --at-least: only the lines of runs whose factory's level is at least
-    this (manual, semi-auto, auto), read as each line is delivered.
-```
-
-Gives a long-lived task a subscription to the feed under the name in the path: the lines its selectors and level keep, said to it from the feed's end, in digests where asked. It gives the feed to a long-lived task of this store's engine alone, and is no way for a client outside it to be told of the feed. Answers Subscribed with a 201, the subscription as written.
-
-Calls `POST /api/subscriptions/:name`.
-
-Its arguments:
-
-- name (<name> at a shell): The subscription's name.
-- task (<task> at a shell): The task told to the long-lived session when a line wakes it.
-- selectors (-l at a shell): The selectors of the lines that wake it; waits=person where left out.
-- digestEvery (--digest-every at a shell): The minutes a digest waits; 60 where left out.
-- atLeast (--at-least at a shell): The level a run's factory is at least at; kept as text.
 
 ## level
 
@@ -2641,61 +2124,6 @@ Its arguments:
 Reads the store's daemon as its file says itself: where it stands, who started it, where it serves and when it last moved. Answers Daemon.
 
 Calls `GET /api/daemon`.
-
-## workflows_write
-
-```text
-  nemia workflows write (user | factory) <name> --folder <draft> [--factory <name>] [--version <v>]
-    a workflow folder of the user library, or of a templated --factory, written from
-    a draft folder, its steps, README, scripts and schemas, leaving a file
-    it does not carry; one there already, at the --version it was read at
-```
-
-Makes a workflow in the person's library, whatever builtin holds its name; a factory attaches it to run it.
-
-Calls `POST /api/workflows`.
-
-Its arguments:
-
-- metadata: The workflow to make, by its name.
-- spec: The workflow as its files hold it, the shape a proposal carries: its README whole, each step's file in file-name order, and the folder's other text files.
-
-## workflows_replace
-
-```text
-  nemia workflows write (user | factory) <name> --folder <draft> [--factory <name>] [--version <v>]
-    a workflow folder of the user library, or of a templated --factory, written from
-    a draft folder, its steps, README, scripts and schemas, leaving a file
-    it does not carry; one there already, at the --version it was read at
-```
-
-Writes a workflow of the person's library whole, at the resourceVersion it was read at; a builtin's is written as the person's copy.
-
-Calls `PUT /api/workflows/:name`.
-
-Its arguments:
-
-- name (<name> at a shell): The library item's name, unique in the store's library for its kind.
-- metadata: The metadata a write hands back: its name and the resourceVersion it read.
-- spec: The workflow as its files hold it, the shape a proposal carries: its README whole, each step's file in file-name order, and the folder's other text files.
-- schemas: The schema files beside the steps.
-
-## workflows_rm
-
-```text
-  nemia workflows rm user <name> --version <v>
-    a workflow folder of the user library removed, at the --version it was read at
-```
-
-Removes a workflow of the person's library; refused with a 409 naming each factory that attaches it, and a builtin is never removed.
-
-Calls `DELETE /api/workflows/:name`.
-
-Its arguments:
-
-- name (<name> at a shell): The library item's name, unique in the store's library for its kind.
-- resourceVersion: The resourceVersion the object was read at; the removal is refused where the files now hold another.
-- repo: The path on the api's machine of a repository a factory works on, or a folder under one, read as that repository; absent, the person's library and the builtins alone.
 
 ## workflows_step
 

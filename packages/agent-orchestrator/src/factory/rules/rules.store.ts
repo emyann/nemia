@@ -1,7 +1,8 @@
 /**
  * A factory's rules on disk: `RULES.md` in the folder the store keeps for the factory (`rulesFolder`), or in its tree when it was made from
  * a template (`rulesFile`) — read (`readRules`), written (`writeRules`) and cleared (`clearRules`), this file being its one writer. The
- * folder is removed whole with its factory, by `nemia factory rm`. And what a read of one of the factory's workflow folders is handed
+ * folder is removed whole with its factory, by `nemia delete factories/<name>`. And what a read of one of the factory's
+ * workflow folders is handed
  * (`factoryFills`): its hires for that workflow and its rules, built here for the start, the board's listing and a run's read alike.
  */
 import fs from 'node:fs';

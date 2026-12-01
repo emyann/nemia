@@ -368,7 +368,7 @@ function gateChoices(steps: readonly StepSpec[], run: Run, waiting: readonly str
  * The commands `nemia decide` offers on a run awaiting a person (`Decision`), none on any other: once more, approve or a send-back for each
  * offer (`offers`, round's then retry's), the approval and its send-backs for each step waiting at its gate on you, then merge it and drop
  * it for the branches, or read it for a run worked on its base branch, which has nothing to merge nor a branch to delete. A folder run has
- * none of those: forgetting it (`nemia rm`) is its one command, and nothing about git. A run worked on its base branch itself
+ * none of those: forgetting it (`nemia delete runs`) is its one command, and nothing about git. A run worked on its base branch itself
  * (`merges`) is offered no merge it nor drop it: it has no branch of its own.
  *
  * Every command is a bare `nemia` or `git -C` line, never a sentence: an offer's is the one it was made with.
@@ -386,7 +386,7 @@ export function choicesOf(steps: readonly StepSpec[], run: Run, d: Decision, off
   if (!isRepositoryRun(run))
     return [
       ...once,
-      { label: 'forget it', command: `nemia rm ${run.id}`, said: 'forgets the run with its folders and files', step: null },
+      { label: 'forget it', command: `nemia delete runs/${run.id}`, said: 'forgets the run with its folders and files', step: null },
     ] satisfies DecideCommand[];
   if (d.direct) {
     const said = `worked directly on ${run.branch}; nothing to merge; the base was ${run.baseRef}`;

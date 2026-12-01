@@ -19,18 +19,15 @@ import { eachTest, runOver } from '../../../test/placed.ts';
 import { heldUnasked } from '../../../test/unasked.ts';
 import { steeredClock } from '../../../test/steered.ts';
 import { templated as programsAt } from '../../../test/templated.ts';
-import { attachWorkflowAt, fireAgentAt, hireAgentAt, readFactoriesAt, readFactoryAt } from '../../../testing.ts';
+import { readFactoriesAt, readFactoryAt } from '../../../testing.ts';
 import { main as cli } from '../../cli/main.ts';
 import { told } from '../../../test/typed.ts';
-import { handled } from '../../../test/typed.ts';
 import { names } from '../../../test/assessed.ts';
 import type { PlaceTrust } from '../../trust/trust.ts';
-import { FACTORY_INSTRUCT } from '../instruction.verb.ts';
 import { reconcile } from './applied.verb.ts';
 import { appliedDir, treeDir } from './applied.store.ts';
 import { factoriesNow, factoryText, keysUnder, plantFactory, plantKey, readStatus, recordText } from '../../../testing.ts';
 import { appliedKey } from '../door/index.ts';
-import { detached, followed } from '../../../test/factory-planted.ts';
 import { Effect, Fiber } from 'effect';
 import { StoreRoot } from '../../config/root.store.ts';
 import { engineOf } from '../../runtime-client.ts';
@@ -58,10 +55,6 @@ const stand = eachTest(testPlace);
  * api calls it (`told`); the old CLI's own verbs through it.
  */
 const main = (argv: string[], e?: Parameters<typeof cli>[1]) => told(argv, e, undefined, stand().place, ENV);
-
-/** `nemia factory instruct <factory> --file <words>`, its words read where it is typed, as the client sends them. */
-const instruct = (factory: string, words: string) =>
-  handled(FACTORY_INSTRUCT, { factory, words: fs.readFileSync(words, 'utf8') }, { e: noEngine(), place: stand().place, env: ENV });
 
 const engine = eachTest(testEngine);
 heldUnasked(engine);
@@ -425,82 +418,6 @@ describe('the controller names the template a base holds, even where the base is
 });
 
 describe("what a templated factory's verbs read and write: its tree's wiring, instruction and parts, and the places apply trusts", () => {
-  test("a templated factory reads its tree's wiring, and attach, hire, fire, detach and revisions write the tree; none while it is not rendered", async () => {
-    vi.spyOn(console, 'log');
-    const { dir, repo } = template();
-    await apply('wired', dir, repo, '--set', 'budget=7');
-    await assert.rejects(
-      async () => attachWorkflowAt(ROOT, { factory: 'wired', workflow: 'other' }),
-      refusedNaming('Conflict', 'nemia up'),
-    );
-    await assert.rejects(async () => followed(ROOT, 'wired', 'follow'), refusedNaming('Conflict', 'nemia up'));
-    await reconciled(templated('wired'));
-    const own = factoryText(ROOT, 'wired') ?? '';
-    const wiring = () => JSON.parse(fs.readFileSync(path.join(treeDir(ROOT, 'wired'), 'factory.json'), 'utf8'));
-    assert.deepEqual(readFactoryAt(ROOT, 'wired').workflows, ['dev', 'triage']);
-    assert.deepEqual(readFactoryAt(ROOT, 'wired').hires, {
-      'dev/implement': 'implementer',
-      'dev/review': 'reviewer',
-      'dev/ship': 'shipper',
-      'triage/build-backend': 'implementer',
-      'triage/build-web': 'implementer',
-      'triage/notes': 'implementer',
-      'triage/plan': 'reviewer',
-    });
-    fireAgentAt(ROOT, { factory: 'wired', step: 'dev/review' });
-    hireAgentAt(ROOT, { factory: 'wired', agent: 'implementer', step: 'dev/review' });
-    assert.equal(wiring().hires['dev/review'], 'implementer');
-    attachWorkflowAt(ROOT, { factory: 'wired', workflow: 'other' });
-    assert.deepEqual(wiring().workflows, ['dev', 'other', 'triage']);
-    detached(ROOT, 'wired', 'other');
-    assert.deepEqual(readFactoryAt(ROOT, 'wired').workflows, ['dev', 'triage']);
-    attachWorkflowAt(ROOT, { factory: 'wired', workflow: 'dev', repo: path.basename(repo) });
-    assert.deepEqual(
-      [wiring().workflowRepos, readFactoryAt(ROOT, 'wired').workflowRepos],
-      [{ dev: path.basename(repo) }, { dev: path.basename(repo) }],
-      "a workflow's repository is written into the tree's wiring, as the attach is, and read back",
-    );
-    followed(ROOT, 'wired', 'follow');
-    assert.deepEqual(
-      [wiring().revisions, readFactoryAt(ROOT, 'wired').revisions],
-      ['follow', 'follow'],
-      "the policy is the tree wiring's, read back",
-    );
-    assert.deepEqual(
-      JSON.parse(factoryText(ROOT, 'wired') ?? ''),
-      { ...JSON.parse(own), generation: 7 },
-      "the factory's own file is written only for its generation, one more for each change of the tree's wiring: fire, hire, attach, detach, a workflow's repository, revisions",
-    );
-    const tree = fs.readFileSync(path.join(treeDir(ROOT, 'wired'), 'factory.json'), 'utf8');
-    const notes = scratch('wf-applied-volume-');
-    await main(['factory', 'volume', 'add', 'wired', `${notes}:ro`], noEngine());
-    const file = JSON.parse(factoryText(ROOT, 'wired') ?? '');
-    const volume = { path: notes, readOnly: true, name: path.basename(notes).toLowerCase() };
-    assert.deepEqual(file.volumes.at(-1), volume, "a volume is the factory's own, in its file, under the name its folder gives it");
-    assert.equal(fs.readFileSync(path.join(treeDir(ROOT, 'wired'), 'factory.json'), 'utf8'), tree, 'and never in its tree');
-    assert.deepEqual(readFactoryAt(ROOT, 'wired').volumes.at(-1), volume);
-  });
-  test("a templated factory's instruction is its tree's NEMIA.md, written by instruct; and rm removes it all, its read-only base included", async () => {
-    vi.spyOn(console, 'log');
-    const { dir, repo } = template();
-    await apply('told', dir, repo, '--set', 'budget=7');
-    const words = path.join(scratch('wf-applied-words-'), 'words.md');
-    fs.writeFileSync(words, 'Operate the tree.\n');
-    await assert.rejects(instruct('told', words), refusedWith('Conflict', /its tree is not rendered yet/));
-    assert.equal(fs.existsSync(treeDir(ROOT, 'told')), false, 'an instruct refused seeds no tree');
-    await reconciled(templated('told'));
-    await instruct('told', words);
-    assert.equal(fs.readFileSync(path.join(treeDir(ROOT, 'told'), 'NEMIA.md'), 'utf8'), 'Operate the tree.\n');
-    await assert.rejects(
-      main(['factory', 'instruction', 'told', '--store'], noEngine()),
-      refusedWith('Invalid', /its instruction is its tree's NEMIA\.md/),
-    );
-    await main(['factory', 'rm', 'told'], noEngine());
-    assert.deepEqual(
-      filed().filter((f) => f.startsWith('told') || f.includes('/told')),
-      [],
-    );
-  });
   test("the writers' place factory writes a templated factory's tree through each writer's handler; refused without a factory, for an untemplated one, and before its render", async () => {
     vi.spyOn(console, 'log');
     const { dir, repo } = template();
@@ -660,36 +577,5 @@ describe('a builtin template, named: applied, recorded by its name, read whereve
     const none = path.join(scratch('wf-applied-none-'), 'templates');
     await assert.rejects(applyNamed(none, 'nope', 'team', s.repo, 'budget=3'), refusedNaming('Missing', 'no builtin template', './team'));
     assert.deepEqual(filed(), before);
-  });
-});
-
-/** The tests' team as a template whose `follow` defaults true and follows example.org, so a volume given by its path sets it false. */
-function following() {
-  const made = template();
-  edit(made.dir, 'nemia.yaml', (spec) => {
-    spec.parameters.follow = { type: 'boolean', description: 'whether it lands on the host', default: true, whenOrigin: 'example.org' };
-  });
-  return made;
-}
-
-describe("a boolean that follows a host (whenOrigin) is set by the factory's first writable volume, and by no later one", () => {
-  test('apply with a repository by its path files follow=false, a --set of the person wins, and a later writable volume sets nothing', async () => {
-    const { dir, repo } = following();
-    await apply('follows', dir, repo, '--set', 'budget=3');
-    assert.equal(templated('follows').template.params.follow, false, 'a folder of this machine is no clone of example.org');
-    await apply('overruled', dir, repoWithTeam(), '--set', 'budget=3', '--set', 'follow=true');
-    assert.equal(templated('overruled').template.params.follow, true, "the person's --set is written after the volume's");
-    const before = templated('overruled').template;
-    await main(['factory', 'volume', 'add', 'overruled', `${repoWithTeam()}:rw`], noEngine());
-    assert.deepEqual(templated('overruled').template, before, 'a second writable volume leaves the parameter as it was');
-  });
-  test("volume add of a factory's first writable volume files follow=false at the same version, and answers it", async () => {
-    const { dir } = following();
-    const notes = scratch('wf-applied-notes-');
-    await main(['factory', 'apply', 'later', '--template', dir, '--volume', `${notes}:ro`, '--set', 'budget=3'], noEngine());
-    const before = templated('later').template;
-    assert.equal(before.params.follow, true, 'a read-only volume sets nothing');
-    await main(['factory', 'volume', 'add', 'later', `${repoWithTeam()}:rw`], noEngine());
-    assert.deepEqual(templated('later').template, { ...before, params: { ...before.params, follow: false } });
   });
 });

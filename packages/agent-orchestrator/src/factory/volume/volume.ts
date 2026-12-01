@@ -1,6 +1,6 @@
 /**
- * A factory's volume as a person spells it, and why one cannot be: `nemia factory volume add <factory> <path|url>:ro|:rw` reads the path
- * or the git URL and its mark as docker compose's short syntax does (`volumeOf`), and refuses a volume no run should mount
+ * A factory's volume as a person spells it, and why one cannot be: `nemia apply -f volume.yaml -n <factory>` reads `spec.path` and
+ * `spec.readOnly` as the short syntax of docker compose does (`volumeOf`), and refuses a volume no run should mount
  * (`volumeRefusal`); and what a step is filed of a run's volumes (`volumeMounts`). Pure: the command (`volume.verb.ts`) looks at the disk
  * and hands in what it saw.
  */
@@ -73,7 +73,7 @@ export function volumeRefusal(
     return `${at} is no directory: a volume is a folder of this machine, or a git URL Nemia clones. Give the path to one. Nothing was changed.`;
   const reached = workedOn(factory).find((r) => r !== at && (within(at, r) || within(r, at)));
   if (!volume.readOnly && reached !== undefined)
-    return `${at} ${within(at, reached) ? 'is inside' : 'holds'} ${reached}, a repository the factory ${factory.name} works on, and a run works in one of them alone, in a worktree of its own: give it read-only — ${at}:ro — or take the other off first (nemia factory volume rm ${factory.name} ${reached}). Nothing was changed.`;
+    return `${at} ${within(at, reached) ? 'is inside' : 'holds'} ${reached}, a repository the factory ${factory.name} works on, and a run works in one of them alone, in a worktree of its own: give it read-only — ${at}:ro — or take the other off first (nemia delete volumes/${reached} -n ${factory.name}). Nothing was changed.`;
   if (volume.readOnly && !clone && within(at, store))
     return `${at} is inside Nemia's store, ${store}, whose runs, cards and worktrees a step reaches only through its verbs: mount a folder outside it. Nothing was changed.`;
   return undefined;
@@ -180,7 +180,8 @@ export function factoryVolumesNamed(factory: Pick<Factory, 'volumes'>) {
 }
 
 /**
- * The name a volume of `path` is stored under at `nemia factory volume add`, among `volumes`, the factory's others: its own where one of
+ * The name a volume of `path` is stored under at `nemia apply -f volume.yaml -n <factory>`, among `volumes`, the factory's
+ * others: its own where one of
  * that path is named already (a second add replaces it, and a link to it stays), else the first its folder gives it that none of them
  * holds, as each is named on read (`volumesNamed`), so none of theirs moves.
  * @param volumes The factory's other volumes, each with the name its file stores, where it stores one.
@@ -213,7 +214,8 @@ export const volumeNameAmong: VolumeNameAmong = (base, taken) => {
 };
 
 /**
- * What `nemia factory volume set` writes of the volume named `name` among `volumes`, as they are named on read (`factoryVolumesNamed`):
+ * What `nemia apply -f volume.yaml -n <factory>` writes of the volume named `name` among `volumes`, as they are named on read
+ * (`factoryVolumesNamed`):
  * that volume with each switch `switches` gives set and the other kept (`switched`), or why nothing is written — neither switch given
  * (`unasked`), or no volume of that name (`missing`).
  * @param volumes The factory's volumes, each with its name.

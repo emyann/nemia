@@ -5,15 +5,13 @@
  * handlers of `inbox add`, `inbox queue`, `inbox resend`, `inbox attach` and `inbox detach` by their `input`. The writes'
  * words are the client's (`objects`' `INBOX_WORDS`): it parses, words and prints them, and the entries here spread those words beside
  * their handlers. A card's `from:` the api writes as part of the Card's whole write (`update`, `replaceCard`), and
- * reads one card with its file as written (`get`); a card's text (`nemia inbox edit`) it writes through the Card's `edit`, which calls
- * the handler of `inbox edit` (`editCard`).
+ * reads one card with its file as written (`get`); a card's text is written by `nemia apply` of the Card.
  */
 import {
   INBOX_READ_WORDS,
   INBOX_ADD_WORDS,
   INBOX_ATTACH_WORDS,
   INBOX_DETACH_WORDS,
-  INBOX_EDIT_WORDS,
   INBOX_QUEUE_WORDS,
   INBOX_RESEND_WORDS,
   RESEND_WORDS,
@@ -33,7 +31,6 @@ import { addToInbox, dropFromInbox, queueInInbox, type InboxDropped, type InboxQ
 import { EngineService } from '../runtime-client.ts';
 import { howOf } from '../summary/how.verb.ts';
 import { inboxJudged } from './inbox.verb.ts';
-import { editCard } from '../card-write/card-edit.verb.ts';
 import { attachToCard, type CardReplaced, detachFromCard, filesKept } from '../card-write/card-write.verb.ts';
 import { FileDoor } from '../start/files.store.ts';
 import { resendCard, resendRun, type Resent } from './resend.verb.ts';
@@ -208,25 +205,6 @@ export const RESEND: Served<Resent, ResendInput> = {
     }),
 };
 
-/** What `nemia inbox edit`'s handler takes: the card, its namespace, its text, and the version it was read at. */
-export const InboxEditInput = Schema.Struct({
-  name: Schema.String,
-  namespace: Schema.String,
-  source: Schema.String,
-  resourceVersion: Schema.optionalKey(Schema.String),
-});
-export type InboxEditInput = typeof InboxEditInput.Type;
-
-/**
- * `nemia inbox edit`: a card's body and keys replaced by a card's text, its name and labels kept (`editCard`), its words the client's
- * (`objects`' `INBOX_EDIT_WORDS`). The api's `edit` hands it the text the client read, of a file or as typed.
- */
-export const INBOX_EDIT: Served<CardReplaced, InboxEditInput> = {
-  ...INBOX_EDIT_WORDS,
-  input: InboxEditInput,
-  handler: ({ name, namespace, ...edit }) => editCard(name, namespace, edit),
-};
-
 /** What `nemia delete cards/<name>`'s handler takes: the card's name. */
 export const InboxRmInput = Schema.Struct({ name: Schema.String });
 export type InboxRmInput = typeof InboxRmInput.Type;
@@ -286,7 +264,6 @@ export const INBOXES: readonly (Command | Served)[] = [
   tableEntry(INBOX_QUEUE),
   tableEntry(INBOX_RESEND),
   tableEntry(RESEND),
-  tableEntry(INBOX_EDIT),
   tableEntry(INBOX_ATTACH),
   tableEntry(INBOX_DETACH),
 ];

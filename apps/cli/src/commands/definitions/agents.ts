@@ -1,23 +1,20 @@
 /**
- * The agents' reads and copy, each asked of the api's Agent group in `default`: `nemia agents` (every page of the listing, on the
+ * The agents' reads, each asked of the api's Agent group in `default`: `nemia agents` (every page of the listing, on the
  * repository `--repo` names, else the one it is typed in, `onRepo`), `nemia agents card` (the A2A card on stdout, what it is not on
- * stderr), `nemia agents sources` (the agent files the store knows of) and `nemia agents copy` (one copied into yours: its file a path on
- * the daemon's machine); and the lines each prints of what the api answers.
+ * stderr), and `nemia agents sources` (the agent files the store knows of); and the lines each prints of what the api answers.
  */
 import {
   AGENTS_CARD_WORDS,
-  AGENTS_COPY_WORDS,
   AGENTS_SOURCES_WORDS,
   AGENTS_WORDS,
   DEFAULT_NAMESPACE,
   type AgentList,
-  type AgentCopied,
   type AgentSource,
   type AgentSources,
   type Args,
 } from 'objects';
 import { asked, everyPage, pageOf } from '../../objects.ts';
-import { listArg, pathSent, said, textArg } from '../requests.ts';
+import { pathSent, said, textArg } from '../requests.ts';
 import { onRepo } from './sent.ts';
 
 /** An agent as the list serves it, without its files' content. */
@@ -104,7 +101,7 @@ function sourcesLines({ sources }: AgentSources) {
         : `  ${source.name}  does not read: ${source.error.split('\n')[0]}  ${source.file}`,
     );
   }
-  return [...lines, '', 'copy one into your library: nemia agents copy <file> [--as <name>]'];
+  return [...lines, '', 'copy one into your library: nemia copy agents/<name> --file <file>'];
 }
 
 /**
@@ -115,25 +112,5 @@ export async function agentsSources(args: Args) {
   const at = textArg(args, 'path');
   const query = at === undefined ? {} : { path: pathSent(at) };
   said(sourcesLines(await asked(AGENTS_SOURCES_WORDS.name, (c) => c.agents.sources({ query }))));
-  return 0;
-}
-
-/** The words of a copy: what it wrote, what it reused, and how the agent is given to a step. */
-const copiedLines = ({ name, copied, reused }: AgentCopied) => [
-  `${name} copied into your library${copied.length ? `: ${copied.join(', ')}` : ', which held it already'}`,
-  ...(reused.length && copied.length ? [`reused as they were: ${reused.join(', ')}`] : []),
-  `give it to a step: nemia factory hire <factory> ${name} --step <workflow>/<step>`,
-];
-
-/**
- * `nemia agents copy <file>`'s runner: the file a path on the daemon's machine, which reads and judges it.
- * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
- */
-export async function agentsCopy(args: Args) {
-  const file = pathSent(textArg(args, 'file') ?? '');
-  const as = textArg(args, 'as');
-  const keep = listArg(args, 'keep');
-  const payload = { file, ...(as !== undefined && { as }), ...(keep.length > 0 && { keep: [...keep] }) };
-  said(copiedLines(await asked(AGENTS_COPY_WORDS.name, (c) => c.agents.copyLibrary({ payload }))));
   return 0;
 }

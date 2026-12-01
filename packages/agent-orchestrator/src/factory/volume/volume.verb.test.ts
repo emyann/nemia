@@ -1,5 +1,6 @@
 /**
- * `nemia factory volume set` (volume.verb.ts) on a store's factory of two read-only volumes, neither stored by name: a switch given is
+ * `nemia apply -f volume.yaml -n <factory>` (volume.verb.ts) on a store's factory of two read-only volumes, neither stored by
+ * name: a switch given is
  * written, the other kept, the volume's folder, mark and the other volume unmoved, and the name it reads by stored; refused, and the file
  * unchanged, for a name it does not hold, for neither switch, for a switch neither on nor off, and on the default factory.
  */
@@ -47,8 +48,8 @@ test('a switch given is written on the volume named, its name stored, its folder
   );
 });
 
-test('a second set of the other switch keeps the first, its words read as the command line types them', async () => {
-  await set({ factory: 'mill', volume: 'notes', skills: 'off' });
+test('a second set of the other switch keeps the first', async () => {
+  await set({ factory: 'mill', volume: 'notes', skills: false });
   assert.deepEqual(
     stored().find((v) => v.path === NOTES),
     { path: NOTES, readOnly: true, name: 'notes', claudeMd: true, skills: false },
@@ -60,8 +61,8 @@ test('REFUSED, nothing written: a name the factory does not hold (Missing, namin
 });
 
 test('REFUSED, nothing written: neither switch, and a switch neither on nor off (Invalid, naming the flag)', async () => {
-  await refused(set({ factory: 'mill', volume: 'notes' }), 'Invalid', '--claude-md');
-  await refused(set({ factory: 'mill', volume: 'notes', claudeMd: 'maybe' }), 'Invalid', '--claude-md');
+  await refused(set({ factory: 'mill', volume: 'notes' }), 'Invalid', 'claudeMd');
+  await refused(set({ factory: 'mill', volume: 'notes', claudeMd: 'maybe' }), 'Invalid', 'claudeMd');
 });
 
 test('REFUSED: the default factory, which keeps no volumes', async () => {

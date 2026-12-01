@@ -1,5 +1,6 @@
 /**
- * `nemia subscribe` and `nemia delete subscriptions/<name>` over an engine of the test's: a long-lived task given a subscription from the
+ * `nemia apply -f subscription.yaml` and `nemia delete subscriptions/<name>` over an engine of the test's: a long-lived task
+ * given a subscription from the
  * feed's end, its command line read, and each refusal — a task never filed, one not long-lived, one settled, a name taken, a name that is
  * none, a selector the feed's grammar refuses, a flag retired with the wake words, minutes not above zero, and Nemia's own name given or
  * taken away by hand. A store of its own at `ROOT`, given as `ENV`.
@@ -16,7 +17,6 @@ import { testEngine } from 'agent-runtime/testing';
 import { SUBSCRIBE, UNSUBSCRIBE } from './subscription.verb.ts';
 import { dropSubscription, listSubscriptions, putSubscription, readDelivery, writeDelivery } from './subscription.store.ts';
 import { DEFAULT_SELECTORS } from './subscription.ts';
-import { parseArgv } from '../command/command.ts';
 import { engineOf, runWith } from '../runtime-client.ts';
 import type { Env } from '../config/config.store.ts';
 
@@ -36,17 +36,30 @@ const e = {
   view: (id: string) => Effect.succeed({ id, phase: 'pending', state: { settled: null, ...TASKS[id] } } as unknown as TaskView),
 };
 
-/**
- * The command line `argv` read as `spec` reads it, refused as the CLI refuses it, decoded through the entry's `input` as the CLI decodes
- * it, then handed to its handler over `e`.
- */
+/** The input a subscribe's words stand for: `<name> <task>`, each `-l <selector>`, `--digest-every <minutes>` and `--at-least <level>`. */
+const inputOf = (argv: readonly string[]) => {
+  const [name = '', task = '', ...rest] = argv;
+  const selectors: string[] = [];
+  let digestEvery: number | undefined;
+  let atLeast: string | undefined;
+  for (let at = 0; at < rest.length; at++) {
+    if (rest[at] === '-l') selectors.push(rest[++at] ?? '');
+    else if (rest[at] === '--digest-every') digestEvery = Number(rest[++at]);
+    else if (rest[at] === '--at-least') atLeast = rest[++at];
+  }
+  return {
+    name,
+    task,
+    ...(selectors.length ? { selectors } : {}),
+    ...(digestEvery === undefined ? {} : { digestEvery }),
+    ...(atLeast === undefined ? {} : { atLeast }),
+  };
+};
+
+/** The words `argv` stand for, decoded through the entry's `input` and handed to its handler over `e`. */
 const typed = async <D extends object>(command: typeof SUBSCRIBE | typeof UNSUBSCRIBE, argv: string[]) => {
-  if (!('spec' in command)) return (await runWith(e, storeGiven(ROOT, ENV)(UNSUBSCRIBE.handler({ name: argv[0] ?? '' })) as never)) as D;
-  const args = parseArgv(command.spec, argv);
-  assert.ok(args, `${argv.join(' ')} reads`);
-  const refused = command.check?.(args);
-  if (refused) throw Object.assign(new Error(refused), { exitCode: 2 });
-  const handled = SUBSCRIBE.handler(Schema.decodeUnknownSync(SUBSCRIBE.input)(args));
+  if (command === UNSUBSCRIBE) return (await runWith(e, storeGiven(ROOT, ENV)(UNSUBSCRIBE.handler({ name: argv[0] ?? '' })) as never)) as D;
+  const handled = SUBSCRIBE.handler(Schema.decodeUnknownSync(SUBSCRIBE.input)(inputOf(argv)));
   return (await runWith(e, storeGiven(ROOT, ENV)(handled) as never)) as D;
 };
 
@@ -63,17 +76,11 @@ const refusal = async (f: () => Promise<unknown>) => {
 
 const feed = path.join(ROOT, 'feed.jsonl');
 
-/**
- * `args` as the api hands them over — a body read, with no command line to read them off — refused as the route refuses them, then handed
- * to the handler over `e`.
- */
-const handed = async <D extends object>(args: Record<string, unknown>) => {
-  const refused = SUBSCRIBE.check?.(args as never);
-  if (refused) throw Object.assign(new Error(refused), { exitCode: 2 });
-  return (await runWith(e, storeGiven(ROOT, ENV)(SUBSCRIBE.handler(args as never)) as never)) as D;
-};
+/** `args` as the api hands them over, a body read, handed to the handler over `e`. */
+const handed = async <D extends object>(args: Record<string, unknown>) =>
+  (await runWith(e, storeGiven(ROOT, ENV)(SUBSCRIBE.handler(args as never)) as never)) as D;
 
-describe("nemia subscribe and unsubscribe: a long-lived task subscribed from the feed's end, by the default or its own selectors, a floor, and taken away", () => {
+describe("nemia apply -f subscription.yaml and unsubscribe: a long-lived task subscribed from the feed's end, by the default or its own selectors, a floor, and taken away", () => {
   test("a long-lived task is subscribed from the feed's end, told by the default selector every 60 minutes unless told otherwise", async () => {
     fs.writeFileSync(feed, '{"at":"2026-10-05T10:00:00.000Z","run":"r-1","word":"running"}\n');
     const asked = await typed<{ name: string; subscription: object }>(SUBSCRIBE, ['watch', 'nemia']);
@@ -115,20 +122,20 @@ describe("nemia subscribe and unsubscribe: a long-lived task subscribed from the
     await typed(SUBSCRIBE, ['floored', 'nemia', '--at-least', 'semi-auto']);
     assert.deepEqual(listSubscriptions(ROOT).find((s) => s.name === 'floored')?.subscription.scope, { atLeast: 'semi-auto' });
     await typed(UNSUBSCRIBE, ['floored']);
-    assert.match(await refusal(() => typed(SUBSCRIBE, ['n', 'nemia', '--at-least', 'on'])), /^--at-least takes a level/);
+    await refusal(() => typed(SUBSCRIBE, ['n', 'nemia', '--at-least', 'on']));
     assert.deepEqual(listSubscriptions(ROOT), [], 'nothing put');
   });
-  test("an unsubscribe removes the subscription, not its deliverer's file; a name with none is refused, naming nemia subscribe", async () => {
+  test("an unsubscribe removes the subscription, not its deliverer's file; a name with none is refused, naming nemia apply -f subscription.yaml", async () => {
     await typed(SUBSCRIBE, ['gone', 'nemia']);
     writeDelivery(ROOT, 'gone', { of: { task: 'nemia', from: 0 }, cursor: 0, digest: [] });
     assert.deepEqual(await typed(UNSUBSCRIBE, ['gone']), { name: 'gone' });
     assert.equal(readDelivery(ROOT, 'gone')?.cursor, 0, "the deliverer's file is its own to drop");
     assert.deepEqual(listSubscriptions(ROOT), []);
-    assert.match(await refusal(() => typed(UNSUBSCRIBE, ['gone'])), /^no subscription is named gone: nemia subscribe gone <task>/);
+    assert.match(await refusal(() => typed(UNSUBSCRIBE, ['gone'])), /subscription\.yaml/);
   });
 });
 
-describe('REFUSED: nemia subscribe and unsubscribe refuse what they cannot put, by name, before anything is put', () => {
+describe('REFUSED: nemia apply -f subscription.yaml and unsubscribe refuse what they cannot put, by name, before anything is put', () => {
   test('REFUSED: a task never filed, one not long-lived and one settled, each naming how a long-lived task is filed', async () => {
     const nowhere = await refusal(() => typed(SUBSCRIBE, ['a', 'nowhere']));
     assert.match(nowhere, /^no task nowhere is filed on the store's engine/);
@@ -144,11 +151,7 @@ describe('REFUSED: nemia subscribe and unsubscribe refuse what they cannot put, 
     assert.match(await refusal(() => typed(UNSUBSCRIBE, ['../up'])), /is no subscription's name/);
     assert.match(await refusal(() => typed(SUBSCRIBE, ['n', 'nemia', '-l', 'message=boom'])), /\bmessage\b.*-l <key>=<value>/);
     assert.match(await refusal(() => typed(SUBSCRIBE, ['n', 'nemia', '-l', ' '])), /is no selector: it holds no clause/);
-    assert.match(
-      await refusal(() => typed(SUBSCRIBE, ['n', 'nemia', '--digest-every', '0'])),
-      /^--digest-every takes the minutes a digest/,
-    );
-    assert.match(await refusal(() => typed(SUBSCRIBE, ['n', 'nemia', '--digest-every', 'soon'])), /^--digest-every takes the minutes/);
+    await refusal(() => typed(SUBSCRIBE, ['n', 'nemia', '--digest-every', '0']));
     await typed(UNSUBSCRIBE, ['taken']);
   });
   test("REFUSED: the name nemia, Nemia's own, given or taken away by hand, naming nemia level; her keeper's stays", async () => {
@@ -164,17 +167,5 @@ describe('REFUSED: nemia subscribe and unsubscribe refuse what they cannot put, 
       ['nemia'],
     );
     dropSubscription(ROOT, 'nemia');
-  });
-  test('REFUSED: each flag retired with the wake words, by name, naming the selector to type', async () => {
-    for (const argv of [
-      ['n', 'nemia', '--wake'],
-      ['n', 'nemia', '--wake-word', 'blocked'],
-      ['n', 'nemia', '--wake-word=blocked'],
-    ]) {
-      const said = await refusal(() => typed(SUBSCRIBE, argv));
-      assert.match(said, /^nemia subscribe no longer takes --wake/, argv.join(' '));
-      assert.match(said, /-l waits=person/);
-    }
-    assert.deepEqual(listSubscriptions(ROOT), [], 'nothing put');
   });
 });

@@ -47,7 +47,7 @@ const ADD_FLAGS: readonly Flag[] = [
 ];
 
 /** Why `nemia inbox add` takes no `--repo`: a card names its factory and its workflow, and the factory's wiring places its run. */
-const ADD_REPO_REFUSAL = `${CLI} inbox add does not take --repo: a card names its factory and its workflow, never a repository, and its run works on the repository the factory names for the workflow. File the idea with --factory <factory> --workflow <workflow>, and name the repository on the factory: ${CLI} factory attach <factory> <workflow> --repo <name>. Nothing was filed.`;
+const ADD_REPO_REFUSAL = `${CLI} inbox add does not take --repo: a card names its factory and its workflow, never a repository, and its run works on the repository the factory names for the workflow. File the idea with --factory <factory> --workflow <workflow>, and name the repository on the factory: ${CLI} edit factories/<factory> (its workflowRepos). Nothing was filed.`;
 
 /** `nemia inbox add`'s spec: the idea, then its flags; `--repo` refused (`ADD_REPO_REFUSAL`). */
 const ADD_SPEC: Spec = {
@@ -176,36 +176,6 @@ export const INBOX_RESEND_WORDS = {
 } as const satisfies CommandWords;
 
 /**
- * `nemia inbox edit`: a card's body and keys replaced by a card's text — its file as it is to be, typed or a file — read as the card's own
- * file is read; its name kept, its labels left to `nemia label cards/<name>`.
- */
-export const INBOX_EDIT_WORDS = {
-  name: 'inbox edit',
-  served: [{ endpoint: 'cards.edit' }],
-  usage: '<name> "<card>"|<file>',
-  help: [
-    "replace a card's body and keys with a card's text, typed or a file;",
-    'the card keeps its name; its labels are edited by nemia label cards/<name>',
-  ],
-  spec: {
-    positionals: [
-      { key: 'name', takes: 'required', kind: 'name' },
-      { key: 'source', takes: 'required', kind: 'text' },
-    ],
-    flags: [],
-    unknown: (arg) =>
-      `${CLI} inbox edit takes the card's name, then its text as one argument or a file, and ${arg} is a third: quote the text, ${CLI} inbox edit <name> "<card>", or give a file: ${CLI} inbox edit <name> ./card.md.`,
-    missing: `${CLI} inbox edit takes the name of the card, as ${CLI} inbox lists it, then the card's text or a file of it: ${CLI} inbox edit <name> ./card.md.`,
-  },
-  writes: true,
-  class: 'act',
-  only: {
-    side: 'cli',
-    why: "the api serves it as the Card's `edit` of `objects`' Api (`/api/namespaces/:namespace/cards/:name/source`), which calls this entry's handler: no route of its own",
-  },
-} as const satisfies CommandWords;
-
-/**
  * The paths `nemia inbox attach` uploads, or the names `nemia inbox detach` takes off, in the order given.
  * @param args The command line's arguments, by key: its files under files.
  */
@@ -304,7 +274,6 @@ export const INBOX_WORDS = [
   INBOX_ADD_WORDS,
   INBOX_QUEUE_WORDS,
   INBOX_RESEND_WORDS,
-  INBOX_EDIT_WORDS,
   INBOX_ATTACH_WORDS,
   INBOX_DETACH_WORDS,
   INBOX_FILES_WORDS,

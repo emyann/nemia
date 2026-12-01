@@ -93,8 +93,41 @@ const valuesAt = (args: Readonly<Record<string, unknown>>, key: string) => {
 const scoped = (spec: Spec) =>
   [...spec.positionals.map((p) => p.key), ...spec.flags.map((f) => f.key)].some((k) => k === RUN_KEY || k === FACTORY_KEY);
 
+/** The general verbs that write or remove an object of a kind: what they act on is read from their words, not from a spec's keys. */
+const GENERAL_WRITERS = ['apply', 'delete'];
+
+/** The flags of `apply` and `delete` that name a factory (`-n`), and those that take a value admission skips (`-f`). */
+const NAMESPACE_FLAGS = ['-n', '--namespace'];
+const VALUED_FLAGS = ['-f', '--file'];
+
+/**
+ * What a general writer names, read from its words: `runs/<id> [<id>...]` (or `runs <id>...`) are runs, `factories/<name>...` factories,
+ * and any other kind acts on the factory its `-n` names. A line of runs or factories that names none is `unread`, so it asks rather than
+ * goes unscoped. An `apply -f` file is read by the api, so only its `-n` scopes it here.
+ */
+function namedByGeneral(args: readonly string[]) {
+  const words: string[] = [];
+  let namespace: string | undefined;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i] ?? '';
+    const eq = NAMESPACE_FLAGS.map((f) => `${f}=`).find((f) => a.startsWith(f));
+    if (eq !== undefined) namespace = a.slice(eq.length);
+    else if (NAMESPACE_FLAGS.includes(a)) namespace = args[++i];
+    else if (VALUED_FLAGS.includes(a)) i++;
+    else if (!a.startsWith('-')) words.push(a);
+  }
+  const [first = '', ...more] = words;
+  const slash = first.indexOf('/');
+  const resource = slash === -1 ? first : first.slice(0, slash);
+  const names = [...(slash === -1 ? [] : [first.slice(slash + 1)]), ...more].filter((n) => n !== '');
+  if (/^runs?$/.test(resource)) return { runs: names, factories: [], unread: names.length === 0 };
+  if (/^(factories|factory)$/.test(resource)) return { runs: [], factories: names, unread: names.length === 0 };
+  return { runs: [], factories: namespace === undefined ? [] : [namespace], unread: false };
+}
+
 /** What the command `typed`, of `table`, names, read by its entry's spec. */
 function namedBy(typed: Typed, table: readonly Entry[]) {
+  if (GENERAL_WRITERS.includes(typed.name)) return namedByGeneral(unredirected(typed.args));
   const spec = table.find((e) => e.name === typed.name)?.spec;
   if (spec === undefined || !scoped(spec)) return { runs: [], factories: [], unread: false };
   let args: Readonly<Record<string, unknown>> | undefined;

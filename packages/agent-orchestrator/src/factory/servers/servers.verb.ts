@@ -16,11 +16,11 @@ import type { Args } from '../../command/command.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { FactoryName, isDefaultFactory } from '../factory.model.ts';
 import { doorAt, FactoryDoor } from '../door/factories.store.ts';
-import { type Handled, tableEntry, type Served } from '../../command/entry.verb.ts';
+import { type Handled } from '../../command/entry.verb.ts';
 import { noFactoryLine } from '../factory.ts';
 import { Invalid, Missing } from '../../refusal/refusal.ts';
 import { serversKey } from '../door/index.ts';
-import { FACTORY_SERVER_ADD_WORDS, FACTORY_SERVER_RM_WORDS, HEADER_MASK, McpServerWrite, type McpTransport } from 'objects';
+import { HEADER_MASK, McpServerWrite, type McpTransport } from 'objects';
 import { factoryServerRefusal, headerWritten, maskedHeaders, serverNameRefusal, type FactoryServers } from './servers.ts';
 
 /** The text under `key`, as the spec read it. */
@@ -109,11 +109,14 @@ const isPort = (n: number) => Number.isSafeInteger(n) && n >= 1 && n <= 65535;
 const portRefusal = (port: string) =>
   `--callback-port (\`oauth.callbackPort\`) takes the port the OAuth app's callback is registered on, a whole number from 1 to 65535, and \`${port}\` is not one: --callback-port 8791. Nothing was recorded.`;
 
-/** What `nemia factory server add` takes: the factory, the server's name, and the McpServer's write (`objects`' `McpServerWrite`). */
+/**
+ * What `nemia apply -f server.yaml -n <factory>` takes: the factory, the server's name, and the McpServer's write (`objects`'
+ * `McpServerWrite`).
+ */
 export const ServerAddInput = Schema.Struct({ ...McpServerWrite.fields, factory: Schema.String, server: Schema.String });
 export type ServerAddInput = typeof ServerAddInput.Type;
 
-/** What `nemia factory server rm` takes: the factory, and the server taken off its record. */
+/** What `nemia delete mcpservers/<name> -n <factory>` takes: the factory, and the server taken off its record. */
 export const ServerRmInput = Schema.Struct({ factory: Schema.String, server: Schema.String });
 export type ServerRmInput = typeof ServerRmInput.Type;
 
@@ -155,7 +158,7 @@ export const factoryThere = (name: string, verb: string) =>
     if ('error' in found)
       return yield* Effect.fail(
         new Missing({
-          message: `${found.file} ${found.error}, so no server is ${verb} for ${name}: fix or remove the file (nemia factory rm ${name}). Nothing was ${verb}.`,
+          message: `${found.file} ${found.error}, so no server is ${verb} for ${name}: fix or remove the file (nemia delete factories/${name}). Nothing was ${verb}.`,
         }),
       );
   });
@@ -192,11 +195,11 @@ const maskedOrNull = (server: FactoryServers[string] | undefined) => (server ===
 type Added = { file: string; name: string; server: FactoryServers[string]; replaced: FactoryServers[string] | null };
 
 /**
- * `nemia factory server add`: one remote MCP server recorded for a factory, a second of one name replacing the first. Refused before
+ * `nemia apply -f server.yaml -n <factory>`: one remote MCP server recorded for a factory, a second of one name replacing the
+ * first. Refused before
  * anything is written: a name that is no server's, a local server, and an `Authorization` header (`factoryServerRefusal`).
  */
-export const FACTORY_SERVER_ADD: Served<Added, ServerAddInput> = {
-  ...FACTORY_SERVER_ADD_WORDS,
+export const FACTORY_SERVER_ADD: Handled<Added, ServerAddInput> = {
   input: ServerAddInput,
   handler: ({ factory, server: name, type, ...write }) =>
     Effect.gen(function* () {
@@ -217,11 +220,11 @@ export const FACTORY_SERVER_ADD: Served<Added, ServerAddInput> = {
 };
 
 /**
- * `nemia factory server rm`: one server taken off a factory's record. The sign-in filed for it is left: it is held in the
+ * `nemia delete mcpservers/<name> -n <factory>`: one server taken off a factory's record. The sign-in filed for it is left: it
+ * is held in the
  * runtime's or the harness's own store, and nothing here writes it.
  */
-export const FACTORY_SERVER_RM: Served<{ file: string; removed: string }, ServerRmInput> = {
-  ...FACTORY_SERVER_RM_WORDS,
+export const FACTORY_SERVER_RM: Handled<{ file: string; removed: string }, ServerRmInput> = {
   input: ServerRmInput,
   handler: ({ factory, server: name }) =>
     Effect.gen(function* () {
@@ -346,6 +349,3 @@ export const unsignedStep = (
   if (why !== null) notes.push(`${step.name}: not filed — ${why}`);
   return why !== null;
 };
-
-/** `nemia get mcpservers -n <factory>` and `server add|rm`'s entries, in the order `nemia`'s help lists them. */
-export const FACTORY_SERVER_VERBS: readonly Served[] = [tableEntry(FACTORY_SERVER_ADD), tableEntry(FACTORY_SERVER_RM)];

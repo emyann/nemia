@@ -59,7 +59,7 @@ export type Said = { word: string; note?: string };
  */
 type Entry = { kinds: readonly InvolvedKind[]; type: LineType; source?: LineSource; once?: true };
 
-/** The word a run's line says once its record is gone from the store (`nemia rm`): the fold forgets the run on reading it. */
+/** The word a run's line says once its record is gone from the store (`nemia delete runs`): the fold forgets the run on reading it. */
 export const REMOVED = 'removed';
 
 /** The word of the line a daemon writes once it has taken the store (`startedLine`). */

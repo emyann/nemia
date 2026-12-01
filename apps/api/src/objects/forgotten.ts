@@ -1,5 +1,6 @@
 /**
- * What a removal answers of what `nemia rm` did with a run (`RM`'s `forgot`, the package's `Forgot`), as data the client words: its
+ * What a removal answers of what `nemia delete runs` did with a run (`RM`'s `forgot`, the package's `Forgot`), as data the
+ * client words: its
  * worktrees removed, handed off and already gone, the files removed, each branch's fate, its base branch and repository, whether it cut
  * worktrees, whether it was a folder run, and why its unfrozen workflow did not read. A key it has nothing for is left out.
  */

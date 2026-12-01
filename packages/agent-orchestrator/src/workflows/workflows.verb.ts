@@ -1,12 +1,11 @@
 /**
  * The workflow folders as entries of the command table, each through the Workflow door (`WorkflowDoor`, run at the store's root
  * (`StoreRoot`) its handler is given): a folder of yours written from its steps (`WORKFLOWS_WRITE`) and removed (`WORKFLOWS_REMOVE`), each
- * checked against the version it was read at — the client (`apps/cli`) holds `workflows write`'s words (`objects`' `COMMAND_WORDS`) and
+ * checked against the version it was read at — the client (`apps/cli`) holds the writes' words (`objects`' `COMMAND_WORDS`) and
  * sends the steps the api read off its draft folder, as the builder sends its own; and one step of a folder (`WORKFLOWS_STEP`), on the api
  * alone. The folders the board lists are loaded by the program the api runs itself (`foldersLoaded`), handed its factory whole. The api
  * resolves which folder a read names, and words the board's answer around what each answers.
  */
-import { WORKFLOWS_RM_WORDS, WORKFLOWS_WRITE_WORDS } from 'objects';
 import { StoreRoot } from '../config/root.store.ts';
 import path from 'node:path';
 import { definitionJudged, definitionRevisionNow, definitionsSwept } from '../definition-index/definition-index.store.ts';
@@ -15,7 +14,7 @@ import { Cause, Effect, Exit, Schema } from 'effect';
 import { tried } from '../runtime-client.ts';
 import { WorkflowDoor, type CarriedFile } from './workflows.store.ts';
 import type { Flag, Positional, Spec } from '../command/command.ts';
-import type { Command, Served } from '../command/entry.verb.ts';
+import type { Command, Handled, Served } from '../command/entry.verb.ts';
 import { yoursOrRefused } from '../yours/yours.ts';
 import { workflowNameRefusal, workedOn } from '../factory/factory.ts';
 import { FactoryDoor, factoryOrNone, templatedOf } from '../factory/door/factories.store.ts';
@@ -63,12 +62,13 @@ const placesOf = ({ repo }: Pick<Where, 'repo'>, home: string | undefined) => ({
  * @param workflow The workflow's name.
  */
 export const factoryWriteOf = Effect.fn('factoryWriteOf')(function* (home: string, name: string, workflow: string) {
-  const { factory, tree } = yield* templatedOf(name, 'nemia workflows write').pipe(Effect.provideService(StoreRoot, home));
+  const { factory, tree } = yield* templatedOf(name, 'nemia apply -f workflow.yaml').pipe(Effect.provideService(StoreRoot, home));
   return { places: { repo: workedOn(factory)[0] ?? tree, home }, fills: factoryFills(home, factory, workflow).fills };
 });
 
 /**
- * Where `nemia workflows write` reads the draft folder of the workflow `workflow` for the templated factory `name` from, in the store
+ * Where `nemia apply -f workflow.yaml` reads the draft folder of the workflow `workflow` for the templated factory `name`
+ * from, in the store
  * `home`: as `factoryWriteOf` judges the write, but with the factory's tree as the store, whose `workflows/` holds the agents its hires
  * name.
  * @param home The store's root folder.
@@ -76,7 +76,7 @@ export const factoryWriteOf = Effect.fn('factoryWriteOf')(function* (home: strin
  * @param workflow The workflow's name.
  */
 export const factoryDraftOf = Effect.fn('factoryDraftOf')(function* (home: string, name: string, workflow: string) {
-  const { factory } = yield* templatedOf(name, 'nemia workflows write').pipe(Effect.provideService(StoreRoot, home));
+  const { factory } = yield* templatedOf(name, 'nemia apply -f workflow.yaml').pipe(Effect.provideService(StoreRoot, home));
   return factoryDraftIn(home, factory, workflow);
 });
 
@@ -136,7 +136,8 @@ const yoursWorkflowDir = Effect.fn('yoursWorkflowDir')(function* (
 const StepDrafts = Schema.declare((u: unknown): u is StepDraft[] => Array.isArray(u));
 
 /**
- * What `nemia workflows write`'s handler takes: the place it writes (`from`, `yours` or `factory`, and the `factory` whose tree), the
+ * What `nemia apply -f workflow.yaml`'s handler takes: the place it writes (`from`, `yours` or `factory`, and the `factory`
+ * whose tree), the
  * folder's `name`, the repository it is judged on, the `version` it was read at, its steps (`draft`), its README, and the other files the
  * draft folder carries (`files`, a script, a schema), each by its path and with its text; `whole` where they are the whole set of the
  * folder's other text files, as a Workflow's `spec.files` is, which the api sets and the command line's `--folder` never does.
@@ -154,7 +155,10 @@ export const WorkflowWriteInput = Schema.Struct({
 });
 export type WorkflowWriteInput = typeof WorkflowWriteInput.Type;
 
-/** What `nemia workflows rm`'s handler takes: the place (`yours`), the folder's name, the `version` it was read at, and the repository. */
+/**
+ * What `nemia delete workflows/<name>`'s handler takes: the place (`yours`), the folder's name, the `version` it was read at,
+ * and the repository.
+ */
 export const WorkflowRemoveInput = Schema.Struct({
   from: Schema.String,
   name: Schema.String,
@@ -186,13 +190,12 @@ export type WorkflowStepInput = typeof WorkflowStepInput.Type;
  * the api's write of a Workflow's `spec.files` does: then a text file not carried is removed. Answers what was written, and the version the
  * folder is at now.
  */
-export const WORKFLOWS_WRITE: Command<WorkflowWritten & { version: string }, WorkflowWriteInput> = {
-  ...WORKFLOWS_WRITE_WORDS,
+export const WORKFLOWS_WRITE: Handled<WorkflowWritten & { version: string }, WorkflowWriteInput> = {
   input: WorkflowWriteInput,
   handler: ({ draft: steps, readme, files, whole, version, ...where }) =>
     Effect.flatMap(StoreRoot, (home) =>
       Effect.gen(function* () {
-        const dir = yield* yoursWorkflowDir('nemia workflows write', where, home);
+        const dir = yield* yoursWorkflowDir('nemia apply -f workflow.yaml', where, home);
         const { places, fills } = yield* writeJudgedOf(where, home);
         const carried: CarriedFile[] | undefined = files && files.map((f) => ({ ...f }));
         const door = yield* WorkflowDoor;
@@ -218,7 +221,6 @@ export const WORKFLOWS_WRITE: Command<WorkflowWritten & { version: string }, Wor
         };
       }),
     ),
-  print: () => [],
 };
 
 /**
@@ -256,13 +258,12 @@ const usersOf = Effect.fn('usersOf')(function* (dir: string) {
  * (`workflowVersionRefusal`). Refused, with nothing removed, while a run, a queued card or a factory still needs it (`usersOf`), each
  * named with the command that frees it.
  */
-export const WORKFLOWS_REMOVE: Served<WorkflowRemoved, WorkflowRemoveInput> = {
-  ...WORKFLOWS_RM_WORDS,
+export const WORKFLOWS_REMOVE: Handled<WorkflowRemoved, WorkflowRemoveInput> = {
   input: WorkflowRemoveInput,
   handler: ({ version, ...where }) =>
     Effect.flatMap(StoreRoot, (home) =>
       Effect.gen(function* () {
-        const dir = yield* yoursWorkflowDir('nemia workflows rm', where, home);
+        const dir = yield* yoursWorkflowDir('nemia delete workflows/<name>', where, home);
         const users = yield* usersOf(dir);
         const { places } = yield* writeJudgedOf(where, home);
         const door = yield* WorkflowDoor;
@@ -344,7 +345,4 @@ export const WORKFLOWS_STEP: Command<{ step: StepSpec | null; steps: string[] },
 };
 
 /** The board's workflow entries, in the order the table lists them. */
-export const WORKFLOW_ENTRIES: readonly (Command | Served)[] = [WORKFLOWS_WRITE, WORKFLOWS_REMOVE, WORKFLOWS_STEP] as readonly (
-  | Command
-  | Served
-)[];
+export const WORKFLOW_ENTRIES: readonly (Command | Served)[] = [WORKFLOWS_STEP] as readonly (Command | Served)[];

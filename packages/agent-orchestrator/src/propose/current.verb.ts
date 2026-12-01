@@ -75,8 +75,8 @@ export const treeDir = Effect.fn('treeDir')(function* (home: string, factory: st
       new Invalid({
         message:
           `nemia propose: the factory ${factory} is made from no template, so it has no tree a proposal writes: its ${what} are its ` +
-          "repositories', changed there, and your library's, which the person writes (`nemia workflows write yours <name> --folder <draft>`, " +
-          '`nemia agents write yours`, `nemia skills write yours`). Nothing was proposed.',
+          "repositories', changed there, and your library's, which the person writes (`nemia apply -f workflow.yaml`, " +
+          '`nemia apply -f agent.yaml`, `nemia apply -f skill.yaml`). Nothing was proposed.',
       }),
     );
   const { tree } = yield* templatedOf(factory, 'nemia propose').pipe(Effect.provideService(StoreRoot, home));

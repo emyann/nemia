@@ -1,6 +1,6 @@
 /**
  * A workflow folder's version: what a write or a removal of the folder is checked against, so one made on a folder changed since it was
- * read is refused rather than made over what changed. The board lists it, and `nemia workflows write` and `remove` take it back.
+ * read is refused rather than made over what changed. The board lists it, and `nemia apply -f workflow.yaml` and `remove` take it back.
  */
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';

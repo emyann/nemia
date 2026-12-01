@@ -135,8 +135,11 @@ export const MadeARepository: Story = {
     await loaded(canvasElement, 'init');
     await userEvent.click(within(page).getByRole('button', { name: 'Yes, make it one' }));
     await loaded(canvasElement, 'trust');
-    await expect(sent.slice(before).map((s) => s.route)).toEqual(['POST /api/folders/repository', `POST /api/factories/${ACME}/volumes`]);
-    await expect(sent[sent.length - 1]?.body).toEqual({ volume: '/home/you/code/notes:rw', noTrust: true });
+    await expect(sent.slice(before).map((s) => s.route)).toEqual([
+      'POST /api/folders/repository',
+      `PUT /api/namespaces/${ACME}/volumes/notes`,
+    ]);
+    await expect(sent[sent.length - 1]?.body).toEqual({ spec: { path: '/home/you/code/notes', readOnly: false }, noTrust: true });
   },
 };
 
@@ -197,7 +200,7 @@ export const Cloned: Story = {
     await userEvent.type(within(page).getByRole('textbox', { name: /Address/ }), 'git@github.com:you/acme.git');
     await userEvent.click(within(page).getByRole('button', { name: 'Clone it' }));
     await loaded(canvasElement, 'trust');
-    await expect(sent[sent.length - 1]?.body).toEqual({ volume: 'git@github.com:you/acme.git:rw', noTrust: true });
+    await expect(sent[sent.length - 1]?.body).toEqual({ spec: { path: 'git@github.com:you/acme.git', readOnly: false }, noTrust: true });
   },
 };
 
@@ -211,7 +214,7 @@ export const NewMade: Story = {
     await userEvent.type(within(page).getByRole('textbox', { name: /Name/ }), 'my-app');
     await userEvent.click(within(page).getByRole('button', { name: 'Make it' }));
     await loaded(canvasElement, 'trust');
-    await expect(sent.slice(before).map((s) => s.route)).toEqual(['POST /api/repositories', `POST /api/factories/${ACME}/volumes`]);
+    await expect(sent.slice(before).map((s) => s.route)).toEqual(['POST /api/repositories', `PUT /api/namespaces/${ACME}/volumes/my-app`]);
   },
 };
 

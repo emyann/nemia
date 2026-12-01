@@ -181,7 +181,7 @@ describe('one broken run does not stop the others: each left out and said once, 
     const said = first.unreadable?.filter((w) => w.startsWith(LEFT_OUT(runs.unplaced))) ?? [];
     assert.equal(said.length, 1, JSON.stringify(first.unreadable));
     assert.match(said[0], /work: says no `place:`/);
-    assert.match(said[0], new RegExp(`or nemia rm ${runs.unplaced}\\.$`));
+    assert.match(said[0], new RegExp(`or nemia delete runs/${runs.unplaced}\\.$`));
     assert.equal(runRecord(ROOT, runs.unplaced).steps.work?.taskId ?? null, null, 'nothing of it filed');
 
     b.settle(`${runs.checked}-work`, 'succeeded', SIGNED);

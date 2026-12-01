@@ -5,16 +5,7 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import {
-  CommandRefused,
-  INBOX_ADD_WORDS,
-  INBOX_EDIT_WORDS,
-  INBOX_QUEUE_WORDS,
-  INBOX_RESEND_WORDS,
-  INBOX_WORDS,
-  parseArgv,
-  type CommandWords,
-} from 'objects';
+import { CommandRefused, INBOX_ADD_WORDS, INBOX_QUEUE_WORDS, INBOX_RESEND_WORDS, INBOX_WORDS, parseArgv, type CommandWords } from 'objects';
 
 /** What `words` read of `argv`, its `check` run on it: the arguments, or the refusal's words where it refused. */
 const read = (words: CommandWords, argv: readonly string[]) => {
@@ -35,14 +26,13 @@ const refuses = (words: CommandWords, argv: readonly string[], ...named: string[
   for (const n of named) assert.ok(String(said).includes(n), `${n} is not named in: ${String(said)}`);
 };
 
-test("the group is the seven words of the inbox's writes and the card's files' read, in the order the help lists them, each linking the endpoint its runner calls", () => {
+test("the group is the six words of the inbox's writes and the card's files' read, in the order the help lists them, each linking the endpoint its runner calls", () => {
   assert.deepEqual(
     INBOX_WORDS.map((w) => [w.name, w.served.map((l) => l.endpoint)]),
     [
       ['inbox add', ['cards.create']],
       ['inbox queue', ['cards.queue', 'cards.unqueue']],
       ['inbox resend', ['cards.resend']],
-      ['inbox edit', ['cards.edit']],
       ['inbox attach', ['cards.attach']],
       ['inbox detach', ['cards.detach']],
       ['inbox files', ['cards.getAll']],
@@ -54,7 +44,6 @@ test("the group is the seven words of the inbox's writes and the card's files' r
       ['act', true, false],
       ['act', true, true],
       ['act', true, true],
-      ['act', true, false],
       ['act', true, false],
       ['act', true, false],
       ['read', false, false],
@@ -95,8 +84,8 @@ test('REFUSED by `nemia inbox add`: no idea, two, a flag it does not take, --rep
   refuses(INBOX_ADD_WORDS, ['--workflow', 'dev'], 'takes the idea, first', 'nemia inbox add "<idea>"');
   refuses(INBOX_ADD_WORDS, ['an idea', '--workflow'], 'nemia inbox add "<idea>" --workflow <name>');
   refuses(INBOX_ADD_WORDS, ['an idea', '--workflow='], 'nemia inbox add "<idea>" --workflow <name>');
-  refuses(INBOX_ADD_WORDS, ['an idea', '--repo', 'a'], 'does not take --repo', 'nemia factory attach <factory> <workflow> --repo <name>');
-  refuses(INBOX_ADD_WORDS, ['an idea', '--repo=a'], 'does not take --repo', 'nemia factory attach <factory> <workflow> --repo <name>');
+  refuses(INBOX_ADD_WORDS, ['an idea', '--repo', 'a'], 'does not take --repo', 'nemia edit factories/<factory>');
+  refuses(INBOX_ADD_WORDS, ['an idea', '--repo=a'], 'does not take --repo', 'nemia edit factories/<factory>');
   refuses(INBOX_ADD_WORDS, ['an idea', '--factory', 'a', '--factory', 'b'], 'nemia inbox add takes --factory once');
   refuses(INBOX_ADD_WORDS, ['an idea', '--workflows', 'dev'], 'does not take --workflows', '--workflow <name>', '--factory <name>');
   refuses(INBOX_ADD_WORDS, ['an', 'idea'], 'idea is a second', 'nemia inbox add "<idea>"');
@@ -118,14 +107,4 @@ test('`nemia inbox queue` takes the card, then --workflow <name> or --off, never
   refuses(INBOX_QUEUE_WORDS, ['card', 'another'], 'another is a second', 'nemia inbox queue <name>');
   refuses(INBOX_QUEUE_WORDS, ['card', '--workflow'], '--workflow <name>');
   refuses(INBOX_QUEUE_WORDS, [], 'nemia inbox queue <name>');
-});
-
-test('`nemia inbox edit` takes the card and its text, one argument each', () => {
-  assert.deepEqual(read(INBOX_EDIT_WORDS, ['card', 'An idea, retitled.']), { name: 'card', source: 'An idea, retitled.' });
-  assert.deepEqual(read(INBOX_EDIT_WORDS, ['card', '--', '---\nworkflow: build\n---\nAn idea.']), {
-    name: 'card',
-    source: '---\nworkflow: build\n---\nAn idea.',
-  });
-  refuses(INBOX_EDIT_WORDS, ['card'], 'nemia inbox edit <name> ./card.md');
-  refuses(INBOX_EDIT_WORDS, ['card', 'an', 'idea'], 'nemia inbox edit <name> "<card>"');
 });

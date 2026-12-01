@@ -248,12 +248,11 @@ export const AgentSources = Schema.Struct({
 export type AgentSources = typeof AgentSources.Type;
 
 /**
- * An agent file copied into your library (`POST /api/namespaces/default/agents/copy`), as `nemia agents copy` copies it: the file, the
- * name it takes there (`as`, its own where left out), and each skill or schema of the copy whose library's version stays (`keep`).
+ * An agent file copied into your library (`POST /api/agents/<name>/copy`, `nemia copy agents/<name>`): the file, and each skill or
+ * schema of the copy whose library's version stays (`keep`); the name it takes there is the path's.
  */
 export const AgentCopy = Schema.Struct({
   file: Schema.String.annotate({ description: 'The agent file to copy into your library, by its path as the sources list it.' }),
-  as: Schema.optionalKey(Schema.String.annotate({ description: 'The name it takes in your library; left out, its own.' })),
   keep: Schema.optionalKey(
     Schema.Array(Schema.String).annotate({ description: "Each skill or schema of the copy whose library's version stays, by name." }),
   ),

@@ -1,11 +1,12 @@
 /**
- * The words of the agents' verbs the client holds but `agents write` (`commands-writers.ts`): the listing and one agent's card, where agent
+ * The words of the agents' verbs the client holds but the general `apply` (`commands-writers.ts`): the listing and one agent's
+ * card, where agent
  * files are and one copied into the person's library, a person's custom instructions for one, and one of the library's removed and tried.
  * Listed by `commands-definitions.ts`. Pure.
  */
 import { CLI, type Args, type CommandWords, type Flag, type Positional, type Spec } from './command.ts';
 import { leftOut } from './commands-flags.ts';
-import { versionFlag, writerSpec } from './commands-writers.ts';
+import { writerSpec } from './commands-writers.ts';
 
 /** The text `args` holds under `key`, or undefined where none was given. */
 const textIn = (args: Args, key: string) => {
@@ -190,65 +191,11 @@ export const AGENTS_CUSTOM_WORDS = {
   },
 } as const satisfies CommandWords;
 
-const COPY_USAGE = '<file> [--as <name>] [--keep <part>]...';
-
-/** `nemia agents copy`: an agent file copied into the store's library, with its schema and skills. */
-export const AGENTS_COPY_WORDS = {
-  name: 'agents copy',
-  served: [{ endpoint: 'agents.copyLibrary' }],
-  usage: COPY_USAGE,
-  help: [
-    "an agent file copied into the store's library, with its schema and skills;",
-    'a part the library holds otherwise stops it: --as or --keep',
-  ],
-  spec: writerSpec(
-    'agents copy',
-    COPY_USAGE,
-    [{ key: 'file', takes: 'required', kind: 'text' }],
-    [
-      {
-        flag: '--as',
-        kind: 'name',
-        key: 'as',
-        takes: '--as takes the name the agent has in the library: nemia agents copy <file> --as <name>',
-      },
-      {
-        flag: '--keep',
-        kind: 'name',
-        key: 'keep',
-        many: true,
-        takes: "--keep takes a skill or a schema of the copy whose library's version stays: nemia agents copy <file> --keep <part>",
-      },
-    ],
-  ),
-  writes: true,
-  class: 'act',
-  only: {
-    side: 'cli',
-    why: "the api serves it as the Agent's `copyLibrary` verb of `objects`' Api (`/api/agents/copy`, the store's library), which calls this entry's handler: no route of its own",
-  },
-} as const satisfies CommandWords;
-
 /** The place an agent is named on, and its name. */
 const PLACE_AND_NAME: readonly Positional[] = [
   { key: 'from', takes: 'required', kind: 'name' },
   { key: 'name', takes: 'required', kind: 'name' },
 ];
-
-/** `nemia agents rm user <name> --version <v>`: an agent of the person's library removed, at the version it was read at. */
-export const AGENTS_RM_WORDS = {
-  name: 'agents rm',
-  served: [{ endpoint: 'agents.deleteLibrary' }],
-  usage: 'user <name> --version <v>',
-  help: ['an agent of the user library removed, at the --version it was read at'],
-  spec: writerSpec('agents rm', 'user <name> --version <v>', PLACE_AND_NAME, [versionFlag('agents rm', 'the agent')]),
-  writes: true,
-  class: 'ask',
-  only: {
-    side: 'cli',
-    why: "the api serves it as the Agent's `deleteLibrary` verb of `objects`' Api (`/api/agents/:name`, the store's library), which calls this entry's handler: no route of its own",
-  },
-} as const satisfies CommandWords;
 
 /** What a try of an agent is capped at, in dollars: the orchestrator's `TRY_BUDGET`, which a try's run is started with. */
 const TRY_CAP = 1;

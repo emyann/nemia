@@ -1,5 +1,6 @@
 /**
- * `nemia rm` and `nemia prune`, entries of the command table: one run forgotten (`forgetRun`), or what it left on disk pruned (`prune`);
+ * `nemia delete runs` and `nemia prune`, entries of the command table: one run forgotten (`forgetRun`), or what it left on
+ * disk pruned (`prune`);
  * the CLI's runners walk the many runs each takes.
  */
 import { StoreRoot } from '../config/root.store.ts';
@@ -10,14 +11,15 @@ import { pruneLines, type Pruning } from './prune/prune.ts';
 import { prune } from './prune/prune.verb.ts';
 import { Conflict, Missing } from '../refusal/refusal.ts';
 import { Effect, Schema } from 'effect';
-import { PRUNE_WORDS, RM_WORDS, rmRefusal, RunPrune } from 'objects';
+import { PRUNE_WORDS, RunPrune } from 'objects';
 import { tryOf } from '../summary/reads.verb.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
-import { checked, type Served } from '../command/entry.verb.ts';
+import { checked, type Handled, type Served } from '../command/entry.verb.ts';
 
 /**
- * What `nemia rm` takes of one run: the run, its two switches, and the two the api sets: `onlyTry`, removing a try alone — a run started
+ * What `nemia delete runs` takes of one run: the run, its two switches, and the two the api sets: `onlyTry`, removing a try
+ * alone — a run started
  * from an agent's page (`tryOf`) — and `refuses`, failing with what removed nothing (`forgetRefusal`) where the command line says it as
  * a line.
  */
@@ -32,7 +34,7 @@ export type RmInput = typeof RmInput.Type;
 
 /**
  * Refused of a removal of a try alone (`onlyTry`) for any other run: a repository run's worktrees and branches are a person's to read
- * before they go, and `nemia rm` says what it hands off and what it leaves.
+ * before they go, and `nemia delete runs` says what it hands off and what it leaves.
  */
 const tryAlone = Effect.fnUntraced(function* (runId: string, home: string) {
   const run = yield* (yield* RunDoor).runs.find(RunId.read(runId), () => {});
@@ -40,7 +42,7 @@ const tryAlone = Effect.fnUntraced(function* (runId: string, home: string) {
   if (tryOf(run, home)) return;
   return yield* Effect.fail(
     new Conflict({
-      message: `${run.id} is a run of ${run.workflowDir}, and only a try — a run started from an agent's page — is removed here. Remove it with \`nemia rm ${run.id}\`, which says what it hands off and what it leaves.`,
+      message: `${run.id} is a run of ${run.workflowDir}, and only a try — a run started from an agent's page — is removed here. Remove it with \`nemia delete runs/${run.id}\`, which says what it hands off and what it leaves.`,
     }),
   );
 });
@@ -58,16 +60,20 @@ export const forgetRefusal = (forgot: Forgot) => {
 };
 
 /**
- * `nemia rm`: one run forgotten, judged on its own (`forget`), and what was done with it (`forgot`), a refusal included, and with its
+ * A run forgotten (`nemia delete runs/<id>`): one run forgotten, judged on its own (`forget`), and what was done with it
+ * (`forgot`), a refusal included, and with its
  * tasks on the engine (`engine`, null where nothing was removed). The api removes a try alone (`onlyTry`), and a run only once it is gone
  * (`refuses`): what `forget` refused, or held, is a `Conflict` in its words, and a run gone since a `Missing`.
  */
-export const RM: Served<{ id: string; removed: boolean; engine: EngineForgetting | null; forgot: Forgot }, RmInput> = {
-  ...RM_WORDS,
+export const RM: Handled<{ id: string; removed: boolean; engine: EngineForgetting | null; forgot: Forgot }, RmInput> = {
   input: RmInput,
   handler: Effect.fnUntraced(function* (input: RmInput) {
     const home = yield* StoreRoot;
-    yield* checked(rmRefusal(input));
+    yield* checked(
+      input.forceUnmerged === true && input.deleteBranches !== true
+        ? "forceUnmerged forces deleteBranches to delete a branch not merged into its run's base branch, and alone deletes nothing: nemia delete runs/<id> --delete-branches --force-unmerged."
+        : null,
+    );
     const { runId } = input;
     if (input.onlyTry === true) yield* tryAlone(runId, home);
     const forgot = yield* forgetRun(runId, {

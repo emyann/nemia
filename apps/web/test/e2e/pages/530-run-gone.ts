@@ -18,7 +18,8 @@ async function visit(page: Page, route: string, opened: Page[]) {
 
 export default {
   /**
-   * A run removed, as `nemia rm` removes it, then visited by its address — its page and one of its steps' — with no read of it before:
+   * A run removed, as `nemia delete runs` removes it, then visited by its address — its page and one of its steps' — with no
+   * read of it before:
    * each page says the store has no run of that id, removed or never one, and links to the runs it has, in place of a failure. Its one
    * refusal is the point, so each page counts exactly the read of the run that finds none. The record is put back before the pages close,
    * and said on the feed.

@@ -1,6 +1,7 @@
 /**
  * The feed model: a cursor is a whole byte from 0, a subscription's name refuses what `subscriptionNameRefusal` refuses and takes what
- * `nemia subscribe` is given, a subscription decodes as its store reads one, a delivery as the deliverer writes one, and each kind of line
+ * `nemia apply -f subscription.yaml` is given, a subscription decodes as its store reads one, a delivery as the deliverer
+ * writes one, and each kind of line
  * decodes as the feed's writers write it.
  */
 import { describe, test } from 'vitest';
@@ -23,7 +24,7 @@ import { DEFAULT_DIGEST_EVERY, DEFAULT_SELECTORS } from '../subscription/subscri
 
 const AT = '2026-09-16T10:00:00.000Z';
 
-/** Nemia's own subscription, as `nemia subscribe` files it and `listSubscriptions` lists it. */
+/** Nemia's own subscription, as `nemia apply -f subscription.yaml` files it and `listSubscriptions` lists it. */
 const NEMIA = {
   name: 'nemia',
   task: 'nemia-1',
@@ -48,7 +49,7 @@ describe("a subscription's name is checked on create by subscriptionNameRefusal'
     for (const name of ['', '../x', 'a b', 'x.state', '-x'])
       assert.equal(Option.isNone(SubscriptionName.create.option(name)), true, JSON.stringify(name));
   });
-  test('takes what nemia subscribe is given', () => {
+  test('takes what nemia apply -f subscription.yaml is given', () => {
     for (const name of ['nemia', 'watch', 'a_b-2']) assert.equal(Schema.is(SubscriptionName.OnCreate)(name), true, name);
   });
   test('reads a name written before the check', () => assert.equal(Schema.is(SubscriptionName.OnRead)('a b'), true));

@@ -1,6 +1,6 @@
 /** The runner of `nemia admit`, the one command of the table the CLI runs by a hand of its own beside `tick` and `up`. */
 import fs from 'node:fs';
-import { admitted, runWith, type Place, TABLE, type Args, type Env, wfRoot } from '../runner.ts';
+import { ADMISSION_TABLE, admitted, runWith, type Place, type Args, type Env, wfRoot } from '../runner.ts';
 import { placedIn, type Engine } from './flags.ts';
 
 /**
@@ -15,6 +15,6 @@ export async function admitRun(env: Env, args: Args, e: Engine, place: Place) {
   const home = wfRoot(env);
   const floor = typeof args.atLeast === 'string' ? (args.atLeast as Parameters<typeof admitted>[3]) : undefined;
   const auto = typeof args.auto === 'string' ? args.auto : undefined;
-  const answer = await runWith(e, placedIn(env, place, admitted(home, fs.readFileSync(0, 'utf8'), TABLE, floor, auto)));
+  const answer = await runWith(e, placedIn(env, place, admitted(home, fs.readFileSync(0, 'utf8'), ADMISSION_TABLE, floor, auto)));
   if (answer !== undefined) console.log(JSON.stringify(answer));
 }

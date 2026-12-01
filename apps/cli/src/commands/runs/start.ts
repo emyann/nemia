@@ -209,7 +209,7 @@ async function cardStart(card: { name: string; namespace: string }, args: Args) 
   const instead = textArg(args, 'instead');
   if (textArg(args, 'repo') !== undefined)
     throw new Refused(
-      `nemia start ${card.name} does not take --repo: a card's run works on the repository its factory names for its workflow, never one its start names. Start it without --repo, and name the repository on the factory: nemia factory attach <factory> <workflow> --repo <name>. Nothing was started.`,
+      `nemia start ${card.name} does not take --repo: a card's run works on the repository its factory names for its workflow, never one its start names. Start it without --repo, and name the repository on the factory: nemia edit factories/<factory>. Nothing was started.`,
     );
   const factory = textArg(args, 'factory');
   const namespace = card.namespace === DEFAULT_NAMESPACE && factory !== undefined ? factory : card.namespace;

@@ -142,7 +142,7 @@ export const digestDue = (since: Instant | undefined, everyMinutes: number, now:
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 
 /** The usage the refusals of a subscription end on. */
-export const SUBSCRIBE_FORM = 'nemia subscribe <name> <task> [-l <selector>]... [--digest-every <minutes>] [--at-least <level>]';
+export const SUBSCRIBE_FORM = 'nemia apply -f subscription.yaml... [--digest-every <minutes>] [--at-least <level>]';
 
 /**
  * Why `name` is no subscription's name, or undefined where it is one. Pure.

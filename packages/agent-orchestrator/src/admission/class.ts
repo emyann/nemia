@@ -9,26 +9,12 @@ import { type CommandClass, LIBRARY_ADD_WORDS, LIBRARY_RM_WORDS } from 'objects'
 export type { CommandClass } from 'objects';
 
 /**
- * The commands that write a factory's definitions — its wiring, servers, rules and instruction, and the `factory` form of a workflow's, an
- * agent's and a skill's write — which an agent never types: it proposes the objects instead (`nemia propose -f <file> -n <factory>`), so
- * for an agent each is out of reach, a setter's sets among them (`agentClassOf`). A form (`workflows write factory`) is denied by its own
- * rule (`proposedForms`), the command's other forms keeping their class: the `yours` form writes the person's library, which no proposal
- * carries, and asks as before, as `workflows rm`, `agents rm` and `agents copy`, which only write the library, do. The person types them
- * all as before.
+ * The commands that write a factory's definitions — its rules and instruction — which an agent never types: it proposes the objects
+ * instead (`nemia propose -f <file> -n <factory>`), so for an agent each is out of reach, a setter's sets among them (`agentClassOf`). A
+ * form that is no entry's whole name but a command's first word with more (`proposedForms`) is denied by its own rule. The person types
+ * them all as before.
  */
-export const PROPOSED_INSTEAD: readonly string[] = [
-  'factory attach',
-  'factory detach',
-  'factory hire',
-  'factory fire',
-  'factory server add',
-  'factory server rm',
-  'factory rules',
-  'factory instruct',
-  'workflows write factory',
-  'agents write factory',
-  'skills write factory',
-];
+export const PROPOSED_INSTEAD: readonly string[] = ['factory rules', 'factory instruct'];
 
 /**
  * The class of `entry` for an agent: out of reach where it writes a factory's definitions (`PROPOSED_INSTEAD`), else its own.

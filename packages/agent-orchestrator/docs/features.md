@@ -2423,14 +2423,14 @@ goes).
 A long-lived task can be given a subscription to the feed, and the daemon says the feed to it: a line that needs its judgement at once,
 the rest folded into a digest.
 
-- **`nemia subscribe <name> <task> [-l <selector>]… [--digest-every <minutes>]`** and **`nemia delete subscriptions/<name>`**, in the command
+- **`nemia apply -f subscription.yaml… [--digest-every <minutes>]`** and **`nemia delete subscriptions/<name>`**, in the command
   table (`src/subscription/subscription.verb.ts`), and on the api as `POST` and `DELETE /api/subscriptions/:name`. The task is read off
   the engine first: one never filed is refused (`Missing`), one not long-lived (`restartPolicy: Always`) is refused (`Invalid`), since its
   session ends with its turn, and one settled (`Conflict`). The subscription's news starts at the feed's end (`from`). Nemia's own is put
   by her keeper (slice 5b, below); another subscriber is filed by hand with `ae`: `AE_ROOT=$WF_ROOT/engine ae file`, with
   `restartPolicy: Always` and `background: true`.
 - **Two files a subscription** under `$WF_ROOT/subscriptions/` (`subscription.store.ts`): `<name>.json`, the person's, written once by
-  `nemia subscribe`; and `<name>.state.json`, `{ of, cursor, digest, since }`, the deliverer's, its one writer, written whole after each
+  `nemia apply -f subscription.yaml`; and `<name>.state.json`, `{ of, cursor, digest, since }`, the deliverer's, its one writer, written whole after each
   line and removed once the person's file is gone. `of` stamps it with the subscription's `task` and `from` (`resumedAt`): a name put
   again starts from its own `from`, whatever file the last one's deliverer left. `nemia delete subscriptions/<name>` removes the person's file; a file
   that does not read is left out and said, never a stop.
@@ -2487,7 +2487,7 @@ and every write she proposes is asked of the person at a prompt, over Remote Con
   but hers; card A replaced both (*at Semi-auto, only what waits on the person prompts*, below): her fence is derived from the command
   classes (`nemiaFence`), the store outside her folder is denied her edits (`storeDenies`), and `readNemia` refuses an askTools: line.
   Her settings put the daemon's own `nemia` first on her `PATH` (`ownBin`).
-- **Her subscription is `nemia`**, its filter `-l waits=person -l reason=ToolDenied` (`NEMIA_SELECTORS`), and a digest once a day; `nemia subscribe nemia` and `nemia
+- **Her subscription is `nemia`**, its filter `-l waits=person -l reason=ToolDenied` (`NEMIA_SELECTORS`), and a digest once a day; `nemia apply -f subscription.yaml` and `nemia
   unsubscribe nemia` are refused, pointing to `nemia level` (`Conflict`).
 - **`nemia memory [<fact>]`** (`src/nemia/memory.verb.ts`, also `GET /api/nemia/memory[/:fact]`) lists the facts she keeps in
   `$WF_ROOT/nemia/memory/`, or prints one; read-only, so she stays its one writer.
@@ -2614,7 +2614,7 @@ A factory at Manual is left alone; one at Semi-auto is hers to work. The level i
   moment written in the file, and `--end` ends it early. Level-triggered: a raise past its end reads as its default, with no write
   (`raiseAt`, `levelOf`, `src/level/level.ts`). Refused: a raise to the default or below it (`Invalid`), an end with no raise in force
   (`Conflict`), no such factory (`Missing`), and `--for`/`--end` given without a factory, together, or with the wrong level (`Invalid`).
-- **A factory at Manual is left alone**, by two generic primitives: a subscription's floor, `scope: {atLeast}` (`nemia subscribe
+- **A factory at Manual is left alone**, by two generic primitives: a subscription's floor, `scope: {atLeast}` (`nemia apply -f subscription.yaml
   --at-least <level>`), whose deliverer passes a line of a run whose factory is below it, read as each line comes (`carries`,
   `deliver.verb.ts`); and admission's floor, `nemia admit --at-least <level>`, which denies a call naming a run (`runId`) or a factory
   (`factory`) below it, saying the raise is the person's, and asks a call whose run does not read or whose words do not parse
@@ -2658,7 +2658,7 @@ what prompts, prompts; the rest is hers, on her judgement, and said.
 
 ## Shipped: the library's writers at the command line (Nemia platform slice 7a)
 
-`nemia agents write`, `agents remove`, `agents try`, `skills write`, `workflows write` and `workflows remove`, each one entry of the
+`nemia apply -f agent.yaml`, `nemia delete agents/<name>`, `agents try`, `nemia apply -f skill.yaml`, `nemia apply -f workflow.yaml` and `nemia delete workflows/<name>`, each one entry of the
 command table served on both sides: the same handler, refusals and help as its route on the api. Approved with the design: yours only;
 a write or a removal is checked against the version it was read at, and one without it is refused naming the version it is at now, so
 the caller runs it again with `--version`; a workflow's own schemas left to a follow-up card.
@@ -2670,7 +2670,7 @@ the caller runs it again with `--version`; a workflow's own schemas left to a fo
   (`yoursOrRefused`, `src/yours/yours.ts`).
 - **The runners** (moved to the client, `apps/cli/src/commands/`, by the api-consumer intent's slice 1): an agent's file and the
   schemas beside it, a SKILL.md, a draft folder's files, read on the client's machine and read into their spec by the api's `read`.
-  `agents remove`, `agents try` and `workflows remove` need none.
+  `delete agents`, `agents try` and `delete workflows` need none.
 - **The try** (`tryAgent`, `src/try/try.verb.ts`) refuses, in order, the place, an empty brief, an agent not there or that does not
   read, one a try cannot run, a skill only the repository has, and a try of it still moving; then writes its folder and starts a run with
   no repository, capped at `TRY_BUDGET`. It ticks: typed with no daemon, it starts one.
@@ -2684,12 +2684,12 @@ the caller runs it again with `--version`; a workflow's own schemas left to a fo
 ## Shipped: recruit-or-create and her first meeting (phase 7, card 4)
 
 Behaviour taught to Nemia in what ships with her (`nemia/`), with no code in `src` and no verb of hers: every command it uses was already
-served (`agents sources`, `agents copy`, `agents card`, the library's writers, `agents custom nemia`, `level`, `memory`).
+served (`agents sources`, `nemia copy agents/<name>`, `agents card`, the library's writers, `agents custom nemia`, `level`, `memory`).
 
 - **`recruit-or-create`** (`nemia/skills/recruit-or-create/SKILL.md`): searches only where the store points (`nemia agents`, `nemia
   agents sources`, and `--path` for a folder the person named), reads each candidate's card against the step's file, proposes at most
   three with one recommended, and brings the copy and the hire in one message, each its own prompt; when none fits, drafts an agent with
-  the person, writes it with `nemia agents write yours`, tries it and hires it. `create-a-factory` hands its hires to it.
+  the person, writes it with `nemia apply -f agent.yaml`, tries it and hires it. `create-a-factory` hands its hires to it.
 - **`first-meeting`** (`nemia/skills/first-meeting/SKILL.md`): when the person writes and her memory holds no `met` fact, a few lines on
   who she is, her level and how to reach her (read from `nemia level`), then `met`, then one offer: a factory to make, or a tour and a
   recap. At a first meeting she makes or changes no factory without a yes, scans no disk, starts no work, raises no level, and asks no
@@ -5222,9 +5222,9 @@ its own in the store. The README's *Factories* and the sections under it have th
 
 - **Card 2: `nemia factory add`, `ls` and `rm`**: a factory is `$WF_ROOT/factories/<name>.json`, `{ "repos": [...] }`, written whole
   through a hidden file; the default factory is no file, holds every run and card that names none, and `add` and `rm` refuse its name.
-- **Card 3: `nemia factory hire` and `fire`**: one agent a step, by `<workflow>/<step>`; `nemia start --factory` hands each step its
+- **Card 3: `nemia apply -f hire.yaml -n <factory>` and `fire`**: one agent a step, by `<workflow>/<step>`; `nemia start --factory` hands each step its
   hire, frozen on the run, and refuses a step no agent fills (*Hiring: a factory's agents fill a workflow's steps*).
-- **Card 4: `nemia factory attach` and `detach`**: a factory offers only the workflows attached to it, and none until one is; a start
+- **Card 4: `nemia edit factories/<factory>` and `detach`**: a factory offers only the workflows attached to it, and none until one is; a start
   or a hire of another is refused, naming the attach (*Attaching: a factory offers only its workflows*).
 - **Card 5: a run names its factory and its repository**: `factory` on its record, frozen at start; a factory of one repository gives
   the run its repository from any directory, and a repository outside the factory is refused (*A run names its factory and its
@@ -5589,7 +5589,7 @@ A subscription's filter is a list of selectors in its record, read by the delive
 matched nowhere any more.
 
 - **`selectors` on the record** (`Subscription`, `src/subscription/subscription.ts`), the text a person typed and never empty, taken by
-  `nemia subscribe -l <selector>` as often as it is given and on the api as the body key `selectors`; `DEFAULT_SELECTORS` is
+  `nemia apply -f subscription.yaml` as often as it is given and on the api as the body key `selectors`; `DEFAULT_SELECTORS` is
   `['waits=person']`, and `--at-least` stays the level floor it is. The deliverer parses them once a subscription (`parseSelectors` in
   `delivering`) and sorts each line with `selects`; its cursor advances on a read whose lines nothing takes, as it did before.
 - **A stored wake list is converted on every read** (`selectorsOfWake`, `src/subscription/former-wake.ts`, read by `listSubscriptions`),
@@ -5600,7 +5600,7 @@ matched nowhere any more.
   neither key, one whose `selectors` the grammar refuses, one whose `selectors` are empty (the schema's `isNonEmpty`), and one whose whole
   wake list converts to nothing. An empty filter would take every line, where an empty wake list took none. A word the table does not know
   beside words that do is said once and the rest still delivers (the owner's decision at this slice's gate).
-- **`--wake` and `--wake-word` are retired** from `nemia watch` and from `nemia subscribe`, with `sortLine`, `DEFAULT_WAKE`, `wakeOf` and
+- **`--wake` and `--wake-word` are retired** from `nemia watch` and from `nemia apply -f subscription.yaml`, with `sortLine`, `DEFAULT_WAKE`, `wakeOf` and
   `Watched.wake`; each flag is refused by name wherever it was typed (`retiredWakeRefusal`), naming `-l waits=person` and the keys a
   selector takes. `DEFAULT_WAKE`'s guarantee — the waking set is exactly what the tick writes a `waits: 'person'` line for — is held by
   `src/feed/reason.test.ts` over the conversion, for the two shipped lists and for every one of the 256 subsets of the eight words (⊇).
@@ -5717,7 +5717,7 @@ A cut is now named for the run: the run's own line of work — the first step in
 step that inherits from it — is cut at `worktrees/<id>/run` on `wf/<id>/run` (`cutName` and `LINE_NAME`, `src/workspace/workspace.ts`, read
 by `workspaceFor`). A fork beside the line, a fan-in's merge and a second root each keep their step's name, as before. The leaf, rather
 than a flat `wf/<id>`, because git refuses a ref `wf/<id>` beside the refs `wf/<id>/<step>` a fork cuts — and because both shapes then stay
-under `worktrees/<id>/` and `wf/<id>/`, where `nemia rm`, `nemia prune`, the daemon's sweep, the disk reading, the place's inventory prefix
+under `worktrees/<id>/` and `wf/<id>/`, where `nemia delete runs`, `nemia prune`, the daemon's sweep, the disk reading, the place's inventory prefix
 and the frozen scripts already look: no reader changed, and a run in flight keeps the paths and branch its record holds.
 
 Two things changed behind the rename. A step may not be named `run` — its cut and the run's line would claim one branch — so
@@ -5729,7 +5729,7 @@ Two things changed behind the rename. A step may not be named `run` — its cut 
 
 The card `a-factory-s-mcp-servers-reco`, card 1 of the intent `mcp-servers-configured-from-izq1`. A factory keeps its own MCP servers in
 `factories/<name>/servers.json`, one entry per server, read and written by `src/factory/servers/` and by `nemia get mcpservers -n <factory>`,
-`nemia factory server add` and `nemia factory server rm`. An agent's `mcp:` name resolves against that record before the checkout's
+`nemia apply -f server.yaml -n <factory>` and `nemia delete mcpservers/<name> -n <factory>`. An agent's `mcp:` name resolves against that record before the checkout's
 `.mcp.json` (`serversOf`, `src/filed/filed.ts`), and a step's session is handed the servers inline, byte-identical to the config any
 sign-in was made against: `mcpServerOf` (`agent-runtime/src/harness/mcp.ts`) is the one producer of those bytes, since the harness files
 a sign-in under `name|sha256({type,url,headers})[:16]` and two spellings are two servers to it. A remote entry carries

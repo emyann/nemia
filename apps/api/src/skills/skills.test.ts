@@ -125,6 +125,7 @@ async function sentTo(method: 'POST' | 'PUT', url: string, body: unknown, header
   const D = '/api/skills';
   const asked = (typeof body === 'object' && body !== null && !Array.isArray(body) ? body : null) as Record<string, unknown> | null;
   let at = method === 'PUT' ? `${D}/${name}` : D;
+  let verb: 'POST' | 'PUT' = method;
   let sent: string | undefined = typeof body === 'string' ? body : JSON.stringify(body);
   if (asked) {
     const { copy, skill, version, preload, ...rest } = asked;
@@ -134,9 +135,11 @@ async function sentTo(method: 'POST' | 'PUT', url: string, body: unknown, header
       const { name: named, ...spec } = (typeof skill === 'object' && skill !== null ? skill : {}) as Record<string, unknown>;
       const metadata = { ...(named !== undefined && { name: named }), ...(version !== undefined && { resourceVersion: version }) };
       sent = JSON.stringify({ ...rest, metadata, ...(skill !== undefined && { spec }), ...(preload !== undefined && { preload }) });
+      if (method === 'POST') [at, verb] = [`${D}/${encodeURIComponent(typeof named === 'string' ? named : 'unnamed')}`, 'PUT'];
     }
   }
-  const res = await app.request(at, { method, headers, ...(sent !== undefined && { body: sent }) });
+  if (method === 'POST' && at === D) [at, verb] = [`${D}/unnamed`, 'PUT'];
+  const res = await app.request(at, { method: verb, headers, ...(sent !== undefined && { body: sent }) });
   if (!res.ok) return res;
   return new Response(JSON.stringify(detailOfObject((await res.json()) as SkillObject)), { status: res.status, headers: json });
 }
@@ -525,7 +528,7 @@ test("a builtin skill's page is its object at ?origin=builtin, and an origin non
 test('a skill written on the board is made in your library, read back as its page reads it, and listed', async () => {
   const res = await send('/api/skills/yours', { skill: NOTES });
   const made = (await res.json()) as SkillSaved;
-  assert.equal(res.status, 201, JSON.stringify(made));
+  assert.equal(res.status, 200, JSON.stringify(made));
   assert.deepEqual(fs.readdirSync(path.join(LIBRARY, 'tidy-notes')), ['SKILL.md']);
   assert.deepEqual(made.draft, { ...NOTES, preload: false });
   assert.equal(made.skill.dir, path.join(LIBRARY, 'tidy-notes'));
@@ -550,13 +553,13 @@ test("a Skill's other text files: served in its spec where its folder holds any,
     { path: 'run.sh', text: 'echo ok\n' },
   ];
   const spec = { description: 'Keeps files beside it.', body: 'Read the notes.' };
-  const made = await app.request(D, {
-    method: 'POST',
+  const made = await app.request(`${D}/filed`, {
+    method: 'PUT',
     headers: json,
     body: JSON.stringify({ metadata: { name: 'filed' }, spec: { ...spec, files } }),
   });
   const object = (await made.json()) as SkillObject;
-  assert.equal(made.status, 201, JSON.stringify(object));
+  assert.equal(made.status, 200, JSON.stringify(object));
   assert.deepEqual(object.spec.files, files);
   assert.equal(fs.readFileSync(path.join(LIBRARY, 'filed', 'notes', 'deep', 'how.md'), 'utf8'), files[0].text);
   const picture = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 1]);
@@ -621,7 +624,7 @@ test('a change of a skill moves the version of every agent that gives it, and th
 test('REFUSED at shipped defaults: a name that is not a folder-safe id, a clash with a skill of your library, a frontmatter the card reader refuses', async () => {
   await refused(send('/api/skills/yours', { skill: { ...NOTES, name: '../agents' } }), 422, /`\.\.\/agents` is not a skill's name/);
   await refused(send('/api/skills/yours', { skill: { ...NOTES, name: 'Tidy Notes' } }), 422, /`Tidy Notes` is not a skill's name/);
-  await refused(send('/api/skills/yours', { skill: { ...NOTES, name: 'mine' } }), 409, /^skills\/mine is there already/);
+  await refused(send('/api/skills/yours', { skill: { ...NOTES, name: 'mine' } }), 422, /takes the resourceVersion/);
   await refused(send('/api/skills/yours', { skill: { ...NOTES, name: 'fresh', description: '' } }), 422, /`description` is required/);
   await refused(send('/api/skills/yours', { skill: { ...NOTES, name: 'fresh', tags: [] } }), 422, /`tags` is an empty list/);
   await refused(
@@ -640,7 +643,7 @@ test('REFUSED at shipped defaults: a change at a version the skill has moved on 
     409,
     /^the Skill always changed since it was read \(it is at revision /,
   );
-  await refused(put('/api/skills/yours/gone', { version, preload: false }), 404, /^Nothing is at that name/);
+  await refused(put('/api/skills/yours/gone', { version, preload: false }), 422, /makes a skill from its spec/);
   const now = (await detail('user', 'always')).version;
   await refused(
     put('/api/skills/yours/always', { version: now, skill: { ...NOTES, name: 'renamed' } }),
@@ -680,7 +683,7 @@ test("a skill's copy command, run as the page gives it, puts the folder under it
 test("REFUSED at shipped defaults: a write of the repository's skills, which the library does not hold (404)", async () => {
   const theirs = snapshotOf(THEIRS);
   const res = await put('/api/skills/repo/review', { version: 'x', preload: true });
-  assert.equal(res.status, 404, 'the library holds no repository skill');
+  assert.equal(res.status, 422, 'the library holds no repository skill');
   assert.deepEqual(snapshotOf(THEIRS), theirs, 'nothing is written into the checkout');
 });
 

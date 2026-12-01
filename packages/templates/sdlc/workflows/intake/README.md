@@ -20,7 +20,7 @@ intake → next ─ build → to-build   (starts a build run)
   intent, Iris's closeout, being its result. Filing the cards an intent lists stays the operator's.
 - `to-build` and `to-quick` are workflow nodes: on `build` or `quick`, the one on the route taken starts a run of its workflow, handed
   this run as context, with no card filed, and reads `sent`; the other reads `skipped`. The run ends once the run is started.
-  The factory must have both workflows attached (`nemia factory attach <factory> build quick`).
+  The factory must have both workflows attached (`nemia edit factories/<factory> build quick`).
 
 ## Confirm or change the route
 

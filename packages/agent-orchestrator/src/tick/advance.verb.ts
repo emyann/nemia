@@ -2,7 +2,8 @@
  * One pass over one run (`advanceRun`, `advancePass`): read the world, adopt, stop a cancelled run's tasks, hand off, lift
  * a hold, close the tasks held open, admit, and word the feed; then file through `file.verb.ts`, which holds the filings and the continue
  * that answers a task held open; then keep the tips and write the run's record, which this file alone writes. It reads and adopts through
- * `readAndAdopt` (adopt/run-adopt.verb.ts), as `nemia cancel`, `nemia rm` and `nemia prune` do. Beside it, the steps owed a hand-off
+ * `readAndAdopt` (adopt/run-adopt.verb.ts), as `nemia cancel`, `nemia delete runs` and `nemia prune` do. Beside it, the steps
+ * owed a hand-off
  * (`handOffOwed`), which `prune` reads. A controller, reaching the runtime through the client (`runtime-client.ts`).
  */
 import { RunId } from '../record/record.model.ts';
@@ -101,7 +102,8 @@ export const advanceRun = Effect.fn('advance')(function* (run: Run, slot?: RunSl
  * - hands off every finished step, failed and stopped too (`handOffOwed`): commits what it left uncommitted and collects what it named
  *   from its workspace root (`collectArtifacts`), before its check is filed and before a later step merges it or works in its workspace.
  *   A merge carries commits, not working trees, so the run commits what a step leaves, as every step is told (`closeoutContract`).
- *   Nothing is handed off for a run `nemia rm` forgot after this pass read it: a `--no-worktree` run's workspace is a person's checkout. A
+ * Nothing is handed off for a run `nemia delete runs` forgot after this pass read it: a `--no-worktree` run's workspace is a
+ * person's checkout. A
  *   hand-off is marked once for the try, unless git refused the commit, which the next pass tries again; a mark made is always written,
  *   or the next pass would commit a person's edits as the step's.
  * - lifts a person's hold on the pass that reads every run it names succeeded or released (`keptParent`), and goes on on that pass. A
@@ -119,7 +121,8 @@ export const advanceRun = Effect.fn('advance')(function* (run: Run, slot?: RunSl
  * - files the tries due, then the rounds, then the checks, then the ready steps, each under the id the run derives and looked up first,
  *   since filing an id the engine already holds would journal it twice. Before each filing it reads the store again (`mayFile`): a run
  *   called off, forgotten, pruned or held while the pass was at work — a worktree cut can take minutes — is filed nothing more on this
- *   pass, and a worktree cut for it stays for `nemia rm` to find. A step's files directory is made before its brief names it, and again for
+ * pass, and a worktree cut for it stays for `nemia delete runs` to find. A step's files directory is made before its brief
+ * names it, and again for
  *   its check, for a step filed without one.
  * - writes when, on the first pass the cap holds the run (`slotHeldAt`), what its wait for a slot is counted from, and says so once.
  * - marks each approval at a gate whose wait it hands the metrics as timed (`gatesTimed`), on the pass that first reads it, and each

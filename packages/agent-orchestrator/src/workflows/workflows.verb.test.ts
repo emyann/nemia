@@ -203,7 +203,7 @@ test("REFUSED: a repository's workflow is not removed here, nor a folder nested 
   const fromRepo = WORKFLOWS_REMOVE.handler({ from: 'repo', name: 'shared', version: 'v1', repo });
   await assert.rejects(runWith(e(), fromRepo), (err: Error) => {
     assert.ok(err instanceof Invalid, `${err.name}: ${err.message}`);
-    assert.ok(err.message.startsWith(`nemia workflows rm refuses `), err.message);
+    assert.ok(err.message.startsWith(`nemia delete workflows/<name> refuses `), err.message);
     assert.ok(err.message.includes(`(${path.join(repo, 'workflows')})`), err.message);
     assert.ok(err.message.includes(`only yours is written, in ${yours}`), err.message);
     assert.ok(err.message.includes(`\`cp -r ${theirs} ${yours}/\``), err.message);
@@ -214,7 +214,7 @@ test("REFUSED: a repository's workflow is not removed here, nor a folder nested 
   await refused(
     nested,
     Invalid,
-    "nemia workflows rm: `outer/inner` is not a workflow's name: a workflow is named by its folder, not hidden, with no slash — build, say.",
+    "nemia delete workflows/<name>: `outer/inner` is not a workflow's name: a workflow is named by its folder, not hidden, with no slash — build, say.",
   );
   fs.renameSync(theirs, path.join(yours, 'shared'));
   await remove(path.join(yours, 'shared'));
@@ -227,7 +227,7 @@ test('REFUSED: the folders of agents and of skills are no workflow, and both are
     await refused(
       dir,
       Invalid,
-      `nemia workflows rm: ${name}/ holds the agents or the skills beside the workflows, and no workflow has its name. Name the workflow's folder.`,
+      `nemia delete workflows/<name>: ${name}/ holds the agents or the skills beside the workflows, and no workflow has its name. Name the workflow's folder.`,
     );
     assert.ok(fs.existsSync(path.join(dir, 'one.md')));
   }
@@ -294,7 +294,7 @@ test('REFUSED: a run that froze no workflow reads it from the folder, and one th
   await refused(
     dir,
     Conflict,
-    `${dir} is still needed: run r-reads froze no workflow at its start and reads its steps from ${dir}: nemia rm r-reads forgets it. Nothing was removed.`,
+    `${dir} is still needed: run r-reads froze no workflow at its start and reads its steps from ${dir}: nemia delete runs/r-reads forgets it. Nothing was removed.`,
   );
   runFiles.runs.forget('r-reads');
   runOn('r-froze', dir, true);
@@ -337,7 +337,7 @@ test('REFUSED: a factory offering the name with nothing else to give under it, a
   await refused(
     dir,
     Conflict,
-    `${dir} is still needed: factory shop offers offered, and none of its repositories has a workflow of that name: nemia factory fire shop --step offered/review, then nemia factory detach shop offered. Nothing was removed.`,
+    `${dir} is still needed: factory shop offers offered, and none of its repositories has a workflow of that name: nemia delete hires/offered.review -n shop, then nemia edit factories/shop. Nothing was removed.`,
   );
   fs.mkdirSync(path.join(repo, 'workflows', 'offered'), { recursive: true });
   await remove(dir);

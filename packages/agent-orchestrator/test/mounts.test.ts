@@ -406,7 +406,7 @@ describe("REFUSED at nemia start: a factory's folder a step cannot be filed, eac
       `gives the session ${repos[1]} read-only`,
       'danger-full-access',
       "the factory trio's",
-      'nemia factory hire trio <agent> --step coded/code',
+      'nemia apply -f hire.yaml -n trio (a Hire named coded.code)',
     );
     addFactoryAt(ROOT, { name: 'solo', volumes: [`${repos[0]}:rw`] });
     attachWorkflowAt(ROOT, { factory: 'solo', workflow: 'coded' });
@@ -437,9 +437,9 @@ describe("REFUSED at nemia start: a factory's folder a step cannot be filed, eac
       at(plain, own, 'spaced'),
       `\`mounts\` gives the session ${JSON.stringify(spaced)} read-only`,
       "That folder is the factory spaced's",
-      'nemia factory hire spaced <agent> --step plain/implement',
-      'nemia factory volume rm spaced <path>',
-      'nemia factory volume add spaced <new path>:rw',
+      'nemia apply -f hire.yaml -n spaced (a Hire named plain.implement)',
+      'nemia delete volumes/<path> -n spaced',
+      'nemia apply -f volume.yaml -n spaced',
       'start it in a factory',
       'Nothing was written.',
     );
@@ -485,7 +485,7 @@ describe("REFUSED at nemia start: a factory's folder a step cannot be filed, eac
       at(plain, own, 'spaced-web'),
       `${JSON.stringify(spaced)} read-only`,
       "That folder is the factory spaced-web's",
-      'nemia factory hire spaced-web <agent> --step plain/implement',
+      'nemia apply -f hire.yaml -n spaced-web (a Hire named plain.implement)',
     );
     assert.match(said, /^implement: `mounts` gives the session /, 'quotes no `writable:` line: not a folder it names');
   });
@@ -498,7 +498,7 @@ describe("REFUSED at nemia start: a factory's folder a step cannot be filed, eac
       '`codex` harness cannot hold a writable mount',
       '`claude`',
       'coded/code names it in `writable:`',
-      'nemia factory hire trio <agent> --step coded/code',
+      'nemia apply -f hire.yaml -n trio (a Hire named coded.code)',
       'delete the name from `writable:`',
     );
     assert.match(said, /^code: `writable: [^`]+` \(filed as `mounts`\): /);

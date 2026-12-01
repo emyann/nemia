@@ -65,7 +65,8 @@ export function heldRefusal(run: Run, what: string) {
 
 /**
  * What `nemia prune` found of one run, as git and the engine say it now: what `pruneRefusal` judges. `decided` is the kind `nemia decide`
- * says (`decision`), undefined for a record that froze no workflow and whose folder does not read; `held` is why `nemia rm` would not
+ * says (`decision`), undefined for a record that froze no workflow and whose folder does not read; `held` is why `nemia delete
+ * runs` would not
  * forget it (`forgetRefusal`, worded for `nemia prune`); `owed` the steps a pass still owes a hand-off (`handOffOwed` in advance.verb.ts);
  * and each worktree its place lists as the run's, with who holds it (`heldBy`), its tip when a removal would leave what it holds on no
  * branch (`offBranch`, `heldWorktree`), each change it holds uncommitted, and `fix`, the place's command for it (its `say`).
@@ -98,9 +99,11 @@ export const pruneAgain = (id: string, { unmerged = false, artifacts = false }: 
  * branches, its files directory and the engine's record. So it takes only what is rebuildable, and refuses where a worktree still holds
  * anything else:
  *
- * - **a folder run**: its steps' folders are its work, not a checkout of a branch, and they are kept until `nemia rm` forgets the run.
+ * - **a folder run**: its steps' folders are its work, not a checkout of a branch, and they are kept until `nemia delete runs`
+ * forgets the run.
  * - **a run that is not over** (`decision` says running), or whose workflow no longer reads, so that nobody can say.
- * - **whatever holds `nemia rm`** (`held`): a task in flight, anything due, an ask no pass has spent, a step at its gate. A run waiting on
+ * - **whatever holds `nemia delete runs`** (`held`): a task in flight, anything due, an ask no pass has spent, a step at its
+ * gate. A run waiting on
  *   this one is no reason here, since the record it reads stays.
  * - **a run finished and not merged**, unless `unmerged` — or already pruned, whose merge is not asked again of its worktrees; its files,
  *   when this prune would remove them (`files`), are asked again, since that word was for the worktrees — and said only once nothing
@@ -109,7 +112,8 @@ export const pruneAgain = (id: string, { unmerged = false, artifacts = false }: 
  *   merge, and is refused so only for its files, which are part of what a person reads to decide it.
  * - **a hand-off still owed** (`owed`): what a pass would commit, and the files it would collect, are only in the worktree.
  * - **a worktree the place would not remove, or that holds what no branch has**: held; on no branch; or with changes no commit holds —
- *   where `nemia rm` would commit them under a step's name, `nemia prune` leaves that to a person, since the run is not being forgotten.
+ * where `nemia delete runs` would commit them under a step's name, `nemia prune` leaves that to a person, since the run is not
+ * being forgotten.
  *
  * `unmerged` and `artifacts` are the flags the person gave, and every command offered repeats them (`pruneAgain`).
  * @param run The run to prune.
@@ -124,11 +128,11 @@ export function pruneRefusal(
   const again = pruneAgain(id, { unmerged, artifacts });
   const agreed = unmerged || (Boolean(run.pruned) && !facts.files);
   if (!isRepositoryRun(run)) {
-    return `a folder run: its steps' folders are its work, kept with the run until it is forgotten — no worktree to prune. nemia rm ${id} forgets it with them.`;
+    return `a folder run: its steps' folders are its work, kept with the run until it is forgotten — no worktree to prune. nemia delete runs/${id} forgets it with them.`;
   }
   const said: string[] = [];
   if (facts.decided === undefined) {
-    said.push(`its workflow no longer reads, so whether it is over cannot be told — nemia rm ${id} forgets it whole`);
+    said.push(`its workflow no longer reads, so whether it is over cannot be told — nemia delete runs/${id} forgets it whole`);
   } else if (facts.decided === 'running') {
     said.push(
       `it is not over — nemia decide ${id} says it is still running. Pruning is not cancelling: nemia cancel ${id} files nothing more, then ${again} once what was in flight has settled`,
@@ -199,7 +203,10 @@ export type Pruning = {
    * without it.
    */
   unmerged?: true;
-  /** What `nemia rm` would forget of the engine's tasks of the run (`runsForgetting`), as `nemia prune` lists it: never removed by it. */
+  /**
+   * What `nemia delete runs` would forget of the engine's tasks of the run (`runsForgetting`), as `nemia prune` lists it: never
+   * removed by it.
+   */
   engine?: EngineForgetting;
 };
 
@@ -217,7 +224,8 @@ export const pruningBytes = (p: Pick<Pruning, 'worktrees' | 'artifacts'>) => pru
 
 /**
  * What `nemia prune` says of one run: a line, and under a run with worktrees, one line for each, and one for its files directory under
- * `--artifacts`; and what `nemia rm` would forget of the engine's tasks (`engineWords`), which no prune touches. Pure. A prune of the
+ * `--artifacts`; and what `nemia delete runs` would forget of the engine's tasks (`engineWords`), which no prune touches.
+ * Pure. A prune of the
  * worktrees alone says that the files are kept.
  * @param p What `nemia prune` found, or did, with the run.
  */

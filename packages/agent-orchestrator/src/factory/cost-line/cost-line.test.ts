@@ -13,9 +13,9 @@ describe('costLineRefusal: a line of dollars above zero for a workflow the facto
   test('$80 for build, which it offers', () => assert.equal(costLineRefusal(MILL, 'build', 80), undefined));
   test('$0.50, a line under a dollar', () => assert.equal(costLineRefusal(MILL, 'build', 0.5), undefined));
   test('REFUSED: a workflow it does not offer, naming the attach', () =>
-    names(costLineRefusal(MILL, 'intake', 80), 'nemia factory attach mill intake'));
+    names(costLineRefusal(MILL, 'intake', 80), 'nemia edit factories/mill'));
   for (const usd of [0, -1, Number.NaN, Number.POSITIVE_INFINITY])
-    test(`REFUSED: ${String(usd)}`, () => names(costLineRefusal(MILL, 'build', usd), 'nemia factory cost-line set mill build'));
+    test(`REFUSED: ${String(usd)}`, () => names(costLineRefusal(MILL, 'build', usd), 'nemia edit factories/mill'));
   test("REFUSED: a name that is no workflow's", () => assert.notEqual(costLineRefusal(MILL, 'a/b', 80), undefined));
 });
 

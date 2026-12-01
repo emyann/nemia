@@ -175,7 +175,7 @@
     },
     {
       "term": "Cost line",
-      "meaning": "what a run of a workflow may cost before its gate says so, in dollars: set by the person per workflow a factory offers (`costLines` on its file, `nemia factory cost-line set <factory> <workflow> <usd>`), frozen on the run at its start (`Run.costLine`), and read at each gate that sets budgets against the most the run may cost under its caps (`pastTheLine`). Past it, the gate says so (`GateBudgets.line`) and no rule of auto approves it unasked; it cuts nothing, and a rule's `under` keeps its own amount of what the run has spent.",
+      "meaning": "what a run of a workflow may cost before its gate says so, in dollars: set by the person per workflow a factory offers (`costLines` on its file, `nemia edit factories/<factory>`), frozen on the run at its start (`Run.costLine`), and read at each gate that sets budgets against the most the run may cost under its caps (`pastTheLine`). Past it, the gate says so (`GateBudgets.line`) and no rule of auto approves it unasked; it cuts nothing, and a rule's `under` keeps its own amount of what the run has spent.",
       "type": "GateBudgets",
       "see": {
         "label": "What a step may spend",
@@ -550,7 +550,7 @@
     },
     {
       "term": "Rm",
-      "meaning": "the one spelling of a removal: `nemia rm` of a run, `agents rm`, `workflows rm`, `policy rm`, `factory rm`, and `delete <resource>/<name>` for the kinds that have no verb of their own; the api answers each on DELETE. `agents remove`, `workflows remove` and `policy drop`, their former names, still run with a hint.",
+      "meaning": "the one spelling of a removal: `nemia delete <resource>/<name>` of any kind that can be deleted (a run, an agent, a workflow, a factory, a hire, a volume), and `policy rm`; the api answers each on DELETE. `agents remove`, `workflows remove` and `policy drop`, their former names, still run with a hint.",
       "retired": [
         {
           "spelling": "agents remove",

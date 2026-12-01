@@ -747,7 +747,7 @@ test('REFUSED at read: an ask file whose message is not text, is empty, or rides
     assert.ok(
       pass.notes.some((n) =>
         n.endsWith(
-          `${name}: ${why}, so it is not honoured — at the step's next try, take it back with nemia retry <runId> <step> --off and ask with nemia retry; one at any other key blocks no ask, and goes with the run (nemia rm)`,
+          `${name}: ${why}, so it is not honoured — at the step's next try, take it back with nemia retry <runId> <step> --off and ask with nemia retry; one at any other key blocks no ask, and goes with the run (nemia delete runs)`,
         ),
       ),
       pass.notes.join('\n'),
@@ -910,7 +910,7 @@ test("REFUSED by the engine: a try's stop of a session that settled since the pa
 
 const under = (...parts: string[]) => fs.existsSync(path.join(ROOT, ...parts));
 
-test('REFUSED at shipped defaults: a pass that read a run before `nemia rm` forgot it writes nothing back — the record stays gone', async () => {
+test('REFUSED at shipped defaults: a pass that read a run before `nemia delete runs` forgot it writes nothing back — the record stays gone', async () => {
   const repo = aRepo();
   const b = board();
   const p = await aParent(repo, b, { work: 'done.txt' });
@@ -941,7 +941,7 @@ test('REFUSED at shipped defaults: a pass that read a run before `nemia rm` forg
   );
 });
 
-test('REFUSED at shipped defaults: a pass that read a `--no-worktree` run before `nemia rm` forgot it hands nothing off and collects nothing afterwards — its workspace, the repository, is still there, and its files directory is not made again', async () => {
+test('REFUSED at shipped defaults: a pass that read a `--no-worktree` run before `nemia delete runs` forgot it hands nothing off and collects nothing afterwards — its workspace, the repository, is still there, and its files directory is not made again', async () => {
   const repo = aRepo();
   const b = board();
   const run = await runPlaced(startRun({ brief: 'notes on the base itself', repo, workflowDir: oneStep(), isolate: false }));
@@ -983,7 +983,7 @@ test('REFUSED at shipped defaults: a pass that read a `--no-worktree` run before
   assert.deepEqual(subjects(repo), ['base']);
 });
 
-test('REFUSED at shipped defaults: a pass that read a run before it was cancelled and `nemia rm` forgot it files no step of it afterwards — a follower due by what the pass read stays unfiled', async () => {
+test('REFUSED at shipped defaults: a pass that read a run before it was cancelled and `nemia delete runs` forgot it files no step of it afterwards — a follower due by what the pass read stays unfiled', async () => {
   const repo = aRepo();
   const b = board();
   const dir = oneStep();
@@ -1020,7 +1020,7 @@ test('REFUSED at shipped defaults: a pass that read a run before it was cancelle
 });
 
 /**
- * `nemia rm`'s program says in its type what it needs and what it refuses: the engine, and a refusal. Nothing calls this: the
+ * `nemia delete runs`'s program says in its type what it needs and what it refuses: the engine, and a refusal. Nothing calls this: the
  * typecheck reads its lines, and an `@ts-expect-error` over code that stops erring is the failure.
  */
 function _rmProgramTypes() {

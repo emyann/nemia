@@ -383,7 +383,7 @@ export const saveWorkflow = async (
  * @param step Its first step, as the builder holds it.
  */
 export const createWorkflow = async (name: string, step: StepWritten) =>
-  workflowViewOf(await served.create({ metadata: { name }, spec: { steps: [writtenStepOf(step)] } }, refused));
+  workflowViewOf(await served.replace(name, { metadata: { name }, spec: { steps: [writtenStepOf(step)] } }, refused));
 
 /**
  * Remove a folder of yours whole, against the version it was read at (`DELETE /api/namespaces/default/workflows/<name>`): answers the

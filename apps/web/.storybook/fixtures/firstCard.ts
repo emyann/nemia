@@ -35,13 +35,13 @@ const QUOTA: Quota = {
 
 /** `acme`'s lines, with the host its template follows where `follows`. */
 const commandsOf = (follows: boolean) => ({
-  attach: `nemia factory attach ${ACME} <workflow>`,
-  rm: `nemia factory rm ${ACME}`,
+  attach: `nemia edit factories/${ACME}`,
+  rm: `nemia delete factories/${ACME}`,
   add: `nemia factory add ${ACME}`,
-  schedule: `nemia schedule add <workflow> -n ${ACME}`,
+  schedule: `nemia apply -f schedule.yaml -n ${ACME}`,
   trust: `nemia factory trust ${ACME}`,
-  volume: `nemia factory volume add ${ACME} <path>:rw`,
-  trigger: `nemia factory trigger ${ACME} <name> --labels <key>=<value> --to <workflow>`,
+  volume: `nemia apply -f volume.yaml -n ${ACME}`,
+  trigger: `nemia apply -f trigger.yaml -n ${ACME}`,
   unschedule: {},
   volumeRm: {},
   ...(follows

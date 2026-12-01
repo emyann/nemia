@@ -17,8 +17,8 @@ earlier release is imported once and moved aside. The code is in `packages/agent
 
 ```bash
 nemia factory add pipao --volume ~/code/pipao:rw     # a factory that works on one repository
-nemia factory attach pipao build                      # it offers the workflow build
-nemia factory hire pipao ada --step build/implement   # ada does build's implement step
+nemia edit factories/pipao                           # add build to its workflows: it offers the workflow build
+nemia apply -f hire.yaml -n pipao                    # a Hire named build.implement, agent ada: ada does build's implement step
 nemia start "add a flag" --workflows build --factory pipao
 ```
 
@@ -34,10 +34,9 @@ writable without someone saying so.
 
 ```sh
 nemia factory add pipao                                      # a factory with no volume yet
-nemia factory volume add pipao ~/code/pipao:rw               # a repository it works on
-nemia factory volume add pipao https://example.com/me/docs.git:rw
-nemia factory volume add pipao /home/me/notes:ro             # every local step reads it
-nemia factory volume rm pipao /home/me/notes
+nemia apply -f volume.yaml -n pipao                         # a Volume: path ~/code/pipao, readOnly false, a repository it works on
+nemia apply -f volume.yaml -n pipao                         # a Volume: path /home/me/notes, readOnly true, which every local step reads
+nemia delete volumes/notes -n pipao                         # take a volume off, by its name
 ```
 
 - **A writable volume is a repository the factory works on.** A run works in one of them, in its own worktree. Every other volume is
@@ -48,23 +47,22 @@ nemia factory volume rm pipao /home/me/notes
   makes the factory work on that folder: it doesn't change which factory a start, card, or schedule lands in. Rejected: a path that
   isn't a directory, one of the factory's repositories, and a folder at or inside Nemia's store (except this volume's own clone, when you add it by URL).
 - **A factory can have no volume.** It is created, but every start in it is rejected, with a pointer to
-  `nemia factory volume add <factory> <path|url>:rw`, until it has a repository to work on.
+  `nemia apply -f volume.yaml -n <factory>` (a Volume with `readOnly: false`), until it has a repository to work on.
 - A run copies the volumes when it starts, so a later change only affects runs started after it. If a step's harness can't mount a
   volume, the start is rejected before anything is written.
 - Volumes are yours. They live in the factory's own file, never in a template, and `nemia factory adopt` and
   `nemia factory upgrade` keep them. `nemia factory` shows what the factory works on and lists the read-only volumes under it. The
   factory's Settings page on the board lists each volume with its mark, adds one from a path or URL with its mode, and removes one with
   Remove.
-- **Each volume has two switches**, for the sessions that start in the factory's home. `--claude-md on` loads the volume's `CLAUDE.md`
-  files (off by default), and `--skills off` hides the skills in its `.claude/skills` (on by default). Set them when you add the
-  volume, or later by the volume's name, without adding it again (`nemia get volumes -n <factory>` lists the names):
-  `nemia factory volume set pipao notes --claude-md on`. A switch you don't set keeps its value. The Settings page shows both switches
+- **Each volume has two switches**, for the sessions that start in the factory's home. `claudeMd: true` loads the volume's `CLAUDE.md`
+  files (off by default), and `skills: false` hides the skills in its `.claude/skills` (on by default). Set them in the volume's file when you apply it, or later by the volume's name (`nemia get volumes -n <factory>` lists the names):
+  `nemia apply -f volume.yaml -n pipao` with `claudeMd: true` in the Volume named `notes`. A switch you don't set keeps its value. The Settings page shows both switches
   on each volume, explains what each does, and flips one when you click it. Like every volume setting, they affect runs started after
   the change, and no proposal changes them.
 - A store written by an earlier release, whose files used `"repos"` and `"origins"`, is migrated once, when its daemon starts. Each
   repository becomes a writable volume with its origin, and those keys are no longer read.
 
-When you give a factory a writable volume (`nemia factory add`, `nemia factory apply`, `nemia factory volume add`), Nemia trusts it
+When you give a factory a writable volume (`nemia factory add`, `nemia factory apply`, `nemia apply -f volume.yaml -n <factory>`), Nemia trusts it
 for the harness its steps run on, right then. For Claude Code, that is the folder's entry in Claude Code's own configuration file, at
 the repository's root. Without that trust, the harness ignores the allow rules in the folder's own project settings, and a step is
 denied commands the repository meant to allow. The command prints the location, what the trust grants, and how to revoke it.
@@ -80,15 +78,15 @@ written into a repository: for Claude Code, the settings reach the session throu
 JSON:
 
 ```sh
-nemia factory setting set pipao claude.attribution '{"commit":"","pr":""}'  # no Co-Authored-By trailer, no pull request line
-nemia factory setting rm pipao claude.attribution
+nemia edit factories/pipao   # under harnessSettings, set claude.attribution to {"commit":"","pr":""}: no Co-Authored-By trailer, no pull request line
+nemia edit factories/pipao   # take the key out again to remove it
 ```
 
 - A factory can set only `claude.attribution`, `claude.includeGitInstructions`, and `claude.language`. Each changes what a session
   writes or says, never what it can reach or run.
 - Every other key is rejected, with a pointer to where it belongs instead. Permissions are a step's `allowedTools:` and
   `disallowedTools:`. Hooks go in the repository's `.claude/settings.json`. MCP servers go in an agent's `mcp:` and
-  `nemia factory server add`. A key that runs a program (`apiKeyHelper`, `statusLine`, …) belongs to no factory. Claude Code keeps
+  `nemia apply -f server.yaml -n <factory>`. A key that runs a program (`apiKeyHelper`, `statusLine`, …) belongs to no factory. Claude Code keeps
   adding settings, so the list says what is allowed: each new key is a deliberate decision, never let through by default.
 - When a step's own agent sets the same key, the agent's value wins. A step on Codex, or on a remote agent, gets none of these
   settings.
@@ -105,8 +103,8 @@ For each workflow it offers, a factory can set a dollar amount that a run of tha
 rounds:
 
 ```sh
-nemia factory cost-line set pipao build 80
-nemia factory cost-line rm pipao build
+nemia edit factories/pipao   # costLines: { build: 80 }
+nemia edit factories/pipao   # take the line out again
 ```
 
 - If a gate's caps would let the run exceed its line, the gate says so, and Nemia at `auto` never approves that gate on her own
@@ -125,7 +123,7 @@ the factory's file (`"workflows"`), and detaching removes it. Starting a workflo
 attach command that would add it (`unattachedRefusal`).
 
 Each attached workflow works on one of the factory's repositories, named by the repository's folder name:
-`nemia factory attach pipao build --repo pipao`. A factory with one repository doesn't need the name: its workflows work on that one.
+`nemia edit factories/pipao` (`workflowRepos: { build: pipao }`). A factory with one repository doesn't need the name: its workflows work on that one.
 A factory with several repositories rejects starting a workflow that has none named, and gives the attach command that names one
 (`workflowRepo`). Attaching an already attached workflow again with `--repo` changes its repository. The name is kept in the
 factory's own file, or, if it was applied from a template, in the file of its tree that records its attached workflows
@@ -187,10 +185,10 @@ repository instead, or keep the text in your store, for a repository you'd rathe
 ## Its revisions
 
 A run keeps the workflow, agents, skills, and rules it resolved: a fix merged while it runs doesn't reach it on its own. A factory
-decides whether it should, with one key in its file, `revisions`. It works like a Pod's `imagePullPolicy`, which decides whether a
+decides whether it should, with one key in its file, `revisions`. It works like a Pod's image pull policy, which decides whether a
 container picks up a newer image:
 
-- `pinned`, the default, like `IfNotPresent`: a run keeps what it resolved the first time it started a step, until a person refreshes
+- `pinned`, the default, like a Pod's IfNotPresent: a run keeps what it resolved the first time it started a step, until a person refreshes
   it with `nemia refresh <run>`.
 - `follow`, like `Always`: each step uses the files as they are when it starts, retries, or begins a new round.
   `nemia refresh` is rejected for such a run, since there is nothing to request.
@@ -208,9 +206,9 @@ follows:
 
 Either way, a run that hasn't started any step yet picks up the current files when it starts its first one.
 
-- `nemia factory revisions <name> follow` (or `pinned`) sets it, and `nemia factory ls` shows it under the factory.
+- `nemia edit factories/<name>` sets `revisions` to `follow` (or `pinned`), and `nemia factory ls` shows it under the factory.
 - A factory created from a template sets it in its manifest, as `spec.revisions`, which the render writes into the file of its tree
-  that records its attached workflows and hires. `nemia factory revisions` writes that file afterwards.
+  that records its attached workflows and hires. `nemia edit factories/<factory>` writes that file afterwards.
 - The daemon reads it on every pass, so a run in progress takes a change to the files at the next step start, retry, or round, as above.
 
 ## Change a template's parameter
@@ -282,9 +280,9 @@ source's runs and callers.
 - **Repositories** are cloned on the target from their origins. For one with no origin, or one you'd rather take from elsewhere, use
   `--repo <source>=<url|path>`, with its path in the source's file on the left. A repository with neither is rejected, with the flag
   to use.
-- **Volumes** keep their path if the target accepts it, judged the way `nemia factory volume add` judges one there. If it doesn't,
+- **Volumes** keep their path if the target accepts it, judged the way `nemia apply -f volume.yaml -n <factory>` judges one there. If it doesn't,
   the move is rejected, with the `--volume <name>=<path>` to use: the volume's name, or its source path if it has no name. A folder
-  inside the target's store is rejected just as `nemia factory volume add` would reject it there, including a clone another factory
+  inside the target's store is rejected just as `nemia apply -f volume.yaml -n <factory>` would reject it there, including a clone another factory
   works on: mount a folder outside the store.
 - **Nothing is written on the target** if the move is rejected or fails partway: no file, no folder, no card. A repository already
   cloned may stay on disk, and a second try reuses it.
@@ -293,7 +291,7 @@ source's runs and callers.
 - **MCP server sign-ins don't move.** A server's token is kept in the runtime's or the harness's own store, on the machine whose
   daemon signed in, not in the factory's folder. On the target, click _Sign in_ on the server's row again
   ([from a remote browser](/install/#signing-in-from-a-remote-browser) if the daemon runs on a server).
-- **The source keeps its factory**, untouched, until you run `nemia factory rm <name>` in the source's context. Until then, both
+- **The source keeps its factory**, untouched, until you run `nemia delete factories/<name>` in the source's context. Until then, both
   stores have it, and both may run its schedules.
 
 Both daemons must run the same release as your client: upgrade an older one first.
@@ -321,7 +319,7 @@ nemia factory home shop ~/code/shop --claude-md on
   user `CLAUDE.md` don't apply. To use yours, open a regular session instead.
 - **Claude Code asks you things a step is never asked**: to trust the copy's folder, and to approve the home's `.mcp.json` servers,
   once for each new copy. Nemia trusts a run's own copy for its sessions when the run starts, so the allow rules in the home's
-  settings apply to its steps. That trust is revoked when you remove the run (`nemia rm`). If Claude Code's own settings file can't
+  settings apply to its steps. That trust is revoked when you remove the run (`nemia delete runs`). If Claude Code's own settings file can't
   record the trust (it isn't valid JSON, or the store's user can't write to it), `nemia start` is rejected, naming the file.
 
 You need `claude` on your PATH, and a factory with a home. A factory created by hand has none, and is rejected with instructions for

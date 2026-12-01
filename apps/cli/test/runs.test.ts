@@ -261,14 +261,14 @@ test('nemia assign puts a run in hand, a second refused while it stands, and --o
   assert.equal(held(), null);
 });
 
-test('nemia cancel stops the run; nemia rm forgets it, its branches deleted, and of a run with no record, what was left under its id', async () => {
+test('nemia cancel stops the run; nemia delete forgets it, its branches deleted, and of a run with no record, what was left under its id', async () => {
   const id = await started('Cancel me.');
   const cancelled = await store.nemia(['cancel', id]);
   assert.equal(cancelled.code, 0, cancelled.err);
   assert.ok(markerText(store.root, id, 'cancelled') !== undefined);
   const asks = path.join(store.root, 'runs', 'nobody-1.asks');
   write(path.join(asks, 'implement.json'), '{}');
-  const gone = await store.nemia(['rm', id, 'nobody-1', '--delete-branches']);
+  const gone = await store.nemia(['delete', 'runs', id, 'nobody-1', '--delete-branches']);
   assert.equal(gone.code, 0, `${gone.out}${gone.err}`);
   assert.match(gone.out, new RegExp(`^${id} {2}forgotten: no worktrees; removed /registry/runs/${id}, `, 'm'));
   assert.match(

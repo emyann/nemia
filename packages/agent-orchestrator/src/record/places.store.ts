@@ -5,7 +5,7 @@
  * A repository run's steps work in worktrees of its repository, cut and handed off by its place skill (`make`, `handoff`), and asked of in
  * worktree.store.ts, branches.store.ts, forget.verb.ts and prune.verb.ts. A folder run is the other kind, whole: what
  * `advance` makes for a step, what it does when the step is finished, and where it all lives, which is under the run's own directory in the
- * store, so `nemia rm` forgets it with the record and runs no git.
+ * store, so `nemia delete runs` forgets it with the record and runs no git.
  */
 import fs from 'node:fs';
 import path from 'node:path';

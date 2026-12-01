@@ -306,9 +306,9 @@ const BREAKS: ReadonlyArray<readonly [string, Table, readonly string[], Readonly
   ],
   [
     'an entry named by a former spelling, which the line it names would never reach',
-    [{ name: 'agents remove', input, handler, served: LINK }],
+    [{ name: 'agents try', input, handler, served: LINK }],
     [],
-    [['agents remove', 'RENAMED']],
+    [['agents try', 'RENAMED']],
   ],
   ['an entry the CLI alone serves with a runner and no handler', [{ name: 'a', only: CLI_ALONE }], ['a'], []],
   [
@@ -411,9 +411,9 @@ const BREAKS: ReadonlyArray<readonly [string, Table, readonly string[], Readonly
   ],
   [
     'REFUSED: a command the client holds (COMMAND_WORDS) that links no endpoint, which the MCP port would have no tool for',
-    [{ name: 'workflows write', only: CLI_ALONE, handler }],
+    [{ name: 'agents run', only: CLI_ALONE, handler }],
     [],
-    [['workflows write', 'links no endpoint', 'served']],
+    [['agents run', 'links no endpoint', 'served']],
   ],
   [
     'a stream the client holds (STREAM_COMMANDS), which links none: its form on the port is wait',
@@ -520,11 +520,11 @@ describe('a former word or flag is run as what it became, with a hint, and a lin
       ['accept', 'r1', '--message', '--round'],
       ['approve', 'r1', '--message', '--round'],
     ],
-    ['a former name of two words', ['agents', 'remove', 'x'], ['agents', 'rm', 'x']],
+    ['a former name of two words', ['agents', 'try', 'x'], ['agents', 'run', 'x']],
     ['a renamed group and its renamed verb, put to the name it became at last', ['auto', 'drop', 'r1', '3'], ['policy', 'rm', 'r1', '3']],
     ['plan, now start with its folder', ['plan', './f', '--repo', '.'], ['start', './f', '--repo', '.']],
     ['a line in the new words', ['retry', 'r1', '--round'], undefined],
-    ['a two-word line in the new words', ['agents', 'rm', 'x'], undefined],
+    ['a two-word line in the new words', ['agents', 'run', 'x'], undefined],
     ['--nudge on another command is not renamed', ['say', 'r1', 's', '--nudge'], undefined],
   ];
   for (const [name, typed, now] of rows)

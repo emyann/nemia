@@ -212,7 +212,7 @@ export function startRepo(factory: Wired, workflow: string) {
         ? 'unknown'
         : 'shared';
   const names = [...new Set(factory.worksOn.map(repoName))].sort().join(', ') || 'none';
-  const attach = `${factory.commands.attach.replace('<workflow>', workflow)} --repo <name>, one of ${names}`;
+  const attach = `${factory.commands.attach} (workflowRepos.${workflow}: one of ${names})`;
   const why = {
     none: `The factory ${factory.name} works on no repository yet, so ${workflow} has none to start on: give it one with ${factory.commands.volume}, marked :rw.`,
     unwired: `The factory ${factory.name} works on several repositories and names none for ${workflow}: ${attach}.`,

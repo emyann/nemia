@@ -39,7 +39,7 @@ test('each path answers its kind, and each list its <Kind>List', async () => {
     assert.deepEqual([body.apiVersion, body.kind], ['nemia/v1', kind], url);
   }
   const commands = (await (await app.request('/api/factories/works/commands')).json()) as Record<string, unknown>;
-  assert.equal(commands.attach, 'nemia factory attach works <workflow>');
+  assert.equal(commands.attach, 'nemia edit factories/works');
 });
 
 test("the library's servers carry no namespace", async () => {

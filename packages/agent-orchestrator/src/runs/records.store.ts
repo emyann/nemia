@@ -4,7 +4,7 @@
  * transaction: a run and its claim (`create`); the pass's record and the asks it answers (`settle`); a run's removal with its claim and
  * asks and markers (`forget`); an approval taken back (`takeBack`). A person's markers beside a run (its cancellation, pruning, hold,
  * labels, what was said before a step was filed, a refresh ask) are records under `/registry/runmarks/<id>/` (`run-keys.ts`), each guarded
- * write one transaction asking the marks' machine (`runMarkMove`), composed onto each run read; `nemia rm`'s marker is at
+ * write one transaction asking the marks' machine (`runMarkMove`), composed onto each run read; `nemia delete runs`'s marker is at
  * `/registry/forgetting/<id>`, outside them, since it outlives the run's record.
  *
  * A store kept before its runs were records has its run files, ask files and claims imported the first time a process opens it
@@ -100,7 +100,7 @@ type Shape = DoorOf<RunStore, RunId>;
  * @param id The id of the new run.
  */
 export const runTaken = (id: string) =>
-  new Conflict({ message: `run ${id} already exists: start it under a new id, or forget the one there with nemia rm ${id}` });
+  new Conflict({ message: `run ${id} already exists: start it under a new id, or forget the one there with nemia delete runs/${id}` });
 
 /**
  * A run from a card another run from it stands for, as a refusal: one run per card, held by the card's claim.
@@ -109,7 +109,7 @@ export const runTaken = (id: string) =>
  */
 export const cardStartedTwice = (card: string, run: string) =>
   new Conflict({
-    message: `card ${card} was started already as run ${run}: read it with nemia show ${run}, or forget it with nemia rm ${run} and start the card again`,
+    message: `card ${card} was started already as run ${run}: read it with nemia show ${run}, or forget it with nemia delete runs/${run} and start the card again`,
   }) satisfies Conflict;
 
 /**
@@ -121,7 +121,7 @@ export const cardStartedTwice = (card: string, run: string) =>
  */
 export const childStartedTwice = (parent: string, node: string, run: string, part?: string) =>
   new Conflict({
-    message: `the node ${node}${part === undefined ? '' : ` of its part ${part}`} of run ${parent} started run ${run} already: read it with nemia show ${run}, or forget it with nemia rm ${run}`,
+    message: `the node ${node}${part === undefined ? '' : ` of its part ${part}`} of run ${parent} started run ${run} already: read it with nemia show ${run}, or forget it with nemia delete runs/${run}`,
   }) satisfies Conflict;
 
 const startedByIn = Schema.decodeUnknownOption(
@@ -190,7 +190,7 @@ function allAsksIn(asks: readonly AskEntry[]) {
     const ask = mergeAskIn(text, target, Number(n));
     if (typeof ask === 'string')
       read.notes.push(
-        `${where}: ${ask}, so it is not honoured — at the target's next try, take it back (nemia refresh <runId> [<step>] --base --off) and ask again with nemia refresh --base; one at any other key blocks no ask, and goes with the run (nemia rm)`,
+        `${where}: ${ask}, so it is not honoured — at the target's next try, take it back (nemia refresh <runId> [<step>] --base --off) and ask again with nemia refresh --base; one at any other key blocks no ask, and goes with the run (nemia delete runs)`,
       );
     else read.rounds.push(ask);
   }

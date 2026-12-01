@@ -60,7 +60,7 @@ const outsideRepo = (factory: Factory, repo: string) => {
     ? `works on ${repos.join(', ')}, and this repository is not one of them. Name one of them — ?factory=${factory.name}&repo=${repos[0]} — or`
     : 'works on no repository yet:';
   return new Invalid({
-    message: `${repo}: the factory ${factory.name} ${named} give it this one to work on: nemia factory volume add ${factory.name} ${repo}:rw.`,
+    message: `${repo}: the factory ${factory.name} ${named} give it this one to work on: nemia apply -f volume.yaml -n ${factory.name} (spec.path the repository, spec.readOnly false).`,
   });
 };
 

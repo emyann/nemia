@@ -14,7 +14,7 @@ import type { Run } from 'agent-orchestrator/run';
  * `engine(env)`). The api's process, started without `--no-tick`, is the store's daemon, and ticks on this engine (main.ts), so a board
  * served by it keeps the store ticking; its routes still file and advance nothing but through `nemia`'s own verbs, and an api under
  * `--no-tick` ticks nothing. The one write through it from a route is a try's removal (`DELETE /api/namespaces/:namespace/runs/:runId`),
- * `nemia rm`'s own code, which closes a task that waits for a word nobody will give once the record is gone.
+ * `nemia delete runs`'s own code, which closes a task that waits for a word nobody will give once the record is gone.
  */
 export class Engine extends Context.Service<Engine, ReturnType<typeof engine>>()('api/Engine') {
   /** The package's engine over the store and the settings `env` names (`engine(env)`). */

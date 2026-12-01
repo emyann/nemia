@@ -137,7 +137,7 @@ export const START_WORDS = {
     "repository holds --repo, else the daemon's own repository, when one",
     'factory alone does; none, or two, is refused, naming the fix. In a',
     'factory the run works on the repository it names for the workflow',
-    '(nemia factory attach <factory> <workflow> --repo <name>), else its',
+    '(nemia edit factories/<factory>), else its',
     'only one: --repo only finds the factory, and the start says so where',
     'it differs',
     'The default factory is history only: --factory default is refused',

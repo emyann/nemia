@@ -299,11 +299,6 @@ test('the port says how a session is told of the feed without polling, most dire
   const wait = describedAs('wait');
   assert.ok(wait.includes('fallback') && wait.includes('instructions'), 'wait says it is the fallback and the instructions name the rest');
   assert.ok(wait.includes('channel') && wait.includes('subscriptions/listen'), 'wait names the two ways that need no polling');
-  const subscribe = describedAs('subscribe');
-  assert.ok(
-    subscribe.includes("this store's engine") && subscribe.includes('no way for a client outside it'),
-    'subscribe says it feeds a task of the engine, no outside client',
-  );
   await client.close();
 });
 

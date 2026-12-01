@@ -15,7 +15,7 @@ import { app } from '../app.ts';
 const BOARD = { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' };
 const folder = path.join(root, 'subscriptions');
 
-/** A subscription's file, as `nemia subscribe` writes one. */
+/** A subscription's file, as `nemia apply -f subscription.yaml` writes one. */
 const subscribe = (name: string, task: string, from = 0) => {
   fs.mkdirSync(folder, { recursive: true });
   fs.writeFileSync(path.join(folder, `${name}.json`), JSON.stringify({ task, selectors: ['reason=Failed'], digestEvery: 15, from }));

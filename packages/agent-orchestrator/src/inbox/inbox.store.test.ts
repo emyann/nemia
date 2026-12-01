@@ -42,7 +42,7 @@ import type { Started } from '../start/commands.verb.ts';
 import * as verbs from '../runner.ts';
 import { informerMemo, passStarted } from '../rest/informer.verb.ts';
 import { RunDoor, type RunDoorShape } from '../runs/runs.store.ts';
-import { INBOX as INBOX_LIST, INBOX_ADD, INBOX_EDIT, INBOX_RM, type InboxAddInput } from './commands.verb.ts';
+import { INBOX as INBOX_LIST, INBOX_ADD, INBOX_RM, type InboxAddInput } from './commands.verb.ts';
 import { inboxLines, type InboxListing } from './inbox.ts';
 import { factsOf, handled, typed, type StartedAnswer } from '../../test/typed.ts';
 import { runWith as runEngine } from '../runtime-client.ts';
@@ -460,39 +460,28 @@ describe('a person parks ideas in the inbox, lists them, starts them and drops t
       );
     },
   );
-  s.test(
-    "a card's `from:` is set and taken off by the card's whole write, and its run is handed it as context before `--from`'s, a run both name once",
-    async () => {
-      emptyInbox();
-      const repo = aRepoWith('dev');
-      writeRecord('source-a1');
-      writeRecord('source-b2');
-      const card = addToInbox({ text: '---\nfrom: source-a1\n---\nRead the sources', workflow: 'dev' });
-      assert.match(cardAt(card.file), /^from: source-a1$/m);
-      const off = await handled(
-        INBOX_EDIT,
-        { name: card.card.name, namespace: 'default', source: 'Read the sources' },
-        { e: noEngine(), place: stand().place, env: ENV },
-      );
-      assert.ok(off, 'the card is written whole');
-      assert.doesNotMatch(cardAt(card.file), /^from:/m, 'taken off by the whole write');
+  s.test("a card's `from:` is set by its text, and its run is handed it as context before `--from`'s, a run both name once", async () => {
+    emptyInbox();
+    const repo = aRepoWith('dev');
+    writeRecord('source-a1');
+    writeRecord('source-b2');
+    const card = addToInbox({ text: '---\nfrom: source-a1\n---\nRead the sources', workflow: 'dev' });
+    assert.match(cardAt(card.file), /^from: source-a1$/m);
+    const again = addToInbox({ text: '---\nfrom: source-a1\n---\nRead the sources again', workflow: 'dev' });
+    card.card.name = again.card.name;
+    card.file = again.file;
 
-      const again = addToInbox({ text: '---\nfrom: source-a1\n---\nRead the sources again', workflow: 'dev' });
-      card.card.name = again.card.name;
-      card.file = again.file;
-
-      const started = await runPlaced(
-        startFromInbox({
-          name: card.card.name,
-          workflow: 'dev',
-          callerRepo: repo,
-          context: ['source-b2', 'source-a1'],
-        }),
-      );
-      assert.deepEqual(runRecord(ROOT, started.run.id).context, ['source-a1', 'source-b2']);
-      assert.equal(runRecord(ROOT, started.run.id).after, undefined, 'it waits on none');
-    },
-  );
+    const started = await runPlaced(
+      startFromInbox({
+        name: card.card.name,
+        workflow: 'dev',
+        callerRepo: repo,
+        context: ['source-b2', 'source-a1'],
+      }),
+    );
+    assert.deepEqual(runRecord(ROOT, started.run.id).context, ['source-a1', 'source-b2']);
+    assert.equal(runRecord(ROOT, started.run.id).after, undefined, 'it waits on none');
+  });
   s.test(
     "a person's start of a card whose after: names a card not released starts it all the same, answering the cards it had waited on",
     async () => {
@@ -542,21 +531,17 @@ describe('REFUSED by name at shipped defaults: `nemia inbox add` and `nemia dele
       'names b-1x2y twice',
     ],
     "an --after that is no card's name, to addToInbox": [() => addToInbox({ text: 'an idea', after: ['../up'] }), '`after: ../up`'],
-    'a repo given, to addToInbox': [
-      () => addToInbox({ text: 'an idea', repo: ROOT }),
-      ROOT,
-      'nemia factory attach <factory> <workflow> --repo <name>',
-    ],
+    'a repo given, to addToInbox': [() => addToInbox({ text: 'an idea', repo: ROOT }), ROOT, 'nemia edit factories/<factory>'],
     'a file whose frontmatter says repo:': [
       () => added({ idea: fs.readFileSync(withRepo, 'utf8') }),
       `\`repo: ${ROOT}\``,
-      'nemia factory attach <factory> <workflow> --repo <name>',
+      'nemia edit factories/<factory>',
     ],
     '--workflow given as a path': [() => add('an idea', '--workflow', './flows/dev'), './flows/dev', 'Nothing was filed.'],
     'a file whose workflow: is a path': [() => added({ idea: fs.readFileSync(byPath, 'utf8') }), '../workflows/dev', 'Nothing was filed.'],
     'a workflow its factory does not attach, naming the attach': [
       () => add('an idea', '--factory', 'f', '--workflow', 'ui'),
-      'nemia factory attach f ui',
+      'nemia edit factories/f',
       'Nothing was filed.',
     ],
     "a factory that is not a factory's name, to addToInbox": [
@@ -701,7 +686,7 @@ describe('REFUSED by name at shipped defaults: `nemia start` of an inbox card, b
       () => starting(other.file, '--repo', repo),
       'Invalid',
       'does not take --repo',
-      'nemia factory attach <factory> <workflow> --repo <name>',
+      'nemia edit factories/<factory>',
     ],
     "the card's workflow does not load": () => [
       () => starting(nope.file),

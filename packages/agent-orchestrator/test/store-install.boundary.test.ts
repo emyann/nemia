@@ -487,7 +487,7 @@ test("REFUSED at shipped defaults: a pass that read a run before `nemia cancel` 
   );
 });
 
-test("REFUSED at shipped defaults: a pass still cutting a step's worktree when `nemia cancel` lands files no session for it — the worktree it cut stays, and `nemia rm` then forgets the run, with nothing in flight", async (t) => {
+test("REFUSED at shipped defaults: a pass still cutting a step's worktree when `nemia cancel` lands files no session for it — the worktree it cut stays, and `nemia delete runs` then forgets the run, with nothing in flight", async (t) => {
   const b = board();
   const { run, wt, release } = await heldInNpmCi(t, b, 'cancelled while it is cut');
   await runWith(b.e, cancelRun(run.id));

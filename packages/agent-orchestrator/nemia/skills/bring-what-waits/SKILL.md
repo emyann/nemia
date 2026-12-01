@@ -181,7 +181,7 @@ Bring it:
 - **The runs waiting or in flight**, as the board's list counts them, one that finished left off: each keeps the workflow frozen on its
   record; under `follow` they take the tree's hires and rules at their next step.
 - **What it would strand**: a card filed and not started, or a schedule, whose workflow the template does not offer. The takeover is
-  refused while one is: start the card or change its `workflow:` line, or `nemia factory unschedule <factory> <workflow>`, then preview
+  refused while one is: start the card or change its `workflow:` line, or `nemia delete schedules/<workflow> -n <factory>`, then preview
   again.
 - **Recommendation**: one, with its reason in a sentence: take it over with the line the plan printed, `nemia factory adopt <factory>
   --template <name|folder|archive> [--set …] --plan <digest>`, which prompts them. A plan that changed since the preview is refused: preview

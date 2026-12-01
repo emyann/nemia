@@ -2,7 +2,7 @@
  * The volume step's reads and writes as the api answers them, for its stories (`Pages/Welcome volume`), each typed by `objects`' own
  * types so a key the api renames fails the typecheck here: the person's folder listing (`FolderNames`), a folder made a repository and a
  * new one (`RepositoryMade`), the factory `acme` with its volumes and the places a harness does not trust (`Factory`), its lines
- * (`FactoryCommands`), a volume added (`VolumeAdded`), its trust given (`FactoryTrusted`), the milestones and the readiness read. Each
+ * (`FactoryCommands`), a volume written (`Volume`), its trust given (`FactoryTrusted`), the milestones and the readiness read. Each
  * story makes its own store (`volumeStore`), so what one story writes no other reads; `sent` holds what the page wrote, in order.
  */
 import { delay, http, HttpResponse } from 'msw';
@@ -17,7 +17,7 @@ import type {
   Milestones,
   Readiness,
   RepositoryMade,
-  VolumeAdded,
+  Volume,
 } from 'objects';
 
 /** The factory the step gives its work. */
@@ -43,13 +43,13 @@ export const sent: { route: string; body: unknown }[] = [];
 
 /** The lines a person types for `acme`, as the api answers them: a story that draws them takes these. */
 export const ACME_COMMANDS: FactoryCommands = {
-  attach: `nemia factory attach ${ACME} <workflow>`,
-  rm: `nemia factory rm ${ACME}`,
+  attach: `nemia edit factories/${ACME}`,
+  rm: `nemia delete factories/${ACME}`,
   add: `nemia factory add ${ACME}`,
-  schedule: `nemia schedule add <workflow> -n ${ACME}`,
+  schedule: `nemia apply -f schedule.yaml -n ${ACME}`,
   trust: `nemia factory trust ${ACME}`,
-  volume: `nemia factory volume add ${ACME} <path>:rw`,
-  trigger: `nemia factory trigger ${ACME} <name> --labels <key>=<value> --to <workflow>`,
+  volume: `nemia apply -f volume.yaml -n ${ACME}`,
+  trigger: `nemia apply -f trigger.yaml -n ${ACME}`,
   unschedule: {},
   volumeRm: {},
 };
@@ -152,18 +152,27 @@ export const volumeStore = ({ held = false, keepsTrust = true }: { held?: boolea
       await delay(100);
       return HttpResponse.json({ path: `${REPOSITORIES}/${String(body.name)}`, made: true } satisfies RepositoryMade);
     }),
-    http.post('/api/factories/:factory/volumes', async ({ request }) => {
-      const body = await bodyOf(request);
-      sent.push({ route: `POST /api/factories/${ACME}/volumes`, body });
+    http.put('/api/namespaces/:namespace/volumes/:name', async ({ request, params }) => {
+      const { spec } = (await bodyOf(request)) as { spec: { path: string; readOnly: boolean } };
+      sent.push({
+        route: `PUT /api/namespaces/${ACME}/volumes/${String(params.name)}`,
+        body: { spec, noTrust: new URL(request.url).searchParams.get('noTrust') === 'true' },
+      });
       await delay(100);
-      const given = String(body.volume);
-      const readOnly = given.endsWith(':ro');
-      const target = given.replace(/:(ro|rw)$/, '');
+      const { readOnly } = spec;
+      const target = spec.path;
       const path = target.startsWith('/') ? target : `${HOME}/.agent-workflows/clones/${target.replace(/^.*[/:]/, '').replace(/\.git$/, '')}`;
       const volume: FactoryVolume = { path, readOnly, ...(target.startsWith('/') ? {} : { origin: target }) };
       store.volumes.push(volume);
       if (!readOnly && keepsTrust) store.untrusted.push({ place: path, harness: 'Claude Code', withheld: WITHHELD });
-      return HttpResponse.json({ file: `${HOME}/.agent-workflows/factories/${ACME}.json`, volume, was: null, trusts: [] } satisfies VolumeAdded);
+      return HttpResponse.json({
+        apiVersion: 'nemia/v1',
+        kind: 'Volume',
+        metadata: { name: String(params.name), namespace: ACME, creationTimestamp: '2026-11-19T00:00:00.000Z', resourceVersion: 'v1' },
+        spec: volume,
+        status: { present: true, runs: [] },
+        written: { file: `${HOME}/.agent-workflows/factories/${ACME}.json` },
+      } satisfies Volume);
     }),
     http.post('/api/factories/:name/trust', async () => {
       sent.push({ route: `POST /api/factories/${ACME}/trust`, body: {} });

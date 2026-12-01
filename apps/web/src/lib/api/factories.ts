@@ -18,7 +18,7 @@ import {
   type McpTransport,
   type Schedule,
 } from 'objects';
-import { factories, library, hireName, hires, mcpServers, programs, schedules, triggers } from './objects.ts';
+import { factories, library, hireName, hires, mcpServers, programs, schedules, triggers, volumes } from './objects.ts';
 
 export type { FactoryCondition, FactoryInstruction, FactoryRules, McpServerWrite, SignInStarted, SignInState } from 'objects';
 
@@ -218,7 +218,42 @@ export const factorySchedulesQuery = (name: string) =>
  * @param name The factory's name.
  * @param volume The volume as the factory's volume line spells it: a path or a git URL, marked `:ro` or `:rw`.
  */
-export const addVolumeUntrusted = (name: string, volume: string) => factories.addVolume(name, { volume, noTrust: true });
+export const addVolumeUntrusted = (name: string, volume: string) => addVolume(name, volume, true);
+
+/**
+ * The name a volume is given where it is mounted: for a folder of the machine, its basename as a slug, lowercase letters, digits and
+ * dashes, as the api names one; for a git URL, its last segment without a `.git` ending.
+ * @param where The volume's path or git URL, without its mark.
+ */
+export const volumeNamed = (where: string) =>
+  where.startsWith('/')
+    ? (where
+        .replace(/\/+$/, '')
+        .split('/')
+        .pop()
+        ?.toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '') ??
+        '') ||
+      'volume'
+    : where
+        .replace(/\/+$/, '')
+        .replace(/\.git$/, '')
+        .split(/[/:]/)
+        .pop() || 'volume';
+
+/**
+ * The volume `volume` given to the factory `name`: a path or a git URL, marked `:ro` or `:rw`, a writable one trusted unless `untrusted`.
+ * Rejects with a `WriteRefusal` in the package's words.
+ * @param name The factory's name.
+ * @param volume The volume as the factory's volume line spells it.
+ * @param untrusted Whether to leave a writable volume untrusted for the page to ask its trust.
+ */
+export const addVolume = (name: string, volume: string, untrusted = false) => {
+  const mark = /:(ro|rw)$/.exec(volume);
+  const where = mark === null ? volume : volume.slice(0, -3);
+  return volumes.put(name, volumeNamed(where), { path: where, readOnly: mark?.[1] !== 'rw' }, untrusted);
+};
 
 /**
  * The places of the factory `name` trusted, asking each harness that keeps a trust. Rejects with a `WriteRefusal` in the package's words.
@@ -335,7 +370,18 @@ export const clearInstruction = (name: string) => factories.deleteInstructionWor
  * @param workflow The workflow whose cost line is set.
  * @param usd The cost line, in dollars.
  */
-export const setCostLine = (name: string, workflow: string, usd: number) => factories.putCostLine(name, workflow, usd);
+export const setCostLine = (name: string, workflow: string, usd: number) => costed(name, (lines) => ({ ...lines, [workflow]: usd }));
+
+/** The factory `name` read, its cost lines changed by `change`, and written back at the version it was read at. */
+async function costed(name: string, change: (lines: Readonly<Record<string, number>>) => Record<string, number>) {
+  const read = await factories.get(name);
+  const { costLines: _was, ...rest } = read.spec;
+  const costLines = change(read.spec.costLines ?? {});
+  return factories.put(name, {
+    metadata: { resourceVersion: read.metadata.resourceVersion },
+    spec: Object.keys(costLines).length === 0 ? rest : { ...rest, costLines },
+  });
+}
 
 /**
  * Take the cost line of `workflow` off the factory `name`: the factory as it then reads. Rejects with a `WriteRefusal` where it sets
@@ -343,7 +389,8 @@ export const setCostLine = (name: string, workflow: string, usd: number) => fact
  * @param name The factory's name.
  * @param workflow The workflow whose cost line is taken off.
  */
-export const clearCostLine = (name: string, workflow: string) => factories.deleteCostLine(name, workflow);
+export const clearCostLine = (name: string, workflow: string) =>
+  costed(name, (lines) => Object.fromEntries(Object.entries(lines).filter(([key]) => key !== workflow)));
 
 /** The name of the hire into `step`, `<workflow>/<step>`: the two joined by a dot, the Hire's name. */
 const hireNamed = (step: string) => {

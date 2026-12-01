@@ -1,5 +1,6 @@
 /**
- * The walk of `nemia rm` on the git place, at shipped defaults: a run that is over is forgotten, its worktree removed through git, what
+ * The walk of `nemia delete runs` on the git place, at shipped defaults: a run that is over is forgotten, its worktree removed
+ * through git, what
  * its failed step left uncommitted committed on its branch first, what git ignores not, and nothing a link in it leads to touched. One of
  * the three walks kept on real git.
  *
@@ -217,10 +218,10 @@ const worktreesOf = (repo: string) =>
     .filter((l) => l.startsWith('worktree '))
     .map((l) => l.slice('worktree '.length));
 const under = (...parts: string[]) => fs.existsSync(path.join(ROOT, ...parts));
-/** `nemia rm`, as the client runs it over the api, a run at a time on the entry's handler: the lines it printed, and its error. */
+/** `nemia delete runs`, as the client runs it over the api, a run at a time on the entry's handler: the lines it printed, and its error. */
 const rmTyped = (_t: TestContext, e: Engine, ...args: string[]) => forgetTyped((effect) => runWith(e, effect), ROOT, ['rm', ...args]);
 
-test("`nemia rm` forgets a run that is over, at shipped defaults: its worktree removed through git, which lists it no more — what the failed step left uncommitted committed on its branch first, what git ignores not, and nothing a link in it leads to touched — then the record and every file under its id; its branch kept, and said so; the engine's task of it forgotten, and said so; a second `nemia rm` says there is no such run, and exits 2", async (t) => {
+test("`nemia delete runs` forgets a run that is over, at shipped defaults: its worktree removed through git, which lists it no more — what the failed step left uncommitted committed on its branch first, what git ignores not, and nothing a link in it leads to touched — then the record and every file under its id; its branch kept, and said so; the engine's task of it forgotten, and said so; a second `nemia delete runs` says there is no such run, and exits 2", async (t) => {
   const repo = anIgnoringRepo();
   const b = board();
   const run = await runPlaced(startRun({ brief: 'add a flag', repo, workflowDir: folder() }));

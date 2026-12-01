@@ -5,7 +5,7 @@
  * the folder holds now and whatever repository the run is on.
  *
  * Written once per content and never again: into a sibling folder first, then renamed into place, so a reader never sees half a copy;
- * a content the run already holds is not written twice. Every file's write bits are cleared, and the folders' kept, so `nemia rm`
+ * a content the run already holds is not written twice. Every file's write bits are cleared, and the folders' kept, so `nemia delete runs`
  * removes the copy with the run.
  */
 import { createHash } from 'node:crypto';
@@ -22,7 +22,7 @@ import { CARRIED_FOLDER, HOME_FOLDER } from '../step/step.ts';
 
 /**
  * The run's own copies of its workflow folder, `runs/<id>/workflow`, and with `hex` the one copy under that digest (`Run.workflowFiles`):
- * what a check and a session are told as `WF_WORKFLOW_FILES`. Beside the run's record, and removed with it (`nemia rm`).
+ * what a check and a session are told as `WF_WORKFLOW_FILES`. Beside the run's record, and removed with it (`nemia delete runs`).
  * @param home The store's home folder.
  * @param run The run, by its id.
  * @param hex The digest of one copy, or undefined for the folder of every copy.
@@ -31,7 +31,7 @@ export const workflowFilesDir = (home: string, run: Pick<Run, 'id'>, hex?: strin
 
 /**
  * The run's own copies of the carried folder, `runs/<id>/carried`, and with `hex` the one copy under that digest (`Run.carriedFiles`):
- * what a check and a session are told as `WF_CARRIED_FILES`. Beside the run's record, and removed with it (`nemia rm`).
+ * what a check and a session are told as `WF_CARRIED_FILES`. Beside the run's record, and removed with it (`nemia delete runs`).
  * @param home The store's home folder.
  * @param run The run, by its id.
  * @param hex The digest of one copy, or undefined for the folder of every copy.
@@ -41,7 +41,7 @@ export const carriedFilesDir = (home: string, run: Pick<Run, 'id'>, hex?: string
 /**
  * The run's own copies of its factory's home, `runs/<id>/home`, and with `hex` the one copy under that digest (`Run.homeFiles`): the folder
  * each local session of the run starts in, where its harness adds its workspace beside it (`sessionStart`). Beside the run's record, and
- * removed with it (`nemia rm`).
+ * removed with it (`nemia delete runs`).
  * @param home The store's home folder.
  * @param run The run, by its id.
  * @param hex The digest of one copy, or undefined for the folder of every copy.

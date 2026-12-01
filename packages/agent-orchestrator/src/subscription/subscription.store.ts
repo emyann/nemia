@@ -4,7 +4,8 @@
  * refusal.
  *
  * Each is a record of the keyspace (`src/keyspace/keyspace.store.ts`): a person's subscription at `/registry/subscriptions/<name>`, put
- * by `nemia subscribe` and deleted by `nemia delete subscriptions/<name>`, stamped with when it was made (`createdAt`), and the
+ * by `nemia apply -f subscription.yaml` and deleted by `nemia delete subscriptions/<name>`, stamped with when it was made
+ * (`createdAt`), and the
  * deliverer's at `/registry/deliveries/<name>`, written and removed by the daemon alone, stamped with the subscription it is for. Its
  * cursor is still a byte of the feed, until the feed's own records. The rooted door and the memory stand-in (`subscriptionDoorMemory`,
  * `memory.store.ts`, over a keyspace in memory) are both `subscriptionRecords` under `subscriptionDoorOver`, so each write is checked the
@@ -88,7 +89,7 @@ const subscriptionTaken = (name: string) =>
  * @param name The name the drop asked for.
  */
 export const noSubscription = (name: string) =>
-  new Missing({ message: `no subscription is named ${name}: nemia subscribe ${name} <task> puts one.` });
+  new Missing({ message: `no subscription is named ${name}: nemia apply -f subscription.yaml puts one.` });
 
 /** A name a subscription or a delivery is written under, as `SubscriptionName.OnCreate` checks it. */
 const nameChecked = checked(SubscriptionName.OnCreate, (name: string) => `a subscription under ${JSON.stringify(name)}`);
@@ -169,7 +170,8 @@ const Bytes = Schema.Natural;
 const Word = Schema.String.check(Schema.isNonEmpty());
 
 /**
- * A subscription's file as `nemia subscribe` writes it. `selectors` is optional on the file and never empty — a record holding none takes
+ * A subscription's file as `nemia apply -f subscription.yaml` writes it. `selectors` is optional on the file and never empty —
+ * a record holding none takes
  * every line, where a subscription asked for with none holds `DEFAULT_SELECTORS` — and `wake` is the former key a store written before
  * this slice holds, converted on read (`selectorsOfWake`) and never rewritten.
  */
@@ -216,7 +218,7 @@ function decoded<S extends Schema.ConstraintDecoder<unknown>>(schema: S, text: s
 
 /** How a person puts a subscription again once one of theirs was left out, and what a selector takes. */
 const retype = (name: string) =>
-  `nemia delete subscriptions/${name} removes it, and nemia subscribe ${name} <task> -l <selector> puts it again — ${SELECTOR_FORM}`;
+  `nemia delete subscriptions/${name} removes it, and nemia apply -f subscription.yaml puts it again — ${SELECTOR_FORM}`;
 
 /**
  * The selectors the record `read` of the file `file` is delivered by, or undefined where it is left out of the listing, its words told

@@ -40,10 +40,19 @@ const askedBy = (verb: GeneralVerb) => (verb === 'get' ? (['list', 'get'] as con
 
 /**
  * The endpoints a general verb reaches that an agent did as an act before the general verbs folded their commands (`inbox from`,
- * `unsubscribe`), though their verb is asked of the person: judged as an act still, so an agent keeps what it did. Every other endpoint
+ * `inbox edit`, `unsubscribe`, `subscribe`, `agents write`, `skills write`, `workflows write` and `agents copy`), though their verb is
+ * asked of the person: judged as an act still, so an agent keeps what it did. Every other endpoint
  * a general verb reaches is the verb's own class.
  */
-const KEPT_ACTS: ReadonlySet<string> = new Set(['cards.update', 'subscriptions.unsubscribe']);
+const KEPT_ACTS: ReadonlySet<string> = new Set([
+  'cards.update',
+  'subscriptions.unsubscribe',
+  'subscriptions.put',
+  'agents.replaceLibrary',
+  'skills.replaceLibrary',
+  'workflows.replaceLibrary',
+  'agents.copyLibrary',
+]);
 
 /** Each endpoint the table's entries link (`<group>.<endpoint>`), with every entry that links it. */
 const LINKED: ReadonlyMap<string, readonly AdmissionEntry[]> = (() => {

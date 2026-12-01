@@ -11,6 +11,8 @@ import { afterAll, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { stringify } from 'yaml';
+import { scratch } from 'test-kit/scratch';
 import { servedStore, write } from './served.ts';
 
 const T0 = Date.parse('2026-09-12T00:10:00.000Z');
@@ -134,20 +136,18 @@ test('`nemia level` reads where she is; a level, a factory raised for a stretch 
   assert.match((await typed(['level', 'auto', '--factory', 'nowhere'], 2)).err, /nowhere/);
 });
 
-test('`nemia subscribe` gives a long-lived task a subscription, a former word said on stderr; `unsubscribe` takes it away', async () => {
-  const made = await typed(['subscribe', 'watcher', 't-long', '-l', 'reason=NeedsHuman', '--digest-every', '15']);
-  assert.match(
-    made.out,
-    /^subscribed watcher: t-long is told at once of a line taken by reason=NeedsHuman, and of the rest in a digest every 15 minutes/,
-  );
-  assert.match(made.err, /^nemia subscribe: .*NeedsHuman/m);
+test('`nemia apply` gives a long-lived task a subscription and `delete` takes it away; a task the engine does not hold is refused, exit 2', async () => {
+  const file = path.join(scratch('nemia-subscription-'), 'watcher.yaml');
+  const spec = (task: string) => ({ task, selectors: ['reason=NeedsHuman'], digestEvery: 15 });
+  const filed = (name: string, task: string) => {
+    fs.writeFileSync(file, stringify({ apiVersion: 'nemia/v1', kind: 'Subscription', metadata: { name }, spec: spec(task) }));
+    return store.nemia(['apply', '-f', file]);
+  };
+  assert.match((await filed('watcher', 't-long')).out, /^subscriptions\/watcher created$/m);
   const held = () => recordText(store.root, subscriptionKey('watcher'));
   assert.deepEqual((JSON.parse(held() ?? 'null') as { selectors: string[] }).selectors, ['reason=NeedsHuman']);
-  const plain = await typed(['subscribe', 'plain', 't-long']);
-  assert.match(plain.out, /taken by waits=person/);
-  assert.equal(plain.err, '');
-  assert.match((await typed(['subscribe', 'ghostly', 't-nobody'], 2)).err, /t-nobody/);
-  assert.match((await typed(['subscribe', 'loud', 't-long', '--wake', 'failed'], 2)).err, /-l waits=person/);
+  assert.match((await filed('watcher', 't-long')).out, /^subscriptions\/watcher unchanged$/m);
+  assert.match((await filed('ghostly', 't-nobody')).err, /t-nobody/);
   assert.equal((await typed(['delete', 'subscriptions/watcher'])).out, 'subscriptions/watcher deleted\n');
   assert.equal(held(), undefined);
 });

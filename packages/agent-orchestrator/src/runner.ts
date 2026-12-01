@@ -8,7 +8,8 @@
  * tasks say), `start.verb.ts`, `plan.verb.ts` and `inbox.verb.ts` (starting runs, plans and inbox cards), `tick.verb.ts` and
  * `advance.verb.ts` (a pass — `tickRun`, `advanceRun` — and the filings it adopts), what a person asks of a run (`cancel.verb.ts`,
  * `retry.verb.ts`, `gate.verb.ts`, `say.verb.ts`, `wait.verb.ts`, `round.verb.ts`), the table of the commands that call them, each defined
- * once (`commands.verb.ts`), `forget.verb.ts` and `prune.verb.ts` (`nemia rm` and `nemia prune`), `list.verb.ts` and `decide.verb.ts`
+ * once (`commands.verb.ts`), `forget.verb.ts` and `prune.verb.ts` (`nemia delete runs` and `nemia prune`), `list.verb.ts` and
+ * `decide.verb.ts`
  * (what a person reads of a run: `nemia ls` and `nemia decide`), `stats.verb.ts` (what the store's runs add up to: `nemia stats`), and
  * `chat.verb.ts` (a chat with a long-lived task, read and written). They import one way — views and starting beneath the tick, the tick
  * beneath the rest — so no cycle forms among them (`test/boundary.test.ts`).
@@ -480,20 +481,9 @@ export {
   type FileHeld,
   type FilePointed,
 } from './start/files.store.ts';
-export {
-  INBOX,
-  INBOX_ADD,
-  INBOX_ATTACH,
-  INBOX_DETACH,
-  INBOX_EDIT,
-  INBOX_QUEUE,
-  INBOX_RESEND,
-  INBOX_RM,
-  RESEND,
-} from './inbox/commands.verb.ts';
+export { INBOX, INBOX_ADD, INBOX_ATTACH, INBOX_DETACH, INBOX_QUEUE, INBOX_RESEND, INBOX_RM, RESEND } from './inbox/commands.verb.ts';
 export { FACTORY_INSTRUCT, FACTORY_INSTRUCTION, factoryInstruction, type FactoryInstruction } from './factory/instruction.verb.ts';
 export { FACTORY_RULES, factoryRules, type FactoryRules } from './factory/rules/rules.verb.ts';
-export { FACTORY_COST_LINE_RM, FACTORY_COST_LINE_SET } from './factory/cost-line/cost-line.verb.ts';
 /**
  * A factory's own MCP servers: the entries that list its record with each server's state, record one and take one off, and the name
  * rule the board shares.
@@ -507,15 +497,14 @@ export { BUILTIN_SERVERS, builtinServers } from './factory/servers/servers.store
 export { serverSignIn, serverSignInCallback, serverSignInState, serverSignOut } from './factory/servers/sign-in.verb.ts';
 export { AGENTS_CUSTOM } from './custom/custom.verb.ts';
 export { POLICY_PROPOSE } from './auto/auto.verb.ts';
-export type { Command, Ran, Served } from './command/entry.verb.ts';
+export type { Command, Handled, Ran, Served } from './command/entry.verb.ts';
 /**
- * The table's entries the api calls by type, each with its `input` (`Command<D, I>`): `factory hire` and `factory fire`, the Hire's writes;
- * and the Factory's own writes, a workflow attached and detached, its revisions policy, its removal, the trust of its places and its
- * harness settings.
+ * The table's entries the api calls by type, each with its `input` (`Command<D, I>`): a Hire's writes (`FACTORY_HIRE`, `FACTORY_FIRE`);
+ * and the Factory's own writes, the factory written whole, its removal and the trust of its places.
  */
-export { FACTORY_ATTACH, FACTORY_DETACH, FACTORY_FIRE, FACTORY_HIRE, FACTORY_REVISIONS, FACTORY_RM } from './factory/factory.verb.ts';
+export { FACTORY_FIRE, FACTORY_HIRE, FACTORY_RM } from './factory/factory.verb.ts';
+export { FACTORY_PUT } from './factory/put.verb.ts';
 export { FACTORY_TRUST } from './trust/trust.verb.ts';
-export { FACTORY_SETTING_RM, FACTORY_SETTING_SET } from './harness-settings/harness-settings.verb.ts';
 export { LS } from './list/commands.verb.ts';
 export { REFRESH } from './revisions/commands.verb.ts';
 export { RETRY } from './retry/commands.verb.ts';
@@ -642,6 +631,7 @@ export { SUBSCRIBE, UNSUBSCRIBE } from './subscription/subscription.verb.ts';
 export { FACTORY_ADD } from './factory/factory.verb.ts';
 export { cloneTarget } from './factory/clones/index.ts';
 export { FACTORY_VOLUME_ADD, FACTORY_VOLUME_RM, FACTORY_VOLUME_SET } from './factory/volume/volume.verb.ts';
+export { volumeBase } from './factory/volume/index.ts';
 export { FACTORY_APPLY, reconcileOnce } from './factory/applied/applied.verb.ts';
 export { FACTORY_ADOPT } from './adopt/adopt.verb.ts';
 export { FACTORY_PLAN, FACTORY_RESOLVE, FACTORY_UPGRADE } from './factory/upgrade/upgrade.verb.ts';
@@ -658,3 +648,4 @@ export {
 } from './library/library-servers.verb.ts';
 export { addedOf, builtinCopies, recordBuiltinCopy } from './library/library.store.ts';
 export { type LibraryRef } from './library/library.ts';
+export { ADMISSION_TABLE } from './admission/table.verb.ts';

@@ -8,7 +8,7 @@
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { admissionOf, type PolicyReads, type Scope } from './admission.ts';
-import { TABLE } from '../command/commands.verb.ts';
+import { ADMISSION_TABLE as TABLE } from './table.verb.ts';
 import { DEFAULT_POLICY, listInForce, type PolicyRule, type Facts } from '../auto/index.ts';
 import type { Level } from '../level/level.ts';
 import type { ApproveForm } from '../gate/gate.ts';
@@ -136,13 +136,24 @@ describe('`admissionOf` under her floor and at auto: below the floor denied, unr
   for (const line of [
     'nemia approve r gate',
     'nemia show r',
-    'nemia rm t r',
+    'nemia delete runs/r',
+    'nemia delete runs r --delete-branches',
+    'nemia delete --delete-branches runs/r',
+    'nemia delete runs --delete-branches r',
+    'nemia delete runs/t r',
+    'nemia delete factories/hkb acme',
+    'nemia delete factories/acme',
+    'nemia delete hires/make.code -n acme',
+    'nemia delete schedules/nightly -n acme',
+    'nemia delete triggers/push -n acme',
+    'nemia delete mcpservers/docs -n acme',
+    'nemia delete volumes/notes --namespace acme',
+    'nemia apply -f hire.yaml -n acme',
+    'nemia apply -f factory.yaml --namespace=acme',
     'nemia start ./brief.md --factory pipao',
     'nemia level semi-auto --factory pipao --for 2h',
-    'nemia factory rm pipao',
     'nemia factory instruct pipao --clear',
     'nemia factory instruction pipao --store',
-    'nemia factory fire pipao --step build/plan',
     'nemia show t && nemia hold s',
     'nemia show r 2>/dev/null',
     'nemia policy reach nemia --factory acme',
@@ -151,6 +162,10 @@ describe('`admissionOf` under her floor and at auto: below the floor denied, unr
     test(`REFUSED: a call on a run or a factory below the floor is denied, whatever its class: ${line}`, () => {
       assert.equal(scopedAnswer(line)?.decision, 'deny', line);
     });
+  test('REFUSED to pass unscoped: a delete of runs or factories that names none is asked', () => {
+    assert.equal(scopedAnswer('nemia delete runs')?.decision, 'ask');
+    assert.equal(scopedAnswer('nemia delete factories --delete-branches')?.decision, 'ask');
+  });
   test('a denial names the run, its factory and level, the floor, and the command that raises it', () => {
     names(scopedAnswer('nemia hold r')?.message, 'nemia hold r', 'r of the factory pipao', 'at manual', 'below semi-auto');
     names(scopedAnswer('nemia hold r')?.message, 'nemia level semi-auto --factory pipao [--for <duration>]');

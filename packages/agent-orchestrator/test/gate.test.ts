@@ -484,20 +484,20 @@ describe('a send-back from a gate spends the approval given before it', () => {
   });
 });
 
-describe('`nemia cancel` and `nemia rm` at a gate', () => {
+describe('`nemia cancel` and `nemia delete runs` at a gate', () => {
   let gate!: Awaited<ReturnType<typeof atItsGate>>;
   const s = story(test);
-  s.test('`nemia rm` refuses a run at its gate, naming the approval it waits for, and removes nothing', async () => {
+  s.test('`nemia delete runs` refuses a run at its gate, naming the approval it waits for, and removes nothing', async () => {
     gate = await atItsGate();
     const id = gate.run.id;
     const refusal = await runWith(gate.e, forgetRun(id));
     assert.equal(refusal.kind, 'refused');
     const said = refusal.kind === 'refused' ? (refusal.refusal ?? '') : '';
-    for (const fact of ['plan waits at its gate', `nemia approve ${id} plan`, `nemia cancel ${id}`, `nemia rm ${id}`])
+    for (const fact of ['plan waits at its gate', `nemia approve ${id} plan`, `nemia cancel ${id}`, `nemia delete runs/${id}`])
       assert.ok(said.includes(fact), said);
     assert.ok(recordText(ROOT, runKey(id)) !== undefined, 'nothing of it removed');
     const typedRm = await runWith(gate.e, RM.handler({ runId: id }));
-    assert.equal(typedRm.removed, false, 'nemia rm left it, its line naming why');
+    assert.equal(typedRm.removed, false, 'nemia delete runs left it, its line naming why');
   });
   s.test('`nemia cancel` calls it off as any run — marked, not `already failed`', async () => {
     const { plan } = (await stage.main(['cancel', gate.run.id], gate.e)) as { plan: { kind: string; stop: unknown[] } };
@@ -509,7 +509,7 @@ describe('`nemia cancel` and `nemia rm` at a gate', () => {
     assert.deepEqual((await tick(gate.e, gate.run.id)).filed, []);
     assert.equal((await runWith(gate.e, cancelRun(gate.run.id))).plan.kind, 'already-cancelled');
   });
-  s.test('called off, `nemia rm` forgets it', async () => {
+  s.test('called off, `nemia delete runs` forgets it', async () => {
     assert.equal((await runWith(gate.e, forgetRun(gate.run.id))).kind, 'forgotten');
   });
 });

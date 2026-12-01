@@ -51,7 +51,7 @@ const PLANTED: Record<string, string> = {
   'change-a-contract': 'skills: implement-a-change, change-a-contract',
   tsverify: 'run `npx tsverify` on the contract',
   'apps/web': 'a change under apps/web is photographed',
-  'America/Montreal': 'nemia factory schedule f janitor --cron "0 9 * * 1" --tz America/Montreal',
+  'America/Montreal': 'nemia apply -f schedule.yaml -n f janitor --cron "0 9 * * 1" --tz America/Montreal',
   '--factory nemia': 'nemia template export out --from . --factory nemia',
   'mcp: playwright': 'overrides:\n  mcp: [playwright]\n',
 };

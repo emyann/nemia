@@ -355,7 +355,12 @@ describe('REFUSED: a write or a removal the store will not make, by its kind and
       fs.mkdirSync(path.join(checkout, '.git'));
       const agents = path.join(checkout, 'workflows', 'agents');
       fs.mkdirSync(agents, { recursive: true });
-      refused(() => writeAgent(ROOT, agents, scribe, v), 'Invalid', 'the store knows', 'nemia factory volume add <factory> <repo>:rw');
+      refused(
+        () => writeAgent(ROOT, agents, scribe, v),
+        'Invalid',
+        'the store knows',
+        'nemia apply -f volume.yaml -n <factory> (spec.path the repository, spec.readOnly false)',
+      );
       assert.equal(fs.existsSync(path.join(agents, 'scribe.md')), false, 'a .git beside it makes no repository known');
       writeAgent(ROOT, agents, scribe, { version: null, repo: checkout });
       assert.ok(fs.existsSync(path.join(agents, 'scribe.md')), 'the repository the caller names');

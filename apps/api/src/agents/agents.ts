@@ -101,7 +101,7 @@ export function agentDraftOf(body: AgentDraftBody, name: string) {
 }
 
 /**
- * An agent of yours written through the table's `agents write` (`AGENTS_WRITE`): its draft and schema, at the `version` it was read at,
+ * An agent of yours written through the general `nemia apply` (`AGENTS_WRITE`): its draft and schema, at the `version` it was read at,
  * none for a new one, and the `name` it is renamed from. Throws what the package refuses, which the one map answers by its kind, and any
  * other error.
  * @param s The request's services, its caller and the place it is answered in.

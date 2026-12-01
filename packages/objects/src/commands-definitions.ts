@@ -1,19 +1,16 @@
 /**
- * The words of the policies and the rest of the agents', skills' and workflows' verbs: `nemia policy …` here, `nemia workflows rm`, and the
+ * The words of the policies and the rest of the agents', skills' and workflows' verbs: `nemia policy …` here, and the
  * agents' verbs in `commands-definitions-agents.ts`, which this file lists. Each check here is what can be judged of the words alone: a
  * name that is no agent's is the api's to refuse, which knows what an agent's name is. Pure.
  */
 import { CLI, type Args, type CommandWords, type Spec } from './command.ts';
 import {
   AGENTS_CARD_WORDS,
-  AGENTS_COPY_WORDS,
   AGENTS_CUSTOM_WORDS,
-  AGENTS_RM_WORDS,
   AGENTS_RUN_WORDS,
   AGENTS_SOURCES_WORDS,
   AGENTS_WORDS,
 } from './commands-definitions-agents.ts';
-import { FROM, versionFlag, writerSpec } from './commands-writers.ts';
 import { answerSpec } from './commands-flags.ts';
 
 /** The text `args` holds under `key`, or the empty text. */
@@ -165,26 +162,6 @@ export const POLICY_REACH_WORDS = {
   class: 'read',
 } as const satisfies CommandWords;
 
-/** `nemia workflows rm user <name> --version <v>`: a workflow folder of the person's library removed, at the version it was read at. */
-export const WORKFLOWS_RM_WORDS = {
-  name: 'workflows rm',
-  served: [{ endpoint: 'workflows.deleteLibrary' }],
-  usage: 'user <name> --version <v>',
-  help: ['a workflow folder of the user library removed, at the --version it was read at'],
-  spec: writerSpec(
-    'workflows rm',
-    'user <name> --version <v>',
-    [FROM, { key: 'name', takes: 'required', kind: 'name' }],
-    [versionFlag('workflows rm', 'the folder')],
-  ),
-  writes: true,
-  class: 'ask',
-  only: {
-    side: 'cli',
-    why: "the api serves it as the Workflow's `deleteLibrary` verb of `objects`' Api (`/api/workflows/:name`, the store's library), which calls this entry's handler: no route of its own",
-  },
-} as const satisfies CommandWords;
-
 /** `nemia workflows keys`: every key a workflow's step takes, with its kind and what it means. */
 export const WORKFLOWS_KEYS_WORDS = {
   name: 'workflows keys',
@@ -202,8 +179,6 @@ export const DEFINITION_WORDS = [
   AGENTS_CARD_WORDS,
   AGENTS_SOURCES_WORDS,
   AGENTS_CUSTOM_WORDS,
-  AGENTS_COPY_WORDS,
-  AGENTS_RM_WORDS,
   AGENTS_RUN_WORDS,
   POLICY_WORDS,
   POLICY_PROPOSE_WORDS,
@@ -211,5 +186,4 @@ export const DEFINITION_WORDS = [
   POLICY_RM_WORDS,
   POLICY_REACH_WORDS,
   WORKFLOWS_KEYS_WORDS,
-  WORKFLOWS_RM_WORDS,
 ] as const satisfies readonly CommandWords[];

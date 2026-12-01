@@ -637,7 +637,7 @@ and one of them on a pass:
   `feedLinesOf`), no line decoded and no body resolved. It used to decode the whole feed first (`feed(0)`), then rotate it: on a
   fixture, a forget of one task over an 89 MB feed read 178 MB in 591 ms; the same forget over a 16,554-byte feed now reads 16,622
   bytes, where it read 33,176 (`test/forget.test.ts` holds it under one and a half reads). It runs on a pass: the orchestrator's
-  `finishForgetting` (`tick/tick.verb.ts`) forgets with `yes` the tasks of a run a person removed (`nemia rm`) once they settled,
+  `finishForgetting` (`tick/tick.verb.ts`) forgets with `yes` the tasks of a run a person removed (`nemia delete runs`) once they settled,
   so the pass that finishes a removal still reads and rewrites the feed whole, once; only a feed bounded in size bounds that pass.
 - **`sweep` reads the whole feed for the bodies it names** (`feedNaming` in `core/engine/sweep.ts`), as it must before removing one.
 - **`ae feed` from the start** (`src/cli/main.ts`), as asked.

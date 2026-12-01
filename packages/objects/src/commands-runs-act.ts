@@ -216,7 +216,7 @@ export const REFRESH_WORDS = {
     'and the steps the run has are neither added to nor removed. Refused of',
     'a run that has filed nothing, which resolves afresh at its first filing',
     'anyway, of one already on the newest revision of every kind, and of one',
-    'whose factory follows revisions (nemia factory revisions), whose every',
+    'whose factory follows revisions (nemia edit factories/<factory>), whose every',
     'filing takes them with no refresh;',
     "--base: take the base instead — a loop's work that no longer merges",
     'cleanly goes back to merge it, once, on the next tick, on the round it',

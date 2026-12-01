@@ -1,5 +1,6 @@
 /**
- * `nemia subscribe` and `nemia delete subscriptions/<name>`: a long-lived task given a subscription to the feed, and one taken away, on
+ * `nemia apply -f subscription.yaml` and `nemia delete subscriptions/<name>`: a long-lived task given a subscription to the
+ * feed, and one taken away, on
  * `POST /api/subscriptions/:name` and `DELETE /api/subscriptions/:name` too. What a subscription is told, and when, is the daemon's
  * deliverer (`deliver.verb.ts`); its file is put and dropped through the Subscription door (`SubscriptionDoor`), at the store's root the
  * handler is given (`StoreRoot`).
@@ -8,8 +9,8 @@
  * the subscription's news starts.
  */
 import { Effect, Schema } from 'effect';
-import { SUBSCRIBE_WORDS, SubscriptionWrite } from 'objects';
-import type { Handled, Served } from '../command/entry.verb.ts';
+import { SubscriptionWrite } from 'objects';
+import type { Handled } from '../command/entry.verb.ts';
 import { FeedDoor } from '../feed/feed.store.ts';
 import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
 import { EngineService, asked, type TaskView } from '../runtime-client.ts';
@@ -28,13 +29,15 @@ import {
 } from './subscription.ts';
 
 /**
- * What `nemia subscribe` answers: the subscription put, under its name, and a sentence for each former word one of its selectors still
+ * What `nemia apply -f subscription.yaml` answers: the subscription put, under its name, and a sentence for each former word
+ * one of its selectors still
  * says (`formerHints`), none where none does.
  */
 export type Subscribed = { name: string; subscription: Subscription; hints?: string[] };
 
 /**
- * What `nemia subscribe`'s handler takes: the subscription's name, and the body `POST /api/subscriptions/:name` takes (objects'
+ * What `nemia apply -f subscription.yaml`'s handler takes: the subscription's name, and the body `POST
+ * /api/subscriptions/:name` takes (objects'
  * `SubscriptionWrite`): the task, the selectors (`-l`), the minutes (`--digest-every`) and the floor (`--at-least`).
  */
 export const SubscribeInput = Schema.Struct({ name: Schema.String, ...SubscriptionWrite.fields });
@@ -115,9 +118,8 @@ const subscribe = Effect.fn('subscribe')(function* (input: SubscribeInput) {
   return { name, subscription, ...(hints.length ? { hints } : {}) } satisfies Subscribed;
 });
 
-/** `nemia subscribe`: a long-lived task given a subscription to the feed (`subscribe`). */
-export const SUBSCRIBE: Served<Subscribed, SubscribeInput> = {
-  ...SUBSCRIBE_WORDS,
+/** `nemia apply -f subscription.yaml`: a long-lived task given a subscription to the feed (`subscribe`). */
+export const SUBSCRIBE: Handled<Subscribed, SubscribeInput> = {
   input: SubscribeInput,
   handler: (input) => subscribe(input),
 };

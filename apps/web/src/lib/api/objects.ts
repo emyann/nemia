@@ -56,11 +56,9 @@ import {
   FactoryList,
   FactoryRules,
   FactoryTrusted,
-  VolumeAdded,
-  VolumeRemoved,
-  type VolumeWrite,
+  type FactoryWrite,
   Volume,
-  type VolumeSwitchesWrite,
+  type VolumeSpec,
   Hire,
   HireList,
   ProgramList,
@@ -106,7 +104,6 @@ import {
   SkillList,
   type SkillWrite,
   Workflow,
-  type WorkflowCreate,
   WorkflowList,
   type WorkflowWrite,
   WorkflowStepPage,
@@ -658,20 +655,14 @@ export const factories = {
   /** The instruction the store keeps for the factory `name` removed. */
   deleteInstructionWords: (name: string) =>
     call((c) => c.factories.deleteInstructionWords({ params: { name } }), write(FactoryInstruction, SETTINGS_WRITTEN)),
-  /** The cost line of `workflow` in the factory `name` set to `usd`: the factory as it then reads. */
-  putCostLine: (name: string, workflow: string, usd: number) =>
-    call((c) => c.factories.putCostLine({ params: { name, workflow }, payload: { usd } }), write(Factory, SETTINGS_WRITTEN)),
-  /** The cost line of `workflow` in the factory `name` taken off: the factory as it then reads. */
-  deleteCostLine: (name: string, workflow: string) =>
-    call((c) => c.factories.deleteCostLine({ params: { name, workflow } }), write(Factory, SETTINGS_WRITTEN)),
-  /** `volume` given to the factory `name`: a path or a git URL, marked `:ro` or `:rw`, a writable one a repository it works on. */
-  addVolume: (name: string, volume: VolumeWrite) =>
-    call((c) => c.factories.addVolume({ params: { factory: name }, payload: volume }), write(VolumeAdded, SETTINGS_WRITTEN)),
+  /**
+   * The factory `name` written whole: `body`'s spec as it is to be, at the `resourceVersion` it was read at; the factory as it
+   * then reads.
+   */
+  put: (name: string, body: FactoryWrite) =>
+    call((c) => c.factories.put({ params: { name }, payload: body }), write(Factory, SETTINGS_WRITTEN)),
   /** The places of the factory `name` trusted, asking each harness that keeps a trust: what was asked for each place. */
   trust: (name: string) => call((c) => c.factories.trust({ params: { name } }), write(FactoryTrusted, SETTINGS_WRITTEN)),
-  /** The volume of the factory `name` at `path` taken off, as it was given. */
-  removeVolume: (name: string, path: string) =>
-    call((c) => c.factories.removeVolume({ params: { factory: name }, query: { path } }), write(VolumeRemoved, SETTINGS_WRITTEN)),
 };
 
 /** What a write of a server may have done, and what to look at before writing again. */
@@ -733,7 +724,9 @@ export const library = {
       (l) => [...l.items],
     ),
   agentSources: () => call((c) => c.agents.sources({ query: {} }), read(AgentSources)),
-  copyAgent: (file: string) => call((c) => c.agents.copyLibrary({ payload: { file } }), write(AgentCopied, AGENT_COPY_WRITTEN)),
+  /** The agent file `file` of the daemon's machine copied into your library as `name`. */
+  copyAgent: (name: string, file: string) =>
+    call((c) => c.agents.copyLibrary({ params: { name }, payload: { file } }), write(AgentCopied, AGENT_COPY_WRITTEN)),
 };
 
 /** What a factory's add may have done, and what to look at before sending it again. */
@@ -820,9 +813,18 @@ export const hires = {
 
 /** A factory's volumes, each by its stored name in the factory's namespace. */
 export const volumes = {
-  /** The switches given set on the volume `name` of the factory `namespace`, the other kept: answers it as it then reads. */
-  patch: (namespace: string, name: string, switches: VolumeSwitchesWrite) =>
-    call((c) => c.volumes.patch({ params: { namespace, name }, payload: switches }), write(Volume, SETTINGS_WRITTEN)),
+  /**
+   * The volume `name` of the factory `namespace` written as `spec`: mounted where the factory has none by that name (a writable one trusted
+   * unless `untrusted`), its mark and switches set where it has one: answers it as it then reads.
+   */
+  put: (namespace: string, name: string, spec: VolumeSpec, untrusted = false) =>
+    call(
+      (c) => c.volumes.put({ params: { namespace, name }, query: untrusted ? { noTrust: 'true' } : {}, payload: { spec } }),
+      write(Volume, SETTINGS_WRITTEN),
+    ),
+  /** The volume `name` of the factory `namespace` taken off: answers it as it was. */
+  delete: (namespace: string, name: string) =>
+    call((c) => c.volumes.delete({ params: { namespace, name } }), write(Volume, SETTINGS_WRITTEN)),
 };
 
 /** What an approval or a decline may have done, and what to look at before sending it again. */
@@ -903,8 +905,6 @@ export const workflows = {
     ).then((list) => [...list.items]) satisfies Promise<WorkflowList['items'][number][]>,
   get: (namespace: string, name: string, at?: DefinitionRead) =>
     call((c) => c.workflows.get({ params: { namespace, name }, query: originOf(at) }), read(Workflow, repoOf(at))),
-  create: (body: WorkflowCreate, refuse?: Refuse) =>
-    call((c) => c.workflows.createLibrary({ payload: body }), write(Workflow, WORKFLOW_WRITTEN, undefined, refuse)),
   replace: (name: string, body: WorkflowWrite, refuse?: Refuse) =>
     call((c) => c.workflows.replaceLibrary({ params: { name }, payload: body }), write(Workflow, WORKFLOW_WRITTEN, undefined, refuse)),
   /** The workflow `name` removed, against the `resourceVersion` it was read at. */
@@ -934,8 +934,6 @@ export const agents = {
     ).then((list) => [...list.items]),
   get: (namespace: string, name: string, at?: DefinitionRead) =>
     call((c) => c.agents.get({ params: { namespace, name }, query: originOf(at) }), read(Agent, repoOf(at))),
-  create: (body: AgentWrite, refuse?: Refuse) =>
-    call((c) => c.agents.createLibrary({ payload: body }), write(Agent, AGENT_WRITTEN, undefined, refuse)),
   replace: (name: string, body: AgentWrite, refuse?: Refuse) =>
     call((c) => c.agents.replaceLibrary({ params: { name }, payload: body }), write(Agent, AGENT_WRITTEN, undefined, refuse)),
   delete: (name: string, resourceVersion: string, refuse?: Refuse) =>
@@ -964,8 +962,6 @@ export const skills = {
     ).then((list) => [...list.items]),
   get: (namespace: string, name: string, at?: DefinitionRead) =>
     call((c) => c.skills.get({ params: { namespace, name }, query: originOf(at) }), read(Skill, repoOf(at))),
-  create: (body: SkillWrite, refuse?: Refuse) =>
-    call((c) => c.skills.createLibrary({ payload: body }), write(Skill, SKILL_WRITTEN, undefined, refuse)),
   replace: (name: string, body: SkillWrite, refuse?: Refuse) =>
     call((c) => c.skills.replaceLibrary({ params: { name }, payload: body }), write(Skill, SKILL_WRITTEN, undefined, refuse)),
   /** The builtin skill `name` copied into your library: the copy, as yours. */

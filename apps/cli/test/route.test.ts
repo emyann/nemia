@@ -1,6 +1,6 @@
 /**
  * Which way each command goes, as a person types it: the client's own verbs (`CLIENT_VERBS`) and the commands whose words it holds
- * (`MOVED_COMMANDS`: every store verb, `cancel`, `inbox add`, `factory hire`, `ls` and `stats` among them) ask the api with `--help` too,
+ * (`MOVED_COMMANDS`: every store verb, `cancel`, `inbox add`, `factory add`, `ls` and `stats` among them) ask the api with `--help` too,
  * under both contexts; its reads (`READ_VERBS`: `doctor`, `daemon`) ask it but for a help; a verb about this machine (`MACHINE_VERBS`)
  * runs on the old path here, whatever the context; `--local` is refused, exit 2, naming a `nemia` command, whatever it is typed with. A
  * command opens with the longest moved name its words open with, else its first word (`nameOf`), a former name read as the name it became
@@ -63,11 +63,8 @@ test('`nameOf`: the longest moved name a command opens with, else its first word
     [['ls', '-l', 'team=core'], 'ls'],
     [['inbox', 'add', 'x'], 'inbox add'],
     [['inbox'], 'inbox'],
-    [['factory', 'hire', 'f', 'a'], 'factory hire'],
+    [['factory', 'add', 'f'], 'factory add'],
     [['decide', 'r-1'], 'decide'],
-    [['workflows', 'write', 'user', 'w', '--folder', 'd'], 'workflows write'],
-    [['agents', 'write', '--help'], 'agents write'],
-    [['skills', 'write'], 'skills write'],
     [['workflows', 'ls'], 'workflows'],
     [['workflows'], 'workflows'],
     [['write', 'workflows'], 'write'],
@@ -107,7 +104,7 @@ test('a moved command of each group asks the api under both contexts and with --
   for (const argv of [
     ['cancel', 'r'],
     ['inbox', 'add', 'x'],
-    ['factory', 'hire', 'f', 'a'],
+    ['factory', 'add', 'f'],
     ['ls'],
     ['stats'],
     ['accept', 'r', 's'],
@@ -278,7 +275,7 @@ test('`--local` is refused, exit 2, naming a `nemia` command, for a read, a move
   ] as const)
     for (const argv of [
       ['show', 'r', '--local'],
-      ['workflows', 'write', 'user', 'w', '--folder', 'd', '--local'],
+      ['inbox', 'add', 'x', '--local'],
       ['up', '--local'],
     ]) {
       const { code, said, out } = await nemia(argv, laptop.env, hook);
@@ -288,14 +285,14 @@ test('`--local` is refused, exit 2, naming a `nemia` command, for a read, a move
     }
 });
 
-test("`nemia workflows write user w --folder d` is the client's under this machine's context and a remote one; `nemia workflows ls` spawns the old path", async () => {
+test("`nemia apply -f <file>` is the client's under this machine's context and a remote one; `nemia workflows ls` spawns the old path", async () => {
   const hook = plantedEntry('nemia-route-moved-planted-');
   const local = localLaptop('nemia-route-moved-');
   for (const laptop of [local, remoteLaptop('nemia-route-moved-remote-')]) {
-    const argv = ['workflows', 'write', 'user', 'w', '--folder', path.join(scratch('nemia-route-nofolder-'), 'd')];
+    const argv = ['apply', '-f', path.join(scratch('nemia-route-nofolder-'), 'd.yaml')];
     const { code, said, out } = await nemia(argv, laptop.env, hook);
-    assert.equal(code, 2, `the client refused the folder that is not there, before asking anything: ${said}`);
-    assert.match(said, /nofolder/, 'naming the folder');
+    assert.equal(code, 2, `the client refused the file that is not there, before asking anything: ${said}`);
+    assert.match(said, /nofolder/, 'naming the file');
     assert.equal(out, '', 'the old path never ran');
   }
   const { code, said, out } = await nemia(['workflows', 'ls'], local.env, hook);

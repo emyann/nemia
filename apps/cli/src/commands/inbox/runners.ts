@@ -7,7 +7,6 @@ import type { InboxCommand } from 'objects';
 import type { Runner } from '../runner.ts';
 import { inboxAdd } from './add.ts';
 import { inboxAttach, inboxDetach, inboxFiles } from './attach.ts';
-import { inboxEdit } from './edit.ts';
 import { inboxQueue } from './queue.ts';
 import { inboxResend } from './resend.ts';
 
@@ -16,7 +15,6 @@ export const INBOX_RUNNERS: Readonly<Record<InboxCommand, Runner>> = {
   'inbox add': inboxAdd,
   'inbox queue': inboxQueue,
   'inbox resend': inboxResend,
-  'inbox edit': inboxEdit,
   'inbox attach': inboxAttach,
   'inbox detach': inboxDetach,
   'inbox files': inboxFiles,

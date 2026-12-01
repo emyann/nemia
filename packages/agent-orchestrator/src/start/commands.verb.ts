@@ -146,7 +146,7 @@ const hintsOf = Effect.fnUntraced(function* (run: Run) {
  * @param card The card's name, as the start names it.
  */
 export const cardRepoRefusal = (card: string) =>
-  `nemia start ${card} does not take --repo: a card's run works on the repository its factory names for its workflow, never one its start names. Start it without --repo, and name the repository on the factory: nemia factory attach <factory> <workflow> --repo <name>. Nothing was started.`;
+  `nemia start ${card} does not take --repo: a card's run works on the repository its factory names for its workflow, never one its start names. Start it without --repo, and name the repository on the factory: nemia edit factories/<factory>. Nothing was started.`;
 
 /**
  * An inbox card's start, off what the handler was handed (`START`): `at` is the folder a card of the default factory is started on, and

@@ -88,7 +88,7 @@ export const askKey = (id: string, key: AskKey) => askKeyOf(id, askName(key));
 export const RUNMARKS_PREFIX = '/registry/runmarks/';
 
 /**
- * Where the markers `nemia rm` keeps of the runs it forgets are: outside a run's own marks, since they outlive its record
+ * Where the markers `nemia delete runs` keeps of the runs it forgets are: outside a run's own marks, since they outlive its record
  * (`forget.verb.ts`).
  */
 export const FORGETTING_PREFIX = '/registry/forgetting/';
@@ -130,7 +130,7 @@ export const saidPrefix = (id: string) => `${runMarksPrefix(id)}said/`;
 export const saidKey = (id: string, n: number) => `${saidPrefix(id)}${n}`;
 
 /**
- * The key of the marker `nemia rm` wrote for a run it forgets.
+ * The key of the marker `nemia delete runs` wrote for a run it forgets.
  * @param id The run's id.
  */
 export const forgettingKey = (id: string) => `${FORGETTING_PREFIX}${id}`;

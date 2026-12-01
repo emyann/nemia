@@ -45,13 +45,13 @@ const factory = (name: string, extra: Partial<Factory> = {}) =>
     hires: { 'build/implement': 'implementer' },
     error: null,
     commands: {
-      attach: `nemia factory attach ${name} <workflow>`,
-      rm: `nemia factory rm ${name}`,
+      attach: `nemia edit factories/${name}`,
+      rm: `nemia delete factories/${name}`,
       add: `nemia factory add ${name} --volume <path|url>:rw`,
-      schedule: `nemia factory schedule ${name} <workflow> --cron <expr> --brief <text>`,
+      schedule: `nemia apply -f schedule.yaml -n ${name}`,
       trust: `nemia factory trust ${name}`,
-      volume: `nemia factory volume add ${name} <path|url>:ro|:rw`,
-      trigger: `nemia factory trigger ${name} <name> --labels <key>=<value> --to <workflow>`,
+      volume: `nemia apply -f volume.yaml -n ${name}`,
+      trigger: `nemia apply -f trigger.yaml -n ${name}=<value> --to <workflow>`,
       home: null,
     },
     untrusted: [],
@@ -223,8 +223,8 @@ describe('startRepo, floorPlace, whyNotStarted, untrustedFor: where a workflow o
         assert.ok('refused' in on, row);
         assert.equal(on.refused, refused, row);
         if (refused === 'none')
-          assert.ok(on.why.includes('nemia factory volume add pair'), `${row}: names the volume add that fixes it: ${on.why}`);
-        else assert.match(on.why, new RegExp(`nemia factory attach pair ${workflow} --repo`), `${row}: names the attach that fixes it`);
+          assert.ok(on.why.includes('nemia apply -f volume.yaml -n pair'), `${row}: names the volume add that fixes it: ${on.why}`);
+        else assert.match(on.why, new RegExp(`nemia edit factories/pair`), `${row}: names the attach that fixes it`);
         for (const name of new Set((extra.worksOn ?? []).map((r) => r.split('/').filter(Boolean).at(-1)))) {
           assert.ok(on.why.includes(name!), `${row}: offers ${name}`);
         }

@@ -81,7 +81,7 @@ const created = (name: string) => ({
 export const sent: { route: string; body: unknown }[] = [];
 
 /** The words the api refuses a name taken with. */
-export const TAKEN = 'a factory named my-app is already filed: choose another name, or remove it with nemia factory rm my-app';
+export const TAKEN = 'a factory named my-app is already filed: choose another name, or remove it with nemia delete factories/my-app';
 
 /** The handlers of a store that serves `items` and answers each write, or refuses each with `TAKEN` (409) where `refuse`. */
 const answering = (items: readonly Template[], refuse = false) => [

@@ -20,7 +20,8 @@ import { type Implementation, spec } from '@emyann/tsverify';
 import type { DefinitionOrigin, LibraryAddStateWord, LibraryKind as ObjectsLibraryKind } from 'objects';
 
 /**
- * The kinds a factory adds from the library by name. A workflow is added by `nemia factory attach`, the factory's `workflows`, as today,
+ * The kinds a factory adds from the library by name. A workflow is added by `nemia edit factories/<factory>`, the factory's
+ * `workflows`, as today,
  * and is no add of this record.
  */
 export type LibraryKind = ObjectsLibraryKind;

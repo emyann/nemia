@@ -16,7 +16,7 @@
  * written on the card; a start by hand still starts it, saying which had not released. `nemia start --after <run>` still waits on runs.
  *
  * `repo:` is retired: a card names its factory and its workflow, never a repository, and the factory's wiring places its run (`nemia
- * factory attach <factory> <workflow> --repo <name>`). A new one is refused where a card is filed or written whole; an old card's still
+ * edit factories/<factory>`, its `workflowRepos` line). A new one is refused where a card is filed or written whole; an old card's still
  * reads, lists and is said as not read at its start (`ignoredRepoLine`), whatever it names.
  *
  * `queued:` marks a card to start on its own (`nemia inbox queue`): the time it was queued, which orders the queue. The tick starts the
@@ -886,7 +886,7 @@ export type QueueStarted =
  * @param repo The card's own `repo:` value.
  */
 const ignoredRepoLine = (repo: string) =>
-  `the card's repo: ${repo} is retired and was not read — its factory places the run (nemia factory attach <factory> <workflow> --repo <name>); delete the line`;
+  `the card's repo: ${repo} is retired and was not read — its factory places the run (nemia edit factories/<factory>); delete the line`;
 
 /**
  * A pass's start of a queued card, as `nemia up` and `nemia tick` log it: `started <card> as <runId>`, or why it was not started, and what
@@ -975,7 +975,7 @@ export function waitSaid(name: string, w: ListedWait) {
         : `${w.at === undefined ? '' : `at ${w.at} `}(${w.state ?? 'not read'})`;
   const ended = w.kind === 'waiting' && w.state !== 'refused';
   const resend = ended ? `nemia inbox resend ${w.at ?? w.card}, nemia release <the run of ${w.at ?? w.card}>, ` : '';
-  const fix = w.stalled ? ` — needs you: ${resend}nemia inbox edit ${name} to change after:, or nemia start ${name}` : '';
+  const fix = w.stalled ? ` — needs you: ${resend}nemia edit cards/${name} to change after:, or nemia start ${name}` : '';
   return `waiting on ${w.card} ${where}${fix}`;
 }
 
@@ -1122,7 +1122,7 @@ export function ideaCard(
  * @param notDone What was not done, said last.
  */
 export const retiredRepoRefusal = (notDone: string) =>
-  `a card names its factory and its workflow, never a repository: the factory places its run, on the repository its wiring names for the workflow. Leave the repository out, and name it on the factory: nemia factory attach <factory> <workflow> --repo <name>. ${notDone}`;
+  `a card names its factory and its workflow, never a repository: the factory places its run, on the repository its wiring names for the workflow. Leave the repository out, and name it on the factory: nemia edit factories/<factory>. ${notDone}`;
 
 /**
  * A card's file: its keys in `INBOX_KEYS`' order, written as YAML (`renderFrontmatter`), then its body. A body that opens with a `---`

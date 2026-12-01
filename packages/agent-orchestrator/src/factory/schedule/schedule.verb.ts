@@ -1,13 +1,13 @@
 /**
  * The factories' schedules (`schedulesRead`): started when due by the tick (`startDue`, through `startRun`, the start a person's takes),
- * and written by `nemia factory schedule` and `unschedule`, entries of the command table the api serves as a Schedule's writes,
+ * and written by `nemia apply` and `nemia delete` of a Schedule, which the api serves as its writes,
  * `/api/namespaces/:namespace/schedules/:name`. No level is read here: a schedule is the daemon's, and starts at every level.
  */
 import { StoreRoot } from '../../config/root.store.ts';
 import path from 'node:path';
 import { Cause, Effect, Exit, Schema } from 'effect';
-import { FACTORY_SCHEDULE_WORDS, FACTORY_UNSCHEDULE_WORDS, ScheduleWrite } from 'objects';
-import { tableEntry, type Served } from '../../command/entry.verb.ts';
+import { ScheduleWrite } from 'objects';
+import { type Handled } from '../../command/entry.verb.ts';
 import type { Run } from '../../record/record.ts';
 import { isDue, schedulesRead, type Read } from './listed.store.ts';
 import { workflowFolder } from '../../folder/folder.store.ts';
@@ -85,20 +85,22 @@ export const startDue = Effect.fn('startDue')(function* (runs: readonly Run[], n
   return (refused ? { ...at, refused: why } : { ...at, failed: why, again: false }) satisfies ScheduleStarted;
 });
 
-/** What `nemia factory schedule` answers: the file written, the schedule, and the one it replaced, or null. */
+/** What `nemia apply -f schedule.yaml -n <factory>` answers: the file written, the schedule, and the one it replaced, or null. */
 type Scheduled = { file: string; schedule: Schedule; replaced: Schedule | null };
 
-/** What `nemia factory schedule` takes: the factory, the workflow, and the Schedule's write (`objects`' `ScheduleWrite`). */
+/**
+ * What `nemia apply -f schedule.yaml -n <factory>` takes: the factory, the workflow, and the Schedule's write (`objects`'
+ * `ScheduleWrite`).
+ */
 export const ScheduleInput = Schema.Struct({ ...ScheduleWrite.fields, factory: Schema.String, workflow: Schema.String });
 export type ScheduleInput = typeof ScheduleInput.Type;
 
-/** What `nemia factory unschedule` takes: the factory, and the workflow whose schedule is taken back. */
+/** What `nemia delete schedules/<workflow> -n <factory>` takes: the factory, and the workflow whose schedule is taken back. */
 export const UnscheduleInput = Schema.Struct({ factory: Schema.String, workflow: Schema.String });
 export type UnscheduleInput = typeof UnscheduleInput.Type;
 
-/** `nemia factory schedule`: a workflow the factory has attached, started by the daemon at each fire of its cron. */
-export const FACTORY_SCHEDULE: Served<Scheduled, ScheduleInput> = {
-  ...FACTORY_SCHEDULE_WORDS,
+/** `nemia apply -f schedule.yaml -n <factory>`: a workflow the factory has attached, started by the daemon at each fire of its cron. */
+export const FACTORY_SCHEDULE: Handled<Scheduled, ScheduleInput> = {
   input: ScheduleInput,
   handler: ({ factory, workflow, cron, brief, repo, tz }) => {
     const opts = { workflow, cron, brief, ...(repo ? { repo } : {}), ...(tz ? { tz } : {}) };
@@ -110,9 +112,8 @@ export const FACTORY_SCHEDULE: Served<Scheduled, ScheduleInput> = {
   },
 };
 
-/** `nemia factory unschedule`: a workflow's schedule taken back. */
-export const FACTORY_UNSCHEDULE: Served<{ file: string; cleared: Schedule }, UnscheduleInput> = {
-  ...FACTORY_UNSCHEDULE_WORDS,
+/** `nemia delete schedules/<workflow> -n <factory>`: a workflow's schedule taken back. */
+export const FACTORY_UNSCHEDULE: Handled<{ file: string; cleared: Schedule }, UnscheduleInput> = {
   input: UnscheduleInput,
   handler: ({ factory, workflow }) => {
     return Effect.gen(function* () {
@@ -124,6 +125,3 @@ export const FACTORY_UNSCHEDULE: Served<{ file: string; cleared: Schedule }, Uns
     });
   },
 };
-
-/** `nemia factory schedule` and `unschedule`'s entries, in the order `nemia`'s help lists them. */
-export const FACTORY_SCHEDULES: readonly Served[] = [tableEntry(FACTORY_SCHEDULE), tableEntry(FACTORY_UNSCHEDULE)];

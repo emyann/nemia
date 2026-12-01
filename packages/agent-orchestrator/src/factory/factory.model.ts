@@ -119,14 +119,16 @@ export const Factory = Schema.Struct({
       const unoffered = [...Object.keys(factory.hires).map(workflowOf), ...Object.keys(factory.schedules)].find(
         (workflow) => !offered.includes(workflow),
       );
-      return unoffered === undefined || `it hires into or schedules ${unoffered}, which it does not offer: nemia factory attach it`;
+      return (
+        unoffered === undefined || `it hires into or schedules ${unoffered}, which it does not offer: nemia edit factories/<factory> it`
+      );
     }),
     Schema.makeFilter((factory) => {
       const offered: ReadonlyArray<string> = factory.workflows;
       const unoffered = Object.keys(factory.costLines ?? {}).find((workflow) => !offered.includes(workflow));
       return (
         unoffered === undefined ||
-        `it sets a cost line for ${unoffered}, which it does not offer: nemia factory attach ${factory.name} ${unoffered}, or nemia factory cost-line rm ${factory.name} ${unoffered}`
+        `it sets a cost line for ${unoffered}, which it does not offer: nemia edit factories/${factory.name}, or nemia edit factories/${factory.name}`
       );
     }),
     Schema.makeFilter((factory) => {
@@ -134,18 +136,18 @@ export const Factory = Schema.Struct({
       const triggers = Object.entries(factory.triggers ?? {});
       const unoffered = triggers.find(([, t]) => !offered.includes(t.target.name));
       if (unoffered !== undefined)
-        return `its trigger ${unoffered[0]} targets ${unoffered[1].target.name}, which it does not offer: nemia factory attach ${factory.name} ${unoffered[1].target.name}, or nemia factory untrigger ${factory.name} ${unoffered[0]}`;
+        return `its trigger ${unoffered[0]} targets ${unoffered[1].target.name}, which it does not offer: nemia edit factories/${factory.name}, or nemia delete triggers/${unoffered[0]} -n ${factory.name}`;
       const taken = triggers.find(([name]) => Object.hasOwn(factory.schedules, name));
       return (
         taken === undefined ||
-        `its trigger ${taken[0]} is named as the workflow it schedules: nemia factory untrigger ${factory.name} ${taken[0]}, and name it otherwise`
+        `its trigger ${taken[0]} is named as the workflow it schedules: nemia delete triggers/${taken[0]} -n ${factory.name}, and name it otherwise`
       );
     }),
     Schema.makeFilter((factory) => {
       const at = factory.volumes.map((v) => v.path);
       const twice = at.find((v, i) => at.indexOf(v) !== i);
       return (
-        twice === undefined || `it names the volume ${twice} twice: nemia factory volume rm ${factory.name} ${twice}, then add it once`
+        twice === undefined || `it names the volume ${twice} twice: nemia delete volumes/${twice} -n ${factory.name}, then add it once`
       );
     }),
   )
@@ -199,7 +201,10 @@ export const scheduleHeld: Same<ScheduleAsRead, typeof Schedule.Encoded> = true;
 /** @public */
 export const triggerHeld: Same<CardTriggerAsRead, typeof CardTrigger.Encoded> = true;
 
-/** A factory's hire of an agent into one step of a workflow (`nemia factory hire`): a key `<workflow>/<step>` of its hires, split. */
+/**
+ * A factory's hire of an agent into one step of a workflow (`nemia apply -f hire.yaml -n <factory>`): a key `<workflow>/<step>`
+ * of its hires, split.
+ */
 export const Hire = Schema.Struct({
   factory: FactoryName.OnRead,
   workflow: WorkflowName.OnRead,

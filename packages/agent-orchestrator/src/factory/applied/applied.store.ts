@@ -57,7 +57,7 @@ export const CardTriggerSchema = Schema.StructWithRest(
 
 /**
  * The wiring a templated factory's tree holds in `factory.json`: its workflows, its hires, whether its runs follow merged revisions
- * when it says, and the repository each workflow works on by folder name, where a person named one (`nemia factory attach … --repo`):
+ * when it says, and the repository each workflow works on by folder name, where a person named one (`nemia edit factories/<factory>`):
  * written into the tree, as an attach is, so an upgrade of the template merges it as it merges the rest; a key a later `nemia` writes is
  * kept.
  */

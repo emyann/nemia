@@ -343,15 +343,15 @@ export const factoryList = (...items: Factory[]) =>
 /** The lines a person types for `name`, as `/api/factories/<name>/commands` answers them. */
 export const factoryCommands = (name = 'mill', over: Partial<FactoryCommands> = {}) =>
   ({
-    attach: `nemia factory attach ${name} <workflow>`,
-    rm: `nemia factory rm ${name}`,
+    attach: `nemia edit factories/${name}`,
+    rm: `nemia delete factories/${name}`,
     add: `nemia factory add ${name} <repo>`,
-    schedule: `nemia schedule ${name} <workflow> <cron>`,
+    schedule: `nemia apply -f schedule.yaml -n ${name}`,
     trust: `nemia factory trust ${name}`,
-    volume: `nemia factory volume ${name} <path>`,
-    trigger: `nemia factory trigger ${name} <name> --labels <key>=<value> --to <workflow>`,
-    unschedule: { build: `nemia unschedule ${name} build` },
-    volumeRm: { notes: `nemia factory volume rm ${name} notes`, mill: `nemia factory volume rm ${name} mill` },
+    volume: `nemia apply -f volume.yaml -n ${name}`,
+    trigger: `nemia apply -f trigger.yaml -n ${name}=<value> --to <workflow>`,
+    unschedule: { build: `nemia delete schedules/build -n ${name}` },
+    volumeRm: { notes: `nemia delete volumes/notes -n ${name}`, mill: `nemia delete volumes/mill -n ${name}` },
     ...over,
   }) satisfies FactoryCommands;
 

@@ -56,7 +56,8 @@ const same = (a: string | number | boolean | undefined, b: string | number | boo
 
 /**
  * Whether `a` and `b` name the same keys, in the same order: what `keepsItsHarnessSettings` says of a factory's harness settings. Their
- * values are what its file holds, unjudged (`unknown`, so that a hand-edited key still reads and `nemia factory setting rm` can take it
+ * values are what its file holds, unjudged (`unknown`, so that a hand-edited key still reads and `nemia edit
+ * factories/<factory>` can take it
  * off), which the verifier compares by no means: that `adopted` carries each value is held by `src/adopt/adopt.test.ts`, which runs it.
  */
 const sameKeys = (a: Readonly<Record<string, unknown>>, b: Readonly<Record<string, unknown>>) => {

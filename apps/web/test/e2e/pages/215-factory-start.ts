@@ -107,7 +107,7 @@ async function severalRepos(page: Page, workflow: string, checkout: string, them
     await expectCount(bar.getByRole('option', { name: 'Pick where it runs' }), 0, 'on two repositories, none is offered to pick');
     await pickIn(page, bar.locator('[data-pick-workflow]'), workflow);
     await expectVisible(
-      bar.locator('[data-unwired="unwired"]', { hasText: `nemia factory attach ${factory} ${workflow} --repo <name>` }),
+      bar.locator('[data-unwired="unwired"]', { hasText: `nemia edit factories/${factory}` }),
       `${workflow} unwired says the attach that names its repository`,
     );
     await expectCount(bar.locator('form[aria-label^="Start a run of"]'), 0, 'with no Start: the api would refuse it');
@@ -165,7 +165,7 @@ export default {
       await expectVisible(bar.locator('[data-repo]', { hasText: `On ${checkout}` }), "on the factory's one repository, fixed");
       const row = bar.locator(`[data-workflow="repo:${workflow}"]`);
       await expectVisible(
-        row.locator('[data-why-not]', { hasText: `nemia factory hire ${factory} <agent> --step ${workflow}/${UNFILLED}` }),
+        row.locator('[data-why-not]', { hasText: `nemia apply -f hire.yaml -n ${factory} (a Hire named dev.${UNFILLED})` }),
         `${workflow}'s ${UNFILLED} has no agent in ${factory}: its row says so, and the hire that fills it`,
       );
       if (!(await row.getByRole('radio').isDisabled())) throw new Refused(`${workflow} cannot be picked while it is unfilled`);

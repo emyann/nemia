@@ -245,7 +245,7 @@ const cardFiled = Effect.fn('cardFiled')(function* (name: string, text: string) 
 /** The refusal of an import under `name`, which this store files a factory under already. */
 const filedHere = (name: string) =>
   new Conflict({
-    message: `this store holds a factory ${name} already: remove it here with nemia factory rm ${name}, or keep it and move none over it. Nothing was filed.`,
+    message: `this store holds a factory ${name} already: remove it here with nemia delete factories/${name}, or keep it and move none over it. Nothing was filed.`,
   });
 
 /**

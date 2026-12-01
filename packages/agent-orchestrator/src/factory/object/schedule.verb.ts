@@ -89,7 +89,7 @@ export const scheduleObject = Effect.fn('scheduleObject')(function* (
   if (found === undefined)
     return yield* Effect.fail<Missing | Invalid>(
       new Missing({
-        message: `the factory ${namespace} schedules no workflow ${name}: schedule it with nemia factory schedule ${namespace} ${name} --cron <expr> --brief <text>`,
+        message: `the factory ${namespace} schedules no workflow ${name}: schedule it with nemia apply -f schedule.yaml -n ${namespace}`,
       }),
     );
   return found;

@@ -310,7 +310,7 @@ test('a Template card not rendered yet says the daemon renders it, and lists no 
 test('REFUSED: a schedule whose latest fire was refused draws why, whole, under its alert; one whose fire started its run draws none', async () => {
   const { ScheduleRow } = await import('../src/components/factory/FactorySchedules.tsx');
   const why =
-    'dev: the factory nemia does not offer this workflow — it offers none yet. Attach it: nemia factory attach nemia dev. Nothing was started.';
+    'dev: the factory nemia does not offer this workflow — it offers none yet. Attach it: nemia edit factories/nemia dev. Nothing was started.';
   const scheduled = (workflow: string, extra: Partial<import('../src/lib/api/factories.ts').FactorySchedule>) => ({
     workflow,
     cron: '0 9 * * 1',
@@ -319,7 +319,7 @@ test('REFUSED: a schedule whose latest fire was refused draws why, whole, under 
     next: '2026-10-12T13:00:00.000Z',
     last: null,
     refused: null,
-    commands: { unschedule: `nemia factory unschedule nemia ${workflow}` },
+    commands: { unschedule: `nemia delete schedules/${workflow} -n nemia` },
     ...extra,
   });
   const now = new Date('2026-10-06T00:00:00.000Z');
@@ -363,7 +363,7 @@ test("FactoryVolumes says a writable volume is worked on, each path with its mar
     origin: null,
     claudeMd: false,
     skills: true,
-    commands: { rm: `nemia factory volume rm nemia ${path}` },
+    commands: { rm: `nemia delete volumes/${path} -n nemia` },
   });
   const factory = filed('nemia', { volumes: [volume('/home/me/notes', true), volume('/home/me/scratch', false)] });
   const drawn = (f: typeof factory) =>
@@ -385,12 +385,12 @@ test("FactoryVolumes says a writable volume is worked on, each path with its mar
   assert.match(notes, /data-volume-switch="skills"/, 'and its skills switch');
   assert.match(html, /data-volume-switches-reach/, 'said once: a switch reaches the runs started after it');
   assert.match(html, /data-volume-form/, 'the form that gives one');
-  assert.ok(notes.includes('nemia factory volume rm nemia /home/me/notes'), "the api's line that takes it back");
-  assert.ok(scratch.includes('nemia factory volume rm nemia /home/me/scratch'));
+  assert.ok(notes.includes('nemia delete volumes//home/me/notes -n nemia'), "the api's line that takes it back");
+  assert.ok(scratch.includes('nemia delete volumes//home/me/scratch -n nemia'));
   assert.doesNotMatch(html, /data-no-volumes/);
   const none = drawn(filed('nemia'));
   assert.match(none, /data-no-volumes/);
-  assert.ok(none.includes('nemia factory volume add nemia &lt;path|url&gt;:ro|:rw'), `the api's line that adds one: ${none}`);
+  assert.ok(none.includes('nemia apply -f volume.yaml -n nemia'), `the api's line that adds one: ${none}`);
   assert.doesNotMatch(none, /data-factory-volume=/);
 });
 
@@ -418,7 +418,7 @@ test("a factory's cost lines: a row per workflow it offers, its line or none, an
   assert.doesNotMatch(fallback, /data-cost-line=|<input/);
   const bare = await routedWith(createElement(FactoryCostLines, { factory: filed('nemia', { workflows: [] }) }), []);
   assert.match(bare, /data-no-cost-lines/);
-  assert.ok(bare.includes('nemia factory attach nemia &lt;workflow&gt;'), `with no workflow, the api's line that attaches one: ${bare}`);
+  assert.ok(bare.includes('nemia edit factories/nemia'), `with no workflow, the api's line that attaches one: ${bare}`);
 });
 
 test('REFUSED: the start of a card that names no factory draws no start form before a factory is picked — a Factory list with nothing chosen; and with no factory to offer, the line that files one', async () => {

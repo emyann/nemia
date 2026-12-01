@@ -1,6 +1,7 @@
 /**
  * What a write of a factory or of one of its parts says it did (`written`, `objects`' `FactoryWritten`), on its answer alone: the file
- * it wrote, whether it changed nothing, and what it replaced — the lines `nemia factory attach`, `revisions`, `setting`, `cost-line`,
+ * it wrote, whether it changed nothing, and what it replaced — the lines `nemia edit factories/<factory>`, `revisions`,
+ * `setting`, `cost-line`,
  * `hire`, `fire`, `schedule`, `unschedule` and `server add|rm` print, which the client words from the answer; and whether `nemia factory
  * instruct --clear` took off an instruction. A story in a scratch store
  * whose factory is filed with the package's own verb; a read answers no `written`.
@@ -10,13 +11,11 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { addFactory } from 'agent-orchestrator/testing';
+import { addFactory, attachWorkflow } from 'agent-orchestrator/testing';
 import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
 import { app } from '../app.ts';
 
-type Factory = import('objects').Factory;
-type Hire = import('objects').Hire;
 type Schedule = import('objects').Schedule;
 type McpServer = import('objects').McpServer;
 type FactoryInstruction = import('objects').FactoryInstruction;
@@ -28,6 +27,7 @@ const step = path.join(folder, 'workflows', 'make', 'code.md');
 fs.mkdirSync(path.dirname(step), { recursive: true });
 fs.writeFileSync(step, '---\nplace: git\n---\nDo code.\n');
 addFactory({ name: 'wrote', volumes: [folder].map((r) => `${r}:rw`) });
+attachWorkflow({ factory: 'wrote', workflow: 'make' });
 const FILE = '/registry/factories/wrote';
 
 const json = { 'content-type': 'application/json' };
@@ -43,32 +43,6 @@ async function answered<T>(res: Response | Promise<Response>) {
 
 describe('each write of a factory and its parts says the file it wrote and what it replaced; a read says nothing of a write', () => {
   const s = story(test);
-  s.test('a workflow attached says its file, and attached again that it was so already; a detach says the file', async () => {
-    const route = '/api/factories/wrote/workflows/make';
-    assert.deepEqual((await answered<Factory>(send('PUT', route))).written, { file: FILE, already: false });
-    assert.deepEqual((await answered<Factory>(send('PUT', route))).written, { file: FILE, already: true });
-    assert.equal((await answered<Factory>(app.request('/api/factories/wrote'))).written, undefined, 'a read says no write');
-  });
-  s.test('a revisions policy says the policy it replaced, none at first', async () => {
-    const route = '/api/factories/wrote/revisions';
-    assert.deepEqual((await answered<Factory>(send('PUT', route, { revisions: 'follow' }))).written, { file: FILE, was: null });
-    assert.deepEqual((await answered<Factory>(send('PUT', route, { revisions: 'pinned' }))).written, { file: FILE, was: 'follow' });
-  });
-  s.test('a cost line says the dollars it replaced, and its removal the file; a setting set and taken off says its file', async () => {
-    const route = '/api/factories/wrote/costlines/make';
-    assert.deepEqual((await answered<Factory>(send('PUT', route, { usd: 80 }))).written, { file: FILE, replaced: null });
-    assert.deepEqual((await answered<Factory>(send('PUT', route, { usd: 90 }))).written, { file: FILE, replaced: 80 });
-    assert.deepEqual((await answered<Factory>(send('DELETE', route))).written, { file: FILE });
-    const setting = '/api/factories/wrote/settings/claude.language';
-    assert.deepEqual((await answered<Factory>(send('PUT', setting, { value: '"french"' }))).written, { file: FILE });
-    assert.deepEqual((await answered<Factory>(send('DELETE', setting))).written, { file: FILE });
-  });
-  s.test('a hire says the agent it replaced, and a fire the agent fired', async () => {
-    const route = '/api/namespaces/wrote/hires/make.code';
-    assert.deepEqual((await answered<Hire>(send('PUT', route, { agent: 'implementer' }))).written, { file: FILE, was: null });
-    assert.deepEqual((await answered<Hire>(send('PUT', route, { agent: 'reviewer' }))).written, { file: FILE, was: 'implementer' });
-    assert.deepEqual((await answered<Hire>(send('DELETE', route))).written, { file: FILE, was: 'reviewer' });
-  });
   s.test('a schedule says the cron it replaced, and its removal the file', async () => {
     const route = '/api/namespaces/wrote/schedules/make';
     const body = { cron: '0 9 * * 1', brief: 'Read the stats' };

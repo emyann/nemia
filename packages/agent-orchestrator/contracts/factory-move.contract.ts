@@ -9,7 +9,8 @@
  * gives it one: the source's path means nothing on the target's machine.
  *
  * A volume (`volumeOnTarget`) is a folder of the target's machine: the one the person typed for it (`--volume <name>=<path>`), else the
- * same path as on the source, each judged on the target as `nemia factory volume add` judges one (`volumeRefusal`, handed in as
+ * same path as on the source, each judged on the target as `nemia apply -f volume.yaml` of a Volume judges one (`volumeRefusal`,
+ * handed in as
  * `refusal`, the judgement of the path chosen). A judged path is refused, saying why and naming the flag that gives another: a volume is
  * never mounted where the target refuses it, nor dropped in silence.
  */

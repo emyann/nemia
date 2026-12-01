@@ -104,7 +104,7 @@ describe('choicesOf', () => {
   test('a folder run is offered to forget it', () => {
     const folder = { ...RUN, place: { kind: 'folder' }, repo: undefined, baseRef: undefined, branch: undefined } as unknown as Run;
     assert.deepEqual(choicesOf(STEPS, folder, awaiting(), []), [
-      { label: 'forget it', command: 'nemia rm r-1', said: 'forgets the run with its folders and files', step: null },
+      { label: 'forget it', command: 'nemia delete runs/r-1', said: 'forgets the run with its folders and files', step: null },
     ]);
   });
   for (const [row, decided] of [

@@ -85,7 +85,7 @@ export async function world(t: TestContext) {
     fs.mkdirSync(repo, { recursive: true });
     execFileSync('git', ['init', '-q'], { cwd: repo });
     nemia(env, ['factory', 'add', factory, '--volume', `${repo}:rw`, '--no-trust']);
-    for (const workflow of workflows) nemia(env, ['factory', 'attach', factory, workflow]);
+    attach(env, factory, workflows);
   }
   return { env, root: env.WF_ROOT! } satisfies { env: NodeJS.ProcessEnv; root: string };
 }
@@ -97,6 +97,28 @@ const FACTORIES: Readonly<Record<string, readonly string[]>> = { acme: ['build']
 function nemia(env: NodeJS.ProcessEnv, argv: readonly string[]) {
   const ran = spawnSync(process.execPath, [CLIENT, ...argv], { env, encoding: 'utf8', timeout: 120_000 });
   assert.equal(ran.status, 0, `nemia ${argv.join(' ')}: ${ran.stdout}${ran.stderr}`);
+  return ran.stdout;
+}
+
+/** `nemia apply -f` of the object `object`, written to a file beside the store, in the namespace `namespace` where it names one. */
+function applied(env: NodeJS.ProcessEnv, object: object, namespace?: string) {
+  const file = path.join(env.WF_ROOT!, `apply-${crypto.randomUUID()}.json`);
+  fs.writeFileSync(file, JSON.stringify(object));
+  nemia(env, ['apply', '-f', file, ...(namespace === undefined ? [] : ['-n', namespace])]);
+}
+
+/** The workflows `workflows` added to the factory `factory`'s own, as a person edits its file: read whole, written whole at its version. */
+function attach(env: NodeJS.ProcessEnv, factory: string, workflows: readonly string[]) {
+  const served = JSON.parse(nemia(env, ['get', `factories/${factory}`, '-o', 'json'])) as {
+    metadata: object;
+    spec: { workflows?: string[] };
+  };
+  applied(env, {
+    apiVersion: 'nemia/v1',
+    kind: 'Factory',
+    metadata: served.metadata,
+    spec: { ...served.spec, workflows: [...(served.spec.workflows ?? []), ...workflows] },
+  });
 }
 
 /** The inbox's cards in `root`, by file name, with their text. */
@@ -120,8 +142,17 @@ export async function janitorRun(t: TestContext) {
   fs.mkdirSync(path.join(root, 'workflows', 'agents'), { recursive: true });
   fs.writeFileSync(path.join(root, 'workflows', 'janitor', 'argus.md'), '---\nplace: folder\n---\nRead the stats.\n');
   fs.writeFileSync(path.join(root, 'workflows', 'agents', 'scout.md'), '---\nharness: claude\n---\nYou are a scout.\n');
-  nemia(env, ['factory', 'attach', 'acme', 'janitor']);
-  nemia(env, ['factory', 'hire', 'acme', 'scout', '--step', 'janitor/argus']);
+  attach(env, 'acme', ['janitor']);
+  applied(
+    env,
+    {
+      apiVersion: 'nemia/v1',
+      kind: 'Hire',
+      metadata: { name: 'janitor.argus' },
+      spec: { workflow: 'janitor', step: 'argus', agent: 'scout' },
+    },
+    'acme',
+  );
   nemia(env, ['start', 'Read the stats', '--workflows', 'janitor', '--factory', 'acme']);
   const listed = typed(env, ['get', 'runs', '-A', '-o', 'name']);
   const wf = listed.out.trim().replace(/^runs\//, '');

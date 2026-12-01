@@ -95,12 +95,12 @@ describe('an install with no repository and no factory named: yours is created, 
     return body;
   };
   test('a workflow of yours', async () => {
-    const made = await send('POST', `/api/workflows`, {
+    const made = await send('PUT', `/api/workflows/notes`, {
       metadata: { name: 'notes' },
       spec: { steps: [{ name: 'write', keys: { place: 'folder' }, body: 'Write the notes.' }] },
     });
     const created = (await made.json()) as Workflow;
-    assert.equal(made.status, 201, JSON.stringify(created));
+    assert.equal(made.status, 200, JSON.stringify(created));
     assert.equal(created.status.origin, 'user');
     assert.ok(fs.existsSync(path.join(home, 'workflows', 'notes', 'write.md')), 'written in the store, in yours');
     const read = await got<Workflow>(`${D}/workflows/notes`);
@@ -120,9 +120,9 @@ describe('an install with no repository and no factory named: yours is created, 
   });
   test('an agent of yours', async () => {
     const spec = { description: 'Use this when notes are due.', keys: {}, instructions: 'Write it.' };
-    const made = await send('POST', `/api/agents`, { metadata: { name: 'scribe' }, spec });
+    const made = await send('PUT', `/api/agents/scribe`, { metadata: { name: 'scribe' }, spec });
     const created = (await made.json()) as Agent;
-    assert.equal(made.status, 201, JSON.stringify(created));
+    assert.equal(made.status, 200, JSON.stringify(created));
     assert.equal(created.status.origin, 'user');
     const read = await got<Agent>(`${D}/agents/scribe`);
     const put = await send('PUT', `/api/agents/scribe`, {
@@ -148,11 +148,11 @@ describe('an install with no repository and no factory named: yours is created, 
       [['scribe', 'user']],
       'yours alone: no repository is read, nor an agent of the folder the api runs in (stray)',
     );
-    const carder = await send('POST', `/api/agents`, {
+    const carder = await send('PUT', `/api/agents/carder`, {
       metadata: { name: 'carder' },
       spec: { description: 'Use this when cards are due.', keys: {}, skills: 'stray-skill', instructions: 'Card it.' },
     });
-    assert.equal(carder.status, 201, await carder.text());
+    assert.equal(carder.status, 200, await carder.text());
     fs.mkdirSync(path.join(cwd, '.claude', 'skills', 'stray-skill'), { recursive: true });
     fs.writeFileSync(
       path.join(cwd, '.claude', 'skills', 'stray-skill', 'SKILL.md'),
@@ -173,9 +173,9 @@ describe('an install with no repository and no factory named: yours is created, 
   });
   test('a skill of yours, beside the builtins', async () => {
     const spec = { description: 'Keeps notes short.', body: 'One fact a line.' };
-    const made = await send('POST', `/api/skills`, { metadata: { name: 'short-notes' }, spec });
+    const made = await send('PUT', `/api/skills/short-notes`, { metadata: { name: 'short-notes' }, spec });
     const created = (await made.json()) as Skill;
-    assert.equal(made.status, 201, JSON.stringify(created));
+    assert.equal(made.status, 200, JSON.stringify(created));
     assert.equal(created.status.origin, 'user');
     const read = await got<Skill>(`${D}/skills/short-notes`);
     const put = await send('PUT', `/api/skills/short-notes`, {

@@ -18,22 +18,16 @@ import {
   FactoryPlan,
   FactoryResolved,
   FactoryResolveWrite,
+  FactoryWrite,
   FactoryUpgraded,
   FactoryUpgradeWrite,
-  VolumeAdded,
-  VolumeRemoved,
-  VolumeWrite,
-  FactoryCostLineWrite,
   FactoryInstruction,
   FactoryInstructionWords,
   FactoryInstructionWrite,
   FactoryList,
   FactoryRemoved,
-  FactoryRevisionsWrite,
   FactoryRules,
   FactoryRulesWrite,
-  FactoryAttachWrite,
-  FactorySettingWrite,
   FactoryTrusted,
 } from './factory.ts';
 import { FactoryHome } from './factory-home.ts';
@@ -44,17 +38,8 @@ import { McpServer, McpServerList, McpServerWrite, SignInCallback, SignInStarted
 import { Schedule, ScheduleList, ScheduleWrite } from './schedule.ts';
 import { Trigger, TriggerList, TriggerWrite } from './trigger.ts';
 import { Program, ProgramList } from './program.ts';
-import { Volume, VolumeList, VolumeSwitchesWrite } from './volume.ts';
-import {
-  cardParams,
-  namespaceParams,
-  factoryParams,
-  factoryWorkflowParams,
-  factorySettingParams,
-  factoryOwnParams,
-  libraryParams,
-  libraryAddParams,
-} from './api-params.ts';
+import { Volume, VolumeApply, VolumeList } from './volume.ts';
+import { cardParams, namespaceParams, factoryParams, factoryOwnParams, libraryParams, libraryAddParams } from './api-params.ts';
 import { listQuery, objectErrors } from './api-errors.ts';
 
 /** The factory's kinds and a page of each, named so that the document holds each as a component. */
@@ -80,8 +65,8 @@ const FactoryListOrTable = [FactoryListObject, Table] as const;
 const McpServerListOrTable = [McpServerListObject, Table] as const;
 
 /**
- * The factories, which no namespace holds, and each one's rules, instruction, command lines and cost lines; filed, made from a template,
- * taken over by one, previewed, upgraded and resolved, and its volumes mounted and taken off.
+ * The factories, which no namespace holds, and each one's rules, instruction and command lines; filed, written whole, made from a
+ * template, taken over by one, previewed, upgraded and resolved.
  */
 export class FactoriesGroup extends HttpApiGroup.make('factories').add(
   HttpApiEndpoint.get('listAll', '/api/factories', { query: listQuery, success: FactoryListOrTable, error: objectErrors }).annotate(
@@ -91,6 +76,15 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
   HttpApiEndpoint.get('get', '/api/factories/:name', { params: factoryParams, success: FactoryObject, error: objectErrors }).annotate(
     OpenApi.Description,
     'Reads one factory by its name: its repositories, workflows, places, settings and status. Answers the Factory.',
+  ),
+  HttpApiEndpoint.put('put', '/api/factories/:name', {
+    params: factoryParams,
+    payload: FactoryWrite,
+    success: FactoryObject,
+    error: objectErrors,
+  }).annotate(
+    OpenApi.Description,
+    "Writes a factory's spec whole, at the resourceVersion it was read at: the workflows it offers and the repository each works on, its harness settings, revisions policy, cost lines, label values, radius and first workflow. It makes no factory (Missing, naming nemia factory add) and changes none of its hires, volumes, template or level (Invalid, naming each: a Hire or a Volume is written by its own PUT, the template by nemia factory upgrade, the level by nemia level). Answers the Factory as it reads after, with the file written.",
   ),
   HttpApiEndpoint.get('rules', '/api/factories/:name/rules', {
     params: factoryParams,
@@ -155,23 +149,6 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
     OpenApi.Description,
     "Reads the command lines a person types for a factory, built off the command table: each of its verbs with the factory's name filled in, and the line that takes back each schedule and volume. Answers FactoryCommands.",
   ),
-  HttpApiEndpoint.put('putCostLine', '/api/factories/:name/costlines/:workflow', {
-    params: factoryWorkflowParams,
-    payload: FactoryCostLineWrite,
-    success: FactoryObject,
-    error: objectErrors,
-  }).annotate(
-    OpenApi.Description,
-    "Sets the cost line of one of a factory's workflows, the dollars a run of it should stay under. Answers the Factory as it reads after, with the file written and what it replaced.",
-  ),
-  HttpApiEndpoint.delete('deleteCostLine', '/api/factories/:name/costlines/:workflow', {
-    params: factoryWorkflowParams,
-    success: FactoryObject,
-    error: objectErrors,
-  }).annotate(
-    OpenApi.Description,
-    "Takes back the cost line of one of a factory's workflows. Answers the Factory as it reads after, with the file written and what it replaced.",
-  ),
   HttpApiEndpoint.delete('delete', '/api/factories/:name', {
     params: factoryParams,
     success: FactoryRemovedObject,
@@ -179,15 +156,6 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
   }).annotate(
     OpenApi.Description,
     'Removes a factory: its file, and the folder of the instruction and rules the store kept for it; a trust given to its places is left. Answers FactoryRemoved.',
-  ),
-  HttpApiEndpoint.put('setRevisions', '/api/factories/:name/revisions', {
-    params: factoryParams,
-    payload: FactoryRevisionsWrite,
-    success: FactoryObject,
-    error: objectErrors,
-  }).annotate(
-    OpenApi.Description,
-    "Sets a factory's revisions policy: whether its runs follow merged revisions of their workflow or keep the one they started on. Answers the Factory as it reads after, with the file written and what it replaced.",
   ),
   HttpApiEndpoint.post('trust', '/api/factories/:name/trust', {
     params: factoryParams,
@@ -197,60 +165,10 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
     OpenApi.Description,
     "Trusts a factory's places again where the store runs, asking each harness that keeps a trust. Answers FactoryTrusted, what was asked for each place.",
   ),
-  HttpApiEndpoint.put('attach', '/api/factories/:name/workflows/:workflow', {
-    params: factoryWorkflowParams,
-    payload: FactoryAttachWrite,
-    success: FactoryObject,
-    error: objectErrors,
-  }).annotate(
-    OpenApi.Description,
-    'Attaches a workflow to a factory, on the repository the body names where it has several. Answers the Factory as it reads after, with the file written.',
-  ),
-  HttpApiEndpoint.delete('detach', '/api/factories/:name/workflows/:workflow', {
-    params: factoryWorkflowParams,
-    success: FactoryObject,
-    error: objectErrors,
-  }).annotate(OpenApi.Description, 'Detaches a workflow from a factory. Answers the Factory as it reads after, with the file written.'),
-  HttpApiEndpoint.put('putSetting', '/api/factories/:name/settings/:setting', {
-    params: factorySettingParams,
-    payload: FactorySettingWrite,
-    success: FactoryObject,
-    error: objectErrors,
-  }).annotate(
-    OpenApi.Description,
-    'Sets one harness setting of a factory to the value the body sends. Answers the Factory as it reads after, with the file written and what it replaced.',
-  ),
-  HttpApiEndpoint.delete('deleteSetting', '/api/factories/:name/settings/:setting', {
-    params: factorySettingParams,
-    success: FactoryObject,
-    error: objectErrors,
-  }).annotate(
-    OpenApi.Description,
-    'Takes one harness setting off a factory. Answers the Factory as it reads after, with the file written and what it replaced.',
-  ),
   HttpApiEndpoint.post('create', '/api/factories', { payload: FactoryCreate, success: FactoryCreated, error: objectErrors }).annotate(
     OpenApi.Description,
     'Files a new factory with the volumes the body names, none at all included, each a folder of this machine by its whole path or a git URL it clones, its writable ones trusted unless the body says not to. Answers FactoryCreated.',
   ),
-  HttpApiEndpoint.post('addVolume', '/api/factories/:factory/volumes', {
-    params: factoryOwnParams,
-    payload: VolumeWrite,
-    success: VolumeAdded,
-    error: objectErrors,
-  }).annotate(
-    OpenApi.Description,
-    'Gives a factory a volume: a folder of this machine by its whole path, or a git URL it clones, marked :ro or :rw; a writable one is a repository the factory works on. Answers VolumeAdded.',
-  ),
-  HttpApiEndpoint.delete('removeVolume', '/api/factories/:factory/volumes', {
-    params: factoryOwnParams,
-    query: {
-      path: Schema.String.annotate({
-        description: 'The folder of the machine the api runs on whose volume is taken off, as it was mounted.',
-      }),
-    },
-    success: VolumeRemoved,
-    error: objectErrors,
-  }).annotate(OpenApi.Description, 'Takes the volume mounted at ?path= off a factory. Answers VolumeRemoved.'),
   HttpApiEndpoint.post('apply', '/api/factories/:name/apply', {
     params: factoryParams,
     payload: FactoryApplyWrite,
@@ -582,7 +500,7 @@ export class LibraryAddsGroup extends HttpApiGroup.make('libraryadds').add(
   ),
 ) {}
 
-/** A factory's volumes, in its namespace, by their stored names: read, and their switches set (`patch`). */
+/** A factory's volumes, in its namespace, by their stored names: read, mounted or rewritten (`put`) and taken off (`delete`). */
 export class VolumesGroup extends HttpApiGroup.make('volumes').add(
   HttpApiEndpoint.get('list', '/api/namespaces/:namespace/volumes', {
     params: namespaceParams,
@@ -601,14 +519,29 @@ export class VolumesGroup extends HttpApiGroup.make('volumes').add(
     OpenApi.Description,
     "Reads one of a factory's volumes by its stored name, with the runs in play that mount it. Answers the Volume.",
   ),
-  HttpApiEndpoint.patch('patch', '/api/namespaces/:namespace/volumes/:name', {
+  HttpApiEndpoint.put('put', '/api/namespaces/:namespace/volumes/:name', {
     params: cardParams,
-    payload: VolumeSwitchesWrite,
+    query: {
+      noTrust: Schema.optionalKey(
+        Schema.String.annotate({
+          description: 'true to leave a new writable volume untrusted, which a harness that keeps a trust is otherwise asked for.',
+        }),
+      ),
+    },
+    payload: VolumeApply,
     success: VolumeObject,
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Sets the switches of one of a factory's volumes, by its stored name: those the body gives, the others kept, its folder and mark unmoved. Answers the Volume as it reads after, with the file written.",
+    'Writes a volume of a factory: one it does not have is mounted, its path a folder of this machine by its whole path or a git URL it clones, and a writable one is trusted unless ?noTrust=true; one it has is given the mark and switches the body gives, and a path other than the one it mounts is Invalid. Answers the Volume as it reads after, with the file written.',
+  ),
+  HttpApiEndpoint.delete('delete', '/api/namespaces/:namespace/volumes/:name', {
+    params: cardParams,
+    success: VolumeObject,
+    error: objectErrors,
+  }).annotate(
+    OpenApi.Description,
+    'Takes a volume off a factory, by its stored name. Answers the Volume as it was, with the file written.',
   ),
 ) {}
 

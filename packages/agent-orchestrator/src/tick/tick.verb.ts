@@ -111,7 +111,8 @@ export type Pass = {
    */
   unobserved?: string[];
   /**
-   * What the pass forgot of the tasks of runs `nemia rm` removed while one waited, or what refused it (`finishForgetting`): a line a run.
+   * What the pass forgot of the tasks of runs `nemia delete runs` removed while one waited, or what refused it
+   * (`finishForgetting`): a line a run.
    * Absent when there was nothing to say. `nemia up` says each once while it lasts.
    */
   forgetting?: ForgettingLine[];
@@ -259,7 +260,7 @@ export const tickRun = Effect.fn('tick')(function* ({ repo, memo, verifyRest, qu
  * - first, a take-over's pause whose command runs no more is lifted (`liftedLapsed`), then the sessions' drain is put as the pause
  *   stands (`drainFromPause`), both read afresh from the store and the process table.
  * - the memo is brought up to the engine's feed after the runtime's pass (`restingPass`), so what it appended on it — a settled task's
- *   `measured` — is read on this one, and what is appended after is read on the next; a run `nemia rm` forgot leaves the memo
+ *   `measured` — is read on this one, and what is appended after is read on the next; a run `nemia delete runs` forgot leaves the memo
  *   (`forgotten`).
  * - the runs are listed, each run the memo holds whose stamp has not moved answered with the memo's run, its record not read (`keptOf`):
  *   the one listing of the pass, handed to every run judged for the claims on a repository's checkout, and to the queue; with it, the cap's
@@ -275,7 +276,8 @@ export const tickRun = Effect.fn('tick')(function* ({ repo, memo, verifyRest, qu
  * - and once they are judged, each run's observed status is written to the keyspace where it differs from the record
  *   (`runStatusesObserved`, `/registry/runstatus/<id>`), the record of a run no longer judged removed, so the runs' lists are served from
  *   records and their revisions move exactly when a run's status does.
- * - then the tasks of runs `nemia rm` removed that had not settled are forgotten (`finishForgetting`), and what it says is the pass's.
+ * - then the tasks of runs `nemia delete runs` removed that had not settled are forgotten (`finishForgetting`), and what it
+ * says is the pass's.
  * - last, and apart, the feed is written where it changed, each factory's level in force, its conflicts pending and its library adds
  * missing among it, read beside
  * the pause (`levelsNow`, `conflictsNow`, `addsMissingNow`), and the store's readiness as the daemon's sweep last read it (`readiness`): a
@@ -490,7 +492,7 @@ const assigneesEnded = Effect.fnUntraced(function* (e: Engine, home: string, jud
  */
 class Unjudged extends Data.TaggedError('Unjudged')<{ why: string; by: 'journal' | 'folder' }> {}
 
-/** Every run the memo holds that the store no longer lists taken out of it: a run `nemia rm` forgot. */
+/** Every run the memo holds that the store no longer lists taken out of it: a run `nemia delete runs` forgot. */
 const forgotten = (memo: RestMemo, runs: readonly Run[]) => {
   const listed = new Set(runs.map((r) => r.id));
   for (const id of memo.runs.keys()) if (!listed.has(id)) memo.runs.delete(id);

@@ -7,13 +7,13 @@
  * harness does not trust now, and why its record does not read. Its `metadata.generation` counts the changes to its spec.
  *
  * Beside it, its sub-resources: its rules (`FactoryRules`), its instruction (`FactoryInstruction`) and the lines a person types for it
- * (`FactoryCommands`), with the bodies their writes are sent; and what its other writes are sent and answer: its revisions policy, a
- * harness setting, its places trusted again (`FactoryTrusted`) and its removal (`FactoryRemoved`). The rules and the instruction share
+ * (`FactoryCommands`), with the bodies their writes are sent; and what its other writes are sent and answer: the factory written whole
+ * (`FactoryWrite`), its places trusted again (`FactoryTrusted`) and its removal (`FactoryRemoved`). The rules and the instruction share
  * the Factory's `resourceVersion`, as a Kubernetes subresource shares its object's: a write of either moves it, as a change of its spec
  * or its status does.
  *
- * And the writes that name a template or a folder, with what each answers: a factory filed (`FactoryCreate`, `FactoryCreated`), a volume
- * mounted and taken off (`VolumeWrite`, `VolumeAdded`, `VolumeRemoved`), a factory made from a template (`FactoryApplyWrite`,
+ * And the writes that name a template or a folder, with what each answers: a factory filed (`FactoryCreate`,
+ * `FactoryCreated`), a factory made from a template (`FactoryApplyWrite`,
  * `FactoryApplied`), a hand-made one taken over by one (`FactoryAdoptWrite`, `FactoryAdopted`), the preview of either change
  * (`FactoryDiffWrite`, `FactoryPlan`), an upgrade filed (`FactoryUpgradeWrite`, `FactoryUpgraded`) and a conflict's choice
  * (`FactoryResolveWrite`, `FactoryResolved`). A template travels as `TemplateGiven`: a builtin template by its name, any other packed as
@@ -21,7 +21,7 @@
  * which that machine clones under its store. Plain Schemas of JSON, as every object of this package is.
  */
 import { Schema } from 'effect';
-import { API_VERSION, ObjectMeta, describedNumber, describedOne, listOf } from './meta.ts';
+import { API_VERSION, ObjectMeta, describedNumber, listOf } from './meta.ts';
 import { FactoryWritten } from './written.ts';
 import {
   FACTORY_CONDITION_REASONS,
@@ -79,9 +79,8 @@ export type HarnessSettings = typeof HarnessSettings.Type;
  * found; its hires, `<workflow>/<step>` to an agent's name; and, where its record names them, its harness settings, its
  * revisions policy, the template it was applied from, its own level (absent where it follows the store's), and its cost line per
  * workflow: the dollars a run of that workflow should stay under, all tries and rounds included (absent where it sets none); and the
- * repository each workflow it attaches works on, by the workflow's name to the repository's folder name (`nemia factory attach <factory>
- * <workflow>
- * --repo <name>`), absent where it names none: a workflow it names none for works on its only repository; and the values each label key
+ * repository each workflow it attaches works on, by the workflow's name to the repository's folder name, absent where it names
+ * none: a workflow it names none for works on its only repository; and the values each label key
  * it names takes (`labelValues`), absent where it names none: a label of such a key, written with another value, is refused.
  */
 export const FactorySpec = Schema.Struct({
@@ -253,6 +252,21 @@ export const Factory = Schema.Struct({
 });
 export type Factory = typeof Factory.Type;
 
+/**
+ * A factory written whole (`PUT /api/factories/<name>`, what `nemia apply` sends): its spec as it is to be, and the `resourceVersion` it
+ * was read at, which makes the write refused where the factory has changed since (absent: the last writer wins). A write makes no
+ * factory, and changes none of its hires, volumes, template or level: each has its own object or verb.
+ */
+export const FactoryWrite = Schema.Struct({
+  metadata: Schema.Struct({
+    resourceVersion: Schema.optionalKey(
+      Schema.String.annotate({ description: 'The version the factory was read at; the write is refused where it has changed since.' }),
+    ),
+  }).annotate({ description: 'The version the factory was read at.' }),
+  spec: FactorySpec.annotate({ description: 'The spec of the factory as it is to be.' }),
+});
+export type FactoryWrite = typeof FactoryWrite.Type;
+
 /** A page of the factories, the default one first. */
 export const FactoryList = listOf('Factory', Factory);
 export type FactoryList = typeof FactoryList.Type;
@@ -275,49 +289,11 @@ export const FactoryRules = Schema.Struct({
 });
 export type FactoryRules = typeof FactoryRules.Type;
 
-/**
- * A workflow attached to a factory (`nemia factory attach <factory> <workflow> [--repo <name>]`): the folder name of the repository of
- * the factory its
- * runs work on, required where the factory has several, absent to keep what its wiring names. An empty body attaches as before.
- */
-export const FactoryAttachWrite = Schema.Struct({
-  repo: Schema.optionalKey(
-    Schema.String.annotate({
-      description:
-        'The folder name of the repository of the factory its runs work on, required where the factory has several; absent to keep what its wiring names.',
-    }),
-  ),
-});
-export type FactoryAttachWrite = typeof FactoryAttachWrite.Type;
-
 /** A factory's rules written (`PUT …/rules`): what every agent hired into it is told. */
 export const FactoryRulesWrite = Schema.Struct({
   words: Schema.String.annotate({ description: 'What every agent hired into the factory is told.' }),
 });
 export type FactoryRulesWrite = typeof FactoryRulesWrite.Type;
-
-/** What a person writes of a factory's cost line for one workflow: its dollars. */
-export const FactoryCostLineWrite = Schema.Struct({
-  usd: describedOne(Schema.Finite, 'The dollars a run of the workflow should stay under.'),
-});
-export type FactoryCostLineWrite = typeof FactoryCostLineWrite.Type;
-
-/** What a person writes of a factory's revisions policy (`PUT …/revisions`): whether its runs follow merged revisions or keep them. */
-export const FactoryRevisionsWrite = Schema.Struct({
-  revisions: Schema.Literals(REVISIONS_POLICIES).annotate({
-    description: "Whether the factory's runs follow merged revisions or keep them.",
-  }),
-});
-export type FactoryRevisionsWrite = typeof FactoryRevisionsWrite.Type;
-
-/**
- * What a person writes of one harness setting of a factory (`PUT …/settings/<harness>.<key>`): its value as JSON text, as the command
- * line takes it (`'{"commit":"","pr":""}'`, `'"french"'`, `false`), so a JSON string value is told from the text of another.
- */
-export const FactorySettingWrite = Schema.Struct({
-  value: Schema.String.annotate({ description: "The setting's value as JSON text, as the command line takes it." }),
-});
-export type FactorySettingWrite = typeof FactorySettingWrite.Type;
 
 /**
  * What was asked for one place of a factory as its trust was asked again: the harness by the name a person reads, the folder the harness
@@ -401,9 +377,9 @@ export const FactoryInstructionWords = Schema.Struct({
 export type FactoryInstructionWords = typeof FactoryInstructionWords.Type;
 
 /**
- * The lines a person types for a factory, built off the command table: a workflow attached, its file removed and filed again, a workflow
- * scheduled, its places trusted again, a volume mounted, a card trigger written; and, by name, the line that takes back each schedule (by
- * its workflow) and each volume (by its stored name).
+ * The lines a person types for a factory: a workflow attached, its file removed and filed again, a workflow scheduled, its places
+ * trusted again, a volume mounted, a card trigger written; and, by name, the line that takes back each schedule (by its workflow) and
+ * each volume (by its stored name).
  */
 export const FactoryCommands = Schema.Struct({
   attach: Schema.String.annotate({ description: 'The line that attaches a workflow to the factory.' }),
@@ -456,7 +432,8 @@ export type TemplateGiven = typeof TemplateGiven.Type;
 
 /**
  * A factory filed (`POST /api/factories`): its name, its volumes, none or several, each a folder of the machine the api runs on by its
- * whole path or a git URL that machine clones under its store, marked `:ro` or `:rw` as `nemia factory volume add` spells it, and, with
+ * whole path or a git URL that machine clones under its store, marked `:ro` or `:rw` as `nemia apply -f volume.yaml -n
+ * <factory>` spells it, and, with
  * `noTrust`, its writable volumes left untrusted. A volume refused is refused by the verb, in the command line's words.
  */
 export const FactoryCreate = Schema.Struct({
@@ -479,58 +456,6 @@ export const FactoryCreated = Schema.Struct({
   trusts: Schema.Array(FactoryPlaceTrust).annotate({ description: "What was asked for each of its places' trust." }),
 });
 export type FactoryCreated = typeof FactoryCreated.Type;
-
-/**
- * A volume given to a factory (`POST /api/factories/<factory>/volumes`): a folder of the machine the api runs on by its whole path, or a
- * git URL that machine clones, marked `:ro` or `:rw`, as `nemia factory volume add` spells it; with `noTrust`, a writable one left
- * untrusted.
- */
-export const VolumeWrite = Schema.Struct({
-  volume: Schema.String.annotate({
-    description:
-      'The folder of the machine the api runs on, by its whole path, or a git URL it clones, marked :ro or :rw, as `nemia factory volume add` spells it.',
-  }),
-  noTrust: Schema.optionalKey(Schema.Boolean.annotate({ description: 'Whether to leave a writable volume untrusted.' })),
-  claudeMd: Schema.optionalKey(
-    Schema.Boolean.annotate({
-      description: "Whether the volume's CLAUDE.md files reach the factory's sessions; absent keeps what it had, off for a new one.",
-    }),
-  ),
-  skills: Schema.optionalKey(
-    Schema.Boolean.annotate({
-      description: "Whether the volume's skills are offered to the factory's sessions; absent keeps what it had, on for a new one.",
-    }),
-  ),
-});
-export type VolumeWrite = typeof VolumeWrite.Type;
-
-/**
- * A volume given: the factory's file written, the volume, what a volume of its path was marked before (null for none), and what was asked
- * of its trust, none for a read-only one or under `noTrust`.
- */
-export const VolumeAdded = Schema.Struct({
-  file: Schema.String.annotate({ description: "The key of the factory's record written." }),
-  volume: FactoryVolume.annotate({ description: 'The volume mounted.' }),
-  was: Schema.NullOr(Schema.Boolean).annotate({
-    description: 'What a volume of its path was marked before: true if read-only, false if writable; null for none.',
-  }),
-  params: Schema.optionalKey(
-    Schema.Array(Schema.String).annotate({
-      description: "The template's parameters the volume set, each <name>=<value>, as the factory's first writable one: absent for none.",
-    }),
-  ),
-  trusts: Schema.Array(FactoryPlaceTrust).annotate({
-    description: "What was asked of the volume's trust: none for a read-only one, or with noTrust.",
-  }),
-});
-export type VolumeAdded = typeof VolumeAdded.Type;
-
-/** A volume taken off (`DELETE /api/factories/<factory>/volumes?path=`): the factory's record written, and the path it mounts no more. */
-export const VolumeRemoved = Schema.Struct({
-  file: Schema.String.annotate({ description: "The key of the factory's record written." }),
-  removed: Schema.String.annotate({ description: 'The path it mounts no more.' }),
-});
-export type VolumeRemoved = typeof VolumeRemoved.Type;
 
 /**
  * A factory made from a template (`POST /api/factories/<name>/apply`): the template, its volumes, none or several, each a folder of the

@@ -59,7 +59,7 @@ _Where is the work?_ A factory's runs work in a git repository, called its volum
 The volume is added as writable. The page then asks you to trust it: no run starts in a folder until a harness trusts it. Click _Not
 now_ to leave the factory waiting, and give that trust later from its Settings.
 
-In a terminal, `nemia factory volume add <factory> <path>:rw` adds a volume and trusts it, and `nemia factory trust <factory>` asks for
+In a terminal, `nemia apply -f volume.yaml -n <factory>` (a Volume with `readOnly: false`) adds a volume and trusts it, and `nemia factory trust <factory>` asks for
 trust again.
 
 ## A first card

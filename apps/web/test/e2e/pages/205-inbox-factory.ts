@@ -46,9 +46,9 @@ async function openStart(page: Page) {
 
 /**
  * The card's start with the factory's file, as `factoryName` holds it now, on two repositories — the checkout and FACTORIES.bare's folder
- * — first wiring its workflow to none: the start says it is not wired, naming the attach and both folder names, with no repository and no
- * Start; then wiring it to the checkout's folder name: the start says the checkout as text. Never a Repository list. The caller writes the
- * file back.
+ * — first wiring its workflow to none: the start says it is not wired, naming the edit that wires it and both folder names, with no
+ * repository and no Start; then wiring it to the checkout's folder name: the start says the checkout as text. Never a Repository list.
+ * The caller writes the file back.
  */
 async function wiredOnTwo(page: Page, factoryName: string, theme: string) {
   const factory = FACTORIES.hiring.name;
@@ -63,9 +63,9 @@ async function wiredOnTwo(page: Page, factoryName: string, theme: string) {
   const unwired = item.locator('[data-unwired="unwired"]');
   await expectVisible(unwired, `on two repositories with ${WORKFLOWS.good.name} wired to none, the start says it is not wired`);
   const said = ((await unwired.textContent()) ?? '').trim();
-  for (const fact of [`${factory} ${WORKFLOWS.good.name} --repo`, 'checkout', FACTORIES.bare])
+  for (const fact of [`nemia edit factories/${factory}`, `workflowRepos.${WORKFLOWS.good.name}`, 'checkout', FACTORIES.bare])
     if (!said.includes(fact))
-      throw new Refused(`naming the attach that wires it and the folder names (${fact}) — it said ${JSON.stringify(said)}`);
+      throw new Refused(`naming the edit that wires it and the folder names (${fact}) — it said ${JSON.stringify(said)}`);
   await expectCount(item.locator('[data-factory-repo]'), 0, 'with no repository to start on');
   await expectCount(item.getByRole('combobox', { name: 'Repository' }), 0, 'and no list to pick one from');
   await expectCount(item.locator(`form[aria-label="Start ${CARD}"]`), 0, 'and no Start: the api would refuse it');
@@ -85,7 +85,7 @@ export default {
   /**
    * An inbox card that names a factory (`factory:`) is started in it. Its start lists the workflows the factory offers, by name, the
    * card's preset among them, and says as text the repository the factory gives it, never a list of them: its only one; on two
-   * repositories, that it is not wired, naming the attach, then, wired, the one its wiring names (`wiredOnTwo`). A workflow whose step
+   * repositories, that it is not wired, naming the edit, then, wired, the one its wiring names (`wiredOnTwo`). A workflow whose step
    * the factory hires no one into says so in the package's words, with no Start. Once the factory hires into it, the start sends
    * `?factory=` and no repository, the record names the factory and the repository its wiring gives, and the card stays in the inbox,
    * started. The card, the hires, the factory's file, the agent hired and the run are taken back.
@@ -116,7 +116,7 @@ export default {
       await expectTexts(item.locator('[data-factory-repo]'), [checkout], `and says the repository ${factory} gives it, its only one`);
       await expectCount(item.getByRole('combobox', { name: 'Repository' }), 0, 'as text, never a list');
       await expectVisible(
-        item.locator('[data-unfilled]', { hasText: `nemia factory hire ${factory} <agent> --step ${WORKFLOWS.good.name}/${UNFILLED}` }),
+        item.locator('[data-unfilled]', { hasText: `nemia apply -f hire.yaml -n ${factory} (a Hire named dev.${UNFILLED})` }),
         `${WORKFLOWS.good.name}'s ${UNFILLED} has no agent in ${factory}: the start says so, and the hire that fills it`,
       );
       await expectCount(item.locator(`form[aria-label="Start ${CARD}"]`), 0, 'with no Start: the api would refuse it');

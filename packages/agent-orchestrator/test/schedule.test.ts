@@ -159,12 +159,15 @@ describe('a weekly schedule over the weeks: one run a due fire, once after downt
     assert.equal((await runWith(e, tickRun())).scheduled, undefined);
     assert.deepEqual(scheduledDues(), [MONDAY, '2026-10-26T13:00:00.000Z']);
   });
-  s.test('its run removed, as nemia rm removes it, the fire does not come back: the try the tick kept says it was started', async () => {
-    filesStore.runs.forget(latest);
-    assert.deepEqual(scheduledDues(), [MONDAY]);
-    assert.equal((await runWith(e, tickRun())).scheduled, undefined);
-    assert.deepEqual(scheduledDues(), [MONDAY]);
-  });
+  s.test(
+    'its run removed, as nemia delete runs removes it, the fire does not come back: the try the tick kept says it was started',
+    async () => {
+      filesStore.runs.forget(latest);
+      assert.deepEqual(scheduledDues(), [MONDAY]);
+      assert.equal((await runWith(e, tickRun())).scheduled, undefined);
+      assert.deepEqual(scheduledDues(), [MONDAY]);
+    },
+  );
 });
 
 describe('a due fire waits behind the run cap and behind the queue, then starts', () => {
@@ -306,7 +309,7 @@ describe("an old schedule's repository is read and ignored: its run starts on th
     vi.setSystemTime(Date.parse(MONDAY) + 400);
     const pass = await runWith(e, tickRun());
     const at = pass.scheduled as { refused?: string } | undefined;
-    assert.match(at?.refused ?? '', /nemia factory attach duo dev --repo/);
+    assert.match(at?.refused ?? '', /nemia edit factories\/duo/);
     assert.deepEqual(scheduledDues(), []);
   });
   s.test('wired to the other repository, its next fire starts on that one, not on the one the schedule names', async () => {

@@ -8,7 +8,7 @@ import type { Runner } from '../runner.ts';
 import { cancel, condition, hold, refresh, release, resend, route, wait } from './act.ts';
 import { assign } from './assign.ts';
 import { approve, retry, say } from './answer.ts';
-import { prune, rm } from './forget.ts';
+import { prune } from './forget.ts';
 import { pause, pauseTimeout, resume } from './pause.ts';
 import { start } from './start.ts';
 
@@ -27,7 +27,6 @@ export const RUN_RUNNERS: Readonly<Record<RunCommand, Runner>> = {
   assign,
   resend,
   wait,
-  rm,
   prune,
   pause,
   'pause-timeout': pauseTimeout,

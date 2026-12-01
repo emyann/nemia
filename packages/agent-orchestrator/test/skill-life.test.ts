@@ -258,7 +258,12 @@ describe("a library skill's life: written as Nemia ships one, given, switched, m
     const checkout = scratch('wf-skill-life-known-');
     fs.mkdirSync(path.join(checkout, '.git'));
     const library = path.join(checkout, 'workflows', 'skills');
-    refuses(() => writeSkill(ROOT, library, DRAFT, { version: null }), 'Invalid', library, 'nemia factory volume add <factory> <repo>:rw');
+    refuses(
+      () => writeSkill(ROOT, library, DRAFT, { version: null }),
+      'Invalid',
+      library,
+      'nemia apply -f volume.yaml -n <factory> (spec.path the repository, spec.readOnly false)',
+    );
     assert.equal(fs.existsSync(path.join(library, DRAFT.name)), false, 'a .git beside it makes no repository known');
     addFactoryAt(ROOT, { name: 'skill-known', volumes: [checkout].map((r) => `${r}:rw`) });
     writeSkill(ROOT, library, DRAFT, { version: null, known: knownAt(ROOT) });

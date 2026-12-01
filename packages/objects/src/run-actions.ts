@@ -716,7 +716,8 @@ export const BranchWhy = Schema.Union([
 export type BranchWhy = typeof BranchWhy.Type;
 
 /**
- * What a removal answers: the run, that it was removed, what the engine forgot of its tasks (null with none); and what `nemia rm` prints
+ * What a removal answers: the run, that it was removed, what the engine forgot of its tasks (null with none); and what `nemia
+ * delete runs` prints
  * of it: the worktrees removed (`worktrees`), what each held uncommitted, committed first (`handedOff`), those already gone (`gone`), the
  * files removed, the record first (`files`), what became of each branch and why (`branches`), its base branch and repository, whether it
  * cut worktrees (`isolate`), whether it was a folder run (`folder`), and why its unfrozen workflow did not read (`unfrozen`).

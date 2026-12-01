@@ -474,7 +474,7 @@ export type WriteWay = (typeof WRITE_WAYS)[number];
 
 /**
  * The kinds a factory adds from the store's library by name, each add a live reference (its kind and its name). A workflow is added by
- * `nemia factory attach`, the factory's `workflows`, and is no add of this record.
+ * `nemia edit factories/<factory>`, the factory's `workflows`, and is no add of this record.
  */
 export const LIBRARY_KINDS = ['Agent', 'Skill', 'McpServer'] as const;
 

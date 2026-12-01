@@ -1,6 +1,6 @@
 /**
  * `nemia agents sources` as an entry of the command table (`AGENTS_SOURCES`): every agent file the store knows of, read
- * (`agentSources`), to copy into a person's library with `nemia agents copy`.
+ * (`agentSources`), to copy into a person's library with `nemia copy agents/<name> --file <file>`.
  */
 import { Effect, Schema } from 'effect';
 import { AGENTS_SOURCES_WORDS } from 'objects';

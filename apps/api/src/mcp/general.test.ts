@@ -111,6 +111,32 @@ test('copy of skills by a name copies the library skill, outside a namespace', a
   );
 });
 
+test('apply of factories, volumes and subscriptions asks the PUT of the kind, the one that makes or rewrites it', async () => {
+  const factory = await asked('apply', { resource: 'factories', name: 'acme', spec: {} });
+  const volume = await asked('apply', { resource: 'volumes', name: 'notes', namespace: 'acme', spec: { path: '/srv/notes' } });
+  const subscription = await asked('apply', { resource: 'subscriptions', name: 'mine', spec: {} });
+  assert.deepEqual(
+    [factory, volume, subscription].map((a) => a.seen.map((r) => [r.method, r.path])),
+    [[['PUT', '/api/factories/acme']], [['PUT', '/api/namespaces/acme/volumes/notes']], [['PUT', '/api/subscriptions/mine']]],
+  );
+});
+
+test('copy of agents copies the library agent at its item route, outside a namespace', async () => {
+  const { seen } = await asked('copy', { resource: 'agents', name: 'scribe' });
+  assert.deepEqual(
+    seen.map((r) => [r.method, r.path]),
+    [['POST', '/api/agents/scribe/copy']],
+  );
+});
+
+test('delete of runs passes whole and deleteBranches through to the run', async () => {
+  const { seen } = await asked('delete', { resource: 'runs', name: 'r-1', namespace: 'default', whole: true, deleteBranches: true });
+  const [request] = seen;
+  assert.equal(request?.method, 'DELETE');
+  assert.ok(request?.path.startsWith('/api/namespaces/default/runs/r-1'), request?.path);
+  assert.ok(request?.path.includes('whole=true') && request.path.includes('deleteBranches=true'), request?.path);
+});
+
 test('REFUSED: an unknown resource, a verb the kind lacks and a call with no name answer an error, and ask the app nothing', async () => {
   const unknown = await asked('get', { resource: 'widgets' });
   assert.equal(unknown.result.isError, true);

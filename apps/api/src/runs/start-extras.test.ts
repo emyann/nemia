@@ -118,7 +118,7 @@ test('DELETE a run of a workflow: refused as a try alone, removed whole with ?wh
   const { id } = (await res.json()) as { id: string };
   const del = (query: string) =>
     app().request(`/api/namespaces/acme/runs/${id}${query}`, { method: 'DELETE', headers: JSON_TYPE, body: '{}' });
-  assert.equal((await del('')).status, 409, 'a run of a workflow is no try: nemia rm removes it');
+  assert.equal((await del('')).status, 409, 'a run of a workflow is no try: nemia delete runs removes it');
   assert.equal(
     (await del('?whole=true&forceUnmerged=true')).status,
     422,

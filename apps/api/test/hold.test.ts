@@ -649,7 +649,7 @@ describe('DELETE /api/namespaces/:namespace/runs/:runId/hold refuses, writing no
     }
     assert.ok(
       holdText('h-removed') !== undefined,
-      'the stray hold file, standing where nemia rm took the record, is left for `nemia hold --off` or a person',
+      'the stray hold file, standing where nemia delete runs took the record, is left for `nemia hold --off` or a person',
     );
   });
 });

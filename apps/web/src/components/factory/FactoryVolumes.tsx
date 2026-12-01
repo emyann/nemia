@@ -10,8 +10,8 @@ import { Fragment, useId, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, CardContent, Divider, EmptyState, Switch, Tag, TextField, Title } from '@/components/ui/ds';
 import { CutPress, Pending, RadioTile, RadioTileGroup } from '@/components/look';
-import type { Factory, FactoryVolume } from '@/lib/api/factories';
-import { factories, volumes } from '@/lib/api/objects';
+import { addVolume, type Factory, type FactoryVolume, volumeNamed } from '@/lib/api/factories';
+import { volumes } from '@/lib/api/objects';
 import { ink } from '@/lib/meaning';
 import { CommandText } from './FactorySchedules';
 
@@ -24,7 +24,7 @@ type SwitchKey = 'claudeMd' | 'skills';
 /** What a person asks of the factory's volumes: one given, one taken back by its path, or one switch of one set, by its name. */
 type Change =
   | { kind: 'add'; volume: string }
-  | { kind: 'remove'; path: string }
+  | { kind: 'remove'; name: string }
   | { kind: 'switch'; name: string; key: SwitchKey; on: boolean };
 
 /** What each switch is called and what it does, said beside it. */
@@ -147,16 +147,22 @@ function VolumeForm({ adding, held, onAdd }: { adding: boolean; held: boolean; o
   );
 }
 
+/** The volume `name` of `factory` written with the switch `key` set to `on`, its path and mark kept. */
+const switched = (factory: Pick<Factory, 'name' | 'volumes'>, { name, key, on }: { name: string; key: SwitchKey; on: boolean }) => {
+  const held = factory.volumes.find((v) => v.name === name);
+  return volumes.put(factory.name, name, { path: held?.path ?? name, readOnly: held?.readOnly ?? true, [key]: on });
+};
+
 /** The volumes of `factory`, marked `data-factory-volumes` with its name, in the api's order (`VolumeRow`), and the form that adds one. */
 export function FactoryVolumes({ factory }: { factory: Pick<Factory, 'name' | 'volumes' | 'commands'> }) {
   const queryClient = useQueryClient();
   const change = useMutation<unknown, Error, Change>({
     mutationFn: (asked: Change) =>
       asked.kind === 'add'
-        ? factories.addVolume(factory.name, { volume: asked.volume })
+        ? addVolume(factory.name, asked.volume)
         : asked.kind === 'remove'
-          ? factories.removeVolume(factory.name, asked.path)
-          : volumes.patch(factory.name, asked.name, asked.key === 'claudeMd' ? { claudeMd: asked.on } : { skills: asked.on }),
+          ? volumes.delete(factory.name, asked.name)
+          : switched(factory, asked),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['factories'] }),
   });
   const pending = change.isPending ? change.variables : undefined;
@@ -188,10 +194,10 @@ export function FactoryVolumes({ factory }: { factory: Pick<Factory, 'name' | 'v
             {i > 0 && <Divider />}
             <VolumeRow
               volume={v}
-              removing={pending?.kind === 'remove' && pending.path === v.path}
+              removing={pending?.kind === 'remove' && pending.name === (v.name ?? volumeNamed(v.path))}
               asked={pending?.kind === 'switch' && pending.name === v.name ? pending : undefined}
               held={change.isPending}
-              onRemove={() => change.mutate({ kind: 'remove', path: v.path })}
+              onRemove={() => change.mutate({ kind: 'remove', name: v.name ?? volumeNamed(v.path) })}
               onSwitch={(key, on) => {
                 if (v.name !== null) change.mutate({ kind: 'switch', name: v.name, key, on });
               }}

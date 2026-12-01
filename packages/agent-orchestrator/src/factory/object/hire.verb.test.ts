@@ -68,7 +68,7 @@ test('who fills a step: the factory, the step itself, neither, or both, refused'
   assert.equal(named('make.plan')?.status.agent, 'reviewer');
   assert.equal(named('make.land')?.status.filled, 'unfilled');
   assert.equal(named('make.review')?.status.filled, 'refused');
-  assert.match(named('make.review')?.status.error ?? '', /nemia factory fire acme --step make\/review/);
+  assert.match(named('make.review')?.status.error ?? '', /nemia delete hires\/make\.review -n acme/);
 });
 
 test("where a setting came from: the step's own file, its agent's, or the harness's default", () => {

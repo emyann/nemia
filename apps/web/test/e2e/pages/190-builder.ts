@@ -394,13 +394,8 @@ export default {
       await form.locator('label[data-slot="radio"]', { hasText: /^On a repository's branches/ }).click();
       await expectCount(form.getByRole('radio', { name: /^On a repository's branches/, checked: true }), 1, 'the place chosen');
       await photograph(form, path.join(OUT, `builder-new-chosen-${await themeOf(page)}.png`));
-      const [created] = await Promise.all([
-        page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/workflows', {
-          timeout: WAIT_MS,
-        }),
-        make.click(),
-      ]);
-      if (created.status() !== 201)
+      const [created] = await Promise.all([page.waitForResponse(puts(name), { timeout: WAIT_MS }), make.click()]);
+      if (created.status() !== 200)
         throw new Refused(`the api makes the workflow — it answered ${created.status()}: ${await created.text()}`);
       if (JSON.stringify(filesIn(made)) !== JSON.stringify([['plan.md', `---\nplace: git\n---\n${plan}\n`]]))
         throw new Refused(`the new folder is its first step — ${made} holds ${JSON.stringify(filesIn(made))}`);

@@ -74,14 +74,6 @@ export class WorkflowsGroup extends HttpApiGroup.make('workflows').add(
     OpenApi.Description,
     "One workflow of the store's library by its name, the person's first, with the factories that attach it.",
   ),
-  HttpApiEndpoint.post('createLibrary', '/api/workflows', {
-    payload: WorkflowCreate,
-    success: WorkflowMade,
-    error: definitionErrors,
-  }).annotate(
-    OpenApi.Description,
-    "Makes a workflow in the person's library, whatever builtin holds its name; a factory attaches it to run it.",
-  ),
   HttpApiEndpoint.put('replaceLibrary', '/api/workflows/:name', {
     params: libraryParams,
     payload: WorkflowWrite,
@@ -89,7 +81,7 @@ export class WorkflowsGroup extends HttpApiGroup.make('workflows').add(
     error: definitionErrors,
   }).annotate(
     OpenApi.Description,
-    "Writes a workflow of the person's library whole, at the resourceVersion it was read at; a builtin's is written as the person's copy.",
+    "Writes a workflow of the person's library whole, at the resourceVersion it was read at; a builtin's is written as the person's copy, and a name nothing holds is made, with its first step and no resourceVersion.",
   ),
   HttpApiEndpoint.delete('deleteLibrary', '/api/workflows/:name', {
     params: libraryParams,
@@ -191,11 +183,6 @@ export class AgentsGroup extends HttpApiGroup.make('agents').add(
     success: AgentObject,
     error: definitionErrors,
   }).annotate(OpenApi.Description, "One agent of the store's library by its name, the person's first, with the factories that use it."),
-  HttpApiEndpoint.post('createLibrary', '/api/agents', {
-    payload: AgentWrite,
-    success: AgentMade,
-    error: definitionErrors,
-  }).annotate(OpenApi.Description, "Makes an agent in the person's library; a factory resolves it once it adds it."),
   HttpApiEndpoint.put('replaceLibrary', '/api/agents/:name', {
     params: libraryParams,
     payload: AgentWrite,
@@ -203,7 +190,7 @@ export class AgentsGroup extends HttpApiGroup.make('agents').add(
     error: definitionErrors,
   }).annotate(
     OpenApi.Description,
-    "Writes an agent of the person's library whole, at the resourceVersion it was read at; a builtin's is written as the person's copy, which shadows it.",
+    "Writes an agent of the person's library whole, at the resourceVersion it was read at; a builtin's is written as the person's copy, which shadows it, and a name nothing holds is made, with no resourceVersion.",
   ),
   HttpApiEndpoint.delete('deleteLibrary', '/api/agents/:name', {
     params: libraryParams,
@@ -220,11 +207,12 @@ export class AgentsGroup extends HttpApiGroup.make('agents').add(
     success: AgentTried.pipe(Schema.annotate({ httpApiStatus: 201 })),
     error: definitionErrors,
   }).annotate(OpenApi.Description, "Tries an agent of the person's library on a short brief, in a folder of its own, under a small cap."),
-  HttpApiEndpoint.post('copyLibrary', '/api/agents/copy', {
+  HttpApiEndpoint.post('copyLibrary', '/api/agents/:name/copy', {
+    params: libraryParams,
     payload: AgentCopy,
     success: AgentCopied,
     error: definitionErrors,
-  }).annotate(OpenApi.Description, "Copies an agent file the store knows of into the person's library."),
+  }).annotate(OpenApi.Description, "Copies an agent file the store knows of into the person's library, under the name in the path."),
   HttpApiEndpoint.put('putInstructions', '/api/agents/:name/instructions', {
     params: libraryParams,
     query: instructionsQuery,
@@ -344,11 +332,6 @@ export class SkillsGroup extends HttpApiGroup.make('skills').add(
     success: SkillObject,
     error: definitionErrors,
   }).annotate(OpenApi.Description, "One skill of the store's library by its name, the person's first, with the factories that use it."),
-  HttpApiEndpoint.post('createLibrary', '/api/skills', {
-    payload: SkillWrite,
-    success: SkillMade,
-    error: definitionErrors,
-  }).annotate(OpenApi.Description, "Makes a skill in the person's library; a factory resolves it once it adds it."),
   HttpApiEndpoint.put('replaceLibrary', '/api/skills/:name', {
     params: libraryParams,
     payload: SkillWrite,
@@ -356,7 +339,7 @@ export class SkillsGroup extends HttpApiGroup.make('skills').add(
     error: definitionErrors,
   }).annotate(
     OpenApi.Description,
-    "Writes a skill of the person's library whole, at the resourceVersion it was read at; a builtin's is written as the person's copy, which shadows it.",
+    "Writes a skill of the person's library whole, at the resourceVersion it was read at; a builtin's is written as the person's copy, which shadows it, and a name nothing holds is made, with no resourceVersion.",
   ),
   HttpApiEndpoint.delete('deleteLibrary', '/api/skills/:name', {
     params: libraryParams,

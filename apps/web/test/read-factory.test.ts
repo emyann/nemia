@@ -171,13 +171,13 @@ const millView: Factory = {
   hires: { 'build/implement': 'implementer' },
   error: null,
   commands: {
-    attach: 'nemia factory attach mill <workflow>',
-    rm: 'nemia factory rm mill',
+    attach: 'nemia edit factories/mill',
+    rm: 'nemia delete factories/mill',
     add: 'nemia factory add mill <repo>',
-    schedule: 'nemia schedule mill <workflow> <cron>',
+    schedule: 'nemia apply -f schedule.yaml -n mill',
     trust: 'nemia factory trust mill',
-    volume: 'nemia factory volume mill <path>',
-    trigger: 'nemia factory trigger mill <name> --labels <key>=<value> --to <workflow>',
+    volume: 'nemia apply -f volume.yaml -n mill',
+    trigger: 'nemia apply -f trigger.yaml -n mill=<value> --to <workflow>',
     home: null,
   },
   template: null,
@@ -190,7 +190,7 @@ const millView: Factory = {
       origin: null,
       claudeMd: false,
       skills: true,
-      commands: { rm: 'nemia factory volume rm mill notes' },
+      commands: { rm: 'nemia delete volumes/notes -n mill' },
     },
     {
       path: '/work/mill',
@@ -199,7 +199,7 @@ const millView: Factory = {
       origin: null,
       claudeMd: false,
       skills: true,
-      commands: { rm: 'nemia factory volume rm mill mill' },
+      commands: { rm: 'nemia delete volumes/mill -n mill' },
     },
   ],
   costLines: {},
@@ -217,7 +217,7 @@ const millSchedules: FactorySchedule[] = [
     next: '2026-10-05T09:00:00.000Z',
     last: { run: 'r-1', at: '2026-09-28T09:00:00.000Z' },
     refused: null,
-    commands: { unschedule: 'nemia unschedule mill build' },
+    commands: { unschedule: 'nemia delete schedules/build -n mill' },
   },
 ];
 
@@ -368,14 +368,24 @@ describe("a factory's writes: its rules, a hire and a fire, each at its own rout
       { method: 'DELETE', url: '/api/factories/the%20mill/rules', body: {} },
     ]);
   });
-  test("a cost line is set and cleared at its workflow's route under the factory, and read back as the Factory", async (t) => {
+  test('a cost line is set and cleared by writing the Factory read just before, at the version it was read at', async (t) => {
     const sent = serving(t, () => factoryObject({ spec: { costLines: { build: 80 } } }));
     assert.deepEqual((await setCostLine('the mill', 'build', 80)).spec.costLines, { build: 80 });
     await clearCostLine('the mill', 'build');
-    assert.deepEqual(sent, [
-      { method: 'PUT', url: '/api/factories/the%20mill/costlines/build', body: { usd: 80 } },
-      { method: 'DELETE', url: '/api/factories/the%20mill/costlines/build', body: {} },
-    ]);
+    const put = (body: unknown) => (body as { spec: { costLines?: unknown }; metadata: unknown }).spec.costLines;
+    assert.deepEqual(
+      sent.map((r) => [r.method, r.url]),
+      [
+        ['GET', '/api/factories/the%20mill'],
+        ['PUT', '/api/factories/the%20mill'],
+        ['GET', '/api/factories/the%20mill'],
+        ['PUT', '/api/factories/the%20mill'],
+      ],
+    );
+    const [, first, , second] = sent;
+    assert.ok(first && second);
+    assert.deepEqual([put(first.body), put(second.body)], [{ build: 80 }, undefined]);
+    assert.deepEqual((first.body as { metadata: unknown }).metadata, { resourceVersion: '0123456789abcdef' });
   });
   test("a hire and a fire are sent to the step's Hire, named <workflow>.<step>, and read back as the Hire", async (t) => {
     let answer: unknown = hireObject();

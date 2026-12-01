@@ -116,7 +116,7 @@ export function adoptLines({ plan, digest, line }: FactoryAdoptPlan) {
     runsLine(plan.runs),
     ...stranded.cards.map((c) => `stranded: the card ${c.name}, filed for ${c.workflow ?? ''}, which the template does not offer`),
     ...stranded.schedules.map(
-      (w) => `stranded: the schedule of ${w}, which the template does not offer — nemia factory unschedule ${factory} ${w}`,
+      (w) => `stranded: the schedule of ${w}, which the template does not offer — nemia delete schedules/${w} -n ${factory}`,
     ),
     `plan: ${digest}`,
     blocked ? 'nemia factory adopt refuses this takeover until nothing is stranded.' : `to take it over: ${line}`,

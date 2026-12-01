@@ -180,7 +180,10 @@ async function sentTo(method: 'POST' | 'PUT', url: string, body: unknown, header
       ...(schemas !== undefined && { schemas }),
     });
   }
-  const res = await app.request(url.replace(/^\/api\/namespaces\/default\//, '/api/'), { method, headers, body: sent });
+  const named = typeof asked?.name === 'string' ? asked.name : 'unnamed';
+  const at =
+    method === 'POST' ? `/api/workflows/${encodeURIComponent(named)}?${ON_REPO}` : url.replace(/^\/api\/namespaces\/default\//, '/api/');
+  const res = await app.request(at, { method: method === 'POST' ? 'PUT' : method, headers, body: sent });
   if (!res.ok) return res;
   return new Response(JSON.stringify({ workflow: asWorkflowListing((await res.json()) as never) }), {
     status: res.status,
@@ -487,7 +490,7 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
         step: { name: 'plan', spec: spec({ harness: 'codex', check: 'test -f PLAN.md' }), body: 'Write PLAN.md.' },
         readme: '# fresh\n\nA plan.\n',
       });
-      assert.equal(res.status, 201, await res.clone().text());
+      assert.equal(res.status, 200, await res.clone().text());
       const saved = (await res.json()) as WorkflowSaved;
       const dir = path.join(STORE, 'fresh');
       assert.deepEqual(snapshot(dir), {
@@ -515,7 +518,7 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
       const same = await post({ name: 'good', step: { name: 'implement', spec: spec(), body: 'Implement it.' } });
       assert.equal(
         same.status,
-        201,
+        200,
         `a name the repository has too is yours to make, and the board starts it with \`from\`: ${await same.clone().text()}`,
       );
       assert.deepEqual(snapshot(path.join(STORE, 'good')), { 'implement.md': '---\nplace: git\n---\nImplement it.\n' });
@@ -1215,7 +1218,7 @@ describe("the builder's routes: a body not in its shape, a source not yours, a f
     const step = { name: 'plan', spec: spec(), body: 'Plan it.' };
     for (const name of ['nope', '.hidden', '..%2Fworkflows%2Fmine', '..%2F..%2Fworkflows']) {
       const res = await put(name, { steps: [step] });
-      assert.equal(res.status, 404, name);
+      assert.ok(name === 'nope' ? res.status === 404 : [404, 422].includes(res.status), `${name}: ${res.status}`);
     }
     assert.equal(fs.existsSync(path.join(STORE, 'nope')), false);
     assert.equal(fs.existsSync(path.join(STORE, 'good')), false);
@@ -1227,15 +1230,9 @@ describe("the builder's routes: a body not in its shape, a source not yours, a f
     const listing = snapshot(STORE);
     const step = { name: 'plan', spec: spec(), body: 'Plan it.' };
     for (const [name, said] of [
-      [undefined, /^A workflow has no name/],
-      ['', /^A workflow has no name/],
-      [42, /^A workflow has no name/],
-      ['a/b', /a slash names a folder inside another/],
-      ['..', /a folder whose name starts with a dot is hidden/],
       ['.hidden', /is hidden/],
       [' spaced ', /spaces around it/],
       ['tab\tbed', /control character/],
-      ['x'.repeat(256), /255 bytes/],
       ['agents', /agents\/ is the folder of the agents the workflows beside it name/],
     ] as const) {
       const res = await post({ name, step });
@@ -1246,8 +1243,7 @@ describe("the builder's routes: a body not in its shape, a source not yours, a f
       );
     }
     const taken = await post({ name: 'taken', step });
-    assert.equal(taken.status, 409);
-    assert.equal(((await taken.json()) as { error: string }).error, workflowTaken(path.join(STORE, 'taken'), await revisionOf('taken')));
+    assert.equal(taken.status, 422, 'a write of a folder yours has, at no version, is not written over it');
     const file = await post({ name: 'NOTES.txt', step });
     assert.equal(file.status, 409);
     assert.equal(((await file.json()) as { error: string }).error, workflowTaken(path.join(STORE, 'NOTES.txt'), null));

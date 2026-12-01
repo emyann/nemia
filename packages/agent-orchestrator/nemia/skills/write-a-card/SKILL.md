@@ -48,7 +48,7 @@ value this card takes, ask them.
 
 - **File** is park: `nemia inbox add <file> --factory <factory> --workflow <workflow>`, with `--label key=value` for each of its labels
   (*Its labels*). The card waits in the inbox. A card not started is changed where it lives,
-  keeping its name: `nemia inbox edit <name> <file>`, the card's whole text; its labels with `nemia label cards/<name> key=value`.
+  keeping its name: `nemia edit cards/<name>`, the card's whole text; its labels with `nemia label cards/<name> key=value`.
 - **Queue**: `nemia inbox queue <name>`. The tick starts it once a run slot is free.
 - **Start**: `nemia start <store>/inbox/<name>.md`, the card's own file, with `--after <run>` where it waits on one. It runs in the
   card's factory and workflow, and stays in the inbox, listed as started. To hand it runs as context, set its `from:` first: `nemia get cards/<name> -o yaml`, then `nemia apply -f`.

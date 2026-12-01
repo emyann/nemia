@@ -7,7 +7,7 @@
  *
  * The store's library, in no namespace (`/api/skills`): the person's skills beside the builtins, each with the factories that use it
  * (`libraryUsers`) and, on the person's copy of a builtin, whether the builtin changed since (`builtinChanged`). Writes are the person's,
- * at the library alone (`writeGoes`), through `skills write`: made, written whole or its `preload:` alone at the
+ * at the library alone (`writeGoes`), through `nemia apply`: made, written whole or its `preload:` alone at the
  * `metadata.resourceVersion` it was read at — its `spec.files`, where given, the whole set of the folder's other text files, so one left
  * out is removed and a file that is not text left —, a builtin one copied to the person's (`copyLibrary`, a replace of a builtin copying
  * it first), and one removed unless a factory uses it. A write sent to a namespace is refused, naming its way. `files` lists a skill's
@@ -322,21 +322,16 @@ function skillReadOf({ name, files }: DefinitionFiles) {
   return { metadata: { name: skill }, spec: rest.length > 0 ? { ...spec, files: rest } : spec };
 }
 
-/** The skill `payload` names made in the user library, read back. */
-async function libraryCreated(s: Served, payload: SkillWrite) {
-  const route = 'POST /api/skills';
-  const name = payload.metadata.name;
-  if (name === undefined || !('spec' in payload))
-    throw new Invalid({ error: `${route} makes a skill from its name and its spec: ${SHAPE}.` });
-  writeGoes('library', 'create', thereOf(await libraryHeld(s), name));
-  await written(s, draftOf(payload.spec, name, route), { version: null });
-  return libraryAt(s, name, 'user');
-}
-
 /** The library's skill `name` written over from `payload`, a builtin copied to the user library first, read back. */
 async function libraryReplaced(s: Served, name: string, payload: SkillWrite) {
   const route = `PUT /api/skills/${name}`;
   const there = thereOf(await libraryHeld(s), name);
+  if (there === 'none') {
+    if (!('spec' in payload)) throw new Invalid({ error: `${route} makes a skill from its spec: ${SHAPE}.` });
+    writeGoes('library', 'create', there);
+    await written(s, draftOf(payload.spec, name, route), { version: null });
+    return libraryAt(s, name, 'user');
+  }
   writeGoes('library', 'replace', there);
   const read = payload.metadata.resourceVersion;
   if (read === undefined)
@@ -395,7 +390,6 @@ export const skillsHandlers = readsBounded(Api, 'skills', (handlers) =>
       ),
     )
     .handle('getLibrary', ({ params: { name }, query }) => answeredWriteIn(LIBRARY, (s) => libraryAt(s, name, originIn(s, query.origin))))
-    .handle('createLibrary', ({ payload }) => answeredWriteIn(LIBRARY, (s) => libraryCreated(s, payload)))
     .handle('replaceLibrary', ({ params: { name }, payload }) => answeredWriteIn(LIBRARY, (s) => libraryReplaced(s, name, payload)))
     .handle('deleteLibrary', ({ params: { name }, query }) =>
       answeredWriteIn(LIBRARY, async (s) => {

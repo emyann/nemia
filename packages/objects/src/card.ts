@@ -4,8 +4,8 @@
  * where it is in its life (`state`), the runs it was started as, the tick's last missed start of it, its title, and why an entry of the
  * inbox does not read as a card. Its labels are its `metadata.labels`, its factory its `metadata.namespace`.
  *
- * Beside it, the bodies of its verbs: a card filed (`CardFile`), a card written whole (`CardWrite`), a card written from its text
- * (`CardEdit`), a card started (`CardStart`) and its labels edited (`LabelEdit`), each as the api is sent it. Plain Schemas of JSON, as
+ * Beside it, the bodies of its verbs: a card filed (`CardFile`), a card written whole (`CardWrite`), a card started
+ * (`CardStart`) and its labels edited (`LabelEdit`), each as the api is sent it. Plain Schemas of JSON, as
  * every object of this package is.
  */
 import { Schema, Struct } from 'effect';
@@ -54,7 +54,7 @@ export type CardKey = (typeof CARD_KEYS)[number];
 export const CARD_KEY_MEANINGS: Readonly<Record<CardKey, string>> = {
   workflow:
     'what runs the card when it is started: the name of a workflow its factory offers; else the start names one. A path an older card holds is not read',
-  repo: "retired: an older card's repository, read and not used, since the card's factory places its run (`nemia factory attach <factory> <workflow> --repo <name>`); a new or changed value is refused",
+  repo: "retired: an older card's repository, read and not used, since the card's factory places its run (`nemia edit factories/<factory>`); a new or changed value is refused",
   queued:
     'the time `nemia inbox queue` marked the card to start on its own: the tick starts it when a run slot frees, oldest first; unset, a person starts it, or a card trigger of its factory whose labelSelector matches its labels queues it without writing this',
   gate: 'a step of its workflow whose closeout waits for a person — `nemia approve` — before anything after it is filed, in the run it starts: none when unset',
@@ -210,7 +210,7 @@ export const CardWait = Schema.Struct({
   ),
   stalled: Schema.Boolean.annotate({
     description:
-      'Whether the wait will never be released without a person: a missing card, a cycle, or a card whose run ended without succeeding or whose start was refused. Fix it with nemia inbox resend <card>, nemia release <the run of that card>, nemia inbox edit <this card> to change after:, or nemia start <this card>.',
+      'Whether the wait will never be released without a person: a missing card, a cycle, or a card whose run ended without succeeding or whose start was refused. Fix it with nemia inbox resend <card>, nemia release <the run of that card>, nemia edit cards/<this card> to change after:, or nemia start <this card>.',
   }),
 }).annotate({ description: 'One card a card waits on that has not succeeded, and where its work stands.' });
 export type CardWait = typeof CardWait.Type;
@@ -370,7 +370,7 @@ export type CardList = typeof CardList.Type;
 /**
  * A card filed (create): its body, the workflow that runs it by name, the factory it is filed in, and its labels as `key=value`. `from`
  * is retired, read and ignored: the factory finds the workflow. `repo` is retired and refused: the factory places the card's run
- * (`nemia factory attach <factory> <workflow> --repo <name>`).
+ * (`nemia edit factories/<factory>`).
  */
 export const CardFile = Schema.Struct({
   body: Schema.String.annotate({ description: "The card's idea, in markdown: its first line is its title." }),
@@ -454,21 +454,6 @@ export const CardWrite = Schema.Struct({
   spec: CardSpec.annotate({ description: 'The spec of the card as it is to be, `queued` as the card has it.' }),
 });
 export type CardWrite = typeof CardWrite.Type;
-
-/**
- * A card written from its text (edit): `source`, the card's file as it is to be, frontmatter and body, as `status.source` serves it and
- * `nemia inbox edit` sends it, read as the card's own file is read; its name kept, and its labels, which their own verb edits. With the
- * `resourceVersion` it was read at, the write is refused where the card has changed since (absent: the last writer wins).
- */
-export const CardEdit = Schema.Struct({
-  source: Schema.String.annotate({
-    description: "The card's file as it is to be, frontmatter and body, as status.source serves it and nemia inbox add reads a file.",
-  }),
-  resourceVersion: Schema.optionalKey(
-    Schema.String.annotate({ description: 'The version the card was read at; the write is refused where the card has changed since.' }),
-  ),
-});
-export type CardEdit = typeof CardEdit.Type;
 
 /**
  * A card queued (queue), in its query: the workflow it starts on, by its name, written over the card's own; absent, the card's own

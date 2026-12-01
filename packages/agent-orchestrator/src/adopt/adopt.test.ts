@@ -82,7 +82,7 @@ describe("a takeover's plan, row by row", () => {
     assert.deepEqual(plan.stranded.schedules, ['b']);
     const lines = adoptLines(plan, 'sha256:d', 'nemia factory adopt f');
     assert.ok(!lines.some((l) => l.includes('nemia factory adopt f')));
-    assert.ok(lines.some((l) => l.includes('nemia factory unschedule f b')));
+    assert.ok(lines.some((l) => l.includes('nemia delete schedules/b -n f')));
   });
   test('a plan that strands nothing carries its digest and the adopt line', () => {
     const lines = adoptLines(adoptPlan(made, adoption(), [], null), 'sha256:d', 'nemia factory adopt f --plan sha256:d');

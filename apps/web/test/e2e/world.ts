@@ -178,7 +178,7 @@ export function storeRecord(id: string, text: string) {
 }
 
 /**
- * The record of the run `id` taken out of the seeded store, there or not: a run removed as `nemia rm` leaves its key.
+ * The record of the run `id` taken out of the seeded store, there or not: a run removed as `nemia delete runs` leaves its key.
  * @param id The run's id.
  */
 export function dropStoredRecord(id: string) {
@@ -459,7 +459,8 @@ export function dropStoredRun(id: string) {
 
 /**
  * The runs a page started since it read `before` (`storedRuns`) taken back by hand: each one's record, its asks, its markers, the claim
- * of the card it was started from where that claim names it, and each of its files under `runs/` (its folder): what `nemia rm` removes
+ * of the card it was started from where that claim names it, and each of its files under `runs/` (its folder): what `nemia
+ * delete runs` removes
  * of a run.
  * @param before The ids of the runs the store held before the page started any.
  */

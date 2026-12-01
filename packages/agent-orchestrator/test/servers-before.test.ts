@@ -110,7 +110,7 @@ test('a record that does not read refuses every step that names a server, naming
   plantKey(ROOT, serversKey(factory()), '{');
   const read = await before();
   assert.match(read.refusal!, new RegExp(`the servers ${factory()} records cannot be read: ${serversKey(factory())} is not JSON`));
-  assert.match(read.refusal!, new RegExp(`nemia factory server add ${factory()}`), 'the command that writes it again');
+  assert.match(read.refusal!, new RegExp(`nemia apply -f server.yaml -n ${factory()}`), 'the command that writes it again');
   assert.ok(read.refuses('claude', ['github']), 'a step that names a server is not filed');
   assert.equal(read.refuses('claude', undefined), null, 'a step that names none never reads the record');
   assert.deepEqual(engine().mcpReads, [], 'and nothing was asked of the engine: there was no record to read states of');

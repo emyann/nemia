@@ -184,12 +184,12 @@ test("a builder's save round-trips its spec, the step files keep only their own 
   assert.deepEqual(refused.body.steps, ['make', 'plan']);
 });
 
-test('a workflow of yours made with its first step (201), then removed at the version read', async () => {
-  const made = await send('POST', L, {
+test('a workflow of yours made with its first step (200), then removed at the version read', async () => {
+  const made = await send('PUT', `${L}/fresh`, {
     metadata: { name: 'fresh' },
     spec: { steps: [{ name: 'only', keys: { place: 'git' }, body: 'Do it.' }] },
   });
-  assert.equal(made.status, 201, JSON.stringify(made.body));
+  assert.equal(made.status, 200, JSON.stringify(made.body));
   assert.equal(made.body.status.origin, 'user');
   const missing = await send('DELETE', `${L}/fresh`);
   assert.equal(missing.status, 422, 'a removal says the version it read');
@@ -198,12 +198,12 @@ test('a workflow of yours made with its first step (201), then removed at the ve
   assert.equal(fs.existsSync(path.join(STORE, 'fresh')), false);
 });
 
-test('an agent of yours made (201), tried (201), and its removal refused while a step names it (409, with its users)', async () => {
-  const made = await send('POST', '/api/agents', {
+test('an agent of yours made (200), tried (201), and its removal refused while a step names it (409, with its users)', async () => {
+  const made = await send('PUT', '/api/agents/tess', {
     metadata: { name: 'tess' },
     spec: { keys: { harness: 'claude' }, instructions: 'You test.' },
   });
-  assert.equal(made.status, 201, JSON.stringify(made.body));
+  assert.equal(made.status, 200, JSON.stringify(made.body));
   assert.deepEqual([made.body.kind, made.body.status.origin], ['Agent', 'user']);
   const tried = await send('POST', '/api/agents/tess/try', { brief: 'Test the cache.' });
   assert.equal(tried.status, 201, JSON.stringify(tried.body));

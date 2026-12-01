@@ -9,7 +9,6 @@ import assert from 'node:assert/strict';
 import {
   AGENTS_CARD_WORDS,
   AGENTS_CUSTOM_WORDS,
-  AGENTS_RM_WORDS,
   AGENTS_WORDS,
   CommandRefused,
   DEFINITION_WORDS,
@@ -60,12 +59,6 @@ test("REFUSED, before anything is asked: each of nemia agents' lines a person mi
     ['a word after the card', AGENTS_CARD_WORDS, ['scribe', 'extra'], [commands, 'nemia agents card extra', 'nemia agents custom extra']],
     ['custom given --file and --clear both', AGENTS_CUSTOM_WORDS, ['scribe', '--file', 'w.md', '--clear'], ['--file or --clear']],
     ['custom given --repo with nothing', AGENTS_CUSTOM_WORDS, ['scribe', '--repo='], ['--repo takes the repository whose agents']],
-    [
-      'a key the api alone takes: agents rm --repo',
-      AGENTS_RM_WORDS,
-      ['user', 'plain', '--repo', 'x'],
-      ['nemia agents rm takes no --repo', 'nemia agents rm user <name> --version <v>'],
-    ],
   ];
   for (const [row, words, argv, facts] of rows) naming(refusalOf(words, argv), facts, row);
 });
@@ -100,8 +93,6 @@ test('each command of the group says its class, and only an ask is asked of the 
     'agents card': 'read',
     'agents sources': 'read',
     'agents custom': { bare: 'read', sets: 'ask', setsBy: ['--file', '--clear'], readsBy: ['--repo'] },
-    'agents copy': 'act',
-    'agents rm': 'ask',
     'agents run': 'act',
     policy: 'read',
     'policy propose': 'act',
@@ -109,7 +100,6 @@ test('each command of the group says its class, and only an ask is asked of the 
     'policy rm': 'ask',
     'policy reach': 'read',
     'workflows keys': 'read',
-    'workflows rm': 'ask',
   });
   assert.deepEqual(
     DEFINITION_WORDS.filter((w) => 'asksAlways' in w).map((w) => w.name),

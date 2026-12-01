@@ -111,7 +111,7 @@ const ownLines = (id: string, { models, labels, labelsLeftOut = [] }: RunStarted
  * @param repo The `repo:` the card names.
  */
 const ignoredRepoLine = (repo: string) =>
-  `the card's repo: ${repo} is retired and was not read — its factory places the run (nemia factory attach <factory> <workflow> --repo <name>); delete the line`;
+  `the card's repo: ${repo} is retired and was not read — its factory places the run (nemia edit factories/<factory>); delete the line`;
 
 /**
  * The line of a card started by hand while cards of its `after:` had not succeeded: it was started all the same, from the base as it is

@@ -177,7 +177,8 @@ export function clearInstructionText(home: string, name: string, file = instruct
 }
 
 /**
- * The store's folder for the factory `name` removed whole, as `nemia factory rm` removes the factory: the folder, or null for none.
+ * The store's folder for the factory `name` removed whole, as `nemia delete factories/<name>` removes the factory: the folder,
+ * or null for none.
  * @param home The store's root.
  * @param name The factory's name.
  */

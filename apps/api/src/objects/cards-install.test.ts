@@ -17,7 +17,7 @@ import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
 import type { Running } from 'agent-orchestrator';
 import { addFactory, attachWorkflow, cardNames, keysUnder, runFolderNames } from 'agent-orchestrator/testing';
-import type { Card, CardList, Factory } from 'objects';
+import type { Card, CardList } from 'objects';
 import { appOf, liveOf } from '../app.ts';
 import { ApiConfig } from '../layer.ts';
 
@@ -108,14 +108,6 @@ describe('on an install, a card is placed by its factory, or filed with no repos
     const res = await send(`/api/namespaces/mill/cards/${name}/start?repo=${encodeURIComponent(millRepo)}`, 'POST', {});
     const answer = await res.text();
     assert.equal(res.status, 422, answer);
-    assert.ok(answer.includes('nemia factory attach'), answer);
-  });
-  s.test("an attach names the repository a workflow works on by its folder's name, and one sent with no repo keeps it", async () => {
-    const wired = await send('/api/factories/mill/workflows/dev', 'PUT', { repo: path.basename(millRepo) });
-    assert.equal(wired.status, 200, await wired.clone().text());
-    const kept = (await (await send('/api/factories/mill/workflows/dev', 'PUT', {})).json()) as Factory;
-    assert.deepEqual(kept.spec.workflowRepos, { dev: path.basename(millRepo) });
-    const unknown = await send('/api/factories/mill/workflows/dev', 'PUT', { repo: 'nope' });
-    assert.equal(unknown.status, 422, await unknown.clone().text());
+    assert.ok(answer.includes('nemia edit factories/<factory>'), answer);
   });
 });

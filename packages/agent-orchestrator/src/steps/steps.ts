@@ -18,7 +18,7 @@ export class UnloadedFolder extends Invalid {
     super({
       message:
         `run ${run.id}: it froze no workflow at nemia start, and its workflow folder, ${run.workflowDir}, does not load: ` +
-        `${/[.!?]$/.test(why) ? why : `${why}.`} Mend the folder, and the next pass reads it; or nemia rm ${run.id}.`,
+        `${/[.!?]$/.test(why) ? why : `${why}.`} Mend the folder, and the next pass reads it; or nemia delete runs/${run.id}.`,
     });
     this.why = why;
   }

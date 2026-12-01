@@ -327,7 +327,7 @@ test('nemia start prints the run it started, worded off the answer, line for lin
         "run 'nemia tick' (or 'nemia up') to start it",
         'Paused since t by ann: upgrade — nothing runs and nothing new starts; nemia resume resumes it: nothing of this run is filed until then',
         'dev/implement.md still writes `nudge`',
-        "the card's repo: /old/place is retired and was not read — its factory places the run (nemia factory attach <factory> <workflow> --repo <name>); delete the line",
+        "the card's repo: /old/place is retired and was not read — its factory places the run (nemia edit factories/<factory>); delete the line",
         'started although cache-card waits on first-card, not succeeded yet — its run starts from the base as it is now, without their work',
       ],
     ],
@@ -404,7 +404,7 @@ test('nemia start prints the run it started, worded off the answer, line for lin
 /** What the engine forgot of a run's tasks: none. */
 const NO_TASKS = { forgotten: [], waiting: [], why: [], refused: [], refusedWhy: [], left: [], journalBytes: 0, feedLines: 0 };
 
-test('nemia rm prints the run it forgot in one line, worded off the answer, as it printed the api’s line', () => {
+test('nemia delete runs prints the run it forgot in one line, worded off the answer, as it printed the api’s line', () => {
   const rows: [string, RunRemoved, string][] = [
     [
       'a cancelled run with nothing cut',
@@ -460,7 +460,7 @@ test('nemia rm prints the run it forgot in one line, worded off the answer, as i
         'kept wf/r-2/c — branches are kept unless asked: --delete-branches deletes those merged into main',
         'kept wf/r-2/d: not merged into main — --force-unmerged deletes it, and the work on it',
         'kept wf/r-2/e: git would not delete it — checked out at /x',
-        "kept wf/r-2/f: the place's remove did not answer — timed out; nemia rm r-2 again deletes it once it does",
+        "kept wf/r-2/f: the place's remove did not answer — timed out; nemia delete runs/r-2 again deletes it once it does",
         'the engine forgot 1 task of it (2.0 KB of journal, 1 feed line)',
         'it left ~/.claude/projects/x',
         "1 task of it waits — still running — and the daemon's passes forget it once it settles, from runs/r-2.forgetting",

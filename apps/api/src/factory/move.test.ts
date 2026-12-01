@@ -11,7 +11,8 @@
  * at the path given, its card filed with no `repo:` or `queued:` and naming its old name; the source is unchanged to the byte; and an
  * upgrade to the target's version merges against the base that moved, the tree's edit kept. The hand move mounted the volume on another
  * factory's clone, which lives inside the store: given the target's clone of `quarry`, the import is refused naming `--volume`, as
- * `nemia factory volume add` refuses any folder inside the store. Refused too: a session's token whose session has ended, as create
+ * `nemia apply -f volume.yaml -n <factory>` refuses any folder inside the store. Refused too: a session's token whose session
+ * has ended, as create
  * refuses it, and a name the target holds, each leaving the target with no factory file, folder or card of it.
  */
 import { root, seatPerson } from '../../test/harness.ts';
@@ -37,7 +38,7 @@ import {
   runKey,
   testPlace,
 } from 'agent-orchestrator/testing';
-import { reconcileOnce, StoreRoot, storeConfigLayer, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
+import { reconcileOnce, StoreRoot, storeConfigLayer, TokenDoor, tokenDoorAt, volumeBase } from 'agent-orchestrator';
 import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
 import { appOver, eachTest } from '../../test/placed.ts';
@@ -260,10 +261,18 @@ describe("a templated factory moved to a store of a later install: its lineage, 
     applied = await answered<FactoryApplied>(
       send(source, 'POST', '/api/factories/mill/apply', { template: { name: 'mill' }, volumes: [`${origin}:rw`], noTrust: true }),
     );
-    await answered(send(source, 'POST', '/api/factories/mill/volumes', { volume: `${other}:ro` }));
+    await answered(send(source, 'PUT', `/api/namespaces/mill/volumes/${volumeBase(other)}`, { spec: { path: other, readOnly: true } }));
     await reconciled(source, OLDER);
     await answered(send(source, 'PUT', '/api/namespaces/mill/schedules/press', SCHEDULE));
-    await answered(send(source, 'PUT', '/api/factories/mill/costlines/press', { usd: 4 }));
+    const milled = await answered<{ metadata: { resourceVersion?: string }; spec: Record<string, unknown> }>(
+      send(source, 'GET', '/api/factories/mill'),
+    );
+    await answered(
+      send(source, 'PUT', '/api/factories/mill', {
+        metadata: { resourceVersion: milled.metadata.resourceVersion },
+        spec: { ...milled.spec, costLines: { press: 4 } },
+      }),
+    );
     await answered(send(source, 'PUT', '/api/namespaces/mill/mcpservers/tracker', SERVER));
     await answered(send(source, 'PUT', '/api/factories/mill/rules', { words: 'Keep drafts short.\n' }));
     sourceTree = path.join(source.home, 'factories', 'mill', 'tree');

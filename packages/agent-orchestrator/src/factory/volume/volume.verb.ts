@@ -1,15 +1,15 @@
 /**
- * `nemia factory volume add`, `volume set` and `volume rm`: a folder of the person's machine, or a git URL cloned under the store, given to
+ * A volume written or taken off (`nemia apply`, `nemia delete` of a Volume): a folder of the person's machine, or a git URL
+ * cloned under the store, given to
  * a factory as a volume, marked `:ro` or `:rw`, and taken back. A writable one is a git repository the factory works on, trusted as it is
  * added unless `noTrust`; a read-only one is mounted for every local step of its runs. Written into the factory's own file through the
- * Factory door, whether or not it is made from a template: a volume is the person's, never the template's. `volume set` sets one volume's
+ * Factory door, whether or not it is made from a template: a volume is the person's, never the template's. A second write of one sets its
  * switches, by its stored name, without giving it again.
  */
 import path from 'node:path';
 import { Effect, Schema } from 'effect';
-import { FACTORY_VOLUME_ADD_WORDS, FACTORY_VOLUME_RM_WORDS, FACTORY_VOLUME_SET_WORDS } from 'objects';
 import type { Args } from '../../command/command.ts';
-import { tableEntry, type Served } from '../../command/entry.verb.ts';
+import { type Handled } from '../../command/entry.verb.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { clonesOf, FactoryDoor, filedFactory, refuseName } from '../door/factories.store.ts';
 import { tried } from '../../runtime-client.ts';
@@ -32,13 +32,6 @@ import type { PlaceTrust } from '../../trust/trust.ts';
 const textOf = (args: Args, key: string) => (typeof args[key] === 'string' ? args[key] : '');
 
 /**
- * How the command line spells a volume's switch, as `objects`' words of `nemia factory volume add` and `set` name it.
- * @param key The switch's key.
- */
-const flagOf = (key: 'claudeMd' | 'skills') =>
-  [...FACTORY_VOLUME_ADD_WORDS.spec.flags, ...FACTORY_VOLUME_SET_WORDS.spec.flags].find((f) => 'key' in f && f.key === key)?.flag ?? key;
-
-/**
  * A volume's switch under `key` as given: true for `on` (or true, over the api), false for `off` (or false), undefined where it is not
  * given, or why it is neither, a string.
  * @param args The command's arguments.
@@ -48,9 +41,7 @@ const flagOf = (key: 'claudeMd' | 'skills') =>
 const switchOf = (args: Args | VolumeSetInput, key: 'claudeMd' | 'skills', flag: string) => {
   const given: unknown = args[key];
   if (given === undefined || typeof given === 'boolean') return given;
-  if (given === 'on') return true;
-  if (given === 'off') return false;
-  return `${flag} takes on or off, not ${JSON.stringify(given)}: ${flag} on, or ${flag} off. Nothing was changed.`;
+  return `${flag} takes true or false, not ${JSON.stringify(given)}. Nothing was changed.`;
 };
 
 /**
@@ -121,7 +112,7 @@ const workedOnStill = Effect.fn('workedOnStill')(function* (factory: Factory, at
   if (wired.length)
     return yield* Effect.fail(
       new Conflict({
-        message: `${at} is the repository the factory ${factory.name}'s wiring names for ${wired.join(', ')}: place ${wired.length > 1 ? 'each' : 'it'} on another first — nemia factory attach ${factory.name} ${wired[0]} --repo <name>. Nothing was ${done}.`,
+        message: `${at} is the repository the factory ${factory.name}'s wiring names for ${wired.join(', ')}: place ${wired.length > 1 ? 'each' : 'it'} on another first — nemia edit factories/${factory.name}, with workflowRepos.${wired[0]} set to another repository. Nothing was ${done}.`,
       }),
     );
   const runs = yield* runsWorkingOn(yield* EngineService, yield* howOf(kept), factory.name, at);
@@ -134,7 +125,8 @@ const workedOnStill = Effect.fn('workedOnStill')(function* (factory: Factory, at
 });
 
 /**
- * `nemia factory volume add`: a folder, or a git URL cloned under the store, given to the factory, read-only (`:ro`) or writable (`:rw`), a
+ * `nemia apply -f volume.yaml -n <factory>`: a folder, or a git URL cloned under the store, given to the factory, read-only
+ * (`:ro`) or writable (`:rw`), a
  * second of one path replacing the first in its place; a writable one is then trusted unless `noTrust`. Refused before anything is
  * written: a spelling with no mark or another, or a URL `cloneTarget` refuses (`volumeOf`), the default factory and a name with no
  * factory, each `Invalid`; a writable one given again read-only while it is still worked on (`workedOnStill`, `Conflict`); a folder that
@@ -142,17 +134,16 @@ const workedOnStill = Effect.fn('workedOnStill')(function* (factory: Factory, at
  * clone the place does not make, and a writable one in no git repository. A templated factory's first writable volume also sets the
  * template's booleans that follow a host (`originSets`), filed as its parameters at the same version, which the controller renders.
  */
-export const FACTORY_VOLUME_ADD: Served<Added> = {
-  ...FACTORY_VOLUME_ADD_WORDS,
+export const FACTORY_VOLUME_ADD: Handled<Added> = {
   handler: (args, kept) => {
     const name = textOf(args, 'factory');
     return Effect.gen(function* () {
       const home = yield* StoreRoot;
       const spelled = volumeOf(textOf(args, 'volume'), process.cwd(), home);
       if (typeof spelled === 'string') return yield* Effect.fail(new Invalid({ message: spelled }));
-      const claudeMd = switchOf(args, 'claudeMd', flagOf('claudeMd'));
+      const claudeMd = switchOf(args, 'claudeMd', 'claudeMd');
       if (typeof claudeMd === 'string') return yield* Effect.fail(new Invalid({ message: claudeMd }));
-      const skills = switchOf(args, 'skills', flagOf('skills'));
+      const skills = switchOf(args, 'skills', 'skills');
       if (typeof skills === 'string') return yield* Effect.fail(new Invalid({ message: skills }));
       const volume: Volume = {
         ...spelled,
@@ -193,12 +184,12 @@ const wiredOn = (factory: Pick<Factory, 'volumes' | 'workflowRepos'>, at: string
 };
 
 /**
- * `nemia factory volume rm`: a volume taken off a factory, by its path, or the URL it was cloned from; runs started after mount it no
+ * `nemia delete volumes/<name> -n <factory>`: a volume taken off a factory, by its path, or the URL it was cloned from; runs
+ * started after mount it no
  * more, and a run in flight keeps what it began with. Refused: a path it does not reach (`Missing`), and a writable one the wiring names
  * for a workflow or a run in play works on (`workedOnStill`, `Conflict`).
  */
-export const FACTORY_VOLUME_RM: Served<{ file: string; removed: string }> = {
-  ...FACTORY_VOLUME_RM_WORDS,
+export const FACTORY_VOLUME_RM: Handled<{ file: string; removed: string }> = {
   handler: (args, kept) => {
     const name = textOf(args, 'factory');
     return Effect.gen(function* () {
@@ -227,7 +218,8 @@ export const FACTORY_VOLUME_RM: Served<{ file: string; removed: string }> = {
 };
 
 /**
- * What `nemia factory volume set` takes: the factory, the volume's name, and each switch set, as the command line types it (`on`, `off`)
+ * What `nemia apply -f volume.yaml -n <factory>` takes: the factory, the volume's name, and each switch set, as the command
+ * line types it (`on`, `off`)
  * or as the api sends it (a boolean); a switch that is neither is refused by the handler, naming its flag.
  */
 export const VolumeSetInput = Schema.Struct({
@@ -239,21 +231,21 @@ export const VolumeSetInput = Schema.Struct({
 export type VolumeSetInput = typeof VolumeSetInput.Type;
 
 /**
- * `nemia factory volume set`: one volume of a factory, by its stored name (`factoryVolumesNamed`), given the switches the person sets
+ * `nemia apply -f volume.yaml -n <factory>`: one volume of a factory, by its stored name (`factoryVolumesNamed`), given the
+ * switches the person sets
  * (`volumeSwitched`), each one not given kept, its folder, mark, origin and name unmoved; a volume whose file stores no name has the one
  * it reads by stored, so no link to it moves (`withVolume`). Runs started after take it; a run in flight keeps what it began with.
  * Refused, and nothing written: a switch neither `on` nor `off` and neither switch given (`Invalid`), the default factory and a name with
  * no factory, and a name no volume of the factory holds (`Missing`, naming each it holds).
  */
-export const FACTORY_VOLUME_SET: Served<{ file: string; name: string }, VolumeSetInput> = {
-  ...FACTORY_VOLUME_SET_WORDS,
+export const FACTORY_VOLUME_SET: Handled<{ file: string; name: string }, VolumeSetInput> = {
   input: VolumeSetInput,
   handler: (args) => {
     const { factory: name, volume } = args;
     return Effect.gen(function* () {
-      const claudeMd = switchOf(args, 'claudeMd', flagOf('claudeMd'));
+      const claudeMd = switchOf(args, 'claudeMd', 'claudeMd');
       if (typeof claudeMd === 'string') return yield* Effect.fail(new Invalid({ message: claudeMd }));
-      const skills = switchOf(args, 'skills', flagOf('skills'));
+      const skills = switchOf(args, 'skills', 'skills');
       if (typeof skills === 'string') return yield* Effect.fail(new Invalid({ message: skills }));
       yield* tried(() => refuseName(name, 'volume'));
       const door = yield* FactoryDoor;
@@ -266,13 +258,13 @@ export const FACTORY_VOLUME_SET: Served<{ file: string; name: string }, VolumeSe
       if (switched.kind === 'unasked')
         return yield* Effect.fail(
           new Invalid({
-            message: `nemia factory volume set sets a switch, and was given neither: nemia factory volume set ${name} ${volume} ${flagOf('claudeMd')} on|off, or ${flagOf('skills')} on|off. Nothing was changed.`,
+            message: `a write of the volume ${volume} of ${name} sets a switch, and was given neither: claudeMd on|off, or skills on|off, in nemia apply -f volume.yaml -n ${name}. Nothing was changed.`,
           }),
         );
       if (switched.kind === 'missing')
         return yield* Effect.fail(
           new Missing({
-            message: `${name} holds no volume named ${volume}: ${named.length ? `its volumes are ${named.map((v) => `${v.name} (${v.path})`).join(', ')}` : 'it has none, and nemia factory volume add gives it one'}; nemia get volumes -n ${name} lists them. Nothing was changed.`,
+            message: `${name} holds no volume named ${volume}: ${named.length ? `its volumes are ${named.map((v) => `${v.name} (${v.path})`).join(', ')}` : 'it has none, and nemia apply of a Volume gives it one'}; nemia get volumes -n ${name} lists them. Nothing was changed.`,
           }),
         );
       const { name: _named, ...given } = switched.volume;
@@ -282,10 +274,3 @@ export const FACTORY_VOLUME_SET: Served<{ file: string; name: string }, VolumeSe
     });
   },
 };
-
-/** `nemia factory volume`'s entries, in the order `nemia`'s help lists them. */
-export const FACTORY_VOLUMES: readonly Served[] = [
-  tableEntry(FACTORY_VOLUME_ADD),
-  tableEntry(FACTORY_VOLUME_SET),
-  tableEntry(FACTORY_VOLUME_RM),
-];

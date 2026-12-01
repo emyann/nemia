@@ -1,5 +1,6 @@
 /**
- * `nemia agents copy`, told as a person's stories on the stage (`story.ts`): an agent copied into the library with its schema and skills,
+ * `nemia copy agents/<name> --file <file>`, told as a person's stories on the stage (`story.ts`): an agent copied into the
+ * library with its schema and skills,
  * hired into a step and frozen on a run under its new name, copied again as it is or once its source moved, and said on `nemia agents`
  * with where it came from; then a repository's agents, listed by `nemia agents sources` and each copied as a start would find its skills.
  * And a table: each copy the library or its source cannot take, refused by its kind and exit 2 before a byte is written, and a write
@@ -55,7 +56,12 @@ const FIXTURE = path.join(import.meta.dirname, 'fixtures', 'agents-copy', 'repo'
 
 /** The copy `args` asks for, into the library of the store `home`. */
 const copy = (args: { file: string; as?: string; keep?: readonly string[] }, home: string) =>
-  stage.runWith(stage.board().e, AGENTS_COPY.handler(args).pipe(Effect.provide(configGiven(home, ENV))));
+  stage.runWith(
+    stage.board().e,
+    AGENTS_COPY.handler({ ...args, name: args.as ?? path.basename(args.file).replace(/\.md$/, '') }).pipe(
+      Effect.provide(configGiven(home, ENV)),
+    ),
+  );
 
 /** `nemia agents sources`' program over the store `home`, as its handler runs it: what it lists, or the refusal it fails with. */
 const sourcesAt = (ask: { at?: string; home: string }) =>
@@ -343,7 +349,7 @@ describe('REFUSED: a copy the library or its source cannot take, by kind and exi
       yield* skills.write(name, theirs, undefined, path.join(team, 'skills'), { anywhere: true });
       const ours = aSkill('review-a-change', { body: 'Our own way.' });
       yield* skills.write(name, ours, undefined, libraryOf(home).skills, { anywhere: true });
-      return yield* AGENTS_COPY.handler({ file: reviewer(team) }).pipe(Effect.provide(configGiven(home, ENV)));
+      return yield* AGENTS_COPY.handler({ file: reviewer(team), name: 'reviewer' }).pipe(Effect.provide(configGiven(home, ENV)));
     }).pipe(Effect.provide(skillDoorMemory()));
     await assert.rejects(
       stage.runWith(stage.board().e, program),

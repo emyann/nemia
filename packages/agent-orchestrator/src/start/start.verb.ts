@@ -29,8 +29,7 @@ import { workRoot } from '../record/places.store.ts';
 import { gateRefusal } from '../ending/ending.ts';
 import { modelsRefusal, withModels, type RunModels } from './models.ts';
 import { isRepositoryRun, type Mount, type Run } from '../record/record.ts';
-import type { HarnessSettings } from '../harness-settings/harness-settings.ts';
-import { settingsAt } from '../harness-settings/harness-settings.verb.ts';
+import { harnessSettingsRefusal, isHarnessSettings, type HarnessSettings } from '../harness-settings/harness-settings.ts';
 import { afterRefusal } from '../wait/wait.ts';
 import { contextRefusal } from './context.ts';
 import { cardsRefusal, inputName, inputRefusal, type InputFile } from './inputs.ts';
@@ -79,6 +78,18 @@ import { RunId } from '../record/record.model.ts';
 import { inheritedLabels, parseLabelEdits, type Inherited, type LabelChange, type Labels, type LeftOut } from '../labels/labels.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { listedModels } from '../harness/models.store.ts';
+
+/**
+ * The harness settings of `factory` a run in it freezes, or why it cannot start (`harnessSettingsRefusal`, a key a person wrote by hand
+ * that a factory may not set); none in the default factory, and for a factory that names none.
+ * @param factory The factory the run starts in, or undefined for the default factory.
+ */
+const settingsAt = (factory: Factory | undefined) => {
+  const settings = factory?.harnessSettings;
+  if (factory === undefined || settings === undefined) return Effect.succeed(undefined);
+  if (isHarnessSettings(settings)) return Effect.succeed(settings);
+  return Effect.fail(new Invalid({ message: harnessSettingsRefusal(settings, factory.name) ?? 'its harness settings do not read' }));
+};
 
 /**
  * A workflow folder's steps, as a run in `factory` runs them: each step its hires fill (`factoryFills`, by the folder's name) resolved
@@ -716,7 +727,7 @@ export const repoFor = (name: string | undefined, named: string | undefined, fal
 /**
  * The repository a run of the workflow named `workflow` works on in the factory `name` (`wiredRepo`): the one its wiring names by folder
  * name, else its only one; none for the default factory, which is no file and has no wiring. Refused, `Invalid`, in
- * `workflowRepoRefusal`'s words naming `nemia factory attach <factory> <workflow> --repo <name>`: a
+ * `workflowRepoRefusal`'s words naming `nemia edit factories/<factory>`: a
  * factory of several repositories that names none for it, or a name none or two of them have; and as `start` refuses the factory.
  * @param name The factory's name.
  * @param workflow The workflow's name.

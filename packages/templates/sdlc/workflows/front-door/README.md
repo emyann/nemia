@@ -38,7 +38,7 @@ door ─ intake  → to-intake   (starts intake, briefed by the card)
   `relabel: [sdlc/stage=backlog]`: the card keeps its `sdlc/sprint` mark and its `sdlc/state`, and the trigger selects it no more until
   a person moves it to the sprint again.
 
-The factory must offer the workflows the door routes to: `nemia factory attach <factory> front-door intake build quick`.
+The factory must offer the workflows the door routes to: `nemia edit factories/<factory> front-door intake build quick`.
 
 ## Its cost
 
@@ -58,6 +58,6 @@ card names none and keeps the labels the run's card had, in the sprint and ready
 ## What an overlay can change
 
 The door's rules are the factory's: an overlay of `RULES.md`'s *Routing* section changes how it routes, with no change here. The
-trigger's selector is in the factory's own file (`nemia factory trigger` changes it, or removes the trigger, after which the workflow runs only
+trigger's selector is in the factory's own file (`nemia apply -f trigger.yaml -n <factory>` changes it, or removes the trigger, after which the workflow runs only
 on a card started on it by hand).
 Hire another read-only agent into `front-door/door` to change who judges.

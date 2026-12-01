@@ -38,10 +38,13 @@ export const Lines: Story = {
   },
 };
 
-/** A Save still out: Writing…, the kit's small ProgressIndicator in it, the press off until the api answers. */
+/**
+ * A Save still out (the factory is read, then written): Writing…, the kit's small ProgressIndicator in it, the press off until
+ * the api answers.
+ */
 export const Writing: Story = {
   tags: ['network'],
-  parameters: { msw: [http.put('/api/factories/:name/costlines/:workflow', async () => delay('infinite'))] },
+  parameters: { msw: [http.get('/api/factories/:name', async () => delay('infinite'))] },
   play: async ({ canvasElement }) => {
     const quick = within(canvasElement.querySelector<HTMLElement>('[data-cost-line="quick"]')!);
     await userEvent.type(quick.getByRole('textbox', { name: 'The cost line of quick, in dollars' }), '4');

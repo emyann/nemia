@@ -4,14 +4,18 @@
  * command line runs, each entry called by its `input` through `inRequest`: its rules (`nemia factory rules`), read, written and cleared;
  * its instruction, where it is kept (`nemia factory instruction`) and the words the store keeps (`nemia factory instruct`); its command
  * lines (`factoryCommandsOf`), built off the command table; its cost line per workflow, set and taken back (`nemia factory
- * cost-line`), its revisions policy (`nemia factory revisions`), a workflow attached and detached (`nemia factory attach`, `detach`) and
- * a harness setting set and taken off (`nemia factory setting`), each answered with the factory as it then reads and what the write did
+ * cost-line`), its revisions policy (`nemia edit factories/<factory>`), a workflow attached and detached (`nemia edit
+ * factories/<factory>`, `detach`) and
+ * a harness setting set and taken off (`nemia edit factories/<factory>`), each answered with the factory as it then reads and
+ * what the write did
  * (`written`: the file, and what it replaced); its places trusted
- * again where the store runs (`nemia factory trust`), answered with what was asked of each; and the factory removed (`nemia factory rm`),
+ * again where the store runs (`nemia factory trust`), answered with what was asked of each; and the factory removed (`nemia
+ * delete factories/<name>`),
  * answered with what was removed.
  *
  * And the writes that name a template or a folder, each answered with what its entry answers: a factory filed (`nemia factory add`), a
- * volume mounted and taken off (`nemia factory volume add`, `rm`), a factory made from a template (`nemia factory apply`), a hand-made one
+ * volume mounted and taken off (`nemia apply -f volume.yaml -n <factory>`, `rm`), a factory made from a template (`nemia
+ * factory apply`), a hand-made one
  * taken over (`nemia factory adopt`), either previewed (`nemia factory diff`), an upgrade filed (`nemia factory upgrade`) and a
  * conflict's choice, sent as its text (`nemia factory resolve`); and a factory exported whole and filed from another store's export, the
  * two halves of `nemia factory move`; and a factory's home read whole for a client to render (`factoryHomeOf`, `nemia factory
@@ -29,17 +33,11 @@ import {
   factoryHomeOf,
   factoryList,
   factoryObject,
-  FACTORY_ATTACH,
-  FACTORY_COST_LINE_RM,
-  FACTORY_COST_LINE_SET,
-  FACTORY_DETACH,
   FACTORY_INSTRUCT,
   FACTORY_INSTRUCTION,
-  FACTORY_REVISIONS,
+  FACTORY_PUT,
   FACTORY_RM,
   FACTORY_RULES,
-  FACTORY_SETTING_RM,
-  FACTORY_SETTING_SET,
   FACTORY_TRUST,
   FACTORY_ADD,
   FACTORY_ADOPT,
@@ -47,8 +45,6 @@ import {
   FACTORY_PLAN,
   FACTORY_RESOLVE,
   FACTORY_UPGRADE,
-  FACTORY_VOLUME_ADD,
-  FACTORY_VOLUME_RM,
   factoryExported,
   factoryImported,
   Invalid as Refused,
@@ -68,7 +64,6 @@ import {
   type FactoryResolveWrite,
   type FactoryUpgradeWrite,
   type TemplateGiven,
-  type VolumeWrite,
 } from 'objects';
 import type { Served } from '../layer.ts';
 import { factoryNamed, queryOf } from './parts/index.ts';
@@ -96,28 +91,6 @@ const instruct = (method: string, name: string, args: { words?: string; clear?: 
     factoryNamed(`${method} /api/factories/${name}/instruction/words`, name);
     return s.inRequest(FACTORY_INSTRUCT.handler({ factory: name, ...args }));
   });
-
-/**
- * The cost line of `workflow` in the factory `name`, set (`usd`) or taken back, as `nemia factory cost-line` does it, answering
- * the factory after.
- */
-const costLine = (method: string, name: string, workflow: string, usd?: number) =>
-  writtenThen(`${method} /api/factories/${name}/costlines/${workflow}`, name, async (s) => {
-    if (usd === undefined) return { file: (await s.inRequest(FACTORY_COST_LINE_RM.handler({ factory: name, workflow }))).file };
-    const { file, replaced } = await s.inRequest(FACTORY_COST_LINE_SET.handler({ factory: name, workflow, usd }));
-    return { file, replaced };
-  });
-
-/**
- * `nemia factory setting set`, where `value` is given, or `setting rm` (`method` the request's) of `factory`'s harness `setting`, answered
- * with the factory after and the file written.
- */
-const settingWritten = (method: string, name: string, setting: string, value?: string) =>
-  writtenThen(`${method} /api/factories/${name}/settings/${setting}`, name, async (s) =>
-    value === undefined
-      ? { file: (await s.inRequest(FACTORY_SETTING_RM.handler({ factory: name, setting }))).file }
-      : { file: (await s.inRequest(FACTORY_SETTING_SET.handler({ factory: name, setting, value }))).file },
-  );
 
 /**
  * `write`, one of the package's writes of the factory `name` (`route` the request, named in a refusal of the name), run in the request,
@@ -202,27 +175,6 @@ const created = ({ name, volumes, noTrust }: FactoryCreate) =>
     factoryNamed('POST /api/factories', name);
     wholeVolumes('POST /api/factories', volumes);
     return s.inRequest(FACTORY_ADD.handler({ name, volumes, noTrust }));
-  });
-
-/**
- * `nemia factory volume add`: `volume`, a folder by its whole path or a git URL this machine clones, and its mark: a writable one a
- * repository the factory works on, trusted unless `noTrust`, a read-only one mounted for its runs; and its switches, where given.
- */
-const volumeAdded = (factory: string, { volume, noTrust, claudeMd, skills }: VolumeWrite) =>
-  answeredWrite(async (s: Served) => {
-    const route = `POST /api/factories/${factory}/volumes`;
-    factoryNamed(route, factory);
-    wholeVolumes(route, [volume]);
-    return s.inRequest(FACTORY_VOLUME_ADD.handler({ factory, volume, noTrust, claudeMd, skills }));
-  });
-
-/** `nemia factory volume rm`: the volume at `at`, by its whole path or the URL it was cloned from, taken off the factory. */
-const volumeRemoved = (factory: string, at: string) =>
-  answeredWrite(async (s: Served) => {
-    const route = `DELETE /api/factories/${factory}/volumes`;
-    factoryNamed(route, factory);
-    wholePaths(route, 'path', [at], repoPath, OR_URL);
-    return s.inRequest(FACTORY_VOLUME_RM.handler({ factory, path: at }));
   });
 
 /**
@@ -316,6 +268,14 @@ export const factoriesHandlers = readsBounded(Api, 'factories', (handlers) =>
         return s.inRequest(factoryObject(s.home, name));
       }),
     )
+    .handle('put', ({ params: { name }, payload }) =>
+      writtenThen(`PUT /api/factories/${name}`, name, async (s) => {
+        const { file, was } = await s.inRequest(
+          FACTORY_PUT.handler({ factory: name, spec: payload.spec, resourceVersion: payload.metadata.resourceVersion }),
+        );
+        return { file, was };
+      }),
+    )
     .handle('rules', ({ params: { name } }) => rules('GET', name, {}))
     .handle('putRules', ({ params: { name }, payload }) => rules('PUT', name, { words: payload.words, clear: false }))
     .handle('deleteRules', ({ params: { name } }) => rules('DELETE', name, { clear: true }))
@@ -326,19 +286,11 @@ export const factoriesHandlers = readsBounded(Api, 'factories', (handlers) =>
     .handle('deleteInstruction', ({ params: { name } }) => instruction('DELETE', name, { clear: true }))
     .handle('putInstructionWords', ({ params: { name }, payload }) => instruct('PUT', name, { words: payload.words, clear: false }))
     .handle('deleteInstructionWords', ({ params: { name } }) => instruct('DELETE', name, { clear: true }))
-    .handle('putCostLine', ({ params: { name, workflow }, payload }) => costLine('PUT', name, workflow, payload.usd))
-    .handle('deleteCostLine', ({ params: { name, workflow } }) => costLine('DELETE', name, workflow))
     .handle('delete', ({ params: { name } }) =>
       answeredWrite(async (s: Served) => {
         factoryNamed(`DELETE /api/factories/${name}`, name);
         const { file, instruction } = await s.inRequest(FACTORY_RM.handler({ factory: name }));
         return { name, file, instruction };
-      }),
-    )
-    .handle('setRevisions', ({ params: { name }, payload: { revisions } }) =>
-      writtenThen(`PUT /api/factories/${name}/revisions`, name, async (s) => {
-        const { file, was } = await s.inRequest(FACTORY_REVISIONS.handler({ factory: name, revisions }));
-        return { file, was };
       }),
     )
     .handle('trust', ({ params: { name } }) =>
@@ -347,21 +299,6 @@ export const factoriesHandlers = readsBounded(Api, 'factories', (handlers) =>
         return s.inRequest(FACTORY_TRUST.handler({ factory: name }));
       }),
     )
-    .handle('attach', ({ params: { name, workflow }, payload }) =>
-      writtenThen(`PUT /api/factories/${name}/workflows/${workflow}`, name, async (s) => {
-        const { file, already } = await s.inRequest(
-          FACTORY_ATTACH.handler({ factory: name, workflow, ...(payload.repo === undefined ? {} : { repo: payload.repo }) }),
-        );
-        return { file, already };
-      }),
-    )
-    .handle('detach', ({ params: { name, workflow } }) =>
-      writtenThen(`DELETE /api/factories/${name}/workflows/${workflow}`, name, async (s) => ({
-        file: (await s.inRequest(FACTORY_DETACH.handler({ factory: name, workflow }))).file,
-      })),
-    )
-    .handle('putSetting', ({ params: { name, setting }, payload: { value } }) => settingWritten('PUT', name, setting, value))
-    .handle('deleteSetting', ({ params: { name, setting } }) => settingWritten('DELETE', name, setting))
     .handle('commands', ({ params: { name } }) =>
       answered((s) => {
         factoryNamed(`GET /api/factories/${name}/commands`, name);
@@ -369,8 +306,6 @@ export const factoriesHandlers = readsBounded(Api, 'factories', (handlers) =>
       }),
     )
     .handle('create', ({ payload }) => created(payload))
-    .handle('addVolume', ({ params: { factory }, payload }) => volumeAdded(factory, payload))
-    .handle('removeVolume', ({ params: { factory }, query: { path: at } }) => volumeRemoved(factory, at))
     .handle('apply', ({ params: { name }, payload }) => applied(name, payload))
     .handle('export', ({ params: { name }, query }) => exported(name, query.cards))
     .handle('home', ({ params: { name } }) => homeRead(name))

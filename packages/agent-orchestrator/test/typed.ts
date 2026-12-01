@@ -3,7 +3,8 @@
  * parses, words and prints a store verb, and its tests hold those; here a test reads what the handler answers and what it wrote.
  *
  * - `handled(ENTRY, input, …)` runs the entry's handler on the input its Schema types, over the engine, place and store the test names.
- * - `typed(argv, …)` reads a command line by the entry's own words first (`objects`' spec and `check`, a former name as the name it
+ * - `typed(argv, …)` runs a write the table no longer names (`removedVerb`, `test/removed-verbs.ts`) as the handler it stands
+ * for, else reads a command line by the entry's own words first (`objects`' spec and `check`, a former name as the name it
  *   became), decodes what it parsed through the entry's `input`, and runs the handler: for a verb whose handler takes what its words
  *   parse. It takes what `main` took (`argv, engine, demand, place, env`), so a story's stage is given it as its `main`
  *   (`staged({ runWith, main: typed, engineOf, env })`). A verb whose input the client shapes before it asks (a file read where it is
@@ -31,6 +32,7 @@ import { main } from '../src/cli/main.ts';
 import type { Listing, RunsListed } from '../src/list/list.ts';
 import { readFactoriesAt } from '../testing.ts';
 import { workedOn } from '../src/factory/factory.ts';
+import { removedVerb } from './removed-verbs.ts';
 import { START, StartInput, startedFacts, type Started } from '../src/start/commands.verb.ts';
 import type { RunStartedFacts } from 'objects';
 
@@ -73,6 +75,9 @@ function namedIn(words: readonly string[]) {
  * daemon is started.
  */
 export async function typed(argv: readonly string[], e?: Engine, _demand?: unknown, place?: Place, env?: Env) {
+  const removed = removedVerb(renamedIn(argv).words);
+  if (removed !== undefined)
+    return handled(removed as unknown as Command, {}, { ...(e && { e }), ...(place && { place }), ...(env && { env }) });
   const { entry, rest } = namedIn(renamedIn(argv).words);
   if (entry.handler === undefined)
     throw new Invalid({ message: `${entry.name} has no handler: it is a runner of the CLI's own, driven through main` });
@@ -128,7 +133,7 @@ export function stepRow(listing: Listing, name: string) {
  */
 export async function told(argv: string[], e?: Engine, demand?: unknown, place?: Place, env?: Env) {
   const words = renamedIn(argv).words;
-  if (!MOVED.some((name) => name.split(' ').every((word, i) => words[i] === word))) {
+  if (removedVerb(words) === undefined && !MOVED.some((name) => name.split(' ').every((word, i) => words[i] === word))) {
     await main(argv, e, demand as Parameters<typeof main>[2], place, env);
     return undefined;
   }

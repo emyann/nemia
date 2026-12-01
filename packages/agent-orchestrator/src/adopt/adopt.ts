@@ -59,7 +59,7 @@ export const adoptRefusal: AdoptRefusal = (factory, adoption) => {
  * `factory` taken over by `template`, running from `tree`: its name, volumes (the repositories it works on among them, each with its
  * origin), schedules, instruction, harness settings, cost lines and workflows' repositories kept; its workflows, hires and revisions policy
  * the template's `wiring`. A cost line
- * of a workflow the wiring does not offer is refused at the door's write, naming its `nemia factory cost-line rm`.
+ * of a workflow the wiring does not offer is refused at the door's write, naming its `nemia edit factories/<factory>`.
  * @param factory The factory as it is in the store, whose own fields are kept.
  * @param wiring The render's wiring: its workflows, hires and revisions policy.
  * @param template The template the factory is made from after the takeover.
@@ -200,7 +200,7 @@ export function adoptLines(plan: AdoptPlan, digest: string, adopt: string) {
       : 'runs waiting or in flight: none',
     ...stranded.cards.map((c) => `stranded: the card ${c.name}, filed for ${c.workflow ?? ''}, which the template does not offer`),
     ...stranded.schedules.map(
-      (w) => `stranded: the schedule of ${w}, which the template does not offer — nemia factory unschedule ${factory} ${w}`,
+      (w) => `stranded: the schedule of ${w}, which the template does not offer — nemia delete schedules/${w} -n ${factory}`,
     ),
     `plan: ${digest}`,
     blocked ? 'nemia factory adopt refuses this takeover until nothing is stranded.' : `to take it over: ${adopt}`,

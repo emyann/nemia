@@ -14,13 +14,15 @@
  * `subscription.verb.test.ts`'s.
  *
  * Each story is told on a store of its own (`World`): the Subscription door's and the Feed door's memory layers, made new for it
- * (`inMemory`), given to the deliverer, to `nemia subscribe` and `nemia delete subscriptions/<name>` and to the hub's writer, and read
+ * (`inMemory`), given to the deliverer, to `nemia apply -f subscription.yaml` and `nemia delete subscriptions/<name>` and to
+ * the hub's writer, and read
  * and written by the story through the same doors. The feed cut under its reader alone is told on the files (`onFiles`): a cut is a file
  * written shorter under a cursor, and nothing cuts a feed in memory. That story subscribes and unsubscribes through the entries' handlers
  * (`stage.main`, `typed.ts`), whose store is the files, and reads the deliverer's file there (`deliveryAtRoot`, handed the root). Its
  * files are at `ROOT`, which is the root `nemia` is given (`ENV`) and the `StoreRoot` every deliverer is given, so the command and the
  * program never name two stores; the factories and their levels a floor reads are on those files too. Every subscription a story puts
- * goes through `kept`, and the one `nemia subscribe` writes is dropped as its test ends, whatever their verdict, so a story on the files
+ * goes through `kept`, and the one `nemia apply -f subscription.yaml` writes is dropped as its test ends, whatever their
+ * verdict, so a story on the files
  * leaves no subscription for the next one's deliverer to follow.
  */
 import { beforeAll, describe, test } from 'vitest';
@@ -43,7 +45,6 @@ import { SubscriptionDoor, subscriptionDoorAt, readDelivery as deliveryAtRoot } 
 import { subscriptionDoorMemory } from '../src/subscription/memory.store.ts';
 import { SUBSCRIBE, UNSUBSCRIBE } from '../src/subscription/subscription.verb.ts';
 import { SubscriptionName } from '../src/feed/feed.model.ts';
-import { parseArgv } from '../src/command/command.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { DEFAULT_SELECTORS } from '../src/subscription/subscription.ts';
 import { DAEMON_STARTED, isRunLine, upgraded } from '../src/feed/feed.ts';
@@ -117,16 +118,31 @@ const listedIn = (w: World) => done(w.subs.subscriptions.list()).listed.map((s) 
 /** The subscription `name` taken away from `w`, as a story does between deliverers. */
 const dropSubscription = (w: World, name: string) => done(w.subs.subscriptions.drop(SubscriptionName.read(name)));
 
-/**
- * The command line `argv` of `command` read and checked as the CLI reads it, decoded through its `input`, then handed to its handler over
- * the stage's engine on `w`.
- */
+/** The input a subscribe's words stand for: `<name> <task>`, each `-l <selector>`, `--digest-every <minutes>` and `--at-least <level>`. */
+const inputOf = (argv: readonly string[]) => {
+  const [name = '', task = '', ...rest] = argv;
+  const selectors: string[] = [];
+  let digestEvery: number | undefined;
+  let atLeast: string | undefined;
+  for (let at = 0; at < rest.length; at++) {
+    if (rest[at] === '-l') selectors.push(rest[++at] ?? '');
+    else if (rest[at] === '--digest-every') digestEvery = Number(rest[++at]);
+    else if (rest[at] === '--at-least') atLeast = rest[++at];
+  }
+  return {
+    name,
+    task,
+    ...(selectors.length ? { selectors } : {}),
+    ...(digestEvery === undefined ? {} : { digestEvery }),
+    ...(atLeast === undefined ? {} : { atLeast }),
+  };
+};
+
+/** The words `argv` stand for, decoded through the entry's `input` and handed to its handler over the stage's engine on `w`. */
 const typed = async (w: World, command: typeof SUBSCRIBE | typeof UNSUBSCRIBE, argv: string[]) => {
-  if (!('spec' in command)) return runWith(stage.board().e, Effect.provide(UNSUBSCRIBE.handler({ name: argv[0] ?? '' }), w.layer) as never);
-  const args = parseArgv(command.spec, argv);
-  assert.ok(args, `${argv.join(' ')} reads`);
-  assert.equal(command.check?.(args) ?? null, null, `${argv.join(' ')} is refused by no check`);
-  const handled = SUBSCRIBE.handler(Schema.decodeUnknownSync(SUBSCRIBE.input)(args));
+  if (command === UNSUBSCRIBE)
+    return runWith(stage.board().e, Effect.provide(UNSUBSCRIBE.handler({ name: argv[0] ?? '' }), w.layer) as never);
+  const handled = SUBSCRIBE.handler(Schema.decodeUnknownSync(SUBSCRIBE.input)(inputOf(argv)));
   return runWith(stage.board().e, Effect.provide(handled, w.layer) as never);
 };
 
@@ -283,7 +299,7 @@ describe(
       await d.quiet(rests);
       await d.clock.adjust('1 second');
     };
-    s.test('nemia subscribe puts the long-lived task’s subscription from the feed’s end, by the default selector', async () => {
+    s.test('nemia apply -f subscription.yaml the long-lived task’s subscription from the feed’s end, by the default selector', async () => {
       appended(w, line('r-0', 'running'));
       await typed(w, SUBSCRIBE, ['once', task]);
       assert.deepEqual(done(w.subs.subscriptions.list()).listed.find((x) => x.name === 'once')?.subscription, {
@@ -455,7 +471,7 @@ describe(
       outer.onTestFinished(() => {
         if (listedIn(w).includes('cut')) dropSubscription(w, 'cut');
       });
-      assert.deepEqual(listedIn(w), ['cut'], 'nemia subscribe writes its file at the store root the deliverer reads');
+      assert.deepEqual(listedIn(w), ['cut'], 'nemia apply -f subscription.yaml its file at the store root the deliverer reads');
       d = delivering(outer, e, w);
       await d.quiet(3, 'the deliverer at rest: its subscriptions, its digest and its beat');
       appended(w, line('r-9', 'running'), line('r-9', 'verified ✓'), line('r-9', 'awaiting approval'));

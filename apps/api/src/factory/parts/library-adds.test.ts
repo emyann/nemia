@@ -39,7 +39,7 @@ const tidy = { title: 'Tidy notes', description: 'Rewrites notes.', tags: ['note
 describe('a person adds a skill of the library to a factory: listed with it, served in its namespace, its removal refused naming it, missing once the library loses it, and the add taken off, no longer served there', () => {
   const s = story(test);
   s.test('a skill is made at the library, in no namespace, with no factory adding it', async () => {
-    const made = await answered<Skill>(send('POST', '/api/skills', { metadata: { name: 'tidy' }, spec: tidy }), 201);
+    const made = await answered<Skill>(send('PUT', '/api/skills/tidy', { metadata: { name: 'tidy' }, spec: tidy }));
     assert.deepEqual([made.metadata.namespace, made.status.origin], [undefined, 'user']);
     const listed = await answered<SkillList>(app.request('/api/skills'));
     assert.deepEqual(listed.items.find((one) => one.metadata.name === 'tidy')?.status.factories, []);

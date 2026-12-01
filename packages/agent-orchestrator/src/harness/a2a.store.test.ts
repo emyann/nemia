@@ -87,6 +87,7 @@ const LOCAL_ONLY: Record<string, string> = {
   model: 'opus',
   effort: 'high',
   context: '200k',
+  codeMode: 'true',
   remote: 'true',
   permissionMode: 'plan',
   sandbox: 'read-only',

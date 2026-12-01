@@ -283,8 +283,10 @@ export const StepRead = Schema.Struct({
   tries: Schema.optionalKey(
     List(StepTry).annotate({ description: "The step's tries, earliest first, the current one last; the one try asked where `try` is." }),
   ),
-  told: Schema.optionalKey(StepTold),
-  path: Schema.optionalKey(StepPath),
+  told: Schema.optionalKey(
+    StepTold.annotate({ description: 'What the step was told: its body, its brief by layer and its task by part.' }),
+  ),
+  path: Schema.optionalKey(StepPath.annotate({ description: "The path the step's task walked through the runtime's lifecycle." })),
 }).annotate({ identifier: 'StepRead' });
 export type StepRead = typeof StepRead.Type;
 

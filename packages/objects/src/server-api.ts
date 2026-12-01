@@ -515,10 +515,14 @@ export const DAEMON_PARTS = ['daemon', 'quota', 'ceilings', 'passes'] as const;
 
 /** What `GET /api/daemon` answers: each part asked, and none other. */
 export const DaemonRead = Schema.Struct({
-  daemon: Schema.optionalKey(Daemon),
-  quota: Schema.optionalKey(Quota),
-  ceilings: Schema.optionalKey(Ceilings),
-  passes: Schema.optionalKey(PassesRead),
+  daemon: Schema.optionalKey(
+    Daemon.annotate({ description: "Where the store's daemon stands: its state, its holder, its pid and the url it serves at." }),
+  ),
+  quota: Schema.optionalKey(
+    Quota.annotate({ description: "The subscription's quota, asked of the harness only where this part is named." }),
+  ),
+  ceilings: Schema.optionalKey(Ceilings.annotate({ description: 'The cap on runs in flight, and the runs it counts and holds.' })),
+  passes: Schema.optionalKey(PassesRead.annotate({ description: 'The recent passes of the tick, their histogram, parts and summary.' })),
 }).annotate({ identifier: 'DaemonRead' });
 export type DaemonRead = typeof DaemonRead.Type;
 
@@ -527,9 +531,11 @@ export const PAUSED_PARTS = ['paused', 'timeout', 'now'] as const;
 
 /** What `GET /api/pause` answers: each part asked, and none other. */
 export const PausedRead = Schema.Struct({
-  paused: Schema.optionalKey(Paused),
-  timeout: Schema.optionalKey(PauseTimeoutAnswer),
-  now: Schema.optionalKey(PauseNowRead),
+  paused: Schema.optionalKey(
+    Paused.annotate({ description: 'Whether the store is paused, and what finishes, parks or is held under it.' }),
+  ),
+  timeout: Schema.optionalKey(PauseTimeoutAnswer.annotate({ description: "The store's pause timeout, as set or by default." })),
+  now: Schema.optionalKey(PauseNowRead.annotate({ description: 'What a pause at once would stop now.' })),
 }).annotate({ identifier: 'PausedRead' });
 export type PausedRead = typeof PausedRead.Type;
 
@@ -538,10 +544,16 @@ export const SERVER_PARTS = ['version', 'upgrades', 'store', 'milestones'] as co
 
 /** What `GET /api/server` answers: each part asked, and none other. */
 export const ServerRead = Schema.Struct({
-  version: Schema.optionalKey(VersionAnswer),
-  upgrades: Schema.optionalKey(UpgradesRead),
-  store: Schema.optionalKey(YourStore),
-  milestones: Schema.optionalKey(Milestones),
+  version: Schema.optionalKey(
+    VersionAnswer.annotate({
+      description: 'The version of the release the api runs, and the code it runs, with the newer release its check read.',
+    }),
+  ),
+  upgrades: Schema.optionalKey(UpgradesRead.annotate({ description: 'The release going back would go to, and the last upgrade filed.' })),
+  store: Schema.optionalKey(
+    YourStore.annotate({ description: "The store's folders under the app's root, and the lines that file a factory." }),
+  ),
+  milestones: Schema.optionalKey(Milestones.annotate({ description: 'The milestones a store passes, in their order, one of them next.' })),
 }).annotate({ identifier: 'ServerRead' });
 export type ServerRead = typeof ServerRead.Type;
 

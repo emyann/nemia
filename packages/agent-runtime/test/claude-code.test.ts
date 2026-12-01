@@ -486,6 +486,15 @@ describe("REFUSED at the door: Claude Code's flags on the wrong harness, a flag 
       /^`permissionMode: yolo` is not a mode/,
     );
   });
+  test('REFUSED: Code Mode beside a bridge, settings as a file, or a deny of REPL; Code Mode alone is taken', () => {
+    const asks = (config: object) => claudeRefuses({ brief: 'b', cwd: '/r', config: config as never });
+    assert.equal(asks({ claude: { codeMode: true } }), undefined);
+    assert.equal(asks({ claude: { codeMode: true }, disallowedTools: ['Bash(touch:*)'] }), undefined);
+    assert.match(asks({ claude: { codeMode: true, remoteControl: true } }) ?? '', /codeMode/);
+    assert.match(asks({ claude: { codeMode: true, settings: '/a/s.json' } }) ?? '', /codeMode/);
+    for (const deny of ['REPL', 'REPL(*)']) assert.match(asks({ claude: { codeMode: true }, disallowedTools: [deny] }) ?? '', /REPL/);
+    assert.equal(asks({ disallowedTools: ['REPL'] }), undefined, 'a deny of REPL alone is no ask of Code Mode');
+  });
   test('REFUSED at shipped defaults: a mount whose path a permission rule cannot name, read-only or writable, on a job', async () => {
     const { Engine } = await import('../src/index.ts');
     const { builtEngine } = await import('./engine.ts');

@@ -29,6 +29,9 @@
  *   (`bridgeStateOf`), so the runner's look reads the bridge off the file (`claudeCodeOps`), never off this process's memory. The
  *   request is awaited before the next message is printed: a job's one turn ends after its bridge is up, as measured on Agent SDK
  *   0.3.308 (`docs/harness.md`, *The claude.ai bridge*). No bridge never fails the job: the session runs on, and the file says why.
+ * - Where the task asks for Code Mode (`claude.codeMode`, experimental), `attachedOptions` switches it on in the session's settings, and the
+ *   session's `system`/`init` is read for the `REPL` tool it brings (`codeModeStartOf`): Claude Code that cannot give it starts with the
+ *   ordinary tools, and the job is ended with the reason on stderr, exit 1, rather than run as it was not asked.
  * - Where the runner names a hold file and the store's sessions' drain (`io.holdFile`, `io.drainFile`), the job is held by that drain as an
  *   attached session is by its holder's (`jobHoldOf`, `src/harness/claude/job-hooks.ts`, through what the two share in `job-hold.ts`): a
  *   call in flight when it is put finishes, and the next call of the main thread waits at its `PreToolUse` hook (the SDK's
@@ -54,7 +57,7 @@ import readline from 'node:readline';
 import { query, type SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { attachedOptions } from '../src/harness/claude/session-options.ts';
 import { bridgeDue, bridgeStateOf, enableBridge, type AttachedBridge } from '../src/harness/claude/session-bridge.ts';
-import { bridgeAsked } from '../src/harness/claude/vocabulary.ts';
+import { bridgeAsked, codeModeAsked, codeModeRefusal, codeModeStartOf } from '../src/harness/claude/vocabulary.ts';
 import { JOB_HOLD_MS, JOB_HOLD_POLL_MS } from '../src/harness/claude/job-hold.ts';
 import { keepHeard } from '../src/harness/claude/heard.ts';
 import { jobHoldOf, type HoldIO } from '../src/harness/claude/job-hooks.ts';
@@ -239,10 +242,18 @@ const ran = async ({ request, io }: Requested) => {
     for await (const m of session as AsyncIterable<SDKMessage>) {
       await flushed(process.stdout, `${JSON.stringify(m)}\n`);
       await bridged(session, m);
+      if (m.type === 'system' && m.subtype === 'init') {
+        const start = codeModeStartOf(codeModeAsked(request), { tools: m.tools, version: m.claude_code_version });
+        if (start.kind === 'refused') {
+          ends();
+          throw new Refused(codeModeRefusal(start.version));
+        }
+      }
       heard(m);
       if (m.type === 'result') failed = m.is_error === true;
     }
   } catch (e) {
+    if (e instanceof Refused) throw e;
     if (failed === undefined) throw new Refused(`the session ended in an error: ${(e as Error).message}`);
   } finally {
     clearInterval(polls);

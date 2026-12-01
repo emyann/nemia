@@ -76,6 +76,7 @@ export const AGENT_KEYS = [
   'model',
   'effort',
   'context',
+  'codeMode',
   'permissionMode',
   'sandbox',
   'tools',

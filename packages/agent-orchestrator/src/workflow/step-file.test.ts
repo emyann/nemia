@@ -413,6 +413,11 @@ describe('each key a step has: read as written, and refused blank, twice or with
     refuses('remote: blank', 'implement', 'remote:', '`remote` has no value'),
     refuses('remote: twice', 'implement', 'remote: true\nremote: false', '`remote` is set twice'),
 
+    reads('codeMode: true', 'implement', 'codeMode: true', { codeMode: true }),
+    reads('codeMode: false, kept', 'implement', 'codeMode: false', { codeMode: false }),
+    ...['yes', 'on', 'True'].map((word) => refuses(`codeMode: ${word}`, 'implement', `codeMode: ${word}`, `\`codeMode: ${word}\` is not \`true\` or \`false\``)),
+    refuses('codeMode: twice', 'implement', 'codeMode: true\ncodeMode: false', '`codeMode` is set twice'),
+
     reads('denials: fail, on a claude job', 'review', 'denials: fail', { denials: 'fail' }),
     ...['true', 'stop', 'Fail', 'record'].map((word) =>
       refuses(`denials: ${word}`, 'review', `denials: ${word}`, `\`denials: ${word}\` is not \`fail\``, 'Write `denials: fail`'),

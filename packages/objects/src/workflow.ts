@@ -37,6 +37,7 @@ export const STEP_KEYS = [
   'model',
   'effort',
   'context',
+  'codeMode',
   'permissionMode',
   'sandbox',
   'tools',
@@ -119,6 +120,7 @@ export const STEP_KEY_FORM = {
   model: 'text',
   effort: 'harness-word',
   context: 'tokens',
+  codeMode: 'flag',
   permissionMode: 'harness-word',
   sandbox: 'harness-word',
   tools: 'list',
@@ -208,6 +210,12 @@ const stepKeyFields = {
   effort: Schema.optionalKey(Text.annotate({ description: 'How hard the harness thinks, in its own words.' })),
   context: Schema.optionalKey(
     Schema.NullOr(Schema.Number).annotate({ description: "The session's context window, in tokens; the model's whole window when unset." }),
+  ),
+  codeMode: Schema.optionalKey(
+    Schema.NullOr(Schema.Boolean).annotate({
+      description:
+        "true: Claude Code's experimental Code Mode, which gives the session the REPL tool to run one program of many tool calls, each passing the same fence as a direct call; on claude only, and it may change or go in any Claude Code release.",
+    }),
   ),
   permissionMode: Schema.optionalKey(
     Text.annotate({

@@ -427,6 +427,22 @@ with `reattachSessionId` set to the first `bridge_session_id` was answered the s
 held session keeps the facts on its run file, a job's process on `<name>.bridge` beside its run; both are read by a look.
 Measured on haiku, by a throwaway probe kept outside the repository.
 
+## Code Mode
+
+**Code Mode is Claude Code's experimental `REPL` tool, asked as `config.claude.codeMode: true`** (SDK 0.3.333, Claude Code 2.1.333).
+`sdk.d.ts` names it nowhere: no `Options` field and no settings key. Measured on 2.1.333, `claude -p` with
+`CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1` in the process environment is refused ("claude -p and Agent SDK apps get it only when
+`CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` is in the env block of --settings"), and in the `env` of the settings object it gives the session
+`REPL`. So `attachedOptions` puts it in `settings.env`, over any `env` the settings hold, and never in `Options.env` (a commit message of
+the SDK bump that says `Options.env` is wrong). A closed `tools` list gets `REPL` added, since Claude Code refuses a closed list without it.
+
+Claude Code that cannot give Code Mode does not fail: it says so and starts with the ordinary tools. So the job (`bin/ae-claude-job.ts`)
+and a held session read the `init` message's `tools` (`codeModeStartOf`, `contracts/code-mode.contract.ts`) and end a session that asked
+and has no `REPL`, with the reason on stderr (a job leaves 1). `claudeRefuses` refuses at filing what cannot hold with it: Remote Control,
+settings given as a file path (the runtime rewrites no file), and a deny of `REPL`. Another harness refuses the key by its `claude` block.
+A session started in Code Mode resumes only with it on. A program stops after ten minutes unless it runs in the background. Re-check
+that `init` lists `REPL` at each SDK bump.
+
 ## The MCP sign-in affordances
 
 What the five things the factory's MCP sign-in rests on do, measured on **SDK 0.3.308 / Claude Code 2.1.308, 2026-10-22**, by a

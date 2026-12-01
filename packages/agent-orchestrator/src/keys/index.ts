@@ -18,6 +18,7 @@ export {
   harnessOf,
   outputOf,
   remoteOf,
+  codeModeOf,
   sessionContext,
   SERVER_NAME,
   serverNamesOf,

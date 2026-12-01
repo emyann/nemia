@@ -34,7 +34,7 @@ import {
   type AttachedState,
 } from './attached-file.ts';
 import { bridgeDue, bridgeStateOf, enableBridge } from './session-bridge.ts';
-import { bridgeAsked } from './vocabulary.ts';
+import { bridgeAsked, codeModeAsked, codeModeRefusal, codeModeStartOf } from './vocabulary.ts';
 import { callStarted, firstCall, HOOK_HOLD_S, inside, type CallsInFlight } from './job-hold.ts';
 import { claudeStreamKept, initLineKept } from '../detached/output.ts';
 import type { InitRead } from '../../../contracts/capture.contract.ts';
@@ -738,9 +738,19 @@ export const startSession = (
   live.done = (async () => {
     let end: AttachedState = 'failed';
     let bridging = bridgeAsked(r);
+    let refused = false;
     try {
       for await (const m of q) {
         took(root, live, m);
+        if (m.type === 'system' && m.subtype === 'init') {
+          const start = codeModeStartOf(codeModeAsked(r), { tools: m.tools, version: m.claude_code_version });
+          if (start.kind === 'refused') {
+            process.stderr.write(`[ae] ${run.name}: ${codeModeRefusal(start.version)}\n`);
+            refused = true;
+            abort.abort();
+            break;
+          }
+        }
         if (bridging && bridgeDue(m)) {
           bridging = false;
           await bridgeOn(root, live, q, run.name);
@@ -752,7 +762,7 @@ export const startSession = (
     if (live.limited) rewrite(root, live);
     killGroup(live.run.childPid);
     endScopeOf(live.run.cgroup);
-    if (abort.signal.aborted) end = 'canceled';
+    if (abort.signal.aborted) end = refused ? 'failed' : 'canceled';
     if (!live.letGo && (live.run.state === 'working' || live.run.state === 'idle')) rewrite(root, live, { state: end });
   })();
   return live;

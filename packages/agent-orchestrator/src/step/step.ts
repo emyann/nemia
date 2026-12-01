@@ -107,6 +107,13 @@ export type StepSpec = {
    */
   context?: number;
   /**
+   * `codeMode: true`: Claude Code's experimental Code Mode, filed as `config.claude.codeMode`. The session is given the `REPL` tool, with which
+   * the agent writes one JavaScript program that makes many tool calls, each passing the fence a direct call passes. A harness property, so a
+   * step may always set it. Refused at `nemia start` on a harness with no Code Mode, and a session that cannot start with it is ended rather than
+   * run without it. Experimental: it may change or go in any Claude Code release; take the line out to turn it off.
+   */
+  codeMode?: boolean;
+  /**
    * Claude Code's permission mode, `--permission-mode`, which the runtime judges for the harness the step runs on at `nemia start`. On
    * codex, whose fence is its sandbox, the line is the former name of `sandbox:`.
    */
@@ -464,6 +471,7 @@ export const STEP_KEYS: typeof SERVED_STEP_KEYS = [
   'model',
   'effort',
   'context',
+  'codeMode',
   'permissionMode',
   'sandbox',
   'tools',
@@ -569,6 +577,8 @@ export const STEP_KEY_MEANINGS: Readonly<Record<StepKey, string>> = {
     "what runs the session: `claude` (the default) or `codex` — or `a2a:<name>`, a remote A2A agent the store's `a2a-agents.json` declares, which takes none of the keys that tell a harness of ours how to run",
   model: "the model the harness runs the session on: the harness's own default when unset",
   effort: "how hard the harness thinks, in its own words: Claude Code's `--effort`, Codex's `model_reasoning_effort`",
+  codeMode:
+    "`true`: Claude Code's experimental Code Mode, which gives the session the REPL tool: the agent writes one JavaScript program that makes many tool calls, each passing the same fence as a direct call — on `claude` only, and it may change or go in any Claude Code release",
   context:
     "the session's context window, in tokens — `200k`: past about it Claude Code compacts the conversation and carries on; the model's whole window when unset",
   permissionMode:

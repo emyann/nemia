@@ -112,6 +112,7 @@ const spec = (fields: Partial<WorkflowStepSpec>) => ({
   model: null,
   effort: null,
   context: null,
+  codeMode: null,
   after: [],
   resume: null,
   input: [],

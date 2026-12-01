@@ -90,6 +90,7 @@ const keysOf = (id: string) => {
     disallowedTools: config?.disallowedTools,
     allowedTools: config?.allowedTools,
     remoteControl: config?.claude?.remoteControl,
+    codeMode: config?.claude?.codeMode,
   };
 };
 /** A repository with one commit, so `nemia start` has a base to record. */
@@ -141,8 +142,9 @@ const IMPLEMENT = {
   disallowedTools: ['Bash(npm run build)', 'SendMessage'],
   allowedTools: ['Edit(**)', 'Bash(npm test)'],
   remoteControl: true,
+  codeMode: undefined,
 };
-/** What review sets: its own, and no allow list nor bridge. */
+/** What review sets: its own, and no allow list nor bridge, but Code Mode. */
 const REVIEW = {
   tools: REVIEWS,
   effort: 'max',
@@ -150,6 +152,7 @@ const REVIEW = {
   disallowedTools: ['Bash(npm run build)'],
   allowedTools: undefined,
   remoteControl: undefined,
+  codeMode: true,
 };
 /** Nothing: what the run's own check, and a step at shipped defaults, is filed with. */
 const NONE = {
@@ -159,6 +162,7 @@ const NONE = {
   disallowedTools: undefined,
   allowedTools: undefined,
   remoteControl: undefined,
+  codeMode: undefined,
 };
 
 describe('every key a step sets reaches the runtime, on every filing — and a check, and a step that sets none, is filed with none', () => {
@@ -169,7 +173,7 @@ describe('every key a step sets reaches the runtime, on every filing — and a c
     repo = aRepo();
     dir = looped(
       path.join(repo, 'workflows', 'keys'),
-      'tools: Read, Grep, Glob, Bash\ndisallowedTools: Bash(npm run build)\neffort: max\n',
+      'tools: Read, Grep, Glob, Bash\ndisallowedTools: Bash(npm run build)\neffort: max\ncodeMode: true\n',
       'tools: Read, Edit, Write, Bash\neffort: low\ncontext: 200k\ndisallowedTools: Bash(npm run build), SendMessage\nallowedTools: Edit(**), Bash(npm test)\nremote: true\n',
     );
     return t.end;

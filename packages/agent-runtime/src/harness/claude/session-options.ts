@@ -18,7 +18,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Options } from '@anthropic-ai/claude-agent-sdk';
 import type { SpawnRequest } from '../seam.ts';
-import { CLAUDE_DEFAULT_MODE, claudeAllows, claudeDenies, claudeFlagName, worktreeName, type ClaudeFlags } from './vocabulary.ts';
+import {
+  CODE_MODE_TOOL,
+  CLAUDE_DEFAULT_MODE,
+  claudeAllows,
+  claudeDenies,
+  claudeFlagName,
+  worktreeName,
+  type ClaudeFlags,
+} from './vocabulary.ts';
 import { admittedFlags } from './admission.ts';
 import { memorylessSettings } from './memory.ts';
 import { claudeTelemetryEnv } from './telemetry.ts';
@@ -106,6 +114,17 @@ const promptOf = (cwd: string, append: string | undefined, replace: string | und
   } satisfies Options['systemPrompt'];
 };
 
+/** The variable that switches Claude Code's experimental Code Mode on: headless Claude Code takes it only in the `env` of its settings. */
+const CODE_MODE_VARIABLE = 'CLAUDE_CODE_EXPERIMENTAL_CODE_MODE';
+
+/**
+ * The settings with Code Mode switched on in their `env`, over any `env` they hold. Measured on Claude Code 2.1.333: the variable in the
+ * process environment (`Options.env`) is refused, and the settings object's `env` is the one way the SDK's `settings` option takes it.
+ * A settings file's path is left as it is: `claudeRefuses` refused that ask at filing.
+ */
+const withCodeMode = (settings: Options['settings']) =>
+  typeof settings === 'object' ? { ...settings, env: { ...settings.env, [CODE_MODE_VARIABLE]: '1' } } : settings;
+
 /**
  * `config.claude` as `extraArgs` takes it, each flag by its name without `--`, with its plugin folders apart, its settings apart
  * with the session's auto-memory off in them (`memorylessSettings`), as the SDK's own `settings` option takes them (an object, or a
@@ -117,12 +136,12 @@ const promptOf = (cwd: string, append: string | undefined, replace: string | und
  * values (`sdk.mjs`): an object left in that bag would reach the CLI as `[object Object]`.
  */
 const extraOf = (cwd: string, flags: ClaudeFlags | undefined) => {
-  const { pluginDir, settings, appendSystemPromptFile, systemPromptFile, remoteControl: _bridge, ...rest } = flags ?? {};
+  const { pluginDir, settings, appendSystemPromptFile, systemPromptFile, remoteControl: _bridge, codeMode, ...rest } = flags ?? {};
   const given = Object.entries(rest).filter((e): e is [string, string | number | true | string[]] => e[1] !== undefined);
   return {
     extra: Object.fromEntries(given.map(([key, value]) => [claudeFlagName(key).slice(2), extraValueOf(key, value)])),
     plugins: pluginDir ?? [],
-    settings: memorylessSettings(settings) ?? settings,
+    settings: codeMode ? withCodeMode(memorylessSettings(settings) ?? settings) : (memorylessSettings(settings) ?? settings),
     systemPrompt: promptOf(cwd, appendSystemPromptFile, systemPromptFile),
   } satisfies {
     extra: Record<string, string | null>;
@@ -149,7 +168,9 @@ const TOOL_SEARCH = 'ToolSearch';
 const fenceOf = (c: SpawnRequest['config'], served: boolean) => {
   const denies = claudeDenies(c);
   const allows = claudeAllows(c);
-  const tools = c?.tools && served && !c.tools.includes(TOOL_SEARCH) ? [...c.tools, TOOL_SEARCH] : c?.tools;
+  const withSearch = c?.tools && served && !c.tools.includes(TOOL_SEARCH) ? [...c.tools, TOOL_SEARCH] : c?.tools;
+  const tools =
+    withSearch && c?.claude?.codeMode === true && !withSearch.includes(CODE_MODE_TOOL) ? [...withSearch, CODE_MODE_TOOL] : withSearch;
   return {
     ...(tools ? { tools } : {}),
     ...(denies.length ? { disallowedTools: denies } : {}),

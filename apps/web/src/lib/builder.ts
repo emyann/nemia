@@ -48,6 +48,7 @@ export const UNSET: Readonly<WorkflowStepSpec> = {
   model: null,
   effort: null,
   context: null,
+  codeMode: null,
   after: [],
   resume: null,
   input: [],

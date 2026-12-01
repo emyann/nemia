@@ -107,6 +107,13 @@ export type StepSpec = {
    */
   context?: number;
   /**
+   * `codeMode: true`: the harness's experimental Code Mode, filed as its own key of that name. The session is given a `REPL` tool, with
+   * which the agent writes one JavaScript program that makes many tool calls, each passing the fence a direct call passes. A harness
+   * property, so a step may always set it. Refused at `nemia start` on a harness with no Code Mode, and a session that cannot start with it
+   * is ended rather than run without it. Experimental: it may change or go in any release of the harness; take the line out to turn it off.
+   */
+  codeMode?: boolean;
+  /**
    * Claude Code's permission mode, `--permission-mode`, which the runtime judges for the harness the step runs on at `nemia start`. On
    * codex, whose fence is its sandbox, the line is the former name of `sandbox:`.
    */
@@ -464,6 +471,7 @@ export const STEP_KEYS: typeof SERVED_STEP_KEYS = [
   'model',
   'effort',
   'context',
+  'codeMode',
   'permissionMode',
   'sandbox',
   'tools',
@@ -571,6 +579,8 @@ export const STEP_KEY_MEANINGS: Readonly<Record<StepKey, string>> = {
   effort: "how hard the harness thinks, in its own words: Claude Code's `--effort`, Codex's `model_reasoning_effort`",
   context:
     "the session's context window, in tokens — `200k`: past about it Claude Code compacts the conversation and carries on; the model's whole window when unset",
+  codeMode:
+    "`true`: the harness's experimental Code Mode, which gives the session a REPL tool: the agent writes one JavaScript program that makes many tool calls, each passing the same fence as a direct call — where the harness has one, and it may change or go in any release of it",
   permissionMode:
     "Claude Code's permission mode — whether it asks, denies or allows what no rule decides — on `claude`; on codex the fence is `sandbox:`",
   sandbox:

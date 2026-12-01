@@ -70,7 +70,7 @@ type DraftFile = { path: string } & ({ document: unknown } | { text: string } | 
 export type Draft = { files: DraftFile[]; from: Array<{ part: string; from: string }>; refusals: string[] };
 
 /** The keys a step's or an agent's harness block holds, besides its fence. */
-const BLOCK_KEYS = ['model', 'effort', 'context'] as const;
+const BLOCK_KEYS = ['model', 'effort', 'context', 'codeMode'] as const;
 
 /** The step keys copied as they are, as strings. */
 const WORDS = ['place', 'check', 'run', 'checkMemory', 'loop', 'memory', 'memoryRequest'] as const;

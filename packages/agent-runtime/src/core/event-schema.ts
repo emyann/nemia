@@ -43,6 +43,7 @@ const ClaudeFlagsSchema = Schema.StructWithRest(
     pluginDir: Schema.optional(Strings),
     settings: Schema.optional(Schema.String),
     remoteControl: Schema.optional(Schema.Union([Schema.Literal(true), Schema.String])),
+    codeMode: Schema.optional(Schema.Literal(true)),
   }),
   [Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Finite, Schema.Literal(true), Strings]))],
 );

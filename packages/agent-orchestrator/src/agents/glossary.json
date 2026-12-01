@@ -58,11 +58,20 @@
     },
     {
       "term": "Harness property",
-      "meaning": "a property of the harness an agent runs on — the model, the effort, the context window and the harness itself, each one of `HARNESS_PROPERTIES`: always a step's to override, whatever its agent says, and never a word of an agent's `overridable:` line, which is refused for one.",
+      "meaning": "a property of the harness an agent runs on — the model, the effort, the context window, Code Mode and the harness itself, each one of `HARNESS_PROPERTIES`: always a step's to override, whatever its agent says, and never a word of an agent's `overridable:` line, which is refused for one.",
       "type": "HARNESS_PROPERTIES",
       "see": {
         "label": "What a step may override",
         "href": "/agents/#what-a-step-may-override"
+      }
+    },
+    {
+      "term": "Code Mode",
+      "meaning": "Claude Code's experimental mode in which a session has the `REPL` tool: the agent writes one JavaScript program that makes many tool calls, each passing the fence a direct call passes. A harness property, `codeMode: true`, filed as `claude.codeMode`; on `claude` only.",
+      "type": "HARNESS_PROPERTIES",
+      "see": {
+        "label": "Code Mode (experimental)",
+        "href": "/agents/#code-mode-experimental"
       }
     },
     {

@@ -450,6 +450,7 @@ const frozenStepFields = {
   model: Schema.optionalKey(Schema.String),
   effort: Schema.optionalKey(Schema.String),
   context: Schema.optionalKey(Schema.Finite),
+  codeMode: Schema.optionalKey(Schema.Boolean),
   permissionMode: Schema.optionalKey(Schema.String),
   sandbox: Schema.optionalKey(Schema.String),
   tools: Schema.optionalKey(Strings),

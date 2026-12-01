@@ -427,6 +427,26 @@ with `reattachSessionId` set to the first `bridge_session_id` was answered the s
 held session keeps the facts on its run file, a job's process on `<name>.bridge` beside its run; both are read by a look.
 Measured on haiku, by a throwaway probe kept outside the repository.
 
+## Code Mode
+
+**Code Mode is Claude Code's experimental `REPL` tool, asked as `config.claude.codeMode: true`** (SDK 0.3.333, Claude Code 2.1.333).
+`sdk.d.ts` names it nowhere: no `Options` field and no settings key. Measured on 2.1.333, `claude -p` with
+`CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1` in the process environment is refused ("claude -p and Agent SDK apps get it only when
+`CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` is in the env block of --settings"), and in the `env` of the settings object it gives the session
+`REPL`. So `attachedOptions` puts it in `settings.env`, over any `env` the settings hold, and never in `Options.env` (a commit message of
+the SDK bump that says `Options.env` is wrong). A closed `tools` list gets `REPL` added, since Claude Code refuses a closed list without it.
+
+Claude Code that cannot give Code Mode does not fail: it says so and starts with the ordinary tools. On a
+`system`/`notification` with the key `code-mode-opt-in` (`code_mode_refusal`, a reason word such as `admin_unread`, and a text), written
+before `init`. A session that does start in Code Mode writes none, and **its `init`'s `tools` does not list `REPL`** (measured by the operator
+on 2.1.333, through `claude -p` and `query()`; the first design read `init`'s tools and was wrong). So the job (`bin/ae-claude-job.ts`) and a
+held session judge the start by that notification (`codeModeWatch`, `codeModeStartOf`, `contracts/code-mode.contract.ts`) and end a session
+that asked and was refused, with Claude Code's reason and text on stderr (a job leaves 1). `claudeRefuses` refuses at filing what cannot hold with it: Remote Control,
+settings given as a file path (the runtime rewrites no file), and a deny of `REPL`. Another harness refuses the key by its `claude` block.
+A session started in Code Mode resumes only with it on. A program stops after ten minutes unless it runs in the background. Re-check
+that the refusal is still said as a `code-mode-opt-in` notification at each SDK bump. Calls a program makes reach Claude Code's permission rules
+and a `PreToolUse` hook as ordinary `Bash` calls (measured by the operator).
+
 ## The MCP sign-in affordances
 
 What the five things the factory's MCP sign-in rests on do, measured on **SDK 0.3.308 / Claude Code 2.1.308, 2026-10-22**, by a

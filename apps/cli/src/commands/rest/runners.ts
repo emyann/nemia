@@ -8,14 +8,13 @@ import type { Runner } from '../runner.ts';
 import { series } from './meters.ts';
 import { level } from './nemia.ts';
 import { boardOpen, pairingsApprove, pairingsLs } from './pairing.ts';
-import { concluded, logs, memory } from './reads.ts';
+import { logs, memory } from './reads.ts';
 import { capabilities, server } from './server.ts';
 import { stats } from './stats.ts';
 import { tokenAdd, tokenLs, tokenRm } from './tokens.ts';
 
 /** Each of the group's commands' runner. */
 export const REST_RUNNERS: Readonly<Record<RestCommand, Runner>> = {
-  concluded,
   logs,
   stats,
   series,

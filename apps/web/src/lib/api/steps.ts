@@ -8,6 +8,7 @@ import type { Schema } from 'effect';
 import {
   StepFile,
   StepPath as StepPathAnswer,
+  StepRead,
   StepStreamEvent,
   StepTranscript as StepTranscriptAnswer,
   TRANSCRIPT_PAGE,
@@ -15,7 +16,7 @@ import {
   type LifecycleTransition as LifecycleTransitionAnswer,
   type LifecycleVerb,
 } from 'objects';
-import { call, read } from './objects.ts';
+import { call, partOf, read } from './objects.ts';
 import { BUILT_APART, UnreadAnswer } from './read.ts';
 
 export type { StepTranscript, TranscriptEvent } from 'objects';
@@ -152,19 +153,19 @@ export const stepPathQuery = (
     queryKey: ['runs', runId, 'path', step, tryNumber ?? 'current', ...(tryNumber === null ? [stamp] : [])],
     queryFn: () =>
       call(
-        (c) => c.steps.path({ params: { runId, step }, query: tryNumber === null ? {} : { try: String(tryNumber) } }),
-        read(StepPathAnswer),
-      ),
+        (c) => c.steps.step({ params: { runId, step }, query: { include: 'path', ...(tryNumber === null ? {} : { try: String(tryNumber) }) } }),
+        read(StepRead),
+      ).then((r) => partOf(r.path, 'path')),
     placeholderData: keepPreviousData,
     staleTime: tryNumber === null ? 0 : Infinity,
     refetchInterval: (query) => poll(query.state.data),
   });
 
 /**
- * The route and the path a served file's `url` ends in, encoded whole as one segment (`…/artifacts/<path>`, `…/files/<path>`, its `/` as
- * `%2F`); none for another address.
+ * The path a served file's `url` ends in, encoded whole as one segment (`…/files/<path>`, its `/` as `%2F`), and whether it is read from a
+ * folder step's own folder (`?from=folder`); none for another address.
  */
-const SERVED = /^\/api\/runs\/([^/]+)\/steps\/([^/]+)\/(artifacts|files)\/([^/]+)$/;
+const SERVED = /^\/api\/runs\/([^/]+)\/steps\/([^/]+)\/files\/([^/?]+)(\?from=folder)?$/;
 
 /**
  * The text of a file a step's closeout named or its folder holds, read by the address the api served it under (`url`), for the viewer's
@@ -175,11 +176,11 @@ export const stepFileQuery = (url: string) =>
   queryOptions({
     queryKey: ['step-file', url],
     queryFn: async () => {
-      const [, runId, step, route, file] = SERVED.exec(url) ?? [];
+      const [, runId, step, file, folder] = SERVED.exec(url) ?? [];
       if (runId === undefined || step === undefined || file === undefined)
         throw new UnreadAnswer(url, `${url} is not the address of a step's file the board reads. ${BUILT_APART}`);
       const params = { runId: decodeURIComponent(runId), step: decodeURIComponent(step), file: decodeURIComponent(file) };
-      const served = await call((c) => (route === 'files' ? c.steps.file({ params }) : c.steps.artifact({ params })), read(StepFile));
+      const served = await call((c) => c.steps.file({ params, query: folder === undefined ? {} : { from: 'folder' } }), read(StepFile));
       return new TextDecoder().decode(served.body);
     },
     staleTime: 0,

@@ -1,16 +1,18 @@
 /**
- * `nemia closeout <run> <step> [--try <n>]`, its words parsed against `objects`' `CLOSEOUT_WORDS`, read from the api through the
- * objects' client: what a try of a step signed off with — the one `--try` names (`…/tries/:try/closeout`), else its latest, the last of
- * its tries (`…/tries`) — printed a field a line (`closeoutLines`).
+ * `nemia step <run> <step> [--try <n>] [--include <parts>] [--json]`, its words parsed against `objects`' `STEP_WORDS`, read from the api
+ * through the objects' client (`GET /api/runs/:runId/steps/:step`). Bare, it prints what a try of the step signed off with — the one
+ * `--try` names, else its latest, the last of its tries — a field a line (`closeoutPrinted`). With `--include` or `--json` it prints the
+ * parts named (the tries where none) as YAML, or as JSON.
  *
- * The api answers a closeout's short output fields and a page of its body unless asked for more: the command prints it whole, so it asks
- * every field (`fields=*`) and reads the body on from each page's `bodyNext` until none is left (`whole`), of the one try it prints: the
- * latest is found off the tries' summaries, each asked as the api keeps it by default, so a step of many tries is never asked whole.
+ * The api answers a closeout's short output fields and a page of its body unless asked for more: the bare command prints it whole, so it
+ * asks every field (`fields=*`) and reads the body on from each page's `bodyNext` until none is left (`whole`), of the one try it prints:
+ * the latest is found off the tries' summaries, each asked as the api keeps it by default, so a step of many tries is never asked whole.
  */
 import { Effect } from 'effect';
-import { type Args, BODY_PAGE, type StepCloseout, type TryCloseout } from 'objects';
+import { type Args, BODY_PAGE, type StepCloseout, type StepTry } from 'objects';
 import { Refused } from '../client.ts';
-import { textArg } from '../commands/requests.ts';
+import { answered } from '../commands/answer.ts';
+import { switchArg, textArg } from '../commands/requests.ts';
 import { asked, type ObjectsClient } from '../objects.ts';
 
 /** A field's value on one line: a string as it is, anything else as JSON. */
@@ -38,7 +40,7 @@ const closeoutLines = (n: number, c: StepCloseout) => [
  * What the command prints of a try: its closeout, or that it has none yet, or why it does not read.
  * @param step The step's name, said where the try has no closeout to print.
  */
-export const closeoutPrinted = ({ try: n, closeout, unreadable }: TryCloseout, step: string) =>
+export const closeoutPrinted = ({ try: n, closeout, unreadable }: Pick<StepTry, 'try' | 'closeout' | 'unreadable'>, step: string) =>
   closeout
     ? closeoutLines(n, closeout)
     : [`try ${n} of ${step}: ${unreadable ? `its closeout does not read: ${unreadable.error}` : 'no closeout yet'}`];
@@ -46,17 +48,17 @@ export const closeoutPrinted = ({ try: n, closeout, unreadable }: TryCloseout, s
 /** What a closeout is asked with to be read whole: every output field, and the body in pages of the most the api answers. */
 const WHOLE = { fields: '*', bodyLimit: String(BODY_PAGE.most) } as const;
 
+/** The one try of the step, its closeout asked as `query` says, as the `tries` part holds it. */
+const tryRead = (client: ObjectsClient, runId: string, step: string, tryNo: string, query: Record<string, string>) =>
+  Effect.map(client.steps.step({ params: { runId, step }, query: { try: tryNo, include: 'tries', ...query } }), ({ tries }) => tries?.[0]);
+
 /** `read` with its closeout's body whole: each page after the first read from the `bodyNext` the page before answered. */
-const whole = (client: ObjectsClient, runId: string, step: string, read: TryCloseout) =>
+const whole = (client: ObjectsClient, runId: string, step: string, read: StepTry) =>
   Effect.gen(function* () {
     let closeout = read.closeout;
     while (closeout?.bodyNext !== undefined) {
       const { bodyNext: from, ...had } = closeout;
-      const next = yield* client.steps.closeout({
-        params: { runId, step, try: String(read.try) },
-        query: { ...WHOLE, bodyFrom: String(from) },
-      });
-      const page = next.closeout;
+      const page = (yield* tryRead(client, runId, step, String(read.try), { ...WHOLE, bodyFrom: String(from) }))?.closeout ?? null;
       if (page === null) break;
       closeout = {
         ...had,
@@ -68,30 +70,33 @@ const whole = (client: ObjectsClient, runId: string, step: string, read: TryClos
   });
 
 /**
- * Prints what the try of the step `args` names signed off with, its latest where no `--try` is given; answers 0.
- * @param args The command's words as parsed against `CLOSEOUT_WORDS`: the run, the step and `--try`.
+ * Prints what the try of the step `args` names signed off with, its latest where no `--try` is given, or the parts `--include` names; answers 0.
+ * @param args The command's words as parsed against `STEP_WORDS`: the run, the step, `--try`, `--include` and `--json`.
  */
-export async function closeout(args: Args) {
+export async function step(args: Args) {
   const runId = textArg(args, 'runId') ?? '';
-  const step = textArg(args, 'step') ?? '';
+  const name = textArg(args, 'step') ?? '';
   const tryNo = textArg(args, 'try');
-  const read = await asked('closeout', (client) =>
+  const include = textArg(args, 'include');
+  if (include !== undefined || switchArg(args, 'json'))
+    return answered('step', args, (c) =>
+      c.steps.step({ params: { runId, step: name }, query: { ...(tryNo === undefined ? {} : { try: tryNo }), ...(include === undefined ? {} : { include }) } }),
+    );
+  const read = await asked('step', (client) =>
     Effect.flatMap(
       tryNo !== undefined
         ? Effect.succeed(tryNo)
-        : Effect.map(client.steps.tries({ params: { runId, step }, query: {} }), ({ tries }) => tries.at(-1)?.try.toString()),
+        : Effect.map(client.steps.step({ params: { runId, step: name }, query: {} }), ({ tries }) => tries?.at(-1)?.try.toString()),
       (n) =>
         n === undefined
           ? Effect.succeed(undefined)
-          : Effect.flatMap(client.steps.closeout({ params: { runId, step, try: n }, query: WHOLE }), (first) =>
-              whole(client, runId, step, first),
-            ),
+          : Effect.flatMap(tryRead(client, runId, name, n, WHOLE), (first) => (first === undefined ? Effect.succeed(undefined) : whole(client, runId, name, first))),
     ),
   );
   if (read === undefined)
     throw new Refused(
-      `Step ${step} of run ${runId} has no try : it has no try yet. Type \`nemia closeout ${runId} ${step} --try <n>\` with one of them.`,
+      `Step ${name} of run ${runId} has no try : it has no try yet. Type \`nemia step ${runId} ${name} --try <n>\` with one of them.`,
     );
-  for (const line of closeoutPrinted(read, step)) process.stdout.write(`${line}\n`);
+  for (const line of closeoutPrinted(read, name)) process.stdout.write(`${line}\n`);
   return 0;
 }

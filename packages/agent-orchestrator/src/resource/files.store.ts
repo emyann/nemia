@@ -83,11 +83,12 @@ export function refusedPath(rel: string) {
 }
 
 /**
- * Where the api serves the file at `rel` under a step's folder: the route, then the path encoded whole as one segment, its `/` as
- * `%2F`, as the route takes it.
+ * Where the api serves the file at `rel` under a step's folder: the files route, then the path encoded whole as one segment, its `/` as
+ * `%2F`, as the route takes it, and `?from=folder` for a folder step's own folder (`files`; the step's files directory, `artifacts`, is
+ * what the route reads where none is said).
  */
 const urlOf = (run: Pick<Run, 'id'>, step: string, route: 'files' | 'artifacts', rel: string) =>
-  `/api/runs/${encodeURIComponent(run.id)}/steps/${encodeURIComponent(step)}/${route}/${encodeURIComponent(rel)}`;
+  `/api/runs/${encodeURIComponent(run.id)}/steps/${encodeURIComponent(step)}/files/${encodeURIComponent(rel)}${route === 'files' ? '?from=folder' : ''}`;
 
 /** A regular file directly in `dir` by `name`, without following a link: a link that leads out of the directory is not a file in it. */
 function fileIn(dir: string, name: string) {

@@ -1,5 +1,5 @@
 /**
- * The words of the moved reads: show, lines, closeout, check-output, ls, inbox and watch, each parsed, helped and printed by the client
+ * The words of the moved reads: record, step, check-output, ls, inbox and watch, each parsed, helped and printed by the client
  * from these words and read through the `Api`. A check that needs the grammar of a label query is the api's to make: it refuses one in the
  * grammar's own words. The inbox's bare read is `INBOX_READ_WORDS`, apart from the inbox's writes (`INBOX_WORDS`); `nemia watch`'s words
  * are cut into `commands-reads-watch.ts`, and the inbox's manual into `commands-reads-inbox.ts`. Pure.
@@ -40,52 +40,64 @@ const outputRefused = (command: string, args: Args) => {
     : `${CLI} ${command} prints its table as it is, or wide (every column), not as ${output}: ${CLI} ${command} -o wide`;
 };
 
+/** `--include <parts>`, the parts a fuller read answers, comma-separated, as the endpoint's `include` takes them. */
+const includeFlag = (verb: string, parts: string) =>
+  ({
+    flag: '--include',
+    kind: 'text',
+    key: 'include',
+    takes: `--include takes the parts to read, comma-separated: ${parts}: ${CLI} ${verb} --include <parts>`,
+    twice: `${CLI} ${verb} takes --include once: list the parts comma-separated.`,
+  }) as const satisfies Flag;
+
 /**
- * `nemia show`: the run as one object, `nemia/v1`'s `Run`, as JSON, with a line on stderr pointing to `--raw`; `--raw`, its record. Its
- * tool is the record's read (`runs.record`); the object is `get runs <run>`'s.
+ * `nemia record <runId> [--include <parts>] [--json]`: a run's record (its brief and each frozen step's body cut short), the lines kept
+ * beside it, and what a run started with `--from <runId>` would be handed of it, each part asked by `--include`, as YAML, or JSON with
+ * `--json`. The run as one object is `nemia get runs/<runId> -o json`.
  */
-export const SHOW_WORDS = {
-  name: 'show',
+export const RECORD_WORDS = {
+  name: 'record',
   served: [{ endpoint: 'runs.record' }],
-  usage: '<runId> [--raw]',
-  help: ['the run as one object (nemia/v1 Run); --raw: its record, and', 'what each step was told'],
-  spec: {
-    positionals: [{ key: 'runId', takes: 'required', kind: 'name' }],
-    flags: [{ flag: '--raw', kind: 'switch', key: 'raw' }],
-    unknown: takesNo('show', "one run's id, and --raw"),
-  },
+  usage: '<runId> [--include <parts>] [--json]',
+  help: [
+    "a run's record and what is kept beside it, as YAML; --include <parts>,",
+    "comma-separated: record (the default), lines (the decide and refresh lines,",
+    "each step's, the card it came from) and concluded (what a run started with",
+    '--from <runId> would be handed of it); --json: as JSON',
+  ],
+  spec: answerSpec('record', '<runId> [--include <parts>] [--json]', ['runId'], [includeFlag('record', 'record, lines, concluded')]),
   writes: false,
   class: 'read',
 } as const satisfies CommandWords;
 
-/** `nemia lines <runId>`: the lines kept beside a run, its decide and refresh lines and each step's, as YAML, or JSON with `--json`. */
-export const LINES_WORDS = {
-  name: 'lines',
-  served: [{ endpoint: 'runs.lines' }],
-  usage: '<runId> [--json]',
-  help: ["the lines a run keeps: its decide and refresh lines, each step's,", 'the card it came from, as YAML; --json: as JSON'],
-  spec: answerSpec('lines', '<runId> [--json]', ['runId']),
-  writes: false,
-  class: 'read',
-} as const satisfies CommandWords;
-
-/** `nemia closeout <run> <step> [--try n]`: what a try of a step signed off with, its latest by default. */
-export const CLOSEOUT_WORDS = {
-  name: 'closeout',
-  served: [{ endpoint: 'steps.closeout', query: { fields: '' } }],
-  usage: '<runId> <step> [--try <n>]',
-  help: ["what a step's try signed off with: its latest, or --try <n>"],
+/**
+ * `nemia step <runId> <step> [--try <n>] [--include <parts>] [--json]`: what a try of a step signed off with, its latest by default, and,
+ * by `--include`, what the step was told and the path its task walked through the runtime's lifecycle.
+ */
+export const STEP_WORDS = {
+  name: 'step',
+  served: [{ endpoint: 'steps.step', query: { fields: '' } }],
+  usage: '<runId> <step> [--try <n>] [--include <parts>] [--json]',
+  help: [
+    "what a step's try signed off with: its latest, or --try <n>; --include <parts>,",
+    'comma-separated: tries (the default), told (what the step was told, its brief',
+    "by layer and its task by part) and path (the path its task walked through the",
+    "runtime's lifecycle); the other parts as YAML, --json: all as JSON",
+  ],
   spec: {
     positionals: [
       { key: 'runId', takes: 'required', kind: 'name' },
       { key: 'step', takes: 'required', kind: 'name' },
     ],
-    flags: [{ flag: '--try', kind: 'text', key: 'try', takes: "a try's number", twice: `${CLI} closeout takes --try once.` }],
-    unknown: takesNo('closeout', "one run's id, one step's name, and --try <n>"),
+    flags: [
+      { flag: '--try', kind: 'text', key: 'try', takes: "a try's number", twice: `${CLI} step takes --try once.` },
+      includeFlag('step', 'tries, told, path'),
+      { flag: '--json', kind: 'switch', key: 'json', only: { side: 'cli', why: 'the api answers the whole answer, as JSON' } },
+    ],
+    unknown: takesNo('step', "one run's id, one step's name, --try <n>, --include <parts> and --json"),
   },
   writes: false,
   class: 'read',
-  only: { side: 'cli', why: "the api serves it as the `closeout` of `objects`' steps group, calling this handler" },
 } as const satisfies CommandWords;
 
 /** A text flag of `nemia check-output` given once, under the key it names, as its refusal of none says what it takes. */
@@ -291,9 +303,8 @@ export { WATCH_WORDS };
 export const READ_WORDS = [
   INBOX_READ_WORDS,
   LS_WORDS,
-  SHOW_WORDS,
-  LINES_WORDS,
-  CLOSEOUT_WORDS,
+  RECORD_WORDS,
+  STEP_WORDS,
   CHECK_OUTPUT_WORDS,
   WATCH_WORDS,
 ] as const satisfies readonly CommandWords[];

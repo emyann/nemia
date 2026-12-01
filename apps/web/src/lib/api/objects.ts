@@ -97,7 +97,7 @@ import {
   StepTold,
   Table,
   TABLE_ACCEPT,
-  StepTries,
+  StepRead,
   Skill,
   SkillFiles,
   TemplateList,
@@ -111,7 +111,6 @@ import {
   type DefinitionOrigin,
   LIST_PAGE,
   BODY_PAGE,
-  TryCloseout,
   type StepTry,
   FileObject,
   type RunInput,
@@ -386,13 +385,13 @@ async function bodyWhole(runId: string, step: string, at: StepTry) {
     const { bodyNext: from, ...had } = closeout;
     const next = await call(
       (c) =>
-        c.steps.closeout({
-          params: { runId, step, try: String(at.try) },
-          query: { bodyFrom: String(from), bodyLimit: String(BODY_PAGE.most) },
+        c.steps.step({
+          params: { runId, step },
+          query: { include: 'tries', try: String(at.try), bodyFrom: String(from), bodyLimit: String(BODY_PAGE.most) },
         }),
-      read(TryCloseout),
+      read(StepRead),
     );
-    const page = next.closeout;
+    const page = next.tries?.[0]?.closeout ?? null;
     if (page === null) break;
     closeout = {
       ...had,
@@ -410,11 +409,12 @@ export const steps = {
    * `bodyNext` (`bodyWhole`).
    */
   tries: async (runId: string, step: string) => {
-    const listed = await call((c) => c.steps.tries({ params: { runId, step }, query: { fields: '*' } }), read(StepTries));
-    return { ...listed, tries: await Promise.all(listed.tries.map((t) => bodyWhole(runId, step, t))) };
+    const listed = await call((c) => c.steps.step({ params: { runId, step }, query: { include: 'tries', fields: '*' } }), read(StepRead));
+    return { tries: await Promise.all(partOf(listed.tries, 'tries').map((t) => bodyWhole(runId, step, t))) };
   },
   /** What a step was told. */
-  told: (runId: string, step: string) => call((c) => c.steps.told({ params: { runId, step } }), read(StepTold)),
+  told: (runId: string, step: string) =>
+    call((c) => c.steps.step({ params: { runId, step }, query: { include: 'told' } }), read(StepRead)).then((r) => partOf(r.told, 'told')),
   /** A page of what the check of a step's try printed on one stream, as `query` cuts it: from a line, the last lines, a match. */
   checkOutput: (runId: string, step: string, tryNo: number, query: CheckOutputQuery) =>
     call((c) => c.steps.checkOutput({ params: { runId, step, try: String(tryNo) }, query }), read(CheckOutput)),

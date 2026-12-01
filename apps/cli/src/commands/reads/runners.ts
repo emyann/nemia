@@ -6,20 +6,18 @@
 import type { ReadCommand } from 'objects';
 import type { Runner } from '../runner.ts';
 import { checkOutput } from '../../reads/check-output.ts';
-import { closeout } from '../../reads/closeout.ts';
 import { inbox } from '../../reads/inbox.ts';
 import { ls } from '../../reads/ls.ts';
-import { show } from '../../reads/show.ts';
+import { record } from '../../reads/record.ts';
+import { step } from '../../reads/step.ts';
 import { watch } from '../../watch/watch.ts';
-import { lines } from './lines.ts';
 
 /** Each of the group's commands' runner. */
 export const READ_RUNNERS: Readonly<Record<ReadCommand, Runner>> = {
   inbox,
   ls,
-  show,
-  lines,
-  closeout,
+  record,
+  step,
   'check-output': checkOutput,
   watch,
 };

@@ -402,9 +402,10 @@ export { ASSIGN } from './assignee/commands.verb.ts';
 export { WAIT, type WaitInput } from './await/commands.verb.ts';
 export type { WaitAnswer, Waited } from './await/await.verb.ts';
 export { PRUNE, RM } from './forget/commands.verb.ts';
-export { CHECK_OUTPUT, CLOSEOUT, LOGS, SHOW, TOLD, TRIES, TRY } from './object/commands.verb.ts';
+export { CHECK_OUTPUT, LOGS, recordOf } from './object/commands.verb.ts';
+export { stepTold, stepTries, stepTry } from './object/run.verb.ts';
 export { STATS } from './stats/commands.verb.ts';
-export { STEP_ARTIFACT, STEP_FILE, STEP_PATH, STEP_TRANSCRIPT } from './steps/commands.verb.ts';
+export { STEP_FILE, stepPathOf, STEP_TRANSCRIPT } from './steps/commands.verb.ts';
 export {
   transcriptAskedRead,
   transcriptCursorOf,
@@ -469,7 +470,7 @@ export {
   templateTree,
   TemplateRenders,
 } from './template/object/template.verb.ts';
-export { cardRepoRefusal, CONCLUDED, START, StartInput, startedFacts } from './start/commands.verb.ts';
+export { cardRepoRefusal, concludedOf, START, StartInput, startedFacts } from './start/commands.verb.ts';
 export { sentInputRefusal, sentInputsRemoved, sentInputsWritten, type SentInput } from './start/sent.store.ts';
 export {
   FileDoor,

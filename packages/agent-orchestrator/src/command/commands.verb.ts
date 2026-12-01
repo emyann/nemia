@@ -10,7 +10,7 @@ import { SAY } from '../say/commands.verb.ts';
 import { CONDITION } from '../condition/condition.verb.ts';
 import { LS } from '../list/commands.verb.ts';
 import { AGENTS, AGENT_CARD } from '../roster/commands.verb.ts';
-import { CHECK_OUTPUT, CLOSEOUT, LOGS, SHOW, TOLD, TRIES, TRY } from '../object/commands.verb.ts';
+import { CHECK_OUTPUT, LOGS } from '../object/commands.verb.ts';
 import { STATS } from '../stats/commands.verb.ts';
 import { SERIES } from '../series/commands.verb.ts';
 import { PAGES } from '../steps/commands.verb.ts';
@@ -29,7 +29,7 @@ import { WORKFLOW_ENTRIES } from '../workflows/workflows.verb.ts';
 import { FACTORIES } from '../factory/factory.verb.ts';
 import { TEMPLATES } from '../template/template.verb.ts';
 import { INBOXES } from '../inbox/commands.verb.ts';
-import { CONCLUDED, START } from '../start/commands.verb.ts';
+import { START } from '../start/commands.verb.ts';
 import { PAUSE_ENTRIES } from '../pause/pause-timeout.verb.ts';
 import { LEVEL } from '../nemia/level.verb.ts';
 import { MEMORY } from '../nemia/memory.verb.ts';
@@ -48,12 +48,7 @@ import { POLICY_REACH } from '../reach/reach.verb.ts';
 
 /** The reads of the store, in the order `nemia`'s help lists them. */
 const READS: readonly (Command | Served)[] = [
-  tableEntry(SHOW),
-  tableEntry(CLOSEOUT),
   tableEntry(CHECK_OUTPUT),
-  TRIES,
-  TRY,
-  TOLD,
   LOGS,
   STATS,
 ];
@@ -64,7 +59,6 @@ const RAN: readonly Ran[] = [TICK, UP];
 /** Every command with a handler defined once, in the order `nemia`'s help lists them: the in-process CLI's list of entries. */
 export const COMMANDS: readonly (Command | Served)[] = [
   START,
-  tableEntry(CONCLUDED),
   ...INBOXES,
   ...FACTORIES,
   ...TEMPLATES,

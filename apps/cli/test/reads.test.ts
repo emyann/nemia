@@ -26,7 +26,7 @@ import { CHECK_OUTPUT_PAGE, type CheckOutput, LIST_PAGE, type StepCloseout, type
 import { ambient } from './ambient.ts';
 import { configWritten } from '../src/context.ts';
 import { checkOutputPrinted } from '../src/reads/check-output.ts';
-import { closeoutPrinted } from '../src/reads/closeout.ts';
+import { closeoutPrinted } from '../src/reads/step.ts';
 import { scratch } from 'test-kit/scratch';
 
 const CLI = path.join(import.meta.dirname, '..', 'bin', 'nemia.ts');

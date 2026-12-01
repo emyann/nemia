@@ -62,3 +62,14 @@ export type Concluded = typeof Concluded.Type;
 /** A run's record as `nemia show --raw` prints it: its brief cut at 120 characters and each frozen step's body at 60. */
 export const RunRecord = Schema.Record(Schema.String, Schema.Unknown).annotate({ identifier: 'RunRecord' });
 export type RunRecord = typeof RunRecord.Type;
+
+/** The parts of the run record read (`GET /api/runs/:name/record?include=`): the record, the lines kept beside it and what it concludes. */
+export const RECORD_PARTS = ['record', 'lines', 'concluded'] as const;
+
+/** What `GET /api/runs/:name/record` answers: each part asked, and none other. */
+export const RunRecordRead = Schema.Struct({
+  record: Schema.optionalKey(RunRecord),
+  lines: Schema.optionalKey(RunLines),
+  concluded: Schema.optionalKey(Concluded),
+}).annotate({ identifier: 'RunRecordRead' });
+export type RunRecordRead = typeof RunRecordRead.Type;

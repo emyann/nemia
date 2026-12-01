@@ -19,10 +19,9 @@ import { scratch } from 'test-kit/scratch';
 import { promised } from '../../test/promised.ts';
 import { testPlace } from '../../place/memory/index.ts';
 import { eachTest, runGiven, runOver } from '../../test/placed.ts';
-import { advanceRun, CLI, CLI_VERBS, TABLE, startRun, runWith as runEngine } from '../runner.ts';
+import { advanceRun, recordOf, CLI, CLI_VERBS, TABLE, startRun, runWith as runEngine } from '../runner.ts';
 import { aliased, main } from './main.ts';
 import { HELP, WF_HINT } from './flags.ts';
-import { SHOW } from '../object/commands.verb.ts';
 import { handled, typed as handlerOf } from '../../test/typed.ts';
 import { FACTORY_SERVERS } from '../factory/servers/servers.verb.ts';
 import type { Env } from '../config/config.store.ts';
@@ -248,11 +247,11 @@ test('nemia cancel of a run with nothing filed yet stops nothing', async () => {
   assert.deepEqual(await answered(b.e, 'cancel', run.id), { id: run.id, plan: { kind: 'cancel', stop: [] } });
 });
 
-test('nemia show --raw answers the record, the brief and each step body cut short', async () => {
+test('the record read answers the record, the brief and each step body cut short', async () => {
   const b = board();
   const brief = `${'a long brief, '.repeat(12)}and more`;
   const run = await runPlaced(startRun({ brief, repo: aRepo(), workflowDir: oneStep() }));
-  const raw = await handled(SHOW, { runId: run.id, raw: true }, { e: b.e, place: stand().place, env: ENV });
+  const raw = await runPlaced(recordOf(run.id));
   const record = runRecord(ROOT, run.id);
   const workflow = record.workflow?.map(({ body, ...keys }) => ({ ...keys, body: `${body.slice(0, 60)}…` }));
   assert.deepEqual(raw, { ...record, brief: `${brief.slice(0, 120)}…`, workflow });

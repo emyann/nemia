@@ -2,31 +2,29 @@
  * The `steps` group's handlers (`objects`' `Api`, `StepsGroup`): a run's step's reads — its tries, one try, a try's closeout, a page of
  * what a try's check printed and what it was told, the run object's sub-resources; the end of its session output, the files it wrote, its
  * conversation read once from a cursor or followed, and its task's path through the runtime's lifecycle. Each calls the orchestrator's
- * entry by its name (`TRIES`, `LOGS`, `STEP_TRANSCRIPT`, …) with its typed input, through the request's services (`inRequest`).
+ * entry by its name (`LOGS`, `STEP_TRANSCRIPT`, …) with its typed input, through the request's services (`inRequest`).
  */
 import { type Context, Effect, Queue, Stream } from 'effect';
 import { HttpApiSchema } from 'effect/http-api';
 import {
   CHECK_OUTPUT,
-  CLOSEOUT,
   type EngineService,
   isRefusal,
   LOGS,
   lifecycleGraph,
   phaseOfView,
   refusedPath,
-  STEP_ARTIFACT,
   STEP_FILE,
-  STEP_PATH,
+  stepPathOf,
+  stepTold,
+  stepTries,
+  stepTry,
   STEP_TRANSCRIPT,
   tailOf,
   transcriptAskedRead,
   transcriptCursorRead,
   type TranscriptAsked,
   type TaskView,
-  TOLD,
-  TRIES,
-  TRY,
   typeOf,
 } from 'agent-orchestrator';
 import { filesPrunedWords } from 'agent-orchestrator/run';
@@ -41,12 +39,15 @@ import {
   LOG_TAIL,
   Missing,
   ReadFailed,
+  STEP_FILE_FROM,
+  STEP_PARTS,
   type StepCloseout,
   type StepStreamEvent,
   type StepTranscript,
   TRANSCRIPT_PAGE,
   type PageBounds,
 } from 'objects';
+import { partsOf } from '../objects/included.ts';
 import { pathToTurn, tryOfStep } from './path.ts';
 import type { Followings, Relayed, TranscriptEvent } from './following.ts';
 import type { Served, Services } from '../layer.ts';
@@ -451,15 +452,33 @@ const checkOutputOf = (
   });
 
 /**
- * The file at the path `name` under the step's files directory (`STEP_ARTIFACT`): `BadRequest` for a path that climbs out, is absolute
- * or is no path (`refusedPath`), `Gone` once pruned, `Missing` where none, or where a link stands on the way.
+ * The file at the path `name` of the step: `from` artifacts (the default), under its files directory — `Gone` once pruned, `Missing`
+ * where none, or where a link stands on the way — or `from` folder, under a folder step's own folder: `Missing` for a branch step, or none
+ * there, or a link on the way. `BadRequest` for a path `refusedPath` refuses, which climbs out, is absolute or is no path.
+ * @param runId The run's id.
+ * @param step The step's name.
+ * @param name The file's path under the folder it is read from.
+ * @param from Where it is read from: artifacts where none is said.
  */
-const artifactOf = (runId: string, step: string, name: string) =>
+const fileOf = (runId: string, step: string, name: string, from: (typeof STEP_FILE_FROM)[number] | undefined) =>
   answered(async (s) => {
     const { run } = await stepOf(s, runId, step);
     const refused = refusedPath(name);
     if (refused) throw new BadRequest({ error: refused });
-    const { file } = await s.inRequest(STEP_ARTIFACT.handler({ runId, step, name }));
+    const { folder, file } = await s.inRequest(STEP_FILE.handler({ runId, step, name, ...(from === undefined ? {} : { from }) }));
+    if (from === 'folder') {
+      if (!folder) {
+        throw new Missing({
+          error: `Step '${step}' of run '${runId}' works on a branch, not in a folder: it has no files to read here. GET /api/runs/${runId} gives the \`url\` of each file its closeout named, under \`artifacts\`.`,
+        });
+      }
+      if (!file) {
+        throw new Missing({
+          error: `Step '${step}' of run '${runId}' has no file '${name}' in its folder. GET /api/runs/${runId} gives the \`url\` of every file the step's folder holds, under \`files\`.`,
+        });
+      }
+      return servedFile(name, file);
+    }
     const pruned = run.pruned?.artifacts;
     if (!file && pruned) {
       throw new Gone({
@@ -475,38 +494,14 @@ const artifactOf = (runId: string, step: string, name: string) =>
     return servedFile(name, file);
   });
 
-/**
- * The file at the path `name` under a folder step's own folder (`STEP_FILE`): `BadRequest` for a path `refusedPath` refuses, `Missing` for
- * a branch step, or none there, or a link on the way.
- */
-const fileOf = (runId: string, step: string, name: string) =>
-  answered(async (s) => {
-    await stepOf(s, runId, step);
-    const refused = refusedPath(name);
-    if (refused) throw new BadRequest({ error: refused });
-    const { folder, file } = await s.inRequest(STEP_FILE.handler({ runId, step, name }));
-    if (!folder) {
-      throw new Missing({
-        error: `Step '${step}' of run '${runId}' works on a branch, not in a folder: it has no files to read here. GET /api/runs/${runId} gives the \`url\` of each file its closeout named, under \`artifacts\`.`,
-      });
-    }
-    if (!file) {
-      throw new Missing({
-        error: `Step '${step}' of run '${runId}' has no file '${name}' in its folder. GET /api/runs/${runId} gives the \`url\` of every file the step's folder holds, under \`files\`.`,
-      });
-    }
-    return servedFile(name, file);
-  });
-
 /** The path of the task of the step's try `tried` (`STEP_PATH`), the current one's for none, cut to that try's turn (`pathToTurn`). */
-const pathOf = (runId: string, step: string, tried: string | undefined) =>
-  answered(async (s) => {
+const pathRead = async (s: Served, runId: string, step: string, tried: string | undefined) => {
     const { run } = await stepOf(s, runId, step);
     const asked = tryOfStep(run, step, tried);
     if ('error' in asked) throw asked.status === 400 ? new BadRequest({ error: asked.error }) : new Missing({ error: asked.error });
     if (!asked.taskId) return { taskId: null, try: asked.try, path: [], lifecycle: lifecycleGraph() };
     try {
-      const whole = await s.inRequest(STEP_PATH.handler({ runId: run.id, step, task: asked.taskId }));
+      const whole = await s.inRequest(stepPathOf({ runId: run.id, step, task: asked.taskId }));
       return { taskId: asked.taskId, try: asked.try, path: pathToTurn(whole.path, asked.turn), lifecycle: lifecycleGraph() };
     } catch (err) {
       const why = err instanceof Error ? err.message : String(err);
@@ -514,7 +509,7 @@ const pathOf = (runId: string, step: string, tried: string | undefined) =>
         error: `Could not read the journal of task ${asked.taskId} (step '${step}', try ${asked.try}): ${why}. \`nemia ls\` reads the same record from the command line.`,
       });
     }
-  });
+};
 
 /**
  * A page of the step's conversation read once from `after` (`readTranscript`), as `asked` cuts it within `bounds` (`TRANSCRIPT_PAGE`,
@@ -611,33 +606,27 @@ const followedFrom = (runId: string, step: string, after: string | undefined) =>
  */
 export const stepsHandlers = readsBounded(Api, 'steps', (handlers) =>
   handlers
-    .handle('tries', ({ params: { runId, step }, query }) =>
-      answered(async (s) => {
+    .handle('step', ({ params: { runId, step }, query }) => {
+      const parts = partsOf(query.include, STEP_PARTS, ['tries']);
+      return answered(async (s) => {
         const narrowed = closeoutsNarrowed(query);
-        const { tries } = await s.inRequest(TRIES.handler({ runId, step }));
-        return { tries: tries.map((read) => ({ ...read, closeout: narrowed(read.closeout) })) };
-      }),
-    )
-    .handle('try', ({ params, query }) =>
-      answered(async (s) => {
-        const narrowed = closeoutsNarrowed(query);
-        const read = await s.inRequest(TRY.handler(params));
-        return { ...read, closeout: narrowed(read.closeout) };
-      }),
-    )
-    .handle('closeout', ({ params, query }) =>
-      answered(async (s) => {
-        const narrowed = closeoutsNarrowed(query);
-        const read = await s.inRequest(CLOSEOUT.handler(params));
-        return { ...read, closeout: narrowed(read.closeout) };
-      }),
-    )
+        return {
+          ...(parts.includes('tries')
+            ? {
+                tries: (query.try === undefined
+                  ? (await s.inRequest(stepTries(runId, step))).tries
+                  : [await s.inRequest(stepTry(runId, step, query.try))]
+                ).map((read) => ({ ...read, closeout: narrowed(read.closeout) })),
+              }
+            : {}),
+          ...(parts.includes('told') ? { told: await s.inRequest(stepTold(runId, step)) } : {}),
+          ...(parts.includes('path') ? { path: await pathRead(s, runId, step, query.try) } : {}),
+        };
+      });
+    })
     .handle('checkOutput', ({ params: { runId, step, try: tryNo }, query }) => checkOutputOf(runId, step, tryNo, query))
-    .handle('told', ({ params: { runId, step } }) => answered((s) => s.inRequest(TOLD.handler({ runId, step }))))
     .handle('log', ({ params: { runId, step }, query }) => logOf(runId, step, query.tail))
-    .handle('artifact', ({ params: { runId, step, file } }) => artifactOf(runId, step, file))
-    .handle('file', ({ params: { runId, step, file } }) => fileOf(runId, step, file))
-    .handle('path', ({ params: { runId, step }, query }) => pathOf(runId, step, query.try))
+    .handle('file', ({ params: { runId, step, file }, query: { from } }) => fileOf(runId, step, file, from))
     .handle('transcript', ({ params: { runId, step }, query: { after, limit, last, kinds } }) =>
       transcriptAt(runId, step, after || undefined, { limit, last, kinds }),
     )

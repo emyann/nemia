@@ -1,25 +1,9 @@
 /**
- * The words of the rest of the store's reads: `concluded`, `logs`, `series` and `memory`, each a read of one
+ * The words of the rest of the store's reads: `logs`, `series` and `memory`, each a read of one
  * endpoint the client prints. Pure.
  */
 import type { CommandWords } from './command.ts';
 import { SERIES_RANGES } from './words.ts';
-
-/** `nemia concluded <runId>`: what a run started with `--from <runId>` would be handed of it, now. */
-export const CONCLUDED_WORDS = {
-  name: 'concluded',
-  served: [{ endpoint: 'runs.concluded' }],
-  usage: '<runId>',
-  help: ['what a run started with --from <runId> would be handed of it, now'],
-  spec: {
-    positionals: [{ key: 'runId', takes: 'required', kind: 'name' }],
-    flags: [],
-    unknown: (arg) => `nemia concluded reads one run, and ${arg} is not it: nemia concluded <runId>.`,
-    missing: 'nemia concluded takes the run to read, by its id: nemia concluded <runId> — nemia ls lists them.',
-  },
-  writes: false,
-  class: 'read',
-} as const satisfies CommandWords;
 
 /** `nemia logs <runId> <step>`: the session output of a step's current task. */
 export const LOGS_WORDS = {

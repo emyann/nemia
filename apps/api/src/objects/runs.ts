@@ -1,7 +1,7 @@
 /**
  * The runs group's handlers (`objects`' `Api`): the runs as a `RunList` (`runList`), across namespaces and in one, or as the `Table` its
  * page prints (`runTable`) where the request asks for one; a run in its namespace (`get`) and across them (`show`), the run object off the
- * app's informer (`runObject`); what is read beside it — its lines (`runLines`), what it concludes (`CONCLUDED`), its record (`SHOW`,
+ * app's informer (`runObject`); what is read beside it — its lines (`runLines`), what it concludes (`concludedOf`), its record (`recordOf`,
  * raw); its four sub-resources, the entries `tries`, `try`, `closeout` and `told`; a run started (`create`,
  * `runStart`); and the run's named actions, each its body decoded by its endpoint (`objects`' `RunRetry`, `RunApprove`, …) and handed with
  * the path's names to the orchestrator's typed entry `nemia` runs (`RETRY`, `APPROVE`, `ROUTE`, `SAY`, `REFRESH`, `HOLD`, `ASSIGN`,
@@ -20,7 +20,7 @@ import {
   APPROVE,
   ASSIGN,
   CANCEL,
-  CONCLUDED,
+  concludedOf,
   CONDITION,
   dropInformed,
   HOLD,
@@ -41,13 +41,14 @@ import {
   runObject,
   runTable,
   SAY,
-  SHOW,
+  recordOf,
   verifiesRest,
 } from 'agent-orchestrator';
 import {
   Api,
   Invalid as Refused,
   Missing,
+  RECORD_PARTS,
   type RunApprove,
   type RunConditionWrite,
   type RunPrune,
@@ -67,6 +68,7 @@ import { answered, answeredIn, locatedAt, refusedAs, ServedNow } from './refused
 import { wantsTable } from './table.ts';
 import { decisionHandler } from '../decide/decide.ts';
 import { readsBounded } from './answer-bound.ts';
+import { partsOf } from './included.ts';
 
 /**
  * `program` over the app's informer of each run's judgement (`Informer`, the package's), which the store's daemon's pass fills: what the
@@ -388,18 +390,16 @@ export const runsHandlers = readsBounded(Api, 'runs', (handlers) =>
     .handle('condition', ({ params, payload }) => written(params, payload))
     .handle('say', ({ params, payload }) => said(params, payload))
     .handle('show', ({ params: { name } }) => one(name))
-    .handle('lines', ({ params: { name } }) =>
-      answered(async ({ repo, home }) => {
-        const run = await found(home, name);
-        return { ...runLines(run), workflowPage: workflowPageOf(run, repo, home) };
-      }),
-    )
-    .handle('concluded', ({ params: { name } }) => answered((s) => s.inRequest(CONCLUDED.handler({ runId: name }))))
-    .handle('record', ({ params: { name } }) =>
-      answered(async (s) => {
-        await found(s.home, name);
-        return asJson(await s.inRequest(SHOW.handler({ runId: name, raw: true })));
-      }),
-    )
+    .handle('record', ({ params: { name }, query: { include } }) => {
+      const parts = partsOf(include, RECORD_PARTS, ['record']);
+      return answered(async (s) => {
+        const run = await found(s.home, name);
+        return {
+          ...(parts.includes('record') ? { record: asJson(await s.inRequest(recordOf(name))) } : {}),
+          ...(parts.includes('lines') ? { lines: { ...runLines(run), workflowPage: workflowPageOf(run, s.repo, s.home) } } : {}),
+          ...(parts.includes('concluded') ? { concluded: await s.inRequest(concludedOf(name)) } : {}),
+        };
+      });
+    })
     .handle('decision', ({ params: { runId }, query }) => decisionHandler(runId, query.sensitive, query.diffs)),
 );

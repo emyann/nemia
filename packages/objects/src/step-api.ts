@@ -11,7 +11,7 @@ import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from 'effect/http-api';
 import { BadRequest, Gone, Invalid, Missing, ReadFailed, Unjudged } from './api-errors.ts';
 import { CheckOutput, StepLog } from './run.ts';
-import { StepTries, StepTry, TryCloseout } from './run-tries.ts';
+import { StepTry } from './run-tries.ts';
 import { StepTold } from './run-told.ts';
 import { describedNumber, describedOne } from './meta.ts';
 import { LIFECYCLE_STATES, OUTPUT_STREAMS, SAID_AFTER, TRANSCRIPT_ORIGINS, TRANSCRIPT_ROLES } from './words.ts';
@@ -272,6 +272,20 @@ const checkOutputQuery = {
   ),
 };
 
+/** Where a step's file is read from: its files directory, or a folder step's own folder. */
+export const STEP_FILE_FROM = ['artifacts', 'folder'] as const;
+
+/** The parts of the step read (`GET /api/runs/:runId/steps/:step?include=`): its tries, what it was told and its path. */
+export const STEP_PARTS = ['tries', 'told', 'path'] as const;
+
+/** What `GET /api/runs/:runId/steps/:step` answers: each part asked, and none other. */
+export const StepRead = Schema.Struct({
+  tries: Schema.optionalKey(List(StepTry).annotate({ description: "The step's tries, earliest first, the current one last; the one try asked where `try` is." })),
+  told: Schema.optionalKey(StepTold),
+  path: Schema.optionalKey(StepPath),
+}).annotate({ identifier: 'StepRead' });
+export type StepRead = typeof StepRead.Type;
+
 /** What a sub-resource of the run object refuses with: none by that name, a try the package refuses, a run not judged. */
 const subResourceErrors = [Missing, Invalid, Unjudged];
 
@@ -285,32 +299,18 @@ const engineReadErrors = [BadRequest, Missing, ReadFailed];
  * event.
  */
 export class StepsGroup extends HttpApiGroup.make('steps').add(
-  HttpApiEndpoint.get('tries', '/api/runs/:runId/steps/:step/tries', {
+  HttpApiEndpoint.get('step', '/api/runs/:runId/steps/:step', {
     params: stepParams,
-    query: closeoutQuery,
-    success: StepTries,
-    error: subResourceErrors,
+    query: {
+      try: Schema.optionalKey(Schema.String.annotate({ description: "The try's number, from 1: its tries part holds that one try, and its path part is that try's; every try and the latest try's path where not given." })),
+      include: Schema.optionalKey(Schema.String.annotate({ description: 'The parts the read answers, comma-separated: tries, told, path; tries where none is named.' })),
+      ...closeoutQuery,
+    },
+    success: StepRead,
+    error: [...subResourceErrors, BadRequest, ReadFailed],
   }).annotate(
     OpenApi.Description,
-    "Reads a run's step's tries, earliest first and the current one last, each with its task, where it stands, its attempts, check and closeout, the closeout's output narrowed to the fields asked. Answers StepTries.",
-  ),
-  HttpApiEndpoint.get('try', '/api/runs/:runId/steps/:step/tries/:try', {
-    params: tryParams,
-    query: closeoutQuery,
-    success: StepTry,
-    error: subResourceErrors,
-  }).annotate(
-    OpenApi.Description,
-    "Reads one try of a run's step whole: its round, its task, where it stands, its attempts, its check, its closeout or why that does not read, and a person's answer to it. Answers StepTry.",
-  ),
-  HttpApiEndpoint.get('closeout', '/api/runs/:runId/steps/:step/tries/:try/closeout', {
-    params: tryParams,
-    query: closeoutQuery,
-    success: TryCloseout,
-    error: subResourceErrors,
-  }).annotate(
-    OpenApi.Description,
-    "Reads what one try of a run's step signed off with, its output narrowed to the fields asked and its body a page at a time, or why it does not read. Answers TryCloseout.",
+    "Reads a run's step, in the parts named by include (tries where none is): its tries, earliest first and the current one last, or the one try asked, each with its task, where it stands, its attempts, check, its closeout (its output narrowed to the fields asked and its body a page at a time) or why that does not read, and a person's answer to it; what the step was told (its own body in the workflow, its brief by layer and its task by part); and the path its task walked through the runtime's lifecycle. Answers StepRead.",
   ),
   HttpApiEndpoint.get('checkOutput', '/api/runs/:runId/steps/:step/tries/:try/check/output', {
     params: tryParams,
@@ -321,14 +321,6 @@ export class StepsGroup extends HttpApiGroup.make('steps').add(
     OpenApi.Description,
     "Reads a page of what one try of a run's step's check printed on stdout or stderr, read whole from the runtime while the check runs and after it ended: the lines from a line number, before one or the last ones, or only those containing a text, each under its number in the stream. Answers CheckOutput, with the lines to read on from and to read before.",
   ),
-  HttpApiEndpoint.get('told', '/api/runs/:runId/steps/:step/told', {
-    params: stepParams,
-    success: StepTold,
-    error: subResourceErrors,
-  }).annotate(
-    OpenApi.Description,
-    "Reads what a run's step was told: its own body in the workflow, its brief by layer, and its task by part. Answers StepTold.",
-  ),
   HttpApiEndpoint.get('log', '/api/runs/:runId/steps/:step/log', {
     params: stepParams,
     query: { tail: Schema.optionalKey(Schema.String.annotate({ description: 'How many of its last lines to answer.' })) },
@@ -338,30 +330,16 @@ export class StepsGroup extends HttpApiGroup.make('steps').add(
     OpenApi.Description,
     "Reads the end of a run's step's session output, its last lines as tail asks. Answers StepLog, with whether there were more.",
   ),
-  HttpApiEndpoint.get('artifact', '/api/runs/:runId/steps/:step/artifacts/:file', {
+  HttpApiEndpoint.get('file', '/api/runs/:runId/steps/:step/files/:file', {
     params: fileParams,
+    query: {
+      from: Schema.optionalKey(Schema.Literals(STEP_FILE_FROM).annotate({ description: "Where the file is read: artifacts, the step's files directory where not given, or folder, a folder step's own folder." })),
+    },
     success: StepFile,
     error: [BadRequest, Missing, Gone],
   }).annotate(
     OpenApi.Description,
-    "Reads a file a run's step left in its files directory, at its top or in a folder beneath it, by its path there (encoded whole as one segment, its `/` as `%2F`), as the bytes on disk with the headers that serve an agent's file safely. Answers the file, or Gone where a prune removed it.",
-  ),
-  HttpApiEndpoint.get('file', '/api/runs/:runId/steps/:step/files/:file', {
-    params: fileParams,
-    success: StepFile,
-    error: [BadRequest, Missing],
-  }).annotate(
-    OpenApi.Description,
-    "Reads a file of a folder step's own folder, at its top or in a folder beneath it, by its path there (encoded whole as one segment, its `/` as `%2F`), as the bytes on disk with the headers that serve an agent's file safely. Answers the file.",
-  ),
-  HttpApiEndpoint.get('path', '/api/runs/:runId/steps/:step/path', {
-    params: stepParams,
-    query: { try: Schema.optionalKey(Schema.String.annotate({ description: "The try's number, from 1; the latest where not given." })) },
-    success: StepPath,
-    error: engineReadErrors,
-  }).annotate(
-    OpenApi.Description,
-    "Reads the path one try of a run's step walked through the runtime's lifecycle, the latest try where none is asked. Answers StepPath: its task, the task's path and the lifecycle it walks.",
+    "Reads a file a run's step left, at its top or in a folder beneath it, by its path there (encoded whole as one segment, its `/` as `%2F`): from its files directory (artifacts, where `from` is not given) or from a folder step's own folder (folder), as the bytes on disk with the headers that serve an agent's file safely. Answers the file, or Gone where a prune removed it from the files directory.",
   ),
   HttpApiEndpoint.get('transcript', '/api/runs/:runId/steps/:step/transcript', {
     params: stepParams,

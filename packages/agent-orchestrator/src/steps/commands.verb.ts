@@ -3,6 +3,7 @@
  * step's own folder, its task's path through the runtime's lifecycle and its conversation.
  */
 import { Effect, Schema } from 'effect';
+import { STEP_FILE_FROM } from 'objects';
 import { EngineService, asked, tried, type Engine } from '../runtime-client.ts';
 import type { Flag, Positional, Spec } from '../command/command.ts';
 import type { Command } from '../command/entry.verb.ts';
@@ -28,8 +29,16 @@ const stepSpec = (more: readonly Positional[], keys: readonly string[]) =>
 /** The file's path under the step's folder, as the api's path names it, encoded whole as one segment. */
 const NAME: readonly Positional[] = [{ key: 'name', takes: 'required', kind: 'name' }];
 
-/** What a read of a step's file takes: the run's id, the step's name and the file's path under its folder, its parts split at `/`. */
-export const StepFileInput = Schema.Struct({ runId: Schema.String, step: Schema.String, name: Schema.String });
+/**
+ * What a read of a step's file takes: the run's id, the step's name, the file's path under its folder, its parts split at `/`, and where it
+ * is read from (`from`): the step's files directory (`artifacts`, where none is said) or a folder step's own folder (`folder`).
+ */
+export const StepFileInput = Schema.Struct({
+  runId: Schema.String,
+  step: Schema.String,
+  name: Schema.String,
+  from: Schema.optionalKey(Schema.Literals(STEP_FILE_FROM)),
+});
 export type StepFileInput = typeof StepFileInput.Type;
 
 /** What a read of a step's task takes: the run's id, the step's name, and the task the api resolved for it. */
@@ -57,43 +66,26 @@ export const StepTranscriptInput = Schema.Struct({
 export type StepTranscriptInput = typeof StepTranscriptInput.Type;
 
 /**
- * The file at the path `name` under the files directory of the step `step` of the run `id` (`artifactFile`), or null where there is
- * none.
- */
-export const STEP_ARTIFACT: Command<{ file: Buffer | null }, StepFileInput> = {
-  name: 'step artifact',
-  served: [{ endpoint: 'steps.artifact' }],
-  usage: '<runId> <step> <name>',
-  help: ["one file of a step's files directory"],
-  spec: stepSpec(NAME, []),
-  writes: false,
-  class: 'read',
-  only: { side: 'api', why: "the board links each file a step's closeout named; at the command line a person opens the file" },
-  input: StepFileInput,
-  handler: Effect.fnUntraced(function* ({ runId, step, name }: StepFileInput) {
-    const home = yield* StoreRoot;
-    const run = yield* (yield* RunDoor).runs.find(RunId.read(runId), () => {});
-    return yield* tried(() => ({ file: run ? artifactFile(home, run, step, name) : null }));
-  }),
-  print: () => [],
-};
-
-/**
- * The folder the step `step` of the run `id` works in — null for a step of a repository run, which works on a branch, and for one not filed
- * yet — and its file at the path `name` under it (`fileUnder`), or null where there is none.
+ * The file at the path `name` under the files directory of the step `step` of the run `id` (`artifactFile`), from `artifacts`; or, from
+ * `folder`, the folder the step works in — null for a step of a repository run, which works on a branch, and for one not filed yet — and
+ * its file at the path `name` under it (`fileUnder`). The file is null where there is none; the folder is null for `artifacts`.
  */
 export const STEP_FILE: Command<{ folder: string | null; file: Buffer | null }, StepFileInput> = {
   name: 'step file',
   served: [{ endpoint: 'steps.file' }],
-  usage: '<runId> <step> <name>',
-  help: ["one file of a folder step's own folder"],
-  spec: stepSpec(NAME, []),
+  usage: '<runId> <step> <name> [--from artifacts|folder]',
+  help: ["one file of a step's files directory, or of a folder step's own folder"],
+  spec: stepSpec(NAME, ['from']),
   writes: false,
   class: 'read',
-  only: { side: 'api', why: "the board links each file a folder step's folder holds; at the command line a person opens the folder" },
+  only: { side: 'api', why: "the board links each file a step's closeout named and each file a folder step's folder holds; at the command line a person opens the file" },
   input: StepFileInput,
-  handler: Effect.fnUntraced(function* ({ runId, step, name }: StepFileInput) {
+  handler: Effect.fnUntraced(function* ({ runId, step, name, from }: StepFileInput) {
     const run = yield* (yield* RunDoor).runs.find(RunId.read(runId), () => {});
+    if (from !== 'folder') {
+      const home = yield* StoreRoot;
+      return yield* tried(() => ({ folder: null, file: run ? artifactFile(home, run, step, name) : null }));
+    }
     const folder = run && !isRepositoryRun(run) ? (run.steps[step]?.workspace ?? null) : null;
     return yield* tried(() => ({ folder, file: folder === null ? null : fileUnder(folder, name) }));
   }),
@@ -103,23 +95,15 @@ export const STEP_FILE: Command<{ folder: string | null; file: Buffer | null }, 
 /** One state of a task's path through the runtime's lifecycle, as the engine's `path` answers it. */
 export type LifecycleTransition = Effect.Success<ReturnType<Engine['path']>>[number];
 
-/** The path through the runtime's lifecycle of the task `task` — a try of the step `step` of the run `id`, as the api resolved it. */
-export const STEP_PATH: Command<{ path: LifecycleTransition[] }, StepTaskInput> = {
-  name: 'step path',
-  served: [{ endpoint: 'steps.path' }],
-  usage: '<runId> <step>',
-  help: ["the path of a step's task through the runtime's lifecycle"],
-  spec: stepSpec([], ['task']),
-  writes: false,
-  class: 'read',
-  only: { side: 'api', why: "the board draws each try of a step on the lifecycle's diagram; at the command line, nemia ls says its state" },
-  input: StepTaskInput,
-  handler: Effect.fnUntraced(function* ({ task }: StepTaskInput) {
-    const e = yield* EngineService;
-    return { path: [...(yield* asked('path', e.path(task)))] };
-  }),
-  print: () => [],
-};
+/**
+ * The path through the runtime's lifecycle of the task `task` — a try of the step `step` of the run `id`, as the api resolved it: the
+ * step read's `path` part (`GET /api/runs/:runId/steps/:step?include=path`).
+ * @param input The run's id, the step's name and the task.
+ */
+export const stepPathOf = Effect.fnUntraced(function* ({ task }: StepTaskInput) {
+  const e = yield* EngineService;
+  return { path: [...(yield* asked('path', e.path(task)))] satisfies LifecycleTransition[] };
+});
 
 /** One event of a task's conversation, as the engine's `transcript` answers it. */
 export type ConversationEvent = Effect.Success<ReturnType<Engine['transcript']>>['events'][number];
@@ -163,4 +147,4 @@ export const STEP_TRANSCRIPT: Command<{ events: ConversationEvent[]; cursor: str
 };
 
 /** The board's reads of one run and its steps, in the order the table lists them. */
-export const PAGES: readonly Command[] = [STEP_ARTIFACT, STEP_FILE, STEP_PATH, STEP_TRANSCRIPT] as readonly Command[];
+export const PAGES: readonly Command[] = [STEP_FILE, STEP_TRANSCRIPT] as readonly Command[];

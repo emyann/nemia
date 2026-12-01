@@ -7,14 +7,13 @@
 import type { CommandWords } from './command.ts';
 import { REST_NEMIA_WORDS } from './commands-rest-nemia.ts';
 import { REST_PAIRING_WORDS } from './commands-rest-pairing.ts';
-import { CONCLUDED_WORDS, LOGS_WORDS, MEMORY_WORDS, SERIES_WORDS } from './commands-rest-reads.ts';
+import { LOGS_WORDS, MEMORY_WORDS, SERIES_WORDS } from './commands-rest-reads.ts';
 import { SERVER_READ_WORDS } from './commands-rest-server.ts';
 import { STATS_WORDS } from './commands-rest-stats.ts';
 import { REST_TOKEN_WORDS } from './commands-rest-tokens.ts';
 
 /** The group's words, in the order the help lists them. */
 export const REST_WORDS = [
-  CONCLUDED_WORDS,
   LOGS_WORDS,
   STATS_WORDS,
   SERIES_WORDS,

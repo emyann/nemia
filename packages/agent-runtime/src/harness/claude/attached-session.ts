@@ -739,13 +739,15 @@ export const startSession = (
     let end: AttachedState = 'failed';
     let bridging = bridgeAsked(r);
     let refused = false;
+    let codeModeSaid: string | undefined;
     try {
       for await (const m of q) {
         took(root, live, m);
+        if (m.type === 'system' && m.subtype === 'notification' && m.key === 'code-mode-opt-in') codeModeSaid = m.text;
         if (m.type === 'system' && m.subtype === 'init') {
           const start = codeModeStartOf(codeModeAsked(r), { tools: m.tools, version: m.claude_code_version });
           if (start.kind === 'refused') {
-            process.stderr.write(`[ae] ${run.name}: ${codeModeRefusal(start.version)}\n`);
+            process.stderr.write(`[ae] ${run.name}: ${codeModeRefusal(start.version, codeModeSaid)}\n`);
             refused = true;
             abort.abort();
             break;

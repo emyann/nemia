@@ -238,15 +238,17 @@ const ran = async ({ request, io }: Requested) => {
   const bridged = bridgeOf(request, io.bridgeFile);
   const heard = heardBy(io.heardFile);
   let failed: boolean | undefined;
+  let codeModeSaid: string | undefined;
   try {
     for await (const m of session as AsyncIterable<SDKMessage>) {
       await flushed(process.stdout, `${JSON.stringify(m)}\n`);
       await bridged(session, m);
+      if (m.type === 'system' && m.subtype === 'notification' && m.key === 'code-mode-opt-in') codeModeSaid = m.text;
       if (m.type === 'system' && m.subtype === 'init') {
         const start = codeModeStartOf(codeModeAsked(request), { tools: m.tools, version: m.claude_code_version });
         if (start.kind === 'refused') {
           ends();
-          throw new Refused(codeModeRefusal(start.version));
+          throw new Refused(codeModeRefusal(start.version, codeModeSaid));
         }
       }
       heard(m);

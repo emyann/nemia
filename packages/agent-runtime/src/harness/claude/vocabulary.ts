@@ -342,9 +342,10 @@ export const codeModeStartOf: CodeModeStartOf = (asked, init) => {
 /**
  * Why a session that asked for Code Mode was ended: it started without `REPL`.
  * @param version The Claude Code version its `init` named, absent from an older one.
+ * @param said What Claude Code itself said of why it started without Code Mode (its `code-mode-opt-in` notification), where it said.
  */
-export const codeModeRefusal = (version: string | undefined) =>
-  `\`claude.codeMode\` asked for Code Mode, and Claude Code ${version ?? '(version unknown)'} started the session without the REPL tool: it needs Claude Code 2.1.333 or later and a model, an account and a gateway that take it. Move to a Claude Code and a model that do, or take \`codeMode\` off the step or its agent.`;
+export const codeModeRefusal = (version: string | undefined, said?: string) =>
+  `\`claude.codeMode\` asked for Code Mode, and Claude Code ${version ?? '(version unknown)'} started the session without the REPL tool${said === undefined ? '' : ` (Claude Code said: ${said})`}: it needs Claude Code 2.1.333 or later and a model, an account and a gateway that take it. Move to a Claude Code and a model that do, or take \`codeMode\` off the step or its agent.`;
 
 /**
  * Why Code Mode cannot be asked together with what the task also gives — or `undefined`: Remote Control and settings as a file path

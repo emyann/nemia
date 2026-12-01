@@ -577,10 +577,10 @@ export const STEP_KEY_MEANINGS: Readonly<Record<StepKey, string>> = {
     "what runs the session: `claude` (the default) or `codex` — or `a2a:<name>`, a remote A2A agent the store's `a2a-agents.json` declares, which takes none of the keys that tell a harness of ours how to run",
   model: "the model the harness runs the session on: the harness's own default when unset",
   effort: "how hard the harness thinks, in its own words: Claude Code's `--effort`, Codex's `model_reasoning_effort`",
-  codeMode:
-    "`true`: Claude Code's experimental Code Mode, which gives the session the REPL tool: the agent writes one JavaScript program that makes many tool calls, each passing the same fence as a direct call — on `claude` only, and it may change or go in any Claude Code release",
   context:
     "the session's context window, in tokens — `200k`: past about it Claude Code compacts the conversation and carries on; the model's whole window when unset",
+  codeMode:
+    "`true`: Claude Code's experimental Code Mode, which gives the session the REPL tool: the agent writes one JavaScript program that makes many tool calls, each passing the same fence as a direct call — on `claude` only, and it may change or go in any Claude Code release",
   permissionMode:
     "Claude Code's permission mode — whether it asks, denies or allows what no rule decides — on `claude`; on codex the fence is `sandbox:`",
   sandbox:

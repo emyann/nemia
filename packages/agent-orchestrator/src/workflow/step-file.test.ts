@@ -994,6 +994,7 @@ describe('`renderStep`: the parser run backwards, in one canonical form, and ref
             'model: opus',
             'effort: xhigh',
             'context: 200k',
+            'codeMode: true',
             'claude:',
             '  fence:',
             '    permissionMode: dontAsk',

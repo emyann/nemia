@@ -54,7 +54,7 @@ const EITHER = ['true', 'false'] as const;
  * What a flag may be set to, as the parser reads it: `remote:` says either, and `gate:` only `true`, since `false` is a
  * step without the line.
  */
-const FLAGS: Readonly<Partial<Record<StepKey, readonly string[]>>> = { remote: EITHER, gate: ['true'] };
+const FLAGS: Readonly<Partial<Record<StepKey, readonly string[]>>> = { remote: EITHER, codeMode: EITHER, gate: ['true'] };
 
 /** The words a key of a fixed list may be set to, the flags' among them; the harness and the agent are offered as the store has them. */
 export const WORDS: Readonly<Partial<Record<StepKey, readonly string[]>>> = {

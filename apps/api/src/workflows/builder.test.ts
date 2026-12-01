@@ -353,6 +353,7 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
           'model',
           'effort',
           'context',
+          'codeMode',
           'permissionMode',
           'sandbox',
           'tools',
@@ -409,7 +410,7 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
         );
       }
       const flags = Object.fromEntries(form.keys.filter((k) => k.kind === 'flag').map((k) => [k.key, k.choices]));
-      assert.deepEqual(flags, { remote: ['true', 'false'], gate: ['true'] });
+      assert.deepEqual(flags, { remote: ['true', 'false'], codeMode: ['true', 'false'], gate: ['true'] });
       for (const [key, words] of Object.entries(flags))
         for (const word of words) assert.equal(refusedAs(key, word), null, `the parser takes the flag's word ${key}: ${word}`);
       assert.match(

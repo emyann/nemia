@@ -158,11 +158,11 @@ test('REFUSED: a link to an endpoint that streams, and a key the path, the query
   assert.throws(() => portTools([], [{ ...entry, served: [{ endpoint: 'probe.twice' as ApiEndpointName }] }], TWICE), /name/);
 });
 
-test('every list tool answers a Table; inbox, closeout, try and decide send their narrowing defaults', () => {
+test('every list tool answers a Table; inbox, step and decide send their narrowing defaults', () => {
   for (const list of ['ls', 'inbox', 'agents', 'skills', 'factory']) assert.equal(tool(list).table, true, `${list} answers a Table`);
   assert.deepEqual(tool('inbox').defaults, { fieldSelector: 'status.inPlay=true' });
   assert.deepEqual(tool('ls').defaults, {});
-  for (const narrow of ['closeout', 'try']) assert.deepEqual(tool(narrow).defaults, { fields: '' }, `${narrow} reads a closeout narrowly`);
+  for (const narrow of ['step']) assert.deepEqual(tool(narrow).defaults, { fields: '' }, `${narrow} reads a closeout narrowly`);
   assert.deepEqual(tool('decide').defaults, { diffs: '' }, "decide answers each diff's path and counts");
 });
 

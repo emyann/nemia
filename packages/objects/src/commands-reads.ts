@@ -9,7 +9,7 @@ import { answerSpec, labelFlags, SELECTOR_FLAG_FORM, selectorFlag } from './comm
 import { INBOX_MANUAL } from './commands-reads-inbox.ts';
 import { WATCH_WORDS } from './commands-reads-watch.ts';
 
-/** A read's refusal of a word or a flag it does not take: `nemia show takes one run's id, and --raw: not --x.` */
+/** A read's refusal of a word or a flag it does not take: `nemia record takes one run's id, and --include: not --x.` */
 const takesNo = (verb: string, form: string) => (arg: string) => `${CLI} ${verb} takes ${form}: not ${arg}.`;
 
 /** The text under `key`, or undefined where none was given. */

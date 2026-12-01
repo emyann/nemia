@@ -247,7 +247,7 @@ export const START: Served<Started, StartInput> = {
   }),
 };
 
-/** What `nemia concluded` answers: the run, whether it has succeeded, and the section a root handed it as context would be handed now. */
+/** What the record read's `concluded` part answers: the run, whether it has succeeded, and the section a root handed it as context would be handed now. */
 type Concluded = { run: string; succeeded: boolean; section: string };
 
 /**

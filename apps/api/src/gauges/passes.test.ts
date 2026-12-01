@@ -1,5 +1,5 @@
 /**
- * GET /api/passes (app.ts), the recent passes the tick kept, as `nemia passes --json` prints them (`passesOf`, through the command table);
+ * GET /api/daemon?include=passes (app.ts), the recent passes the tick kept, as `nemia daemon --include passes --json` prints them (`passesNow`);
  * and GET /api/metrics, the api process's metrics (`metricsOf`), where each request `served` counts the files the runtime read for it
  * under its route's pattern (`api.poll.reads`; that the count is the engine's own, runs/resting.test.ts). In the harness's scratch store
  * (`root`), whose `tick-recent.json` is written here as the tick writes it.
@@ -32,14 +32,15 @@ const recent = (k: number, ms: number, runs: number) => ({
 });
 
 const passes = async (query = '') => {
-  const res = await app.request(`/api/passes${query}`);
-  return { status: res.status, body: await res.json() };
+  const res = await app.request(`/api/daemon?include=passes${query}`);
+  const body = (await res.json()) as { passes?: unknown };
+  return { status: res.status, body: res.status === 200 ? body.passes : body };
 };
 
 describe('The board reads the passes the tick kept and the api process metrics: none, then three, the last n, a last refused, and each request counted under its route', () => {
   const s = story(test);
   s.test(
-    'GET /api/passes answers the recent passes kept, oldest first, their histogram, parts and summary; ?last=n the last n',
+    'GET /api/daemon?include=passes answers the recent passes kept, oldest first, their histogram, parts and summary; ?last=n the last n',
     async () => {
       fs.rmSync(RECENT, { force: true });
       const none = (await passes()).body as PassesRead;
@@ -58,16 +59,16 @@ describe('The board reads the passes the tick kept and the api process metrics: 
       );
       assert.equal(read.histogram.length, read.bounds.length + 1);
       assert.equal(read.parts[0].phase, 'place');
-      const last = (await passes('?last=1')).body as PassesRead;
+      const last = (await passes('&last=1')).body as PassesRead;
       assert.deepEqual(
         last.recent.map((p) => p.runs),
         [7],
       );
     },
   );
-  s.test('REFUSED: GET /api/passes with a last that is not a whole number from 1, as Invalid: 422, naming what it takes', async () => {
+  s.test('REFUSED: GET /api/daemon?include=passes with a last that is not a whole number from 1, as Invalid: 422, naming what it takes', async () => {
     for (const last of ['0', 'x']) {
-      const { status, body } = await passes(`?last=${last}`);
+      const { status, body } = await passes(`&last=${last}`);
       assert.equal(status, 422);
       const { error } = body as { error: string };
       assert.ok(error.startsWith('--last takes'), error);

@@ -638,10 +638,10 @@ describe('a person starts runs from the board: the record as `nemia start` write
       assert.equal(records(), before + 3);
     },
   );
-  s.test('GET /api/repository is the repository a start runs in, as the start form lists the runs of', async () => {
-    const res = await app.request('/api/repository?factory=bench');
+  s.test('GET /api/capabilities is the repository a start runs in, as the start form lists the runs of', async () => {
+    const res = await app.request('/api/capabilities?factory=bench');
     assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { repo });
+    assert.equal(((await res.json()) as { repo?: string }).repo, repo);
   });
   s.test(
     'POST /api/namespaces/default/runs takes `after` and passes it to `startRun`, which freezes it on the record as `nemia start --after` does — and the board reads the run waiting on it',

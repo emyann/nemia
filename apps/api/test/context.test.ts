@@ -1,7 +1,7 @@
 /**
- * Context without a wait, as the board reads and writes it: `GET /api/runs/:runId/concluded`, the section a run started with `--from` would
+ * Context without a wait, as the board reads and writes it: `GET /api/runs/:runId/record?include=concluded`, the section a run started with `--from` would
  * be handed; the Card's `PUT`, a card's `spec.from` set and taken off; and a step's `taskParts` on
- * `GET /api/runs/:id/steps/:step/told`, each `## From run` section labelled by how the run was handed it — in the harness's scratch store
+ * `GET /api/runs/:id/steps/:step?include=told`, each `## From run` section labelled by how the run was handed it — in the harness's scratch store
  * (`root`), on the stand-ins: the runtime's test engine and the test place.
  */
 import { root } from './harness.ts';
@@ -58,27 +58,27 @@ const section = (run: string, asked: string) =>
 describe("context without a wait: a run's concluded section read, a card's from: set and taken off, and a step's From run sections labelled by how each was handed", () => {
   const s = story(test);
   s.test(
-    'GET /api/runs/:runId/concluded answers the run, whether it succeeded and its section in context words; an unknown run is a 404',
+    'GET /api/runs/:runId/record?include=concluded answers the run, whether it succeeded and its section in context words; an unknown run is a 404',
     async () => {
       writeRun({ id: 'source-c1' });
-      const res = await app().request('/api/runs/source-c1/concluded');
+      const res = await app().request('/api/runs/source-c1/record?include=concluded');
       assert.equal(res.status, 200);
-      const answer = (await res.json()) as { run: string; succeeded: boolean; section: string };
+      const answer = ((await res.json()) as { concluded: { run: string; succeeded: boolean; section: string } }).concluded;
       assert.equal(answer.run, 'source-c1');
       assert.equal(answer.succeeded, false, 'a run still to start has not succeeded');
       assert.match(answer.section, /^\n## From run source-c1\n/);
       assert.match(answer.section, /Not succeeded, not judged/);
 
-      const missing = await app().request('/api/runs/nobody-z9/concluded');
+      const missing = await app().request('/api/runs/nobody-z9/record?include=concluded');
       assert.equal(missing.status, 404);
       assert.match(((await missing.json()) as { error: string }).error, /the store has no run nobody-z9/);
     },
   );
   s.test(
-    'GET /api/runs/:runId/concluded refuses an id that is not a name, never reading the record a path names — REFUSED: `..%2Fescape`',
+    'GET /api/runs/:runId/record?include=concluded refuses an id that is not a name, never reading the record a path names — REFUSED: `..%2Fescape`',
     async () => {
       writeRun({ id: '../escape' });
-      const res = await app().request('/api/runs/..%2Fescape/concluded');
+      const res = await app().request('/api/runs/..%2Fescape/record?include=concluded');
       assert.equal(res.status, 422);
       const { error } = (await res.json()) as { error: string };
       assert.match(error, /"\.\.\/escape" is not a run's id/);

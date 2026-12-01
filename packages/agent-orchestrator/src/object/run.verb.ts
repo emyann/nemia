@@ -497,7 +497,7 @@ const stepRead = Effect.fnUntraced(function* (runId: string, step: string) {
   if (!at.names.includes(step))
     return yield* Effect.fail(
       new Missing({
-        message: `Run ${runId} has no step '${step}': it has ${at.names.join(', ')}. Type \`nemia closeout ${runId} <step>\` with one of them.`,
+        message: `Run ${runId} has no step '${step}': it has ${at.names.join(', ')}. Type \`nemia step ${runId} <step>\` with one of them.`,
       }),
     );
   return at;
@@ -511,7 +511,7 @@ const tryIn = (runId: string, step: string, tries: readonly StepTry[], asked: st
   const has = tries.length ? `it has tries ${tries.map((t) => t.try).join(', ')}` : 'it has no try yet';
   return Effect.fail(
     new Missing({
-      message: `Step ${step} of run ${runId} has no try ${asked ?? ''}: ${has}. Type \`nemia closeout ${runId} ${step} --try <n>\` with one of them.`,
+      message: `Step ${step} of run ${runId} has no try ${asked ?? ''}: ${has}. Type \`nemia step ${runId} ${step} --try <n>\` with one of them.`,
     }),
   );
 };

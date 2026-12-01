@@ -1,5 +1,5 @@
 /**
- * GET /api/quota: the plan's usage as the engine's `quota` answers it — here through the harness's `claude`, which answers as Claude Code
+ * GET /api/daemon?include=quota: the plan's usage as the engine's `quota` answers it — here through the harness's `claude`, which answers as Claude Code
  * 2.1.278 did when recorded (`fixtures/get-usage-*.json`) — kept for a while, one ask at a time, and each way it can fail said in a
  * sentence; the pure judgement under it (`quotaOf`); and that the read starts no process of its own.
  */
@@ -82,9 +82,9 @@ const read = (opts: Omit<Parameters<ReadQuota>[0], 'ask'> = {}) =>
   }) satisfies Promise<Quota>;
 
 const get = async () => {
-  const res = await app.request('/api/quota');
+  const res = await app.request('/api/daemon?include=quota');
   assert.equal(res.status, 200);
-  return (await res.json()) as Quota;
+  return ((await res.json()) as { quota: Quota }).quota;
 };
 
 /** Before each test that asks: nothing held, the fake ask and the harness answering the plan. */

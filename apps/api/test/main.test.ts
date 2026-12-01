@@ -236,7 +236,7 @@ test("(a) the api is the store's daemon: it holds the lease as the api, at its u
   const lease = await leaseSays(api.root, (l) => l.url === url);
   assert.deepEqual([lease.pid, lease.by], [api.child.pid, 'api']);
   assert.deepEqual(lease.release, { kind: 'checkout', root: path.resolve(API, '..', '..') }, 'the lease says the api runs this checkout');
-  const daemon = (await (await fetch(`${url}/api/daemon`, { headers: asPerson(api.root) })).json()) as Record<string, unknown>;
+  const { daemon } = (await (await fetch(`${url}/api/daemon`, { headers: asPerson(api.root) })).json()) as { daemon: Record<string, unknown> };
   assert.deepEqual([daemon.by, daemon.url, daemon.pid], ['api', url, api.child.pid]);
 });
 

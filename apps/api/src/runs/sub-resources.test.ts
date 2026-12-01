@@ -1,6 +1,7 @@
 /**
- * The run object's sub-resources on their routes (`tries`, `try`, `closeout`, `told`): a step's tries, one try, its closeout, and what it
- * was told, each the package's entry with its path bound to its arguments; a step or a try the run does not have is a 404.
+ * The step read on its route (`GET /api/runs/:runId/steps/:step`): by `include`, a step's tries, or the one try `try` names with its closeout,
+ * what it was told and the path of its task, each part the package's read; a part it does not have is a 400, and a step or a try the run
+ * does not have a 404.
  *
  * On the stand-ins: the runtime's test engine, its task filed and settled by hand, and the test place, under the record this file seeds.
  */
@@ -52,33 +53,41 @@ const get = async (url: string) => {
 };
 const at = `/api/runs/${R}/steps/implement`;
 
-describe("a run's step answers its tries, one try, that try's closeout and what it was told, each on its own route", () => {
-  test('the tries: the one try the step ran', async () => {
-    const { status, body } = await get(`${at}/tries`);
+describe("a run's step answers its tries, one try with its closeout, what it was told and its path, by the parts asked", () => {
+  test('the tries: the one try the step ran, where no part is named', async () => {
+    const { status, body } = await get(at);
     assert.equal(status, 200);
+    assert.deepEqual(Object.keys(body), ['tries'], 'the tries alone');
     assert.deepEqual(
       (body as { tries: Array<{ try: number }> }).tries.map((x) => x.try),
       [1],
       'one try',
     );
   });
-  test("the closeout's route answers the closeout the try carries", async () => {
-    const one = await get(`${at}/tries/1`);
-    const closeout = await get(`${at}/tries/1/closeout`);
+  test("'try' narrows the tries part to that try, whose closeout is the one the tries part carries", async () => {
+    const all = await get(at);
+    const one = await get(`${at}?try=1`);
     assert.equal(one.status, 200);
-    assert.equal(closeout.status, 200);
-    assert.deepEqual(
-      (closeout.body as { closeout: unknown }).closeout,
-      (one.body as { closeout: unknown }).closeout,
-      'the same closeout, read once',
-    );
-    assert.equal((closeout.body as { closeout: { summary: string } }).closeout.summary, 'Built it.', 'the step signed off with it');
+    const [only] = (one.body as { tries: Array<{ closeout: { summary: string } }> }).tries;
+    assert.deepEqual(only, (all.body as { tries: unknown[] }).tries[0], 'the same try, read once');
+    assert.equal(only?.closeout.summary, 'Built it.', 'the step signed off with it');
   });
-  test('the told layers answer', async () => {
-    assert.equal((await get(`${at}/told`)).status, 200);
+  test('the told and the path layers answer beside the tries, each only where asked', async () => {
+    const told = await get(`${at}?include=told`);
+    assert.equal(told.status, 200);
+    assert.deepEqual(Object.keys(told.body), ['told']);
+    const both = await get(`${at}?include=tries,told,path`);
+    assert.equal(both.status, 200);
+    assert.deepEqual(Object.keys(both.body).sort(), ['path', 'told', 'tries']);
+    assert.deepEqual((both.body as { told: unknown }).told, told.body.told, 'a part is the same read alone or beside the others');
+  });
+  test('REFUSED: a part the read does not have is a 400 naming the first of them', async () => {
+    const { status, body } = await get(`${at}?include=tries,nonesuch`);
+    assert.equal(status, 400);
+    assert.ok(String((body as { error: string }).error).includes('nonesuch'), JSON.stringify(body));
   });
   test('REFUSED: a try or a step the run does not have is a 404', async () => {
-    assert.equal((await get(`${at}/tries/7/closeout`)).status, 404, 'no try 7');
-    assert.equal((await get(`/api/runs/${R}/steps/gone/tries`)).status, 404, 'no step gone');
+    assert.equal((await get(`${at}?try=7`)).status, 404, 'no try 7');
+    assert.equal((await get(`/api/runs/${R}/steps/gone`)).status, 404, 'no step gone');
   });
 });

@@ -1,5 +1,5 @@
 /**
- * `GET /api/runs/:runId/lines` answers the run's command lines (`runLines`) and the address of its workflow's page, off its record:
+ * `GET /api/runs/:runId/record?include=lines` answers the run's command lines (`runLines`) and the address of its workflow's page, off its record:
  * what the run object leaves out, read once for a run beside it.
  *
  * On the stand-ins: the runtime's test engine and the test place, under the records this file seeds.
@@ -57,9 +57,9 @@ beforeEachTest(() => {
 
 /** The run's lines as the route answers them. */
 const linesOf = async (id: string) => {
-  const res = await app().request(`/api/runs/${id}/lines`);
+  const res = await app().request(`/api/runs/${id}/record?include=lines`);
   assert.equal(res.status, 200);
-  return (await res.json()) as RunLinesAnswer;
+  return ((await res.json()) as { lines: RunLinesAnswer }).lines;
 };
 
 test("the lines route answers the run's command lines per step, and its workflow's page: none for another repository's folder", async () => {
@@ -83,6 +83,6 @@ test('the lines route answers off the record alone: a run whose task the engine 
 });
 
 test('REFUSED: no such run, or a path made of an id, is a 404', async () => {
-  assert.equal((await app().request('/api/runs/r-nowhere/lines')).status, 404, 'no such run');
-  assert.equal((await app().request(`/api/runs/..%2Fruns%2F${R}/lines`)).status, 404, 'a path is no id');
+  assert.equal((await app().request('/api/runs/r-nowhere/record?include=lines')).status, 404, 'no such run');
+  assert.equal((await app().request(`/api/runs/..%2Fruns%2F${R}/record?include=lines`)).status, 404, 'a path is no id');
 });

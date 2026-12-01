@@ -192,16 +192,16 @@ test("`nemia ls <run>` is the client's under both contexts: it asks the daemon t
     const { code, said, out } = await nemia(['ls', 'some-run'], laptop.env, hook);
     assert.equal(code, 2, `no daemon answers the client: ${said}`);
     assert.match(said, unanswered, 'it asked the daemon the context names');
-    assert.doesNotMatch(said, /nemia show some-run/, 'never refused as a listing the remote daemon has not');
+    assert.doesNotMatch(said, /nemia record some-run/, 'never refused as a listing the remote daemon has not');
     assert.equal(out, '', 'the old path never ran');
     assert.equal(fs.existsSync(laptop.root), false, "nothing wrote this machine's store");
   }
 });
 
-test("`--help` of `show`, `closeout`, `ls`, `inbox` and `watch` is the client's, printed from their words under both contexts", async () => {
+test("`--help` of `record`, `step`, `ls`, `inbox` and `watch` is the client's, printed from their words under both contexts", async () => {
   const hook = plantedEntry('nemia-route-help-planted-');
   for (const laptop of [localLaptop('nemia-route-help-'), remoteLaptop('nemia-route-help-remote-')])
-    for (const verb of ['show', 'closeout', 'ls', 'inbox', 'watch']) {
+    for (const verb of ['record', 'step', 'ls', 'inbox', 'watch']) {
       for (const remote of [false, true]) assert.equal(routeOf({ name: verb, local: false, help: true, remote }), 'api', verb);
       const { code, said, out } = await nemia([verb, '--help'], laptop.env, hook);
       assert.equal(code, 0, `nemia ${verb} --help: ${said}`);
@@ -274,7 +274,7 @@ test('`--local` is refused, exit 2, naming a `nemia` command, for a read, a move
     [remoteLaptop('nemia-route-local-remote-'), /NEMIA_CONTEXT=local nemia /],
   ] as const)
     for (const argv of [
-      ['show', 'r', '--local'],
+      ['record', 'r', '--local'],
       ['inbox', 'add', 'x', '--local'],
       ['up', '--local'],
     ]) {

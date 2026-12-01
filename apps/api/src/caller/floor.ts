@@ -54,11 +54,19 @@ const KEPT_ACTS: ReadonlySet<string> = new Set([
   'agents.copyLibrary',
 ]);
 
+/**
+ * The endpoints whose entry is an act at the command line but whose read is a read: `nemia daemon` starts the daemon where none ticks the
+ * store, and `GET /api/daemon` only reads it, with the quota, the run slots and the recent passes beside, which read-only tokens reached
+ * as reads before they were parts of it. Judged as a read, so no token loses what it reached.
+ */
+const READ_THROUGH: ReadonlySet<string> = new Set(['server.daemon']);
+
 /** Each endpoint the table's entries link (`<group>.<endpoint>`), with every entry that links it. */
 const LINKED: ReadonlyMap<string, readonly AdmissionEntry[]> = (() => {
   const linked = new Map<string, AdmissionEntry[]>();
   for (const entry of TABLED)
-    for (const link of entry.served ?? []) linked.set(link.endpoint, [...(linked.get(link.endpoint) ?? []), entry]);
+    for (const link of entry.served ?? [])
+      linked.set(link.endpoint, [...(linked.get(link.endpoint) ?? []), READ_THROUGH.has(link.endpoint) ? { ...entry, class: 'read' } : entry]);
   for (const entry of TABLED)
     if (entry.general !== undefined)
       for (const endpoint of endpointsOfVerbs(ROUTES, askedBy(entry.general)))

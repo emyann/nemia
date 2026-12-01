@@ -86,7 +86,7 @@ test('a daemon whose health says no release is asked, and so is one of the same 
 test('REFUSED: a daemon whose answer does not decode, asked by a checkout, exit 2, naming its release and `nemia version`, no TypeError', async () => {
   const home = scratch('nemia-release-home-');
   const env = { ...ambient(), ...storeAt(urlOf(shapeless)), HOME: home, XDG_CONFIG_HOME: path.join(home, 'config') };
-  const child = spawn(process.execPath, [path.join(import.meta.dirname, '..', 'bin', 'nemia.ts'), 'show', 'r-one'], {
+  const child = spawn(process.execPath, [path.join(import.meta.dirname, '..', 'bin', 'nemia.ts'), 'record', 'r-one'], {
     env,
     stdio: ['ignore', 'pipe', 'pipe'],
   });

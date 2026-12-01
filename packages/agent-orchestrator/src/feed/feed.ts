@@ -13,7 +13,7 @@
  * decide: every pass judges from the world (`assess`), and a feed deleted by hand costs the history, not a decision.
  *
  * **What a pass compares against is the feed itself**, folded (`foldFeed`): not a copy of the last words kept in memory, which a
- * restarted daemon would not have, and not the run's record, which `nemia show` prints and the tick would then rewrite on every change. A
+ * restarted daemon would not have, and not the run's record, which `nemia record` prints and the tick would then rewrite on every change. A
  * process keeps the fold it has read so far with the byte it read to (`FeedMemo`), so a pass reads only the lines written since —
  * its own and any other writer's — and a process with no fold reads the whole feed once. So a restart writes nothing for what did not
  * change, and a `nemia tick` typed beside `nemia up` is read by the daemon's next pass rather than said again. A run at rest whose words

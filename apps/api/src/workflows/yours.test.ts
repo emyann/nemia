@@ -1,4 +1,4 @@
-/** `GET /api/store` (yours.ts): your store's folders under the root of the app asked, and the line that files a factory, off the table. */
+/** `GET /api/server?include=store` (yours.ts): your store's folders under the root of the app asked, and the line that files a factory, off the table. */
 import '../../test/harness.ts';
 import { root, seatPerson } from '../../test/harness.ts';
 import { test } from 'vitest';
@@ -11,14 +11,14 @@ import { app, appOf, liveOf } from '../app.ts';
 import { StoreRoot } from '../store.ts';
 import type { YourStore } from './yours.ts';
 
-/** `GET /api/store`, asked through `on`. */
+/** `GET /api/server?include=store`, asked through `on`. */
 const storeOn = async (on: typeof app) => {
-  const res = await on.request('/api/store');
+  const res = await on.request('/api/server?include=store');
   assert.equal(res.status, 200);
-  return (await res.json()) as YourStore;
+  return ((await res.json()) as { store: YourStore }).store;
 };
 
-test("GET /api/store answers your folders under the app's store root, each absolute, and the table's lines that file a factory and turn Nemia on", async () => {
+test("GET /api/server?include=store answers your folders under the app's store root, each absolute, and the table's lines that file a factory and turn Nemia on", async () => {
   const fileFactory = commandLine(
     COMMANDS.find((c) => c.name === 'factory add')!,
     {},

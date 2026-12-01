@@ -109,7 +109,7 @@ export const runTaken = (id: string) =>
  */
 export const cardStartedTwice = (card: string, run: string) =>
   new Conflict({
-    message: `card ${card} was started already as run ${run}: read it with nemia show ${run}, or forget it with nemia delete runs/${run} and start the card again`,
+    message: `card ${card} was started already as run ${run}: read it with nemia get runs/${run}, or forget it with nemia delete runs/${run} and start the card again`,
   }) satisfies Conflict;
 
 /**
@@ -121,7 +121,7 @@ export const cardStartedTwice = (card: string, run: string) =>
  */
 export const childStartedTwice = (parent: string, node: string, run: string, part?: string) =>
   new Conflict({
-    message: `the node ${node}${part === undefined ? '' : ` of its part ${part}`} of run ${parent} started run ${run} already: read it with nemia show ${run}, or forget it with nemia delete runs/${run}`,
+    message: `the node ${node}${part === undefined ? '' : ` of its part ${part}`} of run ${parent} started run ${run} already: read it with nemia get runs/${run}, or forget it with nemia delete runs/${run}`,
   }) satisfies Conflict;
 
 const startedByIn = Schema.decodeUnknownOption(

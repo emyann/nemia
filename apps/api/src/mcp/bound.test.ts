@@ -2,7 +2,7 @@
  * What a host reads off the MCP port, on a store of a planted size: every list tool's answer, called with no more than its path,
  * stays under the port's bound (`ANSWER_BOUND`); `ls` answers a run a line, as `nemia ls -o wide` prints them, a page at a time;
  * `inbox` the cards still in play unless asked for every one, a card a line and never its body, which `get` of cards reads; a list of
- * long items is asked a page short enough to fit; `closeout` and `try` read a closeout narrowly, its output's fields asked by name;
+ * long items is asked a page short enough to fit; `step` reads a closeout narrowly, its output's fields asked by name;
  * and a read that is no page, past the bound, is refused with how to narrow it, never cut. The bound's own decision is proved by its
  * contract (`contracts/answer-fit.contract.ts`); refusal words are not asserted, only that they name a way.
  *
@@ -109,7 +109,7 @@ for (let i = 0; i < 20; i++)
 
 /**
  * Each ended card's run, its one task settled failed; the long closeout's task settled with 60,000 characters it carries as it came (its
- * `raw`, which `tries` answers whole); the wide closeout's with a long field of its output.
+ * `raw`, which the step read answers whole); the wide closeout's with a long field of its output.
  */
 const settled = () => {
   for (const name of ENDED) {
@@ -259,16 +259,16 @@ test('agents answers an agent a line, its name, origin and description among the
 test('REFUSED: a closeout whose body alone is past the bound is an error naming its body page, never the fields it was sent none of', async () => {
   settled();
   const client = await connected();
-  const answer = await call(client, 'closeout', { runId: LONG_CLOSEOUT, step: 'step-0', try: '1', bodyLimit: '60000' });
+  const answer = await call(client, 'step', { runId: LONG_CLOSEOUT, step: 'step-0', try: '1', bodyLimit: '60000' });
   assert.equal(answer.isError, true, `refused: ${answer.size} ${answer.text.slice(0, 400)}`);
   assert.ok(answer.text.length < 2_000, `${answer.text.length} characters of refusal`);
   assert.equal(answer.structured, undefined, 'no body carried');
   assert.ok(!answer.text.includes('a long account'), 'nothing of the answer');
   for (const key of ['bodyFrom', 'bodyLimit']) assert.ok(answer.text.includes(key), `it names ${key}`);
   assert.ok(!answer.text.includes('fields'), 'never the fields, which the call sent naming none, the least it asks');
-  const paged = await call(client, 'closeout', { runId: LONG_CLOSEOUT, step: 'step-0', try: '1', bodyLimit: '10000' });
+  const paged = await call(client, 'step', { runId: LONG_CLOSEOUT, step: 'step-0', try: '1', bodyLimit: '10000' });
   assert.equal(paged.isError, false, 'its body read by a page as it says fits');
-  assert.equal((paged.structured as { closeout: { bodyNext?: number } }).closeout.bodyNext, 10_000, 'the page after it is named');
+  assert.equal((paged.structured as { tries: Array<{ closeout: { bodyNext?: number } }> }).tries[0]?.closeout.bodyNext, 10_000, 'the page after it is named');
 });
 
 test('a step transcript past the bound is asked again with its last halved, as a list is asked again with its limit halved', async () => {
@@ -298,24 +298,24 @@ test('a step transcript past the bound is asked again with its last halved, as a
   );
 });
 
-test("closeout and try answer a closeout narrowly, its output's fields named and left out, each asked for by name", async () => {
+test("step answers a closeout narrowly, its output's fields named and left out, each asked for by name", async () => {
   settled();
   const client = await connected();
-  const whole = await app().request(`/api/runs/${WIDE_CLOSEOUT}/steps/step-0/tries/1/closeout?fields=*`);
+  const whole = await app().request(`/api/runs/${WIDE_CLOSEOUT}/steps/step-0?try=1&fields=*`);
   assert.ok(
     (await whole.text()).length * 2 > ANSWER_BOUND,
     'the closeout read with every field is past the bound, as the port counts it: its text and its structured content',
   );
-  for (const tool of ['closeout', 'try']) {
+  for (const tool of ['step']) {
     const narrow = await call(client, tool, { runId: WIDE_CLOSEOUT, step: 'step-0', try: '1' });
     assert.equal(narrow.isError, false, narrow.text.slice(0, 300));
     assert.ok(narrow.size <= ANSWER_BOUND, `${tool} answered ${narrow.size} characters`);
-    const read = narrow.structured as { closeout: { summary: string; output: object; outputLeftOut: string[] } };
+    const read = { closeout: (narrow.structured as { tries: Array<{ closeout: { summary: string; output: object; outputLeftOut: string[] } }> }).tries[0]!.closeout };
     assert.equal(read.closeout.summary, 'Planned.', `${tool}: what a person decides on is answered`);
     assert.deepEqual(read.closeout.output, {}, `${tool}: no output field unless named`);
     assert.deepEqual(read.closeout.outputLeftOut.sort(), ['budget', 'plan'], `${tool}: the fields left out are named`);
     const asked = await call(client, tool, { runId: WIDE_CLOSEOUT, step: 'step-0', try: '1', fields: 'budget' });
-    const named = asked.structured as { closeout: { output: object; outputLeftOut: string[] } };
+    const named = { closeout: (asked.structured as { tries: Array<{ closeout: { output: object; outputLeftOut: string[] } }> }).tries[0]!.closeout };
     assert.deepEqual([named.closeout.output, named.closeout.outputLeftOut], [{ budget: 30 }, ['plan']], `${tool}: a field asked by name`);
   }
 });

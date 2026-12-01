@@ -549,7 +549,7 @@ export function storeRefusal(home: string, verb: 'tick', now: Instant = instantN
 
 /**
  * The recent passes, oldest first: `$WF_ROOT/tick-recent.json`, the tick's alone to write (`recordRecentPass`), at most `RECENT_KEPT` of
- * them, and read by `nemia passes` and the api. Kept on disk, so a restarted daemon and the command line read what the daemon's passes
+ * them, and read by `nemia daemon --include passes` and the api. Kept on disk, so a restarted daemon and the command line read what the daemon's passes
  * cost; nothing reads it to decide.
  * @param home The store's directory (`WF_ROOT`).
  */

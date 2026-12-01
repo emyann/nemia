@@ -1,9 +1,9 @@
 /**
  * The api tests' reads of a run: the run object (`GET /api/runs/:id`, `RunAnswer`), a step of it by name, and the object's sub-resources —
- * a step's tries, one try, a try's closeout and what the step was told — each on its route and named by the package's type of its answer.
+ * the step read's parts (a step's tries, one try with its closeout, and what the step was told) — each on its route and named by the package's type of its answer.
  * A read that does not answer 200 throws, naming the route and what it answered, so a test reads the field it means and nothing else.
  *
- * `linesOf` is the lines read beside the object (`…/lines`, `RunLinesAnswer`), for what the object leaves out on purpose — the lines a
+ * `linesOf` is the lines read beside the object (`…/record?include=lines`, `RunLinesAnswer`), for what the object leaves out on purpose — the lines a
  * person types (`decide`, `refresh`, each step's `approve`, `retry` and `say`), `fromNote` and `workflowPage`.
  *
  * `runListOf` is the RunList (`GET /api/runs`), plain and its first page (`LIST_PAGE`) unless a query says otherwise: its items are
@@ -14,7 +14,10 @@
  */
 import type { RunObject } from 'agent-orchestrator';
 import { LIST_PAGE, type Run, type RunList } from 'objects';
-import type { Run as RunAnswer, RunLines as RunLinesAnswer } from 'objects';
+import type { Run as RunAnswer, RunLines as RunLinesAnswer, RunRecordRead, StepRead as StepReadAnswer, StepTry } from 'objects';
+
+/** What a try of a step signed off with, or why it does not read: the part of a try the closeout reads keep. */
+type TryCloseout = Pick<StepTry, 'try' | 'closeout' | 'unreadable'>;
 
 /** What a test reads through: the app, or anything that answers a request as it does. */
 export type Asked = { request: (url: string) => Response | Promise<Response> };
@@ -45,25 +48,28 @@ export function stepOf(run: RunAnswer, name: string) {
 export const specOf = (run: RunAnswer, name: string) =>
   run.spec.steps.find((s) => s.name === name) satisfies RunAnswer['spec']['steps'][number] | undefined;
 
-/** The step's tries, earliest first, the current one last (`…/steps/:step/tries`). */
+/** The step's tries, earliest first, the current one last (`…/steps/:step`, its tries part). */
 export const triesOf = async (app: Asked, id: string, step: string) =>
-  [...((await ok(app, `${at(id, step)}/tries`)) as RunObject.StepTries).tries] satisfies RunObject.StepTry[];
+  [...((await ok(app, at(id, step))) as StepReadAnswer).tries!] satisfies RunObject.StepTry[];
 
 /**
- * What the step's try `n` signed off with, or why it does not read (`…/tries/:try/closeout`); with no `n`, its current try's, as the
+ * What the step's try `n` signed off with, or why it does not read (`…/steps/:step?try=n`); with no `n`, its current try's, as the
  * board's step shows it — null where the step has no try yet.
  */
 export async function closeoutOf(app: Asked, id: string, step: string, n?: number) {
   const which = n ?? (await triesOf(app, id, step)).find((t) => t.current)?.try;
-  if (which === undefined) return null satisfies RunObject.TryCloseout | null;
-  return (await ok(app, `${at(id, step)}/tries/${which}/closeout`)) as RunObject.TryCloseout satisfies RunObject.TryCloseout | null;
+  if (which === undefined) return null satisfies TryCloseout | null;
+  const [one] = ((await ok(app, `${at(id, step)}?try=${which}`)) as StepReadAnswer).tries!;
+  return { try: one!.try, closeout: one!.closeout, unreadable: one!.unreadable } satisfies TryCloseout;
 }
 
-/** What the step was told: its body, the told text, its layers and its task's parts (`…/steps/:step/told`). */
-export const toldOf = async (app: Asked, id: string, step: string) => (await ok(app, `${at(id, step)}/told`)) as RunObject.StepTold;
+/** What the step was told: its body, the told text, its layers and its task's parts (`…/steps/:step?include=told`). */
+export const toldOf = async (app: Asked, id: string, step: string) =>
+  ((await ok(app, `${at(id, step)}?include=told`)) as StepReadAnswer).told!;
 
-/** The lines read beside the run object (`…/lines`): what the object leaves out on purpose (this file's head). */
-export const linesOf = async (app: Asked, id: string) => (await ok(app, `/api/runs/${encodeURIComponent(id)}/lines`)) as RunLinesAnswer;
+/** The lines read beside the run object (`…/record?include=lines`): what the object leaves out on purpose (this file's head). */
+export const linesOf = async (app: Asked, id: string) =>
+  ((await ok(app, `/api/runs/${encodeURIComponent(id)}/record?include=lines`)) as RunRecordRead).lines! satisfies RunLinesAnswer;
 
 /**
  * The RunList `GET /api/runs` answers with `query` (`labelSelector=`, `fieldSelector=`, … without its `?`): its first

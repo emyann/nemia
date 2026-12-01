@@ -95,7 +95,7 @@ export const UNLINKED_READS: { readonly [K in ApiGetName]?: string } = {
   'server.health': 'a liveness probe, no kind: `nemia server version` reads that the api answers, and its release',
   'server.models': "no kind: the board's agent form picks a model from it, and no verb reads it yet",
   'server.metrics':
-    "no kind, the runtime's raw instruments by name and attributes: a person's questions of the daemon are answered by `nemia passes`, `nemia series` and `nemia stats`",
+    "no kind, the runtime's raw instruments by name and attributes: a person's questions of the daemon are answered by `nemia daemon --include passes`, `nemia series` and `nemia stats`",
   'readiness.fixOf':
     'a fix read by the id its start answered: `nemia doctor fix` follows its own, and the result shows in `nemia readiness`',
   'upgrades.upgradeOf':

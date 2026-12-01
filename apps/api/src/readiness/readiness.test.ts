@@ -162,10 +162,10 @@ test("a check turn: a session's token starts none (403), a harness that runs non
   assert.equal((await send('GET', '/api/readiness/turns/no-such-turn')).status, 404);
 });
 
-test('GET /api/readiness/milestones answers the four milestones in their order, one next', async () => {
-  const res = await send('GET', '/api/readiness/milestones');
+test('GET /api/server?include=milestones answers the four milestones in their order, one next', async () => {
+  const res = await send('GET', '/api/server?include=milestones');
   assert.equal(res.status, 200, await res.clone().text());
-  const read = (await res.json()) as Milestones;
+  const read = ((await res.json()) as { milestones: Milestones }).milestones;
   assert.deepEqual(
     read.milestones.map((m) => m.name),
     [...MILESTONES],

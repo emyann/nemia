@@ -172,14 +172,14 @@ describe('a run whose task journal holds an entry no runtime wrote is answered o
     }
   });
   s.test(
-    'GET /api/ceilings answers while a task journal does not read, and counts the runs that read it in flight, as the tick does',
+    'GET /api/daemon?include=ceilings answers while a task journal does not read, and counts the runs that read it in flight, as the tick does',
     async () => {
       const was = process.env.WF_MAX_RUNS;
       process.env.WF_MAX_RUNS = '4';
       try {
-        const res = await app.request('/api/ceilings');
+        const res = await app.request('/api/daemon?include=ceilings');
         assert.equal(res.status, 200, await res.clone().text());
-        const ceilings = (await res.json()) as Ceilings;
+        const { ceilings } = (await res.json()) as { ceilings: Ceilings };
         assert.equal(ceilings.cap, 4);
         assert.deepEqual([...(ceilings.inFlight ?? [])].sort(), ['r-bad', 'r-child']);
       } finally {

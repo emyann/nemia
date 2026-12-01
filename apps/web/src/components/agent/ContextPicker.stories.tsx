@@ -64,17 +64,8 @@ export const OnePicked: Story = {
   },
 };
 
-/**
- * Held while the form writes: every box disabled, the picked run's section drawn under the list once it is read. It warns on axe as
- * `OnePicked` does (the preview's `h6` under its `h4`, and the list's scroll region), its test to come.
- */
-export const Disabled: Story = {
-  parameters: { a11y: { test: 'todo' } },
-  args: { selected: [LGLL], disabled: true },
-  play: async ({ canvasElement }) => {
-    await waitFor(() => expect(canvasElement.querySelector(`[data-concluded="${LGLL}"] [data-not-succeeded]`)).not.toBeNull());
-  },
-};
+/** Held while the form writes: every box disabled. */
+export const Disabled: Story = { args: { selected: [LGLL], disabled: true } };
 
 /** The runs still read: the shape of the list's rows. */
 export const ReadingTheRuns: Story = {

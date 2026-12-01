@@ -24,7 +24,7 @@ import { names } from './assessed.ts';
 import { eachTest } from './placed.ts';
 import type { Run } from '../src/record/record.ts';
 import { ADMIT, admitted } from '../src/admission/admit.verb.ts';
-import { TABLE } from '../src/command/commands.verb.ts';
+import { ADMISSION_TABLE as TABLE } from '../src/admission/table.verb.ts';
 import { addFactoryAt } from '../testing.ts';
 import { writeFactoryLevel } from '../testing.ts';
 import { writeLevel } from '../src/nemia/level.store.ts';

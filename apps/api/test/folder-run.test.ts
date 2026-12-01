@@ -284,7 +284,9 @@ describe("a folder run read on the board: listed by its kind and place, its page
   s.test("a folder step's file is served by its path, in a folder of it too, and a path out of it, or not in it, is refused", async () => {
     const base = '/api/runs/f-notes/steps/write/files';
 
-    const note = await app().request(`${base}/note.md`);
+    const served = (name: string) => app().request(`${base}/${name}?from=folder`);
+
+    const note = await served('note.md');
     assert.deepEqual(
       [
         note.status,
@@ -299,16 +301,16 @@ describe("a folder run read on the board: listed by its kind and place, its page
       (note.headers.get('content-security-policy') ?? '').split(/\s*;\s*/).includes('sandbox'),
       "an agent's text on the board's origin runs no script of its, as a step's named file does not",
     );
-    assert.deepEqual(Buffer.from(await (await app().request(`${base}/sketch.png`)).arrayBuffer()), PNG);
+    assert.deepEqual(Buffer.from(await (await served('sketch.png')).arrayBuffer()), PNG);
 
     assert.equal(
-      await (await app().request(`${base}/scratch%2Fkept.md`)).text(),
+      await (await served('scratch%2Fkept.md')).text(),
       'Kept.\n',
       "a file in a folder of the step's folder is served by its path, encoded whole",
     );
 
     for (const name of ['..%2Foutside.md', 'scratch%2F..%2F..%2Foutside.md', 'a%5Cb.md', '..hidden.md']) {
-      const res = await app().request(`${base}/${name}`);
+      const res = await served(name);
       assert.equal(
         res.status,
         400,
@@ -317,7 +319,7 @@ describe("a folder run read on the board: listed by its kind and place, its page
       names(((await res.json()) as { error: string }).error, decodeURIComponent(name), '`/`', '`..`');
     }
     for (const name of ['gone.md', 'scratch', 'scratch%2Fnothing.md', 'link.md']) {
-      const res = await app().request(`${base}/${name}`);
+      const res = await served(name);
       assert.equal(res.status, 404, `${name} is not a regular file in the folder: absent, a directory, or a link that leads out of it`);
       assert.match(((await res.json()) as { error: string }).error, /has no file '.*' in its folder/, name);
     }

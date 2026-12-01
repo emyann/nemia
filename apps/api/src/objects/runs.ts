@@ -393,11 +393,12 @@ export const runsHandlers = readsBounded(Api, 'runs', (handlers) =>
     .handle('record', ({ params: { name }, query: { include } }) => {
       return answered(async (s) => {
         const parts = partsOf(include, RECORD_PARTS, ['record']);
+        const concluded = parts.includes('concluded') ? await s.inRequest(concludedOf(name)) : undefined;
         const run = await found(s.home, name);
         return {
           ...(parts.includes('record') ? { record: asJson(await s.inRequest(recordOf(name))) } : {}),
           ...(parts.includes('lines') ? { lines: { ...runLines(run), workflowPage: workflowPageOf(run, s.repo, s.home) } } : {}),
-          ...(parts.includes('concluded') ? { concluded: await s.inRequest(concludedOf(name)) } : {}),
+          ...(concluded === undefined ? {} : { concluded }),
         };
       });
     })

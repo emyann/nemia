@@ -152,7 +152,7 @@ test("a step's tries are asked with every output field, and a closeout's body re
       return { tries: [first, { ...current, closeout: { ...closeout, body: 'AB', bodyNext: 2 } }] };
     const from = url.searchParams.get('bodyFrom');
     const page = from === '2' ? { body: 'CD', bodyNext: 4 } : { body: 'E' };
-    return { tries: [{ try: current.try, closeout: { ...closeout, ...page }, unreadable: null }] };
+    return { tries: [{ ...current, closeout: { ...closeout, ...page } }] };
   });
   const { tries } = await steps.tries('r-1', 'implement');
   const read = tries.at(-1)?.closeout;

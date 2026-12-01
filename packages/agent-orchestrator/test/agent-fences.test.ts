@@ -1508,7 +1508,7 @@ test('her fence lets every read verb through unasked, nemia get and explain amon
     [],
   );
   assert.equal(verdictOf(rules, 'nemia apply -f x.yaml'), 'ask');
-  assert.equal(verdictOf(rules, 'nemia server upgrade'), 'unmatched');
+  assert.equal(verdictOf(rules, 'nemia server upgrade'), 'ask');
   assert.equal(verdictOf(rules, 'nemia apply -f server.yaml -n f s --type http'), 'ask');
   assert.equal(verdictOf(rules, 'nemia library add skills s --factory f'), 'ask');
   assert.equal(verdictOf(rules, 'nemia library rm skills s --factory f'), 'ask');

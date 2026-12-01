@@ -33,7 +33,7 @@ const keptIn = async (context: BrowserContext) => (await context.cookies()).find
 export default {
   /**
    * On a store marked exposed (`WF_EXPOSED=1`), as on every store, a browser with no token is shown the token page in place of every
-   * page: the way in it names (`nemia board link`), a field that hides what is pasted, and the press that sends it. A token the store
+   * page: the way in it names (`nemia open --no-browser`), a field that hides what is pasted, and the press that sends it. A token the store
    * does not keep is refused there and the page stays; one of the person's minted on the store (`mintPersonToken`, as `nemia token add`
    * mints one) is kept by the api as an HttpOnly cookie, and the page loads again to the runs. Settings' Forget has the api clear it,
    * and the token page is back. A second seat serves the worker's store marked exposed, in a browser context of its own with no cookie,
@@ -92,8 +92,8 @@ export default {
       await expectCount(topBarOf(other), 0, 'in place of every page: no frame is drawn');
       await expectVisible(other.locator('[data-token-said]'), "the api's own words, which say where a token is minted");
       await expectVisible(
-        other.locator('[data-token-way] code').getByText('nemia board link', { exact: true }),
-        "the page names the way in typed on the store's machine, nemia board link",
+        other.locator('[data-token-way] code').getByText('nemia open --no-browser', { exact: true }),
+        "the page names the way in typed on the store's machine, nemia open --no-browser",
       );
       if ((await other.locator('[data-token-field] input').getAttribute('type')) !== 'password')
         throw new Refused('the field hides what is pasted into it (type=password)');

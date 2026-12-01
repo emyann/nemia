@@ -741,7 +741,7 @@ export { SERVER_UPGRADES_WORDS, SERVER_VERSION_WORDS, STORE_WORDS } from './comm
 export { getReadsOf, type GetRead, type ReadReason, readsUnlinked, UNLINKED_READS, unlinkedReadsOf } from './read-verbs.ts';
 export type { UnlinkedBreak, UnlinkedBreakReason } from './read-verbs.ts';
 export { LEVEL_FORM, LEVEL_WORDS, levelWritten } from './commands-rest-nemia.ts';
-export { BOARD_LINK_WORDS, OPEN_WORDS, PAIRINGS_APPROVE_WORDS, PAIRINGS_LS_WORDS } from './commands-rest-pairing.ts';
+export { OPEN_WORDS, PAIRINGS_APPROVE_WORDS, PAIRINGS_LS_WORDS } from './commands-rest-pairing.ts';
 export { TOKEN_ADD_WORDS, TOKEN_LS_WORDS, TOKEN_RM_WORDS } from './commands-rest-tokens.ts';
 export { Actor, actorWords, Token, TokenList, TokenMint, TokenMinted, TokensGroup } from './token.ts';
 export { STATS_KEYS, STATS_MANUAL, STATS_WORDS, statsRefusal } from './commands-rest-stats.ts';

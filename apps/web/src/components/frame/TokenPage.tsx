@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { KeyRound, SquareTerminal } from 'lucide-react';
-import { BOARD_LINK_WORDS, commandLine, OPEN_WORDS } from 'objects';
+import { commandLine, OPEN_WORDS } from 'objects';
 import { CopyButton } from '@/components/command/CopyButton';
 import { CutFrame, CutPress, ScanLines } from '@/components/look';
 import { Button, Disclosure, DisclosurePanel, DisclosureTrigger, TextField } from '@/components/ui/ds';
@@ -24,7 +24,7 @@ const WHY_HERE: Record<TokenAsk, string> = {
 };
 
 /** The command, typed on the machine the store is on, that prints a first-visit link signing a browser in with no token to copy. */
-const BOARD_LINK = commandLine(BOARD_LINK_WORDS, {});
+const BOARD_LINK = commandLine(OPEN_WORDS, {}, { noBrowser: true });
 
 /** The command, typed at a terminal on this machine, that opens the board in its browser signed in, with nothing to copy. */
 const OPEN = commandLine(OPEN_WORDS, {});
@@ -37,7 +37,7 @@ const reload = () => window.location.reload();
  * loopback included, of a browser that sends none. On a store served on this machine alone (`asked.exposed` false) it asks for no token:
  * it names the one command that opens the board here signed in (`OPEN_WORDS`), with a press that copies it and one that
  * reloads, and keeps the paste field folded in a closed disclosure, for someone handed a token (an outside operator, a step's served
- * board). On a store marked exposed it says why it asks, the way in (`BOARD_LINK_WORDS`, typed on the store's machine, whose link signs
+ * board). On a store marked exposed it says why it asks, the way in (`OPEN_WORDS` with `--no-browser`, typed on the store's machine, whose link signs
  * the browser in), the api's own words, which say where a token of the person's is minted, and the field; under the form, the other way
  * in: this browser paired by a code the person approves (`PairBrowser`), no token pasted. Either way, over it, a first-visit link this
  * page was opened on and the api refused (`LinkRefusal`). A pasted token is sent to the api, which keeps it as this browser's cookie

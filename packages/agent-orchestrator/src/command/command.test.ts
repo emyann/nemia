@@ -125,7 +125,7 @@ test("the help of the commands this CLI still serves — the machine's and those
       '                               WF_CGROUP_PARENT: a line names its set-property). --bind <addr>: the',
       '                               address the daemon listens on (NEMIA_BIND), and the store marked',
       '                               exposed (WF_EXPOSED=1), so every caller presents a token: nemia',
-      '                               pairings approve and nemia board link hand out the first. A public or',
+      '                               pairings approve and nemia open hand out the first. A public or',
       '                               wildcard address is refused unless --public acknowledges it',
       "                               (NEMIA_BIND_PUBLIC=1); nemia service addresses lists this machine's.",
       '                               --name: the service name (nemia; required for a store that is not',

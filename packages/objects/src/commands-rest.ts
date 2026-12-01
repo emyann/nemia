@@ -1,7 +1,7 @@
 /**
  * The words of the rest of the store's verbs: logs, concluded, stats, level, memory, passes, series, quota, the server's and the
  * store's own reads (server version, server upgrades, capabilities, repository, store, milestones), subscribe, unsubscribe,
- * the chat's speakers, the pairings and board link, and the person's tokens. Cut by concept into the files beside this one
+ * the chat's speakers, the pairings and the board's link, and the person's tokens. Cut by concept into the files beside this one
  * (`commands-rest-<concept>.ts`), which this file lists. Pure.
  */
 import type { CommandWords } from './command.ts';

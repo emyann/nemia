@@ -61,7 +61,7 @@ function takeBack(before: Map<string, Set<string>>) {
 
 /**
  * A first-visit link minted on the worker's store under `base`, asked of the worker's api through the board `page` is on (`POST
- * /api/links`), the call `nemia board link --base` makes at the server's shell.
+ * /api/links`), the call `nemia open --no-browser --base` makes at the server's shell.
  */
 async function mintedLink(page: Page, base: string) {
   const answer = await page.request.post(new URL('/api/links', page.url()).href, { data: { base } });

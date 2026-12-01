@@ -1,7 +1,7 @@
 /**
  * The rest of the store's verbs the client holds, typed as a person types them under this machine's context, against one seeded store
  * served by the api (`served.ts`): `nemia concluded`, `logs`, `passes`, `series`, `memory`, the retired `chat speakers|allow|disallow`
- * and `say --as`, `level`, `subscribe`, `unsubscribe`, `pairings ls|approve`, `board link` and `stats`, each its exit code, what it
+ * and `say --as`, `level`, `subscribe`, `unsubscribe`, `pairings ls|approve`, `open --no-browser` and `stats`, each its exit code, what it
  * changed in the store, and the lines it prints. The same verbs under a remote context are `rest-remote.test.ts`'s.
  *
  * Each refusal asserts its exit code and the command or the name it names, never its sentence.
@@ -152,7 +152,7 @@ test('`nemia apply` gives a long-lived task a subscription and `delete` takes it
   assert.equal(held(), undefined);
 });
 
-test('`nemia pairings approve <code>` approves the pairing a client asked for, which `pairings ls` lists; `board link` prints a link once', async () => {
+test('`nemia pairings approve <code>` approves the pairing a client asked for, which `pairings ls` lists; `open --no-browser` prints a link once', async () => {
   assert.equal((await typed(['pairings', 'ls'])).out, 'no pairing is kept: a client asks for one with nemia pair <url>\n');
   const asked = (await (
     await fetch(`${store.url}/api/pairings`, {
@@ -165,7 +165,7 @@ test('`nemia pairings approve <code>` approves the pairing a client asked for, w
   assert.match(approved.out, /^approved laptop's pairing: it claims its token on its next ask, until \S+$/m);
   assert.match((await typed(['pairings', 'ls'])).out, /^\S+ {2}laptop {2}claimable {2}expires \S+$/m, 'approved, it waits for its claim');
   assert.match((await typed(['pairings', 'approve', 'ZZZZ-ZZZZ'], 2)).err, /ZZZZ/);
-  const link = await typed(['board', 'link', '--base', 'http://box:8787']);
+  const link = await typed(['open', '--no-browser', '--base', 'http://box:8787']);
   const [url, note] = link.out.split('\n');
   assert.match(url ?? '', /^http:\/\/box:8787\//);
   assert.match(note ?? '', /^open it once, until \S+: it signs that browser in, and no other$/);

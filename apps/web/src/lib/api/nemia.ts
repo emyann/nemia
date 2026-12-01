@@ -33,7 +33,7 @@ export const levelQuery = queryOptions({
 /** The facts she keeps, by name: polled slowly, since only her session writes them. */
 export const nemiaMemoryQuery = queryOptions({
   queryKey: ['nemia', 'memory'],
-  queryFn: () => call((c) => c.nemia.memory(), read(NemiaMemoryAnswer)),
+  queryFn: () => call((c) => c.nemia.memory({ query: {} }), read(NemiaMemoryAnswer)),
   refetchInterval: () => pace(30_000),
 });
 

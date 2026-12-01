@@ -142,14 +142,6 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                runs whose labels it takes, as nemia ls -l takes them
                                each tool's words: tools.md#stats
                                on the port: stats
-  nemia passes [--last <n>] [--json]
-                               what the recent passes of the tick cost: their median and slowest
-                               time, a histogram of their times, where the time went phase by
-                               phase, and what the last saw — the runs in the store, its journal
-                               reads, the sessions queued and admitted. --last <n>: the last n
-                               passes only; --json: the whole answer
-                               each tool's words: tools.md#passes
-                               on the port: passes
   nemia series [--range 24h|7d|30d|all] [--json]
                                the system's series over a range: a pass's time and its phases, its
                                journal reads, the runs in the store, the sessions queued and admitted
@@ -215,8 +207,8 @@ They write nothing: run them unasked, as often as you need. One that sets with s
   nemia memory [<fact>]
                                what Nemia keeps of the store: bare, her facts' names; given one, its
                                words. Read only: her session alone writes them
-                               each tool's words: tools.md#memory, tools.md#memory_fact
-                               on the port: memory, memory_fact
+                               each tool's words: tools.md#memory
+                               on the port: memory
   nemia policy <agent>
                                the agent's rules at auto: the answers it may give unasked, in force once
                                you confirm them, and what it proposed from your custom instruction,
@@ -294,12 +286,6 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                what a resource the api serves is, and each of its fields (nemia explain --help)
                                each tool's words: tools.md#explain
                                on the port: explain
-  nemia quota [--json]
-                               the subscription's quota: each window's used share and when it
-                               resets, or the api's sentence why there is none; --json: the whole
-                               answer
-                               each tool's words: tools.md#quota
-                               on the port: quota
   nemia library [skills|agents|mcpservers|workflows [<name>] [--json]] [--factory <factory>]
                                the store's library: the user library's skills, agents, MCP servers and
                                workflows beside the builtins, each with the factories that add it;
@@ -312,36 +298,20 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                the card it came from, as YAML; --json: as JSON
                                each tool's words: tools.md#lines
                                on the port: lines
-  nemia server version [--json]
-                               the release the server runs and the newest it knows of, as YAML;
-                               --json: as JSON. nemia version is this machine's
-                               each tool's words: tools.md#server_version
-                               on the port: server_version
-  nemia server upgrades [--json]
-                               the server's last upgrade and the release going back goes to, as
-                               YAML; --json: as JSON
-                               each tool's words: tools.md#server_upgrades
-                               on the port: server_upgrades
+  nemia server [--include <parts>] [--json]
+                               the server: the release it runs and the newest it knows of (version),
+                               the release going back goes to and its last upgrade (upgrades), the store's
+                               folders of definitions and the lines that file a factory and turn Nemia on
+                               (store), and how far the store is towards its first run that succeeded
+                               (milestones). --include <parts>: only those, comma-separated, all four
+                               where none; as YAML, --json: as JSON. nemia version is this machine's
+                               each tool's words: tools.md#server
+                               on the port: server
   nemia capabilities [--factory <factory>] [--repo <path>] [--json]
                                the harnesses, models, skills and servers a step may be given, as
                                YAML, in a factory or a repository of it; --json: as JSON
                                each tool's words: tools.md#capabilities
                                on the port: capabilities
-  nemia repository [--factory <factory>] [--repo <path>] [--json]
-                               the repository a factory works in, as the server reads it, as YAML;
-                               --json: as JSON
-                               each tool's words: tools.md#repository
-                               on the port: repository
-  nemia store [--json]
-                               where the store keeps its workflows, agents and skills, with the
-                               commands that file a factory and turn Nemia on, as YAML; --json: as JSON
-                               each tool's words: tools.md#store
-                               on the port: store
-  nemia milestones [--json]
-                               how far the store is towards its first run that succeeded, each milestone
-                               done or not, as YAML; --json: as JSON
-                               each tool's words: tools.md#milestones
-                               on the port: milestones
   nemia factory commands <factory> [--json]
                                the commands a factory's steps run, its checks among them, as YAML;
                                --json: as JSON
@@ -575,10 +545,12 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                force until you confirm it (nemia policy confirm)
                                each tool's words: tools.md#policy_propose
                                on the port: policy_propose
-  nemia daemon [--json]
+  nemia daemon [--include <parts>] [--last <n>] [--json]
                                the store's daemon, started where none ticks it (as any command that
                                ticks starts it, unless NEMIA_DAEMON_START=off): its state, its pid and
-                               the url the api serves at, from its lease. --json: the whole answer
+                               the url the api serves at, from its lease. --include <parts>: also the
+                               quota (quota), the run slots (ceilings) and the recent passes (passes),
+                               comma-separated; --last <n>: the last n passes. --json: the whole answer
                                each tool's words: tools.md#daemon
                                on the port: daemon
   nemia label <resource>[/<name>] [<name>] <key=value|key->... [--overwrite] [-n <namespace>]
@@ -678,8 +650,8 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                the timeout in force (10m by default); given one, sets it: digits and s, m
                                or h, from 1s to 23h, as 90s, 10m or 2h. nemia pause --timeout <d> gives one
                                pause a timeout of its own
-                               each tool's words: tools.md#pause-timeout, tools.md#pause_timeout_set
-                               on the port: pause-timeout, pause_timeout_set
+                               each tool's words: tools.md#pause-timeout
+                               on the port: pause-timeout
   nemia policy confirm <agent> <id> --words '<words>'
                                put in force a rule the agent proposed, or the default again, as its
                                words read: from then on, at auto, the answer it names is given unasked
@@ -711,7 +683,7 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                WF_CGROUP_PARENT: a line names its set-property). --bind <addr>: the
                                address the daemon listens on (NEMIA_BIND), and the store marked
                                exposed (WF_EXPOSED=1), so every caller presents a token: nemia
-                               pairings approve and nemia board link hand out the first. A public or
+                               pairings approve and nemia open hand out the first. A public or
                                wildcard address is refused unless --public acknowledges it
                                (NEMIA_BIND_PUBLIC=1); nemia service addresses lists this machine's.
                                --name: the service name (nemia; required for a store that is not

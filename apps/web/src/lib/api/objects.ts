@@ -232,6 +232,16 @@ export const read = <A>(schema: Schema.Decoder<A>, query?: Record<string, string
     ...(query ? { query } : {}),
   }) satisfies How<A>;
 
+/**
+ * The part of a fuller read the api was asked for (`?include=`): the part, or an error where the api answered none of it.
+ * @param part The part of the answer.
+ * @param name The part's name, which the error says.
+ */
+export const partOf = <A>(part: A | undefined, name: string) => {
+  if (part === undefined) throw new Error(`The api answered no ${name} part: read it again.`);
+  return part;
+};
+
 /** What a refusal of a write is built as: the api's words, its status, and its answer whole, which a refusal may read more of. */
 export type Refuse = (words: string, status: number, answer: unknown) => Error;
 

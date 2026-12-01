@@ -1,12 +1,12 @@
 /**
- * The cap on runs in flight and what the daemon's last pass cost (`GET /api/ceilings`), read through the objects' client as `objects`
+ * The cap on runs in flight and what the daemon's last pass cost (`GET /api/daemon?include=ceilings`), read through the objects' client as `objects`
  * says it (`Ceilings`, `PassCost`).
  */
 import { queryOptions } from '@tanstack/react-query';
 import { Schema } from 'effect';
-import { Ceilings as CeilingsAnswer, type PassCost as PassCostAnswer } from 'objects';
+import { type Ceilings as CeilingsAnswer, DaemonRead, type PassCost as PassCostAnswer } from 'objects';
 import { pace } from '../feed.ts';
-import { call, read } from './objects.ts';
+import { call, partOf, read } from './objects.ts';
 import { decoded } from './read.ts';
 
 /** The phases of a pass (`PHASES` in agent-orchestrator's meter.ts; `PASS_PHASES` in lib/pass.ts keeps their order). */
@@ -65,6 +65,6 @@ const ceilingsOf = (answer: CeilingsAnswer) =>
 /** The cap and the last pass: polled at `pace`, since the feed carries no pass of the daemon. */
 export const ceilingsQuery = queryOptions({
   queryKey: ['ceilings'],
-  queryFn: () => call((c) => c.server.ceilings(), read(CeilingsAnswer)).then(ceilingsOf),
+  queryFn: () => call((c) => c.server.daemon({ query: { include: 'ceilings' } }), read(DaemonRead)).then((r) => ceilingsOf(partOf(r.ceilings, 'ceilings'))),
   refetchInterval: () => pace(5_000),
 });

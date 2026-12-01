@@ -86,15 +86,10 @@ test('the verbs the api serves beside the table are said once, each with its cla
       ['copy', 'act'],
       ['propose', 'act'],
       ['explain', 'read'],
-      ['quota', 'read'],
       ['library', 'read'],
       ['lines', 'read'],
-      ['server version', 'read'],
-      ['server upgrades', 'read'],
+      ['server', 'read'],
       ['capabilities', 'read'],
-      ['repository', 'read'],
-      ['store', 'read'],
-      ['milestones', 'read'],
       ['factory commands', 'read'],
       ['factory server sign-in', 'read'],
       ['workflows keys', 'read'],
@@ -285,14 +280,14 @@ test("REFUSED: a tool's endpoint paragraph taken out, or a planted verb's key le
   assert.ok(unsaid(left, [plantedTool]).includes(`planted: until: ${until.words}`), 'the planted key left unsaid is named');
 });
 
-test("her skill carries decide's and quota's endpoint descriptions and arguments as their port tools do", () => {
+test("her skill carries decide's and daemon's endpoint descriptions and arguments as their port tools do", () => {
   const text = fs.readFileSync(TOOLS_MD, 'utf8');
   const endpoints = new Map(
     Object.values(Api.groups).flatMap((g) => Object.values(g.endpoints).map((e) => [`${g.identifier}.${e.identifier}`, e] as const)),
   );
   for (const [name, endpoint] of [
     ['decide', 'runs.decision'],
-    ['quota', 'server.quota'],
+    ['daemon', 'server.daemon'],
   ] as const) {
     const tool = PORT_TOOLS.find((t) => t.words.name === name);
     assert.ok(

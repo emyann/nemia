@@ -32,7 +32,7 @@ const streams = (schema: unknown) => {
  * The most tools the port lists, which only shrinks: the tool reduction brings the port down tool by tool (the general verbs fold the
  * per-kind ones), and a limit raised is a finding. Lower it with every tool taken off.
  */
-const TOOL_CEILING = 124;
+const TOOL_CEILING = 113;
 
 /** The tools, as the port serves them. */
 const TOOLS = portTools(TABLE, CLI_VERBS, Api);
@@ -320,7 +320,7 @@ test('upgrade follows the upgrade it starts through GET /api/upgrades/:id, and w
 test("REFUSED: a link's task the port could not answer: a follow of a POST, a stream or a read of no id; an again with no from", () => {
   const entry = { name: 'probe', usage: '', help: ['a probe'], class: 'read' as const };
   const follow = { kind: 'follow', idKey: 'id', phaseKey: 'phase', sinceKey: 'startedAt', succeeded: ['succeeded'], failed: [] } as const;
-  for (const read of ['upgrades.start', 'upgrades.output', 'upgrades.read'] as const)
+  for (const read of ['upgrades.start', 'upgrades.output', 'server.server'] as const)
     assert.throws(
       () => portTools([], [{ ...entry, served: [{ endpoint: 'upgrades.start', task: { ...follow, read } }] }], Api),
       Error,

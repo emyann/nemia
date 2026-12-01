@@ -547,7 +547,7 @@ export type ServerRead = typeof ServerRead.Type;
 
 /** The query of a fuller read: `include`, the parts it answers, comma-separated, as JSON:API's `include` names them. */
 const IncludeQuery = {
-  include: Schema.optionalKey(Schema.String.annotate({ description: 'The parts the read answers, comma-separated; the read's own where none is named.' })),
+  include: Schema.optionalKey(Schema.String.annotate({ description: "The parts the read answers, comma-separated; the read's own where none is named." })),
 };
 
 /** The server, the machine, the store's pause and the feed followed. */

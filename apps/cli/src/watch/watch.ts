@@ -275,7 +275,8 @@ async function once(asked: Asked) {
   const got = await firstOpen(asked, at, base);
   if (got.kind !== 'open') throw noneAnswers(base, got.kind === 'none' ? got.why : got.said);
   if (asked.how.json !== true) {
-    const paused = pausedWords(await objectsAsked('watch', (client) => client.server.paused()));
+    const read = (await objectsAsked('watch', (client) => client.server.paused({ query: {} }))).paused;
+    const paused = read === undefined ? null : pausedWords(read);
     if (paused) console.log(paused);
   }
   const ended = await readOn(got.body, asked, at);

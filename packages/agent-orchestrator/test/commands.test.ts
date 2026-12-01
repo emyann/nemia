@@ -32,7 +32,7 @@ test('REFUSED: a read whose verb is taken out is named unlinked, and a reason fo
     ),
     ['steps.closeout'],
   );
-  assert.deepEqual(namedReads(unlinkedReadsOf(Api, entries, { ...UNLINKED_READS, 'server.quota': 'x' })), ['server.quota']);
+  assert.deepEqual(namedReads(unlinkedReadsOf(Api, entries, { ...UNLINKED_READS, 'server.server': 'x' })), ['server.server']);
   assert.deepEqual(namedReads(unlinkedReadsOf(Api, entries, { ...UNLINKED_READS, 'server.feed': 'x' })), ['server.feed']);
   assert.deepEqual(namedReads(unlinkedReadsOf(Api, entries, { ...UNLINKED_READS, 'server.gone': 'x' })), ['server.gone']);
   assert.deepEqual(namedReads(unlinkedReadsOf(Api, entries, { ...UNLINKED_READS, 'readiness.fixOf': '' })), ['readiness.fixOf']);

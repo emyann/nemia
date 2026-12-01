@@ -1159,37 +1159,6 @@ Its arguments:
 - On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
 - On the port: Sends last=50 where the call gives no last: give it to ask otherwise.
 
-## ceilings
-
-```text
-  nemia ceilings
-    the cap on runs in flight, the runs it counts and the runs it holds
-    the port's alone: no `nemia` verb runs it at a shell
-```
-
-Reads the run slots: what the daemon's last pass ran with, the cap on runs in flight, the runs that count against it and those it holds, and what the last pass cost. Answers Ceilings.
-
-Calls `GET /api/ceilings`.
-
-## passes
-
-```text
-  nemia passes [--last <n>] [--json]
-    what the recent passes of the tick cost: their median and slowest
-    time, a histogram of their times, where the time went phase by
-    phase, and what the last saw — the runs in the store, its journal
-    reads, the sessions queued and admitted. --last <n>: the last n
-    passes only; --json: the whole answer
-```
-
-Reads the daemon's recent passes, oldest first, with the histogram of their lengths, their phases and a summary. Answers PassesRead.
-
-Calls `GET /api/passes`.
-
-Its arguments:
-
-- last (--last at a shell): How many of the recent passes to read.
-
 ## series
 
 ```text
@@ -1686,21 +1655,6 @@ Its arguments:
     pause a timeout of its own
 ```
 
-Reads the store's pause timeout in force, how long a tool call in flight is given to end when the store is paused or restarted before it is cut. Answers PauseTimeoutAnswer.
-
-Calls `GET /api/pause/timeout`.
-
-## pause_timeout_set
-
-```text
-  nemia pause-timeout [<d>]
-    the store's pause timeout: how long nemia pause, nemia service restart and
-    nemia upgrade give each tool call in flight to end before it is cut; bare,
-    the timeout in force (10m by default); given one, sets it: digits and s, m
-    or h, from 1s to 23h, as 90s, 10m or 2h. nemia pause --timeout <d> gives one
-    pause a timeout of its own
-```
-
 Sets the store's pause timeout from the body. Answers PauseTimeoutAnswer, the timeout in force and that this call wrote it.
 
 Calls `PUT /api/pause/timeout`.
@@ -1729,21 +1683,13 @@ Calls `DELETE /api/pause`.
     the port's alone: no `nemia` verb runs it at a shell
 ```
 
-Reads the store's pause, or null where none stands, with each task still finishing under it and each session and check it holds. Answers Paused.
+Reads the store's pause, or null where none stands, with each task still finishing under it and each session and check it holds; by `include`, also the pause timeout in force and what a pause at once would cut and cost. paused alone where none is named. Answers PausedRead.
 
 Calls `GET /api/pause`.
 
-## pause_now
+Its arguments:
 
-```text
-  nemia pause now
-    what a pause at once would stop, each task at work, and what that costs
-    the port's alone: no `nemia` verb runs it at a shell
-```
-
-Reads what a pause at once would cut, each task at work, and what that costs. Answers PauseNowRead.
-
-Calls `GET /api/pause/now`.
+- include: The parts the read answers, comma-separated; the read's own where none is named.
 
 ## level
 
@@ -1804,25 +1750,13 @@ Its arguments:
     words. Read only: her session alone writes them
 ```
 
-Reads the facts Nemia keeps: the folder they are in and their names. Answers NemiaMemory.
+Reads the facts Nemia keeps: the folder they are in and their names, and with `fact` that one fact with its words. Answers NemiaMemory.
 
 Calls `GET /api/nemia/memory`.
 
-## memory_fact
-
-```text
-  nemia memory [<fact>]
-    what Nemia keeps of the store: bare, her facts' names; given one, its
-    words. Read only: her session alone writes them
-```
-
-Reads one of the facts Nemia keeps, by its name, with its words. Answers NemiaMemory.
-
-Calls `GET /api/nemia/memory/:fact`.
-
 Its arguments:
 
-- fact (<fact> at a shell): The name of the fact asked.
+- fact (<fact> at a shell): The name of one fact, to read it with its words.
 
 ## policy
 
@@ -2036,35 +1970,16 @@ Its arguments:
 
 - code (<code> at a shell): The pairing's short code, as the client shows it, in either case, with or without its dash.
 
-## board_link
-
-```text
-  nemia board link [--base <url>]
-    a first-visit link to the board, opened once within ten minutes: the
-    browser that opens it is signed in with a token of yours minted then,
-    named board-<day>. Printed under where the api serves (its bound
-    address, or localhost); --base <url> prints it under another, the name
-    you reach the board by (a browser keeps one cookie per host name).
-    nemia open opens it in your browser instead
-```
-
-Mints a single-use first-visit link the browser that opens it claims, with no approval. Answers LinkMinted, once: the link to open and when it lapses.
-
-Calls `POST /api/links`.
-
-Its arguments:
-
-- base (--base at a shell): The base the link is printed under; the board's own address where left out.
-
 ## open
 
 ```text
-  nemia open [--base <url>]
+  nemia open [--base <url>] [--no-browser]
     open the board in this machine's browser, signed in: a first-visit link
     is minted (a token of yours, named board-<day>) and opened, under
     localhost on this machine, or the server a remote context names. Where
     no browser can be opened the link is printed, to open once within ten
-    minutes; --base <url> mints it under the name you reach the board by
+    minutes; --base <url> mints it under the name you reach the board by;
+    --no-browser opens nothing and prints the link, once, to open elsewhere
 ```
 
 Mints a single-use first-visit link the browser that opens it claims, with no approval. Answers LinkMinted, once: the link to open and when it lapses.
@@ -2115,15 +2030,22 @@ Its arguments:
 ## daemon
 
 ```text
-  nemia daemon [--json]
+  nemia daemon [--include <parts>] [--last <n>] [--json]
     the store's daemon, started where none ticks it (as any command that
     ticks starts it, unless NEMIA_DAEMON_START=off): its state, its pid and
-    the url the api serves at, from its lease. --json: the whole answer
+    the url the api serves at, from its lease. --include <parts>: also the
+    quota (quota), the run slots (ceilings) and the recent passes (passes),
+    comma-separated; --last <n>: the last n passes. --json: the whole answer
 ```
 
-Reads the store's daemon as its file says itself: where it stands, who started it, where it serves and when it last moved. Answers Daemon.
+Reads the store's daemon, as its file says itself (where it stands, who started it, where it serves and when it last moved) and, by `include`, the subscription's quota, the run slots and the recent passes. daemon alone where none is named; the quota is asked only where named. Answers DaemonRead.
 
 Calls `GET /api/daemon`.
+
+Its arguments:
+
+- include (--include at a shell): The parts the read answers, comma-separated; the read's own where none is named.
+- last (--last at a shell): How many of the recent passes to read, for the passes part.
 
 ## workflows_step
 
@@ -2290,19 +2212,6 @@ Its arguments:
 Reads every resource the api serves, read off its own definition: each one's name, singular, kind, scope and verbs, as Kubernetes' /api says them. Answers APIResourceList.
 
 Calls `GET /api`.
-
-## quota
-
-```text
-  nemia quota [--json]
-    the subscription's quota: each window's used share and when it
-    resets, or the api's sentence why there is none; --json: the whole
-    answer
-```
-
-Reads the subscription's quota as the board is given it: its windows when fresh, or why there are none. Answers Quota.
-
-Calls `GET /api/quota`.
 
 ## library
 
@@ -2524,29 +2433,25 @@ Its arguments:
 
 - name: The run's name, found among the runs the store lists in any namespace.
 
-## server_version
+## server
 
 ```text
-  nemia server version [--json]
-    the release the server runs and the newest it knows of, as YAML;
-    --json: as JSON. nemia version is this machine's
+  nemia server [--include <parts>] [--json]
+    the server: the release it runs and the newest it knows of (version),
+    the release going back goes to and its last upgrade (upgrades), the store's
+    folders of definitions and the lines that file a factory and turn Nemia on
+    (store), and how far the store is towards its first run that succeeded
+    (milestones). --include <parts>: only those, comma-separated, all four
+    where none; as YAML, --json: as JSON. nemia version is this machine's
 ```
 
-Reads the release the api runs, the code it was built from, and the newest release the daemon knows of. Answers VersionAnswer.
+Reads the server: the release the api runs and the newest known, the releases kept and the upgrade under way, your store's folders and the line that turns Nemia on, and where the store stands on the way to its first run that succeeded. `include` names the parts, from version, upgrades, store and milestones; all four where none. Answers ServerRead.
 
-Calls `GET /api/version`.
+Calls `GET /api/server`.
 
-## server_upgrades
+Its arguments:
 
-```text
-  nemia server upgrades [--json]
-    the server's last upgrade and the release going back goes to, as
-    YAML; --json: as JSON
-```
-
-Reads the release going back would go to and the store's last upgrade. Answers UpgradesRead.
-
-Calls `GET /api/upgrades`.
+- include (--include at a shell): The parts the read answers, comma-separated; the read's own where none is named.
 
 ## capabilities
 
@@ -2564,47 +2469,6 @@ Its arguments:
 
 - factory (--factory at a shell): The factory the request is answered in.
 - repo (--repo at a shell): The repository of that factory the request is answered in.
-
-## repository
-
-```text
-  nemia repository [--factory <factory>] [--repo <path>] [--json]
-    the repository a factory works in, as the server reads it, as YAML;
-    --json: as JSON
-```
-
-Reads the repository a start runs in, as the request's ?factory= and ?repo= resolve it. Answers RepositoryAnswer.
-
-Calls `GET /api/repository`.
-
-Its arguments:
-
-- factory (--factory at a shell): The factory the request is answered in.
-- repo (--repo at a shell): The repository of that factory the request is answered in.
-
-## store
-
-```text
-  nemia store [--json]
-    where the store keeps its workflows, agents and skills, with the
-    commands that file a factory and turn Nemia on, as YAML; --json: as JSON
-```
-
-Reads your store's folders of workflows, agents and skills, the line that files a factory in it and the line that turns Nemia on. Answers YourStore.
-
-Calls `GET /api/store`.
-
-## milestones
-
-```text
-  nemia milestones [--json]
-    how far the store is towards its first run that succeeded, each milestone
-    done or not, as YAML; --json: as JSON
-```
-
-Reads where the store stands on the way to its first run that succeeded: a harness, a factory, a volume and a run that succeeded, each done by what the store holds now. Answers Milestones.
-
-Calls `GET /api/readiness/milestones`.
 
 ## factory_commands
 

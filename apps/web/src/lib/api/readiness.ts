@@ -6,8 +6,8 @@
  */
 import { queryOptions } from '@tanstack/react-query';
 import type { Schema } from 'effect';
-import { Fix, type FixStart, HarnessTurn, Milestones, Readiness } from 'objects';
-import { call, read, write } from './objects.ts';
+import { Fix, type FixStart, HarnessTurn, Readiness, ServerRead } from 'objects';
+import { call, partOf, read, write } from './objects.ts';
 
 /** How often the read is made again while a page shows it: the server sweeps its needs once a minute. */
 const READINESS_EVERY_MS = 60_000;
@@ -68,6 +68,6 @@ export const turnQuery = (id: string) =>
 /** The store's milestones on the way to its first run that succeeded, read as often as the readiness read. */
 export const milestonesQuery = queryOptions({
   queryKey: ['readiness', 'milestones'],
-  queryFn: () => call((c) => c.readiness.milestones(), read(Milestones)),
+  queryFn: () => call((c) => c.server.server({ query: { include: 'milestones' } }), read(ServerRead)).then((r) => partOf(r.milestones, 'milestones')),
   refetchInterval: READINESS_EVERY_MS,
 });

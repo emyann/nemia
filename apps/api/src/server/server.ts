@@ -18,8 +18,9 @@
  *   request by its route's pattern (`api.poll.reads`), and the pass's only where this process ticks.
  * - `GET /api/daemon?include=&last=` — the daemon (`readDaemon`: whether a nemia up ticks the store, and since when, and when it last
  *   passed, never written; 500 for a daemon.json that cannot be read) and, in the parts named, `quota` (the engine's quota for the
- *   default harness, asked at most once a keep however many boards read, `QuotaAsker`: every case a sentence, and only asked where named, so a read of the
- *   daemon never waits on its ask), `ceilings` (the cap on runs in flight and the runs it counts and holds, `ceilingsOf`: 422 for a
+ *   default harness, asked at most once a keep however many boards read, `QuotaAsker`: every case a sentence, and only asked where
+ *   named, so a read of the daemon never waits on its ask), `ceilings` (the cap on runs in flight and the runs it counts and holds,
+ *   `ceilingsOf`: 422 for a
  *   `WF_MAX_RUNS` that is not a count) and `passes` (the recent passes of the tick, `passesNow`; `?last=<n>` keeps the last n, 422 for
  *   one that is not a whole number from 1). `daemon` alone where none is named; 400 for a name that is no part.
  * - `GET /api/models` — the models each harness lists, as the daemon last recorded them (`modelsOf`).
@@ -35,8 +36,8 @@
  *   `PauseWrite`): every session parks at its tool call's end within `timeout` (the store's where left out), written on the pause as
  *   `timeoutMs`; with `now`, it pauses at once (`pauseNow`), keeping a pause that stands, and answers `{ pause, kept, interrupted,
  *   skipped }`. The verb takes no yes: the board asks its own question, reading `GET /api/pause?include=now`. Refuses what `nemia pause`
- *   refuses of its arguments — `why` or `by` blank or over its cap, a timeout out of its form or given with `now` — with 422 (`Invalid`), and a
- *   pause that stands without `now` with 409 (`Conflict`).
+ *   refuses of its arguments — `why` or `by` blank or over its cap, a timeout out of its form or given with `now` — with 422
+ *   (`Invalid`), and a pause that stands without `now` with 409 (`Conflict`).
  * - `DELETE /api/pause` — the store's pause lifted, as `nemia resume` lifts it (`RESUME`), and the sessions' drain with it; it reads no
  *   body. None standing is a 404 (`Missing`). Its 200 is `{ pause }`, the pause lifted.
  * - `GET /api/feed/stream` — the workflow feed followed, as server-sent events (`feedOpened`, gauges/feed.ts).

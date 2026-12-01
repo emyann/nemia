@@ -26,6 +26,9 @@
  *   the store has none. The route answers the run object (`runObject`), and only it: `baselines/s1.json` and `s2.json` timed the run's
  *   page, which that route answered then and which is gone, so a `--compare` of these two against either sets two different answers
  *   side by side, not one answer before and after.
+ * - `stepRead`, `recordLines`: `GET /api/runs/:id/steps/:step?include=tries` of the first step of the newest run, and `GET
+ *   /api/runs/:id/record?include=lines` of the same run (the newest finished, else the newest open), over apps as `runList` is; null where
+ *   the store has no run. The step's read and the run's lines are what the board asks beside the run object, as one call each.
  * - `feedFromCursor`: `GET /api/feed/stream` from the cursor `FEED_BACK` lines before the workflow feed's end, read until its last line
  *   came, then let go.
  * - `tickPassInformed`: the same pass with an informer given (`Informer`), as the daemon's pass runs: it judges each run the informer
@@ -526,6 +529,35 @@ const newestOf = (listing: readonly Listed[], finished: boolean) =>
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .at(0)?.id ?? null;
 
+/**
+ * The step read and the run's lines of the run `id`, as the board asks them beside the run object: the first step of the run, off its
+ * record, and its lines. Null measures where there is no run, or its record names no step.
+ * @param fresh Builds an app over the copy.
+ * @param get Asks an app for a url and answers its JSON.
+ * @param id The run's id, or null where the store has none.
+ * @param repeat How many calls each measure takes.
+ */
+async function stepReads(
+  fresh: () => ReturnType<typeof appOver>,
+  get: (app: App, url: string) => Promise<unknown>,
+  id: string | null,
+  repeat: number,
+) {
+  if (id === null) return { stepRead: null, recordLines: null };
+  const opened = await fresh();
+  const named = (await get(opened.app, `/api/runs/${encodeURIComponent(id)}/record`)) as {
+    record?: { workflow?: readonly { name?: string }[] };
+  };
+  await opened.runtime.dispose();
+  const step = named.record?.workflow?.[0]?.name;
+  const at = `/api/runs/${encodeURIComponent(id)}`;
+  return {
+    stepRead:
+      step === undefined ? null : await overApps(fresh, (app) => get(app, `${at}/steps/${encodeURIComponent(step)}?include=tries`), repeat),
+    recordLines: await overApps(fresh, (app) => get(app, `${at}/record?include=lines`), repeat),
+  };
+}
+
 /** Reads one call of a factory's read asks, its name given: null where the copy has no factory of its own. */
 type OfFactory = (url: (name: string) => string) => Promise<Measured> | null;
 
@@ -592,6 +624,7 @@ async function measure(asked: Asked, root: string, fence: Fence) {
     stats: await overApps(fresh, (app) => get(app, '/api/stats'), repeat),
     finishedRun: await objectOf(finishedRun),
     openRun: await objectOf(openRun),
+    ...(await stepReads(fresh, get, finishedRun ?? openRun, repeat)),
     feedFromCursor: await overApps(fresh, (app) => feedStreamed(app, feed, token), repeat),
     tickPass: null,
     tickPassInformed: null,

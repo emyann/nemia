@@ -20,6 +20,8 @@ export const MEASURES = [
   'stats',
   'finishedRun',
   'openRun',
+  'stepRead',
+  'recordLines',
   'feedFromCursor',
   'runListAfterPass',
   'openRunAfterPass',

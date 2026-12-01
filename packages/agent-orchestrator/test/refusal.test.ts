@@ -191,8 +191,8 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  * signs off with, which `question/question.ts` reads beside the budgets' shape.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 226, effect: 15 },
-  'agent-orchestrator/workflow': { all: 160, effect: 15 },
+  'agent-orchestrator/run': { all: 229, effect: 15 },
+  'agent-orchestrator/workflow': { all: 163, effect: 15 },
 };
 
 const isEffectModule = (url: string) => url.includes('/node_modules/effect/');

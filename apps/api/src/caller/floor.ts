@@ -14,7 +14,7 @@ import {
   type FloorRefusal,
   type ProposalCaller,
 } from 'agent-orchestrator';
-import { Api, DEFAULT_NAMESPACE, endpointsOfVerbs, type GeneralVerb, kindRoutesOf, RESOURCE_PLURALS } from 'objects';
+import { Api, DEFAULT_NAMESPACE, endpointsOfVerbs, fieldsNamed, type GeneralVerb, kindRoutesOf, RESOURCE_PLURALS } from 'objects';
 
 /** A class of a command once a setter's is resolved for a request, as the floor reads it. */
 type Resolved = 'read' | 'act' | 'ask' | 'answer' | 'none';
@@ -92,8 +92,9 @@ const asksKeptPart = (endpoint: string, query: unknown) => {
   const kept = KEPT_PART[endpoint];
   if (kept === undefined) return true;
   const include = typeof query === 'object' && query !== null ? (query as { include?: unknown }).include : undefined;
-  if (typeof include !== 'string' || include === '') return kept.default;
-  return include.split(',').includes(kept.part);
+  const named = typeof include === 'string' ? fieldsNamed(include) : [];
+  if (named.length === 0) return kept.default;
+  return named.includes(kept.part);
 };
 
 /**

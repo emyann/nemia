@@ -7,8 +7,8 @@
  * - `GET /api/server?include=` — the server, in the parts named (all four where none): `version` (`{ version, release, latest? }`: the
  *   release's version (`VERSION`), the code the api runs (`RELEASE`), and the newest release the daemon's release check read,
  *   `latestRelease`), `upgrades` (the release going back goes to and the last upgrade, `upgradesRead`), `store` (your store's folders,
- *   how a factory is filed in it and how Nemia is turned on, `yourStore`) and `milestones` (`milestonesNow`). 400 for a name that is no
- * part.
+ *   how a factory is filed in it and how Nemia is turned on, `yourStore`) and `milestones` (`milestonesNow`). 400 for a name that
+ *   is no part.
  * - `GET /api/capabilities` — what the repository offers a step, read from the checkout on each request (capabilities/capabilities.ts), and
  *   what each step of each workflow gets of it (capabilities/reach.ts). Each MCP server the settings enable is started and asked for its
  *   tools once while the app runs (`McpAsker`); one that fails is an `error` on its entry, never a failed request.
@@ -18,8 +18,7 @@
  *   request by its route's pattern (`api.poll.reads`), and the pass's only where this process ticks.
  * - `GET /api/daemon?include=&last=` — the daemon (`readDaemon`: whether a nemia up ticks the store, and since when, and when it last
  *   passed, never written; 500 for a daemon.json that cannot be read) and, in the parts named, `quota` (the engine's quota for the
- * default harness,
- *   asked at most once a keep however many boards read, `QuotaAsker`: every case a sentence, and only asked where named, so a read of the
+ *   default harness, asked at most once a keep however many boards read, `QuotaAsker`: every case a sentence, and only asked where named, so a read of the
  *   daemon never waits on its ask), `ceilings` (the cap on runs in flight and the runs it counts and holds, `ceilingsOf`: 422 for a
  *   `WF_MAX_RUNS` that is not a count) and `passes` (the recent passes of the tick, `passesNow`; `?last=<n>` keeps the last n, 422 for
  *   one that is not a whole number from 1). `daemon` alone where none is named; 400 for a name that is no part.
@@ -28,8 +27,7 @@
  * - `GET /api/pause?include=` — the store's pause, what still finishes under it, each session it parked and each check it holds (`paused`,
  *   `PAUSED`), and in the parts named the store's pause timeout in force (`timeout`, `{ timeout, wrote }`, ten minutes where none is set;
  *   422 for a file that does not read) and what a pause at once would stop (`now`, `{ interrupts, cost }`, `pauseNowOf`, off one view of
- * the
- *   engine). `paused` alone where none is named; 400 for a name that is no part.
+ *   the engine). `paused` alone where none is named; 400 for a name that is no part.
  * - `PUT /api/pause/timeout` — the store's pause timeout set, as `nemia pause-timeout <d>` sets it (`PAUSE_TIMEOUT`), its body
  *   `{ timeout }` (objects' `PauseTimeoutWrite`, as `10m`): what each later pause, restart and upgrade gives a call in flight. 422 for a
  *   timeout out of its form (`Invalid`), nothing written.
@@ -37,8 +35,7 @@
  *   `PauseWrite`): every session parks at its tool call's end within `timeout` (the store's where left out), written on the pause as
  *   `timeoutMs`; with `now`, it pauses at once (`pauseNow`), keeping a pause that stands, and answers `{ pause, kept, interrupted,
  *   skipped }`. The verb takes no yes: the board asks its own question, reading `GET /api/pause?include=now`. Refuses what `nemia pause`
- *   refuses of its arguments — `why` or `by` blank or over its cap, a timeout out of its form or given with `now` — with 422 (`Invalid`),
- * and a
+ *   refuses of its arguments — `why` or `by` blank or over its cap, a timeout out of its form or given with `now` — with 422 (`Invalid`), and a
  *   pause that stands without `now` with 409 (`Conflict`).
  * - `DELETE /api/pause` — the store's pause lifted, as `nemia resume` lifts it (`RESUME`), and the sessions' drain with it; it reads no
  *   body. None standing is a 404 (`Missing`). Its 200 is `{ pause }`, the pause lifted.

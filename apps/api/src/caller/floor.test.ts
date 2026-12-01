@@ -144,11 +144,12 @@ test('REFUSED 403 other-factory: a token bound to the factory a, acting in b', a
 
 test('REFUSED 403 narrowed: the daemon part of GET /api/daemon, by default or asked; its quota, ceilings and passes parts are reads', async () => {
   const get = (url: string, token: string) => app.request(url, { headers: { authorization: `Bearer ${token}` } });
-  for (const url of ['/api/daemon', '/api/daemon?include=daemon'])
+  for (const url of ['/api/daemon', '/api/daemon?include=daemon', '/api/daemon?include=,', '/api/daemon?include=%20daemon'])
     assert.deepEqual(await refusalOf(await get(url, READ_ONLY)), [403, 'narrowed'], url);
   for (const url of ['/api/daemon?include=quota', '/api/daemon?include=passes', '/api/daemon?include=quota,ceilings,passes'])
     assert.notEqual((await get(url, READ_ONLY)).status, 403, url);
-  assert.deepEqual(await refusalOf(await get('/api/daemon', BOUND_TO_A)), [403, 'other-factory']);
+  for (const url of ['/api/daemon', '/api/daemon?include=,', '/api/daemon?include=%20daemon'])
+    assert.deepEqual(await refusalOf(await get(url, BOUND_TO_A)), [403, 'other-factory'], url);
 });
 
 test('a read is answered to an agent’s token, narrowed or not', async () => {
@@ -217,6 +218,9 @@ describe('floorEntryOf: GET /api/daemon is judged by the parts it asks, as the r
     [undefined, 'act'],
     ['daemon', 'act'],
     ['daemon,quota', 'act'],
+    [',', 'act'],
+    [' daemon', 'act'],
+    [' quota , passes', 'read'],
     ['quota', 'read'],
     ['ceilings', 'read'],
     ['passes', 'read'],

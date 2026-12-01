@@ -83,6 +83,51 @@ deny rule for `REPL` is refused.
 To turn it off, delete the `codeMode` line. A session already started in Code Mode can be resumed only with Code Mode on, so a step
 retried after the line is gone starts a new session or is refused by Claude Code.
 
+## Passing variables and flags through
+
+A new switch of a harness is a line in an agent, not a new version of Nemia. An agent's or a step's harness block takes two maps
+beside its fence:
+
+```yaml
+claude:
+  env:
+    SOME_HARNESS_SWITCH: '1'
+  options:
+    fallbackModel: sonnet
+```
+
+- `env` is a map of environment variables. On Claude Code they reach the session through its settings; on Codex they are the
+  session's environment.
+- `options` is a map of the harness's own command-line flags, with the flag's name in camelCase (`--fallback-model` is
+  `fallbackModel`). A value is text, `true` for a flag alone, or a list of text. Only Claude Code reads `options`.
+
+A step's block lies over its agent's one name at a time, so a step that sets one variable keeps the agent's others. Nothing here
+changes what a session may do: a step's fence only narrows its agent's, and a flag that could widen it is refused.
+
+Some names are refused when the file loads. The message names the entry and what to write instead.
+
+- **Variables Nemia sets itself:** `WF_…` and `NEMIA_…`, the session's token, memory and files.
+- **Variables the runtime sets:** its telemetry (`OTEL_…` and Claude Code's telemetry switches), its sign-in token, and the switches
+  of Claude Code's job mode. Use `tracing:` for tracing and `codeMode:` for Code Mode.
+- **Flags the runtime gives itself:** the model, the effort, the tools, the permission mode and the rest of the fence, the
+  session's name, its prompt and its output format. Use the word Nemia has for each.
+- **Flags that would widen the fence or load what the session runs:** `settings`, plugins, subagents, `--bare` and the modes that
+  skip the checkout's settings, and the flags that run the session somewhere else. Settings belong in the checkout's
+  `.claude/settings.json`, which every step of it reads.
+- **On Codex,** every option, `trustFrom` included.
+
+The list of flags that widen the fence was measured from Claude Code 2.1.333. When the SDK moves to a newer Claude Code, its bump
+checks the list again.
+
+A variable to try something goes in `env`. Once Nemia depends on a setting, it becomes a word of its own, like `codeMode`, `context`
+or `tracing`.
+
+### Tracing
+
+Where the engine names a collector, every Claude Code session exports metrics, events and spans. `tracing: false` on an agent or a
+step keeps the metrics and events, so cost and token figures stay, and leaves out the spans. A step may always override its agent's
+`tracing`. Left out, a session is exactly as it was. It is refused on a harness with no tracing to turn off.
+
 ## Tools and the fence
 
 Three things control what a session can do:

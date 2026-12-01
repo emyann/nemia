@@ -172,7 +172,7 @@ the orchestrator's code holds a fact today, it is named beside it.
   inherits a user-level consent; the first sign of what that changes is the runs' denials after the daemon restarts.
 - **Auto mode with telemetry or feature flags off asks about or denies what its server cannot check, with no fallback to the built-in
   classifier** (Claude Code 2.1.319, from its changelog, not measured here; `CLAUDE_CODE_AUTO_MODE_SERVER=0` keeps the classifier). The
-  runtime takes only the variables of a process's own telemetry export out of a child (`TELEMETRY_VARIABLE`, `harness/telemetry.ts`), and nothing
+  runtime takes only the variables of a process's own telemetry export out of a child (`TELEMETRY_VARIABLES` and `TELEMETRY_PREFIXES`, `harness/telemetry.ts`), and nothing
   here sets `DISABLE_TELEMETRY` or `CLAUDE_CODE_DISABLE_FEATURE_FLAGS`; a daemon whose own environment sets one would see every `auto`
   step's calls asked about, so denied, after it restarts.
 - **The `fable` alias is `claude-fable-5-2`** (Claude Code 2.1.321 from its changelog, measured on 2.1.322 on the `init` line of
@@ -446,6 +446,27 @@ settings given as a file path (the runtime rewrites no file), and a deny of `REP
 A session started in Code Mode resumes only with it on. A program stops after ten minutes unless it runs in the background. Re-check
 that the refusal is still said as a `code-mode-opt-in` notification at each SDK bump. Calls a program makes reach Claude Code's permission rules
 and a `PreToolUse` hook as ordinary `Bash` calls (measured by the operator).
+
+## Variables and flags passed through
+
+**A harness takes any variable and any flag a caller names, but those it owns or that would widen the session's fence** (`passRefusal`,
+`contracts/harness-pass.contract.ts`; the knobs are `HarnessKnobs.env` and `HarnessKnobs.flags`). A caller above never names one: the
+orchestrator reads an agent's `env` and `options` and hands them on.
+
+- **Variables.** `config.claude.env` is laid in the `env` of the settings object (`attachedOptions`), the one place headless Claude Code reads
+  every variable (Code Mode's, measured on 2.1.333, is read nowhere else); Code Mode's variable lies over it. A Codex task's variables are its
+  `config.env`. Refused at filing (`claudeRefuses`): a variable the runtime sets — the job's, Code Mode's, the sign-in token, the telemetry
+  by name and the `OTEL_` family — and `env` beside settings given as a file, which the runtime rewrites in none.
+- **Flags.** Any flag of `config.claude` but `CLAUDE_OWNED_FLAGS` is taken, and `CLAUDE_FENCED_FLAGS` are refused by the layer above: settings,
+  plugins, subagents and the modes and places that would widen the fence or load what the session runs, measured from `claude --help` on
+  **2.1.333**. A flag a later Claude Code adds that does this passes until it is added there, which the SDK bump's card checks again, as it
+  checks the tool list. Codex reads `trustFrom` alone, which a caller does not pass through.
+- **Tracing.** `config.claude.tracing: false` leaves `CLAUDE_CODE_ENHANCED_TELEMETRY_BETA` and `OTEL_TRACES_EXPORTER` out of a session's
+  telemetry (`claudeTelemetryEnv`), keeping its metrics and events, so its cost and token figures stay; `TRACEPARENT` is still handed on. Left
+  out or `true`, the session's telemetry is as it was.
+
+A variable changes how a command runs or where it connects as well as what a session may do, and no list here judges what a variable
+does: an author who passes one owns that.
 
 ## The MCP sign-in affordances
 

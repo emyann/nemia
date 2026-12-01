@@ -1,6 +1,5 @@
 /**
- * The store's pause, entries of the command table: `nemia pause` and `nemia resume`, and the api's reads of the pause that stands and of
- * what a pause at once would stop.
+ * The store's pause, entries of the command table: `nemia pause` and `nemia resume`, and the api's read of the pause that stands.
  */
 import { StoreRoot } from '../config/root.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
@@ -41,7 +40,7 @@ const pauseBy = Effect.fnUntraced(function* (input: PauseInput, home: string) {
  * `nemia pause`: the store paused, every session parked at its tool call's end within the timeout (`pauseParked`), on `POST /api/pause`
  * too; the pause as written, its timeout `--timeout` (`timeout` in the body) or the store's. Refused while a pause stands (`Conflict`).
  * `now` pauses at once (`pauseNow`). The verb takes no yes: `--yes` is the client's, which says what `--now` would cut, as the api's
- * `GET /api/pause/now` reads it (`PAUSE_NOW`), and acts on `--yes` alone.
+ * `GET /api/pause?include=now` reads it (`pauseNowOf`), and acts on `--yes` alone.
  */
 export const PAUSE: Served<PauseAnswer, PauseInput> = {
   ...PAUSE_WORDS,
@@ -84,18 +83,11 @@ export const PAUSED: Command<Paused> = {
   print: () => [],
 };
 
-/** What a pause at once would stop (`nowRead`), and what it costs (`NOW_COST`): the board's confirm, which the api alone serves. */
-export const PAUSE_NOW: Command<{ interrupts: Interrupt[]; cost: string }> = {
-  name: 'pause now',
-  served: [{ endpoint: 'server.pauseNow' }],
-  usage: '',
-  help: ['what a pause at once would stop, each task at work, and what that costs'],
-  spec: { positionals: [], flags: [], unknown: (arg) => `what a pause at once would stop takes no ${arg}.` },
-  writes: false,
-  class: 'read',
-  only: { side: 'api', why: 'the board confirms a pause at once with it; at the command line, nemia pause --now says it' },
-  handler: Effect.fnUntraced(function* (_args, kept) {
-    return { interrupts: yield* nowRead(kept?.records?.pause), cost: NOW_COST };
-  }),
-  print: () => [],
-};
+/**
+ * What a pause at once would stop (`nowRead`), and what it costs (`NOW_COST`): the board's confirm, which the api serves as the pause
+ * read's `now` part.
+ * @param kept The records of the request's one view of the engine, where it keeps one.
+ */
+export const pauseNowOf = Effect.fnUntraced(function* (kept?: { records?: { pause?: Parameters<typeof nowRead>[0] } }) {
+  return { interrupts: yield* nowRead(kept?.records?.pause), cost: NOW_COST } satisfies { interrupts: Interrupt[]; cost: string };
+});

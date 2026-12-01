@@ -1,15 +1,14 @@
 /**
- * `nemia passes`, and `GET /api/passes`: what the recent passes of the tick cost (`PassesRead`), read off the store's `tick-recent.json`
- * (`recentPasses`), so the command line and the api answer the same, whichever process ticks. A controller: an entry of the command table.
+ * What the recent passes of the tick cost (`PassesRead`), read off the store's `tick-recent.json` (`recentPasses`), as the daemon read's
+ * `passes` part answers them (`GET /api/daemon?include=passes`, `nemia daemon --include passes`).
  */
-import { LAST_TAKES, PASSES_WORDS } from 'objects';
+import { LAST_TAKES } from 'objects';
 import { Effect, Schema } from 'effect';
 import { tried } from '../runtime-client.ts';
 import { recentPasses } from '../daemon/daemon.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import type { Args } from '../command/command.ts';
-import type { Served } from '../command/entry.verb.ts';
-import { passesRead, type PassesRead } from './meter.ts';
+import { passesRead } from './meter.ts';
 import { StoreRoot } from '../config/root.store.ts';
 
 /** A text argument's value, or undefined where it was not given. */
@@ -42,13 +41,12 @@ export const passesOf = (home: string, args: Args) => {
   return passesRead(Number.isFinite(n) ? recent.slice(-n) : recent);
 };
 
-/** What `nemia passes`' handler takes: `--last`, as the text given; `--json` is the client's, which the api never reads. */
-export const PassesInput = Schema.Struct({ last: Schema.optionalKey(Schema.String), json: Schema.optionalKey(Schema.Boolean) });
+/** What the passes read takes: `--last`, as the text given. */
+export const PassesInput = Schema.Struct({ last: Schema.optionalKey(Schema.String) });
 export type PassesInput = typeof PassesInput.Type;
 
-/** `nemia passes`: the recent passes of the tick, a histogram of their times and where it went, phase by phase. */
-export const PASSES: Served<PassesRead, PassesInput> = {
-  ...PASSES_WORDS,
-  input: PassesInput,
-  handler: (input) => Effect.flatMap(StoreRoot, (home) => tried(() => passesOf(home, input))),
-};
+/**
+ * The recent passes, a histogram of their times and where it went, phase by phase: the last `input.last` of them where given.
+ * @param input The read's input, `last` among them as the text given.
+ */
+export const passesNow = (input: PassesInput) => Effect.flatMap(StoreRoot, (home) => tried(() => passesOf(home, input)));

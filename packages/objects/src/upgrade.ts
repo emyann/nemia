@@ -81,10 +81,6 @@ const upgradeParams = { id: Schema.String.annotate({ description: "The upgrade's
 
 /** The server's upgrades: the read, a start, one upgrade, and its output followed. */
 export class UpgradesGroup extends HttpApiGroup.make('upgrades').add(
-  HttpApiEndpoint.get('read', '/api/upgrades', { success: UpgradesRead, error: [Failed] }).annotate(
-    OpenApi.Description,
-    "Reads the release going back would go to and the store's last upgrade. Answers UpgradesRead.",
-  ),
   HttpApiEndpoint.post('start', '/api/upgrades', {
     payload: UpgradeStart,
     success: Upgrade,

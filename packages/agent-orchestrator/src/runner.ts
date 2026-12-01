@@ -622,10 +622,10 @@ export { ProposalDoor, type ProposalDoorShape } from './proposal/proposal.store.
 export { delegationGet, delegationPut, delegationRemove, delegationsList } from './delegation/delegation.verb.ts';
 export { DelegationDoor, type DelegationDoorShape } from './delegation/delegation.store.ts';
 export { decisionRead, diffFiles, DIFF_LINES, runDecision, type DecisionRead } from './decide/decision.verb.ts';
-export { CEILINGS } from './cap/commands.verb.ts';
-export { PAUSE, PAUSE_NOW, PAUSED, RESUME } from './pause/commands.verb.ts';
+export { slotsRead } from './cap/slots-read.verb.ts';
+export { PAUSE, pauseNowOf, PAUSED, RESUME } from './pause/commands.verb.ts';
 export { TIMEOUT as PAUSE_TIMEOUT } from './pause/pause-timeout.verb.ts';
-export { PASSES } from './meter/passes.verb.ts';
+export { passesNow } from './meter/passes.verb.ts';
 export { SERIES } from './series/commands.verb.ts';
 export { SUBSCRIBE, UNSUBSCRIBE } from './subscription/subscription.verb.ts';
 export { FACTORY_ADD } from './factory/factory.verb.ts';

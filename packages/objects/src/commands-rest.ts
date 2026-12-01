@@ -7,7 +7,7 @@
 import type { CommandWords } from './command.ts';
 import { REST_NEMIA_WORDS } from './commands-rest-nemia.ts';
 import { REST_PAIRING_WORDS } from './commands-rest-pairing.ts';
-import { CONCLUDED_WORDS, LOGS_WORDS, MEMORY_WORDS, PASSES_WORDS, QUOTA_WORDS, SERIES_WORDS } from './commands-rest-reads.ts';
+import { CONCLUDED_WORDS, LOGS_WORDS, MEMORY_WORDS, SERIES_WORDS } from './commands-rest-reads.ts';
 import { SERVER_READ_WORDS } from './commands-rest-server.ts';
 import { STATS_WORDS } from './commands-rest-stats.ts';
 import { REST_TOKEN_WORDS } from './commands-rest-tokens.ts';
@@ -17,9 +17,7 @@ export const REST_WORDS = [
   CONCLUDED_WORDS,
   LOGS_WORDS,
   STATS_WORDS,
-  PASSES_WORDS,
   SERIES_WORDS,
-  QUOTA_WORDS,
   ...SERVER_READ_WORDS,
   ...REST_NEMIA_WORDS,
   MEMORY_WORDS,

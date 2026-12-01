@@ -1,5 +1,5 @@
 /**
- * The words of the rest of the store's reads: `concluded`, `logs`, `passes`, `series`, `quota` and `memory`, each a read of one
+ * The words of the rest of the store's reads: `concluded`, `logs`, `series` and `memory`, each a read of one
  * endpoint the client prints. Pure.
  */
 import type { CommandWords } from './command.ts';
@@ -41,32 +41,7 @@ export const LOGS_WORDS = {
 } as const satisfies CommandWords;
 
 /** What `--last` takes, as its refusal says it. */
-export const LAST_TAKES = '--last takes how many of the recent passes to read, a whole number from 1: nemia passes --last <n>';
-
-/** `nemia passes`: the recent passes of the tick, a histogram of their times and where it went, phase by phase. */
-export const PASSES_WORDS = {
-  name: 'passes',
-  served: [{ endpoint: 'server.passes' }],
-  usage: '[--last <n>] [--json]',
-  help: [
-    'what the recent passes of the tick cost: their median and slowest',
-    'time, a histogram of their times, where the time went phase by',
-    'phase, and what the last saw — the runs in the store, its journal',
-    'reads, the sessions queued and admitted. --last <n>: the last n',
-    'passes only; --json: the whole answer',
-  ],
-  spec: {
-    positionals: [],
-    flags: [
-      { flag: '--last', kind: 'text', key: 'last', takes: LAST_TAKES, twice: 'nemia passes takes --last once.' },
-      { flag: '--json', kind: 'switch', key: 'json', only: { side: 'cli', why: 'the api answers the whole answer, as JSON' } },
-    ],
-    unknown: (arg) => `nemia passes does not take ${arg}. It takes --last <n> and --json.`,
-    apart: () => LAST_TAKES,
-  },
-  writes: false,
-  class: 'read',
-} as const satisfies CommandWords;
+export const LAST_TAKES = '--last takes how many of the recent passes to read, a whole number from 1: nemia daemon --include passes --last <n>';
 
 /** What `--range` takes, as its refusal says it. */
 export const RANGE_TAKES = `--range takes ${SERIES_RANGES.join(', ')}: nemia series --range 7d`;
@@ -91,28 +66,6 @@ export const SERIES_WORDS = {
     ],
     unknown: (arg) => `nemia series does not take ${arg}. It takes --range <range> and --json.`,
     apart: () => RANGE_TAKES,
-  },
-  writes: false,
-  class: 'read',
-} as const satisfies CommandWords;
-
-/**
- * `nemia quota`: the subscription's quota as the api reads it, each window's used share and when it resets, or the api's sentence why
- * there is none. The api answers every state with a 200 (`Quota`), so the read is the api's own (its keep and its backoff).
- */
-export const QUOTA_WORDS = {
-  name: 'quota',
-  served: [{ endpoint: 'server.quota' }],
-  usage: '[--json]',
-  help: [
-    "the subscription's quota: each window's used share and when it",
-    "resets, or the api's sentence why there is none; --json: the whole",
-    'answer',
-  ],
-  spec: {
-    positionals: [],
-    flags: [{ flag: '--json', kind: 'switch', key: 'json', only: { side: 'cli', why: 'the api answers the whole answer, as JSON' } }],
-    unknown: (arg) => `nemia quota does not take ${arg}. It takes --json: nemia quota [--json].`,
   },
   writes: false,
   class: 'read',

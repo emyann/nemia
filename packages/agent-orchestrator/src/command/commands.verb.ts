@@ -9,7 +9,6 @@ import { REFRESH } from '../revisions/commands.verb.ts';
 import { SAY } from '../say/commands.verb.ts';
 import { CONDITION } from '../condition/condition.verb.ts';
 import { LS } from '../list/commands.verb.ts';
-import { CEILINGS } from '../cap/commands.verb.ts';
 import { AGENTS, AGENT_CARD } from '../roster/commands.verb.ts';
 import { CHECK_OUTPUT, CLOSEOUT, LOGS, SHOW, TOLD, TRIES, TRY } from '../object/commands.verb.ts';
 import { STATS } from '../stats/commands.verb.ts';
@@ -32,7 +31,6 @@ import { TEMPLATES } from '../template/template.verb.ts';
 import { INBOXES } from '../inbox/commands.verb.ts';
 import { CONCLUDED, START } from '../start/commands.verb.ts';
 import { PAUSE_ENTRIES } from '../pause/pause-timeout.verb.ts';
-import { PASSES } from '../meter/passes.verb.ts';
 import { LEVEL } from '../nemia/level.verb.ts';
 import { MEMORY } from '../nemia/memory.verb.ts';
 import { SERVICE_COMMANDS } from '../service/restart.verb.ts';
@@ -79,8 +77,6 @@ export const COMMANDS: readonly (Command | Served)[] = [
   tableEntry(LS),
   ...READS,
   ...PAGES,
-  CEILINGS,
-  PASSES,
   SERIES,
   AGENTS,
   AGENT_CARD,

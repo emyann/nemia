@@ -5,6 +5,7 @@
  * the command line alone: the api is the daemon.
  */
 import { Effect, Schedule } from 'effect';
+import { LAST_TAKES } from 'objects';
 import type { Command } from '../command/entry.verb.ts';
 import { DEMAND_POLL_MS, DEMAND_WAIT_MS } from '../demand/demand.ts';
 import { tried } from '../runtime-client.ts';
@@ -53,21 +54,33 @@ const daemonRead = Effect.fn('daemonRead')(function* () {
 /** `nemia daemon`. */
 export const DAEMON: Command<DaemonAnswer> = {
   name: 'daemon',
-  usage: '[--json]',
+  usage: '[--include <parts>] [--last <n>] [--json]',
   help: [
     "the store's daemon, started where none ticks it (as any command that",
     'ticks starts it, unless NEMIA_DAEMON_START=off): its state, its pid and',
-    'the url the api serves at, from its lease. --json: the whole answer',
+    'the url the api serves at, from its lease. --include <parts>: also the',
+    'quota (quota), the run slots (ceilings) and the recent passes (passes),',
+    'comma-separated; --last <n>: the last n passes. --json: the whole answer',
   ],
   spec: {
     positionals: [],
-    flags: [{ flag: '--json', kind: 'switch', key: 'json' }],
-    unknown: (arg) => `nemia daemon does not take ${arg}: nemia daemon [--json].`,
+    flags: [
+      {
+        flag: '--include',
+        kind: 'text',
+        key: 'include',
+        takes: '--include takes the parts to read, comma-separated: daemon, quota, ceilings, passes: nemia daemon --include quota,passes',
+        twice: 'nemia daemon takes --include once: list the parts comma-separated.',
+      },
+      { flag: '--last', kind: 'text', key: 'last', takes: LAST_TAKES, twice: 'nemia daemon takes --last once.' },
+      { flag: '--json', kind: 'switch', key: 'json' },
+    ],
+    unknown: (arg) => `nemia daemon does not take ${arg}: nemia daemon [--include <parts>] [--last <n>] [--json].`,
   },
   writes: true,
   class: 'act',
   ticks: true,
-  only: { side: 'cli', why: 'the api is the daemon: it answers where it stands at GET /api/daemon, the endpoint it links' },
+  only: { side: 'cli', why: 'the api is the daemon: it answers where it stands, and the quota, the run slots and the passes, at GET /api/daemon, the endpoint it links' },
   served: [{ endpoint: 'server.daemon' }],
   handler: () => daemonRead(),
   print: (data, args) => {

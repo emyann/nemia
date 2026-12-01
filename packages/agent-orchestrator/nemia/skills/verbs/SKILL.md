@@ -253,7 +253,7 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                session on its files; and the sessions at work by release and harness
                                version, off their records; and a newer release, where the daemon's
                                release check read one. --json: the whole answer
-                               CLI only: it says which code the command runs from; the api answers its own at GET /api/version
+                               CLI only: it says which code the command runs from; the api answers its own at GET /api/server?include=version
   nemia admit [--at-least <level>] [--auto <agent>]
                                a call's admission: the call a session is about to make, on stdin, answered
                                ask where it answers what waits on you;

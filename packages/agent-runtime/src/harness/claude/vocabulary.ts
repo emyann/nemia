@@ -7,6 +7,9 @@ import type { FenceReach, FenceWordMeaning, HarnessDeclaration, HarnessNeeds } f
 import type { SpawnRequest } from '../seam.ts';
 import type { CodeModeStartOf } from '../../../contracts/code-mode.contract.ts';
 import { CLAUDE_RULES } from './rules.ts';
+import { CLAUDE_JOB_ENV } from './job-env.ts';
+import { TELEMETRY_PREFIXES, TELEMETRY_VARIABLES } from '../telemetry.ts';
+import { passRefusal } from '../pass.ts';
 
 /**
  * Claude Code's long-lived token, for a machine with no browser: the subscription token `claude setup-token` prints (`maker`), which
@@ -179,7 +182,18 @@ export type ClaudeFlags = {
    * refuses (its `code-mode-opt-in` notice) is ended (`codeModeStartOf`).
    */
   codeMode?: true;
-  [flag: string]: string | number | true | string[] | undefined;
+  /**
+   * Variables of Claude Code's environment, passed as they are: laid in the `env` of the session's settings (`attachedOptions`), the one
+   * place headless Claude Code reads them all. No flag. What the runtime sets itself is refused (`CLAUDE_ENV_KNOBS`).
+   */
+  env?: Readonly<Record<string, string>>;
+  /**
+   * Whether the session exports Claude Code's tracing beta beside its metrics and events, where the process names a collector: absent
+   * or `true` as the runtime does by default, `false` leaves the beta and the span exporter off, so its cost and token figures stay.
+   * No flag (`claudeTelemetryEnv`).
+   */
+  tracing?: boolean;
+  [flag: string]: string | number | boolean | Readonly<Record<string, string>> | string[] | undefined;
 };
 
 /**
@@ -223,7 +237,50 @@ export const CLAUDE_OWNED_FLAGS: readonly string[] = [
   'maxBudgetUsd',
   'settingSources',
   'addDir',
+  'systemPrompt',
+  'appendSystemPrompt',
 ];
+
+/**
+ * The flags that would widen a session's fence or load what it runs, which are not passed through (`passRefusal`): settings and
+ * subagents, which carry permissions and hooks, plugins, another place to run the session, and the modes that drop what the checkout's
+ * settings hold. Measured from `claude --help` on 2.1.333; a flag a later Claude Code adds that does this is added here at the SDK's
+ * bump. A settings object and a plugin are the checkout's own files (`.claude/settings.json`), which every step of it reads.
+ */
+export const CLAUDE_FENCED_FLAGS: readonly string[] = [
+  'settings',
+  'pluginDir',
+  'pluginUrl',
+  'agents',
+  'agent',
+  'bare',
+  'restricted',
+  'safeMode',
+  'file',
+  'bg',
+  'background',
+  'cloud',
+  'environment',
+  'teleport',
+  'fromPr',
+  'tmux',
+  'desktop',
+  'debugFile',
+  'remoteControl',
+  'remoteControlSessionNamePrefix',
+];
+
+/** The variable that switches Claude Code's experimental Code Mode on: headless Claude Code takes it only in the `env` of its settings. */
+export const CODE_MODE_VARIABLE = 'CLAUDE_CODE_EXPERIMENTAL_CODE_MODE';
+
+/**
+ * The variables the runtime sets on a Claude Code session and refuses to pass: its job's, Code Mode's, its sign-in token, and its
+ * telemetry by name and by family (`OTEL_`). The session's token and memory variables are the layer above's, which refuses them itself.
+ */
+export const CLAUDE_ENV_KNOBS = {
+  owned: [...Object.keys(CLAUDE_JOB_ENV), CODE_MODE_VARIABLE, CLAUDE_SIGN_IN.variable, ...TELEMETRY_VARIABLES],
+  ownedPrefixes: TELEMETRY_PREFIXES,
+};
 
 /**
  * A camelCase key as Claude Code's flag: `appendSystemPromptFile` is `--append-system-prompt-file`.
@@ -369,6 +426,27 @@ const codeModeConflict = (task: Omit<SpawnRequest, 'name'>) => {
 };
 
 /**
+ * Why a task's `claude.env` or `claude.tracing` cannot be handed on — or `undefined`: a variable the runtime sets itself, an `env`
+ * that is no map of strings, a `tracing` that is no boolean, and an `env` beside settings given as a file, which the runtime does not
+ * rewrite.
+ */
+const claudePassRefusal = (task: Omit<SpawnRequest, 'name'>) => {
+  const { env, tracing, settings } = task.config?.claude ?? {};
+  if (tracing !== undefined && typeof tracing !== 'boolean')
+    return `\`claude.tracing: ${JSON.stringify(tracing)}\` is no boolean. Give \`true\` or \`false\`, or leave it out.`;
+  if (env === undefined) return undefined;
+  if (!isJsonObject(env) || Object.values(env).some((v) => typeof v !== 'string'))
+    return `\`claude.env: ${JSON.stringify(env)}\` is no map of variables to text. Give each variable's value as a string, like { SOME_SWITCH: '1' }, or leave it out.`;
+  for (const name of Object.keys(env)) {
+    const refused = passRefusal({ env: CLAUDE_ENV_KNOBS, flags: { owned: CLAUDE_OWNED_FLAGS, fenced: CLAUDE_FENCED_FLAGS } }, 'env', name);
+    if (refused !== undefined) return `claude.env: ${refused.message}`;
+  }
+  if (settings !== undefined && settingsObject(settings) === undefined)
+    return `\`claude.env\` is given with \`claude.settings\` as ${JSON.stringify(settings)}, and the variables go in the session's settings object: the runtime rewrites no file. Give the settings as a JSON object, like {"env":{"CI":"1"}}, or leave \`env\` out.`;
+  return undefined;
+};
+
+/**
  * What Claude Code cannot be asked for, Codex's own arguments, a mount whose rule it cannot write and admission beside settings it
  * cannot merge among it, as a sentence that says what to write instead.
  * @param task The task as filed, its name left out.
@@ -388,7 +466,7 @@ export const claudeRefuses = (task: Omit<SpawnRequest, 'name'>) => {
   if (effort !== undefined && !CLAUDE_EFFORTS.includes(effort)) {
     return `\`effort: ${effort}\` is not an effort Claude Code has. Its efforts are: ${CLAUDE_EFFORTS.join(', ')}.`;
   }
-  return claudeMountRefusal(task) ?? claudeAdmissionRefusal(task) ?? codeModeConflict(task);
+  return claudeMountRefusal(task) ?? claudeAdmissionRefusal(task) ?? codeModeConflict(task) ?? claudePassRefusal(task);
 };
 
 /**
@@ -487,13 +565,18 @@ export const CLAUDE_DECLARATION: HarnessDeclaration = {
     effort: CLAUDE_EFFORTS,
     fence: { key: 'permissionMode', words: CLAUDE_PERMISSION_MODES, lists: ['tools', 'allowedTools', 'disallowedTools'] },
     context: true,
-    flags: { owned: CLAUDE_OWNED_FLAGS },
+    flags: { owned: CLAUDE_OWNED_FLAGS, fenced: CLAUDE_FENCED_FLAGS },
+    env: CLAUDE_ENV_KNOBS,
   },
   contextTokens: CLAUDE_CONTEXT_TOKENS,
   skillListing: CLAUDE_SKILL_LISTING,
   reach: claudeReach,
   unruled: CLAUDE_UNRULED,
-  asks: { remoteControl: { claude: { remoteControl: true } } },
+  asks: {
+    remoteControl: { claude: { remoteControl: true } },
+    env: (env) => ({ claude: { env } }),
+    tracingOff: { claude: { tracing: false } },
+  },
   runsBrief: true,
   recordsDenials: true,
   rules: CLAUDE_RULES,

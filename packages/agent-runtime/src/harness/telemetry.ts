@@ -12,16 +12,19 @@ import type { RunnerOps } from './seam.ts';
  */
 export type Telemetry = { endpoint: string; toolDetails?: true };
 
-/** The variables of a process's telemetry: OpenTelemetry's own, the W3C trace context, and the switches a harness reads. */
-const TELEMETRY_VARIABLE = /^(OTEL_.*|TRACEPARENT|TRACESTATE|CLAUDE_CODE_ENABLE_TELEMETRY|CLAUDE_CODE_ENHANCED_TELEMETRY_BETA)$/;
+/** The variables of a process's telemetry by name: the W3C trace context and the switches a harness reads. */
+export const TELEMETRY_VARIABLES: readonly string[] = ['TRACEPARENT', 'TRACESTATE', 'CLAUDE_CODE_ENABLE_TELEMETRY', 'CLAUDE_CODE_ENHANCED_TELEMETRY_BETA'];
+
+/** The families of a process's telemetry variables, by prefix: OpenTelemetry's own. */
+export const TELEMETRY_PREFIXES: readonly string[] = ['OTEL_'];
 
 /**
- * `env` without the variables of a process's telemetry (`TELEMETRY_VARIABLE`): what a child is spawned with, so that it exports only
+ * `env` without the variables of a process's telemetry (`TELEMETRY_VARIABLES`, `TELEMETRY_PREFIXES`): what a child is spawned with, so that it exports only
  * what its runner hands it, and a command run for a task exports nothing as the process that runs the engine.
  * @param env The environment a child would be spawned with.
  */
 export const withoutTelemetry = (env: NodeJS.ProcessEnv) =>
-  Object.fromEntries(Object.entries(env).filter(([name]) => !TELEMETRY_VARIABLE.test(name)));
+  Object.fromEntries(Object.entries(env).filter(([name]) => !TELEMETRY_VARIABLES.includes(name) && !TELEMETRY_PREFIXES.some((prefix) => name.startsWith(prefix))));
 
 /**
  * Why `telemetry` is no collector to export to, or `undefined`: anything but an object whose `endpoint` is an absolute http(s) URL, and

@@ -20,6 +20,7 @@ import type { Options } from '@anthropic-ai/claude-agent-sdk';
 import type { SpawnRequest } from '../seam.ts';
 import {
   CODE_MODE_TOOL,
+  CODE_MODE_VARIABLE,
   CLAUDE_DEFAULT_MODE,
   claudeAllows,
   claudeDenies,
@@ -114,16 +115,14 @@ const promptOf = (cwd: string, append: string | undefined, replace: string | und
   } satisfies Options['systemPrompt'];
 };
 
-/** The variable that switches Claude Code's experimental Code Mode on: headless Claude Code takes it only in the `env` of its settings. */
-const CODE_MODE_VARIABLE = 'CLAUDE_CODE_EXPERIMENTAL_CODE_MODE';
-
 /**
- * The settings with Code Mode switched on in their `env`, over any `env` they hold. Measured on Claude Code 2.1.333: the variable in the
- * process environment (`Options.env`) is refused, and the settings object's `env` is the one way the SDK's `settings` option takes it.
- * A settings file's path is left as it is: `claudeRefuses` refused that ask at filing.
+ * The settings with `env` laid in their own `env`, over any they hold, and Code Mode's variable over those where it is asked. Measured on
+ * Claude Code 2.1.333: a variable in the process environment (`Options.env`) is not read by headless Claude Code for Code Mode, and the
+ * settings object's `env` is the one way the SDK's `settings` option takes it. A settings file's path is left as it is: `claudeRefuses`
+ * refused that ask at filing.
  */
-const withCodeMode = (settings: Options['settings']) =>
-  typeof settings === 'object' ? { ...settings, env: { ...settings.env, [CODE_MODE_VARIABLE]: '1' } } : settings;
+const withEnv = (settings: Options['settings'], env: Readonly<Record<string, string>>) =>
+  typeof settings === 'object' && Object.keys(env).length > 0 ? { ...settings, env: { ...settings.env, ...env } } : settings;
 
 /**
  * `config.claude` as `extraArgs` takes it, each flag by its name without `--`, with its plugin folders apart, its settings apart
@@ -136,12 +135,12 @@ const withCodeMode = (settings: Options['settings']) =>
  * values (`sdk.mjs`): an object left in that bag would reach the CLI as `[object Object]`.
  */
 const extraOf = (cwd: string, flags: ClaudeFlags | undefined) => {
-  const { pluginDir, settings, appendSystemPromptFile, systemPromptFile, remoteControl: _bridge, codeMode, ...rest } = flags ?? {};
+  const { pluginDir, settings, appendSystemPromptFile, systemPromptFile, remoteControl: _bridge, codeMode, env, tracing: _tracing, ...rest } = flags ?? {};
   const given = Object.entries(rest).filter((e): e is [string, string | number | true | string[]] => e[1] !== undefined);
   return {
     extra: Object.fromEntries(given.map(([key, value]) => [claudeFlagName(key).slice(2), extraValueOf(key, value)])),
     plugins: pluginDir ?? [],
-    settings: codeMode ? withCodeMode(memorylessSettings(settings) ?? settings) : (memorylessSettings(settings) ?? settings),
+    settings: withEnv(memorylessSettings(settings) ?? settings, { ...env, ...(codeMode ? { [CODE_MODE_VARIABLE]: '1' } : {}) }),
     systemPrompt: promptOf(cwd, appendSystemPromptFile, systemPromptFile),
   } satisfies {
     extra: Record<string, string | null>;

@@ -8,6 +8,7 @@
  * Pure: it imports the harnesses' vocabulary files alone, so `agent-runtime/vocabulary` carries it (`test/vocabulary-door.test.ts`).
  */
 import type { MisplacedOf, TakersOf, VerbHarnessOf } from '../../contracts/capability.contract.ts';
+import type { PassKnobs } from '../../contracts/harness-pass.contract.ts';
 import type { ClaudeRules } from './claude/rules.ts';
 import { CLAUDE_DECLARATION, CLAUDE_SIGN_IN } from './claude/vocabulary.ts';
 import { CODEX_DECLARATION } from './codex/vocabulary.ts';
@@ -48,14 +49,16 @@ export const CAPABILITIES: readonly Capability[] = [
  * - `fence`: the key its fence is named by (a mode's or a sandbox's), that key's words, and the tool lists the fence also takes, none
  *   where its fence is one word;
  * - `context`: whether it takes a context window;
- * - `flags`: the flags of its own handed to it as they are — any but those the runtime gives itself (`owned`), or only those it reads
- *   (`only`).
+ * - `flags`: the flags of its own handed to it as they are — any but those the runtime gives itself (`owned`) or that would widen its
+ *   fence (`fenced`), or only those it reads (`only`);
+ * - `env`: the variables the runtime sets on its sessions, by name (`owned`) and by family (`ownedPrefixes`), which are not passed through.
  */
 export type HarnessKnobs = {
   readonly effort: readonly string[];
   readonly fence: { readonly key: 'permissionMode' | 'sandbox'; readonly words: readonly string[]; readonly lists: readonly string[] };
   readonly context: boolean;
-  readonly flags: { readonly owned: readonly string[] } | { readonly only: readonly string[] };
+  readonly flags: PassKnobs['flags'];
+  readonly env: PassKnobs['env'];
 };
 
 /**
@@ -83,7 +86,16 @@ export type FenceReach = {
 };
 
 /** The config a harness's own key carries for what was asked of it neutrally (`ownArgsOf`). */
-export type OwnArgs = { readonly claude?: { readonly remoteControl: true }; readonly codex?: { readonly trustFrom: string } };
+export type OwnArgs = {
+  readonly claude?: {
+    readonly remoteControl?: true;
+    readonly env?: Readonly<Record<string, string>>;
+    readonly tracing?: false;
+    readonly [flag: string]: string | number | boolean | Readonly<Record<string, string>> | readonly string[] | undefined;
+  };
+  readonly codex?: { readonly trustFrom: string };
+  readonly env?: Readonly<Record<string, string>>;
+};
 
 /**
  * A fix of a harness's sign-in: its command, what it does in words, the pattern of a code its output shows a person (a device code), and
@@ -131,7 +143,7 @@ export type HarnessNeeds = {
  * - `reach`: what its fence words reach (`FenceReach`);
  * - `unruled`: the characters its permission rules cannot carry in a path;
  * - `asks`: what each neutral ask becomes in its own config — a function of the repository for `trustRepository`, the config itself for
- *   `remoteControl` — an ask it has none for being dropped;
+ *   `remoteControl`, the config itself for `tracingOff`, a function of the variables for `env` — an ask it has none for being dropped;
  * - `runsBrief`: it runs a task's brief as an agent session, as a command or a remote agent does not;
  * - `recordsDenials`: a job of it records the calls its fence denied;
  * - `rules`: how its permission rules are matched and the tool sets measured on it (`ClaudeRules`), for a caller that shows a reach;
@@ -150,7 +162,12 @@ export type HarnessDeclaration = {
   readonly contextTokens?: { readonly least: number; readonly most: number };
   readonly reach?: () => FenceReach;
   readonly unruled?: RegExp;
-  readonly asks?: { readonly trustRepository?: (repo: string) => OwnArgs; readonly remoteControl?: OwnArgs };
+  readonly asks?: {
+    readonly trustRepository?: (repo: string) => OwnArgs;
+    readonly remoteControl?: OwnArgs;
+    readonly env?: (env: Readonly<Record<string, string>>) => OwnArgs;
+    readonly tracingOff?: OwnArgs;
+  };
   readonly runsBrief?: true;
   readonly recordsDenials?: true;
   readonly rules?: ClaudeRules;
@@ -226,17 +243,36 @@ export const verbHarnessOf: VerbHarnessOf = (verb, name, harnesses) => {
 
 /**
  * The config of its own a harness's declaration says each neutral ask becomes, the asks it has no word for dropped: on Claude Code,
- * `remoteControl` becomes `claude.remoteControl`; on Codex, `trustRepository` becomes `codex.trustFrom`. `repo` is asked only where the
- * declaration takes `trustRepository`, so a caller reads the repository's real path only for a harness that uses it.
+ * `remoteControl` becomes `claude.remoteControl`, `tracing: false` `claude.tracing`, and the variables passed through `claude.env`; on
+ * Codex, `trustRepository` becomes `codex.trustFrom` and the variables `env`. The flags passed through (`options`) go under the harness's
+ * own key (`ownKey`) as they are, and a harness with no such key is handed none. `repo` is asked only where the declaration takes
+ * `trustRepository`, so a caller reads the repository's real path only for a harness that uses it.
  * @param declaration The harness's declaration, or undefined for a runner of the consumer's, which turns no ask into config.
- * @param asked The neutral asks: `trustRepository`, which reads the repository's real path, and `remoteControl`.
+ * @param asked The neutral asks: `trustRepository`, which reads the repository's real path, `remoteControl`, `env`, the variables passed
+ *   through; `options`, the flags passed through; and `tracing`, whether the session's tracing is asked off (`false`).
  */
 export const ownArgsOf = (
   declaration: HarnessDeclaration | undefined,
-  asked: { readonly trustRepository?: () => string | undefined; readonly remoteControl?: boolean },
-) => {
+  asked: {
+    readonly trustRepository?: () => string | undefined;
+    readonly remoteControl?: boolean;
+    readonly env?: Readonly<Record<string, string>>;
+    readonly options?: NonNullable<OwnArgs['claude']>;
+    readonly tracing?: boolean;
+  },
+): OwnArgs => {
   const trust = declaration?.asks?.trustRepository;
   const repo = trust === undefined ? undefined : asked.trustRepository?.();
   const bridge = asked.remoteControl === true ? declaration?.asks?.remoteControl : undefined;
-  return { ...bridge, ...(trust === undefined || repo === undefined ? {} : trust(repo)) };
+  const passed = asked.env !== undefined && Object.keys(asked.env).length > 0 ? declaration?.asks?.env?.(asked.env) : undefined;
+  const quiet = asked.tracing === false ? declaration?.asks?.tracingOff : undefined;
+  const key = declaration?.ownKey;
+  const flags = key === 'claude' && asked.options !== undefined && Object.keys(asked.options).length > 0 ? asked.options : undefined;
+  const claude = { ...flags, ...bridge?.claude, ...passed?.claude, ...quiet?.claude };
+  const codex = { ...passed?.codex, ...(trust === undefined || repo === undefined ? {} : trust(repo).codex) };
+  return {
+    ...(Object.keys(claude).length > 0 ? { claude } : {}),
+    ...(Object.keys(codex).length > 0 ? { codex: codex as NonNullable<OwnArgs['codex']> } : {}),
+    ...(passed?.env === undefined ? {} : { env: passed.env }),
+  };
 };

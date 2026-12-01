@@ -39,7 +39,7 @@ const { STAND_IN } = await import('./attached-held.ts');
 
 const { attachedOptions } = await import('../src/harness/claude/session-options.ts');
 
-const { claudeRefuses } = await import('../src/harness/claude/vocabulary.ts');
+const { claudeRefuses, CLAUDE_ENV_KNOBS } = await import('../src/harness/claude/vocabulary.ts');
 
 const JOB_ID = '5e551011-0000-4000-8000-00000000000a';
 
@@ -485,6 +485,14 @@ describe("REFUSED at the door: Claude Code's flags on the wrong harness, a flag 
       claudeRefuses({ brief: 'b', cwd: '/r', config: { permissionMode: 'yolo' } }) ?? '',
       /^`permissionMode: yolo` is not a mode/,
     );
+  });
+  test('REFUSED: a variable the runtime sets in claude.env, by name and by family; any other variable is taken', () => {
+    const asks = (env: object) => claudeRefuses({ brief: 'b', cwd: '/r', config: { claude: { env } as never } });
+    const owned = [...CLAUDE_ENV_KNOBS.owned,'OTEL_ANYTHING'];
+    for (const name of owned) assert.ok((asks({ [name]: '1' }) ?? '').includes(name), name);
+    assert.equal(asks({ SOME_HARNESS_SWITCH: '1' }), undefined);
+    assert.notEqual(asks({ SOME_HARNESS_SWITCH: 1 }), undefined);
+    assert.notEqual(claudeRefuses({ brief: 'b', cwd: '/r', config: { claude: { tracing: 'no' } as never } }), undefined);
   });
   test('REFUSED: Code Mode beside a bridge, settings as a file, or a deny of REPL; Code Mode alone is taken', () => {
     const asks = (config: object) => claudeRefuses({ brief: 'b', cwd: '/r', config: config });

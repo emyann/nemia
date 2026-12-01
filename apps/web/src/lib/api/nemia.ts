@@ -1,5 +1,5 @@
 /**
- * Nemia, the store's own agent (`GET` and `PUT /api/level`, `GET /api/nemia/memory` and `GET /api/nemia/memory/:fact`), read through the
+ * Nemia, the store's own agent (`GET` and `PUT /api/level`, `GET /api/nemia/memory`, one fact with `?fact=`), read through the
  * objects' client as `objects` says it (`NemiaLevel`, `NemiaMemory`): her level, her session, and the facts she keeps, read and never
  * written.
  */
@@ -44,7 +44,7 @@ export const nemiaMemoryQuery = queryOptions({
 export const nemiaFactQuery = (name: string) =>
   queryOptions({
     queryKey: ['nemia', 'memory', name],
-    queryFn: () => call((c) => c.nemia.fact({ params: { fact: name } }), read(NemiaMemoryAnswer)),
+    queryFn: () => call((c) => c.nemia.memory({ query: { fact: name } }), read(NemiaMemoryAnswer)),
     retry: retryUnlessGone,
   });
 

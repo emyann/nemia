@@ -134,10 +134,10 @@ describe('A person sets where Nemia is: manual by default, a word that is no lev
       const facts = await asked('GET', '/api/nemia/memory');
       assert.equal(facts.status, 200);
       assert.deepEqual(facts.body.facts, ['feed-cursor']);
-      const one = await asked('GET', '/api/nemia/memory/feed-cursor');
+      const one = await asked('GET', '/api/nemia/memory?fact=feed-cursor');
       assert.equal(one.status, 200);
       assert.deepEqual(one.body.fact, { name: 'feed-cursor', text: '42\n' });
-      const none = await asked('GET', '/api/nemia/memory/pending');
+      const none = await asked('GET', '/api/nemia/memory?fact=pending');
       assert.equal(none.status, 404);
       assert.match(String(none.body.error), /no fact named pending: she keeps feed-cursor/);
     },

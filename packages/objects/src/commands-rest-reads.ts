@@ -121,7 +121,7 @@ export const QUOTA_WORDS = {
 /** `nemia memory [<fact>]`: the facts Nemia keeps, or one fact's words. */
 export const MEMORY_WORDS = {
   name: 'memory',
-  served: [{ endpoint: 'nemia.memory' }, { endpoint: 'nemia.fact', as: 'memory_fact' }],
+  served: [{ endpoint: 'nemia.memory' }],
   usage: '[<fact>]',
   help: ["what Nemia keeps of the store: bare, her facts' names; given one, its", 'words. Read only: her session alone writes them'],
   spec: {
@@ -131,5 +131,5 @@ export const MEMORY_WORDS = {
   },
   writes: false,
   class: 'read',
-  only: { side: 'cli', why: "the api serves it as the nemia group's `memory` and `fact` of `objects`' Api, calling this handler" },
+  only: { side: 'cli', why: "the api serves it as the nemia group's `memory` of `objects`' Api, calling this handler" },
 } as const satisfies CommandWords;

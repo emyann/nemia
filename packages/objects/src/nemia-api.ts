@@ -86,15 +86,14 @@ export class NemiaGroup extends HttpApiGroup.make('nemia').add(
     OpenApi.Description,
     "Sets the store's level, or a factory's default, raised for a stretch or its raise ended, as the body says. Answers NemiaLevel, where she is after.",
   ),
-  HttpApiEndpoint.get('memory', '/api/nemia/memory', { success: NemiaMemoryObject, error: [Missing] }).annotate(
-    OpenApi.Description,
-    'Reads the facts Nemia keeps: the folder they are in and their names. Answers NemiaMemory.',
-  ),
-  HttpApiEndpoint.get('fact', '/api/nemia/memory/:fact', {
-    params: { fact: Schema.String.annotate({ description: 'The name of the fact asked.' }) },
+  HttpApiEndpoint.get('memory', '/api/nemia/memory', {
+    query: { fact: Schema.optionalKey(Schema.String.annotate({ description: 'The name of one fact, to read it with its words.' })) },
     success: NemiaMemoryObject,
     error: [Missing],
-  }).annotate(OpenApi.Description, 'Reads one of the facts Nemia keeps, by its name, with its words. Answers NemiaMemory.'),
+  }).annotate(
+    OpenApi.Description,
+    'Reads the facts Nemia keeps: the folder they are in and their names, and with `fact` that one fact with its words. Answers NemiaMemory.',
+  ),
   HttpApiEndpoint.get('policy', '/api/policy/:name', {
     params: policyParams,
     success: PolicyListObject,

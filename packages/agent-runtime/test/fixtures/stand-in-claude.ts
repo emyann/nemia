@@ -48,9 +48,10 @@ import readline from 'node:readline';
  *
  * `mcp` makes it act as Claude Code's MCP client for the remote servers its `initialize` request names (`mcpServers`, where the
  * SDK sends them from 0.3.333, not on argv) (https://code.claude.com/docs/en/mcp, *Use dynamic headers for authentication*):
- * `mcp.calls` times, once the file `mcp-call` appears in its folder, it posts to each such server's `url` with the server's static `headers`, then the JSON its
- * `headersHelper` printed laid over them — the helper run by `sh -c` once per connection, in the session's cwd with `CLAUDE_CODE_MCP_SERVER_NAME` and `CLAUDE_CODE_MCP_SERVER_URL`, given up on after
- * 10 seconds. A 401 or 403 runs the helper again, reconnects and retries the call once. Each answer's status is a line of `mcp.jsonl`.
+ * `mcp.calls` times, once the file `mcp-call` appears in its folder, it posts to each such server's `url` with the server's
+ * static `headers`, then the JSON its `headersHelper` printed laid over them — the helper run by `sh -c` once per connection, in
+ * the session's cwd with `CLAUDE_CODE_MCP_SERVER_NAME` and `CLAUDE_CODE_MCP_SERVER_URL`, given up on after 10 seconds. A 401 or
+ * 403 runs the helper again, reconnects and retries the call once. Each answer's status is a line of `mcp.jsonl`.
  *
  * `turns` says what it does after its first result: `one`, close its stdin as a job does, and `many`, keep it open and work each
  * further user message as another turn, as a session on streaming input does. `fold` works a message that came while a turn ran into

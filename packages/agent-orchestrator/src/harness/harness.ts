@@ -83,7 +83,7 @@ const REMOTE_REFUSED: Partial<Record<StepKey, string>> = {
   model: RUNS_AS_CONFIGURED,
   effort: RUNS_AS_CONFIGURED,
   context: RUNS_AS_CONFIGURED,
-  codeMode: "is Claude Code's own Code Mode, and a remote agent is not Claude Code",
+  codeMode: RUNS_AS_CONFIGURED,
   remote: 'bridges a Claude Code session to claude.ai, and a remote agent is not Claude Code',
   permissionMode: FENCED_THERE,
   sandbox: FENCED_THERE,

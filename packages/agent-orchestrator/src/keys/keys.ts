@@ -75,7 +75,7 @@ export function codeModeOf(step: string, codeMode: string | undefined) {
   if (codeMode === 'true') return true;
   if (codeMode === 'false') return false;
   return refuse(
-    `${step}: \`codeMode: ${codeMode}\` is not \`true\` or \`false\`. \`codeMode: true\` gives the step's sessions Claude Code's experimental Code Mode. Write one of the two, or delete the line.`,
+    `${step}: \`codeMode: ${codeMode}\` is not \`true\` or \`false\`. \`codeMode: true\` gives the step's sessions the harness's experimental Code Mode. Write one of the two, or delete the line.`,
   );
 }
 

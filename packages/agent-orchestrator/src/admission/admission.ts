@@ -96,13 +96,14 @@ const scoped = (spec: Spec) =>
 /** The general verbs that write or remove an object of a kind: what they act on is read from their words, not from a spec's keys. */
 const GENERAL_WRITERS = ['apply', 'delete'];
 
-/** The flags of `apply` and `delete` that name a factory (`-n`), and those that take a value admission skips. */
+/** The flags of `apply` and `delete` that name a factory (`-n`), and those that take a value admission skips (`-f`). */
 const NAMESPACE_FLAGS = ['-n', '--namespace'];
-const VALUED_FLAGS = [...NAMESPACE_FLAGS, '-f', '--file', '--delete-branches', '--force-unmerged'];
+const VALUED_FLAGS = ['-f', '--file'];
 
 /**
- * What a general writer names, read from its words: `runs/<id>` (or `runs <id>`) is a run, `factories/<name>` a factory, and any other kind
- * acts on the factory its `-n` names. An `apply -f` file is read by the api, so only its `-n` scopes it here.
+ * What a general writer names, read from its words: `runs/<id> [<id>...]` (or `runs <id>...`) are runs, `factories/<name>...` factories,
+ * and any other kind acts on the factory its `-n` names. A line of runs or factories that names none is `unread`, so it asks rather than
+ * goes unscoped. An `apply -f` file is read by the api, so only its `-n` scopes it here.
  */
 function namedByGeneral(args: readonly string[]) {
   const words: string[] = [];
@@ -115,18 +116,13 @@ function namedByGeneral(args: readonly string[]) {
     else if (VALUED_FLAGS.includes(a)) i++;
     else if (!a.startsWith('-')) words.push(a);
   }
-  const [first = '', second] = words;
+  const [first = '', ...more] = words;
   const slash = first.indexOf('/');
   const resource = slash === -1 ? first : first.slice(0, slash);
-  const name = slash === -1 ? second : first.slice(slash + 1);
-  const runs: string[] = [];
-  const factories: string[] = [];
-  if (/^runs?$/.test(resource)) {
-    if (name !== undefined) runs.push(name);
-  } else if (/^(factories|factory)$/.test(resource)) {
-    if (name !== undefined) factories.push(name);
-  } else if (namespace !== undefined) factories.push(namespace);
-  return { runs, factories, unread: false };
+  const names = [...(slash === -1 ? [] : [first.slice(slash + 1)]), ...more].filter((n) => n !== '');
+  if (/^runs?$/.test(resource)) return { runs: names, factories: [], unread: names.length === 0 };
+  if (/^(factories|factory)$/.test(resource)) return { runs: [], factories: names, unread: names.length === 0 };
+  return { runs: [], factories: namespace === undefined ? [] : [namespace], unread: false };
 }
 
 /** What the command `typed`, of `table`, names, read by its entry's spec. */

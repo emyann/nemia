@@ -148,10 +148,11 @@ test("a step's tries are asked with every output field, and a closeout's body re
   const [first, current] = step().tries;
   assert.ok(first !== undefined && current !== undefined);
   const asked = answering(t, (url) => {
-    if (url.pathname.endsWith('/tries')) return { tries: [first, { ...current, closeout: { ...closeout, body: 'AB', bodyNext: 2 } }] };
+    if (url.searchParams.get('bodyFrom') === null)
+      return { tries: [first, { ...current, closeout: { ...closeout, body: 'AB', bodyNext: 2 } }] };
     const from = url.searchParams.get('bodyFrom');
     const page = from === '2' ? { body: 'CD', bodyNext: 4 } : { body: 'E' };
-    return { try: current.try, closeout: { ...closeout, ...page }, unreadable: null };
+    return { tries: [{ try: current.try, closeout: { ...closeout, ...page }, unreadable: null }] };
   });
   const { tries } = await steps.tries('r-1', 'implement');
   const read = tries.at(-1)?.closeout;
@@ -160,10 +161,12 @@ test("a step's tries are asked with every output field, and a closeout's body re
   assert.deepEqual(tries[0], first, 'a try whose closeout was answered whole is as it was');
   assert.equal(asked[0]?.searchParams.get('fields'), '*');
   assert.deepEqual(
-    asked.slice(1).map((url) => [url.pathname, url.searchParams.get('bodyFrom'), url.searchParams.get('bodyLimit')]),
+    asked
+      .slice(1)
+      .map((url) => [url.pathname, url.searchParams.get('try'), url.searchParams.get('bodyFrom'), url.searchParams.get('bodyLimit')]),
     [
-      [`/api/runs/r-1/steps/implement/tries/${current.try}/closeout`, '2', String(BODY_PAGE.most)],
-      [`/api/runs/r-1/steps/implement/tries/${current.try}/closeout`, '4', String(BODY_PAGE.most)],
+      ['/api/runs/r-1/steps/implement', String(current.try), '2', String(BODY_PAGE.most)],
+      ['/api/runs/r-1/steps/implement', String(current.try), '4', String(BODY_PAGE.most)],
     ],
   );
 });

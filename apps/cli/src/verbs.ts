@@ -15,8 +15,8 @@ export type ReadVerb = (typeof READ_VERBS)[number];
 
 /**
  * The verbs this client alone has, generic over every kind the api serves, `channel`, the feed pushed into a Claude Code session
- * (`src/watch/channel.ts`), and `server`, the daemon a context names asked about itself through its api (`nemia server upgrade`,
- * `src/server/upgrade.ts`), never `service`, this machine's login unit, which is a machine verb: no process answers them.
+ * (`src/watch/channel.ts`): no process answers it. `nemia server upgrade` (`src/server/upgrade.ts`), which upgrades the daemon a context
+ * names through its api, is a subcommand of the moved command `server` (`MOVED_COMMANDS`), never `service`, this machine's login unit.
  */
 export const CLIENT_VERBS = [
   'get',
@@ -30,7 +30,6 @@ export const CLIENT_VERBS = [
   'proposals',
   'decide',
   'channel',
-  'server',
 ] as const;
 
 /** One of `CLIENT_VERBS`. */

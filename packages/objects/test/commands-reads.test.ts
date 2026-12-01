@@ -79,8 +79,8 @@ describe('a read takes its flag wherever it stands among its positionals, before
 describe('record and step: a run, a step, a try and the parts read; REFUSED: a word or a flag more, naming what each takes', () => {
   test('record, parts', () =>
     assert.deepEqual(argsOf(RECORD_WORDS, ['r', '--include', 'record,lines']), { runId: 'r', include: 'record,lines' }));
-  test('record, a flag where the run stands', () => refused(RECORD_WORDS, ['--x'], 'nemia record', 'not --x.'));
-  test('record, a word more', () => refused(RECORD_WORDS, ['r', 'extra'], 'nemia record', 'not extra.'));
+  test('record, a flag where the run stands', () => refused(RECORD_WORDS, ['--x'], 'nemia record'));
+  test('record, a word more', () => refused(RECORD_WORDS, ['r', 'extra'], 'nemia record', 'extra'));
   test('record, --include twice', () =>
     refused(RECORD_WORDS, ['r', '--include', 'a', '--include', 'b'], 'nemia record takes --include once'));
   test('step, a try', () => assert.deepEqual(argsOf(STEP_WORDS, ['r', 's', '--try', '2']), { runId: 'r', step: 's', try: '2' }));

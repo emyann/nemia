@@ -276,15 +276,13 @@ test('REFUSED: a server older than the upgrade through its api, which serves no 
   assert.deepEqual(stand.posted, []);
 });
 
-test('`nemia server --help` prints the usage, which keeps `nemia service` apart; with no subcommand, or another, a usage refusal', async () => {
+test('`nemia server upgrade --help` prints the usage, which keeps `nemia service` apart; a flag it does not take is a usage refusal', async () => {
   const env = aLaptop('nemia-su-help-', 'http://127.0.0.1:9');
-  const help = await nemia(['server', '--help'], env);
+  const help = await nemia(['server', 'upgrade', '--help'], env);
   assert.equal(help.code, 0, help.err);
   assert.match(help.out, /nemia server upgrade/);
   assert.match(help.out, /nemia service/);
-  for (const argv of [['server'], ['server', 'reboot'], ['server', 'upgrade', '--force']]) {
-    const said = await nemia(argv, env);
-    assert.equal(said.code, 2, `${argv.join(' ')}: ${said.err}`);
-    assert.match(said.err, /nemia server upgrade/, 'the usage named');
-  }
+  const said = await nemia(['server', 'upgrade', '--force'], env);
+  assert.equal(said.code, 2, said.err);
+  assert.match(said.err, /nemia server upgrade/, 'the usage named');
 });

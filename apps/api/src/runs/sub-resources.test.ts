@@ -54,7 +54,7 @@ const get = async (url: string) => {
 };
 const at = `/api/runs/${R}/steps/implement`;
 
-describe("a run's step answers its tries, one try with its closeout, what it was told and its path, by the parts asked", () => {
+describe("a run's step answers its tries, one try with its closeout and what it was told, by the parts asked", () => {
   test('the tries: the one try the step ran, where no part is named', async () => {
     const { status, body } = await get(at);
     assert.equal(status, 200);
@@ -77,9 +77,9 @@ describe("a run's step answers its tries, one try with its closeout, what it was
     const told = await get(`${at}?include=told`);
     assert.equal(told.status, 200);
     assert.deepEqual(Object.keys(told.body), ['told']);
-    const both = await get(`${at}?include=tries,told,path`);
-    assert.equal(both.status, 200);
-    assert.deepEqual(Object.keys(both.body).sort(), ['path', 'told', 'tries']);
+    const both = await get(`${at}?include=tries,told`);
+    assert.equal(both.status, 200, JSON.stringify(both.body));
+    assert.deepEqual(Object.keys(both.body).sort(), ['told', 'tries']);
     assert.deepEqual((both.body as { told: unknown }).told, told.body.told, 'a part is the same read alone or beside the others');
   });
   test('REFUSED: a part the read does not have is a 400 naming the first of them', async () => {

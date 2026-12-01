@@ -263,7 +263,6 @@ export async function server(
     seams.speak.out(`${USAGE.join('\n')}\n`);
     return 0;
   }
-  if (args[0] !== 'upgrade') throw misused(args[0] === undefined ? 'it takes a subcommand' : `it has no subcommand ${args[0]}`);
   return upgrade(args.slice(1), env, seams);
 }
 

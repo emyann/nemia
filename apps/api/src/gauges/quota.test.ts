@@ -774,7 +774,19 @@ test('REFUSED: the quota read starts no process: the engine asks', () => {
   assert.deepEqual(starts(text), [], 'gauges/quota.ts asks the engine, and starts no claude itself');
 });
 
-test('the daemon read asks the quota only where include names it: the daemon, the ceilings and the passes never wait on its ask', async () => {
+test('the daemon read asks the quota only where include names it: the daemon, the ceilings and the passes never wait on its ask', async (t) => {
+  const kept = { runs: process.env.WF_MAX_RUNS, sessions: process.env.WF_MAX_CONCURRENT };
+  t.onTestFinished(() => {
+    for (const [name, value] of [
+      ['WF_MAX_RUNS', kept.runs],
+      ['WF_MAX_CONCURRENT', kept.sessions],
+    ] as const) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  });
+  process.env.WF_MAX_RUNS = '0';
+  process.env.WF_MAX_CONCURRENT = '4';
   fresh();
   let asks = 0;
   const counting: ReadQuota = (opts) => {

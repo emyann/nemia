@@ -64,7 +64,7 @@ test("a run's object names the remote agent a try was sent to, and where, with n
   assert.deepEqual(ask.filed?.remote, { name: 'reviewer', address: 'https://agents.example.com/reviewer' });
   assert.equal(ask.filed?.runsIn, null, "no mode: the agent runs under its own party's fence");
   assert.equal(text.includes('s3cret'), false, 'the query string, which can carry a key, is on no answer: the object');
-  for (const sub of ['steps/ask', 'steps/ask?try=1', 'steps/ask?include=told,path', 'record?include=lines,concluded']) {
+  for (const sub of ['steps/ask', 'steps/ask?try=1', 'steps/ask?include=told', 'record?include=lines,concluded']) {
     const read = await app().request(`/api/runs/r-remote/${sub}`);
     assert.equal(read.status, 200, sub);
     assert.equal((await read.text()).includes('s3cret'), false, `nor on ${sub}`);

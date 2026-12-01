@@ -26,7 +26,12 @@ const meta: Meta<typeof ContextPicker> = {
   component: ContextPicker,
   args: { selected: [], onChange: fn(), label: 'Reads' },
   parameters: {
-    msw: [...nothingWaits, http.get('/api/runs/:name/record', () => HttpResponse.json({ concluded: HANDS }))],
+    msw: [
+      http.get('/api/runs/:name/record', ({ request }) =>
+        new URL(request.url).searchParams.get('include') === 'concluded' ? HttpResponse.json({ concluded: HANDS }) : undefined,
+      ),
+      ...nothingWaits,
+    ],
   },
 };
 export default meta;
@@ -59,8 +64,13 @@ export const OnePicked: Story = {
   },
 };
 
-/** Held while the form writes: every box disabled. */
-export const Disabled: Story = { args: { selected: [LGLL], disabled: true } };
+/** Held while the form writes: every box disabled, the picked run's section drawn under the list once it is read. */
+export const Disabled: Story = {
+  args: { selected: [LGLL], disabled: true },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector(`[data-concluded="${LGLL}"] [data-not-succeeded]`)).not.toBeNull());
+  },
+};
 
 /** The runs still read: the shape of the list's rows. */
 export const ReadingTheRuns: Story = {

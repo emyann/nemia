@@ -27,10 +27,10 @@ test('REFUSED: a read whose verb is taken out is named unlinked, and a reason fo
     namedReads(
       unlinkedReadsOf(
         Api,
-        entries.filter((e) => e.name !== 'closeout'),
+        entries.filter((e) => e.name !== 'step file'),
       ),
     ),
-    ['steps.closeout'],
+    ['steps.file'],
   );
   assert.deepEqual(namedReads(unlinkedReadsOf(Api, entries, { ...UNLINKED_READS, 'server.server': 'x' })), ['server.server']);
   assert.deepEqual(namedReads(unlinkedReadsOf(Api, entries, { ...UNLINKED_READS, 'server.feed': 'x' })), ['server.feed']);
@@ -88,7 +88,6 @@ test("each command is served on the CLI alone, on the api alone, or on both and 
     TABLE.map((c) => [c.name, c.only?.side ?? ('input' in c && c.input !== undefined ? 'typed' : undefined)]),
     [
       ['start', 'cli'],
-      ['concluded', 'typed'],
       ['inbox', 'cli'],
       ['inbox add', 'cli'],
       ['inbox queue', 'cli'],
@@ -119,20 +118,11 @@ test("each command is served on the CLI alone, on the api alone, or on both and 
       ['refresh', 'cli'],
       ['say', 'cli'],
       ['ls', 'typed'],
-      ['show', 'typed'],
-      ['closeout', 'cli'],
       ['check-output', 'cli'],
-      ['tries', 'api'],
-      ['try', 'api'],
-      ['told', 'api'],
       ['logs', 'cli'],
       ['stats', 'typed'],
-      ['step artifact', 'api'],
       ['step file', 'api'],
-      ['step path', 'api'],
       ['step transcript', 'api'],
-      ['ceilings', 'api'],
-      ['passes', 'typed'],
       ['series', 'typed'],
       ['agents', 'cli'],
       ['agents card', 'cli'],
@@ -150,7 +140,6 @@ test("each command is served on the CLI alone, on the api alone, or on both and 
       ['pause-timeout', 'typed'],
       ['resume', 'typed'],
       ['paused', 'api'],
-      ['pause now', 'api'],
       ['level', 'cli'],
       ['memory', 'cli'],
       ['policy', 'cli'],
@@ -192,27 +181,17 @@ test('every command the api posts or deletes on writes, and the api guards it; t
   assert.deepEqual(
     TABLE.filter((c) => !c.writes).map((c) => c.name),
     [
-      'concluded',
       'inbox',
       'factory',
       'factory ls',
       'factory diff',
       'template lint',
       'ls',
-      'show',
-      'closeout',
       'check-output',
-      'tries',
-      'try',
-      'told',
       'logs',
       'stats',
-      'step artifact',
       'step file',
-      'step path',
       'step transcript',
-      'ceilings',
-      'passes',
       'series',
       'agents',
       'agents card',
@@ -220,7 +199,6 @@ test('every command the api posts or deletes on writes, and the api guards it; t
       'skills',
       'wait',
       'paused',
-      'pause now',
       'memory',
       'policy',
       'policy reach',
@@ -236,10 +214,4 @@ test('every command the api posts or deletes on writes, and the api guards it; t
       'admit',
     ],
   );
-});
-
-test("show is the run's one entry on both sides: its --raw, the record, too, which the api answers on GET /api/runs/:name/record for nemia", () => {
-  const show = TABLE.find((c) => c.name === 'show');
-  assert.equal(show?.only, undefined);
-  assert.equal(show?.spec?.flags.find((f) => f.flag === '--raw')?.only, undefined);
 });

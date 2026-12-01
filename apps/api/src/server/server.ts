@@ -131,8 +131,8 @@ const waitSent = ({ ended, lines, cursor }: WaitAnswer) => {
  * @param include The query's `include`, as it was sent.
  */
 const serverRead = (include: string | undefined) => {
-  const parts = partsOf(include, SERVER_PARTS, SERVER_PARTS);
   return answeredWrite(async (s) => {
+    const parts = partsOf(include, SERVER_PARTS, SERVER_PARTS);
     const { home } = s;
     const latest = parts.includes('version') ? latestRelease(home, RUNNING) : undefined;
     return {
@@ -153,21 +153,23 @@ const serverRead = (include: string | undefined) => {
  * @param last The query's `last`: how many of the recent passes to keep.
  */
 const daemonRead = (include: string | undefined, last: string | undefined) => {
-  const parts = partsOf(include, DAEMON_PARTS, ['daemon']);
-  return answeredWrite(async (s) => ({
-    ...(parts.includes('daemon') ? { daemon: readDaemon(s.home) } : {}),
-    ...(parts.includes('quota')
-      ? {
-          quota: await s.quota({
-            env: s.env,
-            harness: DEFAULT_HARNESS,
-            ask: () => engineRead('quota', s.e.quota(DEFAULT_HARNESS)),
-          }),
-        }
-      : {}),
-    ...(parts.includes('ceilings') ? { ceilings: await ceilingsOf(s) } : {}),
-    ...(parts.includes('passes') ? { passes: await s.inRequest(passesNow(last === undefined ? {} : { last })) } : {}),
-  }));
+  return answeredWrite(async (s) => {
+    const parts = partsOf(include, DAEMON_PARTS, ['daemon']);
+    return {
+      ...(parts.includes('daemon') ? { daemon: readDaemon(s.home) } : {}),
+      ...(parts.includes('quota')
+        ? {
+            quota: await s.quota({
+              env: s.env,
+              harness: DEFAULT_HARNESS,
+              ask: () => engineRead('quota', s.e.quota(DEFAULT_HARNESS)),
+            }),
+          }
+        : {}),
+      ...(parts.includes('ceilings') ? { ceilings: await ceilingsOf(s) } : {}),
+      ...(parts.includes('passes') ? { passes: await s.inRequest(passesNow(last === undefined ? {} : { last })) } : {}),
+    };
+  });
 };
 
 /**
@@ -175,12 +177,14 @@ const daemonRead = (include: string | undefined, last: string | undefined) => {
  * @param include The query's `include`, as it was sent.
  */
 const pausedRead = (include: string | undefined) => {
-  const parts = partsOf(include, PAUSED_PARTS, ['paused']);
-  return answered(async (s) => ({
-    ...(parts.includes('paused') ? { paused: await s.inRequest(PAUSED.handler({})) } : {}),
-    ...(parts.includes('timeout') ? { timeout: await s.inRequest(PAUSE_TIMEOUT.handler({})) } : {}),
-    ...(parts.includes('now') ? { now: await s.inRequest(pauseNowOf({ records: { pause: s.memo.records.pause } })) } : {}),
-  }));
+  return answered(async (s) => {
+    const parts = partsOf(include, PAUSED_PARTS, ['paused']);
+    return {
+      ...(parts.includes('paused') ? { paused: await s.inRequest(PAUSED.handler({})) } : {}),
+      ...(parts.includes('timeout') ? { timeout: await s.inRequest(PAUSE_TIMEOUT.handler({})) } : {}),
+      ...(parts.includes('now') ? { now: await s.inRequest(pauseNowOf({ records: { pause: s.memo.records.pause } })) } : {}),
+    };
+  });
 };
 
 export const serverHandlers = readsBounded(Api, 'server', (handlers) =>

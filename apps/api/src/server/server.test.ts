@@ -129,7 +129,19 @@ describe('the fuller reads of the server answer each part asked, and refuse a pa
     ['/api/daemon', ['daemon', 'ceilings', 'passes']],
     ['/api/pause', ['paused', 'timeout', 'now']],
   ] as const) {
-    test(`GET ${path}: each part alone is a body of that part, and an unknown part is refused`, async () => {
+    test(`GET ${path}: each part alone is a body of that part, and an unknown part is refused`, async (t) => {
+      const kept = { runs: process.env.WF_MAX_RUNS, sessions: process.env.WF_MAX_CONCURRENT };
+      t.onTestFinished(() => {
+        for (const [name, value] of [
+          ['WF_MAX_RUNS', kept.runs],
+          ['WF_MAX_CONCURRENT', kept.sessions],
+        ] as const) {
+          if (value === undefined) delete process.env[name];
+          else process.env[name] = value;
+        }
+      });
+      process.env.WF_MAX_RUNS = '0';
+      process.env.WF_MAX_CONCURRENT = '4';
       for (const part of parts) {
         const res = await app.request(`${path}?include=${part}`);
         assert.equal(res.status, 200, `${part}: ${await res.clone().text()}`);

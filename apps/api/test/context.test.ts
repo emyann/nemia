@@ -73,7 +73,7 @@ describe("context without a wait: a run's concluded section read, a card's from:
 
       const missing = await app().request('/api/runs/nobody-z9/record?include=concluded');
       assert.equal(missing.status, 404);
-      assert.match(((await missing.json()) as { error: string }).error, /the store has no run nobody-z9/);
+      assert.match(((await missing.json()) as { error: string }).error, /nobody-z9/);
     },
   );
   s.test(

@@ -494,7 +494,7 @@ const fileOf = (runId: string, step: string, name: string, from: (typeof STEP_FI
     return servedFile(name, file);
   });
 
-/** The path of the task of the step's try `tried` (`STEP_PATH`), the current one's for none, cut to that try's turn (`pathToTurn`). */
+/** The path of the task of the step's try `tried` (`stepPathOf`), the current one's for none, cut to that try's turn (`pathToTurn`). */
 const pathRead = async (s: Served, runId: string, step: string, tried: string | undefined) => {
   const { run } = await stepOf(s, runId, step);
   const asked = tryOfStep(run, step, tried);
@@ -573,7 +573,7 @@ const followedFrom = (runId: string, step: string, after: string | undefined) =>
  *   which reads it whole; empty for a step not filed yet; `ReadFailed` (502) when the engine could not read it. The board reads the
  *   conversation from the transcript.
  * - `artifact` — one file under the step's files directory, at its top or in a folder beneath it, by its path there encoded whole as
- *   one segment (`e2e%2Fbar.png`; `STEP_ARTIFACT`), as its closeout's `artifacts` link it; read on each request and never kept, since a
+ *   one segment (`e2e%2Fbar.png`; `STEP_FILE`), as its closeout's `artifacts` link it; read on each request and never kept, since a
  *   step that runs again writes its files again. `BadRequest` (400) for a path `refusedPath` refuses (absolute, climbing out with `..`,
  *   an empty part); `Gone` (410) for a file gone because `nemia prune --artifacts` removed the run's files, leaving its record,
  *   closeouts and branches; `Missing` for a file the directory does not have, or one reached through a link.
@@ -598,7 +598,7 @@ const followedFrom = (runId: string, step: string, after: string | undefined) =>
  *   `retrying: true` and reads the conversation again every `STEP_BEAT_MS` (`readAgain`), asking to follow it again each beat, so a
  *   harness that starts pushing resumes the live relay and `readable` clears what was said. It gives up on no step: it ends on a settled
  *   task, or when nobody reads.
- * - `path` — the path of the task of the step's try `try` through the runtime's lifecycle (`StepPath`, through `STEP_PATH`), the current
+ * - `path` — the path of the task of the step's try `try` through the runtime's lifecycle (`StepPath`, through `stepPathOf`), the current
  *   try's by default: each state its journal says, the entry that moved it and when, from the filing to now, replayed off the journal
  *   alone, so it asks no harness. An earlier try of a task held open, which later tries share, runs to the answer that opened the next
  *   turn (`pathToTurn`). A step not filed yet has an empty path. Each answer carries the lifecycle the path walks, read off the runtime's
@@ -607,8 +607,8 @@ const followedFrom = (runId: string, step: string, after: string | undefined) =>
 export const stepsHandlers = readsBounded(Api, 'steps', (handlers) =>
   handlers
     .handle('step', ({ params: { runId, step }, query }) => {
-      const parts = partsOf(query.include, STEP_PARTS, ['tries']);
       return answered(async (s) => {
+        const parts = partsOf(query.include, STEP_PARTS, ['tries']);
         const narrowed = closeoutsNarrowed(query);
         return {
           ...(parts.includes('tries')

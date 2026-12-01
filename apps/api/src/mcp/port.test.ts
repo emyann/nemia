@@ -636,7 +636,7 @@ test("a tool that reads a file hands it over as a resource_link, never its bytes
   fs.writeFileSync(path.join(files, 'notes.md'), notes);
   fs.writeFileSync(path.join(files, 'shot.png'), picture);
   const client = await connected(app);
-  const result = await client.callTool({ name: 'step_artifact', arguments: { runId: id, step: 'implement', file: 'notes.md' } });
+  const result = await client.callTool({ name: 'step_file', arguments: { runId: id, step: 'implement', file: 'notes.md' } });
   assert.notEqual(result.isError, true, textOf(result));
   const content = result.content as { type: string; uri?: string; name?: string; mimeType?: string; text?: string }[];
   assert.deepEqual(

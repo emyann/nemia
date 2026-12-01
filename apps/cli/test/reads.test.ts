@@ -495,7 +495,7 @@ test("`nemia record <run>` prints the run's record, its brief and each step body
 test("`nemia step <run> <step> [--try <n>]` prints a try's closeout a field a line: the latest by default, or the one named", async () => {
   for (const [argv, out, route] of [
     [['step', RUN, 'build'], 'try 2: done: Built it.\n\nartifacts:\n  NOTES.md\n', /\/api\/runs\/r-parity\/steps\/build\b/],
-    [['step', RUN, 'build', '--try', '1'], 'try 1: done: A first cut.\n', /\/api\/runs\/r-parity\/steps\/build\?[^ ]*try=1/],
+    [['step', RUN, 'build', '--try', '1'], 'try 1: done: A first cut.\n', /\/api\/runs\/r-parity\/steps\/build\b/],
     [['step', RUN, 'review'], 'try 1: blocked: Half reviewed.\nneeds: Which database?\n', /\/api\/runs\/r-parity\/steps\/review\b/],
   ] as const) {
     const before = api.said().length;

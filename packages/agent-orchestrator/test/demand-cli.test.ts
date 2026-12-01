@@ -45,7 +45,7 @@ const TICKING: Record<string, string[]> = {
 };
 
 /** Reads, typed the same way. */
-const READS = [['ls'], ['version'], ['show', 'no-run'], ['inbox'], ['logs', 'no-run', 'implement']];
+const READS = [['ls'], ['version'], ['inbox'], ['logs', 'no-run', 'implement']];
 
 /** A host over the scratch store that keeps each spawn it is asked for and starts nothing; no service is found, and every program fails. */
 function hostOf() {

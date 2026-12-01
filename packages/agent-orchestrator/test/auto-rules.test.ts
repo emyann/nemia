@@ -175,23 +175,23 @@ describe('Her floor: a call on a run or a factory left at manual is denied, one 
         since: '2026-10-06T08:00:00.000Z',
         raise: { level: 'semi-auto', until: '2099-01-01T00:00:00.000Z' },
       });
-      assert.equal(await decided('nemia show r-pipao'), 'deny');
+      assert.equal(await decided('nemia record r-pipao'), 'deny');
       assert.equal(await decided('nemia start ./brief.md --factory pipao'), 'deny');
-      assert.equal(await decided('nemia show r-default'), 'deny', "the default factory follows the store's level, manual where unset");
-      assert.equal(await decided('nemia show r-hkb'), undefined, 'a factory raised above manual is hers');
-      assert.equal(await decided('nemia show r-gone'), 'ask');
-      assert.equal(await decided('nemia show r-pipao', 'none'), undefined, 'no floor, no scope');
+      assert.equal(await decided('nemia record r-default'), 'deny', "the default factory follows the store's level, manual where unset");
+      assert.equal(await decided('nemia record r-hkb'), undefined, 'a factory raised above manual is hers');
+      assert.equal(await decided('nemia record r-gone'), 'ask');
+      assert.equal(await decided('nemia record r-pipao', 'none'), undefined, 'no floor, no scope');
     },
   );
   s.test('REFUSED: a call with no cwd, or whose input is no map, is no call, and is asked', async () => {
-    assert.equal(await decidedOn({ tool: 'Bash', input: { command: 'nemia show r-default' }, cwd: '/w' }), undefined);
-    assert.equal(await decidedOn({ tool: 'Bash', input: { command: 'nemia show r-default' } }), 'ask');
+    assert.equal(await decidedOn({ tool: 'Bash', input: { command: 'nemia record r-default' }, cwd: '/w' }), undefined);
+    assert.equal(await decidedOn({ tool: 'Bash', input: { command: 'nemia record r-default' } }), 'ask');
     assert.equal(await decidedOn({ tool: 'Bash', input: [], cwd: '/w' }), 'ask');
   });
   s.test("the store's level raised raises the default factory, and every factory without its own", async () => {
     writeLevel(ROOT, { level: 'semi-auto', since: '2026-10-06T08:00:00.000Z' });
-    assert.equal(await decided('nemia show r-default'), undefined, "the store's level raises the default factory");
-    assert.equal(await decided('nemia show r-pipao'), undefined, 'and every factory without its own');
+    assert.equal(await decided('nemia record r-default'), undefined, "the store's level raises the default factory");
+    assert.equal(await decided('nemia record r-pipao'), undefined, 'and every factory without its own');
   });
 });
 

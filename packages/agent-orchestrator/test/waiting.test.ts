@@ -29,6 +29,7 @@ import { names, namesFor } from './assessed.ts';
 import {
   advanceRun,
   cancelRun,
+  concludedOf,
   decideRun,
   list,
   parentRead,
@@ -677,7 +678,7 @@ describe('`nemia start --after` reads no branch: a parent whose branch is droppe
   });
 });
 
-describe('context without a wait: a run handed another with `--from` files at once, told what it reads has not succeeded, and `nemia concluded` prints it', () => {
+describe('context without a wait: a run handed another with `--from` files at once, told what it reads has not succeeded, and `nemia record --include concluded` reads it', () => {
   let repo!: string;
   beforeAll(() => {
     const t = teardowns();
@@ -699,8 +700,8 @@ describe('context without a wait: a run handed another with `--from` files at on
       assert.match(section, new RegExp(`Not succeeded, not judged: ${source.run.id} was still in flight`));
     },
   );
-  s.test('`nemia concluded` prints the section the tick hands a run started with `--from` — the very one', async () => {
-    const { section: concluded } = (await stage.main(['concluded', source.run.id])) as { section: string };
+  s.test('`nemia record --include concluded` reads the section the tick hands a run started with `--from` — the very one', async () => {
+    const { section: concluded } = await stage.runWith(board().e, concludedOf(source.run.id));
     const printed = [concluded.replace(/^\n+/, '').replace(/\n+$/, '')];
     const child = await started({ brief: 'Read what the source has, again', repo, workflowDir: twoSteps(), context: [source.run.id] });
     await tick(child.id);
@@ -709,10 +710,10 @@ describe('context without a wait: a run handed another with `--from` files at on
     const section = brief.slice(at, brief.indexOf('\n## Files for the steps after you\n', at));
     assert.equal(printed.join('\n'), section.replace(/^\n+/, '').replace(/\n+$/, ''));
   });
-  s.test('REFUSED: `nemia concluded` of a run the store does not have', async () => {
-    await assert.rejects(stage.main(['concluded', 'nobody-z9']), (err: Error & { exitCode?: number }) => {
+  s.test('REFUSED: `nemia record --include concluded` of a run the store does not have', async () => {
+    await assert.rejects(stage.runWith(board().e, concludedOf('nobody-z9')), (err: Error & { exitCode?: number }) => {
       assert.equal(err.exitCode, 2, err.message);
-      names(err.message, 'nemia concluded nobody-z9', 'no run nobody-z9');
+      names(err.message, 'nemia record nobody-z9 --include concluded', 'no run nobody-z9');
       return true;
     });
   });

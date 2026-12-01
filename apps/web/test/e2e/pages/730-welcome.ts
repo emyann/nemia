@@ -70,8 +70,9 @@ const FACTORY_NEXT = {
   ],
 };
 
-/** The milestones read's route. */
-const MILESTONES_ROUTE = '**/api/readiness/milestones';
+/** The milestones read's route: the server read that asks for its `milestones` part. */
+const MILESTONES_ROUTE = (url: URL) =>
+  url.pathname === '/api/server' && (url.searchParams.get('include') ?? '').split(',').includes('milestones');
 
 /** The factory the page makes from sdlc, and takes back. */
 const MADE = 'first-factory';
@@ -414,7 +415,7 @@ export default {
     const milestones = (route: Route) =>
       route.request().method() === 'GET'
         ? // oxlint-disable-next-line landmines-testing/no-test-doubles -- milestones planted: the seat's machine has its own
-          route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(held.answer) })
+          route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ milestones: held.answer }) })
         : route.fallback();
     await page.route(READINESS_ROUTE, answer);
     await page.route(MILESTONES_ROUTE, milestones);

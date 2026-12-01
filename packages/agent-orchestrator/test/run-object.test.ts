@@ -216,7 +216,7 @@ test("a git run's step lists every file of its artifacts folder, named or not, u
   assert.equal(listed?.error, null);
   assert.deepEqual(
     listed?.files.map((f) => ('url' in f ? f.url : f.path)),
-    ['notes.md', 'shot.png'].map((name) => `/api/runs/${id}/steps/work/artifacts/${name}`),
+    ['notes.md', 'shot.png'].map((name) => `/api/runs/${id}/steps/work/files/${name}`),
     "both files, the run's own closeout.json left out",
   );
   for (const f of listed?.files ?? []) {

@@ -391,8 +391,8 @@ export const runsHandlers = readsBounded(Api, 'runs', (handlers) =>
     .handle('say', ({ params, payload }) => said(params, payload))
     .handle('show', ({ params: { name } }) => one(name))
     .handle('record', ({ params: { name }, query: { include } }) => {
-      const parts = partsOf(include, RECORD_PARTS, ['record']);
       return answered(async (s) => {
+        const parts = partsOf(include, RECORD_PARTS, ['record']);
         const run = await found(s.home, name);
         return {
           ...(parts.includes('record') ? { record: asJson(await s.inRequest(recordOf(name))) } : {}),

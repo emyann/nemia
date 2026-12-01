@@ -127,8 +127,6 @@ test('the Run is listed across namespaces and in one, read in one and across all
     ['GET', '/api/runs'],
     ['GET', '/api/namespaces/:namespace/runs'],
     ['GET', '/api/runs/:name'],
-    ['GET', '/api/runs/:name/lines'],
-    ['GET', '/api/runs/:name/concluded'],
     ['GET', '/api/runs/:name/record'],
     ['POST', '/api/namespaces/:namespace/runs'],
     ['DELETE', '/api/namespaces/:namespace/runs/:name'],

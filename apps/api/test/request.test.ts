@@ -49,22 +49,22 @@ describe(
   WAITED,
   () => {
     test('an answer is one line at Info — the method, the path, the status and how long it took — carrying the HTTP attributes', async () => {
-      const line = await oneLine('/api/version');
+      const line = await oneLine('/api/server?include=version');
       assert.equal(line.level, 'Info');
-      assert.match(line.text, /^GET \/api\/version 200 \d+ms$/);
+      assert.match(line.text, /^GET \/api\/server 200 \d+ms$/);
       assert.deepEqual(line.annotations, {
         'http.request.method': 'GET',
-        'http.route': '/api/version',
-        'url.path': '/api/version',
+        'http.route': '/api/server',
+        'url.path': '/api/server',
         'http.response.status_code': 200,
       });
     });
     test('a refusal is one line at Warn with its status, and one that matched no route carries no http.route', async () => {
-      const invalid = await oneLine('/api/passes?last=0');
+      const invalid = await oneLine('/api/daemon?include=passes&last=0');
       assert.equal(invalid.level, 'Warn');
-      assert.match(invalid.text, /^GET \/api\/passes 422 \d+ms$/);
+      assert.match(invalid.text, /^GET \/api\/daemon 422 \d+ms$/);
       assert.equal(invalid.annotations['http.response.status_code'], 422);
-      assert.equal(invalid.annotations['http.route'], '/api/passes');
+      assert.equal(invalid.annotations['http.route'], '/api/daemon');
       const missing = await oneLine('/api/nothing-is-here');
       assert.equal(missing.level, 'Warn');
       assert.match(missing.text, /^GET \/api\/nothing-is-here 404 \d+ms$/);

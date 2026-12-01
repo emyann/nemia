@@ -87,7 +87,8 @@ test('the verbs the api serves beside the table are said once, each with its cla
       ['propose', 'act'],
       ['explain', 'read'],
       ['library', 'read'],
-      ['lines', 'read'],
+      ['record', 'read'],
+      ['step', 'read'],
       ['server', 'read'],
       ['capabilities', 'read'],
       ['factory commands', 'read'],
@@ -357,8 +358,8 @@ test("each verb's block names the section of tools.md that says each of its tool
 test("a key is spelled as a shell types it where the verb's spec says, and an api-only verb's section says no nemia verb runs it", () => {
   const text = toolsReference();
   assert.match(toolSectionOf(text, 'ls'), /^- selector \(-l at a shell\): /m);
-  assert.match(toolSectionOf(text, 'closeout'), /^- runId \(<runId> at a shell\): /m);
+  assert.match(toolSectionOf(text, 'step'), /^- runId \(<runId> at a shell\): /m);
   assert.match(toolSectionOf(text, 'ls'), /^- fieldSelector: /m, 'a key the spec does not say is given with no shell spelling');
-  assert.match(toolSectionOf(text, 'try'), /the port's alone: no `nemia` verb runs it at a shell/);
+  assert.match(toolSectionOf(text, 'step_file'), /the port's alone: no `nemia` verb runs it at a shell/);
   assert.doesNotMatch(toolSectionOf(text, 'ls'), /the port's alone/);
 });

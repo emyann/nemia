@@ -420,14 +420,14 @@ test("the api's daemon exports its passes' spans to the collector OTEL_EXPORTER_
 
 test('an api started --no-tick exports a server span per request, with the HTTP attributes, to the collector it was given', async (t) => {
   const c = await collector(t);
-  const posted = c.posted('/v1/traces', '"GET /api/version"');
+  const posted = c.posted('/v1/traces', '"GET /api/server"');
   const api = startApi('0', ['--no-tick'], undefined, c.url, { OTEL_BSP_SCHEDULE_DELAY: EXPORT_MS });
   t.onTestFinished(() => {
     api.child.kill();
   });
   const [, got] = await api.said(/api listening on http:\/\/127\.0\.0\.1:(\d+)/);
-  assert.equal((await fetch(`http://127.0.0.1:${got}/api/version`, { headers: asPerson(api.root) })).status, 200);
-  await api.said(/\d\d:\d\d:\d\d {2}GET \/api\/version 200 \d+ms/);
+  assert.equal((await fetch(`http://127.0.0.1:${got}/api/server?include=version`, { headers: asPerson(api.root) })).status, 200);
+  await api.said(/\d\d:\d\d:\d\d {2}GET \/api\/server 200 \d+ms/);
   const spans = await Promise.race([posted, api.ended.then((code) => assert.fail(`the api exited ${code}:\n${api.output()}`))]);
   assert.match(spans, /"nemia"/, 'under the nemia service');
   const span = JSON.parse(spans) as {
@@ -437,14 +437,14 @@ test('an api started --no-tick exports a server span per request, with the HTTP 
       }[];
     }[];
   };
-  const asked = span.resourceSpans.flatMap((r) => r.scopeSpans.flatMap((s) => s.spans)).filter((one) => one.name === 'GET /api/version');
+  const asked = span.resourceSpans.flatMap((r) => r.scopeSpans.flatMap((s) => s.spans)).filter((one) => one.name === 'GET /api/server');
   assert.equal(asked.length, 1, `one span for the one request asked for: ${spans}`);
   const request = asked[0];
   assert.equal(request.kind, 2, 'of kind server');
   assert.deepEqual(Object.fromEntries(request.attributes.map((a) => [a.key, a.value.stringValue ?? a.value.intValue])), {
     'http.request.method': 'GET',
-    'http.route': '/api/version',
-    'url.path': '/api/version',
+    'http.route': '/api/server',
+    'url.path': '/api/server',
     'http.response.status_code': 200,
   });
 });

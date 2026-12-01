@@ -275,6 +275,7 @@ export const PauseTimeoutAnswer = Schema.Struct({
   wrote: Schema.Boolean.annotate({ description: 'Whether this call wrote it (PUT); false for a read.' }),
 }).annotate({
   identifier: 'PauseTimeoutAnswer',
+  description: "The store's pause timeout, as set or by default, and whether this call wrote it.",
 });
 export type PauseTimeoutAnswer = typeof PauseTimeoutAnswer.Type;
 
@@ -534,7 +535,7 @@ export const PausedRead = Schema.Struct({
   paused: Schema.optionalKey(
     Paused.annotate({ description: 'Whether the store is paused, and what finishes, parks or is held under it.' }),
   ),
-  timeout: Schema.optionalKey(PauseTimeoutAnswer.annotate({ description: "The store's pause timeout, as set or by default." })),
+  timeout: Schema.optionalKey(PauseTimeoutAnswer),
   now: Schema.optionalKey(PauseNowRead.annotate({ description: 'What a pause at once would stop now.' })),
 }).annotate({ identifier: 'PausedRead' });
 export type PausedRead = typeof PausedRead.Type;

@@ -1331,7 +1331,7 @@ test("a plan's approach is prose, its files a table, its steps a list; the files
   const thumb = /<li data-artifact="image"[\s\S]*?<\/li>/.exec(html)![0];
   assert.match(thumb, /<a [^>]*data-opens-view="runs-light\.png"/, "the file is opened by its path from its step's folder");
   assert.match(thumb, /href="\/\?view=review%2Fruns-light\.png"/, "the address names the step and the file, never the server's path");
-  assert.match(thumb, /<img src="\/api\/runs\/r-1\/steps\/review\/artifacts\/runs-light\.png" alt=""/);
+  assert.match(thumb, /<img src="\/api\/runs\/r-1\/steps\/review\/files\/runs-light\.png" alt=""/);
   assert.match(thumb, />runs-light\.png<\/span>/, 'captioned by its path, which names the link: the picture says nothing twice');
 });
 
@@ -1405,7 +1405,7 @@ test("a closeout's picture is a thumbnail captioned by its name, which names its
   const [image, text, other, bare] = html.split('<li ').slice(1);
   assert.match(image, /data-artifact="image"/);
   assert.ok(image.includes(`<a href="${url('shot.png')}" target="_blank" rel="noreferrer"`), image);
-  assert.match(image, /<a [^>]*><img src="\/api\/runs\/r-1\/steps\/shoot\/artifacts\/shot\.png" alt=""/);
+  assert.match(image, /<a [^>]*><img src="\/api\/runs\/r-1\/steps\/shoot\/files\/shot\.png" alt=""/);
   assert.match(image, />shot\.png<\/span><\/a>/, 'the caption inside the link names it');
   assert.match(text, /<a data-slot="chip" data-variant="assist"[^>]*>/, "the kit's assist chip, a link");
   assert.ok(text.includes(`href="${url('notes.txt')}" target="_blank" rel="noreferrer"`), text);

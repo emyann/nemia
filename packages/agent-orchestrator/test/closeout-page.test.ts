@@ -132,7 +132,7 @@ describe("what a step's values and files link: valueOf, folderFiles, artifactOf"
       path: picture,
       relativePath: 'page-1.png',
       name: 'page-1.png',
-      url: '/api/runs/r-pictures/steps/design/artifacts/page-1.png',
+      url: '/api/runs/r-pictures/steps/design/files/page-1.png',
       kind: 'image',
       size: 3,
     });

@@ -1,7 +1,7 @@
 /**
  * `main`, the in-process CLI of the verbs about this machine: the help for a verb it does not know and for a store verb, whose words the
  * client holds; the alias's hint. And what the handlers of the store verbs no other test reads answer, reached through `test/typed.ts`
- * as the api calls them — `nemia cancel`, `nemia show`, `nemia logs` and `nemia approve` of a loop — over a store and a repository of
+ * as the api calls them — `nemia cancel`, `nemia record`, `nemia logs` and `nemia approve` of a loop — over a store and a repository of
  * their own, on the test place; the lines a person reads of them are the client's (`apps/cli/test/runs-lines.test.ts`).
  *
  * The root test below runs the handler of a factory's servers (`FACTORY_SERVERS`) on `default`: that read is the factory's own existence
@@ -216,7 +216,7 @@ test('the help, once and alone, for a store verb, whose words the client holds, 
     ['retry', '--round'],
     ['round'],
     ['accept'],
-    ['show', 'r-1'],
+    ['record', 'r-1'],
     ['agents', 'card'],
   ])
     assert.deepEqual(await typed(t, e, ...argv), { out: help, err: [] }, `nemia ${argv.join(' ')}`);

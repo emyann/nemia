@@ -46,7 +46,7 @@ describe('`admissionOf` with no floor and no rules: what answers the person is a
     test(`REFUSED to run unasked: ${line}`, () => {
       assert.equal(decided(line), 'ask', line);
     });
-  for (const line of ['nemia retry r check --recheck', 'nemia retry r check && nemia tick', 'nemia show r', 'nemia hold r', 'ls'])
+  for (const line of ['nemia retry r check --recheck', 'nemia retry r check && nemia tick', 'nemia record r', 'nemia hold r', 'ls'])
     test(`a retry of a step that waits on no one, a read and her own writes get no answer: ${line}`, () => {
       assert.equal(decided(line), undefined, line);
     });
@@ -58,7 +58,7 @@ describe('`admissionOf` with no floor and no rules: what answers the person is a
     '/usr/local/bin/nemia approve r gate',
     'wf approve r gate',
     'timeout 30 nemia approve r gate',
-    'nemia show r; nemia approve r gate',
+    'nemia record r; nemia approve r gate',
     'echo $(nemia round r)',
     'WF_ROOT=/s nemia retry r gate',
   ])
@@ -79,7 +79,7 @@ describe('`admissionOf` with no floor and no rules: what answers the person is a
     "nemia policy confirm nemia tries --words 'Try implement again on its own once its check passed and it has cost under $20.'",
     'nemia policy confirm nemia tries --words "Try implement again on its own."',
     'nemia policy rm nemia default',
-    'nemia show r && nemia policy confirm nemia tries',
+    'nemia record r && nemia policy confirm nemia tries',
     'nemia factory apply made --template /t --volume /r:rw',
     'nemia factory upgrade made --to 0.2.0',
     'nemia factory adopt made --template /t --plan sha256:0a1b',
@@ -135,7 +135,7 @@ const TRIES: PolicyRule = { id: 'tries', answer: 'retry', when: ['recommends', '
 describe('`admissionOf` under her floor and at auto: below the floor denied, unread asked, and an answer the rules allow given unasked', () => {
   for (const line of [
     'nemia approve r gate',
-    'nemia show r',
+    'nemia record r',
     'nemia delete runs/r',
     'nemia delete runs r --delete-branches',
     'nemia delete --delete-branches runs/r',
@@ -154,8 +154,8 @@ describe('`admissionOf` under her floor and at auto: below the floor denied, unr
     'nemia level semi-auto --factory pipao --for 2h',
     'nemia factory instruct pipao --clear',
     'nemia factory instruction pipao --store',
-    'nemia show t && nemia hold s',
-    'nemia show r 2>/dev/null',
+    'nemia record t && nemia hold s',
+    'nemia record r 2>/dev/null',
     'nemia policy reach nemia --factory acme',
     'nemia policy reach nemia --run r',
   ])
@@ -172,9 +172,9 @@ describe('`admissionOf` under her floor and at auto: below the floor denied, unr
   });
   test('every factory at the floor or above: the scope answers as no scope does', () => {
     const open: Scope = { atLeast: 'semi-auto', runOf: () => ({ factory: 'hkb', level: 'semi-auto' }), factoryOf: () => 'semi-auto' };
-    for (const line of ['nemia approve r gate', 'nemia show r', 'nemia retry r check --recheck', 'nemia start x.md --factory hkb', 'ls'])
+    for (const line of ['nemia approve r gate', 'nemia record r', 'nemia retry r check --recheck', 'nemia start x.md --factory hkb', 'ls'])
       assert.deepEqual(scopedAnswer(line, open), answerOf(line), line);
-    assert.equal(scopedAnswer('nemia show t'), undefined, 'a run of a factory above the floor is hers to read');
+    assert.equal(scopedAnswer('nemia record t'), undefined, 'a run of a factory above the floor is hers to read');
     assert.equal(
       scopedAnswer('nemia policy reach nemia --factory acme', open),
       undefined,
@@ -182,9 +182,9 @@ describe('`admissionOf` under her floor and at auto: below the floor denied, unr
     );
   });
   test('REFUSED to pass unread: a run that does not read, and a scoped command whose words do not parse, are asked', () => {
-    names(scopedAnswer('nemia show gone')?.message, 'names gone', 'does not read');
-    assert.equal(scopedAnswer('nemia show gone')?.decision, 'ask');
-    assert.equal(scopedAnswer('nemia show t --frob')?.decision, 'ask');
+    names(scopedAnswer('nemia record gone')?.message, 'names gone', 'does not read');
+    assert.equal(scopedAnswer('nemia record gone')?.decision, 'ask');
+    assert.equal(scopedAnswer('nemia record t --frob')?.decision, 'ask');
   });
   test("at auto, an answer the confirmed list allows in the run's state is given unasked", () => {
     assert.equal(decidedAt('nemia approve r gate', atAuto(listInForce(undefined))), undefined);
@@ -227,7 +227,7 @@ describe('`admissionOf` under her floor and at auto: below the floor denied, unr
       "nemia policy confirm nemia tries --words 'Try implement again on its own once its check passed and it has cost under $20.'",
       'nemia policy confirm nemia tries --words "Try implement again on its own."',
       'nemia policy rm nemia default',
-      'nemia show r && nemia policy confirm nemia tries',
+      'nemia record r && nemia policy confirm nemia tries',
       'nemia auto drop nemia default',
       'nemia factory apply made --template /t --volume /r:rw',
       'nemia factory upgrade made --to 0.2.0',

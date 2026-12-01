@@ -648,3 +648,4 @@ export {
 } from './library/library-servers.verb.ts';
 export { addedOf, builtinCopies, recordBuiltinCopy } from './library/library.store.ts';
 export { type LibraryRef } from './library/library.ts';
+export { ADMISSION_TABLE } from './admission/table.verb.ts';

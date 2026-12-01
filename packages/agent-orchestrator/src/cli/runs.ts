@@ -1,7 +1,6 @@
 /** The runner of `nemia admit`, the one command of the table the CLI runs by a hand of its own beside `tick` and `up`. */
 import fs from 'node:fs';
-import { admitted, runWith, type Place, type Args, type Env, wfRoot } from '../runner.ts';
-import { ADMISSION_TABLE } from '../admission/table.ts';
+import { ADMISSION_TABLE, admitted, runWith, type Place, type Args, type Env, wfRoot } from '../runner.ts';
 import { placedIn, type Engine } from './flags.ts';
 
 /**

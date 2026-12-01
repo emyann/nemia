@@ -8,7 +8,7 @@
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { admissionOf, type PolicyReads, type Scope } from './admission.ts';
-import { ADMISSION_TABLE as TABLE } from './table.ts';
+import { ADMISSION_TABLE as TABLE } from './table.verb.ts';
 import { DEFAULT_POLICY, listInForce, type PolicyRule, type Facts } from '../auto/index.ts';
 import type { Level } from '../level/level.ts';
 import type { ApproveForm } from '../gate/gate.ts';

@@ -22,7 +22,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { CHECK_OUTPUT_PAGE, type CheckOutput, LIST_PAGE, type StepCloseout, type TryCloseout } from 'objects';
+import { CHECK_OUTPUT_PAGE, type CheckOutput, LIST_PAGE, type StepCloseout, type StepTry } from 'objects';
 import { ambient } from './ambient.ts';
 import { configWritten } from '../src/context.ts';
 import { checkOutputPrinted } from '../src/reads/check-output.ts';
@@ -536,7 +536,7 @@ const bare: StepCloseout = {
  */
 const CLOSEOUT_PRINTED: readonly {
   what: string;
-  read: TryCloseout;
+  read: Pick<StepTry, 'try' | 'closeout' | 'unreadable'>;
   said: readonly string[];
   under?: readonly (readonly [string, string])[];
   lines?: number;

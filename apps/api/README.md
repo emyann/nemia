@@ -5,7 +5,7 @@ The api: Nemia's store and its daemon behind HTTP, the board's server side.
 ## The quota on the board
 
 The Factory's header shows how much of the subscription's five-hour window and week is used, each with its
-reset in your own time zone, and how old the reading is. Nothing to install: `GET /api/quota` asks the runtime's `claude` harness for its
+reset in your own time zone, and how old the reading is. Nothing to install: `GET /api/daemon?include=quota` asks the runtime's `claude` harness for its
 `quota`, which asks Claude Code itself its usage question through the Agent SDK, and serves the answer. It asks the Claude Code the
 sessions run — the one `AE_CLAUDE_EXECUTABLE` names in the api's environment, else the one activated in the tools folder
 (`nemia doctor fix claude`), else the Agent SDK's own where a checkout carries it — never a
@@ -34,8 +34,8 @@ the header says so in its own words, with what would make it answer — a `/logi
 To check it:
 
 ```bash
-nemia quota          # each window's used share and its reset; the Factory's header shows them
-nemia quota --json   # the whole answer: state "fresh", with its windows
+nemia daemon --include quota          # each window's used share and its reset; the Factory's header shows them
+nemia daemon --include quota --json   # the whole answer: state "fresh", with its windows
 ```
 
 Every other state is a sentence on the header saying what to do, and never a number read as the quota:

@@ -14,7 +14,7 @@ schema says its arguments. The `verbs` skill names each verb's tools, and which 
 
 1. **The person's words**, quoted, as they said them, with the date.
 2. **What is true today**: what the code and the store say now, read by you, each fact with its file and line or the command that shows
-   it (`nemia show`, `nemia stats`). Say what you did not read.
+   it (`nemia get runs/<run>`, `nemia stats`). Say what you did not read.
 3. **Done when**: what is true after it, as a few facts a reader can check, never as work to do.
 4. **How it is proven**: the test or fixture that fails without the change and passes with it; for a rule, the case it must refuse.
 5. **What to measure first**: the number to read before building — what it costs today, how often it happens, how long it takes — and

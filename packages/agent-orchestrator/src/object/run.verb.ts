@@ -38,7 +38,7 @@ import { filedOf, type StepFiled, toldOf } from '../resource/told.verb.ts';
 import { folderFiles, workFolderOf } from '../resource/files.store.ts';
 import { type LastSaid, lastLineOf } from '../resource/checks.verb.ts';
 import { readOf, totalOf, usedOf } from '../resource/index.ts';
-import type { Run as RunObject, RunSpec, RunStatus, RunStepStatus, StepTold, TryCloseout } from './run.model.ts';
+import type { Run as RunObject, RunSpec, RunStatus, RunStepStatus, StepTold } from './run.model.ts';
 import { runNamespace } from '../run-list/index.ts';
 import { prunedWords } from '../record/record.ts';
 import { prunedKept } from '../forget/prune/prune.ts';
@@ -528,14 +528,6 @@ export const stepTry = Effect.fn('stepTry')(function* (runId: string, step: stri
   const home = yield* StoreRoot;
   const at = yield* stepRead(runId, step);
   return yield* tryIn(runId, step, triesIn(home, at, step), asked);
-});
-
-export type { TryCloseout };
-
-/** The closeout of a step's try `asked`, or of its latest (`TryCloseout`). */
-export const stepCloseout = Effect.fn('stepCloseout')(function* (runId: string, step: string, asked?: string) {
-  const one = yield* stepTry(runId, step, asked);
-  return { try: one.try, closeout: one.closeout, unreadable: one.unreadable } satisfies TryCloseout;
 });
 
 /** What a step was told (`StepTold`): its body, its brief, by layer, and its task by part (`toldOf`). */

@@ -144,7 +144,7 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
 - **Every agent of sdlc's team reads the repository through git**, and the rules that fence it are sdlc's own: the lines several agents
   share are in `packages/templates/sdlc/fences/`, each with its reason beside it — the read-only four's read set and what it would let
   git or gh write, run or read outside by (`read-only.allow.yaml`, `read-only.deny.yaml`), the writers' refusals (`writers.deny.yaml`,
-  Grace's list), the store's reads the four take (`store-reads.allow.yaml`: `nemia get`, `inbox`, `ls`, `closeout`, `stats`), the browser's — and each agent names the files its role takes. Read a file's reasons before you add a
+  Grace's list), the store's reads the four take (`store-reads.allow.yaml`: `nemia get`, `inbox`, `ls`, `step`, `stats`), the browser's — and each agent names the files its role takes. Read a file's reasons before you add a
   verb or a deny: a verb is added by asking what file it can be made to write and what program it can be made to run. The denies hold
   the spellings as typed: one the shell rejoins (quoted, escaped, brace-split, built from a `$`) passes them. None of the four allows a `gh` beyond a tool's help (Agora reads the pull request through the GitHub server); the four read a tool's own help and version, gh's by `gh help <core command>` (never `gh
   <command> --help`, which can run an alias or an extension) and claude's by exact lines measured safe (`help.allow.yaml`), while

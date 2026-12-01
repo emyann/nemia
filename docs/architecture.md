@@ -412,7 +412,7 @@ each step's tries whole and what it was told, which are its sub-resources, each 
 `StepTry`, `TryCloseout`, `StepTold`), and the lines a person types, which are the command table's (`runLines`, `src/object/lines.verb.ts`).
 `GET /api/runs/:runId` answers the object across namespaces and `GET /api/namespaces/<factory>/runs/<name>` in the run's own (its
 factory, `default` for none; another namespace's is a 404), the route of the run's one entry of the command table (`show`, served on both
-sides, its `--raw` record the CLI's alone), and refuses any `?view=` with a 422 naming what to read instead. The runs are a `RunList` at
+sides, its record the `record` read's), and refuses any `?view=` with a 422 naming what to read instead. The runs are a `RunList` at
 `GET /api/runs` and `GET /api/namespaces/<factory>/runs`, paged by `?limit=` and `?continue=` and selected by `?labelSelector=`, for
 a client and for the board: its floor, strips and pickers read the RunList whole, and its frame the RunList asked by state
 (`?fieldSelector=status.state=<state>`, `==` or `!=`), or by a finished run's outcome (`status.outcome=<outcome>`, `==` or `!=`, by

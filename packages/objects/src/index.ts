@@ -24,7 +24,6 @@ export {
   StepTries,
   StepTry,
   StepUnreadable,
-  TryCloseout,
 } from './run-tries.ts';
 export { StepTold } from './run-told.ts';
 export { LabelEdit, Labelled, Labels } from './labels.ts';

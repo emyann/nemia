@@ -46,8 +46,8 @@ of a held session on its `system`/`init` message, and `bin/ae-claude-job.ts`, wh
 file beside the run (`bridgeDue`).
 
 **What is known.** `@anthropic-ai/claude-agent-sdk` declares no `enableRemoteControl` on its `Query` type — not on 0.3.270, and not
-on 0.3.316, 0.3.322, 0.3.323 nor 0.3.325, where `sdk.d.ts` still has no such name and `sdk.mjs` still carries the method, its body
-unchanged (re-read 2026-11-01, 2026-11-11, 2026-11-13 and 2026-11-14 at the bumps) — yet the object
+on 0.3.316, 0.3.322, 0.3.323, 0.3.325 nor 0.3.333, where `sdk.d.ts` still has no such name and `sdk.mjs` still carries the method, its body
+unchanged (re-read 2026-11-01, 2026-11-11, 2026-11-13, 2026-11-14 and 2026-12-01 at the bumps) — yet the object
 `query()` answers carries it: `enableRemoteControl(enabled, name?, { reattachSessionId?, keepSessionOnExit?, workSecret? })`, which
 sends a `remote_control` control request with `reattach_session_id` and `keep_session_on_exit` at its top level, answers the bridge's
 facts (`session_url`, `connect_url`, `environment_id`, `bridge_epoch`, `bridge_session_id`), and drives `system`/`bridge_state`
@@ -1634,7 +1634,7 @@ it, and was refused at design (2026-10-23) as a second cost source drifting from
 bites.
 
 The step's spend cap holds across those processes as far as that total does. The SDK's `maxBudgetUsd` counts only the spend since
-its `query()` call started (`sdk.d.ts:6343-6346`), so `adopt` hands the resumed process the task's `config.budgetUsd` less what the
+its `query()` call started (`sdk.d.ts:6441-6443`), so `adopt` hands the resumed process the task's `config.budgetUsd` less what the
 attempt has spent so far by its capture (`capLeft`, `src/core/cap.ts`), the run file keeping the whole cap for the next
 take-up to count from; an attempt that has spent it all is not resumed, but ended `failed` with `limit: 'budget'` (the
 harness-updates intent, 2026-11-03). What is left is the same loss: a process killed outright spent what no total saved, so the cap

@@ -5,6 +5,7 @@
  */
 import type { FenceReach, FenceWordMeaning, HarnessDeclaration, HarnessNeeds } from '../declaration.ts';
 import type { SpawnRequest } from '../seam.ts';
+import type { CodeModeStartOf } from '../../../contracts/code-mode.contract.ts';
 import { CLAUDE_RULES } from './rules.ts';
 
 /**
@@ -23,8 +24,8 @@ export const CLAUDE_SIGN_IN = {
  * `claude` answers `CLAUDE_PIN` (the SDK's `claudeCodeVersion`). Both move with the SDK's exact pin, held equal to its `package.json`
  * by `test/harness-needs.test.ts`.
  */
-export const CLAUDE_SDK_VERSION = '0.3.325';
-export const CLAUDE_PIN = '2.1.325';
+export const CLAUDE_SDK_VERSION = '0.3.333';
+export const CLAUDE_PIN = '2.1.333';
 
 /**
  * Claude Code's needs: the SDK's platform package for this machine (`@anthropic-ai/claude-agent-sdk-<platform>-<arch>`, the package the
@@ -171,6 +172,13 @@ export type ClaudeFlags = {
    * it on the spawn, and asked only its own `refuses`.
    */
   remoteControl?: true | string;
+  /**
+   * Claude Code's experimental Code Mode: the session gets the `REPL` tool, with which the agent writes one JavaScript program that makes
+   * many tool calls, each passing the fence a direct call passes. Never a flag: it is `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` in the `env` of
+   * the session's settings (`attachedOptions`), the one place headless Claude Code takes it. A session that asked and that Claude Code
+   * refuses (its `code-mode-opt-in` notice) is ended (`codeModeStartOf`).
+   */
+  codeMode?: true;
   [flag: string]: string | number | true | string[] | undefined;
 };
 
@@ -310,6 +318,56 @@ export const isJsonObject = (value: unknown): value is Record<string, unknown> =
  */
 export const bridgeAsked = (task: { config?: { claude?: ClaudeFlags } }) => task.config?.claude?.remoteControl !== undefined;
 
+/** The tool a session in Code Mode runs its programs with. */
+export const CODE_MODE_TOOL = 'REPL';
+
+/**
+ * Whether a task asks for Code Mode (`config.claude.codeMode`).
+ * @param task The task, read for its `config.claude.codeMode`.
+ */
+export const codeModeAsked = (task: { config?: { claude?: ClaudeFlags } }) => task.config?.claude?.codeMode === true;
+
+/**
+ * Whether a session started in Code Mode as its task asked, read off the refusal Claude Code says before its `init`: refused where it asked
+ * and Claude Code said one (a `system`/`notification` with the key `code-mode-opt-in`, then the ordinary tools), never run on without it.
+ * Measured on 2.1.333: a session in Code Mode lists no `REPL` on its `init`, so the tools are no sign of it. Proved by
+ * `contracts/code-mode.contract.ts`.
+ * @param asked Whether the task asked for Code Mode.
+ * @param said What Claude Code said of why it started without it, or undefined where it said nothing.
+ */
+export const codeModeStartOf: CodeModeStartOf = (asked, said) => {
+  if (!asked) return { kind: 'unasked' };
+  return said === undefined ? { kind: 'on' } : { kind: 'refused', reason: said.reason, text: said.text };
+};
+
+/**
+ * Why a session that asked for Code Mode was ended: Claude Code refused it, in its own words.
+ * @param reason Claude Code's word for the refusal (`code_mode_refusal`).
+ * @param text What Claude Code said.
+ */
+export const codeModeRefusal = (reason: string, text: string) =>
+  `\`claude.codeMode\` asked for Code Mode, and Claude Code refused it (${reason}): ${text} Move to a Claude Code, a model and an account that take Code Mode (2.1.333 or later), or take \`codeMode\` off.`;
+
+/**
+ * Why Code Mode cannot be asked together with what the task also gives — or `undefined`: Remote Control and settings as a file path
+ * (the variable goes in the settings' `env`, which the runtime rewrites in no file), and a deny of `REPL`, which keeps Code Mode off.
+ */
+const codeModeConflict = (task: Omit<SpawnRequest, 'name'>) => {
+  if (!codeModeAsked(task)) return undefined;
+  const settings = task.config?.claude?.settings;
+  if (task.config?.claude?.remoteControl !== undefined) {
+    return '`claude.codeMode` and `claude.remoteControl` are both given, and Claude Code cannot use Remote Control in Code Mode. Give one of the two.';
+  }
+  if (settings !== undefined && settingsObject(settings) === undefined) {
+    return `\`claude.codeMode\` is given with \`claude.settings\` as ${JSON.stringify(settings)}, and Code Mode is switched on in the session's settings object: the runtime rewrites no file. Give the settings as a JSON object, like {"env":{"CI":"1"}}, or take \`codeMode\` off.`;
+  }
+  const denied = (task.config?.disallowedTools ?? []).find((rule) => /^REPL(\(.*\))?$/.test(rule));
+  if (denied !== undefined) {
+    return `\`claude.codeMode\` is given, and \`disallowedTools\` denies \`${denied}\`, which keeps Code Mode off. Take the deny of REPL out, or take \`codeMode\` off.`;
+  }
+  return undefined;
+};
+
 /**
  * What Claude Code cannot be asked for, Codex's own arguments, a mount whose rule it cannot write and admission beside settings it
  * cannot merge among it, as a sentence that says what to write instead.
@@ -330,7 +388,7 @@ export const claudeRefuses = (task: Omit<SpawnRequest, 'name'>) => {
   if (effort !== undefined && !CLAUDE_EFFORTS.includes(effort)) {
     return `\`effort: ${effort}\` is not an effort Claude Code has. Its efforts are: ${CLAUDE_EFFORTS.join(', ')}.`;
   }
-  return claudeMountRefusal(task) ?? claudeAdmissionRefusal(task);
+  return claudeMountRefusal(task) ?? claudeAdmissionRefusal(task) ?? codeModeConflict(task);
 };
 
 /**

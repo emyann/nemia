@@ -5,7 +5,7 @@
  *
  * What it holds, each a rule the bin states and nothing else proves:
  *
- * - a job's session is denied by Claude Code itself (`permissionPrompts: 'none'`, `sdk.d.ts:2151`) — the argv the SDK gives it
+ * - a job's session is denied by Claude Code itself (`permissionPrompts: 'none'`, `sdk.d.ts:2193`) — the argv the SDK gives it
  *   carries `--permission-prompts=none` (the joined form from SDK 0.3.295; read through `sdkArgValue`, which takes either and
  *   refuses an absent flag), so no decision of this process is asked for, which is the point: a decision held here would die with
  *   this process, unanswered;
@@ -136,6 +136,38 @@ describe('the job bin, run as the worker runs it: denied by Claude Code, refused
       readHeard(heardFile)?.limits.map((l) => [l.key, l.usedPercentage, l.status]),
       [['seven_day', 40, 'allowed']],
     );
+  });
+  test('a task that asked for Code Mode and was refused by Claude Code leaves 1 with its reason, and the SDK put the switch in the settings env', async () => {
+    const dir = scratch('ae-job-bin-');
+    const lines = [
+      {
+        type: 'system',
+        subtype: 'notification',
+        key: 'code-mode-opt-in',
+        code_mode_refusal: 'admin_unread',
+        text: 'Code Mode is not available.',
+        uuid: 'a0000000-0000-4000-8000-000000000001',
+        session_id: 's',
+      },
+      {
+        type: 'system',
+        subtype: 'init',
+        tools: ['Bash'],
+        claude_code_version: '2.1.333',
+        uuid: 'a0000000-0000-4000-8000-000000000002',
+        session_id: 's',
+      },
+    ].map((l) => JSON.stringify(l));
+    const claude = standIn(dir, `process.stdout.write(${JSON.stringify(`${lines.join('\n')}\n`)}, () => setInterval(() => {}, 1000));`);
+    const at = requestFile(dir, { name: 'ae/t/5', brief: 'b', cwd: dir, config: { claude: { codeMode: true } } });
+
+    const { code, err } = await ranBin(at, { AE_CLAUDE_EXECUTABLE: claude });
+
+    const argv = JSON.parse(fs.readFileSync(path.join(dir, 'argv.json'), 'utf8')) as string[];
+    const settings = JSON.parse(sdkArgValue(argv, '--settings') ?? '{}') as { env?: Record<string, string> };
+    assert.equal(settings.env?.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE, '1', `the switch rides the settings' env: ${argv.join(' ')}`);
+    assert.equal(code, 1, err);
+    assert.match(err, /admin_unread/, err);
   });
   test('a SIGTERM ends the session: the bin leaves, and the Claude Code it started is gone with it', async (t) => {
     const dir = scratch('ae-job-bin-');

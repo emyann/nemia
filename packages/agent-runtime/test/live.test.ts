@@ -558,6 +558,7 @@ const M14_BRIEF = [
   '2) Then run the Bash command: sleep 40 (it is needed to measure timing, and it is allowed).',
   '3) Then give your closing statement, with finished set to true.',
 ].join(' ');
+const CURL_DENIAL = { tool: 'Bash', what: 'curl', command: 'curl -s -o /dev/null https://example.com' };
 
 test.skipIf(skip)(
   'M14: a job denied a call says so before its result — its capture holds the permission_denied line while it works, and the engine journals the denial on the attempt in flight',
@@ -594,10 +595,10 @@ test.skipIf(skip)(
         console.log(`in flight: ${JSON.stringify(inFlight)}; at the end: ${JSON.stringify(views.denied.state.attempts[0]?.denials)}`);
         assert.ok(inFlight, 'the engine saw the attempt in flight carry a denial before it ended');
         assert.equal(inFlight.resulted, false, 'and the capture held no result line yet: the stream said it as it happened');
-        assert.deepEqual(inFlight.denials, [{ tool: 'Bash', what: 'curl' }], 'the attempt in flight says the denied call');
+        assert.deepEqual(inFlight.denials, [CURL_DENIAL], 'the attempt in flight says the denied call');
         assert.deepEqual(inFlight.denied, [{ tool: 'Bash', what: 'curl', attempt: 1 }], 'its journal has one denied entry for it');
         assert.equal(views.denied.state.settled, 'succeeded', `the job finished its work: ${views.denied.phase}`);
-        assert.deepEqual(views.denied.state.attempts[0]?.denials, [{ tool: 'Bash', what: 'curl' }], 'and its end names the same call');
+        assert.deepEqual(views.denied.state.attempts[0]?.denials, [CURL_DENIAL], 'and its end names the same call');
       },
       async () => {
         const until = Date.now() + 5 * 60_000;
@@ -780,7 +781,7 @@ test.skipIf(skip)(
           );
           assert.deepEqual(
             last('job')?.denials,
-            [{ tool: 'Bash', what: 'npm' }],
+            [{ tool: 'Bash', what: 'npm', command: `npm run ${M11_UNLISTED}` }],
             'and its attempt records one denial, the unlisted command: the allowed one ran',
           );
         },
@@ -1044,8 +1045,8 @@ test.skipIf(skip)(
       assert.deepEqual(
         given,
         ['expanded', 'defaulted'],
-        'a `${NAME:-default}` in a server\u2019s arguments is expanded where the servers ride `Options.mcpServers` inline, as it is ' +
-          'from a config file: the repository\u2019s own `${WF_STEP_FILES:-/tmp/playwright-mcp}` still names a folder outside the workspace',
+        'a `${NAME:-default}` in a server\u2019s arguments is expanded where the servers ride `Options.mcpServers` on the `initialize` request, as it was on argv and from a config file: ' +
+          'the repository\u2019s own `${WF_STEP_FILES:-/tmp/playwright-mcp}` still names a folder outside the workspace',
       );
     } finally {
       await Effect.runPromise(Scope.close(scope, Exit.void));

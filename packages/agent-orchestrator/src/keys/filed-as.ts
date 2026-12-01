@@ -18,6 +18,7 @@ export type FiledStep = Pick<
   | 'allowedTools'
   | 'budget'
   | 'remote'
+  | 'codeMode'
   | 'writable'
   | 'reads'
 >;
@@ -39,7 +40,7 @@ export const FILED_AS: Readonly<Record<string, (step: FiledStep) => string | und
   disallowedTools: (s) => s.disallowedTools && `disallowedTools: ${s.disallowedTools.join(', ')}`,
   allowedTools: (s) => s.allowedTools && `allowedTools: ${s.allowedTools.join(', ')}`,
   budgetUsd: (s) => (s.budget === undefined ? undefined : `budget: ${s.budget}`),
-  claude: (s) => (s.remote ? 'remote: true' : undefined),
+  claude: (s) => [s.remote && 'remote: true', s.codeMode && 'codeMode: true'].filter(Boolean).join(', ') || undefined,
   mounts: (s) => {
     const mounted = s.reads?.filter((n) => MOUNTED_READS.includes(n)) ?? [];
     const lines = [s.writable && `writable: ${s.writable.join(', ')}`, mounted.length && `reads: ${mounted.join(', ')}`];

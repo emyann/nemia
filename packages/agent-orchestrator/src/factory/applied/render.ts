@@ -173,7 +173,7 @@ type Spec = Record<string, unknown>;
 const WORKFLOWS = 'workflows';
 
 /** The keys of a harness's block that today's format writes as they are. */
-const BLOCK_WORDS = ['model', 'effort', 'context'] as const;
+const BLOCK_WORDS = ['model', 'effort', 'context', 'codeMode'] as const;
 
 /** A value as a frontmatter line writes it: a list as `a, b`, anything else as its words. */
 const lineOf = (value: unknown) => (Array.isArray(value) ? value.map(String).join(', ') : String(value));

@@ -125,6 +125,7 @@ export const stepSpec = (extra: Partial<WorkflowStepSpec> = {}) =>
     allowedTools: [],
     denials: 'fail',
     remote: null,
+    codeMode: null,
     deadlineSeconds: 900,
     memory: null,
     budget: 5,

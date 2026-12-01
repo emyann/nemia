@@ -409,6 +409,7 @@ export const specOf = (step: StepSpec) => ({
   model: step.model ?? null,
   effort: step.effort ?? null,
   context: step.context ?? null,
+  codeMode: step.codeMode ?? null,
   agent: step.agent?.name ?? null,
   permissionMode: step.permissionMode ?? null,
   sandbox: step.sandbox ?? null,

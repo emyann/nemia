@@ -100,6 +100,8 @@ const RunFileSchema = Schema.StructWithRest(
     cgroup: Schema.optional(Schema.String),
     /** Why a session with no limit runs bare on a host that passed the probe: its scope's program refused (`scopedOrBare`). */
     unscoped: Schema.optional(Schema.String),
+    /** Why a session that asked for Code Mode was ended: Claude Code refused it, in its own words and with the fix (`codeModeWatch`). */
+    codeModeRefusal: Schema.optional(Schema.String),
     /** What its claude.ai bridge came to, where one was asked for: its facts, or why there is none. */
     bridge: Schema.optional(BridgeFactsSchema),
     /** The spawn, its brief left out: what a holder resumes the session with. */

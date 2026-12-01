@@ -7,7 +7,7 @@
  * to it.
  *
  * Which keys are on which is the subject: the servers and their fence, the agent's prompt and the context window are typed options,
- * and `extraArgs` holds exactly the two flags the SDK 0.3.325 has no option for beside whatever `config.claude` gives of its own, with
+ * and `extraArgs` holds exactly the two flags the SDK 0.3.333 has no option for beside whatever `config.claude` gives of its own, with
  * the window beside them for the one task whose settings are a file the runtime will not rewrite. So each typed
  * option is asserted by its own name, and the whole of `extraArgs` is read in one `deepEqual`: a key moved back onto the command line
  * fails by its own name, and a key added to the bag fails as a question — has the SDK an option for it?
@@ -157,7 +157,7 @@ describe('attachedOptions: a rich task is fenced on the SDK’s own options, eac
     assert.deepEqual(
       given.extraArgs,
       { 'mcp-debug': null, 'no-chrome': null, worktree: 'tree' },
-      'the task’s own unmapped flag, and the two of 0.3.325: no Chrome and the worktree',
+      'the task’s own unmapped flag, and the two of 0.3.333: no Chrome and the worktree',
     );
   });
 });
@@ -323,6 +323,29 @@ const ROWS: { name: string; check: () => void }[] = [
       const given = attachedOptions(withClaude({ settings: JSON.stringify({ attribution }), appendSystemPromptFile: APPEND }));
       assert.ok(given.settings && typeof given.settings === 'object');
       assert.deepEqual([given.settings.attribution, given.settings.autoMemoryEnabled], [attribution, false]);
+    },
+  },
+  {
+    name: "Code Mode asked in config.claude is the settings' env, never a flag or the process environment, and a closed tools list gains REPL",
+    check: () => {
+      const given = attachedOptions({
+        ...RICH,
+        config: { tools: ['Read'], claude: { codeMode: true, settings: JSON.stringify({ env: { KEPT: '1' } }) } },
+      });
+      assert.ok(given.settings && typeof given.settings === 'object');
+      assert.deepEqual(given.settings.env, { KEPT: '1', CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1' });
+      assert.ok(Array.isArray(given.tools) && given.tools.includes('REPL'));
+      assert.equal('code-mode' in (given.extraArgs ?? {}), false);
+      assert.equal(given.env?.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE, undefined);
+    },
+  },
+  {
+    name: 'a task that does not ask for Code Mode carries nothing of it',
+    check: () => {
+      const given = attachedOptions({ ...RICH, config: { tools: ['Read'], claude: { appendSystemPromptFile: APPEND } } });
+      assert.ok(given.settings && typeof given.settings === 'object');
+      assert.equal('env' in given.settings, false);
+      assert.equal(Array.isArray(given.tools) && given.tools.includes('REPL'), false);
     },
   },
   {

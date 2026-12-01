@@ -132,12 +132,17 @@ function skillAgainOf(name: string, from: string, text: string, why: string) {
  * trust the repository, at its real path, asked only of a step whose harness takes it; a remote control where the step says `remote:
  * true` — with the flags its agent rendered to spread over them. A remote control its harness has no word for is filed in the words of
  * the default harness's, which has one, so the runtime refuses it by its line at `nemia start` rather than the run dropping it. Pure but
- * for `repoOf`.
- * @param step The step, read down to its harness and whether it asks for remote control.
+ * for `repoOf`. A step that says `codeMode: true` is filed as its harness's own key of that name, which a harness with none
+ * refuses at `nemia start`.
+ * @param step The step, read down to its harness and whether it asks for remote control or Code Mode.
  * @param rendered The flags its agent rendered, or undefined where it rendered none.
  * @param repoOf The real path of the run's repository, or undefined where it has none; asked only where the harness takes it.
  */
-export const ownOf = (step: Pick<StepSpec, 'harness' | 'remote'>, rendered: ClaudeFlags | undefined, repoOf: () => string | undefined) => {
+export const ownOf = (
+  step: Pick<StepSpec, 'harness' | 'remote' | 'codeMode'>,
+  rendered: ClaudeFlags | undefined,
+  repoOf: () => string | undefined,
+) => {
   const declaration = declarationOf(step.harness);
   const remoteControl = step.remote === true;
   const unanswered = remoteControl && declaration?.asks?.remoteControl === undefined;
@@ -145,7 +150,9 @@ export const ownOf = (step: Pick<StepSpec, 'harness' | 'remote'>, rendered: Clau
     ...(unanswered ? ownArgsOf(declarationOf(DEFAULT_HARNESS), { remoteControl }) : {}),
     ...ownArgsOf(declaration, { trustRepository: repoOf, remoteControl }),
   };
-  return { ...asked, claude: asked.claude === undefined ? rendered : { ...asked.claude, ...rendered } };
+  const codeMode = step.codeMode === true ? ({ codeMode: true } as const) : undefined;
+  const given = asked.claude === undefined && codeMode === undefined ? rendered : { ...asked.claude, ...codeMode, ...rendered };
+  return { ...asked, claude: given };
 };
 
 /**

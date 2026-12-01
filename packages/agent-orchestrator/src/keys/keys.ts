@@ -80,6 +80,20 @@ export function codeModeOf(step: string, codeMode: string | undefined) {
 }
 
 /**
+ * `tracing:` as written: `true` or `false`, or refused, as `codeMode:` is.
+ * @param step The step's name, which a refusal starts with.
+ * @param tracing The `tracing:` line's value, undefined where the step has none.
+ */
+export function tracingOf(step: string, tracing: string | undefined) {
+  if (tracing === undefined) return undefined;
+  if (tracing === 'true') return true;
+  if (tracing === 'false') return false;
+  return refuse(
+    `${step}: \`tracing: ${tracing}\` is not \`true\` or \`false\`. \`tracing: false\` keeps a session's cost and token figures and drops its spans. Write one of the two, or delete the line.`,
+  );
+}
+
+/**
  * `remote:` as written: `true` or `false`, or refused. Anything else — `yes`, `on` — is a word the run would have to interpret, and reading
  * it either way is wrong: as true it lets a session be driven from a phone nobody meant to reach it, as false it drops a setting without a
  * word. Which harnesses bridge a session is the runtime's to say, so `remote: true` where it bridges none is refused at `nemia start`

@@ -34,6 +34,7 @@ import {
   REFUSED,
   SKILLS_FOLDER,
   splitFrontmatter,
+  type HarnessPassed,
   type StepAgent,
   type StepSpec,
   type WorkflowError,
@@ -77,6 +78,7 @@ export const AGENT_KEYS = [
   'effort',
   'context',
   'codeMode',
+  'tracing',
   'permissionMode',
   'sandbox',
   'tools',
@@ -208,6 +210,8 @@ export type Agent = {
    * step that writes anything else is refused at load (`offerRefusal`). Absent, a step may override everything it takes from the agent.
    */
   overridable?: Overridable[];
+  /** The variables and flags it passes through to its harness (`<harness>: { env, options }`), which its steps' own lay over. */
+  passed?: HarnessPassed;
   keys: Partial<Record<RoleKey, string>>;
   body: string;
   /**
@@ -343,6 +347,7 @@ export function parseAgent(name: string, text: string, read?: (file: string) => 
     ...(harnessPrompt !== undefined && { harnessPrompt }),
     ...(mcp !== undefined && { mcp }),
     ...overridableOf(file, offered),
+    ...(fenced?.passed && { passed: fenced.passed }),
     keys,
     body,
     read: read ?? (() => undefined),
@@ -437,6 +442,11 @@ export type AgentDraft = {
    */
   overridable?: string | null;
   keys: Partial<Record<RoleKey, string | null>>;
+  /**
+   * The variables and flags the agent passes through to its harness (`<harness>: { env, options }`). `null` takes them out; absent keeps
+   * those its file has (`writeAgent`), so a page that does not know them cannot drop them by saving.
+   */
+  passed?: HarnessPassed | null;
   body: string;
 };
 
@@ -497,7 +507,8 @@ export function renderAgent(draft: AgentDraft) {
   const values: Array<[string, string | null | undefined]> = AGENT_KEYS.map((key) => [key, isOwnKey(key) ? own[key] : keys[key]]);
   const pairs = values.flatMap(([key, value]) => (value == null ? [] : [[key, String(value).trim()]]) satisfies FrontmatterPair[]);
   const body = String(draft.body ?? '').trim();
-  if (pairs.length) return `---\n${renderFrontmatter(fencedPairs(pairs, keys.harness?.trim() || undefined))}---\n${body}\n`;
+  const written = fencedPairs(pairs, keys.harness?.trim() || undefined, draft.passed ?? undefined);
+  if (written.length) return `---\n${renderFrontmatter(fencedPairs(pairs, keys.harness?.trim() || undefined, draft.passed ?? undefined))}---\n${body}\n`;
   return /^---[ \t]*(?:\n|$)/.test(body) ? `---\n\n---\n${body}\n` : body ? `${body}\n` : '';
 }
 
@@ -519,6 +530,7 @@ export function agentDraftOf(name: string, text: string, read?: (file: string) =
     harnessPrompt: agent.harnessPrompt ?? null,
     mcp: agent.mcp?.length ? agent.mcp.join(', ') : null,
     overridable: agent.overridable === undefined ? null : agent.overridable.join(', '),
+    passed: agent.passed ?? null,
     keys: agent.keys,
     body: agent.body,
   };

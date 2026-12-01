@@ -104,11 +104,11 @@ export const FENCE_KEYS = ['tools', 'allowedTools', 'disallowedTools', 'permissi
 export const OVERRIDE_KEYS = [...FENCE_KEYS, 'skills', 'mcp'] as const satisfies readonly StepKey[];
 
 /**
- * The properties of the harness an agent runs on: the model, the effort, the context window, Code Mode and the harness itself. Always a
+ * The properties of the harness an agent runs on: the model, the effort, the context window, Code Mode, tracing and the harness itself. Always a
  * step's to override, whatever its agent says, so a factory runs any step on another model without forking the agent; never a word of the
  * agent's `overridable:` line, which refuses one.
  */
-export const HARNESS_PROPERTIES = ['model', 'effort', 'context', 'codeMode', 'harness'] as const satisfies readonly HarnessProperty[];
+export const HARNESS_PROPERTIES = ['model', 'effort', 'context', 'codeMode', 'tracing', 'harness'] as const satisfies readonly HarnessProperty[];
 
 /**
  * What an agent may offer a step to override (`overridable:`), what shapes the agent's behaviour: `remote`, `output`, `fence` for every
@@ -148,7 +148,7 @@ export const overridesOf = (own: Partial<Record<string, string>>) => {
 export const unoffered: Unoffered = (offered, overrides) => {
   if (offered === undefined) return undefined;
   for (const word of overrides) {
-    if (word === 'model' || word === 'effort' || word === 'context' || word === 'codeMode' || word === 'harness') continue;
+    if (word === 'model' || word === 'effort' || word === 'context' || word === 'codeMode' || word === 'tracing' || word === 'harness') continue;
     if (!offered.some((o) => o === word)) return word;
   }
   return undefined;

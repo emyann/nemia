@@ -133,13 +133,15 @@ function skillAgainOf(name: string, from: string, text: string, why: string) {
  * true` — with the flags its agent rendered to spread over them. A remote control its harness has no word for is filed in the words of
  * the default harness's, which has one, so the runtime refuses it by its line at `nemia start` rather than the run dropping it. Pure but
  * for `repoOf`. A step that says `codeMode: true` is filed as its harness's own key of that name, which a harness with none
- * refuses at `nemia start`.
- * @param step The step, read down to its harness and whether it asks for remote control or Code Mode.
+ * refuses at `nemia start`. What the step passes through (`passed`) and its `tracing: false` are filed as the declaration says: the
+ * variables as `claude.env` or the task's `env`, the flags under the harness's own key, as they were written.
+ * @param step The step, read down to its harness and whether it asks for remote control, Code Mode or no tracing, and what it passes
+ *   through.
  * @param rendered The flags its agent rendered, or undefined where it rendered none.
  * @param repoOf The real path of the run's repository, or undefined where it has none; asked only where the harness takes it.
  */
 export const ownOf = (
-  step: Pick<StepSpec, 'harness' | 'remote' | 'codeMode'>,
+  step: Pick<StepSpec, 'harness' | 'remote' | 'codeMode' | 'tracing' | 'passed'>,
   rendered: ClaudeFlags | undefined,
   repoOf: () => string | undefined,
 ) => {
@@ -148,7 +150,13 @@ export const ownOf = (
   const unanswered = remoteControl && declaration?.asks?.remoteControl === undefined;
   const asked = {
     ...(unanswered ? ownArgsOf(declarationOf(DEFAULT_HARNESS), { remoteControl }) : {}),
-    ...ownArgsOf(declaration, { trustRepository: repoOf, remoteControl }),
+    ...ownArgsOf(declaration, {
+      trustRepository: repoOf,
+      remoteControl,
+      env: step.passed?.env,
+      options: step.passed?.options,
+      tracing: step.tracing,
+    }),
   };
   const codeMode = step.codeMode === true ? ({ codeMode: true } as const) : undefined;
   const given = asked.claude === undefined && codeMode === undefined ? rendered : { ...asked.claude, ...codeMode, ...rendered };
@@ -169,7 +177,7 @@ export type PlaceTold = {
  */
 export type StepTold = {
   readonly step: StepSpec;
-  readonly own: { claude?: ClaudeFlags; codex?: CodexArgs; enabledSkills: string[] | 'default' };
+  readonly own: { claude?: ClaudeFlags; codex?: CodexArgs; env?: Readonly<Record<string, string>>; enabledSkills: string[] | 'default' };
   readonly servers: ReturnType<typeof recordedServers>;
 };
 

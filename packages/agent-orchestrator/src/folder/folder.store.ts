@@ -451,6 +451,7 @@ const frozenStepFields = {
   effort: Schema.optionalKey(Schema.String),
   context: Schema.optionalKey(Schema.Finite),
   codeMode: Schema.optionalKey(Schema.Boolean),
+  tracing: Schema.optionalKey(Schema.Boolean),
   permissionMode: Schema.optionalKey(Schema.String),
   sandbox: Schema.optionalKey(Schema.String),
   tools: Schema.optionalKey(Strings),

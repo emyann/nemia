@@ -5,7 +5,7 @@
  * in a document's string or in a text the render writes (`renderedTexts`) — and each harness's block against the words the runtime gives
  * that harness (`HARNESS_KNOBS`). Pure: every problem comes back at once, the texts read through the function the store hands in.
  */
-import { HARNESS_KNOBS } from 'agent-runtime/vocabulary';
+import { HARNESS_KNOBS, passRefusal } from 'agent-runtime/vocabulary';
 import { DEFAULT_HARNESS, fenceKeyOf, isRemoteHarness, REMOTE_PREFIX } from '../harness/harness.ts';
 import { givenSkillOf, PLACES, STORE_READS } from '../keys/index.ts';
 import { harnessModelJudged, HARNESS_PROPERTIES, listedFor, modelWords, OVERRIDABLE, type ModelLists } from '../workflow/index.ts';
@@ -478,21 +478,28 @@ function profileRefusals(file: string, at: At, harness: string, profile: Record<
   for (const [key, value] of Object.entries(isMap(profile.fence) ? profile.fence : {}))
     refuse([...at, 'fence', key], fenceRefusal(harness, knobs.fence, key, value));
   for (const key of Object.keys(isMap(profile.options) ? profile.options : {}))
-    refuse([...at, 'options', key], optionRefusal(harness, knobs.flags, key));
+    refuse([...at, 'options', key], optionRefusal(knobs, key));
+  for (const name of Object.keys(isMap(profile.env) ? profile.env : {})) refuse([...at, 'env', name], variableRefusal(knobs, name));
   return refusals;
 }
 
 /**
- * Why `key` may not be an option of `harness`'s block, whose flags are `flags`: a fence key, a key of the block, a flag the runtime
- * sets, or one unread.
+ * Why `key` may not be an option of `harness`'s block: a fence key, a key of the block, or what the runtime refuses to pass through
+ * (`passRefusal`: a flag it sets itself, one that would widen the fence, one the harness does not read).
  */
-function optionRefusal(harness: string, flags: Knobs['flags'], key: string) {
+function optionRefusal(knobs: Knobs, key: string) {
   if (HARNESS_FENCE_KEYS.includes(key)) return `${key} is a fence key, read by nemia: write it under fence, never in options.`;
   if ((PROFILE_KEYS as readonly string[]).includes(key)) return `${key} is a key of the block: write it beside options, never in it.`;
-  if ('owned' in flags && flags.owned.includes(key)) return `${key} is a flag the runtime sets itself: remove it.`;
-  if ('only' in flags && !flags.only.includes(key))
-    return `the runtime reads only ${flags.only.join(', ')} of ${harness}'s options, and ${key} is none of them: remove it.`;
-  return undefined;
+  return passRefusal(knobs, 'option', key)?.message;
+}
+
+/**
+ * Why `name` may not be a variable of `harness`'s block `env`: one Nemia sets on every session (`WF_…`, `NEMIA_…`), or what the runtime
+ * refuses to pass through (`passRefusal`).
+ */
+function variableRefusal(knobs: Knobs, name: string) {
+  if (/^(WF_|NEMIA_)/.test(name)) return `${name} is a variable Nemia sets on every session: remove it.`;
+  return passRefusal(knobs, 'env', name)?.message;
 }
 
 /** Every `{ param }`, every `${{ parameters.<name> }}` of a string and every `{ path }` in `value`, each where it stands. */

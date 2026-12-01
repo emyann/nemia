@@ -1,6 +1,6 @@
 /**
  * A step's conversation, read and followed (`/api/runs/:runId/steps/:step/transcript`), and its task's path through the runtime's
- * lifecycle (`/api/runs/:runId/steps/:step/path`), read through the objects' client as `objects` says them (`StepTranscript`,
+ * lifecycle (`/api/runs/:runId/steps/:step?include=path`), read through the objects' client as `objects` says them (`StepTranscript`,
  * `TranscriptEvent`, `StepPath`, `LifecycleGraph`); the conversation is followed as server-sent events of the same path.
  */
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';

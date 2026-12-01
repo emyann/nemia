@@ -1,7 +1,7 @@
 /**
  * Your store, as the api reads it: the folders a person's own workflows, agents and skills are written to under the api's store root
  * (`StoreRoot`), and the lines that file a factory into it and turn Nemia on, built off the orchestrator's entries (`FACTORY_ADD`,
- * `LEVEL`), so the board spells none. Answered on `GET /api/store` (the server group, server/server.ts).
+ * `LEVEL`), so the board spells none. Answered on `GET /api/server?include=store` (the server group, server/server.ts).
  */
 import path from 'node:path';
 import { commandLine, FACTORY_ADD, LEVEL, yourAgentsDir } from 'agent-orchestrator';

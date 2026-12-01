@@ -213,7 +213,7 @@ const floorHandled = <Args extends ReadonlyArray<unknown>, A, E, R>(
       if (caller.kind !== 'agent' || !caller.token) return yield* handler(...args);
       const method = methodOf(group, name) ?? 'POST';
       const parts = partsOf(args[0]);
-      const entry = floorEntryOf(`${group}.${name}`, method);
+      const entry = floorEntryOf(`${group}.${name}`, method, parts.query);
       const answer = yield* answered((s) =>
         s.inRequest(tokenFloor(caller, entry, { method, group, params: parts.params, query: parts.query, payload: parts.payload })),
       );

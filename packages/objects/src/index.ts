@@ -447,7 +447,6 @@ export {
   QuotaWindow,
   RecentPass,
   Release,
-  RepositoryAnswer,
   Resumed,
   SeriesPoint,
   SeriesRead,

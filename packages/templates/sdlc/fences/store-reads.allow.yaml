@@ -9,7 +9,7 @@
 - Bash(nemia inbox -*)
 # A run's steps and their state.
 - Bash(nemia ls:*)
-# What a step of a run concluded, and with `--include` what it was told and the path its task walked.
+# What a step of a run concluded, bare or of one `--try`. Its `--include` parts and `--json` are refused beside, in read-only.deny.yaml.
 - Bash(nemia step:*)
 # The counts, `--json` or `--by`. `watch` is left out: `--cursor-file` writes, and it never returns without `--once`.
 - Bash(nemia stats:*)

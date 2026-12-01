@@ -197,7 +197,7 @@ test("a step's files keep the path from their step's folder, on each kind of fil
       path: '/store/runs/r-1/artifacts/build/shot.png',
       relativePath: 'shot.png',
       name: 'shot.png',
-      url: '/api/runs/r-1/steps/build/artifacts/shot.png',
+      url: '/api/runs/r-1/steps/build/files/shot.png',
       kind: 'image',
       size: 3,
     },

@@ -3,9 +3,11 @@
  * (`POST /api/upgrades`), as the board's Settings and the MCP port's `upgrade` tool upgrade it, never this machine's install, which is
  * `nemia upgrade`'s. Two decisions, each pure, the runner around them doing the reads, the start and the follow.
  *
- * `upgradeTarget`: the release asked for — the tag typed, as typed; with `--back`, the release going back goes to (`GET /api/upgrades`'
+ * `upgradeTarget`: the release asked for — the tag typed, as typed; with `--back`, the release going back goes to (`GET
+ * /api/server?include=upgrades`'
  * `previous`), as the board's Back takes it, refused where none older is installed or the store's floor refuses it; with neither, the
- * newer release the server's own release check read (`GET /api/version`'s `latest`), or nothing to do where the server runs the newest,
+ * newer release the server's own release check read (`GET /api/server?include=version`'s `latest`), or nothing to do where the
+ * server runs the newest,
  * or refused where the server has read no newest release to name (its check off, a checkout), since then the tag has to be typed.
  *
  * `upgradeEnd`: what an upgrade that ended means here — exit 0 exactly where it succeeded — and whether this nemia is now of another
@@ -19,7 +21,8 @@ import type { UpgradePhase } from 'objects';
 export type ServerUpgradeAsked = { readonly tag: string | null; readonly back: boolean };
 
 /**
- * What the server answered of its releases: the newest release its check read (`latest`, null where `GET /api/version` carries none),
+ * What the server answered of its releases: the newest release its check read (`latest`, null where `GET /api/server?include=version`
+ * carries none),
  * whether it is newer than the one it runs and its tag (null where it names none); and the release going back goes to (`previous`, null
  * where none older is installed), whether the store's floor refuses it.
  */

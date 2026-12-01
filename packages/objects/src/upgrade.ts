@@ -1,7 +1,8 @@
 /**
  * The server's upgrade, started from the board's Settings or the MCP port (`POST /api/upgrades`): `nemia upgrade <tag>` run on the
  * server as a job of the engine, which outlives the daemon it restarts, its output followed as it runs and read again once the daemon
- * is back (`GET /api/upgrades/:id/output`). The read (`GET /api/upgrades`) says the release going back goes to and the store's last
+ * is back (`GET /api/upgrades/:id/output`). The read (`GET /api/server?include=upgrades`) says the release going back goes to and the
+ * store's last
  * upgrade. The group that serves them is `UpgradesGroup`.
  */
 import { Schema } from 'effect';
@@ -56,7 +57,8 @@ export const PreviousRelease = Schema.Struct({
 export type PreviousRelease = typeof PreviousRelease.Type;
 
 /**
- * `GET /api/upgrades`: the release going back goes to (null where none older is installed), and the store's last upgrade (null where
+ * `GET /api/server?include=upgrades`: the release going back goes to (null where none older is installed), and the store's last upgrade
+ * (null where
  * none).
  */
 export const UpgradesRead = Schema.Struct({

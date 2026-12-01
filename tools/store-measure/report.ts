@@ -62,8 +62,7 @@
  *   `libraryAgents`, `librarySkills`: `GET /api/agents` and `/api/skills` at the store's level, over apps as `runList` is, each item
  *   with the factories that use it, the library's reverse lookup over every factory.
  *   `ceilings`: `GET /api/daemon?include=ceilings`, the same way, and `ceilingsAfterPass` the same asked after a pass has filled the
- * app's informer, as
- *   `runListAfterPass` is.
+ *   app's informer, as `runListAfterPass` is.
  *   `tokenList`: `GET /api/tokens`, the person's standing tokens, over apps as `runList` is: each call's own token read besides.
  *
  * Each read over apps carries the run records (`runs/<id>.json`) one call read, cold and warm (`records`), counted on a call of its own,

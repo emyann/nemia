@@ -90,7 +90,8 @@ function Lines({ lines, data, className }: { lines: readonly string[]; data: str
 }
 
 /**
- * What Stop now stops (a pause at once), read afresh as it opens (`GET /api/pause/now`) and confirmed before it is sent: each run's step
+ * What Stop now stops (a pause at once), read afresh as it opens (`GET /api/pause?include=now`) and confirmed before it is sent: each
+ * run's step
  * whose session or check it stops, or that it stops nothing, and what an interrupted step costs, in the api's words. It asks why only
  * where no pause stands (`standing`): one that stands is kept as it was. `onPut` sends the why; `onClose` puts nothing.
  */

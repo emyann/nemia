@@ -61,7 +61,7 @@ export type Ceilings = Omit<CeilingsAnswer, 'pass'> & { pass: PassCost | null };
 const ceilingsOf = (answer: CeilingsAnswer) =>
   answer.pass === null
     ? { ...answer, pass: null }
-    : { ...answer, pass: { ...answer.pass, ...decoded('GET /api/ceilings', PassParts, answer.pass) } };
+    : { ...answer, pass: { ...answer.pass, ...decoded('GET /api/daemon?include=ceilings', PassParts, answer.pass) } };
 
 /** The cap and the last pass: polled at `pace`, since the feed carries no pass of the daemon. */
 export const ceilingsQuery = queryOptions({

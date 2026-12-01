@@ -142,6 +142,15 @@ test('REFUSED 403 other-factory: a token bound to the factory a, acting in b', a
   assert.deepEqual(await refusalOf(res), [403, 'other-factory']);
 });
 
+test('REFUSED 403 narrowed: the daemon part of GET /api/daemon, by default or asked; its quota, ceilings and passes parts are reads', async () => {
+  const get = (url: string, token: string) => app.request(url, { headers: { authorization: `Bearer ${token}` } });
+  for (const url of ['/api/daemon', '/api/daemon?include=daemon'])
+    assert.deepEqual(await refusalOf(await get(url, READ_ONLY)), [403, 'narrowed'], url);
+  for (const url of ['/api/daemon?include=quota', '/api/daemon?include=passes', '/api/daemon?include=quota,ceilings,passes'])
+    assert.notEqual((await get(url, READ_ONLY)).status, 403, url);
+  assert.deepEqual(await refusalOf(await get('/api/daemon', BOUND_TO_A)), [403, 'other-factory']);
+});
+
 test('a read is answered to an agent’s token, narrowed or not', async () => {
   for (const token of [STORE_WIDE, READ_ONLY]) {
     const res = await app.request('/api/runs', { headers: { authorization: `Bearer ${token}` } });
@@ -172,7 +181,7 @@ describe('floorEntryOf: an endpoint is the entry that links it; one no entry lin
     ['steps.step', 'GET', 'step', 'read'],
     ['steps.file', 'GET', 'step file', 'read'],
     ['server.server', 'GET', 'server', 'read'],
-    ['server.daemon', 'GET', 'daemon', 'read'],
+    ['server.daemon', 'GET', 'daemon', 'act'],
     ['server.paused', 'GET', 'paused', 'read'],
     ['server.capabilities', 'GET', 'capabilities', 'read'],
     ['nemia.memory', 'GET', 'memory', 'read'],
@@ -200,5 +209,20 @@ describe('floorEntryOf: an endpoint is the entry that links it; one no entry lin
     test(`${method} ${endpoint}`, () => {
       const entry = floorEntryOf(endpoint, method);
       assert.deepEqual([entry.name, entry.class], [name, cls]);
+    });
+});
+
+describe('floorEntryOf: GET /api/daemon is judged by the parts it asks, as the reads it folded were', () => {
+  for (const [include, cls] of [
+    [undefined, 'act'],
+    ['daemon', 'act'],
+    ['daemon,quota', 'act'],
+    ['quota', 'read'],
+    ['ceilings', 'read'],
+    ['passes', 'read'],
+    ['quota,ceilings,passes', 'read'],
+  ] as const)
+    test(`include=${include ?? '(none)'} is ${cls}`, () => {
+      assert.equal(floorEntryOf('server.daemon', 'GET', include === undefined ? {} : { include }).class, cls);
     });
 });

@@ -1,5 +1,6 @@
 /**
- * The server's upgrades, as `objects` says them (`UpgradesGroup`): the read (`GET /api/upgrades`: the release going back goes to, and the
+ * The server's upgrades, as `objects` says them (`UpgradesGroup`): the read (`GET /api/server?include=upgrades`: the release going back
+ * goes to, and the
  * store's last upgrade), an upgrade started (`POST /api/upgrades`, an `Upgrade`), and its output followed as server-sent events at
  * `upgradeOutputPath`, each event's data decoded by `objects`' schema of it (`UPGRADE_STREAM_SCHEMAS`).
  */

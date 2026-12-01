@@ -338,7 +338,6 @@ const STORE_READ_CALLS: Call[] = [
   'nemia ls -l team=core -o wide',
   'nemia step r-1 intake',
   'nemia step r-1 intake --try 2',
-  'nemia step r-1 intake --include told,path --json',
   'nemia stats --workflow intake --factory f',
   'nemia stats --json --by step',
 ].map(bash);
@@ -363,6 +362,10 @@ const NEVER_STORE: Call[] = [
   'nemia delete runs/r-1',
   'nemia watch',
   'nemia watch --once --cursor-file c',
+  'nemia step r-1 intake --include told',
+  'nemia step r-1 intake --include path',
+  'nemia step r-1 intake --include tries --json',
+  'nemia step r-1 intake --try 2 --json',
   'nemia record r-1',
   'nemia record r-1 --include lines,concluded --json',
   'nemia daemon',

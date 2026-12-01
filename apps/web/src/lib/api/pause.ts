@@ -1,6 +1,7 @@
 /**
  * The store's pause (`GET`, `POST` and `DELETE /api/pause`, the package's `paused`, `pause` and `resume`), and what a pause at once would
- * stop (`GET /api/pause/now`, the package's `pause now`), read through the objects' client as `objects` says them (`Paused`, `Pause`,
+ * stop (`GET /api/pause?include=now`, the package's `pause now`), read through the objects' client as `objects` says them (`Paused`,
+ * `Pause`,
  * `Interrupt`, `PauseNowRead`, `PauseAnswer`, `Resumed`).
  */
 import { queryOptions } from '@tanstack/react-query';

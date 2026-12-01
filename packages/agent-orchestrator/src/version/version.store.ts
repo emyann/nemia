@@ -2,7 +2,8 @@
  * Nemia's version: the release's, the `version` the repository's root package.json says, which `tools/release/release.ts` bumps when
  * it cuts a release. Read from that file as the module loads, by its path from this one: a checkout and an install hold it at the same
  * place, since the release archive is the tracked tree (`tools/release/archive.ts`). `nemia version` prints it first, the api serves it
- * (`GET /api/version`) and the board shows it in its bottom bar. Read as a file rather than imported as JSON, so the package.json is no
+ * (`GET /api/server?include=version`) and the board shows it in its bottom bar. Read as a file rather than imported as JSON, so the
+ * package.json is no
  * module of the graph a dev server watches. The orchestrator's own package.json keeps npm's version field of a workspace, read by
  * nothing (`tools/guards/test/release.test.ts` holds this read to the bump's file).
  */

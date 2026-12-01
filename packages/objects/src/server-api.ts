@@ -82,7 +82,8 @@ export const LatestRelease = Schema.Struct({
 export type LatestRelease = typeof LatestRelease.Type;
 
 /**
- * `GET /api/version`: the release's version (the root package.json's), the code the api runs, and the newest release the daemon
+ * `GET /api/server?include=version`: the release's version (the root package.json's), the code the api runs, and the newest release the
+ * daemon
  * knows of (`latest`), which the board and `nemia version` say when it is newer.
  */
 export const VersionAnswer = Schema.Struct({
@@ -92,13 +93,7 @@ export const VersionAnswer = Schema.Struct({
 });
 export type VersionAnswer = typeof VersionAnswer.Type;
 
-/** `GET /api/repository`: the repository a start runs in, as the request's `?factory=` and `?repo=` resolve it. */
-export const RepositoryAnswer = Schema.Struct({
-  repo: Schema.String.annotate({ description: 'The repository a start runs in, as the request resolves it.' }),
-});
-export type RepositoryAnswer = typeof RepositoryAnswer.Type;
-
-/** `GET /api/store`: your store's folders, the line that files a factory in it and the line that turns Nemia on. */
+/** `GET /api/server?include=store`: your store's folders, the line that files a factory in it and the line that turns Nemia on. */
 export const YourStore = Schema.Struct({
   workflows: Schema.String.annotate({ description: "The folder of the store's workflows." }),
   agents: Schema.String.annotate({ description: "The folder of the store's agents." }),
@@ -219,7 +214,7 @@ export const Paused = Schema.Struct({
 });
 export type Paused = typeof Paused.Type;
 
-/** `GET /api/pause/now`: what a pause at once would cut, each task at work, and the sentence of what that costs. */
+/** `GET /api/pause?include=now`: what a pause at once would cut, each task at work, and the sentence of what that costs. */
 export const PauseNowRead = Schema.Struct({
   interrupts: Schema.Array(Interrupt).annotate({ description: 'Each task a pause at once would cut.' }),
   cost: Schema.String.annotate({ description: 'The sentence of what that costs.' }),

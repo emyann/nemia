@@ -54,26 +54,11 @@ const KEPT_ACTS: ReadonlySet<string> = new Set([
   'agents.copyLibrary',
 ]);
 
-/**
- * The endpoints whose entry is an act at the command line but whose read is a read: `nemia daemon` starts the daemon where none ticks the
- * store, and `GET /api/daemon` only reads it, with the quota, the run slots and the recent passes beside, which read-only tokens reached
- * as reads before they were parts of it. Judged as a read, so no token loses what it reached.
- */
-const READ_THROUGH: ReadonlySet<string> = new Set(['server.daemon']);
-
-/**
- * `entry` as the floor judges the endpoint `endpoint` it links: a read where the endpoint is one of `READ_THROUGH`, else itself.
- * @param entry The command entry that links the endpoint.
- * @param endpoint The endpoint, its group and name joined by a dot.
- */
-const judgedAs = (entry: AdmissionEntry, endpoint: string) => (READ_THROUGH.has(endpoint) ? ({ ...entry, class: 'read' } as const) : entry);
-
 /** Each endpoint the table's entries link (`<group>.<endpoint>`), with every entry that links it. */
 const LINKED: ReadonlyMap<string, readonly AdmissionEntry[]> = (() => {
   const linked = new Map<string, AdmissionEntry[]>();
   for (const entry of TABLED)
-    for (const link of entry.served ?? [])
-      linked.set(link.endpoint, [...(linked.get(link.endpoint) ?? []), judgedAs(entry, link.endpoint)]);
+    for (const link of entry.served ?? []) linked.set(link.endpoint, [...(linked.get(link.endpoint) ?? []), entry]);
   for (const entry of TABLED)
     if (entry.general !== undefined)
       for (const endpoint of endpointsOfVerbs(ROUTES, askedBy(entry.general)))
@@ -88,13 +73,39 @@ const LINKED: ReadonlyMap<string, readonly AdmissionEntry[]> = (() => {
 const UNLINKED: Readonly<Record<string, Resolved>> = { 'nemia.chatSend': 'act' };
 
 /**
+ * The endpoints that read more than one part by `?include=`, each with the part that keeps the entry's own class: `GET /api/daemon`
+ * answers the daemon's own state by default (an act at the command line, which starts it where none ticks), and the quota, the run
+ * slots and the recent passes beside it, which were reads before they were parts of it. A request that asks none of the kept part is
+ * judged a read, so no token reaches a part it could not read, and none loses one it could.
+ */
+const KEPT_PART: Readonly<Record<string, { readonly part: string; readonly default: boolean }>> = {
+  'server.daemon': { part: 'daemon', default: true },
+};
+
+/**
+ * Whether a request of `endpoint` asks the part that keeps its entry's class: the default part where `include` is absent, else only
+ * where it names it.
+ * @param endpoint The endpoint, its group and name joined by a dot.
+ * @param query The request's query, whose `include` lists the parts asked.
+ */
+const asksKeptPart = (endpoint: string, query: unknown) => {
+  const kept = KEPT_PART[endpoint];
+  if (kept === undefined) return true;
+  const include = typeof query === 'object' && query !== null ? (query as { include?: unknown }).include : undefined;
+  if (typeof include !== 'string' || include === '') return kept.default;
+  return include.split(',').includes(kept.part);
+};
+
+/**
  * The command entry the endpoint `endpoint` (`<group>.<endpoint>`) serves, as the floor judges a request of it by `method`: the strictest
  * for an agent of the entries that link it; where none does, one named for the endpoint, of its class in `UNLINKED`, else a read for a
- * GET and out of reach otherwise.
+ * GET and out of reach otherwise; a read where the request asks none of the part that keeps the entry's class (`KEPT_PART`).
  * @param endpoint The endpoint, its group and name joined by a dot.
  * @param method The request's HTTP method: a GET no entry links is a read.
+ * @param query The request's query, whose `include` names the parts it asks of an endpoint that serves several.
  */
-export function floorEntryOf(endpoint: string, method: string) {
+export function floorEntryOf(endpoint: string, method: string, query?: unknown) {
+  if (method === 'GET' && !asksKeptPart(endpoint, query)) return { name: endpoint, class: 'read' as Resolved };
   const linked = LINKED.get(endpoint) ?? [];
   const [first, ...rest] = linked;
   if (first === undefined) return { name: endpoint, class: method === 'GET' ? 'read' : (UNLINKED[endpoint] ?? 'none') };

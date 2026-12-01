@@ -42,10 +42,7 @@ const fencesFlag = (knobs: PassKnobs, name: string) => !ownsFlag(knobs, name) &&
 
 /** Whether the harness reads only some of its flags and `name`, neither owned nor fenced, is none of them. */
 const unreadFlag = (knobs: PassKnobs, name: string) =>
-  !ownsFlag(knobs, name) &&
-  !knobs.flags.fenced.includes(name) &&
-  knobs.flags.only !== undefined &&
-  !knobs.flags.only.includes(name);
+  !ownsFlag(knobs, name) && !knobs.flags.fenced.includes(name) && knobs.flags.only !== undefined && !knobs.flags.only.includes(name);
 
 const passRefusalSpec = spec<(knobs: PassKnobs, kind: PassKind, name: string) => PassRefused | undefined>({
   requires: ({ input: [, , name] }) => name.length > 0,

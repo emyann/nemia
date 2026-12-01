@@ -187,7 +187,13 @@ function stepSource(dir: string, file: string, refusals: string[]) {
     const read = block === null ? undefined : readKeys<string>(at, block, () => undefined, MAP_KEYS);
     const passed = read?.block?.passed;
     return [
-      { name: path.basename(file, '.md'), keys: (read?.meta ?? {}) as Record<string, string>, body: body.trim(), file: at, ...(passed && { passed }) },
+      {
+        name: path.basename(file, '.md'),
+        keys: (read?.meta ?? {}) as Record<string, string>,
+        body: body.trim(),
+        file: at,
+        ...(passed && { passed }),
+      },
     ];
   } catch (err) {
     refusals.push((err as Error).message);

@@ -2,7 +2,8 @@
  * What an agent's and a step's harness block passes through to its harness (`<harness>: { env, options }`): a variable and a flag no
  * word of Nemia's code names are read, merged one name at a time with the step over its agent, written back as read, and filed on the
  * harness's own key; what the runtime owns (`passRefusal`) and what Nemia sets itself are refused at load, each by name; and nothing
- * passed through widens a step's fence. The refusal's rule is the runtime's (`contracts/harness-pass.contract.ts`); this file holds its wiring.
+ * passed through widens a step's fence. The refusal's rule is the runtime's (`contracts/harness-pass.contract.ts`); this file holds
+ * its wiring.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -88,7 +89,15 @@ describe('what the runtime owns, what Nemia sets and what widens the fence are r
   for (const name of [...claude.env.owned, 'OTEL_SOMETHING', 'WF_SESSION_TOKEN', 'WF_MEMORY_LIMIT', 'NEMIA_BIND'])
     test(`env ${name}`, () => assert.ok(refusal(inAgent(`  env:\n    ${name}: '1'\n`)).includes(name)));
 
-  for (const name of [...claude.flags.owned, ...claude.flags.fenced, 'appendSystemPromptFile', 'systemPromptFile', 'codeMode', 'tracing', 'env'])
+  for (const name of [
+    ...claude.flags.owned,
+    ...claude.flags.fenced,
+    'appendSystemPromptFile',
+    'systemPromptFile',
+    'codeMode',
+    'tracing',
+    'env',
+  ])
     test(`option ${name}`, () => assert.ok(refusal(inAgent(`  options:\n    ${name}: x\n`)).includes(name)));
 
   test('a flag that is false, or a map, is no flag', () => {
@@ -105,7 +114,9 @@ describe('what the runtime owns, what Nemia sets and what widens the fence are r
 });
 
 describe('nothing passed through widens a step', () => {
-  const DENYING = ['---', 'harness: claude', 'claude:', '  fence:', '    disallowedTools: Bash(git push *)', '---', 'You write.', ''].join('\n');
+  const DENYING = ['---', 'harness: claude', 'claude:', '  fence:', '    disallowedTools: Bash(git push *)', '---', 'You write.', ''].join(
+    '\n',
+  );
   const withOption = (line: string) => DENYING.replace('claude:\n', `claude:\n  options:\n    ${line}\n`);
   const widening = [
     'settings: \'{"permissions":{"allow":["Bash(git push *)"]}}\'',

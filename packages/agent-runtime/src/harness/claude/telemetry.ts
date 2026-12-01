@@ -17,8 +17,9 @@ const resourceAttributes = (resource: Record<string, string>) =>
 /**
  * The variables a Claude Code session exports its telemetry under, to the collector `r.telemetry` names, or none when it names none:
  * metrics, events and spans, each over OTLP/HTTP as JSON; its resource the spawn's (`r.resource`); and the trace context it joins
- * (`r.traceparent`); the beta's switch and the span exporter only where the task leaves tracing on (`config.claude.tracing`, on unless `false`). The prompts' and their contents' words stay off, and so do
- * the tools' inputs — a command's text, a file's path, an error's words — unless the collector asks for them (`toolDetails`).
+ * (`r.traceparent`); the beta's switch and the span exporter only where the task leaves tracing on (`config.claude.tracing`, on unless
+ * `false`). The prompts' and their contents' words stay off, and so do the tools' inputs — a command's text, a file's path, an error's
+ * words — unless the collector asks for them (`toolDetails`).
  * @param r The spawn request, read for its telemetry, its resource and its trace context.
  */
 export const claudeTelemetryEnv = (r: SpawnRequest) => {

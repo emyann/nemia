@@ -225,7 +225,10 @@ function passedOf(where: string, name: string, block: Spec, refusals: string[]) 
     if (value === true) options[key] = true;
     else if (Array.isArray(value)) options[key] = value.map(String);
     else if (typeof value === 'string' || typeof value === 'number') options[key] = String(value);
-    else refusals.push(`${where}: \`${name}.options.${key}\` is ${JSON.stringify(value)}, and a flag takes text, true for the flag alone, or a list of text. Correct it, and apply again.`);
+    else
+      refusals.push(
+        `${where}: \`${name}.options.${key}\` is ${JSON.stringify(value)}, and a flag takes text, true for the flag alone, or a list of text. Correct it, and apply again.`,
+      );
   }
   return {
     ...(Object.keys(env).length > 0 && { env }),

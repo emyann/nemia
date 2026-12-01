@@ -4,9 +4,9 @@
  *
  * An agent is configured over a harness, and the harness's properties — the model, the effort, the context window, Code Mode, tracing and
  * the harness itself — are always a step's to override, so a factory runs any step on another model without forking its agent. What its
- * harness block passes through to the harness (`env`, `options`) is no override this line governs either: it cannot widen the fence. The line
- * governs only the rest, what shapes the agent's behaviour: who may drive its session (`remote`), its result (`output`), its fence, which
- * only narrows, and what it is given (`skills`, `mcp`), which only adds. An agent with no line offers all of it.
+ * harness block passes through to the harness (`env`, `options`) is no override this line governs either: it cannot widen the fence. The
+ * line governs only the rest, what shapes the agent's behaviour: who may drive its session (`remote`), its result (`output`), its fence,
+ * which only narrows, and what it is given (`skills`, `mcp`), which only adds. An agent with no line offers all of it.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 

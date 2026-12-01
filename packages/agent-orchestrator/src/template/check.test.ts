@@ -573,7 +573,12 @@ describe('the check of a template folder: the whole folder passes, and each rule
     assert.deepEqual(options(LISTED, { maxTurns: 60 }), []);
     const only = Object.keys(HARNESS_KNOBS).find((h) => HARNESS_KNOBS[h].flags.only !== undefined)!;
     assertRefused(options(only, { maxTurns: 60 }), AGENT, at(only, 'maxTurns'), 'maxTurns');
-    assertRefused(options(only, { [HARNESS_KNOBS[only].flags.only![0]]: '/repo' }), AGENT, at(only, HARNESS_KNOBS[only].flags.only![0]), 'trustFrom');
+    assertRefused(
+      options(only, { [HARNESS_KNOBS[only].flags.only![0]]: '/repo' }),
+      AGENT,
+      at(only, HARNESS_KNOBS[only].flags.only![0]),
+      'trustFrom',
+    );
     const env = (harness: string, vars: Record<string, unknown>) => refusalsOf((d) => (d[AGENT].spec[harness] = { env: vars }));
     const atEnv = (harness: string, key: string) => ['spec', harness, 'env', key];
     for (const name of [HARNESS_KNOBS[LISTED].env.owned[0], 'WF_SESSION_TOKEN', 'OTEL_ANYTHING'])

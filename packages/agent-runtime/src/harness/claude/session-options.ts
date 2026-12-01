@@ -135,7 +135,17 @@ const withEnv = (settings: Options['settings'], env: Readonly<Record<string, str
  * values (`sdk.mjs`): an object left in that bag would reach the CLI as `[object Object]`.
  */
 const extraOf = (cwd: string, flags: ClaudeFlags | undefined) => {
-  const { pluginDir, settings, appendSystemPromptFile, systemPromptFile, remoteControl: _bridge, codeMode, env, tracing: _tracing, ...rest } = flags ?? {};
+  const {
+    pluginDir,
+    settings,
+    appendSystemPromptFile,
+    systemPromptFile,
+    remoteControl: _bridge,
+    codeMode,
+    env,
+    tracing: _tracing,
+    ...rest
+  } = flags ?? {};
   const given = Object.entries(rest).filter((e): e is [string, string | number | true | string[]] => e[1] !== undefined);
   return {
     extra: Object.fromEntries(given.map(([key, value]) => [claudeFlagName(key).slice(2), extraValueOf(key, value)])),

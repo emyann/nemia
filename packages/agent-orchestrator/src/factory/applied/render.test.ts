@@ -530,10 +530,13 @@ describe('what a render refuses by name, with nothing of it to write', () => {
     assert.deepEqual(out.refusals, []);
     const file = out.files.find((f) => f.path === 'workflows/agents/reviewer.md');
     assert.ok(file && 'text' in file, 'the agent is written');
-    assert.deepEqual(parseAgent('reviewer', file.text, (name) => out.files.find((f) => f.path === `workflows/agents/${name}`)?.text).passed, {
-      env: { SOME_HARNESS_SWITCH: '1' },
-      options: { fallbackModel: 'sonnet', verboseThing: true },
-    });
+    assert.deepEqual(
+      parseAgent('reviewer', file.text, (name) => out.files.find((f) => f.path === `workflows/agents/${name}`)?.text).passed,
+      {
+        env: { SOME_HARNESS_SWITCH: '1' },
+        options: { fallbackModel: 'sonnet', verboseThing: true },
+      },
+    );
   });
   test('a block of a harness the step or agent does not run on is refused by name', () => {
     const { dir } = exported();

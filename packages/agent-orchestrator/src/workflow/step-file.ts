@@ -146,7 +146,10 @@ export function parseWorkflow(
   if (attached === undefined) {
     refuseFenceBlock(name, fenced, meta.harness);
     bodiedOrWaits(name, own, meta);
-    const step = { ...stepFrom(name, codexSandboxNamed(name, meta, meta.harness), own, read, spelled), ...(fenced?.passed && { passed: fenced.passed }) };
+    const step = {
+      ...stepFrom(name, codexSandboxNamed(name, meta, meta.harness), own, read, spelled),
+      ...passedOf(fenced),
+    };
     if (meta.skills !== undefined)
       refuse(
         `${name}: \`skills: ${meta.skills}\` adds skills to the step's agent, and this step has none. Name one — \`agent: <name>\` — whose skills these add to, or delete the line.`,
@@ -174,9 +177,7 @@ export function parseWorkflow(
   const output = mergedOutput(name, agent.name, outputOf(name, agent.keys.output, agent.read), outputOf(name, meta.output, read));
   const resolved = { ...inherited, ...meta };
   delete resolved.output;
-  const passed = passedOver(agent.passed, fenced?.passed);
-  const { step: read1, agentDenies } = withAgentDenies(stepFrom(name, resolved, body, read, spelled, output), meta, agent);
-  const step = passed === undefined ? read1 : { ...read1, passed };
+  const { step, agentDenies } = withAgentDenies(stepFrom(name, resolved, body, read, spelled, output), meta, agent, fenced);
   agentStepRefusal(name, agent, meta, step, skills);
   refuseUnwritable(step, agent.name);
   const added = step.skills?.filter((skill) => !agent.skills?.includes(skill));
@@ -188,7 +189,7 @@ export function parseWorkflow(
     ...step,
     agent: {
       name: agent.name,
-      ...(fenced?.passed && { ownPassed: fenced.passed }),
+      ...ownPassedOf(fenced),
       keys,
       body: own,
       given,
@@ -250,11 +251,18 @@ function commandNode(
  * `disallowedTools:` line and its agent denies anything, its own rules then each of the agent's they do not cover (`deniesWith`), and
  * the agent's apart, which the step's provenance keeps (`StepAgent.agentDenies`). Any other step as it was read, with none apart.
  */
-function withAgentDenies(step: StepSpec, own: Partial<Record<StepKey, string>>, agent: Agent) {
+function withAgentDenies(step: StepSpec, own: Partial<Record<StepKey, string>>, agent: Agent, fenced: FenceBlock | undefined) {
   const agentDenies = own.disallowedTools === undefined ? [] : agentDeniesOf(agent);
-  if (!agentDenies.length) return { step };
-  return { step: { ...step, disallowedTools: deniesWith(step.disallowedTools ?? [], agentDenies) }, agentDenies };
+  const withPassed = { ...step, ...passedOf({ passed: passedOver(agent.passed, fenced?.passed) }) };
+  if (!agentDenies.length) return { step: withPassed };
+  return { step: { ...withPassed, disallowedTools: deniesWith(step.disallowedTools ?? [], agentDenies) }, agentDenies };
 }
+
+/** `passed` as a step's field, or nothing where it passes nothing. */
+const passedOf = (held: { passed?: HarnessPassed } | undefined) => (held?.passed === undefined ? {} : { passed: held.passed });
+
+/** `passed`, the step's own, as its agent's provenance holds it (`StepAgent.ownPassed`), or nothing where it passes nothing. */
+const ownPassedOf = (fenced: FenceBlock | undefined) => (fenced?.passed === undefined ? {} : { ownPassed: fenced.passed });
 
 /**
  * Refuses step `name` whose session would hold two skills of one bare name (`sameBareIn`) among `skills`, its agent `agent`'s then those
@@ -505,7 +513,9 @@ export function stepFrom(
 function tracingOffered(name: string, tracing: boolean | undefined, harness: string | undefined) {
   if (tracing !== false || (harness !== undefined && isRemoteHarness(harness))) return tracing;
   if (declarationOf(harness)?.asks?.tracingOff === undefined)
-    refuse(`${name}: \`tracing: false\` turns off a tracing that ${harness ?? 'the default harness'} does not have. Delete the line, or run the step on a harness that has one.`);
+    refuse(
+      `${name}: \`tracing: false\` turns off a tracing that ${harness ?? 'the default harness'} does not have. Delete the line, or run the step on a harness that has one.`,
+    );
   return tracing;
 }
 
@@ -517,7 +527,10 @@ function tracingOffered(name: string, tracing: boolean | undefined, harness: str
 export function passedOver(base: HarnessPassed | undefined, over: HarnessPassed | undefined) {
   const env = { ...base?.env, ...over?.env };
   const options = { ...base?.options, ...over?.options };
-  const merged = { ...(Object.keys(env).length > 0 && { env }), ...(Object.keys(options).length > 0 && { options }) } satisfies HarnessPassed;
+  const merged = {
+    ...(Object.keys(env).length > 0 && { env }),
+    ...(Object.keys(options).length > 0 && { options }),
+  } satisfies HarnessPassed;
   return Object.keys(merged).length > 0 ? merged : undefined;
 }
 

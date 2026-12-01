@@ -260,19 +260,23 @@ export const ownArgsOf = (
     readonly options?: NonNullable<OwnArgs['claude']>;
     readonly tracing?: boolean;
   },
-): OwnArgs => {
-  const trust = declaration?.asks?.trustRepository;
-  const repo = trust === undefined ? undefined : asked.trustRepository?.();
-  const bridge = asked.remoteControl === true ? declaration?.asks?.remoteControl : undefined;
-  const passed = asked.env !== undefined && Object.keys(asked.env).length > 0 ? declaration?.asks?.env?.(asked.env) : undefined;
-  const quiet = asked.tracing === false ? declaration?.asks?.tracingOff : undefined;
-  const key = declaration?.ownKey;
-  const flags = key === 'claude' && asked.options !== undefined && Object.keys(asked.options).length > 0 ? asked.options : undefined;
-  const claude = { ...flags, ...bridge?.claude, ...passed?.claude, ...quiet?.claude };
-  const codex = { ...passed?.codex, ...(trust === undefined || repo === undefined ? {} : trust(repo).codex) };
+) => {
+  const asks = declaration?.asks ?? {};
+  const repo = asks.trustRepository === undefined ? undefined : asked.trustRepository?.();
+  const variables = Object.keys(asked.env ?? {}).length > 0 ? asked.env : undefined;
+  const given: Array<OwnArgs | undefined> = [
+    asked.remoteControl === true ? asks.remoteControl : undefined,
+    variables === undefined ? undefined : asks.env?.(variables),
+    asked.tracing === false ? asks.tracingOff : undefined,
+    repo === undefined ? undefined : asks.trustRepository?.(repo),
+  ];
+  const flags = declaration?.ownKey === 'claude' ? asked.options : undefined;
+  const claude = Object.assign({}, flags, ...given.map((g) => g?.claude));
+  const codex = Object.assign({}, ...given.map((g) => g?.codex));
+  const env = given.find((g) => g?.env !== undefined)?.env;
   return {
-    ...(Object.keys(claude).length > 0 ? { claude } : {}),
-    ...(Object.keys(codex).length > 0 ? { codex: codex as NonNullable<OwnArgs['codex']> } : {}),
-    ...(passed?.env === undefined ? {} : { env: passed.env }),
-  };
+    ...(Object.keys(claude).length > 0 && { claude }),
+    ...(Object.keys(codex).length > 0 && { codex: codex as NonNullable<OwnArgs['codex']> }),
+    ...(env !== undefined && { env }),
+  } satisfies OwnArgs;
 };

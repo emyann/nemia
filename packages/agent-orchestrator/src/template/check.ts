@@ -477,8 +477,7 @@ function profileRefusals(file: string, at: At, harness: string, profile: Record<
   if ('context' in profile && !knobs.context) refuse([...at, 'context'], `${harness} takes no context window: remove it.`);
   for (const [key, value] of Object.entries(isMap(profile.fence) ? profile.fence : {}))
     refuse([...at, 'fence', key], fenceRefusal(harness, knobs.fence, key, value));
-  for (const key of Object.keys(isMap(profile.options) ? profile.options : {}))
-    refuse([...at, 'options', key], optionRefusal(knobs, key));
+  for (const key of Object.keys(isMap(profile.options) ? profile.options : {})) refuse([...at, 'options', key], optionRefusal(knobs, key));
   for (const name of Object.keys(isMap(profile.env) ? profile.env : {})) refuse([...at, 'env', name], variableRefusal(knobs, name));
   return refusals;
 }

@@ -507,8 +507,8 @@ export function renderAgent(draft: AgentDraft) {
   const values: Array<[string, string | null | undefined]> = AGENT_KEYS.map((key) => [key, isOwnKey(key) ? own[key] : keys[key]]);
   const pairs = values.flatMap(([key, value]) => (value == null ? [] : [[key, String(value).trim()]]) satisfies FrontmatterPair[]);
   const body = String(draft.body ?? '').trim();
-  const written = fencedPairs(pairs, keys.harness?.trim() || undefined, draft.passed ?? undefined);
-  if (written.length) return `---\n${renderFrontmatter(fencedPairs(pairs, keys.harness?.trim() || undefined, draft.passed ?? undefined))}---\n${body}\n`;
+  const written = fencedPairs(pairs, keys.harness?.trim() || undefined, draft.passed);
+  if (written.length) return `---\n${renderFrontmatter(written)}---\n${body}\n`;
   return /^---[ \t]*(?:\n|$)/.test(body) ? `---\n\n---\n${body}\n` : body ? `${body}\n` : '';
 }
 

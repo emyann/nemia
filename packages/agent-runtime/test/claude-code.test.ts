@@ -488,7 +488,7 @@ describe("REFUSED at the door: Claude Code's flags on the wrong harness, a flag 
   });
   test('REFUSED: a variable the runtime sets in claude.env, by name and by family; any other variable is taken', () => {
     const asks = (env: object) => claudeRefuses({ brief: 'b', cwd: '/r', config: { claude: { env } as never } });
-    const owned = [...CLAUDE_ENV_KNOBS.owned,'OTEL_ANYTHING'];
+    const owned = [...CLAUDE_ENV_KNOBS.owned, 'OTEL_ANYTHING'];
     for (const name of owned) assert.ok((asks({ [name]: '1' }) ?? '').includes(name), name);
     assert.equal(asks({ SOME_HARNESS_SWITCH: '1' }), undefined);
     assert.notEqual(asks({ SOME_HARNESS_SWITCH: 1 }), undefined);

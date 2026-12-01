@@ -41,6 +41,10 @@ const personToken = Effect.runSync(
 /** `n` characters of words, so no text compresses to nothing. */
 const words = (n: number, seed: string) => `${seed} `.repeat(Math.ceil(n / (seed.length + 1))).slice(0, n);
 
+/** The closeout of the first try in a step read's structured answer. */
+const firstCloseout = (structured: unknown) =>
+  (structured as { tries: [{ closeout: { summary: string; output: object; outputLeftOut: string[] } }] }).tries[0].closeout;
+
 const write = (file: string, text: string) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, text);
@@ -314,17 +318,12 @@ test("step answers a closeout narrowly, its output's fields named and left out, 
     const narrow = await call(client, tool, { runId: WIDE_CLOSEOUT, step: 'step-0', try: '1' });
     assert.equal(narrow.isError, false, narrow.text.slice(0, 300));
     assert.ok(narrow.size <= ANSWER_BOUND, `${tool} answered ${narrow.size} characters`);
-    const read = {
-      closeout: (narrow.structured as { tries: Array<{ closeout: { summary: string; output: object; outputLeftOut: string[] } }> })
-        .tries[0]!.closeout,
-    };
+    const read = { closeout: firstCloseout(narrow.structured) };
     assert.equal(read.closeout.summary, 'Planned.', `${tool}: what a person decides on is answered`);
     assert.deepEqual(read.closeout.output, {}, `${tool}: no output field unless named`);
     assert.deepEqual(read.closeout.outputLeftOut.sort(), ['budget', 'plan'], `${tool}: the fields left out are named`);
     const asked = await call(client, tool, { runId: WIDE_CLOSEOUT, step: 'step-0', try: '1', fields: 'budget' });
-    const named = {
-      closeout: (asked.structured as { tries: Array<{ closeout: { output: object; outputLeftOut: string[] } }> }).tries[0]!.closeout,
-    };
+    const named = { closeout: firstCloseout(asked.structured) };
     assert.deepEqual([named.closeout.output, named.closeout.outputLeftOut], [{ budget: 30 }, ['plan']], `${tool}: a field asked by name`);
   }
 });

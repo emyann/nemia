@@ -140,7 +140,7 @@ const serverRead = (include: string | undefined) => {
         ? { version: latest === undefined ? { version: VERSION, release: RELEASE } : { version: VERSION, release: RELEASE, latest } }
         : {}),
       ...(parts.includes('upgrades') ? { upgrades: await s.inRequest(upgradesRead()) } : {}),
-      ...(parts.includes('store') ? { store: await yourStore(home) } : {}),
+      ...(parts.includes('store') ? { store: yourStore(home) } : {}),
       ...(parts.includes('milestones') ? { milestones: await s.inRequest(milestonesNow()) } : {}),
     };
   });
@@ -155,7 +155,7 @@ const serverRead = (include: string | undefined) => {
 const daemonRead = (include: string | undefined, last: string | undefined) => {
   const parts = partsOf(include, DAEMON_PARTS, ['daemon']);
   return answeredWrite(async (s) => ({
-    ...(parts.includes('daemon') ? { daemon: await readDaemon(s.home) } : {}),
+    ...(parts.includes('daemon') ? { daemon: readDaemon(s.home) } : {}),
     ...(parts.includes('quota')
       ? {
           quota: await s.quota({

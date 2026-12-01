@@ -62,7 +62,7 @@ export async function closeoutOf(app: Asked, id: string, step: string, n?: numbe
   const which = n ?? (await triesOf(app, id, step)).find((t) => t.current)?.try;
   if (which === undefined) return null satisfies TryCloseout | null;
   const [one] = ((await ok(app, `${at(id, step)}?try=${which}`)) as StepReadAnswer).tries!;
-  return { try: one!.try, closeout: one!.closeout, unreadable: one!.unreadable } satisfies TryCloseout;
+  return { try: one.try, closeout: one.closeout, unreadable: one.unreadable } satisfies TryCloseout;
 }
 
 /** What the step was told: its body, the told text, its layers and its task's parts (`…/steps/:step?include=told`). */

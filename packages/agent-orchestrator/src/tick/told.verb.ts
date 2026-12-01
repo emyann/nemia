@@ -134,7 +134,7 @@ function skillAgainOf(name: string, from: string, text: string, why: string) {
  * the default harness's, which has one, so the runtime refuses it by its line at `nemia start` rather than the run dropping it. Pure but
  * for `repoOf`. A step that says `codeMode: true` is filed as its harness's own key of that name, which a harness with none
  * refuses at `nemia start`. What the step passes through (`passed`) and its `tracing: false` are filed as the declaration says: the
- * variables as `claude.env` or the task's `env`, the flags under the harness's own key, as they were written.
+ * variables in the harness's own `env` or the task's, the flags under the harness's own key, as they were written.
  * @param step The step, read down to its harness and whether it asks for remote control, Code Mode or no tracing, and what it passes
  *   through.
  * @param rendered The flags its agent rendered, or undefined where it rendered none.

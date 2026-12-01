@@ -504,7 +504,7 @@ export function stepFrom(
 }
 
 /**
- * `tracing` where the step's harness has a tracing to turn off, or refused: `tracing: false` on a harness that declares none (Codex) would
+ * `tracing` where the step's harness has a tracing to turn off, or refused: `tracing: false` on a harness that declares none would
  * be filed and dropped, a line that reads as a setting and holds nothing. `tracing: true` is what every step has and is refused nowhere.
  * @param name The step's name.
  * @param tracing What `tracing:` says, or undefined.
@@ -524,7 +524,7 @@ function tracingOffered(name: string, tracing: boolean | undefined, harness: str
  * @param base What the agent passes through, or undefined.
  * @param over What the step's own block passes through, or undefined.
  */
-export function passedOver(base: HarnessPassed | undefined, over: HarnessPassed | undefined) {
+function passedOver(base: HarnessPassed | undefined, over: HarnessPassed | undefined) {
   const env = { ...base?.env, ...over?.env };
   const options = { ...base?.options, ...over?.options };
   const merged = {

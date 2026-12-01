@@ -245,9 +245,9 @@ export const CLAUDE_OWNED_FLAGS: readonly string[] = [
  * The flags that would widen a session's fence or load what it runs, which are not passed through (`passRefusal`): settings and
  * subagents, which carry permissions and hooks, plugins, another place to run the session, and the modes that drop what the checkout's
  * settings hold. Measured from `claude --help` on 2.1.333; a flag a later Claude Code adds that does this is added here at the SDK's
- * bump. A settings object and a plugin are the checkout's own files (`.claude/settings.json`), which every step of it reads.
+ * bump. A settings object and a plugin are the checkout's own files (`.claude/settings.json`), which every session of it reads.
  */
-export const CLAUDE_FENCED_FLAGS: readonly string[] = [
+const CLAUDE_FENCED_FLAGS: readonly string[] = [
   'settings',
   'pluginDir',
   'pluginUrl',

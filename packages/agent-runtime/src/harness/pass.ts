@@ -1,11 +1,9 @@
 /**
- * What a harness takes passed through to it as it is: a variable of its environment or a flag of its own, named by an author that
- * Nemia's code never names. The runtime refuses the few it owns or that would widen a session's fence, and nothing else
+ * What a harness takes passed through to it as it is: a variable of its environment or a flag of its own, named by a caller that
+ * no code here names. The runtime refuses the few it owns or that would widen a session's fence, and nothing else
  * (`contracts/harness-pass.contract.ts`).
  */
 import type { PassRefusal } from '../../contracts/harness-pass.contract.ts';
-
-export type { PassKind, PassKnobs, PassRefused } from '../../contracts/harness-pass.contract.ts';
 
 /**
  * Why the runtime refuses to pass `name` through to the harness whose knobs are `knobs`, or `undefined` where it passes: a variable or a
@@ -21,7 +19,7 @@ export const passRefusal: PassRefusal = (knobs, kind, name) => {
       return {
         reason: 'owned',
         message:
-          "The runtime sets this variable on the session itself (its telemetry, its token, its memory, or a switch Nemia has a word for), and the session would have it twice. Take it out of `env`, or write the word Nemia has for it (`tracing:` for telemetry's tracing, `codeMode:` for Code Mode): " +
+          'The runtime sets this variable on the session itself (its telemetry, its token, its memory, or a switch a layer above has a word for), and the session would have it twice. Take it out of `env`, or use the word the layer above has for it, such as `tracing:` or `codeMode:`: ' +
           name,
       };
     return undefined;
@@ -30,14 +28,14 @@ export const passRefusal: PassRefusal = (knobs, kind, name) => {
     return {
       reason: 'owned',
       message:
-        "The runtime gives the harness this flag itself. Take it out of `options`, and write the word Nemia has for it (`model:`, `effort:`, the fence's words) where there is one: " +
+        "The runtime gives the harness this flag itself. Take it out of `options`, and use the word the layer above has for it (`model:`, `effort:`, the fence's words) where there is one: " +
         name,
     };
   if (knobs.flags.fenced.includes(name))
     return {
       reason: 'fence',
       message:
-        "This flag would widen the session's fence or load what it runs (a plugin, settings, subagents), and a step's fence only narrows its agent's. Take it out of `options`; settings go in the checkout's own settings file: " +
+        "This flag would widen the session's fence or load what it runs (a plugin, settings, subagents), and a fence only narrows. Take it out of `options`; settings go in the checkout's own settings file: " +
         name,
     };
   if (knobs.flags.only !== undefined && !knobs.flags.only.includes(name))

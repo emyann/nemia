@@ -757,11 +757,16 @@ export const startSession = (
 /**
  * Takes each message of the session as it comes (`took`), opens its claude.ai bridge on its first where its request asked for one
  * (`bridgeOn`), and ends the loop at the `init` of a session that asked for Code Mode and that Claude Code refused (`codeModeWatch`), the
- * reason pushed on `noCodeMode`.
+ * reason pushed on `noCodeMode`. A continued session Claude Code keeps out of Code Mode goes on: its notice is captured with the session's
+ * other messages (`took`), where a person reads it.
  */
 const followed = async (root: string, live: Live, q: AsyncIterable<SDKMessage>, r: SpawnRequest, name: string, noCodeMode: string[]) => {
   let bridging = bridgeAsked(r);
-  const codeMode = codeModeWatch(codeModeAsked(r), (why) => noCodeMode.push(why));
+  const codeMode = codeModeWatch(
+    codeModeAsked(r),
+    (why) => noCodeMode.push(why),
+    () => undefined,
+  );
   for await (const m of q) {
     took(root, live, m);
     codeMode(m);

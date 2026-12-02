@@ -393,17 +393,26 @@ export const CODE_MODE_TOOL = 'REPL';
 export const codeModeAsked = (task: { config?: { claude?: ClaudeFlags } }) => task.config?.claude?.codeMode === true;
 
 /**
- * Whether a session started in Code Mode as its task asked, read off the refusal Claude Code says before its `init`: refused where it asked
- * and Claude Code said one (a `system`/`notification` with the key `code-mode-opt-in`, then the ordinary tools), never run on without it.
- * Measured on 2.1.333: a session in Code Mode lists no `REPL` on its `init`, so the tools are no sign of it. Proved by
- * `contracts/code-mode.contract.ts`.
+ * Whether a session started in Code Mode as its task asked, read off what Claude Code says before its `init`: refused where it asked and
+ * Claude Code said a refusal (a `system`/`notification` with the key `code-mode-opt-in` and a `code_mode_refusal` reason, then the ordinary
+ * tools), never run on without it; going on without it where Claude Code said so with no reason, as it does of a continued session that
+ * was started without Code Mode. Measured on 2.1.333: a session in Code Mode lists no `REPL` on its `init`, so the tools are no sign of
+ * it. Proved by `contracts/code-mode.contract.ts`.
  * @param asked Whether the task asked for Code Mode.
  * @param said What Claude Code said of why it started without it, or undefined where it said nothing.
  */
 export const codeModeStartOf: CodeModeStartOf = (asked, said) => {
   if (!asked) return { kind: 'unasked' };
-  return said === undefined ? { kind: 'on' } : { kind: 'refused', reason: said.reason, text: said.text };
+  if (said === undefined) return { kind: 'on' };
+  return said.reason === undefined ? { kind: 'without', text: said.text } : { kind: 'refused', reason: said.reason, text: said.text };
 };
+
+/**
+ * What a session that asked for Code Mode and goes on without it says: Claude Code kept the continued session out of it, in its own words.
+ * @param text What Claude Code said.
+ */
+export const codeModeWithout = (text: string) =>
+  `\`claude.codeMode\` asked for Code Mode, and this continued session runs without it: ${text}`;
 
 /**
  * Why a session that asked for Code Mode was ended: Claude Code refused it, in its own words.

@@ -493,7 +493,7 @@ test("`nemia get cards` asks one page: --search, --phase, --sort and --limit are
   const none = await nemia(['get', 'cards', '--search', 'no-such-words']);
   assert.match(none.out, /no card of the inbox matches/);
   const refused = await nemia(['get', 'cards', '--sort', 'sideways']);
-  assert.notEqual(refused.code, 0, 'a sort of none of the three is refused (get.ts valueOption: --sort in INBOX_SORTS)');
+  assert.notEqual(refused.code, 0, 'a sort of none of the three is refused (get.ts valueOption)');
 });
 
 test('`nemia get cards -l … -L <key>`: the cards either selector takes, each with a column of the key off its labels', async () => {
@@ -511,7 +511,7 @@ test('`nemia get cards -l … -L <key>`: the cards either selector takes, each w
 test('`nemia get cards` refuses what is not its table: the flags of cards on runs, a card flag with -o json, and -o wide shows every column', async () => {
   const onRuns = await nemia(['get', 'runs', '--phase', 'done']);
   assert.equal(onRuns.code, 2, onRuns.err);
-  assert.match(onRuns.err, /nemia get cards --phase/, 'get.ts refuseFlags: the card-only flags name nemia get cards');
+  assert.match(onRuns.err, /nemia get cards --phase/, 'get.ts refuseFlags: card-only flags name get cards');
   const asJson = await nemia(['get', 'cards', '--all', '-o', 'json']);
   assert.equal(asJson.code, 2, asJson.err);
   assert.match(asJson.err, /leave `-o json` out/, 'get.ts refuseFlags: a card flag narrows the table alone');

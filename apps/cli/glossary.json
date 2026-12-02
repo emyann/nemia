@@ -58,7 +58,7 @@
     },
     {
       "term": "get",
-      "meaning": "`nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [-o json|yaml|name|wide] [--show-labels] [-L <key>]...` (`apps/cli/src/objects/get.ts`): a resource's objects as a table (NAMESPACE with `-A`, NAME, STATE, AGE), or one by its name, in the namespace `-n` names, else across all where the api lists the kind across all; `-o yaml` is what `nemia apply -f` reads back. `nemia get runs` prints the pause, the runs with their steps and what waits on you, the schedules and the daemon's line (`get-runs.ts`), and `nemia get cards` the cards in play and how to start one (`get-cards.ts`).",
+      "meaning": "`nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [-o json|yaml|name|wide] [--show-labels] [-L <key>]...` (`apps/cli/src/objects/get.ts`): a resource's objects as a table (NAMESPACE with `-A`, NAME, STATE, AGE), or one by its name, in the namespace `-n` names, else across all where the api lists the kind across all; `-o yaml` is what `nemia apply -f` reads back. `nemia get runs` prints the pause, the runs with their steps and what waits on you, the schedules and the daemon's line (`apps/cli/src/objects/get-runs.ts`), and `nemia get cards` the cards in play and how to start one (`apps/cli/src/objects/get-cards.ts`).",
       "retired": [
         {
           "spelling": "nemia ls",

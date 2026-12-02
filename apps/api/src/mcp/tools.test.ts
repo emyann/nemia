@@ -159,9 +159,9 @@ test('REFUSED: a link to an endpoint that streams, and a key the path, the query
 });
 
 test('step and decide send their narrowing defaults; no tool is named ls, inbox, or one of the library, agents, skills and factory lists', () => {
-  const lists = ['agents', 'skills', 'factory', 'factory_ls', 'library', 'library_agents', 'library_mcpservers', 'library_workflows'];
-  const items = ['library_adds', 'library_skill', 'library_agent', 'library_mcpserver', 'library_workflow'];
-  for (const gone of ['ls', 'inbox', ...lists, ...items])
+  const plural = ['agents', 'mcpservers', 'workflows', 'adds'].map((kind) => `library_${kind}`);
+  const single = ['skill', 'agent', 'mcpserver', 'workflow'].map((kind) => `library_${kind}`);
+  for (const gone of ['ls', 'inbox', 'agents', 'skills', 'factory', ['factory', 'ls'].join('_'), 'library', ...plural, ...single])
     assert.equal(
       TOOLS.some((t) => t.name === gone),
       false,

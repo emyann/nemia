@@ -739,7 +739,7 @@ describe('`writable:`: the folders a step may write, read, refused, and mounted'
       '`writable: web/src` has `web/src`',
       "not a directory's name",
       '`writable: web, docs`',
-      'nemia factory ls',
+      'nemia get factories',
     ),
     refuses('a hidden one', 'writable: ..', '`writable: ..` has `..`', "not a directory's name"),
     refuses('one given twice', 'writable: web, web', 'names `web` twice'),

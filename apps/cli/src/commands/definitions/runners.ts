@@ -5,7 +5,7 @@
  */
 import type { DefinitionCommand } from 'objects';
 import type { Runner } from '../runner.ts';
-import { agentsCard, agentsListed, agentsSources } from './agents.ts';
+import { agentsCard, agentsSources } from './agents.ts';
 import { agentsCustom } from './custom.ts';
 import { agentsRun } from './library.ts';
 import { answered } from '../answer.ts';
@@ -14,7 +14,6 @@ import { policyReach } from './reach.ts';
 
 /** Each of the group's commands' runner. */
 export const DEFINITION_RUNNERS: Readonly<Record<DefinitionCommand, Runner>> = {
-  agents: agentsListed,
   'agents card': agentsCard,
   'agents sources': agentsSources,
   'agents custom': agentsCustom,

@@ -1,8 +1,8 @@
 /**
  * What the factory group's runners share: the words a parsed argument holds (`textOf`), a repository as it is sent (`repoSent`: a git
  * URL as typed, a folder through `pathSent`), the trust asked for a factory's places
- * (`trustedLines`), dollars and a time from now as a person reads them. Ported word for word from the orchestrator's printers
- * (`trust/trust.ts`, `money/money.ts`, `reads/standing.ts`'s `fireWord`), as the old path printed them. Pure but for `pathSent`.
+ * (`trustedLines`) as a person reads them. Ported word for word from the orchestrator's printer
+ * (`trust/trust.ts`), as the old path printed them. Pure but for `pathSent`.
  */
 import type { Args, FactoryPlaceTrust } from 'objects';
 import { pathSent, textArg } from '../requests.ts';
@@ -71,31 +71,3 @@ export const trustedLines = (factory: string, asked: readonly FactoryPlaceTrust[
       ];
     return one.refused === null ? [] : [`not trusted for ${one.harness}: ${keptUnder(one.place, one.folder)} — ${one.refused}`];
   });
-
-/**
- * Dollars as a person reads them: `$80.00`, and a fraction of a cent to three digits.
- * @param usd The amount, in dollars.
- */
-export const dollars = (usd: number) => `$${usd > 0 && usd < 0.01 ? Number(usd.toPrecision(3)) : usd.toFixed(2)}`;
-
-/** A duration for a person: `58s`, `19m42s`, `1h05m`, `2d03h`. */
-function durationWord(ms: number) {
-  const s = Math.floor(Math.max(0, ms) / 1000);
-  const two = (n: number) => String(n).padStart(2, '0');
-  if (s < 60) return `${s}s`;
-  const m = Math.floor(s / 60);
-  if (m < 60) return `${m}m${two(s % 60)}s`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h${two(m % 60)}m`;
-  return `${Math.floor(h / 24)}d${two(h % 24)}h`;
-}
-
-/**
- * When a schedule fires or fired, and how far that is from `now`.
- * @param iso The time the schedule fires or fired, as an ISO 8601 text.
- * @param now The time to measure from, in ms since the epoch.
- */
-export const fireWord = (iso: string, now: number) => {
-  const ms = Date.parse(iso) - now;
-  return `${iso}, ${ms >= 0 ? `in ${durationWord(ms)}` : `${durationWord(-ms)} ago`}`;
-};

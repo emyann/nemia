@@ -905,7 +905,7 @@ The store's `workflows/` and Nemia's builtins are the store's library, served in
 <factory>`, a LibraryAdd of its namespace, recorded in `factories/<name>/library.json`). A factory with no such record reads the library
 whole, its adds derived from what its workflows resolve today — the agents its steps run, the skills they give and the skills a step
 names itself — and its first add writes those with the new one, so nothing it ran is lost. A record that does not read gates every
-name. `nemia library --factory <factory>` lists a factory's adds, each `resolved`, `shadowed` by its own tree or repository, or
+name. `nemia get libraryadds -n <factory>` lists a factory's adds, each `resolved`, `shadowed` by its own tree or repository, or
 `missing` from the library with the fix.
 `agentVersion` digests each skill it gives, every file of its folder, so an edit moves the agent's version and the board's save
 refuses a stale read.
@@ -3447,7 +3447,7 @@ $ nemia edit factories/pipao
 pipao  workflows: build
 $ nemia apply -f hire.yaml -n pipao
 pipao  build.implement ← ada
-$ wf factory
+$ nemia get factories
 default  every run and card that names no factory — read, never written
 pipao    /home/me/code/pipao
          workflows: build
@@ -3463,7 +3463,7 @@ $ nemia delete factories/pipao
   add` creates it whole, so a reader never sees half of one and two adds of one
   name file one. A key beside `volumes` is kept when the record is read; a file
   an earlier release wrote, with `repos` and `origins`, is moved into volumes once, when the daemon starts.
-- **The default factory is no file.** It holds everything that names no factory: `wf factory` lists it first, and `add` and
+- **The default factory is no file.** It holds everything that names no factory: `nemia get factories` lists it first, and `add` and
   `rm` refuse its name, `default`. A `default.json` written by hand is listed as a file to remove by hand, never as a factory.
 - **A repository is a directory**, resolved from where `wf` is typed, as `wf start --repo` records one, and named once.
 - **A place added to a factory is trusted for its steps' harness, then and there** (`trustPlaces`, `src/trust/trust.verb.ts`): `wf
@@ -3472,7 +3472,7 @@ $ nemia delete factories/pipao
   one (`trustFolder`), so the allow rules of the place's own settings apply to the steps' sessions. The add prints the place, what the
   trust grants and how to take it back, and nothing for a place already trusted or a harness that keeps no trust; `--no-trust` files
   the factory and trusts nothing. A trust that could not be given never refuses the add: the line says why. Nothing records that a
-  trust was given, and no pass gives one, which would overrule a person who took it back: the listing (`wf factory`, `GET
+  trust was given, and no pass gives one, which would overrule a person who took it back: the listing (`nemia get factories`, `GET
   /api/factories`) reads the harness's file each time (`untrustedPlaces`) and says a place that is not trusted with the line that
   repairs it, **`wf factory trust <name>`**. `nemia delete factories/<name>` leaves the trust.
 - **Refused by name**, exit 2, and nothing written: a name that is not a lowercase slug (letters, digits, dashes, 40 at
@@ -3622,7 +3622,7 @@ adopt and upgrade). A run copies them at start onto its record as `volumes`, apa
 by its folder's name; each local step is filed them after the factory's repositories, a writable one writable only where the step's
 fence writes (`volumeMounts`, by `writesNothing`, the judgement `refuseUnwritable` holds `writable:` to). A step whose harness cannot
 hold one is refused at `wf start` (`volumeMountRefusal`). A writable volume is not the run's workspace: nothing commits, lands or
-reverts what a step writes there, and the brief, `wf start` and `nemia factory` say so.
+reverts what a step writes there, and the brief, `wf start` and `nemia get factories` say so.
 
 A factory's harness settings ride beside them too: settings of a harness every session of its runs' steps on it is given, on top of
 the repository's own (`nemia edit factories/<factory>.<key> <json>`, kept as `harnessSettings` in the factory's own file,
@@ -3814,7 +3814,7 @@ nemia delete schedules/janitor -n nemia
   pass, and said again only when it fails otherwise. `nemia pause` holds scheduled starts as it holds the queue's.
 - **Detach refuses a workflow still scheduled**, naming the unschedule, so no schedule outlives its attachment.
 - **Where it shows**: `nemia get runs` lists a line per schedule after the runs — its cron, its next fire and its last run, and a kept refusal
-  under it; `nemia factory ls` lists them under the factory, the same; the api answers them on `GET /api/factories` (`schedules`, each with
+  under it; `nemia get factories` lists them under the factory, the same; the api answers them on `GET /api/factories` (`schedules`, each with
   the line that takes it back) and writes them on `PUT` and `DELETE /api/factories/<name>/schedules/<workflow>`; the board shows them,
   read-only, on the factory's settings page, with the line that writes one.
 
@@ -4843,8 +4843,8 @@ holding a concurrency slot forever.
 | `src/daemon/up.verb.ts` | the daemon's loop, one for its two kinds, the api's process and `wf up`: `up`, which takes the store's lease in its scope and lets it go as the scope closes; `holdUrl`, which writes into the lease where the api serves; and `runMain`, which runs either as the process's command |
 | `src/cli/flags.ts`, `src/cli/start.ts`, `src/cli/runs.ts` | what the CLI's verbs and runners share: the help, a usage refusal, a person's yes; the runners of `wf start` (a brief, or a folder of cards) and `wf inbox add`, which read the files and folders their command line names; and the runners of `wf agents custom`, `wf rm` and `wf prune` |
 | `src/command/commands.verb.ts`, `src/command/entry.verb.ts` | the command table, the in-process CLI's: every entry listed once in `nemia`'s help order (`COMMANDS`, `TABLE`, `RAN`), each defined in its feature's folder (`src/<feature>/commands.verb.ts`: `retry`, `revisions`, `say`, `list`, `cap`, `roster`, `object`, `stats`, `series`, `steps`, `cancel`, `wait`, `forget`, `pause`, `tick`, `watch`, beside `gate`, `inbox`, `labels` and `start`); an entry's two shapes (`Command`, `Ran`) and what the entries share (`checked`, the selector and label flags) |
-| `src/start/commands.verb.ts`, `src/inbox/commands.verb.ts`, `src/factory/factory.verb.ts`, `src/custom/custom.verb.ts` | entries of the command table: `wf start`, a folder or a brief (`START`); `wf get cards`, bare, `add`, `queue` and `rm`, and a card's page, which the api alone serves (`INBOXES`); `wf factory`, bare, `ls`, `add`, `attach`, `detach`, `hire`, `fire` and `rm` (`FACTORIES`); `wf agents custom` (`AGENTS_CUSTOM`) — each its usage, help, arguments, handler and route |
-| `src/steps/commands.verb.ts`, `src/agents/library.verb.ts`, `src/skills/skills.verb.ts`, `src/workflows/workflows.verb.ts` | entries of the command table the api alone serves, each with why (`only`): a run's page and its steps' files, path and conversation (`PAGES`); the agent library's writes, removal, try and read (`LIBRARY_ENTRIES`); the skill library's list, read and writes (`SKILL_ENTRIES`); the workflow builder's reads and writes (`WORKFLOW_ENTRIES`) |
+| `src/start/commands.verb.ts`, `src/inbox/commands.verb.ts`, `src/factory/factory.verb.ts`, `src/custom/custom.verb.ts` | entries of the command table: `wf start`, a folder or a brief (`START`); `wf get cards`, bare, `add`, `queue` and `rm`, and a card's page, which the api alone serves (`INBOXES`); `wf factory add`, `attach`, `detach`, `hire`, `fire` and `rm` (`FACTORIES`); `wf agents custom` (`AGENTS_CUSTOM`) — each its usage, help, arguments, handler and route |
+| `src/steps/commands.verb.ts`, `src/agents/library.verb.ts`, `src/skills/skills.verb.ts`, `src/workflows/workflows.verb.ts` | entries of the command table the api alone serves, each with why (`only`): a run's page and its steps' files, path and conversation (`PAGES`); the agent library's writes, removal, try and read (`LIBRARY_ENTRIES`); the skill library's read and writes (`SKILLS_READ`, `SKILLS_WRITE`); the workflow builder's reads and writes (`WORKFLOW_ENTRIES`) |
 | `src/cli/exit.ts` | what `nemia` exits with (`exitCodeOf`), imported by each bin, `bin/nemia.ts` and its alias `bin/wf.ts`, before the package |
 
 The package's contract is its `exports`: `agent-orchestrator` (`src/runner.ts`), `agent-orchestrator/run` (`src/run.ts`)

@@ -30,7 +30,7 @@ Then write the fact `met`: the date, and that you introduced yourself.
 
 ## The offer
 
-Read `nemia factory`. Then make one offer, and wait for their answer:
+Read `nemia get factories`. Then make one offer, and wait for their answer:
 
 - **No factory but the default**: offer to make one. Only on their yes, follow the `create-a-factory` skill, starting with what it is for.
 - **Factories**: offer a tour — each factory, its repositories, its workflows and who is hired into their steps — and a recap, with the

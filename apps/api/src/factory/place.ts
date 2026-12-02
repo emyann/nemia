@@ -5,7 +5,7 @@
  * A request is placed by its factory alone. One that names none, or names `default`, is answered in the default factory, which reads no
  * repository — yours and the builtins alone — unless its `?repo=` is one a filed factory works on. The api's own repository is never a
  * request's: it is the folder the daemon's pass ticks in (`repoOf`, main.ts) and nothing else. A factory is read from the store's root
- * (`factoryOrNone`), never written: `nemia factory` is the one writer of its record.
+ * (`factoryOrNone`), never written: the `nemia factory <verb>` verbs are the one writer of its record.
  */
 import { DEFAULT_NAMESPACE } from 'objects';
 import path from 'node:path';

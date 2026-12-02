@@ -246,7 +246,7 @@ function factoryOf(home: string, name: string, content: FactoryFile) {
 }
 
 /**
- * One entry of the list as `nemia factory ls` lists it: the factory its record says, with what the controller last observed of it where
+ * One entry of the list as `nemia get factories` lists it: the factory its record says, with what the controller last observed of it where
  * it is made from a template (`statusOf`), or why the record does not read as one.
  */
 function factoryAt(held: FactoryHeld, name: string) {
@@ -263,7 +263,7 @@ function factoryAt(held: FactoryHeld, name: string) {
 }
 
 /**
- * `nemia factory ls`: every factory in the store, by name — each read as a factory or listed with why, so one bad record hides no other.
+ * `nemia get factories`: every factory in the store, by name — each read as a factory or listed with why, so one bad record hides no other.
  * None when the store holds none.
  * @param held What the store holds of its factories.
  */
@@ -307,7 +307,7 @@ export function volumesGiven(home: string, name: string, given: readonly string[
 /**
  * A name a verb that writes a factory refuses: not a slug (`Invalid`), or the default factory (`Conflict`).
  * @param name The factory's name, as typed.
- * @param verb The `nemia factory` verb that writes it, named in the default factory's refusal.
+ * @param verb The `nemia factory <verb>` that writes it, named in the default factory's refusal.
  */
 export function refuseName(name: string, verb: FactoryWrite) {
   const bad = factoryNameRefusal(name);
@@ -440,7 +440,7 @@ export function treeChecked<F extends { tree?: string }>(name: string, factory: 
     });
   if (!fs.existsSync(tree))
     throw new Conflict({
-      message: `${who}: ${name} is made from a template, and its tree is not rendered yet, at ${tree}: start the daemon, nemia up, and try again once nemia factory ls shows it applied. Nothing was written.`,
+      message: `${who}: ${name} is made from a template, and its tree is not rendered yet, at ${tree}: start the daemon, nemia up, and try again once nemia get factories shows it applied. Nothing was written.`,
     });
   return { ...factory, tree };
 }

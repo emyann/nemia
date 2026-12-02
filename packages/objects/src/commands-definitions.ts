@@ -4,13 +4,7 @@
  * name that is no agent's is the api's to refuse, which knows what an agent's name is. Pure.
  */
 import { CLI, type Args, type CommandWords, type Spec } from './command.ts';
-import {
-  AGENTS_CARD_WORDS,
-  AGENTS_CUSTOM_WORDS,
-  AGENTS_RUN_WORDS,
-  AGENTS_SOURCES_WORDS,
-  AGENTS_WORDS,
-} from './commands-definitions-agents.ts';
+import { AGENTS_CARD_WORDS, AGENTS_CUSTOM_WORDS, AGENTS_RUN_WORDS, AGENTS_SOURCES_WORDS } from './commands-definitions-agents.ts';
 import { answerSpec } from './commands-flags.ts';
 
 /** The text `args` holds under `key`, or the empty text. */
@@ -175,7 +169,6 @@ export const WORKFLOWS_KEYS_WORDS = {
 
 /** The group's words, in the order the help lists them. */
 export const DEFINITION_WORDS = [
-  AGENTS_WORDS,
   AGENTS_CARD_WORDS,
   AGENTS_SOURCES_WORDS,
   AGENTS_CUSTOM_WORDS,

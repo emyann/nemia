@@ -217,7 +217,7 @@
     },
     {
       "term": "Group list",
-      "meaning": "the list of a group of commands is the group's bare name: `nemia agents`, and the api's `skills` and `workflows`; the runs and the cards are read by `nemia get runs` and `nemia get cards`.",
+      "meaning": "the list of a group of commands is read by `nemia get <resource>`: `nemia get runs`, `nemia get cards`, `nemia get agents`, `nemia get factories`.",
       "retired": [
         {
           "spelling": "nemia ls",

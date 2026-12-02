@@ -81,7 +81,7 @@ describe("under this machine's context a person makes a factory from a template'
     const said = await out(['factory', 'apply', 'pressed', '--template', './press', '--volume', 'mill:rw', '--no-trust']);
     assert.match(said, new RegExp(`made from ${press} at 0\\.1\\.0`));
     assert.equal(fileOf(store.root, 'pressed').template?.source, press);
-    assert.match(await out(['factory', 'ls']), new RegExp(`^ +template: ${press} 0\\.1\\.0, not rendered yet`, 'm'));
+    assert.match(await out(['get', 'factories', '-o', 'wide']), new RegExp(`${press} 0\\.1\\.0, not rendered yet`));
   });
   s.test('`factory diff` previews a hand-made factory taken over; `adopt` by the digest it printed takes it over', async () => {
     await out(['factory', 'add', 'plain', '--volume', 'mill:rw', '--no-trust']);
@@ -131,7 +131,7 @@ describe("under a remote context, a template folder is packed here and kept by t
     await out(['factory', 'apply', 'away', '--template', './press', '--volume', `${repo}:rw`, '--no-trust'], laptop);
     const source = fileOf(exposed.root, 'away').template?.source ?? '';
     assert.ok(source.startsWith(path.join(exposed.root, 'templates-sent')), source);
-    assert.match(await out(['factory', 'ls'], laptop), /^away +/m);
+    assert.match(await out(['get', 'factories'], laptop), /^away +/m);
   });
   s.test("`factory add` by a repository's whole path files it there; `rules --file` sends the file's words", async () => {
     assert.match(await out(['factory', 'add', 'far', '--volume', `${repo}:rw`, '--no-trust'], laptop), new RegExp(`^far  ${repo}$`, 'm'));

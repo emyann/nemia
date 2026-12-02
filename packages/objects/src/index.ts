@@ -692,14 +692,7 @@ export {
   filesNamed,
 } from './commands-inbox.ts';
 export { CardLabelLeftOut, CardQueue, CardResend, CardResent, RunResend, RunResent } from './card.ts';
-export {
-  FACTORY_ADD_WORDS,
-  FACTORY_COMMANDS_WORDS,
-  FACTORY_LIST_WORDS,
-  FACTORY_LS_WORDS,
-  FACTORY_TRUST_WORDS,
-  FACTORY_WORDS,
-} from './commands-factories.ts';
+export { FACTORY_ADD_WORDS, FACTORY_COMMANDS_WORDS, FACTORY_TRUST_WORDS, FACTORY_WORDS } from './commands-factories.ts';
 export { FACTORY_SERVER_SIGN_IN_WORDS } from './commands-factories-parts.ts';
 export {
   APPLY_USAGE,
@@ -721,14 +714,8 @@ export {
   POLICY_WORDS,
   WORKFLOWS_KEYS_WORDS,
 } from './commands-definitions.ts';
-export {
-  AGENTS_CARD_WORDS,
-  AGENTS_CUSTOM_WORDS,
-  AGENTS_RUN_WORDS,
-  AGENTS_SOURCES_WORDS,
-  AGENTS_WORDS,
-} from './commands-definitions-agents.ts';
-export { LIBRARY_ADD_WORDS, LIBRARY_RM_WORDS, LIBRARY_WORDS } from './commands-library.ts';
+export { AGENTS_CARD_WORDS, AGENTS_CUSTOM_WORDS, AGENTS_RUN_WORDS, AGENTS_SOURCES_WORDS } from './commands-definitions-agents.ts';
+export { LIBRARY_ADD_WORDS, LIBRARY_RM_WORDS } from './commands-library.ts';
 export { READ_WORDS, RECORD_WORDS, STEP_WORDS, WATCH_WORDS } from './commands-reads.ts';
 export { CHECK_OUTPUT_WORDS, INBOX_SORTS } from './commands-reads.ts';
 export { REST_WORDS } from './commands-rest.ts';

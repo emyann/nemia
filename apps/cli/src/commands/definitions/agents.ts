@@ -1,67 +1,11 @@
 /**
- * The agents' reads, each asked of the api's Agent group in `default`: `nemia agents` (every page of the listing, on the
- * repository `--repo` names, else the one it is typed in, `onRepo`), `nemia agents card` (the A2A card on stdout, what it is not on
+ * The agents' reads, each asked of the api's Agent group in `default`: `nemia agents card` (the A2A card on stdout, what it is not on
  * stderr), and `nemia agents sources` (the agent files the store knows of); and the lines each prints of what the api answers.
  */
-import {
-  AGENTS_CARD_WORDS,
-  AGENTS_SOURCES_WORDS,
-  AGENTS_WORDS,
-  DEFAULT_NAMESPACE,
-  type AgentList,
-  type AgentSource,
-  type AgentSources,
-  type Args,
-} from 'objects';
-import { asked, everyPage, pageOf } from '../../objects.ts';
+import { AGENTS_CARD_WORDS, AGENTS_SOURCES_WORDS, DEFAULT_NAMESPACE, type AgentSource, type AgentSources, type Args } from 'objects';
+import { asked } from '../../objects.ts';
 import { pathSent, said, textArg } from '../requests.ts';
 import { onRepo } from './sent.ts';
-
-/** An agent as the list serves it, without its files' content. */
-type AgentListed = AgentList['items'][number];
-/** The line of an agent copied in: the file and version it came from, and whether that file has changed since or is gone. */
-const copiedLine = ({ source, version, now }: NonNullable<AgentListed['status']['copied']>) =>
-  `   copied from ${source} at ${version}${now === 'changed' ? '; the source has changed since' : now === 'gone' ? '; the source is gone' : ''}`;
-
-/** One agent's lines on `nemia agents`: what it is for, what it says it can do, and the skills it is given; or why it does not read. */
-function agentLines({ metadata: { name }, spec, status }: AgentListed) {
-  const from = status.origin;
-  if (status.error !== null) return [`${name}  ${from}  does not read: ${status.error.split('\n')[0]}`];
-  const custom = status.custom ?? null;
-  return [
-    `${name}  ${from}  ${spec.description ?? 'no description:'}`,
-    ...(status.cardError !== null ? [`   says nothing it can do — ${status.cardError.split('\n')[0]}`] : []),
-    ...(status.card ?? []).map((skill) => `   ${skill.id}  ${skill.name} — ${skill.description}`),
-    ...(spec.skills ? [`   given the skills ${spec.skills}`] : []),
-    ...(spec.harnessPrompt != null && spec.harnessPrompt !== 'keep' ? [`   harness prompt: ${spec.harnessPrompt}`] : []),
-    ...(spec.mcp ? [`   loads the MCP servers ${spec.mcp}`] : []),
-    ...(custom !== null ? [`   custom instructions: ${custom}`] : []),
-    ...(status.copied !== null ? [copiedLine(status.copied)] : []),
-  ];
-}
-
-/**
- * `nemia agents`' lines: each agent, and how to get one's card; or where an agent would be, for none.
- * @param agents The agents the api lists, in its order; none prints where an agent would be.
- */
-const agentsLines = (agents: readonly AgentListed[]) =>
-  (agents.length
-    ? [...agents.flatMap(agentLines), `\none in A2A's shape: nemia agents card <name>`]
-    : ["no agents — an agent is a file in <workflows>/agents: the repository's, or yours in the store"]) satisfies string[];
-
-/**
- * `nemia agents`' runner: every agent the api lists in `default`, on the repository `--repo` names or it is typed in.
- * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
- */
-export async function agentsListed(args: Args) {
-  const list = await asked(AGENTS_WORDS.name, (c) =>
-    onRepo(args, (repo) =>
-      pageOf(everyPage((page) => c.agents.list({ params: { namespace: DEFAULT_NAMESPACE }, query: { ...page, ...repo } }))),
-    ),
-  );
-  said(agentsLines(list.items));
-  return 0;
-}
 
 /**
  * `nemia agents card <name>`'s runner: the card printed as JSON, and on stderr that it is a card, not an address.

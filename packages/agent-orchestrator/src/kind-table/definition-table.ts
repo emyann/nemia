@@ -19,6 +19,7 @@ const WORKFLOW_COLUMNS: readonly TableColumnDefinition[] = [
   column('Steps', 'How many steps it has.', 0, 'integer'),
   column('Description', "The first line of the workflow's description.", 0),
   column('Note', 'Why it does not load or cannot start in the factory, and the origin that shadows it.', 0),
+  column('Factories', 'On a library list, the factories that use it; empty in a namespace.', 0),
   column('Folder team', 'Whether every step works in a folder.', 1, 'boolean'),
   column('Schemas', 'The schema files beside its steps.', 1),
 ];
@@ -36,6 +37,7 @@ const workflowCells = (workflow: WorkflowListed) => [
   workflow.spec.steps.length,
   firstLine(workflow.status.description),
   workflowNote(workflow),
+  (workflow.status.factories ?? []).join(', '),
   workflow.status.folderTeam,
   workflow.status.schemas.join(', '),
 ];

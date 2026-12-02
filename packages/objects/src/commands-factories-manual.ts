@@ -3,7 +3,7 @@
  */
 
 /** `nemia factory --help`. */
-export const FACTORY_MANUAL = `nemia factory [ls]
+export const FACTORY_MANUAL = `nemia get factories
 nemia factory add <name> [--volume <path|url>:ro|:rw ...] [--no-trust]
 nemia factory apply <name> --template <name|folder|archive> [--volume <path|url>:ro|:rw ...] [--set <key>=<value> ...] [--no-trust]
 nemia factory adopt <name> --template <name|folder|archive> [--set <key>=<value> ...] --plan <digest>
@@ -26,10 +26,8 @@ on — the workflows it offers and the agents it hires into their steps:
     { "volumes": [{ "path": "/home/me/code/app", "readOnly": false }, { "path": "/home/me/notes", "readOnly": true }],
       "workflows": ["build"], "hires": { "build/implement": "implementer" }, "instruction": { "path": "docs/NEMIA.md" } }
 
-  nemia factory     lists the default factory first — every run and card that names no factory; it is no file,
-                 and is read, never written — then each factory by name with its volumes. A file that
-                 does not read as a factory is listed with why, and a place a harness does not trust with
-                 what is withheld there and the line that trusts it.
+  nemia get factories lists the default factory first — every run and card that names no factory; it is no file,
+                 and is read, never written — then each factory by name.
   nemia factory add files a factory: its name a lowercase slug (letters, digits, dashes; 40 at most), and its
                  volumes, none or several, --volume <path|url>:ro|:rw each, a directory written as an
                  absolute path or a git URL Nemia clones, named once: a writable one is a git repository the

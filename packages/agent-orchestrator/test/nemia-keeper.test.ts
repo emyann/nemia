@@ -712,7 +712,11 @@ describe('`nemia level` refuses a level that is none, a factory write that names
       assert.equal(check(args), null);
     });
   test('REFUSED at exit 2: a factory that is none, naming the command that lists them', async () => {
-    names(await refusal(() => level({ factory: 'nope', level: 'semi-auto', for: '1h' })), 'no factory is named nope', 'nemia factory ls');
+    names(
+      await refusal(() => level({ factory: 'nope', level: 'semi-auto', for: '1h' })),
+      'no factory is named nope',
+      'nemia get factories',
+    );
   });
   test('REFUSED at exit 2: an end of no raise in force', async () => {
     names(await refusal(() => level({ factory: 'pipao', end: true })), 'pipao has no raise in force to end');

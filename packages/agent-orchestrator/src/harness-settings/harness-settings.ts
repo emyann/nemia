@@ -129,7 +129,7 @@ function keyRefusal(key: string, value: unknown, factory: string) {
 export const isHarnessSettings = (settings: unknown): settings is HarnessSettings => harnessSettingsRefusal(settings, '') === undefined;
 
 /**
- * The settings `settings` names, each `<harness>.<key>` with its value: what `nemia factory`, adopt's plan and a start say of them.
+ * The settings `settings` names, each `<harness>.<key>` with its value: what `nemia get factories`, adopt's plan and a start say of them.
  * @param settings The settings as read, or undefined for none.
  */
 export const settingsNamed = (settings: SettingsAsRead | undefined) =>
@@ -138,7 +138,7 @@ export const settingsNamed = (settings: SettingsAsRead | undefined) =>
   );
 
 /**
- * A factory's settings as `nemia factory ls` lists them under its line: `setting <harness>.attribution {"commit":"","pr":""}`.
+ * A factory's settings as `nemia get factories` lists them under its line: `setting <harness>.attribution {"commit":"","pr":""}`.
  * @param settings The factory's settings as read, or undefined for none.
  * @param width The width of the factory's name column, in characters, each line indented past.
  */

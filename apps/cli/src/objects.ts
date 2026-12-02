@@ -232,15 +232,6 @@ export const everyPage = <P extends Paged, E>(ask: (page: PageAsked) => Effect.E
   }) satisfies Effect.Effect<P, E | Error> as Effect.Effect<P, E | Error>;
 
 /**
- * The factories the api lists (`FactoryList`, `GET /api/factories`), every page, the default first, on no repository, for the read
- * `verb`.
- * @param verb The verb the person typed, named in a refusal.
- * @param env The environment read for the context in use, the store and the token.
- */
-export const factoriesListed = (verb: string, env: NodeJS.ProcessEnv = process.env) =>
-  asked(verb, (client) => pageOf(everyPage((page) => client.factories.listAll({ query: page }))), env);
-
-/**
  * Every resource the api serves (`GET /api`), for the verb `verb` names: what `get`, `apply` and `explain` resolve a word against.
  * @param verb The verb the person typed, named in a refusal.
  * @param env The environment read for the context in use, the store and the token.

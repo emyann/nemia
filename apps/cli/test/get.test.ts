@@ -14,6 +14,8 @@ const store = await servedStore('nemia-cli-get-', (root) => {
   write(path.join(root, 'inbox', 'tidy-the-docs.md'), '---\nlabels:\n  team: docs\n---\nTidy the docs.\n');
   write(path.join(root, 'inbox', 'paint-the-harbour.md'), '---\nfactory: harbour\n---\nPaint the harbour.\n');
   write(path.join(root, 'inbox', 'sweep-the-quay.md'), '---\nfactory: harbour\n---\nSweep the quay.\n');
+  write(path.join(root, 'workflows', 'agents', 'archivist.md'), '---\ndescription: Files it away.\n---\nFile it away.\n');
+  write(path.join(root, 'workflows', 'errand', 'go.md'), '---\nplace: git\n---\nGo.\n');
 });
 afterAll(() => store.stop());
 
@@ -89,8 +91,27 @@ test('REFUSED: `nemia get nope` exits 2 naming `nemia explain` and the resources
   assert.equal(refused.out, '');
 });
 
+test("`-A` reads the store's library of a definition kind: a list with no NAMESPACE column and a Factories column, and one item whole", async () => {
+  const listed = await store.nemia(['get', 'workflows', '-A']);
+  assert.equal(listed.code, 0, listed.err);
+  assert.match(listed.out, /^NAME +ORIGIN +STEPS +DESCRIPTION +NOTE +FACTORIES/m);
+  assert.match(listed.out, /^errand +user +1$/m);
+  const item = await store.nemia(['get', 'agents', 'archivist', '-A', '-o', 'yaml']);
+  assert.equal(item.code, 0, item.err);
+  assert.match(item.out, /name: archivist/);
+});
+
+test('with neither -n nor -A a definition kind is read in default as before, and `get factories` lists the default factory first', async () => {
+  const workflows = await store.nemia(['get', 'workflows']);
+  assert.equal(workflows.code, 0, workflows.err);
+  assert.match(workflows.out, /^errand +user +1$/m, 'default holds the library, as it did before -A read it by its own route');
+  const factories = await store.nemia(['get', 'factories']);
+  assert.equal(factories.code, 0, factories.err);
+  assert.match(factories.out.split('\n')[1] ?? '', /^default /);
+});
+
 test('REFUSED: `-A` of a kind the api lists one namespace at a time exits 2 naming -n', async () => {
-  const refused = await store.nemia(['get', 'workflows', '-A']);
+  const refused = await store.nemia(['get', 'volumes', '-A']);
   assert.equal(refused.code, 2, refused.err);
   assert.match(refused.err, /-n <namespace>/);
 });

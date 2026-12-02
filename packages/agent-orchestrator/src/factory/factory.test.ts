@@ -1,5 +1,5 @@
 /**
- * A factory's name, its refusals and what `nemia factory ls` says of the store's factories — pure, as tables: one test per function,
+ * A factory's name, its refusals and what `nemia get factories` says of the store's factories — pure, as tables: one test per function,
  * its rows subtests. A refusal row asserts that it refused and the facts its words name (the factory, the step, the flag or command of
  * its fix), never its sentence. Which factories hold a folder is kept as three focused tests.
  *
@@ -174,7 +174,7 @@ describe('what a refused start names: the factory, the workflow, the steps, the 
       'nemia factory add <name> --volume <root>:rw',
       'nemia edit factories/<name>',
       'broken',
-      'nemia factory ls',
+      'nemia get factories',
     ));
   test("noFactoryRefusal: with none filed, the api's fix once one is", () =>
     names(noFactoryRefusal('/s/loose', [], '?factory=<name>'), '?factory=<name>', 'nemia factory add <name> --volume <root>:rw'));
@@ -336,7 +336,7 @@ describe("instructionPathRefusal: an instruction's path is a file inside the fol
     test(`taken: ${p}`, () => assert.equal(instructionPathRefusal(p), undefined));
 });
 
-describe('factoryLines: `nemia factory ls`, the default first, then each factory by name with what it holds under its line', () => {
+describe('factoryLines: `nemia get factories`, the default first, then each factory by name with what it holds under its line', () => {
   test('the default alone', () => assert.deepEqual(factoryLines([]), [DEFAULT_LINE]));
   test('each by name with its repositories, and one that does not read with why', () => {
     const factories = [

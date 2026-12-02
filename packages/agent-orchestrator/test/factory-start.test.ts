@@ -3,8 +3,9 @@
  * schedule, listed, started in from a subfolder and removed with its rules and instruction; a start in it refused step by step, each
  * refusal by kind (`_tag`), exit 2 and the facts it names, with no run written; and an inbox card started in its factory.
  *
- * The rest of the area: the argument refusals of `nemia factory` as tables, and two adds racing, in `src/factory/factory.store.test.ts`;
- * names, holders and what `nemia factory ls` says, pure, in `src/factory/factory.test.ts`; the rules and the instruction in
+ * The rest of the area: the argument refusals of `nemia factory <verb>` as tables, and two adds racing, in
+  * `src/factory/factory.store.test.ts`;
+ * names, holders and what `nemia get factories` says, pure, in `src/factory/factory.test.ts`; the rules and the instruction in
  * `factory-rules.test.ts`, `src/factory/rules/` and `src/factory/instruction.store.test.ts`; schedules over time in `schedule.test.ts`.
  *
  * The test's store is its own, at `ROOT`, given as `ENV`. Every run here is filed in a factory as shipped,
@@ -238,7 +239,7 @@ function aCard(name: string, text: string) {
   return card;
 }
 
-/** What `nemia factory ls` lists of the store's factories, as the orchestrator words a listing (`factoryLines`); the client's own. */
+/** What `nemia get factories` lists of the store's factories, as the orchestrator words a listing (`factoryLines`); the client's own. */
 const listedHere = () => factoryLines(readFactoriesAt(ROOT)) satisfies string[];
 const DEFAULT_LINE = 'default  every run and card that names no factory — read, never written';
 
@@ -357,7 +358,7 @@ describe('a factory from nothing to a run: filed, given workflows, hires and a s
       assert.deepEqual((fileOf(f) as { later: unknown }).later, { kept: true });
     },
   );
-  s.test('`nemia factory ls` lists the factory with its workflows, its hires and its schedule', async () => {
+  s.test('`nemia get factories` lists the factory with its workflows, its hires and its schedule', async () => {
     const listed = listedHere();
     assert.deepEqual(listed.slice(0, 5), [
       DEFAULT_LINE,

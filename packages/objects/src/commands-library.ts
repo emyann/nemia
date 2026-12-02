@@ -1,10 +1,10 @@
 /**
- * The words of `nemia library`: the store's library read (`library`, each kind's list in no namespace), and what a factory adds from it
- * (`library add`, `library rm`), each add a LibraryAdd of the factory's namespace, `<kind>.<name>`.
+ * The words of `nemia library add` and `nemia library rm`: what a factory adds from the store's library (`library add`, `library rm`),
+ * each add a LibraryAdd of the
+ * factory's namespace, `<kind>.<name>`. The library is read with `nemia get <kind> -A`.
  */
 import { LIBRARY_KINDS } from './words.ts';
 import type { Args, CommandWords, Flag, Spec } from './command.ts';
-import { ANSWER_JSON } from './commands-flags.ts';
 
 const CLI = 'nemia';
 
@@ -45,65 +45,6 @@ const addCheck = (verb: string) => (args: Args) => {
     : `${CLI} library ${verb} takes a kind the library holds, ${LIBRARY_KINDS.join(', ')}, not ${String(args.kind)}: ${CLI} library ${verb} ${ADD_USAGE}.`;
 };
 
-/**
- * `nemia library [skills|agents|mcpservers|workflows [<name>]] [--factory <factory>]`: the store's library, the user library's beside the
- * builtins; with a kind and a name, that item whole (`<kind>.getLibrary`); with a factory, what that factory has added from it, each add
- * with its state.
- */
-export const LIBRARY_WORDS = {
-  name: 'library',
-  served: [
-    { endpoint: 'skills.listLibrary' },
-    { endpoint: 'agents.listLibrary', as: 'library_agents' },
-    { endpoint: 'mcpservers.listLibrary', as: 'library_mcpservers' },
-    { endpoint: 'workflows.listLibrary', as: 'library_workflows' },
-    { endpoint: 'libraryadds.list', as: 'library_adds' },
-    { endpoint: 'skills.getLibrary', as: 'library_skill' },
-    { endpoint: 'agents.getLibrary', as: 'library_agent' },
-    { endpoint: 'mcpservers.getLibrary', as: 'library_mcpserver' },
-    { endpoint: 'workflows.getLibrary', as: 'library_workflow' },
-  ],
-  usage: '[skills|agents|mcpservers|workflows [<name>] [--json]] [--factory <factory>]',
-  help: [
-    "the store's library: the user library's skills, agents, MCP servers and",
-    'workflows beside the builtins, each with the factories that add it;',
-    "--factory: that factory's adds, each with its state and the fix of a missing one;",
-    'given a kind and a name, that item whole, as YAML (--json: as JSON)',
-  ],
-  spec: {
-    positionals: [
-      { key: 'kind', takes: 'optional', kind: 'name' },
-      { key: 'name', takes: 'optional', kind: 'name' },
-    ],
-    flags: [
-      ANSWER_JSON,
-      {
-        flag: '--factory',
-        kind: 'name',
-        key: 'factory',
-        takes: `--factory takes the factory whose adds are listed: ${CLI} library --factory <factory>`,
-        twice: `${CLI} library takes --factory once: one factory's adds at a time.`,
-      },
-    ],
-    unknown: (arg) =>
-      `${CLI} library takes one kind, skills, agents, mcpservers or workflows, and one name, not ${arg}: ${CLI} library [<kind> [<name>]].`,
-  },
-  check: (args) => {
-    if (args.name !== undefined && typeof args.factory === 'string')
-      return `${CLI} library --factory lists every add of the factory, of each kind: ${CLI} library --factory <factory>, with no kind or name.`;
-    if (args.json === true && args.name === undefined)
-      return `${CLI} library --json prints one item whole: ${CLI} library <kind> <name> --json.`;
-    if (args.kind !== undefined && typeof args.factory === 'string')
-      return `${CLI} library --factory lists every add of the factory, of each kind: ${CLI} library --factory <factory>, with no kind.`;
-    return args.kind === undefined || ['skills', 'agents', 'mcpservers', 'workflows'].includes(String(args.kind))
-      ? null
-      : `${CLI} library lists skills, agents, mcpservers or workflows, not ${String(args.kind)}: ${CLI} library [<kind>].`;
-  },
-  writes: false,
-  class: 'read',
-  only: { side: 'cli', why: "the api serves each kind's library list and item of `objects`' Api, which this command prints" },
-} as const satisfies CommandWords;
-
 /** `nemia library add <kind> <name> --factory <factory>`: a library item added to a factory, which resolves it from then on. */
 export const LIBRARY_ADD_WORDS = {
   name: 'library add',
@@ -131,4 +72,4 @@ export const LIBRARY_RM_WORDS = {
 } as const satisfies CommandWords;
 
 /** The library's commands. */
-export const LIBRARY_WORDS_ALL = [LIBRARY_WORDS, LIBRARY_ADD_WORDS, LIBRARY_RM_WORDS] as const;
+export const LIBRARY_WORDS_ALL = [LIBRARY_ADD_WORDS, LIBRARY_RM_WORDS] as const;

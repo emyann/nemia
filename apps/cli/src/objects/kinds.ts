@@ -107,10 +107,14 @@ export type KindCalls = {
   readonly list: {
     readonly in?: (namespace: string, labelSelector: readonly string[], fieldSelector?: string) => Call<Page | Table>;
     readonly all?: (labelSelector: readonly string[], fieldSelector?: string) => Call<Page | Table>;
+    /** The store's library of a definition kind, in no namespace, which `-A` reads. */
+    readonly library?: (labelSelector: readonly string[]) => Call<Page | Table>;
   };
   readonly get: {
     readonly in?: (namespace: string, name: string) => Call<Served>;
     readonly all?: (name: string) => Call<Served>;
+    /** One item of the store's library, which `-A` reads. */
+    readonly library?: (name: string) => Call<Served>;
   };
   readonly writes?: Writes;
   readonly delete?: {
@@ -246,8 +250,14 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     ),
   },
   McpServer: {
-    list: { in: (namespace, s) => (c) => everyPage((page) => c.mcpservers.list({ params: { namespace }, query: query(s, page) })) },
-    get: { in: (namespace, name) => (c) => c.mcpservers.get({ params: { namespace, name } }) },
+    list: {
+      in: (namespace, s) => (c) => everyPage((page) => c.mcpservers.list({ params: { namespace }, query: query(s, page) })),
+      library: (s) => (c) => everyPage((page) => c.mcpservers.listLibrary({ query: query(s, page) })),
+    },
+    get: {
+      in: (namespace, name) => (c) => c.mcpservers.get({ params: { namespace, name } }),
+      library: (name) => (c) => c.mcpservers.getLibrary({ params: { name } }),
+    },
     delete: {
       in: (namespace, name) => (c) =>
         namespace === DEFAULT_NAMESPACE
@@ -303,8 +313,14 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     get: { in: (namespace, name) => (c) => c.programs.get({ params: { namespace, name } }) },
   },
   Workflow: {
-    list: { in: (namespace, s) => (c) => everyPage((page) => c.workflows.list({ params: { namespace }, query: query(s, page) })) },
-    get: { in: (namespace, name) => (c) => c.workflows.get({ params: { namespace, name }, query: {} }) },
+    list: {
+      in: (namespace, s) => (c) => everyPage((page) => c.workflows.list({ params: { namespace }, query: query(s, page) })),
+      library: (s) => (c) => everyPage((page) => c.workflows.listLibrary({ query: query(s, page) })),
+    },
+    get: {
+      in: (namespace, name) => (c) => c.workflows.get({ params: { namespace, name }, query: {} }),
+      library: (name) => (c) => c.workflows.getLibrary({ params: { name }, query: {} }),
+    },
     delete: {
       in: (namespace, name) => (c) =>
         c.workflows.get({ params: { namespace, name }, query: {} }).pipe(
@@ -328,8 +344,14 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     })),
   },
   Agent: {
-    list: { in: (namespace, s) => (c) => everyPage((page) => c.agents.list({ params: { namespace }, query: query(s, page) })) },
-    get: { in: (namespace, name) => (c) => c.agents.get({ params: { namespace, name }, query: {} }) },
+    list: {
+      in: (namespace, s) => (c) => everyPage((page) => c.agents.list({ params: { namespace }, query: query(s, page) })),
+      library: (s) => (c) => everyPage((page) => c.agents.listLibrary({ query: query(s, page) })),
+    },
+    get: {
+      in: (namespace, name) => (c) => c.agents.get({ params: { namespace, name }, query: {} }),
+      library: (name) => (c) => c.agents.getLibrary({ params: { name }, query: {} }),
+    },
     copy: {
       all:
         (name, { file, keep }) =>
@@ -359,8 +381,14 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     })),
   },
   Skill: {
-    list: { in: (namespace, s) => (c) => everyPage((page) => c.skills.list({ params: { namespace }, query: query(s, page) })) },
-    get: { in: (namespace, name) => (c) => c.skills.get({ params: { namespace, name }, query: {} }) },
+    list: {
+      in: (namespace, s) => (c) => everyPage((page) => c.skills.list({ params: { namespace }, query: query(s, page) })),
+      library: (s) => (c) => everyPage((page) => c.skills.listLibrary({ query: query(s, page) })),
+    },
+    get: {
+      in: (namespace, name) => (c) => c.skills.get({ params: { namespace, name }, query: {} }),
+      library: (name) => (c) => c.skills.getLibrary({ params: { name }, query: {} }),
+    },
     copy: { all: (name) => (c) => c.skills.copyLibrary({ params: { name } }) },
     writes: writable(Schema.decodeUnknownSync(SkillSpec), { create: true, update: true, upsert: false, labels: false }, (spec) => ({
       create: (a) => (c) =>

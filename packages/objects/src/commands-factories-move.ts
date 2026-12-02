@@ -56,7 +56,7 @@ const MOVE_SPEC: Spec = {
     arg.startsWith('-')
       ? `nemia factory move does not take ${arg}. It takes the factory, --to <context>, --from <context>, --repo <source>=<url|path> and --volume <name>=<path> as often as needed, and --cards follow|stay.`
       : `nemia factory move moves one factory, and ${arg} is a second: nemia factory move <name> --to <context>, once per factory.`,
-  missing: 'nemia factory move takes the factory to move, as nemia factory ls lists it: nemia factory move <name> --to <context>.',
+  missing: 'nemia factory move takes the factory to move, as nemia get factories lists it: nemia factory move <name> --to <context>.',
 };
 
 /** The values of a many flag, as the parser collected them. */

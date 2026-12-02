@@ -517,6 +517,9 @@ e2e page*.
 - Drag with `page.mouse` (down, `move(…, { steps: 12 })`, up), never `dragTo`: React Flow moves a node from the second pointer move, and
   a handle has `pointer-events: none` until a drag starts (`drawEdge` in `canvas.ts`). In the browser tools, synthesize mouse events a few
   milliseconds apart from `browser_evaluate`.
+- Press a node the canvas clips at a point the canvas shows (`pressBlock` in `apps/web/test/e2e/pages/006-factories-bar.ts`), never at its
+  own middle: Playwright scrolls a middle out of view into it through React Flow's wrapper, which React Flow scrolls back on its `scroll`
+  event, and a press that straddles the two lands on another node or on none.
 - React Flow sets `pointer-events: none` on a node neither draggable nor selectable, and a click on it lands on the pane: a node that is
   pressed gives them back in its `style` (`nodesOf` in `FactoriesCanvas.tsx`).
 - React Flow's `nodeTypes` and `edgeTypes` are module constants, and each `ReactFlow` has an `id` of its own, which scopes its marker

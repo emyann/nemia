@@ -281,7 +281,7 @@ export const CLAUDE_ENV_KNOBS = {
   owned: [...Object.keys(CLAUDE_JOB_ENV), CODE_MODE_VARIABLE, CLAUDE_SIGN_IN.variable, ...TELEMETRY_VARIABLES],
   ownedPrefixes: TELEMETRY_PREFIXES,
   fixes: [
-    { names: [CODE_MODE_VARIABLE], fix: 'Write `codeMode: true` in the agent's file, and delete the line' },
+    { names: [CODE_MODE_VARIABLE], fix: "Write `codeMode: true` in the agent's file, and delete the line" },
     {
       names: TELEMETRY_VARIABLES,
       prefixes: TELEMETRY_PREFIXES,

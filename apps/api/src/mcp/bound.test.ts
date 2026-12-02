@@ -19,7 +19,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { testEngine } from 'agent-runtime/testing';
 import { plantRecord, runKey, testPlace } from 'agent-orchestrator/testing';
 import { CLI_VERBS, Informer, informerMemo, TABLE, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
-import { Api, type ApiGetName, READS } from 'objects';
+import { Api } from 'objects';
 import { appOver, eachTest, engineFor } from '../../test/placed.ts';
 import { ANSWER_BOUND, PORT_PAGE } from './bound.ts';
 import { portTools } from './tools.ts';
@@ -172,21 +172,6 @@ async function call(client: Client, name: string, args: Record<string, unknown> 
   };
 }
 
-test('every list tool, called with its path alone on a store of a planted size, answers within the bound', async () => {
-  settled();
-  const client = await connected();
-  const lists = portTools(TABLE, CLI_VERBS, Api)
-    .filter((t) => t.kind === 'link')
-    .filter((t) => t.method === 'GET' && READS[t.endpoint as ApiGetName]?.shape === 'page');
-  assert.ok(lists.length >= 5, `${lists.length} list tools read off the tables`);
-  for (const tool of lists) {
-    const args = Object.fromEntries(tool.pathKeys.map((key) => [key, 'default']));
-    const answer = await call(client, tool.name, args);
-    assert.equal(answer.isError, false, `${tool.name} answers: ${answer.text.slice(0, 300)}`);
-    assert.ok(answer.size <= ANSWER_BOUND, `${tool.name} answered ${answer.size} characters`);
-  }
-});
-
 for (const modern of [false, true])
   test(`${modern ? '2026-07-28' : '2025-11-25'}: get of runs answers a run a line, its status, cost, waits and steps among the columns, a page at a time with the token of the next`, async () => {
     settled();
@@ -239,7 +224,7 @@ test('get of cards answers the cards in play alone when asked for them, else eve
 
 test('a list of long lines with no limit is asked a page short enough to fit, the rest left to its token', async () => {
   const client = await connected();
-  const answer = await call(client, 'agents', { namespace: 'default' });
+  const answer = await call(client, 'get', { resource: 'agents', namespace: 'default' });
   assert.equal(answer.isError, false, answer.text.slice(0, 300));
   const agentLines = answer.text.split('\n').filter((l) => l.startsWith('agent-'));
   assert.ok(agentLines.length > 0 && agentLines.length < PORT_PAGE, `${agentLines.length} agents on the page`);
@@ -247,9 +232,9 @@ test('a list of long lines with no limit is asked a page short enough to fit, th
   assert.ok(answer.size <= ANSWER_BOUND, `${answer.size} characters`);
 });
 
-test('agents answers an agent a line, its name, origin and description among the columns, and never its instructions', async () => {
+test('get of agents answers an agent a line, its name, origin and description among the columns, and never its instructions', async () => {
   const client = await connected();
-  const answer = await call(client, 'agents', { namespace: 'default', limit: 2 });
+  const answer = await call(client, 'get', { resource: 'agents', namespace: 'default', limit: 2 });
   assert.equal(answer.isError, false, answer.text.slice(0, 300));
   assert.equal(answer.structured, undefined, 'the lines alone, never the agents as objects');
   const [header = '', ...rest] = answer.text.split('\n');

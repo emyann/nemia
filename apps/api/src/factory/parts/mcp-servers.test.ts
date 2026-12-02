@@ -195,7 +195,7 @@ test("a factory's MCP servers asked as a Table answer a server's columns and a l
     assert.equal(table.kind, 'Table');
     assert.deepEqual(
       table.columnDefinitions.filter((c) => c.priority === 0).map((c) => c.name),
-      ['Name', 'Type', 'URL', 'State', 'Tools', 'Error'],
+      ['Name', 'Origin', 'Type', 'URL', 'State', 'Tools', 'Error', 'Factories'],
     );
     assert.equal(table.rows.length, 1);
     const [row] = table.rows;

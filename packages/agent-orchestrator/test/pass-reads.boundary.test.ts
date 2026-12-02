@@ -353,7 +353,7 @@ row(
 
 row(
   GIT,
-  'nemia ls reads where branches stand off standing.json and starts no process; with none, it says not read, never a verdict',
+  'nemia get runs reads where branches stand off standing.json and starts no process; with none, it says not read, never a verdict',
   async () => {
     const { b } = await theStore();
     await onePass(b);
@@ -382,7 +382,8 @@ row(
             },
       ),
     ]);
-    for (const verdict of ['landed', ' is on ', 'ahead of', 'is gone']) assert.ok(!said.includes(verdict), `nemia ls says ${verdict}`);
+    for (const verdict of ['landed', ' is on ', 'ahead of', 'is gone'])
+      assert.ok(!said.includes(verdict), `nemia get runs says ${verdict}`);
   },
 );
 
@@ -405,7 +406,7 @@ row(GIT, "a run's asks are listed once a read, and each file in them read once",
 });
 
 describe(
-  "a pass asks git and a run's asks once: no process more for more runs waiting, one standing a repository, nemia ls none, each ask file once",
+  "a pass asks git and a run's asks once: no process more for more runs waiting, one standing a repository, nemia get runs none, each ask file once",
   told(GIT),
 );
 

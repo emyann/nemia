@@ -1,6 +1,6 @@
 /**
  * The factories' schedules as they read now: each with its fires around now, the tick's kept try and its last run (`schedulesRead`), due
- * or not (`isDue`), and listed as `nemia ls` and the api list them (`schedulesListed`).
+ * or not (`isDue`), and listed as `nemia get runs` and the api list them (`schedulesListed`).
  */
 import type { Run } from '../../record/record.ts';
 import type { RecordMemo } from '../../rest/index.ts';
@@ -99,8 +99,8 @@ function refusedOf(r: Read) {
 }
 
 /**
- * Every factory's schedules as `nemia ls` and the api list them (`ScheduleListed`), at `now`. An old schedule's retired `repo` is listed
- * as it reads, so a write that sends it back keeps it, and is ignored: its runs work on the factory's wiring's repository.
+ * Every factory's schedules as `nemia get runs` and the api list them (`ScheduleListed`), at `now`. An old schedule's retired `repo` is
+ * listed as it reads, so a write that sends it back keeps it, and is ignored: its runs work on the factory's wiring's repository.
  * @param home The store's root.
  * @param runs The store's runs as a schedule reads them (`ScheduleRun`), whose newest of each schedule is its last run.
  * @param now The time the fires are read around, in milliseconds since the epoch; absent, the clock's.

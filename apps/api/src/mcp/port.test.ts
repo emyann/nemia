@@ -266,15 +266,18 @@ for (const era of ERAS)
     assert.ok(instructions.length > 0, 'the port sends instructions');
     assert.ok(instructions.length <= INSTRUCTIONS_BOUND, `${instructions.length} characters, at most ${INSTRUCTIONS_BOUND}`);
     const named = [...instructions.matchAll(/`([a-z][a-z_-]*)`/g)].map((m) => m[1]);
-    for (const name of ['ls', 'get', 'record', 'decide', 'approve', 'retry', 'inbox_add', 'inbox_start', 'say', 'step'])
+    for (const name of ['get', 'record', 'decide', 'approve', 'retry', 'inbox_add', 'inbox_start', 'say', 'step'])
       assert.ok(named.includes(name), `the instructions name ${name}`);
     for (const name of named) assert.ok(names.has(name), `${name}, named by the instructions, is a tool the port lists`);
     assert.ok(instructions.includes('skill://operate/SKILL.md'), 'the instructions point at the operate skill');
-    const ls = tools.find((t) => t.name === 'ls');
+    const get = tools.find((t) => t.name === 'get');
     assert.ok(
-      ls !== undefined && 'fieldSelector' in (ls.inputSchema.properties ?? {}),
-      'ls takes the fieldSelector the instructions give it',
+      get !== undefined && 'fieldSelector' in (get.inputSchema.properties ?? {}),
+      'get takes the fieldSelector the instructions give it',
     );
+    const first = instructions.slice(instructions.indexOf('Start with:')).split('\n')[1] ?? '';
+    assert.ok(first.startsWith('- `get`'), `the instructions start from get: ${first}`);
+    for (const gone of ['ls', 'inbox']) assert.ok(!named.includes(gone), `the instructions name no ${gone} tool`);
     assert.ok(instructions.includes('fieldSelector: "status.state!=finished"'), 'the instructions select the runs in play');
     for (const state of RUN_STATES) assert.ok(instructions.includes(state), `the instructions say the state ${state}`);
     await client.close();
@@ -496,7 +499,7 @@ test("in an exposed store a person's call reaches its endpoint with their token,
   const exposed = appOver(standIn(), stand(), storeConfigLayer({ ...process.env, WF_ROOT: root, WF_EXPOSED: '1' }));
   for (const era of ERAS) {
     const client = await connected(() => exposed, era);
-    const result = await client.callTool({ name: 'ls', arguments: {} });
+    const result = await client.callTool({ name: 'get', arguments: { resource: 'runs' } });
     assert.notEqual(result.isError, true, textOf(result));
     await client.close();
   }
@@ -508,7 +511,7 @@ test("an agent's standing token reaches the port, the store marked exposed or no
     for (const era of ERAS) {
       const client = await connected(() => on, era, agentToken);
       assert.ok((await client.listTools()).tools.length > 0, `${era}: the tools listed to the agent`);
-      const result = await client.callTool({ name: 'ls', arguments: {} });
+      const result = await client.callTool({ name: 'get', arguments: { resource: 'runs' } });
       assert.notEqual(result.isError, true, textOf(result));
       await client.close();
     }
@@ -518,8 +521,8 @@ test('a call given a progress token answers text/event-stream from its start; on
   for (const era of ERAS) {
     const wire = recording(app);
     const client = await connected(app, era, personToken, wire.fetch);
-    await client.callTool({ name: 'ls', arguments: {} });
-    await client.callTool({ name: 'ls', arguments: {} }, { onprogress: () => {} });
+    await client.callTool({ name: 'get', arguments: { resource: 'runs' } });
+    await client.callTool({ name: 'get', arguments: { resource: 'runs' } }, { onprogress: () => {} });
     const calls = wire.seen.filter((s) => s.method === 'tools/call');
     assert.equal(calls.length, 2, era);
     if (era === 'modern') assert.ok(calls[0]?.contentType.includes('application/json'), `${era}, no token: ${calls[0]?.contentType}`);

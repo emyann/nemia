@@ -16,7 +16,7 @@ test('a context run the store has, landed or in flight, is taken', () => {
 test('a context run the store does not have is Missing, naming how to find one', () => {
   const refused = contextRefusal(['x-9'], [], exists);
   assert.equal(refused?._tag, 'Missing');
-  assert.match(refused.message, /--from x-9: the store has no run x-9\. .*nemia ls/);
+  assert.match(refused.message, /--from x-9: the store has no run x-9\. .*nemia get runs/);
 });
 
 test('a context run named twice is refused', () => {

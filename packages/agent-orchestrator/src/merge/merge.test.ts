@@ -45,9 +45,9 @@ describe('`mergeAsk` refuses while the loop cannot take a merge as it stands, na
     names(refusalOf(reads({ implement: 'verified', review: 'unsigned' })), 'review', 'unsigned', 'nemia retry r-1 review');
   });
   test('REFUSED: the round is still at work, and nothing in it stopped: wait for it', () => {
-    names(refusalOf(reads({ implement: 'verified', review: 'running' })), 'running', 'nemia ls r-1');
+    names(refusalOf(reads({ implement: 'verified', review: 'running' })), 'running', 'nemia get runs r-1');
   });
   test('a loop that is over holds no merge off: what refuses it is further on, here a target with no branch yet', () => {
-    names(refusalOf(reads({ implement: 'verified', review: 'verified' })), 'implement', 'no branch', 'nemia ls r-1');
+    names(refusalOf(reads({ implement: 'verified', review: 'verified' })), 'implement', 'no branch', 'nemia get runs r-1');
   });
 });

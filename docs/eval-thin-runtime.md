@@ -250,7 +250,7 @@ orchestrator's calls to the runtime change.
    (`denials`) and on `ae show`, and `decide` never reads it. The orchestrator stayed on `claude-bg` until part 2. Done, on
    the same day, measured first on Claude Code 2.1.280 (M1 to M7, `packages/agent-runtime/docs/open-issues.md` issue 28).
    **(2) steps become jobs**, with the orchestrator's `claude` mapped to the adapter. **(3) denials on every surface** — a
-   `denied:` line on `wf decide`, `wf ls`, the api and the board — and a `denials: fail` step key. **(4) a gate or a blocked
+   `denied:` line on `wf decide`, `wf get runs`, the api and the board — and a `denials: fail` step key. **(4) a gate or a blocked
    sign-off as `TASK_STATE_INPUT_REQUIRED` on one task**, the runtime holding it open; R1, a card of its own. **(5) the A2A
    stream**, the closeout and collected files as `Artifact`s, and `contextId` as the session.
 
@@ -284,7 +284,7 @@ orchestrator's calls to the runtime change.
 
    **Part 3a done, the same day: a denial is said everywhere a step is.** What the harness denied a step's current try —
    every attempt of its task, each call once, in the runtime's words (`denialText`, `Skill(look)`) — is a `denied: …` note
-   on `wf ls`, beside the status and never in it, a line under the step on `wf decide`, a `denied` field (`{ words, calls }`)
+   on `wf get runs`, beside the status and never in it, a line under the step on `wf decide`, a `denied` field (`{ words, calls }`)
    on the api's steps, a count on the step's node on the board (`denied 2 calls`, the calls on hover: the node's line is
    thirty characters) and a `denied` row on the step's section. The words are made one line and clipped to five calls
    (`deniedWords`), one writer for every surface. Nothing is decided on them: `denials: fail`, a step key that fails a step
@@ -310,7 +310,7 @@ orchestrator's calls to the runtime change.
    order. Measured live on a Claude Code job (M12, 2.1.281, issue 28): it waited with no process, the answer's turn
    remembered what only the signed session was told, under the answer's own `--max-budget-usd`, and a close settled it.
    The A2A seam is unchanged: an attempt is still a Task of its own. **What waits on the owner's reading:** the
-   orchestrator filing a gate or a blocked sign-off as a held task and answering it (4b) — `wf ls`, the api and the board
+   orchestrator filing a gate or a blocked sign-off as a held task and answering it (4b) — `wf get runs`, the api and the board
    learn `input-required` beside `needs-human`, never in it — and a step's tries and rounds as attempts of one task (4c, or
    folded into part 5). That 4c is not stage 4c below, which is admission. Since 2026-09-28 it is called *tries as attempts*,
    and it is still open; 4b shipped on 2026-09-24.
@@ -318,7 +318,7 @@ orchestrator's calls to the runtime change.
    **Part 4b done, 2026-09-24: a gate and a blocked sign-off are the step's held task.** A Claude Code job is filed
    `holdOpen`; the run closes it once nothing waits on a person's word, and a person's answer to a blocked sign-off, or a
    send-back from a gate, is `answer` on it: the next turn, in the session that signed, under the same id. Rounds and every
-   other try stay `-try<n>` tasks. `wf ls` reads `input-required` as a signed session, beside the run's word
+   other try stay `-try<n>` tasks. `wf get runs` reads `input-required` as a signed session, beside the run's word
    (`input-required · BLOCKED`), never in `needs-human`; the board draws it as one. Turns are derived — the record's tries on
    the current task id against the runtime's answers — so no field was added (agent-orchestrator's features.md).
 

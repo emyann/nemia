@@ -63,7 +63,7 @@ export const findRun = (home: string, id: string) => Effect.runPromise(Effect.pr
  * @param id The run's id, as the request gave it.
  */
 export const noSuchRun = (id: string) =>
-  `No run '${id}' in this store. GET /api/runs (or \`nemia ls\`) lists the runs it has; check WF_ROOT if you expected it here.`;
+  `No run '${id}' in this store. GET /api/runs (or \`nemia get runs\`) lists the runs it has; check WF_ROOT if you expected it here.`;
 
 /**
  * The run and the task a step's routes read — null for a step not filed yet — or why there is no such step to read: no run by

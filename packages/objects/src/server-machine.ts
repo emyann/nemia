@@ -52,12 +52,12 @@ export const PassCost = Schema.Struct({
 });
 export type PassCost = typeof PassCost.Type;
 
-/** A run the cap holds: the count it is held at, the cap, and `nemia ls`'s words on it. */
+/** A run the cap holds: the count it is held at, the cap, and `nemia get runs`'s words on it. */
 export const HeldRun = Schema.Struct({
   run: Schema.String.annotate({ description: "The held run's id." }),
   inFlight: describedNumber('How many runs count against the cap where this one is held.'),
   cap: describedNumber('The cap it is held at.'),
-  word: Schema.String.annotate({ description: "What `nemia ls` says of the run's wait." }),
+  word: Schema.String.annotate({ description: "What `nemia get runs` says of the run's wait." }),
 });
 
 /**
@@ -220,14 +220,14 @@ export const Daemon = Schema.Struct({
     Schema.Literals(DAEMON_IDENTITIES),
     'What the process table says of its pid: the same process, another, not known, or gone; null with no pid.',
   ),
-  line: Schema.String.annotate({ description: "The line `nemia ls` says of the daemon's standing." }),
+  line: Schema.String.annotate({ description: "The line `nemia get runs` says of the daemon's standing." }),
   unobserved: Schema.Array(Schema.String).annotate({
     description: 'Why the runtime could not read a harness on its last pass, each a sentence; empty where it could.',
   }),
   branchesLine: Schema.optionalKey(
     OrNull(
       Schema.String,
-      'The line `nemia ls` says of where the result branches stand, where its last pass is old or none; null where a ticking daemon read them lately; left out by an older api.',
+      'The line `nemia get runs` says of where the result branches stand, where its last pass is old or none; null where a ticking daemon read them lately; left out by an older api.',
     ),
   ),
 });

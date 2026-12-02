@@ -760,9 +760,9 @@ export function askIn(text: string, step: string, n: number) {
 }
 
 /**
- * Every ask that carried a message — still waiting, or consumed under `done/` — for what `nemia ls` and `nemia decide` say of a try that
- * was answered (`answerOf`). Composed on read, as the ask itself is: the run's record keeps no message. An ask that cannot be read is left
- * out; the tick's own read (`asksIn`) says why. An ask a person took back (`takenBack`) is no answer, and is left out too.
+ * Every ask that carried a message — still waiting, or consumed under `done/` — for what `nemia get runs` and `nemia decide` say of a try
+ * that was answered (`answerOf`). Composed on read, as the ask itself is: the run's record keeps no message. An ask that cannot be read
+ * is left out; the tick's own read (`asksIn`) says why. An ask a person took back (`takenBack`) is no answer, and is left out too.
  * @param asks The run's asks, waiting and spent, each by its name, a spent one's under `done/`.
  */
 export function answersIn(asks: readonly AskEntry[]) {

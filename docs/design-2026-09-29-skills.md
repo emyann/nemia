@@ -337,7 +337,7 @@ these:
 - A resumed session keeps its prompt (F13).
 - Only a step whose rendered folder was removed reads its skills again by name (`skillsAgain`, `tick.ts`). A name a card deleted then reads
   *Not told: … Sign off blocked if you need it.*
-- A card that deletes a skill checks `wf ls` for runs of the folders that name it before it lands.
+- A card that deletes a skill checks `wf get runs` for runs of the folders that name it before it lands.
 
 | # | card | proof | a run in flight |
 |---|---|---|---|

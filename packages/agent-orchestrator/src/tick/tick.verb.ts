@@ -266,7 +266,8 @@ export const tickRun = Effect.fn('tick')(function* ({ repo, memo, verifyRest, qu
  *   the one listing of the pass, handed to every run judged for the claims on a repository's checkout, and to the queue; with it, the cap's
  *   slots and the runs others wait on, each read once for the pass where a run asks (`passRead`), off where the pass read their
  *   repositories stand, one `standing` for each repository, place and base branch (`passStanding`).
- * - the ceilings the pass runs with are written (`recordCeilings`), for `nemia ls` and `nemia decide`, which judge the cap from a shell of
+ * - the ceilings the pass runs with are written (`recordCeilings`), for `nemia get runs` and `nemia decide`, which judge the cap from a
+ * shell of
  *   their own; the runtime's pass admitted no queued task while the store was paused (`engine()`'s `unschedulable`).
  * - every run that has started is judged, finished ones included (`advanceResting`); then each run with nothing filed, oldest first, with
  *   its slot (`waitingJudged`); then one queued card, while a slot is free and the store is not paused, read again; else, on the same
@@ -641,8 +642,8 @@ const passOf = (
  * while the branch's commit is the one it was read of.
  *
  * A cache of a pure function, never a source of truth: nothing is written for it, a restarted daemon starts with an empty one and reads
- * and judges every run afresh, and no verb, `nemia ls` or the api reads it. While a run's stamp holds, the pass is handed the memo's run in
- * place of its record (`keptOf`): an input of the run that the stamp does not cover is never read again.
+ * and judges every run afresh, and no verb, `nemia get runs` or the api reads it. While a run's stamp holds, the pass is handed the
+ * memo's run in place of its record (`keptOf`): an input of the run that the stamp does not cover is never read again.
  */
 export type RestMemo = {
   cursor?: number;

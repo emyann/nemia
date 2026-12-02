@@ -112,7 +112,7 @@ test('every read the Api serves is bounded: a page, a cursor, a part, or one obj
   assert.deepEqual(readsUnbounded(Api), []);
 });
 
-test("/api/listing, retired with nemia ls's whole answer, is the api's 404 for no route, whole or by name", async () => {
+test("/api/listing, retired with nemia get runs's whole answer, is the api's 404 for no route, whole or by name", async () => {
   for (const url of ['/api/listing', '/api/listing/r-1']) {
     const res = await app.request(url);
     assert.equal(res.status, 404, url);

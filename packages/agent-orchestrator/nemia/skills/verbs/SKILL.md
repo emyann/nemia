@@ -22,7 +22,8 @@ Reach for `nemia` when the task is about a run, a step, a gate, a card, a factor
 flight, what waits on a person, starting or filing work, approving or retrying a step, reading what a step signed off with.
 
 Start with:
-- `nemia ls` for the state of the runs and their steps; a run's state is one of waiting, inFlight, finished.
+- `nemia get runs` for the state of the runs and their steps; a run's state is one of waiting, inFlight, finished.
+- `nemia get cards` for the cards in play of the inbox.
 - `nemia get runs/<runId> -o json` for one run as a whole object, `nemia record <runId>` for its record.
 - `nemia decide <runId>` for what a run produced and the choice it leaves a person.
 - `nemia approve` to let a step waiting at its gate hand on, `nemia retry` to try it again.
@@ -43,15 +44,6 @@ token of the next. A refusal says what to do next.
 They write nothing: run them unasked, as often as you need. One that sets with some words prompts the person given them.
 
 ```text
-  nemia inbox
-                               a page of the cards still in play: name, first line, workflow when set,
-                               and started as <runId>, <phase> (nemia inbox --help); --all: those whose
-                               run ended too; -l: the cards whose labels match; --search <words>: those
-                               whose title or name hold them; --phase <phase>: those in it; --sort
-                               newest|oldest|name; --limit <n>, --continue <token>: the page; --show-labels,
-                               -L <key>: their labels on each line; -o wide: every column
-                               each tool's words: tools.md#inbox
-                               on the port: inbox
   nemia factory
                                the store's factories: the default first — every run and card that
                                names no factory, read, never written — then each by name with its
@@ -93,20 +85,6 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                check a template's folder or archive: every problem at once, each at its
                                file and line
                                CLI only: a template is a folder on the machine nemia runs on; the board reads none yet
-  nemia ls [<runId>] [-l <key>=<value>] [--show-labels] [-L <key>] [-o wide]
-                               runs and their steps — a run waiting on another says waiting on <run>,
-                               one the cap on runs in flight holds waiting for a run slot (2 of 2 in
-                               flight); what each step's tries and the run have cost, where measured;
-                               last, whether a nemia up ticks the store and when its last pass was;
-                               first, while the store is paused, Pausing: N finishing and each
-                               session or check at work, or Paused once none is, then each
-                               check it holds; a step whose check it holds
-                               says waiting on the pause. -l: the runs whose labels match (team=core,
-                               given again for another); --show-labels: each run with its labels;
-                               -L <key>: that label beside each run, given again for another; -o
-                               wide: every column, each step among them
-                               each tool's words: tools.md#ls
-                               on the port: ls
   nemia check-output <runId> <step> [--try <n>] [--check <name>] [--stderr] [--from <n> | --before <n>] [--limit <n>] [--last <n>] [--match <text>]
                                what a step's try's check printed, its latest try or --try <n>, the check
                                named by --check <name> where the step has several:
@@ -126,7 +104,7 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                tries, time, cost, checks and gate waits; first the last 14 days
                                against the 14 before. A number nothing measured reads —, never 0.
                                --line: one line, for a recap; --json: the whole answer; -l: the
-                               runs whose labels it takes, as nemia ls -l takes them
+                               runs whose labels it takes, as nemia get runs -l takes them
                                each tool's words: tools.md#stats
                                on the port: stats
   nemia series [--range 24h|7d|30d|all] [--json]
@@ -265,8 +243,9 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                what the run produced, and the choice it leaves you (nemia decide --help)
                                each tool's words: tools.md#decide
                                on the port: decide
-  nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [-o json|yaml|name]
-                               the objects of a resource the api serves, or one by its name (nemia get --help)
+  nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [-o json|yaml|name|wide] [--show-labels] [-L <key>]...
+                               the objects of a resource the api serves, or one by its name; runs prints
+                               the runs' steps, what waits on you and the daemon, cards the cards in play (nemia get --help)
                                each tool's words: tools.md#get
                                on the port: get
   nemia explain <resource>[.<field>]...
@@ -337,7 +316,7 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                one. A path to a workflow folder, and a folder of cards, are refused:
                                file each card (nemia inbox add <card>) and start it by its name
                                --after <runId>: file nothing of this run until that run has succeeded
-                               (nemia ls says succeeded), or a person ran nemia release on it; the
+                               (nemia get runs says succeeded), or a person ran nemia release on it; the
                                run starts from the base branch as it is then; once per run.
                                --from <runId>: hand this run what that run concluded, as context,
                                and wait on nothing: succeeded or still in flight, it is read once,
@@ -357,7 +336,7 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                as the brief: file an inbox card with nemia inbox add <file>
                                --input <file>: copied into the run's own inputs/ directory, and named
                                on every step's brief under what was asked for; once per file
-                               --card <name>: an inbox card, as nemia inbox lists it, copied as it
+                               --card <name>: an inbox card, as nemia get cards lists it, copied as it
                                reads now into the run's inputs/cards/<name>.md and named on every
                                step's brief beside the files; once per card. A name with no card is
                                refused before anything is written
@@ -371,7 +350,7 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                only one: --repo only finds the factory, and the start says so where
                                it differs
                                The default factory is history only: --factory default is refused
-                               a card of the inbox (nemia inbox --help), by its name, starts its body,
+                               a card of the inbox (nemia inbox add --help), by its name, starts its body,
                                or --brief "<brief>" in its place, and stays in the inbox, listed as
                                started: --workflows, a name, is its workflow: unless given, --factory
                                its factory:, and a card that names no factory either way is refused;
@@ -450,7 +429,7 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                on the port: refresh
   nemia say <runId> <step> "<words>"
                                tell a step's running session something, through its harness: the
-                               engine journals the words on the step's task, nemia ls notes the step
+                               engine journals the words on the step's task, nemia get runs notes the step
                                said to, and nemia decide prints them under it. A try that continues
                                the session is handed them again, as ## Said to your session.
                                Words to a step not filed yet (waiting on --after, a hold or an
@@ -470,10 +449,10 @@ They write, and are yours to run unasked, on your judgement: say what you did.
   nemia hold <runId> [--until <runId> ...] [--why "<words>"] [--by <name>]
                                file nothing more of a run until other runs succeed, as --after would
                                have: what is in flight finishes, nothing new is filed, and nothing
-                               is asked of you — nemia ls and nemia decide say held until <run> succeeds, and
+                               is asked of you — nemia get runs and nemia decide say held until <run> succeeds, and
                                what a step asks is asked once the hold lifts. The tick lifts it when
                                every run named has succeeded (or been released: nemia release). With no --until, the run is held until a
-                               person lifts it (--off), and no tick lifts it: nemia ls and nemia
+                               person lifts it (--off), and no tick lifts it: nemia get runs and nemia
                                decide say held until a person lifts it. Refused of a run cancelled,
                                pruned, succeeded or already held, and of a run named that is unknown,
                                the run itself, or one that already waits on it, through --after or a
@@ -498,7 +477,7 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                answer, and leaves waiting on you, the bell and the counts, until they
                                give it back (--off), the run is over, or an ask waits on them past
                                their time, when it waits on you again. Nothing is refused because of it:
-                               anyone may still answer. nemia ls says assigned to <name>. Refused of a
+                               anyone may still answer. nemia get runs says assigned to <name>. Refused of a
                                run cancelled, pruned or over, and of one someone already has in hand.
                                --to: who has it (default: your OS user); --why: the reason;
                                --for: how long an ask may wait on them (90s, 10m, 2h; from 1s to 23h;
@@ -513,10 +492,10 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                still in flight once the timeout has passed is cut. A check runs on, its
                                end recorded.
                                Pausing: N sessions finishing a tool call, cut in M min while they
-                               do, Paused once none does; nemia ls says each step paused.
+                               do, Paused once none does; nemia get runs says each step paused.
                                nemia start still writes a run, and approvals, retries and answers are
-                               kept, not acted on: the pass after nemia resume files what waits. nemia ls,
-                               nemia watch --once, nemia start and nemia up say it, and nemia ls names what finishes.
+                               kept, not acted on: the pass after nemia resume files what waits. nemia get runs,
+                               nemia watch --once, nemia start and nemia up say it, and nemia get runs names what finishes.
                                Refused while a pause stands.
                                --why: the reason, said wherever the pause is; --by: who pauses it
                                (default: your OS user)
@@ -628,7 +607,7 @@ Each asks the person at a prompt every time it runs: say what it does before you
   nemia prune [<runId> ...] [--unmerged] [--artifacts] [--yes]
                                free the space runs that are over hold: their worktrees, removed
                                through git, and nothing else — each run's record, branches and
-                               files are kept, and it stays on nemia ls, nemia decide and the board,
+                               files are kept, and it stays on nemia get runs, nemia decide and the board,
                                marked pruned. --artifacts removes its files too (runs/<id>/
                                artifacts/: screenshots, logs), of a run whose worktrees are
                                already gone as well; its record and branches are still kept.

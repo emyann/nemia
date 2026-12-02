@@ -1,6 +1,6 @@
 /**
- * `nemia ls`'s line on where branches stand (`standingLine`), off the tick's snapshot alone: not read where no pass wrote one, never a
- * verdict on a branch; its age where it is older than a ticking daemon's stale bound, or where nothing ticks; and nothing while the
+ * `nemia get runs`'s line on where branches stand (`standingLine`), off the tick's snapshot alone: not read where no pass wrote one,
+ * never a verdict on a branch; its age where it is older than a ticking daemon's stale bound, or where nothing ticks; and nothing while the
  * daemon ticks and its reading is fresh.
  */
 import { test } from 'vitest';

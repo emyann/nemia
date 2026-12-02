@@ -64,7 +64,7 @@ import { over, type Engine } from '../runtime-client.ts';
 
 /** How to start an inbox card (`startFromInbox`): the card, and what its start says over it or beside it. */
 export type InboxStart = {
-  /** The card's name, as `nemia inbox` lists it. */
+  /** The card's name, as `nemia get cards` lists it. */
   name: string;
   /** What the run is asked to do, in place of the card's body: the note rewritten into work. The card's body when left out. */
   brief?: string;
@@ -653,7 +653,7 @@ export const startQueued = Effect.fn('startQueued')(function* (
 });
 
 /**
- * `nemia inbox`'s listing, each entry with its state (`inboxListing`): its cards and the tick's tries read through the Card door, the
+ * `nemia get cards`'s listing, each entry with its state (`inboxListing`): its cards and the tick's tries read through the Card door, the
  * factories that read, and each run a card was started from with its phase as the list judges it, through the informer `how.memo`
  * (`cardRuns`) — so a started card reads its run's phase, read now and never stored on the card. Reading a phase takes the engine, which
  * `inbox.store.ts` does not import.
@@ -681,7 +681,7 @@ const inboxKey = Effect.fnUntraced(function* (memo: SummaryHow['memo']) {
 });
 
 /**
- * The inbox as `nemia inbox` and the Cards list read it now, each entry with its state and phase: judged afresh (`inboxJudgedAfresh`)
+ * The inbox as `nemia get cards` and the Cards list read it now, each entry with its state and phase: judged afresh (`inboxJudgedAfresh`)
  * where the informer holds none of it, or it was judged on another keyspace head or pass, or no pass has started (a run still moving is
  * kept only within the pass that judged it, so before one every read is now); else the listing the informer kept, which is
  * a cache of that pure judgement and nothing more. Where `how.verify` (`WF_VERIFY_REST=1`) it is judged afresh each time too and a

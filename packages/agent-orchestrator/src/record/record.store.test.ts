@@ -187,10 +187,10 @@ describe("a record the tick did not write is refused by `runRecord` at its field
     assert.ok(said.length < 2_000, `${said.length} characters`);
     dropRecord(ROOT, runKey('r-huge'));
   });
-  test('a run id with no record is told to try `nemia ls`, not called unreadable', () => {
+  test('a run id with no record is told to try `nemia get runs`, not called unreadable', () => {
     assert.throws(
       () => runRecord(ROOT, 'r-nobody'),
-      (err: Error) => !(err instanceof UnreadableRecord) && err.message === "no such run: r-nobody  (try 'nemia ls')",
+      (err: Error) => !(err instanceof UnreadableRecord) && err.message === "no such run: r-nobody  (try 'nemia get runs')",
     );
   });
   test('the step with every key right reads as it was frozen; a record with no `factory` is in the default one', () => {

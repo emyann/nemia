@@ -772,7 +772,7 @@ describe('UNSIGNED: the run nudges a step to sign off ITSELF, once a round, befo
     assert.deepEqual(due(r), [{ step: 'implement', try: 2, mode: 'continue', by: 'signoff' }]);
     const a = assess(aRead(STEPS, r, { phaseOf: failed, signedOff: none, asked: unsignedEnd }));
     assert.deepEqual([a.retry.map((x) => x.by), a.status], [['signoff'], 'running']);
-    assert.deepEqual(lsOf(r, { t1: 'failed' }).waitingOnYou, [], 'nor does nemia ls put it on you');
+    assert.deepEqual(lsOf(r, { t1: 'failed' }).waitingOnYou, [], 'nor does nemia get runs put it on you');
     assert.equal(dueNote(STEPS[0], r, due(r)[0]), 'try 2 due — an ask to sign off, once a round: its session ended without its closeout');
   });
   test('`nemia retry` is refused: the run nudges it itself', () => {
@@ -780,7 +780,7 @@ describe('UNSIGNED: the run nudges a step to sign off ITSELF, once a round, befo
       retryRefusal(STEPS, r, 'implement', { mode: 'continue' }, failed, none, unsignedEnd),
       'the run continues implement itself',
       'try 2',
-      'nemia ls r-1',
+      'nemia get runs r-1',
     );
   });
   test('filed, the try is behind it as signoff, and the run says a nudge was tried', () => {
@@ -1075,7 +1075,7 @@ describe("a person's ask on a step whose session its harness blocked, or that wo
     names(
       refusal({ mode: 'continue' }, () => false),
       'implement is still running',
-      'nemia ls r-1',
+      'nemia get runs r-1',
       'nemia cancel r-1',
     );
     assert.match(
@@ -1221,7 +1221,7 @@ describe("a person's ask on a step whose session its harness blocked, or that wo
     assert.equal(
       note,
       'try 2 asked (--continue) — stopping its session, then the tick files it',
-      'nemia ls says so, in words of its own beside a session that works',
+      'nemia get runs says so, in words of its own beside a session that works',
     );
   });
   test('no ask is honoured on a task the engine has no record of, a recheck of a working step, or another try', () => {
@@ -1241,7 +1241,7 @@ describe("a person's ask on a step whose session its harness blocked, or that wo
         asks: [askFor(2)],
       }).steps[0].note,
       undefined,
-      'and nemia ls says nothing of one',
+      'and nemia get runs says nothing of one',
     );
     assert.deepEqual(
       assess(aRead(STEPS, r, { phaseOf: live, signedOff: nothingSigned, asked, verdictOf: () => undefined, asks: [askFor(2, 'recheck')] }))
@@ -1289,7 +1289,7 @@ describe("a person's ask on a step whose session its harness blocked, or that wo
   });
 });
 
-describe("`nemia ls` of a blocked step's harness wait: beside the engine's word, never in it", () => {
+describe("`nemia get runs` of a blocked step's harness wait: beside the engine's word, never in it", () => {
   let r!: ReturnType<typeof run>;
   beforeAll(() => {
     r = run({ implement: 't1', review: null });
@@ -1297,7 +1297,7 @@ describe("`nemia ls` of a blocked step's harness wait: beside the engine's word,
   const waiting = (id: string) => (id === 't1' ? 'permission prompt' : undefined);
   const lsWith = (phase: ListedPhase, waitingOf: (id: string) => string | undefined) =>
     fullListing({ steps: STEPS, run: r, phaseOf: shown({ t1: phase }), waitingOf }).steps[0];
-  test('the status keeps the bare word, and `nemia ls` prints the wait beside it', () => {
+  test('the status keeps the bare word, and `nemia get runs` prints the wait beside it', () => {
     const blocked = lsWith('needs-human', waiting);
     assert.deepEqual([blocked.message, blocked.waits], ['needs-human', 'waiting for a permission prompt']);
     assert.equal(shownStatus(blocked), 'needs-human: waiting for a permission prompt');
@@ -1349,7 +1349,7 @@ describe("`nemia ls` of a blocked step's harness wait: beside the engine's word,
   });
 });
 
-describe("a person's answer (`--message`): on the ask, in the brief, and on `nemia ls`", () => {
+describe("a person's answer (`--message`): on the ask, in the brief, and on `nemia get runs`", () => {
   let p!: (id: string) => TaskPhase;
   let nudged!: ReturnType<typeof onTry>;
   beforeAll(() => {
@@ -1378,7 +1378,7 @@ describe("a person's answer (`--message`): on the ask, in the brief, and on `nem
     });
     assert.equal(l.steps[0].note, 'try 2 asked (--continue, with your answer) — the next tick files it');
   });
-  test('a try a person answered says so on `nemia ls`, read off the ask, never the record', () => {
+  test('a try a person answered says so on `nemia get runs`, read off the ask, never the record', () => {
     nudged = onTry([{ taskId: 't0', check: { taskId: 'c0' }, cause: 'continue' }], 'c1');
     assert.equal(answerOf(nudged, 'implement', [askFor(3), answered]), answered);
     const listed = (answers: RetryAsk[] = []) =>
@@ -1604,7 +1604,7 @@ describe("composeBrief after an answered step: `## Answered`, a person's answer 
   });
 });
 
-describe("`nemia ls` says what a step's current try was denied after its note, never in its status nor the note it keeps", () => {
+describe("`nemia get runs` says what a step's current try was denied after its note, never in its status nor the note it keeps", () => {
   let r!: ReturnType<typeof run>;
   beforeAll(() => {
     r = run({ implement: 't1', review: 't2' });
@@ -1617,7 +1617,7 @@ describe("`nemia ls` says what a step's current try was denied after its note, n
       closeoutOf: signedOff({ implement: said('done') }),
       deniedOf,
     }).steps;
-  test('the status every reader compares is as it was; `nemia ls` prints the denials in the note', () => {
+  test('the status every reader compares is as it was; `nemia get runs` prints the denials in the note', () => {
     const [implement, review] = ls((id) => (id === 't1' ? ['Skill(look)', 'Bash(pytest)'] : []));
     assert.deepEqual(implement, {
       name: 'implement',
@@ -1649,7 +1649,7 @@ describe("`nemia ls` says what a step's current try was denied after its note, n
   });
 });
 
-describe('`nemia ls` says what the session of a step at work runs on in its note, before its denials, never in its status', () => {
+describe('`nemia get runs` says what the session of a step at work runs on in its note, before its denials, never in its status', () => {
   let r!: ReturnType<typeof run>;
   let listed!: ReturnType<typeof fullListing>['steps'];
   let implement!: ReturnType<typeof fullListing>['steps'][number];

@@ -221,7 +221,7 @@ describe("REFUSED: a step's conversation, read or streamed — a cursor no read 
       assert.equal(res.status, 502, `${route}: a directory where the journal should be, read before any stream opens`);
       assert.match(
         ((await res.json()) as { error: string }).error,
-        /^Could not read task t-unread of step 'unread': .*`nemia ls` reads the same record/,
+        /^Could not read task t-unread of step 'unread': .*`nemia get runs` reads the same record/,
       );
     }
   });

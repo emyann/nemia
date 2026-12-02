@@ -120,13 +120,13 @@ test('set-context refuses a token on the command line, and use-context a name th
 
 test('NEMIA_CONTEXT naming a context the file does not hold refuses the command, exit 2, naming `nemia config get-contexts`', async () => {
   const { env, root } = aLaptop('nemia-context-gone-');
-  const said = await nemia(['ls'], { ...env, NEMIA_CONTEXT: 'gone' });
+  const said = await nemia(['get', 'runs'], { ...env, NEMIA_CONTEXT: 'gone' });
   assert.equal(said.code, 2, said.err);
   assert.match(said.err, /nemia config get-contexts/);
   assert.equal(fs.existsSync(root), false, 'no store read or made on this machine');
 });
 
-test('under a remote context `nemia ls` asks that daemon with its token, reading no store here and starting no daemon', async (t) => {
+test('under a remote context `nemia get runs` asks that daemon with its token, reading no store here and starting no daemon', async (t) => {
   const vps = await servedStore('nemia-context-vps-', () => {}, { WF_EXPOSED: '1' });
   t.onTestFinished(vps.stop);
   const minted = await nemia(['token', 'add', 'laptop'], vps.env);
@@ -138,14 +138,14 @@ test('under a remote context `nemia ls` asks that daemon with its token, reading
   const set = await nemia(['config', 'set-context', 'vps', '--server', url, '--token-file', tokenFile(folder, token)], env);
   assert.equal(set.code, 0, set.err);
   assert.equal((await nemia(['config', 'use-context', 'vps'], env)).code, 0);
-  const listed = await nemia(['ls'], env);
+  const listed = await nemia(['get', 'runs'], env);
   assert.equal(listed.code, 0, listed.err);
   assert.equal(fs.existsSync(root), false, 'no store read or made on this machine');
-  const once = await nemia(['inbox'], { ...env, NEMIA_CONTEXT: 'vps' });
+  const once = await nemia(['get', 'cards'], { ...env, NEMIA_CONTEXT: 'vps' });
   assert.equal(once.code, 0, once.err);
   const wrong = await nemia(['config', 'set-context', 'bad', '--server', url, '--token-file', tokenFile(folder, 'not-minted')], env);
   assert.equal(wrong.code, 0, wrong.err);
-  const refused = await nemia(['ls'], { ...env, NEMIA_CONTEXT: 'bad' });
+  const refused = await nemia(['get', 'runs'], { ...env, NEMIA_CONTEXT: 'bad' });
   assert.equal(refused.code, 2, `a token the daemon never minted is its 401, exit 2: ${refused.err}`);
   assert.equal(fs.existsSync(root), false, 'no daemon started here');
 });
@@ -220,7 +220,7 @@ test('under a remote context that takes no connection, a read is refused naming 
   const server = `http://127.0.0.1:${await freePort()}`;
   const set = await nemia(['config', 'set-context', 'vps', '--server', server, '--token-file', tokenFile(folder, 'tok')], env);
   assert.equal(set.code, 0, set.err);
-  const said = await nemia(['ls'], { ...env, NEMIA_CONTEXT: 'vps' });
+  const said = await nemia(['get', 'runs'], { ...env, NEMIA_CONTEXT: 'vps' });
   assert.equal(said.code, 2, said.err);
   assert.match(said.err, /nemia config get-contexts/);
   assert.match(said.err, /vps/);
@@ -239,15 +239,15 @@ test("on the store's own machine, the person's `nemia` presents the store's cred
   assert.equal(listed.code, 0, listed.err);
   assert.match(listed.out, /\blocal\b/, 'the credential is the person-held token named local');
   assert.match(listed.out, /\blaptop\b/);
-  const session = await nemia(['ls'], { ...env, WF_SESSION_TOKEN: 'a-session-token-never-minted' });
+  const session = await nemia(['get', 'runs'], { ...env, WF_SESSION_TOKEN: 'a-session-token-never-minted' });
   assert.equal(session.code, 2, `WF_SESSION_TOKEN wins over the credential, and one never minted is refused: ${session.err}`);
   const typed = tokenFile(scratch('nemia-context-seat-token-'), 'not-minted');
   const remote = await nemia(['config', 'set-context', 'vps', '--server', server.url, '--token-file', typed], env);
   assert.equal(remote.code, 0, remote.err);
-  const elsewhere = await nemia(['ls'], { ...env, NEMIA_CONTEXT: 'vps' });
+  const elsewhere = await nemia(['get', 'runs'], { ...env, NEMIA_CONTEXT: 'vps' });
   assert.equal(elsewhere.code, 2, `a remote context presents its own token, never this machine's credential: ${elsewhere.err}`);
   fs.rmSync(path.join(server.root, 'credential'));
-  const none = await nemia(['ls'], env);
+  const none = await nemia(['get', 'runs'], env);
   assert.equal(none.code, 2, `with no credential and no token the api refuses the read: ${none.err}`);
 });
 
@@ -259,13 +259,13 @@ test("on the store's own machine, a token kept for `local` is presented over the
   const token = /Authorization: Bearer (\S+)/.exec(minted.out)?.[1];
   assert.ok(token, minted.out);
   fs.writeFileSync(path.join(server.root, 'credential'), 'a-credential-never-minted\n');
-  const asked = await nemia(['ls'], env);
+  const asked = await nemia(['get', 'runs'], env);
   assert.equal(asked.code, 2, `a credential the store never minted is refused: ${asked.err}`);
   const set = await nemia(['config', 'set-context', 'local', '--token-file', tokenFile(scratch('nemia-context-own-token-'), token)], env);
   assert.equal(set.code, 0, set.err);
   assert.equal(fs.statSync(configFileOf(env)).mode & 0o777, 0o600);
   assert.doesNotMatch(set.out, new RegExp(token), 'the token is printed by no verb');
-  const read = await nemia(['ls'], env);
+  const read = await nemia(['get', 'runs'], env);
   assert.equal(read.code, 0, `the token kept for local is presented, not the credential: ${read.err}`);
   const current = await nemia(['config', 'current-context'], env);
   assert.equal(current.out.trim(), 'local', 'the context stays this machine’s');

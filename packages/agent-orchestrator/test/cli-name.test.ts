@@ -1,6 +1,6 @@
 /**
- * The orchestrator names its command `nemia` in every word it prints: its help, its refusals, the commands `nemia ls` and `nemia decide`
- * offer. `wf` is the alias (`bin/wf.ts`): it runs the same commands, with `WF_HINT` on stderr first.
+ * The orchestrator names its command `nemia` in every word it prints: its help, its refusals, the commands `nemia get runs` and `nemia
+ * decide` offer. `wf` is the alias (`bin/wf.ts`): it runs the same commands, with `WF_HINT` on stderr first.
  *
  * The `wf` word itself is held by `tools/guards/test/glossary.test.ts`, through the run core's glossary table (`glossary.json`, whose
  * term Nemia retires `wf`): each file of the package that still says it is counted, and the count only shrinks.

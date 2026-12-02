@@ -89,7 +89,7 @@ export const STATS_WORDS = {
     'tries, time, cost, checks and gate waits; first the last 14 days',
     'against the 14 before. A number nothing measured reads —, never 0.',
     '--line: one line, for a recap; --json: the whole answer; -l: the',
-    'runs whose labels it takes, as nemia ls -l takes them',
+    'runs whose labels it takes, as nemia get runs -l takes them',
   ],
   manual: STATS_MANUAL,
   spec: {

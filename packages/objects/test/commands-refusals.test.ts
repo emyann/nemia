@@ -124,7 +124,6 @@ const STATS_FLAGS = ['--from', '--to', '--by', '--agent', '--step', '--factory',
  */
 const STRAY: ReadonlyArray<readonly [string, readonly string[], 'missing' | 'flag']> = [
   ['start', ['build it'], 'flag'],
-  ['inbox', [], 'flag'],
   ['inbox add', ['an idea'], 'missing'],
   ['inbox queue', ['card'], 'missing'],
   ['inbox resend', ['card'], 'missing'],

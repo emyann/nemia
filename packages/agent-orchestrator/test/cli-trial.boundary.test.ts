@@ -50,9 +50,9 @@ test('REFUSED at shipped defaults: the checkout on a store that runs an install 
 });
 
 test('the checkout runs on that store told NEMIA_ON_INSTALLED=1, and on a store with no pointer', () => {
-  const told = nemia(store(true), ['ls'], { NEMIA_ON_INSTALLED: '1' });
+  const told = nemia(store(true), ['stats'], { NEMIA_ON_INSTALLED: '1' });
   assert.equal(told.status, 0, told.stderr);
-  const trial = nemia(store(false), ['ls']);
+  const trial = nemia(store(false), ['stats']);
   assert.equal(trial.status, 0, trial.stderr);
 });
 

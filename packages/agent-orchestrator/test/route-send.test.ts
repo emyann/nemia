@@ -112,7 +112,7 @@ const childOf = (id: string) => {
 /** The runs the node `node` of `id` started, as the store lists them. */
 const startedBy = (id: string, node = 'ship') => files.runs.list().filter((r) => r.startedBy?.run === id && r.startedBy.node === node);
 
-/** What `nemia ls <id>` words each step. */
+/** What `nemia get runs <id>` words each step. */
 const words = async (id: string) =>
   Object.fromEntries(
     (await stage.runWith(stage.board().e, list(stage.board().e, runRecord(ROOT, id)))).steps.map((s) => [s.name, s.message]),
@@ -327,7 +327,7 @@ describe("a gated table condition on the tests' team: its producer signs off, a 
     const closeout = { outcome: 'done', summary: 'planned', artifacts: [], needs: null, findings: [], again: false, surface: 'web' };
     stage.board().settle(`${id}-plan`, 'succeeded', closeout);
   });
-  s.test('the pass files nothing after triage, which nemia ls says waits at its gate on you', async () => {
+  s.test('the pass files nothing after triage, which nemia get runs says waits at its gate on you', async () => {
     const after = await pass(id);
     assert.deepEqual(after.filed, []);
     const listed = await stage.runWith(stage.board().e, list(stage.board().e, runRecord(ROOT, id)));

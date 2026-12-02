@@ -1,7 +1,7 @@
 /**
- * The flags several commands take, built once: `--why` and `--by` (`saidFlags`, with their refusals), the `-l` selector of labels and the
- * label columns (`labelFlags`), the refusal of a text flag's value left out (`leftOut`), and `--json` with the words of a read that
- * prints the api's answer (`ANSWER_JSON`, `answerSpec`). Pure.
+ * The flags several commands take, built once: `--why` and `--by` (`saidFlags`, with their refusals), the `-l` selector of labels
+ * (`selectorFlag`), the refusal of a text flag's value left out (`leftOut`), and `--json` with the words of a read that prints the api's
+ * answer (`ANSWER_JSON`, `answerSpec`). Pure.
  */
 import type { Args, Flag, Positional, Spec } from './command.ts';
 
@@ -118,24 +118,6 @@ export const selectorFlag = (command: string) =>
     many: true,
     takes: `${command} -l takes a selector of the runs' labels: ${SELECTOR_FLAG_FORM}`,
   }) satisfies Flag;
-
-/**
- * `-l <selector>`, `--show-labels` and `-L <key>` of the command `command`: the runs whose labels a selector takes, each given again for
- * another; each line with its whole map; and that label's value beside each line, given again for another.
- * @param command The command line's name, as each flag's refusal says it.
- */
-export const labelFlags = (command: string) =>
-  [
-    selectorFlag(command),
-    { flag: '--show-labels', kind: 'switch', key: 'showLabels' },
-    {
-      flag: '-L',
-      kind: 'text',
-      key: 'labelColumns',
-      many: true,
-      takes: `${command} -L takes the label key to show beside each line, given again for another: ${command} -L team`,
-    },
-  ] satisfies Flag[];
 
 /** `--json`: a read's answer printed as JSON rather than YAML, a printing of the client's alone. */
 export const ANSWER_JSON = {

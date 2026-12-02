@@ -11,12 +11,12 @@ const ANSWER = 'Keep it off the floor: a finished run is under Show finished.';
 export default {
   /**
    * The board's second write: an answer refused, shown in the package's words, and then one taken, asked for through the api, with the
-   * step's row saying what `wf ls` says. The refusal comes first, in a page of its own whose one refusal is the point: a file `wf retry`
-   * did not write sits at the name try 2's ask goes under, which no tick honours, so the step still waits on you and its box is there, and
-   * the package refuses to write over it, naming the file and saying it is not an ask (`strayAsk`). Its sentence is beside the box, word
-   * for word, the answer still in the box, and nothing written, through the redraw that the decision read after it makes: the page holds
-   * that read until the refusal is answered. Each file is taken back, so every page after this one, in either theme, reads the store as
-   * seeded.
+   * step's row saying what `wf get runs` says. The refusal comes first, in a page of its own whose one refusal is the point: a file `wf
+   * retry` did not write sits at the name try 2's ask goes under, which no tick honours, so the step still waits on you and its box is
+   * there, and the package refuses to write over it, naming the file and saying it is not an ask (`strayAsk`). Its sentence is beside the
+   * box, word for word, the answer still in the box, and nothing written, through the redraw that the decision read after it makes: the
+   * page holds that read until the refusal is answered. Each file is taken back, so every page after this one, in either theme, reads the
+   * store as seeded.
    */
   name: 'answer',
   route: `/runs/${FAKE.id}`,
@@ -109,7 +109,7 @@ export default {
     const note = 'try 2 asked (--continue, with your answer) — the next tick files it';
     await expectVisible(
       part.locator('[data-part-asks] [data-note]', { hasText: note }),
-      `the step's part says what wf ls says once the run is read again (${note})`,
+      `the step's part says what wf get runs says once the run is read again (${note})`,
     );
     await expectVisible(
       page.locator(`section[aria-label="Asks of you"] [data-ask="asked"][data-step="${FAKE.blocked}"]`, { hasText: note }),

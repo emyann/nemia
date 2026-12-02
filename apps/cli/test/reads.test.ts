@@ -2,14 +2,14 @@
  * The moved reads over HTTP, on one seeded store served by an api started with `--no-tick` on a free port, each parsed against its words
  * in `objects`. `nemia record` prints a run's record and the parts beside it; `step` and `step --try` print a try's closeout a
  * field a line, and what its printer (`closeoutPrinted`) says of the answers the seed holds none of are rows of `CLOSEOUT_PRINTED`, typed
- * by the api's Schema; `nemia ls <run>` prints the run off its object (`GET /api/runs/:name`), its steps' lines and what it asks of you,
- * under this machine's context and under a remote one pointed at the same api — each held to the lines the in-process reads printed of the
- * same seed before they were deleted. `nemia ls` and `nemia inbox` print the server's `Table` of the runs and of the cards (fc2e), asked
- * with `TABLE_ACCEPT`, with `-l`, `--show-labels` and `-L` on a labelled run and card. Each read is seen asking the api, by the request
- * line the api says. `nemia ls` over a runs list the api answers in pages, each but the last with a `continue`, prints a line per run of
- * every page (`everyPage`), the api's table cut into pages of two rows by a stand-in in front of it. A bare 404 — an api older than this
- * client — exits 2 naming the restart; an unknown run exits 2 with the api's refusal; no api serving the store, and none started
- * (`NEMIA_DAEMON_START=off`), exits 2 naming `nemia up` and never `--local`.
+ * by the api's Schema; `nemia get runs <run>` prints the run off its object (`GET /api/runs/:name`), its steps' lines and what it asks of
+ * you, under this machine's context and under a remote one pointed at the same api — each held to the lines the in-process reads printed
+ * of the same seed before they were deleted. `nemia get runs` and `nemia get cards` print the server's `Table` of the runs and of the
+ * cards (fc2e), asked with `TABLE_ACCEPT`, with `-l`, `--show-labels` and `-L` on a labelled run and card. Each read is seen asking the
+ * api, by the request line the api says. `nemia get runs` over a runs list the api answers in pages, each but the last with a `continue`,
+ * prints a line per run of every page (`everyPage`), the api's table cut into pages of two rows by a stand-in in front of it. A bare 404
+ * — an api older than this client — exits 2 naming the restart; an unknown run exits 2 with the api's refusal; no api serving the store,
+ * and none started (`NEMIA_DAEMON_START=off`), exits 2 naming `nemia up` and never `--local`.
  *
  * The store is a scratch folder (`test-kit/scratch`, which reaps what runs in it), never this machine's; the api writes no lease with
  * `--no-tick`, so the test writes the one the client reads, its `url` alone: a lease that names no holder. Every child is waited on for
@@ -95,7 +95,10 @@ plantRecord(
     from: { inbox: 'hold-the-reads' },
   }),
 );
-/** A run of one step not filed yet, beside `RUN`, with `more` on its record: a wait, a hold or a cancellation for `nemia ls` to word. */
+/**
+ * A run of one step not filed yet, beside `RUN`, with `more` on its record: a wait, a hold or a cancellation for `nemia get runs`
+ * to word.
+ */
 const waitingRun = (id: string, more: object) =>
   plantRecord(
     root,
@@ -139,9 +142,9 @@ journal('t-working', [
   },
 ]);
 /**
- * A run of the one step `build`, its task `taskId`, with `more` on its record and `step` on its step's: the seed of `nemia ls`'s lines
- * around and under its table — `standing.json` read long ago, a finished run's result branch, a run whose journal does not read, and a
- * step blocked asking two questions its folder's `output:` declares a field of.
+ * A run of the one step `build`, its task `taskId`, with `more` on its record and `step` on its step's: the seed of `nemia get runs`'s
+ * lines around and under its table — `standing.json` read long ago, a finished run's result branch, a run whose journal does not read,
+ * and a step blocked asking two questions its folder's `output:` declares a field of.
  */
 const oneStepRun = (id: string, taskId: string, more: object = {}, step: object = {}) =>
   plantRecord(
@@ -292,18 +295,22 @@ async function remote() {
   return env;
 }
 
-test("`nemia ls` prints the server's table of the runs: its columns of priority 0 under their names, a row per run", async () => {
+test("`nemia get runs` prints the server's table of the runs: its columns of priority 0 under their names, a row per run", async () => {
   const before = api.said().length;
-  const listed = await nemia(['ls']);
+  const listed = await nemia(['get', 'runs']);
   assert.equal(listed.code, 0, listed.err);
   assert.match(listed.out, /^NAME +STATUS +BRIEF +COST +NOTE +WAITS$/m, "the server's columns, each name in capitals");
   assert.match(listed.out, /^r-parity .* Hold the reads to the old path /m, "a run's row: its name and its brief's first line");
   assert.match(listed.out, /^r-cancelled +cancelled +The run r-cancelled +cancelled$/m, 'a run called off says so in its note');
   assert.doesNotMatch(listed.out, /LABELS/, 'the labels are a column of priority 1, shown when asked');
-  assert.match(api.said().slice(before), /\/api\/runs\b/, 'it asked the runs list');
+  assert.match(
+    api.said().slice(before),
+    /\/api\/runs\b/,
+    'a list with no -n asks the whole store, not default (get.ts getList: wholeStore)',
+  );
 });
 
-test('`nemia ls` over a runs list answered in pages prints a line per run of every page, asking the most a page holds', async (t) => {
+test('`nemia get runs` over a runs list answered in pages prints a line per run of every page, asking the most a page holds', async (t) => {
   const asks: Array<{ limit: string | null; continue: string | null }> = [];
   const ROWS = 2;
   const paging = http.createServer((req, res) => {
@@ -342,7 +349,7 @@ test('`nemia ls` over a runs list answered in pages prints a line per run of eve
     paging.closeAllConnections();
     await new Promise((resolve) => paging.close(resolve));
   });
-  const listed = await nemia(['ls']);
+  const listed = await nemia(['get', 'runs']);
   assert.equal(listed.code, 0, listed.err);
   for (const run of ['r-parity', 'r-after', 'r-held', 'r-parked', 'r-cancelled', 'r-working', 'r-merged', 'r-unread', 'r-asking'])
     assert.match(listed.out, new RegExp(`^${run} `, 'm'), `${run}'s line, whichever page it was on`);
@@ -360,8 +367,8 @@ test('`nemia ls` over a runs list answered in pages prints a line per run of eve
   );
 });
 
-test('`nemia ls` says what waits on you: a step blocked in its word, with `nemia decide <run>`; a hold with what lifts it', async () => {
-  const listed = await nemia(['ls']);
+test('`nemia get runs` says what waits on you: a step blocked in its word, with `nemia decide <run>`; a hold with what lifts it', async () => {
+  const listed = await nemia(['get', 'runs']);
   assert.equal(listed.code, 0, listed.err);
   const row = listed.out.split('\n').find((line) => line.startsWith('r-parity '));
   assert.ok(row, listed.out);
@@ -369,98 +376,154 @@ test('`nemia ls` says what waits on you: a step blocked in its word, with `nemia
   assert.match(row, /waiting on you: review — nemia decide r-parity/, 'what waits on you, and the command that answers it');
   assert.match(listed.out, /^r-held .*held until r-parity succeeds.*nemia hold r-held --off/m, 'a hold, and what lifts it');
   assert.match(listed.out, /^r-after .*waiting on you: .*r-missing/m, 'a run waited on that never lands');
-  const wide = await nemia(['ls', '-o', 'wide']);
+  const wide = await nemia(['get', 'runs', '-o', 'wide']);
   assert.match(wide.out, /^NAME .* WAITS +LABELS +STEPS$/m, 'wide, each step');
   assert.match(wide.out, /^r-parity .*build unverified · done.*; review succeeded · BLOCKED/m, 'each step in its word');
 });
 
-test('`nemia ls` says the pause first, and after the runs a line per schedule and the daemon last', async () => {
-  const listed = await nemia(['ls']);
+test('`nemia get runs` says the pause first, and after the runs a line per schedule and the daemon last', async () => {
+  const listed = await nemia(['get', 'runs']);
   assert.equal(listed.code, 0, listed.err);
   const lines = listed.out.trimEnd().split('\n');
-  assert.match(lines[0] ?? '', /^Paus.* by operator: a release; .*nemia resume/, 'the pause, first');
-  assert.match(lines[1] ?? '', /^ {3}r-working's build is finishing/, 'each task finishing under it');
-  assert.ok(lines.indexOf(lines.find((l) => l.startsWith('NAME ')) ?? '') > 0, 'the table after it');
+  assert.match(
+    lines[0] ?? '',
+    /^Paus.* by operator: a release; .*nemia resume/,
+    'the pause, first (get-runs.ts runsPrinted: pausedLines leads the lines)',
+  );
+  assert.match(
+    lines[1] ?? '',
+    /^ {3}r-working's build is finishing/,
+    'each task finishing under it (get-runs.ts runsPrinted: pausedLines names each)',
+  );
+  assert.ok(
+    lines.indexOf(lines.find((l) => l.startsWith('NAME ')) ?? '') > 0,
+    'the table after it (get-runs.ts runsPrinted: tableLines follows the pause)',
+  );
   const scheduled = lines.findIndex((l) => /^scheduled {2}nightly\/tidy {2}0 3 \* \* \* {2}next .* {2}last none$/.test(l));
-  assert.ok(scheduled > 0, `a line per schedule: ${listed.out}`);
-  assert.ok(lines.findIndex((l) => l.startsWith('r-')) < scheduled, 'after the runs');
-  assert.match(lines.at(-1) ?? '', /^daemon: /, 'the daemon, last');
+  assert.ok(scheduled > 0, `a line per schedule (get-runs.ts runsPrinted: scheduleLines): ${listed.out}`);
+  assert.ok(
+    lines.findIndex((l) => l.startsWith('r-')) < scheduled,
+    'after the runs (get-runs.ts runsPrinted: scheduleLines follows the table)',
+  );
+  assert.match(lines.at(-1) ?? '', /^daemon: /, 'the daemon, last (get-runs.ts runsPrinted: around.daemon.line ends the lines)');
 });
 
-test('`nemia ls` says again what it said before the table: how old where the branches stand is, a step asking, a run unread, a result', async () => {
-  const listed = await nemia(['ls']);
+test('`nemia get runs` says again what it said before the table: how old where the branches stand is, a step asking, a run unread, a result', async () => {
+  const listed = await nemia(['get', 'runs']);
   assert.equal(listed.code, 0, listed.err);
   const lines = listed.out.trimEnd().split('\n');
   const stood = lines.findIndex((l) => /^where branches stand: read \d+d\d+h ago$/.test(l));
-  assert.ok(stood > 0, `how long ago the last pass read where the branches stand: ${listed.out}`);
+  assert.ok(stood > 0, `how long ago the last pass read where the branches stand (get-runs.ts runsPrinted: branchesLine): ${listed.out}`);
   assert.ok(lines.findIndex((l) => l.startsWith('r-')) < stood, 'after the runs');
   assert.ok(stood < lines.findIndex((l) => l.startsWith('scheduled ')), 'before the schedules');
   assert.match(listed.out, /^r-merged .*result: wf\/r-merged\/build — nemia decide r-merged$/m, "a finished run's result branch");
-  const wide = await nemia(['ls', '-o', 'wide']);
+  const wide = await nemia(['get', 'runs', '-o', 'wide']);
   assert.equal(wide.code, 0, wide.err);
   assert.match(wide.out, /^r-asking .*plan succeeded · BLOCKED · asks 2 questions$/m, 'a step notes the questions it asks');
   assert.match(wide.out, /^r-unread .*unreadable: .*build unreadable wf\/r-unread\/build$/m, "an unread run's steps off its record");
   assert.match(wide.out, /^r-working .*build .*· on v1\.2\.0, codex 0\.200\.0$/m, 'what the session of a step at work runs on');
 });
 
-test('`nemia ls -l <selector> --show-labels -L <key>`: the runs a selector takes, with their labels column and a column of the key', async () => {
-  const listed = await nemia(['ls', '-l', 'team=core', '--show-labels', '-L', 'team']);
+test('`nemia get runs -l <selector> --show-labels -L <key>`: the runs a selector takes, with their labels column and a column of the key', async () => {
+  const listed = await nemia(['get', 'runs', '-l', 'team=core', '--show-labels', '-L', 'team']);
   assert.equal(listed.code, 0, listed.err);
   assert.match(listed.out, /^NAME +STATUS +BRIEF +COST +NOTE +WAITS +LABELS +TEAM$/m);
   assert.match(listed.out, /^r-parity .*factory=default,team=core,workflow=no-such-workflow +core$/m, "the run's labels, and its team");
   assert.doesNotMatch(listed.out, /^r-held /m, 'a run the selector does not take is not listed: it reached the api');
-  const none = await nemia(['ls', '-l', 'team=nope']);
+  const none = await nemia(['get', 'runs', '-l', 'team=nope']);
   assert.equal(none.code, 0, none.err);
   assert.match(none.out, /no run matches -l team=nope/);
 });
 
-test("`nemia inbox` prints the server's table of the cards in play, then how to start one; --all keeps every card", async () => {
+test("`nemia get cards` prints the server's table of the cards in play, then how to start one; --all keeps every card", async () => {
   const before = api.said().length;
-  const listed = await nemia(['inbox']);
+  const listed = await nemia(['get', 'cards']);
   assert.equal(listed.code, 0, listed.err);
   assert.match(listed.out, /^NAME +TITLE +WORKFLOW +REPO +FACTORY +QUEUED +WAITS +STATE +RUNS$/m, "the server's columns");
   assert.match(listed.out, /^hold-the-reads .*waiting on you +r-parity$/m, "a started card's state beside its run");
-  assert.doesNotMatch(listed.out, /^called-off /m, 'its run was called off: out of the cards in play');
+  assert.doesNotMatch(
+    listed.out,
+    /^called-off /m,
+    'its run was called off: out of the cards in play (get-cards.ts selectorOf: status.inPlay=true)',
+  );
   assert.match(
     listed.out,
     /start one: nemia start <name> /,
     'a card named as a start takes it on this machine and on another alike, never by a path of this store',
   );
   assert.match(api.said().slice(before), /\/api\/cards\b/, 'it asked the cards list');
-  const all = await nemia(['inbox', '--all']);
-  assert.match(all.out, /^called-off .*cancelled +r-cancelled$/m, 'listed with --all, in its phase');
-  const gone = await nemia(['inbox', '-l', 'team=gone']);
-  assert.match(gone.out, /1 whose run ended/, 'a selector only ended cards match says how many, and how to list them');
-  assert.match(gone.out, /nemia inbox --all/);
+  const all = await nemia(['get', 'cards', '--all']);
+  assert.match(
+    all.out,
+    /^called-off .*cancelled +r-cancelled$/m,
+    'listed with --all, in its phase (get-cards.ts selectorOf: --all drops status.inPlay=true)',
+  );
+  const gone = await nemia(['get', 'cards', '-l', 'team=gone']);
+  assert.match(
+    gone.out,
+    /1 whose run ended/,
+    'a selector only ended cards match says how many, and how to list them (get-cards.ts inboxSaid, endedCount)',
+  );
+  assert.match(gone.out, /nemia get cards --all/);
 });
 
-test("`nemia inbox` asks one page: --search, --phase, --sort and --limit are the list's own, and the last line names the next page", async () => {
-  const page = await nemia(['inbox', '--all', '--sort', 'name', '--limit', '1']);
+test("`nemia get cards` asks one page: --search, --phase, --sort and --limit are the list's own, and the last line names the next page", async () => {
+  const page = await nemia(['get', 'cards', '--all', '--sort', 'name', '--limit', '1']);
   assert.equal(page.code, 0, page.err);
-  assert.match(page.out, /^cache-the-views /m, 'by name the first card leads the page');
+  assert.match(
+    page.out,
+    /^cache-the-views /m,
+    'by name the first card leads the page (get-cards.ts cardsPrinted: orderBy from INBOX_SORTS)',
+  );
   assert.doesNotMatch(page.out, /^(called-off|hold-the-reads) /m, 'and the page holds no more than the limit');
   assert.match(
     page.out,
-    /nemia inbox --all --sort name --limit 1 --continue \S+/,
-    'a page with more says where the next one is, asked with the words this one was',
+    /nemia get cards --all --sort name --limit 1 --continue \S+/,
+    'a page with more says where the next one is, asked with the words this one was (get-cards.ts cardsPrinted: words, inboxSaid next)',
   );
   assert.equal(page.out.split('\n').filter((line) => /^[a-z-]+ +/.test(line) && !line.startsWith('NAME')).length >= 1, true);
-  const found = await nemia(['inbox', '--all', '--search', 'HOLD', '--phase', 'waiting']);
+  const found = await nemia(['get', 'cards', '--all', '--search', 'HOLD', '--phase', 'waiting']);
   assert.equal(found.code, 0, found.err);
-  assert.match(found.out, /^hold-the-reads /m, 'the words and the phase narrow the page');
+  assert.match(
+    found.out,
+    /^hold-the-reads /m,
+    'the words and the phase narrow the page (get-cards.ts cardsPrinted: search, status.phase in fieldSelector)',
+  );
   assert.doesNotMatch(found.out, /^cache-the-views /m);
-  const none = await nemia(['inbox', '--search', 'no-such-words']);
+  const none = await nemia(['get', 'cards', '--search', 'no-such-words']);
   assert.match(none.out, /no card of the inbox matches/);
-  const refused = await nemia(['inbox', '--sort', 'sideways']);
-  assert.notEqual(refused.code, 0, 'a sort of none of the three is refused');
+  const refused = await nemia(['get', 'cards', '--sort', 'sideways']);
+  assert.notEqual(refused.code, 0, 'a sort of none of the three is refused (get.ts valueOption)');
 });
 
-test('`nemia inbox -l … -L <key>`: the cards either selector takes, each with a column of the key off its labels', async () => {
-  const either = await nemia(['inbox', '-l', 'team=core', '-l', 'team=docs', '-L', 'team']);
+test('`nemia get cards -l … -L <key>`: the cards either selector takes, each with a column of the key off its labels', async () => {
+  const either = await nemia(['get', 'cards', '-l', 'team=core', '-l', 'team=docs', '-L', 'team']);
   assert.equal(either.code, 0, either.err);
-  assert.match(either.out, /^cache-the-views .* core$/m, 'one selector takes a card, its team its column');
+  assert.match(
+    either.out,
+    /^cache-the-views .* core$/m,
+    'one selector takes a card, its team its column (get-cards.ts cardsPrinted: labelSelector, how.columns)',
+  );
   assert.match(either.out, /^tidy-the-docs .* docs$/m, 'and another takes another');
   assert.doesNotMatch(either.out, /^hold-the-reads /m, 'and neither takes a card with no labels');
+});
+
+test('`nemia get cards` refuses what is not its table: the flags of cards on runs, a card flag with -o json, and -o wide shows every column', async () => {
+  const onRuns = await nemia(['get', 'runs', '--phase', 'done']);
+  assert.equal(onRuns.code, 2, onRuns.err);
+  assert.match(onRuns.err, /nemia get cards --phase/, 'get.ts refuseFlags: card-only flags name get cards');
+  const asJson = await nemia(['get', 'cards', '--all', '-o', 'json']);
+  assert.equal(asJson.code, 2, asJson.err);
+  assert.match(asJson.err, /leave `-o json` out/, 'get.ts refuseFlags: a card flag narrows the table alone');
+  const plain = await nemia(['get', 'cards']);
+  const wide = await nemia(['get', 'cards', '-o', 'wide']);
+  assert.equal(wide.code, 0, wide.err);
+  const columnsOf = (out: string) => (out.split('\n')[0] ?? '').split(/ {2,}/);
+  assert.deepEqual(
+    columnsOf(wide.out).filter((column) => !columnsOf(plain.out).includes(column)),
+    ['GATE', 'MODEL', 'LAST START', 'LABELS'],
+    'get.ts askedOf: -o wide asks the columns of priority 1, which the plain table leaves out (get-cards.ts cardsPrinted: how)',
+  );
 });
 
 test("`nemia record <run>` prints the run's record, its brief and each step body cut short, and, by --include, the lines kept beside it", async () => {
@@ -746,7 +809,10 @@ test('`nemia check-output` asked no page prints the stream whole, reading on fro
   assert.doesNotMatch(read.err, /--from|--before/);
 });
 
-/** The lines the in-process `nemia ls <run>` printed of each seeded run, between the pause and the standing line, before it was deleted. */
+/**
+ * The lines the in-process `nemia get runs <run>` printed of each seeded run, between the pause and the standing line, before it was
+ * deleted.
+ */
 const ONE_RUN: Readonly<Record<string, readonly string[]>> = {
   'r-parity': [
     'r-parity  Hold the reads to the old path',
@@ -784,7 +850,7 @@ const ONE_RUN: Readonly<Record<string, readonly string[]>> = {
   'r-pruned': ['r-pruned  The run r-pruned  (pruned)', '   build          pending              '],
 };
 
-test("`nemia ls <run>` prints the run off its object, its steps and what it asks, under this machine's context and a remote one", async () => {
+test("`nemia get runs <run>` prints the run off its object, its steps and what it asks, under this machine's context and a remote one", async () => {
   const away = await remote();
   for (const [context, env] of [
     ['local', ENV],
@@ -792,7 +858,7 @@ test("`nemia ls <run>` prints the run off its object, its steps and what it asks
   ] as const)
     for (const [run, lines] of Object.entries(ONE_RUN)) {
       const before = api.said().length;
-      const listed = await nemia(['ls', run], env);
+      const listed = await nemia(['get', 'runs', run], env);
       assert.equal(listed.code, 0, `${context} ${run}: ${listed.err}`);
       const out = listed.out.split('\n');
       const head = out.indexOf(lines[0] ?? '');
@@ -805,20 +871,20 @@ test("`nemia ls <run>` prints the run off its object, its steps and what it asks
   assert.equal(fs.existsSync(away.WF_ROOT ?? ''), false, "nothing read or made on the laptop's own store");
 });
 
-test('REFUSED: `nemia ls <run>` beside -l, and -o with another output, exit 2 naming what to type, before anything is asked', async () => {
-  const both = await nemia(['ls', RUN, '-l', 'team=core']);
+test('REFUSED: `nemia get runs <run>` beside -l, and -o with an output get does not print, exit 2 naming what to type, before anything is asked', async () => {
+  const both = await nemia(['get', 'runs', RUN, '-l', 'team=core']);
   assert.equal(both.code, 2, both.err);
-  assert.match(both.err, new RegExp(`nemia ls ${RUN}\``));
-  const yaml = await nemia(['ls', '-o', 'yaml']);
-  assert.equal(yaml.code, 2, yaml.err);
-  assert.match(yaml.err, /nemia ls -o wide/);
+  assert.match(both.err, new RegExp(`nemia get runs ${RUN}\``));
+  const odd = await nemia(['get', 'runs', '-o', 'table']);
+  assert.equal(odd.code, 2, odd.err);
+  assert.match(odd.err, /json, yaml, name or wide/, 'get.ts: outputOf names the outputs it prints');
 });
 
 test("REFUSED: an unknown run is the api's refusal, exit 2, naming the command that lists the runs", async () => {
   const shown = await nemia(['record', 'no-such-run']);
   assert.equal(shown.code, 2, shown.err);
   assert.match(shown.err, /no-such-run/);
-  assert.match(shown.err, /nemia ls/);
+  assert.match(shown.err, /nemia get runs/);
   assert.equal(shown.out, '');
 });
 
@@ -835,7 +901,7 @@ test('REFUSED: a bare 404 — an api older than this nemia, that serves none of 
     lease(api.url);
     await new Promise((resolve) => old.close(resolve));
   });
-  const listed = await nemia(['ls']);
+  const listed = await nemia(['get', 'runs']);
   assert.equal(listed.code, 2, listed.err);
   assert.match(listed.err, /nemia service restart/);
   assert.equal(listed.out, '');
@@ -844,7 +910,12 @@ test('REFUSED: a bare 404 — an api older than this nemia, that serves none of 
 test('REFUSED: with no api serving the store and none started, each read exits 2 naming `nemia up`, never `--local`', async (t) => {
   lease(undefined);
   t.onTestFinished(() => lease(api.url));
-  for (const argv of [['record', RUN], ['step', RUN, 'build'], ['ls'], ['inbox']]) {
+  for (const argv of [
+    ['record', RUN],
+    ['step', RUN, 'build'],
+    ['get', 'runs'],
+    ['get', 'cards'],
+  ]) {
     const read = await nemia(argv);
     assert.equal(read.code, 2, `${argv.join(' ')}: ${read.err}`);
     assert.match(read.err, /`nemia up`/, argv.join(' '));

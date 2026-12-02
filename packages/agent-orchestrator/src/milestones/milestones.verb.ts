@@ -3,7 +3,7 @@
  * read from the store on every read and never from a flag — a harness whose install and sign-in are both met (this process's needs'
  * readings, `NeedsMemory`, or read now where it keeps none), a factory filed, a writable volume of a factory that is there, that no mount
  * would refuse (`volumeRefusal`) and that every harness keeping a trust trusts now (`untrustedPlaces`, read off the place), and a run with
- * a run that succeeded, as `nemia ls` says it. A controller: it reads the store and asks the place.
+ * a run that succeeded, as `nemia get runs` says it. A controller: it reads the store and asks the place.
  */
 import path from 'node:path';
 import { Effect } from 'effect';
@@ -38,8 +38,8 @@ const harnessReady = Effect.fnUntraced(function* (home: string) {
 });
 
 /**
- * Whether some run succeeded as `nemia ls` says it, read through the parents' reader (`keptParent`) one run at a time and stopping at the
- * first that did; a run whose read fails has not.
+ * Whether some run succeeded as `nemia get runs` says it, read through the parents' reader (`keptParent`) one run at a time and stopping
+ * at the first that did; a run whose read fails has not.
  * @param runs The runs the store holds.
  */
 const someSucceeded = Effect.fnUntraced(function* (runs: readonly Run[]) {

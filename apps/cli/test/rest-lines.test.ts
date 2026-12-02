@@ -420,7 +420,7 @@ describe('`statsLines` and `statsLine`: the stats in words, — where nothing wa
         groups: [{ ...group(), key: 'mill' }],
       }),
     );
-    hasLine(words, /^left out, .*\bnemia ls\b.*: marks-2, spoilt$/);
+    hasLine(words, /^left out, .*\bnemia get runs\b.*: marks-2, spoilt$/);
     assert.equal(words[0], 'only agent planner');
     assert.ok(words.includes('factory mill'), words.join('\n'));
   });

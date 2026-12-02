@@ -216,7 +216,7 @@ const BLOCKED_END = `${PART}BLOCKED`;
 const UNREADABLE_END = `${PART}closeout unreadable`;
 const DONE_END = `${PART}done`;
 
-/** What `nemia ls` adds to a pruned run's word, and the feed with it: a decoration of the message, and no reason of its own. */
+/** What `nemia get runs` adds to a pruned run's word, and the feed with it: a decoration of the message, and no reason of its own. */
 const PRUNED = ' (pruned)';
 
 /**
@@ -251,9 +251,9 @@ const RUN_WORDS: readonly Rule[] = [
 ];
 
 /**
- * A step's words, in the order they are tried: what `nemia ls` prints beside a step (`shownStatus`), the cap's and the pause's waits, and
- * the engine's word for its task as the feed keeps it (`feedPhase`). The narrower word comes first — the checkout's and the pause's wait
- * before a wait on a run, a check's failure before a task's — so a prefix never swallows a word of its own.
+ * A step's words, in the order they are tried: what `nemia get runs` prints beside a step (`shownStatus`), the cap's and the pause's
+ * waits, and the engine's word for its task as the feed keeps it (`feedPhase`). The narrower word comes first — the checkout's and the
+ * pause's wait before a wait on a run, a check's failure before a task's — so a prefix never swallows a word of its own.
  */
 const STEP_WORDS: readonly Rule[] = [
   { is: 'pending', reason: 'Pending' },

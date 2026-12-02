@@ -40,8 +40,8 @@ export type SaidWho = { readonly caller: Caller };
  * would replace, as `run.steps[step].taskId` names it. Who the words are from is the caller `by` names (`stepSpeaker`): the
  * person's words are said as they are, an agent's in the frame that names it (`framedForStep`), never as the person's. The engine hands the
  * words to the session through its harness, then journals them as a `said` entry on the task, which is the record: this verb writes nothing
- * of its own, and `nemia ls` and `nemia decide` read the words back off the engine's view of the task. Only the step's own task is read:
- * the engine's `say` observes its harness again, and a run's other tasks have no part in it.
+ * of its own, and `nemia get runs` and `nemia decide` read the words back off the engine's view of the task. Only the step's own task is
+ * read: the engine's `say` observes its harness again, and a run's other tasks have no part in it.
  *
  * A step nothing of which is filed yet — waiting on `--after`, a hold, the store's pause or an earlier step — has no session to hear
  * anything, and its words are kept instead, beside the run's record (`keptFor`, answered as `Kept`): its first try's brief carries them,
@@ -67,7 +67,7 @@ export const sayRun = Effect.fn('say')(function* (id: string, stepName: string, 
   if (saidAhead(run, stepName)) return yield* keptFor(run, stepName, text, from);
   if (!taskId)
     return yield* Effect.fail(
-      new Conflict({ message: `${stepName} has no task filed, so there is no session to hear anything: nemia ls ${run.id}.` }),
+      new Conflict({ message: `${stepName} has no task filed, so there is no session to hear anything: nemia get runs ${run.id}.` }),
     );
   const said = yield* toldBy(e, taskId, framedForStep(from, text));
   return { run, taskId, try: tryOf(run, stepName), said, from } satisfies Told;
@@ -111,8 +111,8 @@ const toldBy = (e: Engine, taskId: string, text: string) =>
  * (`AskWritten`): the file, and why it is no ask, read as the tick reads it.
  *
  * An ask is written under its try's name, exclusively, and never over a file there. One that does not read as an ask — `{}`, a hand edit, a
- * torn copy — is honoured by no pass, and `nemia ls` shows nothing asked, so "already asked for, wait for it" would be a wait for ever. The
- * way out is a person's: take it back, which sets it aside as it is, and ask again.
+ * torn copy — is honoured by no pass, and `nemia get runs` shows nothing asked, so "already asked for, wait for it" would be a wait for
+ * ever. The way out is a person's: take it back, which sets it aside as it is, and ask again.
  * @param where The file the ask would be written to.
  * @param stray Why the file there is no ask, as the tick reads it, or null where it reads as one or is gone.
  * @param what What was asked for, as the refusal names it: `try 2 of review`.
@@ -121,5 +121,5 @@ const toldBy = (e: Engine, taskId: string, text: string) =>
  */
 export function strayAsk(where: string, stray: string | null, what: string, again: string, off: string) {
   if (stray === null) return null;
-  return `${what} cannot be asked for: ${where} is already there, and it is not an ask — ${stray}. No tick honours it, and nemia ls shows nothing asked, so waiting would be for ever. Take it back — ${off}, which sets it aside as it is — then ask again: ${again}.`;
+  return `${what} cannot be asked for: ${where} is already there, and it is not an ask — ${stray}. No tick honours it, and nemia get runs shows nothing asked, so waiting would be for ever. Take it back — ${off}, which sets it aside as it is — then ask again: ${again}.`;
 }

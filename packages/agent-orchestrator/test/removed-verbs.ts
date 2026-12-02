@@ -1,10 +1,13 @@
 /**
- * The factory's writes a test sets a world up with, said as the words that once typed them (`nemia factory attach …`, `nemia rm <id>`) and
- * run on what the general `apply`, `delete` and `copy` run: a handler of the entry that holds the write, or the factory's whole write
- * (`FACTORY_PUT`) over what the factory is now. No command of the table answers these words any more; this is the test's own way to
- * say a fixture in few words, and each refusal it meets is the handler's.
+ * The read of the runs that `nemia get` prints from the api now (`ls`), run on the package's own
+ * readings, and the factory's writes a test sets a world up with, said as the words that once typed them (`nemia factory attach …`,
+ * `nemia rm <id>`) and run on what the general `apply`, `delete` and `copy` run: a handler of the entry that holds the write, or the
+ * factory's whole write (`FACTORY_PUT`) over what the factory is now. No command of the table answers these words any more; this is the
+ * test's own way to say a fixture in few words, and each refusal it meets is the handler's.
  */
 import { Effect } from 'effect';
+import { selectorsIn } from '../src/command/entry.verb.ts';
+import { runsListed } from '../src/list/list.verb.ts';
 import { Invalid, StoreRoot } from '../src/runner.ts';
 import {
   AGENTS_COPY,
@@ -70,6 +73,11 @@ export function removedVerb(argv: readonly string[]) {
           ...(flags['at-least'] === undefined ? {} : { atLeast: flags['at-least'] }),
         }),
     };
+  }
+  if (first === 'ls') {
+    const selector = argv.flatMap((word, at) => (word === '-l' ? [argv[at + 1] ?? ''] : []));
+    const runId = argv.slice(1).find((word, at, all) => !word.startsWith('-') && all[at - 1] !== '-l');
+    return { handler: () => Effect.flatMap(selectorsIn({ selector }), (selectors) => runsListed(runId, selectors)) };
   }
   if (first === 'rm') {
     const { positionals, given } = wordsOf(argv.slice(1), ['delete-branches', 'force-unmerged']);

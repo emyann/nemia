@@ -331,7 +331,7 @@ describe('a person approves a gate on the board: the need on the list and the de
   let took!: Approved | undefined;
   const s = story(test);
   s.test(
-    "a run's detail carries its gates and each gated step's gate — awaiting approval, or not signed off yet — and the list and the detail carry the need `approve plan`, in `nemia ls`'s words",
+    "a run's detail carries its gates and each gated step's gate — awaiting approval, or not signed off yet — and the list and the detail carry the need `approve plan`, in `nemia get runs`'s words",
     async () => {
       const run = await object();
       assert.deepEqual(
@@ -360,7 +360,7 @@ describe('a person approves a gate on the board: the need on the list and the de
       assert.deepEqual(run.status.waitingOnYouWords, ['approve plan']);
 
       const words = await runWith(engine(), list(engine(), runsNow(root).runs.read(R)));
-      assert.deepEqual(run.status.waitingOnYouWords, onYouWords(words), 'as `nemia ls` has it after `→ waiting on you:`');
+      assert.deepEqual(run.status.waitingOnYouWords, onYouWords(words), 'as `nemia get runs` has it after `→ waiting on you:`');
       const listed = await summary();
       assert.deepEqual(listed.waitingOnYou, words.waitingOnYou);
       assert.deepEqual(listed.waitingOnYouWords, ['approve plan']);
@@ -436,7 +436,7 @@ describe('a person approves a gate on the board: the need on the list and the de
     },
   );
   s.test(
-    'the detail reads the approval under the step, with who gave it (the person, on the token the request presented), which waits on nobody, as `nemia ls` has it',
+    'the detail reads the approval under the step, with who gave it (the person, on the token the request presented), which waits on nobody, as `nemia get runs` has it',
     async () => {
       assert.ok(took);
       const run = await object();
@@ -451,9 +451,9 @@ describe('a person approves a gate on the board: the need on the list and the de
       assert.equal(
         plan.message,
         words.steps.find((s) => s.name === 'plan')?.message,
-        'as `nemia ls` has it until the tick files what waits',
+        'as `nemia get runs` has it until the tick files what waits',
       );
-      assert.deepEqual((await summary()).waitingOnYou, words.waitingOnYou, 'and nobody waited on, as `nemia ls` has it');
+      assert.deepEqual((await summary()).waitingOnYou, words.waitingOnYou, 'and nobody waited on, as `nemia get runs` has it');
     },
   );
   s.test('a second approval is refused (409), naming the try approved and when, and nothing more is written', async () => {

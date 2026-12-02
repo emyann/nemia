@@ -329,21 +329,24 @@ const STORE_READ_CALLS: Call[] = [
   'nemia get runs r-1 -o yaml',
   'nemia get events -n f -l step=intake -o json',
   'nemia get cards -A -o name | wc -l',
-  'nemia inbox',
-  'nemia inbox --all',
-  'nemia inbox -l area=board --phase done',
-  'nemia inbox --help',
-  'nemia ls',
-  'nemia ls r-1',
-  'nemia ls -l team=core -o wide',
+  'nemia get cards',
+  'nemia get cards --all',
+  'nemia get cards -l area=board --phase done',
+  'nemia get runs',
+  'nemia get runs r-1',
+  'nemia get runs -l team=core -o wide',
   'nemia step r-1 intake',
   'nemia step r-1 intake --try 2',
   'nemia stats --workflow intake --factory f',
   'nemia stats --json --by step',
 ].map(bash);
 
-/** Writes of the same verbs and of their neighbours: a spelling the base no longer has is still one a session could type. */
+/**
+ * Writes of the same verbs and of their neighbours, and the two spellings the store no longer reads by (`ls`, the bare `inbox`),
+ * which a session could still type.
+ */
 const NEVER_STORE: Call[] = [
+  ...['ls', 'inbox', 'inbox --all'].map((word) => `nemia ${word}`),
   'nemia inbox add "an idea"',
   'nemia inbox queue c-1',
   'nemia inbox resend c-1 --workflow build',
@@ -378,7 +381,7 @@ const NEVER_STORE: Call[] = [
   'nemia factory apply f --template t',
   'WF_SESSION_TOKEN= nemia get cards -A',
   'nemia get cards -A && nemia inbox add x',
-  'nemia inbox --all; nemia inbox queue c-1',
+  'nemia get cards --all; nemia inbox queue c-1',
 ].map(bash);
 
 test("the read-only agents' rendered fences run the store's reads and none of their writes", () => {
@@ -421,6 +424,11 @@ test('REFUSED: a nemia line naming a verb of another class, or none, is named', 
     'Bash(nemia nosuch:*): no verb nosuch',
   ]);
   assert.deepEqual(storeBreaks(['Bash(nemia delete runs:*)']), ['Bash(nemia delete runs:*): no verb delete runs']);
+  const gone = ['ls', 'inbox'];
+  assert.deepEqual(
+    storeBreaks(gone.map((verb) => `Bash(nemia ${verb}:*)`)),
+    gone.map((verb) => `Bash(nemia ${verb}:*): no verb ${verb}`),
+  );
 });
 
 test("the writers' rendered fences refuse a push, a forced delete, gh, a kill, a session by hand, a harness's settings and a script in the page", () => {

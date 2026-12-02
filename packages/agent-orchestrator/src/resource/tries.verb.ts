@@ -44,10 +44,10 @@ export type StepApproval = { try: number; at: string; message: string | null };
 
 /**
  * A gated step's gate: its own `gate: true`, or one the run was started with (`hasGate`). `awaiting` while it waits at it — signed off,
- * verified first where it has a check, and the try it is on not approved: `nemia ls`'s `awaiting approval`, whatever else is asked of it.
- * And `approval`, once a person approved that try. Neither, for a gated step not signed off yet. A looping step a person approved out of
- * rounds as it stands (`nemia approve` of a loop, its acceptance) has one too, never awaiting, its approval that acceptance: the Run says
- * the two one way, as the command does. `budgets`: the caps its step proposes for the steps after it, or those its approval set
+ * verified first where it has a check, and the try it is on not approved: `nemia get runs`'s `awaiting approval`, whatever else is asked
+ * of it. And `approval`, once a person approved that try. Neither, for a gated step not signed off yet. A looping step a person approved
+ * out of rounds as it stands (`nemia approve` of a loop, its acceptance) has one too, never awaiting, its approval that acceptance: the
+ * Run says the two one way, as the command does. `budgets`: the caps its step proposes for the steps after it, or those its approval set
  * (`gateBudgets`); absent where there are none.
  */
 export type StepGate = { awaiting: boolean; approval: StepApproval | null; budgets?: GateBudgets };
@@ -117,8 +117,8 @@ export type StepUnreadable = { error: string; raw: unknown };
  *
  * `try` counts from 1, and `round` is the round of its loop the try was filed in (`roundIn`). `cause` is what replaced it (`TryCause`) —
  * `round`, `merge`, `retries`, or the mode a person asked for — and null on the current try, which `current` marks. `note` is how the
- * try was reached, in `nemia ls`'s words (`tryNote`), and null on the first. `status` on the current try is the step's word, as on
- * the step; on an earlier one, the engine's own word for its task — `succeeded`, `failed` — since `nemia ls` words only the try
+ * try was reached, in `nemia get runs`'s words (`tryNote`), and null on the first. `status` on the current try is the step's word, as on
+ * the step; on an earlier one, the engine's own word for its task — `succeeded`, `failed` — since `nemia get runs` words only the try
  * that decides the step. `attempts`, `check` and `closeout` are the try's own, in the step's shapes.
  */
 export type StepTry = {
@@ -296,8 +296,8 @@ export const turnOfTry = (before: readonly EarlierTry[], at: EarlierTry) =>
  * An earlier try is read on the turn of its task it was: a held task a person answered keeps each try they answered under its one id, and a
  * recheck replaces only the check, on the same task and turn, so it is no turn (as `turnsOf` counts them). Its status is `succeeded` for a
  * turn a person answered, which signed and ended `done` for it, the task's own word being the turn it is on now. What a person said to a
- * try, and how it was reached as `nemia ls` words it — `answered`, when a person answered it — are read off the step's record as it stood
- * on that try, the tries behind it: `answerOf` reads a step's current try.
+ * try, and how it was reached as `nemia get runs` words it — `answered`, when a person answered it — are read off the step's record as it
+ * stood on that try, the tries behind it: `answerOf` reads a step's current try.
  * @param home The store's folder, where the artifacts are read.
  * @param run The run's record.
  * @param name The step's name.

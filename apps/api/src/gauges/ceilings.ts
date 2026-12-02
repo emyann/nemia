@@ -21,7 +21,7 @@ export type { Ceilings, MetricRead };
  * the app's layer, `storeConfigLayer(env)`: `WF_MAX_RUNS`). Over the app's informer
  * (`Informer`, in the request's services), a run it serves as ended at rest is left out unjudged (`slotsRead`); every run is judged where
  * the app keeps none, or under `WF_VERIFY_REST=1`. `inFlight` names the runs that count against the cap, oldest first, null with no cap;
- * `held` the runs it holds, each with `nemia ls`'s words on its roots (`slotWord`).
+ * `held` the runs it holds, each with `nemia get runs`'s words on its roots (`slotWord`).
  * @param s The request's services, its caller and the place it is answered in.
  */
 export async function ceilingsOf(s: Served) {

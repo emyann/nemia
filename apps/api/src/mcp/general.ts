@@ -6,17 +6,7 @@
  * refused before any request, naming the fix.
  */
 import { Predicate } from 'effect';
-import {
-  Api,
-  DEFAULT_NAMESPACE,
-  RESOURCE_PLURALS,
-  type KindAsk,
-  type KindRoute,
-  kindRouteOf,
-  kindRoutesOf,
-  type KindScope,
-  routeToolOf,
-} from 'objects';
+import { Api, DEFAULT_NAMESPACE, RESOURCE_PLURALS, type KindRoute, kindRouteOf, kindRoutesOf, type KindScope, routeToolOf } from 'objects';
 import { fileKeysOf } from './files.ts';
 import type { CalledTool, PortGeneralTool } from './tools.ts';
 
@@ -58,12 +48,13 @@ const textOf = (value: unknown) => (typeof value === 'string' && value !== '' ? 
 
 /**
  * The scopes a call asks, in order: a call that gives `allNamespaces` asks outside a namespace; one that names a namespace, or lists,
- * asks within one (`default` where it names none); one object of no namespace given asks outside a namespace first, as `nemia get` does.
+ * asks within one; one that names none, a list or one object, asks outside a namespace first, as `nemia get` does, and within `default`
+ * where the kind has no read outside one.
  */
-const scopesOf = (args: Readonly<Record<string, unknown>>, verb: KindAsk['verb']) =>
+const scopesOf = (args: Readonly<Record<string, unknown>>) =>
   (args.allNamespaces === true
     ? ['all']
-    : textOf(args.namespace) !== undefined || verb === 'list'
+    : textOf(args.namespace) !== undefined
       ? ['namespace']
       : ['all', 'namespace']) satisfies readonly KindScope[] as readonly KindScope[];
 
@@ -108,7 +99,7 @@ export function generalCallOf(tool: PortGeneralTool, args: Readonly<Record<strin
     return { kind: 'refused', message: `${tool.name} needs name: give the name of the object to ${tool.name}` } satisfies GeneralCall;
   const verb = tool.verb === 'get' && name === undefined ? 'list' : tool.verb;
   let refused: Extract<KindRoute, { kind: 'refused' }> | undefined;
-  for (const scope of scopesOf(args, verb)) {
+  for (const scope of scopesOf(args)) {
     const route = kindRouteOf(ROUTES, { verb, plural: resource, scope });
     if (route.kind === 'route') return routedCall(tool, route.endpoint, args);
     refused = refused?.reason === 'unserved' || refused?.reason === 'verb' ? refused : route;

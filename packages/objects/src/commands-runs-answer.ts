@@ -286,7 +286,7 @@ export const SAY_WORDS = {
   usage: '<runId> <step> "<words>"',
   help: [
     "tell a step's running session something, through its harness: the",
-    "engine journals the words on the step's task, nemia ls notes the step",
+    "engine journals the words on the step's task, nemia get runs notes the step",
     'said to, and nemia decide prints them under it. A try that continues',
     'the session is handed them again, as ## Said to your session.',
     'Words to a step not filed yet (waiting on --after, a hold or an',

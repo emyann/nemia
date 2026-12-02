@@ -669,7 +669,7 @@ test('an acceptance a tick has acted on is not a file to delete: the round refus
   const late = await refusal(runWith(b.e, roundRun(run.id)));
   assert.match(
     late,
-    /^review asked for round 4, and a person accepted its work as it stands at .* \(nemia approve\), so its loop is over on their word and there is nothing to go round again\. What waits on it has been filed: nemia ls /,
+    /^review asked for round 4, and a person accepted its work as it stands at .* \(nemia approve\), so its loop is over on their word and there is nothing to go round again\. What waits on it has been filed: nemia get runs /,
     'once a tick has acted on it, docs has run on the work and taking the word back takes none of that back: the refusal says what there is',
   );
   assert.doesNotMatch(late, /take that acceptance back|--off/, 'and does not send them to take it back');
@@ -806,14 +806,14 @@ test("REFUSED by name at shipped defaults: a file at an ask's name that is not a
   const { run, e, filings } = await throughCheck('check: npm test', 'failed', 1);
   const file = askKeyOf(run.id, 'retry-implement-2');
   plantRecord(ROOT, file, '{}');
-  assert.equal((await runWith(e, list(e, runRecord(ROOT, run.id)))).steps[0].note, undefined, '`nemia ls` shows nothing asked');
+  assert.equal((await runWith(e, list(e, runRecord(ROOT, run.id)))).steps[0].note, undefined, '`nemia get runs` shows nothing asked');
   assert.deepEqual((await runWith(e, advanceRun(runRecord(ROOT, run.id)))).tried, [], 'and no pass honours it');
   await assert.rejects(
     runWith(e, retryRun(run.id, 'implement', { mode: 'continue' })),
     refusedWith(
       new RegExp(
         `^try 2 of implement cannot be asked for: ${escaped(file)} is already there, and it is not an ask — it asks for no mode nemia retry knows \\(undefined\\)\\. ` +
-          `No tick honours it, and nemia ls shows nothing asked, so waiting would be for ever\\. Take it back — nemia retry ${escaped(run.id)} implement --off, which sets it aside as it is — then ask again: nemia retry ${escaped(run.id)} implement\\.$`,
+          `No tick honours it, and nemia get runs shows nothing asked, so waiting would be for ever\\. Take it back — nemia retry ${escaped(run.id)} implement --off, which sets it aside as it is — then ask again: nemia retry ${escaped(run.id)} implement\\.$`,
       ),
     ),
   );
@@ -845,7 +845,7 @@ test("REFUSED by name at shipped defaults: a file at an ask's name that is not a
   assert.equal(recordText(ROOT, roundFile), '[]');
 });
 
-test('a step whose harness blocked its session says what the harness waits for — on `nemia ls` and in its decision, read afresh each pass', async () => {
+test('a step whose harness blocked its session says what the harness waits for — on `nemia get runs` and in its decision, read afresh each pass', async () => {
   const run = await started(folder());
   const b = board();
   await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
@@ -856,7 +856,7 @@ test('a step whose harness blocked its session says what the harness waits for �
   const status = async () => shownStatus(await step());
   const decided = async () => JSON.stringify((await decidedOf(b.e, run.id, { place: stand().place, env: ENV })).waitingOn);
 
-  assert.equal(await status(), 'needs-human: waiting for a permission prompt', '`nemia ls`: beside the phase');
+  assert.equal(await status(), 'needs-human: waiting for a permission prompt', '`nemia get runs`: beside the phase');
   assert.equal((await step()).message, 'needs-human', 'and the status every reader compares is the bare word');
   assert.match(
     await decided(),

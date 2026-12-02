@@ -1,10 +1,10 @@
 /**
- * Each run's summary, as the board's list gives it (`RunSummary`): its record, its steps judged in `nemia ls`'s words (`judge`), its graph,
- * what it cost and how long it has been at work; a run whose task's journal does not read answered off its record alone (`unjudged`). A
- * run is judged once (`Judgement`) and read through the informer (`informerRead`), which the daemon's pass fills: a run at rest is answered
- * from it while nothing it was judged on has moved, a moving one within the pass that judged it, so a poll reads the journals of the runs
- * still moving and of none other. A controller: it reads the store, the engine's journals and feed through the client, and where
- * branches stand off `standing.json` (`standingSnapshot`).
+ * Each run's summary, as the board's list gives it (`RunSummary`): its record, its steps judged in `nemia get runs`'s words (`judge`),
+ * its graph, what it cost and how long it has been at work; a run whose task's journal does not read answered off its record alone
+ * (`unjudged`). A run is judged once (`Judgement`) and read through the informer (`informerRead`), which the daemon's pass fills: a run
+ * at rest is answered from it while nothing it was judged on has moved, a moving one within the pass that judged it, so a poll reads the
+ * journals of the runs still moving and of none other. A controller: it reads the store, the engine's journals and feed through the
+ * client, and where branches stand off `standing.json` (`standingSnapshot`).
  */
 import path from 'node:path';
 import { Effect } from 'effect';
@@ -98,7 +98,7 @@ export type RunSummary = {
   holdUntil: string[];
   /**
    * The hold, in the package's words (`RunHolding`); null for a run nobody holds, and one called off. While it stands nothing of the run is
-   * filed and nothing is asked of anyone: no step waits on you, and no verb is offered, as `nemia ls` says it.
+   * filed and nothing is asked of anyone: no step waits on you, and no verb is offered, as `nemia get runs` says it.
    */
   holding: RunHolding | null;
   /**
@@ -135,8 +135,8 @@ export type RunSummary = {
    */
   moving: boolean;
   /**
-   * What the run has cost so far, every step's tries together, as `nemia ls` adds it up on the run's line (`runSpend`); null until a cost
-   * was measured.
+   * What the run has cost so far, every step's tries together, as `nemia get runs` adds it up on the run's line (`runSpend`); null until
+   * a cost was measured.
    */
   cost: Spent | null;
   /**
@@ -152,11 +152,11 @@ export type RunSummary = {
   tokens: RunTokens | null;
   /**
    * `phase` and `reason` are where the step stands, as codes (`StepPhase`, the feed's `StepReason`), computed where the listing judges
-   * it (`lineOf`) and never parsed from a sentence; a screen groups and colours by them. `message` is what `nemia ls` prints for the step,
-   * shown to a person and never compared. `verdict` is its check's, as codes (`CheckVerdict`), for a step judged by its check — passed,
-   * failed with its exit, unfinished, running — and null for any other.
+   * it (`lineOf`) and never parsed from a sentence; a screen groups and colours by them. `message` is what `nemia get runs` prints for
+   * the step, shown to a person and never compared. `verdict` is its check's, as codes (`CheckVerdict`), for a step judged by its check —
+   * passed, failed with its exit, unfinished, running — and null for any other.
    *
-   * See `judge` for the one word of `message` it corrects. `note` is what `nemia ls` prints
+   * See `judge` for the one word of `message` it corrects. `note` is what `nemia get runs` prints
    * beside it, for a step tried again or about to be, or in a loop past its first round — `try 2, by retries: 1`,
    * `round 2 of 3`, `round 3 asked (nemia retry --round) — …` — and null where it prints nothing. `roundDue`: whether a looping step's next
    * round is due, which its note words. `agent`: the agent the step is given, a hire's included, as the workflow it is judged by
@@ -190,8 +190,8 @@ export type RunSummary = {
    */
   waitingOnYou: string[];
   /**
-   * `waitingOnYou` as `nemia ls` names it after `→ waiting on you:` (`onYouWords`), one entry a step, in its order: the step's name — and
-   * for a step at its gate, what is asked of you, `approve plan`.
+   * `waitingOnYou` as `nemia get runs` names it after `→ waiting on you:` (`onYouWords`), one entry a step, in its order: the step's name
+   * — and for a step at its gate, what is asked of you, `approve plan`.
    */
   waitingOnYouWords: string[];
   /**

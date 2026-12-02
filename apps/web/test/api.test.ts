@@ -249,7 +249,7 @@ describe("each ask of a run's page: posted as the api takes it, read back, and r
   });
   test("REFUSED: an ask the api refuses rejects with the api's words, verbatim; an answer without the try it asked for, or without JSON, says so", async (t) => {
     const refusal =
-      'working is still running, so there is nothing to try again until it ends. Wait for it: wf ls r-1 (or stop the run: wf cancel r-1).';
+      'working is still running, so there is nothing to try again until it ends. Wait for it: wf get runs r-1 (or stop the run: wf cancel r-1).';
     const sent: Array<{ url: string; init: RequestInit }> = [];
     asking(t, 409, JSON.stringify({ error: refusal }), sent);
     await assert.rejects(askTry('default', 'r-1', 'working', { mode: 'continue' }), (err: Error) => err.message === refusal);

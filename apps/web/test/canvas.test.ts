@@ -203,7 +203,7 @@ describe("edgesOf, loopLabel and edgeState: a run's edges, done, running or to c
       'a round that may yet come: to come whatever its ends say',
     );
   });
-  test("a loop's edge is labelled with the round it is on past the first, as `wf ls` notes it — the looping step's note first, then its target's, which a round filed first notes first — and past the cap on a person's word, with the cap it went past", () => {
+  test("a loop's edge is labelled with the round it is on past the first, as `wf get runs` notes it — the looping step's note first, then its target's, which a round filed first notes first — and past the cap on a person's word, with the cap it went past", () => {
     const cases: Array<[review: string | null, implement: string | null, rounds: number, label: string | null]> = [
       [null, null, 3, null],
       ['try 2, by retries: 1', null, 3, null],

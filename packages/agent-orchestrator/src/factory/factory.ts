@@ -953,7 +953,7 @@ function templateLines(template: FactoryTemplate | undefined, status: TemplateSt
   ];
 }
 
-/** A schedule's next fire and last run as `nemia ls` words them at `now` (`fireWord`), and the refusal kept of its latest fire. */
+/** A schedule's next fire and last run as `nemia get runs` words them at `now` (`fireWord`), and the refusal kept of its latest fire. */
 const whenLines = (s: ScheduleListed, indent: string, now: number) => [
   `${indent}next ${s.next ? fireWord(s.next, now) : 'never'}  last ${s.last ? `${s.last.run} (${fireWord(s.last.at, now)})` : 'none'}`,
   ...(s.refused ? [`${indent}refused: ${s.refused}`] : []),

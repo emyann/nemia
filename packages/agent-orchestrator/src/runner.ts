@@ -10,8 +10,8 @@
  * `retry.verb.ts`, `gate.verb.ts`, `say.verb.ts`, `wait.verb.ts`, `round.verb.ts`), the table of the commands that call them, each defined
  * once (`commands.verb.ts`), `forget.verb.ts` and `prune.verb.ts` (`nemia delete runs` and `nemia prune`), `list.verb.ts` and
  * `decide.verb.ts`
- * (what a person reads of a run: `nemia ls` and `nemia decide`), `stats.verb.ts` (what the store's runs add up to: `nemia stats`), and
- * `chat.verb.ts` (a chat with a long-lived task, read and written). They import one way — views and starting beneath the tick, the tick
+ * (what a person reads of a run: `nemia get runs` and `nemia decide`), `stats.verb.ts` (what the store's runs add up to: `nemia stats`),
+ * and `chat.verb.ts` (a chat with a long-lived task, read and written). They import one way — views and starting beneath the tick, the tick
  * beneath the rest — so no cycle forms among them (`test/boundary.test.ts`).
  *
  * What of the I/O never names the engine sits beneath the controllers, and this file re-exports what it exported of them:
@@ -482,7 +482,7 @@ export {
   type FileHeld,
   type FilePointed,
 } from './start/files.store.ts';
-export { INBOX, INBOX_ADD, INBOX_ATTACH, INBOX_DETACH, INBOX_QUEUE, INBOX_RESEND, INBOX_RM, RESEND } from './inbox/commands.verb.ts';
+export { INBOX_ADD, INBOX_ATTACH, INBOX_DETACH, INBOX_QUEUE, INBOX_RESEND, INBOX_RM, RESEND } from './inbox/commands.verb.ts';
 export { FACTORY_INSTRUCT, FACTORY_INSTRUCTION, factoryInstruction, type FactoryInstruction } from './factory/instruction.verb.ts';
 export { FACTORY_RULES, factoryRules, type FactoryRules } from './factory/rules/rules.verb.ts';
 /**
@@ -506,7 +506,6 @@ export type { Command, Handled, Ran, Served } from './command/entry.verb.ts';
 export { FACTORY_FIRE, FACTORY_HIRE, FACTORY_RM } from './factory/factory.verb.ts';
 export { FACTORY_PUT } from './factory/put.verb.ts';
 export { FACTORY_TRUST } from './trust/trust.verb.ts';
-export { LS } from './list/commands.verb.ts';
 export { REFRESH } from './revisions/commands.verb.ts';
 export { RETRY } from './retry/commands.verb.ts';
 export { SAY } from './say/commands.verb.ts';

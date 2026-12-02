@@ -50,7 +50,7 @@ words the agent can act on. It files, chains and restarts. It does not decide wh
 2. **React** to each event. A gate (`awaiting approval`), a round (`input-required · BLOCKED`), a failed check, a landing, or a daemon
    line that is not ok needs action.
 3. **After any gap** (an expired watch, a long answer to the person), list what moved before re-arming
-   (`nemia ls | grep -E 'awaiting approval|checking|input-required|running \('`): gates reached while nobody watched are the common miss.
+   (`nemia get runs | grep -E 'awaiting approval|checking|input-required|running \('`): gates reached while nobody watched are the common miss.
    Never trust a remembered event; re-read the world.
 
 On a store that runs a release, `nemia` is the installed one, `$WF_ROOT/releases/current/node_modules/.bin/nemia`, first on the PATH.
@@ -200,7 +200,7 @@ rm "$S"/node_modules; git worktree remove "$S"
 
 - **The daemon is the api**, run by the login service `nemia.service` (a systemd user unit, written by `nemia service install`) from
   `releases/current/apps/api`: it holds the store (`~/.agent-workflows/daemon.json`, `by: "api"`), ticks it, and answers the board on
-  8787. Find it by its lease, never by a name pattern: `nemia ls`'s last line, or the `daemon:` line of `nemia version`, names the
+  8787. Find it by its lease, never by a name pattern: `nemia get runs`'s last line, or the `daemon:` line of `nemia version`, names the
   holder, its pid and the release it runs. A machine whose daemon still runs a checkout is moved once (*Moving the factory onto a
   release*).
 - **A landing changes the checkout, never the daemon** nor a session at work. What landed reaches the factory at the next
@@ -221,7 +221,7 @@ rm "$S"/node_modules; git worktree remove "$S"
      they started on, since the take-over's pause has no timeout and the restart signals the daemon alone (`KillMode=process`), and
      the new daemon reads their results. Every new try, round or resume starts on the new release.
   4. Read `nemia version`: `current:` and `daemon:` name the tag, and `sessions:` counts the sessions at work by release and Claude Code
-     version; the old release's count falls to none as its sessions end. `nemia ls` says `on <tag>, claude <version>` beside a step
+     version; the old release's count falls to none as its sessions end. `nemia get runs` says `on <tag>, claude <version>` beside a step
      at work, and the board's step inspector says what the latest attempt ran on. Report it to the person in one line.
   5. **To roll back,** `nemia upgrade <an older tag>`: a tag built already at the same commit is switched to without a rebuild. A tag
      moved since it was built is refused: tag the new commit with a new name.
@@ -264,7 +264,7 @@ rm "$S"/node_modules; git worktree remove "$S"
   old daemon to let the store go, up to 90 s more for the unit to end that daemon's process (its `MainPID`), then up to 60 s
   for the service to tick, and the new daemon's first pass; never on a job or a check, a
   landing waiting on CI included. Each wait is said on its stderr as it waits: `Pausing: N sessions finishing a tool call, cut in M
-  min`, `giving up on <run>'s <step>: …` once the timeout passes, and `pid N ticks the store: waiting for its first pass`. `nemia ls`
+  min`, `giving up on <run>'s <step>: …` once the timeout passes, and `pid N ticks the store: waiting for its first pass`. `nemia get runs`
   under its pause lists the jobs and checks too, which it does not wait on. A restart killed while it waits (`timeout`, ^C) leaves its
   pause standing only until the daemon's next pass, which lifts it (the daemon's log says so); `nemia service status` shows whether
   a pause still stands. A start that leaves the unit with no process is refused (exit 2) saying the service is not running and naming
@@ -292,7 +292,7 @@ rm "$S"/node_modules; git worktree remove "$S"
 - **Upgrading a factory onto sdlc 8.0.0 retires Otto's land step.** From 8.0.0 the land steps of `build` and `quick` have no session and no agent: the
   `land` program lands each run, and Otto, his skill and his fence lines are gone. A run started on an earlier sdlc keeps Otto's land step in its frozen
   files, and after the upgrade his hire is gone: let every such run finish, or cancel it, **before** `nemia factory upgrade <factory> --to 8.0.0`
-  (`nemia ls` says which runs are still on a land step). After it, remove from the factory's overlays whatever names `otto` or the parameter
+  (`nemia get runs` says which runs are still on a land step). After it, remove from the factory's overlays whatever names `otto` or the parameter
   `landingCheckMemory`, which sdlc no longer has, and keep `landingRefresh`, `landingDerives` and `landingInstall` (the program reads them). The
   `localCheck` the program is handed holds no single quote.
 - **Never touch the main checkout** (npm, git, a file) while a landing is checking in it.
@@ -324,7 +324,7 @@ step's runs under it. A step's `memory: 8Gi` raises or lowers it for that step's
 `checkMemory: 256Mi` as its request where it names one (below). The runtime
 runs each limited task in a transient scope of systemd's user manager (`systemd-run --user --scope`, `MemoryMax=` the limit,
 `MemorySwapMax=0`, `OOMPolicy=continue`), so a process past it is killed by the kernel in that scope alone, and the attempt records the
-kill, the limit and the peak. A step whose session or check was killed there says so in its note (the feed, `nemia ls`, the run page),
+kill, the limit and the peak. A step whose session or check was killed there says so in its note (the feed, `nemia get runs`, the run page),
 naming the step's `memory:` to raise, or `WF_MEMORY_LIMIT` where the step names none: a check killed at the limit is no bug of the
 change it checked. It needs systemd 253 or later with a user manager on cgroup v2: a daemon started with `WF_MEMORY_LIMIT` on a
 host that cannot make such a scope refuses to start, naming the variable to unset.
@@ -351,7 +351,7 @@ only tasks filed afterwards are scoped. `nemia up` says the limit, and the slice
 
 The daemon admits a session only while the memory it asks fits the machine above a floor kept for the daemon and the machine. What
 each asks is `WF_MEMORY_REQUEST` (a Kubernetes quantity, `2560Mi`), else its limit; the floor is `WF_MEMORY_RESERVED`, else an eighth of
-the machine, 1 GiB at least. A step that does not fit waits, and `nemia ls` says so in its note: `waits for memory: needs 6Gi, 2.5Gi
+the machine, 1 GiB at least. A step that does not fit waits, and `nemia get runs` says so in its note: `waits for memory: needs 6Gi, 2.5Gi
 free`. A server already installed keeps the settings its person wrote: nothing rewrites its unit. With a limit and no request, each
 session asks its whole limit, so a machine sized for its sessions' limits may admit fewer than `WF_MAX_CONCURRENT`. A step's check asks
 its step's `checkMemory:` where it names one. A step's sessions ask its
@@ -406,7 +406,7 @@ step that is refused, stop, read what the refusal names, and tell the owner; the
    `export PATH="$HOME/.agent-workflows/releases/current/node_modules/.bin:$PATH"`. `command -v nemia` names it, and `nemia version` says
    `this nemia: <tag> (install, …)`.
 7. **Pause the live store** (`nemia pause --why "moving the daemon onto a release" [--timeout <d>]`). It parks every session, a job or
-   an attached one, at its tool call's end, and `nemia ls` says such a step `paused` (with the call it stopped after). Wait until
+   an attached one, at its tool call's end, and `nemia get runs` says such a step `paused` (with the call it stopped after). Wait until
    `nemia pause` says `Paused` and no landing is checking on two looks in a row.
 8. **Re-point the unit**, from that shell: `nemia service install --env WF_MAX_CONCURRENT=50 --env WF_MAX_RUNS=7 --env
    OTEL_EXPORTER_OTLP_ENDPOINT="$OTEL_EXPORTER_OTLP_ENDPOINT" --env NEMIA_TOOL_DETAILS=1 --env NEMIA_DAEMON_START=off`, one `--env` per
@@ -547,7 +547,7 @@ English; never push or open a pull request unless asked.
 
 ## What a supervisor agent needs
 
-- **Reads:** `nemia ls`, `nemia decide`, `nemia inbox`, `nemia stats`, `nemia daemon --include passes,quota`, the task journals, the check
+- **Reads:** `nemia get runs`, `nemia decide`, `nemia get cards`, `nemia stats`, `nemia daemon --include passes,quota`, the task journals, the check
   logs, the session transcripts; `git log`, `git diff`, `git merge-tree`, `git grep` on any branch.
 - **Acts:** `nemia start` (`--after`, later `--from`), `nemia approve`, `nemia retry` (`--message`, `--recheck`), `nemia say`,
   `nemia hold` (`--until`, or none to hold until `--off`; `--why`, `--off`), `nemia assign` (`--to`, `--why`, `--for <d>`, `--off`: a run

@@ -14,7 +14,7 @@ import { run } from '../../test/assessed.ts';
 const decodes = (value: unknown) => Schema.is(Run)(value);
 
 describe("each id is checked on create by its writer's rule, and any string reads", () => {
-  const minted = runId('Add a flag to nemia ls');
+  const minted = runId('Add a flag to nemia get runs');
   const rows: Array<[string, boolean, boolean]> = [
     [minted, true, true],
     ['Bad Id', false, true],

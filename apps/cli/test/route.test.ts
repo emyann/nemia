@@ -60,9 +60,9 @@ test("`MOVED_COMMANDS` are the names of `objects`' `COMMAND_WORDS`, in their ord
 
 test('`nameOf`: the longest moved name a command opens with, else its first word', () => {
   for (const [argv, name] of [
-    [['ls', '-l', 'team=core'], 'ls'],
+    [['get', 'runs', '-l', 'team=core'], 'get'],
     [['inbox', 'add', 'x'], 'inbox add'],
-    [['inbox'], 'inbox'],
+    [['record', 'r-1'], 'record'],
     [['factory', 'add', 'f'], 'factory add'],
     [['decide', 'r-1'], 'decide'],
     [['workflows', 'ls'], 'workflows'],
@@ -71,18 +71,6 @@ test('`nameOf`: the longest moved name a command opens with, else its first word
     [[], ''],
   ] as const)
     assert.equal(nameOf(argv), name, argv.join(' '));
-});
-
-test("REFUSED: `nemia inbox <word>` the bare read does not take is refused by its words, exit 2, naming the inbox's commands, asking no api", async () => {
-  const env = { ...ambient(), WF_ROOT: scratch('nemia-route-store-'), HOME: scratch('nemia-route-home-'), NEMIA_DAEMON_START: 'off' };
-  const child = spawn(process.execPath, [CLI, 'inbox', 'frob', 'no-such-card'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
-  let said = '';
-  child.stdout.on('data', (chunk) => (said += chunk));
-  child.stderr.on('data', (chunk) => (said += chunk));
-  const code = await new Promise<number | null>((resolve) => child.on('close', resolve));
-  assert.equal(code, 2, said);
-  assert.doesNotMatch(said, /no daemon serves this store/, 'it did not ask the api');
-  assert.match(said, /nemia inbox add/, `it names the inbox's commands: ${said}`);
 });
 
 test('under a remote context a word the client does not answer and this machine does not own is refused; a machine verb and a help still run here', () => {
@@ -105,7 +93,7 @@ test('a moved command of each group asks the api under both contexts and with --
     ['cancel', 'r'],
     ['inbox', 'add', 'x'],
     ['factory', 'add', 'f'],
-    ['ls'],
+    ['record', 'r'],
     ['stats'],
     ['accept', 'r', 's'],
     ['round', 'r', 's'],
@@ -183,13 +171,13 @@ test('REFUSED: a word stranded under a remote context, exit 2, naming `nemia --h
   assert.equal(fs.existsSync(root), false, "nothing wrote this machine's store");
 });
 
-test("`nemia ls <run>` is the client's under both contexts: it asks the daemon the context names, and the old path never runs", async () => {
+test("`nemia get runs <run>` is the client's under both contexts: it asks the daemon the context names, and the old path never runs", async () => {
   const hook = plantedEntry('nemia-route-ls-run-planted-');
   for (const [laptop, unanswered] of [
     [remoteLaptop('nemia-route-ls-run-'), /127\.0\.0\.1:9/],
     [localLaptop('nemia-route-ls-run-local-'), /`nemia up`/],
   ] as const) {
-    const { code, said, out } = await nemia(['ls', 'some-run'], laptop.env, hook);
+    const { code, said, out } = await nemia(['get', 'runs', 'some-run'], laptop.env, hook);
     assert.equal(code, 2, `no daemon answers the client: ${said}`);
     assert.match(said, unanswered, 'it asked the daemon the context names');
     assert.doesNotMatch(said, /nemia record some-run/, 'never refused as a listing the remote daemon has not');
@@ -198,10 +186,10 @@ test("`nemia ls <run>` is the client's under both contexts: it asks the daemon t
   }
 });
 
-test("`--help` of `record`, `step`, `ls`, `inbox` and `watch` is the client's, printed from their words under both contexts", async () => {
+test("`--help` of `record`, `step` and `watch` is the client's, printed from their words under both contexts", async () => {
   const hook = plantedEntry('nemia-route-help-planted-');
   for (const laptop of [localLaptop('nemia-route-help-'), remoteLaptop('nemia-route-help-remote-')])
-    for (const verb of ['record', 'step', 'ls', 'inbox', 'watch']) {
+    for (const verb of ['record', 'step', 'watch']) {
       for (const remote of [false, true]) assert.equal(routeOf({ name: verb, local: false, help: true, remote }), 'api', verb);
       const { code, said, out } = await nemia([verb, '--help'], laptop.env, hook);
       assert.equal(code, 0, `nemia ${verb} --help: ${said}`);

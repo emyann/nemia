@@ -758,7 +758,7 @@ export const roundOf = (run: Run, step: string) => roundIn(run.steps[step]);
 export const loopOf = (steps: readonly StepSpec[], name: string) => steps.find((s) => s.loop && loopSpan(steps, s).includes(name));
 
 /**
- * A round, as `nemia ls` says it: `round 2 of 3`, or past the cap, where only a person's word takes a loop.
+ * A round, as `nemia get runs` says it: `round 2 of 3`, or past the cap, where only a person's word takes a loop.
  * @param round The round.
  * @param cap The rounds the loop runs on its own word.
  */
@@ -818,9 +818,9 @@ export const owedFields = (step: StepSpec, run: Run, steps: readonly StepSpec[],
 
 /**
  * The steps the rounds due now file again: each looping step's loop (`loopSpan`), the looping step included. Pure. None of them reads `over
- * budget` on the pass before its round is filed — in `assess`, `nemia ls` or `nemia decide` — since a round held on a budget is due only
- * once a person raised the cap above what was spent (`nemia retry --round --budget`), and held, the run read as waiting on that person for
- * a tick after they had answered.
+ * budget` on the pass before its round is filed — in `assess`, `nemia get runs` or `nemia decide` — since a round held on a budget is due
+ * only once a person raised the cap above what was spent (`nemia retry --round --budget`), and held, the run read as waiting on that
+ * person for a tick after they had answered.
  * @param steps The run's steps.
  * @param rounds The rounds due now.
  */

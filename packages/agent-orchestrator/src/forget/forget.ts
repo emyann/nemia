@@ -49,14 +49,14 @@ export function idRefusal(id: string, verb: 'rm' | 'prune' | 'hold' | 'release' 
   if (/^[a-z0-9][a-z0-9-]*$/.test(id)) return null;
   const file = /^([a-z0-9][a-z0-9-]*)(\.json|\.cancelled|\.pruned|\.hold|\.assignee|\.asks)$/.exec(id);
   if (file)
-    return `${JSON.stringify(id)} is not a run's id: ${file[2]} is on the name of one of its files under runs/, not on the run's. Give the id nemia ls prints: ${command} ${file[1]}.`;
+    return `${JSON.stringify(id)} is not a run's id: ${file[2]} is on the name of one of its files under runs/, not on the run's. Give the id nemia get runs prints: ${command} ${file[1]}.`;
   const does =
     verb === 'hold' || verb === 'release' || verb === 'assign'
       ? `${said(verb)} writes its file under WF_ROOT by id`
       : verb === 'read'
         ? `${command} reads a run's record under WF_ROOT by id`
         : `${said(verb)} removes what is under WF_ROOT by id`;
-  return `${JSON.stringify(id)} is not a run's id, and ${does} — lowercase letters, digits and dashes: give the id nemia ls prints, as in ${command} add-a-flag-x1y2.`;
+  return `${JSON.stringify(id)} is not a run's id, and ${does} — lowercase letters, digits and dashes: give the id nemia get runs prints, as in ${command} add-a-flag-x1y2.`;
 }
 
 /**
@@ -398,10 +398,10 @@ const HELD = [liveHeld, waitsHeld, gatesHeld, dueHeld, unheardHeld, strandedHeld
 function cancelFix(c: Facts) {
   const { live, due, waits, atGates, run, id, again, verb } = c;
   if (live.length && run.cancelledAt) {
-    return `It was cancelled at ${run.cancelledAt}, and a tick stops what is in flight: ${again} once it has settled (nemia ls ${id})`;
+    return `It was cancelled at ${run.cancelledAt}, and a tick stops what is in flight: ${again} once it has settled (nemia get runs ${id})`;
   }
   if (live.length || due.length || waits || atGates.length) {
-    return `${verb === 'rm' ? 'Forgetting' : 'Pruning'} is not cancelling: nemia cancel ${id} ${live.length ? 'stops what is in flight and ' : ''}files nothing more, then ${again}${live.length ? ` once what was in flight has settled (nemia ls ${id})` : ''}`;
+    return `${verb === 'rm' ? 'Forgetting' : 'Pruning'} is not cancelling: nemia cancel ${id} ${live.length ? 'stops what is in flight and ' : ''}files nothing more, then ${again}${live.length ? ` once what was in flight has settled (nemia get runs ${id})` : ''}`;
   }
   return undefined;
 }

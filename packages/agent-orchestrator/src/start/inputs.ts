@@ -91,7 +91,7 @@ export function inputRefusal(inputs: readonly InputFile[]) {
 export const cardsRefusal: CardsRefusal = (cards, unnamed, found, inputs) => {
   const notName = cards.find((c) => unnamed.includes(c));
   if (notName !== undefined)
-    return `--card ${notName}: that is no card's name. A card is named by its file in the inbox, minus .md, with no slash and no leading dot: give the name nemia inbox lists.`;
+    return `--card ${notName}: that is no card's name. A card is named by its file in the inbox, minus .md, with no slash and no leading dot: give the name nemia get cards lists.`;
   const twice = namedTwice(cards);
   if (twice !== undefined) return `--card ${twice} is given twice, and each card is copied once. Give it one --card.`;
   if (cards.length > 0 && inputs.includes(CARDS_FOLDER)) {
@@ -99,7 +99,7 @@ export const cardsRefusal: CardsRefusal = (cards, unnamed, found, inputs) => {
   }
   const missing = cards.find((c) => !found.includes(c));
   if (missing !== undefined)
-    return `--card ${missing}: the inbox has no card ${missing}. Name a card nemia inbox lists, or file it first: nemia inbox add "<idea>".`;
+    return `--card ${missing}: the inbox has no card ${missing}. Name a card nemia get cards lists, or file it first: nemia inbox add "<idea>".`;
   return null;
 };
 

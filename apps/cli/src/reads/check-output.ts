@@ -94,7 +94,7 @@ export async function checkOutput(args: Args) {
   );
   if (read === undefined)
     throw new Refused(
-      `Step ${step} of run ${runId} has no try yet, so no check printed anything. Type \`nemia ls ${runId}\` to see where the step stands.`,
+      `Step ${step} of run ${runId} has no try yet, so no check printed anything. Type \`nemia get runs ${runId}\` to see where the step stands.`,
     );
   const again = [
     `nemia check-output ${runId} ${step} --try ${read.try}`,

@@ -256,7 +256,7 @@ describe('a person accepts a loop out of rounds on the board: the acceptance wri
     },
   );
   s.test(
-    'the detail reads it under the loop, as `nemia ls` has it, waiting on nobody, and the decision offers accept no more',
+    'the detail reads it under the loop, as `nemia get runs` has it, waiting on nobody, and the decision offers accept no more',
     async () => {
       assert.ok(took);
       const run = await objectOf(app(), R);
@@ -268,7 +268,7 @@ describe('a person accepts a loop out of rounds on the board: the acceptance wri
       );
       const words = await runWith(engine(), list(engine(), runsNow(root).runs.read(R)));
       const listed = words.steps.find((s) => s.name === 'review')!;
-      assert.equal(review.message, listed.message, 'as `nemia ls` has it until the tick files what waits');
+      assert.equal(review.message, listed.message, 'as `nemia get runs` has it until the tick files what waits');
       assert.notEqual(review.message, 'exhausted', "the loop over on the person's word");
       assert.deepEqual(run.status.waitingOnYou, [], 'and nobody waited on');
       const decision = (await (await app().request(`/api/runs/${R}/decision`)).json()) as RunDecision;

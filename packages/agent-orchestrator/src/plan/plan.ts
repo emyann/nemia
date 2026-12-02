@@ -156,7 +156,7 @@ export function cardToStart(file: string, text: string, after: readonly string[]
   if (waits.length && !after.length) {
     const named = waits.length === 1 ? waits[0] : `${waits.slice(0, -1).join(', ')} and ${waits.at(-1)}`;
     refuse(
-      `${file}: \`after: ${keys.after}\` — this card waits on the ${waits.length === 1 ? 'run' : 'runs'} of ${named}, and nemia start was given no --after, so it would start at once, beside the work it was written to wait for. Give the id of each, from nemia ls: nemia start ${file} ${waits.map((a) => `--after <${a}'s run id>`).join(' ')}.`,
+      `${file}: \`after: ${keys.after}\` — this card waits on the ${waits.length === 1 ? 'run' : 'runs'} of ${named}, and nemia start was given no --after, so it would start at once, beside the work it was written to wait for. Give the id of each, from nemia get runs: nemia start ${file} ${waits.map((a) => `--after <${a}'s run id>`).join(' ')}.`,
     );
   }
   return { file, ...(keys.workflow !== undefined ? { workflow: keys.workflow } : {}), after: waits, body };
@@ -170,7 +170,7 @@ const KEY_WORD = /^[A-Za-z][\w-]*$/;
  * the brief, and the fix — the inbox, whose cards read their keys, else the line or the block deleted.
  */
 const startUnknown = (file: string, key: string) =>
-  `${file}: \`${key}\` is not a key a plan's card has: nemia start reads a file that opens with a frontmatter block as a plan's card, whose keys are ${CARD_KEYS.join(' and ')}, and never takes the block into its brief. If they are an inbox card's keys, file it in the inbox, whose cards read them: nemia inbox add ${file}, then nemia start the card it files (nemia inbox --help). Else delete the line, or the whole block to start the file as a brief.`;
+  `${file}: \`${key}\` is not a key a plan's card has: nemia start reads a file that opens with a frontmatter block as a plan's card, whose keys are ${CARD_KEYS.join(' and ')}, and never takes the block into its brief. If they are an inbox card's keys, file it in the inbox, whose cards read them: nemia inbox add ${file}, then nemia start the card it files (nemia inbox add --help). Else delete the line, or the whole block to start the file as a brief.`;
 
 /** A card's frontmatter as key → value: every line a key a card has, set once, to something. */
 function readCardKeys(file: string, block: string) {
@@ -276,7 +276,7 @@ export type Planned = { card: Card; runId: string; workflowDir: string };
 
 /**
  * What `nemia start <folder>` prints, one line per card started, in the order it started them: the card, its run, its workflow as the card
- * names it, and what it waits on — each card by name, with the run `nemia ls` will name.
+ * names it, and what it waits on — each card by name, with the run `nemia get runs` will name.
  * @param started The cards started, in the order they were started, each with its run.
  */
 export function planLines(started: readonly Planned[]) {

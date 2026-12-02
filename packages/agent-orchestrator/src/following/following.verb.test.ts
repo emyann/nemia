@@ -346,7 +346,7 @@ test('REFUSED: a step with no task filed, as Missing, in words saying when to fo
   assert.equal(err._tag, 'Missing');
   assert.ok(err.message.startsWith('run r-5 '), err.message);
   assert.ok(err.message.includes('`implement`'), err.message);
-  assert.ok(err.message.includes('`nemia ls`'), err.message);
+  assert.ok(err.message.includes('`nemia get runs`'), err.message);
 });
 
 /** `followTask` of `taskId` on `rt`, waiting `waitMs` between its attempts: each moment pushed to `got` as it comes, ringing `rung`. */

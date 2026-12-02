@@ -30,8 +30,8 @@ import { StoreRoot } from '../../config/root.store.ts';
 
 /**
  * Remove the worktrees of a run that is over, and nothing else — `nemia prune`. Its record, asks, closeouts and costs, its branches, its
- * files directory, its check logs and inputs, and the engine's record of its sessions are kept, so `nemia decide`, `nemia ls` and the board
- * still read it, and a run waiting on it still reads whether it succeeded.
+ * files directory, its check logs and inputs, and the engine's record of its sessions are kept, so `nemia decide`, `nemia get runs` and
+ * the board still read it, and a run waiting on it still reads whether it succeeded.
  *
  * With `artifacts` — `nemia prune --artifacts` — its files directory too (`runs/<id>/artifacts/`: the screenshots and logs its steps and
  * checks left, which are on no branch), by far the most of what a run keeps once its worktrees are gone. It is judged exactly as the

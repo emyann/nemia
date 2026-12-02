@@ -9,7 +9,7 @@ import { dropStoredRun, OUT, store } from '../world.ts';
 export default {
   /**
    * A run of a factory started `--after` a run of the default factory that may still land is on its factory's floor as a ghost, dimmed and
-   * dashed: its line says what it waits on in `wf ls`'s words, the run it waits on a link to that run's page. The run it waits on, in
+   * dashed: its line says what it waits on in `wf get runs`'s words, the run it waits on a link to that run's page. The run it waits on, in
    * another factory, brings no card onto this floor, and no edge comes into the ghost. The run is taken back. Before it, the floor's lane:
    * the factory's two queued cards, in the queue's order, the try marked on the one its factory refused, each saying the repository its
    * factory gives its workflow — its only one; on two, `not wired`, the edit that wires it on hover, the factory's file then put back.
@@ -78,7 +78,7 @@ export default {
         card.locator('[data-ghost-run]'),
         `${CHAINED.id}, waiting on ${parent}, is on ${CHAINED.factory}'s floor as a ghost`,
       );
-      await expectVisible(wordsSaying(card, CHAINED.word), `its line says ${CHAINED.word} on hover, in wf ls's words`);
+      await expectVisible(wordsSaying(card, CHAINED.word), `its line says ${CHAINED.word} on hover, in wf get runs's words`);
       await expectVisible(
         card.locator(`a[data-run-mark="${parent}"][href="/runs/${parent}"]`),
         `${parent}, which it waits on, is a link to that run's page`,

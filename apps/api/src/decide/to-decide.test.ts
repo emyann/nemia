@@ -183,7 +183,7 @@ describe('a run at its gate: `to decide` says the approval on the list and the p
       );
       assert.ok(
         detail.status.toDecide.said.endsWith(detail.status.toDecide.command),
-        `the whole of nemia ls's line ends with the command the board offers, so the two cannot drift apart: ${detail.status.toDecide.said}`,
+        `the whole of nemia get runs's line ends with the command the board offers, so the two cannot drift apart: ${detail.status.toDecide.said}`,
       );
       assert.deepEqual((await listedOf(id)).toDecide, detail.status.toDecide, 'the list says the same, in the same words');
       assert.equal(gitCount(), before, 'no git call for a run at its gate: a gate says it is one to decide');

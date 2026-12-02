@@ -1,8 +1,8 @@
 /**
  * Every reader of a run says the same thing of it. One fixture run for each place the readers were found to read a run apart, each read
- * by the tick's pass (its read and `assess` on it), by `nemia ls` (`list`, the listing and the assessment beside it), by `nemia decide`
- * (`decideRun`), by `nemia prune`'s judgement (`judging`) where it reads the run, and by the run object (`runObject`): each says the
- * run's status, what a person has to decide, the steps waiting on you, and the tries and rounds due, and where two of them say a fact,
+ * by the tick's pass (its read and `assess` on it), by `nemia get runs` (`list`, the listing and the assessment beside it), by `nemia
+ * decide` (`decideRun`), by `nemia prune`'s judgement (`judging`) where it reads the run, and by the run object (`runObject`): each says
+ * the run's status, what a person has to decide, the steps waiting on you, and the tries and rounds due, and where two of them say a fact,
  * they say it alike. The pass's reading is the truth: a row reads every other reader against it.
  *
  * Told on the test place and the engine's stand-in (`story.ts`), over the file's own store at `ROOT`, given as
@@ -45,12 +45,12 @@ const theRun = (id: string) => files.runs.read(id);
 
 /** One pass of the tick over the run `id`, on the stage's engine. */
 const tick = (id: string) => stage.runWith(stage.board().e, advanceRun(runRecord(ROOT, id)));
-/** A pass's read of where every run's branches stand, written to `standing.json` as the tick writes it: what `nemia ls` reads. */
+/** A pass's read of where every run's branches stand, written to `standing.json` as the tick writes it: what `nemia get runs` reads. */
 const aPass = () => stage.runWith(stage.board().e, passStanding(listRuns(ROOT)));
 
 /**
  * The run as the tick's pass reads and assesses it: its one read (`readRun`), then the pass's own assessment (`passAssessment`, which
- * `advancePass` calls), read off what `nemia ls` reads where branches stand.
+ * `advancePass` calls), read off what `nemia get runs` reads where branches stand.
  */
 const tickRead = (e: Engine, run: Run) =>
   Effect.gen(function* () {
@@ -256,7 +256,7 @@ const agree = (said: Record<string, Said>) => {
   assert.deepEqual(apart, [], `the readers read the run apart:\n  ${apart.join('\n  ')}`);
 };
 
-describe('one read of a run: the tick, nemia ls, nemia decide, nemia prune and the run object say the same of each run', () => {
+describe('one read of a run: the tick, nemia get runs, nemia decide, nemia prune and the run object say the same of each run', () => {
   test('a finished run with no gated ending and its branch ahead of the base: the result is to decide, for every reader', async () => {
     const id = await started(folder({ implement: [], review: ['after: implement'] }));
     const workspace = theRun(id).steps.implement.workspace!;
@@ -368,7 +368,7 @@ describe('one read of a run: the tick, nemia ls, nemia decide, nemia prune and t
     assert.deepEqual(
       decided.standings.map((s) => [s.branch, s.where]),
       [[branch, 'unread']],
-      'decide reads the branch unread, as nemia ls does',
+      'decide reads the branch unread, as nemia get runs does',
     );
   });
   test('F3: a run after a parent merged by hand: every reader waits on the parent, which has not succeeded', async () => {

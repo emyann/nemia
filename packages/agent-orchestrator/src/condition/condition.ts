@@ -137,7 +137,7 @@ export const standingOfCondition = (run: Pick<Run, 'steps'>, step: string, name:
 /**
  * What a step says while its checks wait on conditions that are not decided: for each, that it is not written for this try, or written
  * Unknown with its message, and what to do next. With `writerOf`, who writes it: the program of its factory that does, running, not yet
- * filed or down with what to type, or that none does; without, that its program runs in the factory (`nemia ls`). A person may always
+ * filed or down with what to type, or that none does; without, that its program runs in the factory (`nemia get runs`). A person may always
  * write it (`nemia condition`). Empty where every condition is decided.
  * @param run The run, whose step record holds what was written for the try the step is on.
  * @param runId The run's id, which the command to type names.
@@ -160,7 +160,7 @@ export const conditionWaitWords = (
       const byHand = `nemia condition ${runId} ${step} ${name} --status True`;
       const writer = writerOf?.(name);
       if (writerOf === undefined)
-        return `waits on condition ${name}, ${said}: its writer runs in the factory (a program task in \`nemia ls\`), or write it: ${byHand}`;
+        return `waits on condition ${name}, ${said}: its writer runs in the factory (a program task in \`nemia get runs\`), or write it: ${byHand}`;
       if (writer === null || writer === undefined)
         return `waits on condition ${name}, ${said}: no program of its factory writes it, so write it: ${byHand}`;
       if (writer.phase === 'Running')

@@ -78,7 +78,7 @@ const stub = http.createServer((req, res) => {
   const id = /^\/api\/runs\/([^/?]+)\/decision(?:\?.*)?$/.exec(req.url ?? '')?.[1];
   const body = req.url === '/api/health' ? { ok: true } : id !== undefined ? DECISIONS[id] : undefined;
   res.writeHead(body === undefined ? 404 : 200, { 'content-type': 'application/json' });
-  res.end(JSON.stringify(body ?? { error: `no run ${id}: list the runs with nemia ls` }));
+  res.end(JSON.stringify(body ?? { error: `no run ${id}: list the runs with nemia get runs` }));
 });
 await new Promise<void>((resolve) => stub.listen(0, '127.0.0.1', resolve));
 afterAll(() => {
@@ -178,7 +178,7 @@ test('REFUSED: --sensitive with no glob, with only commas or twice, a flag it do
   await assert.rejects(decide(['r-9'], io.run, io, env), (err: unknown) => {
     assert.ok(err instanceof Refused, String(err));
     assert.equal(err.code, 2);
-    assert.match(err.message, /nemia ls/, "the api's words, naming the command");
+    assert.match(err.message, /nemia get runs/, "the api's words, naming the command");
     return true;
   });
 });

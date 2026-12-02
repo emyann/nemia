@@ -234,7 +234,8 @@ export const CardStatus = Schema.Struct({
     Schema.Array(CardFileStatus).annotate({ description: 'The files the card carries, as Nemia read them; absent where it carries none.' }),
   ),
   inPlay: Schema.Boolean.annotate({
-    description: 'Whether the card is still in play: not started, or its run not ended. `nemia inbox` and the board list these by default.',
+    description:
+      'Whether the card is still in play: not started, or its run not ended. `nemia get cards` and the board list these by default.',
   }),
   phase: Schema.Literals(CARD_PHASES).annotate({
     description:

@@ -83,7 +83,7 @@ const world = () => stage.place().world;
 const board = () => stage.board() satisfies Board;
 /** One pass of the tick over the run `id`, on the stage's engine. */
 const tick = (id: string) => stage.runWith(board().e, advanceRun(runRecord(ROOT, id)));
-/** A pass's read of where every run's branches stand, written to `standing.json` as the tick writes it: what `nemia ls` reads. */
+/** A pass's read of where every run's branches stand, written to `standing.json` as the tick writes it: what `nemia get runs` reads. */
 const aPass = () => stage.runWith(board().e, passStanding(listRuns(ROOT)));
 /** A run as one waiting on it reads it now: its record and where a wait on it stands. */
 const parentNow = (id: string) => stage.runWith(board().e, parentRead(id));
@@ -196,13 +196,13 @@ const printedBy = async (t: TestContext, run: () => Promise<unknown>) => {
   }
   return out.join('\n').split('\n');
 };
-/** `nemia ls <id>`: what it answers (`RunsListed`), run `id`'s row in it, and its listing (`listedRow`). */
+/** `nemia get runs <id>`: what it answers (`RunsListed`), run `id`'s row in it, and its listing (`listedRow`). */
 const listedOf = async (id: string) => {
   const listed = (await stage.main(['ls', id])) as RunsListed;
   const listing = listedRow(listed, id);
   return { run: listed.runs.find((r) => r.run.id === id)!.run, listing } satisfies { run: Run; listing: Listing };
 };
-/** Step `name`'s row as `nemia ls` words it: its word, its cost, its branch and its note. */
+/** Step `name`'s row as `nemia get runs` words it: its word, its cost, its branch and its note. */
 const wordsOf = (listing: Listing, name: string) => {
   const row = stepRow(listing, name);
   return [shownStatus(row), row.cost, row.branch, shownNote(row)];
@@ -296,7 +296,7 @@ describe('a diamond plan: a, then b and c after it, then d after both — each f
       assert.deepEqual(d, ['d', ids.d, 'dev', `waits on b (${ids.b}), c (${ids.c})`]);
     },
   );
-  s.test('`nemia ls` says D waits on B and C, and the tick does the waiting: a is filed, and nothing of b, c or d', async () => {
+  s.test('`nemia get runs` says D waits on B and C, and the tick does the waiting: a is filed, and nothing of b, c or d', async () => {
     await aPass();
     assert.deepEqual(await statuses(ids.d), [`waiting on ${ids.b}, ${ids.c}`, 'pending']);
     const { listing } = await listedOf(ids.d);
@@ -461,7 +461,7 @@ describe('a parent that will not succeed — cancelled, failed, its frozen steps
       assert.deepEqual(wordsOf(ls.listing, 'review'), ['pending', undefined, null, undefined]);
       assert.deepEqual(ls.listing.waiting, [{ run: p.run.id, cancelledAt: at }], 'what waits on you: the parent cancelled');
       namesFor(
-        '`nemia ls` says how to resolve it',
+        '`nemia get runs` says how to resolve it',
         waitAdvice(ls.run, ls.listing.waiting),
         `${p.run.id} was cancelled at ${at}`,
         `nemia cancel ${child.id}`,
@@ -608,7 +608,7 @@ describe('`nemia start --after` reads no branch: a parent whose branch is droppe
     const before = runsWritten();
     await assert.rejects(
       stage.runPlaced(startRun({ brief: 'another child', repo, workflowDir: twoSteps(), after: ['nobody-x9'] })),
-      refusedNaming('Invalid', '--after nobody-x9:', 'no run nobody-x9', 'nemia ls'),
+      refusedNaming('Invalid', '--after nobody-x9:', 'no run nobody-x9', 'nemia get runs'),
     );
     assert.equal(runsWritten(), before, 'nothing written');
   });
@@ -779,7 +779,7 @@ describe('words said to a step of a run waiting on another are kept, and its fir
       assert.deepEqual(Object.keys(runRecord(ROOT, child.id).saidBefore ?? {}), ['implement'], 'composed onto the run read');
     },
   );
-  s.test('`nemia ls` notes the step said to before it ran', async () => {
+  s.test('`nemia get runs` notes the step said to before it ran', async () => {
     const listed = await stage.runWith(board().e, list(board().e, runRecord(ROOT, child.id)));
     assert.match(listed.steps[0].note ?? '', /said to 3× before it ran/);
   });

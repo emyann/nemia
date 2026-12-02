@@ -94,7 +94,8 @@ export const attemptReasonHeld: Same<AttemptReason, EndReason> = true;
 export const attemptMemoryHeld: Same<AttemptMemory, NonNullable<TaskView['state']['attempts'][number]['memory']>> = true;
 
 /**
- * The orchestrator's copy of why a queued task waits (`HeldBack`, which `nemia ls` words), held equal to the runtime's `AdmissionWait`.
+ * The orchestrator's copy of why a queued task waits (`HeldBack`, which `nemia get runs` words), held equal to the runtime's
+ * `AdmissionWait`.
  * @public
  */
 export const heldBackHeld: Same<HeldBack, AdmissionWait> = true;
@@ -232,7 +233,7 @@ export const modelsHarnesses = () => Object.keys(HARNESSES).filter((name) => dec
  *
  * Its `a2a:<name>` harnesses are what the store's `a2a-agents.json` declares and the runtime takes (`readRemote`). A file refused as it
  * stands gives none, and an entry refused gives no harness of its name: each is said on stderr and left out, so every other command —
- * `nemia ls`, `nemia up`, `nemia delete runs`, the api — works on. It is `nemia start` that refuses a step naming what was
+ * `nemia get runs`, `nemia up`, `nemia delete runs`, the api — works on. It is `nemia start` that refuses a step naming what was
  * left out, in the file's
  * words. A step already filed on it runs on no other harness: the runtime routes a task whose harness it does not have to none, so one at
  * work on the agent is held, neither there nor gone, and one not yet started is refused its start (`composite` in the runtime).
@@ -243,7 +244,7 @@ export const modelsHarnesses = () => Object.keys(HARNESSES).filter((name) => dec
  * is counted at `WF_MEMORY_REQUEST`'s memory where set (`defaultRequests`), else its limit, as the daemon holds them when it admits,
  * and admitted only while what it asks fits the machine's memory above the floor kept for the daemon and the machine (`reserved`:
  * `WF_MEMORY_RESERVED`, else an eighth of the machine, 1 GiB at least); a queued task the floor holds says so on its view
- * (`TaskView.waits`), which `nemia ls` words.
+ * (`TaskView.waits`), which `nemia get runs` words.
  *
  * Each harness's program is looked for first in the store's tools folder's `bin/` (`harnessBin`, `toolsBinDir`), where `nemia doctor
  * fix` activates one, read by the runtime at every spawn.

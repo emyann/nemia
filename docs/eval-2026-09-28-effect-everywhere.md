@@ -345,7 +345,7 @@ streams, `Config` and `ManagedRuntime`, which a release candidate is freer to re
 - The runtime's facade loads 308 modules, of which 203 are effect's, in about 257 ms.
 - The orchestrator's root loads 344 modules in about 291 ms, and those include the same 203.
 - The api's `app.ts` loads 660 modules in about 388 ms.
-- `wf ls` on an empty store takes 0.33 s and 176 MB.
+- `wf get runs` on an empty store takes 0.33 s and 176 MB.
 
 Only the pure entries load none: `agent-orchestrator/run` loads 9 modules in 55 ms, and `agent-orchestrator/workflow` loads
 2. Effect in the controllers and the api adds no module the process does not already load. The `effect` barrel in a pure
@@ -446,7 +446,7 @@ Not on the list: the store as Effects, the tick as a `Schedule`, `Effect.log`, `
   `Effect.catchTag`, with `exitCode` still 2.
 - **Start-up.** Node 24.20.0 on WSL2. A dynamic `import()` of each entry was timed three times. Modules were counted with a
   `module.registerHooks` load hook passed by `--import`. The `effect/Schema` and `effect/Data` subpaths were imported alone,
-  twice each, the same way. `wf ls` was timed with `/usr/bin/time`.
+  twice each, the same way. `wf get runs` was timed with `/usr/bin/time`.
 - **Bundle.** `esbuild --bundle --minify --format=esm --platform=browser` of two ten-line files, gzipped at `-9`. The web's
   figures are from `npm run build --workspace web`.
 - **The upgrade.** In `/tmp`, a copy of `packages/agent-runtime` beside a `node_modules` of links to

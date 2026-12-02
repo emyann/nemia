@@ -266,12 +266,12 @@ export const concludedOf = Effect.fnUntraced(function* (id: string) {
   if (notId) throw new Invalid({ message: notId });
   if (!(yield* (yield* RunDoor).runs.exists(RunId.read(id))))
     throw new Missing({
-      message: `nemia record ${id} --include concluded: the store has no run ${id}. It takes a run by its id — nemia ls lists them.`,
+      message: `nemia record ${id} --include concluded: the store has no run ${id}. It takes a run by its id — nemia get runs lists them.`,
     });
   const [parent] = yield* parentCloseouts(yield* EngineService, [id], 'read');
   if (parent === undefined)
     throw new Missing({
-      message: `nemia record ${id} --include concluded: nothing was read of run ${id}. See what it holds with nemia ls ${id}.`,
+      message: `nemia record ${id} --include concluded: nothing was read of run ${id}. See what it holds with nemia get runs ${id}.`,
     });
   return { run: id, succeeded: parent.succeeded, section: contextSection(parent) } satisfies Concluded;
 });

@@ -67,7 +67,7 @@ export function mergeWaits(run: Run, looping: StepSpec, asks: readonly RoundAsk[
   if (!merge) return undefined;
   return (
     `a merge of ${merge.onto} into ${merge.target}'s work is asked (at ${pending.at}), and the next tick files it once, on round ${roundOf(run, looping.name)}: ${ended}. ` +
-    `Wait for the merge and the review that reads it: nemia ls ${run.id}. To do it now instead, take the merge back first — nemia refresh ${run.id} ${looping.name} --base --off — then: ${instead}.`
+    `Wait for the merge and the review that reads it: nemia get runs ${run.id}. To do it now instead, take the merge back first — nemia refresh ${run.id} ${looping.name} --base --off — then: ${instead}.`
   );
 }
 
@@ -116,7 +116,7 @@ export const mergeNote = (r: Round) =>
   `${r.step}: merge of ${r.merge?.onto} — ${r.target} merges ${r.merge?.sha.slice(0, 7)}, round ${r.round} unchanged`;
 
 /**
- * A merge due now, as `nemia ls` and `nemia decide` say it.
+ * A merge due now, as `nemia get runs` and `nemia decide` say it.
  * @param r The round due by the merge.
  */
 export const mergeDueNote = (r: Round) =>
@@ -166,16 +166,17 @@ export function mergeAsk(
   const before = prunedRefusal(run, 'a merge') ?? heldRefusal(run, 'a merge');
   if (before) return no(before);
   if (!isRepositoryRun(run))
-    return no(`${run.id} is a folder run: it has no base branch, and there is nothing to merge. See it: nemia ls ${run.id}.`);
+    return no(`${run.id} is a folder run: it has no base branch, and there is nothing to merge. See it: nemia get runs ${run.id}.`);
   const looping = loopNamed(steps, run, name);
   if ('refusal' in looping) return looping;
   const refused =
     askedRefusal(run, looping, asks) ?? loopRefusal(steps, run, looping, reads) ?? followerRefusal(steps, run, looping, reads);
   if (refused) return no(refused);
   const target = looping.loop;
-  if (target === undefined) return no(`${looping.name} closes no loop, so there is no step to merge into. See it: nemia ls ${run.id}.`);
+  if (target === undefined)
+    return no(`${looping.name} closes no loop, so there is no step to merge into. See it: nemia get runs ${run.id}.`);
   const branch = run.steps[target]?.branch;
-  if (!branch) return no(`${target} has no branch to merge into yet. See it: nemia ls ${run.id}.`);
+  if (!branch) return no(`${target} has no branch to merge into yet. See it: nemia get runs ${run.id}.`);
   const { trial, base } = tried(branch);
   if ('error' in trial)
     return no(
@@ -214,11 +215,11 @@ const resultStep = (steps: readonly StepSpec[]) => steps.at(-1)?.name ?? '<step>
 function askedRefusal(run: Run, looping: StepSpec, asks: readonly RoundAsk[]) {
   const merge = mergePending(run, looping, asks);
   if (merge)
-    return `a merge of ${merge.merge?.onto} into ${looping.loop}'s work is already asked (at ${merge.at}), and the next tick files it once. Wait for it: nemia ls ${run.id}.`;
+    return `a merge of ${merge.merge?.onto} into ${looping.loop}'s work is already asked (at ${merge.at}), and the next tick files it once. Wait for it: nemia get runs ${run.id}.`;
   const now = roundOf(run, looping.name);
   const round = asks.find((a) => !a.merge && a.step === looping.name && a.round === now + 1);
   if (round)
-    return `round ${now + 1} of ${looping.name}'s loop is already asked for (at ${round.at}). Wait for it, then merge if the base still conflicts: nemia ls ${run.id}.`;
+    return `round ${now + 1} of ${looping.name}'s loop is already asked for (at ${round.at}). Wait for it, then merge if the base still conflicts: nemia get runs ${run.id}.`;
   return undefined;
 }
 
@@ -233,7 +234,7 @@ function loopRefusal(steps: readonly StepSpec[], run: Run, looping: StepSpec, re
     steps.find((s) => s.name === looping.loop && stopsFollowers(reads.standingOf(s).own)) ?? (stopsFollowers(status) ? looping : undefined);
   if (stopping)
     return `${stopping.name} is ${reads.standingOf(stopping).status} in round ${now} of ${looping.name}'s loop, so the round cannot end. Try it again — ${tryCommand(run, stopping.name, reads.standingOf(stopping).status)} — or see why: nemia decide ${run.id}.`;
-  return `round ${now} of ${looping.name}'s loop is ${status}, so its work is not ready to merge. Wait for it: nemia ls ${run.id}.`;
+  return `round ${now} of ${looping.name}'s loop is ${status}, so its work is not ready to merge. Wait for it: nemia get runs ${run.id}.`;
 }
 
 /** Why a step waiting on the loop holds a merge off: it is filed, so a merge would file the work again under a step that ran on it. */

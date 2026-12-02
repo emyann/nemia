@@ -199,7 +199,7 @@ function pauseAskRefusal(c: Judged) {
   if (pauseAskVoid(c.step, run, pending, c.phaseOf, c.spendOf)) {
     return `try ${next} of ${name} is held by the ask nemia pause --now wrote (at ${pending.at}), void since its ${ran} ended on its own or another try replaced it: the next pass sets it aside, and no tick files it. Ask again once it has: ${command}.`;
   }
-  return `try ${next} of ${name} is asked by nemia pause --now (at ${pending.at}), which stopped its ${ran}: it is tried once the store is resumed (nemia resume), or set aside if it ended on its own first. Wait for it: nemia ls ${run.id}.`;
+  return `try ${next} of ${name} is asked by nemia pause --now (at ${pending.at}), which stopped its ${ran}: it is tried once the store is resumed (nemia resume), or set aside if it ended on its own first. Wait for it: nemia get runs ${run.id}.`;
 }
 
 /**
@@ -215,7 +215,7 @@ function pendingRefusal(c: Judged) {
     return `try ${next} of ${name} is asked for (${modeWord(pending)}, at ${pending.at}) with no words, and ${name} ${gateWords(run, name)}, so no tick honours it: a send-back says what to change. Take that ask back — nemia retry ${run.id} ${name} --off — and ask again: ${command} --message "<objection>".`;
   }
   if (pending) {
-    return `try ${next} of ${name} is already asked for (${modeWord(pending)}, at ${pending.at}), and the next tick honours it once. Wait for it: nemia ls ${run.id}.`;
+    return `try ${next} of ${name} is already asked for (${modeWord(pending)}, at ${pending.at}), and the next tick honours it once. Wait for it: nemia get runs ${run.id}.`;
   }
   return undefined;
 }
@@ -243,12 +243,12 @@ function nothingToTry(c: Judged) {
 function statusRefusal(c: Judged) {
   const { steps, step, run, name, status } = c;
   const why: Partial<Record<StepStatus, string>> = {
-    pending: `${name} has not been filed yet, so there is no try to replace. Wait for it: nemia ls ${run.id}.`,
-    running: `${name} is still running, so there is nothing to try again until it ends. Wait for it: nemia ls ${run.id} (or stop the run: nemia cancel ${run.id}).`,
-    checking: `${name}'s check is still due or running, so there is no verdict to act on yet. Wait for it: nemia ls ${run.id}.`,
+    pending: `${name} has not been filed yet, so there is no try to replace. Wait for it: nemia get runs ${run.id}.`,
+    running: `${name} is still running, so there is nothing to try again until it ends. Wait for it: nemia get runs ${run.id} (or stop the run: nemia cancel ${run.id}).`,
+    checking: `${name}'s check is still due or running, so there is no verdict to act on yet. Wait for it: nemia get runs ${run.id}.`,
     verified: `${name} is verified: its check passed, and there is nothing to try again.`,
     unverified: `${name} signed off done and declares no check: what waits on it has been filed, and there is nothing to try again.`,
-    blocked: `${name} signed off blocked and its session has not ended, so a new try would run beside it. Wait for it to settle: nemia ls ${run.id}.`,
+    blocked: `${name} signed off blocked and its session has not ended, so a new try would run beside it. Wait for it to settle: nemia get runs ${run.id}.`,
     exhausted: `${name} asked for another round on the last one \`rounds: ${capOf(step)}\` allows: its work is signed, and what happens next is a person's call, not another try. Go round once more — nemia retry ${run.id} ${name} --round — or take the work as it stands, its findings open: nemia approve ${run.id} ${name} --message "<why>".`,
     'over budget': `${name} did its work, and its loop asks for a round that would file ${loopOf(steps, name)?.name === name ? 'a step of it' : 'it'} again, past its budget: going round is a person's call, not another try. Raise the cap with the round: nemia retry ${run.id} ${loopOf(steps, name)?.name ?? name} --round --budget <amount>.`,
   };
@@ -306,9 +306,9 @@ function blockedRecheckRefusal(c: Judged) {
   switch (said.why) {
     case 'unsettled':
     case 'not blocked':
-      return `${head}, and its session has not settled: wait for it, then ask again — nemia ls ${run.id}.`;
+      return `${head}, and its session has not settled: wait for it, then ask again — nemia get runs ${run.id}.`;
     case 'not handed off':
-      return `${head}, and the run has not yet committed what its session left on its branch: the next pass does. Ask again after it — nemia ls ${run.id}.`;
+      return `${head}, and the run has not yet committed what its session left on its branch: the next pass does. Ask again after it — nemia get runs ${run.id}.`;
     case 'unread':
       return `${head}, and where its branch stands now was not read: ask again with the store's daemon up (nemia up), which reads it.`;
     case 'moved':
@@ -391,15 +391,15 @@ function runTriesItself(c: Judged) {
     const why = lackedOf(run.steps[name]).length
       ? 'its closeout named a file the run does not have'
       : 'its session ended without the closeout it was asked for';
-    return `the run continues ${name} itself: ${why}, once a round, told to sign off, before it waits on you — the next tick files try ${next}. Wait for it: nemia ls ${run.id}.`;
+    return `the run continues ${name} itself: ${why}, once a round, told to sign off, before it waits on you — the next tick files try ${next}. Wait for it: nemia get runs ${run.id}.`;
   }
   if (itself?.mode === 'recheck') {
     const left = (step.retries ?? 0) - retriesSpent(run.steps[name]);
-    return `the run runs ${name}'s check again itself: the machine ran out of memory and killed a process of it, and \`retries: ${step.retries}\` has ${left} left, so the next tick runs it as try ${next}. Wait for it: nemia ls ${run.id}.`;
+    return `the run runs ${name}'s check again itself: the machine ran out of memory and killed a process of it, and \`retries: ${step.retries}\` has ${left} left, so the next tick runs it as try ${next}. Wait for it: nemia get runs ${run.id}.`;
   }
   if (itself) {
     const left = (step.retries ?? 0) - retriesSpent(run.steps[name]);
-    return `the run tries ${name} again itself: its check refused, and \`retries: ${step.retries}\` has ${left} left, so the next tick files try ${next}. Wait for it: nemia ls ${run.id}.`;
+    return `the run tries ${name} again itself: its check refused, and \`retries: ${step.retries}\` has ${left} left, so the next tick files try ${next}. Wait for it: nemia get runs ${run.id}.`;
   }
   return undefined;
 }

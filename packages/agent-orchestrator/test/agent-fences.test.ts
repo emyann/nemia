@@ -1453,7 +1453,12 @@ test('her fence asks every write that prompts and every write form of a command 
   const rules = herRules(herStore());
   assert.deepEqual(misjudged(rules), []);
   const owed: [string, Verdict][] = [
-    ['nemia ls', 'allow'],
+    ['nemia get runs', 'allow'],
+    ['nemia get runs r-1', 'allow'],
+    ['nemia get runs -l team=core -o wide', 'allow'],
+    ['nemia get cards', 'allow'],
+    ['nemia get cards --all', 'allow'],
+    ['nemia get cards -l area=board --phase done', 'allow'],
     ['nemia record r-1', 'allow'],
     ['nemia level', 'allow'],
     ['nemia factory instruction f', 'allow'],

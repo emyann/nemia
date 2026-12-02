@@ -134,8 +134,8 @@ export const endWords = (state: WordView['state'], a: WordAttempt) =>
 
 /**
  * The engine's own word for a task's phase, off views already read — but `unknown` for a task it has no record of, as `phaseOfView` has it:
- * the engine folds that task to the state of one filed and waiting for a slot, and calls it `pending`, which is in flight. What `nemia ls`
- * prints beside a step, and what the feed words it from (`feedPhase`).
+ * the engine folds that task to the state of one filed and waiting for a slot, and calls it `pending`, which is in flight. What `nemia
+ * get runs` prints beside a step, and what the feed words it from (`feedPhase`).
  * @param views The engine's views of tasks, by task id.
  */
 export const engineWord = (views: ReadonlyMap<string, WordView>) => (taskId: string) => wordOfView(views.get(taskId));
@@ -143,7 +143,8 @@ export const engineWord = (views: ReadonlyMap<string, WordView>) => (taskId: str
 /**
  * The engine's word for one task (`engineWord`) — but `succeeded` for a task held open that was closed after it signed, which the engine
  * calls `between-attempts` until its next pass settles it: `phaseOfView` reads it as settled already, and the tick files what follows on
- * it, so `nemia ls` and the board saying a session still going would disagree with the run for that pass. Exported for the api's `wordOf`.
+ * it, so `nemia get runs` and the board saying a session still going would disagree with the run for that pass. Exported for the api's
+ * `wordOf`.
  * @param v The engine's view of the task; undefined where it has none.
  */
 export const wordOfView = (v: WordView | undefined) =>

@@ -7,7 +7,7 @@ import { TABLE as COMMANDS } from '../command/commands.verb.ts';
 
 /** A fixture table, one command of each class. */
 const TABLE: { name: string; class: CommandClass }[] = [
-  { name: 'ls', class: 'read' },
+  { name: 'record', class: 'read' },
   { name: 'hold', class: 'act' },
   { name: 'approve', class: 'answer' },
   { name: 'cancel', class: 'ask' },
@@ -19,8 +19,8 @@ const TABLE: { name: string; class: CommandClass }[] = [
 test('her fence is derived from the classes: reads, her writes and answers run unasked, a prompt asks, out is denied, a setter asks set', () => {
   assert.deepEqual(nemiaFence(TABLE), {
     allow: [
-      'Bash(nemia ls)',
-      'Bash(nemia ls:*)',
+      'Bash(nemia record)',
+      'Bash(nemia record:*)',
       'Bash(nemia hold)',
       'Bash(nemia hold:*)',
       'Bash(nemia approve)',
@@ -50,11 +50,11 @@ test('her fence is derived from the classes: reads, her writes and answers run u
 
 test('REFUSED to run unasked: a command reclassed as a prompt asks, and one reclassed out is denied, by its class alone', () => {
   const fence = nemiaFence(
-    TABLE.map((c) => (c.name === 'hold' ? { ...c, class: 'ask' as const } : c.name === 'ls' ? { ...c, class: 'none' as const } : c)),
+    TABLE.map((c) => (c.name === 'hold' ? { ...c, class: 'ask' as const } : c.name === 'record' ? { ...c, class: 'none' as const } : c)),
   );
   assert.ok(fence.ask.includes('Bash(nemia hold:*)'));
-  assert.ok(fence.deny.includes('Bash(nemia ls:*)'));
-  assert.ok(!fence.allow.some((r) => r.startsWith('Bash(nemia hold') || r.startsWith('Bash(nemia ls')));
+  assert.ok(fence.deny.includes('Bash(nemia record:*)'));
+  assert.ok(!fence.allow.some((r) => r.startsWith('Bash(nemia hold') || r.startsWith('Bash(nemia record')));
 });
 
 test('REFUSED to widen what is not a prompt allowed by its own rule: an answer, a deny and a broader allow leave the fence as it is', () => {
@@ -123,7 +123,7 @@ test('REFUSED on a planted line: an assignment before nemia, which would drop he
     fence.deny.filter((rule) => reaches(rule, line)),
     [ASSIGNED],
   );
-  for (const planted of ['HOME=/tmp nemia propose -f x', 'A=1 B=2 nemia proposals decline p', 'timeout 5 X=1 nemia ls'])
+  for (const planted of ['HOME=/tmp nemia propose -f x', 'A=1 B=2 nemia proposals decline p', 'timeout 5 X=1 nemia record'])
     assert.ok(reaches(ASSIGNED, planted), planted);
   assert.ok(!reaches(ASSIGNED, 'nemia inbox add --body "a=b"'), 'an = after nemia is a word of its own');
 });

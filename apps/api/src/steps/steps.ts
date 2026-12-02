@@ -168,14 +168,14 @@ async function readTranscript(r: Reader, id: string, step: string, taskId: strin
     const why = err instanceof Error ? err.message : String(err);
     throw new Unread(
       502,
-      `Could not read task ${taskId} of step '${step}': ${why}. \`nemia ls\` reads the same record from the command line.`,
+      `Could not read task ${taskId} of step '${step}': ${why}. \`nemia get runs\` reads the same record from the command line.`,
     );
   }
   const phase = phaseOfView(view);
   if (phase === 'unknown') {
     throw new Unread(
       404,
-      `Step '${step}' of run '${id}' was filed as task ${taskId}, and the engine has no record of it: there is no conversation to read. \`nemia ls\` shows the step unknown.`,
+      `Step '${step}' of run '${id}' was filed as task ${taskId}, and the engine has no record of it: there is no conversation to read. \`nemia get runs\` shows the step unknown.`,
     );
   }
   try {
@@ -506,7 +506,7 @@ const pathRead = async (s: Served, runId: string, step: string, tried: string | 
   } catch (err) {
     const why = err instanceof Error ? err.message : String(err);
     throw new ReadFailed({
-      error: `Could not read the journal of task ${asked.taskId} (step '${step}', try ${asked.try}): ${why}. \`nemia ls\` reads the same record from the command line.`,
+      error: `Could not read the journal of task ${asked.taskId} (step '${step}', try ${asked.try}): ${why}. \`nemia get runs\` reads the same record from the command line.`,
     });
   }
 };

@@ -271,10 +271,10 @@ const printedBy = async (t: TestContext, argv: string[], e?: Engine) => {
 
 const asksOf = (id: string) => askNames(ROOT, id).filter((n) => !n.startsWith('done/'));
 const askRead = (id: string, name: string) => JSON.parse(recordText(ROOT, askKeyOf(id, name)) ?? '');
-/** The row of the step `plan` of the run `id` in what `nemia ls` answers (`RunsListed`). */
+/** The row of the step `plan` of the run `id` in what `nemia get runs` answers (`RunsListed`). */
 const planOf = async (id: string) => stepRow(listedRow((await stage.main(['ls'])) as RunsListed, id), 'plan');
 
-/** A step's row as `nemia ls` words it: its word, its cost, its branch and its note. */
+/** A step's row as `nemia get runs` words it: its word, its cost, its branch and its note. */
 const wordsOf = (row: Listing['steps'][number]) => [shownStatus(row), row.cost, row.branch, shownNote(row)];
 
 describe('a planner blocked on two questions is answered at the terminal', () => {
@@ -310,7 +310,7 @@ describe('a planner blocked on two questions is answered at the terminal', () =>
       );
     },
   );
-  s.test('`nemia ls` counts the questions in the note of the step waiting on you', async () => {
+  s.test('`nemia get runs` counts the questions in the note of the step waiting on you', async () => {
     const plan = await planOf(id);
     assert.equal(plan.asks, 2, JSON.stringify(plan));
     assert.deepEqual(wordsOf(plan), ['succeeded · BLOCKED', undefined, 'main', 'asks 2 questions']);
@@ -350,7 +350,7 @@ describe("a gated planner's questions are answered with its approval", () => {
     const form = '--answer 1=<letter> --answer 2=<letter> [--message "<note>"]';
     assert.ok(gate?.startsWith(`awaiting approval:  nemia approve ${id} plan ${form}  — or send it back:`), gate);
   });
-  s.test('`nemia ls` counts the questions asked at the gate', async () => {
+  s.test('`nemia get runs` counts the questions asked at the gate', async () => {
     const plan = await planOf(id);
     assert.equal(plan.asks, 2, JSON.stringify(plan));
   });
@@ -372,15 +372,15 @@ describe("a gated planner's questions are answered with its approval", () => {
     assert.equal(askRead(id, 'approve-plan-1').message, expected);
     assert.deepEqual([approved.step, approved.try], ['plan', 1]);
   });
-  s.test('approved, it waits on no one: `nemia ls` says nothing of its questions', async () => {
+  s.test('approved, it waits on no one: `nemia get runs` says nothing of its questions', async () => {
     const plan = await planOf(id);
     assert.equal(plan.asks, undefined, JSON.stringify(plan));
     assert.doesNotMatch(wordsOf(plan).join(' '), /asks/);
   });
 });
 
-describe('what the decision and `nemia ls` say of a step asking no question, or one that does not decode', () => {
-  test('`nemia ls` says nothing of questions for a blocked step that asks none', async () => {
+describe('what the decision and `nemia get runs` say of a step asking no question, or one that does not decode', () => {
+  test('`nemia get runs` says nothing of questions for a blocked step that asks none', async () => {
     const bare = await asking({ open: [] });
     const plan = await planOf(bare);
     assert.equal(plan.asks, undefined, JSON.stringify(plan));
@@ -702,7 +702,7 @@ describe("a checked step, from its check's filing to `retries:` spent and the ru
       assert.deepEqual(b.filings, [`${id()}-implement`, check1(), try2(), check2()], 'past `retries: 1`, nothing more');
     },
   );
-  s.test('`nemia ls` and `nemia decide` read the refused check from the streams the runtime kept, and it waits on you', async () => {
+  s.test('`nemia get runs` and `nemia decide` read the refused check from the streams the runtime kept, and it waits on you', async () => {
     const l = await stage.runWith(b.e, list(b.e, runRecord(ROOT, id())));
     assert.deepEqual(
       l.steps.map((x) => x.message),
@@ -1153,7 +1153,7 @@ describe('REFUSED: `nemia retry` on what the run is in — exit 2, by kind and n
           return {
             id,
             refused: () => stage.main(['retry', id, 'implement']),
-            facts: ['implement is still running', `nemia ls ${id}`, `nemia cancel ${id}`],
+            facts: ['implement is still running', `nemia get runs ${id}`, `nemia cancel ${id}`],
           };
         },
       ],
@@ -1317,7 +1317,7 @@ describe('REFUSED: `nemia retry` as typed, before a run is read — exit 2, by n
   test('`--budget=<amount>` is read, and the run looked for: Missing', () =>
     assert.rejects(typed('--budget=5'), (err: Error & { exitCode?: number }) => {
       assert.ok(err instanceof Missing, err.message);
-      names(err.message, 'no such run: no-such-run', 'nemia ls');
+      names(err.message, 'no such run: no-such-run', 'nemia get runs');
       return true;
     }));
 });
@@ -1406,7 +1406,7 @@ describe('a blocked step answered with `nemia retry --message`', () => {
     });
     await tick(run.id);
   });
-  s.test("the answer is written on the person's ask and nothing else; `nemia ls` says the try is asked with it", async () => {
+  s.test("the answer is written on the person's ask and nothing else; `nemia get runs` says the try is asked with it", async () => {
     const record = storedText(run.id);
     const asked = await stage.runWith(b.e, retryRun(run.id, 'implement', { mode: 'continue', message: answer }));
     ask = asked.ask;
@@ -1434,7 +1434,7 @@ describe('a blocked step answered with `nemia retry --message`', () => {
     assert.ok(!storedText(run.id).includes('say so in the README'), 'the record keeps no message');
     assert.deepEqual(retryAsks(run.id), [], 'consumed');
   });
-  s.test('`nemia ls` says the try running was answered, read off the consumed ask; it is honoured once', async () => {
+  s.test('`nemia get runs` says the try running was answered, read off the consumed ask; it is honoured once', async () => {
     ended(try2(), 'working');
     assert.equal((await stage.runWith(b.e, list(b.e, runRecord(ROOT, run.id)))).steps[0].note, 'try 2, continued on your word, answered');
     assert.deepEqual(readAnswers(ROOT, run.id), [{ ...ask }]);
@@ -1462,7 +1462,7 @@ describe('`nemia retry` on a step whose session its harness blocked: the tick st
     assert.deepEqual(retryAsks(run.id), ['retry-implement-2']);
     assert.deepEqual([asked.try, asked.stopFirst], [2, true], 'try 2, its blocked session stopped first');
   });
-  s.test('`nemia ls` says the phase alone, and the try asked', async () => {
+  s.test('`nemia get runs` says the phase alone, and the try asked', async () => {
     const { note, ...row } = (await stage.runWith(b.e, list(b.e, runRecord(ROOT, run.id)))).steps[0];
     assert.deepEqual(row, {
       name: 'implement',
@@ -1520,7 +1520,7 @@ describe('`nemia retry` on a blocked session that works again before any tick: s
   });
   const s = story(test);
   const taskId = () => `${run.id}-implement`;
-  s.test('asked while its harness blocked it, the session works again: `nemia ls` says it is stopping it', async (sub) => {
+  s.test('asked while its harness blocked it, the session works again: `nemia get runs` says it is stopping it', async (sub) => {
     run = await startedRun(implementThenReview());
     await tick(run.id);
     ended(taskId(), 'needs-human');
@@ -1575,7 +1575,7 @@ describe('a step that says `denials: fail`, denied a call, is stopped until a fr
     await tick(run.id);
     assert.deepEqual(b.filings, [taskId()]);
   });
-  s.test('`nemia ls` reads it denied, with the call, and waiting on you', async () => {
+  s.test('`nemia get runs` reads it denied, with the call, and waiting on you', async () => {
     const listed = await stage.runWith(b.e, list(b.e, runRecord(ROOT, run.id)));
     assert.deepEqual(
       [listed.steps[0].message, shownNote(listed.steps[0]), listed.waitingOnYou],
@@ -1641,7 +1641,7 @@ describe('telling a running step something with `nemia say`, and the try that co
     assert.equal(storedText(run.id), record);
     assert.deepEqual([...runFolderNames(ROOT), ...keysUnder(ROOT, '/registry/runs/')].sort(), beside, 'the engine journal is the record');
   });
-  s.test('`nemia ls` notes the step said to, once and then twice', async () => {
+  s.test('`nemia get runs` notes the step said to, once and then twice', async () => {
     assert.deepEqual((await stage.runWith(b.e, list(b.e, runRecord(ROOT, run.id)))).steps[0], {
       name: 'implement',
       message: 'working',
@@ -1845,7 +1845,7 @@ describe("a claude step over its `budget:`, its cap raised by a person's `--budg
       );
     },
   );
-  s.test('`nemia ls` says over budget with the amounts, waiting on you; `nemia decide` offers `--budget`', async () => {
+  s.test('`nemia get runs` says over budget with the amounts, waiting on you; `nemia decide` offers `--budget`', async () => {
     const l = await stage.runWith(b.e, list(b.e, runRecord(ROOT, run.id)));
     assert.deepEqual([l.steps[0].message, l.waitingOnYou], ['over budget $4.25 of $3', ['implement']]);
     const { offers, decision: d } = await stage.runWith(b.e, decideRun(run.id));
@@ -2047,7 +2047,7 @@ const viewsOf = async (e: Engine, run: Run) => {
   return views;
 };
 
-describe("exitVerdicts: a check's verdict is its attempt's exit code, `unfinished` with none or cut at its deadline — the word `nemia ls` says — and no retry is spent on one unfinished", () => {
+describe("exitVerdicts: a check's verdict is its attempt's exit code, `unfinished` with none or cut at its deadline — the word `nemia get runs` says — and no retry is spent on one unfinished", () => {
   let b!: import('./story.ts').Board;
   beforeAll(() => {
     b = stage.board();
@@ -2195,7 +2195,7 @@ describe('a check the machine killed under its own limit is run again by `retrie
   });
 });
 
-describe("UNSIGNED is read off the LAST attempt of a try's task, on `nemia ls`, `nemia decide` and the next try's brief", () => {
+describe("UNSIGNED is read off the LAST attempt of a try's task, on `nemia get runs`, `nemia decide` and the next try's brief", () => {
   let b!: import('./story.ts').Board;
   beforeAll(() => {
     b = stage.board();

@@ -163,7 +163,7 @@ export function runWith(note: string | null) {
   } satisfies RunDetail;
 }
 
-/** The run of one step, `review`, with the word and note `wf ls` gives it, and who the api says is waited on. */
+/** The run of one step, `review`, with the word and note `wf get runs` gives it, and who the api says is waited on. */
 export function runOf(
   status: Word,
   { note = null, waitingOnYou, cancelledAt = null }: { note?: string | null; waitingOnYou: string[]; cancelledAt?: string | null },
@@ -404,7 +404,7 @@ export const atGate = (over: Partial<RunDetail['steps'][number]> = {}, run: Part
 export const withClient = (element: ReturnType<typeof createElement>) =>
   renderToStaticMarkup(createElement(QueryClientProvider, { client: new QueryClient() }, element));
 
-/** What `wf ls` says of a run at its gate, as the api gives it (`RunToDecide`). */
+/** What `wf get runs` says of a run at its gate, as the api gives it (`RunToDecide`). */
 const SHIP_SAYS = 'Merge this run onto the base branch, or abort on any failure.';
 
 const toShip = {

@@ -284,7 +284,7 @@ function cardsOf(closeout: Record<string, unknown>) {
   return cards;
 }
 
-/** The first line of a card's body, past its frontmatter: what `nemia inbox` lists as its title. */
+/** The first line of a card's body, past its frontmatter: what `nemia get cards` lists as its title. */
 function firstLine(text: string) {
   const body = text
     .replace(/^\uFEFF/, '')

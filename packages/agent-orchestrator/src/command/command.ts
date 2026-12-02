@@ -139,8 +139,11 @@ export const CLI_VERBS: readonly (Pick<CommandSpec, 'name' | 'usage' | 'help' | 
   },
   {
     name: 'get',
-    usage: '<resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [-o json|yaml|name]',
-    help: ['the objects of a resource the api serves, or one by its name (nemia get --help)'],
+    usage: '<resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [-o json|yaml|name|wide] [--show-labels] [-L <key>]...',
+    help: [
+      'the objects of a resource the api serves, or one by its name; runs prints',
+      "the runs' steps, what waits on you and the daemon, cards the cards in play (nemia get --help)",
+    ],
     class: 'read',
     general: 'get',
   },

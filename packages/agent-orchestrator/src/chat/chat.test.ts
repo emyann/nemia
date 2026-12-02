@@ -78,7 +78,7 @@ const twoSessions = (over: Partial<ChatSources> = {}) =>
         startedAt: at(0),
         events: [
           text('a1', 1, 'Hello.'),
-          use('u1', 2, 'Bash', { command: 'nemia ls' }),
+          use('u1', 2, 'Bash', { command: 'nemia get runs' }),
           result('u1', 4),
           use('u2', 5, 'Read', { file_path: '/x' }),
           result('u2', 5, true),
@@ -174,7 +174,7 @@ describe("`projectChat`: what the board draws of her sessions, the keeper's word
   test("history across two sessions: the agent's words and calls, a line between them, newest last, and no user line", () => {
     assert.deepEqual(shape(projectChat(twoSessions())), [
       'agent:Hello.',
-      'call:done:Bash: nemia ls',
+      'call:done:Bash: nemia get runs',
       'call:error:Read: /x',
       'session',
       'agent:Back.',
@@ -209,7 +209,7 @@ describe("`projectChat`: what the board draws of her sessions, the keeper's word
     const claimed = projectChat(twoSessions({ said, outbox, delivered: [{ id: 'o1', said: at(12), attempt: 2 }] }));
     assert.deepEqual(shape(claimed), [
       'agent:Hello.',
-      'call:done:Bash: nemia ls',
+      'call:done:Bash: nemia get runs',
       'keeper:Woken: gate on 473Y',
       'call:error:Read: /x',
       'session',
@@ -252,7 +252,7 @@ describe("`projectChat`: what the board draws of her sessions, the keeper's word
     const stopped = twoSessions({ stops: [{ at: at(3), attempt: 1 }] });
     assert.deepEqual(shape(projectChat(stopped)), [
       'agent:Hello.',
-      'call:done:Bash: nemia ls',
+      'call:done:Bash: nemia get runs',
       'keeper:Stopped',
       'call:error:Read: /x',
       'session',
@@ -293,7 +293,7 @@ describe('`chatPage`: a page across the session line, and the pages it refuses',
     const last = chatPage(events, undefined, 2);
     assert.deepEqual(shape(last.events), ['session', 'agent:Back.']);
     const older = chatPage(events, last.before ?? undefined, 10);
-    assert.deepEqual(shape(older.events), ['agent:Hello.', 'call:done:Bash: nemia ls', 'call:error:Read: /x']);
+    assert.deepEqual(shape(older.events), ['agent:Hello.', 'call:done:Bash: nemia get runs', 'call:error:Read: /x']);
     assert.equal(older.before, null);
   });
   test('REFUSED: a page of a size that is none, or before an id the chat does not hold', () => {

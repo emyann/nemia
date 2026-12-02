@@ -74,6 +74,17 @@ test('get of runs in a namespace with no name lists that namespace, a page of tw
   assert.ok(textOf(result).length > 0, 'a Table prints its lines, or says none were listed');
 });
 
+test('get of runs and of cards with no namespace lists outside a namespace first, as `nemia get` does; a kind with no such list reads default', async () => {
+  const runs = await asked('get', { resource: 'runs' });
+  const cards = await asked('get', { resource: 'cards', fieldSelector: 'status.inPlay=true' });
+  const volumes = await asked('get', { resource: 'volumes' });
+  assert.deepEqual(
+    [runs, cards, volumes].map(({ seen }) => seen.map((r) => [r.method, r.path.split('?')[0]])),
+    [[['GET', '/api/runs']], [['GET', '/api/cards']], [['GET', '/api/namespaces/default/volumes']]],
+    'a list with no namespace asks the store-wide read first (general.ts scopesOf), default where the kind has none',
+  );
+});
+
 test('get of runs across every namespace lists outside a namespace', async () => {
   const { seen } = await asked('get', { resource: 'runs', allNamespaces: true });
   assert.deepEqual(

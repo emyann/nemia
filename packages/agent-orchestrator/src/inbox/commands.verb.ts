@@ -1,5 +1,5 @@
 /**
- * `nemia inbox`, each of its forms an entry of the command table: the cards listed, an idea filed as one, a card queued to start on its own
+ * `nemia get cards`, each of its forms an entry of the command table: an idea filed as one, a card queued to start on its own
  * or taken off the queue, a started card sent on, and files attached to a card or taken off it. None is
  * routed by the table: the Card's verbs are declared in `objects`' Api, and the api's handlers (apps/api/src/objects/cards.ts) call the
  * handlers of `inbox add`, `inbox queue`, `inbox resend`, `inbox attach` and `inbox detach` by their `input`. The writes'
@@ -8,7 +8,6 @@
  * reads one card with its file as written (`get`); a card's text is written by `nemia apply` of the Card.
  */
 import {
-  INBOX_READ_WORDS,
   INBOX_ADD_WORDS,
   INBOX_ATTACH_WORDS,
   INBOX_DETACH_WORDS,
@@ -20,49 +19,15 @@ import {
   Actor,
 } from 'objects';
 import { Effect, Schema } from 'effect';
-import { type Args } from '../command/command.ts';
 import { tableEntry, type Command, type Handled, type Served } from '../command/entry.verb.ts';
-import { setting } from '../config/config.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
-import { parseSelectors, selectorsRefusal, selectsLabels } from '../watch/selector.ts';
 import type { LeftOut } from '../labels/labels.ts';
-import { cardInPlay, cardLabels, ideaFactory, type InboxCard, type InboxListing } from './inbox.ts';
+import { ideaFactory, type InboxCard } from './inbox.ts';
 import { addToInbox, dropFromInbox, queueInInbox, type InboxDropped, type InboxQueued } from './inbox.store.ts';
-import { EngineService } from '../runtime-client.ts';
 import { howOf } from '../summary/how.verb.ts';
-import { inboxJudged } from './inbox.verb.ts';
 import { attachToCard, type CardReplaced, detachFromCard, filesKept } from '../card-write/card-write.verb.ts';
 import { FileDoor } from '../start/files.store.ts';
 import { resendCard, resendRun, type Resent } from './resend.verb.ts';
-
-/** Every value under `key`, in the order given. */
-const listOf = (args: Args, key: string) => {
-  const value = args[key];
-  return Array.isArray(value) ? value.map(String) : [];
-};
-
-/**
- * `nemia inbox`, whose words the client holds (`objects`' `INBOX_READ_WORDS`): each card still in play (`cardInPlay`), or every card with
- * `--all`; the client prints the cards' `Table` (`GET /api/cards`). A started card's state is its run's phase, judged through the
- * informer the caller keeps (`kept.runs`). `ended` counts the cards the selector takes that are left out for their run having ended: none
- * with `--all`.
- */
-export const INBOX: Served<{ cards: InboxListing[]; ended: number; defaultStarts: boolean }> = {
-  ...INBOX_READ_WORDS,
-  handler: (args, kept) =>
-    Effect.gen(function* () {
-      const selector = listOf(args, 'selector');
-      const refused = selectorsRefusal(selector);
-      if (refused) return yield* Effect.fail(new Invalid({ message: `nemia inbox -l: ${refused}` }));
-      const selectors = parseSelectors(selector);
-      const e = yield* EngineService;
-      const cards = yield* inboxJudged(e, yield* howOf(kept));
-      const selected = cards.filter((card) => selectsLabels(selectors, cardLabels(card)));
-      const shown = args.all === true ? selected : selected.filter(cardInPlay);
-      const defaultStarts = yield* setting('defaultFactoryStarts');
-      return { cards: shown, ended: selected.length - shown.length, defaultStarts };
-    }),
-};
 
 /**
  * What `nemia inbox add`'s handler takes: the idea's text, the file it was read from (`from`, what a refusal calls it), and the keys the
@@ -257,9 +222,8 @@ export const INBOX_DETACH: Served<CardReplaced, InboxDetachInput> = {
   handler: ({ name, namespace, files }) => detachFromCard(name, namespace, files),
 };
 
-/** `nemia inbox`'s entries, in the order `nemia`'s help lists them. */
+/** `nemia get cards`'s entries, in the order `nemia`'s help lists them. */
 export const INBOXES: readonly (Command | Served)[] = [
-  INBOX,
   tableEntry(INBOX_ADD),
   tableEntry(INBOX_QUEUE),
   tableEntry(INBOX_RESEND),

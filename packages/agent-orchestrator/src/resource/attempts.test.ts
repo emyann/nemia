@@ -1,6 +1,6 @@
 /**
- * What a step's attempts say of the code its session ran on (`attemptsIn`) and what `nemia ls` says of a step at work (`ranOnOf`), off
- * the engine's records: an image under the store's releases folder is that install, anywhere else a checkout, and an attempt that
+ * What a step's attempts say of the code its session ran on (`attemptsIn`) and what `nemia get runs` says of a step at work (`ranOnOf`),
+ * off the engine's records: an image under the store's releases folder is that install, anywhere else a checkout, and an attempt that
  * recorded nothing says nothing.
  */
 import { beforeAll, describe, test } from 'vitest';
@@ -48,7 +48,7 @@ describe('a step’s latest attempt says the release and harness its session ran
     );
     assert.equal(ranOnOf(views, RELEASES)('installed'), 'on v1.2.0, claude 2.1.316');
   });
-  test('a checkout, ended: the run object still says it, nemia ls no longer', () => {
+  test('a checkout, ended: the run object still says it, nemia get runs no longer', () => {
     const latest = attemptsIn('checkout', views, RELEASES).latest;
     assert.deepEqual([latest?.release, latest?.harness], [{ kind: 'checkout', root: '/home/me/nemia/packages/agent-runtime' }, null]);
     assert.equal(ranOnOf(views, RELEASES)('checkout'), undefined);

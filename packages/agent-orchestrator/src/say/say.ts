@@ -1,7 +1,7 @@
 /**
  * Words a person says to a step's session while it runs (`nemia say`): what the engine journalled (`Said`, `SaidTo`), what the package
  * refuses before the engine is asked (`sayRefusal`), when the words are kept for a step's first try instead (`saidAhead`), and how
- * `nemia ls` and `nemia decide` show them (`saidWord`, `saidBeforeWord`, `saidLines`). Pure.
+ * `nemia get runs` and `nemia decide` show them (`saidWord`, `saidBeforeWord`, `saidLines`). Pure.
  */
 import type { StepSpec } from '../step/step.ts';
 import { fenced, prunedWords, tryOf, type Run, type TaskPhase } from '../record/record.ts';
@@ -66,7 +66,7 @@ export function sayRefusal(steps: readonly StepSpec[], run: Run, name: string, p
     return `${name} has not been filed, and it never will be: ${run.id} was ${prunedWords(run.pruned)}, so nothing would carry the words.`;
   if (!taskId) {
     if (saidAhead(run, name)) return null;
-    return `${name} has no session to hear anything: try ${tryOf(run, name) - 1} is behind it and its next try is not filed yet, which is handed no words said before. Say them once that try runs: nemia ls ${run.id}.`;
+    return `${name} has no session to hear anything: try ${tryOf(run, name) - 1} is behind it and its next try is not filed yet, which is handed no words said before. Say them once that try runs: nemia get runs ${run.id}.`;
   }
   const phase = phaseOf(taskId);
   if (phase === 'succeeded' || phase === 'failed' || phase === 'stopped') {
@@ -80,14 +80,14 @@ export function sayRefusal(steps: readonly StepSpec[], run: Run, name: string, p
 }
 
 /**
- * How `nemia ls` notes a step whose current try a person said something to (`nemia say`): `said to 2×`. Empty when nobody did.
+ * How `nemia get runs` notes a step whose current try a person said something to (`nemia say`): `said to 2×`. Empty when nobody did.
  * @param times How many times a person said something to the step's current try.
  */
 export const saidWord = (times: number) => (times > 0 ? `said to ${times}×` : '');
 
 /**
- * How `nemia ls` notes a step said to before it was filed (`nemia say`, kept for its first try): `said to 2× before it ran`, while it is
- * on its first try or has none yet. Empty when nobody did.
+ * How `nemia get runs` notes a step said to before it was filed (`nemia say`, kept for its first try): `said to 2× before it ran`, while
+ * it is on its first try or has none yet. Empty when nobody did.
  * @param times How many times a person said something to the step before it was filed.
  */
 export const saidBeforeWord = (times: number) => (times > 0 ? `said to ${times}× before it ran` : '');

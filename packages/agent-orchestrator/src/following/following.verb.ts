@@ -34,7 +34,7 @@ const stepNowOf = (e: Engine, runId: string, step: string) =>
     if (taskId === null)
       return yield* Effect.fail(
         new Missing({
-          message: `run ${runId} has no session of a step \`${step}\` to follow: follow it once \`nemia ls\` shows it filed.`,
+          message: `run ${runId} has no session of a step \`${step}\` to follow: follow it once \`nemia get runs\` shows it filed.`,
         }),
       );
     const view = yield* asked('view', e.view(taskId));

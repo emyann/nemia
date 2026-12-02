@@ -1,5 +1,5 @@
 /**
- * The daemon started on demand, for real: on a scratch store no service serves, `nemia ls` finds no daemon, starts one through the
+ * The daemon started on demand, for real: on a scratch store no service serves, `nemia get runs` finds no daemon, starts one through the
  * in-process `nemia daemon` (`ensureDaemon`, which spawns the checkout's api in a session of its own), reads
  * the store from it, and the test
  * stops the daemon it started — by the pid in the store's lease, checked first to be a process of that store.
@@ -111,10 +111,10 @@ const skip =
       : false;
 
 test.skipIf(skip)(
-  'nemia ls on a store no daemon serves starts one through nemia daemon, reads from it, and the test stops it',
+  'nemia get runs on a store no daemon serves starts one through nemia daemon, reads from it, and the test stops it',
   async () => {
     assert.equal(lease(), undefined);
-    const { code, stderr } = await nemia(['ls']);
+    const { code, stderr } = await nemia(['get', 'runs']);
     assert.equal(code, 0, stderr);
     const held = lease();
     assert.equal(held?.by, 'api');
@@ -133,7 +133,7 @@ test.skipIf(skip)(
 test('REFUSED: with NEMIA_DAEMON_START=off no daemon is started: exit 2, naming `nemia up` and `nemia service install`, never --local', async () => {
   const root = path.join(SCRATCH, 'off');
   fs.mkdirSync(root, { recursive: true });
-  const { code, stdout, stderr } = await nemia(['ls'], { ...ENV, WF_ROOT: root, NEMIA_DAEMON_START: 'off' });
+  const { code, stdout, stderr } = await nemia(['get', 'runs'], { ...ENV, WF_ROOT: root, NEMIA_DAEMON_START: 'off' });
   assert.equal(code, 2, stderr);
   assert.equal(stdout, '');
   assert.match(stderr, /`nemia up`/);

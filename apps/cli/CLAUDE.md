@@ -18,7 +18,7 @@ this machine's daemon, reached through its api. It sits beside the board, above 
   `packages/agent-orchestrator/test/imports.boundary.test.ts`). A bin imports `../src/` and nothing else.
 - **Every read is asked through `src/objects.ts`**, `objects`' one typed client of its `Api` (`apiClient`) over the daemon's lease
   url, decoded by the Schemas the api encodes with: `nemia record`'s record, `nemia step`'s tries, `nemia decide`'s
-  RunDecision, the pause `nemia watch` says, and the runs and cards lists `nemia ls` and `nemia inbox` ask for their `Table`. **One ask**:
+  RunDecision, the pause `nemia watch` says, and the runs and cards lists `nemia get runs` and `nemia get cards` ask for their `Table`. **One ask**:
   `served` (`src/daemon.ts`) takes the lease's url where something listens there, else starts the daemon once and waits until `GET
   /api/health` answers, bounded; the read then asks once (`asked`). No read retries after a refused connection.
 - **`nemia server upgrade [<tag> | --back]` upgrades the server a context names** (`src/server/upgrade.ts`), as the board's Settings and
@@ -30,11 +30,11 @@ this machine's daemon, reached through its api. It sits beside the board, above 
   shortens the bound through its seams, never waiting out the shipped one. `server` is the daemon a context names; `service` is this
   machine's login unit, a machine verb: the usage keeps the two apart.
 - **A list is printed as the server prints it** (`src/reads/table.ts`, fc2e, and `objects`' `tableLines`, the one printer of a
-  `Table`, which the api's MCP port prints with too): `nemia ls` and `nemia inbox` ask with `Accept:
+  `Table`, which the api's MCP port prints with too): `nemia get runs` and `nemia get cards` ask with `Accept:
   TABLE_ACCEPT` and print the `Table`'s columns of priority 0 (every one with `-o wide`, `Labels` with `--show-labels`, a column per
-  `-L <key>` off each row's object), kubectl's way. The client keeps no printer of a list but the lines `nemia ls` says around
+  `-L <key>` off each row's object), kubectl's way. The client keeps no printer of a list but the lines `nemia get runs` says around
   the runs' Table, from server reads that serve no Table: the pause first, how old where the branches stand is (`Daemon.branchesLine`), a
-  line per schedule and the daemon's last (`src/reads/standing.ts`). `nemia ls <run>`, which no server table prints yet, reads the Run
+  line per schedule and the daemon's last (`src/reads/standing.ts`). `nemia get runs <run>`, which no server table prints yet, reads the Run
   `GET /api/runs/:name` answers under every context and prints it a step a line (`src/reads/run-lines.ts`).
 - **Which daemon, in `src/context.ts`**: kubectl's contexts, the client's own config (`${XDG_CONFIG_HOME:-~/.config}/nemia/config.yaml`,
   0600) written by `nemia config`, and `NEMIA_CONTEXT` for one command, judged by `contextOf` (`contracts/context.contract.ts`). Under a

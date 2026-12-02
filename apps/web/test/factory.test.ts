@@ -50,7 +50,7 @@ import type { Point } from '../src/lib/layout.ts';
 
 /**
  * A run with one step per status, filed unless it is still waiting, and `status` and `moving` as the api put them; its `waitingOnYouWords`,
- * `wf ls`'s words for who it waits on, is the steps `waitingOnYou` names unless `extra` gives it.
+ * `wf get runs`'s words for who it waits on, is the steps `waitingOnYou` names unless `extra` gives it.
  */
 const run = (statuses: readonly Word[], extra: Partial<RunView> = {}) =>
   summary([], {
@@ -993,7 +993,7 @@ describe('inFlight, standingOf, waitsOnYou and onYouOf: where a run stands, and 
     assert.equal(standingOf(run(['waiting on p'], { moving: true, after: ['p'], waiting: waitingOn(false) })), 'running');
     assert.equal(standingOf(run(['verified ✓'], { status: 'succeeded' })), 'finished');
   });
-  test("who a run waits on, on the Runs row, is `wf ls`'s words where the api gives them — `approve plan` — and the steps by name from an api that gives none, never a throw", () => {
+  test("who a run waits on, on the Runs row, is `wf get runs`'s words where the api gives them — `approve plan` — and the steps by name from an api that gives none, never a throw", () => {
     const gated = run(['awaiting approval', 'waiting'], {
       status: 'failed',
       waitingOnYou: ['step-0'],

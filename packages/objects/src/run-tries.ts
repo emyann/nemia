@@ -201,7 +201,7 @@ export const StepTry = Schema.Struct({
   taskId: NullString.annotate({
     description: 'Its task; null while none was filed, and always for a try of a wait node, which runs no session.',
   }),
-  note: NullString.annotate({ description: 'What nemia ls prints beside it; null where nothing.' }),
+  note: NullString.annotate({ description: 'What nemia get runs prints beside it; null where nothing.' }),
   phase: StepPhase.annotate({ description: 'Where it is in its life, as a code: the phase its reason stands in.' }),
   reason: StepReason.annotate({ description: 'Why it is in its phase, as a code.' }),
   on: Schema.NullOr(Schema.Literals(WAIT_ON)).annotate({

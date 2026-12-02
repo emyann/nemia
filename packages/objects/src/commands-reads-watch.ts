@@ -83,7 +83,7 @@ export const WATCH_WORDS = {
   help: [
     "the feed's lines, followed as the tick writes them, until ^C, and a",
     'daemon down line when nothing ticks the store, daemon up when it does',
-    "again: a run's status, a step's word as nemia ls says it, and what a",
+    "again: a run's status, a step's word as nemia get runs says it, and what a",
     "person's word changed. --once: read from the cursor to the feed's end,",
     'print cursor: <n> and stop; from the start with no cursor. -l: the',
     'lines whose keys match, given again for another (key=v, key!=v, "key in',

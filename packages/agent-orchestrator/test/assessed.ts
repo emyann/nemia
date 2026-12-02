@@ -145,7 +145,7 @@ const fedWord = (word: ListedPhase) => (word === 'running' ? word : feedPhase(wo
  * `listing`, holding each row's codes to the feed's word for it: a row's `reason` is the reason `reasonOf` reads off the word the feed
  * writes of the step (`feedWords`, over the listing the pass builds with the engine's words as the feed keeps them), and its `phase` the
  * phase of that reason (`PHASE_OF`). So a reason carried where the listing judges the step means what the feed's word meant before it was
- * carried, for every row the tables of `assess` list. The listing `nemia ls` prints is what it answers.
+ * carried, for every row the tables of `assess` list. The listing `nemia get runs` prints is what it answers.
  */
 export const listing = (input: ListedInput) => {
   const l = listed(listingInput(input));

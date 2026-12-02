@@ -75,7 +75,7 @@ const write = ({ id, e }: Walk, status: 'True' | 'False' | 'Unknown', n: number,
     CONDITION.handler({ runId: id, step: 'implement', condition: 'ci-green', status, try: n, message, caller: { kind: 'person' } }),
   );
 
-/** The row `nemia ls` gives the step `implement`. */
+/** The row `nemia get runs` gives the step `implement`. */
 const rowOf = async ({ id, e }: Walk) => {
   const { runs } = await runWith(e, runsListed(id));
   return runs[0]?.listed && 'steps' in runs[0].listed ? runs[0].listed.steps.find((s) => s.name === 'implement') : undefined;

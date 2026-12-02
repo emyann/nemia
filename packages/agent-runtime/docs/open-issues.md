@@ -506,8 +506,8 @@ What is left:
 - ~~**An engine's first pass reads the whole feed**~~ — fixed 2026-10-06: a memo with no cursor keeps nothing to forget, so
   `forgetNamed` asks the feed from past its end, which the files store answers with the end and no line read
   (`test/tick-memo.test.ts`, *a fresh engine on the same store*). The feed had grown to 72 MB on this machine.
-- **`wf ls`, `wf decide` and the api's reads still fold every journal they read**: they `view`, not `tick`, and the memo is the
-  pass's (agent-orchestrator's features, *What `wf ls` and `/api/runs` still pay*).
+- **`wf get runs`, `wf decide` and the api's reads still fold every journal they read**: they `view`, not `tick`, and the memo is the
+  pass's (agent-orchestrator's features, *What `wf get runs` and `/api/runs` still pay*).
 
 ### 34. A remote Task answered in the moment before the registry holds it is owned by nobody (2026-09-25; the slow agent fixed in part 2 the same day)
 
@@ -866,11 +866,11 @@ measured of Claude Code.
    overtaken**: since thin runtime stage 2 part 1 (2026-09-23) a step runs as a job, which ends at its result and not on a state
    `claude agents` lists, and since 2026-10-21 (`45824a1f2`) on the Agent SDK. Since 2026-10-24 no session runs as `claude --bg`,
    and no registry is read at all.
-3. **`wf ls` choices merged as implemented** (`7f07b71`), open to revisit: an extra "waiting on you"
+3. **`wf get runs` choices merged as implemented** (`7f07b71`), open to revisit: an extra "waiting on you"
    line for a run with a blocked step; `closeout unreadable` for an answer that cannot be parsed; no
    such line for a cancelled run. The reasons are in `RESPONSE.md` on
    `wf/make-wf-ls-say-how-each-fini-zpp7/respond`. **Kept, and never revisited**: the listing still says each of the three
-   (`listing`, `agent-orchestrator/src/list/list.ts`), which `nemia ls` prints from the api since 2026-11-12 (the server's table,
+   (`listing`, `agent-orchestrator/src/list/list.ts`), which `nemia get runs` prints from the api since 2026-11-12 (the server's table,
    `agent-orchestrator/src/run-list/table.ts`, and `apps/cli/src/reads/run-lines.ts`), and nothing has asked to change them.
 5. **hkb migration**: two decisions to make before starting. **Overtaken**: hkb was deprecated on 2026-10-19, so nothing
    moves onto this engine, and the notes toward the migration were removed on 2026-10-23.
@@ -1437,7 +1437,7 @@ once it has ended, its harness's others read, and why said on every look (`lookO
 | a mistyped run id printed a raw ENOENT | a sentence | workflows `cc3f209` |
 | a run ended by trailing off | `wf decide` | workflows `a819b94` |
 | the JSON example in every brief was invalid | fixed, then superseded by the structured answer | workflows `d127fd3` |
-| `wf ls` could not show a blocked step | outcome beside phase | workflows `7f07b71` |
+| `wf get runs` could not show a blocked step | outcome beside phase | workflows `7f07b71` |
 | a task the engine forgot read as queued, so a run looked in flight for ever | `unknown`, not `pending` | workflows `0e7b02a` |
 | cancel raced a tick; a failed run with work left could still file it | cancellation in its own file, enforced every tick | workflows `f59d95c`, `3eeaf2f` (merged in `e1c9170`) |
 | a step that failed or was stopped kept what it had not committed only in its worktree: not on its branch, not merged into later steps, lost with the worktree (issue 2) | every finished step is handed off, succeeded, failed or stopped, and none once its check is filed | `1465268a6` |
@@ -1541,7 +1541,7 @@ attempt unless a step says otherwise, so a step that goes quiet without its clos
 though, and four things change with the word (`agent-orchestrator/src/run.ts` as of `08bef91`, found in review):
 
 - the run's outcome is `failed`, not `blocked`: a failed step outranks an unsigned one (`run.ts:1625`);
-- the step drops out of `wf ls`'s "waiting on you", which names `unsigned` and not `failed` (`run.ts:1726`);
+- the step drops out of `wf get runs`'s "waiting on you", which names `unsigned` and not `failed` (`run.ts:1726`);
 - a nudged retry is told "The last try's session ended `failed` before it signed off" (`run.ts:1919`), not that it
   gave no closeout, which is what it has to fix;
 - the `stepStatus` comment that says the engine settles such a session `succeeded` (`run.ts:345`) is no longer true.

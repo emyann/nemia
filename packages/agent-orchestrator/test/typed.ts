@@ -11,7 +11,7 @@
  *   typed, a card resolved, a person's yes) is called by `handled` with that input said.
  *
  * - `listedRow(listed, id)` and `stepRow(listing, name)` read a run's listing out of what an `ls` answers (`RunsListed`), and one step's
- *   row out of it: a story asserts what `nemia ls` reads there, the client's tests the lines it prints of it.
+ *   row out of it: a story asserts what `nemia get runs` reads there, the client's tests the lines it prints of it.
  * - `told(argv, …)` is `main` for a story typed before the move: a verb the client holds on `typed`, any other on `main`.
  * - A `start` through either answers what its handler answered and, as `facts`, what the api words of it (`startedFacts`, `objects`'
  *   `RunStartedFacts`): a test asserts a start's facts there, and the client's tests hold the words it prints of them.
@@ -114,8 +114,9 @@ async function answered(argv: readonly string[], e?: Engine, demand?: unknown, p
  */
 export function listedRow(listed: RunsListed, id: string) {
   const row = listed.runs.find((r) => r.run.id === id);
-  if (row === undefined) throw new Error(`nemia ls answered no run ${id}: it answered ${listed.runs.map((r) => r.run.id).join(', ')}`);
-  if ('said' in row.listed) throw new Error(`nemia ls answered run ${id} unjudged: ${row.listed.said}`);
+  if (row === undefined)
+    throw new Error(`nemia get runs answered no run ${id}: it answered ${listed.runs.map((r) => r.run.id).join(', ')}`);
+  if ('said' in row.listed) throw new Error(`nemia get runs answered run ${id} unjudged: ${row.listed.said}`);
   return row.listed satisfies Listing;
 }
 

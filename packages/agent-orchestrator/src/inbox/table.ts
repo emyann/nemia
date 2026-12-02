@@ -1,7 +1,7 @@
 /**
- * The inbox as a table (`objects`' `Table`, Kubernetes' server-side printing): the columns `nemia inbox` prints of each entry and a row's
- * cells, in their order, from the same judgement as its lines (`inboxLines`): the name, the first line of the card or why the entry does
- * not read as one, its workflow, repository, gate, models and factory, its place in the queue, the tick's last missed start of it, the
+ * The inbox as a table (`objects`' `Table`, Kubernetes' server-side printing): the columns `nemia get cards` prints of each entry and a
+ * row's cells, in their order, from the same judgement as its lines (`inboxLines`): the name, the first line of the card or why the entry
+ * does not read as one, its workflow, repository, gate, models and factory, its place in the queue, the tick's last missed start of it, the
  * cards it waits on, its state as a person reads it beside its run, the runs it was started as, and its labels. A client prints the cells
  * and keeps no printer of its own.
  * Pure.
@@ -22,7 +22,7 @@ const column = (name: string, description: string, priority = 0, type: TableColu
 
 /** The columns of the inbox's table, in the order of a row's cells (`inboxCells`). */
 export const INBOX_COLUMNS: readonly TableColumnDefinition[] = [
-  column('Name', "the card's name, as `nemia inbox` and every verb of a card name it"),
+  column('Name', "the card's name, as `nemia get cards` and every verb of a card name it"),
   column('Title', "the first line of the card's body, or, for an entry that does not read as a card, why"),
   column('Workflow', 'the workflow the card names, empty where it names none'),
   column('Repo', 'the repository the card is about, empty where it names none'),

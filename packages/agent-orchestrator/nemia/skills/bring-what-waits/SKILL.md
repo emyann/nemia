@@ -58,7 +58,7 @@ merges on its base (`nemia refresh <run> --base`): do it, and say it was done.
 
 ## A step's question to the person
 
-A step that signed off blocked asks the person something: its `needs`, or questions in its closeout. `nemia ls` says `BLOCKED`, and
+A step that signed off blocked asks the person something: its `needs`, or questions in its closeout. `nemia get runs` says `BLOCKED`, and
 `nemia decide <run>` prints the question and the line that answers it.
 
 Bring it:
@@ -79,7 +79,7 @@ also at its cap, the line it offers carries `--budget <amount>`. A cap is the pe
 ## A loop out of rounds
 
 A loop that has run its rounds stops for the person: its reviewer still finds something to change, and the loop's `rounds` are spent.
-`nemia ls` says `rounds exhausted`, and `nemia decide <run>` prints the findings left open and the lines that answer it.
+`nemia get runs` says `rounds exhausted`, and `nemia decide <run>` prints the findings left open and the lines that answer it.
 
 Bring it:
 
@@ -99,7 +99,7 @@ the round: the raise is theirs, so say it in the recommendation.
 ## A step at its cap
 
 A step stops at its cap in one of two ways: `budget exhausted`, its harness ended the session at the step's budget before it signed
-off; or `over budget`, its tries have cost more than its budget. `nemia ls` says which, and `nemia decide <run>` prints what it spent and
+off; or `over budget`, its tries have cost more than its budget. `nemia get runs` says which, and `nemia decide <run>` prints what it spent and
 the line that raises its cap. A try without a raise is refused, and a raise is the person's.
 
 Bring it:

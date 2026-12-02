@@ -245,7 +245,7 @@ export default {
     await expectLeftOf(cardOf(page, running.id), cardOf(page, bottom.id), `${running.id} is left of ${bottom.id}, which waits on it`);
     await expectVisible(
       wordsSaying(cardOf(page, bottom.id), DIAMOND.words.bottom),
-      `the bottom's card says ${DIAMOND.words.bottom} on hover, in wf ls's words: the side that landed is waited on no more`,
+      `the bottom's card says ${DIAMOND.words.bottom} on hover, in wf get runs's words: the side that landed is waited on no more`,
     );
     await expectCount(
       cardOf(page, bottom.id).locator('[data-waits-on-you]'),
@@ -379,7 +379,7 @@ export default {
       'its card says the branch is ahead, a link to where it is decided',
     );
     await expectCount(page.locator('[data-to-decide="git"]'), 0, 'and no card on the floor says its kind in the old word, git');
-    await expectVisible(unmerged.locator(`p[title="${UNMERGED.said}"]`), "and wf ls's words, the branch and the command, on hover");
+    await expectVisible(unmerged.locator(`p[title="${UNMERGED.said}"]`), "and wf get runs's words, the branch and the command, on hover");
     await expectCount(unmerged.locator('[data-waits-on-you]'), 0, 'and it waits on nobody: every step of it finished');
     await expectCount(
       cardOf(page, LANDED.id),
@@ -413,7 +413,7 @@ export default {
       )
     ) {
       throw new Refused(
-        `the pruned mark says what went and what was kept on hover, as wf ls says it — its title is ${JSON.stringify(prunedSaid)}`,
+        `the pruned mark says what went and what was kept on hover, as wf get runs says it — its title is ${JSON.stringify(prunedSaid)}`,
       );
     }
     await expectCount(page.locator('[data-pruned]'), 1, 'and no other card says pruned: LANDED is the one run pruned');
@@ -450,7 +450,7 @@ export default {
     const gated = cardOf(page, GATED.id);
     await expectVisible(
       gated.locator(`[data-gate-line="${GATED.gated}"]`, { hasText: `approve what ${GATED.gated} handed on, or send it back` }),
-      `the card of a run at its gate says what approving ${GATED.gated} does, in wf ls's words (${GATED.id})`,
+      `the card of a run at its gate says what approving ${GATED.gated} does, in wf get runs's words (${GATED.id})`,
     );
     await expectVisible(gated.getByRole('button', { name: 'Approve', exact: true }), 'and answers it on the card');
     await expectVisible(

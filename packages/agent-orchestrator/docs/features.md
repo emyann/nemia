@@ -28,8 +28,8 @@ closeouts (`wf plan`, the rest of §4 P), and telling a running step something (
 prompt box: the steering channel's upper half), and six small items — `radius` reading workspace globs as npm does, a run's steps
 in the order they run, `wf start --input`, artifacts collected from the workspace, a stale ask honoured, and `wf start` on a card
 file (§6 items 6–9, 24, 25) — and a step gone quiet without its closeout reading `unsigned` again after the engine began
-settling it `failed` — and a step's `budget:`, with what a step and a run cost on `wf ls` and `wf decide` (plan §6 item 29, its
-workflow half), forgetting a run that is over (`wf rm`), and freeing a finished run's worktrees (`wf prune`) — and an inbox of cards parked before they are started (`wf inbox`,
+settling it `failed` — and a step's `budget:`, with what a step and a run cost on `wf get runs` and `wf decide` (plan §6 item 29, its
+workflow half), forgetting a run that is over (`wf rm`), and freeing a finished run's worktrees (`wf prune`) — and an inbox of cards parked before they are started (`wf get cards`,
 and its page on the board) — two small items from the plan's queue (§6 items 28 and 31), a cap on runs in flight (`WF_MAX_RUNS`) and
 cards that start themselves (`wf inbox queue`) — and markdown rendered on the board, with a page for a card and for a step that
 explains their keys — and a gate, a step's handoff that waits for a person (`gate: true`, `--gate`, `wf approve`), in the package — and
@@ -40,7 +40,7 @@ half) — and the web app's components on shadcn's React Aria base (§7) — and
 workflow, with the retired checkout workspace, its gate, `to decide` and `ship.md` on the four `dev*` folders (§8, its package half) — and, since, a run
 with no repository (`workspace: folder`, P2's first slice), started and read from the board (its second) — and a feed of what the
 tick judged, followed with `wf watch` (its package half; the board's half is a card of its own) — and one `wf up` per store, with a heartbeat
-in `daemon.json` that `wf ls` reads, and the Factory reads too — have shipped.
+in `daemon.json` that `wf get runs` reads, and the Factory reads too — have shipped.
 
 State as of 2026-09-28: everything above, and since, each in a *Shipped* section below — the board following the feed; the ending's
 check run by the run, which lands the merge or aborts it; `denials: fail` (§10); a gate and a blocked sign-off held open on the step's
@@ -78,7 +78,7 @@ A step's `check:` is executed by the run after the step signs off, as an engine 
 `check` harness; exit 0 is `verified` and files what follows, anything else is `failed (check)` and
 files nothing. With it: the workflow is frozen onto the run at `wf start`; a step that ends without the
 closeout it was asked for is `unsigned` and files nothing; failed and stopped steps are handed off
-(engine open issue 2); `wf ls` and `wf decide` say `verified ✓`, `checking`, `failed ✗ check (exit N)`,
+(engine open issue 2); `wf get runs` and `wf decide` say `verified ✓`, `checking`, `failed ✗ check (exit N)`,
 `unverified` and `unsigned`; `wf decide` no longer reads a `--no-worktree` run as shipped. The README's
 *The check* section is the account.
 
@@ -326,7 +326,7 @@ leaked `WF_STDERR`, a missing package, and three checks the harness killed for "
 - `steps[name].taskId` and `.check` stay the current try's, and the tries before go under `steps[name].tries`.
   The derived ids (`<run>-<step>-try<n>`, `…-try<n>-check`) let the next pass adopt a try a crashed pass filed.
 
-`wf ls` puts the try beside a step's line (`note`) and never in its word, so the board's vocabulary is
+`wf get runs` puts the try beside a step's line (`note`) and never in its word, so the board's vocabulary is
 unchanged. The README section *Trying again* is the account.
 
 What it leaves:
@@ -345,7 +345,7 @@ What it leaves:
   so nothing does one.
 - **A try shares its step's files directory.** The last try's screenshots stay beside the new try's until they
   are overwritten, and `wf decide` lists them all.
-- **One reading of one verdict.** The tick, `wf ls` and `wf decide` tell a refusal by the exit code the engine
+- **One reading of one verdict.** The tick, `wf get runs` and `wf decide` tell a refusal by the exit code the engine
   recorded on the check's attempt (`attemptVerdict`), so no log is read per pass. A record from before the engine kept exit codes reads as "did not finish" to the
   tick, so it offers `--recheck` rather than spending a retry. A caller that passes no verdict gets the same
   reading. F's review found the api passing none, and reading a check stopped at its deadline as a refusal
@@ -466,7 +466,7 @@ harness thinks, `effort: high`. Both reach `e.file` on every filing of the step:
   `test/vocabulary.test.ts` imports `CLAUDE_PERMISSION_MODES`, `CLAUDE_EFFORTS`, `CODEX_SANDBOXES` and
   `CODEX_EFFORTS` and fails on any difference. The engine is the source.
 - `phaseOfView`, `closeoutAsked` and `exitVerdicts` are exported from the package root, so a consumer words a
-  step as `wf ls` does off the views it already has, with no `logs` call. `wf ls` now says `unknown`, not
+  step as `wf get runs` does off the views it already has, with no `logs` call. `wf get runs` now says `unknown`, not
   `pending`, for a task the engine has no record of (plan §4b).
 - `workflows/review.md` stays on codex in `permissionMode: read-only`, and its frontmatter gives the Claude
   form: `tools: Read, Grep, Glob, Bash`, which `workflows/ui/review.md` uses in `dontAsk` since §4 U2.
@@ -614,8 +614,8 @@ said.
 - The tick holds a hand-written ask file to the verb's word: a message that is not text, is blank, or rides on
   a recheck is noted and not honoured. An ask file without `message`, as every one before this was, reads as
   it did.
-- The record keeps no message. `wf ls` and `wf decide` read it off the ask files, waiting and in `done/`
-  (`readAnswers`), and `answerOf` counts one only for the try it names, filed the way it asked. `wf ls` says
+- The record keeps no message. `wf get runs` and `wf decide` read it off the ask files, waiting and in `done/`
+  (`readAnswers`), and `answerOf` counts one only for the try it names, filed the way it asked. `wf get runs` says
   `try 2 asked (--continue, with your answer)`, then `try 2, nudged on your word, answered`. `wf decide` says the
   same on the step's line and prints `try 1 needs:` and `your answer:` under it; under a blocked step's
   `needs` it prints `to answer it:  wf retry <run> <step> --message "<answer>"` (`answerLines`). The offers
@@ -681,7 +681,7 @@ id, away from the session page where the conversation is.
   the session through its harness and journals a `said` entry. The verb writes nothing of its own. Refused first
   in the package's words (`sayRefusal`: no such step, a cancelled run, a step not filed, a task settled, which
   points at `wf retry --message`), then in the engine's, verbatim.
-- The words are read back off the engine's view: `wf ls` notes `said to 2×` beside the try the step is on
+- The words are read back off the engine's view: `wf get runs` notes `said to 2×` beside the try the step is on
   (`saidCount`, `saidWord`), and `wf decide` prints each thing said to every try under the step, before its
   closeout, with its time and the words fenced (`saidLines`).
 - Open issue 16's fix in this layer: a try or a round that continues a session carries what was said to the last
@@ -697,10 +697,10 @@ What it leaves:
 - **A new session is handed none of it.** `--fresh`, and a nudge with no session left to continue, start without
   what was said to the last try, as they start without its conversation. A person who wants it said again says
   it with `--message`.
-- **`wf ls` counts the current try; `wf decide` reads every try.** An earlier try's task is viewed once more for
+- **`wf get runs` counts the current try; `wf decide` reads every try.** An earlier try's task is viewed once more for
   it, as its question is for an answered try.
 - **`wf decide` prints nothing per step while the run runs.** Words said to a step of a run still running are in
-  `wf ls`'s note and on the session page until the run waits on a person.
+  `wf get runs`'s note and on the session page until the run waits on a person.
 - **The box closes on the board's last read of the step.** Read every five seconds, so a session that ended since
   is refused by the api when words are sent, and the refusal is shown; nothing is said.
 - **Only the session page draws what was said.** The inspector's Activity tab folds the transcript alone.
@@ -745,7 +745,7 @@ What was built:
   refuses any other argument: a flag it does not take, a misspelt one, a value flag with no value or given
   twice, and a second brief. Before this, a misspelt `--after` was dropped, and the run waited on nothing.
 - What each command shows for a waiting run:
-  - `wf ls` shows `waiting on <run>` on each root, through `listing`'s new `waits` argument; a step that
+  - `wf get runs` shows `waiting on <run>` on each root, through `listing`'s new `waits` argument; a step that
     waits on a root still says `waiting`. A parent that will never ship without a person gets a reason in
     brackets: `(cancelled)`, `(no such run)` or `(<branch> gone)`. For those it also prints
     `→ waiting on you: … — yours to resolve: wf cancel <run>, or start the work again without --after <parent>`
@@ -779,7 +779,7 @@ What was measured:
 - Store tests in `test/store.test.ts`, on a real git repository in a temp dir with `start` and `advance`
   run for real against a fake engine board:
   - A child of a parent whose step is still running files nothing, pass after pass, with and without a
-    commit on the parent's branch. `wf ls` says `waiting on <parent>`, and `decide` returns the wait with no
+    commit on the parent's branch. `wf get runs` says `waiting on <parent>`, and `decide` returns the wait with no
     offers. Merged with `--no-ff` while the parent still runs, the parent's `wf decide` says running and the
     child files nothing. Once the parent signs off, its `wf decide` says shipped and the next pass files the
     roots: `baseRef` is the merge commit, and the child's worktree holds the parent's file.
@@ -798,7 +798,7 @@ What was measured:
   - Through the CLI, `wf start` refuses `--after=` with no run, `--afer`, `-a`, `--repo` twice and a second
     brief, with nothing written, and writes `--after=<runId>` as `--after <runId>`.
   - A cancelled parent: nothing is filed, and still nothing once its branch is merged. Through `main`,
-    `wf ls` and `wf decide` print exactly the lines above. Then `cancel` on the child leaves it waiting on
+    `wf get runs` and `wf decide` print exactly the lines above. Then `cancel` on the child leaves it waiting on
     nothing.
   - Every `wf start` refusal, through `start` and through the CLI, leaves the store's file count unchanged.
     `--after` twice with different runs is written in order, and a run without it has no `after` key.
@@ -806,7 +806,7 @@ What was measured:
   passed, and one was skipped, the live browser test that needs `AE_LIVE=1`. agent-runtime ran 239 (235 passed,
   4 live tests skipped), api 89 and web 116, all passing.
 - The CLI itself, in a throwaway `WF_ROOT` over a throwaway repository, with the parent's branch recorded
-  and committed to by hand. It covers `wf start --after=<runId>` with `--workflows=` and `--repo=`, `wf ls`,
+  and committed to by hand. It covers `wf start --after=<runId>` with `--workflows=` and `--repo=`, `wf get runs`,
   `wf decide`, six refusals (a duplicate, an unknown run, `--after` with no id, `--afer`, `--after=`, an
   unquoted brief) that leave no record, the merge, and a cancelled parent. The parent's step was never filed,
   so after the merge its own `wf decide` says
@@ -877,7 +877,7 @@ What was built:
   nudge continues the session, since the settled task keeps the session's id. Nothing is carried between the passes:
   the stop request is on the engine's record, and the ask is in its file.
 - What each command says:
-  - `wf ls` puts `try 2 asked (--continue) — stopping its blocked session, then the tick files it` beside the step's
+  - `wf get runs` puts `try 2 asked (--continue) — stopping its blocked session, then the tick files it` beside the step's
     `needs-human`.
   - The pass that asks for the stop says so in its notes, once.
   - `wf retry` prints that the next tick stops the session and files the try once it has stopped.
@@ -905,7 +905,7 @@ run shipped. `wf decide` hid the failure, and a run waiting on it with `--after`
 ### An ask file that is not an ask is refused by name
 
 A file at `runs/<id>.asks/retry-<step>-<n>` that does not read as an ask, such as `{}`, is honoured by no pass, and
-`wf ls` shows nothing asked. Yet `retry()` refused to write over it with "try n of step is already asked for. Wait
+`wf get runs` shows nothing asked. Yet `retry()` refused to write over it with "try n of step is already asked for. Wait
 for it", and the wait would have been for ever. Now `retry()` names the file, says why it is not an ask, and says to
 delete it and ask again. `nemia retry --round` had the same shape with `round-<step>-<n>` and got the same fix. Since the asks are
 records of the store, which a person cannot delete, the refusal names the take-back instead (`nemia retry <run> <step> --off`, and
@@ -930,7 +930,7 @@ What was measured:
   `main` run for real:
   - A step whose view says `needs-human`, with no closeout: `retry()` without the option refuses it as still running,
     and writes nothing. `wf retry` through `main` writes the ask and prints that the tick stops the session first, and
-    `wf ls` carries the note.
+    `wf get runs` carries the note.
   - The first pass stops the task once, files nothing, leaves the record byte for byte, and keeps the ask.
   - Two more passes, one on a board read afresh as after a restart, stop nothing more and file nothing.
   - Settled `stopped`, the next pass files try 2 with `resumeFrom` the session, a brief that starts `## Try 2` and
@@ -942,7 +942,7 @@ What was measured:
   - A parent whose step failed after committing, merged by a person with `--no-ff`: its `wf decide` says
     `shipped`, and its child files its roots. The existing test of a parent that signed off with nothing to commit
     still passes: shipped, and its child starts.
-  - `{}` at `retry-implement-2`: `wf ls` shows nothing and a pass honours nothing. `retry()` refuses with the file's
+  - `{}` at `retry-implement-2`: `wf get runs` shows nothing and a pass honours nothing. `retry()` refuses with the file's
     path, why and `rm`, and leaves the file as it was. Once the file is deleted, the ask is written and honoured. `[]`
     at `round-review-2` on a loop out of rounds is refused by `round()` the same way.
 - `apps/api`'s decision and asks tests pass against these changes, and `apps/api` typechecks unchanged.
@@ -952,7 +952,7 @@ What was measured:
 - No real session has been blocked and then tried again: the refresh race cannot be reproduced on demand. So the
   stop and the filing are measured on the fake board only, with a view that carries `stopRequested` once a stop is
   asked. Nobody has measured what `claude-bg` reports between `claude stop` and the engine's settle. If its word is
-  not `needs-human` for a pass, the ask is not due on that pass, `wf ls` shows no note, and the pass after it files
+  not `needs-human` for a pass, the ask is not due on that pass, `wf get runs` shows no note, and the pass after it files
   the try.
 
 What it leaves:
@@ -960,7 +960,7 @@ What it leaves:
 - ~~**The board refuses what `wf retry` takes.**~~ Done by B8 (apps, 2026-09-14): the POST passes the option, the
   banner offers Continue, and `judge` hands `assess` and `decision` the package's `harnessBlocked(views)`.
 - **`wf decide` offers no `wf retry` for such a step.** A run it keeps running reads `still running`. In a fan-out
-  whose sibling failed, `retryLines` is not given the harness's word, so `wf ls` is where the step says it can be tried.
+  whose sibling failed, `retryLines` is not given the harness's word, so `wf get runs` is where the step says it can be tried.
 - **`waitingOnYou` does not name a harness-blocked step.** The board says "blocked by the harness" from its own field.
 - **The try's brief says its session "was stopped before it signed off".** On the pass that files it, the tick cannot
   tell that the harness had blocked the session, since nothing is carried.
@@ -1001,7 +1001,7 @@ What was built:
     split out of `start`). A refusal comes back behind the card: `b.md: \`workflow: deb\` — no workflow folder at …`.
     A `.worktreeinclude` that `start` would refuse is refused once, up front.
   - It starts each card in order, `after` the run ids of its parents' runs. That is the record `wf start --after`
-    writes, so the tick, `wf ls`, `wf decide` and the board need nothing new, and nothing else is written.
+    writes, so the tick, `wf get runs`, `wf decide` and the board need nothing new, and nothing else is written.
   - It prints one line per card (`planLines`): the card, its run, its workflow as the card names it, and what it waits
     on, by card and by run. Then `wf start`'s `run 'wf tick'` line.
   - A `start()` that refuses part-way stops the plan (`PlanStarted.stopped`). The runs it started stand.
@@ -1046,7 +1046,7 @@ What was measured:
   run for real against the fake board:
   - `wf plan` on the diamond through `main`: four runs and no other file in the store, printed parents first, each
     `after` the right ids in the card's order, the briefs the cards' bodies, and workflows found by name and by a path
-    from the plan folder. `wf ls` says D is `waiting on <B's run>, <C's run>`, and a pass files A's step and none of the
+    from the plan folder. `wf get runs` says D is `waiting on <B's run>, <C's run>`, and a pass files A's step and none of the
     others'.
   - A folder whose second card's workflow does not load: refused with the workflow's own refusal behind `b.md`, and no
     run written, not even A's. The same for a workflow that is not there, a cycle, a folder inside the plan, a folder
@@ -1065,7 +1065,7 @@ What was measured:
   agent-orchestrator, 17 of them new, all passing but the live browser test, which is skipped without `AE_LIVE=1`.
 - The CLI itself, in a throwaway `WF_ROOT` over a throwaway repository with a `workflows/dev`. `wf plan` refused
   `--after`, a cycle of three and a misspelt `workflow:`, with no run written. It then started the diamond and printed
-  its four lines, and `wf ls` read D as waiting on B and C. Kept as `wf-plan.txt` in the step's artifacts. No tick ran
+  its four lines, and `wf get runs` read D as waiting on B and C. Kept as `wf-plan.txt` in the step's artifacts. No tick ran
   there, so no real session was filed, and no real child has been handed a real parent's closeout.
 - `npm test && npm run typecheck` from the root exited 0. agent-orchestrator ran 340 tests, 17 of them new: 339 passed,
   and one was skipped, the live browser test. agent-runtime ran 239 (235 passed, 4 live tests skipped), api 98 and web
@@ -1130,7 +1130,7 @@ What it leaves:
 ### A run lists its steps in the order they run
 
 `run.steps` was keyed in the folder's file order, which is alphabetical. So `wf start` printed `3 step(s): implement → plan →
-review` for `plan → implement ⇄ review`, and `wf ls`, `wf decide` and the board's step list read that workflow backwards.
+review` for `plan → implement ⇄ review`, and `wf get runs`, `wf decide` and the board's step list read that workflow backwards.
 
 What was built:
 
@@ -1160,9 +1160,9 @@ What was measured:
 - `test/run.test.ts` (1): `namesInOrder` on a record keyed alphabetically, with a step the workflow no longer has.
 - `test/store.test.ts` (2), on a real repository with `start`, `advance` and `main` run for real:
   - `wf start` prints `3 step(s): plan → implement → review`, and freezes the workflow and keys the record in that order.
-    `wf ls` prints the rows in it.
+    `wf get runs` prints the rows in it.
   - Two records rewritten in the folder's order, one frozen that way and one with no workflow: `stepsOf`, `list` and
-    `wf ls` read plan, implement, review.
+    `wf get runs` read plan, implement, review.
   - `wf decide` on a run waiting on you, its review unsigned, prints the plan, implement and review sections in that order,
     before and after its record is rewritten in the folder's order.
 - Each guard was broken on purpose and the tests rerun. With `loadWorkflows` and `stepsOf` unordered, 4 tests fail. With
@@ -1177,7 +1177,7 @@ What was measured:
 What it leaves:
 
 - **The board reads an old record in its keys' order.** The api takes a run's steps from `run.workflow`, else the folder, else
-  the record's keys, and does not order them. A run started before this lists alphabetically on its page, though `wf ls` lists
+  the record's keys, and does not order them. A run started before this lists alphabetically on its page, though `wf get runs` lists
   it in order. Every run started since is keyed in order, so it lists in order everywhere.
 - **`wf cancel` names what it asked to stop in the record's order.** `inFlight` has no workflow to order by, and `wf show`
   prints the record as it was written.
@@ -1334,7 +1334,7 @@ What it leaves:
 
 From W4's review. `wf retry` on a step whose session the harness had blocked writes the ask, and the tick stopped that session
 only while the engine said `needs-human`. A session can work again before a tick stops it, told something by a peer with no
-`wf up` running. The ask was then neither due nor spent, and `wf ls` said nothing of it. When the step later failed or stopped,
+`wf up` running. The ask was then neither due nor spent, and `wf get runs` said nothing of it. When the step later failed or stopped,
 it filed try 2 at once, ahead of `retries:`.
 
 What was built:
@@ -1344,10 +1344,10 @@ What was built:
   harness still says blocked, and `runsOn` marks a session the harness no longer calls blocked. The tick then does what W4
   built: it asks the engine to stop the session once, since a task with `stopRequested` is not asked again, and files the try
   once the task has settled.
-- `wf ls` notes it: `try 2 asked (--continue) — stopping its session, then the tick files it`. While the harness still says blocked,
+- `wf get runs` notes it: `try 2 asked (--continue) — stopping its session, then the tick files it`. While the harness still says blocked,
   the words stay `stopping its blocked session`, which apps/api and apps/web pin. The pass's note says the session runs on.
 - `listing` now reads `unknown`, a task the engine has no record of, as that and not as running: the tick stops nothing of such a
-  task, and `wf ls` does not say it would.
+  task, and `wf get runs` does not say it would.
 - `wf retry` is unchanged, and `retryable` still refuses a working step at the verb. A `--recheck` ask on a working step is not
   honoured, since no session could have been asked for one.
 
@@ -1365,20 +1365,20 @@ What was measured:
 - W4's test had held the old behaviour in two assertions: "without the harness's word, nothing is due", and nothing said beside
   `running (working)`. Both now expect the ask due and noted.
 - `test/store.test.ts` (1 new), with `main` and `advance` run for real. `wf retry` on a `needs-human` step, then the task reads
-  `running`, and `wf ls` says `stopping its session`. The first pass stops the task once, files nothing, leaves the record byte
+  `running`, and `wf get runs` says `stopping its session`. The first pass stops the task once, files nothing, leaves the record byte
   for byte, and keeps the ask. Two more passes, one on a board read afresh, stop nothing more. Once settled `stopped`, the next
   pass files try 2, continuing the session, and consumes the ask; a later pass files nothing more.
 - Each rule was broken on purpose and the tests rerun:
   - the old rule, due only while the harness says blocked, fails 3 tests;
   - the note always saying `blocked` fails 3;
-  - `wf ls` reading an unknown task as running fails 1.
+  - `wf get runs` reading an unknown task as running fails 1.
 - agent-orchestrator: 366 tests, 365 passed, 1 skipped. Typecheck clean.
 - `npm test && npm run typecheck` from the root exited 0. agent-runtime ran 267 (262 passed, 5 live tests skipped), agent-orchestrator 366 (365 passed, 1 skipped), api 114 and web 158, all passing.
 
 What it leaves:
 
 - **A session that works again and settles with no tick in between still leaves its ask.** The ask is not due while the step
-  is verified, and it files try 2 the moment the step waits on a person. Nothing in `wf ls` says an ask is waiting on a verified
+  is verified, and it files try 2 the moment the step waits on a person. Nothing in `wf get runs` says an ask is waiting on a verified
   step.
 - **The web's own words say `stopping its blocked session` for both.** The api's `note` is `listing`'s and tells them apart, but
   the web words a try asked from `stopFirst` alone.
@@ -1395,7 +1395,7 @@ What was built:
   `workflow:` or `after:`. It is held to what `wf plan` holds a card to, through checks `parseCard` now shares (`bodyOf`,
   `afterOf`): a key set twice or to nothing, an empty body, an `after:` naming no card or one twice. A card whose `after:` names
   cards is refused when `wf start` was given no `--after`, and the refusal gives an `--after <card's run id>` per card, from
-  `wf ls`.
+  `wf get runs`.
 - Any other file gives null, and its whole text stays the brief: no frontmatter; one with any other key, or a line of prose; an
   empty block; and a `---` that never closes, which `splitFrontmatter` refuses for a step or a card but a brief may start with.
 - `wf start` uses a card's body as the brief, so the run's id comes from the body. `--workflows` comes from the flag or else from
@@ -1440,7 +1440,7 @@ From agent-runtime's open issues, *Quiet without a closeout* (bug 1, fixed by E7
 quiet `succeeded`, closeout or not, and `stepStatus` read one that gave none as `unsigned`. Since E7, a task with a closeout schema
 whose session goes quiet without its closeout ends that attempt `failed` with reason `unsigned`, is nudged if it has attempts left,
 and settles `failed`. `stepStatus` returned a failed task's phase before it looked at the closeout, so the same step read `failed`,
-and three things moved with the word. The run's outcome was `failed` instead of `blocked`. `wf ls` dropped the step from "waiting
+and three things moved with the word. The run's outcome was `failed` instead of `blocked`. `wf get runs` dropped the step from "waiting
 on you". And a nudged try was told its session "ended `failed` before it signed off", not that it gave no closeout, which is the
 one thing it has to fix.
 
@@ -1448,7 +1448,7 @@ What was built:
 
 - `closeoutAsked` in views.verb.ts now answers `CloseoutAsked`: `false` for a task never asked for a closeout, `true` for one asked,
   and `unsigned` for one asked whose last attempt ended with that reason. It is still the one reading of the engine's view, so the
-  tick, `wf ls`, `wf decide` and apps/api, which hands `closeoutAsked(views)` to `listing`, `assess` and `decision`, all get the
+  tick, `wf get runs`, `wf decide` and apps/api, which hands `closeoutAsked(views)` to `listing`, `assess` and `decision`, all get the
   third answer with no change of their own. The type is exported beside the package's other types.
 - `stepStatus` reads a task settled `failed` with no closeout whose answer is `unsigned` as `unsigned`, before it returns the
   engine's phase. It stays pure. Only `failed`: a task a person stopped while it was being nudged reads `stopped`, one not settled
@@ -1468,9 +1468,9 @@ What was measured:
 - `test/store.test.ts` (1 new): `start`, `advance`, `list`, `decide` and `retry` for real, over the fake engine view. The fake's
   `settle` now takes an attempt's reason, and an attempt given one ended `failed`. Implement's task settles `failed` with no
   closeout, its attempt ended `unsigned` in one run and `harness` in the other, and `phaseOfView` says `failed` for both while
-  `closeoutAsked` says `unsigned` and `true`. In the first run, review is blocked, `wf ls` says `unsigned` with implement waiting
+  `closeoutAsked` says `unsigned` and `true`. In the first run, review is blocked, `wf get runs` says `unsigned` with implement waiting
   on you, `wf decide` is `blocked` with implement unsigned, and `wf retry --continue` files try 2 told it gave no closeout. In the
-  second, the same pass blocks review, `wf ls` says `failed` with nobody waited on, `wf decide` is `failed`, and try 2 is told its
+  second, the same pass blocks review, `wf get runs` says `failed` with nobody waited on, `wf decide` is `failed`, and try 2 is told its
   session ended `failed`.
 - Each rule was broken on purpose and the tests rerun:
   - `stepStatus` ignoring the `unsigned` answer fails 2 tests;
@@ -1481,7 +1481,7 @@ What was measured:
 
 What it leaves:
 
-- **A step's line does not say which way it went unsigned.** `wf ls` and `wf decide` say `unsigned` for a session settled
+- **A step's line does not say which way it went unsigned.** `wf get runs` and `wf decide` say `unsigned` for a session settled
   `succeeded` with nothing said and for one that went quiet and settled `failed`. The engine's note on the task says which
   (`1 attempt(s), none succeeded: the last ended without the closing statement it was asked for`; the note read *went quiet* until 2026-09-19), and nothing here prints it.
 - **At defaults the engine's nudge is not spent on a step.** agent-orchestrator files one attempt unless a step declares
@@ -1517,7 +1517,7 @@ What was built:
   does, since the engine refuses it there.
 - **A try's brief says how its last try ended on its own work** (`ownStatus`: unsigned, failed, its check). Beside that it says the
   budget was reached and raised, and never in its place.
-- **Cost on the screens.** `wf ls` puts each step's tries' cost beside its word (`$3.01`, or `≥$3.01` where an ended attempt has
+- **Cost on the screens.** `wf get runs` puts each step's tries' cost beside its word (`$3.01`, or `≥$3.01` where an ended attempt has
   none) and the run's total on its line. On `wf decide`, `used` gains `api 8m06s · tools 2s`. `cost` prints the dollars, the tries
   together where there were several, and the cap in force. The run's total follows the steps, and each try's cost is on the
   timeline. `Consumed` and `sumUsage` carry `apiMs` and `toolMs`. `taskSpend`, `stepSpend`, `runSpend` and `spendReader` read the
@@ -1546,7 +1546,7 @@ Round 3's review found the person's screen still hid it. A step past its budget 
 was filed under `overBudget` alone: `wf decide` printed neither `FAILED:` with its logs nor `UNSIGNED:`, and the run's outcome read
 `blocked`. `decision` now names each step by how it ended on its own work, with `overBudget` beside that, so a refused check past its
 budget reads `failed` too. The offer says `over budget (failed)`. The OVER BUDGET line (`overBudgetLine`) gives each step its own
-reason: it had given one reason for every step, and so said a looping step held on implement's budget had spent its own. And `wf ls`
+reason: it had given one reason for every step, and so said a looping step held on implement's budget had spent its own. And `wf get runs`
 puts such a looping step's own cost beside its word, which shows only implement's.
 
 What was measured:
@@ -1566,7 +1566,7 @@ What was measured:
   - `budgetUsdFor`: what is left, to the millionth, never 0;
   - a loop held on implement's budget, `nemia retry --round --budget`, and the cap the round keeps; the same at the cap;
   - a step signed off blocked, before and after its session settles;
-  - `wf ls`' cost words, `costLine` and `runCostLines`, and a try's cost on the timeline.
+  - `wf get runs`' cost words, `costLine` and `runCostLines`, and a try's cost on the timeline.
 - `test/store.test.ts` (5 new), over the fake engine, whose attempts now carry a usage once settled and not before:
   - the frozen key;
   - a claude step whose check refused past its budget is not re-filed, is refused `wf retry` without `--budget` or under what it
@@ -1617,7 +1617,7 @@ What it leaves:
   what was left. The run's own default is one attempt. (Gone on 2026-09-23: the runtime makes one attempt per start, and a step
   that says `maxAttempts:` is refused.)
 - **Only what was measured counts.** An attempt killed before its harness wrote a cost, or run on a model it could not price, adds
-  nothing to what a step has spent. `wf ls` marks such a step's cost `≥`, and a step that such an attempt took past its cap is not
+  nothing to what a step has spent. `wf get runs` marks such a step's cost `≥`, and a step that such an attempt took past its cap is not
   held.
 
 ## Shipped: an inbox — cards parked before they are started
@@ -1641,7 +1641,7 @@ What was built:
   names no directory, asking a predicate so the module reads no disk. `test/boundary.test.ts` holds `inbox.ts` to that.
 - **A plan's card refuses `repo:`** by name, since a plan's repository is `wf plan --repo`. `cardToStart` reads `repo:` as a card's line,
   so an inbox card carried out of the inbox is refused by `wf start`. It is no longer taken as a brief with its frontmatter in it.
-- **`wf inbox`** lists the cards through `readInbox`, which hands the folder's entries and every run record to `inboxListing`, pure. Each
+- **`wf get cards`** lists the cards through `readInbox`, which hands the folder's entries and every run record to `inboxListing`, pure. Each
   card gets its name, first line, and workflow and repo when set. A card whose name a record's `from` carries gets `started as <runId>`,
   composed on read. An entry that does not read as a card is listed with its refusal, as the board lists a workflow folder that does not
   load. `inboxLines` words the list.
@@ -1649,7 +1649,7 @@ What was built:
   `runId` of its first line, suffix included, and written `wx`, so a taken name is drawn again. `--workflow` and `--repo` write the keys
   over a file's own. A file whose frontmatter is an inbox card's gives its keys; any other text is the body whole. A repo, and a workflow
   given as a path, are written absolute (`workflowAt`): the flag's from where it is typed, a file's own `workflow:` from the file's folder. The card written is parsed back before it is written, so nothing lands in the inbox that
-  `wf inbox` would list as refused.
+  `wf get cards` would list as refused.
 - **`wf delete cards/<name>`** drops a card through `dropFromInbox`. A name with no card exits 0 and names the cards there are (`noCardLine`).
   The request lists this among the refusals, but also says a name with no card is normal. The more specific sentence was kept, as
   `wf cancel` says "already finished" and exits 0.
@@ -1657,14 +1657,14 @@ What was built:
   a brief to replace the body, the workflow (the given one, else the card's `workflow:`, else refused naming the repository's workflows),
   the repository (the given one, else `repo:`, else the caller's), and `after`, `isolate` and `inputs`. It calls `start()`, which now
   takes `from` and writes `from: { inbox: <name> }` on the record. Then it removes the card. `wf start` on any path under the inbox goes
-  through it — `<inbox>/<name>.md`, or `<inbox>/<name>` as `wf inbox` lists it — recognised by `inboxNameAt` (links resolved, then
+  through it — `<inbox>/<name>.md`, or `<inbox>/<name>` as `wf get cards` lists it — recognised by `inboxNameAt` (links resolved, then
   `inboxNameOf`, pure), with `--brief "<brief>"` as text or a file. `wf decide` prints
   `from inbox card <name>` under the run's line (`fromNote`). A card's `workflow:` is found from the inbox folder, as a plan card's is
   from its plan folder.
 - **One refusal the request did not name:** a card that a record already names. That card's removal failed after its run was written.
   Started again, it would run the idea twice, so the start is refused, naming the run and `wf delete cards/<name>`.
 - **From review, round 2**, three findings, each fixed:
-  - `wf start <inbox>/<name>`, the name copied from `wf inbox`, was not a card's path: only `<name>.md` was. No file of that name exists,
+  - `wf start <inbox>/<name>`, the name copied from `wf get cards`, was not a card's path: only `<name>.md` was. No file of that name exists,
     so the path's text became the brief of a run that was written, and the card stayed. Every path under the inbox now goes to the
     start, and one that names no card — a name not there, a file that is not a card, one in a folder inside the inbox — is refused by name.
   - `wf inbox add <file>` copied a relative `workflow:` as written, and the start read it from the inbox. `../workflows/dev` in
@@ -1688,14 +1688,14 @@ What was measured:
     it or the inbox itself; `workflowAt`, and `ideaCard` writing a file's relative `workflow:` absolute against its folder — a name, an
     absolute path and the flag's left as given; the no-workflow and already-started refusals, and `fromNote`.
 - `src/inbox/inbox.store.test.ts` (10 tests, a temporary `WF_ROOT`, through `main`):
-  - `wf inbox` on no folder;
+  - `wf get cards` on no folder;
   - `add` of text, of text with flags, of a file with the flag over its key, by the function with a workflow path, and of text with
     `--workflow` given as a relative path, written absolute;
   - `add` of `<repo>/plans/idea.md` with `workflow: ../workflows/dev`, while the store has a `workflows/dev` of its own: the card names
     the repository's, and the run starts on it;
   - `wf start <inbox>/<name>` without `.md` starts the card and leaves the other; a name with no card, `<inbox>/notes.txt` and
     `<inbox>/drafts/idea.md` are refused by name, and no run is written;
-  - `wf inbox` listing started, refused, stray, hidden and README entries;
+  - `wf get cards` listing started, refused, stray, hidden and README entries;
   - `rm`, including a name with no card and one given with `.md`;
   - the CLI's refusals for add and rm. A `../runs/…` name is refused, and the record it would reach is still there;
   - a start from a card with `workflow:` and `repo:`: the brief, repo, workflow and `from` on the record, the card gone, and `wf decide`'s
@@ -1705,7 +1705,7 @@ What was measured:
   - every start refusal, each writing no run and leaving the card: no card, three bad names, no workflow (with workflows and without),
     `workflow: nope`, `--workflows nope`, a hand-edited `after:`, a `repo:` gone, an empty `--brief` (CLI and function), `--brief`
     twice and on a typed brief, and an `--after` `start()` refuses;
-  - a removal made to fail with a read-only inbox. The run is written, the start says the card is still there, `wf inbox` lists
+  - a removal made to fail with a read-only inbox. The run is written, the start says the card is still there, `wf get cards` lists
     `started as`, a second start is refused through the CLI and the function, and `wf delete cards/<name>` clears it. The test skips as root, which
     removes the file anyway; here it ran.
 - `src/plan/plan.test.ts` refuses `repo:` on a plan's card, and on a card `wf start` is given. `test/store.test.ts` has one refusal's wording
@@ -1733,11 +1733,11 @@ What it leaves:
   together could do it. A claim file taken `wx` before `start()` would close it, but a claim left by a crash would then need clearing.
 - **A card's `workflow:` is not checked when it is filed.** A name is found in a repository, and that may not be known until the start.
   `wf inbox add --workflow nope` files, and the start refuses by name.
-- **Every record is read for `from`.** Both `readInbox` and `startFromInbox` read them all, as `wf ls` does. A record that does not parse
+- **Every record is read for `from`.** Both `readInbox` and `startFromInbox` read them all, as `wf get runs` does. A record that does not parse
   breaks all three.
 - **A card filed by hand under a name a record carries** lists as `started as` and is refused a start. `wf inbox add` names carry a
   random suffix, so this takes a hand-named file.
-- **`wf ls` does not say a run came from the inbox.** Only `wf decide` does.
+- **`wf get runs` does not say a run came from the inbox.** Only `wf decide` does.
 - **`bin/wf.ts` exited 1 on every refusal**, whatever `exitCode` it carried. This was here before the inbox, and was not changed then; it
   exits with the refusal's code since 2026-09-28 (`test/exit-code.boundary.test.ts`).
 - **The board had no inbox.** The next run, `the-inbox-on-the-board-a-pag-ryny`, gave the api its routes and the board its page: *The board
@@ -1856,7 +1856,7 @@ What it leaves:
 
 - **Only the run's page says a run came from a card.** `RunDetail` carries the record's `from` and `fromNote`'s sentence, which the page
   shows under the brief, as `wf decide` prints it under the run's line (three small items, 2026-09-16). The Runs list and the Factory's card
-  do not, as `wf ls` does not.
+  do not, as `wf get runs` does not.
 - **The board lists the api's repository's workflows alone.** A card about another repository that names its workflow by name presets
   nothing. The page names that repository and offers `wf start`, which finds the workflow there. A workflow picked from the list runs its
   folder on the card's `repo:`.
@@ -1952,7 +1952,7 @@ that read a `--no-worktree` run before `wf rm` handed its step off and collected
 
 **The lesson a record that never froze its workflow taught.** Five runs from 2026-09-13 predate the run freezing its workflow, so every
 pass reads their folder from disk (`stepsOf` falls back to `loadWorkflows(run.workflowDir)`). Measured 2026-09-16: with that folder renamed
-away, `wf ls`, `wf decide` and `wf tick` all died with `no workflow folder`, the tick for every run on the machine. So such a folder cannot
+away, `wf get runs`, `wf decide` and `wf tick` all died with `no workflow folder`, the tick for every run on the machine. So such a folder cannot
 be deleted until those runs are forgotten: `wf rm` them first, then delete it. `wf rm` still forgets one whose folder is already gone. No
 pass can file anything of it, so nothing ready needs judging: `forgetRefusal` takes `steps` undefined and judges its tasks in flight, its
 asks and the runs that wait on it. The line ends `its workflow was never frozen, and no workflow folder at <dir>`.
@@ -2012,7 +2012,7 @@ What it leaves:
 - **The engine's board keeps a forgotten run's tasks.** `ae ls` lists them for ever, and the engine has no verb to drop a task.
 - **A hand-off can make a merged branch read unmerged.** What a check left untracked is committed under the step's name as its worktree
   goes. `--delete-branches` then keeps the branch and says so, and the line names the commit.
-- **`wf ls`, `wf decide` and the tick still die on an unfrozen record whose folder is gone.** Only `wf rm` reads past it.
+- **`wf get runs`, `wf decide` and the tick still die on an unfrozen record whose folder is gone.** Only `wf rm` reads past it.
 - **The board.** `apps/api` has no route to forget a run. A run forgotten from the terminal leaves the Factory's list, since it reads
   `listRuns`.
 - **A directory of worktrees with no record** is named, not removed: nothing says which repository holds them.
@@ -2021,13 +2021,13 @@ What it leaves:
 
 The engine has a feed (`engine/feed.jsonl`) of what happened to its tasks, with a byte cursor, and `ae watch` follows it. What this
 package decides on top — a step at its gate, one signed off blocked, a loop out of rounds, a run waiting on another or for a slot, a run
-done — was a pass's judgement and nothing more: learned by asking again (`wf ls` every few seconds, the board's 5 s poll). Now the tick
+done — was a pass's judgement and nothing more: learned by asking again (`wf get runs` every few seconds, the board's 5 s poll). Now the tick
 writes it down as it changes. The README's *Following it: `wf watch` and `ae watch`* is the account.
 
 What was built:
 
 - **`$WF_ROOT/feed.jsonl`**, a line `{at, run, step?, word, note?}` per change: the run's status (`assess`'s, as `wf tick` prints it,
-  `(pruned)` beside it, and what waits on you as its note) and each step's word and note as `wf ls` says them (`feedWords` in feed/feed.ts,
+  `(pruned)` beside it, and what waits on you as its note) and each step's word and note as `wf get runs` says them (`feedWords` in feed/feed.ts,
   off the `listing` the pass builds from the reads its judgement already made — the engine is asked nothing more). A run whose record
   is gone gets one `removed`. The tick is the one writer: last in the pass, after the queue, in one append, and a failure to write is the
   pass's `feedError`, which `wf tick` and `wf up` print and nothing else reads.
@@ -2050,10 +2050,10 @@ Where it departs from the card, and why:
   to keep in step with the first, and one more writer's file; the feed read from 0 is the fold, so a restart costs one read of it.
 - **The words are read before the pass files anything**, so a step filed on a pass reaches the feed a pass later, as `pending`: a step
   filed this pass has no engine view yet, and would read `unknown`.
-- **No git standing is read** (`standings` is `[]`): `wf ls`'s `→ to decide` for a finished run with no ending step, and an ending
+- **No git standing is read** (`standings` is `[]`): `wf get runs`'s `→ to decide` for a finished run with no ending step, and an ending
   whose work is already on the base, are not in the feed. Reading them costs git calls per finished run on every pass; the feed says the
   run `succeeded`, and `wf decide` says the rest.
-- **A step's check verdict is the tick's** (`exitVerdicts`, off the engine's attempt), where `wf ls` reads the check's log: the same
+- **A step's check verdict is the tick's** (`exitVerdicts`, off the engine's attempt), where `wf get runs` reads the check's log: the same
   number, read without a log.
 - **The run's word at a gate is `assess`'s `awaiting approval`**, as `wf tick` and the api's run status say it, with `waiting on you:
   approve plan` as its note; `blocked` where a step waits on an answer, and `failed` only where a step broke.
@@ -2061,7 +2061,7 @@ Where it departs from the card, and why:
   twice only when both passes land between the same two reads. At least once, never lost. Since *one `wf up` per store*, below, a hand
   tick is refused while a daemon ticks the store, and a second `wf up` with it.
 - **`wf watch` with no cursor starts from 0**, where the plan said the end: `ae watch`, which the card asks it to follow as, starts
-  from 0, and a read that ends prints as its last line the cursor that starts at the end. A note is printed after `·`, as `wf ls` prints a step's.
+  from 0, and a read that ends prints as its last line the cursor that starts at the end. A note is printed after `·`, as `wf get runs` prints a step's.
 - **`wf rm` writes nothing to the feed itself**; the next pass sees the record gone and writes `removed`. `wf prune` the same: the run's
   word gains `(pruned)` on the next pass.
 
@@ -2143,9 +2143,9 @@ change, so nothing said whether a daemon was ticking at all: a run `waiting` and
   pass or beat is within `staleAfterMs(every)` = max(10 × its interval, 15 minutes). Not the last pass alone: a pass files every ready step
   of every run, each perhaps behind a ten-minute `npm ci`, so it has no bound, and a daemon read as stalled mid-pass would be taken over while
   it still files (round 2's finding). The beat is silenced only by a blocked event loop or a stopped process; a pass that awaits for ever
-  keeps beating and holds the store until killed, and `wf ls` says `a pass under way since — alive 3s ago`. The refusal names the pid and says `kill <pid>`, the node process, not the wrapper. No force for `wf tick`.
+  keeps beating and holds the store until killed, and `wf get runs` says `a pass under way since — alive 3s ago`. The refusal names the pid and says `kill <pid>`, the node process, not the wrapper. No force for `wf tick`.
 - **Anything else is taken over** — claimed with a link on an empty store, renamed over the rest — and a daemon that finds another pid in
-  the file at the start of a pass stops. `wf ls` ends on a line saying whether a daemon ticks and when its last pass was.
+  the file at the start of a pass stops. `wf get runs` ends on a line saying whether a daemon ticks and when its last pass was.
 
 Tested in `src/daemon/daemon.test.ts` (each standing, both sides of the threshold at 4000 ms and at 600 000 ms, alive-but-stale and
 dead-but-fresh, a long pass heard from by its beat, the intervals refused, the words) and `src/daemon/daemon.store.test.ts` (the file written pass by pass and let go; both refusals at shipped
@@ -2160,7 +2160,7 @@ deleted in turn and failed a test; the link claim's retry on `EEXIST` is not cov
 The api and the board could not tell `waiting` from nothing ticking: on 2026-09-22 cards read `waiting` for minutes because the daemon was
 stopped, and it was read as the machine being slow. What was built, in `apps/`:
 
-- **`GET /api/daemon`** (`apps/api/src/gauges/daemon.ts`) judges it as `wf ls` does: `daemonStanding()` from the package's root, one file read,
+- **`GET /api/daemon`** (`apps/api/src/gauges/daemon.ts`) judges it as `wf get runs` does: `daemonStanding()` from the package's root, one file read,
   one `kill(pid, 0)` and one `/proc/<pid>/stat` read per request, never per run, and never a write. It answers the kind, `ticking`, the
   pid, `cwd`, `every`, `startedAt` (since when), `passedAt` (the last pass), `lastHeardAt` (the latest of start, pass and beat), `stoppedAt`,
   `staleAfterMs`, the process table's `identity`, and `line`, which is `daemonLine`'s. A file that is there and cannot be read is a 500
@@ -2168,7 +2168,7 @@ stopped, and it was read as the machine being slow. What was built, in `apps/`:
 - **The Factory says it once, over the floor beside the cap and the quota** (`DaemonLine`, words in `apps/web/src/lib/daemon.ts`), and
   only when nothing ticks: *Nothing ticks this store, so no run moves:* no wf up has held it / its file does not read / pid N stopped, is
   gone, or is alive but silent — with how long ago — *Start one with `npx wf up` in* the last daemon's `cwd`, or *the repository*; for a
-  stalled holder or an unreadable file, that the new one takes the store over. `wf ls`'s own line is its `title`. *Recently* is the
+  stalled holder or an unreadable file, that the new one takes the store over. `wf get runs`'s own line is its `title`. *Recently* is the
   package's `staleAfterMs` — 15 minutes at the shipped interval, measured from the beat — so the board and the takeover rule agree; a
   stopped or killed daemon reads at once.
 - **Polled, not streamed**: the feed carries no pass of the daemon (a pass writes a line only where a word changed), so `daemonQuery`
@@ -2343,7 +2343,7 @@ dead build and an old log, and keeps the fresh ones).
 
 ## Shipped: the daemon started on demand (card 4e, from the command line)
 
-A person typed `nemia start` on a store nothing ticked, and the run waited, said only by a line of `nemia ls`. What was built, in
+A person typed `nemia start` on a store nothing ticked, and the run waited, said only by a line of `nemia get runs`. What was built, in
 `src/demand/demand.ts` (pure) and `src/demand/demand.verb.ts`:
 
 - **The ten commands whose work waits on the next pass declare `ticks`** in the command table — `start`, `plan`, `inbox queue`, `retry`,
@@ -2707,7 +2707,7 @@ judged at the landing from a dogfood transcript of three first meetings on a scr
 
 `wf rm` frees a run's space only by forgetting it, and a finished run is still read: its closeouts, its cost, what it decided. A
 worktree is most of what a run leaves on disk and the one thing of it nobody reads again. Approved at the plan's gate as revised:
-worktrees only, `--unmerged` opt-in, no `--artifacts` (a run's files go only with `wf rm`), and a pruned run said on `wf decide`, `wf ls`
+worktrees only, `--unmerged` opt-in, no `--artifacts` (a run's files go only with `wf rm`), and a pruned run said on `wf decide`, `wf get runs`
 and the run's page.
 
 What was built:
@@ -2725,7 +2725,7 @@ What was built:
   `git worktree remove`, never `--force`, then `git worktree prune`. It commits nothing, since a dirty worktree is refused.
 - **The mark, `runs/<id>.pruned`**, is a person's fact beside the record, composed on read as `.cancelled` is (`readRun`), stripped by
   `rewriteRun`, and removed by `wf rm`. `mayFile` reads it before each filing, and `advance` skips the hand-off of a pruned run. `assess` drops
-  the asks of a pruned run, so a retry written by hand is neither due in `wf ls` nor `asked` on the board, and `listing` waits on nobody.
+  the asks of a pruned run, so a retry written by hand is neither due in `wf get runs` nor `asked` on the board, and `listing` waits on nobody.
 - **The board.** The api carries `pruned` on a run's detail and offers no command in its Decide section; the run page has a `pruned`
   row with when, what was removed and freed, and what was kept.
 
@@ -2793,7 +2793,7 @@ What was built:
   carries `awaiting` — `decision`'s own `awaiting`, the reading `pruneRefusal` refuses without `--unmerged` — with its result branches and
   whether it worked on its base branch itself. `apps/api/src/runs/prune.test.ts` holds the field to `wf prune`'s answer for a run merged, one
   nobody merged, one running, a failed run merged by hand and one that worked on main itself.
-- **The marks**: a `pruned` word on the run's row on Runs and a `pruned` badge on its Factory card, each with `wf ls`'s words as its title.
+- **The marks**: a `pruned` word on the run's row on Runs and a `pruned` badge on its Factory card, each with `wf get runs`'s words as its title.
 - **The e2e's `prune` page** prunes the seeded unmerged run through its page, checks the store and the kept branch, reads both marks, and
   takes it all back.
 
@@ -2853,7 +2853,7 @@ What was built:
   without `--round`, refuse a held run.
 - **`holdRefusal`** refuses, before anything is written: nothing named; a run cancelled, pruned, shipped, succeeded, already held, or a
   folder run; of each run named, what `afterRefusal` refuses, and a run already shipped; and a circle through `--after` or other holds.
-- **`wf ls` and `wf decide`** say `held until <run> ships` in place of *waiting on you*, and how to go on before then. `forgetRefusal`
+- **`wf get runs` and `wf decide`** say `held until <run> ships` in place of *waiting on you*, and how to go on before then. `forgetRefusal`
   refuses `wf rm` of a run another is held until, and names the `wf hold … --off` that lets it go.
 
 Where it departs from the plan:
@@ -2870,7 +2870,7 @@ Left for later:
 
 ## Shipped: holding a run — the api's half
 
-The second of the three cards. The api says a held run is held, not waiting on you, in `wf ls`'s and `wf decide`'s words:
+The second of the three cards. The api says a held run is held, not waiting on you, in `wf get runs`'s and `wf decide`'s words:
 
 - **The list and the detail** carry `holdUntil`, the runs the hold names, and `holding`: each run as `holdsOf` reads it, `word`
   (`holdWord`), `advice` (`holdAdvice`), and `waitingOnYou`, true when only a person can lift the hold: it names no run, or a run that is
@@ -2935,14 +2935,14 @@ taller than its cell (`CELL_HEIGHT`).
 - **Plan §6 item 28: `unsigned` is the last attempt's word.** `closeoutAsked` already read the last attempt's `reason`, and no test held it
   to that. Now two do, with a task of `maxAttempts: 2` whose attempt 1 went quiet (`unsigned`) and attempt 2 was `lost`: it reads `failed`,
   and one lost then quiet reads `unsigned`. The pure one hands `closeoutAsked` a fake view and reads `stepStatus`, `decision` and `listing`
-  off it (`test/run.test.ts`); the store one files the step with `maxAttempts: 2` on the fake board and reads `wf ls`, `wf decide` and the
+  off it (`test/run.test.ts`); the store one files the step with `maxAttempts: 2` on the fake board and reads `wf get runs`, `wf decide` and the
   try's brief (`test/store.test.ts`). Reading any attempt's reason instead fails both.
-- **Plan §6 item 31: a round asked past a budget holds nothing on the pass before it is filed.** After `nemia retry --round --budget`, `wf ls` and
+- **Plan §6 item 31: a round asked past a budget holds nothing on the pass before it is filed.** After `nemia retry --round --budget`, `wf get runs` and
   `wf decide` still said the run waited on you for one tick (W7's last review): `assess` marked only the looping step running, so the target
   held on the round read `over budget`, and the run read failed. Now `roundSpans` names every step of each due round's loop, and `assess`,
   `listing` and `decision` read each by its own status, never held. Tested pure, with a round asked with a raise, beside a step that failed
   too, and with no round asked, one without `--budget` and one not above what was spent, which still read held; and on the store, through
-  `wf ls` and `wf decide` between the ask and the tick. Breaking the fix in `assess`, `listing` or `decision`, or taking only the looping
+  `wf get runs` and `wf decide` between the ask and the tick. Breaking the fix in `assess`, `listing` or `decision`, or taking only the looping
   step, fails a test each.
 
 ## Shipped: the queue — a cap on runs in flight, and cards that start themselves
@@ -2959,7 +2959,7 @@ and a card marked to start on its own is started by the tick when a run slot is 
 What was built, the cap:
 
 - **`WF_MAX_RUNS`**, read beside `WF_MAX_CONCURRENT` (`ceilings` in daemon.store.ts), unset or 0 for no cap, today's behaviour. Anything but a
-  whole count is refused by name, exit 2 (`runCapOf`, now `maxRuns` in `config/config.store.ts`), by `wf up`, `wf tick` and `wf ls`: read
+  whole count is refused by name, exit 2 (`runCapOf`, now `maxRuns` in `config/config.store.ts`), by `wf up`, `wf tick` and `wf get runs`: read
   as no cap, a typo would lift the cap.
 - **A pure admission gate beside `runReady`.** `slotNeed` says what a run asks of the cap: in flight — a step's or a check's task filed and
   not settled, or a started run nobody called off that the pass files something of — and whether it wants a slot: nothing filed, not called
@@ -2968,7 +2968,7 @@ What was built, the cap:
 - **`tick` in two halves.** Every started run is advanced first, and counted in flight once its pass is done (`Advanced.inFlight`: in flight
   when read, or it filed something). Then each run with nothing filed, oldest first, is advanced with the slot as counted so far (`advance(e,
   run, slot)`), and counted once it filed. Results come back in the store's order. Nothing is carried between passes.
-- **The words.** `wf ls` says `waiting for a run slot (2 of 2 in flight)` on a held run's roots (`listing`'s `slot`, `slotWord`), judged over
+- **The words.** `wf get runs` says `waiting for a run slot (2 of 2 in flight)` on a held run's roots (`listing`'s `slot`, `slotWord`), judged over
   the store by `runSlots` with the cap the last pass ran with (`$WF_ROOT/tick.json`, `lastCeilings`); `wf tick` on the run's line; `wf decide`
   in place of `still running`. `wf up` prints both ceilings in words when it starts (`ceilingLines`).
 - **The wait on the timeline.** The first pass that holds a run writes `slotHeldAt` on its record, and says so once in its notes. `timeline`
@@ -2994,14 +2994,14 @@ What was built, the cards:
   as it stands — its text, and the repository it would be tried on — so the card behind it has its turn; an edit, `--off` then a new queue,
   or a daemon in another repository for a card that names none makes it a card to try again, and the pass removes the try that no longer
   reads. A failure that is not a refusal is tried again on the next pass, where the card keeps its place, and `wf up` says it once
-  (`again`). `wf inbox` shows `queued 2 of 3`, and `not started at <time>: <why>` or `failed at <time>: <why>` beside the card (`inboxListing`,
+  (`again`). `wf get cards` shows `queued 2 of 3`, and `not started at <time>: <why>` or `failed at <time>: <why>` beside the card (`inboxListing`,
   `inboxLines`).
 
 What was decided, and why:
 
 - **In flight includes a started run between two steps.** The spec's words were a task not settled, or a check running. But a run whose step
   just settled has nothing filed for the length of one pass, and judged then, a held run took its slot and the pass filed both. So a started
-  run with something due counts, and `tick` advances started runs before it judges any other, which makes `wf ls` between passes and the pass
+  run with something due counts, and `tick` advances started runs before it judges any other, which makes `wf get runs` between passes and the pass
   itself agree.
 - **A cancelled run counts until the engine has stopped what it had in flight.** The engine settles a stop on its tick, which `tick` asks for
   first, so a slot frees on the pass after `wf cancel` for a task that had not started, and a pass or two later for a live session.
@@ -3033,11 +3033,11 @@ What was measured:
   called off, or waiting on a run; `ceilingLines`; the timeline's slot wait — measured, from the hold on a run that waited on runs, `not
   known` with no filing on its views, `still waiting` with nothing filed, and none on a run never held.
 - `test/queue-store.test.ts` (6, a file of its own since `tick` reads every run under `WF_ROOT`), over a fake engine that settles a stop on
-  its tick: at a cap of 2, a third run not filed, and `wf tick`, `wf ls`, `wf ls <run>` and `wf decide` saying so, the hold written once; at a
+  its tick: at a cap of 2, a third run not filed, and `wf tick`, `wf get runs`, `wf get runs <run>` and `wf decide` saying so, the hold written once; at a
   cap of 1, a run finishing and a run cancelled each freeing a slot on the next pass, taken by the run held longest, whose `wf decide`
   timeline shows the `run slot` wait; a run waiting on `--after` not counted, and the one after it held at 2 of 2; no cap and cap 0 filing
   all three at once; the oldest by `createdAt` admitted first against the id order; `wf up`'s two ceilings, and `WF_MAX_RUNS=two` refused by
-  `wf up`, `wf tick` and `wf ls`.
+  `wf up`, `wf tick` and `wf get runs`.
 - `src/inbox/inbox.test.ts` (4 new), pure: a queued card read, and `queued:` refused as a word, a date, a local time, an offset, an impossible date
   and a number, on a card with no `workflow:`, twice, and in a file given to `wf inbox add`; `queuedText` writing and taking off the key, a
   body that opens with a rule, and a text that would not read; `queueRefusal` on a started card, a queued one, and one with no workflow;
@@ -3048,7 +3048,7 @@ What was measured:
   daemon's; at a cap of 1 a queued card waiting on a run in flight, started on the pass that sees it finish, and a second card held while its
   run waits for the slot; the oldest by `queued:` started first against the name order, one a pass, and a card not queued never; every
   refusal of `wf inbox queue` by name, `--workflow` writing both, `--off` and `wf delete cards/<name>` taking a card back; a card queued and started by
-  hand not started twice, nor, with its removal failed, by any pass after; a refused start named on `wf tick` and in `wf inbox`, the card as it
+  hand not started twice, nor, with its removal failed, by any pass after; a refused start named on `wf tick` and in `wf get cards`, the card as it
   was, not tried on the next pass while the card behind it starts, and tried and started once its workflow is back and it is queued again.
 - Each guard broken and the suites rerun: no gate, 5 failing; started runs not counted, and the rest admitted in the store's order, 4;
   admission by id, 2; a run with nothing filed counted in flight for what is due, 4; a run waiting on runs wanting a slot, 1; the hold written
@@ -3058,24 +3058,24 @@ What was measured:
 
 Round 2's review found three things, each fixed:
 
-- **`wf ls` and `wf decide` read the cap from their own shell.** The README's own example sets `WF_MAX_RUNS` on `wf up` alone, and from
+- **`wf get runs` and `wf decide` read the cap from their own shell.** The README's own example sets `WF_MAX_RUNS` on `wf up` alone, and from
   another shell a run the daemon held read plain `waiting`, and `wf decide` said still running; a shell with another value printed a wrong
   count. Each pass now writes the ceilings it ran with to `$WF_ROOT/tick.json` when they change (`recordCeilings`), the tick its one writer,
   and `runSlots` reads the cap there, falling back to the shell's own only before any pass has written it. Tested in
-  `test/queue-store.test.ts` through `wf ls` and `wf decide`, run with no `WF_MAX_RUNS`, with `5`, `1` and `two`; with the file removed, the
+  `test/queue-store.test.ts` through `wf get runs` and `wf decide`, run with no `WF_MAX_RUNS`, with `5`, `1` and `two`; with the file removed, the
   shell's own; and a pass with no cap writing `0`, which a shell setting `1` reads. Reading the shell again, and a pass not writing, fail it.
 - **A queued card whose `repo:` folder was deleted left the queue with nothing said.** `parseInboxCard` refuses a `repo:` that names no
   directory, so the listing had no `queued` for it, and no pass tried it: `wf up` said nothing, though the brief names the repository gone as
   a refusal said there. `inboxListing` now reads such a card's `queued:` without the directory check, so it keeps its place beside why it
   does not read; the tick tries it, `startFromInbox` refuses it by name, and the refusal is written down as any. `--off` takes it back without
   the check. Tested pure in `src/inbox/inbox.test.ts` — a card with another fault is in no queue — and in `test/queue-store.test.ts`, deleting a
-  queued card's repository: named on `wf tick` and in `wf inbox`, the card behind it started on the next pass, and taken back. Leaving it out
+  queued card's repository: named on `wf tick` and in `wf get cards`, the card behind it started on the next pass, and taken back. Leaving it out
   of the queue fails two; `--off` with the check, one.
 - **Every failure of a start stuck as a refusal**, and a refusal stuck wherever the daemon ran. The catch wrote down any error — git failing
   once while `start()` read the repository — and a card with no `repo:` refused because `wf up` ran in the wrong repository stayed refused
   from the right one. Now only an error with exit code 2 is a refusal (`QueueTry.refused`), and it is keyed on the repository it was tried on
   as well as the card's text; any other failure is tried again on the next pass, in its place, said once. Tested pure — a card refused on
-  one repository tried on another, a failed card not passed over, both on `wf inbox` — and in `test/queue-store.test.ts`: a queued card on a
+  one repository tried on another, a failed card not passed over, both on `wf get cards` — and in `test/queue-store.test.ts`: a queued card on a
   directory with no git failing with git's words, tried on every pass while the card behind it waits, said once over two passes of `wf up`,
   and started once git is there; and a card with no `repo:` refused on a repository with no such workflow, passed over there, and started in
   one that has it. Every error lasting fails one; a try not keyed on the repository, two; failures passed over, three; a failure said, or
@@ -3091,13 +3091,13 @@ What it leaves:
   about the world is written down.
 - **A failure that persists holds the queue behind it.** A card whose start keeps failing without a refusal — a `repo:` that is a directory
   with no git — is tried on every pass and keeps its place, so the cards behind it wait until a person fixes the repository, or takes the
-  card back. It is said once on `wf up`, and in `wf inbox`. *Four leftovers from the reviews*, below, made each `wf up` say it once of its
+  card back. It is said once on `wf up`, and in `wf get cards`. *Four leftovers from the reviews*, below, made each `wf up` say it once of its
   own, rather than once in the store.
-- **A card with no `repo:` starts on wherever `wf up` runs.** `wf inbox` cannot know that directory, so a refusal that turns on it is seen
+- **A card with no `repo:` starts on wherever `wf up` runs.** `wf get cards` cannot know that directory, so a refusal that turns on it is seen
   only once the tick has tried.
 - **`wf inbox queue --off` in the moment the tick starts the card** can write the card back after the start removed it. The record names it,
-  so `wf inbox` lists it `started as` its run, and nothing starts it again: the guard that exists.
-- **`wf ls` and `wf decide` read every run twice** when a cap is set and some run has nothing filed: once to judge the cap, once to list. Each
+  so `wf get cards` lists it `started as` its run, and nothing starts it again: the guard that exists.
+- **`wf get runs` and `wf decide` read every run twice** when a cap is set and some run has nothing filed: once to judge the cap, once to list. Each
   view of a task in flight observes its harness.
 - **`WF_MAX_CONCURRENT` is still read with `Number() || 2`**: a value that is not a number is 2, silently. Not asked; left as it was.
 - **The cap counts runs, not sessions.** A run fanning out to three steps is one run in flight and three sessions against
@@ -3130,7 +3130,7 @@ What was built:
   it holds, each with its count and `slotWord`'s words. With no cap nothing is read, as `runSlots` reads nothing. With a cap there is one
   observation (`everyView`), and each run is judged as `runSlots` judges it, with the package's `slotNeed` and `heldRuns`.
 - **The Inbox page** (`routes/inbox.tsx`): a queued card says `queued · 2nd` and since when, and offers Unqueue. A card that names a workflow,
-  reads, is not queued and was not started offers Queue (`queueable`). The tick's last try of its start is shown in `wf inbox`'s words
+  reads, is not queued and was not started offers Queue (`queueable`). The tick's last try of its start is shown in `wf get cards`'s words
   (`triedLine`). Refused, it is amber and says the card stays queued until it is edited or queued again. Failed otherwise, it says the tick
   tries it again. A refused Queue or Unqueue is kept on the card, or in its place once the card is gone, as a start's or a drop's is
   (`Not queued`, `Not taken off the queue`). The Cards heading counts the queue.
@@ -3154,7 +3154,7 @@ What was decided, and why:
   `assess` has running). The cap's is `slotNeed`'s: the diamond's bottom waits on a run, so it is on the floor, and takes no run slot, since it
   has filed nothing. The brief worded the cap's count `2 of 4 runs in flight`. Beside the floor's `4 in flight` with a cap of 4, round 2's review
   found `3 of 4 runs in flight` read as a full floor with a slot free. It is now worded in the package's own word for what the cap holds,
-  `3 of 4 run slots taken`, as `wf ls` says `waiting for a run slot` and the lane `started in this order as run slots free`. The floor's
+  `3 of 4 run slots taken`, as `wf get runs` says `waiting for a run slot` and the lane `started in this order as run slots free`. The floor's
   count, which the e2e holds, is as it was.
 - **`--off` is `DELETE` on the queue.** The mark is a thing the card has, taken away, as a drop is `DELETE` on the card. A body flag would
   have made a POST that sometimes writes and sometimes takes away.
@@ -3377,7 +3377,7 @@ What was built, four commits:
 
 - **`gate: true` on a step**, in `STEP_KEYS` after `retries` with its line in `STEP_KEY_MEANINGS`; `gate: false` and any other word
   refused with the fix. **`wf start --gate <step>`**, once per step, and **`gate: <step>` on an inbox card**, in `INBOX_KEYS` (last) with
-  its line, one step — a list and a step's `true` refused — carried by the listing, `wf inbox`'s line, `wf inbox queue` and
+  its line, one step — a list and a step's `true` refused — carried by the listing, `wf get cards`'s line, `wf inbox queue` and
   `wf inbox add <file>`. Both freeze into `gates` on the record (`start({ gates })`, `startFromInbox({ gates })` with the card's first);
   the step's own `gate: true` is frozen with the workflow, and `hasGate` reads both. A step the workflow does not have, and a `--gate`
   given twice, are refused at start with nothing written (`gateRefusal`), in the card's words for a card's gate. `wf plan --gate` is
@@ -3387,7 +3387,7 @@ What was built, four commits:
   pass and `assess` reads the run `failed`, as a step signed off blocked does; `decision` gives it `awaitingApproval`, outcome `blocked`,
   and never `shipped` while one holds — not on work a person merged either — so `runReady` treats such a parent as not shipped. A
   looping step that asks for another round is not held. `listing` says the word, a note with `wf approve` and the send-back, and
-  `onYouWords` makes `wf ls` say `waiting on you: approve plan`. Nothing is in flight while it waits (`slotNeed`).
+  `onYouWords` makes `wf get runs` say `waiting on you: approve plan`. Nothing is in flight while it waits (`slotNeed`).
 - **An approval is a person's file**, `runs/<id>.asks/approve-<step>-<try>`, JSON `{ step, try, at, message? }`. §6 wrote
   `approve-<step>`; the number is the try it approves, as a retry ask's is, which is what lets a send-back spend it. `readRun` composes
   the live ones onto `run.approvals`, as it composes `cancelledAt`, and `rewriteRun` strips them, so the record keeps none and
@@ -3412,7 +3412,7 @@ What was built, four commits:
   directly or through another (`upstreamOf`, now exported) — which step, which try, when, and the words, fenced — beside `## From run
   <id>` under what was asked for, and in a resumed step's brief. **`wf decide`** prints `AWAITING APPROVAL` among the verdicts and, under
   a gated step's name, `gate  approved 23:10Z — "<words>"` or `gate  awaiting approval:` with both commands (`gateLines`, on `decide`'s
-  `gates`). `wf ls`'s vocabulary in the help, the keys line, `wf decide --help` and the README (*A gate*, the table, the closeout's part)
+  `gates`). `wf get runs`'s vocabulary in the help, the keys line, `wf decide --help` and the README (*A gate*, the table, the closeout's part)
   say it.
 - **One line outside the package**: `apps/api/src/inbox/inbox.test.ts` pinned three key rows, and the api lays out one per `INBOX_KEYS` entry;
   it gains the `gate` row. Nothing in `apps/*/src`.
@@ -3423,13 +3423,13 @@ What was measured:
   agent-runtime 313 (305 passed, 8 skipped), unchanged. `npm run typecheck` clean in all four.
 - New tests. `workflow.test.ts`: `gate: true` read, and `false`, other words, no value and twice refused. `inbox.test.ts`: a card's
   `gate:` through the listing, its line, `queuedText` and `ideaCard`; a list, `true`, no value and twice refused. `run.test.ts`: the
-  hold over three passes, whatever the closeout; no approval but the try's own opens it; check first; the round not held; `wf ls`'s
+  hold over three passes, whatever the closeout; no approval but the try's own opens it; check first; the round not held; `wf get runs`'s
   word, note and `approve plan`; `decision` blocked and not shipped, merged or not, and `runReady` on such a parent; no slot held;
   `gateRefusal`; every `approvalRefusal`; the send-back allowed with words and refused without or with `--recheck`, and refused once
   what follows is filed; `triedFrom` and the brief; `spentApprovals`; `cancelPlan`, `forgetRefusal` and `roundAsk` at a gate; `## Approved`
   to the next step and the one after, not before the gate or its approval, fenced, two gates, a resumed step; `gateLines`.
   `gate.test.ts`, new, on disk with a settled board: `--gate` and the card's gate frozen, and refused with nothing written; the hold
-  across passes with `wf ls`'s line, another try's approval, another step's and a stray file opening nothing, and the approval never in
+  across passes with `wf get runs`'s line, another try's approval, another step's and a stray file opening nothing, and the approval never in
   the record; check then hold; a merged parent at its gate not shipped for `--after` until approved; `wf approve`'s file and every
   refusal, CLI flags included; approve, then send back before the tick — the approval spent into `done/`, the gate holding again for
   three passes, the approval copied back by hand opening nothing, and a new `wf approve` of try 2 filing implement; `wf cancel` and
@@ -3440,7 +3440,7 @@ What was measured:
   (2 each); a send-back with no words (1); cancel at a gate called finished (2); `wf rm` at a gate (2); spent approvals not consumed (1);
   an approved step not sendable back (2); the round refusal (1); no `## Approved`, only direct dependents given it, the words unfenced (2
   each).
-- The screens were printed and read at a gate: `wf ls`, `wf decide`, `wf approve`, and implement's brief. The `## Approved` paragraph was
+- The screens were printed and read at a gate: `wf get runs`, `wf decide`, `wf approve`, and implement's brief. The `## Approved` paragraph was
   reflowed from them.
 
 What it leaves:
@@ -3491,10 +3491,10 @@ What was built:
   tick files what waits on the step.
 - **Sending back** needed no new route: it is `POST …/retry` with `{ mode, message }`, and the package refuses one with no words.
 - **A run's detail** carries `gates` (`gatesOf`), and each step a `gate`, null for a step with none: `{ awaiting, approval }`. `awaiting` is
-  `wf ls`'s word `awaiting approval`. `approval` is `approvalOf`'s `{ try, at, message }` for the try the step is on.
+  `wf get runs`'s word `awaiting approval`. `approval` is `approvalOf`'s `{ try, at, message }` for the try the step is on.
 - **The list and the detail** carry the need: `approve` on each step (`StepNeeds`), `approve plan` in `onYouWords`' words, for a step at
   its gate that waits on you. It is null once the step is approved or sent back, and on a run called off. Each run also carries `waitingOnYouWords`:
-  `waitingOnYou` as `wf ls` names it after `→ waiting on you:`.
+  `waitingOnYou` as `wf get runs` names it after `→ waiting on you:`.
 - **The decision's commands** offer `approve` and `send back` for a step waiting at its gate, parsed from `gateLines`. Without them a gated
   run with no result branch yet said `None yet: the run is still moving` while it waited on you. The e2e's first screenshot showed it.
 - **The run page.** The held step's section shows its closeout rendered as markdown. Beside it, on a wide screen, is the gate
@@ -3851,7 +3851,7 @@ What was built, four commits:
 - **`workflows/supervisor/`**, one step: the retired checkout workspace (the store and the runs' branches are what it reads; the little it writes
   is bookkeeping), `slot: none`, `remote: true` so the person it asks can answer from a phone, `harness: claude` on opus, implement's
   denies, no `check:` — it produces questions and approvals, and there is nothing to verify — and no `output:`, which is what lets it
-  sign off `blocked` for ever without inventing declared fields each time. Its brief is the loop: `wf ls` as the pass; a run to decide,
+  sign off `blocked` for ever without inventing declared fields each time. Its brief is the loop: `wf get runs` as the pass; a run to decide,
   read in order (that folder's README and last step, then `wf decide`, then the diff and the screenshots through the look skill); a
   plan waiting, put to the person in the step's own words; a stall, diagnosed off the registry, the engine's board, the step's output
   and the process tree, and continued with `wf retry --message` or `wf say`; an idea, registered where the next agent reads. It asks by
@@ -3909,7 +3909,7 @@ What was measured:
 - Each guard broken on purpose, and the tests rerun: the parser taking any word (1 test), `validate` not called (1), `slotNeed`
   counting it (1), `runAdmitted` holding it (1 pure, 1 on disk), the pass counting what it files (1), the artifacts contract not
   switched (1), the empty fence back (1). Each failed.
-- The screens were printed and read on a supervisor run that had asked its first question: `wf ls` says `supervise succeeded · BLOCKED`
+- The screens were printed and read on a supervisor run that had asked its first question: `wf get runs` says `supervise succeeded · BLOCKED`
   and `→ waiting on you: supervise`; `wf decide` prints the brief, the `needs` and the `wf retry --message` that answers it.
 - **The screen of a run whose one step works in the checkout** (round 3, `decide.test.ts`, on a real repository): the base advanced by
   another run's merge — a test and a CLAUDE.md, which `touchedBy` reads as two changes — and the screen shows no `touched`, no `lesson`
@@ -4037,11 +4037,11 @@ Five things the reviews of §9's package half and of the checkout hold found and
   bookkeeping commands is denied.
 - **A held try of an ending step leaves the run running, and counted.** `assess` dropped a try the checkout holds back from `retry`, so
   the ending kept the status it ended with — `blocked`, which stops followers — and the run read `failed`: `wf decide` said "BLOCKED,
-  waiting on you: ship" and offered a `wf retry` that `retryRefusal` refuses, while `wf ls` said the step was waiting on the checkout, and
+  waiting on you: ship" and offered a `wf retry` that `retryRefusal` refuses, while `wf get runs` said the step was waiting on the checkout, and
   the run stopped counting against the cap on runs in flight, freeing the slot its ending was queued for. A try a person asked for and a
   pass has not filed is work in hand: `assess` sets every due try running, held or not, and returns the held names in a new field,
   `Assessment.held`, which `slotNeed` counts as due. An approved ending the checkout holds before its first filing goes into the same field,
-  so it counts too. `ship.test.ts` reads the pass, `wf ls`'s listing and `decision` in that window — nothing filed, `running`, in flight,
+  so it counts too. `ship.test.ts` reads the pass, `wf get runs`'s listing and `decision` in that window — nothing filed, `running`, in flight,
   nobody waited on, nothing to decide, `running` with ship waiting — and the try filed on the first pass after the step in the checkout
   settles. Each half of the change, undone alone, fails it. The test of two approved endings for one checkout now also asserts that the one
   held back is in flight.
@@ -4049,7 +4049,7 @@ Five things the reviews of §9's package half and of the checkout hold found and
   branch a person had merged by hand — the run that built the checkout hold was one — read `→ to decide: Ship it …` for ever, and offered an
   approval that would file a session to merge what the base branch already had. `resultOnBase` (every result branch `on` the base, as
   `branchStandings` reads git) is now read by `toDecide`, `listing`, `approvalRefusal` and `forgetRefusal` alike, for an ending that merges
-  and has not run: nothing is to decide; `wf ls` names nobody after `→ waiting on you` and says on the ending's line, where the approval
+  and has not run: nothing is to decide; `wf get runs` names nobody after `→ waiting on you` and says on the ending's line, where the approval
   would be, `<branch> is on main — nothing is left for ship to merge: the run has shipped as git reads it, and nothing waits on you; close
   the record if you want it closed: wf cancel <run>`; `wf approve <run> ship` is refused, exit 2, in the same terms — so ship is never
   filed; and `wf rm` forgets the run rather than naming that refused approval. The step keeps its `awaiting approval` word, which the board
@@ -4062,7 +4062,7 @@ Five things the reviews of §9's package half and of the checkout hold found and
   person made by hand, and the run reads as shipped — as a run with no ending reads, off git. Any other gate still holds whatever git says.
   So `wf decide` says `shipped — <branch> is already on main` and that ship never ran, with the `wf cancel`, where it said `AWAITING
   APPROVAL, waiting on you: ship` a few lines above that branch on main; and the child starts on the next pass.
-  `ship.test.ts` merges by hand in a real repository, with a child waiting on the run, and reads the listing, `wf ls`'s lines, `wf decide`'s
+  `ship.test.ts` merges by hand in a real repository, with a child waiting on the run, and reads the listing, `wf get runs`'s lines, `wf decide`'s
   screen, the refusal on `err.message`, two passes that file nothing, the child filed, and the `wf cancel` it names; forgets such a run with
   `wf rm`, which held it while its branch was ahead; and resets the merge away and finds the gate a decision again, approved and filed.
   `run.test.ts` holds the four readers to one standing, leaves `ahead`, `gone` and unread standings to the gate, and restates §8's pinned
@@ -4347,7 +4347,7 @@ docs/pivot-2026-09-18.md, P0.5. A session asked for a closing statement could st
 - **One nudge before a person, in the run.** `retriesDue` files a `signoff` try — a nudge on no one's word — for a step whose engine
   reason is `unsigned` and which said nothing, once a round (`signoffsSpent`). The continuation is filed as every one is, with the
   schema, model, effort, window, tools and permission mode of the session it continues (`test/session-cache.test.ts`), and its
-  `## Try <n>` is the owner's words, pinned (`SIGNOFF`). A nudge that ends unsigned too leaves the step `unsigned`: `wf ls` says
+  `## Try <n>` is the owner's words, pinned (`SIGNOFF`). A nudge that ends unsigned too leaves the step `unsigned`: `wf get runs` says
   `try 2, nudged to sign off by the run`, as the board does through `tryNote`, and `wf decide` says `UNSIGNED: implement (nudged to sign
   off once by the run, and unsigned again)`. In the run, not the engine: an engine allowance is per task, so a person's try — a new
   task — would earn another automatic nudge in the same round; each engine attempt gets the task's whole `budgetUsd`, past the run's
@@ -4736,7 +4736,7 @@ reviewers' fences rest on.
   `bypassPermissions`.
 - **`wf say` keeps its meaning**: part 2a writes a word to a job's stdin until its result (issue 29).
 
-**What it leaves.** A job's denials are on its attempt (`ae`, `wf logs`), and since part 3a (the same day) `wf ls`, `wf decide`, the
+**What it leaves.** A job's denials are on its attempt (`ae`, `wf logs`), and since part 3a (the same day) `wf get runs`, `wf decide`, the
 api and the board say them: a `denied:` note beside the status, never in it. Since part 3b a step can decide on them — `denials: fail`,
 below. The supervisor's `allowedTools:` list is what its brief runs today: a command off it is denied with no prompt, unread.
 
@@ -4795,7 +4795,7 @@ next turn: the same task, the same id, in the session that signed.
   (`stepState`), never as one still going. No new field on the api.
 - **Old runs.** A task filed before this has no `holdOpen`: it settles at its sign-off, and a send-back is a `-try2` task, as it was.
 
-**What it leaves.** A closed task reads `between-attempts` until the engine's next pass settles it, so `wf ls` can say so for at most
+**What it leaves.** A closed task reads `between-attempts` until the engine's next pass settles it, so `wf get runs` can say so for at most
 a pass. The timeline and the said attribution count a turn's session once; `consumption` sums every turn of the task. `wf cancel` calls a
 blocked run off and closes its waiting task (`closeWaitingTasks`), as it does at a gate. Rounds stay
 `-try<n>` tasks, and a step's tries as attempts of one task (4c) wait on the owner. Since 2026-09-28 that item is called *tries as
@@ -4813,7 +4813,7 @@ them under. The sections above keep the words they were written in.
   each file and key to rename (`formerKeyLines`), after the run is started, which it does not stop. Nothing rewrites a folder by
   itself; `renderStep` and `renderAgent` write the new names, so a step or an agent saved from the board is renamed.
 - **A run frozen with the former names loads.** `readRun` reads each frozen step through `asNamed` — its fields, and the agent's `keys`
-  and `given` — so the tick, `wf ls`, `wf decide` and the api see the new names, and the tick's next write of the record saves them.
+  and `given` — so the tick, `wf get runs`, `wf decide` and the api see the new names, and the tick's next write of the record saves them.
   `resolved-before.json`, which is never regenerated, is read the same way.
 - **A record is written under the new names alone.** Until 2026-09-28 both writers of a record also copied each list under its former
   name, for a `wf up` daemon started before the rename, which files a step's lists from `disallow` and `allow` alone. No daemon from
@@ -4882,7 +4882,7 @@ orchestrator's, and nothing beneath it to lift. The number §12 had is left behi
 - **The client builds its engine with no ceiling**, and `priorityOf` is `stepMomentum`, returning 0 rather than nothing, since there is no
   `priority` left for the name to recall.
 - **Words unchanged.** `wf up`'s ceiling lines, `/api/ceilings`, the Factory's cap line, `phaseOfView`'s `pending` for a queued task,
-  the timeline's queued time (filed → spawned) and `wf decide`/`wf ls` line for line (`test/decide.test.ts`).
+  the timeline's queued time (filed → spawned) and `wf decide`/`wf get runs` line for line (`test/decide.test.ts`).
 - **A restart.** A `wf up` started before this keeps its engine until restarted. Restarted, it builds no `maxConcurrent`, folds an old
   filing's `priority` unread and admits by momentum off the run records, as part 1 did. An `ae` from before applies its own ceiling to
   the tasks filed without `queued`; one from after refuses to run with `AE_MAX_CONCURRENT` set, so a person who relied on it is told
@@ -4919,7 +4919,7 @@ retired them (*Shipped: the runtime's ceiling, pools and priority retired*, belo
 `claude agents` call; having it read the same report is a card of its own.
 ## Shipped: planners and reviewers read git with its other read-only verbs
 
-Since 2026-09-23 the steps' recorded denials (`denied:` on `wf ls`) showed about 40 git calls refused to planners and reviewers in
+Since 2026-09-23 the steps' recorded denials (`denied:` on `wf get runs`) showed about 40 git calls refused to planners and reviewers in
 `dontAsk`, every one but a `git fetch` a read: `git merge-tree` (16, whether the branch still merges into main), `git merge-base`,
 `git ls-tree`, `git -C <worktree> log`, `git grep`. The owner decided (2026-09-25): the rest of git's read-only verbs, and nothing
 that can write, run a program or move a ref.
@@ -4986,24 +4986,24 @@ The owner chose an in-memory memo in the daemon, keyed by what the run was judge
   a gate whose step's task is held open (a claude step, since stage 2 part 4b) is not at rest — its task is not settled — and is judged
   in full as before; a codex step at a gate is. A moved result branch is judged afresh for two passes, since the first writes its new tip.
 
-**What `wf ls` and `/api/runs` still pay** (measured 2026-09-25 with main's settled-view change in place, a files journal, the same few
+**What `wf get runs` and `/api/runs` still pay** (measured 2026-09-25 with main's settled-view change in place, a files journal, the same few
 runs in flight; `artifacts/implement/measure-ls-api.ts` of this run):
 
-| finished runs | a pass (memo) | `wf ls` | `/api/runs` |
+| finished runs | a pass (memo) | `wf get runs` | `/api/runs` |
 |---|---|---|---|
 | 0 | 3 ms: 4 journal reads, 0 git | 16 ms: 6 journal reads, 6 `git merge-base` | 14 ms: 4 journal reads, one observe a harness |
 | 100 | 21 ms: 4, 2 git | 526 ms: 218 journal reads (692 kB), 206 `git merge-base` | 50 ms: 110 journal reads (706 kB), 12 `git merge-base` on its first read |
 | 200 | 27 ms: 4, 2 git | 965 ms: 418 journal reads (1.3 MB), 406 `git merge-base` | 33 ms: 210 journal reads (1.0 MB), 0 git |
 
-`wf ls` reads each run's journals twice (the slots, then the listing) and asks `git merge-base --is-ancestor` twice for each git run
+`wf get runs` reads each run's journals twice (the slots, then the listing) and asks `git merge-base --is-ancestor` twice for each git run
 (`isShipped` through the standings and the decision). `/api/runs` reads every task's journal once a request (`everyView`, through
 `e.list()`) and observes each harness once; its git is memoised on the base (`judged.ts`). Neither observes more with more finished
 runs. Making them pay by what is in flight, as the pass now does, is a card of its own (shipped since, 2026-09-25: *Shipped:
-`wf ls`, `wf decide` and the api pay for what they show*).
+`wf get runs`, `wf decide` and the api pay for what they show*).
 
 **What it leaves.** Two cards. The runtime's own pass still folds every task's journal (agent-runtime's open issue 33): the
 orchestrator's phases no longer grow with the store, and the `runtime` phase still does (shipped since, 2026-09-25: *Shipped: the
-runtime's pass skips a settled task until the feed names it*). And `wf ls` and `/api/runs`, above. The memo
+runtime's pass skips a settled task until the feed names it*). And `wf get runs` and `/api/runs`, above. The memo
 watches what `advance` reads today: a new input a finished run's pass reads goes into the stamp, the feed or the tips, or a daemon
 answers that run from a stale memo until it restarts, and only `WF_VERIFY_REST` in the tests says so, in the states they reach.
 
@@ -5084,13 +5084,13 @@ once in its step): agent-runtime's open issue 33.
   A first pass reads the feed whole to learn where it ends (open issue 33). The probe's times are a warm page cache with no harness
   observed; the live `runtime` phase of `wf up --stats` after the merge is the confirmation.
 
-## Shipped: `wf ls`, `wf decide` and the api pay for what they show
+## Shipped: `wf get runs`, `wf decide` and the api pay for what they show
 
-Shipped 2026-09-25. At 200 finished runs `wf ls` took about 900 ms, read 418 journals and ran `git merge-base --is-ancestor` 406
+Shipped 2026-09-25. At 200 finished runs `wf get runs` took about 900 ms, read 418 journals and ran `git merge-base --is-ancestor` 406
 times, and `/api/runs` read every journal in the store on every poll (1,850 on the live store). The owner approved the tick's rest memo's
 approach for the api: a cache of a pure function keyed by the same facts, rebuilt on restart, proven by `WF_VERIFY_REST` in the tests.
 
-- **A task's journal is read once for its view** (the runtime's `view`), and `wf ls` reads each run's views once (`viewedOnce`), where it
+- **A task's journal is read once for its view** (the runtime's `view`), and `wf get runs` reads each run's views once (`viewedOnce`), where it
   read them for the slots and again for the listing.
 - **Git is asked once a repository** (`branchReader` in `src/branches/branches.store.ts`): one `for-each-ref` with `%(ahead-behind:<base>)` for every
   base the runs name, listed on the first question about that repository, answers what `isShipped` and `branchStandings` asked one
@@ -5115,15 +5115,15 @@ approach for the api: a cache of a pure function keyed by the same facts, rebuil
 
   | | before | after |
   |---|---|---|
-  | `wf ls`, fixture | 881 ms, 418 reads, 406 git | 36 ms, 209 reads, 3 git |
-  | `wf ls`, live copy | 1,261 ms, 2,838 reads, 342 git | 307 ms, 1,795 reads, 2 git |
+  | `wf get runs`, fixture | 881 ms, 418 reads, 406 git | 36 ms, 209 reads, 3 git |
+  | `wf get runs`, live copy | 1,261 ms, 2,838 reads, 342 git | 307 ms, 1,795 reads, 2 git |
   | `wf decide`, live copy | 60 ms, 11 reads | 18 ms, 5 reads |
   | `/api/runs` again, fixture | 34 ms, 209 reads | 13 ms, 3 reads |
   | `/api/runs` again, live copy | 223 ms, 1,849 reads | 62 ms, 643 reads |
 
 - **Still paid.** The live copy's 643 reads on a poll are mostly the detached harnesses' run files (871 on the live store): Codex, check
   and claude-detached have no `observeFor`, so a look at them — made whenever a task among those judged is in flight, and on every pass
-  of the tick — reads every run file each ever wrote. An `observeFor` on the detached runner is the runtime's card. `wf ls` shows every
+  of the tick — reads every run file each ever wrote. An `observeFor` on the detached runner is the runtime's card. `wf get runs` shows every
   run and still reads every run's journals. The api's `/api/ceilings` reads every journal (`everyView`) when a cap is set.
 
 ## Shipped: a step on a remote A2A agent — `harness: a2a:<name>` (thin runtime stage 6, part 2)
@@ -5145,7 +5145,7 @@ Shipped 2026-09-25. Part 1 made a remote A2A agent a harness of the runtime; thi
   main`, an agent's skills and system prompt, and being a loop's target.
 - **The send leaves the pass** (the runtime's half): a spawn waits a second for the agent's answer, and one that answers later is
   written by the process that sent it, so a slow agent holds no other task.
-- **Answered with `wf say`.** A Task left `input-required` reads `needs-human: waiting for an input` on `wf ls`, and `wf decide` and the
+- **Answered with `wf say`.** A Task left `input-required` reads `needs-human: waiting for an input` on `wf get runs`, and `wf decide` and the
   api say to read the question with `wf logs` and answer with `wf say` (`answerIn`), not in Claude Code.
 - **The api and the board.** The builder's form offers each declared agent as a harness and hides the refused keys on such a step
   (`KeyForm.remote`); a run's detail names the agent a try was sent to and its address, origin and path only (`StepFiled.remote`), and
@@ -5205,7 +5205,7 @@ The run no longer hands the runtime a harness of its own for checks. `HARNESSES.
 name checks have always run under, and `fileCheck` files `sh -c` and the line the run froze (`checkArgv`), with the check's
 environment and niceness, as the task's `config`. The runtime keeps each stream whole and serves it through `output`.
 
-- **The verdict is the attempt's exit code** (`attemptVerdict`), read the same way by the tick, `nemia ls`, `nemia decide` and the
+- **The verdict is the attempt's exit code** (`attemptVerdict`), read the same way by the tick, `nemia get runs`, `nemia decide` and the
   api's run page, every try's, through the package's root entry; one cut short at its deadline or by an operator did not finish. No
   trailer is printed or read.
 - **What a check said is read through `output`**: the brief of the step after it, `nemia decide`'s screen and the run page, which
@@ -5231,7 +5231,7 @@ its own in the store. The README's *Factories* and the sections under it have th
   repository*).
 - **Card 5b: an inbox card starts in its factory**: its `factory:`, on its `repo:`, else its factory's one repository, else the one it
   is started in; a queued card is tried on the same from a daemon anywhere (`queueRepo`), and its refusal there is remembered.
-- **What a card's factory picks is said as such** (`factoryRepoOf`, a listing's `factoryRepo`): `nemia inbox`, `nemia inbox queue`
+- **What a card's factory picks is said as such** (`factoryRepoOf`, a listing's `factoryRepo`): `nemia get cards`, `nemia inbox queue`
   and the board's Inbox name a queued card's repository as its factory's one, and offer running `nemia up` elsewhere only where the
   daemon's repository is the one tried — a card whose factory has several repositories, or does not read.
 
@@ -5313,7 +5313,7 @@ before 2026-10-23.
   start, and the runtime client (`runtime-client.ts`) holds the engine's harness map. *Since 2026-10-24 any `claude` step is bridged,
   a job too, at its session's `init` on the Agent SDK; `claude-detached` and `background:` are refused at load, so `codex` is what is
   left to refuse at start.*
-- **Nothing new on a screen.** `wf ls` and `wf decide` print the same lines whether the engine's record carries `remoteControl` or not,
+- **Nothing new on a screen.** `wf get runs` and `wf decide` print the same lines whether the engine's record carries `remoteControl` or not,
   and a test holds them so. `wf --help`'s sentence on the keys names `remote` among the rest.
 - **Left**: nothing. *Since: the supervisor shipped as §9 (2026-09-17); whether a session was in fact bridged is read off its
   registration onto its task's view (`TaskView.bridge`, runtime open issue 23; since 2026-10-24 off the session's run file or a job's
@@ -5401,7 +5401,7 @@ on its listing when the try's fence does not reach it). Their commits: 3a `ef147
 **What is left** of the move deferred from the feature-folders slices 4a and 4b. The test rewrite into stories and tables (fj03) took
 most of `test/run.test.ts`'s cases out into its stories and tables, and its 9,400 lines are 838. Two groups stay:
 
-- **The say cases** — `sayRefusal`, `saidLines`, `said to 2×` on `nemia ls`, `## Said to your session` in a try's brief and in a round's
+- **The say cases** — `sayRefusal`, `saidLines`, `said to 2×` on `nemia get runs`, `## Said to your session` in a try's brief and in a round's
   — to move beside `src/say/`, as the design's *Tests beside the code* says (`src/<feature>/<feature>.test.ts`; a case across features
   stays in `test/`), the cases unchanged but their imports, and `suite.test.ts` finding the file.
 - **The timeline cases** are fj03 slice 4's (the orchestrator's stats and timeline tests as scenarios and tables), carded in the inbox:

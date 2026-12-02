@@ -185,7 +185,7 @@ export type Acceptance = { step: string; try: number; at: string; message: strin
 
 /**
  * Where one step stands. ONE vocabulary, shared by `assess`, `listing` and `decision`, so the DAG,
- * `nemia ls` and `nemia decide` cannot disagree about a step.
+ * `nemia get runs` and `nemia decide` cannot disagree about a step.
  *
  *   pending          not filed
  *   running          filed, and not settled — or a task the engine cannot find
@@ -568,12 +568,12 @@ export const runTasks = (run: Pick<Run, 'steps'>) => Object.values(run.steps).fl
 /**
  * Why a run is not judged, whole, when a task it reads has a journal that does not read: `own`, the task of its own that does not
  * (`runTasks`), or undefined for a task of a run it waits on; `why`, the runtime's words; `by`, what does not judge it — `the board`,
- * `nemia ls`, `nemia decide`. One sentence wherever a run is left unjudged, as the tick leaves it: what reads, what does not, and what that
- * costs.
+ * `nemia get runs`, `nemia decide`. One sentence wherever a run is left unjudged, as the tick leaves it: what reads, what does not, and
+ * what that costs.
  * @param runId The id of the run left unjudged.
  * @param own The task of its own whose journal does not read; undefined for a task of a run it waits on.
  * @param why The runtime's words for why the journal does not read.
- * @param by What does not judge the run: `the board`, `nemia ls`, `nemia decide`.
+ * @param by What does not judge the run: `the board`, `nemia get runs`, `nemia decide`.
  */
 export function unjudgedWords(runId: string, own: string | undefined, why: string, by: string) {
   const what = own ? `the journal of its task ${own} does not: ${why}` : `the journal of a task of a run it waits on does not: ${why}`;
@@ -585,7 +585,7 @@ export function unjudgedWords(runId: string, own: string | undefined, why: strin
  * name the folder and the two ways on: one sentence wherever such a run is left unjudged, as the tick leaves it.
  * @param runId The id of the run left unjudged.
  * @param why The refusal's words (`unloadedFolder`).
- * @param by What does not judge the run: `the board`, `nemia ls`, `nemia decide`.
+ * @param by What does not judge the run: `the board`, `nemia get runs`, `nemia decide`.
  */
 export function unloadedWords(runId: string, why: string, by: string) {
   return `${runId}'s workflow folder does not load, so ${by} does not judge the run, and the tick does not advance it, until it loads again: ${why}`;

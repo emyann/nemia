@@ -80,7 +80,7 @@ async function said(run: () => Promise<unknown>) {
 /** `nemia argv` on the stage's place over the engine `e`, and what it printed on stdout. */
 const printed = async (argv: string[], e: Engine) => (await said(() => stage.main(argv, e))).out;
 
-/** `nemia ls` over the engine `e`: step `step` of run `id` as it words it — its word, its cost, its branch and its note. */
+/** `nemia get runs` over the engine `e`: step `step` of run `id` as it words it — its word, its cost, its branch and its note. */
 const listedStep = async (e: Engine, id: string, step = 'ask') => {
   const row = stepRow(listedRow((await stage.main(['ls'], e)) as RunsListed, id), step);
   return [shownStatus(row), row.cost, row.branch, shownNote(row)];

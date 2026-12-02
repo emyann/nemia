@@ -3,6 +3,7 @@
  * `INBOX_WORDS`, the client's to parse, word and run (`apps/cli/src/commands/inbox/`), and the orchestrator's entry spreads its words
  * beside its handler, which the api's Card and Run verbs call. Pure.
  */
+import { INBOX_MANUAL } from './commands-reads-inbox.ts';
 import { CLI, type Args, type CommandWords, type Flag, type Spec } from './command.ts';
 import { leftOut } from './commands-flags.ts';
 
@@ -76,6 +77,7 @@ export const INBOX_ADD_WORDS = {
   ],
   spec: ADD_SPEC,
   check: (args) => leftOut(ADD_SPEC, args),
+  manual: INBOX_MANUAL,
   writes: true,
   class: 'act',
   only: {

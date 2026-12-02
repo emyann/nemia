@@ -208,7 +208,7 @@ describe('cancelPlan and inFlight: what `nemia cancel` stops, and whether a run 
     assert.deepEqual(
       done,
       { kind: 'finished', status: 'succeeded' },
-      'stamping a succeeded run cancelled would make nemia ls lie about work that landed: it is already succeeded, and nothing is written',
+      'stamping a succeeded run cancelled would make nemia get runs lie about work that landed: it is already succeeded, and nothing is written',
     );
 
     const gone = cancelPlan(aRead(STEPS, run({ implement: 't1', review: null }), { phaseOf: phases({ t1: 'failed' }) }));
@@ -268,7 +268,7 @@ describe('cancelPlan and inFlight: what `nemia cancel` stops, and whether a run 
       'nothing is in flight, but the blocked step is asked of a person: calling the run off is how they set it aside and keep its record',
     );
   });
-  test('REFUSED to be finished: a run waiting on a person in any status `nemia ls` says so of — unsigned, budget exhausted, denied, an unreadable closeout — is called off by `nemia cancel`', () => {
+  test('REFUSED to be finished: a run waiting on a person in any status `nemia get runs` says so of — unsigned, budget exhausted, denied, an unreadable closeout — is called off by `nemia cancel`', () => {
     const DENYING: StepSpec[] = [{ ...step('implement'), denials: 'fail' }, step('review', ['implement'])];
     const cases: Array<[string, StepSpec[], RepositoryRun, ReturnType<typeof signedOff>, SpendOf, StepStatus]> = [
       ['unsigned, its nudge spent', STEPS, signedOffOnce(blockedRun()) as RepositoryRun, signedOff({}), () => undefined, 'unsigned'],
@@ -335,14 +335,14 @@ describe('cancelPlan and inFlight: what `nemia cancel` stops, and whether a run 
       assert.deepEqual(
         listing({ steps, run: r, phaseOf: shown(ended), closeoutOf: closeouts, askedCloseout: asked }).waitingOnYou,
         ['implement'],
-        `${status}: nemia ls says it waits on you`,
+        `${status}: nemia get runs says it waits on you`,
       );
     }
   });
 });
 
-describe('what a run called off says: `nemia ls`, `nemia decide` and the feed', () => {
-  test('a blocked run called off waits on no one in `nemia ls`, `nemia decide` or the feed, and its steps say what they said', () => {
+describe('what a run called off says: `nemia get runs`, `nemia decide` and the feed', () => {
+  test('a blocked run called off waits on no one in `nemia get runs`, `nemia decide` or the feed, and its steps say what they said', () => {
     const p = phases({ t1: 'succeeded' });
     const listed = (r: RepositoryRun) =>
       listing({ steps: STEPS, run: r, phaseOf: shown({ t1: 'succeeded' }), closeoutOf: BLOCKED_SAID, askedCloseout: asked });

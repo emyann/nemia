@@ -357,9 +357,9 @@ test("each verb's block names the section of tools.md that says each of its tool
 
 test("a key is spelled as a shell types it where the verb's spec says, and an api-only verb's section says no nemia verb runs it", () => {
   const text = toolsReference();
-  assert.match(toolSectionOf(text, 'ls'), /^- selector \(-l at a shell\): /m);
+  assert.match(toolSectionOf(text, 'wait'), /^- from \(--from at a shell\): /m);
   assert.match(toolSectionOf(text, 'step'), /^- runId \(<runId> at a shell\): /m);
-  assert.match(toolSectionOf(text, 'ls'), /^- fieldSelector: /m, 'a key the spec does not say is given with no shell spelling');
+  assert.match(toolSectionOf(text, 'get'), /^- fieldSelector: /m, 'a key the spec does not say is given with no shell spelling');
   assert.match(toolSectionOf(text, 'step_file'), /the port's alone: no `nemia` verb runs it at a shell/);
-  assert.doesNotMatch(toolSectionOf(text, 'ls'), /the port's alone/);
+  assert.doesNotMatch(toolSectionOf(text, 'get'), /the port's alone/);
 });

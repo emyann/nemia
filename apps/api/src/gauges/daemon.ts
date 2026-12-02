@@ -1,7 +1,7 @@
 /**
  * Whether a daemon ticks the store — the api's process or a `nemia up` — as the board asks it: the package's own judgement of
  * `$WF_ROOT/daemon.json` (`daemonStanding`), read and never written — the file is the daemon's alone — turned into facts the board words in
- * the person's own time. `line` is `nemia ls`'s last line, so the board and the terminal say the same thing of the same file.
+ * the person's own time. `line` is `nemia get runs`'s last line, so the board and the terminal say the same thing of the same file.
  */
 import {
   daemonLine,
@@ -29,8 +29,8 @@ const START = 'npm start in apps/api';
  * as a line says it: `api` or `nemia up` (`holderName`), and `url` where an api holder serves the board, null for a `nemia
  * up`. `start` is how a person starts one (`START`). A file that does not read has no fields.
  * `unobserved` is why the daemon's last pass could not read a harness, in the runtime's words (`PassCost.unobserved`): said only while it
- * ticks and of a pass since it started, empty otherwise. `branchesLine` is `nemia ls`'s line on how old what it shows of where the result
- * branches stand (`standingLine`), null where a ticking daemon read them lately.
+ * ticks and of a pass since it started, empty otherwise. `branchesLine` is `nemia get runs`'s line on how old what it shows of where the
+ * result branches stand (`standingLine`), null where a ticking daemon read them lately.
  */
 export type Daemon = {
   kind: DaemonStanding['kind'];
@@ -55,7 +55,7 @@ export type Daemon = {
 /**
  * The standing as the board reads it, at `now`: pure. `pass` is the last pass's cost as the store kept it (`lastPassCost`), null where
  * none reads; its `unobserved` is the daemon's only while it ticks and the pass is not older than its start. `branches` is when the
- * tick's last pass read where the branches stand (`listedStanding`), worded as `nemia ls` words it (`standingLine`).
+ * tick's last pass read where the branches stand (`listedStanding`), worded as `nemia get runs` words it (`standingLine`).
  * @param standing The daemon's standing, as its file and the process table say it.
  * @param now The wall time, in milliseconds since the epoch, its ages are worded at.
  * @param pass The last pass's cost as the store kept it, null where none reads.
@@ -114,7 +114,7 @@ export function daemonOf(
 }
 
 /**
- * Whether a daemon ticks the store now: the file read and the process table asked, as `nemia ls` asks them, the package reading both
+ * Whether a daemon ticks the store now: the file read and the process table asked, as `nemia get runs` asks them, the package reading both
  * clocks, with the last pass's cost and when it last read where the branches stand; `now` is the wall time its ages are worded at.
  * Throws what the package throws of a file that is there and cannot be read — a store that cannot be read cannot be said to tick or not.
  * @param home The store's root folder.

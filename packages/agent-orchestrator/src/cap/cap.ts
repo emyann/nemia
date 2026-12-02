@@ -90,7 +90,7 @@ export const admissionOrder = <R extends Pick<Run, 'id' | 'createdAt'>>(runs: re
 /**
  * The runs the cap holds, each with the count it was held at, as a pass would judge them from the store as it stands (`slotNeed`): every
  * run in flight counted, then each that wants a slot admitted oldest first while one is free — and counted — and held once none is. Pure.
- * What `nemia ls` and `nemia decide` say between passes; none with no cap.
+ * What `nemia get runs` and `nemia decide` say between passes; none with no cap.
  * @param runs Each run with what it asks of the cap (`slotNeed`).
  * @param cap The most runs in flight at once; 0 or less is no cap.
  */
@@ -105,11 +105,11 @@ export function heldRuns(runs: ReadonlyArray<Pick<Run, 'id' | 'createdAt'> & { i
   return held;
 }
 
-/** A run the cap holds, in the words the feed keeps of it (`feedWords`): the count in flight is left to `nemia ls`. */
+/** A run the cap holds, in the words the feed keeps of it (`feedWords`): the count in flight is left to `nemia get runs`. */
 export const SLOT_WAIT = 'waiting for a run slot';
 
 /**
- * A run the cap holds, as `nemia ls` says it on its roots: `waiting for a run slot (2 of 2 in flight)`.
+ * A run the cap holds, as `nemia get runs` says it on its roots: `waiting for a run slot (2 of 2 in flight)`.
  * @param slot The cap and the count in flight it was held at.
  */
 export const slotWord = (slot: RunSlot) => `${SLOT_WAIT} (${slot.inFlight} of ${slot.cap} in flight)`;

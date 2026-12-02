@@ -12,7 +12,7 @@ export const PRUNE_WORDS = {
   help: [
     'free the space runs that are over hold: their worktrees, removed',
     "through git, and nothing else — each run's record, branches and",
-    'files are kept, and it stays on nemia ls, nemia decide and the board,',
+    'files are kept, and it stays on nemia get runs, nemia decide and the board,',
     'marked pruned. --artifacts removes its files too (runs/<id>/',
     'artifacts/: screenshots, logs), of a run whose worktrees are',
     'already gone as well; its record and branches are still kept.',

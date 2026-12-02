@@ -6,13 +6,13 @@
  *
  * `holdRefusal` words the stop `holdStop` decides, then judges each run named (`afterRefusal`'s reasons, a circle), which reads paths and
  * walks the store and is held by its tests. `holdingOf` (summary/judged.verb.ts), which the run's decision carries as its `holding`
- * (`decisionRead`, decide/decision.verb.ts), and `nemia ls` (`asksLines`, list/list.ts) read `holdNeedsYou` alike, so the board's bell,
- * `nemia ls`'s line and the decision cannot say different things of one hold.
+ * (`decisionRead`, decide/decision.verb.ts), and `nemia get runs` (`asksLines`, list/list.ts) read `holdNeedsYou` alike, so the board's
+ * bell, `nemia get runs`'s line and the decision cannot say different things of one hold.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
 /**
- * A run this one waits on and that has not released it, as `nemia ls` and `nemia decide` name it: its id and, when it never succeeds
+ * A run this one waits on and that has not released it, as `nemia get runs` and `nemia decide` name it: its id and, when it never succeeds
  * without a person, why — the store has no such run, it was cancelled, or it failed (`waitStanding`'s `yours`). `released` only on a
  * hold whose every run has released it, in the moment before the tick lifts it (`holdsOf`). `unread`, why its workflow was not read,
  * which the next pass asks again.

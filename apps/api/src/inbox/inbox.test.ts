@@ -376,7 +376,7 @@ describe('POST /api/runs with `card`: what a start of a card refuses, writing no
     assert.equal(waits.status, 422);
     const waitsSaid = ((await waits.json()) as Refused).error;
     assert.ok(waitsSaid.startsWith('--after no-such-run: '), waitsSaid);
-    for (const fact of ['no run no-such-run', 'nemia ls']) assert.ok(waitsSaid.includes(fact), `${fact}: ${waitsSaid}`);
+    for (const fact of ['no run no-such-run', 'nemia get runs']) assert.ok(waitsSaid.includes(fact), `${fact}: ${waitsSaid}`);
 
     assert.deepEqual(runFiles(), before);
     assert.deepEqual(cards(), [`${card.name}.md`, 'broken.md', `${started.name}.md`].sort());
@@ -748,10 +748,10 @@ describe("what a filing, a card's page or a drop refuses, writing nothing", () =
 
     const missing = await cardPage('no-such-card');
     assert.equal(missing.status, 404);
-    names(((await missing.json()) as Refused).error, 'no-such-card', 'nemia inbox');
+    names(((await missing.json()) as Refused).error, 'no-such-card', 'nemia get cards');
     const dropped = await drop('no-such-card');
     assert.equal(dropped.status, 404);
-    names(((await dropped.json()) as Refused).error, 'no-such-card', 'nemia inbox');
+    names(((await dropped.json()) as Refused).error, 'no-such-card', 'nemia get cards');
 
     const notesBody = 'The card called notes';
     const notesText = `---\nworkflow: dev\n---\n${notesBody}\n`;

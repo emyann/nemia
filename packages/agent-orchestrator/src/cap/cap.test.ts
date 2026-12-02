@@ -2,7 +2,7 @@
  * The cap on runs in flight (`WF_MAX_RUNS`), pure: what a run asks of it on a pass (`slotNeed`), whether its roots are filed
  * (`runAdmitted`), the order a pass admits runs in (`admissionOrder`) and the runs it holds between passes (`heldRuns`), and the words it
  * is said in (`slotWord`, `ceilingLines`, and `listing` handed a slot). One table per function. The cap over a whole store, as the tick
- * and `nemia ls` judge it, is the story of `test/queue-store.test.ts`; `slotsOf` reading the engine once is `test/slots.test.ts`.
+ * and `nemia get runs` judge it, is the story of `test/queue-store.test.ts`; `slotsOf` reading the engine once is `test/slots.test.ts`.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';

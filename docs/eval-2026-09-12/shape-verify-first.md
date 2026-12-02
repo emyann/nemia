@@ -249,15 +249,15 @@ approval must be *in the prompt*, because "hook-delivered text has been measured
 worker as untrusted" (`hkb:src/brief.ts:139-141`). Cancel outranks approve. The gate before a step is
 the only mid-run gate; the gate after the last step is `wf decide`, which already exists.
 
-## 4. What `wf decide` and `wf ls` show
+## 4. What `wf decide` and `wf get runs` show
 
-### `wf ls`
+### `wf get runs`
 
 One line per step, as today (`run.ts:362-364`); the status word is `stepStatus`, the closeout
 outcome beside it where it adds something:
 
 ```
-add-a-json-flag-k2q9  Add a --json flag to wf ls                    round 2 of add-a-json-flag-p1x4
+add-a-json-flag-k2q9  Add a --json flag to wf get runs                    round 2 of add-a-json-flag-p1x4
    implement      verified ✓ (try 3)                  wf/add-a-json-flag-k2q9/implement
    review         checking                            wf/add-a-json-flag-k2q9/review
    respond        gated                               
@@ -279,7 +279,7 @@ cancelled run is waiting on nobody (unchanged).
 Order: the verdicts first, because they decide how much of the rest to read.
 
 ```
-add-a-json-flag-k2q9  Add a --json flag to wf ls                    round 2 of add-a-json-flag-p1x4
+add-a-json-flag-k2q9  Add a --json flag to wf get runs                    round 2 of add-a-json-flag-p1x4
 
   every step verified            ← or: FAILED CHECK: implement · BLOCKED, waiting on you: review · UNVERIFIED: review
 
@@ -288,7 +288,7 @@ add-a-json-flag-k2q9  Add a --json flag to wf ls                    round 2 of a
       try 2 (nudge)      ✗ exit 1   35s   → model=opus
       try 3 (model=opus) ✓ exit 0   41s
       cost: not measured                   ← `$0.84 · 12 turns` only when the harness reports it (engine.ts:23); never 0 for unknown
-    summary: Added --json to `wf ls`; the listing is built once and printed either way.     ← the agent's word, beside the machine's
+    summary: Added --json to `wf get runs`; the listing is built once and printed either way.     ← the agent's word, beside the machine's
   review      · no check — unverified
     summary: One finding, in REVIEW.md.
     !! declared but not on the branch: NOTES.md — it did not travel                        (unchanged: runner.ts:458-464)
@@ -387,7 +387,7 @@ does so knowingly.
 
 **How a repeat miss becomes visible.** Every try's verdict is on the record and on the decider's
 screen (`try 1 ✗ → nudge, try 2 ✗ → model=opus, try 3 ✓`); rounds are chained by `follows` and
-grouped by `wf ls`, so *"round 3 of …"* is a sentence a person reads before deciding, and the same
+grouped by `wf get runs`, so *"round 3 of …"* is a sentence a person reads before deciding, and the same
 check failing across rounds is three ✗ lines in one place. The run store is the ledger:
 `runs/*.json` plus the engine feed hold every command, exit code and rung, greppable. No aggregate
 verb: a repository that keeps missing the same way has a person reading three decides in a row, which
@@ -475,7 +475,7 @@ person.
 2. **The check, without routing.** Parse `check:` (empty vs absent, `workflow.ts:50-77`); the
    `CHECK` harness in `engine()` (`runner.ts:74-77`); `readVerdict` pure; `tries[].checks`;
    `assess` gains `verdictOf` and returns `check: [...]`; `after` waits on `verified | unverified`;
-   `handOff` for every finished try before its check (issue 2); `stepStatus` and the `wf ls`
+   `handOff` for every finished try before its check (issue 2); `stepStatus` and the `wf get runs`
    words; the check contract appended to briefs. Tests, pure: a succeeded step with a check is not a
    satisfied dep until its check settles; a refused check blocks followers and the run reads
    `failed`; no check → `unverified` satisfies; a `blocked` closeout files no check; assessing twice
@@ -492,7 +492,7 @@ person.
    failed try's `nativeId`; a fresh try's is undefined; `model=` reaches `e.file` as `model`; the
    brief names the command, the exit, the tail, and "do not weaken"; a retry ask is honoured once.
 5. **People.** `gate:` + `wf approve`; `wf round` with `follows` and the mandatory reason; rounds
-   grouped in `wf ls`. Tests: a gated step is not filed without the ask file and is listed under
+   grouped in `wf get runs`. Tests: a gated step is not filed without the ask file and is listed under
    "waiting on you" with the command; the approver's words reach the brief; cancel outranks approve;
    a round's brief carries the reason and the previous artifacts; `follows` never changes a run's
    status.

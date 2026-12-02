@@ -77,7 +77,7 @@ export const PAUSED: Command<Paused> = {
   class: 'read',
   only: {
     side: 'api',
-    why: 'the board says the pause in its bottom bar; at the command line, nemia ls says it, what finishes and each check it holds',
+    why: 'the board says the pause in its bottom bar; at the command line, nemia get runs says it, what finishes and each check it holds',
   },
   handler: () => pausedRead(),
   print: () => [],

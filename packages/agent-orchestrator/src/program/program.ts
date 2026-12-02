@@ -9,7 +9,7 @@ import type { ProgramsDueOf } from '../../contracts/programs-due.contract.ts';
 import type { Program as ProgramObject } from 'objects';
 import type { Program } from '../factory/factory.ts';
 
-/** The id every program's task begins with, which the record of the controller and a person's `nemia ls` tell it by. */
+/** The id every program's task begins with, which the record of the controller and a person's `nemia get runs` tell it by. */
 const PROGRAM_PREFIX = 'program-';
 
 /**

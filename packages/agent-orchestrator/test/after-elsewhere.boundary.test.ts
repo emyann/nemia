@@ -252,7 +252,7 @@ test('REFUSED at `nemia start`, before a run is written: --after an unknown run,
 
   await assert.rejects(
     starting('no-such-run-zz9z'),
-    refusal('Invalid', '--after no-such-run-zz9z:', 'no run no-such-run-zz9z', 'nemia ls'),
+    refusal('Invalid', '--after no-such-run-zz9z:', 'no run no-such-run-zz9z', 'nemia get runs'),
   );
   await assert.rejects(starting(p.run.id, p.run.id), refusedWith(new RegExp(`^--after ${escaped(p.run.id)} is given twice`)));
   await assert.rejects(

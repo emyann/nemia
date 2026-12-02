@@ -2,7 +2,7 @@
  * The store's milestones read now (`milestonesNow`), each off what the store holds, the needs' readings planted in this process's memory
  * (`NeedsMemory`) and the runs on the Run door's memory: an empty store has the harness next and the rest later; a harness installed and
  * signed in, a factory filed, a writable volume that is there, no mount refuses and every harness trusts, and a run that succeeded as
- * `nemia ls` says it each make theirs done; a read-only volume, an untrusted one and one a mount would refuse do not.
+ * `nemia get runs` says it each make theirs done; a read-only volume, an untrusted one and one a mount would refuse do not.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';

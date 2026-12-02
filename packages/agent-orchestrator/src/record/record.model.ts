@@ -350,7 +350,7 @@ const runFields = {
   /**
    * Where the run came from, when it was not typed at `nemia start`: `{ inbox: <name> }` for a card started out of the inbox
    * (`startFromInbox` in inbox.verb.ts), which keeps the card. The inbox's listing reads it to give the card its state, `started` while
-   * this record stands, and `nemia inbox` to say it was `started as` this run, and `nemia decide` names the card under the run's line.
+   * this record stands, and `nemia get cards` to say it was `started as` this run, and `nemia decide` names the card under the run's line.
    * Absent on a run started any other way. `trigger`: the card trigger of its factory that queued the card, where one did.
    */
   from: Schema.optional(Schema.Struct({ inbox: CardName.OnRead, trigger: Schema.optional(Schema.String) })),

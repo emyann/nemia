@@ -140,7 +140,7 @@ test("REFUSED by `sayRefusal` before the engine is asked: a step the run does no
   names(sayRefusal(STEPS, pruned, 'review', inFlight), 'review has not been filed', 'r-1 was pruned');
   const sentBack = run({}, { steps: { implement: { taskId: 't1' }, review: { taskId: null, tries: [{ taskId: 'r1', cause: 'back' }] } } });
   assert.equal(saidAhead(sentBack, 'review'), false, 'a try behind it: no first try is left to carry the words');
-  names(sayRefusal(STEPS, sentBack, 'review', inFlight), 'review has no session', 'try 1 is behind it', 'nemia ls r-1');
+  names(sayRefusal(STEPS, sentBack, 'review', inFlight), 'review has no session', 'try 1 is behind it', 'nemia get runs r-1');
   for (const phase of ['succeeded', 'failed', 'stopped'] as const) {
     names(
       sayRefusal(STEPS, live, 'implement', phases({ t1: phase })),
@@ -193,7 +193,7 @@ test('`saidLines`: each thing said to a step, in order, with its time and try �
   );
 });
 
-test("`nemia ls` notes a step whose current try's session a person told something — `said to 2×` — after the try it is on, and nothing for a step nobody told", () => {
+test("`nemia get runs` notes a step whose current try's session a person told something — `said to 2×` — after the try it is on, and nothing for a step nobody told", () => {
   const word = (m: Record<string, ListedPhase>) => (id: string) => (m[id] ?? ('unknown' as const)) satisfies ListedPhase;
   const rows = (r: Run, words: Record<string, ListedPhase>, told: Record<string, number>) =>
     listing(

@@ -57,7 +57,7 @@ export function planCardOf(file: string, text: string, after: readonly string[])
     .filter(Boolean);
   if (waits.length && !after.length)
     throw new Refused(
-      `${file}: \`after:\` waits on the runs of ${waits.join(', ')}, and nemia start was given no --after, so it would start at once. Give the id of each, from nemia ls: nemia start ${file} ${waits.map((a) => `--after <${a}'s run id>`).join(' ')}.`,
+      `${file}: \`after:\` waits on the runs of ${waits.join(', ')}, and nemia start was given no --after, so it would start at once. Give the id of each, from nemia get runs: nemia start ${file} ${waits.map((a) => `--after <${a}'s run id>`).join(' ')}.`,
     );
   const workflow = keyed('workflow');
   return { body: (m[2] ?? '').trim(), ...(workflow ? { workflow } : {}), after: waits };

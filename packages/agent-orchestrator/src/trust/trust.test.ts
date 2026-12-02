@@ -1,14 +1,13 @@
 /**
  * The words of a place's trust, line for line, one table, a row a claim: what is printed of each place asked (`trustedLines`) — the
- * three lines of one written, nothing of one already trusted, why of one refused or not asked — and what a listing says under a
- * factory (`untrustedLines`): its own places alone, each with the line that repairs it, or why nothing can. And the second thing a
+ * three lines of one written, nothing of one already trusted, why of one refused or not asked — and the second thing a
  * refusal that counted a repository's own allow rules says of the trust those rules wait on (`untrustedNote`): said only where the
  * trust is withheld, and repaired by the factory's verb where the run has a factory and by a person at the harness where it has none.
  * And why a run's home could not be trusted (`homeTrustRefused`): the home, the harness's file and a fix, never the hand step.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { homeTrustRefused, trustedLines, untrustedLines, untrustedNote, type PlaceTrust, type Untrusted } from './trust.ts';
+import { homeTrustRefused, trustedLines, untrustedNote, type PlaceTrust } from './trust.ts';
 
 const asked = (over: Partial<Extract<PlaceTrust, { harness: string }>>) => ({
   place: '/code/one',
@@ -24,7 +23,7 @@ const asked = (over: Partial<Extract<PlaceTrust, { harness: string }>>) => ({
 /** A harness's trust of one repository as the refusal's note reads it: withheld unless `trusted` says otherwise. */
 const read = (trusted: boolean) => ({ harness: 'A harness', folder: '/code/one', grants: 'its allow rules', trusted });
 
-describe("a place's trust in words: the lines of each place asked, a factory's listing, and a refusal's second thing to check", () => {
+describe("a place's trust in words: the lines of each place asked, and a refusal's second thing to check", () => {
   test('a place written is said in three lines: the place and harness, what the trust grants, and how to take it back', () => {
     assert.deepEqual(trustedLines('nemia', [asked({})]), [
       'trusted for A harness: /code/one',
@@ -41,30 +40,6 @@ describe("a place's trust in words: the lines of each place asked, a factory's l
     assert.deepEqual(trustedLines('nemia', [{ place: '/code/one', unasked: 'the place did not answer' }]), [
       'not trusted: /code/one was not asked of — the place did not answer. Ask again: nemia factory trust nemia',
     ]);
-  });
-  test("a listing says a factory's own untrusted places alone, each with the line that trusts it, or why nothing can", () => {
-    const lacking = (over: Partial<Untrusted>) => ({
-      factory: 'nemia',
-      place: '/code/one',
-      harness: 'A harness',
-      folder: '/code/one',
-      withheld: 'its allow rules',
-      never: null,
-      ...over,
-    });
-    const all = [
-      lacking({}),
-      lacking({ factory: 'pipao', place: '/code/two' }),
-      lacking({ place: '/home/me', never: 'Name a folder inside.' }),
-    ];
-    assert.deepEqual(untrustedLines('nemia', all, 2), [
-      '    not trusted for A harness: /code/one — withheld: its allow rules. Trust it: nemia factory trust nemia',
-      '    not trusted for A harness: /home/me — withheld: its allow rules. Name a folder inside.',
-    ]);
-    assert.deepEqual(untrustedLines('pipao', all, 0), [
-      '  not trusted for A harness: /code/two — withheld: its allow rules. Trust it: nemia factory trust pipao',
-    ]);
-    assert.deepEqual(untrustedLines('other', all, 0), []);
   });
   test('a trust withheld is the second thing to check, naming the harness, the folder, what is withheld, and the factory verb that gives it', () => {
     const note = untrustedNote(read(false), 'ours');

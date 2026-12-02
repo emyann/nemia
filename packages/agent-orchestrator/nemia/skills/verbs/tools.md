@@ -42,7 +42,7 @@ Generated from the command table and the Api, never edited by hand: from the rep
     refused before anything is written
     --factory <name>: the workflow must be attached to the factory, whose
     hires fill its steps, and a step left with no agent is refused (nemia
-    factory --help). Without it, the run is started in the factory whose
+    factory add --help). Without it, the run is started in the factory whose
     repository holds --repo, else the daemon's own repository, when one
     factory alone does; none, or two, is refused, naming the fix. In a
     factory the run works on the repository it names for the workflow
@@ -114,7 +114,7 @@ Its arguments:
     refused before anything is written
     --factory <name>: the workflow must be attached to the factory, whose
     hires fill its steps, and a step left with no agent is refused (nemia
-    factory --help). Without it, the run is started in the factory whose
+    factory add --help). Without it, the run is started in the factory whose
     repository holds --repo, else the daemon's own repository, when one
     factory alone does; none, or two, is refused, naming the fix. In a
     factory the run works on the repository it names for the workflow

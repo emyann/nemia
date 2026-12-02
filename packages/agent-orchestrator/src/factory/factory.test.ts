@@ -1,5 +1,5 @@
 /**
- * A factory's name, its refusals and what `nemia get factories` says of the store's factories — pure, as tables: one test per function,
+ * A factory's name and its refusals — pure, as tables: one test per function,
  * its rows subtests. A refusal row asserts that it refused and the facts its words name (the factory, the step, the flag or command of
  * its fix), never its sentence. Which factories hold a folder is kept as three focused tests.
  *
@@ -7,7 +7,6 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import type { ScheduleListed } from './schedule/schedule.ts';
 import { names } from '../../test/assessed.ts';
 import {
   ambiguousFactoryRefusal,
@@ -15,7 +14,6 @@ import {
   defaultFactoryRefusal,
   defaultStartRefusal,
   factoriesHolding,
-  factoryLines,
   factoryNameRefusal,
   factoryRepo,
   fillsOf,
@@ -40,8 +38,6 @@ const on = (name: string, ...repos: string[]) => ({
   hires: {},
   schedules: {},
 });
-
-const DEFAULT_LINE = 'default  every run and card that names no factory — read, never written';
 
 describe('factoryNameRefusal: a lowercase slug of up to 40 characters names a factory', () => {
   for (const name of ['Nemia', 'a/b', '.x', '-x', '..', '../x', 'a b', 'é', 'a'.repeat(41)])
@@ -334,198 +330,4 @@ describe("instructionPathRefusal: an instruction's path is a file inside the fol
   test('REFUSED: one that climbs out, saying so', () => names(instructionPathRefusal('docs/../../x'), 'climbs out'));
   for (const p of ['CLAUDE.md', 'docs/../NEMIA.md', 'docs/NEMIA.md', '..x/a.md'])
     test(`taken: ${p}`, () => assert.equal(instructionPathRefusal(p), undefined));
-});
-
-describe('factoryLines: `nemia get factories`, the default first, then each factory by name with what it holds under its line', () => {
-  test('the default alone', () => assert.deepEqual(factoryLines([]), [DEFAULT_LINE]));
-  test('each by name with its repositories, and one that does not read with why', () => {
-    const factories = [
-      {
-        name: 'pipao',
-        file: '/s/factories/pipao.json',
-        volumes: [{ path: '/code/pipao', readOnly: false }],
-        workflows: [],
-        hires: {},
-        schedules: {},
-      },
-      { name: 'broken', file: '/s/factories/broken.json', error: 'does not read as a factory: `repos` is missing' },
-      {
-        name: 'abc',
-        file: '/s/factories/abc.json',
-        volumes: [
-          { path: '/code/a', readOnly: false },
-          { path: '/code/b', readOnly: false },
-        ],
-        workflows: [],
-        hires: {},
-        schedules: {},
-      },
-    ];
-    assert.deepEqual(factoryLines(factories), [
-      DEFAULT_LINE,
-      'abc      /code/a, /code/b',
-      'broken   /s/factories/broken.json does not read as a factory: `repos` is missing',
-      'pipao    /code/pipao',
-    ]);
-  });
-  test('its harness settings, each by its key with its value, and none for a factory that sets none', () => {
-    const acme = {
-      name: 'acme',
-      file: '/s/factories/acme.json',
-      volumes: [{ path: '/code/acme', readOnly: false }],
-      workflows: [],
-      hires: {},
-      schedules: {},
-    };
-    const harnessSettings = { claude: { attribution: { commit: '', pr: '' } } };
-    assert.deepEqual(factoryLines([{ ...acme, harnessSettings }]), [
-      DEFAULT_LINE,
-      'acme     /code/acme',
-      '         setting claude.attribution {"commit":"","pr":""}',
-    ]);
-    assert.deepEqual(factoryLines([acme]), [DEFAULT_LINE, 'acme     /code/acme']);
-  });
-  test('its cost lines, one per workflow, sorted, and none for a factory that sets none', () => {
-    const mill = {
-      name: 'mill',
-      file: '/s/factories/mill.json',
-      volumes: [{ path: '/code/mill', readOnly: false }],
-      workflows: [],
-      hires: {},
-      schedules: {},
-    };
-    assert.deepEqual(factoryLines([{ ...mill, costLines: { intake: 5, build: 80 } }]), [
-      DEFAULT_LINE,
-      'mill     /code/mill',
-      '         cost line build $80.00',
-      '         cost line intake $5.00',
-    ]);
-    assert.deepEqual(factoryLines([mill]), [DEFAULT_LINE, 'mill     /code/mill']);
-  });
-  test('its hires, sorted by step, whatever order its file has them in', () =>
-    assert.deepEqual(
-      factoryLines([
-        {
-          name: 'pipao',
-          file: '/s/factories/pipao.json',
-          volumes: [{ path: '/code/pipao', readOnly: false }],
-          workflows: [],
-          hires: { 'build/review': 'agora', 'build/implement': 'ada' },
-          schedules: {},
-        },
-      ]),
-      [DEFAULT_LINE, 'pipao    /code/pipao', '         build/implement ← ada', '         build/review ← agora'],
-    ));
-  test('the workflows it offers on one line, by name, before its hires; no such line when it has none', () =>
-    assert.deepEqual(
-      factoryLines([
-        {
-          name: 'pipao',
-          file: '/s/pipao.json',
-          volumes: [{ path: '/code/pipao', readOnly: false }],
-          workflows: ['intake', 'build'],
-          hires: { 'build/implement': 'ada' },
-          schedules: {},
-        },
-        {
-          name: 'nemia',
-          file: '/s/nemia.json',
-          volumes: [{ path: '/code/nemia', readOnly: false }],
-          workflows: [],
-          hires: {},
-          schedules: {},
-        },
-      ]),
-      [DEFAULT_LINE, 'nemia    /code/nemia', 'pipao    /code/pipao', '         workflows: build, intake', '         build/implement ← ada'],
-    ));
-  test('where its instruction is kept, when its file says', () => {
-    const base = { file: '/s/f.json', volumes: [{ path: '/code/a', readOnly: false }], workflows: [], hires: {}, schedules: {} };
-    assert.deepEqual(
-      factoryLines([
-        { ...base, name: 'aa', instruction: { path: 'docs/X.md' } },
-        { ...base, name: 'bb', instruction: { store: true } },
-        { ...base, name: 'cc' },
-      ]).slice(1),
-      [
-        'aa       /code/a',
-        '         instruction: docs/X.md',
-        'bb       /code/a',
-        '         instruction: kept in the store',
-        'cc       /code/a',
-      ],
-    );
-  });
-  test("a templated factory's template, applied or not yet, and each condition that is amiss", () => {
-    const made = {
-      name: 'made',
-      file: '/s/factories/made.json',
-      volumes: [{ path: '/code/made', readOnly: false }],
-      workflows: ['dev'],
-      hires: {},
-      schedules: {},
-      template: { source: '/t/team', version: '0.2.0', params: {} },
-    };
-    const fine = [
-      { type: 'Applied', status: 'True', reason: 'Rendered', message: 'The tree is seeded.' },
-      { type: 'ConflictsPending', status: 'False', reason: 'NoUpgrade', message: 'No upgrade.' },
-    ] as const;
-    assert.deepEqual(factoryLines([{ ...made, status: { applied: null, conditions: [] } }]).slice(1), [
-      'made     /code/made',
-      '         template: /t/team 0.2.0, not rendered yet: the daemon renders it, nemia up',
-      '         workflows: dev',
-    ]);
-    assert.deepEqual(factoryLines([{ ...made, status: { applied: '0.2.0', conditions: fine } }]).slice(2, 3), [
-      '         template: /t/team 0.2.0, applied at 0.2.0',
-    ]);
-    const drifted = { type: 'Applied', status: 'False', reason: 'VersionDrift', message: 'The template is at 0.3.0.' } as const;
-    const pending = { type: 'ConflictsPending', status: 'True', reason: 'Conflicts', message: 'Two files wait.' } as const;
-    assert.deepEqual(factoryLines([{ ...made, status: { applied: '0.2.0', conditions: [drifted, pending] } }]).slice(2, 5), [
-      '         template: /t/team 0.2.0, applied at 0.2.0',
-      '         Applied False, VersionDrift: The template is at 0.3.0.',
-      '         ConflictsPending True, Conflicts: Two files wait.',
-    ]);
-  });
-  test("its schedules under its hires, by workflow, with the zone, the repository, the brief's first line, the next fire and last run", () => {
-    const since = '2026-10-01T00:00:00.000Z';
-    const now = Date.parse('2026-10-08T12:00:00.000Z');
-    const listed = (workflow: string, over: Partial<ScheduleListed>) => ({
-      factory: 'nemia',
-      workflow,
-      cron: '',
-      tz: null,
-      brief: '',
-      repo: null,
-      next: null,
-      last: null,
-      refused: null,
-      ...over,
-    });
-    const factories = [
-      {
-        name: 'nemia',
-        file: '/s/nemia.json',
-        volumes: [{ path: '/code/nemia', readOnly: false }],
-        workflows: ['janitor', 'build'],
-        hires: {},
-        schedules: {
-          janitor: { cron: '0 9 * * 1', brief: 'Read the stats\nand say what moved', tz: 'America/Montreal', since },
-          build: { cron: '0 0 1 * *', brief: 'Tidy', repo: '/code/nemia', since },
-        },
-      },
-    ];
-    const schedules = [
-      listed('janitor', { next: '2026-10-12T13:00:00.000Z', last: { run: 'read-the-stats-ab12', at: '2026-10-05T13:00:02.000Z' } }),
-      listed('build', { next: '2026-11-01T00:00:00.000Z', refused: 'build is not attached to nemia' }),
-      { ...listed('janitor', { last: { run: 'another-factory-s-run', at: since } }), factory: 'pipao' },
-    ];
-    assert.deepEqual(factoryLines(factories, schedules, now).slice(1), [
-      'nemia    /code/nemia',
-      '         workflows: build, janitor',
-      '         schedule build  0 0 1 * * on /code/nemia  "Tidy"',
-      '           next 2026-11-01T00:00:00.000Z, in 23d12h  last none',
-      '           refused: build is not attached to nemia',
-      '         schedule janitor  0 9 * * 1 (America/Montreal)  "Read the stats"',
-      '           next 2026-10-12T13:00:00.000Z, in 4d01h  last read-the-stats-ab12 (2026-10-05T13:00:02.000Z, 2d22h ago)',
-    ]);
-  });
 });

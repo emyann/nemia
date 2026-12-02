@@ -10,12 +10,8 @@ import { AGENTS_FOLDER, CARRIED_FOLDER, SKILLS_FOLDER, type StepSpec } from '../
 import { stepNameRefusal } from '../folder/folder.ts';
 import { isRemoteHarness } from '../harness/harness.ts';
 import type { Mount } from '../record/record.ts';
-import { fireWord, type ScheduleListed } from './schedule/schedule.ts';
-import { untrustedLines, type Untrusted } from '../trust/trust.ts';
 import { Invalid } from '../refusal/refusal.ts';
-import { firstPiece } from '../piece/piece.ts';
-import { dollars } from '../money/money.ts';
-import { settingLines, type SettingsAsRead } from '../harness-settings/harness-settings.ts';
+import type { SettingsAsRead } from '../harness-settings/harness-settings.ts';
 import type { WorkflowRepo, WorkflowRepoRefusal } from '../../contracts/workflow-repo.contract.ts';
 import type { ScheduleRepoRefusal, ScheduleRepoRefusalOf } from '../../contracts/schedule-repo.contract.ts';
 import type {
@@ -323,7 +319,7 @@ export type FactoryCondition = {
  * What the controller last observed of a factory made from a template, as `nemia get factories` lists it: the template's version its base
  * holds (`applied`), null before its first render, and its conditions, none before then.
  */
-export type TemplateStatus = { applied: string | null; conditions: readonly FactoryCondition[] };
+type TemplateStatus = { applied: string | null; conditions: readonly FactoryCondition[] };
 
 /**
  * Why `name` cannot name a factory, or undefined: empty, or not a lowercase slug — the slug suggested when lowering its case makes one.
@@ -911,120 +907,6 @@ export const volumeMountRefusal = (factory: Pick<Factory, 'name'>, where: string
   `writable for each step whose fence writes. Hire into ${where} an agent whose harness holds the mount ` +
   `(nemia apply -f hire.yaml -n ${factory.name} (a Hire named ${where.replace('/', '.')})); mark the volume read-only (set spec.readOnly in volume.yaml, nemia apply -f volume.yaml -n ${factory.name}); ` +
   `or take it off (nemia delete volumes/<path> -n ${factory.name}). Nothing was written.`;
-
-/**
- * A factory's read-only volumes as `nemia get factories` lists them under its line, `volume /home/me/notes :ro`: its writable ones are on
- * the line itself, the repositories it works on.
- */
-const volumeLines = (volumes: readonly Volume[], width: number) =>
-  factoryVolumes({ volumes: volumes.filter((v) => v.readOnly) }).map((v) => `${' '.repeat(width)}  volume ${v.path} ${volumeMark(v)}`);
-
-/** A factory's hires as `nemia get factories` lists them under its line, sorted by step: `dev/implement ← implementer`. */
-const hireLines = (hires: Hires, width: number) =>
-  Object.keys(hires)
-    .sort()
-    .map((step) => `${' '.repeat(width)}  ${step} ← ${hires[step]}`);
-
-/** The workflows a factory offers as `nemia get factories` lists them under its line, by name — `workflows: build, intake` — or none. */
-const workflowLine = (workflows: readonly string[], width: number) =>
-  workflows.length ? [`${' '.repeat(width)}  workflows: ${[...workflows].sort().join(', ')}`] : [];
-
-/** Where a factory's instruction is kept, as `nemia get factories` lists it under its line, when its file says: a path, or the store. */
-const instructionLine = (at: InstructionAt | undefined, width: number) =>
-  at === undefined ? [] : [`${' '.repeat(width)}  instruction: ${'store' in at ? 'kept in the store' : at.path}`];
-
-/** Whether a factory's runs follow merged revisions, as `nemia get factories` lists it under its line, when its file or tree says. */
-const revisionsLine = (revisions: RevisionsPolicy | undefined, width: number) =>
-  revisions === undefined ? [] : [`${' '.repeat(width)}  revisions: ${revisions}`];
-
-/**
- * The template a factory was made from, as `nemia get factories` lists it under its line: its folder and version, the version applied or
- * that
- * none is yet, and each condition that is not as it should be — `Applied` false, `ConflictsPending` true — with its sentence.
- */
-function templateLines(template: FactoryTemplate | undefined, status: TemplateStatus | undefined, width: number) {
-  if (template === undefined) return [];
-  const pad = ' '.repeat(width);
-  const applied = status?.applied ?? null;
-  const at = applied === null ? 'not rendered yet: the daemon renders it, nemia up' : `applied at ${applied}`;
-  const amiss = (status?.conditions ?? []).filter((c) => (c.type === 'Applied') === (c.status === 'False'));
-  return [
-    `${pad}  template: ${template.source} ${template.version}, ${at}`,
-    ...amiss.map((c) => `${pad}  ${c.type} ${c.status}, ${c.reason}: ${c.message}`),
-  ];
-}
-
-/** A schedule's next fire and last run as `nemia get runs` words them at `now` (`fireWord`), and the refusal kept of its latest fire. */
-const whenLines = (s: ScheduleListed, indent: string, now: number) => [
-  `${indent}next ${s.next ? fireWord(s.next, now) : 'never'}  last ${s.last ? `${s.last.run} (${fireWord(s.last.at, now)})` : 'none'}`,
-  ...(s.refused ? [`${indent}refused: ${s.refused}`] : []),
-];
-
-/**
- * A factory's schedules as `nemia get factories` lists them under its line, by workflow: `schedule janitor  0 9 * * 1  "Read the stats"`,
- * then its next fire and last run from `listed`, the schedules as `schedulesListed` read them at `now`, where it lists the schedule.
- */
-const scheduleLines = (factory: Factory, listed: readonly ScheduleListed[], width: number, now: number) =>
-  Object.keys(factory.schedules)
-    .sort()
-    .flatMap((workflow) => {
-      const s = factory.schedules[workflow];
-      if (s === undefined) return [];
-      const where = `${s.tz ? ` (${s.tz})` : ''}${s.repo ? ` on ${s.repo}` : ''}`;
-      const read = listed.find((l) => l.factory === factory.name && l.workflow === workflow);
-      return [
-        `${' '.repeat(width)}  schedule ${workflow}  ${s.cron}${where}  ${JSON.stringify(firstPiece(s.brief, '\n'))}`,
-        ...(read ? whenLines(read, `${' '.repeat(width)}    `, now) : []),
-      ];
-    });
-
-/** A factory's cost lines as `nemia get factories` lists them under its line, sorted by workflow: `cost line build $80.00`. */
-const costLineLines = (lines: Factory['costLines'], width: number) =>
-  Object.keys(lines ?? {})
-    .sort()
-    .flatMap((workflow) => {
-      const usd = lines?.[workflow];
-      return usd === undefined ? [] : [`${' '.repeat(width)}  cost line ${workflow} ${dollars(usd)}`];
-    });
-
-/**
- * What `nemia get factories` prints: the default factory first, then each factory by name with the repositories it works on, or why it does
- * not read;
- * each schedule with its next fire and last run as `listed` reads them at `now`, and each place in `untrusted` under its factory.
- * @param listing Each factory's file as the store listed it, or why it does not read.
- * @param listed The schedules as `schedulesListed` read them; none by default.
- * @param now The time the next fires and last runs are worded at, in ms since the epoch; the clock's by default.
- * @param untrusted The places a harness does not trust, each under its factory; none by default.
- */
-export function factoryLines(
-  listing: readonly FactoryListing[],
-  listed: readonly ScheduleListed[] = [],
-  now: number = Date.now(),
-  untrusted: readonly Untrusted[] = [],
-) {
-  const sorted = [...listing].sort((a, b) => a.name.localeCompare(b.name));
-  const width = Math.max(DEFAULT_NAMESPACE.length, ...sorted.map((l) => l.name.length));
-  return [
-    `${DEFAULT_NAMESPACE.padEnd(width)}  every run and card that names no factory — read, never written`,
-    ...sorted.flatMap((l) => [
-      `${l.name.padEnd(width)}  ${'error' in l ? `${l.file} ${l.error}` : workedOn(l).join(', ') || 'works on no repository yet'}`,
-      ...('error' in l
-        ? []
-        : [
-            ...untrustedLines(l.name, untrusted, width),
-            ...templateLines(l.template, l.status, width),
-            ...workflowLine(l.workflows, width),
-            ...volumeLines(l.volumes, width),
-            ...settingLines(l.harnessSettings, width),
-            ...costLineLines(l.costLines, width),
-            ...hireLines(l.hires, width),
-            ...scheduleLines(l, listed, width, now),
-            ...instructionLine(l.instruction, width),
-            ...revisionsLine(l.revisions, width),
-          ]),
-    ]),
-  ];
-}
 
 /**
  * That the store has no factory `name`, and which it has, by name; the default factory is never one to remove.

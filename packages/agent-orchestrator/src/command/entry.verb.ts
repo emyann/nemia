@@ -11,7 +11,6 @@ import type { StoreConfig } from '../config/config.store.ts';
 import { Invalid, type Refusal } from '../refusal/refusal.ts';
 import type { StatsMemo } from '../stats/stats.verb.ts';
 import type { InformerMemo } from '../rest/informer.verb.ts';
-import type { ScheduleRuns } from '../factory/schedule/listed.store.ts';
 import type { PauseRuns } from '../pause/pause.ts';
 import type { SeriesMemo } from '../series/series.ts';
 import type { Args, CommandSpec } from './command.ts';
@@ -30,11 +29,10 @@ export type Kept = {
 };
 
 /**
- * A memo of a projection of every run's record, one per read that polls (`keptRecords`): the factories' schedules and the pause's current
- * tasks. A read handed none reads every record, as the command line does.
+ * A memo of a projection of every run's record, one per read that polls (`keptRecords`): the pause's current tasks. A read handed none
+ * reads every record, as the command line does.
  */
 type KeptRecords = {
-  readonly factories?: ScheduleRuns;
   readonly pause?: PauseRuns;
 };
 

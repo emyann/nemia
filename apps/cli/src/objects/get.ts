@@ -219,9 +219,15 @@ async function getOne(resource: APIResource, typed: GetAsked, name: string) {
   return 0;
 }
 
-/** Why a list is empty, as stderr says it: the resource, where it was listed, and the selectors. */
-const noneFound = (resource: APIResource, typed: GetAsked, wholeStore: boolean) => {
-  const where = !resource.namespaced ? '' : wholeStore ? ' in any namespace' : ` in namespace ${typed.namespace ?? DEFAULT_NAMESPACE}`;
+/** Why a list is empty, as stderr says it: the resource, where it was listed (a namespace, any or the library), and the selectors. */
+const noneFound = (resource: APIResource, typed: GetAsked, wholeStore: boolean, inLibrary: boolean) => {
+  const where = !resource.namespaced
+    ? ''
+    : inLibrary
+      ? " in the store's library"
+      : wholeStore
+        ? ' in any namespace'
+        : ` in namespace ${typed.namespace ?? DEFAULT_NAMESPACE}`;
   const matching = typed.selector.length ? ` matching -l ${typed.selector.join(' -l ')}` : '';
   return `No ${resource.name} found${where}${matching}.`;
 };
@@ -276,13 +282,13 @@ async function listPrinted(
     const table = typed.all && resource.namespaced && !inLibrary ? withNamespace(answered) : answered;
     if (resource.kind === 'Run') return runsPrinted(table, askedOf(typed), typed.selector);
     const lines = tableLines(table, askedOf(typed));
-    if (lines.length === 0) process.stderr.write(`${noneFound(resource, typed, wholeStore)}\n`);
+    if (lines.length === 0) process.stderr.write(`${noneFound(resource, typed, wholeStore, inLibrary)}\n`);
     for (const line of lines) process.stdout.write(`${line}\n`);
     return 0;
   }
   const page = pageAnswered(await asked('get', call));
   if (typed.output === 'json' || typed.output === 'yaml') process.stdout.write(printed(page, typed.output));
-  else if (page.items.length === 0) process.stderr.write(`${noneFound(resource, typed, wholeStore)}\n`);
+  else if (page.items.length === 0) process.stderr.write(`${noneFound(resource, typed, wholeStore, inLibrary)}\n`);
   else for (const o of page.items) process.stdout.write(`${resource.name}/${o.metadata.name}\n`);
   return 0;
 }

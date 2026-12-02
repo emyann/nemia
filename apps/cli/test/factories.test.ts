@@ -82,6 +82,11 @@ async function refused(argv: readonly string[], code: number, named: string) {
   assert.ok(said.err.includes(named), `nemia ${argv.join(' ')} names ${named}: ${said.err}`);
 }
 
+test('`factory add --help` prints the factory manual: every form of the factory verbs', async () => {
+  const said = await out(['factory', 'add', '--help']);
+  assert.ok(said.includes('nemia factory apply <name> --template'), said);
+});
+
 describe('a person files a factory, wires its parts, sees each in the listing, and removes it', () => {
   const s = story(test);
   s.test('`factory add` with a repository typed relative files it on the folder by its whole path', async () => {

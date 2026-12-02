@@ -3447,11 +3447,10 @@ $ nemia edit factories/pipao
 pipao  workflows: build
 $ nemia apply -f hire.yaml -n pipao
 pipao  build.implement ← ada
-$ nemia get factories
-default  every run and card that names no factory — read, never written
-pipao    /home/me/code/pipao
-         workflows: build
-         build/implement ← ada
+$ nemia get factories -o wide
+NAME     REPOSITORIES         NOTE                                                          WORKFLOWS  HIRES
+default                       every run and card that names no factory — read, never written  all
+pipao    /home/me/code/pipao                                                                build      build/implement ← ada
 $ wf start "add a flag" --workflows build --factory pipao
 $ nemia delete hires/build.implement -n pipao
 $ nemia edit factories/pipao
@@ -3473,8 +3472,8 @@ $ nemia delete factories/pipao
   trust grants and how to take it back, and nothing for a place already trusted or a harness that keeps no trust; `--no-trust` files
   the factory and trusts nothing. A trust that could not be given never refuses the add: the line says why. Nothing records that a
   trust was given, and no pass gives one, which would overrule a person who took it back: the listing (`nemia get factories`, `GET
-  /api/factories`) reads the harness's file each time (`untrustedPlaces`) and says a place that is not trusted with the line that
-  repairs it, **`wf factory trust <name>`**. `nemia delete factories/<name>` leaves the trust.
+  /api/factories`) reads the harness's file each time (`untrustedPlaces`) and says a place that is not trusted in the factory's note; **`wf factory trust <name>`**
+  repairs it. `nemia delete factories/<name>` leaves the trust.
 - **Refused by name**, exit 2, and nothing written: a name that is not a lowercase slug (letters, digits, dashes, 40 at
   most); `default`; an add with no `--repo`, or with one that is not a directory, every such path named; an add of a name
   already filed; and an rm of a name with no factory, naming those there are. A file that does not read as a factory is
@@ -3814,7 +3813,7 @@ nemia delete schedules/janitor -n nemia
   pass, and said again only when it fails otherwise. `nemia pause` holds scheduled starts as it holds the queue's.
 - **Detach refuses a workflow still scheduled**, naming the unschedule, so no schedule outlives its attachment.
 - **Where it shows**: `nemia get runs` lists a line per schedule after the runs — its cron, its next fire and its last run, and a kept refusal
-  under it; `nemia get factories` lists them under the factory, the same; the api answers them on `GET /api/factories` (`schedules`, each with
+  under it; `nemia get schedules -n <factory>` lists them; the api answers them on `GET /api/factories` (`schedules`, each with
   the line that takes it back) and writes them on `PUT` and `DELETE /api/factories/<name>/schedules/<workflow>`; the board shows them,
   read-only, on the factory's settings page, with the line that writes one.
 
@@ -4752,7 +4751,7 @@ holding a concurrency slot forever.
 | `src/plan/plan.ts` | a plan — pure: parse a folder of cards, and refuse a key a card does not have, a card with no workflow or no brief, and an `after:` that dangles or goes round; the order `wf start <folder>` starts the cards in, and what it prints |
 | `src/inbox/inbox.ts` | the inbox — pure: an inbox card, and refuse a key it does not have, a key set to nothing, a workflow written as a path (`cardWorkflowRefusal`) and a `queued:` that is not a time or has no workflow; the card `wf inbox add` writes, and the one `wf inbox queue` writes (`queuedText`, `queueRefusal`); a name that would leave the folder; what `wf get cards` lists, `started as` composed from the records and a queued card's place and refusal; the queue's order (`queueOrder`, `nextQueued`); and which path is a card of the inbox |
 | `src/inbox/queue-factory.ts` | the factory a queued card asks for — pure: why `wf inbox queue` refuses a card that names no factory, or `default`, as its start would be (`queueFactoryRefusal`) |
-| `src/factory/factory.ts` | a factory — pure: its name, a lowercase slug (`FACTORY_NAME`, `factoryNameRefusal`), the one default factory, which is no file and is read, never written (`defaultFactoryRefusal`; its record is `DefaultFactory`, `src/factory/factory.model.ts`), what `wf factory ls` prints (`factoryLines`, `noFactoryLine`), the workflows it offers: a workflow's name (`workflowNameRefusal`) and a start of one not attached (`unattachedRefusal`), and its hires: their shape (`hireRefusal`), one workflow's (`fillsOf`), and the steps they leave unfilled (`unfilledRefusal`) |
+| `src/factory/factory.ts` | a factory — pure: its name, a lowercase slug (`FACTORY_NAME`, `factoryNameRefusal`), the one default factory, which is no file and is read, never written (`defaultFactoryRefusal`; its record is `DefaultFactory`, `src/factory/factory.model.ts`), what a missing factory says (`noFactoryLine`), the workflows it offers: a workflow's name (`workflowNameRefusal`) and a start of one not attached (`unattachedRefusal`), and its hires: their shape (`hireRefusal`), one workflow's (`fillsOf`), and the steps they leave unfilled (`unfilledRefusal`) |
 | `src/run.ts` | the entry `agent-orchestrator/run` — pure: each name it exports re-exported by name from the folders below, and nothing else |
 | `src/tick/assess.ts` | **`assess`** — pure: which steps are ready, due a check, another try or another round, blocked, done, off each step's standing (`stepStatus`, `status/status.ts`), and the run's one word (`status`): `failed` where a step broke, `awaiting approval` or `waiting` where only a person stops it (`stoppedOnWord`) |
 | `src/round/round.ts` | a loop's rounds — pure: those due (`roundsDue`) and the steps once one is filed (`roundFiled`), what `nemia retry --round` and `nemia approve` of a loop ask and refuse (`roundAsk`, `acceptAsk`), and what `wf get runs` and `wf decide` say of a loop (`roundDueNote`, `roundLines`) |

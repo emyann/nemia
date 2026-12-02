@@ -2,7 +2,7 @@
  * A factory's cost line per workflow (`costLines`): what a run of the workflow may cost before its gate says so, in dollars, set by the
  * person with `nemia edit factories/<factory>` and frozen on a run at its start (`Run.costLine`). A gate whose caps let the run cost more
  * says it (`GateBudgets.line`), and no rule of auto approves it unasked (`withinBudget`); it cuts nothing. Its refusals, and a line set
- * or taken back; `nemia get factories` lists them (`costLineLines`, factory.ts). Pure.
+ * or taken back; `nemia get factories -o wide` lists them. Pure.
  */
 import { workflowNameRefusal, type Factory } from '../factory.ts';
 

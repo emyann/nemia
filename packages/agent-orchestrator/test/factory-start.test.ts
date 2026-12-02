@@ -5,7 +5,7 @@
  *
  * The rest of the area: the argument refusals of `nemia factory <verb>` as tables, and two adds racing, in
   * `src/factory/factory.store.test.ts`;
- * names, holders and what `nemia get factories` says, pure, in `src/factory/factory.test.ts`; the rules and the instruction in
+ * names and holders, pure, in `src/factory/factory.test.ts`; the rules and the instruction in
  * `factory-rules.test.ts`, `src/factory/rules/` and `src/factory/instruction.store.test.ts`; schedules over time in `schedule.test.ts`.
  *
  * The test's store is its own, at `ROOT`, given as `ENV`. Every run here is filed in a factory as shipped,
@@ -22,7 +22,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import { factoryLines } from '../src/factory/factory.ts';
+import { workedOn } from '../src/factory/factory.ts';
 import { teamCopy } from './team.ts';
 import { names } from './assessed.ts';
 import { staged, story } from './story.ts';
@@ -239,10 +239,6 @@ function aCard(name: string, text: string) {
   return card;
 }
 
-/** What `nemia get factories` lists of the store's factories, as the orchestrator words a listing (`factoryLines`); the client's own. */
-const listedHere = () => factoryLines(readFactoriesAt(ROOT)) satisfies string[];
-const DEFAULT_LINE = 'default  every run and card that names no factory — read, never written';
-
 describe('a factory from nothing to a run: filed, given workflows, hires and a schedule, listed, started in, and removed', () => {
   let a!: string;
   let b!: string;
@@ -358,18 +354,17 @@ describe('a factory from nothing to a run: filed, given workflows, hires and a s
       assert.deepEqual((fileOf(f) as { later: unknown }).later, { kept: true });
     },
   );
-  s.test('`nemia get factories` lists the factory with its workflows, its hires and its schedule', async () => {
-    const listed = listedHere();
-    assert.deepEqual(listed.slice(0, 5), [
-      DEFAULT_LINE,
-      `pipao    ${a}, ${b}`,
-      '         workflows: build, notes',
-      '         build/implement ← implementer',
-      '         build/review ← reviewer',
-    ]);
-    await typedFrom(ROOT, ['factory', 'unschedule', 'pipao', 'notes']);
-    assert.deepEqual(readFactoryAt(ROOT, 'pipao').schedules, {});
-  });
+  s.test(
+    'the factory as the store reads it holds its repositories, its workflows and its hires, and unschedule takes its schedule back',
+    async () => {
+      const read = readFactoryAt(ROOT, 'pipao');
+      assert.deepEqual(workedOn(read), [a, b]);
+      assert.deepEqual([...read.workflows].sort(), ['build', 'notes']);
+      assert.deepEqual(read.hires, { 'build/implement': 'implementer', 'build/review': 'reviewer' });
+      await typedFrom(ROOT, ['factory', 'unschedule', 'pipao', 'notes']);
+      assert.deepEqual(readFactoryAt(ROOT, 'pipao').schedules, {});
+    },
+  );
   s.test(
     'REFUSED: a start of a workflow the factory of two repositories names none for, naming the attach; the attach names one',
     async () => {
@@ -449,13 +444,13 @@ describe('a factory from nothing to a run: filed, given workflows, hires and a s
       await refusedBy(() => typedFrom(ROOT, ['factory', 'volume', 'add', f, notes]), 'Invalid', notes);
       await refusedBy(() => typedFrom(ROOT, ['factory', 'volume', 'add', 'default', `${notes}:ro`]), 'Conflict');
       await refusedBy(() => typedFrom(ROOT, ['factory', 'volume', 'add', f, `${ROOT}:ro`]), 'Invalid', ROOT);
-      const listed = listedHere().filter((l) => l.includes(' volume '));
+      const read = readFactoryAt(ROOT, f);
       assert.deepEqual(
-        listed.map((l) => l.trim().split(' ').slice(0, 3).join(' ')),
-        [`volume ${notes} :ro`],
-        'the read-only volumes listed apart; the writable ones are what it works on',
+        read.volumes.filter((v) => v.readOnly).map((v) => v.path),
+        [notes],
+        'the read-only volumes apart; the writable ones are what it works on',
       );
-      assert.ok(listedHere().some((l) => l.includes(pad)));
+      assert.ok(workedOn(read).includes(pad));
     },
   );
   s.test(
@@ -513,11 +508,6 @@ describe('a factory from nothing to a run: filed, given workflows, hires and a s
       await typedFrom(ROOT, ['factory', 'detach', f, 'notes']);
       await typedFrom(ROOT, ['factory', 'attach', f, 'notes']);
       assert.deepEqual(fileOf(f).harnessSettings, { claude: { attribution: off } }, 'a wiring change keeps the settings');
-      const listed = listedHere().filter((l) => l.includes(' setting '));
-      assert.deepEqual(
-        listed.map((l) => l.trim()),
-        ['setting claude.attribution {"commit":"","pr":""}'],
-      );
     },
   );
   s.test(
@@ -603,7 +593,8 @@ describe('a factory from nothing to a run: filed, given workflows, hires and a s
       ['mono', c, true],
       'the start says its factory and the repository it is on',
     );
-    assert.deepEqual(listedHere().slice(0, 2), [DEFAULT_LINE, `mono     ${c}`], 'listed by name, not as filed');
+    const mono = readFactoriesAt(ROOT).find((l) => l.name === 'mono');
+    assert.deepEqual(mono !== undefined && !('error' in mono) ? workedOn(mono) : undefined, [c], 'listed by name, not as filed');
   });
   s.test('a folder team started in the factory names it and works on no repository', async () => {
     const notes = path.join(path.dirname(build), 'notes');

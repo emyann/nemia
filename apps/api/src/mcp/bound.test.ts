@@ -1,5 +1,5 @@
 /**
- * What a host reads off the MCP port, on a store of a planted size: every list tool's answer, called with no more than its path,
+ * What a host reads off the MCP port, on a store of a planted size: every list `get` folds in, called with no more than its resource,
  * stays under the port's bound (`ANSWER_BOUND`); `get` of runs answers a run a line, as `nemia get runs -o wide` prints them, a page at a
  * time; `get` of cards the cards still in play where the field selector says so, a card a line and never its body; a list of
  * long items is asked a page short enough to fit; `step` reads a closeout narrowly, its output's fields asked by name;
@@ -17,7 +17,7 @@ import path from 'node:path';
 import { Effect, Layer } from 'effect';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { testEngine } from 'agent-runtime/testing';
-import { plantRecord, runKey, testPlace } from 'agent-orchestrator/testing';
+import { addFactoryAt, plantRecord, runKey, testPlace } from 'agent-orchestrator/testing';
 import { CLI_VERBS, Informer, informerMemo, TABLE, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { Api } from 'objects';
 import { appOver, eachTest, engineFor } from '../../test/placed.ts';
@@ -220,6 +220,26 @@ test('get of cards answers the cards in play alone when asked for them, else eve
   const one = await call(client, 'get', { resource: 'cards', name: 'parked-03' });
   assert.equal(one.isError, false, one.text.slice(0, 300));
   assert.ok(one.text.includes(CARD_BODY('parked-03').slice(0, 200)), "a card's read answers its file as written");
+});
+
+addFactoryAt(root, { name: 'acme', volumes: ['/code/app:rw'] });
+
+test('every list the general get folded in, called with its resource alone on the planted store, answers within the bound', async () => {
+  const client = await connected();
+  const library = ['skills', 'agents', 'mcpservers', 'workflows'];
+  const reads = [
+    ...library.flatMap((resource) => [
+      { resource, namespace: 'default' },
+      { resource, allNamespaces: true },
+    ]),
+    { resource: 'libraryadds', namespace: 'acme' },
+    { resource: 'factories' },
+  ];
+  for (const args of reads) {
+    const answer = await call(client, 'get', args);
+    assert.equal(answer.isError, false, `${JSON.stringify(args)} answers: ${answer.text.slice(0, 300)}`);
+    assert.ok(answer.size <= ANSWER_BOUND, `${JSON.stringify(args)} answered ${answer.size} characters`);
+  }
 });
 
 test('a list of long lines with no limit is asked a page short enough to fit, the rest left to its token', async () => {

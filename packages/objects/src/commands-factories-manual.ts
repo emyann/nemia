@@ -1,8 +1,9 @@
 /**
- * The long help of `nemia factory --help`: every form of the factory's verbs, what a factory is, and what each verb does and refuses. Pure.
+ * The long help of `nemia factory add --help`: every form of the factory's verbs, what a factory is, and what each verb does and refuses.
+ * Pure.
  */
 
-/** `nemia factory --help`. */
+/** `nemia factory add --help`. */
 export const FACTORY_MANUAL = `nemia get factories
 nemia factory add <name> [--volume <path|url>:ro|:rw ...] [--no-trust]
 nemia factory apply <name> --template <name|folder|archive> [--volume <path|url>:ro|:rw ...] [--set <key>=<value> ...] [--no-trust]

@@ -51,7 +51,7 @@ nemia delete volumes/notes -n pipao                         # take a volume off,
 - A run copies the volumes when it starts, so a later change only affects runs started after it. If a step's harness can't mount a
   volume, the start is rejected before anything is written.
 - Volumes are yours. They live in the factory's own file, never in a template, and `nemia factory adopt` and
-  `nemia factory upgrade` keep them. `nemia get factories` shows what the factory works on and lists the read-only volumes under it. The
+  `nemia factory upgrade` keep them. `nemia get factories` shows what the factory works on, and `nemia get factories -o wide` lists its volumes. The
   factory's Settings page on the board lists each volume with its mark, adds one from a path or URL with its mode, and removes one with
   Remove.
 - **Each volume has two switches**, for the sessions that start in the factory's home. `claudeMd: true` loads the volume's `CLAUDE.md`
@@ -67,7 +67,7 @@ for the harness its steps run on, right then. For Claude Code, that is the folde
 the repository's root. Without that trust, the harness ignores the allow rules in the folder's own project settings, and a step is
 denied commands the repository meant to allow. The command prints the location, what the trust grants, and how to revoke it.
 `--no-trust` adds the volume without it. If a location isn't trusted (because it was added earlier, opted out, or revoked),
-`nemia get factories` and the factory's page say so, with the command that trusts it: `nemia factory trust <name>`. When a run's calls are
+`nemia get factories` and the factory's page say so; `nemia factory trust <name>` trusts it. When a run's calls are
 denied in such a location, the message points to it as the likely cause.
 
 ## Its harness settings
@@ -93,7 +93,7 @@ nemia edit factories/pipao   # take the key out again to remove it
 - A run copies the settings when it starts, so a later change only affects runs started after it. If a disallowed key is added to the
   factory's file by hand, every start in the factory is rejected until it is removed.
 - Settings are yours. They live in the factory's own file (`"harnessSettings": { "claude": { … } }`), never in a template, and
-  `nemia factory adopt` and `nemia factory upgrade` keep them. `nemia get factories` lists them under the factory. The board doesn't show
+  `nemia factory adopt` and `nemia factory upgrade` keep them. `nemia get factories <name> -o yaml` shows them. The board doesn't show
   them yet.
 - The default factory has none, just as it has no volume: a run that names no factory gets no factory settings.
 
@@ -111,7 +111,7 @@ nemia edit factories/pipao   # take the line out again
   ([What a step may spend](/workflows/#what-a-step-may-spend)). The line doesn't cut anything.
 - A run keeps the line it started with: a later change only affects runs started after it.
 - Lines are yours. They live in the factory's own file (`"costLines": { "build": 80 }`), never in a template, and
-  `nemia factory adopt` and `nemia factory upgrade` keep them. `nemia get factories` lists them under the factory, and the board's factory
+  `nemia factory adopt` and `nemia factory upgrade` keep them. `nemia get factories -o wide` lists them in its Cost lines column, and the board's factory
   settings page sets and clears them.
 - Rejected: a workflow the factory doesn't offer, an amount that isn't a dollar amount above zero, and the default factory. A workflow
   with a line can't be detached until its line is removed.
@@ -206,7 +206,7 @@ follows:
 
 Either way, a run that hasn't started any step yet picks up the current files when it starts its first one.
 
-- `nemia edit factories/<name>` sets `revisions` to `follow` (or `pinned`), and `nemia get factories` shows it under the factory.
+- `nemia edit factories/<name>` sets `revisions` to `follow` (or `pinned`), and `nemia get factories -o wide` shows it in the Revisions column.
 - A factory created from a template sets it in its manifest, as `spec.revisions`, which the render writes into the file of its tree
   that records its attached workflows and hires. `nemia edit factories/<factory>` writes that file afterwards.
 - The daemon reads it on every pass, so a run in progress takes a change to the files at the next step start, retry, or round, as above.

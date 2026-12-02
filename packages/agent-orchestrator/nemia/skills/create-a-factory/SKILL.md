@@ -4,7 +4,7 @@ description: Make a whole factory, short of a run — propose a template Nemia s
 ---
 # Create a factory
 
-A factory is a set of repositories, the workflows attached to it, and the agents hired into their steps (`nemia factory --help`). You
+A factory is a set of repositories, the workflows attached to it, and the agents hired into their steps (`nemia factory add --help`). You
 make one whole, short of a run, and stop before any work starts: starting is the person's next step, not part of making it.
 
 A line here written `nemia <verb> …` names the verb `<verb>`: at a shell, type it as written; on the MCP port, call its tool, whose

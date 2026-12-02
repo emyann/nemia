@@ -12,7 +12,7 @@ import { testPlace } from '../../place/memory/index.ts';
 import { eachTest, runOver } from '../../test/placed.ts';
 import { heldUnasked } from '../../test/unasked.ts';
 import { Effect } from 'effect';
-import { removedVerb } from '../../test/removed-verbs.ts';
+import { cardsListed } from '../../test/cards-listed.ts';
 import { runWith as runEngine } from '../runtime-client.ts';
 import { engineOf } from '../runtime-client.ts';
 import type { Env } from '../config/config.store.ts';
@@ -63,37 +63,25 @@ test("the cards in play by default — a card whose run ended left out and count
   own.settle('t-r-at-work', 'working');
   own.settle('t-r-ended', 'failed', { exitCode: 1 });
   const listed = async (args: { all?: boolean; selector?: string[] }) => {
-    const argv = ['inbox', ...(args.all ? ['--all'] : []), ...(args.selector ?? []).flatMap((s) => ['-l', s])];
-    const { cards, ended } = await runWith(
-      e,
-      (removedVerb(argv)?.handler() ?? Effect.die('no such reading')) as unknown as Effect.Effect<{
-        cards: { name: string; state: string }[];
-        ended: number;
-      }>,
-    );
-    return { cards: cards.map((c) => [c.name, c.state]), ended };
+    const argv = [...(args.all ? ['--all'] : []), ...(args.selector ?? []).flatMap((s) => ['-l', s])];
+    const { cards } = await runWith(e, cardsListed(argv));
+    return cards.map((c) => [c.name, c.state]);
   };
   try {
-    assert.deepEqual(await listed({}), {
-      cards: [
-        ['at-work-a1b2', 'running'],
-        ['notes', 'filed'],
-      ],
-      ended: 1,
-    });
-    assert.deepEqual((await listed({ all: true })).cards, [
+    assert.deepEqual(await listed({}), [
+      ['at-work-a1b2', 'running'],
+      ['notes', 'filed'],
+    ]);
+    assert.deepEqual(await listed({ all: true }), [
       ['at-work-a1b2', 'running'],
       ['ended-c3d4', 'failed'],
       ['notes', 'filed'],
     ]);
-    assert.deepEqual(await listed({ selector: ['team=core'] }), { cards: [['at-work-a1b2', 'running']], ended: 1 });
-    assert.deepEqual(await listed({ selector: ['team=core'], all: true }), {
-      cards: [
-        ['at-work-a1b2', 'running'],
-        ['ended-c3d4', 'failed'],
-      ],
-      ended: 0,
-    });
+    assert.deepEqual(await listed({ selector: ['team=core'] }), [['at-work-a1b2', 'running']]);
+    assert.deepEqual(await listed({ selector: ['team=core'], all: true }), [
+      ['at-work-a1b2', 'running'],
+      ['ended-c3d4', 'failed'],
+    ]);
   } finally {
     for (const name of ['at-work-a1b2', 'ended-c3d4']) dropRecord(ROOT, cardKey(name));
     for (const id of ['r-at-work', 'r-ended']) dropRecord(ROOT, runKey(id));

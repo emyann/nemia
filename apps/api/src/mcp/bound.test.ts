@@ -1,7 +1,7 @@
 /**
  * What a host reads off the MCP port, on a store of a planted size: every list tool's answer, called with no more than its path,
- * stays under the port's bound (`ANSWER_BOUND`); `ls` answers a run a line, as `nemia get runs -o wide` prints them, a page at a time;
- * `inbox` the cards still in play unless asked for every one, a card a line and never its body, which `get` of cards reads; a list of
+ * stays under the port's bound (`ANSWER_BOUND`); `get` of runs answers a run a line, as `nemia get runs -o wide` prints them, a page at a
+ * time; `get` of cards the cards still in play where the field selector says so, a card a line and never its body; a list of
  * long items is asked a page short enough to fit; `step` reads a closeout narrowly, its output's fields asked by name;
  * and a read that is no page, past the bound, is refused with how to narrow it, never cut. The bound's own decision is proved by its
  * contract (`contracts/answer-fit.contract.ts`); refusal words are not asserted, only that they name a way.

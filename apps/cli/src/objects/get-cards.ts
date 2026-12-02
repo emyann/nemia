@@ -19,6 +19,7 @@ export type CardsAsked = {
   limit: string | undefined;
   continue: string | undefined;
   namespace: string | undefined;
+  allNamespaces: boolean;
   selector: readonly string[];
   how: TableAsked;
 };
@@ -26,6 +27,23 @@ export type CardsAsked = {
 /** The fieldSelector terms a read asks: the cards in play unless `all`, and those in `phase`. */
 const selectorOf = (all: boolean, phase: string | undefined) =>
   [...(all ? [] : ['status.inPlay=true']), ...(phase === undefined ? [] : [`status.phase=${phase}`])].join(',');
+
+/**
+ * The words that asked this page, each followed by a space: the namespace asked in, `--all`, the words, phase, sort, limit and selectors.
+ * @param typed What `nemia get cards` was asked.
+ */
+const wordsOf = (typed: CardsAsked) =>
+  [
+    ...(typed.allNamespaces ? ['-A'] : typed.namespace === undefined ? [] : ['-n', typed.namespace]),
+    ...(typed.all ? ['--all'] : []),
+    ...(typed.search === undefined ? [] : ['--search', JSON.stringify(typed.search)]),
+    ...(typed.phase === undefined ? [] : ['--phase', typed.phase]),
+    ...(typed.sort === undefined ? [] : ['--sort', typed.sort]),
+    ...(typed.limit === undefined ? [] : ['--limit', typed.limit]),
+    ...typed.selector.flatMap((one) => ['-l', one]),
+  ]
+    .map((word) => `${word} `)
+    .join('');
 
 /**
  * What `nemia get cards` prints after its table: with a card listed, how to start, queue or drop one, by its name, which a start takes on
@@ -60,19 +78,20 @@ const inboxSaid = (
  * mean a run ended read (`metadata.counts`).
  * @param selector The label selectors typed with `-l`.
  * @param search The words typed with `--search`, if any.
+ * @param namespace The namespace the list was asked in, none for the whole store.
  */
-const endedCount = (selector: readonly string[], search: string | undefined) =>
-  asked(
+const endedCount = (selector: readonly string[], search: string | undefined, namespace: string | undefined) => {
+  const query = { limit: '1', ...(selector.length ? { labelSelector: selector } : {}), ...(search === undefined ? {} : { search }) };
+  return asked(
     'get',
     (client) =>
       Effect.map(
-        client.cards.listAll({
-          query: { limit: '1', ...(selector.length ? { labelSelector: selector } : {}), ...(search === undefined ? {} : { search }) },
-        }),
+        namespace === undefined ? client.cards.listAll({ query }) : client.cards.list({ params: { namespace }, query }),
         ({ metadata }) => ('counts' in metadata ? metadata.counts.done + metadata.counts.failed + metadata.counts.cancelled : 0),
       ),
     process.env,
   );
+};
 
 /**
  * Prints the page of cards `typed` asks for, as the server prints their table, and how to start, queue or drop one; answers 0.
@@ -82,16 +101,8 @@ const endedCount = (selector: readonly string[], search: string | undefined) =>
 export async function cardsPrinted(typed: CardsAsked, shaped: (table: Table) => Table) {
   const { all, selector, search, phase, sort } = typed;
   const fieldSelector = selectorOf(all, phase);
-  const words = [
-    ...(all ? ['--all'] : []),
-    ...(search === undefined ? [] : ['--search', JSON.stringify(search)]),
-    ...(phase === undefined ? [] : ['--phase', phase]),
-    ...(sort === undefined ? [] : ['--sort', sort]),
-    ...(typed.limit === undefined ? [] : ['--limit', typed.limit]),
-    ...selector.flatMap((one) => ['-l', one]),
-  ]
-    .map((word) => `${word} `)
-    .join('');
+  const { namespace } = typed;
+  const words = wordsOf(typed);
   const query = {
     ...(selector.length ? { labelSelector: selector } : {}),
     ...(fieldSelector === '' ? {} : { fieldSelector }),
@@ -100,7 +111,6 @@ export async function cardsPrinted(typed: CardsAsked, shaped: (table: Table) => 
     ...(typed.limit === undefined ? {} : { limit: typed.limit }),
     ...(typed.continue === undefined ? {} : { continue: typed.continue }),
   };
-  const { namespace } = typed;
   const listed = await asked(
     'get',
     (client) => (namespace === undefined ? client.cards.listAll({ query }) : client.cards.list({ params: { namespace }, query })),
@@ -109,7 +119,7 @@ export async function cardsPrinted(typed: CardsAsked, shaped: (table: Table) => 
     AS_TABLE,
   );
   const table = tableOf('get', listed);
-  const left = !all && table.rows.length === 0 && table.metadata.continue === undefined ? await endedCount(selector, search) : 0;
+  const left = !all && table.rows.length === 0 && table.metadata.continue === undefined ? await endedCount(selector, search, namespace) : 0;
   const lines = tableLines(shaped(table), typed.how);
   const narrowed = search !== undefined || phase !== undefined;
   for (const line of [...lines, inboxSaid(table.rows.length, selector, left, narrowed, table.metadata.continue, words)])

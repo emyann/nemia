@@ -1,13 +1,12 @@
 /**
- * How the client asks for the server's `Table`: the parsed words that ask for it wide, with labels or a column per label
- * (`tableAsked`), and a list answered where its table was asked (`tableOf`). The lines it prints are `objects`' `tableLines`, held in its
- * own tests.
+ * How the client asks for the server's `Table`: a list answered where its table was asked
+ * (`tableOf`). The lines it prints are `objects`' `tableLines`, held in its own tests.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { Table } from 'objects';
 import { Refused } from '../src/refused.ts';
-import { tableAsked, tableOf } from '../src/reads/table.ts';
+import { tableOf } from '../src/reads/table.ts';
 
 const table: Table = {
   kind: 'Table',
@@ -25,18 +24,10 @@ const table: Table = {
   ],
 };
 
-test('tableAsked reads the parsed -l, -L, --show-labels and -o wide: the label queries to send, and how the table prints', () => {
-  assert.deepEqual(tableAsked({ selector: ['team=core', 'team'], showLabels: true, labelColumns: ['x'], output: 'wide', runId: 'r-1' }), {
-    selector: ['team=core', 'team'],
-    asked: { wide: true, showLabels: true, columns: ['x'] },
-  });
-  assert.deepEqual(tableAsked({}), { selector: [], asked: { wide: false, showLabels: false, columns: [] } });
-});
-
 test('REFUSED: a list answered where its table was asked is an api older than this client, exit 2, naming the restart', () => {
   assert.throws(
-    () => tableOf('ls', { kind: 'RunList', items: [] }),
+    () => tableOf('get', { kind: 'RunList', items: [] }),
     (err: unknown) => err instanceof Refused && err.code === 2 && /nemia service restart/.test(err.message),
   );
-  assert.equal(tableOf('ls', table), table);
+  assert.equal(tableOf('get', table), table);
 });

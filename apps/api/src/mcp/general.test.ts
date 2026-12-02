@@ -74,7 +74,7 @@ test('get of runs in a namespace with no name lists that namespace, a page of tw
   assert.ok(textOf(result).length > 0, 'a Table prints its lines, or says none were listed');
 });
 
-test('get of runs and of cards with no namespace lists outside a namespace first, as get ls and inbox did; a kind with no such list reads default', async () => {
+test('get of runs and of cards with no namespace lists outside a namespace first, as `nemia get` does; a kind with no such list reads default', async () => {
   const runs = await asked('get', { resource: 'runs' });
   const cards = await asked('get', { resource: 'cards', fieldSelector: 'status.inPlay=true' });
   const volumes = await asked('get', { resource: 'volumes' });

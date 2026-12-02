@@ -3375,7 +3375,7 @@ run 'wf tick' (or 'wf up') to start it
   waited on where they changed; a text with no `after:` takes the wait off, and the answer names the cards it waited on and, for a
   card queued (by hand or by a card trigger) and not started, that it may now start on the next pass. Its labels are `nemia label cards/<name>`'s, and its factory and `queued:` its own: a text
   that says other labels, another factory or another `queued:` is refused, naming the verb that does it, and one that leaves them
-  out or says them as they are keeps them. A started card is refused (`Conflict`), since its run copied it, naming `nemia get cards
+  out or says them as they are keeps them. A started card is refused (`Conflict`), since its run copied it, naming `nemia inbox
   add` for a new card. The api serves it as the Card's `edit`, `PUT /api/namespaces/<factory>/cards/<name>/source`, which takes
   the `resourceVersion` it was read at, and the MCP port as `inbox_edit`; the card is written whole, by the Card's update, or not
   at all.

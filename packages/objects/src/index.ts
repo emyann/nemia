@@ -641,7 +641,6 @@ export { writerSpec } from './commands-writers.ts';
 export { RENAMED, RENAMED_FLAGS, RETIRED_COMMANDS, renamedIn, retiredIn, type Renamed } from './commands-renamed.ts';
 export {
   SELECTOR_FLAG_FORM,
-  labelFlags,
   leftOut,
   saidFlags,
   saidOf,

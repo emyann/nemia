@@ -39,7 +39,8 @@ import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
 import type { Engine } from '../src/runtime-client.ts';
 import type { Run } from '../src/run.ts';
-import { inboxLines, queueLine, type InboxListing } from '../src/inbox/inbox.ts';
+import { inboxLines, queueLine } from '../src/inbox/inbox.ts';
+import { cardsListed } from './cards-listed.ts';
 import { INBOX_ADD, INBOX_RM, type InboxAddInput } from '../src/inbox/commands.verb.ts';
 import { handled, typed } from './typed.ts';
 import { scratch } from 'test-kit/scratch';
@@ -118,9 +119,13 @@ const queuedBy = async (...argv: string[]) => (await verb(['inbox', 'queue', ...
 /** `nemia inbox add` as the api calls its handler: the idea's text, a file read where it is typed, and the card's keys. */
 const added = (input: InboxAddInput) => handled(INBOX_ADD, input, { e: stage.board().e, place: stage.place().place, env: ENV });
 
-/** The lines `nemia get cards` makes of its cards (`inboxLines`), read through its entry (`verb`). */
+/** The lines `nemia get cards` makes of its cards (`inboxLines`), read through the package's judgement (`cardsListed`). */
 const listedLines = async () => {
-  const { cards, defaultStarts } = (await verb(['inbox'])) as { cards: InboxListing[]; defaultStarts: boolean };
+  const { cards, defaultStarts } = await handled({ handler: () => cardsListed([]) }, undefined, {
+    e: stage.board().e,
+    place: stage.place().place,
+    env: ENV,
+  });
   return inboxLines(cards, defaultStarts);
 };
 

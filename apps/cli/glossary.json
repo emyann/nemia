@@ -105,7 +105,7 @@
     },
     {
       "term": "-l",
-      "meaning": "a selector of the labels of the runs `nemia get runs` lists or the cards `nemia get cards` lists (`team=core`), given again for another, of which one must take each; sent to the api as `labelSelector`, a query key given once per selector (`apps/cli/src/reads/table.ts`)."
+      "meaning": "a selector of the labels of the runs `nemia get runs` lists or the cards `nemia get cards` lists (`team=core`), given again for another, of which one must take each; sent to the api as `labelSelector`, a query key given once per selector (`apps/cli/src/objects/get-cards.ts`, `apps/cli/src/objects/get-runs.ts`)."
     },
     {
       "term": "--show-labels",

@@ -251,6 +251,7 @@ const cardsList = (typed: GetAsked, wholeStore: boolean) => {
       ...flags,
       all: all !== undefined,
       namespace: wholeStore ? undefined : (typed.namespace ?? DEFAULT_NAMESPACE),
+      allNamespaces: typed.all,
       selector: typed.selector,
       how: askedOf(typed),
     },

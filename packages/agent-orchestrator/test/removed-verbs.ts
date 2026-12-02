@@ -1,18 +1,12 @@
 /**
- * The reads of the runs and the cards that `nemia get` prints from the api now (`ls`, the bare `inbox`), run on the package's own
+ * The read of the runs that `nemia get` prints from the api now (`ls`), run on the package's own
  * readings, and the factory's writes a test sets a world up with, said as the words that once typed them (`nemia factory attach …`,
  * `nemia rm <id>`) and run on what the general `apply`, `delete` and `copy` run: a handler of the entry that holds the write, or the
  * factory's whole write (`FACTORY_PUT`) over what the factory is now. No command of the table answers these words any more; this is the
  * test's own way to say a fixture in few words, and each refusal it meets is the handler's.
  */
 import { Effect } from 'effect';
-import { selectsLabels } from '../src/watch/selector.ts';
 import { selectorsIn } from '../src/command/entry.verb.ts';
-import { setting } from '../src/config/config.store.ts';
-import { howOf } from '../src/summary/how.verb.ts';
-import { EngineService } from '../src/runtime-client.ts';
-import { cardInPlay, cardLabels } from '../src/inbox/inbox.ts';
-import { inboxJudged } from '../src/inbox/inbox.verb.ts';
 import { runsListed } from '../src/list/list.verb.ts';
 import { Invalid, StoreRoot } from '../src/runner.ts';
 import {
@@ -84,21 +78,6 @@ export function removedVerb(argv: readonly string[]) {
     const selector = argv.flatMap((word, at) => (word === '-l' ? [argv[at + 1] ?? ''] : []));
     const runId = argv.slice(1).find((word, at, all) => !word.startsWith('-') && all[at - 1] !== '-l');
     return { handler: () => Effect.flatMap(selectorsIn({ selector }), (selectors) => runsListed(runId, selectors)) };
-  }
-  if (first === 'inbox' && (second === undefined || second.startsWith('-'))) {
-    const selector = argv.flatMap((word, at) => (word === '-l' ? [argv[at + 1] ?? ''] : []));
-    const all = argv.includes('--all');
-    return {
-      handler: () =>
-        Effect.gen(function* () {
-          const selectors = yield* selectorsIn({ selector });
-          const e = yield* EngineService;
-          const cards = yield* inboxJudged(e, yield* howOf());
-          const selected = cards.filter((card) => selectsLabels(selectors, cardLabels(card)));
-          const shown = all ? selected : selected.filter(cardInPlay);
-          return { cards: shown, ended: selected.length - shown.length, defaultStarts: yield* setting('defaultFactoryStarts') };
-        }),
-    };
   }
   if (first === 'rm') {
     const { positionals, given } = wordsOf(argv.slice(1), ['delete-branches', 'force-unmerged']);

@@ -27,8 +27,9 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import type { Engine } from '../src/runtime-client.ts';
 import type { TaskPhase } from '../src/run.ts';
-import { inboxLines, queueLine, type InboxListing } from '../src/inbox/inbox.ts';
-import { typed } from './typed.ts';
+import { inboxLines, queueLine } from '../src/inbox/inbox.ts';
+import { cardsListed } from './cards-listed.ts';
+import { handled } from './typed.ts';
 import { scratch } from 'test-kit/scratch';
 import { promised } from './promised.ts';
 import { Effect } from 'effect';
@@ -191,14 +192,11 @@ const started = async (brief: string, createdAt: string, opts: { isolate?: boole
 const at = (minute: number) => `2026-09-16T09:${String(minute).padStart(2, '0')}:00.000Z`;
 
 /**
- * The lines `nemia get cards` makes of its cards (`inboxLines`), read through its entry's handler as the api calls it (`typed`),
+ * The lines `nemia get cards` makes of its cards (`inboxLines`), read through the package's judgement (`cardsListed`),
  * over `e`.
  */
 const listedLines = async (e: Engine) => {
-  const { cards, defaultStarts } = (await typed(['inbox'], e, undefined, builtinGitPlace, ENV)) as {
-    cards: InboxListing[];
-    defaultStarts: boolean;
-  };
+  const { cards, defaultStarts } = await handled({ handler: () => cardsListed([]) }, undefined, { e, place: builtinGitPlace, env: ENV });
   return inboxLines(cards, defaultStarts);
 };
 

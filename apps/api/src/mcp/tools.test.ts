@@ -128,7 +128,7 @@ test('wait takes the query of GET /api/feed/wait', () => {
   assert.equal(wait.method, 'GET');
 });
 
-test('the hints: ls is read-only, cancel is destructive, each tool its class and method as toolHints says', () => {
+test('the hints: record is read-only, cancel is destructive, each tool its class and method as toolHints says', () => {
   assert.equal(tool('record').annotations.readOnlyHint, true);
   assert.equal(tool('record').annotations.destructiveHint, false);
   assert.equal(tool('cancel').annotations.destructiveHint, true);

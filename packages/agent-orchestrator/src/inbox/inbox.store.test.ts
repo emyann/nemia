@@ -47,7 +47,8 @@ import { inboxJudged } from './inbox.verb.ts';
 import { EngineService } from '../runtime-client.ts';
 import { RunDoor, type RunDoorShape } from '../runs/runs.store.ts';
 import { INBOX_ADD, INBOX_RM, type InboxAddInput } from './commands.verb.ts';
-import { inboxLines, type InboxListing } from './inbox.ts';
+import { inboxLines } from './inbox.ts';
+import { cardsListed } from '../../test/cards-listed.ts';
 import { factsOf, handled, typed, type StartedAnswer } from '../../test/typed.ts';
 import { runWith as runEngine } from '../runtime-client.ts';
 import { main as cli } from '../cli/main.ts';
@@ -131,11 +132,15 @@ const dropped = (name: string) => handled(INBOX_RM, { name }, { e: noEngine(), p
 const added = (input: InboxAddInput) => handled(INBOX_ADD, input, { e: noEngine(), place: stand().place, env: ENV });
 
 /**
- * The lines `nemia get cards` makes of its cards (`inboxLines`), read through its entry (`typed`), `-l`, `--show-labels` and `-L`
- * as given.
+ * The lines `nemia get cards` makes of its cards (`inboxLines`), read through the package's judgement (`cardsListed`),
+ * `-l`, `--show-labels` and `-L` as given.
  */
 const listedLines = async (argv: readonly string[] = [], show: { showLabels?: boolean; columns?: string[] } = {}) => {
-  const { cards, defaultStarts } = (await verb('inbox', ...argv)) as { cards: InboxListing[]; defaultStarts: boolean };
+  const { cards, defaultStarts } = await handled({ handler: () => cardsListed(argv) }, undefined, {
+    e: noEngine(),
+    place: stand().place,
+    env: ENV,
+  });
   return inboxLines(cards, defaultStarts, show);
 };
 
@@ -222,8 +227,8 @@ describe('a person parks ideas in the inbox, lists them, starts them and drops t
     emptyInbox();
     assert.equal(inboxDir(ROOT), path.join(ROOT, 'inbox'));
     assert.deepEqual(readInbox(), []);
-    const empty = (await verb('inbox')) as { cards: unknown[]; ended: number };
-    assert.deepEqual([empty.cards, empty.ended], [[], 0], 'no card, and none ended');
+    const empty = await handled({ handler: () => cardsListed([]) }, undefined, { e: noEngine(), place: stand().place, env: ENV });
+    assert.deepEqual(empty.cards, [], 'no card');
   });
   s.test(
     '`nemia inbox add` files a card under the slug of its first line and a suffix — two ideas alike are two cards — `--workflow` and `--factory` write its keys, a file is read as a card when its frontmatter is one; `nemia get cards` lists each, with started as for a card a record names',

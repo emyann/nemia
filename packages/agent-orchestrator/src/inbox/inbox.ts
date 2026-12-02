@@ -1181,7 +1181,7 @@ export const fromText = (card: InboxCard, runs: readonly string[]) => cardText(c
 export const labelledText = (card: InboxCard, labels: Labels) => cardText(card, { labels });
 
 /**
- * A card's text with `files:` set to `files`, in the order given — or taken off, for none — every other key kept: what `nemia get cards
+ * A card's text with `files:` set to `files`, in the order given — or taken off, for none — every other key kept: what `nemia inbox
  * attach` and `detach` write. Written again as `queuedText` writes it; pure, and the text reads back as a card (`parseInboxCard`).
  * @param card The card as read.
  * @param files The files to write; none takes the line off.

@@ -518,9 +518,11 @@ test('`nemia get cards` refuses what is not its table: the flags of cards on run
   const plain = await nemia(['get', 'cards']);
   const wide = await nemia(['get', 'cards', '-o', 'wide']);
   assert.equal(wide.code, 0, wide.err);
-  assert.ok(
-    (wide.out.split('\n')[0] ?? '').length >= (plain.out.split('\n')[0] ?? '').length,
-    'get.ts askedOf: -o wide asks every column of the kind table (get-cards.ts cardsPrinted: how)',
+  const columnsOf = (out: string) => (out.split('\n')[0] ?? '').split(/ {2,}/);
+  assert.deepEqual(
+    columnsOf(wide.out).filter((column) => !columnsOf(plain.out).includes(column)),
+    ['GATE', 'MODEL', 'LAST START', 'LABELS'],
+    'get.ts askedOf: -o wide asks the columns of priority 1, which the plain table leaves out (get-cards.ts cardsPrinted: how)',
   );
 });
 

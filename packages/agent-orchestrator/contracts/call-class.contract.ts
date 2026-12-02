@@ -26,8 +26,11 @@ export type ClassRead =
 /**
  * What a call says that its class turns on: whether it sets (a word of a setter's `setsBy` typed, or a request by any method but GET);
  * whether it says a dry run (the command's dry-run flag parsed as a flag of its own by the command's spec, or `?dryRun=All` on a
- * request); and whether its words read as the shell passes them (`plain`: its line holds no quote, backslash or `$`, which could join a
- * flag into another argument's value or make one the hook never sees; always true of a request, whose query is decoded).
+ * request); and whether its words read as the shell passes them (`plain`). A shell line is plain only where every character of it is one
+ * the shell leaves alone: an ASCII letter or digit, a space, or one of `- _ . / : = , @ +`, which a real call's flags, names, versions,
+ * paths, volumes and `--set` words need. Anything else (a quote, a backslash, `$`, a backtick, a brace, a glob's `*` `?` `[`, `~`, `#`,
+ * a redirection, a separator, a tab or a line break) may join, split, expand or hide a word, so the line is not plain. A request is
+ * always plain, since its query is decoded.
  */
 export type CallSaid = { readonly sets: boolean; readonly dryRun: boolean; readonly plain: boolean };
 
@@ -57,7 +60,7 @@ const callClassSpec = spec<(cls: ClassRead, said: CallSaid) => ClassWord>({
       condition: ({ input: [cls, said], output }) => cls.form !== 'dry-run' || said.dryRun || output === 'ask',
     },
     hiddenFlagAsks: {
-      description: 'A dry run said in words the shell may join or expand otherwise (a quote, a backslash, a $) is asked, never read',
+      description: 'A dry run said on a line the shell may join, split or expand otherwise (any character off the plain set) is asked, never read',
       condition: ({ input: [cls, said], output }) => cls.form !== 'dry-run' || said.plain || output === 'ask',
     },
   },

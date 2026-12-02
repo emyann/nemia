@@ -413,6 +413,11 @@ describe('each key a step has: read as written, and refused blank, twice or with
     refuses('remote: blank', 'implement', 'remote:', '`remote` has no value'),
     refuses('remote: twice', 'implement', 'remote: true\nremote: false', '`remote` is set twice'),
 
+    reads('tracing: false', 'implement', 'tracing: false', { tracing: false }),
+    reads('tracing: true, kept', 'implement', 'tracing: true', { tracing: true }),
+    refuses('tracing: maybe', 'implement', 'tracing: maybe', '`tracing: maybe` is not `true` or `false`'),
+    refuses('tracing: twice', 'implement', 'tracing: true\ntracing: false', '`tracing` is set twice'),
+    refuses('tracing: false on codex, which has none', 'review', 'harness: codex\ntracing: false', '`tracing: false` turns off a tracing'),
     reads('codeMode: true', 'implement', 'codeMode: true', { codeMode: true }),
     reads('codeMode: false, kept', 'implement', 'codeMode: false', { codeMode: false }),
     ...['yes', 'on', 'True'].map((word) =>
@@ -928,6 +933,7 @@ const EVERY: Record<
   effort: 'xhigh',
   context: '200000',
   codeMode: 'true',
+  tracing: 'false',
   permissionMode: 'dontAsk',
   tools: 'Read, Grep,Glob , Bash',
   disallowedTools: 'Bash(npm run build), SendMessage',
@@ -995,6 +1001,7 @@ describe('`renderStep`: the parser run backwards, in one canonical form, and ref
             'effort: xhigh',
             'context: 200k',
             'codeMode: true',
+            'tracing: false',
             'claude:',
             '  fence:',
             '    permissionMode: dontAsk',

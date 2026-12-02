@@ -933,6 +933,7 @@ const unset: WorkflowStepSpec = {
   effort: null,
   context: null,
   codeMode: null,
+  tracing: null,
   after: [],
   resume: null,
   input: [],

@@ -32,7 +32,7 @@ import {
   type DefinitionThere,
 } from './agents.ts';
 import type { VersionRefused } from '../folder/folder.ts';
-import { frontmatterKey } from '../former/former.ts';
+import { frontmatterKey, passedIn } from '../former/former.ts';
 import { bareSkillOf } from '../keys/index.ts';
 import { linkRefusal } from '../folder/folder.ts';
 import { agentUsers } from '../folder/folder.store.ts';
@@ -269,12 +269,15 @@ const thereOf = (version: string | null) => (version === null ? { kind: 'none' }
 /**
  * `draft` with the `overridable:` line the file at `at` has, read at `version` (none for a new agent), where the draft does not say the
  * line (`AgentDraft.overridable` absent): a page that does not know the line saves the agent without widening what its steps may override.
- * `null` in the draft takes it out.
+ * `null` in the draft takes it out. The same for the variables and flags its harness's block passes through (`AgentDraft.passed`), which
+ * a page that does not know them must not drop by saving.
  */
 function keptOffer(draft: AgentDraft, version: string | null, at: string) {
-  if (draft.overridable !== undefined || version === null || !fs.existsSync(at)) return draft;
-  const kept = frontmatterKey(fs.readFileSync(at, 'utf8'), 'overridable');
-  return kept === undefined ? draft : { ...draft, overridable: kept };
+  if (version === null || !fs.existsSync(at)) return draft;
+  const text = fs.readFileSync(at, 'utf8');
+  const offer = draft.overridable === undefined ? frontmatterKey(text, 'overridable') : undefined;
+  const passed = draft.passed === undefined ? passedIn(text) : undefined;
+  return { ...draft, ...(offer !== undefined && { overridable: offer }), ...(passed !== undefined && { passed }) };
 }
 
 /** What a write of an agent is given besides the agent: the version it was read at, where it is allowed, and what the store knows. */

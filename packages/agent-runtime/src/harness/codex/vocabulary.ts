@@ -3,6 +3,7 @@
  * vocabulary, with no I/O, so a caller that only names words reads it without loading the runner (`codex.ts`).
  */
 import type { FenceReach, HarnessDeclaration, HarnessNeeds } from '../declaration.ts';
+import { TELEMETRY_PREFIXES, TELEMETRY_VARIABLES } from '../telemetry.ts';
 
 /**
  * Codex's sandboxes, narrowest first, which a task names as its `permissionMode`. `bypassPermissions`, Claude's
@@ -81,10 +82,11 @@ export const CODEX_DECLARATION: HarnessDeclaration = {
     effort: CODEX_EFFORTS,
     fence: { key: 'sandbox', words: CODEX_SANDBOXES, lists: [] },
     context: false,
-    flags: { only: ['trustFrom'] },
+    flags: { owned: [], fenced: ['trustFrom'], only: ['trustFrom'] },
+    env: { owned: TELEMETRY_VARIABLES, ownedPrefixes: TELEMETRY_PREFIXES },
   },
   reach: codexReach,
-  asks: { trustRepository: (repo) => ({ codex: { trustFrom: repo } }) },
+  asks: { trustRepository: (repo) => ({ codex: { trustFrom: repo } }), env: (env) => ({ env }) },
   runsBrief: true,
   needs: CODEX_NEEDS,
   note: 'Codex, through its command line',

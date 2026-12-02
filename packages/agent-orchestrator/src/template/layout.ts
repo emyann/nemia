@@ -243,7 +243,7 @@ type Shape =
 export { HARNESS_FENCE_KEYS } from '../harness/harness.ts';
 
 /** The keys a harness's block holds. */
-export const PROFILE_KEYS = ['model', 'effort', 'context', 'codeMode', 'fence', 'options'] as const;
+export const PROFILE_KEYS = ['model', 'effort', 'context', 'codeMode', 'tracing', 'fence', 'options', 'env'] as const;
 
 const PROFILE: Shape = {
   fields: {
@@ -251,8 +251,10 @@ const PROFILE: Shape = {
     effort: 'words',
     context: 'words',
     codeMode: 'flag',
+    tracing: 'flag',
     fence: { fields: Object.fromEntries(HARNESS_FENCE_KEYS.map((key) => [key, isList(key) ? 'lines' : 'string'])) },
     options: { fields: {}, rest: 'option' },
+    env: { fields: {}, rest: 'string' },
   },
 };
 

@@ -34,7 +34,8 @@ export type { HandedRunFolders } from '../../contracts/handed-folders.contract.t
  * at `t.workflowFiles` and of its carried files at `t.carriedFiles`, each read-only (`workflowMounts`); the key left out with none, the
  * MCP servers its sessions load, its factory's record first and the checkout's `.mcp.json` for the rest (`serversOf`), the step's files
  * directory and the run's copies of its workflow folder and its carried files, the run's labels and the try's session token in its
- * session's environment (`stepFilesEnv`), and the harness's own arguments (`own`) last, a step's settings given its factory's harness
+ * session's environment (`stepFilesEnv`), over the variables the step passes through to a harness that reads them from the task's
+ * (`own.env`), never under them, and the harness's own arguments (`own`) last, a step's settings given its factory's harness
  * settings beneath its own (`ownWith`), and the pictures it is shown in its first message (`t.pictures`). Where the run froze a home and
  * the step's harness adds a writable folder (`startOf`), its session
  * starts in the home: its workspace is added first, writable by the step's own rules or read-only where its fence writes nothing, the
@@ -92,6 +93,7 @@ export const filedConfig = <Own extends object>(
   const others = [...(stepMounts(step, run.mounts) ?? []), ...volumeMounts(step, run.volumes), ...folders(filedFolders(step, steps, t))];
   const placed = placedOf(step, run, t, others);
   const owned = placed.own(ownWith(step, run.harnessSettings, t.own));
+  const { env: passedEnv, ...ownRest } = owned.own as typeof owned.own & { env?: Record<string, string> };
   return {
     model: t.model,
     effort: step.effort,
@@ -104,11 +106,12 @@ export const filedConfig = <Own extends object>(
     ...serversOf(step, t.servers),
     ...placed.servedFrom,
     ...stepFilesEnv(step, t.runArtifacts, { workflowFiles: t.workflowFiles, carriedFiles: t.carriedFiles }, run.labels, t.sessionToken, {
+      ...passedEnv,
       ...placed.env,
       ...owned.env,
     }),
     ...(t.pictures?.length ? { pictures: t.pictures.map((p) => ({ ...p })) } : {}),
-    ...owned.own,
+    ...ownRest,
   };
 };
 

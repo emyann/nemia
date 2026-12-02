@@ -5,7 +5,16 @@
  * step asks for under either key (`modeOf`), an agent's own key renamed and its
  * words (`FORMER_OWN_KEYS`, `harnessPromptNamed`), and a step frozen on a run record under an old name (`asNamed`).
  */
-import { LIST_KEYS, refuse, splitFrontmatter, type StepAgent, type StepKey, type StepSpec } from '../step/step.ts';
+import {
+  LIST_KEYS,
+  refuse,
+  splitFrontmatter,
+  type HarnessPassed,
+  type PassedOption,
+  type StepAgent,
+  type StepKey,
+  type StepSpec,
+} from '../step/step.ts';
 import {
   flatValue,
   frontmatterOrNull,
@@ -17,7 +26,7 @@ import {
 import { ALLOW_EXAMPLE, BUDGET_EXAMPLE, DISALLOW_EXAMPLE, TOOLS_EXAMPLE } from '../keys/index.ts';
 import type { AgentOwnKey, HarnessPrompt, RoleKey } from '../agents/agents.ts';
 import { DEFAULT_HARNESS, fenceKeyOf, fenceKeysOf, HARNESS_FENCE_KEYS } from '../harness/harness.ts';
-import { HARNESS_KNOBS } from 'agent-runtime/vocabulary';
+import { HARNESS_KNOBS, passRefusal } from 'agent-runtime/vocabulary';
 
 /**
  * The fence keys a file once wrote at the top level, each now under its harness's block: `permissionMode:`, `tools:`, `allowedTools:` and
@@ -35,7 +44,7 @@ const FORMER_FENCE_KEYS: readonly string[] = HARNESS_FENCE_KEYS;
 export const isHarnessBlock = (key: string) => fenceKeysOf(key) !== undefined;
 
 /** The harness block a frontmatter holds, `<harness>: { fence: … }`: the harness, the line it opens on and the fence keys it sets. */
-export type FenceBlock = { harness: string; line: number; keys: string[] };
+export type FenceBlock = { harness: string; line: number; keys: string[]; passed?: HarnessPassed };
 
 /**
  * A key's former name, and the name it has now: `disallow:` and `allow:` are the former names of `disallowedTools:` and `allowedTools:`,
@@ -152,6 +161,10 @@ const keyNamed = (written: string) => (Object.hasOwn(FORMER_KEYS, written) ? FOR
  * (`fenceBlockRefusal`). A fence key at the top level is its former spelling (`FORMER_FENCE_KEYS`), still read; one written both ways is
  * refused, naming both. A block holding anything but `fence`, a fence key the harness does not take, and two blocks are refused.
  *
+ * The block also holds `env:`, a map of variables of the harness's environment, and `options:`, a map of flags of the harness's own,
+ * handed back in `block.passed` (`blockPassed`): neither is a key of a step, so no word of them is Nemia's, and the runtime says which it
+ * refuses (`passRefusal`).
+ *
  * A key in `maps` may hold a map, kept as its JSON text for its own reader (`route:`, `routeOf` in `step-file.ts`).
  * @param step The file the block is read from, as a refusal names it.
  * @param block The frontmatter's text, between its fences.
@@ -196,7 +209,7 @@ export function readKeys<K extends string>(
       continue;
     }
     if (fenced !== undefined) refuse(twoBlocks(step, fenced.harness, entry.key));
-    fenced = { harness: entry.key, line: entry.line, keys: [] };
+    fenced = { harness: entry.key, line: entry.line, keys: [], ...passedOf(blockPassed(step, entry)) };
     for (const [key, value] of blockFence(step, entry)) set({ key, value, line: entry.line }, key, entry.key);
   }
   return { meta, spelled, ...(fenced && { block: fenced }) };
@@ -235,7 +248,7 @@ const isBlockEntry = (entry: FrontmatterEntry) =>
 function blockFence(step: string, entry: FrontmatterEntry) {
   const harness = entry.key;
   const map = entry.value as Readonly<Record<string, FrontmatterValue>>;
-  const other = Object.keys(map).find((key) => key !== 'fence');
+  const other = Object.keys(map).find((key) => key !== 'fence' && key !== 'env' && key !== 'options');
   if (other !== undefined) refuse(blockKeyRefused(step, harness, other));
   const fence = map.fence;
   if (fence === undefined) return [];
@@ -249,13 +262,108 @@ function blockFence(step: string, entry: FrontmatterEntry) {
   return keys;
 }
 
+/** `passed` as a block's own field, or nothing where it passes nothing. */
+const passedOf = (passed: HarnessPassed | undefined) => (passed === undefined ? {} : { passed });
+
+/** The variables Nemia sets on every session itself, by family: the session's own token and memory, its files, where it is served. */
+export const NEMIA_VARIABLE_PREFIXES: readonly string[] = ['WF_', 'NEMIA_'];
+
+/** The keys of a block's `options` that a word of Nemia's gives, each with the word to write instead. */
+export const NEMIA_OPTIONS: Readonly<Record<string, string>> = {
+  appendSystemPromptFile: '`harnessPrompt:` on the agent',
+  systemPromptFile: '`harnessPrompt:` on the agent',
+  codeMode: '`codeMode:`',
+  tracing: '`tracing:`',
+  env: "the block's `env:` map",
+};
+
+/** A variable's name as a shell and `env` take one: a letter or an underscore first, then letters, digits and underscores. */
+const VARIABLE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+/** A flag's key as the runtime takes it: camelCase, two letters or more. */
+const OPTION_KEY = /^[a-z][a-zA-Z0-9]+$/;
+
+/** The runtime's refusal of passing `name` through to `harness`, or `undefined` where it passes or the harness has no knobs. */
+function passedRefusal(harness: string, kind: 'env' | 'option', name: string) {
+  const knobs = Object.hasOwn(HARNESS_KNOBS, harness) ? HARNESS_KNOBS[harness] : undefined;
+  return knobs === undefined ? undefined : passRefusal(knobs, kind, name);
+}
+
+/** The line a refusal about `name`, an entry of the block `key` of `harness`, names. */
+const entryAt = (step: string, harness: string, key: string, name: string) => `${step}: \`${harness}: { ${key}: { ${name}: … } }\``;
+
+/** The entries of the map `key` of a harness's block `entry`, or none; refused where it is no map. */
+function mapOf(step: string, entry: FrontmatterEntry, key: 'env' | 'options') {
+  const value = (entry.value as Readonly<Record<string, FrontmatterValue>>)[key];
+  if (value === undefined) return [];
+  if (typeof value !== 'object' || Array.isArray(value))
+    refuse(`${step}: \`${entry.key}: { ${key}: … }\` is a map, each entry on a line of its own, indented under \`${key}:\`.`);
+  return Object.entries(value as Readonly<Record<string, FrontmatterValue>>);
+}
+
+/** The variable `name` of a block's `env`, valued `value`, as text, or refused: Nemia's own, then the runtime's (`passRefusal`). */
+function variableOf(step: string, harness: string, name: string, value: FrontmatterValue) {
+  const at = entryAt(step, harness, 'env', name);
+  if (!VARIABLE_NAME.test(name))
+    refuse(`${at} is no variable's name: a letter or an underscore, then letters, digits and underscores. Correct the name.`);
+  if (typeof value !== 'string')
+    refuse(`${at} holds a list or a map, and a variable is text. Give its value as text — \`${name}: '1'\` — or delete the line.`);
+  if (NEMIA_VARIABLE_PREFIXES.some((prefix) => name.startsWith(prefix)))
+    refuse(
+      `${at} is a variable Nemia sets on every session (\`WF_…\`, \`NEMIA_…\`): the session's token, memory, files and place. Delete the line.`,
+    );
+  const refused = passedRefusal(harness, 'env', name);
+  if (refused !== undefined) refuse(`${at} is refused. ${refused.message}`);
+  return value;
+}
+
+/** The flag `name` of a block's `options`, valued `value`, as a flag takes it, or refused: Nemia's own, then the runtime's. */
+function optionOf(step: string, harness: string, name: string, value: FrontmatterValue) {
+  const at = entryAt(step, harness, 'options', name);
+  if (!OPTION_KEY.test(name)) refuse(`${at} is no flag's name in camelCase: \`--fallback-model\` is \`fallbackModel\`. Correct the key.`);
+  if (Object.hasOwn(NEMIA_OPTIONS, name)) refuse(`${at} is a word Nemia has: write ${NEMIA_OPTIONS[name]} instead, and delete the line.`);
+  const list = Array.isArray(value) && value.length > 0 && value.every((v) => typeof v === 'string' && v !== '');
+  if (!(typeof value === 'string' && value !== '' && value !== 'false') && !list)
+    refuse(
+      `${at} gives no value a flag takes: text, \`true\` for the flag alone, or a list of text. \`false\`, an empty line and a map are not flags — delete the line.`,
+    );
+  const refused = passedRefusal(harness, 'option', name);
+  if (refused !== undefined) refuse(`${at} is refused. ${refused.message}`);
+  return list ? (value as string[]) : value === 'true' ? true : (value as string);
+}
+
+/**
+ * The `env` and `options` a harness's block `entry` holds, each a map the runtime's own refusal judges (`passRefusal`) after Nemia's
+ * own: a variable the layers above set (`NEMIA_VARIABLE_PREFIXES`) or a flag a word of Nemia's gives (`NEMIA_OPTIONS`). Undefined where it
+ * holds neither. A value of `env` is text; a value of `options` is text, `true` for the flag alone, or a list of text — `false` and a map
+ * are refused, since the harness's command line has no form for them.
+ * @param step The file, as a refusal names it.
+ * @param entry The harness's block, a map.
+ */
+function blockPassed(step: string, entry: FrontmatterEntry) {
+  const harness = entry.key;
+  const env: Record<string, string> = {};
+  for (const [name, value] of mapOf(step, entry, 'env')) env[name] = variableOf(step, harness, name, value);
+  const options: Record<string, PassedOption> = {};
+  for (const [name, value] of mapOf(step, entry, 'options')) options[name] = optionOf(step, harness, name, value);
+  const passed = {
+    ...(Object.keys(env).length > 0 && { env }),
+    ...(Object.keys(options).length > 0 && { options }),
+  } satisfies HarnessPassed;
+  if (Object.keys(passed).length > 0 && !Object.hasOwn(HARNESS_KNOBS, harness))
+    refuse(
+      `${step}: \`${harness}:\` names no harness whose environment and flags a step passes through. Name a harness, or delete \`env\` and \`options\`.`,
+    );
+  return Object.keys(passed).length > 0 ? passed : undefined;
+}
+
 /** Refused: two harness blocks in one file, which runs on one harness. */
 const twoBlocks = (file: string, first: string, second: string) =>
   `${file}: \`${first}:\` and \`${second}:\` are both set, and a file runs on one harness, whose block holds its fence. Keep the block of the harness it runs on — its \`harness:\` line, \`${DEFAULT_HARNESS}\` without one — and delete the other.`;
 
 /** Refused: a key under a harness's block other than `fence`. */
 const blockKeyRefused = (file: string, harness: string, key: string) =>
-  `${file}: \`${harness}: { ${key}: … }\` — a harness's block in a step or agent file holds its \`fence\` alone. Write \`${key}:\` at the top level, or delete it.`;
+  `${file}: \`${harness}: { ${key}: … }\` — a harness's block in a step or agent file holds its \`fence\`, its \`env\` and its \`options\` alone. Write \`${key}:\` at the top level, or delete it.`;
 
 /** Refused: a harness's `fence` that is not a map of its keys. */
 const fenceNotMap = (file: string, harness: string, takes: readonly string[]) =>
@@ -299,8 +407,10 @@ export function refuseFenceBlock(file: string, block: FenceBlock | undefined, ..
  * words of the key's reader, which name the draft's own line, rather than a block the person never wrote.
  * @param pairs The key and value pairs a writer would write, in order.
  * @param runsOn The harness the file says it runs on, or undefined where it says none.
+ * @param passed The variables and flags the file passes through, written as the block's `env` and `options` of the harness it runs on
+ *   (the default harness where it says none).
  */
-export function fencedPairs(pairs: ReadonlyArray<readonly [string, FrontmatterValue]>, runsOn?: string) {
+export function fencedPairs(pairs: ReadonlyArray<readonly [string, FrontmatterValue]>, runsOn?: string, passed?: HarnessPassed | null) {
   const blocks = new Map<string, Record<string, FrontmatterValue>>();
   const out: Array<readonly [string, FrontmatterValue]> = [];
   for (const [key, value] of pairs) {
@@ -317,8 +427,26 @@ export function fencedPairs(pairs: ReadonlyArray<readonly [string, FrontmatterVa
     }
     fence[key] = value;
   }
+  const given = passedBlock(passed);
+  if (given === undefined) return out satisfies Array<readonly [string, FrontmatterValue]>;
+  const harness = runsOn !== undefined && fenceKeysOf(runsOn) !== undefined ? runsOn : DEFAULT_HARNESS;
+  const at = out.findIndex(([key]) => key === harness);
+  const block = at < 0 ? undefined : out[at]?.[1];
+  if (at >= 0 && typeof block === 'object' && !Array.isArray(block))
+    out[at] = [harness, { ...(block as Record<string, FrontmatterValue>), ...given }];
+  else out.push([harness, given]);
   return out satisfies Array<readonly [string, FrontmatterValue]>;
 }
+
+/** What a block holds of `passed`: its `env` and its `options`, each as the file writes it (`true` as the word), or nothing for none. */
+const passedBlock = (passed: HarnessPassed | null | undefined) => {
+  const env = passed?.env === undefined || Object.keys(passed.env).length === 0 ? undefined : passed.env;
+  const options =
+    passed?.options === undefined || Object.keys(passed.options).length === 0
+      ? undefined
+      : Object.fromEntries(Object.entries(passed.options).map(([key, value]) => [key, value === true ? 'true' : value]));
+  return env === undefined && options === undefined ? undefined : { ...(env && { env }), ...(options && { options }) };
+};
 
 /** The harness whose fence takes key `key` (`fenceKeysOf`): each fence key is one harness's. */
 const harnessTaking = (key: string) => Object.keys(HARNESS_KNOBS).find((harness) => fenceKeysOf(harness)?.includes(key));
@@ -367,6 +495,20 @@ export function frontmatterKey(text: string, key: string, top = false) {
   if (typeof value === 'string') return value || undefined;
   if (Array.isArray(value) && value.every((item) => typeof item === 'string')) return value.join(', ') || undefined;
   return undefined;
+}
+
+/**
+ * What a file's harness block passes through (`env` and `options`), read as the parser reads it — or `undefined` for a file with none,
+ * or one the parser refuses. Never throws: for `writeAgent`, which keeps what a draft that does not say leaves as the file has it.
+ * @param text The file's whole text.
+ */
+export function passedIn(text: string) {
+  try {
+    const { block } = splitFrontmatter('', text);
+    return block === null ? undefined : readKeys('', block, () => undefined).block?.passed;
+  } catch {
+    return undefined;
+  }
 }
 
 /** The fence map a harness block's value holds, or `undefined` for one that holds none. */
@@ -432,7 +574,11 @@ export function fenceMoved(name: string, text: string, harness: string | undefin
   const top = read.entries.filter(({ key }) => FORMER_FENCE_KEYS.includes(key));
   if (!top.length) return { text, changed: false, kept: [] };
   const fences = new Map<string, Record<string, FrontmatterValue>>();
-  for (const entry of read.entries.filter(({ key }) => isHarnessBlock(key))) fences.set(entry.key, { ...fenceOfBlock(entry.value) });
+  const blocks = new Map<string, FrontmatterValue>();
+  for (const entry of read.entries.filter(({ key }) => isHarnessBlock(key))) {
+    fences.set(entry.key, { ...fenceOfBlock(entry.value) });
+    blocks.set(entry.key, entry.value);
+  }
   const kept: string[] = [];
   const touched = new Set<string>();
   let moved = block;
@@ -449,7 +595,9 @@ export function fenceMoved(name: string, text: string, harness: string | undefin
   if (moved === block) return { text, changed: false, kept };
   for (const at of touched) {
     const fence = fences.get(at);
-    if (fence !== undefined) moved = withKey(name, moved, at, { fence });
+    const held = blocks.get(at);
+    const beside = typeof held === 'object' && !Array.isArray(held) ? held : {};
+    if (fence !== undefined) moved = withKey(name, moved, at, { ...(beside as Record<string, FrontmatterValue>), fence });
   }
   const open = text.indexOf(block);
   return { text: `${text.slice(0, open)}${moved}${text.slice(open + block.length)}`, changed: true, kept };

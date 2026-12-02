@@ -75,6 +75,24 @@
       }
     },
     {
+      "term": "Tracing",
+      "meaning": "whether a session exports Claude Code's spans (its tracing beta) beside its metrics and events. A harness property, `tracing: false` keeps a session's cost and token figures and drops the spans; left out, it is as the engine's collector gives it. Filed as `claude.tracing`; on `claude` only.",
+      "type": "HARNESS_PROPERTIES",
+      "see": {
+        "label": "Passing variables and flags through",
+        "href": "/agents/#passing-variables-and-flags-through"
+      }
+    },
+    {
+      "term": "Harness pass-through",
+      "meaning": "the variables (`env`) and flags (`options`) an agent's or a step's harness block hands to its harness as written, with no word of them in Nemia: a step's laid over its agent's one name at a time. The runtime refuses what it owns or what would widen the fence, at load, by name.",
+      "type": "HarnessPassed",
+      "see": {
+        "label": "Passing variables and flags through",
+        "href": "/agents/#passing-variables-and-flags-through"
+      }
+    },
+    {
       "term": "Overridable",
       "meaning": "what an agent lets a step override of it beyond the harness's properties, on its own `overridable:` line, each word one of `OVERRIDABLE`: `remote` and `output`, `fence` for every fence key at once, `skills` and `mcp`, which only add. A step that sets anything else is refused at load, naming the key and the agent; an agent with no line offers everything.",
       "type": "OVERRIDABLE",

@@ -1,6 +1,6 @@
 /**
- * The words of the agents' verbs the client holds but the general `apply` (`commands-writers.ts`): the listing and one agent's
- * card, where agent
+ * The words of the agents' verbs the client holds but the general `apply` (`commands-writers.ts`): one agent's
+ * card (the agents are listed by `nemia get agents`), where agent
  * files are and one copied into the person's library, a person's custom instructions for one, and one of the library's removed and tried.
  * Listed by `commands-definitions.ts`. Pure.
  */
@@ -14,13 +14,13 @@ const textIn = (args: Args, key: string) => {
   return typeof value === 'string' ? value : undefined;
 };
 
-/** The refusal of a value left out of each of `nemia agents`' two flags, saying what it takes. */
+/** The refusal of a value left out of each of `nemia agents card`'s two flags, saying what it takes. */
 const AGENTS_TAKES = {
-  '--repo': '--repo takes the repository whose workflows/agents to read: nemia agents --repo <r>',
+  '--repo': '--repo takes the repository whose workflows/agents to read: nemia agents card <name> --repo <r>',
   '--from': '--from takes which place the agent is in: nemia agents card <name> --from repo|user',
 } as const;
 
-/** `--repo <r>` once, and `--from repo|user` once, which the listing takes and leaves unread. */
+/** `--repo <r>` once, and `--from repo|user` once. */
 const AGENTS_FLAGS = (['--repo', '--from'] as const).map(
   (flag) =>
     ({
@@ -28,23 +28,24 @@ const AGENTS_FLAGS = (['--repo', '--from'] as const).map(
       kind: 'text',
       key: flag.slice(2),
       takes: AGENTS_TAKES[flag],
-      twice: `${CLI} agents takes ${flag} once: an agent is read from one ${flag === '--repo' ? 'repository' : 'place'}.`,
+      twice: `${CLI} agents card takes ${flag} once: an agent is read from one ${flag === '--repo' ? 'repository' : 'place'}.`,
     }) satisfies Flag,
 );
 
-/** `nemia agents`' spec, after the name of the card it is asked for: its flags, and an argument it does not take in its own words. */
+/** `nemia agents card`'s spec: its flags, and an argument it does not take in its own words. */
 const agentsSpec = (positionals: readonly Positional[]) =>
   ({
     positionals,
     flags: AGENTS_FLAGS,
     unknown: (arg) =>
       arg.startsWith('-')
-        ? `${CLI} agents does not take ${arg}. It takes --repo <r>, and for a card --from repo|user.`
-        : `${CLI} agents takes no argument but card <name>, custom <name>, sources, copy <file>, or write, remove and try on the library's (user): nemia agents, nemia agents card ${arg}, or nemia agents custom ${arg}.`,
+        ? `${CLI} agents does not take ${arg}. It takes the name of a card, --repo <r> and --from repo|user: nemia agents card <name>; the agents are listed by nemia get agents.`
+        : `${CLI} agents takes no argument but card <name>, custom <name>, sources, copy <file>, or write, remove and try on the library's (user): nemia agents card ${arg}, or nemia agents custom ${arg}; the agents are listed by nemia get agents.`,
     apart: (_value, flag) => AGENTS_TAKES[flag as keyof typeof AGENTS_TAKES],
   }) satisfies Spec;
 
-/** Refused of `nemia agents`' flags: a value empty or starting `--`, which reads as the value left out, and a place but repo or user. */
+/** Refused of `nemia agents card`'s flags: a value empty or starting `--`, which reads as the value left out, and a place but repo or
+ * user. */
 function agentsRefusal(args: Args) {
   for (const flag of ['--repo', '--from'] as const) {
     const value = textIn(args, flag.slice(2));
@@ -52,28 +53,8 @@ function agentsRefusal(args: Args) {
   }
   const from = textIn(args, 'from');
   if (from === undefined || from === 'repo' || from === 'user') return null;
-  return `${CLI} agents --from takes repo or user, not ${from}: repo is <repo>/workflows/agents, user is the store's library.`;
+  return `${CLI} agents card --from takes repo or user, not ${from}: repo is <repo>/workflows/agents, user is the store's library.`;
 }
-
-/** `nemia agents`: every agent of both places, the repository's then the library's. */
-export const AGENTS_WORDS = {
-  name: 'agents',
-  served: [{ endpoint: 'agents.list' }],
-  usage: '[--repo .]',
-  help: [
-    "the agents a step may name, the repository's then the library's: what each is",
-    'for, what it says it can do (an entry for each skill, read off its',
-    'SKILL.md), and the skills it is given (its skills:)',
-  ],
-  spec: agentsSpec([]),
-  check: agentsRefusal,
-  writes: false,
-  class: 'read',
-  only: {
-    side: 'cli',
-    why: "the api serves it as the Agent's `list` verb of `objects`' Api (`/api/namespaces/:namespace/agents`), which calls this entry's handler: no route of its own",
-  },
-} as const satisfies CommandWords;
 
 /** `nemia agents card`: one agent in the shape of an A2A Agent Card, from the place it is in. */
 export const AGENTS_CARD_WORDS = {

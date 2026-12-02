@@ -1,6 +1,6 @@
 /**
- * The factories in the store, their records, as tables: what each `nemia factory` verb refuses — each row refused by kind (`_tag`),
- * exit 2 and the facts its words name, and nothing written — and what `nemia factory ls` says of a record that does not read. What a
+ * The factories in the store, their records, as tables: what each `nemia factory <verb>` refuses — each row refused by kind (`_tag`),
+ * exit 2 and the facts its words name, and nothing written — and what `nemia get factories` says of a record that does not read. What a
  * factory's door refuses of any layer — a name taken, the
  * default factory filed, no factory to remove — is its walks' (`test/factory-walks.ts`), and what a change of its wiring refuses for what
  * it offers, hires and schedules is `wiringRefusal`'s laws (`contracts/wiring.contract.ts`): these rows keep what only the verbs and the
@@ -37,7 +37,10 @@ import {
 import { factoryKey } from './door/index.ts';
 import { detached } from '../../test/factory-planted.ts';
 import { typed } from '../../test/typed.ts';
-import { engineOf } from '../runtime-client.ts';
+import { engineOf, runWith as runEngine } from '../runtime-client.ts';
+import { factoryList } from './object/factory.verb.ts';
+import { testPlace } from '../../place/memory/index.ts';
+import { runOver } from '../../test/placed.ts';
 import type { Factory } from './factory.ts';
 import { volumeBase } from './volume/volume.ts';
 import { treeDir } from './applied/applied.store.ts';
@@ -52,6 +55,8 @@ const main = (argv: readonly string[], e: ReturnType<typeof noEngine>) => typed(
 
 const engine = eachTest(testEngine);
 heldUnasked(engine);
+const stand = eachTest(testPlace);
+const runWith = runOver(runEngine, () => stand().layer, ENV);
 
 /** The engine of this test: the stand-in, which no command here files on, stops, says to or forgets from (`heldUnasked`). */
 const noEngine = () => engineOf(engine().layer);
@@ -71,12 +76,12 @@ const refused =
 const writable = (volumes: readonly { path: string; readOnly: boolean }[] | undefined) =>
   volumes?.filter((v) => !v.readOnly).map((v) => v.path) satisfies string[] | undefined;
 
-/** The factories `nemia factory ls` reads, by name: each with the repositories it works on, or the file that does not read and why. */
+/** The factories `nemia get factories` reads, by name: each with the repositories it works on, or the file that does not read and why. */
 const listedBy = async () => {
-  const { factories } = (await main(['factory', 'ls'], noEngine())) as {
-    factories: Array<{ name: string; volumes?: readonly { path: string; readOnly: boolean }[]; file: string; error?: string }>;
-  };
-  return factories.map((f) => [f.name, f.error === undefined ? writable(f.volumes) : `${f.file} ${f.error}`]);
+  const { items } = await runWith(noEngine(), factoryList(ROOT, {}));
+  return items
+    .filter((f) => f.metadata.name !== 'default')
+    .map((f) => [f.metadata.name, f.status.error ? f.status.error : writable(f.spec.volumes)]);
 };
 
 /** The factories the store holds a record of, by name. */
@@ -197,20 +202,8 @@ describe('REFUSED: `nemia delete factories/<name>`, nothing removed', () => {
     });
 });
 
-describe('REFUSED: `nemia factory` typed with a subcommand, a flag or an argument it does not take, each by name, nothing written', () => {
+describe('REFUSED: `nemia factory <verb>` typed with a subcommand, a flag or an argument it does not take, each by name, nothing written', () => {
   const rows: Array<[string[], string[]]> = [
-    [
-      ['frob'],
-      [
-        'nemia factory',
-        'frob',
-        'nemia factory ls',
-        'nemia factory add <name> [--volume <path|url>:rw]',
-        'nemia apply',
-        'nemia delete',
-        'nemia get',
-      ],
-    ],
     [['add', 'pipao', '--rep', '/x'], ['--rep']],
     [
       ['add', 'acme', '--template', 'mill', '--volume', '/x:rw'],
@@ -390,7 +383,7 @@ describe('REFUSED: `nemia apply -f schedule.yaml -n <factory>` and `unschedule`,
 });
 
 describe('a factory file that does not read: listed with why, the others still listed, and refused to hire, fire, attach, detach and start', () => {
-  test('`nemia factory ls` lists each with why, by name', async () => {
+  test('`nemia get factories` lists each with why, by name', async () => {
     const repo = fresh();
     addFactoryAt(ROOT, { name: 'pipao', volumes: [`${repo}:rw`] });
     plantFactory(ROOT, 'empty', '{}\n');

@@ -4,7 +4,8 @@
  * word resolved among the resources discovery lists (`resourceFor`), then the kind called through its table (`KIND_CALLS`). A list is in
  * the namespace `-n` names, else across all where the api lists the kind across all (the Run, the Card, the Event: `-A` adds the
  * NAMESPACE column), else in `default`; a kind no namespace holds is listed whole. One object by its name is read in the namespace `-n`
- * names, else across all by its store-wide name where the api reads it so (the Run, the Card, the Event), else in `default`.
+ * names, else across all by its store-wide name where the api reads it so (the Run, the Card, the Event), else in `default`. With `-A`,
+ * a skill, an agent, an MCP server or a workflow is read in the store's library (`KIND_CALLS`' `library`), which has no NAMESPACE column.
  *
  * A list prints the table the api prints of its kind (`objects`' `Table`, asked by `AS_TABLE`), by `tableLines`: the client keeps
  * a printer of its own for two kinds alone, the runs' (`get-runs.ts`: the pause, the branches, the schedules and the daemon around the
@@ -46,7 +47,8 @@ const GET_HELP = `nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [
 Read the objects of a resource the api serves, or one by its name. The resources are those \`nemia explain\` names.
 
   -n, --namespace <namespace>  the namespace (a factory) to read in; default where none is typed
-  -A, --all-namespaces         list across every namespace, where the api lists the kind across all
+  -A, --all-namespaces         list across every namespace, where the api lists the kind across all; for skills, agents,
+                               mcpservers and workflows, the store's library, in no namespace
   -l, --selector <selector>    a label selector (team=core), given again for another, of which one must take an object
       --field-selector <term>  runs only: the runs in one state or outcome (status.state!=finished)
   -o, --output <format>        json, yaml (each read back by nemia apply -f), name or wide (every column); a table where none is typed
@@ -196,9 +198,11 @@ const printed = (answer: unknown, output: 'json' | 'yaml') =>
 async function getOne(resource: APIResource, typed: GetAsked, name: string) {
   const calls = KIND_CALLS[resource.kind];
   const call =
-    !resource.namespaced || (typed.namespace === undefined && calls.get.all !== undefined)
-      ? calls.get.all?.(name)
-      : calls.get.in?.(typed.namespace ?? DEFAULT_NAMESPACE, name);
+    typed.all && calls.get.library !== undefined
+      ? calls.get.library(name)
+      : !resource.namespaced || (typed.namespace === undefined && calls.get.all !== undefined)
+        ? calls.get.all?.(name)
+        : calls.get.in?.(typed.namespace ?? DEFAULT_NAMESPACE, name);
   if (call === undefined)
     throw new Refused(`nemia get: ${resource.name} are read in a namespace: \`nemia get ${resource.name} ${name} -n <namespace>\``);
   if (resource.kind === 'Run' && typed.output === 'table') {
@@ -215,9 +219,15 @@ async function getOne(resource: APIResource, typed: GetAsked, name: string) {
   return 0;
 }
 
-/** Why a list is empty, as stderr says it: the resource, where it was listed, and the selectors. */
-const noneFound = (resource: APIResource, typed: GetAsked, wholeStore: boolean) => {
-  const where = !resource.namespaced ? '' : wholeStore ? ' in any namespace' : ` in namespace ${typed.namespace ?? DEFAULT_NAMESPACE}`;
+/** Why a list is empty, as stderr says it: the resource, where it was listed (a namespace, any or the library), and the selectors. */
+const noneFound = (resource: APIResource, typed: GetAsked, wholeStore: boolean, inLibrary: boolean) => {
+  const where = !resource.namespaced
+    ? ''
+    : inLibrary
+      ? " in the store's library"
+      : wholeStore
+        ? ' in any namespace'
+        : ` in namespace ${typed.namespace ?? DEFAULT_NAMESPACE}`;
   const matching = typed.selector.length ? ` matching -l ${typed.selector.join(' -l ')}` : '';
   return `No ${resource.name} found${where}${matching}.`;
 };
@@ -265,19 +275,20 @@ async function listPrinted(
   typed: GetAsked,
   call: Call<Table | { readonly items: readonly Served[] }>,
   wholeStore: boolean,
+  inLibrary: boolean,
 ) {
   if (typed.output === 'table') {
     const answered = askedTable('get', await asked('get', call, process.env, READ_BOUND_MS, AS_TABLE));
-    const table = typed.all && resource.namespaced ? withNamespace(answered) : answered;
+    const table = typed.all && resource.namespaced && !inLibrary ? withNamespace(answered) : answered;
     if (resource.kind === 'Run') return runsPrinted(table, askedOf(typed), typed.selector);
     const lines = tableLines(table, askedOf(typed));
-    if (lines.length === 0) process.stderr.write(`${noneFound(resource, typed, wholeStore)}\n`);
+    if (lines.length === 0) process.stderr.write(`${noneFound(resource, typed, wholeStore, inLibrary)}\n`);
     for (const line of lines) process.stdout.write(`${line}\n`);
     return 0;
   }
   const page = pageAnswered(await asked('get', call));
   if (typed.output === 'json' || typed.output === 'yaml') process.stdout.write(printed(page, typed.output));
-  else if (page.items.length === 0) process.stderr.write(`${noneFound(resource, typed, wholeStore)}\n`);
+  else if (page.items.length === 0) process.stderr.write(`${noneFound(resource, typed, wholeStore, inLibrary)}\n`);
   else for (const o of page.items) process.stdout.write(`${resource.name}/${o.metadata.name}\n`);
   return 0;
 }
@@ -286,17 +297,19 @@ async function listPrinted(
 async function getList(resource: APIResource, typed: GetAsked) {
   refuseFlags(resource, typed);
   const calls = KIND_CALLS[resource.kind];
+  const inLibrary = typed.all && calls.list.library !== undefined;
   const wholeStore = typed.all || (typed.namespace === undefined && calls.list.all !== undefined);
   if (resource.kind === 'Card' && typed.output === 'table') return cardsList(typed, wholeStore);
-  const call =
-    !resource.namespaced || wholeStore
+  const call = inLibrary
+    ? calls.list.library?.(typed.selector)
+    : !resource.namespaced || wholeStore
       ? calls.list.all?.(typed.selector, typed.fieldSelector)
       : calls.list.in?.(typed.namespace ?? DEFAULT_NAMESPACE, typed.selector, typed.fieldSelector);
   if (call === undefined)
     throw new Refused(
       `nemia get: the api lists ${resource.name} in one namespace at a time: \`nemia get ${resource.name} -n <namespace>\``,
     );
-  return listPrinted(resource, typed, call, wholeStore);
+  return listPrinted(resource, typed, call, wholeStore, inLibrary);
 }
 
 /** The namespace a table's row's object says it is in (`metadata.namespace`), `''` where it says none. */

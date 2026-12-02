@@ -1135,7 +1135,7 @@ describe("REFUSED by name at shipped defaults: `parseInboxCard` refuses a card's
     ],
     "`factory:` not a factory's name": [
       '---\nfactory: Pipao\n---\nx\n',
-      [F, '`factory: Pipao`', "`Pipao` is not a factory's name", 'pipao, say', 'nemia factory ls'],
+      [F, '`factory: Pipao`', "`Pipao` is not a factory's name", 'pipao, say', 'nemia get factories'],
     ],
     '`queued:` with no `workflow:`': [
       '---\nrepo: /home/me/code/app\nqueued: 2026-09-16T10:00:00.000Z\n---\nx\n',

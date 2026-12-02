@@ -33,7 +33,7 @@ const textOf = (args: Args, key: string) => {
   return typeof value === 'string' ? value : undefined;
 };
 
-/** What `nemia agents`' handler takes: the repository whose agents it lists beside yours, `.` where none is named. */
+/** What the agents' list handler takes: the repository whose agents it lists beside yours, `.` where none is named. */
 export const AgentsInput = Schema.Struct({ repo: Schema.optionalKey(Schema.String) });
 export type AgentsInput = typeof AgentsInput.Type;
 

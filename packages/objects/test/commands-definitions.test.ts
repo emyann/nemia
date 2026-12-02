@@ -9,7 +9,6 @@ import assert from 'node:assert/strict';
 import {
   AGENTS_CARD_WORDS,
   AGENTS_CUSTOM_WORDS,
-  AGENTS_WORDS,
   CommandRefused,
   DEFINITION_WORDS,
   POLICY_CONFIRM_WORDS,
@@ -38,24 +37,33 @@ const naming = (said: string | null, facts: readonly string[], row: string) => {
   for (const fact of facts) assert.ok(said.includes(fact), `${row}: names ${fact} in ${said}`);
 };
 
-test("REFUSED, before anything is asked: each of nemia agents' lines a person mistypes, by what it names", () => {
+test("REFUSED, before anything is asked: each of nemia agents card's lines a person mistypes, by what it names", () => {
   const commands = "card <name>, custom <name>, sources, copy <file>, or write, remove and try on the library's (user)";
-  const takes = 'It takes --repo <r>, and for a card --from repo|user';
-  const repoTakes = ['--repo takes the repository whose workflows/agents to read', 'nemia agents --repo <r>'];
+  const takes = 'It takes the name of a card, --repo <r> and --from repo|user';
+  const repoTakes = ['--repo takes the repository whose workflows/agents to read', 'nemia agents card <name> --repo <r>'];
   const fromTakes = ['--from takes which place the agent is in', 'nemia agents card <name> --from repo|user'];
   const rows: ReadonlyArray<[string, CommandWords, readonly string[], readonly string[]]> = [
-    ['a word that is none of its commands', AGENTS_WORDS, ['nope'], [commands, 'nemia agents card nope', 'nemia agents custom nope']],
-    ['a flag it does not take', AGENTS_WORDS, ['--nope'], ['nemia agents does not take --nope', takes]],
-    ['--repo left out', AGENTS_WORDS, ['--repo'], repoTakes],
-    ['--repo followed by another flag', AGENTS_WORDS, ['--repo', '--from', 'repo'], repoTakes],
-    ['--repo followed by a flag it does not take', AGENTS_WORDS, ['--repo', '--elsewhere'], repoTakes],
-    ['--repo= with nothing', AGENTS_WORDS, ['--repo='], repoTakes],
+    ['a flag it does not take', AGENTS_CARD_WORDS, ['scribe', '--nope'], ['nemia agents does not take --nope', takes]],
+    ['--repo left out', AGENTS_CARD_WORDS, ['scribe', '--repo'], repoTakes],
+    ['--repo followed by another flag', AGENTS_CARD_WORDS, ['scribe', '--repo', '--from', 'repo'], repoTakes],
+    ['--repo followed by a flag it does not take', AGENTS_CARD_WORDS, ['scribe', '--repo', '--elsewhere'], repoTakes],
+    ['--repo= with nothing', AGENTS_CARD_WORDS, ['scribe', '--repo='], repoTakes],
     ['--from left out', AGENTS_CARD_WORDS, ['scribe', '--from'], fromTakes],
     ['--from followed by another flag', AGENTS_CARD_WORDS, ['scribe', '--from', '--repo', '.'], fromTakes],
-    ['--from that is neither place', AGENTS_CARD_WORDS, ['twin', '--from', 'elsewhere'], ['nemia agents --from takes repo or user']],
-    ['--repo twice', AGENTS_WORDS, ['--repo', 'a', '--repo', 'b'], ['nemia agents takes --repo once', 'one repository']],
-    ['--from twice', AGENTS_CARD_WORDS, ['x', '--from', 'repo', '--from', 'user'], ['nemia agents takes --from once', 'one place']],
-    ['a flag it does not take after --repo', AGENTS_WORDS, ['--repo', '.', '--nope'], ['nemia agents does not take --nope', takes]],
+    ['--from that is neither place', AGENTS_CARD_WORDS, ['twin', '--from', 'elsewhere'], ['nemia agents card --from takes repo or user']],
+    [
+      '--repo twice',
+      AGENTS_CARD_WORDS,
+      ['scribe', '--repo', 'a', '--repo', 'b'],
+      ['nemia agents card takes --repo once', 'one repository'],
+    ],
+    ['--from twice', AGENTS_CARD_WORDS, ['x', '--from', 'repo', '--from', 'user'], ['nemia agents card takes --from once', 'one place']],
+    [
+      'a flag it does not take after --repo',
+      AGENTS_CARD_WORDS,
+      ['scribe', '--repo', '.', '--nope'],
+      ['nemia agents does not take --nope', takes],
+    ],
     ['a word after the card', AGENTS_CARD_WORDS, ['scribe', 'extra'], [commands, 'nemia agents card extra', 'nemia agents custom extra']],
     ['custom given --file and --clear both', AGENTS_CUSTOM_WORDS, ['scribe', '--file', 'w.md', '--clear'], ['--file or --clear']],
     ['custom given --repo with nothing', AGENTS_CUSTOM_WORDS, ['scribe', '--repo='], ['--repo takes the repository whose agents']],
@@ -89,7 +97,6 @@ test('a line each takes, read into the arguments its runner sends', () => {
 test('each command of the group says its class, and only an ask is asked of the person every time', () => {
   const classes = Object.fromEntries(DEFINITION_WORDS.map((w) => [w.name, w.class]));
   assert.deepEqual(classes, {
-    agents: 'read',
     'agents card': 'read',
     'agents sources': 'read',
     'agents custom': { bare: 'read', sets: 'ask', setsBy: ['--file', '--clear'], readsBy: ['--repo'] },

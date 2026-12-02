@@ -1,6 +1,6 @@
 /**
  * The words of the reads that print the api's answer as it is (`answerSpec`): the server's and the store's own reads
- * (`src/commands-rest-server.ts`), `lines`, `factory commands`, `factory server sign-in`, `workflows keys`, and `library <kind> <name>`.
+ * (`src/commands-rest-server.ts`), `lines`, `factory commands`, `factory server sign-in`, `workflows keys`.
  * Each reads `--json` and its positionals, and refuses a word it does not take and a positional left out, a `CommandRefused` naming the
  * command to type.
  */
@@ -11,7 +11,6 @@ import {
   CommandRefused,
   FACTORY_COMMANDS_WORDS,
   FACTORY_SERVER_SIGN_IN_WORDS,
-  LIBRARY_WORDS,
   parseArgv,
   RECORD_WORDS,
   SERVER_READ_WORDS,
@@ -78,13 +77,4 @@ test('REFUSED: each read refuses a stray flag, a word past its positionals, and 
     refused(words, [...given, 'extra']);
     if (given.length > 0) refused(words, given.slice(0, -1));
   }
-});
-
-test('library reads one item by its kind and name, and refuses a name with a factory, --json with no name, and a third word', () => {
-  assert.deepEqual(argsOf(LIBRARY_WORDS, ['skills', 's', '--json']), { kind: 'skills', name: 's', json: true });
-  assert.deepEqual(argsOf(LIBRARY_WORDS, ['agents']), { kind: 'agents' });
-  refused(LIBRARY_WORDS, ['skills', 's', '--factory', 'f']);
-  refused(LIBRARY_WORDS, ['--json']);
-  refused(LIBRARY_WORDS, ['skills', 's', 'x']);
-  refused(LIBRARY_WORDS, ['tools', 's']);
 });

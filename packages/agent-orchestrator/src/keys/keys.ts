@@ -624,7 +624,7 @@ export function writableNamesOf(file: string, written: string | undefined) {
   if (written === undefined) return undefined;
   const named = `${file}: \`writable: ${written}\``;
   const shape =
-    "Each is one of the factory's folders by its directory's name, never a path, comma-separated: `writable: web, docs`; nemia factory ls lists the folders.";
+    "Each is one of the factory's folders by its directory's name, never a path, comma-separated: `writable: web, docs`; nemia get factories lists the folders.";
   const names = written
     .split(',')
     .map((s) => s.trim())

@@ -129,21 +129,13 @@ function keyRefusal(key: string, value: unknown, factory: string) {
 export const isHarnessSettings = (settings: unknown): settings is HarnessSettings => harnessSettingsRefusal(settings, '') === undefined;
 
 /**
- * The settings `settings` names, each `<harness>.<key>` with its value: what `nemia factory`, adopt's plan and a start say of them.
+ * The settings `settings` names, each `<harness>.<key>` with its value: what adopt's plan and a start say of them.
  * @param settings The settings as read, or undefined for none.
  */
 export const settingsNamed = (settings: SettingsAsRead | undefined) =>
   Object.entries(settings ?? {}).flatMap(([harness, keys]) =>
     Object.entries(isObject(keys) ? keys : {}).map(([key, value]) => ({ name: `${harness}.${key}`, value })),
   );
-
-/**
- * A factory's settings as `nemia factory ls` lists them under its line: `setting <harness>.attribution {"commit":"","pr":""}`.
- * @param settings The factory's settings as read, or undefined for none.
- * @param width The width of the factory's name column, in characters, each line indented past.
- */
-export const settingLines = (settings: SettingsAsRead | undefined, width: number) =>
-  settingsNamed(settings).map((s) => `${' '.repeat(width)}  setting ${s.name} ${JSON.stringify(s.value)}`);
 
 /**
  * The settings a step on the default harness is filed with (its arguments' `settings`, JSON): the allowed keys of the run's frozen

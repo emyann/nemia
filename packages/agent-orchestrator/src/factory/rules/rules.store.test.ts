@@ -41,10 +41,10 @@ describe('REFUSED: a write of the rules, nothing written', () => {
     ],
     ['a name that is no slug', () => rulesFolder(ROOT, '../up'), 'Invalid', ['`../up`']],
     [
-      'a templated factory whose tree is not rendered yet, naming the tree, nemia up and nemia factory ls',
+      'a templated factory whose tree is not rendered yet, naming the tree, nemia up and nemia get factories',
       () => writeRules(ROOT, { name: 'made', tree }, 'Be kind.'),
       'Conflict',
-      ['made', tree, 'nemia up', 'nemia factory ls'],
+      ['made', tree, 'nemia up', 'nemia get factories'],
     ],
   ];
   for (const [row, act, tag, facts] of rows)

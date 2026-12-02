@@ -2686,7 +2686,7 @@ the caller runs it again with `--version`; a workflow's own schemas left to a fo
 Behaviour taught to Nemia in what ships with her (`nemia/`), with no code in `src` and no verb of hers: every command it uses was already
 served (`agents sources`, `nemia copy agents/<name>`, `agents card`, the library's writers, `agents custom nemia`, `level`, `memory`).
 
-- **`recruit-or-create`** (`nemia/skills/recruit-or-create/SKILL.md`): searches only where the store points (`nemia agents`, `nemia
+- **`recruit-or-create`** (`nemia/skills/recruit-or-create/SKILL.md`): searches only where the store points (`nemia get agents`, `nemia
   agents sources`, and `--path` for a folder the person named), reads each candidate's card against the step's file, proposes at most
   three with one recommended, and brings the copy and the hire in one message, each its own prompt; when none fits, drafts an agent with
   the person, writes it with `nemia apply -f agent.yaml`, tries it and hires it. `create-a-factory` hands its hires to it.
@@ -5828,7 +5828,7 @@ own later card.
 
 ## Shipped: a factory's pending upgrade conflict reaches the feed, on a Factory kind (2026-11-11)
 
-The Factory controller wrote `ConflictsPending` to `factories/<name>/status.json`, which the board and `nemia factory ls` showed; Nemia
+The Factory controller wrote `ConflictsPending` to `factories/<name>/status.json`, which the board and `nemia get factories` showed; Nemia
 learnt of a conflict only when she ran the upgrade herself or read the list. The Store kind's card left the Factory kind to its own.
 
 - **A `Factory` involved kind**, beside Run, Step, Daemon and Store, in `objects`' `INVOLVED_KINDS` and its glossary row `Involved`, so the

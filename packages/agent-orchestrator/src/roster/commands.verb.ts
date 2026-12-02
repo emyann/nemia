@@ -1,20 +1,20 @@
 /**
- * `nemia agents` and `nemia agents card`, entries of the command table: the agents of both places, and one agent's card. The client
- * (`apps/cli`) holds their words (`objects`' `COMMAND_WORDS`) and prints what the api answers; the api calls each handler by type, on the
- * repository the request names.
+ * `nemia agents card`, an entry of the command table, and the agents' list, a handler the api calls beside it: the agents of both places,
+ * and
+ * one agent's card. The client (`apps/cli`) holds the card's words (`objects`' `COMMAND_WORDS`) and prints what the api answers; the api
+ * calls each handler by type, on the repository the request names.
  */
 import { Effect } from 'effect';
-import { AGENTS_CARD_WORDS, AGENTS_WORDS, DEFAULT_NAMESPACE } from 'objects';
+import { AGENTS_CARD_WORDS, DEFAULT_NAMESPACE } from 'objects';
 import { StoreRoot } from '../config/root.store.ts';
 import { definitionRevisionsNow } from '../definition-index/definition-index.store.ts';
 import { agentCardRead, agentsRead } from './roster.store.ts';
 import type { AgentsRead, CardRead } from './roster.ts';
-import type { Served } from '../command/entry.verb.ts';
+import type { Handled, Served } from '../command/entry.verb.ts';
 import { AgentCardInput, AgentsInput } from '../agents/library.verb.ts';
 
-/** `nemia agents`: every agent of both places, the repository's then yours, each read now through the Agent door. */
-export const AGENTS: Served<AgentsRead, AgentsInput> = {
-  ...AGENTS_WORDS,
+/** Every agent of both places, the repository's then yours, each read now through the Agent door. */
+export const AGENTS: Handled<AgentsRead, AgentsInput> = {
   input: AgentsInput,
   /** None given, no repository's read: the api gives the repository the request is served on. */
   handler: ({ repo }) =>

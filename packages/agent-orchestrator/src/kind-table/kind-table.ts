@@ -41,6 +41,7 @@ export const AGENT_COLUMNS: readonly TableColumnDefinition[] = [
   column('Origin', 'Where the agent is defined: factory, repo, yours or builtin.', 0),
   column('Description', "The first line of the agent's description.", 0),
   column('Note', 'Why the agent does not read, and the origin that shadows it.', 0),
+  column('Factories', 'On a library list, the factories that use it; empty in a namespace.', 0),
   column('Skills', "The agent's skills line.", 1),
   column('Can do', 'The ids its card says it can do, or why its card says nothing.', 1),
   column('MCP', "The agent's MCP line.", 1),
@@ -69,6 +70,7 @@ const agentCells = (agent: AgentListed) => [
   agent.status.origin,
   firstLine(agent.spec.description),
   definitionNote(agent.status.error, agent.status.shadowedBy),
+  (agent.status.factories ?? []).join(', '),
   firstLine(agent.spec.skills),
   canDo(agent),
   firstLine(agent.spec.mcp),
@@ -89,6 +91,7 @@ export const SKILL_COLUMNS: readonly TableColumnDefinition[] = [
   column('Origin', 'Where the skill is defined: factory, repo, yours or builtin.', 0),
   column('Description', "The first line of the skill's description.", 0),
   column('Note', 'Why the skill does not read, and the origin that shadows it.', 0),
+  column('Factories', 'On a library list, the factories that use it; empty in a namespace.', 0),
   column('Preload', 'preload where the skill is loaded whole into every turn.', 1),
   column('Cost', 'What the skill costs a turn, about, in tokens.', 1),
   column('Used by', 'What uses it, from/name.', 1),
@@ -101,6 +104,7 @@ const skillCells = (skill: SkillListed) => [
   skill.status.origin,
   firstLine(skill.spec.description ?? skill.status.entry?.description),
   definitionNote(skill.status.error, skill.status.shadowedBy),
+  (skill.status.factories ?? []).join(', '),
   skill.status.preload ? 'preload' : '',
   skill.status.cost ? `${skill.status.cost.perTurn} tokens a turn` : '',
   skill.status.usedBy.map((user) => `${user.from}/${user.name}`).join(', '),
@@ -126,12 +130,12 @@ export const FACTORY_COLUMNS: readonly TableColumnDefinition[] = [
   column('Volumes', 'The folders it mounts into its steps.', 1),
 ];
 
-/** What the default factory is, as `nemia factory ls` says it. */
+/** What the default factory is, as `nemia get factories` says it. */
 const DEFAULT_FACTORY_NOTE = 'every run and card that names no factory — read, never written';
 
 /**
  * A factory's note: why its file does not read; else each place a harness does not trust, and each condition that is not as it should
- * be (`Applied` false, any other true), as `nemia factory ls` words them; the default factory's, what it is.
+ * be (`Applied` false, any other true), as `nemia get factories` words them; the default factory's, what it is.
  */
 const factoryNote = ({ metadata, status }: Factory) => {
   if (status.error) return firstLine(status.error);
@@ -183,22 +187,26 @@ export const factoryTable = (list: FactoryList) => tableOf(list, FACTORY_COLUMNS
 /** The columns of an MCP server's row, in the order its cells are. */
 export const MCP_SERVER_COLUMNS: readonly TableColumnDefinition[] = [
   column('Name', "The server's name.", 0),
+  column('Origin', "Where a library server is kept: user or builtin; empty on a factory's own server.", 0),
   column('Type', 'Its transport.', 0),
   column('URL', 'Where it is reached.', 0),
   column('State', 'Its state as last read, unread where none was.', 0),
   column('Tools', 'How many tools it offers, where read.', 0),
   column('Error', 'Why it last failed.', 0),
+  column('Factories', 'On a library list, the factories that add the server; empty in a namespace.', 0),
   column('Headers', 'The names of the headers it is sent, never their values.', 1),
 ];
 
 /** The cells of `server`'s row, in `MCP_SERVER_COLUMNS`' order. */
 const mcpServerCells = (server: McpServer) => [
   server.metadata.name,
+  server.status?.origin ?? '',
   server.spec.type,
   server.spec.url,
   server.status?.state ?? 'unread',
   server.status?.tools === undefined ? '' : String(server.status.tools),
   firstLine(server.status?.error),
+  (server.status?.factories ?? []).join(', '),
   Object.keys(server.spec.headers ?? {})
     .sort()
     .join(', '),

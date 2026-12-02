@@ -1,5 +1,5 @@
 /**
- * The words of the factories' verbs: every `nemia factory …`. This file holds the factory's own — listed, filed and its places trusted
+ * The words of the factories' verbs: every `nemia factory …`. This file holds the factory's own — filed and its places trusted
  * again — and lists the group in help order, its other verbs
  * cut by concept into the files beside it (`commands-factories-<concept>.ts`). Pure.
  */
@@ -21,47 +21,6 @@ import {
   VOLUMES,
 } from './commands-factories-templated.ts';
 import { FACTORY_INSTRUCT_WORDS, FACTORY_INSTRUCTION_WORDS, FACTORY_RULES_WORDS } from './commands-factories-words.ts';
-
-/** `nemia factory`: the default factory, then each in the store; a word it does not take is refused naming its forms. */
-export const FACTORY_LIST_WORDS = {
-  name: 'factory',
-  served: [{ endpoint: 'factories.listAll' }],
-  usage: '',
-  help: [
-    "the store's factories: the default first — every run and card that",
-    'names no factory, read, never written — then each by name with its',
-    'repositories (nemia factory --help)',
-  ],
-  spec: {
-    positionals: [],
-    flags: [],
-    unknown: (arg) =>
-      `nemia factory does not take ${arg}. It lists the factories — nemia factory ls — files one with nemia factory add <name> [--volume <path|url>:rw], takes a hand-made one over by a template with nemia factory diff <name> --template <folder|archive>, then nemia factory adopt, trusts its places again with nemia factory trust <name>, writes the rules its agents are told with nemia factory rules <name> --file <path>, says where Nemia's instruction for it is kept with nemia factory instruction <name>, and writes it with nemia factory instruct <name> --file <path>. What a factory is made of is changed with nemia apply, taken back with nemia delete, and read with nemia get (nemia factory --help).`,
-  },
-  writes: false,
-  class: 'read',
-  only: { side: 'cli', why: "the api serves it as the Factory's `listAll` of `objects`' Api, calling this handler" },
-  manual: FACTORY_MANUAL,
-} as const satisfies CommandWords;
-
-/** `nemia factory ls`: the same listing, by its name. */
-export const FACTORY_LS_WORDS = {
-  name: 'factory ls',
-  served: [{ endpoint: 'factories.listAll' }],
-  usage: '',
-  help: ['the same, by its name'],
-  spec: {
-    positionals: [],
-    flags: [],
-    unknown: (arg) => `nemia factory ls takes nothing, and was given ${arg}: nemia factory ls lists every factory.`,
-  },
-  writes: false,
-  class: 'read',
-  only: {
-    side: 'cli',
-    why: "the api serves it as the Factory's `listAll` of `objects`' Api, calling this handler: ls is the command line's second name for it",
-  },
-} as const satisfies CommandWords;
 
 /** `nemia factory add`'s spec: the factory's name, then `--volume` once per volume, none or several, and `--no-trust`. */
 const ADD_SPEC: Spec = {
@@ -90,6 +49,7 @@ export const FACTORY_ADD_WORDS = {
   ],
   spec: ADD_SPEC,
   check: (args) => leftOut(ADD_SPEC, args),
+  manual: FACTORY_MANUAL,
   writes: true,
   class: 'ask',
   only: {
@@ -109,7 +69,7 @@ export const FACTORY_TRUST_WORDS = {
     flags: [],
     unknown: (arg) =>
       `nemia factory trust trusts one factory's places, and ${arg} is a second: nemia factory trust <name>, once per factory.`,
-    missing: 'nemia factory trust takes the name of the factory, as nemia factory ls lists it: nemia factory trust <name>.',
+    missing: 'nemia factory trust takes the name of the factory, as nemia get factories lists it: nemia factory trust <name>.',
   },
   writes: true,
   class: 'ask',
@@ -131,8 +91,6 @@ export const FACTORY_COMMANDS_WORDS = {
 
 /** The group's words, in the order the help lists them. */
 export const FACTORY_WORDS = [
-  FACTORY_LIST_WORDS,
-  FACTORY_LS_WORDS,
   FACTORY_ADD_WORDS,
   FACTORY_APPLY_WORDS,
   FACTORY_ADOPT_WORDS,

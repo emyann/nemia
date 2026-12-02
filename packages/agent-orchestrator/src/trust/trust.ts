@@ -1,7 +1,7 @@
 /**
  * The words of a place's trust: what `nemia factory add`, `apply` and `trust` print of the trust they asked for a factory's places
- * (`trustedLines`), and what the listing says under a factory one of whose places is not trusted (`untrustedLines`). Which harness, its
- * file and what its trust grants are the runtime's sentences, carried here whole and never worded again.
+ * (`trustedLines`). Which harness, its file and what its trust grants are the runtime's sentences, carried here whole and never worded
+ * again.
  */
 
 /**
@@ -61,21 +61,6 @@ export const trustedLines = (factory: string, asked: readonly PlaceTrust[]) =>
       ];
     return one.refused === null ? [] : [`not trusted for ${one.harness}: ${keptUnder(one.place, one.folder)} — ${one.refused}`];
   });
-
-/**
- * The lines the listing prints under `factory` for each of its places in `untrusted`, indented by `width`: the place, the harness,
- * what is withheld, and the command that repairs it, or why nothing can.
- * @param factory The factory the lines are printed under; places of other factories are left out.
- * @param untrusted The places whose harness withholds its grants.
- * @param width How many spaces the lines are indented by, before their own two.
- */
-export const untrustedLines = (factory: string, untrusted: readonly Untrusted[], width: number) =>
-  untrusted
-    .filter((one) => one.factory === factory)
-    .map(
-      (one) =>
-        `${' '.repeat(width)}  not trusted for ${one.harness}: ${one.place} — withheld: ${one.withheld}. ${one.never ?? `Trust it: ${trustCommandOf(factory)}`}`,
-    );
 
 /** A trust of one folder as a harness reads it now, as much of it as a sentence about a withheld grant needs. */
 type TrustRead = { readonly harness: string; readonly folder: string; readonly grants: string; readonly trusted: boolean };

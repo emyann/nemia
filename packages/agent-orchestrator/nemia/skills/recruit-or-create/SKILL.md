@@ -20,7 +20,7 @@ schema says its arguments. The `verbs` skill names each verb's tools, and which 
 
 Look only where the person keeps agents:
 
-- `nemia agents --repo <path>`: the agents a step of that repository may name already, its own then yours.
+- `nemia get agents -n <factory>`: the agents a step of that factory may name already, its repository's then yours; `nemia get agents -A` reads your library.
 - `nemia agents sources`: every agent file the store knows of, each repository's and your library's.
 - `nemia agents sources --path <folder>`: a folder of agent files, only one the person named.
 

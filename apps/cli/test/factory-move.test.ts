@@ -70,8 +70,9 @@ for (const repo of [MILL, MILL_THERE, LONE]) execFileSync('git', ['init', '-q'],
 await typed(here, ['factory', 'add', 'mill', '--volume', `${MILL}:rw`, '--no-trust']);
 await typed(here, ['factory', 'add', 'lone', '--volume', `${LONE}:rw`, '--no-trust']);
 
-/** Whether `nemia factory ls` on `env` lists the factory `name`. */
-const lists = async (env: NodeJS.ProcessEnv, name: string) => new RegExp(`^${name} `, 'm').test((await typed(env, ['factory', 'ls'])).out);
+/** Whether `nemia get factories` on `env` lists the factory `name`. */
+const lists = async (env: NodeJS.ProcessEnv, name: string) =>
+  new RegExp(`^${name} `, 'm').test((await typed(env, ['get', 'factories'])).out);
 
 test('a factory moved to the store another context names: filed there, then the trust there and the removal here named', async () => {
   const said = await typed(here, ['factory', 'move', 'mill', '--to', 'far', '--repo', `${MILL}=${MILL_THERE}`]);

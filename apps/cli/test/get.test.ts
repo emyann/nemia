@@ -6,7 +6,10 @@
  */
 import { afterAll, test } from 'vitest';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
+import { parse, stringify } from 'yaml';
+import { scratch } from 'test-kit/scratch';
 import { servedStore, write } from './served.ts';
 
 const store = await servedStore('nemia-cli-get-', (root) => {
@@ -14,6 +17,8 @@ const store = await servedStore('nemia-cli-get-', (root) => {
   write(path.join(root, 'inbox', 'tidy-the-docs.md'), '---\nlabels:\n  team: docs\n---\nTidy the docs.\n');
   write(path.join(root, 'inbox', 'paint-the-harbour.md'), '---\nfactory: harbour\n---\nPaint the harbour.\n');
   write(path.join(root, 'inbox', 'sweep-the-quay.md'), '---\nfactory: harbour\n---\nSweep the quay.\n');
+  write(path.join(root, 'workflows', 'agents', 'archivist.md'), '---\ndescription: Files it away.\n---\nFile it away.\n');
+  write(path.join(root, 'workflows', 'errand', 'go.md'), '---\nplace: git\n---\nGo.\n');
 });
 afterAll(() => store.stop());
 
@@ -89,8 +94,51 @@ test('REFUSED: `nemia get nope` exits 2 naming `nemia explain` and the resources
   assert.equal(refused.out, '');
 });
 
+/** The factory `dock`, filed on a repository of its own with the library's workflow `errand` attached: what only the library list names. */
+let dock: Promise<void> | undefined;
+const filedDock = () => (dock ??= fileDock());
+async function fileDock() {
+  const repo = scratch('nemia-cli-get-dock-');
+  execFileSync('git', ['init', '-q'], { cwd: repo });
+  const added = await store.nemia(['factory', 'add', 'dock', '--volume', `${repo}:rw`, '--no-trust']);
+  assert.equal(added.code, 0, added.err);
+  const served = await store.nemia(['get', 'factories', 'dock', '-o', 'yaml']);
+  assert.equal(served.code, 0, served.err);
+  const read = parse(served.out);
+  read.spec.workflows = ['errand'];
+  const file = path.join(repo, 'dock.yaml');
+  write(file, stringify(read));
+  const applied = await store.nemia(['apply', '-f', file]);
+  assert.equal(applied.code, 0, applied.err);
+}
+
+test("`-A` reads the store's library of a definition kind: a list with no NAMESPACE column and a Factories column naming the factories that use each, and one item whole", async () => {
+  await filedDock();
+  const listed = await store.nemia(['get', 'workflows', '-A']);
+  assert.equal(listed.code, 0, listed.err);
+  assert.match(listed.out, /^NAME +ORIGIN +STEPS +DESCRIPTION +NOTE +FACTORIES/m);
+  assert.match(listed.out, /^errand +user +1 +dock$/m, 'the library list names the factory that attaches it');
+  const item = await store.nemia(['get', 'agents', 'archivist', '-A', '-o', 'yaml']);
+  assert.equal(item.code, 0, item.err);
+  assert.match(item.out, /name: archivist/);
+});
+
+test('with neither -n nor -A a definition kind is read in default as before, and `get factories` lists the default factory first', async () => {
+  await filedDock();
+  const workflows = await store.nemia(['get', 'workflows']);
+  assert.equal(workflows.code, 0, workflows.err);
+  assert.match(
+    workflows.out,
+    /^errand +user +1$/m,
+    'default holds the library, with no factory named: a namespace list, not the library route',
+  );
+  const factories = await store.nemia(['get', 'factories']);
+  assert.equal(factories.code, 0, factories.err);
+  assert.match(factories.out.split('\n')[1] ?? '', /^default /);
+});
+
 test('REFUSED: `-A` of a kind the api lists one namespace at a time exits 2 naming -n', async () => {
-  const refused = await store.nemia(['get', 'workflows', '-A']);
+  const refused = await store.nemia(['get', 'volumes', '-A']);
   assert.equal(refused.code, 2, refused.err);
   assert.match(refused.err, /-n <namespace>/);
 });

@@ -4,7 +4,8 @@
  * revision.
  *
  * One agent, one skill and one workflow each have one `resourceVersion`, whichever way they are read: the orchestrator's verbs (what
- * `nemia agents`, `skills show` and the writers answer, in process as `--local` runs them) and the api's GET, with nothing written between,
+ * `nemia get agents`, `skills show` and the writers answer, in process as `--local` runs them) and the api's GET, with nothing written
+ * between,
  * and again after each file is edited by hand. On the code before the readings spoke revisions, the agent and the skill legs fail (the
  * verbs answered a 16-hex digest while the api stamped a revision); the workflow leg held then too, since the api's stamp overwrote the
  * listing's digest.

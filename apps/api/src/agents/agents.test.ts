@@ -5,7 +5,8 @@
  * `dev`, whose steps name them; yours holds the same, `dev` beside them.
  *
  * Two stories and three tables: a person reading the agents — the list, one by name, the card its skills make, the A2A card, what a
- * skill costs a turn, as `nemia agents` reads them — and making one of theirs; what the listing says of an agent that does not read; the
+ * skill costs a turn, as `nemia get agents` reads them — and making one of theirs; what the listing says of an agent that does not read;
+ * the
  * former keys, read under their names now and refused when a stale page sends them; and the writes the api or the package refuses.
  * Each writes what it reads and takes it back, so what follows reads the store as it was.
  */
@@ -18,7 +19,14 @@ import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { TEAM } from '../../test/team.ts';
 import { Layer } from 'effect';
-import { COMMANDS, clearCustomInstructions, engine, writeCustomInstructions, type AgentsRead, type CardRead } from 'agent-orchestrator';
+import {
+  AGENTS as AGENTS_READ,
+  COMMANDS,
+  clearCustomInstructions,
+  engine,
+  writeCustomInstructions,
+  type CardRead,
+} from 'agent-orchestrator';
 import { runWith } from '../../test/builtin-place.ts';
 import { app, appOf, liveOf } from '../app.ts';
 import { StoreRoot } from '../store.ts';
@@ -147,7 +155,7 @@ async function listed() {
   return everyOrigin<AgentListing>(app, 'agents', 'default', ON_REPO);
 }
 
-describe('a person reads the agents: both places listed, one read by name, the card its skills make and the A2A card, what each skill costs a turn — as `nemia agents` reads them, under the app’s own root', () => {
+describe('a person reads the agents: both places listed, one read by name, the card its skills make and the A2A card, what each skill costs a turn — as `nemia get agents` reads them, under the app’s own root', () => {
   const s = story(test);
   s.test('the agents of both places are listed, each with its keys, body, version and the nodes that name it', async () => {
     const all = await listed();
@@ -347,12 +355,11 @@ describe('a person reads the agents: both places listed, one read by name, the c
   s.test(
     "the listing and a card are the package's nemia agents and nemia agents card, answered with what the board adds and the file of a person's custom instructions, which the client prints",
     async () => {
-      const AGENTS_ENTRY = COMMANDS.find((c) => c.name === 'agents')!;
       const CARD_ENTRY = COMMANDS.find((c) => c.name === 'agents card')!;
       writeCustomInstructions(root, 'reviewer', 'Say it in French.', repo);
       try {
         const all = await listed();
-        const { agents: read } = (await runWith(engine(process.env), AGENTS_ENTRY.handler({ repo }))) as AgentsRead;
+        const { agents: read } = await runWith(engine(process.env), AGENTS_READ.handler({ repo }));
         assert.ok(read.find((a) => a.name === 'reviewer' && a.from === 'user')?.custom, 'the package read the custom file');
         const board = (one: object) => {
           const {
@@ -759,7 +766,7 @@ test('the agents asked as a Table answer the columns of an agent, a row per agen
   assert.equal(table.kind, 'Table');
   assert.deepEqual(
     table.columnDefinitions.filter((c) => c.priority === 0).map((c) => c.name),
-    ['Name', 'Origin', 'Description', 'Note'],
+    ['Name', 'Origin', 'Description', 'Note', 'Factories'],
   );
   const plain = await app.request(URL);
   const list = (await plain.json()) as AgentList;

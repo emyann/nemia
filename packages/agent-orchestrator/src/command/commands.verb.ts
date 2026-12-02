@@ -8,7 +8,7 @@ import { RETRY } from '../retry/commands.verb.ts';
 import { REFRESH } from '../revisions/commands.verb.ts';
 import { SAY } from '../say/commands.verb.ts';
 import { CONDITION } from '../condition/condition.verb.ts';
-import { AGENTS, AGENT_CARD } from '../roster/commands.verb.ts';
+import { AGENT_CARD } from '../roster/commands.verb.ts';
 import { CHECK_OUTPUT, LOGS } from '../object/commands.verb.ts';
 import { STATS } from '../stats/commands.verb.ts';
 import { SERIES } from '../series/commands.verb.ts';
@@ -23,7 +23,6 @@ import { AGENTS_SOURCES } from '../sources/sources.verb.ts';
 import { type Command, type Ran, type Served, tableEntry } from './entry.verb.ts';
 import { AGENTS_CUSTOM } from '../custom/custom.verb.ts';
 import { LIBRARY_ENTRIES } from '../agents/library.verb.ts';
-import { SKILL_ENTRIES } from '../skills/skills.verb.ts';
 import { WORKFLOW_ENTRIES } from '../workflows/workflows.verb.ts';
 import { FACTORIES } from '../factory/factory.verb.ts';
 import { TEMPLATES } from '../template/template.verb.ts';
@@ -66,12 +65,10 @@ export const COMMANDS: readonly (Command | Served)[] = [
   ...READS,
   ...PAGES,
   SERIES,
-  AGENTS,
   AGENT_CARD,
   AGENTS_SOURCES,
   AGENTS_CUSTOM,
   ...LIBRARY_ENTRIES,
-  ...SKILL_ENTRIES,
   tableEntry(CANCEL),
   tableEntry(HOLD),
   tableEntry(RELEASE),

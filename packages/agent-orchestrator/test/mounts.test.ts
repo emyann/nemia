@@ -56,7 +56,7 @@ const ENV: Env = { ...process.env, WF_ROOT: ROOT, WF_VERIFY_REST: '1', WF_MAX_RU
  * api runs it; any other through this CLI's `main`.
  */
 const typedOrMain = (argv: string[], e?: Engine, _demand?: unknown, place?: Place, env?: Env) =>
-  (COMMAND_WORDS.some((w) => w.name === argv[0])
+  (COMMAND_WORDS.some((w) => w.name === argv[0] || w.name.startsWith(`${argv[0]} `))
     ? onHandler(argv, e, undefined, place, env)
     : main(argv, e, undefined, place, env)) satisfies Promise<unknown>;
 const stage = staged({ runWith, main: typedOrMain, engineOf, env: ENV });
@@ -739,7 +739,7 @@ describe('`writable:`: the folders a step may write, read, refused, and mounted'
       '`writable: web/src` has `web/src`',
       "not a directory's name",
       '`writable: web, docs`',
-      'nemia factory ls',
+      'nemia get factories',
     ),
     refuses('a hidden one', 'writable: ..', '`writable: ..` has `..`', "not a directory's name"),
     refuses('one given twice', 'writable: web, web', 'names `web` twice'),

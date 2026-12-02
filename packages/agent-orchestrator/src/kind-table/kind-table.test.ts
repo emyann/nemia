@@ -122,10 +122,10 @@ const oneLineEach = (table: Table) => {
 const shown = (columns: Table['columnDefinitions']) => columns.filter((c) => c.priority === 0).map((c) => c.name);
 
 test('each kind shows by default the columns a person scans, the rest wide', () => {
-  assert.deepEqual(shown(AGENT_COLUMNS), ['Name', 'Origin', 'Description', 'Note']);
-  assert.deepEqual(shown(SKILL_COLUMNS), ['Name', 'Origin', 'Description', 'Note']);
+  assert.deepEqual(shown(AGENT_COLUMNS), ['Name', 'Origin', 'Description', 'Note', 'Factories']);
+  assert.deepEqual(shown(SKILL_COLUMNS), ['Name', 'Origin', 'Description', 'Note', 'Factories']);
   assert.deepEqual(shown(FACTORY_COLUMNS), ['Name', 'Repositories', 'Note']);
-  assert.deepEqual(shown(MCP_SERVER_COLUMNS), ['Name', 'Type', 'URL', 'State', 'Tools', 'Error']);
+  assert.deepEqual(shown(MCP_SERVER_COLUMNS), ['Name', 'Origin', 'Type', 'URL', 'State', 'Tools', 'Error', 'Factories']);
   assert.deepEqual(shown(PROPOSAL_COLUMNS), ['Name', 'Phase', 'Widens', 'Why']);
   for (const columns of [AGENT_COLUMNS, SKILL_COLUMNS, FACTORY_COLUMNS, MCP_SERVER_COLUMNS, PROPOSAL_COLUMNS])
     assert.ok(columns.every((c) => c.priority === 0 || c.priority === 1));
@@ -151,6 +151,7 @@ test("an agent's row: its words, why it does not read, what shadows it, its card
     Origin: 'repo',
     Description: 'Reviews a change.',
     Note: '',
+    Factories: '',
     Skills: 'git, look',
     'Can do': 'review',
     MCP: 'github',
@@ -184,6 +185,7 @@ test("a skill's row: its description from its entry where its spec has none, its
     Origin: 'user',
     Description: 'Keep work in git.',
     Note: 'shadowed by factory',
+    Factories: '',
     Preload: 'preload',
     Cost: '910 tokens a turn',
     'Used by': 'repo/implementer',
@@ -246,16 +248,29 @@ test("an MCP server's row: unread where never read, its tools counted, its heade
   oneLineEach(table);
   assert.deepEqual(cellsOf(table, 0), {
     Name: 'docs',
+    Origin: '',
     Type: 'http',
     URL: 'https://docs.example/mcp',
     State: 'unread',
     Tools: '',
     Error: '',
+    Factories: '',
     Headers: 'Authorization, X-Key',
   });
   assert.ok(!JSON.stringify(table.rows).includes('secret-value'));
   assert.equal(cellsOf(table, 1).State, 'connected');
   assert.equal(cellsOf(table, 1).Tools, '4');
+});
+
+test('a library list names the factories that use each item, and a library server its origin; a namespace list leaves both empty', () => {
+  const table = mcpServerTable(page('McpServerList', [serverOf('docs', {}, { origin: 'builtin', factories: ['acme', 'beta'] })]));
+  assert.equal(cellsOf(table, 0).Origin, 'builtin');
+  assert.equal(cellsOf(table, 0).Factories, 'acme, beta');
+  const skills = skillTable(page('SkillList', [skillOf('git', { status: { factories: ['acme'] } }), skillOf('look')]));
+  assert.equal(cellsOf(skills, 0).Factories, 'acme');
+  assert.equal(cellsOf(skills, 1).Factories, '');
+  const agents = agentTable(page('AgentList', [agentOf('reviewer', { status: { factories: ['acme', 'beta'] } })]));
+  assert.equal(cellsOf(agents, 0).Factories, 'acme, beta');
 });
 
 test("each row's object is the item's metadata alone, and the page's continue is carried where it has one", () => {

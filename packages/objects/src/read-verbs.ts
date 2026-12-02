@@ -85,7 +85,7 @@ const TEMPLATE_PREVIEW =
 
 /** A skill's files, which the skill object serves already. */
 const SKILL_FILES =
-  "a skill's files by path, which the skill object already serves (`SkillSpec.files`) through `nemia get skills <name> -n <factory> -o yaml` and `nemia library skills <name>`";
+  "a skill's files by path, which the skill object already serves (`SkillSpec.files`) through `nemia get skills <name> -n <factory> -o yaml` and `nemia get skills <name> -A -o yaml`";
 
 /**
  * Why each read of the `Api` that no verb links has none, by its `<group>.<endpoint>` name: a stream needs no reason, and a read given a

@@ -32,7 +32,7 @@ const streams = (schema: unknown) => {
  * The most tools the port lists, which only shrinks: the tool reduction brings the port down tool by tool (the general verbs fold the
  * per-kind ones), and a limit raised is a finding. Lower it with every tool taken off.
  */
-const TOOL_CEILING = 104;
+const TOOL_CEILING = 91;
 
 /** The tools, as the port serves them. */
 const TOOLS = portTools(TABLE, CLI_VERBS, Api);
@@ -158,9 +158,10 @@ test('REFUSED: a link to an endpoint that streams, and a key the path, the query
   assert.throws(() => portTools([], [{ ...entry, served: [{ endpoint: 'probe.twice' as ApiEndpointName }] }], TWICE), /name/);
 });
 
-test('every list tool answers a Table; step and decide send their narrowing defaults; no tool is named ls or inbox', () => {
-  for (const list of ['agents', 'skills', 'factory']) assert.equal(tool(list).table, true, `${list} answers a Table`);
-  for (const gone of ['ls', 'inbox'])
+test('step and decide send their narrowing defaults; no tool is named ls, inbox, or one of the library, agents, skills and factory lists', () => {
+  const plural = ['agents', 'mcpservers', 'workflows', 'adds'].map((kind) => `library_${kind}`);
+  const single = ['skill', 'agent', 'mcpserver', 'workflow'].map((kind) => `library_${kind}`);
+  for (const gone of ['ls', 'inbox', 'agents', 'skills', 'factory', ['factory', 'ls'].join('_'), 'library', ...plural, ...single])
     assert.equal(
       TOOLS.some((t) => t.name === gone),
       false,
@@ -284,10 +285,6 @@ test('a tool of an endpoint two tools link carries the sentence of its own endpo
   assert.ok(tool('hold').description.includes(`\n\n${saidOfEndpoint('runs.hold')}\n\n`), "hold says runs.hold's sentence");
   assert.ok(tool('unhold').description.includes(`\n\n${saidOfEndpoint('runs.unhold')}\n\n`), "unhold says runs.unhold's sentence");
   assert.ok(!tool('hold').description.includes(saidOfEndpoint('runs.unhold')), "hold says not runs.unhold's sentence");
-  for (const name of ['factory', 'factory_ls']) {
-    assert.equal(tool(name).endpoint, 'factories.listAll', name);
-    assert.ok(tool(name).description.includes(`\n\n${saidOfEndpoint('factories.listAll')}\n\n`), `${name} says factories.listAll's`);
-  }
 });
 
 /** An api of one endpoint that says nothing of what it does. */

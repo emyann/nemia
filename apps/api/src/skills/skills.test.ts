@@ -740,7 +740,7 @@ test('the skills asked as a Table answer the columns of a skill, a row per skill
   assert.equal(table.kind, 'Table');
   assert.deepEqual(
     table.columnDefinitions.filter((c) => c.priority === 0).map((c) => c.name),
-    ['Name', 'Origin', 'Description', 'Note'],
+    ['Name', 'Origin', 'Description', 'Note', 'Factories'],
   );
   const list = (await (await app.request(URL)).json()) as SkillList;
   assert.equal(list.kind, 'SkillList', 'a list asked for no Table is the SkillList');

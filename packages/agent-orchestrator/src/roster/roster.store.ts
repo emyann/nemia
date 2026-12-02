@@ -1,5 +1,6 @@
 /**
- * The agents of the two places, read through the Agent and Skill doors (`AgentDoor`, `SkillDoor`), as `nemia agents` prints them and the
+ * The agents of the two places, read through the Agent and Skill doors (`AgentDoor`, `SkillDoor`), as `nemia get agents` prints them and
+ * the
  * api answers them: the places (`agentPlaces`), where an agent's skills are found (`agentSkillsFound`), one agent by name (`findAgent`),
  * one agent read (`agentRead`), every agent of both places (`listAgents`, `agentsRead`), and one agent's card in the shape of an A2A Agent
  * Card (`agentCardRead`). Each but the places is a program, run where the store's root is given (`StoreRoot`, the api's `inRequest`) or
@@ -114,7 +115,7 @@ const findAgent = Effect.fn('findAgent')(function* (name: string, repo: string |
       new WorkflowError(
         `no agent named ${name}${from ? ` in ${from}` : ''}. Looked in ${
           held.length ? held.join(' and ') : all.map((p) => p.dir).join(' and ')
-        }. nemia agents lists them.`,
+        }. nemia get agents lists them.`,
       ),
     );
   if (found.length > 1)

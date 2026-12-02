@@ -42,7 +42,7 @@ Generated from the command table and the Api, never edited by hand: from the rep
     refused before anything is written
     --factory <name>: the workflow must be attached to the factory, whose
     hires fill its steps, and a step left with no agent is refused (nemia
-    factory --help). Without it, the run is started in the factory whose
+    factory add --help). Without it, the run is started in the factory whose
     repository holds --repo, else the daemon's own repository, when one
     factory alone does; none, or two, is refused, naming the fix. In a
     factory the run works on the repository it names for the workflow
@@ -114,7 +114,7 @@ Its arguments:
     refused before anything is written
     --factory <name>: the workflow must be attached to the factory, whose
     hires fill its steps, and a step left with no agent is refused (nemia
-    factory --help). Without it, the run is started in the factory whose
+    factory add --help). Without it, the run is started in the factory whose
     repository holds --repo, else the daemon's own repository, when one
     factory alone does; none, or two, is refused, naming the fix. In a
     factory the run works on the repository it names for the workflow
@@ -283,52 +283,6 @@ Its arguments:
 - namespace: The namespace the object is in: the name of its factory, default for one that names none.
 - name (<name> at a shell): The object's name, unique in its namespace for its kind.
 - file: The file's name in the card.
-
-## factory
-
-```text
-  nemia factory
-    the store's factories: the default first — every run and card that
-    names no factory, read, never written — then each by name with its
-    repositories (nemia factory --help)
-```
-
-Lists the factories, which no namespace holds, a page at a time, the default first; ?labelSelector= keeps those whose labels match. Answers a FactoryList, or the same page as a Table where the request asks for one.
-
-Calls `GET /api/factories`.
-
-Its arguments:
-
-- limit: The most items a page holds, a whole number from 1.
-- continue: The token the page before answered, to read the page after it; absent, the first page.
-- labelSelector: A label query, or several given again, that keeps the objects whose labels match any of them; absent, every object.
-- selector: The retired spelling of labelSelector, read the same.
-- resourceVersion: With watch=true, the resourceVersion of the last event or bookmark a reader was sent, or of a page's metadata, to resume the stream from: a keyspace revision for a watched kind (410 once compacted, 400 past the head), a byte of the feed for the Event lists; the runs list refuses one.
-
-- On the port: Answers a line per item, as `factory -o wide` prints them.
-- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
-
-## factory_ls
-
-```text
-  nemia factory ls
-    the same, by its name
-```
-
-Lists the factories, which no namespace holds, a page at a time, the default first; ?labelSelector= keeps those whose labels match. Answers a FactoryList, or the same page as a Table where the request asks for one.
-
-Calls `GET /api/factories`.
-
-Its arguments:
-
-- limit: The most items a page holds, a whole number from 1.
-- continue: The token the page before answered, to read the page after it; absent, the first page.
-- labelSelector: A label query, or several given again, that keeps the objects whose labels match any of them; absent, every object.
-- selector: The retired spelling of labelSelector, read the same.
-- resourceVersion: With watch=true, the resourceVersion of the last event or bookmark a reader was sent, or of a page's metadata, to resume the stream from: a keyspace revision for a watched kind (410 once compacted, 400 past the head), a byte of the feed for the Event lists; the runs list refuses one.
-
-- On the port: Answers a line per item, as `factory ls -o wide` prints them.
-- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
 
 ## factory_add
 
@@ -966,33 +920,6 @@ Its arguments:
 
 - range (--range at a shell): The range the series are read over: 24h, 7d, 30d or all.
 
-## agents
-
-```text
-  nemia agents [--repo .]
-    the agents a step may name, the repository's then the library's: what each is
-    for, what it says it can do (an entry for each skill, read off its
-    SKILL.md), and the skills it is given (its skills:)
-```
-
-Lists a namespace's agents, a page at a time: the repository's, the user library's added to it and, in a factory made from a template, its tree's, each with the steps that name it and the hires that fill a step with it. ?origin= reads one origin's. Answers an AgentList, or the same page as a Table where the request asks for one.
-
-Calls `GET /api/namespaces/:namespace/agents`.
-
-Its arguments:
-
-- namespace: The namespace the list is of: the name of a factory, default for one that names none.
-- limit: The most items a page holds, a whole number from 1.
-- continue: The token the page before answered, to read the page after it; absent, the first page.
-- labelSelector: A label query, or several given again, that keeps the objects whose labels match any of them; absent, every object.
-- selector: The retired spelling of labelSelector, read the same.
-- resourceVersion: With watch=true, the resourceVersion of the last event or bookmark a reader was sent, or of a page's metadata, to resume the stream from: a keyspace revision for a watched kind (410 once compacted, 400 past the head), a byte of the feed for the Event lists; the runs list refuses one.
-- origin: The one origin asked for, whose definitions are served shadowed or not, each saying what shadows it; absent, every origin.
-- repo (--repo at a shell): The path on the api's machine of a repository a factory works on, or a folder under one, read as that repository; absent, the person's library and the builtins alone.
-
-- On the port: Answers a line per item, as `agents -o wide` prints them.
-- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
-
 ## agents_card
 
 ```text
@@ -1163,31 +1090,6 @@ Its arguments:
 
 - name (<name> at a shell): The library item's name, unique in the store's library for its kind.
 - brief (--brief at a shell): What the agent is asked to do.
-
-## skills
-
-```text
-  nemia skills [<skills> ...]
-    the skill folders named, each read
-    the port's alone: no `nemia` verb runs it at a shell
-```
-
-Lists a namespace's skills, a page at a time: the factory's tree's, the repository's, the user library's and Nemia's builtin it has added, each name served once, the first origin that holds it, unless ?origin= reads one origin's. Answers a SkillList, or the same page as a Table where the request asks for one.
-
-Calls `GET /api/namespaces/:namespace/skills`.
-
-Its arguments:
-
-- namespace: The namespace the list is of: the name of a factory, default for one that names none.
-- limit: The most items a page holds, a whole number from 1.
-- continue: The token the page before answered, to read the page after it; absent, the first page.
-- labelSelector: A label query, or several given again, that keeps the objects whose labels match any of them; absent, every object.
-- selector: The retired spelling of labelSelector, read the same.
-- resourceVersion: With watch=true, the resourceVersion of the last event or bookmark a reader was sent, or of a page's metadata, to resume the stream from: a keyspace revision for a watched kind (410 once compacted, 400 past the head), a byte of the feed for the Event lists; the runs list refuses one.
-- origin: The one origin asked for, whose definitions are served shadowed or not, each saying what shadows it; absent, every origin.
-
-- On the port: Answers a line per item, as `skills -o wide` prints them.
-- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
 
 ## cancel
 
@@ -1890,7 +1792,7 @@ Its arguments:
 - resource: The kind to act on, by its plural as `explain` lists them: runs, cards, factories, skills, subscriptions, and the rest.
 - name: The object's name; left out, the kind's objects are listed.
 - namespace: The namespace the object is in: the name of its factory. Left out, a call asks outside a namespace first where the kind has a read there (a run's or a card's name or list, the library, a subscription), then in default.
-- allNamespaces: Ask outside a namespace: every namespace for a list, the store-wide name for one object.
+- allNamespaces: Ask outside a namespace: every namespace for a list, the store-wide name for one object, the store's library for a skill, an agent, an MCP server or a workflow.
 - limit: The most items a list page holds, a whole number from 1.
 - continue: The token of the next page, as the last page named it.
 - labelSelector: The labels the items must hold, comma-joined: team=core,tier!=gold.
@@ -1915,7 +1817,7 @@ Its arguments:
 - resource: The kind to act on, by its plural as `explain` lists them: runs, cards, factories, skills, subscriptions, and the rest.
 - name: The object's name.
 - namespace: The namespace the object is in: the name of its factory. Left out, a call asks outside a namespace first where the kind has a read there (a run's or a card's name or list, the library, a subscription), then in default.
-- allNamespaces: Ask outside a namespace: every namespace for a list, the store-wide name for one object.
+- allNamespaces: Ask outside a namespace: every namespace for a list, the store-wide name for one object, the store's library for a skill, an agent, an MCP server or a workflow.
 
 ## delete
 
@@ -1933,7 +1835,7 @@ Its arguments:
 - resource: The kind to act on, by its plural as `explain` lists them: runs, cards, factories, skills, subscriptions, and the rest.
 - name: The object's name.
 - namespace: The namespace the object is in: the name of its factory. Left out, a call asks outside a namespace first where the kind has a read there (a run's or a card's name or list, the library, a subscription), then in default.
-- allNamespaces: Ask outside a namespace: every namespace for a list, the store-wide name for one object.
+- allNamespaces: Ask outside a namespace: every namespace for a list, the store-wide name for one object, the store's library for a skill, an agent, an MCP server or a workflow.
 
 ## label
 
@@ -1951,7 +1853,7 @@ Its arguments:
 - resource: The kind to act on, by its plural as `explain` lists them: runs, cards, factories, skills, subscriptions, and the rest.
 - name: The object's name.
 - namespace: The namespace the object is in: the name of its factory. Left out, a call asks outside a namespace first where the kind has a read there (a run's or a card's name or list, the library, a subscription), then in default.
-- allNamespaces: Ask outside a namespace: every namespace for a list, the store-wide name for one object.
+- allNamespaces: Ask outside a namespace: every namespace for a list, the store-wide name for one object, the store's library for a skill, an agent, an MCP server or a workflow.
 - labels: The edits, in kubectl's words: key=value to set a label, key- to remove one.
 - overwrite: Whether a set may change a value the label already has; left out, it may not.
 
@@ -1971,7 +1873,7 @@ Its arguments:
 - resource: The kind to act on, by its plural as `explain` lists them: runs, cards, factories, skills, subscriptions, and the rest.
 - name: The object's name.
 - namespace: The namespace the object is in: the name of its factory. Left out, a call asks outside a namespace first where the kind has a read there (a run's or a card's name or list, the library, a subscription), then in default.
-- allNamespaces: Ask outside a namespace: every namespace for a list, the store-wide name for one object.
+- allNamespaces: Ask outside a namespace: every namespace for a list, the store-wide name for one object, the store's library for a skill, an agent, an MCP server or a workflow.
 
 ## propose
 
@@ -2001,210 +1903,6 @@ Its arguments:
 Reads every resource the api serves, read off its own definition: each one's name, singular, kind, scope and verbs, as Kubernetes' /api says them. Answers APIResourceList.
 
 Calls `GET /api`.
-
-## library
-
-```text
-  nemia library [skills|agents|mcpservers|workflows [<name>] [--json]] [--factory <factory>]
-    the store's library: the user library's skills, agents, MCP servers and
-    workflows beside the builtins, each with the factories that add it;
-    --factory: that factory's adds, each with its state and the fix of a missing one;
-    given a kind and a name, that item whole, as YAML (--json: as JSON)
-```
-
-The store's library of skills: the person's beside the builtins, each with the factories that use it and what shadows it.
-
-Calls `GET /api/skills`.
-
-Its arguments:
-
-- limit: The most items a page holds, a whole number from 1.
-- continue: The token the page before answered, to read the page after it; absent, the first page.
-- labelSelector: A label query, or several given again, that keeps the objects whose labels match any of them; absent, every object.
-- selector: The retired spelling of labelSelector, read the same.
-- resourceVersion: With watch=true, the resourceVersion of the last event or bookmark a reader was sent, or of a page's metadata, to resume the stream from: a keyspace revision for a watched kind (410 once compacted, 400 past the head), a byte of the feed for the Event lists; the runs list refuses one.
-- origin: The one origin asked for, whose definitions are served shadowed or not, each saying what shadows it; absent, every origin.
-
-- On the port: Answers a line per item, as `library -o wide` prints them.
-- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
-
-## library_agents
-
-```text
-  nemia library [skills|agents|mcpservers|workflows [<name>] [--json]] [--factory <factory>]
-    the store's library: the user library's skills, agents, MCP servers and
-    workflows beside the builtins, each with the factories that add it;
-    --factory: that factory's adds, each with its state and the fix of a missing one;
-    given a kind and a name, that item whole, as YAML (--json: as JSON)
-```
-
-The store's library of agents: the person's beside the builtins, each with the factories that use it and what shadows it.
-
-Calls `GET /api/agents`.
-
-Its arguments:
-
-- limit: The most items a page holds, a whole number from 1.
-- continue: The token the page before answered, to read the page after it; absent, the first page.
-- labelSelector: A label query, or several given again, that keeps the objects whose labels match any of them; absent, every object.
-- selector: The retired spelling of labelSelector, read the same.
-- resourceVersion: With watch=true, the resourceVersion of the last event or bookmark a reader was sent, or of a page's metadata, to resume the stream from: a keyspace revision for a watched kind (410 once compacted, 400 past the head), a byte of the feed for the Event lists; the runs list refuses one.
-- origin: The one origin asked for, whose definitions are served shadowed or not, each saying what shadows it; absent, every origin.
-
-- On the port: Answers a line per item, as `library -o wide` prints them.
-- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
-
-## library_mcpservers
-
-```text
-  nemia library [skills|agents|mcpservers|workflows [<name>] [--json]] [--factory <factory>]
-    the store's library: the user library's skills, agents, MCP servers and
-    workflows beside the builtins, each with the factories that add it;
-    --factory: that factory's adds, each with its state and the fix of a missing one;
-    given a kind and a name, that item whole, as YAML (--json: as JSON)
-```
-
-The store's library of MCP servers: the person's, recorded once for every factory that adds one, beside those Nemia offers, each with the factories that add it.
-
-Calls `GET /api/mcpservers`.
-
-Its arguments:
-
-- limit: The most items a page holds, a whole number from 1.
-- continue: The token the page before answered, to read the page after it; absent, the first page.
-- labelSelector: A label query, or several given again, that keeps the objects whose labels match any of them; absent, every object.
-- selector: The retired spelling of labelSelector, read the same.
-- resourceVersion: With watch=true, the resourceVersion of the last event or bookmark a reader was sent, or of a page's metadata, to resume the stream from: a keyspace revision for a watched kind (410 once compacted, 400 past the head), a byte of the feed for the Event lists; the runs list refuses one.
-
-- On the port: Answers a line per item, as `library -o wide` prints them.
-- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
-
-## library_workflows
-
-```text
-  nemia library [skills|agents|mcpservers|workflows [<name>] [--json]] [--factory <factory>]
-    the store's library: the user library's skills, agents, MCP servers and
-    workflows beside the builtins, each with the factories that add it;
-    --factory: that factory's adds, each with its state and the fix of a missing one;
-    given a kind and a name, that item whole, as YAML (--json: as JSON)
-```
-
-The store's library of workflows: the person's beside the builtins, each with the factories that attach it and what shadows it.
-
-Calls `GET /api/workflows`.
-
-Its arguments:
-
-- limit: The most items a page holds, a whole number from 1.
-- continue: The token the page before answered, to read the page after it; absent, the first page.
-- labelSelector: A label query, or several given again, that keeps the objects whose labels match any of them; absent, every object.
-- selector: The retired spelling of labelSelector, read the same.
-- resourceVersion: With watch=true, the resourceVersion of the last event or bookmark a reader was sent, or of a page's metadata, to resume the stream from: a keyspace revision for a watched kind (410 once compacted, 400 past the head), a byte of the feed for the Event lists; the runs list refuses one.
-- origin: The one origin asked for, whose definitions are served shadowed or not, each saying what shadows it; absent, every origin.
-
-- On the port: Answers a line per item, as `library -o wide` prints them.
-- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
-
-## library_adds
-
-```text
-  nemia library [skills|agents|mcpservers|workflows [<name>] [--json]] [--factory <factory>]
-    the store's library: the user library's skills, agents, MCP servers and
-    workflows beside the builtins, each with the factories that add it;
-    --factory: that factory's adds, each with its state and the fix of a missing one;
-    given a kind and a name, that item whole, as YAML (--json: as JSON)
-```
-
-The library items a factory has added, each with what it is there: resolved, shadowed by the factory's own, or missing from the library.
-
-Calls `GET /api/namespaces/:namespace/libraryadds`.
-
-Its arguments:
-
-- namespace: The namespace the list is of: the name of a factory, default for one that names none.
-- limit: The most items a page holds, a whole number from 1.
-- continue: The token the page before answered, to read the page after it; absent, the first page.
-- labelSelector: A label query, or several given again, that keeps the objects whose labels match any of them; absent, every object.
-- selector: The retired spelling of labelSelector, read the same.
-- resourceVersion: With watch=true, the resourceVersion of the last event or bookmark a reader was sent, or of a page's metadata, to resume the stream from: a keyspace revision for a watched kind (410 once compacted, 400 past the head), a byte of the feed for the Event lists; the runs list refuses one.
-
-- On the port: Answers a line per item, as `library -o wide` prints them.
-- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
-
-## library_skill
-
-```text
-  nemia library [skills|agents|mcpservers|workflows [<name>] [--json]] [--factory <factory>]
-    the store's library: the user library's skills, agents, MCP servers and
-    workflows beside the builtins, each with the factories that add it;
-    --factory: that factory's adds, each with its state and the fix of a missing one;
-    given a kind and a name, that item whole, as YAML (--json: as JSON)
-```
-
-One skill of the store's library by its name, the person's first, with the factories that use it.
-
-Calls `GET /api/skills/:name`.
-
-Its arguments:
-
-- name (<name> at a shell): The library item's name, unique in the store's library for its kind.
-- origin: The one origin asked for, whose definitions are served shadowed or not, each saying what shadows it; absent, every origin.
-
-## library_agent
-
-```text
-  nemia library [skills|agents|mcpservers|workflows [<name>] [--json]] [--factory <factory>]
-    the store's library: the user library's skills, agents, MCP servers and
-    workflows beside the builtins, each with the factories that add it;
-    --factory: that factory's adds, each with its state and the fix of a missing one;
-    given a kind and a name, that item whole, as YAML (--json: as JSON)
-```
-
-One agent of the store's library by its name, the person's first, with the factories that use it.
-
-Calls `GET /api/agents/:name`.
-
-Its arguments:
-
-- name (<name> at a shell): The library item's name, unique in the store's library for its kind.
-- origin: The one origin asked for, whose definitions are served shadowed or not, each saying what shadows it; absent, every origin.
-
-## library_mcpserver
-
-```text
-  nemia library [skills|agents|mcpservers|workflows [<name>] [--json]] [--factory <factory>]
-    the store's library: the user library's skills, agents, MCP servers and
-    workflows beside the builtins, each with the factories that add it;
-    --factory: that factory's adds, each with its state and the fix of a missing one;
-    given a kind and a name, that item whole, as YAML (--json: as JSON)
-```
-
-One MCP server of the store's library, the person's or a builtin, by its name.
-
-Calls `GET /api/mcpservers/:name`.
-
-Its arguments:
-
-- name (<name> at a shell): The library item's name, unique in the store's library for its kind.
-
-## library_workflow
-
-```text
-  nemia library [skills|agents|mcpservers|workflows [<name>] [--json]] [--factory <factory>]
-    the store's library: the user library's skills, agents, MCP servers and
-    workflows beside the builtins, each with the factories that add it;
-    --factory: that factory's adds, each with its state and the fix of a missing one;
-    given a kind and a name, that item whole, as YAML (--json: as JSON)
-```
-
-One workflow of the store's library by its name, the person's first, with the factories that attach it.
-
-Calls `GET /api/workflows/:name`.
-
-Its arguments:
-
-- name (<name> at a shell): The library item's name, unique in the store's library for its kind.
-- origin: The one origin asked for, whose definitions are served shadowed or not, each saying what shadows it; absent, every origin.
 
 ## record
 

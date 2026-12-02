@@ -499,10 +499,10 @@ export type RunReadHow = {
 };
 
 /**
- * The one read of a run (`RunRead`) every reader of it judges it by — the tick's pass, every verb, `nemia ls`, the api's listing and the
- * run object: its frozen steps, the engine's views of its tasks and the readers made of them (`readersOf`), and a person's asks, through
- * the Run door; and, of a run that has filed nothing, its needs — those of the harnesses its frozen steps run on among them — as this
- * process's memory of them reads them (`runNeeds`, `NeedsMemory`), none where it keeps none. Where the result branches stand is a
+ * The one read of a run (`RunRead`) every reader of it judges it by — the tick's pass, every verb, `nemia get runs`, the api's listing
+ * and the run object: its frozen steps, the engine's views of its tasks and the readers made of them (`readersOf`), and a person's asks,
+ * through the Run door; and, of a run that has filed nothing, its needs — those of the harnesses its frozen steps run on among them — as
+ * this process's memory of them reads them (`runNeeds`, `NeedsMemory`), none where it keeps none. Where the result branches stand is a
  * caller's to add, read where it reads it (`standings`): left as none here. With it, the notes the
  * asks' read said (`askNotes`).
  */

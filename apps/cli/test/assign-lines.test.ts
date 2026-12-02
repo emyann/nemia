@@ -1,6 +1,6 @@
 /**
- * What `nemia assign` prints (`assignLines`): who has the run — the name said, else the caller who put it, as `nemia ls` and the board
- * say it, else nobody in particular — and how to give it back.
+ * What `nemia assign` prints (`assignLines`): who has the run — the name said, else the caller who put it, as `nemia get runs` and the
+ * board say it, else nobody in particular — and how to give it back.
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';

@@ -1267,24 +1267,24 @@ export const feedPhase = (word: EnginePhase | 'unknown') => FEED_WORD[word];
 const holdingOn = (run: Pick<Run, 'hold'>, status: Assessment['status']) => (run.hold && status !== 'cancelled' ? run.hold.until : null);
 
 /**
- * What the feed says of a run as a pass judged it: the listing `nemia ls` prints (`listing`, handed the engine's words through
+ * What the feed says of a run as a pass judged it: the listing `nemia get runs` prints (`listing`, handed the engine's words through
  * `feedPhase`), in the feed's words. Pure.
  *
- * Each step's word is its status as `nemia ls` prints it (`shownStatus`), its reason the code the listing judged it by (`reason`), and its
- * note the note beside it there — the try due or on, the
+ * Each step's word is its status as `nemia get runs` prints it (`shownStatus`), its reason the code the listing judged it by (`reason`),
+ * and its note the note beside it there — the try due or on, the
  * gate and what answers it, how many times it was said to — which is where a person's writes show. Not its cost, which moves while nothing
  * is decided. A step that signed off blocked puts what it needs before that note (`needsNote`). The run's word is `assess`'s status —
  * `awaiting approval` at a gate, as `nemia decide` says it, and `failed` only where a step broke —
- * `(pruned)` beside it as `nemia ls` says it, and its note who it waits on you for (`onYouWords`) — or, on a held run, what it is held
- * until (`holdWord`), and nobody is waited on; its reason is its status's, `Held` where the hold is its note (`runCodes`).
+ * `(pruned)` beside it as `nemia get runs` says it, and its note who it waits on you for (`onYouWords`) — or, on a held run, what it is
+ * held until (`holdWord`), and nobody is waited on; its reason is its status's, `Held` where the hold is its note (`runCodes`).
  *
- * One more departure from `nemia ls`: a root the cap on runs in flight holds says `waiting for a run slot`, without the count in flight,
- * which moves with every other run's start and end while nothing of this one does.
+ * One more departure from `nemia get runs`: a root the cap on runs in flight holds says `waiting for a run slot`, without the count in
+ * flight, which moves with every other run's start and end while nothing of this one does.
  *
  * What a step's sessions were denied is no part of its word: each denial is a one-shot signal of its own (`denialLines`), written once
  * per denial, and `labelled.denials` is what the pass read of them.
  *
- * @param l The run's listing, as `nemia ls` prints it.
+ * @param l The run's listing, as `nemia get runs` prints it.
  * @param run The run's record: whether it was pruned, and a person's hold on it.
  * @param closeoutOf How each step signed off, as `listing` was handed it: a step that signed off blocked says what it needs beside its
  *   word.

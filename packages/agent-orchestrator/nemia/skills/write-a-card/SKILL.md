@@ -27,7 +27,7 @@ schema says its arguments. The `verbs` skill names each verb's tools, and which 
    The person's line is the `cost-line` fact in your memory, or their custom instruction; with neither, ask it now, once, and keep it
    (your instruction's *What you learn of the person*).
 7. **Where it goes**: the factory and the workflow; `--after <run>` where it builds on a run not yet succeeded; and the runs in flight it
-   would collide with (`nemia ls`): the same files, the same feature, or a run that changes what it reads.
+   would collide with (`nemia get runs`): the same files, the same feature, or a run that changes what it reads.
    A card whose next workflow nobody knows is filed with `workflow: intake`, and intake's ending routes it.
 
 Keep it short: each part a line or a short list. A card is a brief, not a design: the workflow's own steps design and build it.

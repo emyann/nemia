@@ -97,7 +97,7 @@
       "items": {
         "type": "object",
         "properties": {
-          "card": { "type": "string", "description": "The card, by its name as `nemia inbox` lists it." },
+          "card": { "type": "string", "description": "The card, by its name as `nemia get cards` lists it." },
           "verdict": {
             "type": "string",
             "enum": ["done", "replaced", "stale", "standing"],

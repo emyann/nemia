@@ -69,7 +69,9 @@ export const ROUTE: Served<{ step: string; try: number; route: string; at: strin
   handler: Effect.fnUntraced(function* ({ runId: id, step, route }: RouteInput) {
     const door = (yield* RunDoor).runs;
     if (!(yield* door.exists(RunId.read(id))))
-      return yield* Effect.fail(new Missing({ message: `no such run: ${id}. nemia route takes a run by its id, as nemia ls lists it.` }));
+      return yield* Effect.fail(
+        new Missing({ message: `no such run: ${id}. nemia route takes a run by its id, as nemia get runs lists it.` }),
+      );
     const run = yield* door.read(RunId.read(id));
     const refused = routeRefused(run, yield* stepsOf(run), step, route);
     if (refused) return yield* Effect.fail(refused);

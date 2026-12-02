@@ -139,7 +139,7 @@ const engine = () => {
   return { e, sign, pass, spawned, sessions, refusing };
 };
 
-/** Each step's line on `nemia ls`, by name. */
+/** Each step's line on `nemia get runs`, by name. */
 const statuses = async (e: Engine, id: string) =>
   Object.fromEntries((await runWith(e, list(e, runRecord(ROOT, id)))).steps.map((s) => [s.name, s.message]));
 
@@ -424,7 +424,7 @@ test('a gated step that signed stays open until `nemia approve`, and is closed o
   assert.equal((await stateOf(e, `${run.id}-plan`)).state.closed, true);
 });
 
-test('a gated step closed on its approval reads on `nemia ls` as it signed, in the pass before the engine settles it — as the tick, which filed what follows, reads it', async () => {
+test('a gated step closed on its approval reads on `nemia get runs` as it signed, in the pass before the engine settles it — as the tick, which filed what follows, reads it', async () => {
   const { run, e, pass } = await signedPlan({ plan: 'gate: true' }, SIGNED);
   const plan = `${run.id}-plan`;
   await runWith(e, approveRun(run.id, 'plan'));

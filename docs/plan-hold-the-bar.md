@@ -261,7 +261,7 @@ lesson); `docs/eval-2026-09-12/shape-verify-first.md` for detail the report comp
    `failed (check)`, and the existing `failed | stopped | blocked`. Note in the README that
    `unsigned` blocks every `claude-detached` step until engine bug 4 is fixed.
 7. `composeBrief` appends `checkContract` when the step has a `check:`.
-8. `wf ls` / `wf decide` words per REPORT §3.3: `verified ✓`, `checking`, `unverified · done`,
+8. `wf get runs` / `wf decide` words per REPORT §3.3: `verified ✓`, `checking`, `unverified · done`,
    `failed ✗ check (exit N)` with the last 20 lines of each stream, `unsigned`; `→ waiting on you`
    names unsigned and check-failed steps; `wf decide` prints `FAILED CHECK:` / `UNSIGNED:` /
    `UNVERIFIED:` first. `wf decide` stays read-only.
@@ -339,7 +339,7 @@ a person; `wf round <run>` is the decider's manual "once more" from there. The l
 run appends to a resumed step's brief carries `respond.md`'s three honest answers: fix it; say why
 not (the replies travel as the step's own declared output, so the next reviewer reads them as
 data); or sign off `blocked` — needs a decision — which stops the run. Record: derived task ids
-`<run>-<step>@<round>` (adoption after a dead tick as for checks); `wf ls` shows `review · round 2
+`<run>-<step>@<round>` (adoption after a dead tick as for checks); `wf get runs` shows `review · round 2
 of 3`; the board's canvas draws the loop edge with the round count. The engine does not change.
 Refusal tests: `loop:` on a step whose target is not an ancestor; a looping step without `again`
 in its schema; `again: true` at the cap files nothing and reads exhausted; a resumed round is
@@ -350,7 +350,7 @@ stays the check-failure retry of a single step.
 
 A new run with `follows: { run, round, because }`, cut from the previous result branch,
 `baseRef` at the result tip; refused while the previous run is `running` or ends in several
-terminal branches; `composeBrief` adds *## Previous round* and the person's words; `wf ls` shows
+terminal branches; `composeBrief` adds *## Previous round* and the person's words; `wf get runs` shows
 `round 2 of <id>`; `wf decide` offers `again wf round <run> "why"`. Owns `run.ts`, `runner.ts`,
 `src/cli/`, tests, README, `docs/features.md`. Refusal tests: round on a running run; round on a
 fan-out.
@@ -624,7 +624,7 @@ them visible beforehand (two concurrent cards touching the same files is one lin
 
 **By layer.** *Engine:* nothing — a run waiting on a run is the upper layer's fact. *agent-workflows:*
 `after: [runId]` on the run record, written by `wf start --after <id>`; a pure `runReady(run, shipped)`
-beside `assess` — a run's roots are filed only when every run it waits on is shipped; `wf ls` says
+beside `assess` — a run's roots are filed only when every run it waits on is shipped; `wf get runs` says
 `waiting on <run>`; later, a dependent run's brief handed the parents' closeout summaries as data
 (`input:` one level up). *Board:* the Factory as a graph of cards — edges between them, the steps'
 layering, a card unfolding into its run as today; W3's start form gains "after". *Then the plan:* a
@@ -745,7 +745,7 @@ Recorded at merge time and since addressed by a run or by hand (kept for the rea
   *B9, `26ebf0e`.*
 
 - **agent-workflows and the board (step order):** `run.steps` is keyed in the folder's file order —
-  alphabetical — so `wf ls` and the board show `implement · respond · review` for a workflow that
+  alphabetical — so `wf get runs` and the board show `implement · respond · review` for a workflow that
   runs implement → review → respond. Order steps by `after` (a topological sort in `workflow.ts`,
   applied at `wf start`) so a row reads as the DAG runs. → G, with the decider screen.
 
@@ -758,9 +758,9 @@ Recorded at merge time and since addressed by a run or by hand (kept for the rea
 
 - **a stale ask on a harness-blocked step that resumes by itself (W4's review, 2026-09-14):** `wf retry` on a step
   whose session the harness blocked is due only while the engine says `needs-human`; if the session starts working
-  again before a tick stops it (a cross-session nudge, no `wf up`), the ask is neither due nor spent — `wf ls` shows
+  again before a tick stops it (a cross-session nudge, no `wf up`), the ask is neither due nor spent — `wf get runs` shows
   nothing — and files try 2 at once if the step later fails, stops or is unsigned, ahead of `retries:`. A task with
-  no `stopRequested` tells it apart. Stop the session anyway, or name it in `wf ls`/`wf decide`. → agent-workflows,
+  no `stopRequested` tells it apart. Stop the session anyway, or name it in `wf get runs`/`wf decide`. → agent-workflows,
   small (§6 item 24).
   *W5, `d69a5fd`.*
 
@@ -823,7 +823,7 @@ Recorded at merge time and since addressed by a run or by hand (kept for the rea
   through `e.file()`'s own refusal and the parser stops copying, or a test in agent-workflows pins
   the copy to the engine's exports. → I, with the `tools:`/`effort:` pass-through.
 
-- **agent-workflows (`list`, `runner.ts`):** `wf ls` prints `pending` for a task the engine has no
+- **agent-workflows (`list`, `runner.ts`):** `wf get runs` prints `pending` for a task the engine has no
   record of; `phaseOfView` already draws the `unknown` line for the DAG, `listing`'s phase word does
   not. The board (run W) words it `unknown` itself and tests that it matches `list` wherever `list`
   is right. Fix in `list`, then delete the api's copy of the rule. Also: `list` throws when the
@@ -896,7 +896,7 @@ Recorded at merge time and since addressed by a run or by hand (kept for the rea
 - **the api re-derives what the package keeps private (B2):** `phaseOfView`, `closeoutAsked`,
   `readVerdict` and `checkReports` are not exported, so `apps/api/src/app.ts` carries copies of the
   first three (`phaseOf`, `askedOf`, `verdictOf`) and reads a refused check's exit off the engine's
-  attempt rather than the log `wf ls` reads — two sources that agree today and a test holds the words
+  attempt rather than the log `wf get runs` reads — two sources that agree today and a test holds the words
   to `list`'s. Export a log-free verdict and the two predicates; the copies go. → I, with the
   mode-list copies.
 
@@ -987,14 +987,14 @@ background daemon was down). B10 done, `b19596a`. **Item 29 is done.** `wf rm` (
 resolved by keeping both sides; its review's two doc nits fixed on main after). Run from its
 worktree the same day, it forgot the five `hold-the-bar` runs of 2026-09-13 (branches kept), and
 `~/.agent-workflows/workflows/hold-the-bar` was deleted after — their records predated the run freezing its workflow and read
-the folder on every pass; with it renamed away, `wf ls`, `wf decide` and `wf tick` had died for every run. Deleting the folder
+the folder on every pass; with it renamed away, `wf get runs`, `wf decide` and `wf tick` had died for every run. Deleting the folder
 within one pass of `wf rm` still killed `wf up` once: a pass that read such a record before the removal reached the folder after
 it (`wf up` has no catch around a pass). A tick's grace between the two is enough.
 The other two home-store folders, `hold-the-bar-checked` and `-build`, were removed the same day: all 25 of their records
 froze the workflow. Also in flight 2026-09-16, the inbox (operator: a place on the board to park an idea and later
 start a workflow on it; decided: the home store, a `repo:` key on the card for a board that will serve several repositories,
 the card removed once started, a page of its own for now): `an-inbox-cards-parked-before-ri7j` from `./workflows/dev` — the
-package half, `$WF_ROOT/inbox/`, `wf inbox`, `wf start` on an inbox card — two rounds, $22.97, **merged, `aef14f0`**; and
+package half, `$WF_ROOT/inbox/`, `wf get cards`, `wf start` on an inbox card — two rounds, $22.97, **merged, `aef14f0`**; and
 `the-inbox-on-the-board-a-pag-ryny` from `./workflows/dev-build` `--after` it, the api's routes and the page, filed 22:12Z the same
 day by the tick once the package half was on main — three rounds, $35.89, **merged, `07984b9`**. **The inbox is done end to end.**
 The daemon runs with `WF_MAX_CONCURRENT=4` since 2026-09-16 23:20Z (was the default 2); Remote Control on a step, a supervisor, and
@@ -1081,13 +1081,13 @@ Each finishes at a question to the operator (merge or hold); a merge lets the ti
 `each-node-of-the-factory-can-bol3` (any node on the Factory draggable, what waits on it following) finished unnoticed for a while —
 the watch knew only the ids this session filed, and the board shows a finished run as finished, not as a decision — merged `7994c4c`,
 $31.02; the gap is registered as features.md §8 (a run *to decide*, and shipping as a task), and the watch now reads every run off
-`wf ls`. The Factory's
+`wf get runs`. The Factory's
 ghosts for queued cards wait for W8, in its second round. Left: item 20 (settings, by hand). Items 27, 28, 30 and 31 are done.
 A line moves to *done* with the commit that landed it; the reasoning behind each stays in §4 and §4b.
 
 **Packages (§4), not started**
 1. **P — Cards with edges** (§4 P): `after: [runId]` on the record, `wf start --after`, a pure
-   `runReady(run, shipped)` gating roots on shipped parents, `wf ls` saying `waiting on <run>`; the Factory
+   `runReady(run, shipped)` gating roots on shipped parents, `wf get runs` saying `waiting on <run>`; the Factory
    as a graph of cards; then `wf plan <folder>`. workflows + board. *P1 (agent-workflows: `--after`, `runReady`,
    `waiting on <run>`, branch tips recorded) done, `35920da`. P2 (apps: the Factory as a graph of cards, `after`
    and `waiting` on the api, the start form's "after") done, `d01cb55`, three rounds on the card layering. P3
@@ -1131,10 +1131,10 @@ A line moves to *done* with the commit that landed it; the reasoning behind each
     `406a510`; Q2's e2e now expects the new sentence.*
 23. The board's `POST …/retry` passes `{ stopBlocked: true }` to `retry()` as the CLI does, flips the api test that
     pins the 409, and the run page's banner offers Continue again for a harness-blocked step (with "stopping its
-    session" as `wf ls` words it). apps, small. *Done, B8, `8871981`.*
+    session" as `wf get runs` words it). apps, small. *Done, B8, `8871981`.*
 24. A stale ask: `wf retry` on a harness-blocked step, then the session resumes by itself before a tick stops it
-    (a cross-session nudge, or no `wf up`). The ask is neither due nor spent, `wf ls` shows nothing, and it files
-    try 2 at once if the step later fails (W4's review). Stop the session anyway, or name it in `wf ls`. agent-
+    (a cross-session nudge, or no `wf up`). The ask is neither due nor spent, `wf get runs` shows nothing, and it files
+    try 2 at once if the step later fails (W4's review). Stop the session anyway, or name it in `wf get runs`. agent-
     workflows, small. *Done, W5, `d69a5fd`.*
 25. A plan that stops part-way prints `wf start <plan>/<card>.md --after …` for the rest, and `wf start` takes a
     file's whole text as the brief, frontmatter included — the run's id and brief carry `workflow: dev` (P3's
@@ -1173,7 +1173,7 @@ A line moves to *done* with the commit that landed it; the reasoning behind each
     engine's `Usage.costUsd` is never filled and no budget flag is passed, so every `wf decide` says "cost not
     measured". E8 (engine: cost read from the harness into `usage`, `budgetUsd` on the task → `--max-budget-usd`, how a
     capped session ends, measured live), W7 (agent-workflows: `budget:` on a step, carried on every filing; cost per
-    step and per run in `wf ls`/`wf decide`; `budget exhausted` in the vocabulary, `wf retry --budget`), then B10
+    step and per run in `wf get runs`/`wf decide`; `budget exhausted` in the vocabulary, `wf retry --budget`), then B10
     (apps: cost on the card, the run page and the timeline). *E8 done, `1944644`; W7 done, `60e5606` — the shipped
     reviewers carry `budget: 20` (a review measured $3.7 for one try, $10.5 over three rounds; W7's own run cost $43.59);
     B10 done, `b19596a` (its run cost $43.72). **Done.** E8's round-1 review measured on 2.1.270 that a
@@ -1186,7 +1186,7 @@ A line moves to *done* with the commit that landed it; the reasoning behind each
     a built-in read-only set (`cat`, `ls`, `grep`, `find`, `head`, `tail`, `wc`, `diff`, read-only `git`) in every mode
     (B9's last review measured it). Say "of the commands that ask", or carry that set as dated data. apps, tiny.
 
-31. For one tick after `wf round --budget`, `wf ls` and `wf decide` still say the run waits on you: `assess` marks only
+31. For one tick after `wf round --budget`, `wf get runs` and `wf decide` still say the run waits on you: `assess` marks only
     the looping step running, so the target held on the round still reads `over budget` (W7's last review). Treat every
     step in the loop's span as not held once a round is due. agent-workflows, tiny.
 

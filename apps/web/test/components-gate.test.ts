@@ -266,7 +266,7 @@ const touches = (cls: string, form: string) => form.split(' ').some((c) => cls.s
 /** Whether `cls` is drawn as a wait on a person: the yours container whole, and nothing of a failure's. */
 const drawnYours = (cls: string) => holds(cls, container.yours) && !touches(cls, container.failure);
 
-test("the answers: a box for a step that asks, Try again for a refused check with a recheck, its box closed while a recheck is chosen — and a try asked, `wf ls`'s note", () => {
+test("the answers: a box for a step that asks, Try again for a refused check with a recheck, its box closed while a recheck is chosen — and a try asked, `wf get runs`'s note", () => {
   const html = offersMarkup(
     [
       { step: 'implement', case: 'answer', kind: 'retry', needs: 'Which database?', questions: [] },
@@ -351,7 +351,7 @@ test("the answers: a box for a step that asks, Try again for a refused check wit
   assert.deepEqual(
     textsOf(rows.get('plan')!.html),
     ['plan', 'try 2 asked (--continue, with your answer) — the next tick files it'],
-    'asked: what `wf ls` says of it',
+    'asked: what `wf get runs` says of it',
   );
   assert.deepEqual(buttons('plan'), [], 'and nothing to press');
 

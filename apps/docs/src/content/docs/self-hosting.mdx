@@ -211,7 +211,7 @@ Install Nemia on your laptop as a client of the server. The laptop must be on th
 
 ```bash
 curl -fsSL https://github.com/emyann/nemia/releases/latest/download/install.sh | sh -s -- --client --server http://<address>:8787
-nemia ls
+nemia get runs
 ```
 
 The installer pairs with the server. It shows a short code, which you approve on the server with `nemia pairings approve <code>` or
@@ -247,7 +247,7 @@ Then start its first run from the laptop:
 
 ```bash
 nemia start "add a --quiet flag to the export command" --workflows quick --factory mill
-nemia ls
+nemia get runs
 ```
 
 The run works in a worktree of the server's clone. Its first worktree installs the clone's dependencies (about a minute for an npm

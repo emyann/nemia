@@ -118,7 +118,7 @@ const queuedBy = async (...argv: string[]) => (await verb(['inbox', 'queue', ...
 /** `nemia inbox add` as the api calls its handler: the idea's text, a file read where it is typed, and the card's keys. */
 const added = (input: InboxAddInput) => handled(INBOX_ADD, input, { e: stage.board().e, place: stage.place().place, env: ENV });
 
-/** The lines `nemia inbox` makes of its cards (`inboxLines`), read through its entry (`verb`). */
+/** The lines `nemia get cards` makes of its cards (`inboxLines`), read through its entry (`verb`). */
 const listedLines = async () => {
   const { cards, defaultStarts } = (await verb(['inbox'])) as { cards: InboxListing[]; defaultStarts: boolean };
   return inboxLines(cards, defaultStarts);
@@ -225,10 +225,10 @@ const printedBy = async (t: TestContext, argv: string[], e?: Engine) => {
   return printed.join('\n').split('\n');
 };
 
-/** What `nemia ls argv…` answers (`RunsListed`), over the stage's engine. */
+/** What `nemia get runs argv…` answers (`RunsListed`), over the stage's engine. */
 const listedBy = async (...argv: string[]) => (await stage.main(['ls', ...argv])) as RunsListed;
 
-/** Each step `nemia ls` answers waiting for a run slot, as its run, its name and its word, in the order the listing answers them. */
+/** Each step `nemia get runs` answers waiting for a run slot, as its run, its name and its word, in the order the listing answers them. */
 const slotHeld = (listed: RunsListed) =>
   listed.runs.flatMap(({ run, listed: l }) =>
     'said' in l
@@ -291,7 +291,7 @@ const WATCHER = folderOf({
   supervise: 'slot: none\nharness: claude\ncontext: 200k\nremote: true\npermissionMode: dontAsk',
 });
 
-describe('a cap of two runs: the rest wait for a slot, as `nemia tick`, `nemia ls` and `nemia decide` say; the run created first takes a slot a finished or called-off run frees; a watcher and a run waiting on another are not counted; with no cap, nothing waits', () => {
+describe('a cap of two runs: the rest wait for a slot, as `nemia tick`, `nemia get runs` and `nemia decide` say; the run created first takes a slot a finished or called-off run frees; a watcher and a run waiting on another are not counted; with no cap, nothing waits', () => {
   let b!: import('./story.ts').Board;
   let one!: Run;
   let two!: Run;
@@ -309,7 +309,7 @@ describe('a cap of two runs: the rest wait for a slot, as `nemia tick`, `nemia l
   const HELD = 'waiting for a run slot (2 of 2 in flight)';
   const heldDecided = { running: true, held: { inFlight: 2, cap: 2 } };
   s.test(
-    'at a cap of 2, two runs are filed and the others wait: `nemia tick`, `nemia ls` and `nemia decide` say 2 of 2 in flight, and each record says when the cap first held it',
+    'at a cap of 2, two runs are filed and the others wait: `nemia tick`, `nemia get runs` and `nemia decide` say 2 of 2 in flight, and each record says when the cap first held it',
     async (c) => {
       one = await started('first', at(1));
       two = await started('second', at(2));
@@ -358,7 +358,7 @@ describe('a cap of two runs: the rest wait for a slot, as `nemia tick`, `nemia l
     );
   });
   s.test(
-    "`nemia ls` and `nemia decide` judge by the cap the last pass ran with, not their own shell's: whatever WF_MAX_RUNS a shell sets",
+    "`nemia get runs` and `nemia decide` judge by the cap the last pass ran with, not their own shell's: whatever WF_MAX_RUNS a shell sets",
     async () => {
       const seen = async () => ({
         listed: slotHeld(await listedBy()).map(([, step, word]) => [step, word]),
@@ -384,7 +384,7 @@ describe('a cap of two runs: the rest wait for a slot, as `nemia tick`, `nemia l
   s.test('the whole decision of a run the cap holds', async () => {
     const read = await decisionOn(stage, older.id);
     assert.deepEqual(read.decision, heldDecided);
-    assert.deepEqual(read.decided?.held, { inFlight: 2, cap: 2 }, "the package's reading of it, which `nemia ls` says");
+    assert.deepEqual(read.decided?.held, { inFlight: 2, cap: 2 }, "the package's reading of it, which `nemia get runs` says");
   });
   s.test(
     "a watcher's run (`slot: none`) files its step at a full cap, counts against nothing and holds no other run — nor while its session runs on an answer",
@@ -639,7 +639,7 @@ describe('a run keeps its momentum: its first steps are filed with none, and eve
   });
 });
 
-describe("the daemon's ceilings, as `nemia up`, `nemia tick` and `nemia ls` read them: said in words before the first pass — REFUSED by name, exit 2, a value that does not read, before the store is taken or the engine asked", () => {
+describe("the daemon's ceilings, as `nemia up`, `nemia tick` and `nemia get runs` read them: said in words before the first pass — REFUSED by name, exit 2, a value that does not read, before the store is taken or the engine asked", () => {
   let stop!: Error & { exitCode: number };
   let daemon!: string;
   beforeAll(() => {
@@ -707,7 +707,7 @@ describe("the daemon's ceilings, as `nemia up`, `nemia tick` and `nemia ls` read
   const rows: Array<[name: string, env: Record<string, string>, argv: string[] | 'pass', facts: string[], engineAskedFirst: boolean]> = [
     ['WF_MAX_RUNS=two, by `nemia up`', { WF_MAX_RUNS: 'two' }, ['up'], ['WF_MAX_RUNS=two', 'WF_MAX_RUNS=2'], false],
     ['WF_MAX_RUNS=two, by `nemia tick`', { WF_MAX_RUNS: 'two' }, ['tick'], ['WF_MAX_RUNS=two', 'WF_MAX_RUNS=2'], true],
-    ['WF_MAX_RUNS=two, by `nemia ls`', { WF_MAX_RUNS: 'two' }, ['ls'], ['WF_MAX_RUNS=two', 'WF_MAX_RUNS=2'], true],
+    ['WF_MAX_RUNS=two, by `nemia get runs`', { WF_MAX_RUNS: 'two' }, ['ls'], ['WF_MAX_RUNS=two', 'WF_MAX_RUNS=2'], true],
     ['WF_MAX_CONCURRENT=-3, by `nemia up`', { WF_MAX_CONCURRENT: '-3' }, ['up'], ['WF_MAX_CONCURRENT=-3', 'WF_MAX_CONCURRENT=4'], false],
     ['WF_MAX_CONCURRENT=-3, by `nemia tick`', { WF_MAX_CONCURRENT: '-3' }, ['tick'], ['WF_MAX_CONCURRENT=-3', 'WF_MAX_CONCURRENT=4'], true],
     ['WF_KEPT_TURNS=some, by `nemia up`', { WF_KEPT_TURNS: 'some' }, ['up'], ['WF_KEPT_TURNS=some', 'WF_KEPT_TURNS=1'], false],
@@ -762,7 +762,7 @@ describe('a card becomes a run: filed with its factory and its gate, queued, it 
   const s = story(test);
   let name = '';
   let file = '';
-  s.test('`nemia inbox add <file> --factory` files a card whose gate is in its file, and `nemia inbox` lists both', async () => {
+  s.test('`nemia inbox add <file> --factory` files a card whose gate is in its file, and `nemia get cards` lists both', async () => {
     const idea = path.join(fs.mkdtempSync(path.join(ROOT, 'given-')), 'idea.md');
     fs.writeFileSync(idea, '---\nworkflow: dev\ngate: review\n---\nCache the views between passes\n');
     ({ name } = (await added({ idea: fs.readFileSync(idea, 'utf8'), factory: 'solo' })).card);
@@ -932,7 +932,7 @@ describe("the queue's failures: a card whose start is refused — its workflow g
   });
   const s = story(test);
   s.test(
-    'REFUSED: a card whose workflow is gone is left queued as it is, named on `nemia tick` and in `nemia inbox`, the card behind it starts on the next pass, and queued again with its workflow back it starts',
+    'REFUSED: a card whose workflow is gone is left queued as it is, named on `nemia tick` and in `nemia get cards`, the card behind it starts on the next pass, and queued again with its workflow back it starts',
     async (c) => {
       emptyStore(undefined);
       const repo = fs.realpathSync(aRepoWith('dev'));

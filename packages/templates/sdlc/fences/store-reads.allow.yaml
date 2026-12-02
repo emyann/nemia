@@ -2,13 +2,9 @@
 # (the inbox's cards, the runs and what each step concluded, the stats, the feed's events). Every line names a verb the command table
 # classes `read`, held by test/fences.test.ts; each is taken beside read-only.deny.yaml, which refuses an assignment before nemia
 # (a dropped token). The store's own folder stays out of reach: it holds credentials and every session's transcript.
-# Every kind by name (cards, runs, events, ...), in any factory, `-A` included.
+# Every kind by name (cards, runs, events, ...), in any factory, `-A` included: the cards in play of the inbox (`get cards`) and the
+# runs with their steps and their state (`get runs`) are among them. A word after `inbox` names a write, and none of them is here.
 - Bash(nemia get:*)
-# `inbox` bare or with a flag first, never `inbox:*`: a word right after it names a write (add, queue, resend, edit, rm ...).
-- Bash(nemia inbox)
-- Bash(nemia inbox -*)
-# A run's steps and their state.
-- Bash(nemia ls:*)
 # What a step of a run concluded, bare or of one `--try`. Its `--include` parts and `--json` are refused beside, in read-only.deny.yaml.
 - Bash(nemia step:*)
 # The counts, `--json` or `--by`. `watch` is left out: `--cursor-file` writes, and it never returns without `--once`.

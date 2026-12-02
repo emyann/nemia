@@ -101,7 +101,7 @@ export default {
       const detail = await openFold(partOf(page, SAYING.step), 'detail');
       await expectVisible(
         detail.locator('[data-note]', { hasText: 'said to 1×' }),
-        "the step's note, in its part's detail, says it was said to, in wf ls's words",
+        "the step's note, in its part's detail, says it was said to, in wf get runs's words",
       );
 
       await settled(page);

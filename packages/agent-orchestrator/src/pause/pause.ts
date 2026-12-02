@@ -3,8 +3,8 @@
  * filed, no queued task admitted, no queued card started — and under a timeout each working session stops when its current tool call
  * ends, cut once the timeout passes (at once, and parked, under a timeout of 0), while under none it runs on to its end. What still
  * finishes under it (`finishingOf`), read off the views on each pass and never stored, and its words: "Pausing" while anything
- * finishes, "Paused" once nothing does, as `nemia ls`, `nemia watch --once`, `nemia start`, `nemia up` and the board say it. Pure: its
- * file is `pause.store.ts`'s, and the gates that honour it are `assess` and the tick's `pass`.
+ * finishes, "Paused" once nothing does, as `nemia get runs`, `nemia watch --once`, `nemia start`, `nemia up` and the board say it. Pure:
+ * its file is `pause.store.ts`'s, and the gates that honour it are `assess` and the tick's `pass`.
  */
 import type { PauseLapsed } from '../../contracts/pause-lapse.contract.ts';
 import type { Flag } from '../command/command.ts';

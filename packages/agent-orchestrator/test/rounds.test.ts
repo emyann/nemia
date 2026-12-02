@@ -180,7 +180,7 @@ describe('three rounds, then a person accepts the work as it stands', () => {
     await over(sayRun(id, 'implement', 'Leave the parser alone.', { caller: PERSON }));
     await assert.rejects(
       over(roundRun(id)),
-      refusedAs('Conflict', "round 1 of review's loop is still running", `nemia ls ${id}`, `nemia cancel ${id}`),
+      refusedAs('Conflict', "round 1 of review's loop is still running", `nemia get runs ${id}`, `nemia cancel ${id}`),
     );
     assert.deepEqual(asksOf(id, 'round'), [], 'no ask written');
   });
@@ -189,7 +189,7 @@ describe('three rounds, then a person accepts the work as it stands', () => {
     assert.ok((dataUnder(specOf(`${id}-review`).brief, CHECK_SAID) as { reported: string[] }).reported.includes(named('#1 run-dark.png')));
     await assert.rejects(
       over(roundRun(id)),
-      refusedAs('Conflict', 'the run goes round again itself', '`rounds: 3` has 2 left', `nemia ls ${id}`),
+      refusedAs('Conflict', 'the run goes round again itself', '`rounds: 3` has 2 left', `nemia get runs ${id}`),
     );
     assert.deepEqual(asksOf(id, 'round'), []);
   });
@@ -402,7 +402,7 @@ describe('three rounds, then a person accepts the work as it stands', () => {
     assert.deepEqual(asksOf(id, 'accept'), ['accept-review-4'], 'the acceptance stays where it was written, as an approval does');
     await assert.rejects(
       typedOn(['approve', id, 'review', '--off']),
-      refusedAs('Conflict', 'has handed on', `nemia ls ${id}`),
+      refusedAs('Conflict', 'has handed on', `nemia get runs ${id}`),
       'once what waits on the loop is filed, its acceptance is not taken back',
     );
     const brief = specOf(`${id}-ship`).brief;
@@ -519,10 +519,10 @@ describe('a loop past its budget waits for a person to raise it, then goes round
   });
 });
 
-describe("a loop's target over its budget whose check refused: the round reads it as `nemia ls` does, and points to a try it takes", () => {
+describe("a loop's target over its budget whose check refused: the round reads it as `nemia get runs` does, and points to a try it takes", () => {
   const s = story(test);
   let id = '';
-  s.test('implement cost $4.25 of its $3 and its check exited 1: `nemia ls` reads it over budget', async () => {
+  s.test('implement cost $4.25 of its $3 and its check exited 1: `nemia get runs` reads it over budget', async () => {
     id = await startedLoop(looped('', 'budget: 3\n'));
     const implement = taskOf(id, 'implement');
     stage.board().settle(implement, 'succeeded', SIGNED);

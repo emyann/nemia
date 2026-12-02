@@ -113,7 +113,7 @@ function verdictOf(value: unknown, i: number) {
   if (wrong.length) throw new Refusal(`verdict #${i + 1}: ${wrong.join(', ')} must be text (facts a list of was, now and why)`);
   const verdict = { ...v, card: (v.card as string).trim() } as Verdict;
   const on = `verdict #${i + 1}, on ${JSON.stringify(verdict.card)}`;
-  if (!verdict.card) throw new Refusal(`verdict #${i + 1} names no card: give the card's name, as nemia inbox lists it`);
+  if (!verdict.card) throw new Refusal(`verdict #${i + 1} names no card: give the card's name, as nemia get cards lists it`);
   if (!VERDICTS.includes(verdict.verdict))
     throw new Refusal(`${on}: its verdict is ${JSON.stringify(verdict.verdict)}, not one of ${VERDICTS.join(', ')}`);
   if (verdict.verdict === 'replaced' && !verdict.by.trim())

@@ -43,8 +43,11 @@ test('`-l team=core` lists the cards its selector takes, and no other; `-A` adds
   assert.doesNotMatch(core.out, /tidy-the-docs/);
   const none = await store.nemia(['get', 'cards', '-l', 'team=nope']);
   assert.equal(none.code, 0, 'an empty list is no failure');
-  assert.equal(none.out, '');
-  assert.match(none.err, /^No cards found/);
+  assert.match(
+    none.out,
+    /no card of the inbox matches -l team=nope — see them all with nemia get cards --show-labels/,
+    'get-cards.ts: inboxSaid names what none matches',
+  );
 });
 
 test('`nemia get card <name> -n default -o yaml` is read back by `nemia apply -f -` as unchanged', async () => {

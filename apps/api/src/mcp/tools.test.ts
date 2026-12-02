@@ -32,7 +32,7 @@ const streams = (schema: unknown) => {
  * The most tools the port lists, which only shrinks: the tool reduction brings the port down tool by tool (the general verbs fold the
  * per-kind ones), and a limit raised is a finding. Lower it with every tool taken off.
  */
-const TOOL_CEILING = 106;
+const TOOL_CEILING = 104;
 
 /** The tools, as the port serves them. */
 const TOOLS = portTools(TABLE, CLI_VERBS, Api);
@@ -129,8 +129,8 @@ test('wait takes the query of GET /api/feed/wait', () => {
 });
 
 test('the hints: ls is read-only, cancel is destructive, each tool its class and method as toolHints says', () => {
-  assert.equal(tool('ls').annotations.readOnlyHint, true);
-  assert.equal(tool('ls').annotations.destructiveHint, false);
+  assert.equal(tool('record').annotations.readOnlyHint, true);
+  assert.equal(tool('record').annotations.destructiveHint, false);
   assert.equal(tool('cancel').annotations.destructiveHint, true);
   assert.equal(tool('cancel').annotations.readOnlyHint, false);
   const entries = new Map([...TABLE, ...CLI_VERBS].map((e) => [e.name, e] as const));
@@ -158,10 +158,14 @@ test('REFUSED: a link to an endpoint that streams, and a key the path, the query
   assert.throws(() => portTools([], [{ ...entry, served: [{ endpoint: 'probe.twice' as ApiEndpointName }] }], TWICE), /name/);
 });
 
-test('every list tool answers a Table; inbox, step and decide send their narrowing defaults', () => {
-  for (const list of ['ls', 'inbox', 'agents', 'skills', 'factory']) assert.equal(tool(list).table, true, `${list} answers a Table`);
-  assert.deepEqual(tool('inbox').defaults, { fieldSelector: 'status.inPlay=true' });
-  assert.deepEqual(tool('ls').defaults, {});
+test('every list tool answers a Table; step and decide send their narrowing defaults; no tool is named ls or inbox', () => {
+  for (const list of ['agents', 'skills', 'factory']) assert.equal(tool(list).table, true, `${list} answers a Table`);
+  for (const gone of ['ls', 'inbox'])
+    assert.equal(
+      TOOLS.some((t) => t.name === gone),
+      false,
+      `${gone} is read by get`,
+    );
   for (const narrow of ['step']) assert.deepEqual(tool(narrow).defaults, { fields: '' }, `${narrow} reads a closeout narrowly`);
   assert.deepEqual(tool('decide').defaults, { diffs: '' }, "decide answers each diff's path and counts");
 });
@@ -314,7 +318,7 @@ test('upgrade follows the upgrade it starts through GET /api/upgrades/:id, and w
     'id',
   ]);
   assert.deepEqual(tool('wait').task, { kind: 'again', cursor: 'cursor', from: 'from', until: { key: 'ended', value: 'matched' } });
-  assert.equal(tool('ls').task, null, 'a link that says no task has none');
+  assert.equal(tool('record').task, null, 'a link that says no task has none');
 });
 
 test("REFUSED: a link's task the port could not answer: a follow of a POST, a stream or a read of no id; an again with no from", () => {

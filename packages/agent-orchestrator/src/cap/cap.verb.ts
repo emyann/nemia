@@ -1,6 +1,7 @@
 /**
- * The cap on runs in flight as it holds between passes (`slotsOf`, `runSlots`): every run read as a pass reads it, for `nemia ls`, `nemia
- * decide`, the repository's checkout and the board's ceilings. A controller, reaching the runtime through the client (`runtime-client.ts`).
+ * The cap on runs in flight as it holds between passes (`slotsOf`, `runSlots`): every run read as a pass reads it, for `nemia get runs`,
+ * `nemia decide`, the repository's checkout and the board's ceilings. A controller, reaching the runtime through the client
+ * (`runtime-client.ts`).
  */
 import { Cause, Deferred, Effect, Exit, Result } from 'effect';
 import { asked, over, unreadableJournal, type Engine, type TaskView } from '../runtime-client.ts';
@@ -70,10 +71,10 @@ const leftOutRightly = (id: string, need: { inFlight: boolean; wants: boolean })
 
 /**
  * The cap on runs in flight, and the runs it counts and holds (`Slots`): every run of `runs` read as a pass reads it, between passes, over
- * one look at the harnesses (`e.list` of every run's tasks) — what `nemia ls`, `nemia decide`, the repository's checkout and the board's
- * ceilings say. Nothing read with no cap. A run a task of which does not read, its own or a run's it waits on, or whose unfrozen folder
- * does not load (`unloadedFolder`), is counted in flight (`UNJUDGED`), as the pass counts it; a record whose workflow does not read for
- * any other reason is left out, as nothing of it could be filed.
+ * one look at the harnesses (`e.list` of every run's tasks) — what `nemia get runs`, `nemia decide`, the repository's checkout and the
+ * board's ceilings say. Nothing read with no cap. A run a task of which does not read, its own or a run's it waits on, or whose unfrozen
+ * folder does not load (`unloadedFolder`), is counted in flight (`UNJUDGED`), as the pass counts it; a record whose workflow does not
+ * read for any other reason is left out, as nothing of it could be filed.
  *
  * The cap is the one the last pass ran with (`lastCeilings`), not the caller's environment, which is a shell's and not the daemon's; before
  * any pass has written it, `WF_MAX_RUNS` of `config` (`StoreConfig`, refused by name when it is not a count). The runs the runs wait on are

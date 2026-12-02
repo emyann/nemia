@@ -1,7 +1,7 @@
 /**
- * What a run established, over one read of its tasks (`judge`): each step's word and note in `nemia ls`'s words, who is waited on and why,
- * where the run stands, whether it still moves, what it has cost, and what a person has to decide about its result. The board's reading
- * of a run, as the list and a run's page give it. A controller: it reads the run through `listReading` and its branches through
+ * What a run established, over one read of its tasks (`judge`): each step's word and note in `nemia get runs`'s words, who is waited on
+ * and why, where the run stands, whether it still moves, what it has cost, and what a person has to decide about its result. The board's
+ * reading of a run, as the list and a run's page give it. A controller: it reads the run through `listReading` and its branches through
  * `branchStandings`.
  */
 import type { Settings } from '../config/config.store.ts';
@@ -58,8 +58,8 @@ export type RunStatus = Assessment['status'];
  *   git      nothing waits at such a gate, every step finished, no step of the workflow merges, and `branches` are ahead of the base
  *            branch: merging or dropping them is a person's, by hand
  *
- * `said` is the whole of what `nemia ls` prints after `→ to decide:`, and `command` the command at the end of it — `nemia approve <run>
- * <step>`, or `nemia decide <run>` for the branches, which the board runs no more than `nemia ls` does.
+ * `said` is the whole of what `nemia get runs` prints after `→ to decide:`, and `command` the command at the end of it — `nemia approve
+ * <run> <step>`, or `nemia decide <run>` for the branches, which the board runs no more than `nemia get runs` does.
  *
  * An approval carries what the Factory's card answers it with, off the record alone: `back`, the steps a send-back goes to (`sendBackTo`) —
  * the step itself — and `onto`, the base branch
@@ -115,13 +115,13 @@ export const spentOf = (spend: Spend) =>
     : null;
 
 /**
- * What a run started `--after` still waits on, as `nemia ls` and `nemia decide` say it — never worded here.
+ * What a run started `--after` still waits on, as `nemia get runs` and `nemia decide` say it — never worded here.
  *
  * `runs` are the package's `waitsOf`: each run in `after` that has not succeeded or been released, and, for one that never
  * will without a person, why — the store has no such run (`missing`), it was cancelled, or it failed (`failed`). `word` is
- * what `nemia ls` prints on each root (`waitWord`), and `advice` the line `nemia decide` prints under it (`waitAdvice`). `waitingOnYou` is
- * whether a person has to act — some run of `runs` never succeeds on its own — which is when `nemia ls` prints `→ waiting on you:`
- * before the
+ * what `nemia get runs` prints on each root (`waitWord`), and `advice` the line `nemia decide` prints under it (`waitAdvice`).
+ * `waitingOnYou` is whether a person has to act — some run of `runs` never succeeds on its own — which is when `nemia get runs` prints `→
+ * waiting on you:` before the
  * advice.
  */
 export type RunWaiting = {
@@ -132,13 +132,13 @@ export type RunWaiting = {
 };
 
 /**
- * What a person's hold on a run says (`nemia hold <run> --until <run>`, `Run.hold`), as `nemia ls` and `nemia decide` say it — never worded
- * here.
+ * What a person's hold on a run says (`nemia hold <run> --until <run>`, `Run.hold`), as `nemia get runs` and `nemia decide` say it —
+ * never worded here.
  *
  * `at` is when the hold was put, as its file says it. `runs` are the package's `holdsOf`: each run the hold names that has not released it,
  * and, for one that never will without a person, why — as `RunWaiting.runs` has them — or, in the moment every one has released it and the
- * next tick has not yet lifted the hold, each of them `released`. `word` is what `nemia ls` prints under the run (`holdWord`), with the
- * person's
+ * next tick has not yet lifted the hold, each of them `released`. `word` is what `nemia get runs` prints under the run (`holdWord`), with
+ * the person's
  * why and name when the hold has them, and `advice` the line
  * `nemia decide` prints under it (`holdAdvice`). `waitingOnYou` is whether the hold waits on a person: exactly when a run it names never
  * succeeds on its own, and false for a hold that names no run, which is the person's word already given (`holdNeedsYou`, the rule `nemia
@@ -178,12 +178,12 @@ export type RunHolding = {
  * the wait, never with it — one sentence between them, and a surface with room for both. Null where the harness said nothing, and for a
  * step nothing blocked — read afresh on every request, so a session that stops waiting stops carrying it.
  *
- * `approve` is what `nemia ls` asks of you for a step waiting at its gate, on a run nobody called off and with no send-back asked for:
- * `approve plan` (`onYouWords`). Null for any other step — one not gated, not signed off yet, approved, or sent back.
+ * `approve` is what `nemia get runs` asks of you for a step waiting at its gate, on a run nobody called off and with no send-back asked
+ * for: `approve plan` (`onYouWords`). Null for any other step — one not gated, not signed off yet, approved, or sent back.
  *
  * `denied` is what the harness denied the step's current try, off the engine's record of each ended attempt (`deniedOf`, the same views):
  * `calls`, each as a permission rule names it (`Skill(look)`, `Bash(pytest)`), once each in the order first denied, and `words`, the line
- * `nemia ls` and `nemia decide` say (`deniedWords`: five named, the rest counted). Beside the status, never in it: the status is the
+ * `nemia get runs` and `nemia decide` say (`deniedWords`: five named, the rest counted). Beside the status, never in it: the status is the
  * sentence a person reads, and its codes (`StepCodes`) what a screen compares. Null for a step denied nothing — and for one whose harness
  * cannot say.
  *
@@ -204,8 +204,8 @@ export type StepNeeds = {
 };
 
 /**
- * A run waited on that never lands without a person: what `nemia ls` prints `→ waiting on you:` for, and `waitAdvice` says is yours to
- * resolve.
+ * A run waited on that never lands without a person: what `nemia get runs` prints `→ waiting on you:` for, and `waitAdvice` says is yours
+ * to resolve.
  *
  * The package decides it (`neverSucceeds` in wait/wait.ts) and does not export it. Read here off `Wait`'s own contract — its id and, when
  * it may never succeed without a person, why — so any reason it carries counts, not only `missing`, `cancelledAt` and `failed`.
@@ -321,7 +321,7 @@ const assigneeJudged = Effect.fnUntraced(function* (
 });
 
 /**
- * The engine's own word for a task — `working`, `needs-human`, `succeeded` — as `nemia ls` shows it (`wordOfView`): `unknown`
+ * The engine's own word for a task — `working`, `needs-human`, `succeeded` — as `nemia get runs` shows it (`wordOfView`): `unknown`
  * for a task the engine has no record of, which it folds to the state of one filed and waiting for a slot and calls `pending`, in flight;
  * and `succeeded` for a task held open that was closed after it signed, which it calls `between-attempts` until its next pass settles it.
  * @param views The engine's views of the tasks the request read.
@@ -407,7 +407,7 @@ type Judged = {
    */
   beside: ReadonlyMap<string, { waits?: string; denied?: string; asks?: number }>;
   waitingOnYou: string[];
-  /** `waitingOnYou` in `nemia ls`'s words (`onYouWords`), in the page's order: `approve plan` for a step at its gate. */
+  /** `waitingOnYou` in `nemia get runs`'s words (`onYouWords`), in the page's order: `approve plan` for a step at its gate. */
   waitingOnYouWords: string[];
   /**
    * What a person has to decide about the result (`toDecide`), as `listing` reads it off the branch standings it was given; null while
@@ -576,8 +576,8 @@ export type JudgeHow = {
 };
 
 /**
- * What `nemia ls` says about each step, what `assess` says about the run, and whether the run still moves: the package's one reading of the
- * run (`listReading`), which `nemia ls` answers from too, over the views the request already has.
+ * What `nemia get runs` says about each step, what `assess` says about the run, and whether the run still moves: the package's one
+ * reading of the run (`listReading`), which `nemia get runs` answers from too, over the views the request already has.
  *
  * The words are `listing`'s — `verified ✓`, `checking`, `unverified · done`, `failed ✗ check (exit 1)`, `unsigned`, `succeeded · BLOCKED`,
  * `rounds exhausted`, the engine's bare word while a step runs (`needs-human`), and
@@ -677,10 +677,10 @@ const sessionOf = (taskId: string | null | undefined, view: ReturnType<Views['ge
 /**
  * What a person has to know to act on a step (`StepNeeds`), off the views the request already read, with no observation of its own: its
  * current try's closeout, the engine's word for its task, and what the run established of it (`judge`) — for a step at its gate that waits
- * on you, what `nemia ls` asks of you, in its words (`onYouWords`). A wait is said only for a step the harness blocked, nothing else having
- * one for a person to answer: the words the reading put beside its status (`waits`), and the name its harness lists that session under
- * (`nameFor`). What its try was denied is the reading's words too (`denied`), with each call off the views (`deniedOf`), and why its
- * session alone was unread the runtime's (`unreadOf`).
+ * on you, what `nemia get runs` asks of you, in its words (`onYouWords`). A wait is said only for a step the harness blocked, nothing
+ * else having one for a person to answer: the words the reading put beside its status (`waits`), and the name its harness lists that
+ * session under (`nameFor`). What its try was denied is the reading's words too (`denied`), with each call off the views (`deniedOf`),
+ * and why its session alone was unread the runtime's (`unreadOf`).
  * @param run The run the step is of.
  * @param name The step's name.
  * @param views The engine's views of the tasks the request read.

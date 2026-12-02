@@ -276,7 +276,7 @@ test('a card file that does not parse is listed all the same, its status saying 
   assert.match(read.status.error ?? '', /not-a-key/);
 });
 
-test('a list asked as a Table answers the columns nemia inbox prints and a row per card of the page, the card beside its cells', async () => {
+test('a list asked as a Table answers the columns nemia get cards prints and a row per card of the page, the card beside its cells', async () => {
   const res = await app.request('/api/namespaces/default/cards?limit=2&labelSelector=team%3Dcore', { headers: { accept: TABLE_ACCEPT } });
   assert.equal(res.status, 200);
   const table = (await res.json()) as Table;

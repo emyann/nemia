@@ -100,7 +100,7 @@ test('REFUSED: a path the routes hand the objects and they serve nothing on is a
 test("the objects' own refusals keep their status and their words: a card not there is the package's 404, a name that is none its 422", async () => {
   const missing = await refusal(await app.request('/api/namespaces/default/cards/no-such-card'));
   assert.equal(missing.status, 404);
-  names(missing.error, 'no-such-card', 'nemia inbox');
+  names(missing.error, 'no-such-card', 'nemia get cards');
   const wrong = await refusal(await app.request('/api/namespaces/default/cards/.hidden'));
   assert.equal(wrong.status, 422);
   names(wrong.error, '.hidden');

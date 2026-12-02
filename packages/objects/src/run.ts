@@ -82,7 +82,7 @@ const StepReason = Schema.Literals(STEP_REASONS);
  * served of it. `namespace` and `resourceVersion` are absent on an object served before the Run had them.
  */
 export const RunMetadata = Schema.Struct({
-  name: Schema.String.annotate({ description: "The run's id, as nemia ls lists it." }),
+  name: Schema.String.annotate({ description: "The run's id, as nemia get runs lists it." }),
   namespace: Schema.optionalKey(
     Schema.String.annotate({
       description: 'The factory the run was started in; default for a run of none. Absent on an object served before runs had one.',
@@ -290,7 +290,7 @@ export const RunStepStatus = Schema.Struct({
   name: Schema.String.annotate({ description: "The step's name in its workflow." }),
   phase: StepPhase.annotate({ description: 'Where the step is in its life, as a code: the phase its reason stands in.' }),
   reason: StepReason.annotate({ description: 'Why the step is in its phase, as a code.' }),
-  status: StepStatusWord.annotate({ description: 'The step in one word, as nemia ls says it.' }),
+  status: StepStatusWord.annotate({ description: 'The step in one word, as nemia get runs says it.' }),
   on: Schema.NullOr(Schema.Literals(WAIT_ON)).annotate({
     description: 'What the step waits on, set exactly when its reason is Waiting; null otherwise.',
   }),
@@ -347,7 +347,7 @@ export const RunStepStatus = Schema.Struct({
   filesError: NullString.annotate({ description: "Why the step's folder could not be read; null where it was." }),
   note: NullString.annotate({
     description:
-      'What nemia ls prints beside the step, for one tried again or in a loop past its first round (try 2, by retries: 1; round 2 of 3); null where it prints nothing.',
+      'What nemia get runs prints beside the step, for one tried again or in a loop past its first round (try 2, by retries: 1; round 2 of 3); null where it prints nothing.',
   }),
   roundDue: Schema.Boolean.annotate({ description: "Whether a looping step's next round is due, which its note words." }),
   needs: NullString.annotate({
@@ -362,7 +362,7 @@ export const RunStepStatus = Schema.Struct({
     description: 'What its harness says the session waits for, and what a person does about it; null where the harness said nothing.',
   }),
   approve: NullString.annotate({
-    description: 'What nemia ls asks of a person for a step waiting at its gate (approve plan); null for any other step.',
+    description: 'What nemia get runs asks of a person for a step waiting at its gate (approve plan); null for any other step.',
   }),
   denied: Schema.NullOr(
     Schema.Struct({
@@ -460,12 +460,12 @@ export const RunWaiting = Schema.Struct({
     description:
       'Each run waited on that has not succeeded or been released, and why it never will on its own where it will not: missing, called off, or failed.',
   }),
-  word: Schema.String.annotate({ description: 'What nemia ls prints under the run for its wait.' }),
+  word: Schema.String.annotate({ description: 'What nemia get runs prints under the run for its wait.' }),
   advice: Schema.String.annotate({ description: 'The line nemia decide prints under it: what to do about the wait.' }),
   waitingOnYou: Schema.Boolean.annotate({ description: 'Whether a run it waits on never succeeds without a person.' }),
 }).annotate({
   identifier: 'RunWaiting',
-  description: "The runs a run's roots wait on that have not succeeded, with the words nemia ls and nemia decide print for the wait.",
+  description: "The runs a run's roots wait on that have not succeeded, with the words nemia get runs and nemia decide print for the wait.",
 });
 export type RunWaiting = typeof RunWaiting.Type;
 
@@ -482,7 +482,7 @@ export const RunHolding = Schema.Struct({
       'The runs the hold waits for, each with why it never succeeds on its own where it will not, and whether it released the hold; empty for a hold that names none.',
   }),
   word: Schema.String.annotate({
-    description: "What nemia ls prints under the run for its hold, with the person's why and name where the hold has them.",
+    description: "What nemia get runs prints under the run for its hold, with the person's why and name where the hold has them.",
   }),
   advice: Schema.String.annotate({ description: 'The line nemia decide prints under it.' }),
   waitingOnYou: Schema.Boolean.annotate({
@@ -513,7 +513,7 @@ export const RunAssignee = Schema.Struct({
       'When the run comes back to the person if what it asks now is not answered, an ISO 8601 time; null while it asks nothing, so nothing is timed.',
   }),
   word: Schema.String.annotate({
-    description: 'What nemia ls prints under the run for its assignee: who has it, and when it comes back.',
+    description: 'What nemia get runs prints under the run for its assignee: who has it, and when it comes back.',
   }),
   name: Schema.optionalKey(
     Schema.String.annotate({ description: 'Who has the run in hand, by the name given (--to, or the OS user); absent where none was.' }),
@@ -536,7 +536,7 @@ const RunToDecide = Schema.Union([
     step: Schema.String.annotate({ description: 'The step waiting at its gate, by name.' }),
     back: Strings.annotate({ description: 'The steps a send-back goes to.' }),
     onto: NullString.annotate({ description: "The base branch the run's result is on its way to; null where none." }),
-    said: Schema.String.annotate({ description: 'What nemia ls prints after to decide:.' }),
+    said: Schema.String.annotate({ description: 'What nemia get runs prints after to decide:.' }),
     command: Schema.String.annotate({ description: 'The command that approves it (nemia approve).' }),
   }),
   Schema.Struct({
@@ -544,7 +544,7 @@ const RunToDecide = Schema.Union([
       description: "A decision on the run's result: nothing waits at a gate and the branches are ahead of the base branch.",
     }),
     branches: Strings.annotate({ description: 'The result branches ahead of the base branch, to merge or drop by hand.' }),
-    said: Schema.String.annotate({ description: 'What nemia ls prints after to decide:.' }),
+    said: Schema.String.annotate({ description: 'What nemia get runs prints after to decide:.' }),
     command: Schema.String.annotate({ description: 'The command that shows what to decide (nemia decide).' }),
   }),
 ]);
@@ -584,7 +584,7 @@ export type StepCost = typeof StepCost.Type;
  * The run now: the runs list's judged fields (`judgedFields`) — its word and codes, whether it moves, its cost, time at work and tokens,
  * what it waits on, its hold and what a person has to decide — then its graph, where its time went as a whole (`Timeline`'s rounds, run
  * and slot), and each step; and the rest of what the board shows of it but the lines to type, which are the command table's: when it
- * started and was called off, what a prune took (with its words, as `nemia ls` says them) and would find, the runs it is held until,
+ * started and was called off, what a prune took (with its words, as `nemia get runs` says them) and would find, the runs it is held until,
  * what its sessions read, who it waits on, its gates, a warning on its folder, and the kinds it is behind the files on.
  */
 export const RunStatus = Schema.Struct({
@@ -689,7 +689,7 @@ export const RunStatus = Schema.Struct({
         }),
       ).annotate({ description: 'The files directory the prune removed where --artifacts took it; null where it did not.' }),
       said: Schema.optionalKey(
-        Schema.String.annotate({ description: 'The prune in words, as nemia ls says it; absent where none was said.' }),
+        Schema.String.annotate({ description: 'The prune in words, as nemia get runs says it; absent where none was said.' }),
       ),
     }),
   ).annotate({

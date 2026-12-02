@@ -217,8 +217,16 @@
     },
     {
       "term": "Group list",
-      "meaning": "the list of a group of commands is the group's bare name: `nemia agents`, `nemia inbox`, and the api's `skills` and `workflows`; `ls` is the runs'.",
+      "meaning": "the list of a group of commands is the group's bare name: `nemia agents`, and the api's `skills` and `workflows`; the runs and the cards are read by `nemia get runs` and `nemia get cards`.",
       "retired": [
+        {
+          "spelling": "nemia ls",
+          "card": "tool-reduction: get runs and get cards replace ls and inbox"
+        },
+        {
+          "spelling": "nemia inbox --all",
+          "card": "tool-reduction: get runs and get cards replace ls and inbox"
+        },
         {
           "spelling": "skills list",
           "card": "decision 8: one spelling to list, to read one thing, and to remove"
@@ -305,7 +313,7 @@
     },
     {
       "term": "Released",
-      "meaning": "a wait ended by a person: `nemia release <run>` puts a marker beside the run's record (`Run.released`, `/registry/runmarks/<id>/released`), and each run waiting on it (`--after`, a hold's `--until`) goes on as if it had succeeded, whatever its status. A wait otherwise ends when the run it waits on has succeeded, as `nemia ls` says it; the wait reads no git, so a merge by hand releases nothing. A run that failed or was cancelled keeps its waiters waiting on a person (`waitingOnYou`) until it is retried or released. Put once: a run already succeeded or released is refused.",
+      "meaning": "a wait ended by a person: `nemia release <run>` puts a marker beside the run's record (`Run.released`, `/registry/runmarks/<id>/released`), and each run waiting on it (`--after`, a hold's `--until`) goes on as if it had succeeded, whatever its status. A wait otherwise ends when the run it waits on has succeeded, as `nemia get runs` says it; the wait reads no git, so a merge by hand releases nothing. A run that failed or was cancelled keeps its waiters waiting on a person (`waitingOnYou`) until it is retried or released. Put once: a run already succeeded or released is refused.",
       "type": "Run",
       "retired": []
     },
@@ -351,7 +359,7 @@
     },
     {
       "term": "Out of memory",
-      "meaning": "a step whose current try's session or check the kernel's OOM killer ended a process of, read off the attempt's `memory` record on every pass and said in the step's note on the feed, `nemia ls` and the run page, with whose memory ran out (`by`): its own limit's where the cgroup's limit was reached (`oom`), or a record written before it was counted, said with the limit, the peak where the kernel kept one, and the knob to raise, the step's own `memory:` where it names one, else `WF_MEMORY_LIMIT`, the daemon's default; else the machine's, said with the peak under its own limit and fewer sessions at once (`WF_MAX_CONCURRENT`) or more memory for the machine, never a limit knob, its check run again by the step's `retries:` (`packages/agent-orchestrator/src/out-of-memory/out-of-memory.ts`).",
+      "meaning": "a step whose current try's session or check the kernel's OOM killer ended a process of, read off the attempt's `memory` record on every pass and said in the step's note on the feed, `nemia get runs` and the run page, with whose memory ran out (`by`): its own limit's where the cgroup's limit was reached (`oom`), or a record written before it was counted, said with the limit, the peak where the kernel kept one, and the knob to raise, the step's own `memory:` where it names one, else `WF_MEMORY_LIMIT`, the daemon's default; else the machine's, said with the peak under its own limit and fewer sessions at once (`WF_MAX_CONCURRENT`) or more memory for the machine, never a limit knob, its check run again by the step's `retries:` (`packages/agent-orchestrator/src/out-of-memory/out-of-memory.ts`).",
       "type": "OutOfMemoryKill",
       "retired": [
         {
@@ -633,7 +641,7 @@
     },
     {
       "term": "Session release",
-      "meaning": "the release a session runs on, off the image its attempt recorded: an install's tag where that sits under the store's `releases/<tag>/`, else a checkout. Shown on a step's latest attempt, beside a step at work in `nemia ls`, and counted in `nemia version`.",
+      "meaning": "the release a session runs on, off the image its attempt recorded: an install's tag where that sits under the store's `releases/<tag>/`, else a checkout. Shown on a step's latest attempt, beside a step at work in `nemia get runs`, and counted in `nemia version`.",
       "type": "SessionRelease"
     },
     {
@@ -841,7 +849,7 @@
     },
     {
       "term": "Waiting on you",
-      "meaning": "whether a wait is the person's: `waitingOnYou` on a run's `--after` wait (`RunWaiting`) and on its hold (`RunHolding`), true where only a person's hand ends it — on a hold, where a run it names never succeeds, and never for a hold that names none, the person's word already given; and the summary's `waitingOnYouWords`, the steps that wait on a person as `nemia ls` names them after `→ waiting on you:` (`onYouWords`), beside `waitingOnYou`, those steps by name. Whether a run waits on you is `waitsOnYou` alone: something of it is asked of a person (`asksOfAPerson`) and nobody has it in hand (`Assignee`); a run someone has in hand is listed in flight, its asks still asked.",
+      "meaning": "whether a wait is the person's: `waitingOnYou` on a run's `--after` wait (`RunWaiting`) and on its hold (`RunHolding`), true where only a person's hand ends it — on a hold, where a run it names never succeeds, and never for a hold that names none, the person's word already given; and the summary's `waitingOnYouWords`, the steps that wait on a person as `nemia get runs` names them after `→ waiting on you:` (`onYouWords`), beside `waitingOnYou`, those steps by name. Whether a run waits on you is `waitsOnYou` alone: something of it is asked of a person (`asksOfAPerson`) and nobody has it in hand (`Assignee`); a run someone has in hand is listed in flight, its asks still asked.",
       "type": "RunWaiting",
       "retired": [
         {

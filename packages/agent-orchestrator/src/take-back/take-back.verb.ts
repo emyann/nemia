@@ -46,7 +46,7 @@ export const takeBackAsk = Effect.fn('take-back')(function* (id: string, of: Ask
   if (!(yield* door.runs.exists(RunId.read(id))))
     return yield* Effect.fail(
       new Missing({
-        message: `no such run: ${id}. A take-back takes a run by its id, as nemia ls lists it: ${takeBackCommand(of, '<runId>', '<step>')}.`,
+        message: `no such run: ${id}. A take-back takes a run by its id, as nemia get runs lists it: ${takeBackCommand(of, '<runId>', '<step>')}.`,
       }),
     );
   const run = yield* door.runs.read(RunId.read(id));
@@ -74,7 +74,7 @@ export const takeBackAsk = Effect.fn('take-back')(function* (id: string, of: Ask
         message:
           'refused' in again
             ? again.refused
-            : `the ask of ${step} was set aside while it was being taken back. See where the run stands: nemia ls ${id}.`,
+            : `the ask of ${step} was set aside while it was being taken back. See where the run stands: nemia get runs ${id}.`,
       }),
     );
   }

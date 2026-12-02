@@ -131,7 +131,7 @@ for (const [name, end, word] of ENDS)
     assert.equal((await wordsOf(b, id)).pick, word);
   });
 
-/** The routed row of each step on a pass now, as `nemia ls` lays it, over the closeouts the tick reads. */
+/** The routed row of each step on a pass now, as `nemia get runs` lays it, over the closeouts the tick reads. */
 const rowsOf = async (b: Board, id: string) => {
   const run = runRecord(ROOT, id);
   const steps = run.workflow ?? [];

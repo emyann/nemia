@@ -1,7 +1,7 @@
 /**
  * A loop's rounds: those due now (`roundsDue`) and the steps once one is filed (`roundFiled`), what `nemia retry --round` and `nemia
- * approve` ask and refuse (`roundAsk`, `acceptAsk`), and what `nemia ls` and `nemia decide` say of a loop (`roundDueNote`, `roundLines`).
- * Pure.
+ * approve` ask and refuse (`roundAsk`, `acceptAsk`), and what `nemia get runs` and `nemia decide` say of a loop (`roundDueNote`,
+ * `roundLines`). Pure.
  */
 import { filedOn } from '../pinned/pinned.ts';
 import { DEFAULT_ROUNDS, type StepSpec } from '../step/step.ts';
@@ -218,7 +218,7 @@ function roundWaits(run: Run, looping: StepSpec, asks: readonly RoundAsk[], over
   if (pending && over.length && !(pending.budget !== undefined && pending.budget > above))
     return `round ${now + 1} of ${looping.name}'s loop is asked for (at ${pending.at}) without a --budget above ${dollars(above)}, and ${overWords(over)}, so no tick honours it. Take that ask back — nemia retry ${run.id} ${looping.name} --round --off — and ask again: nemia retry ${run.id} ${looping.name} --round --budget <amount>.`;
   if (pending)
-    return `round ${now + 1} of ${looping.name}'s loop is already asked for (at ${pending.at}), and the next tick honours it once. Wait for it: nemia ls ${run.id}.`;
+    return `round ${now + 1} of ${looping.name}'s loop is already asked for (at ${pending.at}), and the next tick honours it once. Wait for it: nemia get runs ${run.id}.`;
   return mergeWaits(
     run,
     looping,
@@ -254,7 +254,7 @@ function roundWaits(run: Run, looping: StepSpec, asks: readonly RoundAsk[], over
  * @param asks What people asked for with `nemia retry --round`, and the run has not consumed: a round already asked for.
  * @param spendOf What each task's sessions cost (`taskSpend`): what holds a loop whose step is over its budget.
  * @param budget The cap `nemia retry --round --budget` raises the loop's steps over their budget to.
- * @param verdictOf What each step's current check exited with (`exitVerdicts`): a step of the loop is named as `nemia ls` names it.
+ * @param verdictOf What each step's current check exited with (`exitVerdicts`): a step of the loop is named as `nemia get runs` names it.
  */
 export function roundAsk(
   steps: readonly StepSpec[],
@@ -341,12 +341,12 @@ export function roundAsk(
   }
   if (budget !== undefined) {
     return no(
-      `--budget raises the cap of a loop whose round waits on its budget, and ${looping.name}'s does not: ${roundsDue(steps, run, phaseOf, closeoutOf, askedCloseout, [], spendOf, verdictOf).some((r) => r.step === looping.name) ? 'the run goes round again itself' : satisfiesAfter(status) ? 'it signed off without asking for another round' : `round ${now} is still running`}. See it: nemia ls ${run.id}.`,
+      `--budget raises the cap of a loop whose round waits on its budget, and ${looping.name}'s does not: ${roundsDue(steps, run, phaseOf, closeoutOf, askedCloseout, [], spendOf, verdictOf).some((r) => r.step === looping.name) ? 'the run goes round again itself' : satisfiesAfter(status) ? 'it signed off without asking for another round' : `round ${now} is still running`}. See it: nemia get runs ${run.id}.`,
     );
   }
   if (roundsDue(steps, run, phaseOf, closeoutOf, askedCloseout, [], spendOf, verdictOf).some((r) => r.step === looping.name)) {
     return no(
-      `the run goes round again itself: ${looping.name} asked for another round, and \`rounds: ${capOf(looping)}\` has ${capOf(looping) - now} left, so the next tick files round ${now + 1}. Wait for it: nemia ls ${run.id}.`,
+      `the run goes round again itself: ${looping.name} asked for another round, and \`rounds: ${capOf(looping)}\` has ${capOf(looping) - now} left, so the next tick files round ${now + 1}. Wait for it: nemia get runs ${run.id}.`,
     );
   }
   if (satisfiesAfter(status)) {
@@ -354,10 +354,10 @@ export function roundAsk(
       ? `${looping.name} asked for round ${now + 1}, and a person accepted its work as it stands at ${accepted.at}, with its findings open (nemia approve)`
       : `${looping.name} signed off without asking for another round (\`again: false\`)`;
     const overNow = `${ended}, so its loop is over${accepted ? ' on their word' : ''}`;
-    return no(`${overNow} and there is nothing to go round again. What waits on it has been filed: nemia ls ${run.id}.`);
+    return no(`${overNow} and there is nothing to go round again. What waits on it has been filed: nemia get runs ${run.id}.`);
   }
   return no(
-    `round ${now} of ${looping.name}'s loop is still running, so there is nothing to go round again until it ends. Wait for it: nemia ls ${run.id} (or stop the run: nemia cancel ${run.id}).`,
+    `round ${now} of ${looping.name}'s loop is still running, so there is nothing to go round again until it ends. Wait for it: nemia get runs ${run.id} (or stop the run: nemia cancel ${run.id}).`,
   );
 }
 
@@ -481,7 +481,7 @@ function gateNotLoop(
  * @param askedCloseout Whether the engine's record of each task, by its id, asked it for a closeout. Left out, none was.
  * @param asks What people asked for with `nemia retry --round`, and the run has not consumed yet: a round already asked for.
  * @param spendOf What each task's sessions cost (`taskSpend`): what holds a loop whose step is over its budget.
- * @param verdictOf What each step's current check exited with (`exitVerdicts`): the loop read as `nemia ls` reads it.
+ * @param verdictOf What each step's current check exited with (`exitVerdicts`): the loop read as `nemia get runs` reads it.
  */
 export function acceptAsk(
   steps: readonly StepSpec[],
@@ -531,7 +531,7 @@ export function acceptAsk(
   const given = acceptanceOf(run, looping.name);
   if (given) {
     return no(
-      `try ${n} of ${looping.name} is already accepted, at ${given.at}: its loop is over on your word, and what waits on it is filed on the next tick, once. See where the run stands: nemia ls ${run.id}.`,
+      `try ${n} of ${looping.name} is already accepted, at ${given.at}: its loop is over on your word, and what waits on it is filed on the next tick, once. See where the run stands: nemia get runs ${run.id}.`,
     );
   }
   const waits = acceptWaits(run, looping, asks);
@@ -554,11 +554,11 @@ export function acceptAsk(
   }
   if (satisfiesAfter(status)) {
     return no(
-      `${looping.name} signed off without asking for another round (\`again: false\`), so its loop is over on its own word and there is nothing left open to accept. What waits on it has been filed: nemia ls ${run.id}.`,
+      `${looping.name} signed off without asking for another round (\`again: false\`), so its loop is over on its own word and there is nothing left open to accept. What waits on it has been filed: nemia get runs ${run.id}.`,
     );
   }
   return no(
-    `round ${now} of ${looping.name}'s loop is still running (${looping.name} is ${status}), so it has not asked for anything yet and there is nothing to accept. Wait for it: nemia ls ${run.id} (or stop the run: nemia cancel ${run.id}).`,
+    `round ${now} of ${looping.name}'s loop is still running (${looping.name} is ${status}), so it has not asked for anything yet and there is nothing to accept. Wait for it: nemia get runs ${run.id} (or stop the run: nemia cancel ${run.id}).`,
   );
 }
 
@@ -572,7 +572,7 @@ export const acceptedNote = (step: StepSpec, run: Run, a: Acceptance) =>
   `${roundWord(roundOf(run, step.name), capOf(step))}, and it asked again — accepted as it stands at ${a.at}, its findings open`;
 
 /**
- * A round due now, as `nemia ls` and `nemia decide` say it.
+ * A round due now, as `nemia get runs` and `nemia decide` say it.
  * @param steps The workflow the run is judged by: the looping step's `rounds:`.
  * @param r The round due.
  */

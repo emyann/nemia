@@ -86,7 +86,7 @@ you confirm it with `--public`. That writes `NEMIA_BIND_PUBLIC=1` into the servi
 address.
 
 A store bound beyond this machine is marked as exposed. Every caller then needs a personal token, including the board and the server's
-own `nemia`. The installer creates the server's own token directly in its local context, without printing it, so `nemia ls` and the
+own `nemia`. The installer creates the server's own token directly in its local context, without printing it, so `nemia get runs` and the
 other commands still work there. Instead of a token, it prints a first-visit link: open it within ten minutes, and that browser is
 signed in to the board. It works once. `nemia open --no-browser` creates another. Use `--base <url>` to print it with the name your browser
 uses, such as a Tailscale name or a proxy's, since a browser keeps one cookie per host name. If you bound the daemon by hand, keep a

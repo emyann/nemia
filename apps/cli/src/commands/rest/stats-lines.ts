@@ -252,7 +252,7 @@ export function statsLines(s: StatsRead) {
     ...block(ruleLines(s.all.steps)),
     ...block(tallyLines(s.all)),
     ...block(healthLines(s.health)),
-    ...(s.unreadable.length ? ['', `left out, a journal of each not reading (nemia ls says why): ${s.unreadable.join(', ')}`] : []),
+    ...(s.unreadable.length ? ['', `left out, a journal of each not reading (nemia get runs says why): ${s.unreadable.join(', ')}`] : []),
   ];
 }
 

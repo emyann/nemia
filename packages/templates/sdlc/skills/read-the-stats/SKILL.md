@@ -7,7 +7,7 @@ description: "Read a factory's stats since the janitor's last run, against the s
 
 1. **Run each read bare**, one command per call, run as your step says the command is reached:
    `nemia stats --json --workflow <the workflow your step is in>`, `nemia stats --json --by agent --from <day> --to <day>`,
-   `nemia stats --json --by step --from <day> --to <day>`, `nemia inbox`. Never wrap one in `timeout` or `( … )`, pipe it to `tail` or
+   `nemia stats --json --by step --from <day> --to <day>`, `nemia get cards`. Never wrap one in `timeout` or `( … )`, pipe it to `tail` or
    `grep`, or redirect it; never `git -C`, `VAR=`, `for` or a `cd` but the one into your workspace your brief names: your fence refuses them. Read a file with Read and search with Grep
    or Glob.
 2. **Choose the period.** A period the brief gives wins. Else it runs from the last day the first of those reads counts a run on
@@ -34,7 +34,7 @@ description: "Read a factory's stats since the janitor's last run, against the s
    - **Retire.** For each skill offered (`offered` above 0) and loaded by no step (`count` 0 in every step's row) in the window, suggest a `retire-skill` card: say whether the factory wrote it (`ours`) or took it as it was (`vendored`, which is never edited, only taken off offer, in the step's `skills:` line or Claude Code's `skillOverrides` set to `off`), and its cost each turn. Never one the factory keeps (`keptSkills`, in your step's note).
    - **New.** Suggest a `new-skill` card only on a sign that came back in `skillSignRuns` runs or more: a call or a command refused a step (`denials`, with its `runs` and its `commands`), the rule a review finding cites (`all.tallies`, `findings.rule=<rule>`, its `runs`), or a topic sessions worked out (`workedOut.topic=<topic>`, its `runs`). Cite each sign by its exact key as the stats name it, with its step. Say where the skill goes (`home` for the factory's own, `repository` for the repository's), when to load it as its description would say, what it covers and the steps it is for. Where a step's `listing` would pass its `budget` with it, pair it with a skill of that step to retire. Copy no command into a card beyond what the stats serve.
    - Your check refuses a card these numbers do not support.
-7. **Read the inbox** (`nemia inbox`, and its cards in the inbox folder your brief names, mounted read-only: read them with Read, Grep
+7. **Read the inbox** (`nemia get cards`, and its cards in the inbox folder your brief names, mounted read-only: read them with Read, Grep
    and Glob): propose nothing a card there already says, under its title or another. The check files no card whose title one there already has.
 8. **Write each card ready to start**: a title of one line, what to correct; the correction exactly — the rule, or the line and the
    file it goes in; the evidence, the numbers of both periods; the agent; and the factory and the workflow it is started with — the

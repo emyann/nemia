@@ -40,7 +40,7 @@ import type { StepStatus } from '../record/record.ts';
 /** One fixture: the kind the line is about, the word and note it carries, and the codes the table must name. */
 type Case = { kind: InvolvedKind; word: string; note?: string; reason: Reason; on?: WaitOn; via?: AnswerVia };
 
-/** Every word `assess` gives a run, with `(pruned)` beside it as `nemia ls` says it. Exhaustive over the status union. */
+/** Every word `assess` gives a run, with `(pruned)` beside it as `nemia get runs` says it. Exhaustive over the status union. */
 const RUN_STATUS = {
   running: 'Running',
   succeeded: 'Succeeded',
@@ -50,7 +50,7 @@ const RUN_STATUS = {
   waiting: 'AwaitingAnswer',
 } satisfies Record<Assessment['status'], Reason>;
 
-/** Every status a step stands at, in the word `nemia ls` prints for it. Exhaustive over `StepStatus`. */
+/** Every status a step stands at, in the word `nemia get runs` prints for it. Exhaustive over `StepStatus`. */
 const STEP_STATUS = {
   pending: { word: 'pending', reason: 'Pending' },
   running: { word: 'running', reason: 'Running' },

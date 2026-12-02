@@ -505,7 +505,13 @@ describe('`nemia delete runs` refused, then allowed: each run that holds it name
       assert.equal(error?.exitCode, 2, error?.message);
       names(error?.message, running.id, readyRun.id, asked.id, parent.run.id);
       assert.ok(!error?.message.includes(over.run.id), 'the run forgotten is not among them');
-      names(printed[0], `${running.id}  not forgotten`, 'implement is pending', `nemia cancel ${running.id}`, `nemia ls ${running.id}`);
+      names(
+        printed[0],
+        `${running.id}  not forgotten`,
+        'implement is pending',
+        `nemia cancel ${running.id}`,
+        `nemia get runs ${running.id}`,
+      );
       names(printed[1], `${readyRun.id}  not forgotten`, 'review is ready to be filed', `nemia cancel ${readyRun.id}`);
       names(printed[2], `${asked.id}  not forgotten`, 'try 2 of implement is due', 'nemia retry --continue', `nemia cancel ${asked.id}`);
       names(printed[3], `${parent.run.id}  not forgotten`, `${child.id} waits on it`, `nemia cancel ${child.id}`);
@@ -564,7 +570,12 @@ describe('`nemia delete runs` refused, then allowed: each run that holds it name
       await Effect.runPromise(e().file({ id: `${run.id}-implement-check`, brief: 'npm test', cwd: '/', harness: 'check' }));
       markCancelled(ROOT, run.id);
       assert.equal(runRecord(ROOT, run.id).steps.implement.check, undefined, 'the check is filed, and the record never says so');
-      names((await stage.runWith(e(), forgetRun(run.id))).refusal, "implement's check is pending", 'cancelled at', `nemia ls ${run.id}`);
+      names(
+        (await stage.runWith(e(), forgetRun(run.id))).refusal,
+        "implement's check is pending",
+        'cancelled at',
+        `nemia get runs ${run.id}`,
+      );
       assert.ok(recordText(ROOT, runKey(run.id)) !== undefined && under('worktrees', run.id, LINE_NAME));
       board().settle(`${run.id}-implement-check`, 'stopped');
       assert.equal((await stage.runWith(e(), forgetRun(run.id))).kind, 'forgotten');

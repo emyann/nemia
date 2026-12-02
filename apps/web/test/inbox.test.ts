@@ -378,7 +378,7 @@ describe('ordinal, queueOf, queueable, triedLine, capLine: the queue as the page
       'does not read',
     );
   });
-  test("a start the tick tried and did not make says so as `wf inbox` does: refused, it stays queued and waits for you; failed, it is tried again — the repository named for a card of a factory, as its factory's where its wiring gives it, never for one that names no factory, and a why the card's own refusal says not said twice", () => {
+  test("a start the tick tried and did not make says so as `wf get cards` does: refused, it stays queued and waits for you; failed, it is tried again — the repository named for a card of a factory, as its factory's where its wiring gives it, never for one that names no factory, and a why the card's own refusal says not said twice", () => {
     const at = '2026-09-16T10:00:00.000Z';
     const refused = { at, repo: '/code/app', why: 'no workflow gone in /code/app/workflows.', refused: true };
     assert.equal(

@@ -173,7 +173,7 @@ const typed = async (e: Engine, ...argv: string[]) => {
   }
 };
 
-/** `nemia ls <id>` over `e`: what it answers (`RunsListed`), run `id`'s row in it, and its listing (`listedRow`). */
+/** `nemia get runs <id>` over `e`: what it answers (`RunsListed`), run `id`'s row in it, and its listing (`listedRow`). */
 const listedOf = async (e: Engine, id: string) => {
   const listed = (await stage.main(['ls', id], e)) as RunsListed;
   const listing = listedRow(listed, id);
@@ -268,7 +268,7 @@ describe('`nemia prune` of a run that landed: listed with its size until --yes, 
     assert.ok((await runWith(b.e, prune(run.id))).worktrees[0].bytes > 0, 'what the worktree holds is counted');
   });
   s.test(
-    'with --yes its worktree is removed, its record, closeout, branch, files and asks kept; `nemia ls` and `nemia decide`, once a pass has read where it stands, say it is pruned; a tick files nothing; a second prune has nothing to do; `nemia delete runs` still forgets it',
+    'with --yes its worktree is removed, its record, closeout, branch, files and asks kept; `nemia get runs` and `nemia decide`, once a pass has read where it stands, say it is pruned; a tick files nothing; a second prune has nothing to do; `nemia delete runs` still forgets it',
     async () => {
       const { run, repo, wt, branch } = await aFinished(b, { merged: true });
       fs.mkdirSync(path.join(ROOT, 'runs', run.id, 'artifacts', 'implement'), { recursive: true });
@@ -700,12 +700,12 @@ describe('after a prune: a retry, a round, an approval and an acceptance are ref
   });
   const s = story(test);
   s.test(
-    'REFUSED: the four verbs that would file work, each naming the prune; nothing offered; `nemia ls` waits on nobody; an ask written by hand files nothing',
+    'REFUSED: the four verbs that would file work, each naming the prune; nothing offered; `nemia get runs` waits on nobody; an ask written by hand files nothing',
     async () => {
       const { run } = await aFinished(b);
       b.settle(`${run.id}-implement`, 'succeeded', { ...SIGNED, outcome: 'blocked', needs: 'a word' });
       assert.ok((await runWith(b.e, decideRun(run.id))).answering.implement !== undefined, 'an answer is offered before the run is pruned');
-      assert.deepEqual((await listedOf(b.e, run.id)).listing.waitingOnYou, ['implement'], 'and `nemia ls` says it waits on you');
+      assert.deepEqual((await listedOf(b.e, run.id)).listing.waitingOnYou, ['implement'], 'and `nemia get runs` says it waits on you');
       assert.equal((await runWith(b.e, prune(run.id, { yes: true, unmerged: true }))).kind, 'pruned');
       const at = runRecord(ROOT, run.id).pruned!.at;
       const refusedNaming = (verb: string) => (err: Error) => {
@@ -718,7 +718,7 @@ describe('after a prune: a retry, a round, an approval and an acceptance are ref
       await assert.rejects(runWith(b.e, acceptRun(run.id, 'implement', 'as it stands')), refusedNaming('an acceptance'));
       const d = await runWith(b.e, decideRun(run.id));
       assert.deepEqual([d.retrying, d.rounding, d.offers, d.answering], [[], [], [], {}], 'and nothing is offered');
-      assert.equal(waitsOnYou((await listedOf(b.e, run.id)).listing), false, 'and `nemia ls` waits on nobody');
+      assert.equal(waitsOnYou((await listedOf(b.e, run.id)).listing), false, 'and `nemia get runs` waits on nobody');
 
       plantAsk(ROOT, run.id, 'retry-implement-2', JSON.stringify({ mode: 'continue' }));
       const filings = [...b.filings];
@@ -731,7 +731,7 @@ describe('after a prune: a retry, a round, an approval and an acceptance are ref
     },
   );
   s.test(
-    'REFUSED: a step over its budget is offered no raise once pruned — `decide` and `nemia decide` say the run was pruned where they said it waits on you, as `nemia ls` does — and the whole screen says so, once a pass has read where its branch stands',
+    'REFUSED: a step over its budget is offered no raise once pruned — `decide` and `nemia decide` say the run was pruned where they said it waits on you, as `nemia get runs` does — and the whole screen says so, once a pass has read where its branch stands',
     async () => {
       const { run, repo } = await aFinished(b, { budget: 3, costUsd: 3.4, closeout: { ...SIGNED, outcome: 'blocked', needs: 'a word' } });
       const before = await runWith(b.e, decideRun(run.id));
@@ -769,7 +769,7 @@ describe('after a prune: a retry, a round, an approval and an acceptance are ref
       );
       assert.doesNotMatch(screen, /waiting on you/, screen);
       assert.doesNotMatch(screen, /nemia (retry|round|accept|approve) /, 'no verb a pruned run refuses');
-      assert.equal(waitsOnYou((await listedOf(b.e, run.id)).listing), false, 'and `nemia ls` agrees');
+      assert.equal(waitsOnYou((await listedOf(b.e, run.id)).listing), false, 'and `nemia get runs` agrees');
 
       await aPass(b.e);
       const whole = await decisionOn(stage, run.id);

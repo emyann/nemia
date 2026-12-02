@@ -1,11 +1,12 @@
 /**
- * The manual of `nemia inbox`, which `nemia inbox --help` prints: every form of the inbox, what a card holds, and what each form refuses.
- * The bare read's words (`INBOX_READ_WORDS`, `commands-reads.ts`) carry it. Pure.
+ * The manual of `nemia get cards`, which `nemia inbox add --help` prints: every form of the inbox, what a card holds, and what each form
+ * refuses. `nemia inbox add`'s words (`INBOX_ADD_WORDS`, `commands-inbox.ts`) carry it, for the inbox has no bare read: the cards are
+ * listed by `nemia get cards`. Pure.
  */
 
-/** `nemia inbox --help`: every form of the inbox, what a card is, and what is refused by name. */
-export const INBOX_MANUAL = `nemia inbox [--all] [--search <words>] [--phase <phase>] [--sort newest|oldest|name] [--limit <n>] [--continue <token>]
-nemia inbox -l <key>=<value>... [--all] [--show-labels] [-L <key>]...
+/** `nemia inbox add --help`: every form of the inbox, what a card is, and what is refused by name. */
+export const INBOX_MANUAL = `nemia get cards [--all] [--search <words>] [--phase <phase>] [--sort newest|oldest|name] [--limit <n>] [--continue <token>]
+nemia get cards -l <key>=<value>... [--all] [--show-labels] [-L <key>]...
 nemia inbox add "<idea>"|<file> [--workflow <name>] [--factory <name>] [--after <card>]... [--label <key=value>]...
 nemia inbox queue <name> [--workflow <w>] [--off]
 
@@ -28,13 +29,13 @@ wiring names for the workflow, else on its only one (nemia edit factories/<facto
 An old card's repo: is retired: it still reads and lists, and no start reads it.
 
 A card that names cards in its after: waits on them: no trigger queues it and the tick starts none of it until
-each has succeeded — its own run, or, for a card a run passed its work on to (a workflow node's card, nemia inbox
-resend), that card's. nemia inbox says waiting on <card>, at the card its work stands at, and its state; a wait
+each has succeeded — its own run, or, for a card a run passed its work on to (a workflow node's card, nemia get cards
+resend), that card's. nemia get cards says waiting on <card>, at the card its work stands at, and its state; a wait
 only a person can release (a card the store does not know, a cycle, a run ended without succeeding or a start refused) says
 needs you, with the fix: nemia inbox resend <card>, nemia release <run> for the run it waits on, nemia edit cards/<name> to change after:, or nemia start
 <name>, which starts it all the same and says which cards had not succeeded.
 
-  nemia inbox       lists a page of the cards still in play (--limit <n> sets its size; the last line names the --continue
+  nemia get cards   lists a page of the cards still in play (--limit <n> sets its size; the last line names the --continue
                  token of the next page; --search keeps the cards whose title or name hold every word, --phase those in
                  a phase, --sort orders them by when they were filed or by name): its name, the first line of its body, its workflow when set,
                  and started as <runId>, <phase> for a card a run's record says it was started as, the phase
@@ -51,7 +52,7 @@ needs you, with the fix: nemia inbox resend <card>, nemia release <run> for the 
                  free (WF_MAX_RUNS; always, with no cap), the tick starts the oldest queued card, one per pass, on its
                  workflow:, in its factory:, on the repository its wiring names for the workflow (a card of no factory
                  on the directory nemia up runs in). --workflow writes the key too; --off, or nemia delete cards/<name>, takes the
-                 card back. nemia inbox says queued and its place; a start the package refused is said there and on nemia
+                 card back. nemia get cards says queued and its place; a start the package refused is said there and on nemia
                  up's line, and the card is not tried again until it is edited or queued again, or its factory's wiring
                  names it another repository; a start that failed otherwise is said once, and tried again on the next
                  pass.

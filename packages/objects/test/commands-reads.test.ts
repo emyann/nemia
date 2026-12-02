@@ -1,5 +1,5 @@
 /**
- * The words of the moved reads (`src/commands-reads.ts`): `show`, `closeout`, `ls`, the inbox's bare read and `watch`, each line read
+ * The words of the moved reads (`src/commands-reads.ts`): `record`, `step`, `check-output` and `watch`, each line read
  * by its own spec and refused, a `CommandRefused`, by it or by its `check`, naming what to type. A label query the grammar refuses is the
  * api's to refuse, in the grammar's words: `apps/api/src/gauges/feed.test.ts` holds the stream's 422 of `message=hi`, `No/pe=x` and an
  * empty one, which the old command line refused itself.
@@ -9,8 +9,7 @@ import assert from 'node:assert/strict';
 import {
   CHECK_OUTPUT_WORDS,
   CommandRefused,
-  INBOX_READ_WORDS,
-  LS_WORDS,
+  INBOX_ADD_WORDS,
   parseArgv,
   READ_WORDS,
   RECORD_WORDS,
@@ -22,7 +21,7 @@ import {
 } from 'objects';
 
 /** The key `-l` fills, as its builder names it. */
-const QUERY = selectorFlag('nemia ls').key ?? '';
+const QUERY = selectorFlag('nemia get runs').key ?? '';
 
 /** What `words` make of `argv`: the arguments, or what refused them, by the spec or by the check, and `help` for a line it helps. */
 function readOf(words: CommandWords, argv: readonly string[]) {
@@ -63,7 +62,7 @@ function argsOf(words: CommandWords, argv: readonly string[]) {
 test('the group lists each read once, in the order the help lists them', () => {
   assert.deepEqual(
     READ_WORDS.map((w) => w.name),
-    ['inbox', 'ls', 'record', 'step', 'check-output', 'watch'],
+    ['record', 'step', 'check-output', 'watch'],
   );
 });
 
@@ -71,7 +70,6 @@ describe('a read takes its flag wherever it stands among its positionals, before
   const rows: ReadonlyArray<readonly [string, CommandWords, readonly string[], readonly string[]]> = [
     ['record --include', RECORD_WORDS, ['r-1', '--include', 'lines'], ['--include', 'lines', 'r-1']],
     ['step --try', STEP_WORDS, ['r-1', 'impl', '--try', '1'], ['--try', '1', 'r-1', 'impl']],
-    ['ls -o wide', LS_WORDS, ['r-1', '-o', 'wide'], ['-o', 'wide', 'r-1']],
   ];
   for (const [row, words, after, before] of rows) test(row, () => assert.deepEqual(argsOf(words, before), argsOf(words, after)));
 });
@@ -121,35 +119,11 @@ describe('check-output: a try, a stream, a page and a match read; REFUSED: the l
     refused(CHECK_OUTPUT_WORDS, ['r', 's', '--match', 'a', '--match', 'b'], 'nemia check-output takes --match once'));
 });
 
-describe('ls: one run, or the runs a label query takes; REFUSED: a run beside -l, an output it does not print, a flag it does not take', () => {
-  test('a run', () => assert.deepEqual(argsOf(LS_WORDS, ['r-1']), { runId: 'r-1' }));
-  test('-l twice, -L and --show-labels', () =>
-    assert.deepEqual(argsOf(LS_WORDS, ['-l', 'team=core', '-l', 'tier=gold', '--show-labels', '-L', 'team']), {
-      [QUERY]: ['team=core', 'tier=gold'],
-      showLabels: true,
-      labelColumns: ['team'],
-    }));
-  test('a run beside -l', () => refused(LS_WORDS, ['r-1', '-l', 'team=core'], 'nemia ls r-1', 'nemia ls -l team=core'));
-  test('an output other than wide', () => refused(LS_WORDS, ['-o', 'yaml'], 'not as yaml', 'nemia ls -o wide'));
-  test('a flag it does not take', () => refused(LS_WORDS, ['--nope'], 'nemia ls takes', 'not --nope.'));
-});
-
-describe("the inbox's bare read: its flags read; REFUSED: a word it has no command of, naming the inbox's commands; --help, its manual", () => {
-  test('every flag', () =>
-    assert.deepEqual(argsOf(INBOX_READ_WORDS, ['--all', '-l', 'team=core', '--show-labels', '-L', 'team', '-o', 'wide']), {
-      all: true,
-      [QUERY]: ['team=core'],
-      showLabels: true,
-      labelColumns: ['team'],
-      output: 'wide',
-    }));
-  test('a word it has no command of', () =>
-    refused(INBOX_READ_WORDS, ['frob'], 'nemia inbox does not take frob', 'nemia inbox add', 'nemia inbox queue', 'nemia inbox --help'));
-  test('-L given no key', () => refused(INBOX_READ_WORDS, ['-L'], 'nemia inbox -L takes', 'nemia inbox -L team'));
-  test('an output other than wide', () => refused(INBOX_READ_WORDS, ['-o', 'json'], 'not as json', 'nemia inbox -o wide'));
-  test('--help, its manual', () => {
-    assert.equal(readOf(INBOX_READ_WORDS, ['--help']), 'help');
-    assert.ok(INBOX_READ_WORDS.manual.includes('nemia inbox add'), 'the manual says every form of the inbox');
+describe("the inbox's manual: nemia inbox add --help prints every form of the inbox", () => {
+  test('--help, its manual, which says the list is nemia get cards', () => {
+    assert.equal(readOf(INBOX_ADD_WORDS, ['--help']), 'help');
+    assert.ok(INBOX_ADD_WORDS.manual.includes('nemia get cards'), 'the manual says how the cards are listed');
+    assert.ok(INBOX_ADD_WORDS.manual.includes('nemia inbox queue'), 'the manual says every form of the inbox');
   });
 });
 

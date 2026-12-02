@@ -193,7 +193,7 @@ test("a gated condition's row says the route it proposes beside its gate", () =>
   assert.deepEqual(rows.get('triage'), { besides: 'proposes web' });
 });
 
-test('nemia ls and nemia decide read a gated condition whose table answered as at its gate, waiting on you', () => {
+test('nemia get runs and nemia decide read a gated condition whose table answered as at its gate, waiting on you', () => {
   const gated = TRIAGE.map((s) => (s.name === 'triage' ? { ...s, gate: true as const } : s));
   const held = passOf({ filed: { plan: 'succeeded' }, steps: gated });
   const said = (name: string) =>

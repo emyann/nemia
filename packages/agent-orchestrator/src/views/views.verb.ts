@@ -133,12 +133,12 @@ export function reportedEngine(e: Engine, views: readonly TaskView[]) {
 type TaskList = Effect.Success<ReturnType<Engine['list']>>;
 
 /**
- * The engine a command reads — `nemia ls`, `nemia decide` — whose `view` of a task is read once for the whole command: `nemia ls` views a
- * run's tasks, and again each run another waits on, and `nemia decide` its current tries and then every try. A view is the engine's word at
- * the moment it was read, and a command is one moment; nothing is kept past the command. A verb that changes a task drops what was read of
- * it, as `reportedEngine` does, and a pass — a `tick` or an `up` — drops all of it, so a command that acts reads the engine's
- * word after its act. A view that failed is not kept: the next read asks the engine again. Two reads of one task at once share the one
- * read.
+ * The engine a command reads — `nemia get runs`, `nemia decide` — whose `view` of a task is read once for the whole command: `nemia get
+ * runs` views a run's tasks, and again each run another waits on, and `nemia decide` its current tries and then every try. A view is the
+ * engine's word at the moment it was read, and a command is one moment; nothing is kept past the command. A verb that changes a task
+ * drops what was read of it, as `reportedEngine` does, and a pass — a `tick` or an `up` — drops all of it, so a command that acts reads
+ * the engine's word after its act. A view that failed is not kept: the next read asks the engine again. Two reads of one task at once
+ * share the one read.
  * @param e The engine the command reads through.
  */
 export function viewedOnce(e: Engine) {
@@ -251,7 +251,7 @@ export const everyTryOf = Effect.fn('everyTryOf')(function* (e: Engine, run: Run
  * Whether a task was asked for a closeout: the schema the engine keeps on its record of the filing — and `unsigned` when its last
  * attempt ended without it (`unsignedEnd`), which the runtime reports and the orchestrator judges. What tells a step that ended
  * without one — `unsigned` — from a task that was never asked, and from one that failed. Exported, log-free, for a consumer that
- * words a step as `nemia ls` does.
+ * words a step as `nemia get runs` does.
  * @param views The engine's views of tasks, already read, by task id.
  */
 export const closeoutAsked = (views: ReadonlyMap<string, TaskView>) => (taskId: string) => {
@@ -273,8 +273,8 @@ export const harnessBlocked = (views: ReadonlyMap<string, TaskView>) => (taskId:
  * A2A agent's Task says it. `undefined` for a task nobody is waiting on, and for a harness that says nothing: the
  * detached ones never do. Costs no observation of its own: the engine read it on the same pass it read the phase.
  *
- * Exported, log-free, for a consumer that words a step as `nemia ls` does. The words themselves are `waitingWords` and `harnessWaitLine` in
- * list/list.ts, which is the only place this repository turns the harness's word into a sentence.
+ * Exported, log-free, for a consumer that words a step as `nemia get runs` does. The words themselves are `waitingWords` and
+ * `harnessWaitLine` in list/list.ts, which is the only place this repository turns the harness's word into a sentence.
  * @param views The engine's views of tasks, already read, by task id.
  */
 export const waitingOf = (views: ReadonlyMap<string, TaskView>) => (taskId: string) => views.get(taskId)?.waitingFor;
@@ -284,7 +284,7 @@ export const waitingOf = (views: ReadonlyMap<string, TaskView>) => (taskId: stri
  * ceiling, or the memory it asks and the room the machine has above its floor. `undefined` for a task the runtime holds for nothing, or
  * that is not queued, and for one not read: the runtime says it only while the task waits. Costs no observation of its own.
  *
- * Exported, log-free, for a consumer that words a step as `nemia ls` does. The words themselves are `admissionWords` in list/list.ts.
+ * Exported, log-free, for a consumer that words a step as `nemia get runs` does. The words themselves are `admissionWords` in list/list.ts.
  * @param views The engine's views of tasks, already read, by task id.
  */
 export const admissionWaitOf = (views: ReadonlyMap<string, TaskView>) => (taskId: string) => views.get(taskId)?.waits;
@@ -328,7 +328,7 @@ export const bridgeOf = (views: ReadonlyMap<string, TaskView>) => (taskId: strin
  * says the current try's denials, and a try filed after them starts with none. A try that answers a task held open is a turn of that task
  * (`currentTurn`), and says the denials of its own attempts: what the turn it answered was denied was that try's.
  *
- * Exported, log-free, for a consumer that words a step as `nemia ls` does. The words themselves are `deniedWords` in list/list.ts.
+ * Exported, log-free, for a consumer that words a step as `nemia get runs` does. The words themselves are `deniedWords` in list/list.ts.
  * @param views The engine's views of tasks, already read, by task id.
  */
 export const deniedOf = (views: ReadonlyMap<string, TaskView>) => (taskId: string) => {
@@ -340,7 +340,7 @@ export const deniedOf = (views: ReadonlyMap<string, TaskView>) => (taskId: strin
  * What the session of a task at work runs on, in words (`ranOnWords`): `on v1.2.0, <harness> <version>`, off what its last attempt
  * recorded,
  * its image placed under `releases`, the store's real releases folder (`sessionRanOn`). Nothing for a task settled, one whose last
- * attempt has ended, or one whose attempt recorded neither. Exported, log-free, for a consumer that words a step as `nemia ls` does.
+ * attempt has ended, or one whose attempt recorded neither. Exported, log-free, for a consumer that words a step as `nemia get runs` does.
  * @param views The engine's views of tasks, already read, by task id.
  * @param releases The store's real releases folder, which the image is placed under.
  */
@@ -353,9 +353,9 @@ export const ranOnOf = (views: ReadonlyMap<string, TaskView>, releases: string) 
 };
 
 /**
- * What each task's sessions cost, off views already read (`taskSpend`): what holds a step to its `budget:`, and what `nemia ls` and
+ * What each task's sessions cost, off views already read (`taskSpend`): what holds a step to its `budget:`, and what `nemia get runs` and
  * `nemia decide` print beside it — and what they were denied (`deniedOf`), which stops a step that says `denials: fail`. Exported,
- * log-free, for a consumer that words a step as `nemia ls` does. A task with no view read has no spend known.
+ * log-free, for a consumer that words a step as `nemia get runs` does. A task with no view read has no spend known.
  * @param views The engine's views of tasks, already read, by task id.
  */
 export const spendReader = (views: ReadonlyMap<string, TaskView>) =>
@@ -368,9 +368,9 @@ export const spendReader = (views: ReadonlyMap<string, TaskView>) =>
  * What each step's current check exited with, off the engine's record (`attemptVerdict`): the code its process gave, or `unfinished` when
  * it gave none — killed by a signal, stopped, or never started — or when the operator or its deadline cut it short, whatever code its
  * process died with; and `undefined` for a step with no check filed. What the tick tells a refusal from a check that did not finish by
- * (`refusedCheck`), and what `nemia ls` words, without reading a stream: a run waiting on a person costs no more each pass.
+ * (`refusedCheck`), and what `nemia get runs` words, without reading a stream: a run waiting on a person costs no more each pass.
  *
- * Exported for a consumer that words a check as `nemia ls` does.
+ * Exported for a consumer that words a check as `nemia get runs` does.
  * @param views The engine's views of tasks, already read, by task id.
  * @param run The run whose steps name their checks' tasks.
  * @param steps The workflow's steps, whose `checkFailurePolicy:` picks the deciding check of several (`decidingCheckTask`).
@@ -432,7 +432,7 @@ export type UnjudgedWord = typeof UNREADABLE | EnginePhase | 'unknown';
 /**
  * A step's word on a run left unjudged because a task it reads does not (`unjudgedWords`): `unreadable` when any task the step has filed —
  * its own, its check's, an earlier try's or its check's (`stepTasks`) — is among `unreadable`; else `pending` with no task of its own
- * filed, and the engine's word for that task (`wordOfView`). What `nemia ls` prints beside such a step, and the board's chip.
+ * filed, and the engine's word for that task (`wordOfView`). What `nemia get runs` prints beside such a step, and the board's chip.
  * @param views The engine's views of tasks, already read, by task id.
  * @param unreadable The tasks that do not read, each by its id with why.
  */
@@ -442,7 +442,7 @@ export const unjudgedWord =
 
 /**
  * How many times a person said something to each step's current try while it ran (`nemia say`): the engine's `said` on the try's task, off
- * views already read. Exported, log-free, for a consumer that words a step as `nemia ls` does.
+ * views already read. Exported, log-free, for a consumer that words a step as `nemia get runs` does.
  * @param views The engine's views of tasks, already read, by task id.
  * @param run The run whose steps name the tasks.
  */
@@ -461,8 +461,8 @@ export const saidIn = (view: TaskView | undefined) => view?.state.said ?? [];
  * What a settled check said, for a person to read.
  *
  * `passed` is whether its task settled `succeeded`. `verdict` is what its latest attempt exited with, or `unfinished` (`attemptVerdict`):
- * the word the tick tells a refusal from a check that did not finish by (`exitVerdicts`, `refusedCheck`), and the one `nemia ls` and the
- * api say. Then the last lines of each stream, kept apart so that a loud stderr does not push stdout's last lines off the screen.
+ * the word the tick tells a refusal from a check that did not finish by (`exitVerdicts`, `refusedCheck`), and the one `nemia get runs`
+ * and the api say. Then the last lines of each stream, kept apart so that a loud stderr does not push stdout's last lines off the screen.
  * And `killed`, where the kernel killed a process of the check at its memory limit (`CheckRefusal`).
  */
 export type CheckReport = CheckRefusal & { passed: boolean };
@@ -662,7 +662,7 @@ export const closeoutReader = (views: ReadonlyMap<string, TaskView>, run: Run, s
  * A run another waits on (`--after`, `nemia hold --until`, a card's `after:`), read by the pass that asks and carried nowhere — what
  * `runReady` and `waitsOf` are handed.
  *
- * Where a wait on it stands is the run's own status, as `nemia ls` says it (`assess`), and whether a person released its waiters
+ * Where a wait on it stands is the run's own status, as `nemia get runs` says it (`assess`), and whether a person released its waiters
  * (`Run.released`): `waitStanding` judges them. No git is read: a branch merged by hand releases nothing, and a succeeded run with no
  * result branch, or whose branch nobody merged, releases its waiters. A run the store does not have, a cancelled one and one whose
  * unfrozen folder does not load (`unread`, its status unread) are answered from the record alone, without the engine.

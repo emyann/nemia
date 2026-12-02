@@ -338,7 +338,10 @@ export const LOOPING = {
   target: 'implement',
   /** What the edge back is labelled, from review's note: the round the loop is on. */
   round: 'round 3 of 3',
-  /** What `wf ls` prints beside each step: the round it is on, and for the loop out of rounds, the command that takes it once more. */
+  /**
+   * What `wf get runs` prints beside each step: the round it is on, and for the loop out of rounds, the command that takes it
+   * once more.
+   */
   notes: {
     implement: 'round 3 of 3',
     review: 'round 3 of 3, and it asked again — once more: nemia retry go-round-again-e2e2 review --round',
@@ -555,7 +558,7 @@ export const UNMERGED = {
   title: 'Nobody merged it',
   steps: ['implement'],
   branch: 'wf/nobody-merged-it-e2e14/implement',
-  /** What `wf ls` says after `→ to decide:` for it, and the board's line with it. */
+  /** What `wf get runs` says after `→ to decide:` for it, and the board's line with it. */
   said: 'wf/nobody-merged-it-e2e14/implement is ahead of main, and nothing has merged it — nemia decide nobody-merged-it-e2e14',
 } as const;
 
@@ -574,7 +577,7 @@ export const DIAMOND = {
   bottom: { id: 'the-diamond-bottom-e2e7', title: 'The diamond bottom', after: ['one-side-landed-e2e5', 'the-other-side-runs-e2e6'] },
   cancelled: { id: 'called-off-e2e8', title: 'Called off', after: [] },
   orphan: { id: 'waits-on-a-called-off-run-e2e9', title: 'Waits on a called-off run', after: ['called-off-e2e8'] },
-  /** What `wf ls` says of each waiting run's root, and the card with it. */
+  /** What `wf get runs` says of each waiting run's root, and the card with it. */
   words: {
     bottom: 'waiting on the-other-side-runs-e2e6',
     orphan: 'waiting on called-off-e2e8 (cancelled)',
@@ -1138,7 +1141,7 @@ export const CHAINED = {
   title: 'Waits in a factory',
   factory: FACTORIES.hiring.name,
   after: [DIAMOND.running.id],
-  /** What `wf ls` says of its root, and its card with it. */
+  /** What `wf get runs` says of its root, and its card with it. */
   word: DIAMOND.words.bottom,
 } as const;
 

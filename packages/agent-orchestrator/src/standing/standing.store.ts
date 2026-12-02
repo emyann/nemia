@@ -76,8 +76,8 @@ export function readStanding(home: string) {
 }
 
 /**
- * When the tick's last pass read where the branches stand (`at`, `readStanding`'s), or that no pass has (`none`): what `nemia ls` words
- * how old what it shows of them is by (`standingLine`). Refused as `readStanding` refuses a file that does not read.
+ * When the tick's last pass read where the branches stand (`at`, `readStanding`'s), or that no pass has (`none`): what `nemia get runs`
+ * words how old what it shows of them is by (`standingLine`). Refused as `readStanding` refuses a file that does not read.
  * @param home The store's root.
  */
 export const listedStanding = (home: string) => {

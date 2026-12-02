@@ -52,7 +52,7 @@ export const approveRun = Effect.fn('approve')(function* (
   if (!(yield* (yield* RunDoor).runs.exists(RunId.read(id))))
     return yield* Effect.fail(
       new Missing({
-        message: `no such run: ${id}. nemia approve takes a run by its id, as nemia ls lists it: nemia approve <runId> <step>.`,
+        message: `no such run: ${id}. nemia approve takes a run by its id, as nemia get runs lists it: nemia approve <runId> <step>.`,
       }),
     );
   const run = yield* (yield* RunDoor).runs.read(RunId.read(id));
@@ -108,7 +108,7 @@ export const approveRun = Effect.fn('approve')(function* (
         refusal(now, asksAfter) ??
         (stray !== null
           ? `try ${approval.try} of ${stepName} cannot be approved: ${file} is already there, and it is not an approval — ${stray}. It opens no gate, and no tick moves it, so waiting would be for ever. Take it back — nemia approve ${id} ${stepName} --off, which sets it aside as it is — then approve again: nemia approve ${id} ${stepName}.`
-          : `try ${approval.try} of ${stepName} is already approved. What waits on it is filed on the next tick: nemia ls ${id}.`),
+          : `try ${approval.try} of ${stepName} is already approved. What waits on it is filed on the next tick: nemia get runs ${id}.`),
     );
     return yield* Effect.fail(new Conflict({ message: why }));
   }
@@ -132,7 +132,7 @@ export const takeBackRun = Effect.fn('approve-off')(function* (id: string, stepN
   if (!(yield* door.runs.exists(RunId.read(id))))
     return yield* Effect.fail(
       new Missing({
-        message: `no such run: ${id}. nemia approve --off takes a run by its id, as nemia ls lists it: nemia approve <runId> <step> --off.`,
+        message: `no such run: ${id}. nemia approve --off takes a run by its id, as nemia get runs lists it: nemia approve <runId> <step> --off.`,
       }),
     );
   const run = yield* door.runs.read(RunId.read(id));
@@ -149,7 +149,7 @@ export const takeBackRun = Effect.fn('approve-off')(function* (id: string, stepN
         message:
           'refused' in now
             ? now.refused
-            : `try ${approval.try} of ${stepName}'s approval was set aside while it was being taken back. See where the run stands: nemia ls ${id}.`,
+            : `try ${approval.try} of ${stepName}'s approval was set aside while it was being taken back. See where the run stands: nemia get runs ${id}.`,
       }),
     );
   }

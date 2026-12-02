@@ -776,9 +776,9 @@ export const wiredRepoFor = Effect.fnUntraced(function* (name: string, workflow:
  * A team that says `place: folder` runs no git: the repository is not looked at, and refused when a person named it (`repoNamed`); the
  * run's own directory in the store is its workspace, each step's folder made beneath it when the step is filed (`folderPlace`).
  *
- * The record's steps are keyed in the order the steps run, as `loadWorkflows` gives them: the order `nemia ls`, `nemia decide` and the
- * board list them in. The inputs are copied and the steps' agents rendered (`writeAgentFiles`) before the record is written, so a record
- * never names a file that is not there: a copy or a render that fails removes the run's directory, and is an `Error` with exit 1.
+ * The record's steps are keyed in the order the steps run, as `loadWorkflows` gives them: the order `nemia get runs`, `nemia decide` and
+ * the board list them in. The inputs are copied and the steps' agents rendered (`writeAgentFiles`) before the record is written, so a
+ * record never names a file that is not there: a copy or a render that fails removes the run's directory, and is an `Error` with exit 1.
  *
  * The workflow folder is copied whole into the run's own `workflow/<hex>/` (`freezeWorkflowFiles`), its digest frozen on the record as
  * `workflowFiles`, so each check and session reads the folder's files as they were now (`WF_WORKFLOW_FILES`), whatever repository the

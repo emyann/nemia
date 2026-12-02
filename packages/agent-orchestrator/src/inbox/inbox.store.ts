@@ -46,7 +46,7 @@ import { keptRuns } from '../runs/runs.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { everyCardTrigger } from '../factory/applied/applied.store.ts';
 
-/** The names of the inbox's cards, as `nemia inbox` lists them. */
+/** The names of the inbox's cards, as `nemia get cards` lists them. */
 export const inboxCards = Effect.fn('inboxCards')(function* () {
   const entries = yield* (yield* CardDoor).cards.entries();
   return cardsListed(entries, [])
@@ -60,7 +60,7 @@ export const inboxCards = Effect.fn('inboxCards')(function* () {
  * records are read for their `from`, so a card a run was started from is out of the queue; the tick's tries, so a queued card whose start
  * was refused, or failed, says why; and the factories that read, so a card says the repository its factory works on for its workflow
  * (`factoryRepo`).
- * `nemia inbox` lists the cards with their state through `inboxJudged` (inbox.verb.ts), which reads each run's phase. No card here
+ * `nemia get cards` lists the cards with their state through `inboxJudged` (inbox.verb.ts), which reads each run's phase. No card here
  * waits (`waits`): what each card of an `after:` is reads git and the engine, which the queue and the listing read (`waitingOf`).
  */
 export const readInbox = Effect.fn('readInbox')(function* () {

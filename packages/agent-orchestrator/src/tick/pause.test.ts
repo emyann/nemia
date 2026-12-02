@@ -157,7 +157,7 @@ const pass = (memo = MEMO) => runWith(h.e, tickRun({ repo: ROOT, memo, verifyRes
 const begun = async (workflowDir: string, more: Partial<Parameters<typeof startRun>[0]> = {}) =>
   await runPlaced(startRun({ brief: 'paused', repo: REPO, workflowDir, isolate: false, ...more }));
 const taskOf = (run: Run, step: string) => (runRecord(ROOT, run.id).steps[step]?.taskId ?? undefined) satisfies string | undefined;
-/** The row `nemia ls` lists for `step` of `run`: its word and its note. */
+/** The row `nemia get runs` lists for `step` of `run`: its word and its note. */
 const rowOf = async (run: Run, step: string) => {
   const [{ listed }] = (await runWith(h.e, runsListed(run.id))).runs;
   const row = listed.steps.find((s) => s.name === step);
@@ -212,7 +212,11 @@ test('while the store is paused nothing new starts and the work goes on; the pas
   assert.match(pausedLines(first.pause!)[0], /^Pausing: 2 finishing/);
   assert.equal(first.queue, undefined, 'and started no queued card');
   const listedAtWork = (await runWith(h.e, runsListed())).paused!;
-  assert.deepEqual(sorted(listedAtWork), { pause, finishing: atWork, parked: [], held: [] }, 'nemia ls names each task still finishing');
+  assert.deepEqual(
+    sorted(listedAtWork),
+    { pause, finishing: atWork, parked: [], held: [] },
+    'nemia get runs names each task still finishing',
+  );
   assert.deepEqual(sorted(await runWith(h.e, pausedRead())), sorted(listedAtWork), 'and the api reads the same');
   h.signAll();
   await pass(freshRestMemo());
@@ -261,7 +265,7 @@ test('while the store is paused nothing new starts and the work goes on; the pas
   assert.deepEqual(
     listed.paused,
     { pause, finishing: [], parked: [], held: checks },
-    'nemia ls names the pause and the check it holds, not filed',
+    'nemia get runs names the pause and the check it holds, not filed',
   );
   assert.deepEqual(await runWith(h.e, pausedRead()), listed.paused, 'and the api reads the same');
 
@@ -286,7 +290,7 @@ test('while the store is paused nothing new starts and the work goes on; the pas
   assert.ok(taskOf(gated, 'work'), "gated's work filed on the approval");
   assert.ok(taskOf(await born, 'work'), 'the run started while paused filed');
   assert.ok(lifted.queue, 'the queued card tried');
-  assert.equal((await runWith(h.e, runsListed())).paused, undefined, 'and nemia ls says no pause');
+  assert.equal((await runWith(h.e, runsListed())).paused, undefined, 'and nemia get runs says no pause');
   assert.deepEqual(await runWith(h.e, pausedRead()), { pause: null, finishing: [], parked: [], held: [] });
   await pass();
   assert.ok(h.spawned.length > before, 'and sessions started again');

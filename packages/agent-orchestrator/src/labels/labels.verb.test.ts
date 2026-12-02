@@ -88,8 +88,8 @@ test('`nemia label cards/<name>`: its labels: written, every other key and the b
 
 describe('REFUSED: an unknown run, an unknown card, a malformed edit, a reserved key, no edit at all — by kind, exit 2 and the facts named', () => {
   const rows: Record<string, [Effect.Effect<unknown, unknown>, tag: string, facts: string[]]> = {
-    'a run the store does not have': [labelRun('r-gone', ['team=core']), 'Missing', ['r-gone', 'nemia ls']],
-    'a card the inbox does not have': [labelCard('gone-b2', ['team=core']), 'Missing', ['gone-b2', 'nemia inbox', 'cache-a1']],
+    'a run the store does not have': [labelRun('r-gone', ['team=core']), 'Missing', ['r-gone', 'nemia get runs']],
+    'a card the inbox does not have': [labelCard('gone-b2', ['team=core']), 'Missing', ['gone-b2', 'nemia get cards', 'cache-a1']],
     'an edit that is neither key=value nor key-': [labelRun('r-1', ['team']), 'Invalid', ['"team"', 'key=value', 'key-']],
     'a reserved key': [labelRun('r-1', ['reason=x']), 'Invalid', ['reason']],
     'a closed key': [labelCard('cache-a1', ['factory=x']), 'Invalid', ['factory']],

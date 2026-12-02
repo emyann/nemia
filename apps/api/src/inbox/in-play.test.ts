@@ -1,7 +1,7 @@
 /**
  * `GET /api/cards` lists every card (objects/cards.ts): a started card's `state` is its run's phase, judged through the app's informer each
  * time the inbox is read and never written on the card, so a run that moves moves its card, and one whose run ended reads its run's end —
- * which cards are still in play is the reader's to keep by that state (`nemia inbox`, the board).
+ * which cards are still in play is the reader's to keep by that state (`nemia get cards`, the board).
  *
  * On the stand-ins: the runtime's test engine, its tasks filed and settled by hand, and the test place, under the records this file seeds.
  */

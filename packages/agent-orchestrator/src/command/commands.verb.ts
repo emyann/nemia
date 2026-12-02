@@ -8,7 +8,6 @@ import { RETRY } from '../retry/commands.verb.ts';
 import { REFRESH } from '../revisions/commands.verb.ts';
 import { SAY } from '../say/commands.verb.ts';
 import { CONDITION } from '../condition/condition.verb.ts';
-import { LS } from '../list/commands.verb.ts';
 import { AGENTS, AGENT_CARD } from '../roster/commands.verb.ts';
 import { CHECK_OUTPUT, LOGS } from '../object/commands.verb.ts';
 import { STATS } from '../stats/commands.verb.ts';
@@ -64,7 +63,6 @@ export const COMMANDS: readonly (Command | Served)[] = [
   tableEntry(CONDITION),
   tableEntry(REFRESH),
   tableEntry(SAY),
-  tableEntry(LS),
   ...READS,
   ...PAGES,
   SERIES,

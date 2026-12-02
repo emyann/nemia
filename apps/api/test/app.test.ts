@@ -1181,7 +1181,7 @@ describe('a run whose workflow folder changes or vanishes after it starts is rea
           (s: { name: string }) => s.name,
         ),
         ['implement', 'review'],
-        'the steps `nemia ls` lists, and no other',
+        'the steps `nemia get runs` lists, and no other',
       );
       assert.equal((await app.request('/api/runs/r-43/steps/docs/log')).status, 404);
     },
@@ -1294,7 +1294,7 @@ describe("a step's attempts and its log: how many, when the latest began and end
     assert.deepEqual(
       ['note', 'roundDue', 'needs', 'waitingFor', 'approve', 'denied', 'sessionUnread'].filter((key) => !(key in listedStep)),
       [],
-      'the list carries the note `nemia ls` prints beside a step, and what a person has to know to act on it',
+      'the list carries the note `nemia get runs` prints beside a step, and what a person has to know to act on it',
     );
     assert.equal((await listed('r-7')).steps[0].note, null, 'no note for a step on its first try');
   });
@@ -1438,7 +1438,7 @@ const silentTask = (taskId: string) =>
 const refusedOutput = 'ok 1 - builds\nnot ok 2 - parses a trailing comma\n# fail 1\n';
 
 /**
- * A run that froze its workflow, with a step for each thing `nemia ls` says the run established: verified;
+ * A run that froze its workflow, with a step for each thing `nemia get runs` says the run established: verified;
  * refused by its check, with an exit code and without one; still checking; done on its own word; ended
  * without the closeout it was asked for; still running; and waiting behind a refusal.
  */
@@ -1585,7 +1585,8 @@ type Judgement = [
 ];
 
 /**
- * Each run on both endpoints: where it stands, whether it moves, who it waits on, each step's word and note — and those are `nemia ls`'s.
+ * Each run on both endpoints: where it stands, whether it moves, who it waits on, each step's word and note — and those are `nemia get
+ * runs`'s.
  */
 async function expectJudged(cases: readonly Judgement[]) {
   const e = engine(process.env);
@@ -1601,15 +1602,15 @@ async function expectJudged(cases: readonly Judgement[]) {
         rows,
         `${id}, ${where}: ${why}`,
       );
-      assert.deepEqual(run.steps.map(asListed), words.steps, `${id}, ${where}: nemia ls's words and notes`);
-      assert.deepEqual(run.waitingOnYou, words.waitingOnYou, `${id}, ${where}: who nemia ls says is waited on`);
+      assert.deepEqual(run.steps.map(asListed), words.steps, `${id}, ${where}: nemia get runs's words and notes`);
+      assert.deepEqual(run.waitingOnYou, words.waitingOnYou, `${id}, ${where}: who nemia get runs says is waited on`);
     }
   }
 }
 
-describe("what a run established, read as the tick and `nemia ls` have it: each step's words, the run's status and whether it moves, a refused check with retries left, a loop out of rounds sent round again, and the commands it offers", () => {
+describe("what a run established, read as the tick and `nemia get runs` have it: each step's words, the run's status and whether it moves, a refused check with retries left, a loop out of rounds sent round again, and the commands it offers", () => {
   const s = story(test);
-  s.test("each step says what the run established, in `nemia ls`'s words, on both endpoints", async () => {
+  s.test("each step says what the run established, in `nemia get runs`'s words, on both endpoints", async () => {
     seedChecks();
     const words = [
       ['build', 'verified ✓'],
@@ -1837,7 +1838,11 @@ describe("what a run established, read as the tick and `nemia ls` have it: each 
         ],
       ];
       for (const [id, status, moving, waitingOnYou, word, why] of cases) {
-        assert.deepEqual((await runWith(e, list(e, runsNow(root).runs.read(id)))).waitingOnYou, waitingOnYou, `${id}, nemia ls: ${why}`);
+        assert.deepEqual(
+          (await runWith(e, list(e, runsNow(root).runs.read(id)))).waitingOnYou,
+          waitingOnYou,
+          `${id}, nemia get runs: ${why}`,
+        );
         for (const [where, run] of [
           ['list', await listed(id)],
           ['detail', (await objectOf(app, id)).status],

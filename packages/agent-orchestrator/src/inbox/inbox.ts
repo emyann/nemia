@@ -229,7 +229,7 @@ function afterCards(file: string, name: string, after: string) {
   const refused = blank ? undefined : cards.map(inboxNameRefusal).find((why) => why !== undefined);
   if (blank || refused !== undefined)
     refuse(
-      `${file}: \`after: ${after}\` — ${refused ?? ''}\`after:\` names the cards it waits on, by name as nemia inbox lists them, comma-separated: \`after: add-a-cache-k2q9, parse-the-flag-1x2y\`. Correct the line.`,
+      `${file}: \`after: ${after}\` — ${refused ?? ''}\`after:\` names the cards it waits on, by name as nemia get cards lists them, comma-separated: \`after: add-a-cache-k2q9, parse-the-flag-1x2y\`. Correct the line.`,
     );
   const twice = cards.find((c, i) => cards.indexOf(c) !== i);
   if (twice !== undefined)
@@ -395,23 +395,23 @@ export function cardWorkflowRefusal(where: string, workflow: string, notDone: st
 
 /**
  * Why `name` cannot name a card, or undefined when it can: empty; a slash, `.` or `..`, which would reach outside the inbox; or a leading
- * dot, a hidden file `nemia inbox` never lists. Whether a card of that name is there is the folder's to say (`noCardLine`).
+ * dot, a hidden file `nemia get cards` never lists. Whether a card of that name is there is the folder's to say (`noCardLine`).
  * @param name The name as typed.
  */
 export function inboxNameRefusal(name: string) {
   if (!name.trim())
-    return 'A card is named by its file in the inbox, minus .md, as nemia inbox lists it, and this name is empty. Give the name: nemia inbox lists them.';
+    return 'A card is named by its file in the inbox, minus .md, as nemia get cards lists it, and this name is empty. Give the name: nemia get cards lists them.';
   if (/[\\/\0]/.test(name) || name === '.' || name === '..') {
-    return `\`${name}\` is not a card's name: a name stays in the inbox, with no slash and not . or .., since it names a file there. Give the name nemia inbox lists — cache-the-views-k2q9, say.`;
+    return `\`${name}\` is not a card's name: a name stays in the inbox, with no slash and not . or .., since it names a file there. Give the name nemia get cards lists — cache-the-views-k2q9, say.`;
   }
   if (name.startsWith('.'))
-    return `\`${name}\` is not a card's name: a name that starts with a dot is a hidden file, and nemia inbox lists none. Give the name nemia inbox lists — cache-the-views-k2q9, say.`;
+    return `\`${name}\` is not a card's name: a name that starts with a dot is a hidden file, and nemia get cards lists none. Give the name nemia get cards lists — cache-the-views-k2q9, say.`;
   return undefined;
 }
 
 /**
- * That the inbox has no card `name`, and which it has — the cards `nemia inbox` lists, by name — with the name without its `.md` when that
- * is one of them.
+ * That the inbox has no card `name`, and which it has — the cards `nemia get cards` lists, by name — with the name without its `.md` when
+ * that is one of them.
  * @param name The name as typed.
  * @param cards The names of the cards the inbox has.
  */
@@ -424,8 +424,8 @@ export function noCardLine(name: string, cards: readonly string[]) {
 }
 
 /**
- * A card as `nemia inbox` lists it, or an entry of the folder that does not read as one — `error` says why — in which case `name` is its
- * file's.
+ * A card as `nemia get cards` lists it, or an entry of the folder that does not read as one — `error` says why — in which case `name` is
+ * its file's.
  */
 export type InboxListing = {
   name: string;
@@ -533,7 +533,7 @@ export const cardState: CardStateOf = (card) =>
   (card.queued ? (card.refused ? 'refused' : 'queued') : 'filed');
 
 /**
- * Whether a card in each state is still in play, which is what `nemia inbox` and the board's Inbox list by default: a card not started,
+ * Whether a card in each state is still in play, which is what `nemia get cards` and the board's Inbox list by default: a card not started,
  * and one whose run has not ended — `pending`, `running`, `waiting`. A card whose run ended (`succeeded`, `failed`, `stopped`,
  * `cancelled`) is listed with `--all`. Total, so a new state is placed here before it typechecks.
  */
@@ -605,12 +605,12 @@ function triggeredOf(
 }
 
 /**
- * The inbox as `nemia inbox` lists it before its runs' phases are read (`CardListing`), by file name: every entry of the folder — a folder
- * inside it by its name and a trailing `/` — each card with the runs its name is on (`startedAs`), and each entry that is not a card listed
- * with why, never hidden. A hidden file and a README are not listed: the one is an editor's, the other says what the folder is for. A
- * queued card says when, and its place in the order; and, when the tick's last try of its start is of the card as it stands (`tries`, by
- * name), that try. An entry that does not read is not queued. Each card says the repository its factory works on for its workflow
- * (`factoryRepo`), from the store's `factories` that read, by name: with none handed, none.
+ * The inbox as `nemia get cards` lists it before its runs' phases are read (`CardListing`), by file name: every entry of the folder — a
+ * folder inside it by its name and a trailing `/` — each card with the runs its name is on (`startedAs`), and each entry that is not a
+ * card listed with why, never hidden. A hidden file and a README are not listed: the one is an editor's, the other says what the folder
+ * is for. A queued card says when, and its place in the order; and, when the tick's last try of its start is of the card as it stands
+ * (`tries`, by name), that try. An entry that does not read is not queued. Each card says the repository its factory works on for its
+ * workflow (`factoryRepo`), from the store's `factories` that read, by name: with none handed, none.
  * @param files The inbox folder's entries, each with its text.
  * @param runs The store's runs, each with the cards it was started from (`from`).
  * @param tries The tick's last try of each queued card's start, by card name; none where none is handed.
@@ -757,7 +757,7 @@ function statesOfWaits(listed: readonly CardListing[], runs: readonly Worked[], 
 }
 
 /**
- * The inbox as `nemia inbox` and the board list it: `cardsListed`, each entry with its `state` (`cardState`), off the phases of the
+ * The inbox as `nemia get cards` and the board list it: `cardsListed`, each entry with its `state` (`cardState`), off the phases of the
  * runs that name it, which `runs` carries as read now. Pure.
  * @param files The inbox folder's entries, each with its text.
  * @param runs The store's runs, each with the cards it was started from and its phase as read now.
@@ -904,13 +904,13 @@ export function queueLine(q: QueueStarted) {
     return `${q.card} not started${q.on ? ` on ${q.on}` : ''}: ${q.failed} — not a refusal: tried again on the next pass, where it keeps its place, and said again only if it fails otherwise`;
   }
   const started = q.queueLeft
-    ? `started ${q.card} as ${q.run} — ${q.queueLeft}. nemia inbox lists it as started, and the tick does not start it again while ${q.run}'s record stands: take the line off with nemia inbox queue ${q.card} --off`
+    ? `started ${q.card} as ${q.run} — ${q.queueLeft}. nemia get cards lists it as started, and the tick does not start it again while ${q.run}'s record stands: take the line off with nemia inbox queue ${q.card} --off`
     : `started ${q.card} as ${q.run}`;
   return q.ignoredRepo ? `${started} (${ignoredRepoLine(q.ignoredRepo)})` : started;
 }
 
 /**
- * What `nemia inbox` says of a queued card's last try (`inboxLines`): when, on which repository — the one its factory works on for its
+ * What `nemia get cards` says of a queued card's last try (`inboxLines`): when, on which repository — the one its factory works on for its
  * workflow said as such, none where it names none — and why; refused, how to have it tried again, and running `nemia up` elsewhere only
  * when the daemon's repository was the one; failed otherwise, that the tick tries it again. Empty for a card not tried.
  * @param l The inbox's entry, with the tick's last try of its start, if any.
@@ -929,10 +929,10 @@ export function triedClause(l: InboxListing, unfactoredStarts: boolean) {
 }
 
 /**
- * What `nemia inbox` prints, a line per entry: the card's name, the first line of its body, its workflow and repository when it names them,
- * and the runs it was started as — or, for an entry that does not read as a card, why. A queued card says its place in the queue and, when
- * the tick's last try did not start it as it stands, why: refused, it waits for a person, not for a slot; failed otherwise, the tick tries
- * it again. A card that names no factory is refused wherever a daemon runs,
+ * What `nemia get cards` prints, a line per entry: the card's name, the first line of its body, its workflow and repository when it names
+ * them, and the runs it was started as — or, for an entry that does not read as a card, why. A queued card says its place in the queue
+ * and, when the tick's last try did not start it as it stands, why: refused, it waits for a person, not for a slot; failed otherwise, the
+ * tick tries it again. A card that names no factory is refused wherever a daemon runs,
  * and its try names no repository to run one in, unless `unfactoredStarts` (`WF_DEFAULT_FACTORY_STARTS=1`, the tests' switch) starts it.
  * A try on the repository the card's factory works on (`factoryRepo`) says so, and names no daemon's repository to run one in: only a try
  * on the daemon's own (`queueRepo`) does (`triedClause`). An old card's `repo:` is listed as retired.
@@ -986,12 +986,13 @@ export function waitSaid(name: string, w: ListedWait) {
 export const waitsSaid = (l: Pick<InboxListing, 'name' | 'waits'>) => (l.waits ?? []).map((w) => waitSaid(l.name, w));
 
 /**
- * A started card's state as `nemia inbox` says it beside its run: its run's phase, and `waiting on you` for a run that waits on a person.
+ * A started card's state as `nemia get cards` says it beside its run: its run's phase, and `waiting on you` for a run that waits on a
+ * person.
  * @param state The card's state.
  */
 export const phaseSaid = (state: CardState) => (state === 'waiting' ? 'waiting on you' : state);
 
-/** What `nemia inbox` shows of each card's labels: all of them (`--show-labels`), and a segment per key asked for (`-L`), in order. */
+/** What `nemia get cards` shows of each card's labels: all of them (`--show-labels`), and a segment per key asked for (`-L`), in order. */
 export type LabelsShown = { readonly showLabels?: boolean; readonly columns?: readonly string[] };
 
 /** The segments `show` asks of a card's map: `  labels: a=b,…` and `  <key>: <value>` per column, `<none>` where it has none. Pure. */
@@ -1180,7 +1181,7 @@ export const fromText = (card: InboxCard, runs: readonly string[]) => cardText(c
 export const labelledText = (card: InboxCard, labels: Labels) => cardText(card, { labels });
 
 /**
- * A card's text with `files:` set to `files`, in the order given — or taken off, for none — every other key kept: what `nemia inbox
+ * A card's text with `files:` set to `files`, in the order given — or taken off, for none — every other key kept: what `nemia get cards
  * attach` and `detach` write. Written again as `queuedText` writes it; pure, and the text reads back as a card (`parseInboxCard`).
  * @param card The card as read.
  * @param files The files to write; none takes the line off.
@@ -1239,8 +1240,8 @@ export function queueRefusal(card: InboxCard, where: string, startedAs: readonly
 
 /**
  * The name of the inbox card `at` names — a path under the inbox `dir`, as its path from there, less a trailing `.md`, so `<dir>/<name>` is
- * the card `nemia inbox` lists as `<name>` — or null for a path outside it, and for the inbox itself: what makes `nemia start <path>` start
- * a card out of the inbox. Both paths are taken as given; the Card door resolves links first (`cardNameAt`).
+ * the card `nemia get cards` lists as `<name>` — or null for a path outside it, and for the inbox itself: what makes `nemia start <path>`
+ * start a card out of the inbox. Both paths are taken as given; the Card door resolves links first (`cardNameAt`).
  *
  * Every path under the inbox goes to the start, never to a brief: whether the card is there, and whether the name is a card's — a folder
  * inside the inbox gives one with a slash — is `startFromInbox`'s to say, by name. Taken as a brief, a card's name typed without its `.md`

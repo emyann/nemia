@@ -207,7 +207,7 @@ const START: Refused[] = [
     /^plans\/q3\/d\.md: `after: b, c`/,
     'waits on the runs of b and c',
     'given no --after',
-    'nemia ls',
+    'nemia get runs',
     'nemia start plans/q3/d.md',
     "--after <b's run id> --after <c's run id>.",
   ],

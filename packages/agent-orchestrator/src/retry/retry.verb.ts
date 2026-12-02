@@ -127,7 +127,7 @@ export const retryRun = Effect.fn('retry')(function* (
       () =>
         refusal(asksNow) ??
         strayAsk(file, stray, `try ${ask.try} of ${stepName}`, `nemia retry ${id} ${stepName}`, `nemia retry ${id} ${stepName} --off`) ??
-        `try ${ask.try} of ${stepName} is already asked for. Wait for it: nemia ls ${id}.`,
+        `try ${ask.try} of ${stepName} is already asked for. Wait for it: nemia get runs ${id}.`,
     );
     return yield* Effect.fail(new Conflict({ message: why }));
   }

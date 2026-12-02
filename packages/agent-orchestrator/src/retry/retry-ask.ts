@@ -1,7 +1,7 @@
 /**
  * Trying again, as a person asks it and a record keeps it: how a person asks for a try (`nemia retry`), the tries a step's record keeps
- * behind the one it is on, a try due and how its record moves on once it is filed — and the words `nemia ls` and `nemia decide` say of
- * them. Pure; what reads a step's standing to judge a try — `retryable` and `retriesDue` — is `retry.ts`'s, and `retryRefusal`
+ * behind the one it is on, a try due and how its record moves on once it is filed — and the words `nemia get runs` and `nemia decide` say
+ * of them. Pure; what reads a step's standing to judge a try — `retryable` and `retriesDue` — is `retry.ts`'s, and `retryRefusal`
  * `retry-refusal.ts`'s.
  */
 import { lackedOf, tryOf, type CloseoutAsked, type Run, type StepRecord } from '../record/record.ts';
@@ -330,7 +330,7 @@ export const turnsOf = (record: StepRecord | undefined) =>
 export const spentAsks = (run: Run, asks: readonly RetryAsk[]) => asks.filter((a) => a.try <= tryOf(run, a.step));
 
 /**
- * A try due now, as `nemia ls` and `nemia decide` say it — and, for a step whose session the tick stops first, that it does:
+ * A try due now, as `nemia get runs` and `nemia decide` say it — and, for a step whose session the tick stops first, that it does:
  * `its blocked session` while its harness says so, and `its session` once it works again (`runsOn`).
  * @param step The step's spec.
  * @param run The run's record.

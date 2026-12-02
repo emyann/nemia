@@ -1,24 +1,27 @@
 /**
- * `nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [--field-selector <term>] [-o json|yaml|name]`, as
- * `kubectl get` reads it: the
+ * `nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [--field-selector <term>] [-o json|yaml|name|wide]
+ * [--show-labels] [-L <key>]...`, as `kubectl get` reads it: the
  * word resolved among the resources discovery lists (`resourceFor`), then the kind called through its table (`KIND_CALLS`). A list is in
- * the namespace `-n` names, `default` where none is typed, or across all with `-A`, where the api lists the kind across all; a kind no
- * namespace holds is listed whole. One object by its name is read in the namespace `-n` names, else across all by its store-wide name
- * where the api reads it so (the Run, the Card, the Event), else in `default`.
+ * the namespace `-n` names, else across all where the api lists the kind across all (the Run, the Card, the Event: `-A` adds the
+ * NAMESPACE column), else in `default`; a kind no namespace holds is listed whole. One object by its name is read in the namespace `-n`
+ * names, else across all by its store-wide name where the api reads it so (the Run, the Card, the Event), else in `default`.
  *
- * A list prints the table the api prints of its kind (`objects`' `Table`, asked by `AS_TABLE`), by `tableLines`: the client keeps no
- * printer of a list of its own. One object prints NAMESPACE (with `-A`), NAME, STATE (`status.phase`, else `status.state`) and AGE.
- * `-o json` and `-o yaml` print the object or the page as the api answered it — a page's items without their files' content, which a
- * list never carries, so `nemia apply -f` refuses a page's objects and reads back one object's — and `-o name` prints
- * `<plural>/<name>`. An empty list says so on stderr and exits 0.
+ * A list prints the table the api prints of its kind (`objects`' `Table`, asked by `AS_TABLE`), by `tableLines`: the client keeps
+ * a printer of its own for two kinds alone, the runs' (`get-runs.ts`: the pause, the branches, the schedules and the daemon around the
+ * table, one run a step a line) and the cards' (`get-cards.ts`: the cards in play, a page, what to type next). One object prints
+ * NAMESPACE (with `-A`), NAME, STATE (`status.phase`, else `status.state`) and AGE. `-o json` and `-o yaml` print the object or the page
+ * as the api answered it — a page's items without their files' content, which a list never carries, so `nemia apply -f` refuses a page's
+ * objects and reads back one object's — and `-o name` prints `<plural>/<name>`. An empty list says so on stderr and exits 0.
  */
-import { type APIResource, DEFAULT_NAMESPACE, READ_BOUND_MS, type Table, tableLines } from 'objects';
+import { type APIResource, DEFAULT_NAMESPACE, INBOX_SORTS, READ_BOUND_MS, type Table, type TableAsked, tableLines } from 'objects';
 import { stringify } from 'yaml';
 import { isObject } from 'effect/Predicate';
 import { asked, discovered, resourceFor } from '../objects.ts';
 import { Refused } from '../refused.ts';
 import { AS_TABLE, tableOf as askedTable } from '../reads/table.ts';
-import { KIND_CALLS, type Served } from './kinds.ts';
+import { cardsPrinted } from './get-cards.ts';
+import { oneRun, runsPrinted } from './get-runs.ts';
+import { type Call, KIND_CALLS, type Served } from './kinds.ts';
 
 /** How `get` prints what it read. */
 type Output = 'table' | 'json' | 'yaml' | 'name';
@@ -32,9 +35,13 @@ type GetAsked = {
   selector: string[];
   fieldSelector: string | undefined;
   output: Output;
+  wide: boolean;
+  showLabels: boolean;
+  columns: string[];
+  cardsOnly: Record<'all' | 'search' | 'phase' | 'sort' | 'limit' | 'continue', string | undefined>;
 };
 
-const GET_HELP = `nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [--field-selector <term>] [-o json|yaml|name]
+const GET_HELP = `nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [--field-selector <term>] [-o json|yaml|name|wide] [--show-labels] [-L <key>]...
 
 Read the objects of a resource the api serves, or one by its name. The resources are those \`nemia explain\` names.
 
@@ -42,10 +49,25 @@ Read the objects of a resource the api serves, or one by its name. The resources
   -A, --all-namespaces         list across every namespace, where the api lists the kind across all
   -l, --selector <selector>    a label selector (team=core), given again for another, of which one must take an object
       --field-selector <term>  runs only: the runs in one state or outcome (status.state!=finished)
-  -o, --output <format>        json, yaml (each read back by nemia apply -f) or name; a table where none is typed
+  -o, --output <format>        json, yaml (each read back by nemia apply -f), name or wide (every column); a table where none is typed
+      --show-labels            a table with the labels of each object
+  -L, --label-columns <key>    a table with a column of that label, given again for another
+
+  nemia get runs [<run>] prints the pause, the runs with the steps and what waits on you, the schedules and the daemon's line;
+  nemia get runs <run> prints the run a step a line.
+  nemia get cards prints the cards in play, a page, and how to start, queue or drop one. Cards only:
+      --all                    every card, those whose run ended too
+      --search <words>         the cards whose idea holds the words
+      --phase <phase>          the cards in one phase
+      --sort <order>           newest, oldest or name
+      --limit <n>              the page's size
+      --continue <token>       the next page, as the last page's last line names it
 `;
 
 const OUTPUTS: readonly Output[] = ['json', 'yaml', 'name'];
+
+/** The options of cards alone, which take a value, by their flag. */
+const CARD_FLAGS = ['--search', '--phase', '--sort', '--limit', '--continue'] as const;
 
 /** The word after an option, refused where none follows. */
 const valueOf = (args: readonly string[], at: number, option: string) => {
@@ -55,12 +77,29 @@ const valueOf = (args: readonly string[], at: number, option: string) => {
   return value;
 };
 
-/** The output `-o` names, refused where it names none `get` prints. */
-const outputOf = (format: string) => {
+/** The output `-o` names, refused where it names none `get` prints; `wide` is a table with every column. */
+const outputOf = (format: string, out: GetAsked) => {
+  if (format === 'wide') {
+    out.wide = true;
+    return 'table';
+  }
   const output = OUTPUTS.find((o) => o === format);
-  if (output === undefined) throw new Refused(`nemia get: -o takes json, yaml or name; see \`nemia get --help\``);
+  if (output === undefined) throw new Refused(`nemia get: -o takes json, yaml, name or wide; see \`nemia get --help\``);
   return output;
 };
+
+/** The option `arg` and its `value` read into `out`, refused where `arg` is none of get's. */
+function valueOption(arg: string, value: string, out: GetAsked) {
+  if (arg === '-n' || arg === '--namespace') out.namespace = value;
+  else if (arg === '-l' || arg === '--selector') out.selector.push(value);
+  else if (arg === '--field-selector') out.fieldSelector = value;
+  else if (arg === '-o' || arg === '--output') out.output = outputOf(value, out);
+  else if (arg === '-L' || arg === '--label-columns') out.columns.push(value);
+  else if (arg === '--sort' && !(value in INBOX_SORTS))
+    throw new Refused(`nemia get cards: --sort takes ${Object.keys(INBOX_SORTS).join(', ')}, not ${value}`);
+  else if (CARD_FLAGS.some((flag) => flag === arg)) out.cardsOnly[arg.slice(2) as keyof GetAsked['cardsOnly']] = value;
+  else throw new Refused(`nemia get: ${arg} is no option of get; see \`nemia get --help\``);
+}
 
 /** The options of `args` read into `out`, and the words that are no option's. */
 function optionsOf(args: readonly string[], out: GetAsked) {
@@ -68,15 +107,10 @@ function optionsOf(args: readonly string[], out: GetAsked) {
   for (let at = 0; at < args.length; at++) {
     const arg = args[at] ?? '';
     if (arg === '-A' || arg === '--all-namespaces') out.all = true;
+    else if (arg === '--all') out.cardsOnly.all = 'true';
+    else if (arg === '--show-labels') out.showLabels = true;
     else if (!arg.startsWith('-')) words.push(arg);
-    else {
-      const value = valueOf(args, at++, arg);
-      if (arg === '-n' || arg === '--namespace') out.namespace = value;
-      else if (arg === '-l' || arg === '--selector') out.selector.push(value);
-      else if (arg === '--field-selector') out.fieldSelector = value;
-      else if (arg === '-o' || arg === '--output') out.output = outputOf(value);
-      else throw new Refused(`nemia get: ${arg} is no option of get; see \`nemia get --help\``);
-    }
+    else valueOption(arg, valueOf(args, at++, arg), out);
   }
   return words;
 }
@@ -91,6 +125,10 @@ function parsed(args: readonly string[]) {
     selector: [],
     fieldSelector: undefined,
     output: 'table',
+    wide: false,
+    showLabels: false,
+    columns: [],
+    cardsOnly: { all: undefined, search: undefined, phase: undefined, sort: undefined, limit: undefined, continue: undefined },
   };
   const [first, second, ...more] = optionsOf(args, out);
   if (first === undefined) throw new Refused('nemia get: name a resource, `nemia get <resource>`; the resources are in `nemia explain`');
@@ -163,6 +201,13 @@ async function getOne(resource: APIResource, typed: GetAsked, name: string) {
       : calls.get.in?.(typed.namespace ?? DEFAULT_NAMESPACE, name);
   if (call === undefined)
     throw new Refused(`nemia get: ${resource.name} are read in a namespace: \`nemia get ${resource.name} ${name} -n <namespace>\``);
+  if (resource.kind === 'Run' && typed.output === 'table') {
+    if (typed.selector.length)
+      throw new Refused(
+        `nemia get runs ${name} reads that one run whole, and takes no -l: type \`nemia get runs ${name}\`, or \`nemia get runs -l ${typed.selector.join(' -l ')}\` for the runs it takes`,
+      );
+    return oneRun(name, askedOf(typed));
+  }
   const object = await asked('get', call);
   if (typed.output === 'json' || typed.output === 'yaml') process.stdout.write(printed(object, typed.output));
   else if (typed.output === 'name') process.stdout.write(`${resource.name}/${object.metadata.name}\n`);
@@ -171,10 +216,25 @@ async function getOne(resource: APIResource, typed: GetAsked, name: string) {
 }
 
 /** Why a list is empty, as stderr says it: the resource, where it was listed, and the selectors. */
-const noneFound = (resource: APIResource, typed: GetAsked) => {
-  const where = !resource.namespaced ? '' : typed.all ? ' in any namespace' : ` in namespace ${typed.namespace ?? DEFAULT_NAMESPACE}`;
+const noneFound = (resource: APIResource, typed: GetAsked, wholeStore: boolean) => {
+  const where = !resource.namespaced ? '' : wholeStore ? ' in any namespace' : ` in namespace ${typed.namespace ?? DEFAULT_NAMESPACE}`;
   const matching = typed.selector.length ? ` matching -l ${typed.selector.join(' -l ')}` : '';
   return `No ${resource.name} found${where}${matching}.`;
+};
+
+/** The columns `typed` asks of a table. */
+const askedOf = (typed: GetAsked) => ({ wide: typed.wide, showLabels: typed.showLabels, columns: typed.columns }) satisfies TableAsked;
+
+/**
+ * Refuses what a kind does not take: `--field-selector` off runs, the flags of cards off cards, and them with an output that is
+ * no table.
+ */
+const refuseFlags = (resource: APIResource, typed: GetAsked) => {
+  refuseFieldSelector(resource, typed);
+  const flag = Object.entries(typed.cardsOnly).find(([, value]) => value !== undefined)?.[0];
+  if (flag === undefined) return;
+  if (resource.kind !== 'Card') throw new Refused(`nemia get: --${flag} is read of cards only: \`nemia get cards --${flag}\``);
+  if (typed.output !== 'table') throw new Refused(`nemia get: --${flag} narrows the cards' table: leave \`-o ${typed.output}\` out`);
 };
 
 /** Refuses a `--field-selector` on a resource that is not runs, naming the one that takes it. */
@@ -183,31 +243,59 @@ const refuseFieldSelector = (resource: APIResource, typed: GetAsked) => {
     throw new Refused(`nemia get: --field-selector is read of runs only: \`nemia get runs --field-selector status.state!=finished\``);
 };
 
+/** The cards, printed as `nemia get cards` prints them (`cardsPrinted`), in the namespace `-n` names or across all. */
+const cardsList = (typed: GetAsked, wholeStore: boolean) => {
+  const { all, ...flags } = typed.cardsOnly;
+  return cardsPrinted(
+    {
+      ...flags,
+      all: all !== undefined,
+      namespace: wholeStore ? undefined : (typed.namespace ?? DEFAULT_NAMESPACE),
+      selector: typed.selector,
+      how: askedOf(typed),
+    },
+    (table) => (typed.all ? withNamespace(table) : table),
+  );
+};
+
+/** What `call` answered of the list of `resource`, printed as `typed` asks: a table (the runs' with its standing), objects or names. */
+async function listPrinted(
+  resource: APIResource,
+  typed: GetAsked,
+  call: Call<Table | { readonly items: readonly Served[] }>,
+  wholeStore: boolean,
+) {
+  if (typed.output === 'table') {
+    const answered = askedTable('get', await asked('get', call, process.env, READ_BOUND_MS, AS_TABLE));
+    const table = typed.all && resource.namespaced ? withNamespace(answered) : answered;
+    if (resource.kind === 'Run') return runsPrinted(table, askedOf(typed), typed.selector);
+    const lines = tableLines(table, askedOf(typed));
+    if (lines.length === 0) process.stderr.write(`${noneFound(resource, typed, wholeStore)}\n`);
+    for (const line of lines) process.stdout.write(`${line}\n`);
+    return 0;
+  }
+  const page = pageAnswered(await asked('get', call));
+  if (typed.output === 'json' || typed.output === 'yaml') process.stdout.write(printed(page, typed.output));
+  else if (page.items.length === 0) process.stderr.write(`${noneFound(resource, typed, wholeStore)}\n`);
+  else for (const o of page.items) process.stdout.write(`${resource.name}/${o.metadata.name}\n`);
+  return 0;
+}
+
 /** The objects of `resource`, in a namespace or across all, printed as `typed` asks. */
 async function getList(resource: APIResource, typed: GetAsked) {
-  refuseFieldSelector(resource, typed);
+  refuseFlags(resource, typed);
   const calls = KIND_CALLS[resource.kind];
+  const wholeStore = typed.all || (typed.namespace === undefined && calls.list.all !== undefined);
+  if (resource.kind === 'Card' && typed.output === 'table') return cardsList(typed, wholeStore);
   const call =
-    !resource.namespaced || typed.all
+    !resource.namespaced || wholeStore
       ? calls.list.all?.(typed.selector, typed.fieldSelector)
       : calls.list.in?.(typed.namespace ?? DEFAULT_NAMESPACE, typed.selector, typed.fieldSelector);
   if (call === undefined)
     throw new Refused(
       `nemia get: the api lists ${resource.name} in one namespace at a time: \`nemia get ${resource.name} -n <namespace>\``,
     );
-  if (typed.output === 'table') {
-    const answered = askedTable('get', await asked('get', call, process.env, READ_BOUND_MS, AS_TABLE));
-    const table = typed.all && resource.namespaced ? withNamespace(answered) : answered;
-    const lines = tableLines(table, { wide: false, showLabels: false, columns: [] });
-    if (lines.length === 0) process.stderr.write(`${noneFound(resource, typed)}\n`);
-    for (const line of lines) process.stdout.write(`${line}\n`);
-    return 0;
-  }
-  const page = pageAnswered(await asked('get', call));
-  if (typed.output === 'json' || typed.output === 'yaml') process.stdout.write(printed(page, typed.output));
-  else if (page.items.length === 0) process.stderr.write(`${noneFound(resource, typed)}\n`);
-  else for (const o of page.items) process.stdout.write(`${resource.name}/${o.metadata.name}\n`);
-  return 0;
+  return listPrinted(resource, typed, call, wholeStore);
 }
 
 /** The namespace a table's row's object says it is in (`metadata.namespace`), `''` where it says none. */

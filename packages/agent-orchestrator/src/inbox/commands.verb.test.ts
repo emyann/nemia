@@ -1,5 +1,6 @@
 /**
- * `nemia inbox` (`INBOX`): the cards in play by default, every card with `--all`, each started card in its run's phase.
+ * `nemia get cards`'s reading of the cards (`inboxJudged`, `cardInPlay`, `selectsLabels`): the cards in play by default, every card with
+ * `--all`, each started card in its run's phase.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -11,7 +12,7 @@ import { testPlace } from '../../place/memory/index.ts';
 import { eachTest, runOver } from '../../test/placed.ts';
 import { heldUnasked } from '../../test/unasked.ts';
 import { Effect } from 'effect';
-import { INBOX } from './commands.verb.ts';
+import { removedVerb } from '../../test/removed-verbs.ts';
 import { runWith as runEngine } from '../runtime-client.ts';
 import { engineOf } from '../runtime-client.ts';
 import type { Env } from '../config/config.store.ts';
@@ -49,7 +50,7 @@ const runFrom = (id: string, card: string) =>
     }),
   );
 
-test("`INBOX`: the cards in play by default — a card whose run ended left out and counted — every card with --all, each in its run's phase; -l composes with both", async () => {
+test("the cards in play by default — a card whose run ended left out and counted — every card with --all, each in its run's phase; -l composes with both", async () => {
   fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });
   plantCard(ROOT, 'at-work-a1b2', '---\nlabels: { team: core }\n---\nAt work.\n');
   plantCard(ROOT, 'ended-c3d4', '---\nlabels: { team: core }\n---\nEnded.\n');
@@ -61,8 +62,15 @@ test("`INBOX`: the cards in play by default — a card whose run ended left out 
     await Effect.runPromise(e.file({ id: `t-${id}`, brief: 'Do it.', cwd: '/code/app', harness: 'claude' }));
   own.settle('t-r-at-work', 'working');
   own.settle('t-r-ended', 'failed', { exitCode: 1 });
-  const listed = async (args: Parameters<typeof INBOX.handler>[0]) => {
-    const { cards, ended } = await runWith(e, INBOX.handler(args));
+  const listed = async (args: { all?: boolean; selector?: string[] }) => {
+    const argv = ['inbox', ...(args.all ? ['--all'] : []), ...(args.selector ?? []).flatMap((s) => ['-l', s])];
+    const { cards, ended } = await runWith(
+      e,
+      (removedVerb(argv)?.handler() ?? Effect.die('no such reading')) as unknown as Effect.Effect<
+        { cards: { name: string; state: string }[]; ended: number },
+        never
+      >,
+    );
     return { cards: cards.map((c) => [c.name, c.state]), ended };
   };
   try {

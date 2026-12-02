@@ -23,6 +23,6 @@ export async function agentsRun(args: Args) {
   const name = libraryNamed(args, AGENTS_RUN_WORDS.name);
   const brief = textArg(args, 'brief') ?? '';
   const { id } = await asked(AGENTS_RUN_WORDS.name, (c) => c.agents.tryLibrary({ params: { name }, payload: { brief } }));
-  said([`${id}  a try of ${name} started: nemia ls shows how it goes, and its page on the board`]);
+  said([`${id}  a try of ${name} started: nemia get runs shows how it goes, and its page on the board`]);
   return 0;
 }

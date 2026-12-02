@@ -86,7 +86,7 @@ const SIGNED = { outcome: 'done', summary: 'did it', artifacts: [], needs: null 
 const world = () => stage.place().world;
 const holdKeyOf = (id: string) => runMarkKey(id, 'hold');
 const holdText = (id: string) => recordText(ROOT, holdKeyOf(id));
-/** A pass's read of where every run's branches stand, written to `standing.json` as the tick writes it: what `nemia ls` reads. */
+/** A pass's read of where every run's branches stand, written to `standing.json` as the tick writes it: what `nemia get runs` reads. */
 const aPass = (e: Engine) => stage.runWith(e, passStanding(listRuns(ROOT)));
 /** One pass of the tick over `run`, as read now or as given. */
 const tick = (b: Board, run: Run | string) => stage.runWith(b.e, advanceRun(typeof run === 'string' ? runRecord(ROOT, run) : run));
@@ -204,7 +204,10 @@ const said = async (t: TestContext, ...argv: string[]) => {
   assert.equal(error, undefined, `nemia ${argv.join(' ')}: ${error?.message}`);
 };
 
-/** `nemia ls <id>` on its entry's handler, as the api runs it: run `id`'s record and its listing, out of what it answers (`RunsListed`). */
+/**
+ * `nemia get runs <id>` on its entry's handler, as the api runs it: run `id`'s record and its listing, out of what it answers
+ * (`RunsListed`).
+ */
 const listed = async (id: string) => {
   const all = (await stage.main(['ls', id])) as RunsListed;
   const listing = listedRow(all, id);
@@ -328,7 +331,7 @@ describe('a run held until another succeeds: said by every screen with why and w
       assert.equal((await tick(b, worded.id)).feed.run.note, words, "the feed's note says the words");
     },
   );
-  s.test('`nemia ls` and the decision say the hold and how to lift it', async () => {
+  s.test('`nemia get runs` and the decision say the hold and how to lift it', async () => {
     await aPass(b.e);
     const ls = await listed(run.id);
     assert.deepEqual(ls.listing.holding, [{ run: target.id }], 'held until the target, which may still succeed');
@@ -349,7 +352,7 @@ describe('a run held until another succeeds: said by every screen with why and w
     assert.ok(!b.filings.includes(`${other.id}-implement`), 'a run read before the hold was put is not filed on that read');
   });
   s.test(
-    'REFUSED while held: an approval and a retry — `nemia ls` and the decision offer neither, but say the hold, with its words; the gate is asked again once it lifts',
+    'REFUSED while held: an approval and a retry — `nemia get runs` and the decision offer neither, but say the hold, with its words; the gate is asked again once it lifts',
     async (sub) => {
       const atGate = await atItsGate(b, repo, 'at its gate');
       assert.deepEqual(await onYou(atGate.id), ['approve implement'], 'the gate is asked before');
@@ -647,7 +650,7 @@ describe('a run held until a person lifts it: no run named, nothing asked nor fi
     assert.deepEqual([put.hold.until, put.hold.why], [[], why], 'held until a person lifts it, and why');
     assert.deepEqual((JSON.parse(holdText(id) ?? '') as { until: unknown }).until, []);
   });
-  s.test('the decision, `nemia ls` and the summary say it is held and why, and ask nothing', async () => {
+  s.test('the decision, `nemia get runs` and the summary say it is held and why, and ask nothing', async () => {
     await aPass(b.e);
     const held = await decision(id);
     const screen = JSON.stringify(held);
@@ -777,12 +780,12 @@ describe('REFUSED by name at shipped defaults: what `nemia hold` refuses — its
       () => [
         ['hold', 'r-x', '--until', 'a-1.json'],
         'Invalid',
-        ['--until "a-1.json" is not a run\'s id', 'nemia ls', 'nemia hold r-x --until a-1'],
+        ['--until "a-1.json" is not a run\'s id', 'nemia get runs', 'nemia hold r-x --until a-1'],
       ],
     ],
     [
       "a run's file held",
-      () => [['hold', 'r-x.hold', '--until', 'a-1'], 'Invalid', ['"r-x.hold" is not a run\'s id', 'nemia ls', 'nemia hold r-x']],
+      () => [['hold', 'r-x.hold', '--until', 'a-1'], 'Invalid', ['"r-x.hold" is not a run\'s id', 'nemia get runs', 'nemia hold r-x']],
     ],
     [
       'no such run, held',
@@ -1023,7 +1026,7 @@ test('REFUSED at shipped defaults: a hold put again while the tick or --off lift
   });
   await assert.rejects(
     stage.runWith(b.e, changedAsRead),
-    refusedNaming('Conflict', `${run.id}'s hold changed as it was lifted`, `nemia ls ${run.id}`, `nemia hold ${run.id} --off`),
+    refusedNaming('Conflict', `${run.id}'s hold changed as it was lifted`, `nemia get runs ${run.id}`, `nemia hold ${run.id} --off`),
   );
   assert.deepEqual(
     JSON.parse(holdText(run.id) ?? ''),

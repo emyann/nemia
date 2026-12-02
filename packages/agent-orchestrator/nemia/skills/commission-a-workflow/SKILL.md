@@ -20,7 +20,7 @@ schema says its arguments. The `verbs` skill names each verb's tools, and which 
 
 ## Bring its proposals
 
-When it signs off, read what it proposed: `nemia decide <run>`, and `nemia inbox` for the cards it filed. Bring each proposal as what it
+When it signs off, read what it proposed: `nemia decide <run>`, and `nemia get cards` for the cards it filed. Bring each proposal as what it
 is, a card: the proposal in its own words, the evidence it gives, what it would cost against the person's line, and your recommendation,
 one of three:
 

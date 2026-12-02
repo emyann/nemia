@@ -13,7 +13,7 @@ export default {
     const banner = page.locator('section[aria-label="Waiting on runs"][data-on-you="true"]');
     await expectVisible(
       banner.getByText(DIAMOND.words.orphan, { exact: true }),
-      `the page says what wf ls says of ${orphan.id}: ${DIAMOND.words.orphan}`,
+      `the page says what wf get runs says of ${orphan.id}: ${DIAMOND.words.orphan}`,
     );
     const advice = `${cancelled.id} was cancelled at ${cancelledAt()}, and a cancelled run never succeeds — yours to resolve: nemia release ${cancelled.id}, or nemia cancel ${orphan.id}, or start the work again without --after ${cancelled.id}`;
     await expectVisible(banner.locator('[data-advice]', { hasText: advice }), 'and what wf decide leaves you to do, word for word');

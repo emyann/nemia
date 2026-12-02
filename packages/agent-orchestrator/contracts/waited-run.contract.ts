@@ -1,7 +1,8 @@
 /**
  * Where a wait on a run stands (agent-orchestrator, src/wait/wait.ts, `waitStanding`): what `--after`, `nemia hold --until` and a card's
  * `after:` read of the run they wait on, on every pass, carried nowhere. A wait is released once that run has succeeded, as `nemia get
- * runs` says its status, or once a person released its waiters by hand (`nemia release <run>`); never by git, whose branches it does not read.
+ * runs` says its status, or once a person released its waiters by hand (`nemia release <run>`); never by git, whose branches it does not
+ * read.
  *
  * A run that has not succeeded and that nobody released either waits on a person, when nothing the tick does makes it succeed — the store
  * has no such run, it was called off, or it failed — or waits on the run itself: still at work, at a gate, asking its own person, or its

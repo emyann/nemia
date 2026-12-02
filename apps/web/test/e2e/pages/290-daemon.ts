@@ -92,7 +92,7 @@ export default {
         throw new Refused(`the dot's hover says the gauges' sentence — its title is ${JSON.stringify(title)}`);
       if (!(await stalled.getAttribute('title'))?.startsWith(`nemia up: stalled, pid ${process.pid}`)) {
         throw new Refused(
-          `the line holds wf ls's own words on hover — its title is ${JSON.stringify(await stalled.getAttribute('title'))}`,
+          `the line holds wf get runs's own words on hover — its title is ${JSON.stringify(await stalled.getAttribute('title'))}`,
         );
       }
       await expectUncut(stalled, 'the line is read whole, wrapped rather than cut');

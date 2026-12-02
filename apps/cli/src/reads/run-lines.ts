@@ -1,8 +1,8 @@
 /**
- * The lines `nemia ls <run>` prints of one run, off the `Run` the api answers (`GET /api/runs/:name`), in the words its status already
- * carries: its head line — its name, its brief's first line, whether it was called off, what it cost and the labels asked — then a step a
- * line, its word, its cost, its branch and its note, and under them what it asks of a person: what to decide, the steps that wait on
- * you, a run waited on that never succeeds, a hold and what lifts it, and where its work ended up. Pure.
+ * The lines `nemia get runs <run>` prints of one run, off the `Run` the api answers (`GET /api/runs/:name`), in the words its status
+ * already carries: its head line — its name, its brief's first line, whether it was called off, what it cost and the labels asked — then
+ * a step a line, its word, its cost, its branch and its note, and under them what it asks of a person: what to decide, the steps that
+ * wait on you, a run waited on that never succeeds, a hold and what lifts it, and where its work ended up. Pure.
  */
 import { headline, type Run, type RunStepStatus, type TableAsked } from 'objects';
 

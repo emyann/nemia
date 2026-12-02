@@ -1,10 +1,10 @@
 /**
  * Where a repository's result branches stand, as the place's `standing` says it, one ask for each repository and base branch: every
  * branch of the repository and its commit, and where each branch asked of stands (`PassStanding`). Reached three ways: the tick's pass asks
- * it and writes it to `standing.json` (`passStanding`); a read off the tick — `nemia ls`, the board — decodes that file, with no process
- * (`standingSnapshot`); a person's one-off verb asks it live and writes nothing (`standingNow`, `standingLive`). One reader answers off any
- * of them (`standingReader`): a question none asked is unread, never asked of git as it goes. A reading the place refused or did not
- * answer is unread too: nothing on it has merged, and the reader says why.
+ * it and writes it to `standing.json` (`passStanding`); a read off the tick — `nemia get runs`, the board — decodes that file, with no
+ * process (`standingSnapshot`); a person's one-off verb asks it live and writes nothing (`standingNow`, `standingLive`). One reader
+ * answers off any of them (`standingReader`): a question none asked is unread, never asked of git as it goes. A reading the place refused
+ * or did not answer is unread too: nothing on it has merged, and the reader says why.
  */
 import { idRefusal } from '../forget/forget.ts';
 import { RunId } from '../record/record.model.ts';
@@ -243,8 +243,8 @@ const snapshotStanding = (file: StandingFile | undefined) =>
     : { read: new Map(), unasked: NO_SNAPSHOT }) satisfies PassStanding as PassStanding;
 
 /**
- * What the tick's last pass read of where the branches stand (`readStanding`, `snapshotStanding`), with no process: what `nemia ls`, the
- * board's list and a run's page read. Fails with the refusal `readStanding` gives a file that does not read.
+ * What the tick's last pass read of where the branches stand (`readStanding`, `snapshotStanding`), with no process: what `nemia get
+ * runs`, the board's list and a run's page read. Fails with the refusal `readStanding` gives a file that does not read.
  */
 export const standingSnapshot = Effect.fn('standingSnapshot')(function* () {
   const home = yield* StoreRoot;

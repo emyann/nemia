@@ -24,10 +24,10 @@ export type Holding = { run: Run; hold: Hold };
 
 /**
  * Hold a run until other runs succeed — `nemia hold <run> --until <run>…`: while any of them has not released its waiters — it succeeded,
- * as `nemia ls` says its status, or a person ran `nemia release` on it (`parentRead`, which `--after` reads too) — nothing of this run is
- * filed and nothing of it is asked of a person (`assess`); what is in flight runs on. The tick lifts the hold on the pass that reads every
- * one of them released (`advanceRun`). Naming no run — `nemia hold <run>`, as Kubernetes' Job `spec.suspend` — the run is held the same
- * way until a person lifts it (`unhold`), and no tick does. No git is read.
+ * as `nemia get runs` says its status, or a person ran `nemia release` on it (`parentRead`, which `--after` reads too) — nothing of this
+ * run is filed and nothing of it is asked of a person (`assess`); what is in flight runs on. The tick lifts the hold on the pass that
+ * reads every one of them released (`advanceRun`). Naming no run — `nemia hold <run>`, as Kubernetes' Job `spec.suspend` — the run is
+ * held the same way until a person lifts it (`unhold`), and no tick does. No git is read.
  *
  * Fails before anything is written, with what to do instead: an id that is not a run's (`idRefusal`), and one named after `--until`, whose
  * fix keeps the run to hold (`Invalid`); a run not there (`Missing`); and what `holdRefusal` refuses (`Conflict`) — a run cancelled,
@@ -49,7 +49,7 @@ export const hold = Effect.fn('hold')(function* (id: string, until: readonly str
   if (!(yield* (yield* RunDoor).runs.exists(RunId.read(id))))
     return yield* Effect.fail(
       new Missing({
-        message: `no such run: ${id}. nemia hold takes a run by its id, as nemia ls lists it: nemia hold <runId> [--until <runId>].`,
+        message: `no such run: ${id}. nemia hold takes a run by its id, as nemia get runs lists it: nemia hold <runId> [--until <runId>].`,
       }),
     );
   const run = yield* (yield* RunDoor).runs.read(RunId.read(id));
@@ -84,7 +84,7 @@ export const hold = Effect.fn('hold')(function* (id: string, until: readonly str
             until,
             (u) => read.get(u) ?? { standing: waitStanding({ known: false, status: null, released: false }) },
             [],
-          ) ?? `${id} is already held: nemia ls ${id}.`,
+          ) ?? `${id} is already held: nemia get runs ${id}.`,
       }),
     );
   }
@@ -112,7 +112,9 @@ export const unhold = Effect.fn('unhold')(function* (id: string, actor?: Actor) 
   if (bad) return yield* Effect.fail(new Invalid({ message: bad }));
   if (!(yield* (yield* RunDoor).runs.exists(RunId.read(id))))
     return yield* Effect.fail(
-      new Missing({ message: `no such run: ${id}. nemia hold takes a run by its id, as nemia ls lists it: nemia hold <runId> --off.` }),
+      new Missing({
+        message: `no such run: ${id}. nemia hold takes a run by its id, as nemia get runs lists it: nemia hold <runId> --off.`,
+      }),
     );
   const run = yield* (yield* RunDoor).runs.read(RunId.read(id));
   const held = run.hold;
@@ -125,7 +127,7 @@ export const unhold = Effect.fn('unhold')(function* (id: string, actor?: Actor) 
   if (!(yield* (yield* RunDoor).holds.lift(RunId.read(id), held.at, actor)) && (yield* (yield* RunDoor).holds.stands(RunId.read(id))))
     return yield* Effect.fail(
       new Conflict({
-        message: `${id}'s hold changed as it was lifted: read it again (nemia ls ${id}), then lift it: nemia hold ${id} --off.`,
+        message: `${id}'s hold changed as it was lifted: read it again (nemia get runs ${id}), then lift it: nemia hold ${id} --off.`,
       }),
     );
   return { run, hold: held } satisfies Holding;

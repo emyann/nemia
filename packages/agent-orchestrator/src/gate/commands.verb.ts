@@ -118,7 +118,7 @@ const takenBack = Effect.fnUntraced(function* (input: ApproveInput) {
   if (step === undefined)
     return yield* Effect.fail(
       new Invalid({
-        message: `--off takes back the approval of a step, named: nemia approve ${runId} <step> --off, the step as nemia ls ${runId} lists it.`,
+        message: `--off takes back the approval of a step, named: nemia approve ${runId} <step> --off, the step as nemia get runs ${runId} lists it.`,
       }),
     );
   const door = yield* RunDoor;

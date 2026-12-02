@@ -92,7 +92,7 @@ export default {
 
       await expectVisible(
         (await openFold(section, 'detail')).locator('[data-note]', { hasText: `accepted as it stands at ${took.at}, its findings open` }),
-        `${step}'s note says it was accepted as it stands, as wf ls says it`,
+        `${step}'s note says it was accepted as it stands, as wf get runs says it`,
       );
       await expectCount(chip, 0, `${step} no longer reads rounds exhausted`);
       await expectCount(waiting, 0, `the run's page no longer says ${step} is waiting on you`);

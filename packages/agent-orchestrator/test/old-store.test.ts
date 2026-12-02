@@ -1,8 +1,8 @@
 /**
  * The oldest store still read, as one story on the stage (`story.ts`): `test/fixtures/old-store/` is a store as earlier ticks left it, its
  * runs in the oldest shapes `runRecord` still reads. The story copies it into a scratch store, `@ROOT@` and `@BASE@` in its records made
- * that store's root and its repository's first commit, and never writes the fixture; then it walks the copy through a pass, `nemia ls`,
- * `nemia decide` and `nemia delete runs`, and reads each record back under the names its keys have now.
+ * that store's root and its repository's first commit, and never writes the fixture; then it walks the copy through a pass, `nemia get
+ * runs`, `nemia decide` and `nemia delete runs`, and reads each record back under the names its keys have now.
  *
  * What each run holds:
  * - `tides`, a repository run frozen while the lists were `disallow:` and `allow:` (`FORMER_KEYS`), its agent's harness prompt under
@@ -69,7 +69,7 @@ const written = (id: string) =>
 /** Whether `object` holds any of `keys` as its own. */
 const holdsAny = (object: unknown, ...keys: string[]) => keys.some((key) => Object.hasOwn(object as object, key));
 
-/** What `nemia ls` answers (`RunsListed`), with what it says on stderr kept off the test's output. */
+/** What `nemia get runs` answers (`RunsListed`), with what it says on stderr kept off the test's output. */
 const listed = async () => {
   const error = vi.spyOn(console, 'error');
   try {
@@ -79,7 +79,7 @@ const listed = async () => {
   }
 };
 
-describe('the oldest store still works: a pass, `nemia ls`, `nemia decide` and `nemia delete runs` over it, and each record written back under the names it has now', () => {
+describe('the oldest store still works: a pass, `nemia get runs`, `nemia decide` and `nemia delete runs` over it, and each record written back under the names it has now', () => {
   let b!: import('./story.ts').Board;
   let fixtureBytes!: string;
   beforeAll(() => {
@@ -259,7 +259,7 @@ describe('the oldest store still works: a pass, `nemia ls`, `nemia decide` and `
     await pass();
     assert.equal(b.tasks.get('tides-review')?.spec.config?.permissionMode, 'bypassPermissions', 'not Codex’s default');
   });
-  s.test('`nemia ls` lists every run of the old store, and none unreadable', async () => {
+  s.test('`nemia get runs` lists every run of the old store, and none unreadable', async () => {
     const { runs } = await listed();
     const ids = runs.map((r) => r.run.id);
     for (const id of ['tides', 'notes', 'drafts']) assert.ok(ids.includes(id), ids.join(', '));

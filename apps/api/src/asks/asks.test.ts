@@ -310,7 +310,11 @@ describe('a person answers a blocked step, rechecks a refused check and continue
       const run = await object();
       const implement = stepOf(run, 'implement');
       assert.equal(implement.note, 'try 2 asked (--continue, with your answer) — the next tick files it');
-      assert.equal(implement.note, words.steps.find((s) => s.name === 'implement')?.note, 'as `nemia ls` has it: a note beside the step');
+      assert.equal(
+        implement.note,
+        words.steps.find((s) => s.name === 'implement')?.note,
+        'as `nemia get runs` has it: a note beside the step',
+      );
       assert.deepEqual(implement.asked, {
         try: 2,
         mode: 'continue',
@@ -345,7 +349,7 @@ describe('a person answers a blocked step, rechecks a refused check and continue
     },
   );
   s.test(
-    "a session the harness blocked is continued as `nemia retry` continues it: 202 with the package's `stopFirst`, the ask written with its mode and nothing else — no session stopped, the engine's tasks and the run's record as they were — and the step reads `nemia ls`'s `stopping its blocked session`",
+    "a session the harness blocked is continued as `nemia retry` continues it: 202 with the package's `stopFirst`, the ask written with its mode and nothing else — no session stopped, the engine's tasks and the run's record as they were — and the step reads `nemia get runs`'s `stopping its blocked session`",
     async () => {
       const res = await ask('held', { mode: 'nudge' });
       assert.equal(res.status, 202, await res.clone().text());
@@ -391,7 +395,7 @@ describe('a person answers a blocked step, rechecks a refused check and continue
       assert.equal(
         held.note,
         noteOf('held'),
-        'as `nemia ls` has it until a tick stops the session: the note says the session is stopped first',
+        'as `nemia get runs` has it until a tick stops the session: the note says the session is stopped first',
       );
       assert.deepEqual(held.asked, { try: 2, mode: 'continue', model: null, message: null, stopFirst: true });
       assert.deepEqual(

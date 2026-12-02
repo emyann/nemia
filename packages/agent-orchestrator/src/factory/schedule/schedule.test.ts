@@ -70,7 +70,7 @@ const ROW: ScheduleListed = {
   refused: null,
 };
 
-describe('scheduleLines and `nemia ls`: each schedule with its next fire and last run, a kept refusal under it, after the runs', () => {
+describe('scheduleLines and `nemia get runs`: each schedule with its next fire and last run, a kept refusal under it, after the runs', () => {
   let now!: number;
   const clock = (at: string) => `<${at.slice(0, 10)}>`;
   test('its zone, its next fire and its last run', () =>

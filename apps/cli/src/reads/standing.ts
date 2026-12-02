@@ -1,7 +1,7 @@
 /**
- * What `nemia ls` says beside the server's table of the runs, of what is no run: the pause first (`pausedLines`: the pause in one line, as
- * `nemia watch` says it, then each task finishing under it, each session it parked and each check it holds), and after the table a line
- * per schedule of each factory (`scheduleLines`, read off the `Schedule` objects); the daemon's last line is the server's own
+ * What `nemia get runs` says beside the server's table of the runs, of what is no run: the pause first (`pausedLines`: the pause in one
+ * line, as `nemia watch` says it, then each task finishing under it, each session it parked and each check it holds), and after the table
+ * a line per schedule of each factory (`scheduleLines`, read off the `Schedule` objects); the daemon's last line is the server's own
  * (`Daemon.line`). Ported word for word from the orchestrator's `pausedLines` (`pause/pause.ts`) and `scheduleLines`
  * (`factory/schedule/schedule.ts`), as the client printed them before the runs were a table. Pure: `now` is handed in.
  */

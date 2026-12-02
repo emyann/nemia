@@ -190,7 +190,10 @@ const started = async (brief: string, createdAt: string, opts: { isolate?: boole
 };
 const at = (minute: number) => `2026-09-16T09:${String(minute).padStart(2, '0')}:00.000Z`;
 
-/** The lines `nemia inbox` makes of its cards (`inboxLines`), read through its entry's handler as the api calls it (`typed`), over `e`. */
+/**
+ * The lines `nemia get cards` makes of its cards (`inboxLines`), read through its entry's handler as the api calls it (`typed`),
+ * over `e`.
+ */
 const listedLines = async (e: Engine) => {
   const { cards, defaultStarts } = (await typed(['inbox'], e, undefined, builtinGitPlace, ENV)) as {
     cards: InboxListing[];

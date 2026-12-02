@@ -132,7 +132,7 @@ const approvalsHeld = (st: State, id: string) =>
 /** The run `id`, its person's files composed onto it as `runRecord` composes them. */
 function readOf(st: State, id: string) {
   const record = st.records.get(id);
-  if (!record) throw new Missing({ message: `no such run: ${id}  (try 'nemia ls')` });
+  if (!record) throw new Missing({ message: `no such run: ${id}  (try 'nemia get runs')` });
   const approvals = approvalsHeld(st, id);
   const acceptances = waiting(st, id, 'loop');
   const [pruned, hold, unheld, labels] = [st.pruned.get(id), st.holds.get(id), st.unheld.get(id), st.labels.get(id)];

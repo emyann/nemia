@@ -41,8 +41,12 @@ import { inboxDir, parseArgv, START, StartInput, startRun, startFromInbox, Store
 import type { Started } from '../start/commands.verb.ts';
 import * as verbs from '../runner.ts';
 import { informerMemo, passStarted } from '../rest/informer.verb.ts';
+import { selectorsIn } from '../command/entry.verb.ts';
+import { howOf } from '../summary/how.verb.ts';
+import { inboxJudged } from './inbox.verb.ts';
+import { EngineService } from '../runtime-client.ts';
 import { RunDoor, type RunDoorShape } from '../runs/runs.store.ts';
-import { INBOX as INBOX_LIST, INBOX_ADD, INBOX_RM, type InboxAddInput } from './commands.verb.ts';
+import { INBOX_ADD, INBOX_RM, type InboxAddInput } from './commands.verb.ts';
 import { inboxLines, type InboxListing } from './inbox.ts';
 import { factsOf, handled, typed, type StartedAnswer } from '../../test/typed.ts';
 import { runWith as runEngine } from '../runtime-client.ts';
@@ -126,14 +130,24 @@ const dropped = (name: string) => handled(INBOX_RM, { name }, { e: noEngine(), p
 
 const added = (input: InboxAddInput) => handled(INBOX_ADD, input, { e: noEngine(), place: stand().place, env: ENV });
 
-/** The lines `nemia inbox` makes of its cards (`inboxLines`), read through its entry (`typed`), `-l`, `--show-labels` and `-L` as given. */
+/**
+ * The lines `nemia get cards` makes of its cards (`inboxLines`), read through its entry (`typed`), `-l`, `--show-labels` and `-L`
+ * as given.
+ */
 const listedLines = async (argv: readonly string[] = [], show: { showLabels?: boolean; columns?: string[] } = {}) => {
   const { cards, defaultStarts } = (await verb('inbox', ...argv)) as { cards: InboxListing[]; defaultStarts: boolean };
   return inboxLines(cards, defaultStarts, show);
 };
 
-/** Every card as `nemia inbox --all` lists it, with its state, read through `memo` where one is given, as the api keeps one. */
-const judgedInbox = async (memo = informerMemo()) => (await runWith(noEngine(), INBOX_LIST.handler({ all: true }, { runs: memo }))).cards;
+/** Every card as `nemia get cards --all` lists it, with its state, read through `memo` where one is given, as the api keeps one. */
+const judgedInbox = async (memo = informerMemo()) =>
+  runWith(
+    noEngine(),
+    Effect.gen(function* () {
+      const how = yield* howOf({ runs: memo });
+      return yield* inboxJudged(yield* EngineService, how);
+    }),
+  );
 
 /**
  * Refused by kind and exit 2, its message naming each of `named` — the command, flag or field its fix names, and the card or path it is
@@ -204,7 +218,7 @@ const writeRecord = (id: string, from?: Run['from']) =>
 
 describe('a person parks ideas in the inbox, lists them, starts them and drops them', () => {
   const s = story(test);
-  s.test('the inbox is `$WF_ROOT/inbox/`, beside runs/ — and with no folder yet, `nemia inbox` says it is empty', async () => {
+  s.test('the inbox is `$WF_ROOT/inbox/`, beside runs/ — and with no folder yet, `nemia get cards` says it is empty', async () => {
     emptyInbox();
     assert.equal(inboxDir(ROOT), path.join(ROOT, 'inbox'));
     assert.deepEqual(readInbox(), []);
@@ -212,7 +226,7 @@ describe('a person parks ideas in the inbox, lists them, starts them and drops t
     assert.deepEqual([empty.cards, empty.ended], [[], 0], 'no card, and none ended');
   });
   s.test(
-    '`nemia inbox add` files a card under the slug of its first line and a suffix — two ideas alike are two cards — `--workflow` and `--factory` write its keys, a file is read as a card when its frontmatter is one; `nemia inbox` lists each, with started as for a card a record names',
+    '`nemia inbox add` files a card under the slug of its first line and a suffix — two ideas alike are two cards — `--workflow` and `--factory` write its keys, a file is read as a card when its frontmatter is one; `nemia get cards` lists each, with started as for a card a record names',
     async () => {
       emptyInbox();
       const first = await added({ idea: "Cache the engine's views between passes\n\nThe tick reads each task twice." });
@@ -385,7 +399,7 @@ describe('a person parks ideas in the inbox, lists them, starts them and drops t
       );
     },
   );
-  s.test('`nemia start <inbox>/<name>`, the name as `nemia inbox` lists it, starts the card as `<name>.md` does', async () => {
+  s.test('`nemia start <inbox>/<name>`, the name as `nemia get cards` lists it, starts the card as `<name>.md` does', async () => {
     emptyInbox();
     const repo = aRepoWith('dev');
     const { card, file } = addToInbox({ text: 'Cache the views between passes', workflow: 'dev' });
@@ -559,17 +573,9 @@ describe('REFUSED by name at shipped defaults: `nemia inbox add` and `nemia dele
   const rms: Record<string, [() => unknown, ...named: string[]]> = {
     '.hidden': [() => rm('.hidden'), "`.hidden` is not a card's name", 'hidden file'],
     'a path under runs/, to dropFromInbox': [() => dropFromInbox('../runs/r-outside'), "`../runs/r-outside` is not a card's name"],
-    'nemia inbox list, a form it does not have': [
-      () => verb('inbox', 'list'),
-      'does not take list',
-      'nemia inbox add "<idea>"',
-      'nemia inbox queue <name>',
-      'nemia delete cards/<name>',
-      'nemia inbox --help',
-    ],
   };
   for (const name of ['../runs/r-outside.json', '../runs/r-outside', 'sub/card', '..'])
-    rms[name] = [() => rm(name), `\`${name}\` is not a card's name`, 'no slash', 'the name nemia inbox lists'];
+    rms[name] = [() => rm(name), `\`${name}\` is not a card's name`, 'no slash', 'the name nemia get cards lists'];
   for (const [name, [refused, ...named]] of Object.entries(rms))
     test(`nemia delete cards/<name>: ${name}`, async () => {
       if (!file) {
@@ -660,7 +666,7 @@ describe('REFUSED by name at shipped defaults: `nemia start` of an inbox card, b
       'no slash',
     ],
     'a name with a slash': () => [() => fromInbox({ name: 'a/b', callerRepo: repo }), 'Invalid', "`a/b` is not a card's name"],
-    'no name': () => [() => fromInbox({ name: '', callerRepo: repo }), 'Invalid', 'this name is empty', 'nemia inbox lists'],
+    'no name': () => [() => fromInbox({ name: '', callerRepo: repo }), 'Invalid', 'this name is empty', 'nemia get cards lists'],
     'no workflow from the card or the flag, naming those the repository has': () => [
       () => starting(kept.file),
       'Invalid',
@@ -726,7 +732,7 @@ describe('REFUSED by name at shipped defaults: `nemia start` of an inbox card, b
       () => starting(kept.file, '--workflows', 'dev', '--after', 'no-such-run-zz99'),
       'Invalid',
       '--after no-such-run-zz99',
-      'nemia ls',
+      'nemia get runs',
     ],
     'a `from:` run also waited on': () => [
       () => fromInbox({ name: sourced.card.name, workflow: 'dev', callerRepo: repo, after: ['source-a1'] }),
@@ -905,13 +911,13 @@ test("a card's labels: filed with --label, inherited from its from: runs, select
   assert.deepEqual(filed.runs.read(run.run.id).labels, { team: 'core', size: 's' });
 });
 
-describe('REFUSED: `nemia inbox -l` with a malformed selector, and `nemia inbox add --label` with a reserved key — Invalid, exit 2, nothing filed', () => {
+describe('REFUSED: `nemia get cards -l` with a malformed selector, and `nemia inbox add --label` with a reserved key — Invalid, exit 2, nothing filed', () => {
   beforeAll(() => {
     emptyInbox();
   });
   test('a malformed selector', () =>
     assert.throws(
-      () => atRoot(verbs.INBOX.handler({ selector: ['team==core=x'] }) as Effect.Effect<unknown, unknown>),
+      () => atRoot(selectorsIn({ selector: ['team==core=x'] }) as Effect.Effect<unknown, unknown>),
       refusedWith('Invalid', '-l'),
     ));
   test('a reserved key', () => {

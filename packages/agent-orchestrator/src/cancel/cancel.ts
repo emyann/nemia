@@ -20,7 +20,7 @@ import type { RunStatusWord } from 'objects';
  *     step that slipped through the first time rather than something they have to reason about.
  *   - **finished** — it ended on its own, and there is nothing left for anyone to do: no step in
  *     flight, none ready to file, and none waiting on a person. It is deliberately NOT relabelled —
- *     a run that succeeded succeeded, and overwriting that would make `nemia ls` lie about work that
+ *     a run that succeeded succeeded, and overwriting that would make `nemia get runs` lie about work that
  *     succeeded; a run whose only failure is a task the engine ended on its own stays failed.
  *
  * "Finished" has to mean all three, because `failed` does not mean a run has stopped moving: in a
@@ -39,8 +39,8 @@ export type CancelPlan =
 /**
  * What cancelling the run has to do (`CancelPlan`). Whatever is in flight is stopped whatever the rest of the run looks like: a fan-out
  * can have one sibling still working while another has failed the run. With nothing in flight, the run is finished only when no step is
- * ready and no check, try or round is due (`assess`), and no step waits on a person (`holdsTheRun`), the same rule by which `nemia ls`
- * says a step waits on you.
+ * ready and no check, try or round is due (`assess`), and no step waits on a person (`holdsTheRun`), the same rule by which `nemia get
+ * runs` says a step waits on you.
  *
  * Off the one read of the run (`AssessRead`) and its assessment, so it says finished of what the pass says finished: a try or round due
  * that the checkout or the store's pause holds back (`due`) still keeps the run going.

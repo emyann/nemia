@@ -134,7 +134,7 @@ engine cannot hold — the cancellation and the verdict of a command the engine 
    (`src/runner.ts:351`), made by the run instead of by an author.
 8. File `ready` (as today, `:332-358`). Write the record.
 
-**Where a check's result goes**: the record (`checked`), `wf ls` (one word), `wf decide` (the line and the
+**Where a check's result goes**: the record (`checked`), `wf get runs` (one word), `wf decide` (the line and the
 tail), the API (§7). Never into another step's brief — *intent and artifacts travel, process does not*
 (`README.md:78-85`) — except the one place it is the point: the retry of the step that failed it.
 
@@ -179,12 +179,12 @@ request` with the previous run's brief, then `## What the previous round left on
 root `.md` files it added (`artifacts()`, `src/runner.ts:489-494`). Cold sessions, deliberately: the branch
 holds the work, and the person's decision is the new intent, given as the prompt rather than as a hook
 (map-hkb §2.16). The four decisions `docs/features.md:29-35` lists are answered: the folder is whatever
-`--workflows` says (default: the same); no resume across runs; the person stops the rounds, each time; `wf ls`
+`--workflows` says (default: the same); no resume across runs; the person stops the rounds, each time; `wf get runs`
 shows `← from <runId>` on the run line.
 
-## 4. What `wf decide` and `wf ls` show
+## 4. What `wf decide` and `wf get runs` show
 
-`wf ls` (today `src/cli.ts:87-107`, `listing` `src/run.ts:365-391`), per step, beside the engine's phase:
+`wf get runs` (today `src/cli.ts:87-107`, `listing` `src/run.ts:365-391`), per step, beside the engine's phase:
 `· done` / `· BLOCKED` / `· closeout unreadable` as today, plus **`· check ok`**, **`· check failed,
 retrying`**, **`· check failed ×2`**, **`· unsigned`** (succeeded, never signed off). The run line gains
 `← from <runId>` when it is a round. `→ waiting on you` now also names unsigned and check-failed steps,
@@ -233,8 +233,8 @@ Where a lesson goes when a step misses, in the order the misses happen:
    post's "don't quietly fix it by hand" is the `round` command being the third line, not a fourth thing.
 
 **How a repeat miss becomes visible.** Every check verdict is on the run record with its command and code,
-so `wf ls` shows `check failed ×2` on the step and the same word on the next run of the same folder. Two runs
-of `implement` failing `npm run typecheck` is visible in one screen of `wf ls` without a query language: the
+so `wf get runs` shows `check failed ×2` on the step and the same word on the next run of the same folder. Two runs
+of `implement` failing `npm run typecheck` is visible in one screen of `wf get runs` without a query language: the
 step name, the folder and the command are the same three strings each time. The root `CLAUDE.md` of this
 monorepo (§7) says what to do with the pattern: the fix is content (the repository's `CLAUDE.md`, a skill) or
 a stricter folder (`model:` on the step — the only lever the harnesses expose; there is no effort flag to
@@ -335,7 +335,7 @@ on the Job if anyone needed it; nobody does here.
    New: retried exactly once; second non-zero is `failed`; the retry brief carries command, code, both tails
    fenced, and the `CLAUDE.md` sentence; a step without `check:` is never retried; `sessionOf` for a
    `resume:` step follows the retried task.
-5. **Surfaces and rounds.** `wf ls` words; `wf decide` check lines, `--stat`, the `round` line;
+5. **Surfaces and rounds.** `wf get runs` words; `wf decide` check lines, `--stat`, the `round` line;
    `wf start --from`; `README.md` (the format section, the layout table, the definition-of-done box for
    rounds); `docs/features.md` §1 marked done with what was decided; `docs/open-issues.md` bug 1 annotated
    with the run-side half. New: `listing`/`decision` word tests; `--from` refuses a running run and a

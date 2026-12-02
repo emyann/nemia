@@ -172,7 +172,7 @@ describe('POST …/say: what it refuses — JSON that is not the words, words th
   });
 });
 
-describe("a person's words to a working session: the package's `sayRun` hands them to the engine as given, and the step reads them on its detail, its note and the list, as `nemia ls` words it", () => {
+describe("a person's words to a working session: the package's `sayRun` hands them to the engine as given, and the step reads them on its detail, its note and the list, as `nemia get runs` words it", () => {
   let said!: Said | undefined;
   const s = story(test);
   const words = 'Widen the scope to apps/api too.\n\nAnd keep `--flag` as it is.';
@@ -200,7 +200,7 @@ describe("a person's words to a working session: the package's `sayRun` hands th
     },
   );
   s.test(
-    "the entry is on the step's detail and in its note, `said to 1×`, as `nemia ls` and the list word it; nothing else written",
+    "the entry is on the step's detail and in its note, `said to 1×`, as `nemia get runs` and the list word it; nothing else written",
     async () => {
       assert.ok(said);
       const steps = await detailSteps();
@@ -211,7 +211,7 @@ describe("a person's words to a working session: the package's `sayRun` hands th
       assert.equal(
         (await runWith(engine(), list(engine(), runsNow(root).runs.read(R)))).steps.find((s) => s.name === 'implement')!.note,
         'said to 1×',
-        "`nemia ls`'s words",
+        "`nemia get runs`'s words",
       );
       const summary = (await listedOf(app(), R)).status;
       assert.equal(summary.steps.find((s) => s.name === 'implement')!.note, 'said to 1×', 'and on the list');

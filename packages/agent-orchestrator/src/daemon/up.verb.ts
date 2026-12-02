@@ -575,7 +575,7 @@ const carriedFiled = Effect.fn('carriedFiled')(function* (home: string, running:
 
 /**
  * The api's word once it listens: `url`, where it serves the board, written into the lease this process holds at the store `home`, so
- * `nemia ls`, `/api/daemon` and a refused daemon name it. Answers whether it was written: not when the lease is another's, or let go.
+ * `nemia get runs`, `/api/daemon` and a refused daemon name it. Answers whether it was written: not when the lease is another's, or let go.
  * @param home The store's directory (`WF_ROOT`).
  * @param url Where the api serves the board.
  */

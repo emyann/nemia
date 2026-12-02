@@ -49,7 +49,7 @@ sequenceDiagram
 
 1. **A card.** A short Markdown brief. It can wait in the inbox (`~/.agent-workflows/inbox/`) until someone starts it. Once started,
    the card stays and shows its run's phase. The inbox lists the cards still open. To see cards whose run has ended, use a
-   filter (`nemia inbox --all`, or Closed on the Inbox page).
+   filter (`nemia get cards --all`, or Closed on the Inbox page).
 2. **The start.** `nemia start` in a [factory](/factories/) writes the run's record. The record freezes the workflow folder as it is
    now, every step's agent and hire, and the check commands. Nothing the run does later reads the folder again.
 3. **The tick starts a step.** On its next pass, the tick finds a step whose `after` is satisfied. It submits that step's task to the
@@ -102,7 +102,7 @@ Kubernetes, such as sdlc/stage. sdlc's [front door](/sdlc/#its-workflows) is a r
 
 A card can list the cards it **waits on** in its `after:`, by name and comma-separated, or when it is created, with one
 `--after <card>` per card. Until all of them have succeeded, no trigger queues the card and the tick doesn't start it, even if it was
-queued by hand. A listed card has succeeded when a run started from it has (as `nemia ls` says its status), when a person ran `nemia release`
+queued by hand. A listed card has succeeded when a run started from it has (as `nemia get runs` says its status), when a person ran `nemia release`
 on that run, or when the work of the card has: a run a workflow node started from it counts, and every run of its work has to be done, as does the card its run passed the work on to or the card it was sent on as. When
 the last one has succeeded, the next pass queues the card like any other, and its run starts from the base branch as it is then. So you can
 put a whole chain in the sprint at once, each card waiting on the one before, and the factory runs them in order.

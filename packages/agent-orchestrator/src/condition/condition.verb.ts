@@ -64,7 +64,7 @@ export const CONDITION: Served<
     if (!(yield* door.runs.exists(RunId.read(runId))))
       return yield* Effect.fail(
         new Missing({
-          message: `no such run: ${runId}. nemia condition takes a run by its id, as nemia ls lists it: nemia condition <runId> <step> <name>.`,
+          message: `no such run: ${runId}. nemia condition takes a run by its id, as nemia get runs lists it: nemia condition <runId> <step> <name>.`,
         }),
       );
     const run = yield* door.runs.read(RunId.read(runId));

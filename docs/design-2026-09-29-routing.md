@@ -196,7 +196,7 @@ What the other rules make of it:
   (`src/workspace/worktree.store.ts`) gets the ran list rather than `after`.
 - **The run succeeds** when every node is satisfied, `sent` or skipped and at least one ran. `assess`'s overall word changes by that one
   clause.
-- **`nemia ls`, `nemia decide` and the board** say `skipped (triage: docs)`, naming the condition and the route it took. The board dims
+- **`nemia get runs`, `nemia decide` and the board** say `skipped (triage: docs)`, naming the condition and the route it took. The board dims
   the node, and draws a `sent` leaf linked to the run its card started.
 
 ### What each new key and word costs

@@ -266,7 +266,7 @@ test('what nemia up says of the store it took: a holder gone, stalled or unreada
   assert.equal(takeoverLine(judged(undefined, live), '/store', NOW), undefined);
 });
 
-test("nemia ls's line: whether a daemon ticks the store, and when its last pass was", () => {
+test("nemia get runs's line: whether a daemon ticks the store, and when its last pass was", () => {
   const line = (file: DaemonFile | undefined, how = live) => daemonLine(judged(file && text(file), how), NOW);
   assert.equal(
     line(undefined),

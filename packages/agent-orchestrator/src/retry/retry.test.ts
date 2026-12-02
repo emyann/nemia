@@ -255,7 +255,7 @@ describe('a pause ask (retriesDue, pauseAskVoid): due only on the very task it s
   });
 });
 
-describe('dueNote: what `nemia ls` says of a try due, by who asked for it', () => {
+describe('dueNote: what `nemia get runs` says of a try due, by who asked for it', () => {
   const r = run({ implement: 't1', review: null });
   const lacking = run({}, { steps: { implement: { taskId: 't1', filesRead: { taskId: 't1', lacked: { 'notes.md': 'missing' } } } } });
   const checked: StepSpec = { ...step('implement'), retries: 2 };
@@ -335,7 +335,7 @@ const waiting = { t1: 'succeeded', c1: 'stopped' } as const;
 
 describe('retryRefusal: what `nemia retry` refuses, and what it says to do instead', () => {
   test('a step still running', () => {
-    assert.match(refusalOf(failedRun(), { t1: 'running' })!, /^implement is still running.*nemia ls r-1/);
+    assert.match(refusalOf(failedRun(), { t1: 'running' })!, /^implement is still running.*nemia get runs r-1/);
   });
   test('a cancelled run', () => {
     assert.match(refusalOf(onTry([], 'c1', CANCELLED), waiting)!, /^r-1 was cancelled at .*never be honoured/);
@@ -349,7 +349,7 @@ describe('retryRefusal: what `nemia retry` refuses, and what it says to do inste
   });
   test('a step the run tries again itself', () => {
     const said = refusalOf(onTry(), { t1: 'succeeded', c1: 'failed' }, { mode: 'continue' }, [], 'implement', 1);
-    names(said, 'the run tries implement', '`retries: 2` has 2 left', 'try 2', 'nemia ls r-1');
+    names(said, 'the run tries implement', '`retries: 2` has 2 left', 'try 2', 'nemia get runs r-1');
     names(said, 'the run tries implement again itself');
   });
   test('a step the run nudges to sign off itself', () => {
@@ -362,11 +362,11 @@ describe('retryRefusal: what `nemia retry` refuses, and what it says to do inste
       () => undefined,
       () => 'unsigned',
     );
-    names(said, 'the run continues implement itself', 'try 2', 'nemia ls r-1');
+    names(said, 'the run continues implement itself', 'try 2', 'nemia get runs r-1');
   });
   test('a check still due or running', () => {
     assert.match(refusalOf(onTry(), { t1: 'succeeded', c1: 'running' })!, /check is still due or running/);
-    names(refusalOf(onTry(), { t1: 'succeeded', c1: 'running' }), "implement's check is still due or running", 'nemia ls r-1');
+    names(refusalOf(onTry(), { t1: 'succeeded', c1: 'running' }), "implement's check is still due or running", 'nemia get runs r-1');
   });
   test('a verified step', () => assert.match(refusalOf(onTry(), { t1: 'succeeded', c1: 'succeeded' })!, /is verified/));
   test('--recheck of a failed step with no check', () => {
@@ -432,7 +432,7 @@ describe('retryRefusal: what `nemia retry` refuses, and what it says to do inste
     names(
       refusalOf(failedRun(), { t1: 'running' }, { mode: 'continue' }, [], 'review', 'unfinished', STEPS),
       'review has not been filed yet',
-      'nemia ls r-1',
+      'nemia get runs r-1',
     );
   });
   test('a step that signed off blocked whose session has not ended', () => {
@@ -496,7 +496,7 @@ describe('retryRefusal: what `nemia retry` refuses, and what it says to do inste
       'without --budget: nemia retry r-1 implement.',
     );
     const waited = refusalOf(onTry(), waiting, { mode: 'continue', budget: 5 }, [askFor(2)]);
-    names(waited, 'try 2 of implement is already asked for', '(--continue, at 2026-09-13T10:00:00.000Z)', 'nemia ls r-1');
+    names(waited, 'try 2 of implement is already asked for', '(--continue, at 2026-09-13T10:00:00.000Z)', 'nemia get runs r-1');
     assert.ok(!waited!.includes('`budget:`'), 'an ask already waiting is said first, before the --budget the step would refuse');
   });
   test('let through: each way a step waiting on you can be tried', () => {

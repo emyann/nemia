@@ -14,6 +14,7 @@ const TABLE: { name: string; class: CommandClass }[] = [
   { name: 'tick', class: 'none' },
   { name: 'level', class: { bare: 'read', sets: 'ask', setsBy: ['manual'] } },
   { name: 'agents custom', class: { bare: 'read', sets: 'ask', setsBy: ['--clear'], readsBy: ['--repo'] } },
+  { name: 'upgrade', class: { bare: 'ask', readsUnder: '--dry-run' } },
 ];
 
 test('her fence is derived from the classes: reads, her writes and answers run unasked, a prompt asks, out is denied, a setter asks set', () => {
@@ -29,6 +30,8 @@ test('her fence is derived from the classes: reads, her writes and answers run u
       'Bash(nemia level:*)',
       'Bash(nemia agents custom)',
       'Bash(nemia agents custom:*)',
+      'Bash(nemia upgrade)',
+      'Bash(nemia upgrade:*)',
       'Bash(nemia propose)',
       'Bash(nemia propose:*)',
       'Bash(nemia proposals approve)',
@@ -46,6 +49,15 @@ test('her fence is derived from the classes: reads, her writes and answers run u
     ],
     deny: ['Bash(nemia tick:*)', ASSIGNED],
   });
+});
+
+test('a write that reads under --dry-run is allowed whole, bare and with any words, and no rule asks or denies it: admission asks each call that is no dry run', () => {
+  const fence = nemiaFence(TABLE);
+  assert.ok(fence.allow.includes('Bash(nemia upgrade)') && fence.allow.includes('Bash(nemia upgrade:*)'));
+  assert.deepEqual(
+    [...fence.ask, ...fence.deny].filter((rule) => rule.includes('nemia upgrade')),
+    [],
+  );
 });
 
 test('REFUSED to run unasked: a command reclassed as a prompt asks, and one reclassed out is denied, by its class alone', () => {

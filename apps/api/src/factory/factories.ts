@@ -15,8 +15,8 @@
  *
  * And the writes that name a template or a folder, each answered with what its entry answers: a factory filed (`nemia factory add`), a
  * volume mounted and taken off (`nemia apply -f volume.yaml -n <factory>`, `rm`), a factory made from a template (`nemia
- * factory apply`), a hand-made one
- * taken over (`nemia factory adopt`), either previewed (`nemia factory diff`), an upgrade filed (`nemia factory upgrade`) and a
+ * factory add --template`), a hand-made one
+ * taken over (`nemia factory adopt`), an upgrade filed (`nemia factory upgrade`), either previewed (`--dry-run`, `?dryRun=All`) and a
  * conflict's choice, sent as its text (`nemia factory resolve`); and a factory exported whole and filed from another store's export, the
  * two halves of `nemia factory move`; and a factory's home read whole for a client to render (`factoryHomeOf`, `nemia factory
  * home`). A repository's or a volume's path names a folder of this machine by its
@@ -41,8 +41,6 @@ import {
   FACTORY_TRUST,
   FACTORY_ADD,
   FACTORY_ADOPT,
-  FACTORY_APPLY,
-  FACTORY_PLAN,
   FACTORY_RESOLVE,
   FACTORY_UPGRADE,
   factoryExported,
@@ -53,13 +51,12 @@ import {
 } from 'agent-orchestrator';
 import {
   Api,
+  DRY_RUN_ALL,
   type FactoryAdoptWrite,
-  type FactoryApplyWrite,
   type FactoryCreate,
-  type FactoryDiffWrite,
   type FactoryImportWrite,
   type MoveCards,
-  type FactoryPlan,
+  type FactoryUpgradePlan,
   type FactoryWritten,
   type FactoryResolveWrite,
   type FactoryUpgradeWrite,
@@ -138,6 +135,9 @@ const unmarked = (volume: string) => (volume.lastIndexOf(':') < 0 ? volume : vol
 const wholeVolumes = (route: string, volumes: readonly string[] | undefined) =>
   wholePaths(route, 'volumes', volumes?.map(unmarked), repoPath, OR_URL);
 
+/** The `dryRun` query of an upgrade or a takeover: the one word that previews it. */
+type DryRun = typeof DRY_RUN_ALL;
+
 /**
  * The program `run` makes of a template's source, given the template sent (`withTemplateTaken`, the archive kept as `keep` says), or
  * of none where none was sent, for the verb to refuse in its own words.
@@ -148,12 +148,8 @@ const withTemplate = <A, E, R>(
   run: (source: string | undefined) => Effect.Effect<A, E, R>,
 ) => (given === undefined ? run(undefined) : withTemplateTaken(given, keep, run));
 
-/**
- * A preview as the Api answers it: an upgrade's merge without its files' builds, a version no status names left out; a takeover as it
- * is.
- */
-const planOf = (planned: Effect.Success<ReturnType<typeof FACTORY_PLAN.handler>>) => {
-  if (planned.kind === 'adopt') return planned satisfies FactoryPlan;
+/** An upgrade's preview as the Api answers it: its merge without its files' builds, a version no status names left out. */
+const planOf = (planned: Extract<Effect.Success<ReturnType<typeof FACTORY_UPGRADE.handler>>, { kind: 'upgrade' }>) => {
   const { name, from, to, merge, next, switched } = planned;
   return {
     kind: 'upgrade',
@@ -163,32 +159,19 @@ const planOf = (planned: Effect.Success<ReturnType<typeof FACTORY_PLAN.handler>>
     merge: { base: merge.base, merged: merge.merged, conflicts: merge.conflicts },
     next: { line: next.line, digest: next.digest, dropped: next.dropped },
     ...(switched === undefined ? {} : { switched }),
-  } satisfies FactoryPlan;
+  } satisfies FactoryUpgradePlan;
 };
 
 /**
  * `nemia factory add`: the factory `name` filed with `volumes`, none or several, each by its whole path or a git URL this machine clones,
- * and its mark; its writable ones trusted unless `noTrust`.
+ * and its mark; made from the template sent, kept under the store once it is filed, where one is; its writable ones trusted unless
+ * `noTrust`.
  */
-const created = ({ name, volumes, noTrust }: FactoryCreate) =>
+const created = ({ name, volumes, template, sets, noTrust }: FactoryCreate) =>
   answeredWrite(async (s: Served) => {
     factoryNamed('POST /api/factories', name);
     wholeVolumes('POST /api/factories', volumes);
-    return s.inRequest(FACTORY_ADD.handler({ name, volumes, noTrust }));
-  });
-
-/**
- * `nemia factory apply`: the factory `name` made from the template sent, kept under the store once it is filed, with `volumes`, each by
- * its whole path or a git URL this machine clones, and its mark.
- */
-const applied = (name: string, { template, volumes, sets, noTrust }: FactoryApplyWrite) =>
-  answeredWrite(async (s: Served) => {
-    const route = `POST /api/factories/${name}/apply`;
-    factoryNamed(route, name);
-    wholeVolumes(route, volumes);
-    return s.inRequest(
-      withTemplate(template, 'made', (source) => FACTORY_APPLY.handler({ name, template: source, volumes, sets, noTrust })),
-    );
+    return s.inRequest(withTemplate(template, 'made', (source) => FACTORY_ADD.handler({ name, volumes, template: source, sets, noTrust })));
   });
 
 /** A factory's export (`nemia factory move`'s read of the source): the factory `name` whole, its cards following unless `stay`. */
@@ -218,29 +201,34 @@ const imported = (name: string, write: FactoryImportWrite) =>
     return s.inRequest(withTemplate(write.export.template, 'made', (source) => factoryImported(name, write, source)));
   });
 
-/** `nemia factory adopt`: the hand-made `factory` taken over by the template sent, by the plan its preview printed. */
-const adopted = (factory: string, { template, sets, plan }: FactoryAdoptWrite) =>
+/**
+ * `nemia factory adopt`: the hand-made `factory` taken over by the template sent, by the plan its preview printed; under `dryRun`, its
+ * takeover previewed, nothing written and nothing sent kept.
+ */
+const adopted = (factory: string, { template, sets, plan }: FactoryAdoptWrite, dryRun: DryRun | undefined) =>
   answeredWrite(async (s: Served) => {
     factoryNamed(`POST /api/factories/${factory}/adopt`, factory);
-    return s.inRequest(withTemplate(template, 'made', (source) => FACTORY_ADOPT.handler({ factory, template: source, sets, plan })));
-  });
-
-/** `nemia factory diff`: the upgrade or the takeover of `factory` previewed, nothing written and nothing sent kept. */
-const previewed = (factory: string, { to, template, sets }: FactoryDiffWrite) =>
-  answeredWrite(async (s: Served) => {
-    factoryNamed(`POST /api/factories/${factory}/diff`, factory);
-    return planOf(
-      await s.inRequest(withTemplate(template, 'never', (source) => FACTORY_PLAN.handler({ factory, to, template: source, sets }))),
+    return s.inRequest(
+      withTemplate(template, dryRun === undefined ? 'made' : 'never', (source) =>
+        FACTORY_ADOPT.handler({ factory, template: source, sets, plan, dryRun }),
+      ),
     );
   });
 
-/** `nemia factory upgrade`: `factory`'s upgrade filed, from the template sent where one was. */
-const upgraded = (factory: string, { to, template, sets, plan, downgrade }: FactoryUpgradeWrite) =>
+/**
+ * `nemia factory upgrade`: `factory`'s upgrade filed, from the template sent where one was; under `dryRun`, the upgrade previewed, nothing
+ * written and nothing sent kept.
+ */
+const upgraded = (factory: string, { to, template, sets, plan, downgrade }: FactoryUpgradeWrite, dryRun: DryRun | undefined) =>
   answeredWrite(async (s: Served) => {
     factoryNamed(`POST /api/factories/${factory}/upgrade`, factory);
-    const { from, ...filed } = await s.inRequest(
-      withTemplate(template, 'made', (source) => FACTORY_UPGRADE.handler({ factory, to, template: source, sets, plan, downgrade })),
+    const answer = await s.inRequest(
+      withTemplate(template, dryRun === undefined ? 'made' : 'never', (source) =>
+        FACTORY_UPGRADE.handler({ factory, to, template: source, sets, plan, downgrade, dryRun }),
+      ),
     );
+    if ('kind' in answer) return planOf(answer);
+    const { from, ...filed } = answer;
     return { ...filed, ...(from === undefined ? {} : { from }) };
   });
 
@@ -306,12 +294,10 @@ export const factoriesHandlers = readsBounded(Api, 'factories', (handlers) =>
       }),
     )
     .handle('create', ({ payload }) => created(payload))
-    .handle('apply', ({ params: { name }, payload }) => applied(name, payload))
     .handle('export', ({ params: { name }, query }) => exported(name, query.cards))
     .handle('home', ({ params: { name } }) => homeRead(name))
     .handle('import', ({ params: { name }, payload }) => imported(name, payload))
-    .handle('adopt', ({ params: { factory }, payload }) => adopted(factory, payload))
-    .handle('diff', ({ params: { factory }, payload }) => previewed(factory, payload))
-    .handle('upgrade', ({ params: { factory }, payload }) => upgraded(factory, payload))
+    .handle('adopt', ({ params: { factory }, payload, query }) => adopted(factory, payload, query.dryRun))
+    .handle('upgrade', ({ params: { factory }, payload, query }) => upgraded(factory, payload, query.dryRun))
     .handle('resolve', ({ params: { factory }, payload }) => resolved(factory, payload)),
 );

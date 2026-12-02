@@ -1,10 +1,10 @@
 /**
  * A template's round trip, told as one person's story on the stage (`story.ts`) over a scratch store: the tests' team exported into a
  * folder that passes its check, a parameter added, `nemia template lint` saying it passes with its digest, `pack` and `unpack` giving
- * the folder back byte for byte with its modes under one digest, `nemia factory apply` of the archive with `--set` filing only the
+ * the folder back byte for byte with its modes under one digest, `nemia factory add --template` of the archive with `--set` filing only the
  * factory's file and trusting its repository, the controller rendering the base read-only and seeding the tree once, a bare workflow
  * name started and a due schedule both running the tree's workflow as the person changed it, and a new version packed onto the same
- * archive said as drift and previewed by `nemia factory diff`.
+ * archive said as drift and previewed by `nemia factory upgrade --dry-run`.
  *
  * What export, pack, unpack and lint write and refuse beyond the trip is `src/template/template.store.test.ts`; what apply refuses
  * and what the controller says of a template moved, `src/factory/applied/applied.verb.test.ts`; what a render writes and refuses,
@@ -208,7 +208,7 @@ describe("a template's round trip: the team exported, checked, packed, unpacked,
     fs.rmSync(again);
   });
   s.test("apply of the archive with --set files only the factory's record, and trusts the repository it names", async () => {
-    const made = (await stage.main(['factory', 'apply', 'trip', '--template', archive, '--volume', `${repo}:rw`, '--set', 'budget=7'])) as {
+    const made = (await stage.main(['factory', 'add', 'trip', '--template', archive, '--volume', `${repo}:rw`, '--set', 'budget=7'])) as {
       trusts: ReadonlyArray<{ place: string; wrote?: boolean }>;
     };
     assert.deepEqual(
@@ -228,7 +228,7 @@ describe("a template's round trip: the team exported, checked, packed, unpacked,
       'none is applied before the controller renders it',
     );
     await assert.rejects(
-      stage.main(['factory', 'apply', 'trip', '--template', archive, '--volume', `${repo}:rw`, '--set', 'budget=7']),
+      stage.main(['factory', 'add', 'trip', '--template', archive, '--volume', `${repo}:rw`, '--set', 'budget=7']),
       (err: Error & { exitCode?: number; _tag?: string }) => err._tag === 'Conflict' && err.exitCode === 2,
     );
     assert.deepEqual(trusted(), [repo]);
@@ -309,7 +309,7 @@ describe("a template's round trip: the team exported, checked, packed, unpacked,
     assert.equal(run.workflowDir, path.join(treeDir(ROOT, 'trip'), 'workflows', 'dev'));
     assert.equal(run.workflow?.find((step) => step.name === 'review')?.budget, 9);
   });
-  s.test('a new version packed onto the archive is drift, left as it is, and nemia factory diff previews it', async (t) => {
+  s.test('a new version packed onto the archive is drift, left as it is, and nemia factory upgrade --dry-run previews it', async (t) => {
     const before = readStatus(ROOT, 'trip')!;
     edit(dir, 'nemia.yaml', (spec) => {
       spec.version = '0.2.0';
@@ -322,10 +322,10 @@ describe("a template's round trip: the team exported, checked, packed, unpacked,
     const status = await reconciled(factory('trip'));
     const { message, lastTransitionTime: _driftedAt, ...drifted } = status.conditions[0];
     assert.deepEqual(drifted, { type: 'Applied', status: 'False', reason: 'VersionDrift' });
-    assert.ok(message.includes('nemia factory diff trip --to 0.2.0'), message);
+    assert.ok(message.includes('nemia factory upgrade trip --to 0.2.0 --dry-run'), message);
     assert.equal(status.digest, before.digest);
     assert.doesNotMatch(fs.readFileSync(path.join(treeDir(ROOT, 'trip'), REVIEW), 'utf8'), /^rounds: 5$/m);
-    const plan = (await stage.main(['factory', 'diff', 'trip', '--to', '0.2.0'])) as {
+    const plan = (await stage.main(['factory', 'upgrade', 'trip', '--to', '0.2.0', '--dry-run'])) as {
       from: string;
       to: string;
       merge: { merged: ReadonlyArray<{ at: string; from: string }>; conflicts: readonly unknown[] };

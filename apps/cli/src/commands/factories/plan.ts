@@ -1,5 +1,6 @@
 /**
- * What `nemia factory diff` prints of the preview the api answers (`FactoryPlan`): a templated factory's upgrade — what merges cleanly
+ * What `nemia factory upgrade --dry-run` and `adopt --dry-run` print of the preview the api answers (`FactoryUpgradePlan`,
+ * `FactoryAdoptPlan`): a templated factory's upgrade — what merges cleanly
  * and from which side, each conflict quoted, the plan's digest and the line that files it (`planLines`) — or a hand-made one's takeover
  * by a template (`adoptLines`); and the lines a person types to resolve a conflict or approve a proposal. Ported word for word from the
  * orchestrator's `planLines` (`factory/upgrade/merge.ts`) and `adoptLines` (`adopt/adopt.ts`). Pure.
@@ -46,7 +47,8 @@ function headLines({ name, from, to, switched }: FactoryUpgradePlan) {
 }
 
 /**
- * What `nemia factory diff` prints of a templated factory's upgrade: where it is a switch, both templates; what merges cleanly, then
+ * What `nemia factory upgrade --dry-run` prints of a templated factory's upgrade: where it is a switch, both templates; what merges
+ * cleanly, then
  * each conflict, its base side where it has one, the parameters the upgrade drops where any, the plan's digest, and the line that files
  * it; then, where there are conflicts, the line that resolves each, after the upgrade's, since a resolve is taken for a filed upgrade.
  * @param plan The upgrade's plan as the api answers it: the factory, the merge and what the upgrade files.
@@ -94,7 +96,8 @@ const runsLine = ({ ids, policy }: FactoryAdoptPlan['plan']['runs']) =>
     : 'runs waiting or in flight: none';
 
 /**
- * What `nemia factory diff` prints of a hand-made factory's takeover: what stays, what the template rewires, the rules no longer read and
+ * What `nemia factory adopt --dry-run` prints of a hand-made factory's takeover: what stays, what the template rewires, the rules no
+ * longer read and
  * the line that writes them into the tree, the runs waiting or in flight, what it would strand, and the line to type, which carries the
  * plan's digest. Nothing is written.
  */

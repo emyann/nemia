@@ -60,7 +60,8 @@ const callClassSpec = spec<(cls: ClassRead, said: CallSaid) => ClassWord>({
       condition: ({ input: [cls, said], output }) => cls.form !== 'dry-run' || said.dryRun || output === 'ask',
     },
     hiddenFlagAsks: {
-      description: 'A dry run said on a line the shell may join, split or expand otherwise (any character off the plain set) is asked, never read',
+      description:
+        'A dry run said on a line the shell may join, split or expand otherwise (any character off the plain set) is asked, never read',
       condition: ({ input: [cls, said], output }) => cls.form !== 'dry-run' || said.plain || output === 'ask',
     },
   },

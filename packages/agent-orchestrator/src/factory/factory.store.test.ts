@@ -207,9 +207,9 @@ describe('REFUSED: `nemia factory <verb>` typed with a subcommand, a flag or an 
     [['add', 'pipao', '--rep', '/x'], ['--rep']],
     [
       ['add', 'acme', '--template', 'mill', '--volume', '/x:rw'],
-      ['--template', 'nemia factory apply <name> --template <name|folder|archive> [--volume <path|url>:ro|:rw ...]', '--set <key>=<value>'],
+      ['--template', 'nemia factory add <name> --template <name|folder|archive> [--volume <path|url>:ro|:rw ...]', '--set <key>=<value>'],
     ],
-    [['add', 'acme', '--template=mill', '--volume', '/x:rw'], ['nemia factory apply <name> --template']],
+    [['add', 'acme', '--template=mill', '--volume', '/x:rw'], ['nemia factory add <name> --template']],
   ];
   for (const [argv, facts] of rows)
     test(argv.join(' '), async () => {

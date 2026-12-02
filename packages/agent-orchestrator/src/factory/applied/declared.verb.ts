@@ -1,6 +1,6 @@
 /**
  * What a template declares of its parameters, read through the Template door (`declaredAt`), and the `--set` words a factory's first
- * writable volume gives them (`originSetsAt`), which `factory apply`, an applied Volume and a factory's commands read alike. A
+ * writable volume gives them (`originSetsAt`), which `factory add --template`, an applied Volume and a factory's commands read alike. A
  * controller beneath them, which imports none: it reads the template's stores, which no store file of the factory's may.
  */
 import { Effect } from 'effect';

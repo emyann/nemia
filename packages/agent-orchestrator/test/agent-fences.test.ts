@@ -1434,6 +1434,7 @@ function owedOf(table: readonly (typeof TABLE)[number][]) {
       const forms = [`nemia ${name}`, `nemia ${name} r-1`];
       if (c === 'none' || c === 'ask') return forms.map((form) => [form, c === 'none' ? 'deny' : 'ask']) satisfies [string, Verdict][];
       if (typeof c !== 'object') return forms.map((form) => [form, 'allow']) satisfies [string, Verdict][];
+      if ('readsUnder' in c) return forms.map((form) => [form, 'allow']) satisfies [string, Verdict][];
       const set = (s: string) => (s.startsWith('-') ? [`nemia ${name} r-1 ${s} v`, `nemia ${name} ${s} v r-1`] : [`nemia ${name} ${s}`]);
       return [
         ...forms.map((form) => [form, 'allow'] satisfies [string, Verdict]),
@@ -1481,6 +1482,28 @@ test('her fence asks every write that prompts and every write form of a command 
     ['nemia up --port 8787', 'deny'],
     ['wf approve r-1 design', 'deny'],
     ['ae stop t-1', 'deny'],
+  ];
+  assert.deepEqual(
+    owed.filter(([command, verdict]) => verdictOf(rules, command) !== verdict).map(([command]) => command),
+    [],
+  );
+});
+
+test('a write that reads under --dry-run is allowed whole by her fence, and her admission asks every call of it that is no dry run in words the shell passes as written', () => {
+  const rules = herRules(herStore());
+  const owed: [string, Verdict][] = [
+    ['nemia factory upgrade f --to 1.0.0 --dry-run', 'allow'],
+    ['nemia factory adopt f --template t --dry-run', 'allow'],
+    ['nemia factory upgrade f --to 1.0.0 --template /srv/t-1.tgz --set github=true --set org=acme,core --dry-run', 'allow'],
+    ['nemia factory upgrade f --to 1.0.0', 'ask'],
+    ['nemia factory adopt f --template t --plan sha256:ab', 'ask'],
+    ['nemia factory upgrade f --to 1.0.0 --template --dry-run', 'ask'],
+    ['nemia factory upgrade f --to {1.0.0,--template} --dry-run', 'ask'],
+    ['nemia factory upgrade f --to 1.0.* --dry-run', 'ask'],
+    ['nemia factory upgrade f --to 1.0.0 --set "a --dry-run"', 'ask'],
+    ['nemia factory upgrade f --to 1.0.0 --dry-run && nemia get runs', 'ask'],
+    ['nemia factory add f --template t', 'ask'],
+    ['nemia factory add f', 'ask'],
   ];
   assert.deepEqual(
     owed.filter(([command, verdict]) => verdictOf(rules, command) !== verdict).map(([command]) => command),

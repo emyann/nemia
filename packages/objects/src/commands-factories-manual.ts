@@ -5,11 +5,10 @@
 
 /** `nemia factory add --help`. */
 export const FACTORY_MANUAL = `nemia get factories
-nemia factory add <name> [--volume <path|url>:ro|:rw ...] [--no-trust]
-nemia factory apply <name> --template <name|folder|archive> [--volume <path|url>:ro|:rw ...] [--set <key>=<value> ...] [--no-trust]
+nemia factory add <name> [--template <name|folder|archive>] [--volume <path|url>:ro|:rw ...] [--set <key>=<value> ...] [--no-trust]
+nemia factory adopt <name> --template <name|folder|archive> [--set <key>=<value> ...] --dry-run
 nemia factory adopt <name> --template <name|folder|archive> [--set <key>=<value> ...] --plan <digest>
-nemia factory diff <name> --to <x.y.z> [--template <name|folder|archive>]
-nemia factory diff <name> --template <name|folder|archive> [--set <key>=<value> ...]
+nemia factory upgrade <name> --to <x.y.z> [--template <name|folder|archive>] --dry-run
 nemia factory upgrade <name> --to <x.y.z> [--template <name|folder|archive>] [--downgrade]
 nemia factory resolve <name> <conflict> --ours|--theirs|--file <path>
 nemia get mcpservers -n <factory>
@@ -38,7 +37,7 @@ on — the workflows it offers and the agents it hires into their steps:
                  trust grants and how to take it back are printed, and nothing for a place already trusted.
                  --no-trust files the factory and trusts nothing. A trust that could not be given never
                  refuses the add: the line says why, and what repairs it.
-  nemia factory apply files a factory made from a template that passes its check (nemia template lint), its
+  nemia factory add --template files a factory made from a template that passes its check (nemia template lint), its
                  parameters given with --set, typed as nemia.yaml declares them, a default filling one not
                  given. Its record names the template; the daemon renders the template into
                  factories/<name>/applied/, read-only, and seeds factories/<name>/tree/ from it once — the
@@ -46,10 +45,10 @@ on — the workflows it offers and the agents it hires into their steps:
                  change after — and writes the factory's status, a record (/registry/applied/<name>): the version, the digest and the
                  conditions Applied and ConflictsPending. Its instruct writes the
                  tree, and nemia apply writes a workflow, an agent or a skill into it with -n <name>. Its places
-                 are trusted as nemia factory add trusts them, unless --no-trust.
+                 are trusted as a factory filed with volumes is, unless --no-trust.
   nemia factory adopt takes a factory you made by hand over by a template, in place (nemia factory adopt --help). On
-                 such a factory, nemia factory diff previews the takeover and prints the digest --plan takes.
-  nemia factory diff previews an upgrade of a templated factory to --to: the template, at its place or at --template,
+                 such a factory, nemia factory adopt --dry-run previews the takeover and prints the digest --plan takes.
+  nemia factory upgrade --dry-run previews an upgrade of a templated factory to --to: the template, at its place or at --template,
                  rendered at that version with the factory's parameters and merged three ways — the base, your
                  tree, the render — each file whole first, factory.json by key, a step's frontmatter by key and
                  its body by line; what merges cleanly, and each conflict with its sides. It writes nothing.
@@ -57,8 +56,8 @@ on — the workflows it offers and the agents it hires into their steps:
                  the daemon merges on its next pass once each conflict has a choice (ConflictsPending in its status); a
                  run in flight keeps its frozen folders. With --to the version applied, a --set changes parameters alone.
                  Refused: a template at another version than --to, the version applied with nothing to change or its
-                 template changed under it, a lower one without --downgrade, a --set without diff's --plan for it.
-  nemia factory resolve writes your choice for one conflict, by the address nemia factory diff names: --ours keeps
+                 template changed under it, a lower one without --downgrade, a --set without the --plan --dry-run printed for it.
+  nemia factory resolve writes your choice for one conflict, by the address nemia factory upgrade --dry-run names: --ours keeps
                  your tree's side, --theirs the template's, --file <path> the text of a file; kept for the merge
                  under way in factories/<name>/resolutions.json. A conflict in a text file directly in a workflow's
                  folder is resolved by a proposal of that workflow: once each of its conflicts has a choice, the

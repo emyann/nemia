@@ -11,7 +11,7 @@ const { good, yours } = WORKFLOWS;
 
 /** The factory the page files, made from a template, on a repository that is not the checkout, its workflows in its tree. */
 const TREED = 'treed';
-/** The template it is made from, as `nemia factory apply` writes it into its file. */
+/** The template it is made from, as `nemia factory add --template` writes it into its file. */
 const TEMPLATE = { source: '/drafts/team', version: '0.1.0', params: {} };
 /**
  * The workflow only its tree has: a step whose agent is the tree's own, by its `agent:` line, and a step that names none, which the

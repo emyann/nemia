@@ -1,7 +1,8 @@
 /**
  * An upgrade with a conflict, told as one person's story on the stage (`story.ts`) over a scratch store: a factory applied from the
  * tests' team at 0.1.0 with its rules, a run started on it, the person changing the review step's rounds and budget and a line of the
- * rules and a line of the workflow's script, and the template's 0.2.0 changing the same rounds and the same lines. `nemia factory diff`
+ * rules and a line of the workflow's script, and the template's 0.2.0 changing the same rounds and the same lines. `nemia factory
+ * upgrade --dry-run`
  * previews it and writes nothing; `nemia factory upgrade` files the version alone; the controller writes only its status while the three
  * conflicts wait; `nemia factory resolve` refuses what is no choice and writes each one, the rules' settling the merge itself and the
  * workflow's two, once both have one, proposing the workflow as they compose it, which the status names until the person approves it; the
@@ -138,7 +139,7 @@ async function scripted(t: TestContext, name: string) {
   const at = path.join(scratch(`wf-upgrade-conflict-${name}-`), 'team');
   exportTemplate({ dir: at, from: repo });
   fs.writeFileSync(path.join(at, SCRIPT), SCRIPT_AT.base);
-  await printedBy(t, 'factory', 'apply', name, '--template', at, '--volume', `${repo}:rw`);
+  await printedBy(t, 'factory', 'add', name, '--template', at, '--volume', `${repo}:rw`);
   await reconciled(factory(name));
   fs.writeFileSync(path.join(treeDir(ROOT, name), SCRIPT), SCRIPT_AT.ours);
   edit(at, 'nemia.yaml', (spec) => {
@@ -189,7 +190,7 @@ describe('an upgrade with a conflict: previewed, filed, waited on with the statu
     edit(dir, 'workflows/dev/workflow.yaml', (spec) => {
       spec.steps[1].budget = { param: 'budget' };
     });
-    await printedBy(t, 'factory', 'apply', 'crew', '--template', dir, '--volume', `${repo}:rw`, '--set', 'budget=7');
+    await printedBy(t, 'factory', 'add', 'crew', '--template', dir, '--volume', `${repo}:rw`, '--set', 'budget=7');
     assert.equal((await reconciled(factory('crew'))).conditions[0].reason, 'Rendered');
     run = ((await stage.main(['start', 'Cache the views', '--factory', 'crew', '--workflows', 'dev'])) as StartedAnswer).id;
     assert.equal(runRecord(ROOT, run).workflow?.find((step) => step.name === 'review')?.rounds, 3);
@@ -209,10 +210,10 @@ describe('an upgrade with a conflict: previewed, filed, waited on with the statu
     fs.writeFileSync(path.join(dir, SCRIPT), SCRIPT_AT.theirs);
   });
   s.test(
-    'nemia factory diff previews what merges cleanly and each conflict, then the upgrade to file before the line that resolves each, and writes nothing',
+    'nemia factory upgrade --dry-run previews what merges cleanly and each conflict, then the upgrade to file before the line that resolves each, and writes nothing',
     async () => {
       const before = bytesUnder(FACTORIES);
-      const preview = (await stage.main(['factory', 'diff', 'crew', '--to', '0.2.0'])) as {
+      const preview = (await stage.main(['factory', 'upgrade', 'crew', '--to', '0.2.0', '--dry-run'])) as {
         from?: string;
         to: string;
         merge: { conflicts: ReadonlyArray<{ at: string }> };
@@ -538,7 +539,7 @@ describe('a workflow whose step writes checkFailurePolicy as a block map: a conf
     const at = path.join(scratch(`wf-upgrade-conflict-${name}-`), 'team');
     exportTemplate({ dir: at, from: repo });
     fs.writeFileSync(path.join(at, SCRIPT), SCRIPT_AT.base);
-    await printedBy(t, 'factory', 'apply', name, '--template', at, '--volume', `${repo}:rw`);
+    await printedBy(t, 'factory', 'add', name, '--template', at, '--volume', `${repo}:rw`);
     await reconciled(factory(name));
     applied = textIn(treeDir(ROOT, name), IMPLEMENT);
     assert.match(applied, /^checkFailurePolicy:\n {2}rules:\n/m, 'the applied step writes its policy as a block map');
@@ -592,7 +593,7 @@ describe("an upgrade onto a version whose step writes named checks: the tree's o
     stage.place().world.commit(repo, 'base');
     const at = path.join(scratch(`wf-upgrade-conflict-${name}-`), 'team');
     exportTemplate({ dir: at, from: repo });
-    await printedBy(t, 'factory', 'apply', name, '--template', at, '--volume', `${repo}:rw`);
+    await printedBy(t, 'factory', 'add', name, '--template', at, '--volume', `${repo}:rw`);
     await reconciled(factory(name));
     rewrite(treeDir(ROOT, name), IMPLEMENT_FILE, 'check: npm test && npm run typecheck && npm run lint', 'check: npm test --mine');
     edit(at, 'nemia.yaml', (spec) => {
@@ -661,7 +662,7 @@ async function editedAfterApply(t: TestContext, name: string, own = OWN_CHECK) {
   const at = path.join(scratch(`wf-upgrade-conflict-${name}-`), 'team');
   exportTemplate({ dir: at, from: repo });
   fs.writeFileSync(path.join(at, SCRIPT), SCRIPT_AT.base);
-  await printedBy(t, 'factory', 'apply', name, '--template', at, '--volume', `${repo}:rw`);
+  await printedBy(t, 'factory', 'add', name, '--template', at, '--volume', `${repo}:rw`);
   await reconciled(factory(name));
   const tree = treeDir(ROOT, name);
   fs.writeFileSync(path.join(tree, PICTURES), OWN);

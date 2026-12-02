@@ -229,14 +229,14 @@ daemon clones the repository with the credentials from step 5. This example uses
 and land its work on GitHub:
 
 ```bash
-nemia factory apply mill --template sdlc --set github=true --volume https://github.com/<owner>/<repo>.git:rw
+nemia factory add mill --template sdlc --set github=true --volume https://github.com/<owner>/<repo>.git:rw
 ```
 
 If the clone fails, the command is rejected with git's own message and the setup to do, and no factory is created. A `--volume` that
 is a folder rather than a URL refers to a folder on the server, so the server rejects it from the laptop: run that one on the server.
 
 On v1.4.0 and earlier, which only create a factory by URL on the server itself, run the same command there, as
-`ssh <server> '~/.local/bin/nemia factory apply mill --template sdlc --set github=true --repo <url>'`, the flag those releases used.
+`ssh <server> '~/.local/bin/nemia factory add mill --template sdlc --set github=true --repo <url>'`, the flag those releases used.
 
 With `github=true`, the factory waits on the repository's CI check, named ci unless you set another
 ([its parameters](/sdlc/#its-parameters)). [Before you apply it on GitHub](/sdlc/#before-you-apply-it-on-github) lists what the

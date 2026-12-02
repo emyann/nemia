@@ -1,7 +1,7 @@
 /**
- * The runners of a factory made from a template: `nemia factory apply` makes one, `diff` previews an upgrade or a hand-made factory's
- * takeover, `adopt` takes one over and `upgrade` files an upgrade, each by the plan's digest the preview printed, and `resolve` gives a
- * conflict of an upgrade its choice, a `--file` read here and sent as its text.
+ * The runners of a factory put onto a template: `nemia factory adopt` takes one over and `upgrade` files an upgrade, each by the plan's
+ * digest its `--dry-run` printed (which previews it and writes nothing), and `resolve` gives a conflict of an upgrade its choice, a
+ * `--file` read here and sent as its text; `nemia factory add --template` (`writes.ts`) sends its template as `templateOf` says.
  *
  * A `--template` is sent as `templateSent` says: a builtin template's name as it is; under this machine's context, a folder or an
  * archive by its whole path, which the factory made from it reads again on every pass, as the old path read it; under a remote one, an
@@ -10,14 +10,14 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { Args } from 'objects';
+import { DRY_RUN_ALL, type Args } from 'objects';
 import { chosenOf } from '../../context.ts';
 import { captured } from '../../local.ts';
 import { asked } from '../../objects.ts';
 import { Refused } from '../../refused.ts';
 import { textOf as fileText } from '../files.ts';
 import { listArg, said, switchArg, textArg } from '../requests.ts';
-import { textOf, trustedLines, volumeSent, worksOnLine } from './lines.ts';
+import { textOf } from './lines.ts';
 import { adoptLines, approveLine, planLines, resolveLine, UNKNOWN } from './plan.ts';
 
 /** A builtin template's name: lowercase words joined by dashes. */
@@ -59,53 +59,16 @@ async function templateSent(given: string, command: string, env: NodeJS.ProcessE
 }
 
 /** The template `--template` names, sent; none where it is not given, for the api to refuse in its words. */
-const templateOf = async (args: Args, command: string) => {
+export const templateOf = async (args: Args, command: string) => {
   const given = textArg(args, 'template');
   return given === undefined ? {} : { template: await templateSent(given, command) };
 };
 
 /** The `--set` words, where any were given. */
-const setsOf = (args: Args) => {
+export const setsOf = (args: Args) => {
   const sets = listArg(args, 'sets');
   return (sets.length ? { sets } : {}) satisfies { sets?: readonly string[] } as { sets?: readonly string[] };
 };
-
-/**
- * `nemia factory apply`: a factory made from a template, with its volumes, its writable ones trusted unless `--no-trust`.
- * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
- */
-export async function factoryApply(args: Args) {
-  const name = textOf(args, 'name');
-  const volumes = listArg(args, 'volumes').map((v) => volumeSent(v));
-  const payload = {
-    ...(await templateOf(args, 'factory apply')),
-    ...(volumes.length ? { volumes } : {}),
-    ...setsOf(args),
-    ...(switchArg(args, 'noTrust') ? { noTrust: true } : {}),
-  };
-  const made = await asked('factory apply', (c) => c.factories.apply({ params: { name }, payload }));
-  const { template, place, tree } = made;
-  said([
-    `${made.name}  ${worksOnLine(made.volumes)}`,
-    `filed: ${made.file}`,
-    `made from ${place === template.source ? template.source : `the builtin template ${template.source} (${place})`} at ${template.version}; the daemon renders its tree into ${tree} on its next pass (nemia up)`,
-    ...trustedLines(made.name, made.trusts),
-  ]);
-  return 0;
-}
-
-/**
- * `nemia factory diff`: the preview of a templated factory's upgrade, or of a hand-made one's takeover; nothing written.
- * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
- */
-export async function factoryDiff(args: Args) {
-  const factory = textOf(args, 'factory');
-  const to = textArg(args, 'to');
-  const payload = { ...(to === undefined ? {} : { to }), ...(await templateOf(args, 'factory diff')), ...setsOf(args) };
-  const planned = await asked('factory diff', (c) => c.factories.diff({ params: { factory }, payload }));
-  said(planned.kind === 'adopt' ? adoptLines(planned) : planLines(planned));
-  return 0;
-}
 
 /**
  * `nemia factory adopt`: a hand-made factory taken over by a template, by the plan's digest its preview printed.
@@ -115,7 +78,19 @@ export async function factoryAdopt(args: Args) {
   const factory = textOf(args, 'factory');
   const plan = textArg(args, 'plan');
   const payload = { ...(await templateOf(args, 'factory adopt')), ...setsOf(args), ...(plan === undefined ? {} : { plan }) };
-  const { name, file, template, tree } = await asked('factory adopt', (c) => c.factories.adopt({ params: { factory }, payload }));
+  if (args.dryRun === DRY_RUN_ALL) {
+    const planned = await asked('factory adopt', (c) =>
+      c.factories.adopt({ params: { factory }, query: { dryRun: DRY_RUN_ALL }, payload }),
+    );
+    if (!('kind' in planned))
+      throw new Refused('nemia factory adopt --dry-run was answered with a takeover, not a plan: nothing more to print.');
+    said(adoptLines(planned));
+    return 0;
+  }
+  const taken = await asked('factory adopt', (c) => c.factories.adopt({ params: { factory }, query: {}, payload }));
+  if ('kind' in taken)
+    throw new Refused('nemia factory adopt was answered with a plan, not a takeover: ask again with --dry-run to preview it.');
+  const { name, file, template, tree } = taken;
   said([
     `${name}: taken over by ${template.source} at ${template.version}`,
     `filed: ${file}`,
@@ -138,14 +113,25 @@ export async function factoryUpgrade(args: Args) {
     ...(plan === undefined ? {} : { plan }),
     ...(switchArg(args, 'downgrade') ? { downgrade: true } : {}),
   };
-  const filed = await asked('factory upgrade', (c) => c.factories.upgrade({ params: { factory }, payload }));
+  if (args.dryRun === DRY_RUN_ALL) {
+    const planned = await asked('factory upgrade', (c) =>
+      c.factories.upgrade({ params: { factory }, query: { dryRun: DRY_RUN_ALL }, payload }),
+    );
+    if (!('kind' in planned))
+      throw new Refused('nemia factory upgrade --dry-run was answered with an upgrade, not a plan: nothing more to print.');
+    said(planLines(planned));
+    return 0;
+  }
+  const filed = await asked('factory upgrade', (c) => c.factories.upgrade({ params: { factory }, query: {}, payload }));
+  if ('kind' in filed)
+    throw new Refused('nemia factory upgrade was answered with a plan, not an upgrade: ask again with --dry-run to preview it.');
   const { name, from, file, dropped, conflicts } = filed;
   said([
     from === filed.to ? `${name}: its parameters at ${filed.to}` : `${name}: ${from ?? UNKNOWN} → ${filed.to}`,
     `filed: ${file}`,
     ...(dropped.length ? [`dropped: ${dropped.join(', ')}`] : []),
     conflicts
-      ? `${conflicts} conflict${conflicts === 1 ? '' : 's'} wait for a choice: nemia factory diff ${name} --to ${filed.to} shows each, and nemia factory resolve its line; the daemon merges once each has one`
+      ? `${conflicts} conflict${conflicts === 1 ? '' : 's'} wait for a choice: nemia factory upgrade ${name} --to ${filed.to} --dry-run shows each, and nemia factory resolve its line; the daemon merges once each has one`
       : 'the daemon merges it on its next pass (nemia up)',
   ]);
   return 0;

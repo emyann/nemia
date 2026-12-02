@@ -2,7 +2,8 @@
  * sdlc's quick workflow's own check script (`sdlc/workflows/quick/change.ts`), run as the check runs it: `node change.ts <verb>` in a
  * committed scratch repository whose base is `WF_BASE_REF`, a bounded subprocess, with `npx` and `npm` stubs first on the path that
  * record what they are handed. The script says the size and refuses none, and quick's implement check, as sdlc renders it for a
- * factory (`nemia factory apply` and the controller on a scratch store), is run whole as the run runs a check (`checkArgv`), so the
+ * factory (`nemia factory add --template` and the controller on a scratch store), is run whole as the run runs a check (`checkArgv`),
+ * so the
  * measure is proven wired and first: from the run's frozen workflow files (`WF_WORKFLOW_FILES`, here the rendered folder) and carried
  * files (`WF_CARRIED_FILES`, the rendered carried folder) on a base that holds none of the team, and refused, never read from the base,
  * where the variable is unset.

@@ -12,7 +12,7 @@ import { levelOfFactory, runFactory } from '../level/levels.verb.ts';
 import { NEMIA_FLOOR } from '../nemia/index.ts';
 import { askedOf, policyAllows, type AdmissionEntry, type Typed } from './admission.ts';
 import { policyReadOf, waitRead } from './admit.verb.ts';
-import { agentClassOf } from './class.ts';
+import { requestClassOf } from './class.ts';
 import { floorOf, type FloorAnswer, type FloorCall } from './floor.ts';
 
 /**
@@ -73,12 +73,6 @@ function wordsOf(payload: unknown) {
   ];
 }
 
-/** The class of `entry` for an agent's call by `method`: out of reach where an agent never types it, and a setter's bare read for a GET. */
-const classFor = (entry: AdmissionEntry, method: string) => {
-  const c = agentClassOf(entry);
-  return (typeof c !== 'object' ? c : method === 'GET' ? c.bare : c.sets) satisfies FloorCall['class'];
-};
-
 /** The level of the factory `factory`, or `manual` where it does not read: what admission reads of a factory it cannot. */
 const levelRead = (factory: string) =>
   Effect.map(Effect.result(levelOfFactory(factory)), (level) => (Result.isSuccess(level) ? level.success : ('manual' as const)));
@@ -96,7 +90,7 @@ export const tokenFloor = Effect.fnUntraced(function* (caller: ProposalCaller, e
   const ran = named.run === undefined ? undefined : yield* Effect.result(runFactory(named.run));
   const factory = ran !== undefined && Result.isSuccess(ran) ? ran.success : (named.factory ?? null);
   const level = factory === null ? null : yield* levelRead(factory);
-  const resolved = classFor(entry, request.method);
+  const resolved = requestClassOf(entry, request.method, request.query) satisfies FloorCall['class'];
   const typed: Typed = {
     name: entry.name,
     class: resolved,

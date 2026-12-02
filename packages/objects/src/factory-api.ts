@@ -9,13 +9,11 @@ import {
   Factory,
   FactoryAdopted,
   FactoryAdoptWrite,
-  FactoryApplied,
-  FactoryApplyWrite,
   FactoryCommands,
   FactoryCreate,
   FactoryCreated,
-  FactoryDiffWrite,
-  FactoryPlan,
+  FactoryAdoptPlan,
+  FactoryUpgradePlan,
   FactoryResolved,
   FactoryResolveWrite,
   FactoryWrite,
@@ -41,6 +39,12 @@ import { Program, ProgramList } from './program.ts';
 import { Volume, VolumeApply, VolumeList } from './volume.ts';
 import { cardParams, namespaceParams, factoryParams, factoryOwnParams, libraryParams, libraryAddParams } from './api-params.ts';
 import { listQuery, objectErrors } from './api-errors.ts';
+import { DRY_RUN_ALL } from './commands-flags.ts';
+
+/** `?dryRun=All`: the request previews itself, every stage run but the write (Kubernetes' `dryRun`). */
+const dryRunQuery = Schema.optionalKey(
+  Schema.Literal(DRY_RUN_ALL).annotate({ description: 'All previews the call: nothing is written, and the answer is the plan.' }),
+);
 
 /** The factory's kinds and a page of each, named so that the document holds each as a component. */
 const FactoryObject = Factory.annotate({ identifier: 'Factory' });
@@ -167,16 +171,7 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
   ),
   HttpApiEndpoint.post('create', '/api/factories', { payload: FactoryCreate, success: FactoryCreated, error: objectErrors }).annotate(
     OpenApi.Description,
-    'Files a new factory with the volumes the body names, none at all included, each a folder of this machine by its whole path or a git URL it clones, its writable ones trusted unless the body says not to. Answers FactoryCreated.',
-  ),
-  HttpApiEndpoint.post('apply', '/api/factories/:name/apply', {
-    params: factoryParams,
-    payload: FactoryApplyWrite,
-    success: FactoryApplied,
-    error: objectErrors,
-  }).annotate(
-    OpenApi.Description,
-    "Makes a factory from the template the body sends or names, on the repositories it names, the template kept under the store once the factory is filed. Answers FactoryApplied: the factory, its file, its template and what was asked for its places' trust.",
+    "Files a new factory with the volumes the body names, none at all included, each a folder of this machine by its whole path or a git URL it clones, its writable ones trusted unless the body says not to. With a template in the body, makes the factory from it, its parameters from the body's sets, the template kept under the store once the factory is filed. Answers FactoryCreated, with the template, where it is read and the tree the factory runs from where it was made from one.",
   ),
   HttpApiEndpoint.get('export', '/api/factories/:name/export', {
     params: factoryParams,
@@ -213,29 +208,22 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
   HttpApiEndpoint.post('adopt', '/api/factories/:factory/adopt', {
     params: factoryOwnParams,
     payload: FactoryAdoptWrite,
-    success: FactoryAdopted,
+    query: { dryRun: dryRunQuery },
+    success: [FactoryAdopted, FactoryAdoptPlan],
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    'Takes over a hand-made factory by the template the body sends, following the plan its preview printed. Answers FactoryAdopted: its file, the template it is now made from and the tree it runs from.',
-  ),
-  HttpApiEndpoint.post('diff', '/api/factories/:factory/diff', {
-    params: factoryOwnParams,
-    payload: FactoryDiffWrite,
-    success: FactoryPlan,
-    error: objectErrors,
-  }).annotate(
-    OpenApi.Description,
-    "Previews a factory's upgrade or takeover by the template the body sends: what would change, with nothing written and nothing sent kept. Answers FactoryPlan.",
+    'Takes over a hand-made factory by the template the body sends, following the plan its preview printed. Answers FactoryAdopted: its file, the template it is now made from and the tree it runs from. With ?dryRun=All it takes nothing over and keeps nothing sent: it previews the takeover and answers FactoryAdoptPlan, the plan and its digest, a read.',
   ),
   HttpApiEndpoint.post('upgrade', '/api/factories/:factory/upgrade', {
     params: factoryOwnParams,
     payload: FactoryUpgradeWrite,
-    success: FactoryUpgraded,
+    query: { dryRun: dryRunQuery },
+    success: [FactoryUpgraded, FactoryUpgradePlan],
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Files a factory's upgrade onto a newer version of its template, from the template the body sends where it sends one. Answers FactoryUpgraded: the versions, its file, the parameters it drops and how many conflicts wait for a choice.",
+    "Files a factory's upgrade onto a newer version of its template, from the template the body sends where it sends one. Answers FactoryUpgraded: the versions, its file, the parameters it drops and how many conflicts wait for a choice. With ?dryRun=All it files nothing and keeps nothing sent: it previews the merge and answers FactoryUpgradePlan, each conflict with its sides and the plan's digest, a read.",
   ),
   HttpApiEndpoint.post('resolve', '/api/factories/:factory/resolve', {
     params: factoryOwnParams,

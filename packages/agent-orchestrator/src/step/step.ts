@@ -114,6 +114,18 @@ export type StepSpec = {
    */
   codeMode?: boolean;
   /**
+   * `tracing: false`: the session exports its metrics and events but no spans, so it keeps its cost and token figures and drops the
+   * harness's tracing beta, filed as its own key of that name. `tracing: true` is what a step without the line is, where the engine names
+   * a collector. A harness property, so a step may always set it. Refused at `nemia start` on a harness with no tracing to turn off.
+   */
+  tracing?: boolean;
+  /**
+   * The variables of the harness's environment and the flags of its own that the step passes through (`<harness>: { env, options }`),
+   * its agent's, then its own over them one name at a time. No word of them is Nemia's: the runtime refuses what it owns
+   * (`passRefusal`), and the rest reaches the session as written.
+   */
+  passed?: HarnessPassed;
+  /**
    * Claude Code's permission mode, `--permission-mode`, which the runtime judges for the harness the step runs on at `nemia start`. On
    * codex, whose fence is its sandbox, the line is the former name of `sandbox:`.
    */
@@ -328,6 +340,12 @@ export type StepSpec = {
   agent?: StepAgent;
 };
 
+/** A flag passed through to a harness as it is: text, `true` for the flag alone, or a list of text, once each. */
+export type PassedOption = string | true | string[];
+
+/** What a harness's block passes through (`<harness>: { env, options }`): variables of its environment, and flags of its own. */
+export type HarnessPassed = { env?: Record<string, string>; options?: Record<string, PassedOption> };
+
 /**
  * Where an agent-attached step's keys and words came from: the agent's name, the keys the step set itself, and its own note — and, for each
  * key the step did not set, the value it read as, as its line would write it (`given`): the agent's, or what the parser makes of the step's
@@ -336,6 +354,8 @@ export type StepSpec = {
  */
 export type StepAgent = {
   name: string;
+  /** What the step's own file passes through, apart from its agent's (`StepSpec.passed`): what `renderStep` writes back. */
+  ownPassed?: HarnessPassed;
   keys: StepKey[];
   body: string;
   given: Partial<Record<StepKey, string>>;
@@ -472,6 +492,7 @@ export const STEP_KEYS: typeof SERVED_STEP_KEYS = [
   'effort',
   'context',
   'codeMode',
+  'tracing',
   'permissionMode',
   'sandbox',
   'tools',
@@ -581,6 +602,8 @@ export const STEP_KEY_MEANINGS: Readonly<Record<StepKey, string>> = {
     "the session's context window, in tokens — `200k`: past about it Claude Code compacts the conversation and carries on; the model's whole window when unset",
   codeMode:
     "`true`: the harness's experimental Code Mode, which gives the session a REPL tool: the agent writes one JavaScript program that makes many tool calls, each passing the same fence as a direct call — where the harness has one, and it may change or go in any release of it",
+  tracing:
+    "`false`: the session exports no spans, its metrics and events kept, so a step keeps its cost and token figures without the harness's tracing — where the harness has tracing; `true` when unset",
   permissionMode:
     "Claude Code's permission mode — whether it asks, denies or allows what no rule decides — on `claude`; on codex the fence is `sandbox:`",
   sandbox:

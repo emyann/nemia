@@ -313,6 +313,7 @@ test('every key a step has is read — none is accepted and then dropped', () =>
     effort: 'xhigh',
     context: '150000',
     codeMode: 'true',
+    tracing: 'false',
     permissionMode: 'dontAsk',
     tools: 'Read, Grep, Glob, Bash',
     disallowedTools: 'Bash(npm run build), SendMessage',

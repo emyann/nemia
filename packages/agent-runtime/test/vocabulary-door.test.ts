@@ -1,8 +1,8 @@
 /**
  * The vocabulary door, `src/vocabulary.ts`, is pure: the files its value imports reach, the door's own among them, are the harnesses'
- * vocabulary files, `harness/declaration.ts`, `harness/choices.ts`, `harness/reach.ts`, `harness/config-folders.ts`, `core/memory.ts`
- * and `core/own.ts` alone, and none imports Effect or a module of node's. A caller that only judges words loads it without loading a
- * runner. Type-only imports are erased and let through.
+ * vocabulary files, `harness/declaration.ts`, `harness/choices.ts`, `harness/reach.ts`, `harness/config-folders.ts`, `harness/pass.ts`,
+ * `harness/telemetry.ts`, `harness/claude/job-env.ts`, `core/memory.ts` and `core/own.ts` alone, and none imports Effect or a module
+ * of node's. A caller that only judges words loads it without loading a runner. Type-only imports are erased and let through.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -24,7 +24,10 @@ const DOOR_FILES = [
   'src/harness/config-folders.ts',
   'src/harness/claude/vocabulary.ts',
   'src/harness/claude/rules.ts',
+  'src/harness/claude/job-env.ts',
   'src/harness/codex/vocabulary.ts',
+  'src/harness/pass.ts',
+  'src/harness/telemetry.ts',
 ];
 
 /** Every module `text` imports for a value: a type-only import, or braces of `type` names only, is erased and left out. */

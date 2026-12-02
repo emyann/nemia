@@ -88,6 +88,7 @@ const LOCAL_ONLY: Record<string, string> = {
   effort: 'high',
   context: '200k',
   codeMode: 'true',
+  tracing: 'false',
   remote: 'true',
   permissionMode: 'plan',
   sandbox: 'read-only',

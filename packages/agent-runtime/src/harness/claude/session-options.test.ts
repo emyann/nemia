@@ -340,6 +340,19 @@ const ROWS: { name: string; check: () => void }[] = [
     },
   },
   {
+    name: "a variable of config.claude.env, one the runtime has never heard of, is the settings' env, and Code Mode's lies over it",
+    check: () => {
+      const given = attachedOptions({
+        ...RICH,
+        config: { claude: { env: { SOME_HARNESS_SWITCH: '1' }, codeMode: true, settings: JSON.stringify({ env: { KEPT: '1' } }) } },
+      });
+      assert.ok(given.settings && typeof given.settings === 'object');
+      assert.deepEqual(given.settings.env, { KEPT: '1', SOME_HARNESS_SWITCH: '1', CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1' });
+      assert.equal('env' in (given.extraArgs ?? {}), false);
+      assert.equal(given.env?.SOME_HARNESS_SWITCH, undefined);
+    },
+  },
+  {
     name: 'a task that does not ask for Code Mode carries nothing of it',
     check: () => {
       const given = attachedOptions({ ...RICH, config: { tools: ['Read'], claude: { appendSystemPromptFile: APPEND } } });

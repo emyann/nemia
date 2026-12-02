@@ -14,6 +14,7 @@ import { templated } from '../../../test/templated.ts';
 import { loadWorkflows } from '../../workflows/workflows.store.ts';
 import { renderFactory, resolveParams } from './index.ts';
 import { workflowNeeds, workflowReadme } from '../../folder/folder.store.ts';
+import { parseAgent } from '../../agents/agents.ts';
 
 const ROOT = scratch('wf-render-');
 const { exportTemplate, openTemplate } = templated(ROOT);
@@ -519,22 +520,38 @@ describe('what a render refuses by name, with nothing of it to write', () => {
     assert.ok(out.refusals[0].startsWith('workflows/dev/workflow.yaml, step implement:'), out.refusals[0]);
     assert.ok(out.refusals[0].includes('`output.path`'), out.refusals[0]);
   });
-  test("a harness's options, and a block of a harness it does not run on, are refused by name", () => {
+  test("a block's variables and flags are written into the agent's file, and the loader reads them back", () => {
     const { dir } = exported();
     edit(dir, 'agents/reviewer/agent.yaml', (spec) => {
-      spec.claude.options = { verbose: true };
+      spec.claude.env = { SOME_HARNESS_SWITCH: '1' };
+      spec.claude.options = { fallbackModel: 'sonnet', verboseThing: true };
+    });
+    const { out } = rendered(dir);
+    assert.deepEqual(out.refusals, []);
+    const file = out.files.find((f) => f.path === 'workflows/agents/reviewer.md');
+    assert.ok(file && 'text' in file, 'the agent is written');
+    assert.deepEqual(
+      parseAgent('reviewer', file.text, (name) => out.files.find((f) => f.path === `workflows/agents/${name}`)?.text).passed,
+      {
+        env: { SOME_HARNESS_SWITCH: '1' },
+        options: { fallbackModel: 'sonnet', verboseThing: true },
+      },
+    );
+  });
+  test('a block of a harness the step or agent does not run on is refused by name', () => {
+    const { dir } = exported();
+    edit(dir, 'agents/reviewer/agent.yaml', (spec) => {
       spec.codex = { model: 'gpt-5' };
     });
     edit(dir, 'workflows/dev/workflow.yaml', (spec) => {
       spec.steps[0].overrides = { codex: { model: 'gpt-5' } };
     });
     const { out } = rendered(dir);
-    assert.equal(out.refusals.length, 3, out.refusals.join('\n'));
+    assert.equal(out.refusals.length, 2, out.refusals.join('\n'));
     const said = (prefix: string, ...tokens: string[]) =>
       out.refusals.some((r) => r.startsWith(prefix) && tokens.every((token) => r.includes(token)));
     const block = ['a block for codex', 'runs on claude', 'Remove the block'];
     assert.ok(said('agents/reviewer/agent.yaml: `codex:`', ...block), out.refusals.join('\n'));
-    assert.ok(said('agents/reviewer/agent.yaml: `claude.options`', 'handed to claude', 'Remove it'), out.refusals.join('\n'));
     assert.ok(said('workflows/dev/workflow.yaml, step implement: `codex:`', ...block), out.refusals.join('\n'));
   });
 });

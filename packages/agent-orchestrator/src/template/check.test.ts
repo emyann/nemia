@@ -562,20 +562,28 @@ describe('the check of a template folder: the whole folder passes, and each rule
     assertRefused(block(contextless, { context: '200k' }), AGENT, at(contextless, 'context'), 'takes no context window');
     assert.deepEqual(block(LISTED, { context: '200k', effort: HARNESS_KNOBS[LISTED].effort[0] }), []);
   });
-  test('an option that is a fence key, a key of the block, a flag the runtime owns, or one an `only` harness does not read is refused', () => {
+  test('an option that is a fence key, a key of the block, or one the runtime refuses to pass through is refused; a variable the same', () => {
     const options = (harness: string, opts: Record<string, unknown>) => refusalsOf((d) => (d[AGENT].spec[harness] = { options: opts }));
     const at = (harness: string, key: string) => ['spec', harness, 'options', key];
     const listedKey = HARNESS_KNOBS[LISTED].fence.key;
     assertRefused(options(LISTED, { [listedKey]: 'x' }), AGENT, at(LISTED, listedKey), 'is a fence key');
     assertRefused(options(LISTED, { model: 'x' }), AGENT, at(LISTED, 'model'), 'a key of the block');
     const flags = HARNESS_KNOBS[LISTED].flags;
-    const owned = 'owned' in flags ? flags.owned.find((f) => f === 'print')! : 'print';
-    assertRefused(options(LISTED, { [owned]: true }), AGENT, at(LISTED, owned), 'the runtime sets itself');
+    for (const name of [flags.owned[0], flags.fenced[0]]) assertRefused(options(LISTED, { [name]: true }), AGENT, at(LISTED, name), name);
     assert.deepEqual(options(LISTED, { maxTurns: 60 }), []);
-    const only = Object.keys(HARNESS_KNOBS).find((h) => 'only' in HARNESS_KNOBS[h].flags)!;
-    const read = HARNESS_KNOBS[only].flags as { only: readonly string[] };
-    assertRefused(options(only, { maxTurns: 60 }), AGENT, at(only, 'maxTurns'), `reads only ${read.only.join(', ')}`);
-    assert.deepEqual(options(only, { [read.only[0]]: '/repo' }), []);
+    const only = Object.keys(HARNESS_KNOBS).find((h) => HARNESS_KNOBS[h].flags.only !== undefined)!;
+    assertRefused(options(only, { maxTurns: 60 }), AGENT, at(only, 'maxTurns'), 'maxTurns');
+    assertRefused(
+      options(only, { [HARNESS_KNOBS[only].flags.only![0]]: '/repo' }),
+      AGENT,
+      at(only, HARNESS_KNOBS[only].flags.only![0]),
+      'trustFrom',
+    );
+    const env = (harness: string, vars: Record<string, unknown>) => refusalsOf((d) => (d[AGENT].spec[harness] = { env: vars }));
+    const atEnv = (harness: string, key: string) => ['spec', harness, 'env', key];
+    for (const name of [HARNESS_KNOBS[LISTED].env.owned[0], 'WF_SESSION_TOKEN', 'OTEL_ANYTHING'])
+      assertRefused(env(LISTED, { [name]: '1' }), AGENT, atEnv(LISTED, name), name);
+    assert.deepEqual(env(LISTED, { SOME_HARNESS_SWITCH: '1' }), []);
   });
   test('a block named for no harness is refused, and so is a harness that is none', () => {
     assertRefused(

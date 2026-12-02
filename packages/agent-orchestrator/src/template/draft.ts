@@ -9,6 +9,7 @@ import { readFrontmatter } from '../frontmatter/frontmatter.ts';
 import path from 'node:path';
 import { HARNESS_KNOBS } from 'agent-runtime/vocabulary';
 import type { Agent } from '../agents/agents.ts';
+import type { HarnessPassed } from '../step/step.ts';
 import { DEFAULT_HARNESS, isRemoteHarness } from '../harness/harness.ts';
 import { budgetOf, countOf, gateOf, readsNamesOf, rulesOf, serverNamesOf, skillNamesOf, toolsOf } from '../keys/index.ts';
 import { FACTORY_RULES_FILE } from '../factory/rules/rules.ts';
@@ -17,7 +18,14 @@ import { TEMPLATE_LAYOUT_VERSION, HARNESS_FENCE_KEYS } from './layout.ts';
 import { checkFailurePolicyOf, checksOf, checksWritten } from '../check/index.ts';
 
 /** A step as its file writes it: its name, its own keys as the parser names them (never its agent's), its body and its file. */
-type StepSource = { name: string; keys: Readonly<Record<string, string>>; body: string; file: string };
+type StepSource = {
+  name: string;
+  keys: Readonly<Record<string, string>>;
+  body: string;
+  file: string;
+  /** What its harness's block passes through (`env`, `options`), where it holds any. */
+  passed?: HarnessPassed;
+};
 
 /** A workflow of the repository: its folder, what its README says, its steps, and the other files of its folder, by path in it. */
 export type WorkflowSource = {
@@ -70,7 +78,7 @@ type DraftFile = { path: string } & ({ document: unknown } | { text: string } | 
 export type Draft = { files: DraftFile[]; from: Array<{ part: string; from: string }>; refusals: string[] };
 
 /** The keys a step's or an agent's harness block holds, besides its fence. */
-const BLOCK_KEYS = ['model', 'effort', 'context', 'codeMode'] as const;
+const BLOCK_KEYS = ['model', 'effort', 'context', 'codeMode', 'tracing'] as const;
 
 /** The step keys copied as they are, as strings. */
 const WORDS = ['place', 'check', 'run', 'checkMemory', 'loop', 'memory', 'memoryRequest'] as const;
@@ -125,7 +133,7 @@ const isWordKey = (key: string) => Object.values(HARNESS_KNOBS).some((knobs) => 
  * The block of `harness` that `keys`, a step's own or an agent's, write: its model, effort and context as written, and its fence, a word
  * under the harness's fence key and each tool list read as the loader reads it. Undefined where they write none.
  */
-function blockOf(file: string, keys: Readonly<Record<string, string | undefined>>, harness: string) {
+function blockOf(file: string, keys: Readonly<Record<string, string | undefined>>, harness: string, passed?: HarnessPassed) {
   const fence: Record<string, string | readonly string[]> = {};
   for (const key of HARNESS_FENCE_KEYS) {
     const written = keys[key];
@@ -137,6 +145,8 @@ function blockOf(file: string, keys: Readonly<Record<string, string | undefined>
   const block: Record<string, unknown> = {};
   for (const key of BLOCK_KEYS) if (keys[key] !== undefined) block[key] = keys[key];
   if (Object.keys(fence).length) block.fence = fence;
+  if (passed?.env !== undefined) block.env = passed.env;
+  if (passed?.options !== undefined) block.options = passed.options;
   return Object.keys(block).length ? block : undefined;
 }
 
@@ -223,7 +233,7 @@ function stepOf(workflow: string, step: StepSource, hired: AgentSource | undefin
   if (step.keys.harness !== undefined) overrides.harness = step.keys.harness;
   if (step.keys.skills !== undefined) overrides.skills = skillNamesOf(step.file, step.keys.skills);
   if (step.keys.mcp !== undefined) overrides.mcp = serverNamesOf(step.file, step.keys.mcp);
-  const block = blockOf(step.file, step.keys, harness);
+  const block = blockOf(step.file, step.keys, harness, step.passed);
   if (block) overrides[harness] = block;
   return { name: step.name, ...wiringOf(workflow, step), ...(Object.keys(overrides).length ? { overrides } : {}) };
 }
@@ -232,7 +242,7 @@ function stepOf(workflow: string, step: StepSource, hired: AgentSource | undefin
 function agentFiles(found: AgentSource) {
   const { agent } = found;
   const harness = agent.keys.harness ?? DEFAULT_HARNESS;
-  const block = isRemoteHarness(harness) ? undefined : blockOf(found.file, agent.keys, harness);
+  const block = isRemoteHarness(harness) ? undefined : blockOf(found.file, agent.keys, harness, agent.passed);
   const spec = {
     role: agent.role ?? agent.name,
     description: agent.description ?? agent.role ?? agent.name,

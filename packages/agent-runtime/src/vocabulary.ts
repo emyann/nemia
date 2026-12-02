@@ -38,6 +38,7 @@ export {
   type OwnArgs,
   type VerbHarness,
 } from './harness/declaration.ts';
+export { passRefusal } from './harness/pass.ts';
 export { REMOTE_DECLARATION } from './a2a/vocabulary.ts';
 export { HARNESS_CHOICES, HARNESS_KNOBS, type HarnessKnobs } from './harness/choices.ts';
 export { fenceReach, unruledIn, type FenceReach } from './harness/reach.ts';

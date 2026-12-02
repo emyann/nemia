@@ -10,6 +10,7 @@ import {
   REFUSED,
   splitFrontmatter,
   STEP_KEYS,
+  type HarnessPassed,
   type RouteEval,
   type StepAgent,
   type StepKey,
@@ -20,7 +21,7 @@ import {
 import { MAP_KEYS, readFrontmatter, renderFrontmatter, type FrontmatterPair } from '../frontmatter/frontmatter.ts';
 import { routeOf, routeWritten, routingOf } from '../route/index.ts';
 import { checkFailurePolicyOf, checkFailurePolicyWritten, checksOf, checksWritten, waitChecksOf } from '../check/index.ts';
-import { fenceKeyOf, isRemoteHarness, remoteRefusal } from '../harness/harness.ts';
+import { DEFAULT_HARNESS, declarationOf, fenceKeyOf, isRemoteHarness, remoteRefusal } from '../harness/harness.ts';
 import {
   budgetOf,
   checkOf,
@@ -42,6 +43,7 @@ import {
   outputOf,
   remoteOf,
   codeModeOf,
+  tracingOf,
   rulesOf,
   serverNamesOf,
   skillNamesOf,
@@ -144,7 +146,10 @@ export function parseWorkflow(
   if (attached === undefined) {
     refuseFenceBlock(name, fenced, meta.harness);
     bodiedOrWaits(name, own, meta);
-    const step = stepFrom(name, codexSandboxNamed(name, meta, meta.harness), own, read, spelled);
+    const step = {
+      ...stepFrom(name, codexSandboxNamed(name, meta, meta.harness), own, read, spelled),
+      ...passedOf(fenced),
+    };
     if (meta.skills !== undefined)
       refuse(
         `${name}: \`skills: ${meta.skills}\` adds skills to the step's agent, and this step has none. Name one — \`agent: <name>\` — whose skills these add to, or delete the line.`,
@@ -172,7 +177,7 @@ export function parseWorkflow(
   const output = mergedOutput(name, agent.name, outputOf(name, agent.keys.output, agent.read), outputOf(name, meta.output, read));
   const resolved = { ...inherited, ...meta };
   delete resolved.output;
-  const { step, agentDenies } = withAgentDenies(stepFrom(name, resolved, body, read, spelled, output), meta, agent);
+  const { step, agentDenies } = withAgentDenies(name, stepFrom(name, resolved, body, read, spelled, output), meta, agent, fenced);
   agentStepRefusal(name, agent, meta, step, skills);
   refuseUnwritable(step, agent.name);
   const added = step.skills?.filter((skill) => !agent.skills?.includes(skill));
@@ -184,6 +189,7 @@ export function parseWorkflow(
     ...step,
     agent: {
       name: agent.name,
+      ...ownPassedOf(fenced),
       keys,
       body: own,
       given,
@@ -230,6 +236,10 @@ function commandNode(
 ) {
   const { meta, spelled, fenced } = lines;
   refuseFenceBlock(name, fenced, meta.harness);
+  if (fenced?.passed !== undefined)
+    refuse(
+      `${name}: \`${fenced.harness}: { env, options }\` passes variables and flags to a session, and a command node (\`run:\`) runs none. Delete them, or make the node a step with an agent.`,
+    );
   const step = stepFrom(name, meta, own, read, spelled);
   refuseUnwritable(step, undefined);
   const keys = STEP_KEYS.filter((key) => Object.hasOwn(meta, key));
@@ -241,11 +251,42 @@ function commandNode(
  * `disallowedTools:` line and its agent denies anything, its own rules then each of the agent's they do not cover (`deniesWith`), and
  * the agent's apart, which the step's provenance keeps (`StepAgent.agentDenies`). Any other step as it was read, with none apart.
  */
-function withAgentDenies(step: StepSpec, own: Partial<Record<StepKey, string>>, agent: Agent) {
+function withAgentDenies(
+  name: string,
+  step: StepSpec,
+  own: Partial<Record<StepKey, string>>,
+  agent: Agent,
+  fenced: FenceBlock | undefined,
+) {
   const agentDenies = own.disallowedTools === undefined ? [] : agentDeniesOf(agent);
-  if (!agentDenies.length) return { step };
-  return { step: { ...step, disallowedTools: deniesWith(step.disallowedTools ?? [], agentDenies) }, agentDenies };
+  refuseStrandedPassed(name, step, agent);
+  const withPassed = { ...step, ...passedOf({ passed: passedOver(agent.passed, fenced?.passed) }) };
+  if (!agentDenies.length) return { step: withPassed };
+  return { step: { ...withPassed, disallowedTools: deniesWith(step.disallowedTools ?? [], agentDenies) }, agentDenies };
 }
+
+/**
+ * Refuses step `step` whose agent `agent` passes variables or flags through its harness's block where the step runs on another
+ * harness, or on a remote one: the runtime files them for the agent's harness alone, so they would be written and never reach a session.
+ * @param name The step's name.
+ * @param step The step, resolved over its agent.
+ * @param agent The agent it acts as.
+ */
+function refuseStrandedPassed(name: string, step: StepSpec, agent: Agent) {
+  if (agent.passed === undefined) return;
+  const own = agent.keys.harness ?? DEFAULT_HARNESS;
+  const runs = step.harness ?? DEFAULT_HARNESS;
+  if (runs !== own || isRemoteHarness(runs))
+    refuse(
+      `${name}: ${AGENTS_FOLDER}/${agent.name}.md passes \`env\` or \`options\` through its \`${own}:\` block, and the step runs on ${runs}, which would never receive them. Run the step on ${own}, or delete the block's \`env\` and \`options\` from the agent's file.`,
+    );
+}
+
+/** `passed` as a step's field, or nothing where it passes nothing. */
+const passedOf = (held: { passed?: HarnessPassed } | undefined) => (held?.passed === undefined ? {} : { passed: held.passed });
+
+/** `passed`, the step's own, as its agent's provenance holds it (`StepAgent.ownPassed`), or nothing where it passes nothing. */
+const ownPassedOf = (fenced: FenceBlock | undefined) => (fenced?.passed === undefined ? {} : { ownPassed: fenced.passed });
 
 /**
  * Refuses step `name` whose session would hold two skills of one bare name (`sameBareIn`) among `skills`, its agent `agent`'s then those
@@ -454,6 +495,7 @@ export function stepFrom(
     effort: wordOf(name, 'effort', meta.effort, harness),
     context: contextOf(name, meta.context),
     codeMode: codeModeOf(name, meta.codeMode),
+    tracing: tracingOffered(name, tracingOf(name, meta.tracing), harness),
     permissionMode: wordOf(name, 'permissionMode', meta.permissionMode, harness),
     sandbox: wordOf(name, 'sandbox', meta.sandbox, harness),
     tools: toolsOf(name, meta.tools, harness),
@@ -483,6 +525,37 @@ export function stepFrom(
     ...routingOf(name, meta),
     ...(waits !== undefined && { waitsFor: waits }),
   } satisfies StepSpec;
+}
+
+/**
+ * `tracing` where the step's harness has a tracing to turn off, or refused: `tracing: false` on a harness that declares none would
+ * be filed and dropped, a line that reads as a setting and holds nothing. `tracing: true` is what every step has and is refused nowhere.
+ * @param name The step's name.
+ * @param tracing What `tracing:` says, or undefined.
+ * @param harness The harness the step runs on, or undefined for the default.
+ */
+function tracingOffered(name: string, tracing: boolean | undefined, harness: string | undefined) {
+  if (tracing !== false || (harness !== undefined && isRemoteHarness(harness))) return tracing;
+  if (declarationOf(harness)?.asks?.tracingOff === undefined)
+    refuse(
+      `${name}: \`tracing: false\` turns off a tracing that ${harness ?? 'the default harness'} does not have. Delete the line, or run the step on a harness that has one.`,
+    );
+  return tracing;
+}
+
+/**
+ * What a step's file passes through over what its agent's does, one name at a time: the step's variables and flags laid over the agent's.
+ * @param base What the agent passes through, or undefined.
+ * @param over What the step's own block passes through, or undefined.
+ */
+function passedOver(base: HarnessPassed | undefined, over: HarnessPassed | undefined) {
+  const env = { ...base?.env, ...over?.env };
+  const options = { ...base?.options, ...over?.options };
+  const merged = {
+    ...(Object.keys(env).length > 0 && { env }),
+    ...(Object.keys(options).length > 0 && { options }),
+  } satisfies HarnessPassed;
+  return Object.keys(merged).length > 0 ? merged : undefined;
 }
 
 /**
@@ -541,7 +614,7 @@ const EMPTY_IS_UNSET: readonly StepKey[] = [
  */
 export function renderStep(step: StepDraft) {
   const unknown = Object.keys(step).find(
-    (key) => key !== 'name' && key !== 'body' && !isStepKey(key) && (step as Record<string, unknown>)[key] != null,
+    (key) => key !== 'name' && key !== 'body' && key !== 'passed' && !isStepKey(key) && (step as Record<string, unknown>)[key] != null,
   );
   if (unknown !== undefined)
     refuse(Object.hasOwn(FORMER_KEYS, unknown) ? formerKeyWritten(step.name, unknown) : unknownKey(step.name, unknown));
@@ -567,8 +640,9 @@ export function renderStep(step: StepDraft) {
     return (value === undefined ? [] : [[key, value]]) satisfies FrontmatterPair[];
   });
   const body = String((provenance ? provenance.body : step.body) ?? '').trim();
-  if (pairs.length)
-    return `---\n${renderFrontmatter(fencedPairs(pairs, step.harness == null ? undefined : String(step.harness).trim()))}---\n${body}\n`;
+  const passed = provenance ? provenance.ownPassed : step.passed;
+  const written = fencedPairs(pairs, step.harness == null ? undefined : String(step.harness).trim(), passed);
+  if (written.length) return `---\n${renderFrontmatter(written)}---\n${body}\n`;
   return /^---[ \t]*(?:\n|$)/.test(body) ? `---\n\n---\n${body}\n` : `${body}\n`;
 }
 

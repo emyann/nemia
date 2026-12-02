@@ -38,6 +38,7 @@ export const STEP_KEYS = [
   'effort',
   'context',
   'codeMode',
+  'tracing',
   'permissionMode',
   'sandbox',
   'tools',
@@ -121,6 +122,7 @@ export const STEP_KEY_FORM = {
   effort: 'harness-word',
   context: 'tokens',
   codeMode: 'flag',
+  tracing: 'flag',
   permissionMode: 'harness-word',
   sandbox: 'harness-word',
   tools: 'list',
@@ -215,6 +217,12 @@ const stepKeyFields = {
     Schema.NullOr(Schema.Boolean).annotate({
       description:
         "true: Claude Code's experimental Code Mode, which gives the session the REPL tool to run one program of many tool calls, each passing the same fence as a direct call; on claude only, and it may change or go in any Claude Code release.",
+    }),
+  ),
+  tracing: Schema.optionalKey(
+    Schema.NullOr(Schema.Boolean).annotate({
+      description:
+        "false: the session exports its metrics and events but no spans, so it keeps its cost and token figures without the harness's tracing; on claude only, and on when unset.",
     }),
   ),
   permissionMode: Schema.optionalKey(

@@ -456,7 +456,8 @@ const FLAG_KEY = /^[a-z][a-zA-Z0-9]+$/;
 
 /**
  * Why `config.claude` cannot be handed to Claude Code as flags — or `undefined`. Each value must say one thing on the
- * command line: `false` and `null` would be dropped, an object has no flag's form, and an empty list gives nothing.
+ * command line: `false` and `null` would be dropped, an object has no flag's form, and an empty list gives nothing. `env` and `tracing`
+ * are no flags: `claudeRefuses` judges them.
  */
 const claudeFlagsRefusalOf = (flags: unknown) => {
   if (flags === undefined) return undefined;
@@ -464,6 +465,7 @@ const claudeFlagsRefusalOf = (flags: unknown) => {
     return `\`claude: ${JSON.stringify(flags)}\` is not a set of Claude Code's flags. Give an object keyed by flag in camelCase, like { "appendSystemPromptFile": "prompt.md" }, or leave it out.`;
   }
   for (const [key, value] of Object.entries(flags)) {
+    if (key === 'env' || key === 'tracing') continue;
     if (!FLAG_KEY.test(key)) {
       return `\`claude.${key}\` is not a flag's name in camelCase. Write the long flag in camelCase, \`--append-system-prompt-file\` as \`appendSystemPromptFile\`.`;
     }
@@ -477,9 +479,7 @@ const claudeFlagsRefusalOf = (flags: unknown) => {
 };
 
 /** The keys of `config.codex`: the flags Codex's declaration says it reads (`CODEX_DECLARATION.knobs.flags.only`), and no other. */
-const CODEX_FLAGS: readonly string[] = ((flags) => (flags !== undefined && 'only' in flags ? flags.only : []))(
-  CODEX_DECLARATION.knobs?.flags,
-);
+const CODEX_FLAGS: readonly string[] = CODEX_DECLARATION.knobs?.flags.only ?? [];
 
 /**
  * Why `config.codex` cannot be handed to Codex — or `undefined`. An object holding only `trustFrom`, whose value is an

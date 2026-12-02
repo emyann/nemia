@@ -19,6 +19,7 @@ export {
   outputOf,
   remoteOf,
   codeModeOf,
+  tracingOf,
   sessionContext,
   SERVER_NAME,
   serverNamesOf,

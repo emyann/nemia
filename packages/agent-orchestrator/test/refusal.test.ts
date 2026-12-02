@@ -187,12 +187,16 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  * Both are two more since a step's model is judged against its harness's list: `workflow/models.ts` and `workflow/model-words.ts`, pure
  * modules that touch no disk.
  *
+ * `agent-orchestrator/run` and `agent-orchestrator/workflow` are three more for what the runtime's vocabulary door now loads for passing
+ * a harness's variables and flags through: `harness/pass.ts` (the pure refusal), `harness/telemetry.ts` (the variables no child inherits)
+ * and `harness/claude/job-env.ts` (the variables a Claude Code job is given), all pure and touching no disk.
+ *
  * `agent-orchestrator/run` and `agent-orchestrator/workflow` are one more for `parts/parts.ts`, the pure shape of the parts a step
  * signs off with, which `question/question.ts` reads beside the budgets' shape.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 226, effect: 15 },
-  'agent-orchestrator/workflow': { all: 160, effect: 15 },
+  'agent-orchestrator/run': { all: 229, effect: 15 },
+  'agent-orchestrator/workflow': { all: 163, effect: 15 },
 };
 
 const isEffectModule = (url: string) => url.includes('/node_modules/effect/');

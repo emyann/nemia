@@ -11,6 +11,7 @@
  * (`interpolated`) — while a carried file (a script, a skill's files, a schema) is copied byte for byte.
  */
 import { renderAgent, type AgentDraft } from '../../agents/agents.ts';
+import type { HarnessPassed, PassedOption } from '../../step/step.ts';
 import { DEFAULT_HARNESS } from '../../harness/harness.ts';
 import { REVISIONS_POLICIES, type RevisionsPolicy } from '../factory.ts';
 import { FACTORY_RULES_FILE, factoryRulesRefusal } from '../rules/rules.ts';
@@ -173,7 +174,7 @@ type Spec = Record<string, unknown>;
 const WORKFLOWS = 'workflows';
 
 /** The keys of a harness's block that today's format writes as they are. */
-const BLOCK_WORDS = ['model', 'effort', 'context', 'codeMode'] as const;
+const BLOCK_WORDS = ['model', 'effort', 'context', 'codeMode', 'tracing'] as const;
 
 /** A value as a frontmatter line writes it: a list as `a, b`, anything else as its words. */
 const lineOf = (value: unknown) => (Array.isArray(value) ? value.map(String).join(', ') : String(value));
@@ -212,34 +213,53 @@ function fenceLine(value: unknown, read: TemplateRead) {
   return lineOf(withSharedLines(items, linesOf));
 }
 
-/** The keys the block `block` of the harness `name` writes as today's lines name them, its `options` refused into `refusals`. */
+/**
+ * What a block's `env` and `options` pass through, as the folder's files write them: each variable's value as text, each flag's as text,
+ * `true` or a list of text. Refused into `refusals`: a value of neither shape (`false`, a map).
+ */
+function passedOf(where: string, name: string, block: Spec, refusals: string[]) {
+  const env: Record<string, string> = {};
+  const options: Record<string, PassedOption> = {};
+  for (const [key, value] of Object.entries(isMap(block.env) ? block.env : {})) env[key] = String(value);
+  for (const [key, value] of Object.entries(isMap(block.options) ? block.options : {})) {
+    if (value === true) options[key] = true;
+    else if (Array.isArray(value)) options[key] = value.map(String);
+    else if (typeof value === 'string' || typeof value === 'number') options[key] = String(value);
+    else
+      refusals.push(
+        `${where}: \`${name}.options.${key}\` is ${JSON.stringify(value)}, and a flag takes text, true for the flag alone, or a list of text. Correct it, and apply again.`,
+      );
+  }
+  return {
+    ...(Object.keys(env).length > 0 && { env }),
+    ...(Object.keys(options).length > 0 && { options }),
+  } satisfies HarnessPassed;
+}
+
+/** The keys the block `block` of the harness `name` writes as today's lines name them, and what it passes through (`passedOf`). */
 function blockLines(where: string, name: string, block: Spec, read: TemplateRead, refusals: string[]) {
   const keys: Record<string, string> = {};
   for (const key of BLOCK_WORDS) if (block[key] !== undefined) keys[key] = lineOf(block[key]);
   if (isMap(block.fence)) for (const [key, value] of Object.entries(block.fence)) keys[key] = fenceLine(value, read);
-  if (block.options !== undefined)
-    refusals.push(
-      `${where}: \`${name}.options\` is handed to ${name} as it is, and a factory's folder has no line for it yet. Remove it, and apply again.`,
-    );
-  return keys;
+  return { keys, passed: passedOf(where, name, block, refusals) };
 }
 
 /**
  * The keys of the block `blocks[harness]` as today's lines name them: its model, effort and context, and each fence key under its own name
- * (`permissionMode`, `sandbox`, a tool list). Refused into `refusals`: `options`, which today's format has no line for, and a block of
- * another harness than the one it runs on, since today's folder holds the keys of one.
+ * (`permissionMode`, `sandbox`, a tool list), and what it passes through (`env`, `options`). Refused into `refusals`: a block of another
+ * harness than the one it runs on, since today's folder holds the keys of one.
  */
 function blockKeys(where: string, blocks: Spec, harness: string, read: TemplateRead, refusals: string[]) {
-  let keys: Record<string, string> = {};
+  let held: ReturnType<typeof blockLines> = { keys: {}, passed: {} };
   for (const [name, block] of Object.entries(blocks)) {
     if (!isMap(block)) continue;
-    if (name === harness) keys = blockLines(where, name, block, read, refusals);
+    if (name === harness) held = blockLines(where, name, block, read, refusals);
     else
       refusals.push(
         `${where}: \`${name}:\` is a block for ${name}, and this runs on ${harness}: a factory's folder holds the keys of the harness it runs on alone. Remove the block, or run it on ${name}.`,
       );
   }
-  return keys;
+  return held;
 }
 
 /** The blocks of a spec: every key but `known`, each a harness's. */
@@ -328,7 +348,8 @@ function stepFile(workflow: string, step: Spec, harness: string, read: TemplateR
   if (typeof overrides.harness === 'string') keys.harness = overrides.harness;
   if (overrides.skills !== undefined) keys.skills = lineOf(overrides.skills);
   Object.assign(keys, mcpLineOf(overrides.mcp));
-  Object.assign(keys, blockKeys(where, blocksOf(overrides, ['harness', 'skills', 'mcp']), harness, read, refusals));
+  const block = blockKeys(where, blocksOf(overrides, ['harness', 'skills', 'mcp']), harness, read, refusals);
+  Object.assign(keys, block.keys);
   const body = textOr(step.instruction, `${WORKFLOWS}/${workflow}/${name}.md`, read, params) ?? '';
   const route = routeEvalOf(step.route);
   try {
@@ -336,6 +357,7 @@ function stepFile(workflow: string, step: Spec, harness: string, read: TemplateR
       name,
       body,
       ...keys,
+      ...(Object.keys(block.passed).length > 0 && { passed: block.passed }),
       ...(route ? { route } : {}),
       ...policyOf(name, step.checkFailurePolicy),
       ...checksOfTemplate(name, step.checks),
@@ -416,13 +438,14 @@ function readmeWithNeeds(folder: string, needs: readonly unknown[], read: Templa
 function renderAgentOf(name: string, spec: Spec, read: TemplateRead, params: Params, out: Rendered) {
   const where = `agents/${name}/agent.yaml`;
   const harness = typeof spec.harness === 'string' ? spec.harness : DEFAULT_HARNESS;
-  const keys: Record<string, string> = blockKeys(
+  const block = blockKeys(
     where,
     blocksOf(spec, ['role', 'description', 'instructions', 'skills', 'mcp', 'overridable', 'output', 'harness']),
     harness,
     read,
     out.refusals,
   );
+  const keys: Record<string, string> = block.keys;
   if (typeof spec.harness === 'string') keys.harness = spec.harness;
   const output = carriedOr(spec.output, `agents/${name}/output.schema.json`, read);
   if (output !== undefined) {
@@ -436,6 +459,7 @@ function renderAgentOf(name: string, spec: Spec, read: TemplateRead, params: Par
     skills: spec.skills === undefined ? null : lineOf(spec.skills),
     mcp: spec.mcp === undefined ? null : lineOf(spec.mcp),
     overridable: spec.overridable === undefined ? null : lineOf(spec.overridable),
+    ...(Object.keys(block.passed).length > 0 && { passed: block.passed }),
     keys,
     body: textOr(spec.instructions, `agents/${name}/instructions.md`, read, params) ?? '',
   };
@@ -478,7 +502,7 @@ function renderRules(rules: string | undefined, out: Rendered) {
  * programs, the
  * template's `home/` carried whole into the tree's `home/` (`HOME_FOLDER`), `NEMIA.md` from the manifest's instruction or the template's
  * own, and `RULES.md` from its rules, as `renderRules` writes them. Refused, each by name, nothing to write: what `renderStep`,
- * `renderAgent` or `renderRules` refuses, a harness block's `options`, and a block of a harness the step or agent does not run on.
+ * `renderAgent` or `renderRules` refuses, and a block of a harness the step or agent does not run on.
  * @param read The template as read, which passes its check.
  * @param params The parameters' values to render with, by name.
  */

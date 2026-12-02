@@ -64,12 +64,13 @@ describe('HARNESS_CHOICES ⊆ what configRefusal takes, each harness offered the
         assert.equal(configRefusal(harness, { permissionMode: word }), undefined, `${harness} ${knobs.fence.key} ${word}`);
     }
   });
-  test('a harness fenced by its permission mode takes tool lists, a context window and its own flags but those owned; one fenced by sandbox none', () => {
+  test('a harness fenced by its permission mode takes tool lists, a context window and its own flags but those it owns; one fenced by sandbox none, and only the flags it reads', () => {
     for (const [harness, knobs] of Object.entries(HARNESS_KNOBS)) {
       const moded = knobs.fence.key === 'permissionMode';
       assert.equal(knobs.fence.lists.length > 0, moded, harness);
       assert.equal(knobs.context, moded, harness);
-      assert.equal('owned' in knobs.flags, moded, harness);
+      assert.equal(knobs.flags.owned.length > 0, moded, harness);
+      assert.equal(knobs.flags.only !== undefined, !moded, harness);
     }
   });
 });

@@ -188,6 +188,15 @@ describe('telemetry handed to each spawn: what a session is told to export, by r
     });
     assert.deepEqual(claudeTelemetryEnv({ ...told, telemetry: undefined }), {}, 'told nowhere, it is handed nothing');
   });
+  test('a Claude Code session whose task turns tracing off keeps its metrics and events and loses the tracing beta and the span exporter', () => {
+    const quiet = claudeTelemetryEnv({ ...told, config: { claude: { tracing: false } } });
+    assert.equal(quiet.CLAUDE_CODE_ENABLE_TELEMETRY, '1');
+    assert.equal(quiet.OTEL_METRICS_EXPORTER, 'otlp');
+    assert.equal(quiet.OTEL_LOGS_EXPORTER, 'otlp');
+    assert.equal('CLAUDE_CODE_ENHANCED_TELEMETRY_BETA' in quiet, false);
+    assert.equal('OTEL_TRACES_EXPORTER' in quiet, false);
+    assert.deepEqual(claudeTelemetryEnv({ ...told, config: { claude: { tracing: true } } }), claudeTelemetryEnv(told));
+  });
   test("a job is handed its telemetry in its session's environment beside the job's own, and nothing more when told nowhere", (t) => {
     const laid = (r: SpawnRequest) => {
       const env = attachedOptions(r).env!;

@@ -8,7 +8,7 @@ import { afterAll, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { stringify } from 'yaml';
+import { parse, stringify } from 'yaml';
 import { scratch } from 'test-kit/scratch';
 import { servedStore, write } from './served.ts';
 
@@ -102,9 +102,12 @@ async function fileDock() {
   execFileSync('git', ['init', '-q'], { cwd: repo });
   const added = await store.nemia(['factory', 'add', 'dock', '--volume', `${repo}:rw`, '--no-trust']);
   assert.equal(added.code, 0, added.err);
+  const served = await store.nemia(['get', 'factories', 'dock', '-o', 'yaml']);
+  assert.equal(served.code, 0, served.err);
+  const read = parse(served.out);
+  read.spec.workflows = ['errand'];
   const file = path.join(repo, 'dock.yaml');
-  const spec = { workflows: ['errand'], hires: {}, volumes: [{ name: 'dock', path: repo, readOnly: false }] };
-  write(file, stringify({ apiVersion: 'nemia/v1', kind: 'Factory', metadata: { name: 'dock' }, spec }));
+  write(file, stringify(read));
   const applied = await store.nemia(['apply', '-f', file]);
   assert.equal(applied.code, 0, applied.err);
 }

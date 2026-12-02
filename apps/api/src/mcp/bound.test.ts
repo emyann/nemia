@@ -222,7 +222,9 @@ test('get of cards answers the cards in play alone when asked for them, else eve
   assert.ok(one.text.includes(CARD_BODY('parked-03').slice(0, 200)), "a card's read answers its file as written");
 });
 
-addFactoryAt(root, { name: 'acme', volumes: ['/code/app:rw'] });
+const acmeRepo = path.join(root, 'acme-repo');
+fs.mkdirSync(acmeRepo, { recursive: true });
+addFactoryAt(root, { name: 'acme', volumes: [`${acmeRepo}:rw`] });
 
 test('every list the general get folded in, called with its resource alone on the planted store, answers within the bound', async () => {
   const client = await connected();

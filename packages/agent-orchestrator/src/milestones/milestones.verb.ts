@@ -3,7 +3,7 @@
  * read from the store on every read and never from a flag — a harness whose install and sign-in are both met (this process's needs'
  * readings, `NeedsMemory`, or read now where it keeps none), a factory filed, a writable volume of a factory that is there, that no mount
  * would refuse (`volumeRefusal`) and that every harness keeping a trust trusts now (`untrustedPlaces`, read off the place), and a run with
- * a run that succeeded, as `nemia get runs` says it. A controller: it reads the store and asks the place.
+ * a run that succeeded, as `nemia get runs` says it. A verb: it reads the store and asks the place.
  */
 import path from 'node:path';
 import { Effect } from 'effect';

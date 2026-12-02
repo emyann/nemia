@@ -1,7 +1,7 @@
 /**
  * A test's stand-in for time: Effect's `TestClock`, which says each rest a program asked for and each one that woke.
  *
- * `TestClock.adjust` wakes only the sleeps already asked, and a controller's loop reaches its rest after real work, so a test waits for
+ * `TestClock.adjust` wakes only the sleeps already asked, and a verb's loop reaches its rest after real work, so a test waits for
  * the rest it counts (`asked`, on `bell`) before it moves the clock, by the shipped duration written as a literal. Nothing here is a
  * service of `src`: `Clock` is Effect's reference with a live default, and only a test replaces it.
  */

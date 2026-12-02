@@ -1,6 +1,6 @@
 /**
  * The tick: every run advanced once a pass, and the memo of runs at rest that answers a run whose inputs did not change without a read of
- * the engine (`RestMemo`, `advanceResting`). This is the whole daemon. A controller, reaching the runtime through the client
+ * the engine (`RestMemo`, `advanceResting`). This is the whole daemon. A verb, reaching the runtime through the client
  * (`runtime-client.ts`): an Effect program that requires the engine as a service (`tickRun`, over `EngineService`), run by a caller
  * with `runWith`.
  */

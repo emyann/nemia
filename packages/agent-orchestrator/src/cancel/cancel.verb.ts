@@ -1,6 +1,6 @@
 /**
  * `nemia cancel`: call a run off. It stops what the run has in flight, then writes the person's own file, never the run's record, which the
- * tick owns. A controller, reaching the runtime through the client (`runtime-client.ts`): an Effect program that requires the engine as a
+ * tick owns. A verb, reaching the runtime through the client (`runtime-client.ts`): an Effect program that requires the engine as a
  * service (`cancelRun`, over `EngineService`), run by a caller with `runWith`. It reads the run and adopts what a pass filed and never
  * wrote down as the tick does (`readAndAdopt`).
  */

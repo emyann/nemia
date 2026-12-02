@@ -1,6 +1,6 @@
 /**
  * A test's hand fake of the engine, written with the Promise methods the tests were written against, as the runtime's engine the
- * controllers take (`Engine`): each method an Effect verb (`promised`), and the runtime's own engine over a layer of a test's, as the
+ * verbs take (`Engine`): each method an Effect verb (`promised`), and the runtime's own engine over a layer of a test's, as the
  * runtime files it (`plainEngine`). A test's hand harness (`AsyncRunner`) and store (`AsyncJournal`), in async methods, as the runtime's
  * `RunnerOps` and `StoreOps` (`asyncOps`, `asyncStore`). Test-only, read by the package's typecheck.
  */

@@ -3,7 +3,7 @@
  * (`presentOn`). Nothing is kept between reads: a decision reads the place live, and an answer the place refuses or never gives is said
  * as not known (`notKnown`), never as a branch that changed nothing.
  *
- * Beneath the controllers, beside `branches.store.ts`: it asks the place it is handed and reads nothing else, and `runner.ts`
+ * Beneath the verbs, beside `branches.store.ts`: it asks the place it is handed and reads nothing else, and `runner.ts`
  * re-exports `changesOf`.
  */
 import { Option, Schema } from 'effect';

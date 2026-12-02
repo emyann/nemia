@@ -5,7 +5,7 @@
  * step's closeout written there for the steps after it (`handCloseout`, `holdsCloseout`); and one file of that directory or of a step's
  * folder, read by its path under it and never through a link (`artifactFile`, `fileUnder`).
  *
- * Beneath the controllers, beside `record.store.ts` and `worktree.store.ts`: it imports neither the engine nor a controller, and
+ * Beneath the verbs, beside `record.store.ts` and `worktree.store.ts`: it imports neither the engine nor a verb, and
  * `runner.ts` re-exports `artifactFiles` and `missingArtifacts`. The closeout itself is read off the engine's record, so `closeoutOf` is
  * `views.verb.ts`'s.
  */

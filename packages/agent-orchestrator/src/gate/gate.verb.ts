@@ -1,6 +1,6 @@
 /**
  * `nemia approve`: approve a step waiting at its gate, by writing the person's approval and nothing else, refused before anything is
- * written. A controller, reaching the runtime through the client (`runtime-client.ts`): an Effect program that requires the engine as a
+ * written. A verb, reaching the runtime through the client (`runtime-client.ts`): an Effect program that requires the engine as a
  * service (`approveRun`, over `EngineService`), run by a caller with `runWith`.
  */
 import { Effect } from 'effect';

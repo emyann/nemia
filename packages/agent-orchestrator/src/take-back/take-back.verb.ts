@@ -1,6 +1,6 @@
 /**
  * A person's ask taken back (`takeBackAsk`): a try, a round, a merge of the base, a loop's acceptance or a stray at a gate's key, set
- * aside under the run's asks' `done/` by the Run door, never deleted. A controller over the door, run by a caller with `runWith`.
+ * aside under the run's asks' `done/` by the Run door, never deleted. A verb over the door, run by a caller with `runWith`.
  */
 import { Effect } from 'effect';
 import type { Actor } from 'objects';

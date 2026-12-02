@@ -4,8 +4,8 @@
  * and written through the Card door (`CardDoor`, `src/cards/cards.store.ts`): each verb an Effect program that yields it, so a program
  * given `StoreRoot` reads the store's files and a test gives `cardDoorMemory()`. The judgement is `inbox.ts`'s.
  *
- * Beneath the controllers, beside `files.store.ts`: it imports neither the engine nor a controller, nor the files' store, whose Files a
- * controller reads and hands it as data (`filesKept`), and `runner.ts` re-exports what the
+ * Beneath the verbs, beside `files.store.ts`: it imports neither the engine nor a verb, nor the files' store, whose Files a
+ * verb reads and hands it as data (`filesKept`), and `runner.ts` re-exports what the
  * package exports of it. A card's start — `startFromInbox`, and `startQueued`, the tick's — starts a run, and
  * is `inbox.verb.ts`'s, through `startRun`.
  */

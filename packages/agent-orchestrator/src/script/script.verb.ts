@@ -3,7 +3,7 @@
  * (`stepTaskId`), run from the run's frozen copy of its workflow folder and told what a check is told (`CheckEnv`), with the request it
  * reads (`WF_REQUEST`) and the file it answers in (`WF_ANSWER`), which the runtime reads once at exit and keeps on the attempt. What it
  * answered is read off that attempt on every pass (`scriptCloseouts`), and its route copied onto its record once per try (`fileScripts`).
- * A controller, reaching the runtime through the client (`runtime-client.ts`).
+ * A verb, reaching the runtime through the client (`runtime-client.ts`).
  */
 import type { Refusal } from '../refusal/refusal.ts';
 import fs from 'node:fs';

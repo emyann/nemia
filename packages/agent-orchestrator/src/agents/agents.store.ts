@@ -5,8 +5,8 @@
  * refused as `Missing`, `Conflict` or `Invalid`). What a folder holds is `agents.ts`'s; this writes and reads it, and the agents of the
  * two places the board lists them from are read in `roster.store.ts`.
  *
- * Beneath the controllers, beside `record.store.ts`, whose run folder holds the agent files: it imports neither the engine nor a
- * controller, and no pure file imports it (`test/boundary.test.ts`). A run is changed by none of the writes: it froze its agents at
+ * Beneath the verbs, beside `record.store.ts`, whose run folder holds the agent files: it imports neither the engine nor a
+ * verb, and no pure file imports it (`test/boundary.test.ts`). A run is changed by none of the writes: it froze its agents at
  * `nemia start`.
  */
 import fs from 'node:fs';

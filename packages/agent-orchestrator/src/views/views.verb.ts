@@ -2,7 +2,7 @@
  * What the runtime's views of a run's tasks say, read into the words the pure functions take: a step's closeout and whether it was asked
  * for one, what its sessions cost, what its check exited with and said, and what the checks of the steps it follows said, what was said
  * to it, what the runs it waits on concluded (`parentOf`), and what each step consumed. A task's phase and the engine's word for it are
- * `views-words.ts`'s. A controller: it reads the runtime through the client (`runtime-client.ts`), and the store's files beneath it, and
+ * `views-words.ts`'s. A verb: it reads the runtime through the client (`runtime-client.ts`), and the store's files beneath it, and
  * files nothing — the tick (`tick.verb.ts`), the verbs and the screens read through it. Each read of the engine is an Effect program
  * that requires the engine as a service (`EngineService`) — `taskPhasesRead`, `checkReportsRead`, `refusalRead`, `refusalWholeRead`,
  * `checksHandedRead`, `parentRead`, `parentsRead` — and fails with a refusal and dies of anything else.

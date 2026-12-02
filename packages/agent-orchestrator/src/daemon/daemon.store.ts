@@ -3,7 +3,7 @@
  * what the last pass and the recent ones cost; and `daemon.json`, who ticks the store — read, judged by `daemon.ts`'s pure half against
  * the process table, and written.
  *
- * Beneath the controllers, beside `record.store.ts`: it imports neither the engine nor a controller, and `runner.ts` re-exports what the
+ * Beneath the verbs, beside `record.store.ts`: it imports neither the engine nor a verb, and `runner.ts` re-exports what the
  * package exports of it.
  */
 import fs from 'node:fs';

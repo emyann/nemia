@@ -3,7 +3,7 @@
  * back only where it was asked for, and the `node_modules` it is given (`workspace.ts` decides, this applies) — after the install of a
  * checkout Nemia cloned is brought current, which nobody else would do (`keepCheckoutInstalled`).
  *
- * Beneath the controllers, beside `record.store.ts`: it imports neither the engine nor a controller, and `runner.ts` re-exports what the
+ * Beneath the verbs, beside `record.store.ts`: it imports neither the engine nor a verb, and `runner.ts` re-exports what the
  * package exports of it. What reads a branch once the run has one — its standing, its diff — is `branches.store.ts`'s, and a step's
  * hand-off the place's `handoff`; `nemia delete runs`'s removal is `forget.verb.ts`'s.
  */

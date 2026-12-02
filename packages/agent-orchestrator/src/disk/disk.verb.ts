@@ -1,7 +1,7 @@
 /**
  * The daemon's measure of what the store takes on the disk: one sweep (`diskOnce`) asks the runtime what it keeps by task, lists the
  * store's root, walks it in bursts, and says what each part holds, by factory where a part is kept by run or by task, what did not
- * read, what is free, and the runs that hold the most; `disk` is the loop the daemon forks. A controller: it reads the disk and the
+ * read, what is free, and the runs that hold the most; `disk` is the loop the daemon forks. A verb: it reads the disk and the
  * engine on every sweep and decides on nothing it remembers.
  */
 import { sweepLoop } from '../forget/prune/free.verb.ts';

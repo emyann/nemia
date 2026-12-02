@@ -1,7 +1,7 @@
 /**
  * The package's entries are Effect: no function an entry exports hands back a Promise, or an object whose methods do — the shapes of a
  * plain face that runs a program for its caller, and of a Promise engine — but the few named in `PROMISED`. A pure or store function
- * answers a plain value, as it may; a controller is an Effect program its caller runs with `runWith`. Read by the TypeScript checker,
+ * answers a plain value, as it may; a verb is an Effect program its caller runs with `runWith`. Read by the TypeScript checker,
  * over the entries `package.json` names.
  */
 import { test } from 'vitest';

@@ -3,7 +3,7 @@
  * names none, and each factory's own file over it (`level.store.ts`), a raise counted until its end; and the factory a run was started in.
  * Read again on each call, carrying nothing between them, so a raise past its end reads as gone with no write.
  *
- * A controller beneath the CLI: it joins the factory's level store with the store's (`nemia/level.store.ts`), which no store file imports.
+ * A verb beneath the CLI: it joins the factory's level store with the store's (`nemia/level.store.ts`), which no store file imports.
  */
 import { Effect } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';

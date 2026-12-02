@@ -6,7 +6,7 @@
  * kept whole and it outlives the request that started it (a device-code sign-in waits minutes on a person); `fixOf` reads it back through
  * the engine, its phase and the end of what it printed; `followFix` follows that output as it grows, then the fix as it ended. Once a fix
  * is seen settled, the machine's needs are read again at once (`needsOnce`), so a run held on what it fixed starts on the next pass. A
- * controller, reaching the runtime through the client.
+ * verb, reaching the runtime through the client.
  */
 import { randomBytes } from 'node:crypto';
 import { Effect, Option, Stream } from 'effect';

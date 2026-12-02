@@ -12,7 +12,7 @@
  * against its pins, read and numbered without a write: the board's band, and, for a pinned run, the feed's `revisions behind`
  * (`behindNow`).
  *
- * A controller: it gathers digests from four stores, which only a controller may do (`CONTROLLER` in `test/boundary.test.ts`).
+ * A verb: it gathers digests from four stores, which only a verb may do (`VERB` in `test/boundary.test.ts`).
  */
 import { withModels } from '../start/index.ts';
 import { StoreRoot } from '../config/root.store.ts';

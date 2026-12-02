@@ -1,6 +1,6 @@
 /**
  * What a run's roots are handed of the runs it waited on and was handed as context, read off their records and the engine: what each
- * concluded (`parentCloseouts`) and, on the pass that files the roots, all of it in order (`handedOf`). A controller, reaching the runtime
+ * concluded (`parentCloseouts`) and, on the pass that files the roots, all of it in order (`handedOf`). A verb, reaching the runtime
  * through the client (`runtime-client.ts`); `handed.ts` words what it reads.
  */
 import { Cause, Effect, Exit, Result } from 'effect';

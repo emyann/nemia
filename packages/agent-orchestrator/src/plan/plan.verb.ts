@@ -1,5 +1,5 @@
 /**
- * `nemia start <folder>`: every card of a plan folder started, parents first (`startPlan`), each through `startRun`. A controller: it
+ * `nemia start <folder>`: every card of a plan folder started, parents first (`startPlan`), each through `startRun`. A verb: it
  * reaches the runtime through `start/start.verb.ts`.
  */
 import { Cause, Effect, Exit } from 'effect';

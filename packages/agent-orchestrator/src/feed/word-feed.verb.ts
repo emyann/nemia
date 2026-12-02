@@ -5,7 +5,7 @@
  * far. A person's labels go on the feed's lines alone: the filing's labels (`stepLabels`, `runLabels`), which a task and a span carry,
  * stay closed.
  *
- * A controller of the feed, called by the tick's pass (`advance.verb.ts`): the pass gathers, this words, and `emitFeed` writes. It reads
+ * A verb of the feed, called by the tick's pass (`advance.verb.ts`): the pass gathers, this words, and `emitFeed` writes. It reads
  * what the pass already read — the engine's views, the run's record, the person's answers — and asks the runtime nothing of its own.
  */
 import { listing } from '../list/list.ts';

@@ -1,6 +1,6 @@
 /**
  * `nemia retry --round` and `nemia approve`: go round a loop once more, and end a loop as it stands. Each refuses before anything is
- * written, and writes a person's own file — never the run's record, which the tick owns. A controller, reaching the runtime through the
+ * written, and writes a person's own file — never the run's record, which the tick owns. A verb, reaching the runtime through the
  * client (`runtime-client.ts`): Effect programs that require the engine as a service (`roundRun` and `acceptRun`, over `EngineService`),
  * run by a caller with `runWith`.
  */

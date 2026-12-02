@@ -24,7 +24,7 @@ import { main as cli } from '../../cli/main.ts';
 import { told } from '../../../test/typed.ts';
 import { names } from '../../../test/assessed.ts';
 import type { PlaceTrust } from '../../trust/trust.ts';
-import { reconcile } from './applied.verb.ts';
+import { factoryController } from '../../controller/factory.verb.ts';
 import { appliedDir, treeDir } from './applied.store.ts';
 import { factoriesNow, factoryText, keysUnder, plantFactory, plantKey, readStatus, recordText } from '../../../testing.ts';
 import { appliedKey } from '../door/index.ts';
@@ -200,7 +200,7 @@ test(
   async (t) => {
     vi.spyOn(console, 'log');
     const clock = steeredClock();
-    const loop = Effect.runFork(reconcile().pipe(Effect.provide(clock.layer), Effect.provideService(StoreRoot, ROOT)));
+    const loop = Effect.runFork(factoryController().pipe(Effect.provide(clock.layer), Effect.provideService(StoreRoot, ROOT)));
     t.onTestFinished(() => Effect.runPromise(Fiber.interrupt(loop)));
     await until(t, () => clock.asked.length === 1, 'the first pass done', { bell: clock.bell });
     assert.deepEqual(clock.asked, [5_000], 'the controller rests the shipped five seconds');

@@ -1,7 +1,7 @@
 /**
  * A run's decision, the one read model of what a person decides about a run (`decisionRead`, `runDecision`): what
  * `GET /api/runs/:runId/decision` serves as objects' `RunDecision` and `nemia decide` prints its screen off. Data, never lines: each
- * sentence in it is the package's own, without a screen's label. A controller, run with `runWith` over the engine, the place and the
+ * sentence in it is the package's own, without a screen's label. A verb, run with `runWith` over the engine, the place and the
  * store's root.
  */
 import { Effect } from 'effect';

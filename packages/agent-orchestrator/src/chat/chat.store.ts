@@ -9,7 +9,7 @@
  * none is ever rewritten but the read mark, which its one writer replaces. The names the person once allowed an agent to speak under
  * (`speakers.json`) are read no more, an agent speaking with a token of its own: the file is left where it is, unread.
  *
- * Beneath the controllers: it imports no runtime.
+ * Beneath the verbs: it imports no runtime.
  */
 import fs from 'node:fs';
 import path from 'node:path';

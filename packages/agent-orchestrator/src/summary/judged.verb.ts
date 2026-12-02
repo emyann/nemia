@@ -1,7 +1,7 @@
 /**
  * What a run established, over one read of its tasks (`judge`): each step's word and note in `nemia get runs`'s words, who is waited on
  * and why, where the run stands, whether it still moves, what it has cost, and what a person has to decide about its result. The board's
- * reading of a run, as the list and a run's page give it. A controller: it reads the run through `listReading` and its branches through
+ * reading of a run, as the list and a run's page give it. A verb: it reads the run through `listReading` and its branches through
  * `branchStandings`.
  */
 import type { Settings } from '../config/config.store.ts';

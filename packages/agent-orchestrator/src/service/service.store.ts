@@ -4,7 +4,7 @@
  * files of a folder (`unitsOf`), and a daemon spawned on demand in a session of its own (`spawnDetached`). Judged
  * and rendered by `service.ts`; the verbs call these through their host (`ServiceHost` in `service.verb.ts`), so a test hands fakes.
  *
- * Beneath the controllers: it imports only the bottom of the store's tree.
+ * Beneath the verbs: it imports only the bottom of the store's tree.
  */
 import { Option, Schema } from 'effect';
 import fs from 'node:fs';

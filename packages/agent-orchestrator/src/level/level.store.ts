@@ -4,7 +4,7 @@
  * factories/<name>` removes with
  * the factory. Read as a record's text (`levelOf`) and written whole (`levelText`); the Factory door's records layer holds the record.
  *
- * Beneath the controllers, beside `record.store.ts`, the one store file it imports.
+ * Beneath the verbs, beside `record.store.ts`, the one store file it imports.
  */
 import { Option, Result, Schema } from 'effect';
 import { levelKey } from '../factory/door/index.ts';

@@ -1043,7 +1043,7 @@
     },
     {
       "term": "Verb file",
-      "meaning": "the orchestrator's file kind `x.verb.ts`, or a file of `src/cli/`: a program that reaches the runtime through the client (`VERB` in `packages/agent-orchestrator/test/boundary.test.ts`). Called a controller before the word was kept for the control loops.",
+      "meaning": "the orchestrator's file kind named by a verb.ts ending, or any file of the CLI's folder (`packages/agent-orchestrator/src/cli`): a program that reaches the runtime through the client (`VERB` in `packages/agent-orchestrator/test/boundary.test.ts`). Called a controller before the word was kept for the control loops.",
       "retired": [
         {
           "spelling": "controllerCycles",

@@ -660,6 +660,7 @@ export default {
     await refused.getByRole('button', { name: 'Close', exact: true }).click();
     await expectCount(refused, 0, "the step's bar closes");
     await expectCount(ghosts, LANE.length, "and the queue's lane is back beside the floor");
+    await settled(page);
 
     await beside.getByRole('button', { name: 'Show steps' }).click();
     const besideOpen = beside.locator('article[data-size="xl"]');

@@ -115,9 +115,13 @@ export function blocksOf(text: string) {
   return { sent, rest };
 }
 
-/** What a stream's open came to: open, its body to read; refused by the api with a status and its words; or no answer at all. */
+/**
+ * What a stream's open came to: open, its body's reader, taken as it opened; refused by the api with a status and its words; or no answer
+ * at all. The reader is taken at once because fetch (undici) cancels the body of a `Response` that is garbage-collected while nothing
+ * has locked or read it: a body kept alone, while `--once` reads the pause first, would read as ended, with no event.
+ */
 type Opened =
-  | { kind: 'open'; body: ReadableStream<Uint8Array> }
+  | { kind: 'open'; reader: ReadableStreamDefaultReader<Uint8Array> }
   | { kind: 'refused'; status: number; said: string; bare: boolean }
   | { kind: 'none'; why: string };
 
@@ -135,7 +139,7 @@ async function opened(base: string, asked: Asked, from: number, signal?: AbortSi
     const cause = (err as { cause?: { code?: string } }).cause;
     return { kind: 'none', why: cause?.code ?? (err as Error).message } satisfies Opened;
   }
-  if (response.ok && response.body !== null) return { kind: 'open', body: response.body } satisfies Opened as Opened;
+  if (response.ok && response.body !== null) return { kind: 'open', reader: response.body.getReader() } satisfies Opened as Opened;
   const text = await response.text();
   const said = Option.getOrUndefined(
     Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ error: Schema.String })))(text),
@@ -208,9 +212,11 @@ export function onSent(s: Sent, asked: Asked, at: At) {
 /**
  * Reads an open stream's events to its end (`onSent`). Answers how it ended: `end` when a `--once` read's stream closed on its last
  * bookmark, `cut` when the feed was cut under the cursor, `dropped` when the stream ended otherwise.
+ * @param reader the stream's reader, taken as it opened (`Opened`)
+ * @param asked what `nemia watch` was asked
+ * @param at where the watch is, which each event moves
  */
-async function readOn(body: ReadableStream<Uint8Array>, asked: Asked, at: At) {
-  const reader = body.getReader();
+async function readOn(reader: ReadableStreamDefaultReader<Uint8Array>, asked: Asked, at: At) {
   const decoder = new TextDecoder();
   let text = '';
   let last: string | undefined;
@@ -279,7 +285,7 @@ async function once(asked: Asked) {
     const paused = read === undefined ? null : pausedWords(read);
     if (paused) console.log(paused);
   }
-  const ended = await readOn(got.body, asked, at);
+  const ended = await readOn(got.reader, asked, at);
   if (ended === 'cut') throw new Refused('the feed was cut under the watch. Read it again from its start: `nemia watch --once 0`');
   if (ended === 'dropped') throw noneAnswers(base, 'the stream ended before the feed did');
   if (asked.how.json === true) console.log(bookmarkLine(at.cursor, asked.how));
@@ -314,7 +320,7 @@ const stretch = (asked: Asked, at: At, live: { state: 'up' | 'down'; base: strin
       if (live.state === 'down') console.log(livenessWords(livenessOf('up', base, at.cursor, Date.now()), asked.how.json));
       live.state = 'up';
       live.base = base;
-      const ended = await readOn(got.body, asked, at);
+      const ended = await readOn(got.reader, asked, at);
       if (ended === 'cut') {
         at.cursor = 0;
         kept(asked.cursorFile, 0);
@@ -366,7 +372,7 @@ async function followed(asked: Asked) {
     got.kind === 'open'
       ? Effect.tryPromise({
           try: async () => {
-            const ended = await readOn(got.body, asked, at);
+            const ended = await readOn(got.reader, asked, at);
             if (ended === 'cut') {
               at.cursor = 0;
               kept(asked.cursorFile, 0);

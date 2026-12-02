@@ -21,7 +21,7 @@ import {
 import { MAP_KEYS, readFrontmatter, renderFrontmatter, type FrontmatterPair } from '../frontmatter/frontmatter.ts';
 import { routeOf, routeWritten, routingOf } from '../route/index.ts';
 import { checkFailurePolicyOf, checkFailurePolicyWritten, checksOf, checksWritten, waitChecksOf } from '../check/index.ts';
-import { declarationOf, fenceKeyOf, isRemoteHarness, remoteRefusal } from '../harness/harness.ts';
+import { DEFAULT_HARNESS, declarationOf, fenceKeyOf, isRemoteHarness, remoteRefusal } from '../harness/harness.ts';
 import {
   budgetOf,
   checkOf,
@@ -274,11 +274,11 @@ function withAgentDenies(
  */
 function refuseStrandedPassed(name: string, step: StepSpec, agent: Agent) {
   if (agent.passed === undefined) return;
-  const own = agent.keys.harness;
-  const runs = step.harness;
-  if ((runs ?? 'claude') !== (own ?? 'claude') || (runs !== undefined && isRemoteHarness(runs)))
+  const own = agent.keys.harness ?? DEFAULT_HARNESS;
+  const runs = step.harness ?? DEFAULT_HARNESS;
+  if (runs !== own || isRemoteHarness(runs))
     refuse(
-      `${name}: ${AGENTS_FOLDER}/${agent.name}.md passes \`env\` or \`options\` through its \`${own ?? 'claude'}:\` block, and the step runs on ${runs ?? 'the default harness'}, which would never receive them. Run the step on ${own ?? 'claude'}, or delete the block's \`env\` and \`options\` from the agent's file.`,
+      `${name}: ${AGENTS_FOLDER}/${agent.name}.md passes \`env\` or \`options\` through its \`${own}:\` block, and the step runs on ${runs}, which would never receive them. Run the step on ${own}, or delete the block's \`env\` and \`options\` from the agent's file.`,
     );
 }
 

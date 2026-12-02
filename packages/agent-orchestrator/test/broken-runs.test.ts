@@ -2,8 +2,8 @@
  * One broken run does not stop the others, as one story on the stage (`story.ts`): a store holding a run whose task journal holds an
  * entry no runtime wrote — its current try's, its check's or an earlier try's — a run that froze no workflow and whose folder says no
  * `place:` or is gone, and a record that is not JSON, beside runs whose tasks and folders read. The tick leaves each broken run unjudged,
- * out of the feed's `removed`, counted in flight and said once, while every other run is filed; `nemia tick`, `nemia ls`, `nemia decide`,
- * the board, a pause and `nemia up` each go on; mended, the next pass reads the run and it goes on, nothing remembered.
+ * out of the feed's `removed`, counted in flight and said once, while every other run is filed; `nemia tick`, `nemia get runs`, `nemia
+ * decide`, the board, a pause and `nemia up` each go on; mended, the next pass reads the run and it goes on, nothing remembered.
  *
  * Told on the engine's stand-in, which models each break as the runtime answers it: a task whose journal does not read is refused by
  * `view` with the runtime's `JournalError`, left out of `list`'s views and named in its `unreadable`, and said by the runtime's own pass
@@ -127,10 +127,10 @@ const printedBy = async (t: unknown, argv: string[], engine: Parameters<typeof s
   return { out, err, threw };
 };
 
-/** What `nemia ls` reads of `id` among `listed`: its listing, or why nobody judged it. */
+/** What `nemia get runs` reads of `id` among `listed`: its listing, or why nobody judged it. */
 const listingOf = (listed: RunsListed, id: string) => {
   const one = listed.runs.find((r) => r.run.id === id);
-  assert.ok(one, `nemia ls lists ${id}: ${listed.runs.map((r) => r.run.id).join(', ')}`);
+  assert.ok(one, `nemia get runs lists ${id}: ${listed.runs.map((r) => r.run.id).join(', ')}`);
   return one.listed;
 };
 
@@ -253,7 +253,7 @@ describe('one broken run does not stop the others: each left out and said once, 
       out.join('\n'),
     );
   });
-  s.test('`nemia ls` says each broken run unreadable, on the step whose task does not read, and lists every other run', async () => {
+  s.test('`nemia get runs` says each broken run unreadable, on the step whose task does not read, and lists every other run', async () => {
     const lines = await lsOf();
     for (const [id, task] of [
       [runs.checked, runRecord(ROOT, runs.checked).steps.work.check!.taskId],
@@ -265,14 +265,14 @@ describe('one broken run does not stop the others: each left out and said once, 
         said?.startsWith(`${id}'s record reads, but the journal of its task ${task} does not: ${spoiled.get(task)}`),
         JSON.stringify(listed),
       );
-      assert.ok(said?.includes('So nemia ls does not judge the run, and the tick does not advance it'), said);
+      assert.ok(said?.includes('So nemia get runs does not judge the run, and the tick does not advance it'), said);
       assert.equal(listed.steps.find((step) => step.name === 'work')?.message, 'unreadable', JSON.stringify(listed));
     }
     const waiting = unreadableOf(listingOf(lines, runs.waiting));
     assert.ok(waiting?.startsWith(`${runs.waiting}'s record reads, but the journal of a task of a run it waits on does not: `), waiting);
     for (const id of [runs.unplaced, runs.gone])
       assert.ok(
-        unreadableOf(listingOf(lines, id))?.startsWith(`${id}'s workflow folder does not load, so nemia ls does not judge the run`),
+        unreadableOf(listingOf(lines, id))?.startsWith(`${id}'s workflow folder does not load, so nemia get runs does not judge the run`),
       );
     assert.doesNotMatch(JSON.stringify(listingOf(lines, runs.good)), /unreadable/);
 
@@ -289,7 +289,7 @@ describe('one broken run does not stop the others: each left out and said once, 
       assert.ok('unjudged' in read, JSON.stringify(read));
       assert.equal(
         read.saidBy('nemia decide'),
-        unreadableOf(listingOf(listed, id))?.replace('So nemia ls does not', 'So nemia decide does not'),
+        unreadableOf(listingOf(listed, id))?.replace('So nemia get runs does not', 'So nemia decide does not'),
       );
     }
     const good = await stage.runWith(e, decisionRead(runs.good));
@@ -339,7 +339,7 @@ describe('one broken run does not stop the others: each left out and said once, 
     for (const id of [runs.unplaced, runs.journal]) assert.ok(slots.inFlight?.includes(id), `${id}: ${JSON.stringify(slots.inFlight)}`);
   });
   s.test(
-    'under a pause, a pass and `nemia ls` over a run at work whose folder stops loading finish, its finishing tasks read without it',
+    'under a pause, a pass and `nemia get runs` over a run at work whose folder stops loading finish, its finishing tasks read without it',
     async (c) => {
       putPause(ROOT, { why: 'a test pauses', by: 'ann' });
       c.onTestFinished(() => {

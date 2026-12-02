@@ -1,7 +1,7 @@
 /**
  * What a host reads off the MCP port, on a store of a planted size: every list tool's answer, called with no more than its path,
- * stays under the port's bound (`ANSWER_BOUND`); `ls` answers a run a line, as `nemia ls -o wide` prints them, a page at a time;
- * `inbox` the cards still in play unless asked for every one, a card a line and never its body, which `get` of cards reads; a list of
+ * stays under the port's bound (`ANSWER_BOUND`); `get` of runs answers a run a line, as `nemia get runs -o wide` prints them, a page at a
+ * time; `get` of cards the cards still in play where the field selector says so, a card a line and never its body; a list of
  * long items is asked a page short enough to fit; `step` reads a closeout narrowly, its output's fields asked by name;
  * and a read that is no page, past the bound, is refused with how to narrow it, never cut. The bound's own decision is proved by its
  * contract (`contracts/answer-fit.contract.ts`); refusal words are not asserted, only that they name a way.
@@ -188,11 +188,11 @@ test('every list tool, called with its path alone on a store of a planted size, 
 });
 
 for (const modern of [false, true])
-  test(`${modern ? '2026-07-28' : '2025-11-25'}: ls answers a run a line, its status, cost, waits and steps among the columns, a page at a time with the token of the next`, async () => {
+  test(`${modern ? '2026-07-28' : '2025-11-25'}: get of runs answers a run a line, its status, cost, waits and steps among the columns, a page at a time with the token of the next`, async () => {
     settled();
     const client = await connected(modern);
     assert.equal(client.getProtocolEra(), modern ? 'modern' : 'legacy');
-    const first = await call(client, 'ls');
+    const first = await call(client, 'get', { resource: 'runs' });
     const lines = first.text.split('\n');
     const header = lines[0] ?? '';
     for (const column of ['NAME', 'STATUS', 'COST', 'WAITS', 'STEPS']) assert.ok(header.includes(column), `the header names ${column}`);
@@ -204,26 +204,26 @@ for (const modern of [false, true])
     assert.equal(runLines(first.text).length, PORT_PAGE, 'a page of the port, where the call gives no limit');
     const names = new Set(runLines(first.text).map((l) => l.split(' ')[0]));
     for (let next: string | undefined = token; next !== undefined;) {
-      const page = await call(client, 'ls', { continue: next });
+      const page = await call(client, 'get', { resource: 'runs', continue: next });
       for (const l of runLines(page.text)) names.add(l.split(' ')[0]);
       next = /continue (\S+)$/.exec(page.text.split('\n').at(-1) ?? '')?.[1];
     }
     for (const id of BIG_RUNS) assert.ok(names.has(id), `${id} is listed on some page`);
   });
 
-test('inbox answers the cards in play alone unless asked for every one, a card a line and never its body; get of one card reads it whole', async () => {
+test('get of cards answers the cards in play alone when asked for them, else every one, a card a line and never its body; get of one card reads it whole', async () => {
   settled();
   const client = await connected();
   const listed = (text: string) => new Set(text.split('\n').flatMap((l) => (/^(parked|ended)-/.test(l) ? [l.split(' ')[0]] : [])));
   const inPlay = new Set<string>();
   const every = new Set<string>();
   for (const [into, args] of [
-    [inPlay, {}],
-    [every, { fieldSelector: '' }],
+    [inPlay, { fieldSelector: 'status.inPlay=true' }],
+    [every, {}],
   ] as const) {
     let next: string | undefined;
     do {
-      const page = await call(client, 'inbox', { ...args, limit: 50, ...(next === undefined ? {} : { continue: next }) });
+      const page = await call(client, 'get', { resource: 'cards', ...args, limit: 50, ...(next === undefined ? {} : { continue: next }) });
       assert.equal(page.isError, false, page.text.slice(0, 300));
       assert.ok(!page.text.includes('the body of'), 'no card body is answered in a list');
       for (const name of listed(page.text)) into.add(name);
@@ -231,7 +231,7 @@ test('inbox answers the cards in play alone unless asked for every one, a card a
     } while (next !== undefined);
   }
   assert.deepEqual([...inPlay].sort(), PARKED, 'the cards in play, and none whose run ended');
-  assert.deepEqual([...every].sort(), [...ENDED, ...PARKED].sort(), 'every card, asked with an empty field selector');
+  assert.deepEqual([...every].sort(), [...ENDED, ...PARKED].sort(), 'every card, asked with no field selector');
   const one = await call(client, 'get', { resource: 'cards', name: 'parked-03' });
   assert.equal(one.isError, false, one.text.slice(0, 300));
   assert.ok(one.text.includes(CARD_BODY('parked-03').slice(0, 200)), "a card's read answers its file as written");

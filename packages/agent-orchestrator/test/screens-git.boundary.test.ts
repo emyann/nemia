@@ -2,10 +2,10 @@
  * What a person and a step read in the git place's own words, told as four stories: the whole decisions a run's read model gives
  * (`decisionFacts`, what `GET /api/runs/:runId/decision` serves and the client's `nemia decide` prints), each one checkpoint compared
  * whole, with the branch the repository each test makes is on (`master` named by the fixture, never git's own default, or `main` for a
- * repository with a workspace package) and the commands it offers; a line of `nemia ls` laid out after that branch; the sentence a fan-in
- * is told of the paths its merge left in conflict; what a branch touched where only git says it (a rename, a binary file, a lint config's
- * diff); and the git processes `nemia ls` costs. The test place says each in words of its own, so these keep the git place; what a
- * decision says of a run is told on the test place in decide.test.ts.
+ * repository with a workspace package) and the commands it offers; a line of `nemia get runs` laid out after that branch; the sentence a
+ * fan-in is told of the paths its merge left in conflict; what a branch touched where only git says it (a rename, a binary file, a lint
+ * config's diff); and the git processes `nemia get runs` costs. The test place says each in words of its own, so these keep the git
+ * place; what a decision says of a run is told on the test place in decide.test.ts.
  *
  * The store is the file's own, at `ROOT`, given as `ENV`.
  */
@@ -389,7 +389,7 @@ describe("what a step is told and what it shows, in the git place's words: a fan
     },
   );
   s.test(
-    'a step whose job was denied a call says so — on `nemia ls` beside its line and in the decision under it — and its status is unchanged',
+    'a step whose job was denied a call says so — on `nemia get runs` beside its line and in the decision under it — and its status is unchanged',
     async () => {
       const run = await started(folder());
       const b = board();
@@ -411,7 +411,11 @@ describe("what a step is told and what it shows, in the git place's words: a fan
       assert.equal(review.note, undefined, 'a step denied nothing says nothing');
       const { runs } = (await typed(['ls'], b.e, undefined, undefined, ENV)) as RunsListed;
       const listed = runs.find((one) => one.run.id === run.id)?.listed.steps.find((step) => step.name === 'implement');
-      assert.equal(listed && 'denied' in listed ? listed.denied : undefined, 'denied: Skill(look), Bash(pytest)', '`nemia ls` reads it so');
+      assert.equal(
+        listed && 'denied' in listed ? listed.denied : undefined,
+        'denied: Skill(look), Bash(pytest)',
+        '`nemia get runs` reads it so',
+      );
       const decided = await runWith(b.e, decideRun(run.id));
       assert.deepEqual(decided.denied, { implement: 'denied: Skill(look), Bash(pytest)' });
       b.settle(`${run.id}-review`, 'succeeded', SIGNED);
@@ -643,7 +647,7 @@ const waiting = (run: RepositoryRun, branch: string, inFull: unknown[]) => ({
   ],
 });
 
-describe("a run waiting on you, on git: its whole decisions, what its branches touched in the place's report, and what `nemia ls` costs", () => {
+describe("a run waiting on you, on git: its whole decisions, what its branches touched in the place's report, and what `nemia get runs` costs", () => {
   const s = story(test);
   let a = { run: undefined as unknown as RepositoryRun, repo: '', branch: '', b: timed() };
   s.test(
@@ -750,7 +754,7 @@ describe("a run waiting on you, on git: its whole decisions, what its branches t
     assert.match(lint.inFull as string, /^\+\{ "rules": \{ "no-console": "off" \} \}$/m);
     assert.doesNotMatch(lint.inFull as string, /add\.ts/, 'a file no glob names is not printed in full');
   });
-  s.test('`nemia ls` views each task once, and runs added in a repository it already reads add no git process', async () => {
+  s.test('`nemia get runs` views each task once, and runs added in a repository it already reads add no git process', async () => {
     const { e, viewed, settle } = a.b;
     const ls = async () => {
       viewed.clear();

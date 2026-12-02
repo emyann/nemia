@@ -110,7 +110,7 @@ describe('needOf: what a step needs from a person — its question, its blocked 
       'as the list gives a step the harness blocked, with no last line: the card names the harness and what it waits for, and quotes nothing',
     );
   });
-  test("a step at its gate needs its approval, in `wf ls`'s words, while it waits on you — none once approved or sent back, and none on a run called off; the Decide section offers it nothing, since Approve is in its section", () => {
+  test("a step at its gate needs its approval, in `wf get runs`'s words, while it waits on you — none once approved or sent back, and none on a run called off; the Decide section offers it nothing, since Approve is in its section", () => {
     const plan = step('plan', 'awaiting approval', { approve: 'approve plan' });
     const steps = [plan, step('implement', 'waiting'), step('theme', 'failed ✗ check (exit 1)')];
     const needs = needsOf(run(steps, ['plan', 'theme']));
@@ -139,7 +139,7 @@ describe('needOf: what a step needs from a person — its question, its blocked 
     assert.deepEqual(
       needsOf(ending),
       [],
-      "an ending step at its gate is the run's to-decide line, which names it and the command: not asked for twice, as `wf ls` prints it",
+      "an ending step at its gate is the run's to-decide line, which names it and the command: not asked for twice, as `wf get runs` prints it",
     );
     const both = { ...ending, steps: [...ending.steps, plan], waitingOnYou: ['ship', 'plan'] };
     assert.deepEqual(
@@ -321,7 +321,7 @@ describe('offersOf: what the Decide section offers a step, and nothing on a run 
   });
 });
 
-describe('raiseTo, answersOf, gateOffered: a raise and its answers, and a gate offered only for the words wf ls asks with', () => {
+describe('raiseTo, answersOf, gateOffered: a raise and its answers, and a gate offered only for the words wf get runs asks with', () => {
   test("a raise of a step that signed off blocked asking questions as data carries them, every field's in the schema's order, as an answer does", () => {
     const asking = (title: string) => ({
       title,
@@ -481,7 +481,7 @@ describe('raiseTo, answersOf, gateOffered: a raise and its answers, and a gate o
       'a check that did not finish within its budget: the api carries no raise, and the board offers a try again, its recheck first',
     );
   });
-  test("REFUSED: a step's section offers its gate only for the words `wf ls` asks with — not for a step with none, not for a detail that carries no `approve` at all, and not on a run called off", () => {
+  test("REFUSED: a step's section offers its gate only for the words `wf get runs` asks with — not for a step with none, not for a detail that carries no `approve` at all, and not on a run called off", () => {
     assert.equal(gateOffered({ approve: 'approve plan' }, false), true);
     assert.equal(gateOffered({ approve: null }, false), false, 'approved, sent back, or never gated');
     assert.equal(

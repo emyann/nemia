@@ -22,7 +22,7 @@ export type Assigning = { run: Run; assignee: Assignee };
 /** The refusal of a run not there, naming the verb's forms. */
 const missing = (id: string) =>
   new Missing({
-    message: `no such run: ${id}. nemia assign takes a run by its id, as nemia ls lists it: nemia assign <runId> [--to <name>], or nemia assign <runId> --off.`,
+    message: `no such run: ${id}. nemia assign takes a run by its id, as nemia get runs lists it: nemia assign <runId> [--to <name>], or nemia assign <runId> --off.`,
   });
 
 /**
@@ -90,7 +90,7 @@ export const unassign = Effect.fn('unassign')(function* (id: string, actor?: Act
   if (!(yield* door.assignees.end(RunId.read(id), assignee.at, 'given-back', actor)) && (yield* door.assignees.stands(RunId.read(id))))
     return yield* Effect.fail(
       new Conflict({
-        message: `${id}'s assignee changed as it was given back: read it again (nemia ls ${id}), then give it back: nemia assign ${id} --off.`,
+        message: `${id}'s assignee changed as it was given back: read it again (nemia get runs ${id}), then give it back: nemia assign ${id} --off.`,
       }),
     );
   return { run, assignee } satisfies Assigning;

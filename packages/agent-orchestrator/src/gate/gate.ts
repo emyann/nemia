@@ -41,7 +41,7 @@ function approvedRefusal(steps: readonly StepSpec[], step: StepSpec, run: Run, g
  */
 function handedOnWords(steps: readonly StepSpec[], name: string, run: Run, approved: string, so: string) {
   const after = steps.some((s) => s.after.includes(name));
-  return `${approved}, and it has handed on: ${after ? 'what waits on it has been filed' : 'nothing waits on it, and its run goes on without it'}, ${so}. See where the run stands: nemia ls ${run.id}.`;
+  return `${approved}, and it has handed on: ${after ? 'what waits on it has been filed' : 'nothing waits on it, and its run goes on without it'}, ${so}. See where the run stands: nemia get runs ${run.id}.`;
 }
 
 /**
@@ -140,23 +140,23 @@ function gateWord(filed: boolean, word: StepStatus | undefined, stood: () => Ste
 function notAtItsGate(step: StepSpec, run: Run, filed: boolean, status: StepStatus) {
   const { name } = step;
   if (approvedBefore(run, name)) {
-    return `${name} was approved before it was filed: the run froze it as the old ending, whose gate held before the step ran, so there is nothing to approve. See where the run stands: nemia ls ${run.id}.`;
+    return `${name} was approved before it was filed: the run froze it as the old ending, whose gate held before the step ran, so there is nothing to approve. See where the run stands: nemia get runs ${run.id}.`;
   }
   if (step.route?.kind === 'table' && !filed) {
     const producer = firstPiece(step.route.from, '.');
     const said: Partial<Record<StepStatus, string>> = {
-      pending: `${name} routes off what ${producer} says, and ${producer} has not signed off on it yet: its gate holds once its table answers a route. Approve it then (nemia ls ${run.id}).`,
+      pending: `${name} routes off what ${producer} says, and ${producer} has not signed off on it yet: its gate holds once its table answers a route. Approve it then (nemia get runs ${run.id}).`,
       unsigned: `${name}'s table answers no route for what ${producer} said, so there is nothing to approve. Route it yourself: ${routeLine(run, step)}.`,
-      skipped: `${name} is off the route the run took, so it is never filed and there is nothing to approve. See where the run stands: nemia ls ${run.id}.`,
+      skipped: `${name} is off the route the run took, so it is never filed and there is nothing to approve. See where the run stands: nemia get runs ${run.id}.`,
     };
     const own = said[status];
     if (own) return own;
   }
-  const then = `Its gate holds once it has signed off${step.check ? ' and passed its check' : ''}: approve it then (nemia ls ${run.id}).`;
+  const then = `Its gate holds once it has signed off${step.check ? ' and passed its check' : ''}: approve it then (nemia get runs ${run.id}).`;
   const why: Partial<Record<StepStatus, string>> = {
     pending: `${name} has not signed off yet: it has not been filed. ${then}`,
     running: `${name} has not signed off yet: it is still running. ${then}`,
-    checking: `${name} has signed off, and its check is still due or running: a gated step is verified first, then held. Approve it once its check has passed (nemia ls ${run.id}).`,
+    checking: `${name} has signed off, and its check is still due or running: a gated step is verified first, then held. Approve it once its check has passed (nemia get runs ${run.id}).`,
     blocked: `${name} has not signed off its work: it signed off blocked, so there is nothing to approve. Answer it: nemia retry ${run.id} ${name} --message "<answer>".`,
     unsigned: `${name} has not signed off: it ended without its closeout, or with one the run does not accept — short of a field its output: declares, or naming a file the run does not have (nemia decide ${run.id}) — so there is nothing to approve. Try it again: nemia retry ${run.id} ${name}.`,
     'failed (check)': `${name} has not passed its check, so its work is not verified and there is nothing to approve. See what the check said: nemia decide ${run.id}.`,
@@ -227,7 +227,7 @@ export function takeBackJudged(steps: readonly StepSpec[], run: Run, name: strin
   }
   if (stop === 'unapproved' || !given) {
     const unapproved: TakenBack = {
-      refused: `try ${tryOf(run, name)} of ${name} is not approved, so there is nothing to take back. To approve it once it waits at its gate: nemia approve ${run.id} ${name}. See where it stands: nemia ls ${run.id}.`,
+      refused: `try ${tryOf(run, name)} of ${name} is not approved, so there is nothing to take back. To approve it once it waits at its gate: nemia approve ${run.id} ${name}. See where it stands: nemia get runs ${run.id}.`,
     };
     return unapproved;
   }

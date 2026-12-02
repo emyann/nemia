@@ -81,13 +81,13 @@ const subjects = (checkout: string) => {
   }
   return seen.map((id) => world().read(checkout, id).message.split('\n')[0]) satisfies string[];
 };
-/** The step names `nemia ls <id>` reads of the run, in its order. */
+/** The step names `nemia get runs <id>` reads of the run, in its order. */
 const lsNames = async (id: string) => {
   const { runs } = (await typed(['ls', id], stage.board().e, undefined, stage.place().place, ENV)) as RunsListed;
   assert.deepEqual(
     runs.map(({ run }) => run.id),
     [id],
-    '`nemia ls <id>` reads that one run',
+    '`nemia get runs <id>` reads that one run',
   );
   return (runs[0]?.listed.steps ?? []).map((step) => step.name);
 };
@@ -167,7 +167,7 @@ describe('a chain runs to success: plan → implement → review, on one line of
     await tick(id);
     assert.match(uncommitted(line), /coverage\.out/, 'left untracked');
   });
-  s.test('`nemia ls` names the steps in the order they run', async () => {
+  s.test('`nemia get runs` names the steps in the order they run', async () => {
     assert.deepEqual(await lsNames(id), ORDER);
   });
   s.test('the check passes: the run succeeded, each step handed off once, and `nemia decide` reads in order', async () => {

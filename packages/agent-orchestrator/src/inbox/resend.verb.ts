@@ -140,7 +140,7 @@ export const resendRun = Effect.fn('resendRun')(function* (asked: ResendRunAsked
   if (wrongWorkflow !== undefined) return yield* Effect.fail(new Invalid({ message: wrongWorkflow }));
   const run = yield* (yield* RunDoor).runs.find(RunId.read(id), () => {});
   if (run === undefined)
-    return yield* Effect.fail(new Missing({ message: `There is no run ${id}: read the runs with nemia ls. Nothing was filed.` }));
+    return yield* Effect.fail(new Missing({ message: `There is no run ${id}: read the runs with nemia get runs. Nothing was filed.` }));
   if (run.from !== undefined)
     return yield* Effect.fail(
       new Invalid({

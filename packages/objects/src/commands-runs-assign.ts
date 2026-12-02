@@ -52,7 +52,7 @@ export const ASSIGN_WORDS = {
     'answer, and leaves waiting on you, the bell and the counts, until they',
     'give it back (--off), the run is over, or an ask waits on them past',
     'their time, when it waits on you again. Nothing is refused because of it:',
-    'anyone may still answer. nemia ls says assigned to <name>. Refused of a',
+    'anyone may still answer. nemia get runs says assigned to <name>. Refused of a',
     'run cancelled, pruned or over, and of one someone already has in hand.',
     '--to: who has it (default: your OS user); --why: the reason;',
     '--for: how long an ask may wait on them (90s, 10m, 2h; from 1s to 23h;',

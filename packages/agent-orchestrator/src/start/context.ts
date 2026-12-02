@@ -37,7 +37,9 @@ export function contextRefusal(
     }
     if (id === self) return new Invalid({ message: `${flag} ${id}: that is the run itself, which has concluded nothing yet. Drop it.` });
     if (!exists(id))
-      return new Missing({ message: `${flag} ${id}: the store has no run ${id}. ${flag} takes a run by its id — nemia ls lists them.` });
+      return new Missing({
+        message: `${flag} ${id}: the store has no run ${id}. ${flag} takes a run by its id — nemia get runs lists them.`,
+      });
   }
   return null;
 }

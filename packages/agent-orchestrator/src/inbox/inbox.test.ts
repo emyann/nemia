@@ -1,5 +1,5 @@
 /**
- * An inbox is cards before they are started: the card, and what `nemia inbox` makes of the folder and the run records — pure, as data.
+ * An inbox is cards before they are started: the card, and what `nemia get cards` makes of the folder and the run records — pure, as data.
  * What each refuses is a table at the end, one per function (`parseInboxCard`, `ideaCard`, `inboxNameRefusal`, `queueRefusal`,
  * `queueFactoryRefusal`), each row refused as `Invalid`, exit 2, or said, naming its facts. The inbox on disk is `inbox.store.test.ts`,
  * and the queue the tick drains `test/queue-store.test.ts`.
@@ -391,7 +391,7 @@ test('a card whose run started a child through a node lists both runs in the ord
   assert.deepEqual(unrelated?.startedAs, [], 'a run started by a run that is no card work is no work of the card');
 });
 
-test("`nemia inbox` prints a line per entry: the name, the first line of the body, workflow and an old card's retired repo when set, and started as — or why it is not a card", () => {
+test("`nemia get cards` prints a line per entry: the name, the first line of the body, workflow and an old card's retired repo when set, and started as — or why it is not a card", () => {
   const listing = inboxListing(
     [
       {
@@ -501,13 +501,13 @@ describe("`ideaCard` files a card's workflow by its name, and refuses a path, gi
   for (const [name, act, fact] of rows) test(name, () => assert.throws(act, refusedWith(fact, /Nothing was filed/)));
 });
 
-test('`inboxNameOf`: every path under the inbox names a card — `<inbox>/<name>.md`, and `<inbox>/<name>` as `nemia inbox` lists it — for the start to refuse by name when it is not one; a path outside the inbox, and the inbox itself, names none', () => {
+test('`inboxNameOf`: every path under the inbox names a card — `<inbox>/<name>.md`, and `<inbox>/<name>` as `nemia get cards` lists it — for the start to refuse by name when it is not one; a path outside the inbox, and the inbox itself, names none', () => {
   const inbox = '/home/me/.agent-workflows/inbox';
   assert.equal(inboxNameOf(`${inbox}/cache-the-views-k2q9.md`, inbox), 'cache-the-views-k2q9');
   assert.equal(
     inboxNameOf(`${inbox}/cache-the-views-k2q9`, inbox),
     'cache-the-views-k2q9',
-    'the name nemia inbox lists, typed after the folder',
+    'the name nemia get cards lists, typed after the folder',
   );
   assert.equal(inboxNameOf(`${inbox}/gone-a1b2.md`, inbox), 'gone-a1b2', "whether it is there is the start's to say");
   assert.equal(inboxNameOf(`${inbox}/notes.txt`, inbox), 'notes.txt', 'and whether it is a card');
@@ -587,7 +587,7 @@ test('`queuedText` writes `queued:` on a card, or takes it off, with `--workflow
   );
 });
 
-test("`inboxListing` gives each queued card its place in the order — by when it was queued, then by name, a card a run was started from out of it — and the tick's last try only while the card reads as it did; `nextQueued` passes over a card refused on the repository it would be tried on, never one that failed otherwise; `nemia inbox` says it all", () => {
+test("`inboxListing` gives each queued card its place in the order — by when it was queued, then by name, a card a run was started from out of it — and the tick's last try only while the card reads as it did; `nextQueued` passes over a card refused on the repository it would be tried on, never one that failed otherwise; `nemia get cards` says it all", () => {
   const card = (workflow: string, queued?: string, title = 'x') =>
     `---\nworkflow: ${workflow}\n${queued ? `queued: ${queued}\n` : ''}---\n${title}\n`;
   const files = [
@@ -1026,7 +1026,7 @@ describe('`after:` names the cards a card waits on: read, written back, listed w
     ]);
   });
 
-  test('`nemia inbox` says each wait: the card, where its work stands and its state, and what to type where only a person can release it', () => {
+  test('`nemia get cards` says each wait: the card, where its work stands and its state, and what to type where only a person can release it', () => {
     const lineOf = (w: ListedWait) => inboxLines([{ ...inboxListing([files[1]], [])[0], waits: [w] }])[0];
     assert.match(
       lineOf({ card: 'a-1x2y', kind: 'waiting', at: 'a2-7q8r', state: 'running', stalled: false }),
@@ -1235,8 +1235,11 @@ describe('REFUSED by name at shipped defaults: `inboxNameRefusal` refuses a name
   const rows: Record<string, [name: string, facts: string[] | undefined]> = {
     'a name of the inbox passes': ['cache-the-views-k2q9', undefined],
     'two dots inside a name stay in the folder': ['a..b', undefined],
-    'a hidden file': ['.cache-the-views-k2q9', ["`.cache-the-views-k2q9` is not a card's name", 'a hidden file', 'nemia inbox lists none']],
-    'no name': ['', ['this name is empty', 'nemia inbox lists it']],
+    'a hidden file': [
+      '.cache-the-views-k2q9',
+      ["`.cache-the-views-k2q9` is not a card's name", 'a hidden file', 'nemia get cards lists none'],
+    ],
+    'no name': ['', ['this name is empty', 'nemia get cards lists it']],
     'a blank name': ['  ', ['this name is empty']],
   };
   for (const [row, [name, facts]] of Object.entries(rows))

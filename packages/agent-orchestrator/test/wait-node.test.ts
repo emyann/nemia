@@ -67,7 +67,7 @@ const checks = ({ b }: Walk) => b.filings.filter((f) => f.includes('-ready-check
 const write = ({ id, e }: Walk, status: 'True' | 'False' | 'Unknown', n: number, message: string) =>
   runWith(e, CONDITION.handler({ runId: id, step: 'ready', condition: 'ready', status, try: n, message, caller: { kind: 'person' } }));
 
-/** The row `nemia ls` gives the wait node. */
+/** The row `nemia get runs` gives the wait node. */
 const rowOf = async ({ id, e }: Walk) => {
   const { runs } = await runWith(e, runsListed(id));
   return runs[0]?.listed && 'steps' in runs[0].listed ? runs[0].listed.steps.find((s) => s.name === 'ready') : undefined;

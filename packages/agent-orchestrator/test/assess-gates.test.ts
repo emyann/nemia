@@ -1,6 +1,6 @@
 /**
  * A run at a gate that is not its ending, as `assess` and its neighbours read it — pure, no disk, no engine: what is ready and what is
- * held (`assess`, `stepStatus`), what `nemia ls` says (`listing`), what `nemia decide` awaits (`decision`, `runReady`), what a pass
+ * held (`assess`, `stepStatus`), what `nemia get runs` says (`listing`), what `nemia decide` awaits (`decision`, `runReady`), what a pass
  * holds a slot for (`slotNeed`), what `nemia cancel` and `nemia delete runs` do (`cancelPlan`, `forgetRefusal`), what a step
  * after an approved
  * gate is told (`composeBrief`), and a gate of a pruned run. And a send-back from such a gate: a step at its gate may be tried with words
@@ -432,7 +432,7 @@ describe('REFUSED once pruned: a step at its gate is offered no approval and no 
   test('its approval is refused, so it is not what is left to decide', () => {
     assert.equal(assess(aRead(ENDS, r, { phaseOf: ALL, signedOff: signedDone, asked })).toDecide, undefined);
   });
-  test('nemia ls says it, waits on nobody, and offers no verb a pruned run refuses', () => {
+  test('nemia get runs says it, waits on nobody, and offers no verb a pruned run refuses', () => {
     const l = listing({ steps: ENDS, run: r, phaseOf: ALL, closeoutOf: signedDone, askedCloseout: asked });
     assert.deepEqual([l.steps[2].note, l.waitingOnYou, l.toDecide], [PRUNED_LINE, [], undefined]);
     assert.doesNotMatch(JSON.stringify(l), /nemia (approve|retry|round|accept) /);
@@ -577,7 +577,7 @@ describe('REFUSED at a gate, pass after pass: a wordless ask for the next try is
       [['plan', 'store it first']],
     );
   });
-  test('nemia ls: awaiting approval and waiting on you, no try said to be due', () => {
+  test('nemia get runs: awaiting approval and waiting on you, no try said to be due', () => {
     const l = listing({
       steps: PLANNED,
       run: atPlan(),

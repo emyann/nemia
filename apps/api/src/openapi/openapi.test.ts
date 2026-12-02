@@ -183,9 +183,10 @@ test('each operation is named by its id, says what it does in its own words, and
     assert.ok(op.description?.includes(EQUIVALENTS_HEADING), `${id} has its CLI and MCP section`);
   }
   const section = (id: string) => ops.get(id)?.description?.split(EQUIVALENTS_HEADING)[1] ?? '';
-  assert.ok(section('runs.listAll').includes('`nemia ls'), 'a command that links the endpoint is named');
-  assert.ok(section('runs.listAll').includes('`ls`'), 'with its tool on the MCP port');
-  assert.ok(section('runs.listAll').includes('an agent reads it'), 'and who answers for it when an agent calls it');
+  assert.ok(section('runs.record').includes('`nemia record'), 'a command that links the endpoint is named');
+  assert.ok(section('runs.record').includes('`record`'), 'with its tool on the MCP port');
+  assert.ok(section('runs.record').includes('an agent reads it'), 'and who answers for it when an agent calls it');
+  assert.equal(section('runs.listAll').trim(), NO_EQUIVALENT, 'a list the general get reads, no command linking it, says so');
   assert.ok(section('factories.listAll').includes('`nemia factory`'), 'an endpoint two commands link names the one');
   assert.ok(section('factories.listAll').includes('`nemia factory ls`'), 'and the other');
   assert.ok(section('runs.unhold').includes('`nemia hold'), "a command's second tool names the command");

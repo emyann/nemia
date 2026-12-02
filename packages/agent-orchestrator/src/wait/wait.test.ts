@@ -255,7 +255,7 @@ describe('REFUSED by name at `nemia start --after` (`afterRefusal`), read from t
   const parentOf = (id: string) => parents[id] ?? {};
   const rows: Array<[string, readonly string[], string[]]> = [
     ['a run given twice', ['a-1', 'a-1'], ['--after a-1 is given twice', 'one --after']],
-    ['one the store does not have', ['a-1', 'x-9'], ['--after x-9:', 'no run x-9', 'nemia ls']],
+    ['one the store does not have', ['a-1', 'x-9'], ['--after x-9:', 'no run x-9', 'nemia get runs']],
     ['a cancelled one: a cancelled run never succeeds', ['c-5'], ['--after c-5:', `c-5 was cancelled at ${at}`, 'without --after c-5']],
   ];
   for (const [what, after, facts] of rows) {

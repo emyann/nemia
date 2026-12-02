@@ -13,6 +13,7 @@ const store = await servedStore('nemia-cli-get-', (root) => {
   write(path.join(root, 'inbox', 'cache-the-views.md'), '---\nworkflow: dev\nlabels:\n  team: core\n---\nCache the views.\n');
   write(path.join(root, 'inbox', 'tidy-the-docs.md'), '---\nlabels:\n  team: docs\n---\nTidy the docs.\n');
   write(path.join(root, 'inbox', 'paint-the-harbour.md'), '---\nfactory: harbour\n---\nPaint the harbour.\n');
+  write(path.join(root, 'inbox', 'sweep-the-quay.md'), '---\nfactory: harbour\n---\nSweep the quay.\n');
 });
 afterAll(() => store.stop());
 
@@ -43,8 +44,17 @@ test('`-l team=core` lists the cards its selector takes, and no other; `-A` adds
   assert.doesNotMatch(core.out, /tidy-the-docs/);
   const none = await store.nemia(['get', 'cards', '-l', 'team=nope']);
   assert.equal(none.code, 0, 'an empty list is no failure');
-  assert.equal(none.out, '');
-  assert.match(none.err, /^No cards found/);
+  assert.match(
+    none.out,
+    /no card of the inbox matches -l team=nope — see them all with nemia get cards --show-labels/,
+    'get-cards.ts: inboxSaid names what none matches',
+  );
+});
+
+test('a page of one factory names its namespace in the line that asks the next page, so the token meets the list it came from', async () => {
+  const page = await store.nemia(['get', 'cards', '-n', 'harbour', '--limit', '1']);
+  assert.equal(page.code, 0, page.err);
+  assert.match(page.out, /nemia get cards -n harbour --limit 1 --continue \S+/, 'get-cards.ts cardsPrinted: words carry -n');
 });
 
 test('`nemia get card <name> -n default -o yaml` is read back by `nemia apply -f -` as unchanged', async () => {

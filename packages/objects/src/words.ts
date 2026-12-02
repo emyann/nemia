@@ -133,13 +133,13 @@ export const REVISION_KINDS = ['workflow', 'agent', 'skill', 'rules'] as const;
 /** One of `REVISION_KINDS`. */
 export type RevisionKind = (typeof REVISION_KINDS)[number];
 
-/** A run's word, as `nemia ls` says it. */
+/** A run's word, as `nemia get runs` says it. */
 export const RUN_STATUSES = ['running', 'succeeded', 'failed', 'cancelled', 'awaiting approval', 'waiting'] as const;
 
 /** One of `RUN_STATUSES`. */
 export type RunStatusWord = (typeof RUN_STATUSES)[number];
 
-/** A step's word, as `nemia ls` says it. */
+/** A step's word, as `nemia get runs` says it. */
 export const STEP_STATUSES = [
   'pending',
   'running',

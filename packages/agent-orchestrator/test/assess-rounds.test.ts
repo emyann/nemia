@@ -4,8 +4,8 @@
  * target owes its replies; what its steps are told (`composeBrief` of each round: the findings handed to the target as data, the replies
  * handed to a new review, the words of an acceptance to the step after the loop) and the closeout its target is filed with. A `budget:`
  * across tries: over it a step is held for a person, who raises the cap with `--budget` above what it spent, and ended by its harness at it
- * a step reads budget exhausted; what a person is told of spend and budget (`nemia ls`' costs, `nemia decide`'s cost line, what a step
- * blocked or broken past its budget is named for and offered, what a try past a budget is told). Where a loop meets a budget: `again:
+ * a step reads budget exhausted; what a person is told of spend and budget (`nemia get runs`' costs, `nemia decide`'s cost line, what a
+ * step blocked or broken past its budget is named for and offered, what a try past a budget is told). Where a loop meets a budget: `again:
  * true` files no round while a step of the loop is over its budget, `nemia retry --round --budget` lets it go round, an accepted loop is
  * over nobody's budget, and a pruned run is offered neither. Pure: no disk, no engine, no clock.
  */
@@ -150,7 +150,7 @@ const acceptedTry = (t: number, message: string = ENOUGH) =>
   }) satisfies Partial<RepositoryRun>;
 /** The engine's own phase words — `working` — or the feed's `running`. */
 const shown = (m: Record<string, ListedPhase>) => (id: string) => (m[id] ?? ('unknown' as const)) satisfies ListedPhase;
-/** The loop on round `n`, listed as `nemia ls` lists it, with `more` of the listing's inputs. */
+/** The loop on round `n`, listed as `nemia get runs` lists it, with `more` of the listing's inputs. */
 const listedInRound = (r: Run, said: (name: string) => Closeout | undefined, more: Partial<Parameters<typeof listing>[0]> = {}) =>
   listing({ steps: LOOP, run: r, phaseOf: ALL_SUCCEEDED, closeoutOf: said, askedCloseout: asked, ...more });
 const FILES = '/wf/runs/r-1/artifacts/implement';
@@ -203,7 +203,7 @@ const BUDGETED: StepSpec[] = [{ ...step('implement'), check: 'npm test', retries
 /** implement on try 2 — `retries:` filed it — its check refused again. */
 const refusedTwice = () => onTry([{ taskId: 't0', check: { taskId: 'c0' }, cause: 'retries' }], 'c1');
 const REFUSED_TWICE = { t0: 'succeeded', c0: 'failed', t1: 'succeeded', c1: 'failed' } as const;
-/** What the tick and `nemia ls` read beside a step's phases: its verdict, the person's asks and what was spent. */
+/** What the tick and `nemia get runs` read beside a step's phases: its verdict, the person's asks and what was spent. */
 type Read = { verdict?: (step: string) => Verdict | undefined; asks?: RetryAsk[]; rounds?: RoundAsk[]; spent?: SpendOf };
 const assessed = (steps: StepSpec[], r: Run, p: (id: string) => TaskPhase, saidOf: (name: string) => Closeout | undefined, o: Read = {}) =>
   assess(
@@ -956,7 +956,14 @@ describe('REFUSED by name: `nemia retry` of a step over its budget', () => {
   for (const budget of [10, 3]) {
     test(`under its cap with \`retries:\` left, \`--budget ${budget}\`: the run tries it itself, said first`, () => {
       const itself = refusal({ mode: 'continue', budget }, [], spends({ t0: 1, t1: 1 }));
-      namesFor('tried by the run', itself, 'the run tries implement again itself', '`retries: 2` has 1 left', 'try 3', 'nemia ls r-1');
+      namesFor(
+        'tried by the run',
+        itself,
+        'the run tries implement again itself',
+        '`retries: 2` has 1 left',
+        'try 3',
+        'nemia get runs r-1',
+      );
       assert.ok(!itself!.includes('--budget'));
     });
   }
@@ -1202,7 +1209,7 @@ describe('a step that signed off blocked past its budget: blocked while it runs,
   });
 });
 
-describe("`nemia ls`' costs: each step's tries' beside its word once measured, and the run's", () => {
+describe("`nemia get runs`' costs: each step's tries' beside its word once measured, and the run's", () => {
   let p!: (id: string) => ListedPhase;
   let done!: (name: string) => Closeout;
   beforeAll(() => {
@@ -1528,7 +1535,7 @@ describe('REFUSED to hide why a step stopped past its budget: failed, stopped or
 describe('REFUSED once pruned: a loop out of rounds, or held on a budget, is offered no round and no acceptance', () => {
   const pruned = { at: '2026-09-17T01:00:00.000Z', worktrees: [] };
   const since = 'since the run was pruned at 2026-09-17T01:00:00.000Z — its worktrees were removed (nemia prune)';
-  test('out of rounds: `nemia ls` says pruned, waits on nobody, and nothing is offered', () => {
+  test('out of rounds: `nemia get runs` says pruned, waits on nobody, and nothing is offered', () => {
     const r = inRound(3, { pruned });
     const said = saidIn(3, true);
     const cold = { verdict: () => undefined };

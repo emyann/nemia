@@ -84,7 +84,7 @@ const stage = staged({ runWith: runEngine, main: told, engineOf, env: ENV });
 const { runWith, runPlaced } = stage;
 /** Whether the wait on the run `id` is released now. */
 const releasedNow = (id: string) => parentRead(id).pipe(Effect.map((p) => p.standing.kind === 'released'));
-/** A pass's read of where every run's branches stand, written to `standing.json` as the tick writes it: what `nemia ls` reads. */
+/** A pass's read of where every run's branches stand, written to `standing.json` as the tick writes it: what `nemia get runs` reads. */
 const aPass = (e: Engine) => runWith(e, passStanding(listRuns(ROOT)));
 /** One pass of the tick over the run `id`. */
 const tick = (e: Engine, id: string) => runWith(e, advanceRun(runRecord(ROOT, id)));
@@ -215,7 +215,7 @@ describe('a gated run, from `nemia start --gate` to its approval', () => {
       assert.deepEqual((await tick(b.e, id)).filed, [], `pass ${pass}`);
     }
   });
-  s.test('`nemia ls` says `waiting on you: approve plan`', async () => {
+  s.test('`nemia get runs` says `waiting on you: approve plan`', async () => {
     const listing = listedRow((await stage.main(['ls', id], b.e)) as RunsListed, id);
     assert.deepEqual(onYouWords(listing), ['approve plan'], JSON.stringify(listing));
     assert.equal(listing.toDecide, undefined, "said as waiting on you, not as the run's ending to decide");
@@ -455,7 +455,7 @@ describe('a send-back from a gate spends the approval given before it', () => {
   s.test('the approval is spent with the ask, into done/', () => {
     assert.deepEqual([asksOf(id), asksOf(id, 'done')], [[], ['approve-plan-1', 'retry-plan-2']]);
   });
-  s.test('it signs off anew and its gate holds again, pass after pass; `nemia ls` says so', async () => {
+  s.test('it signs off anew and its gate holds again, pass after pass; `nemia get runs` says so', async () => {
     gate.settle(try2(), 'succeeded', { ...SIGNED, summary: 'stored, then parsed' });
     for (let pass = 1; pass <= 3; pass++) assert.deepEqual((await tick(gate.e, id)).filed, [], `pass ${pass}`);
     const l = await runWith(gate.e, list(gate.e, runRecord(ROOT, id)));
@@ -585,7 +585,7 @@ describe('a parent whose last step waits at its gate has not landed, though a pe
     assert.equal(await runWith(b.e, releasedNow(parent)), false);
     for (let pass = 1; pass <= 2; pass++) assert.deepEqual((await tick(b.e, child)).filed, [], `pass ${pass}`);
   });
-  s.test('`nemia ls` of the child says it is waiting on the parent', async () => {
+  s.test('`nemia get runs` of the child says it is waiting on the parent', async () => {
     await aPass(b.e);
     assert.deepEqual((await runWith(b.e, list(b.e, runRecord(ROOT, child)))).steps[0].message, `waiting on ${parent}`);
   });
@@ -651,7 +651,7 @@ describe("a wordless `nemia retry` asked while a gated step's harness blocked it
     assert.deepEqual([b.filings, b.stopped], [[`${id}-plan`], []]);
     assert.equal(b.tasks.has(`${id}-plan-try2`), false);
   });
-  s.test('`nemia ls` says awaiting approval and waiting on you, no try said to be due', async () => {
+  s.test('`nemia get runs` says awaiting approval and waiting on you, no try said to be due', async () => {
     const l = await runWith(b.e, list(b.e, runRecord(ROOT, id)));
     assert.deepEqual([l.steps[0].message, l.waitingOnYou], ['awaiting approval', ['plan']]);
     assert.ok(l.steps[0].note?.startsWith('approve it: '), l.steps[0].note);
@@ -694,7 +694,7 @@ describe("a wordless `nemia retry` asked while a gated step's harness blocked it
   s.test('REFUSED: handed on, a second approval says so, and offers no send-back that would be refused', async () => {
     await assert.rejects(runWith(b.e, approveRun(id, 'plan')), (err: Error & { exitCode?: number; _tag?: string }) => {
       assert.deepEqual([err._tag, err.exitCode], ['Conflict', 2]);
-      for (const fact of ['try 1 of plan is already approved', 'has handed on', `nemia ls ${id}`])
+      for (const fact of ['try 1 of plan is already approved', 'has handed on', `nemia get runs ${id}`])
         assert.ok(err.message.includes(fact), err.message);
       assert.ok(!err.message.includes('nemia retry'), err.message);
       return true;
@@ -835,7 +835,7 @@ describe('`nemia approve`, REFUSED with nothing written', () => {
   test('REFUSED a run not there', async () => {
     await assert.rejects(
       runWith(gate.e, approveRun('no-such-run-zz9z', 'plan')),
-      refusedAs('Missing', 'no such run: no-such-run-zz9z', 'nemia ls'),
+      refusedAs('Missing', 'no such run: no-such-run-zz9z', 'nemia get runs'),
     );
   });
   test('REFUSED a step not signed off yet: still running', async () => {

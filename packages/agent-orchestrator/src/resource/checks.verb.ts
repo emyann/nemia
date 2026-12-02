@@ -17,7 +17,7 @@ const engineRead = <A, F>(verb: string, read: Effect.Effect<A, F>) => Effect.run
  * The command a step is judged by, and what it said once it refused.
  *
  * `command` is from the workflow the run froze at `nemia start`: the one the run executes. `refused` is set
- * once the check settled failed or stopped: `exit` in `nemia ls`'s words (`exit 1`, `unfinished`), then the
+ * once the check settled failed or stopped: `exit` in `nemia get runs`'s words (`exit 1`, `unfinished`), then the
  * end of each of its streams, as `nemia decide` shows them.
  */
 export type StepCheck = {
@@ -132,7 +132,7 @@ const unreadableOutput = (run: Run, taskId: string, err: unknown) =>
  * the end of its stderr, read before for every refused check (`refusedStderr`) — its stdout left unread (`StepCheck`). The verdict is
  * codes (`checkVerdictOf`), off the phase of its task and the package's `attemptVerdict` on the last attempt of the try's own check,
  * whichever try: its exit code, or `unfinished` for one that recorded none or that its deadline or an operator ended, as the tick,
- * `nemia ls` and `nemia decide` read it. `refused.exit` is that verdict in a person's words (`verdictWord`).
+ * `nemia get runs` and `nemia decide` read it. `refused.exit` is that verdict in a person's words (`verdictWord`).
  * @param command The check's command.
  * @param taskId The task of the check, or undefined where it never started.
  * @param views The engine's views of the run's tasks, by task id.

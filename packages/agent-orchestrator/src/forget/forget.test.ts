@@ -153,18 +153,18 @@ describe('`forgetRefusal`: which runs `nemia delete runs` forgets, and what hold
   test('REFUSED: a task in flight — steps running and queued, a check running — each named; cancelled, wait for them', () => {
     const fan = [step('a'), step('b'), step('merge', ['a', 'b'])];
     const both = forgetRefusal(fan, run({ a: 't1', b: 't2', merge: null }), phases({ t1: 'running', t2: 'pending' }));
-    inOrder(both, 'a is running', 'b is pending', 'nemia cancel r-1', 'nemia delete runs/r-1', '(nemia ls r-1)');
+    inOrder(both, 'a is running', 'b is pending', 'nemia cancel r-1', 'nemia delete runs/r-1', '(nemia get runs r-1)');
     const check = forgetRefusal(CHECKED, withCheck('c1'), phases({ t1: 'succeeded', c1: 'running' }), [], signedDone, asked);
     inOrder(check, "implement's check is running", 'nemia cancel r-1');
     const cancelled = forgetRefusal(STEPS, run({ implement: 't1', review: null }, CANCELLED), phases({ t1: 'running' }));
-    inOrder(cancelled, 'implement is running', '2026-01-02T00:00:00Z', 'nemia delete runs/r-1', '(nemia ls r-1)');
+    inOrder(cancelled, 'implement is running', '2026-01-02T00:00:00Z', 'nemia delete runs/r-1', '(nemia get runs r-1)');
     lacks(cancelled, 'nemia cancel');
   });
   test('REFUSED: anything a pass would file — a step ready, a check, a try or a round due, roots waiting; cancelled, none', () => {
     const ready = run({ implement: 't1', review: null });
     const filing = forgetRefusal(STEPS, ready, phases({ t1: 'succeeded' }), [], signedDone, asked);
     inOrder(filing, 'review is ready to be filed', 'nemia cancel r-1', 'nemia delete runs/r-1');
-    lacks(filing, 'nemia ls');
+    lacks(filing, 'nemia get runs');
     names(forgetRefusal(STEPS, run({ implement: null, review: null }), phases({})), 'implement is ready to be filed');
     names(forgetRefusal(CHECKED, withCheck(null), phases({ t1: 'succeeded' }), [], signedDone, asked), "implement's check is due");
     names(
@@ -245,7 +245,7 @@ describe('`forgetRefusal`: which runs `nemia delete runs` forgets, and what hold
     const both = forgetRefusal(STEPS, run({ implement: 't1', review: null }), phases({ t1: 'running' }), [
       run({ implement: null }, { id: 'c-1', after: ['r-1'] }),
     ]);
-    inOrder(both, 'implement is running', 'c-1 waits on it', 'nemia cancel r-1', '(nemia ls r-1)', 'nemia cancel c-1');
+    inOrder(both, 'implement is running', 'c-1 waits on it', 'nemia cancel r-1', '(nemia get runs r-1)', 'nemia cancel c-1');
     assert.ok(both!.endsWith('nemia cancel c-1.'), both!);
 
     const unfrozen = run({ implement: 't1', review: null });
@@ -291,7 +291,7 @@ describe('`forgetRefusal` says its reasons in one order — in flight, the gates
       'c-1 waits on it',
       'h-1 is held until it succeeds',
       'nemia cancel r-1',
-      '(nemia ls r-1)',
+      '(nemia get runs r-1)',
       'nemia retry r-1 implement --off',
       'nemia cancel c-1',
       'nemia hold h-1 --off',
@@ -390,7 +390,7 @@ describe('`forgetRefusal` says its reasons in one order — in flight, the gates
       'plan waits at its gate',
       'nemia approve r-1 plan',
       'nemia cancel r-1',
-      '(nemia ls r-1)',
+      '(nemia get runs r-1)',
     );
     inOrder(
       forgetRefusal(
@@ -538,7 +538,7 @@ describe("`idRefusal` takes only what `runId` mints — lowercase letters, digit
   test('REFUSED: the verb it is asked for is the command it names', () => {
     for (const id of ['../x', 'r-1.pruned']) names(idRefusal(id, 'prune'), 'nemia prune');
     names(idRefusal('../x', 'hold'), 'nemia hold');
-    names(idRefusal('../x', 'read', 'nemia ls'), 'nemia ls');
+    names(idRefusal('../x', 'read', 'nemia get runs'), 'nemia get runs');
   });
 });
 

@@ -96,7 +96,7 @@ const cardTaken = (name: string, file: string) =>
  */
 const noCardToRewrite = (name: string) =>
   new Missing({
-    message: `there is no card ${name} to write back: file it with nemia inbox add, or name a card nemia inbox lists. Nothing was written.`,
+    message: `there is no card ${name} to write back: file it with nemia inbox add, or name a card nemia get cards lists. Nothing was written.`,
   });
 
 /** A name a card or a try is written under, as `CardName.OnCreate` checks it. */

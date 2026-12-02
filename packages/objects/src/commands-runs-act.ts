@@ -61,7 +61,7 @@ export const RESEND_WORDS = {
         ? `nemia resend does not take ${arg}. It takes the run's id, then --workflow <name>, or none for its factory's card triggers.`
         : `nemia resend sends one run on, and ${arg} is a second: nemia resend <runId>, once per run.`,
     apart: () => RESEND_WORKFLOW_TAKES,
-    missing: 'nemia resend takes the id of the run to send on, as nemia ls lists it: nemia resend <runId> [--workflow <name>].',
+    missing: 'nemia resend takes the id of the run to send on, as nemia get runs lists it: nemia resend <runId> [--workflow <name>].',
   },
   writes: true,
   ticks: true,
@@ -114,10 +114,10 @@ export const HOLD_WORDS = {
   help: [
     'file nothing more of a run until other runs succeed, as --after would',
     'have: what is in flight finishes, nothing new is filed, and nothing',
-    'is asked of you — nemia ls and nemia decide say held until <run> succeeds, and',
+    'is asked of you — nemia get runs and nemia decide say held until <run> succeeds, and',
     'what a step asks is asked once the hold lifts. The tick lifts it when',
     'every run named has succeeded (or been released: nemia release). With no --until, the run is held until a',
-    'person lifts it (--off), and no tick lifts it: nemia ls and nemia',
+    'person lifts it (--off), and no tick lifts it: nemia get runs and nemia',
     'decide say held until a person lifts it. Refused of a run cancelled,',
     'pruned, succeeded or already held, and of a run named that is unknown,',
     'the run itself, or one that already waits on it, through --after or a',

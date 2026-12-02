@@ -1,7 +1,7 @@
 /**
  * A step whose task is held open, as the board reads it: signed, and waiting for a person's word with nothing running — the engine's
  * `input-required`. Blocked, it reads `input-required · BLOCKED` with its question, waiting on you; gated, it reads `awaiting approval`.
- * Each held to what `nemia ls` says of the same run, and neither read as a session still going.
+ * Each held to what `nemia get runs` says of the same run, and neither read as a session still going.
  *
  * The runs it seeds: `h-blocked`, signed off blocked; `h-gate`, gated at plan; and `h-rechecked`, whose task is filed without
  * `holdOpen` — its check rechecked (`nemia retry --recheck`, the same task and turn), then nudged, a task of its own.
@@ -99,7 +99,7 @@ const summary = async (id: string) => (await listedOf(app(), id)).status;
 describe('a step whose task is held open reads as waiting on a person, never as a session still going: blocked, gated, and rechecked on one task', () => {
   const s = story(test);
   s.test(
-    'a held step that signed off blocked reads `input-required · BLOCKED` with its question, and waits on you — on both endpoints, as `nemia ls` says',
+    'a held step that signed off blocked reads `input-required · BLOCKED` with its question, and waits on you — on both endpoints, as `nemia get runs` says',
     async () => {
       assert.equal(
         (await Effect.runPromise(engine().view('h-blocked-plan'))).phase,

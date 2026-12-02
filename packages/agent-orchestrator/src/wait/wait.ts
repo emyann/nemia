@@ -50,8 +50,8 @@ export function waitingOn(run: Run, released: (runId: string) => boolean) {
 
 /**
  * Whether the tick may file this run's roots: true when every run in its `after` has released its waiters (`waitStanding`) — it
- * succeeded, as `nemia ls` says its status, or a person released them (`nemia release`) — never when its steps say they are done, because
- * the run boundary is the human gate. Pure. True for a run that is not `gated`, without asking.
+ * succeeded, as `nemia get runs` says its status, or a person released them (`nemia release`) — never when its steps say they are done,
+ * because the run boundary is the human gate. Pure. True for a run that is not `gated`, without asking.
  * @param run The run whose `after` is read.
  * @param released Whether a wait on the run of an id is released: it succeeded, or a person released its waiters (`waitStanding`).
  */
@@ -68,7 +68,7 @@ export type ParentRun = { record?: Run; standing: WaitStanding; unread?: string 
  * Where a wait on one run stands: released once it succeeded or a person released its waiters, yours where it never succeeds without a
  * person (the store has no such run, it was called off, it failed), else waiting on the run as it stands. Pure, and proved by
  * `contracts/waited-run.contract.ts`. Reads no git.
- * @param run Whether the store has the run, its status as `nemia ls` says it (null where its workflow did not load), and whether a
+ * @param run Whether the store has the run, its status as `nemia get runs` says it (null where its workflow did not load), and whether a
  * person released its waiters.
  */
 export const waitStanding: WaitStandingOf = (run) => {
@@ -110,8 +110,8 @@ const neverSucceeds = (w: Wait) => Boolean(w.missing || w.cancelledAt || w.faile
 /**
  * Whether a standing hold waits on a person (`holdsOf`'s runs): exactly when a run it names never succeeds without one — no such run, a
  * cancelled one, a failed one. Pure, and proved by `contracts/hold.contract.ts`. A hold that names no run asks nothing: it is the
- * person's word already given, lifted by their hand alone (`nemia hold <run> --off`). `holdingOf`, `nemia ls` and `nemia decide` read it
- * alike.
+ * person's word already given, lifted by their hand alone (`nemia hold <run> --off`). `holdingOf`, `nemia get runs` and `nemia decide`
+ * read it alike.
  * @param holds Each run the hold names that has not released it (`holdsOf`).
  */
 export const holdNeedsYou: HoldNeedsYou = (holds) => holds.some(neverSucceeds);
@@ -133,7 +133,7 @@ export const holdStop: HoldStopOf = (p) => {
 };
 
 /**
- * A run's roots, waiting, as `nemia ls` says it in the status column: `waiting on a-1x2y (cancelled), b-3z4w`.
+ * A run's roots, waiting, as `nemia get runs` says it in the status column: `waiting on a-1x2y (cancelled), b-3z4w`.
  * @param waits Each run waited on that has not released it, and why it may never succeed (`waitsOf`).
  */
 export const waitWord = (waits: readonly Wait[]) => `waiting on ${waits.map(waitName).join(', ')}`;
@@ -152,9 +152,9 @@ function waysOut(w: Wait) {
 }
 
 /**
- * What a run waiting on runs leaves a person to do, in one line, for `nemia decide` and for `nemia ls`'s `→ waiting on you`. Pure. Nothing,
- * while each parent may still succeed: the tick files the roots when it does. For a parent that never will without a person — no such
- * run, a cancelled one, a failed one — why, and the ways out: retry it or release its waiters (`nemia release`), cancel this run, or
+ * What a run waiting on runs leaves a person to do, in one line, for `nemia decide` and for `nemia get runs`'s `→ waiting on you`. Pure.
+ * Nothing, while each parent may still succeed: the tick files the roots when it does. For a parent that never will without a person — no
+ * such run, a cancelled one, a failed one — why, and the ways out: retry it or release its waiters (`nemia release`), cancel this run, or
  * start the work again without that edge.
  * @param run The run whose roots wait.
  * @param waits Each run waited on that has not released it, and why it may never succeed (`waitsOf`).
@@ -174,10 +174,10 @@ export function waitAdvice(run: Run, waits: readonly Wait[]) {
 }
 
 /**
- * The runs a held run waits on to succeed (`Run.hold`), as `nemia ls` and `nemia decide` name them: each that has not released it, and why
- * it may never (`waitsOf`'s words). Pure. None for a run nobody holds, and for a hold that names no run, which a person alone lifts. While
- * every one has released it and the tick has not yet lifted the hold, each is named all the same, marked `released`: the run is still
- * held, and says why for the moment it is.
+ * The runs a held run waits on to succeed (`Run.hold`), as `nemia get runs` and `nemia decide` name them: each that has not released it,
+ * and why it may never (`waitsOf`'s words). Pure. None for a run nobody holds, and for a hold that names no run, which a person alone
+ * lifts. While every one has released it and the tick has not yet lifted the hold, each is named all the same, marked `released`: the run
+ * is still held, and says why for the moment it is.
  * @param run The run whose hold is read.
  * @param parentOf How a run another waits on reads, by its id: its record and where a wait on it stands.
  */
@@ -207,7 +207,7 @@ const saidWord = ({ why, by }: Pick<Hold, 'why' | 'by'>) => {
 };
 
 /**
- * A held run, as `nemia ls` and `nemia decide` say it: `held until a-1x2y succeeds`, each run it waits on with why it may never, as
+ * A held run, as `nemia get runs` and `nemia decide` say it: `held until a-1x2y succeeds`, each run it waits on with why it may never, as
  * `waitWord` names them, or `held until a person lifts it` for a hold that names no run, then what the person who put the hold said of it
  * when `said` is given: `held until a-1x2y succeeds (why: merge conflicts; by operator)`. Pure. Never `waiting on you`: a hold is a
  * person's word already given, and nothing is asked of anyone while it stands.
@@ -227,10 +227,10 @@ export function holdWord(waits: readonly Wait[], said: Pick<Hold, 'why' | 'by'> 
 }
 
 /**
- * What a held run leaves a person to do, in one line, for `nemia decide` and `nemia ls`. Pure. Nothing, while each run it waits on may
- * still succeed: the tick lifts the hold when they have, and what the run's steps ask is asked then. Nothing either for a hold that names
- * no run: it is the person's word already given, and only `--off` lifts it. For a run that never will without a person — no such run, a
- * cancelled one, a failed one — why, and the ways out: retry it or release its waiters, lift the hold, or cancel the run.
+ * What a held run leaves a person to do, in one line, for `nemia decide` and `nemia get runs`. Pure. Nothing, while each run it waits on
+ * may still succeed: the tick lifts the hold when they have, and what the run's steps ask is asked then. Nothing either for a hold that
+ * names no run: it is the person's word already given, and only `--off` lifts it. For a run that never will without a person — no such
+ * run, a cancelled one, a failed one — why, and the ways out: retry it or release its waiters, lift the hold, or cancel the run.
  * @param run The held run.
  * @param waits Each run the hold waits on (`holdsOf`); none for a hold that names no run.
  */
@@ -331,7 +331,8 @@ export function holdRefusal(
     if (u === id)
       return `--until ${u}: that is ${id} itself, and a run that waits on itself to succeed never does. Name the runs it waits on.`;
     const { record, standing } = parentOf(u);
-    if (!record) return `--until ${u}: the store has no run ${u}. --until takes a run ${id} waits on, by its id — nemia ls lists them.`;
+    if (!record)
+      return `--until ${u}: the store has no run ${u}. --until takes a run ${id} waits on, by its id — nemia get runs lists them.`;
     if (record.cancelledAt)
       return `--until ${u}: ${u} was cancelled at ${record.cancelledAt}, and a cancelled run never succeeds, so ${id} would wait for ever. ${Drop}.`;
     if (standing.kind === 'released')
@@ -363,7 +364,7 @@ export function afterRefusal(after: readonly string[], parentOf: (runId: string)
     seen.add(id);
     const { record } = parentOf(id);
     if (!record)
-      return `--after ${id}: the store has no run ${id}. --after takes a run this one waits on, by its id — nemia ls lists them.`;
+      return `--after ${id}: the store has no run ${id}. --after takes a run this one waits on, by its id — nemia get runs lists them.`;
     if (record.cancelledAt)
       return `--after ${id}: ${id} was cancelled at ${record.cancelledAt}, and a cancelled run never succeeds, so this run would wait for ever. Start it without --after ${id}.`;
   }

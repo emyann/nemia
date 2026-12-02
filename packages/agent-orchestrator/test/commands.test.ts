@@ -88,7 +88,6 @@ test("each command is served on the CLI alone, on the api alone, or on both and 
     TABLE.map((c) => [c.name, c.only?.side ?? ('input' in c && c.input !== undefined ? 'typed' : undefined)]),
     [
       ['start', 'cli'],
-      ['inbox', 'cli'],
       ['inbox add', 'cli'],
       ['inbox queue', 'cli'],
       ['inbox resend', 'cli'],
@@ -117,7 +116,6 @@ test("each command is served on the CLI alone, on the api alone, or on both and 
       ['condition', 'typed'],
       ['refresh', 'cli'],
       ['say', 'cli'],
-      ['ls', 'typed'],
       ['check-output', 'cli'],
       ['logs', 'cli'],
       ['stats', 'typed'],
@@ -181,12 +179,10 @@ test('every command the api posts or deletes on writes, and the api guards it; t
   assert.deepEqual(
     TABLE.filter((c) => !c.writes).map((c) => c.name),
     [
-      'inbox',
       'factory',
       'factory ls',
       'factory diff',
       'template lint',
-      'ls',
       'check-output',
       'logs',
       'stats',

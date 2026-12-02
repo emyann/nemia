@@ -1,7 +1,7 @@
 /**
  * Who ticks the store — pure: `$WF_ROOT/daemon.json`, the lease a daemon takes the store with, judged against a clock and a liveness answer
- * the caller brings, and the words a refusal, a takeover and `nemia ls` say of it. `daemon.store.ts` reads the file, asks the process table
- * and writes it; nothing here reads a disk or signals a process.
+ * the caller brings, and the words a refusal, a takeover and `nemia get runs` say of it. `daemon.store.ts` reads the file, asks the
+ * process table and writes it; nothing here reads a disk or signals a process.
  *
  * One daemon per store, since the tick keeps one writer per file and two ticks are two writers: the api's process, which serves the board
  * and ticks (`by: 'api'`), or a `nemia up` on a machine with no board (`by: 'up'`). The file is the daemon's alone: it writes it as it
@@ -271,7 +271,7 @@ export function holdRefusal(standing: Standing, verb: 'up' | 'api' | 'tick', sto
   if (verb === 'tick')
     return (
       `nemia tick: ${store} is held by ${who}, which runs this same pass within its interval: a pass by hand beside it would be a second writer. ` +
-      `Wait for its next pass — nemia ls says when it was — or stop it with ${stopWords(standing)}, and tick by hand then.`
+      `Wait for its next pass — nemia get runs says when it was — or stop it with ${stopWords(standing)}, and tick by hand then.`
     );
   return verb === 'up'
     ? `nemia up: ${store} is held by ${who}. ${second} Leave it ticking, or stop it with ${stopWords(standing)}; a holder silent for ${stale} is taken over by the next daemon.`
@@ -324,8 +324,8 @@ const unconfirmed = ({ file, identity }: Standing) =>
 const at = (file: DaemonFile) => (file.url ? ` at ${file.url}` : '');
 
 /**
- * `nemia ls`'s last line: whether a daemon is ticking the store, which — the api, with its url, or a `nemia up` — and when its last pass
- * was. The line starts with the holder's kind, `daemon` when the store names none.
+ * `nemia get runs`'s last line: whether a daemon is ticking the store, which — the api, with its url, or a `nemia up` — and when its last
+ * pass was. The line starts with the holder's kind, `daemon` when the store names none.
  * @param standing Where the store stands (`daemonStanding`).
  * @param now The time to measure ages at, in epoch milliseconds.
  */

@@ -200,13 +200,13 @@ test("a step the store's pause parked reads paused, and its hover names the call
   assert.equal(titleOf(working), PERSON.working.meaning, "any other state's sentence stays off its hover");
 });
 
-test('a note under a chip is the note as `wf ls` prints it, and nothing at all for a step without one', () => {
+test('a note under a chip is the note as `wf get runs` prints it, and nothing at all for a step without one', () => {
   const html = renderToStaticMarkup(createElement(StepNote, { note: 'try 2, by retries: 1' }));
   assert.match(html, /^<p [^>]*data-note="true"[^>]*>try 2, by retries: 1<\/p>$/);
   assert.equal(renderToStaticMarkup(createElement(StepNote, { note: null })), '');
 });
 
-test("a step's detail shows its note as `wf ls` prints it, and none for a step without one", async () => {
+test("a step's detail shows its note as `wf get runs` prints it, and none for a step without one", async () => {
   const html = await detailOf(runWith(exhaustedNote));
   assert.match(html, /<p [^>]*data-note="true"/);
   assert.ok(html.includes(`>${exhaustedNote}</p>`), html);
@@ -287,9 +287,9 @@ test('a step a person has sent round or asked to retry is no gate from the momen
 });
 
 /**
- * A loop as the api gives it: review loops back to implement, both signed off, with the notes `wf ls` prints, and review's round due as
- * `reviewDue` says. Neither step has a spec — as when the api could not read one — so what is drawn is the api's graph, and nothing a
- * step's spec says.
+ * A loop as the api gives it: review loops back to implement, both signed off, with the notes `wf get runs` prints, and review's round
+ * due as `reviewDue` says. Neither step has a spec — as when the api could not read one — so what is drawn is the api's graph, and
+ * nothing a step's spec says.
  */
 function loopRun(notes: { implement: string | null; review: string | null }, reviewDue = false) {
   const base = runWith(null);
@@ -445,7 +445,7 @@ test("a loop's edge is drawn from under its looping step, dashed, into its targe
   );
 });
 
-/** A run of steps, each its name, the word `wf ls` gives it, and the step it comes after, if any: the roots are the rest. */
+/** A run of steps, each its name, the word `wf get runs` gives it, and the step it comes after, if any: the roots are the rest. */
 function runOfSteps(steps: Array<[name: string, status: Word, after?: string]>) {
   const base = runWith(null);
   const edges = steps.flatMap(([name, , from]) => (from ? [{ from, to: name, kind: 'after' }] : []) satisfies GraphEdge[]);
@@ -1911,7 +1911,7 @@ test('a step at its gate is a human gate on the canvas, and its node says what i
   assert.equal(
     footer[2],
     `<span class="font-semibold">${PERSON['awaiting-approval'].rail}</span><span data-need="approve"> · approve review&#x27;s hand-off</span>`,
-    'what approving does, in a line that names the step as `wf ls` does: a step that ran hands on',
+    'what approving does, in a line that names the step as `wf get runs` does: a step that ran hands on',
   );
   assert.doesNotMatch(html, /running now/, 'no spinner: nobody runs a step at its gate');
   assert.equal(gateDrawn(nodeMarkup(atGate({ approve: null }, { waitingOnYou: [], waitingOnYouWords: [], cancelledAt: at }))), false);

@@ -1,6 +1,6 @@
 /**
  * What a step and a run cost, and a step held on its budget, as the board reads them: the engine's `costUsd`, `apiMs` and `toolMs` on
- * `used`, `cost` on a run and on each of its time's totals, `spent`, `budget` and `raise` on a step, the words `nemia ls` and `nemia
+ * `used`, `cost` on a run and on each of its time's totals, `spent`, `budget` and `raise` on a step, the words `nemia get runs` and `nemia
  * decide` say of a step past its cap — and a raise, asked for through POST …/retry, of a try or with `"round": true` of a round, with a
  * `budget`, refused in the package's words.
  *
@@ -65,8 +65,8 @@ const session = (taskId: string, harness: string, from: number, closeout: object
 };
 
 /**
- * A check that ran to its end and exited 1: a refusal — on the engine's record, which the api reads and `nemia ls` reads (`exitVerdicts`),
- * so the two agree — and what it printed.
+ * A check that ran to its end and exited 1: a refusal — on the engine's record, which the api reads and `nemia get runs` reads
+ * (`exitVerdicts`), so the two agree — and what it printed.
  */
 const refusedCheck = (taskId: string, from: number) => {
   Effect.runSync(engine().file({ id: taskId, brief: 'npm test', cwd: '/code/app', harness: 'check' }));
@@ -358,7 +358,7 @@ describe("a raise the package refuses, by POST …/retry of a try and of a round
 describe('a run whose steps went over their budgets: what each try cost, the steps held on their caps on the list, the detail and the decision, nothing offered once pruned — then raised, a try and a round', () => {
   const s = story(test);
   s.test(
-    "a measured try's cost is on the detail — the engine's costUsd, apiMs and toolMs beside `nemia decide`'s words — an unmeasured one is null, never 0, and the run's total is `nemia ls`'s",
+    "a measured try's cost is on the detail — the engine's costUsd, apiMs and toolMs beside `nemia decide`'s words — an unmeasured one is null, never 0, and the run's total is `nemia get runs`'s",
     async () => {
       const run = await detail();
       const tokens = stepOf(run, 'tokens');
@@ -413,7 +413,7 @@ describe('a run whose steps went over their budgets: what each try cost, the ste
       assert.deepEqual(
         tokens.spent,
         { usd: 4.25, measured: 2, unmeasured: 0, said: '$4.25' },
-        "what every try cost together, each session once, as nemia ls puts it beside the step's word",
+        "what every try cost together, each session once, as nemia get runs puts it beside the step's word",
       );
       assert.equal(stepOf(run, 'implement').spent?.said, '$2.10');
 
@@ -426,7 +426,7 @@ describe('a run whose steps went over their budgets: what each try cost, the ste
         "the run's: every step's tries, ≥ since two of review's sessions have no cost on them",
       );
       assert.ok(Math.abs(usd - 6.35) < 1e-9, String(usd));
-      assert.equal(run.status.cost.said, words.cost, "as nemia ls says it on the run's line");
+      assert.equal(run.status.cost.said, words.cost, "as nemia get runs says it on the run's line");
       assert.deepEqual((await summary()).cost, run.status.cost, 'the list carries it too');
       assert.deepEqual(
         run.status.timeline.rounds.map((r) => [r.round, r.cost?.said, r.cost?.measured, r.cost?.unmeasured]),
@@ -452,12 +452,12 @@ describe('a run whose steps went over their budgets: what each try cost, the ste
       assert.equal(
         (await runWith(engine(), list(engine(), runsNow(root).runs.read(FREE)))).cost,
         undefined,
-        '`nemia ls` prints no cost for it either',
+        '`nemia get runs` prints no cost for it either',
       );
     },
   );
   s.test(
-    "a step over its budget, on the list and on the detail, in `nemia ls`'s words — waiting on you, and moving nothing — with its cap, what it has cost of it, and the raise the package takes",
+    "a step over its budget, on the list and on the detail, in `nemia get runs`'s words — waiting on you, and moving nothing — with its cap, what it has cost of it, and the raise the package takes",
     async () => {
       const words = await runWith(engine(), list(engine(), runsNow(root).runs.read(R)));
       const listed = await summary();
@@ -597,7 +597,7 @@ describe('a run whose steps went over their budgets: what each try cost, the ste
       assert.deepEqual(
         run.status.steps.map(({ name, note }) => ({ name, note })),
         words.steps.map(({ name, note }) => ({ name, note: note ?? null })),
-        'as nemia ls has them: notes beside the steps',
+        'as nemia get runs has them: notes beside the steps',
       );
       assert.equal(stepOf(run, 'tokens').note, 'try 3 asked (--continue, --budget 5) — the next tick files it');
       assert.equal(stepOf(run, 'review').note, 'round 3 asked (nemia retry --round --budget 3) — the next tick files implement');
@@ -688,13 +688,13 @@ describe('steps past their budget on their own work: one that signed off blocked
       'no budget: a recheck files no session to spend it',
     );
   });
-  s.test('both read their asks in notes, as `nemia ls` has them until the tick files them, and neither is waited on', async () => {
+  s.test('both read their asks in notes, as `nemia get runs` has them until the tick files them, and neither is waited on', async () => {
     const words = await runWith(engine(), list(engine(), runsNow(root).runs.read(R2)));
     const after = await detail(R2);
     assert.deepEqual(
       after.status.steps.map(({ name, note }) => ({ name, note })),
       words.steps.map(({ name, note }) => ({ name, note: note ?? null })),
-      'as nemia ls has them: notes beside the steps',
+      'as nemia get runs has them: notes beside the steps',
     );
     assert.deepEqual(after.status.waitingOnYou, [], 'and neither waited on');
     assert.deepEqual(after.status.waitingOnYou, words.waitingOnYou);

@@ -104,7 +104,7 @@ function seedGated(root: string) {
 
 test('with no daemon and the start off, a moved read is refused, exit 2, naming `nemia up` and the install, never --local', async () => {
   const { root, env } = aStore('refused');
-  const { code, stderr } = await nemia(['ls'], env);
+  const { code, stderr } = await nemia(['get', 'runs'], env);
   assert.equal(code, 2, stderr);
   assert.ok(stderr.includes('nemia up'), stderr);
   assert.ok(stderr.includes('nemia service install'), stderr);

@@ -1,7 +1,7 @@
 /**
  * What the run object's reads answer beside the run itself (`RunsGroup`, run-api.ts): the lines a person types about it (`RunLines`), what
  * a run started with it as context would be handed (`Concluded`), its record as `nemia record` prints it (`RunRecord`), and what
- * `nemia ls` lists (`RunsListed`). The last two are the orchestrator's own reads, said here as the JSON objects they are: a client of
+ * `nemia get runs` lists (`RunsListed`). The last two are the orchestrator's own reads, said here as the JSON objects they are: a client of
  * them prints them as the orchestrator does, until each is a `Table` of its list (`table.ts`).
  */
 import { Schema } from 'effect';

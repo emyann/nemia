@@ -218,7 +218,7 @@ async function shipped(id: string, repo: string) {
   return ticked((pass) => rests(pass, id, 'succeeded'), `${id} merged and at rest`);
 }
 
-/** What `nemia ls` answers (`RunsListed`) over the stage's engine. */
+/** What `nemia get runs` answers (`RunsListed`) over the stage's engine. */
 const listed = async () => (await stage.main(['ls'], engine())) as RunsListed;
 
 describe(
@@ -272,7 +272,7 @@ describe(
         assert.ok(fs.existsSync(path.join(ROOT, 'runs', id)), 'and its files under runs/<id>/');
         assert.equal((await stage.runWith(engine(), decideRun(id))).decision.kind, 'merged');
         const row = (await listed()).runs.find((r) => r.run.id === id);
-        assert.ok(row?.run.pruned, `nemia ls answers ${id} pruned`);
+        assert.ok(row?.run.pruned, `nemia get runs answers ${id} pruned`);
         assert.deepEqual(
           (await sweep(await tick(), [id], freshFreeMemory())).verbs,
           [],
@@ -326,7 +326,7 @@ describe(
       },
     );
     s.test(
-      'a run held, then cancelled at its gate — as ebky was — is freed at shipped defaults, and nemia ls says its gate can never be approved',
+      'a run held, then cancelled at its gate — as ebky was — is freed at shipped defaults, and nemia get runs says its gate can never be approved',
       async () => {
         const { id } = await started(GATED);
         await worked(id);

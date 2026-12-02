@@ -108,7 +108,7 @@ layer runs a command over the tree in between (`domain.ts:269`; `run.ts:97`; `ru
 `isolate: !rest.includes('--no-worktree')` (`cli.ts:56`); every step then works on `run.branch` (`runner.ts:188`); `handOff`
 commits onto it; `isShipped` is `git merge-base --is-ancestor main main` (`runner.ts:472-477`); `run.ts:324` tests `shipped`
 *before* `:329-338` classifies failed/stuck — so a failed or BLOCKED terminal step prints "shipped — main is already on main"
-(`cli.ts:135`) with no closeout, while `wf ls` sends the person to `wf decide` (`cli.ts:101`). Only guard: fan-out refusal
+(`cli.ts:135`) with no closeout, while `wf get runs` sends the person to `wf decide` (`cli.ts:101`). Only guard: fan-out refusal
 (`runner.ts:234-239`); the one `isolate:false` fixture is "not about git" (`test/store.test.ts:31`); README never names the flag.
 Refuters: the "shortstat only" half is stated design (README.md:254-256); residue is printing `git diff <baseRef>...<branch>`
 (the agent is told it, `run.ts:440`). Precedent: `hkb:README.md:509-512` `--no-isolate` "is hostPath … nothing to revert".
@@ -118,7 +118,7 @@ Refuters: the "shortstat only" half is stated design (README.md:254-256); residu
 `wf decide` prints `merge --no-ff` / `branch -D`, runs neither (`cli.ts:124-127`, `:176-177`). REVIEW.md/RESPONSE.md live only on
 those branches (`review.md:10`; `respond.md:22-23`; `runner.ts:489-499`). `Run` has no round/follows/decision (`run.ts:20-46`);
 answers to `needs` (`run.ts:272`) have no verb; "the link to the previous round is lost" (`features.md:16-18`). Probe: after
-`branch -D`, `wf ls` still names the deleted branch and `wf decide` still says "every step succeeded" (`runner.ts:519-524`,
+`branch -D`, `wf get runs` still names the deleted branch and `wf decide` still says "every step succeeded" (`runner.ts:519-524`,
 `:472-477` swallows git's error) — only "yes" has a representation. Corrections: git refuses the printed `-D` while the worktree
 exists; `summary`/`needs` survive in the journal; the `wf rm` "contradiction" (`features.md:52-56`) is overstated — what `wf decide`
 fails is to say what deleting loses. The author's own plan is the shape (`wf round`, `features.md:9-40`).
@@ -231,7 +231,7 @@ where the person belongs; `wf round` links them). No `gate:` key, no approver se
 
 ### 3.3 The decider
 
-`wf ls`: `implement  verified ✓ (try 2)` · `review  checking` · `respond  unverified · done` · `implement  failed ✗ check (exit 1,
+`wf get runs`: `implement  verified ✓ (try 2)` · `review  checking` · `respond  unverified · done` · `implement  failed ✗ check (exit 1,
 try 2 of 2)` · `review  unsigned`; run line `round 2 of <id>`; `→ waiting on you` names unsigned and check-failed steps.
 
 `wf decide <run>`, verdicts first: (1) short-circuits as today, except `shipped` is never read for a terminal branch equal
@@ -258,7 +258,7 @@ and `check-affecting: package.json ← npm test resolves through it`; the full d
   round brief asks the step to record the missed rule in the guide; the decider prints `lesson: CLAUDE.md +2 −0` or `lesson:
   nothing written where the next agent reads` — `missingArtifacts` (`runner.ts:458-464`) applied to the guide. With the
   agent-facing-files line, an unmerged guide edit is visible before it steers a successor (G8).
-- **A repeat miss** is three ✗ lines in one place: tries on the record, rounds chained by `follows` in `wf ls`. No aggregate verb.
+- **A repeat miss** is three ✗ lines in one place: tries on the record, rounds chained by `follows` in `wf get runs`. No aggregate verb.
 
 ### 3.5 What stays out, in the packages' words
 
@@ -329,7 +329,7 @@ trial-merge (merge `ee2988e`). Three days, in order, each leaving 109/72/3 green
    and tests; the 72 existing tests join, none edit. A `check:` can no longer be silently dropped.
 3. **The check, without retries.** `CHECK` in `engine()`; `check:` parsed; `readVerdict`; `tries[].checks`; `assess` gains
    `verdictOf` and `askedCloseout`; `after` waits on `verified | unverified`; `unsigned`; handOff for every finished try before
-   its check; the contract appended; `wf ls`/`wf decide` words. Ship `check: npm test && npm run typecheck` on this repo's own
+   its check; the contract appended; `wf get runs`/`wf decide` words. Ship `check: npm test && npm run typecheck` on this repo's own
    `workflows/implement.md` and `respond.md` through the user door. Refusal tests: nothing spawns without a check; a planted
    check is ignored; a refused check files no follower.
 

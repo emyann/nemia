@@ -1,6 +1,6 @@
 /**
  * GET /api/daemon (app.ts, daemon.ts): whether a `nemia up` ticks the store, judged by the package off `daemon.json` and the process table
- * as `nemia ls` judges it, and never written by the api — and the pure `daemonOf` under it. In the harness's scratch store
+ * as `nemia get runs` judges it, and never written by the api — and the pure `daemonOf` under it. In the harness's scratch store
  * (`root`).
  */
 import { root } from '../../test/harness.ts';
@@ -72,7 +72,7 @@ const passAt = (at: string, unobserved?: string[]) => ({
 
 const UNREAD = ['harness `claude`: claude agents: timed out'];
 
-describe('GET /api/daemon: the standing of each daemon.json, as `nemia ls` judges it, and the file never written', () => {
+describe('GET /api/daemon: the standing of each daemon.json, as `nemia get runs` judges it, and the file never written', () => {
   afterEach(() => {
     fs.rmSync(FILE, { recursive: true, force: true });
     fs.rmSync(STATS, { force: true });
@@ -190,8 +190,8 @@ describe('GET /api/daemon: the standing of each daemon.json, as `nemia ls` judge
   });
 });
 
-describe("daemonOf: the standing as facts, nemia ls's line with them, and what the last pass could not read", () => {
-  test("daemonOf: the standing as facts, and nemia ls's line with them", () => {
+describe("daemonOf: the standing as facts, nemia get runs's line with them, and what the last pass could not read", () => {
+  test("daemonOf: the standing as facts, and nemia get runs's line with them", () => {
     const now = Date.parse('2026-09-22T10:00:00.000Z');
     const file: DaemonFile = {
       pid: 42,
@@ -233,7 +233,7 @@ describe("daemonOf: the standing as facts, nemia ls's line with them, and what t
       );
     }
   });
-  test("daemonOf: nemia ls's line on where the branches stand, none while a ticking daemon read them lately", () => {
+  test("daemonOf: nemia get runs's line on where the branches stand, none while a ticking daemon read them lately", () => {
     const now = Date.parse('2026-09-22T10:00:00.000Z');
     const file: DaemonFile = {
       pid: 42,

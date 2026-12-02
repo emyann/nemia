@@ -1,7 +1,7 @@
 /**
  * Where a step or a run stands, as codes every door carries: its `phase`, a small closed set a screen groups by, and its `reason`, the
- * feed's code (`REASONS`) that says why. The sentence a person reads beside them (`nemia ls`'s word) is free to be reworded; these are
- * not, and nothing parses that sentence back into either.
+ * feed's code (`REASONS`) that says why. The sentence a person reads beside them (`nemia get runs`'s word) is free to be reworded; these
+ * are not, and nothing parses that sentence back into either.
  *
  * Each table is total over the type it is keyed by, so a status, a reason or an engine word added elsewhere fails the typecheck here
  * until it has its code. Pure data, with type imports alone: `list.ts` reads these, and the feed (`reason.ts`) reads `list.ts`, so a value
@@ -290,9 +290,9 @@ export const PERSON_WAITS: ReadonlySet<Reason> = new Set<Reason>([
 /**
  * Whether a step in `status` holds its run until someone acts, the person or Nemia: its reason waits on a person (`PERSON_WAITS`) and is
  * no `Failed`, the engine ending a step on its own. So a step at its gate, on its question, out of rounds, at its cap, unsigned, denied a
- * call under `denials: fail`, or on a check that refused or did not finish holds its run; `failed` and `stopped` do not. `nemia ls` says
- * such a step waits on you (`listing`), and a run with nothing in flight and such a step is not finished to `nemia cancel` (`cancelPlan`).
- * A try or a round the run has due moves such a step on, and its readers read that first. Pure.
+ * call under `denials: fail`, or on a check that refused or did not finish holds its run; `failed` and `stopped` do not. `nemia get runs`
+ * says such a step waits on you (`listing`), and a run with nothing in flight and such a step is not finished to `nemia cancel`
+ * (`cancelPlan`). A try or a round the run has due moves such a step on, and its readers read that first. Pure.
  * @param status The step's status, as the run's judgement says it.
  */
 export const holdsTheRun = (status: StepStatus) => {
@@ -346,8 +346,8 @@ export const asksOfAPerson: AsksOfAPerson = (run) =>
 
 /**
  * Whether a run waits on a person — the one decider of it: it asks something of a person (`asksOfAPerson`) and nobody has it in hand
- * (`assignee`, null once the assignee no longer stands). What the list's state reads (`kindOf` in run-state.ts), and so `nemia ls`, the
- * bell and the board's counts. An ask in someone's hand is still asked, and anyone may still answer it. Pure.
+ * (`assignee`, null once the assignee no longer stands). What the list's state reads (`kindOf` in run-state.ts), and so `nemia get runs`,
+ * the bell and the board's counts. An ask in someone's hand is still asked, and anyone may still answer it. Pure.
  * @param run What the run says of who it waits on: whether it was called off, its steps waiting on a person, its wait, its hold and who
  * has it in hand.
  */

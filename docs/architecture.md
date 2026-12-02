@@ -210,7 +210,7 @@ has completed its first pass, which resumes each parked session as the same try 
 when it does not. The take-over's pause and its drain each name the process that put them, and end with it: the daemon's next pass
 lifts a pause whose process is gone, and the runtime holds no call by a drain whose putter is gone; a daemon started by hand is named with the take-over that hands it to the service. A person's pause (`nemia pause`)
 parks every session, a job or one living in the daemon, at its tool call's end through the runtime's sessions' drain
-(`drainSessions`), the timeout bounding the calls in flight; `nemia ls` and the board say such a step `paused` (reason `Paused`). A release is a tag built and
+(`drainSessions`), the timeout bounding the calls in flight; `nemia get runs` and the board say such a step `paused` (reason `Paused`). A release is a tag built and
 checked under the store (`src/release/`): `nemia upgrade <tag>` exports it clean, builds it into `$WF_ROOT/releases/<tag>` on a trial store, switches the pointer `releases/current` by a rename
 and restarts the service onto it; `nemia version` says what runs and what the pointer names, and the lease keeps its daemon's `release`.
 An install may instead come as an archive, built once per platform by the repository's release workflow (`tools/release/archive.ts`)
@@ -701,7 +701,7 @@ its record, its files in the store, its tasks on the feed and its branches' tips
 within the pass that judged it — read by the run object, its sub-resources and the list's `runs` entry through `runsSummarized` in
 `src/summary/summary.verb.ts`, every memo brought up to the feed by `src/rest/rest.verb.ts`. The `runs open`
 and `runs finished` entries (`src/runlist/runlist.verb.ts`) answer through the same memo and keep nothing of their own. The api holds
-both for an app; `wf stats` and `wf ls` keep none, and the api's tests read every answer from them afresh as well (`WF_VERIFY_REST`).
+both for an app; `wf stats` and `wf get runs` keep none, and the api's tests read every answer from them afresh as well (`WF_VERIFY_REST`).
 The stats' memo and the informer are each a cache of a pure function, in memory only, which a restart rebuilds.
 
 ## The rules

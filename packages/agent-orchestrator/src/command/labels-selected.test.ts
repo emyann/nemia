@@ -1,8 +1,10 @@
 /**
- * `nemia ls` and `nemia stats` and a run's labels, on their handlers: `-l` keeps the runs a selector takes, and `stats -l` sums the facts
- * of the runs it takes alone. The labels `nemia ls` prints beside each run are the client's to print (`apps/cli/test/reads.test.ts`).
+ * `nemia get runs` and `nemia stats` and a run's labels, on their handlers: `-l` keeps the runs a selector takes, and `stats -l` sums the
+ * facts of the runs it takes alone. The labels `nemia get runs` prints beside each run are the client's to print
+ * (`apps/cli/test/reads.test.ts`).
  */
 import { emptyRuns, runRecord, runsNow } from '../../testing.ts';
+import { Effect } from 'effect';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -13,10 +15,10 @@ import { testPlace } from '../../place/memory/index.ts';
 import { eachTest, runGiven, runOver } from '../../test/placed.ts';
 import { names } from '../../test/assessed.ts';
 import { COMMANDS } from './commands.verb.ts';
-import { LS } from '../list/commands.verb.ts';
-import { parseArgv } from './command.ts';
+import { removedVerb } from '../../test/removed-verbs.ts';
 import { advanceRun, startRun, runWith as runEngine } from '../runner.ts';
 import { Invalid } from '../refusal/refusal.ts';
+import type { RunsListed } from '../list/list.ts';
 import { engineOf } from '../runtime-client.ts';
 import type { Env } from '../config/config.store.ts';
 
@@ -44,13 +46,16 @@ const started = async (brief: string) => {
   return await runPlaced(startRun({ brief, repo, workflowDir: oneStep('build') }));
 };
 
-/** The runs `nemia ls <argv>` reads, by id, its arguments parsed by its own words. */
+/** What the package reads of the runs `argv` names, as `nemia get runs` is sent them (`removedVerb`). */
+const listing = (argv: string[]) => (removedVerb(argv)?.handler() ?? Effect.die('no such reading')) as Effect.Effect<RunsListed, Invalid>;
+
+/** The runs `nemia get runs <argv>` reads, by id, its arguments parsed by its own words. */
 const listedBy = async (...argv: string[]) => {
-  const args = parseArgv(LS.spec, argv) ?? {};
-  return (await runWith(noEngine(), LS.handler(args))).runs.map(({ run }) => run.id);
+  const listed = await runWith(noEngine(), listing(['ls', ...argv]));
+  return listed.runs.map(({ run }) => run.id);
 };
 
-test("nemia ls selects by -l, two of them either; the labels it prints beside each run are the client's (apps/cli/test/reads.test.ts)", async () => {
+test("nemia get runs selects by -l, two of them either; the labels it prints beside each run are the client's (apps/cli/test/reads.test.ts)", async () => {
   fs.rmSync(path.join(ROOT, 'runs'), { recursive: true, force: true });
   emptyRuns(ROOT);
   const core = await started('the core one');
@@ -65,8 +70,8 @@ test("nemia ls selects by -l, two of them either; the labels it prints beside ea
   );
 });
 
-test('REFUSED by kind: nemia ls -l of no selector, by its handler, before anything is read', async () => {
-  await assert.rejects(runWith(noEngine(), LS.handler({ selector: ['No/pe=x'] })), (err: Error & { exitCode?: number }) => {
+test('REFUSED by kind: nemia get runs -l of no selector, by its handler, before anything is read', async () => {
+  await assert.rejects(runWith(noEngine(), listing(['ls', '-l', 'No/pe=x'])), (err: Error & { exitCode?: number }) => {
     assert.ok(err instanceof Invalid, String(err));
     assert.equal(err.exitCode, 2);
     names(err.message, 'No/pe');

@@ -38,7 +38,7 @@ export const release = Effect.fn('release')(function* (id: string, actor?: Actor
   if (!(yield* door.runs.exists(RunId.read(id))))
     return yield* Effect.fail(
       new Missing({
-        message: `no such run: ${id}. nemia release takes the run others wait on, by its id, as nemia ls lists it: nemia release <runId>.`,
+        message: `no such run: ${id}. nemia release takes the run others wait on, by its id, as nemia get runs lists it: nemia release <runId>.`,
       }),
     );
   const run = yield* door.runs.read(RunId.read(id));
@@ -46,7 +46,7 @@ export const release = Effect.fn('release')(function* (id: string, actor?: Actor
     return yield* Effect.fail(new Conflict({ message: `${id}'s waiters were released at ${run.released.at}: nothing more to release.` }));
   if (honoursAsks(run) && assess((yield* readRun(yield* EngineService, run)).read).status === 'succeeded')
     return yield* Effect.fail(
-      new Conflict({ message: `${id} has succeeded, so what waits on it goes on without a release: nemia ls shows them.` }),
+      new Conflict({ message: `${id} has succeeded, so what waits on it goes on without a release: nemia get runs shows them.` }),
     );
   const put = yield* door.released.put(RunId.read(id), actor);
   if (!put)

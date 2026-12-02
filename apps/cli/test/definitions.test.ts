@@ -172,7 +172,7 @@ test('`nemia copy agents/<name> --file` copies a file into yours under the name 
   assert.equal(fs.existsSync(path.join(store.root, 'workflows', 'agents', 'critic.md')), false);
 
   const started = ok(await store.nemia(['agents', 'run', 'user', 'archivist', '--brief', 'File the notes.']), 'run');
-  const id = /^(\S+) {2}a try of archivist started: nemia ls shows how it goes, and its page on the board$/m.exec(started)?.[1];
+  const id = /^(\S+) {2}a try of archivist started: nemia get runs shows how it goes, and its page on the board$/m.exec(started)?.[1];
   assert.ok(id !== undefined, started);
   assert.ok(recordText(store.root, runKey(id)) !== undefined, 'its run is in the store');
 });

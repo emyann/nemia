@@ -44,10 +44,10 @@ export function onTheFloor(page: Page) {
 }
 
 /**
- * A card's few words of its wait or hold that say on hover what `nemia ls` says of it, `word`, whole: the line itself names each run by its
- * mark.
+ * A card's few words of its wait or hold that say on hover what `nemia get runs` says of it, `word`, whole: the line itself names each
+ * run by its mark.
  * @param card The run's card.
- * @param word What `nemia ls` prints for the run's wait or hold.
+ * @param word What `nemia get runs` prints for the run's wait or hold.
  */
 export const wordsSaying = (card: Locator, word: string) =>
   card.locator('[data-now-words]').and(card.page().getByTitle(new RegExp(`^${literal(word)}(?:\\n|$)`))) satisfies Locator;

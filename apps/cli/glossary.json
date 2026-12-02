@@ -58,7 +58,17 @@
     },
     {
       "term": "get",
-      "meaning": "`nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [-o json|yaml|name]` (`apps/cli/src/objects/get.ts`): a resource's objects as a table (NAMESPACE with `-A`, NAME, STATE, AGE), or one by its name; `-o yaml` is what `nemia apply -f` reads back."
+      "meaning": "`nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [-o json|yaml|name|wide] [--show-labels] [-L <key>]...` (`apps/cli/src/objects/get.ts`): a resource's objects as a table (NAMESPACE with `-A`, NAME, STATE, AGE), or one by its name, in the namespace `-n` names, else across all where the api lists the kind across all; `-o yaml` is what `nemia apply -f` reads back. `nemia get runs` prints the pause, the runs with their steps and what waits on you, the schedules and the daemon's line (`apps/cli/src/objects/get-runs.ts`), and `nemia get cards` the cards in play and how to start one (`apps/cli/src/objects/get-cards.ts`).",
+      "retired": [
+        {
+          "spelling": "nemia ls",
+          "card": "tool-reduction: get runs and get cards replace ls and inbox"
+        },
+        {
+          "spelling": "nemia inbox --all",
+          "card": "tool-reduction: get runs and get cards replace ls and inbox"
+        }
+      ]
     },
     {
       "term": "apply",
@@ -95,7 +105,7 @@
     },
     {
       "term": "-l",
-      "meaning": "a selector of the labels of the runs `nemia ls` lists or the cards `nemia inbox` lists (`team=core`), given again for another, of which one must take each; sent to the api as `labelSelector`, a query key given once per selector (`apps/cli/src/reads/table.ts`)."
+      "meaning": "a selector of the labels of the runs `nemia get runs` lists or the cards `nemia get cards` lists (`team=core`), given again for another, of which one must take each; sent to the api as `labelSelector`, a query key given once per selector (`apps/cli/src/objects/get-cards.ts`, `apps/cli/src/objects/get-runs.ts`)."
     },
     {
       "term": "--show-labels",

@@ -1,6 +1,6 @@
 /**
- * The package's one reading of a run (`listReading`), which `nemia ls` (`list`, `runsListed`) and the api's list answer from: the pure
- * listing over one read of each task, and what `assess` says of the run on the same inputs. And the runs nobody judged (`unjudgedOf`).
+ * The package's one reading of a run (`listReading`), which `nemia get runs` (`list`, `runsListed`) and the api's list answer from: the
+ * pure listing over one read of each task, and what `assess` says of the run on the same inputs. And the runs nobody judged (`unjudgedOf`).
  * A controller, reaching the runtime through the client (`runtime-client.ts`).
  */
 import { StoreRoot } from '../config/root.store.ts';
@@ -48,8 +48,8 @@ import { readPause } from '../pause/pause.store.ts';
 import { currentTasks, finishingAmong, parkedAmong, type Pause, type Paused, type PauseHeld } from '../pause/pause.ts';
 
 /**
- * How a caller reads a run (`listReading`): what it already holds, and what it asks to be read. Each left out is read as `nemia ls` reads
- * it.
+ * How a caller reads a run (`listReading`): what it already holds, and what it asks to be read. Each left out is read as `nemia get runs`
+ * reads it.
  *
  * @param views The engine's view of every task the run filed, an earlier try's included; left out, read one by one (`taskPhasesRead`).
  * @param steps The steps the run is judged by; left out, its frozen workflow (`stepsOf`).
@@ -80,7 +80,7 @@ export type ListReadingHow = {
 };
 
 /**
- * A run as the package reads it once (`listReading`): what `nemia ls` lists (`Listing`) and what `assess` says of the run on the same
+ * A run as the package reads it once (`listReading`): what `nemia get runs` lists (`Listing`) and what `assess` says of the run on the same
  * inputs (`assessed`) — with `assessOf` to ask it again of the record as it would stand (a hold lifted), each task's phase as the tick
  * reads it (`phaseOf`), the asks that carried a message (`answers`), what each task cost (`spendOf`), and the whole run's spend (`spend`);
  * the run's one read it assessed, with its standings (`read`), and what is left for a person to do about it on the same
@@ -98,7 +98,7 @@ export type ListReading = Listing & {
 };
 
 /**
- * The package's one reading of a run, over one read of each task: what `nemia ls` and the api's list both answer from.
+ * The package's one reading of a run, over one read of each task: what `nemia get runs` and the api's list both answer from.
  *
  * Each step's status is `listing`'s, the engine's bare word while a step runs (`needs-human`, compared exactly), with what the harness says
  * it waits for and what it was denied as fields beside it, and why the runtime holds a queued one in its note (`admissionWaitOf`). A
@@ -159,8 +159,8 @@ export const listReading = Effect.fnUntraced(function* (e: Engine, run: Run, how
 });
 
 /**
- * What `nemia ls` shows for one run (`listReading`): where every result branch stands as the tick's last pass read it (`standing`; left
- * out, `standingSnapshot`), with no process.
+ * What `nemia get runs` shows for one run (`listReading`): where every result branch stands as the tick's last pass read it (`standing`;
+ * left out, `standingSnapshot`), with no process.
  *
  * The phase beside a step is the engine's own word (`working`, `needs-human`), not the narrowed `TaskPhase` the DAG decides on: a
  * person reading the list wants the detail. Where the run's result stands against the base branch is what says a finished run is one
@@ -197,19 +197,20 @@ const readOrUnjudged = Effect.fnUntraced(function* (
 ) {
   const exit = yield* Effect.exit(list(e, run, slot, standing, releases, writerOf));
   if (Exit.isSuccess(exit)) return exit.value;
-  const unjudged = yield* unjudgedOf(e, run, Cause.squash(exit.cause), 'nemia ls');
+  const unjudged = yield* unjudgedOf(e, run, Cause.squash(exit.cause), 'nemia get runs');
   return unjudged ?? (yield* Effect.failCause(exit.cause));
 });
 
 /**
- * `nemia ls`'s answer: every run, or the one named, each as `list` reads it, which daemon ticks the store (`daemonStanding`), and when the
- * tick's last pass read where the branches stand (`standingSnapshot`), or that none has. The cap on runs in flight is judged over the
- * whole store even for one run; each task is viewed once (`viewedOnce`), and where the branches stand is read off `standing.json`, with
- * no process. A run a task journal of which does not read, or whose unfrozen folder does not load, is answered unjudged (`unjudgedOf`),
- * the second with no result branch (`stepsAmong`); any other failure rejects. With no run named, the factories' schedules
- * (`schedulesListed`). Refuses a run named that is not in the store, as the Run door's `runs.read` does. Of the runs `selectors` takes
- * (`selectedRuns`), off each composed record before any is judged; the cap, the pause and the schedules are still read of the whole store.
- * A step at work says what its session runs on under the real releases folder of the store at `home`, where it is given (`ranOnOf`).
+ * `nemia get runs`'s answer: every run, or the one named, each as `list` reads it, which daemon ticks the store (`daemonStanding`), and
+ * when the tick's last pass read where the branches stand (`standingSnapshot`), or that none has. The cap on runs in flight is judged
+ * over the whole store even for one run; each task is viewed once (`viewedOnce`), and where the branches stand is read off
+ * `standing.json`, with no process. A run a task journal of which does not read, or whose unfrozen folder does not load, is answered
+ * unjudged (`unjudgedOf`), the second with no result branch (`stepsAmong`); any other failure rejects. With no run named, the factories'
+ * schedules (`schedulesListed`). Refuses a run named that is not in the store, as the Run door's `runs.read` does. Of the runs
+ * `selectors` takes (`selectedRuns`), off each composed record before any is judged; the cap, the pause and the schedules are still read
+ * of the whole store. A step at work says what its session runs on under the real releases folder of the store at `home`, where it is
+ * given (`ranOnOf`).
  */
 export const runsListed = Effect.fn('runsListed')(function* (runId?: string, selectors: Selectors = []) {
   const home = yield* StoreRoot;

@@ -1,12 +1,12 @@
 /**
- * A page of the runs as a table (`runTable`), Kubernetes' server-side printing of a list (`objects`' `Table`): the columns `nemia ls`
+ * A page of the runs as a table (`runTable`), Kubernetes' server-side printing of a list (`objects`' `Table`): the columns `nemia get runs`
  * prints of a run — its name, where it stands (its word, held, and each step that waits on a person in that step's word: `BLOCKED`,
  * `rounds exhausted`, `over budget`…), its brief's first line cut at 56, what it cost, whether it was cancelled or pruned, and what waits
  * on you with the command that answers it (`→ to decide`, `→ waiting on you`, a hold) — and, shown when asked wide, its labels and each
  * step with its word and branch; a row per run of the page, its cells in the columns' order, and the run's metadata beside them, as
  * Kubernetes gives a row's object (`PartialObjectMetadata`). Every cell is read off the `Run` the list judged, in the words its status
- * already carries. A run of the page that could not be judged is a row too, its note saying why, as `nemia ls` says it unreadable. The
- * api answers it to a list asked for a `Table` (`TABLE_ACCEPT`), so no client keeps a printer of the runs. Pure.
+ * already carries. A run of the page that could not be judged is a row too, its note saying why, as `nemia get runs` says it unreadable.
+ * The api answers it to a list asked for a `Table` (`TABLE_ACCEPT`), so no client keeps a printer of the runs. Pure.
  */
 import {
   actorWords,
@@ -20,7 +20,7 @@ import {
 } from 'objects';
 import { ranOnWords } from '../release/index.ts';
 
-/** How much of a brief's first line a row shows, as `nemia ls` cuts it. */
+/** How much of a brief's first line a row shows, as `nemia get runs` cuts it. */
 const BRIEF_WIDTH = 56;
 
 /** The columns of a run's row, in the order its cells are. */
@@ -68,19 +68,19 @@ const labelsCell = (labels: Readonly<Record<string, string>>) =>
     .map((key) => `${key}=${labels[key] ?? ''}`)
     .join(',');
 
-/** Whether a run was cancelled or pruned, as `nemia ls` marks its head line; empty for neither. */
+/** Whether a run was cancelled or pruned, as `nemia get runs` marks its head line; empty for neither. */
 const calledOff = (run: Run) => [...(run.status.cancelledAt ? ['cancelled'] : []), ...(run.status.pruned ? ['pruned'] : [])].join(', ');
 
 /** The engine's bare word for a session that waits on its harness, which a step's `waitingFor` words. */
 const NEEDS_HUMAN = 'needs-human';
 
-/** A step's word as `nemia ls` shows it: a session at `needs-human` says what it waits for. */
+/** A step's word as `nemia get runs` shows it: a session at `needs-human` says what it waits for. */
 const stepWordOf = (step: RunStepStatus) =>
   step.waitingFor && step.message.startsWith(NEEDS_HUMAN)
     ? `${NEEDS_HUMAN}: ${step.waitingFor.words}${step.message.slice(NEEDS_HUMAN.length)}`
     : step.message;
 
-/** Who has a run in hand, as `nemia ls` names them: the name given, else the caller who put it (`actorWords`), else someone. */
+/** Who has a run in hand, as `nemia get runs` names them: the name given, else the caller who put it (`actorWords`), else someone. */
 const assigneeName = ({ name, actor }: NonNullable<Run['status']['assignee']>) => name ?? (actor ? actorWords(actor) : 'someone');
 
 /**
@@ -100,7 +100,10 @@ const statusCell = ({ status }: Run) => {
   return asking.length ? `${word} — ${asking.join('; ')}` : word;
 };
 
-/** A hold in `nemia ls`'s words, with what lifts it: its advice where a run it names never succeeds, nothing while the tick lifts it. */
+/**
+ * A hold in `nemia get runs`'s words, with what lifts it: its advice where a run it names never succeeds, nothing while the tick
+ * lifts it.
+ */
 const holdWords = (name: string, holding: NonNullable<Run['status']['holding']>) => {
   const lifting = holding.runs.length > 0 && holding.runs.every((r) => r.released);
   if (holding.waitingOnYou) return `${holding.word}: ${holding.advice}`;
@@ -115,7 +118,7 @@ const resultNamed = ({ result = [], toDecide }: Run['status']) =>
   result.every((branch) => toDecide?.kind === 'result' && toDecide.branches.includes(branch));
 
 /**
- * What waits on you, as `nemia ls` said it under a run (`asksLines`): what to decide with its command, the steps waiting on you (an
+ * What waits on you, as `nemia get runs` said it under a run (`asksLines`): what to decide with its command, the steps waiting on you (an
  * approval named once) with `nemia decide`, a run waited on that never lands with what to do, a hold with what lifts it — each asked of
  * its assignee instead while someone has the run in hand, with who, when it comes back and how to give it back — and where its
  * work ended up (`result`), merged or not, unless what to decide names those branches already.
@@ -141,12 +144,12 @@ const waitsCell = ({ metadata: { name }, status }: Run) => {
 const ranOnOf = ({ attempts: { latest } }: RunStepStatus) =>
   latest && latest.ended === null ? (ranOnWords(latest.release, latest.harness) ?? undefined) : undefined;
 
-/** How many questions a step's closeout asks of you, as `nemia ls` notes it; nothing where it asks none. */
+/** How many questions a step's closeout asks of you, as `nemia get runs` notes it; nothing where it asks none. */
 const asksWords = ({ asks }: RunStepStatus) => (asks ? `asks ${asks} question${asks === 1 ? '' : 's'}` : undefined);
 
 /**
  * Each step in its word, its cost, its branch and its note — its own, the questions it asks, what it runs on and what it was denied — as
- * `nemia ls` printed a line per step.
+ * `nemia get runs` printed a line per step.
  */
 const stepsCell = ({ status }: Run) =>
   status.steps
@@ -175,7 +178,7 @@ export const runCells = (run: Run) => [
   stepsCell(run),
 ];
 
-/** The steps of a run that could not be judged, each in its word off the run's record and its branch, as `nemia ls` printed them. */
+/** The steps of a run that could not be judged, each in its word off the run's record and its branch, as `nemia get runs` printed them. */
 const unjudgedStepsCell = ({ steps = [] }: RunUnjudged) =>
   steps.map((step) => [step.name, step.message, step.branch].filter(Boolean).join(' ')).join('; ');
 

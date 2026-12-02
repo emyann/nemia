@@ -118,7 +118,7 @@ const askedOf = async (id: string) => {
   const view = await viewOf(id);
   return [phaseOfView(view), closeoutAsked(new Map([[id, view]]))(id)];
 };
-/** `nemia ls` of the run `id`: each step's status, and who waits on you. */
+/** `nemia get runs` of the run `id`: each step's status, and who waits on you. */
 const listed = async (id: string) => {
   const l = await stage.runWith(stage.board().e, list(stage.board().e, runRecord(ROOT, id)));
   return { statuses: l.steps.map((s) => s.message), onYou: l.waitingOnYou };
@@ -933,7 +933,7 @@ describe('a blocked step asks questions in two fields, and is answered by their 
       screen.join('\n'),
     );
   });
-  s.test('`nemia ls` counts the three', async () => {
+  s.test('`nemia get runs` counts the three', async () => {
     const plan = stepRow(listedRow((await stage.main(['ls'])) as RunsListed, id), 'plan');
     assert.equal(plan.asks, 3);
     assert.ok(shownNote(plan)?.includes('asks 3 questions'), shownNote(plan));

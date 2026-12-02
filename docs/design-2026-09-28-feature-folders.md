@@ -267,7 +267,7 @@ Pure layering, leaf first. "code" is today's code lines moving in, from the decl
 | `workspace/` | `workspace.ts`, `worktree.store.ts` | `run.ts` 5979–end plus `handOffDue`, `downstreamOf` (63 code) and `deps.ts` (140) → `workspace.ts`; `worktree.ts` whole (352) → `worktree.store.ts` |
 | `say/` | `say.ts`, `say.verb.ts` | `run.ts` 2761–2817; `verbs.ts`'s `say`, `strayAsk` |
 | `cancel/` | `cancel.ts`, `cancel.verb.ts` | `run.ts` 3347–3442 (`cancelPlan`); `verbs.ts`'s `cancel` |
-| `list/` | `list.ts`, `list.verb.ts` | `run.ts` 4572–4980 (`wf ls`'s words); `decide.ts`'s `list` |
+| `list/` | `list.ts`, `list.verb.ts` | `run.ts` 4572–4980 (`wf get runs`'s words); `decide.ts`'s `list` |
 | `forget/` | `forget.ts`, `forget.verb.ts` | `run.ts` 3442–3922 (~335); `forget.ts`'s `forget` |
 | `start/` | `inputs.ts`, `start.verb.ts` | `run.ts` 4132–4187 (files a person gave); `start.ts`'s `start`, `placesOf` |
 | `decide/` | `decide.ts`, `decide.verb.ts` | `run.ts` 4344–4572 (`decision`); `decide.ts`'s `decide` |
@@ -357,7 +357,7 @@ Every file of today, where it goes:
 | 4132–4187 | files a person gave | `start/inputs.ts` |
 | 4187–4344 | files for the steps after | `artifacts/artifacts.ts` |
 | 4344–4572 | handing it back | `decide/decide.ts` |
-| 4572–4980 | what `wf ls` says | `list/list.ts`; `oneLine`, `DENIED_SHOWN`, `DENIED_CAP` → `record/record.ts` |
+| 4572–4980 | what `wf get runs` says | `list/list.ts`; `oneLine`, `DENIED_SHOWN`, `DENIED_CAP` → `record/record.ts` |
 | 4980–5114 | what the feed says | `feed/feed.ts` |
 | 5114–5979 | (same marker) the brief | `brief/brief.ts`, `brief/brief-sections.ts`; `fenced`, `dataBlock` → `record/record.ts` |
 | 5979–6062 | where a step works | `workspace/workspace.ts` |
@@ -473,7 +473,7 @@ single files today (`CLI_REACHES`, and every controller importing the client) re
 
   The alternative that keeps the rule word for word puts the plan's and the inbox's starters in `start/` with `start`, or gives each
   verb an import of the client it does not use. The first takes a verb out of the feature a person asks for by name (`wf plan`,
-  `wf inbox`); the second is an import that says something false. The owner approved the rule read through imports on 2026-09-28.
+  `wf get cards`); the second is an import that says something false. The owner approved the rule read through imports on 2026-09-28.
 - **Each rule's REFUSED plant is rewritten at a new path** and still makes its rule refuse. The test's own checks on its plants stay.
 - **Two rules join it:**
   - a pure file outside a folder imports that folder's pure code only through its face;

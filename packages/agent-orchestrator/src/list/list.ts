@@ -1,5 +1,5 @@
 /**
- * What `nemia ls` shows of a run and each of its steps (`listing`), and the words it and the board say of a wait: a harness's
+ * What `nemia get runs` shows of a run and each of its steps (`listing`), and the words it and the board say of a wait: a harness's
  * (`waitingWords`, `harnessWaitLine`), a denial's (`deniedWords`), a person's (`onYouWords`). Pure.
  */
 import { gated, hasStarted, waitWord, type Wait } from '../wait/wait.ts';
@@ -48,12 +48,12 @@ export type Listing = {
    * One line per step: its name, what to say about it, and the branch it is on — and, only for a step tried
    * again or about to be, `note`: the try it is on and how it got there (`tryNote`), or the try due (`dueNote`).
    * Beside the message and never in it, so the words stay the vocabulary a reader of them keys on: so are `waits`, what the harness says a
-   * `needs-human` session waits for (`waitingWords`), and `denied`, what its current try was denied (`deniedWords`), which `nemia ls`
+   * `needs-human` session waits for (`waitingWords`), and `denied`, what its current try was denied (`deniedWords`), which `nemia get runs`
    * prints in the line (`shownStatus`, `shownNote`) and the board does not, and `ranOn`, what the session of a step at work runs on
-   * (`ranOnWords`), which `nemia ls` prints in the note beside them (`shownNote`) and the board shows off the run object. `roundDue`,
+   * (`ranOnWords`), which `nemia get runs` prints in the note beside them (`shownNote`) and the board shows off the run object. `roundDue`,
    * only on a looping step whose next round is due (`roundsDue`) and which no retry takes first: what its note words as
    * `roundDueNote`. `asks`, only on a step waiting on a person whose closeout asks questions: how many (`askedQuestions`), which
-   * `nemia ls` counts in the note and `nemia decide` prints whole.   *
+   * `nemia get runs` counts in the note and `nemia decide` prints whole.   *
    * `reason` and `phase` are where the step stands as codes (`StepReason`, `StepPhase`), with `on`, what a `Waiting` step waits on, and
    * `via`, where an `AwaitingAnswer` step's answer is asked (`CodedStep`), set here from the facts the row's word is built from and never
    * read back off it: what every door carries and compares, the word (`message`) being what a person reads.
@@ -80,9 +80,9 @@ export type Listing = {
    */
   waitingOnYou: string[];
   /**
-   * The runs a person holds this run until (`Run.hold`, `holdsOf`): while the hold stands, nothing is asked of anyone, and `nemia ls` says
-   * `held until <run> succeeds` where it would say who the run waits on (`holdWord`). Absent on a run nobody holds, or one called off;
-   * empty
+   * The runs a person holds this run until (`Run.hold`, `holdsOf`): while the hold stands, nothing is asked of anyone, and `nemia get
+   * runs` says `held until <run> succeeds` where it would say who the run waits on (`holdWord`). Absent on a run nobody holds, or one
+   * called off; empty
    * on a hold that names no run, which a person alone lifts (`held until a person lifts it`).
    */
   holding?: Wait[];
@@ -109,7 +109,7 @@ export type Listing = {
 export type Unjudged = { said: string; steps: Array<{ name: string; message: string; branch?: string }> };
 
 /**
- * `nemia ls`'s answer (`runsListed` in list.verb.ts): each run with its record, judged or left unjudged, and its result branches
+ * `nemia get runs`'s answer (`runsListed` in list.verb.ts): each run with its record, judged or left unjudged, and its result branches
  * (`resultBranches`); whether a nemia up ticks the store; when the tick's last pass read where the branches stand (`standing.json`), or
  * that none has; while the store is paused, the pause and the checks it holds; and the factories' schedules.
  */
@@ -126,7 +126,7 @@ export type RunsListed = {
 export type ListedStanding = { at: string } | { none: true };
 
 /**
- * `nemia ls`'s line on where the branches it shows stand, at `now`: none while a daemon ticks and its last reading is within
+ * `nemia get runs`'s line on where the branches it shows stand, at `now`: none while a daemon ticks and its last reading is within
  * `staleAfterMs` of its interval; how long ago it was read where it is older, or nothing ticks; and that it is not read where no pass has
  * read it, with what reads it.
  * @param standing When the branches were last read, or that no pass has read them.
@@ -176,7 +176,7 @@ export interface ListingInput {
    * What the harness says a blocked session waits for, in its own words (`TaskView.waitingFor`): the row's `waits` beside
    * the engine's `needs-human`. **Beside the word, never in it.** Read for a task the run's one read says its harness blocked
    * (`sessionBlocked`, `harnessBlocked` in views.verb.ts), and a row says it as its reason (`AwaitingAnswer`, `via: 'session'`), which
-   * the api and the board compare; the status stays the engine's bare word, and only what `nemia ls` prints gains the harness's
+   * the api and the board compare; the status stays the engine's bare word, and only what `nemia get runs` prints gains the harness's
    * (`shownStatus`).
    */
   readonly waitingOf?: (taskId: string) => string | undefined;
@@ -188,14 +188,14 @@ export interface ListingInput {
   readonly admissionWaitOf?: (taskId: string) => HeldBack | undefined;
   /**
    * What each task's sessions were denied, as permission rules name them (`deniedOf` in views.verb.ts): the row's `denied`,
-   * `denied: Skill(look), Bash(pytest)` (`deniedWords`), for the step's current try, and neither in its status nor its note; `nemia ls`
-   * prints it last in the note (`shownNote`), and the api carries the list as a field of its own (`StepNeeds.denied`).
+   * `denied: Skill(look), Bash(pytest)` (`deniedWords`), for the step's current try, and neither in its status nor its note; `nemia get
+   * runs` prints it last in the note (`shownNote`), and the api carries the list as a field of its own (`StepNeeds.denied`).
    */
   readonly deniedOf?: (taskId: string) => readonly string[];
   /**
    * What the session of each task at work runs on, in words (`ranOnOf` in views.verb.ts): the row's `ranOn`,
    * `on v1.2.0, <harness> <version>`, for a step whose current try is at work, beside its status and note and never in them;
-   * `nemia ls` prints it in the note before what the try was denied (`shownNote`). Left out, no row says one.
+   * `nemia get runs` prints it in the note before what the try was denied (`shownNote`). Left out, no row says one.
    */
   readonly ranOnOf?: (taskId: string) => string | undefined;
   /**
@@ -373,7 +373,7 @@ const notedSaid = (run: Run, name: string, saidTo: (step: string) => number) =>
     .join(' · ');
 
 /**
- * What `nemia ls` shows for each step of a run. Pure, like `decision`, and tested the same way.
+ * What `nemia get runs` shows for each step of a run. Pure, like `decision`, and tested the same way.
  *
  * The words are `stepStatus`'s, so the list says what the run established and not only what the
  * engine settled: `verified ✓`, `checking`, `failed ✗ check (exit 1)`, `unsigned` — and `unverified`
@@ -619,8 +619,8 @@ function judgedRow(status: StepStatus, verdictOf: () => Verdict | undefined, hel
 
 /**
  * The longest harness word a screen will print. Whatever `waitingFor` holds is the harness's, shown to a person verbatim, and on
- * `nemia ls` it goes inside a column sized to the widest status: a long word from a future Claude Code would stretch the list. Clipped,
- * never dropped — but `claude agents` is the only place the rest of it is: every screen here words it through `waitingWords`, the
+ * `nemia get runs` it goes inside a column sized to the widest status: a long word from a future Claude Code would stretch the list.
+ * Clipped, never dropped — but `claude agents` is the only place the rest of it is: every screen here words it through `waitingWords`, the
  * board's included (`StepNeeds.waitingFor.words`), so a word over this length is read whole nowhere else.
  */
 const WAIT_CAP = 60;
@@ -644,16 +644,16 @@ const DETERMINED = /^(a|an|the|its|their|another|some|one|no)\b/i;
 /**
  * What the harness says a blocked session is waiting for, in a sentence a person reads: `waiting for a permission prompt`.
  *
- * **One writer for these words**, because `nemia ls`, `nemia decide` and the board all say the same fact and must not word it three ways.
- * The word itself is the harness's — no enum, here or in the engine — so all this does is put an
+ * **One writer for these words**, because `nemia get runs`, `nemia decide` and the board all say the same fact and must not word it three
+ * ways. The word itself is the harness's — no enum, here or in the engine — so all this does is put an
  * article in front of it and clip it: `a`/`an` by the sound, none where the word brings its own determiner or is plural. That rule is
  * a guess about English, not about the harness, and it is wrong for an odd noun phrase a harness emits; printing the word bare reads
  * wrong for `permission prompt`.
  *
  * **One line, whatever the harness sent.** The word is free text, so it can carry a newline — `permission prompt` naming a command it
- * would run, say — and `nemia ls` pads each status to the width of the widest (`cli/main.ts`): a status with a newline in it breaks its row
- * in two and mis-aligns every other row of that run, and `nemia decide` splits the same way. So every run of whitespace becomes one space
- * before the word is measured or clipped.
+ * would run, say — and `nemia get runs` pads each status to the width of the widest (`cli/main.ts`): a status with a newline in it breaks
+ * its row in two and mis-aligns every other row of that run, and `nemia decide` splits the same way. So every run of whitespace becomes
+ * one space before the word is measured or clipped.
  * @param waitingFor The harness's own word for what the session waits for, free text.
  */
 export function waitingWords(waitingFor: string) {
@@ -665,10 +665,10 @@ export function waitingWords(waitingFor: string) {
 /**
  * What a step's sessions were denied, in a line a person reads: `denied: Skill(look), Bash(pytest)` — or nothing, for none. Pure.
  *
- * **One writer for these words**, as `waitingWords` is for a wait: `nemia ls`, `nemia decide` and the board say the same fact. Each call is
- * the harness's own free text — a path, a command's first word — so each is made one line (`oneLine`) before it is joined: `nemia ls`
- * prints the line in its note, `nemia decide` under the step, and a newline in either breaks the screen. At most `DENIED_SHOWN` are named,
- * then how many more.
+ * **One writer for these words**, as `waitingWords` is for a wait: `nemia get runs`, `nemia decide` and the board say the same fact. Each
+ * call is the harness's own free text — a path, a command's first word — so each is made one line (`oneLine`) before it is joined: `nemia
+ * get runs` prints the line in its note, `nemia decide` under the step, and a newline in either breaks the screen. At most `DENIED_SHOWN`
+ * are named, then how many more.
  * @param denied The calls the step's sessions were denied, each in the harness's own words.
  */
 export function deniedWords(denied: readonly string[]) {
@@ -723,9 +723,9 @@ const taskRow = (
 };
 
 /**
- * A step's word as `nemia ls` prints it: the bare `needs-human` the row's message keeps, then what the harness says it waits for (`waits`),
- * then what its closeout said, where it gave one. `waits` is set on a row whose word is the engine's `needs-human` and on no other
- * (`lineOf`), so the word is built from it rather than found in the message.
+ * A step's word as `nemia get runs` prints it: the bare `needs-human` the row's message keeps, then what the harness says it waits for
+ * (`waits`), then what its closeout said, where it gave one. `waits` is set on a row whose word is the engine's `needs-human` and on no
+ * other (`lineOf`), so the word is built from it rather than found in the message.
  * @param s The step's row: its message and what the harness says it waits for, if anything.
  */
 export const shownStatus = (s: Pick<Listing['steps'][number], 'message' | 'waits'>) =>
@@ -754,16 +754,16 @@ function asking(
 }
 
 /**
- * A step's note as `nemia ls` prints it: the row's note, then how many questions its closeout asks (`asks`), then what its current try was
- * denied (`denied`), last.
+ * A step's note as `nemia get runs` prints it: the row's note, then how many questions its closeout asks (`asks`), then what its current
+ * try was denied (`denied`), last.
  * @param s The step's row: its note, its closeout's questions, the harness it ran on and what it was denied.
  */
 export const shownNote = (s: Pick<Listing['steps'][number], 'note' | 'denied' | 'asks' | 'ranOn'>) =>
   [s.note, s.asks ? `asks ${s.asks} question${s.asks === 1 ? '' : 's'}` : '', s.ranOn, s.denied].filter(Boolean).join(' · ') || undefined;
 
 /**
- * A step at its gate, beside its line on `nemia ls`: the two things a person can say, as the commands that say them. The send-back goes to
- * the step itself (`sendBackTo`).
+ * A step at its gate, beside its line on `nemia get runs`: the two things a person can say, as the commands that say them. The send-back
+ * goes to the step itself (`sendBackTo`).
  * Pruned, neither word is left: `nemia approve` and `nemia retry` are each refused there (`prunedRefusal`). Cancelled, neither is either
  * (`approvalRefusal`): a cancelled run files nothing more, held or not. Held, neither is yet (`heldRefusal`).
  */
@@ -777,8 +777,8 @@ const gateNote = (run: Pick<Run, 'id' | 'pruned' | 'hold' | 'cancelledAt'>, step
         : `approve it: nemia approve ${run.id} ${step}${back.length ? ` — or send it back: ${back.map((name) => `nemia retry ${run.id} ${name} --message "<objection>"`).join(' or ')}` : ''}`;
 
 /**
- * What `nemia ls` names after `→ waiting on you:`, one entry per step a person has to act on (`waitingOnYou`): the step's name — and for a
- * step at its gate, what is asked of them, `approve plan`. Pure.
+ * What `nemia get runs` names after `→ waiting on you:`, one entry per step a person has to act on (`waitingOnYou`): the step's name —
+ * and for a step at its gate, what is asked of them, `approve plan`. Pure.
  * @param l The run's rows of steps, each by its name and reason, and the names of the steps a person has to act on.
  */
 export const onYouWords = (l: {

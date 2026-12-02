@@ -134,7 +134,7 @@
     },
     {
       "term": "Waiting on you",
-      "meaning": "`waitingOnYou`: the steps of a run that wait on a person, in order; `waitingOnYouWords`, the same steps as `nemia ls` names them (`approve plan` for a step at its gate); and, on a run's `--after` wait and its hold, `waitingOnYou` whether only a person ends it.",
+      "meaning": "`waitingOnYou`: the steps of a run that wait on a person, in order; `waitingOnYouWords`, the same steps as `nemia get runs` names them (`approve plan` for a step at its gate); and, on a run's `--after` wait and its hold, `waitingOnYou` whether only a person ends it.",
       "retired": [
         {
           "spelling": "onYou",

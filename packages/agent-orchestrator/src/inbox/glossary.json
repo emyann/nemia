@@ -31,7 +31,7 @@
             },
             {
               "path": "packages/agent-orchestrator/src/inbox/commands.verb.ts",
-              "why": "`nemia inbox queue` prints an old card's `repo:` marked retired, as `nemia inbox` lists it"
+              "why": "`nemia inbox queue` prints an old card's `repo:` marked retired, as `nemia get cards` lists it"
             }
           ]
         }
@@ -39,7 +39,7 @@
     },
     {
       "term": "Card name",
-      "meaning": "a card's name: its file's in the inbox, without its extension, which `nemia inbox` lists and a start names it by; drawn from its first line when it is filed and kept when it is edited (`nemia edit cards/<name>`), so it may no longer read as its title.",
+      "meaning": "a card's name: its file's in the inbox, without its extension, which `nemia get cards` lists and a start names it by; drawn from its first line when it is filed and kept when it is edited (`nemia edit cards/<name>`), so it may no longer read as its title.",
       "type": "CardName"
     },
     {
@@ -58,7 +58,7 @@
     },
     {
       "term": "In play",
-      "meaning": "a card the inbox lists by default (Open on the Inbox page): filed, queued or refused, or started with a run that is pending, running or waiting. A card whose run ended is listed with nemia inbox --all, and under the Inbox page's Closed.",
+      "meaning": "a card the inbox lists by default (Open on the Inbox page): filed, queued or refused, or started with a run that is pending, running or waiting. A card whose run ended is listed with nemia get cards --all, and under the Inbox page's Closed.",
       "type": "CardState",
       "see": {
         "label": "From a card to a branch",
@@ -115,7 +115,7 @@
     },
     {
       "term": "Card wait",
-      "meaning": "a card not started whose `after:` names a card that has not succeeded: it is listed with each (`waits`, the Card's `status.waitingOn`), queued by no trigger and started by no tick until the last has succeeded. A named card has succeeded when a run started from it has, as `nemia ls` says it, or the card its run passed the work on to has (a workflow node's card, `nemia inbox resend`); a wait on a card the store does not know, on a cycle of `after:`, or at a card whose run ended without succeeding or whose start was refused is stalled, waiting on a person (`nemia release <run>` frees a run's waiters) (`cardReleased`, `waitStalled`, `packages/agent-orchestrator/src/inbox/waits.ts`). A start by hand starts it all the same.",
+      "meaning": "a card not started whose `after:` names a card that has not succeeded: it is listed with each (`waits`, the Card's `status.waitingOn`), queued by no trigger and started by no tick until the last has succeeded. A named card has succeeded when a run started from it has, as `nemia get runs` says it, or the card its run passed the work on to has (a workflow node's card, `nemia inbox resend`); a wait on a card the store does not know, on a cycle of `after:`, or at a card whose run ended without succeeding or whose start was refused is stalled, waiting on a person (`nemia release <run>` frees a run's waiters) (`cardReleased`, `waitStalled`, `packages/agent-orchestrator/src/inbox/waits.ts`). A start by hand starts it all the same.",
       "type": "ListedWait"
     }
   ]

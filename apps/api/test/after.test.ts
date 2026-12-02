@@ -1,7 +1,7 @@
 /**
  * A run that waits on a run (`nemia start --after`), as the board reads it: `after` as the record froze it, and `waiting` — the runs its
- * roots wait on, in the package's words — on the list, the detail and the decision, each held to what `nemia ls` and `nemia decide` say.
- * Off a real repository, though a wait reads none of it, in the harness's scratch store (`root`), the api and the
+ * roots wait on, in the package's words — on the list, the detail and the decision, each held to what `nemia get runs` and `nemia decide`
+ * say. Off a real repository, though a wait reads none of it, in the harness's scratch store (`root`), the api and the
  * package's programs given this file's environment (`ENV`).
  *
  * The runs: `a-done`, the diamond's top, its step signed off and its result branch merged into main; `b-running`, started after it and
@@ -180,10 +180,10 @@ const asWaits = (waiting: Listed['waiting']) =>
     ...(w.failed ? { failed: true as const } : {}),
   }));
 
-describe('a run waiting on runs, read on the list, its page and its decision as `nemia ls` and `nemia decide` say: what it waits on, whether it moves, when it started', () => {
+describe('a run waiting on runs, read on the list, its page and its decision as `nemia get runs` and `nemia decide` say: what it waits on, whether it moves, when it started', () => {
   const s = story(test);
   s.test(
-    "the list carries each run's `after` as the record froze it, and `waiting` in `nemia ls`'s words: a root says `waiting on <run>`, and a parent that never succeeds says why",
+    "the list carries each run's `after` as the record froze it, and `waiting` in `nemia get runs`'s words: a root says `waiting on <run>`, and a parent that never succeeds says why",
     async () => {
       const runs = await listedRuns();
       const d = runs.get('d-waits')!;

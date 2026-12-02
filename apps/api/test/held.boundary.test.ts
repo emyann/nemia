@@ -1,7 +1,7 @@
 /**
  * A step whose task is held open, as the board reads it: signed, and waiting for a person's word with nothing running — the engine's
  * `input-required`. Blocked, it reads `input-required · BLOCKED` with its question, waiting on you; gated, it reads `awaiting approval`.
- * Each held to what `nemia ls` says of the same run, and neither read as a session still going.
+ * Each held to what `nemia get runs` says of the same run, and neither read as a session still going.
  *
  * The runs it seeds: `h-closed`, approved — closed on the pass that filed
  * implement, and not yet settled: the engine settles it on its next pass; `h-answered`, blocked, then answered (`nemia retry --message`) —
@@ -96,7 +96,7 @@ const detail = async (id: string) => (await objectOf(app, id)).status;
 /** What the RunList (`GET /api/runs`) says of `id` and its steps (`status`). */
 const summary = async (id: string) => (await listedOf(app, id)).status;
 
-test("a held step closed and not yet settled reads as it signed, never the engine's `between-attempts` for a session still going — as `nemia ls` says", async () => {
+test("a held step closed and not yet settled reads as it signed, never the engine's `between-attempts` for a session still going — as `nemia get runs` says", async () => {
   assert.equal(
     (await Effect.runPromise(engine(process.env).view('h-closed-plan'))).phase,
     'between-attempts',

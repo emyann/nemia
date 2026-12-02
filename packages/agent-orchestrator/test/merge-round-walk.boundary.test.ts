@@ -193,7 +193,7 @@ test("a merge send-back leaves the round count unchanged: the loop's target merg
   assert.equal(
     listed.steps.find((s) => s.name === 'implement')!.note,
     'try 2, merged the base, on your word (nemia refresh --base), the round unchanged',
-    'nemia ls says a merge, never a round',
+    'nemia get runs says a merge, never a round',
   );
 
   settle(`${id}-implement-try2`, 'succeeded', SIGNED);

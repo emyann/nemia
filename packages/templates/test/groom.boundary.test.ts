@@ -93,7 +93,7 @@ const written = (artifacts: string) =>
       .map((f) => [f, fs.readFileSync(path.join(artifacts, f), 'utf8')]),
   );
 
-const STALE_BODY = 'Move the reads to src/old.ts\n\nThe verb is `wf ls`, at line 12.\n';
+const STALE_BODY = 'Move the reads to src/old.ts\n\nThe verb is `wf get runs`, at line 12.\n';
 
 test('the groom writes the amended card and the report, changes no card, and the person applies the amendment by one command', async (t) => {
   const { env, root, wf } = await groomWorld(t);
@@ -109,7 +109,7 @@ test('the groom writes the amended card and the report, changes no card, and the
       verdict('move-the-reads-st4l', 'stale', {
         facts: [
           { was: 'src/old.ts', now: 'src/new.ts', why: 'moved' },
-          { was: '`wf ls`', now: '`nemia ls`', why: 'renamed' },
+          { was: '`wf get runs`', now: '`nemia get runs`', why: 'renamed' },
         ],
       }),
       verdict('land-the-thing-d0n3', 'done', { commit: onBase }),
@@ -124,7 +124,11 @@ test('the groom writes the amended card and the report, changes no card, and the
   const files = written(artifacts);
   assert.deepEqual(Object.keys(files), ['groom.md', path.join('groom', 'move-the-reads-st4l.json'), path.join('groom', 'plan.json')]);
   const amended = JSON.parse(files[path.join('groom', 'move-the-reads-st4l.json')]);
-  assert.equal(amended.spec.body, 'Move the reads to src/new.ts\n\nThe verb is `nemia ls`, at line 12.', 'the body as served, amended');
+  assert.equal(
+    amended.spec.body,
+    'Move the reads to src/new.ts\n\nThe verb is `nemia get runs`, at line 12.',
+    'the body as served, amended',
+  );
   assert.equal(amended.status, undefined, 'the status is the server’s, and dropped');
   const plan = JSON.parse(files[path.join('groom', 'plan.json')]);
   const versionOf = (name: string) =>
@@ -154,7 +158,7 @@ test('the groom writes the amended card and the report, changes no card, and the
   const applied = typed(env, ['apply', '-f', path.join(artifacts, 'groom', 'move-the-reads-st4l.json')]);
   assert.equal(applied.code, 0, applied.err);
   const card = inbox(root)['move-the-reads-st4l.md'];
-  assert.ok(card.trimEnd().endsWith('Move the reads to src/new.ts\n\nThe verb is `nemia ls`, at line 12.'), card);
+  assert.ok(card.trimEnd().endsWith('Move the reads to src/new.ts\n\nThe verb is `nemia get runs`, at line 12.'), card);
   assert.ok(card.includes('factory: acme') && card.includes('workflow: build'), 'its frontmatter is kept');
 });
 

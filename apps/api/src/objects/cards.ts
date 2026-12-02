@@ -15,7 +15,8 @@
  * namespace it is not in is `Missing`, as one no card has the name of; a card filed under `default` names no factory, under another the
  * namespace's. `?labelSelector=` and its retired spelling `?selector=` are read the same, each given again for another (OR); a `limit`,
  * a token or a selector the package refuses is its `Invalid`, a 422. A list asked as a `Table` (`wantsTable`) answers the package's
- * (`cardTable`): the columns `nemia inbox` prints, never words of the api's own. Each entry is called by its `input`, through `inRequest`.
+ * (`cardTable`): the columns `nemia get cards` prints, never words of the api's own. Each entry is called by its `input`, through
+ * `inRequest`.
  */
 import { Effect } from 'effect';
 import {

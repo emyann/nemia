@@ -28,9 +28,9 @@ type PlanStarted = {
 
 /**
  * `nemia start <folder>`: every card of a plan folder started, parents first, each with `startRun` and `after` the runs of the cards its
- * `after:` names — the record `nemia start --after` writes, so the tick, `nemia ls`, `nemia decide` and the board need nothing new; parents
- * first, so every card a card's `after:` names has a run by then. Nothing else is written: no plan record, and no file of its own. The runs
- * and their `after` are the plan.
+ * `after:` names — the record `nemia start --after` writes, so the tick, `nemia get runs`, `nemia decide` and the board need nothing new;
+ * parents first, so every card a card's `after:` names has a run by then. Nothing else is written: no plan record, and no file of its
+ * own. The runs and their `after` are the plan.
  *
  * Refused before the first run is started, naming the card and the fix: a folder `parsePlan` refuses; a card whose `workflow:` names no
  * workflow folder (`workflowFolder`, from the plan folder), or one `startRun` would refuse — that refusal, behind the card; and, when a

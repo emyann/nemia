@@ -1,7 +1,8 @@
 /**
  * A run a person holds (`nemia hold <run> --until <run>`), as the board reads it: `holdUntil` and `holding` — the hold in the package's
  * words — on the list and the detail, a decision that is the hold and offers nothing, no step waiting on you and no raise, and every verb
- * the board sends refused in the package's words (`heldRefusal`). Each held to what `nemia ls` and `nemia decide` say of the same run.
+ * the board sends refused in the package's words (`heldRefusal`). Each held to what `nemia get runs` and `nemia decide` say of the same
+ * run.
  *
  * At shipped defaults: the api's own engine over a store this file seeds, with git for real, though a wait reads none of it, in the
  * harness's scratch store (`root`), and the harness's fake `claude` (test/harness.ts) first on PATH.
@@ -307,10 +308,10 @@ const asked = (id: string) => {
   return askNames(root, id).sort();
 };
 
-describe('a person holds a run until another succeeds: the list, the page and the decision say the hold as `nemia ls` and `nemia decide` do, nothing waits on you, every verb is refused, and it moves while the hold may lift on its own', () => {
+describe('a person holds a run until another succeeds: the list, the page and the decision say the hold as `nemia get runs` and `nemia decide` do, nothing waits on you, every verb is refused, and it moves while the hold may lift on its own', () => {
   const s = story(test);
   s.test(
-    "the list carries each held run's `holdUntil` and `holding` in `nemia ls`'s words — the runs it waits on as `list` reads them, `word` its `holdWord`, `advice` its `holdAdvice` — and the detail the same",
+    "the list carries each held run's `holdUntil` and `holding` in `nemia get runs`'s words — the runs it waits on as `list` reads them, `word` its `holdWord`, `advice` its `holdAdvice` — and the detail the same",
     async () => {
       const runs = await listed();
       const e = engine(ENV);
@@ -328,7 +329,7 @@ describe('a person holds a run until another succeeds: the list, the page and th
         assert.deepEqual(
           api.steps.map((s) => [s.name, s.message, s.note]),
           cli.steps.map((s) => [s.name, s.message, s.note ?? null]),
-          `${id}: each step as nemia ls words it`,
+          `${id}: each step as nemia get runs words it`,
         );
         const status = await detail(id);
         assert.deepEqual(
@@ -719,7 +720,7 @@ describe("a hold put on the board is put as `nemia hold --until --why --by` puts
     },
   );
   s.test(
-    "a hold put on the board is put as `nemia hold --until --why` puts it: its file written with the why and the api's user as `by` beside the caller as its actor, the list and the page say it in `nemia ls`'s words, and the lift takes it back",
+    "a hold put on the board is put as `nemia hold --until --why` puts it: its file written with the why and the api's user as `by` beside the caller as its actor, the list and the page say it in `nemia get runs`'s words, and the lift takes it back",
     async () => {
       const res = await put(PUT, { until: ['p-live'], why: 'merge conflicts' });
       assert.equal(res.status, 200);
@@ -737,7 +738,7 @@ describe("a hold put on the board is put as `nemia hold --until --why --by` puts
       assert.deepEqual(JSON.parse(holdText(PUT) ?? ''), answer.hold, 'the file is the hold the answer says');
       const words = `held until p-live succeeds (why: merge conflicts; by ${by})`;
       const run = runsNow(root).runs.read(PUT);
-      assert.equal(holdWord((await runWith(engine(ENV), list(engine(ENV), run))).holding!, run.hold), words, "nemia ls's line");
+      assert.equal(holdWord((await runWith(engine(ENV), list(engine(ENV), run))).holding!, run.hold), words, "nemia get runs's line");
       assert.equal((await listed()).get(PUT)!.holding?.word, words);
       assert.equal((await detail(PUT)).holding?.word, words);
       assert.equal((await lift(PUT)).status, 200);

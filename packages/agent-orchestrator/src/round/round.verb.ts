@@ -73,7 +73,7 @@ export const roundRun = Effect.fn('round')(function* (id: string, stepName?: str
             `nemia retry ${id} ${ask.step} --round --off`,
           );
     return yield* Effect.fail(
-      new Conflict({ message: why ?? `round ${ask.round} of ${ask.step}'s loop is already asked for. Wait for it: nemia ls ${id}.` }),
+      new Conflict({ message: why ?? `round ${ask.round} of ${ask.step}'s loop is already asked for. Wait for it: nemia get runs ${id}.` }),
     );
   }
   return { run, ask, file } satisfies RoundAsked;
@@ -101,7 +101,7 @@ export const acceptRun = Effect.fn('accept')(function* (id: string, stepName?: s
   if (!(yield* (yield* RunDoor).runs.exists(RunId.read(id))))
     return yield* Effect.fail(
       new Missing({
-        message: `no such run: ${id}. nemia approve takes a run by its id, as nemia ls lists it: nemia approve <runId> [<step>] --message "<why>".`,
+        message: `no such run: ${id}. nemia approve takes a run by its id, as nemia get runs lists it: nemia approve <runId> [<step>] --message "<why>".`,
       }),
     );
   const run = yield* (yield* RunDoor).runs.read(RunId.read(id));
@@ -152,5 +152,5 @@ function acceptedAlready(file: string, stray: string | null, acceptance: Accepta
   if ('refusal' in now) return now.refusal;
   return stray !== null
     ? `try ${acceptance.try} of ${acceptance.step} cannot be accepted: ${file} is already there, and it is not an acceptance — ${stray}. It ends no loop, and no tick moves it, so waiting would be for ever. Take it back — nemia approve ${id} ${acceptance.step} --off, which sets it aside as it is — then accept again: nemia approve ${id} ${acceptance.step} --message "<why>".`
-    : `try ${acceptance.try} of ${acceptance.step} is already accepted. What waits on it is filed on the next tick: nemia ls ${id}.`;
+    : `try ${acceptance.try} of ${acceptance.step} is already accepted. What waits on it is filed on the next tick: nemia get runs ${id}.`;
 }

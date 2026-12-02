@@ -1,8 +1,8 @@
 /**
  * Who has a run in hand (`nemia assign`): what of the run refuses an assignee (`assignStop`), whether one that was put still stands, ran
- * out or ended with its run (`assigneeStanding`), and their words — the refusal a person reads (`assignRefusal`) and the line `nemia ls`
- * prints under the run (`assigneeWord`). Pure: the verb (`assignee.verb.ts`), the tick and the run's judgement read the record and the
- * clock, and ask these.
+ * out or ended with its run (`assigneeStanding`), and their words — the refusal a person reads (`assignRefusal`) and the line `nemia get
+ * runs` prints under the run (`assigneeWord`). Pure: the verb (`assignee.verb.ts`), the tick and the run's judgement read the record and
+ * the clock, and ask these.
  */
 import type {
   AssignPut,
@@ -59,19 +59,19 @@ type Who = { name?: string; actor?: Actor };
 export const assignRefusal = (id: string, stop: AssignStop, standing?: Who) => {
   switch (stop) {
     case 'cancelled':
-      return `${id} was cancelled, so nothing of it will be asked of anyone: nemia ls ${id}.`;
+      return `${id} was cancelled, so nothing of it will be asked of anyone: nemia get runs ${id}.`;
     case 'pruned':
-      return `${id} was pruned, so nothing of it will be asked of anyone: nemia ls ${id}.`;
+      return `${id} was pruned, so nothing of it will be asked of anyone: nemia get runs ${id}.`;
     case 'over':
-      return `${id} is over, so nothing of it will be asked again: nemia ls ${id}.`;
+      return `${id} is over, so nothing of it will be asked again: nemia get runs ${id}.`;
     case 'assigned':
       return `${whoOf(standing ?? {})} already has ${id} in hand: they give it back with nemia assign ${id} --off, then assign it again.`;
   }
 };
 
 /**
- * What `nemia ls` prints under a run for its assignee: who has it, why where they said, and when it comes back to the person if its ask
- * is not answered, or that nothing is timed while it asks nothing.
+ * What `nemia get runs` prints under a run for its assignee: who has it, why where they said, and when it comes back to the person if its
+ * ask is not answered, or that nothing is timed while it asks nothing.
  * @param a Who has the run, and why.
  * @param comesBackAt When it comes back, an ISO 8601 time; null while nothing is timed.
  */

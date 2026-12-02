@@ -1,8 +1,8 @@
 /**
- * A parked step in `nemia ls`: the word `paused`, with the call it stopped after or the call it cut, reason `Paused`, read through the
- * listing's `parkedOf`; the feed's word for it names the same reason (`test/assessed.ts`'s `listing`). And a step whose session or check
- * the kernel killed at its memory limit, said in its note off the listing's `memoryOf`, with nothing else of its row changed; and so a
- * queued step the runtime holds back, off the listing's `admissionWaitOf`: the memory it needs and the room, or its pool's slots.
+ * A parked step in `nemia get runs`: the word `paused`, with the call it stopped after or the call it cut, reason `Paused`, read through
+ * the listing's `parkedOf`; the feed's word for it names the same reason (`test/assessed.ts`'s `listing`). And a step whose session or
+ * check the kernel killed at its memory limit, said in its note off the listing's `memoryOf`, with nothing else of its row changed; and
+ * so a queued step the runtime holds back, off the listing's `admissionWaitOf`: the memory it needs and the room, or its pool's slots.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';

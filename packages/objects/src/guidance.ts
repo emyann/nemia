@@ -51,9 +51,10 @@ export const GUIDANCE: readonly Guidance[] = [
     id: 'start',
     port: [
       'Start with:',
-      `- \`ls\` for the state of the runs and their steps. Give it \`fieldSelector: "status.state!=finished"\` to read the runs in play`,
-      `  first; a run's state is one of ${STATES}. Without it, \`ls\` lists every run the store holds, a page at a time.`,
-      '- `get` for one run as a whole object, `record` for its record.',
+      `- \`get\` of \`resource: "runs"\` for the state of the runs and their steps. Give it \`fieldSelector: "status.state!=finished"\` to read`,
+      `  the runs in play first; a run's state is one of ${STATES}. Without it, \`get\` lists every run the store holds, a page at a time.`,
+      '- `get` of `resource: "cards"` with `fieldSelector: "status.inPlay=true"` for the inbox\'s cards in play.',
+      "- `get` given a run's name for that run as a whole object, `record` for its record.",
       '- `decide` for what a run produced and the choice it leaves a person.',
       '- `approve` to let a step waiting at its gate hand on, `retry` to try it again.',
       '- `inbox_add` to file a card, `inbox_start` to start a run from one.',
@@ -62,7 +63,8 @@ export const GUIDANCE: readonly Guidance[] = [
     ].join('\n'),
     shell: [
       'Start with:',
-      `- \`nemia ls\` for the state of the runs and their steps; a run's state is one of ${STATES}.`,
+      `- \`nemia get runs\` for the state of the runs and their steps; a run's state is one of ${STATES}.`,
+      '- `nemia get cards` for the cards in play of the inbox.',
       '- `nemia get runs/<runId> -o json` for one run as a whole object, `nemia record <runId>` for its record.',
       '- `nemia decide <runId>` for what a run produced and the choice it leaves a person.',
       '- `nemia approve` to let a step waiting at its gate hand on, `nemia retry` to try it again.',

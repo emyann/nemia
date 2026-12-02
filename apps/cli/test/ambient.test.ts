@@ -72,10 +72,10 @@ test(
     const served = await servedStore('nemia-ambient-serving-', () => {});
     t.onTestFinished(served.stop);
     assert.match(served.url, /^http:\/\/127\.0\.0\.1:\d+$/);
-    const listed = await served.nemia(['ls']);
+    const listed = await served.nemia(['get', 'runs']);
     assert.equal(listed.code, 0, `the store's credential is presented with nothing typed: ${listed.err}`);
     fs.rmSync(path.join(served.root, 'credential'));
-    const refused = await served.nemia(['ls']);
+    const refused = await served.nemia(['get', 'runs']);
     assert.equal(refused.code, 2, `a store not exposed asks a token of its own machine too, and refuses none: ${refused.err}`);
   },
 );

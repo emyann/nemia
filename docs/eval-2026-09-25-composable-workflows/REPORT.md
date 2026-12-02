@@ -299,7 +299,7 @@ The load refuses such a provider in three cases:
 
 ## 5. From loose to strict
 
-Every step has a rung. `rungOf`, which is pure, computes it at load from the step's keys and its provider. The board shows it as a badge, and `wf ls` prints it.
+Every step has a rung. `rungOf`, which is pure, computes it at load from the step's keys and its provider. The board shows it as a badge, and `wf get runs` prints it.
 
 | Rung | What makes it | If the agent skips it |
 |---|---|---|

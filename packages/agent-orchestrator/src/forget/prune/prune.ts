@@ -27,7 +27,7 @@ export const prunedKept = (pruned: Pruned) =>
   pruned.artifacts ? 'its branches and record are kept' : 'its branches, record and files are kept';
 
 /**
- * A step at its gate on a pruned run, as `nemia ls` and `nemia decide` both say it: no approval is left to give (`prunedRefusal`).
+ * A step at its gate on a pruned run, as `nemia get runs` and `nemia decide` both say it: no approval is left to give (`prunedRefusal`).
  * @param pruned The run's pruned mark, worded by `prunedWords`.
  */
 export const neverApproved = (pruned: Pruned) => `not approved, and never can be: the run was ${prunedWords(pruned)}`;
@@ -332,8 +332,8 @@ export const untakenOf = (a: Answered) =>
   });
 
 /**
- * What the daemon says of a finished run it leaves out of its candidates until a person acts (`untaken`): its hold, as `nemia ls` says
- * it, and how to lift it; or that its record froze no workflow, and the prune a person runs for it. Pure.
+ * What the daemon says of a finished run it leaves out of its candidates until a person acts (`untaken`): its hold, as `nemia get runs`
+ * says it, and how to lift it; or that its record froze no workflow, and the prune a person runs for it. Pure.
  * @param run The run left out.
  * @param why Why it is left out (`untaken`): its hold, or no frozen workflow.
  */

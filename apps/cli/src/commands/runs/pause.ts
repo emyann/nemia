@@ -2,7 +2,7 @@
  * The runners of the store's pause: `nemia pause` (`server.pause`; with `--now` and no `--yes`, what a pause at once would cut, read off
  * `server.pauseNow` and the pause that stands, `server.paused`, and nothing written), `nemia resume` (`server.resume`) and `nemia
  * pause-timeout` (`server.pauseTimeout` bare, `server.setPauseTimeout` given one). Their words are the orchestrator's pause's, ported word
- * for word, as `src/reads/standing.ts` ports the pause `nemia ls` says.
+ * for word, as `src/reads/standing.ts` ports the pause `nemia get runs` says.
  */
 import {
   type Args,

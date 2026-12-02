@@ -107,7 +107,7 @@ Words a person adds to one agent without rewriting it are its custom instruction
 
 Before work depends on an agent, try it: `nemia agents run yours <name> --brief "<words>"`, on a brief small enough to read in a minute.
 A try is yours to run unasked: one step of that agent, in a folder of its own, capped at a dollar, one at a time an agent. Say that you
-started it, follow it with `nemia ls`, and bring what it did.
+started it, follow it with `nemia get runs`, and bring what it did.
 
 ## 9. Stop, and say what stands
 

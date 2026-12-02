@@ -194,7 +194,7 @@ describe('acceptAsk: what `nemia approve` takes', () => {
       'its loop is over',
     );
     const running = refusalOf(accept(reviewDue(3), 'review', ENOUGH));
-    names(running, "round 3 of review's loop is still running", 'nemia ls r-1', 'nemia cancel r-1');
+    names(running, "round 3 of review's loop is still running", 'nemia get runs r-1', 'nemia cancel r-1');
   });
 });
 
@@ -213,11 +213,11 @@ describe('roundAsk: what `nemia retry --round` takes and refuses', () => {
   test('REFUSED: a cancelled run, and a round still running', () => {
     names(refusalOf(ask(inRound(3, CANCELLED), saidIn(3, true))), 'r-1 was cancelled at', 'a round would never be honoured');
     const running = refusalOf(ask(reviewDue(2), saidIn(2, true), phases({ i2: 'running' })));
-    names(running, "round 2 of review's loop is still running", 'nemia ls r-1', 'nemia cancel r-1');
+    names(running, "round 2 of review's loop is still running", 'nemia get runs r-1', 'nemia cancel r-1');
   });
   test('REFUSED: a round the run files itself, and a loop that is over', () => {
     const itself = refusalOf(ask(inRound(1), saidIn(1, true)));
-    names(itself, 'the run goes round again itself', '`rounds: 3` has 2 left', 'round 2', 'nemia ls r-1');
+    names(itself, 'the run goes round again itself', '`rounds: 3` has 2 left', 'round 2', 'nemia get runs r-1');
     names(refusalOf(ask(inRound(2), saidIn(2, false))), 'review signed off', '(`again: false`)');
   });
   test("REFUSED: a loop at its gate, a person's word and not a round", () => {

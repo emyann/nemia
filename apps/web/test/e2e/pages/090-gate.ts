@@ -288,7 +288,7 @@ export default {
     const note = 'try 2 asked (--continue, with your answer) — the next tick files it';
     await expectVisible(
       section.locator('[data-note]', { hasText: note }),
-      `${gated}'s section says what wf ls says of the try asked (${note})`,
+      `${gated}'s section says what wf get runs says of the try asked (${note})`,
     );
     await expectCount(gateOf(page), 0, 'and offers the gate no more: it is sent back');
     await settled(page);

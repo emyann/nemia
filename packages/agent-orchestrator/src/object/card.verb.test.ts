@@ -183,7 +183,7 @@ test('a label selector keeps the cards it takes, over their labels, workflow and
   assert.equal(page.metadata.remainingItemCount, 1, 'counted among the selected');
 });
 
-test("cardList and cardObject read the inbox as nemia inbox reads it now, through the engine's informer", () => {
+test("cardList and cardObject read the inbox as nemia get cards reads it now, through the engine's informer", () => {
   const e = engineOf(engine().layer);
   const how = Effect.runSync(howOf().pipe(Effect.provide(configGiven(STORE))));
   const page = valueOf(over(five, cardList(e, how, { namespace: 'default', limit: 2 })));

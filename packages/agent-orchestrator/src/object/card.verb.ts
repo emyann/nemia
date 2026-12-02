@@ -291,9 +291,9 @@ export const cardListOf = Effect.fn('cardListOf')(function* (
 });
 
 /**
- * The same page of `listing` as `cardListOf` answers, as a table (`Table`): the columns `nemia inbox` prints (`INBOX_COLUMNS`), a row per
- * card of the page with its cells (`inboxCells`) and the card itself, and where the page stands (`continue`). A card that names no factory
- * is said to start on a repository where `unfactoredStarts` lets it, as `nemia inbox` says it.
+ * The same page of `listing` as `cardListOf` answers, as a table (`Table`): the columns `nemia get cards` prints (`INBOX_COLUMNS`), a row
+ * per card of the page with its cells (`inboxCells`) and the card itself, and where the page stands (`continue`). A card that names no
+ * factory is said to start on a repository where `unfactoredStarts` lets it, as `nemia get cards` says it.
  * @param listing The inbox as listed.
  * @param query What the page asks for.
  * @param unfactoredStarts Whether a card naming no factory starts on a repository.
@@ -342,14 +342,14 @@ export const cardObjectOf = Effect.fn('cardObjectOf')(function* (
   if (card === null)
     return yield* Effect.fail(
       new Missing({
-        message: `no card ${name}${namespace === undefined ? '' : ` in the namespace ${namespace}`}: list the cards with nemia inbox, a card's namespace being its factory, default for one that names none`,
+        message: `no card ${name}${namespace === undefined ? '' : ` in the namespace ${namespace}`}: list the cards with nemia get cards, a card's namespace being its factory, default for one that names none`,
       }),
     );
   return card;
 });
 
 /**
- * A page of the inbox's cards (`cardListOf`), off the inbox as `nemia inbox` reads it now (`inboxJudged`): a started card's state its
+ * A page of the inbox's cards (`cardListOf`), off the inbox as `nemia get cards` reads it now (`inboxJudged`): a started card's state its
  * run's phase, read through the informer `how.memo`.
  */
 export const cardList = Effect.fn('cardList')(function* (e: Engine, how: SummaryHow, query: CardQuery) {
@@ -357,8 +357,8 @@ export const cardList = Effect.fn('cardList')(function* (e: Engine, how: Summary
 });
 
 /**
- * A page of the inbox's cards as a table (`cardTableOf`), off the inbox as `nemia inbox` reads it now (`inboxJudged`): where a card that
- * names no factory starts is the store's setting (`StoreConfig`'s `defaultFactoryStarts`).
+ * A page of the inbox's cards as a table (`cardTableOf`), off the inbox as `nemia get cards` reads it now (`inboxJudged`): where a card
+ * that names no factory starts is the store's setting (`StoreConfig`'s `defaultFactoryStarts`).
  */
 export const cardTable = Effect.fn('cardTable')(function* (e: Engine, how: SummaryHow, query: CardQuery) {
   return yield* cardTableOf(

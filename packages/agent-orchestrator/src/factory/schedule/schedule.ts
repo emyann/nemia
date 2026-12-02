@@ -52,7 +52,7 @@ export function scheduleLine(s: ScheduleStarted) {
   return `started ${named} as ${s.run}, for its fire at ${s.due}`;
 }
 
-/** A schedule as `nemia ls` and the api list it: its next fire and last scheduled run, and the kept refusal of its latest fire. */
+/** A schedule as `nemia get runs` and the api list it: its next fire and last scheduled run, and the kept refusal of its latest fire. */
 export type ScheduleListed = {
   factory: string;
   workflow: string;
@@ -67,7 +67,8 @@ export type ScheduleListed = {
 };
 
 /**
- * An instant `iso` as `nemia ls` says a schedule's fire or run at `now`: the instant, and how far off it is (`in 3d23h`, `2h05m ago`).
+ * An instant `iso` as `nemia get runs` says a schedule's fire or run at `now`: the instant, and how far off it is (`in 3d23h`, `2h05m
+ * ago`).
  * @param iso The instant, an ISO timestamp.
  * @param now The time it is said at, in milliseconds since the epoch.
  */
@@ -77,8 +78,8 @@ export function fireWord(iso: string, now: number) {
 }
 
 /**
- * The lines `nemia ls` prints after the runs, one per schedule and a second for a kept refusal; none without a schedule. `clock` words an
- * instant as the listing does.
+ * The lines `nemia get runs` prints after the runs, one per schedule and a second for a kept refusal; none without a schedule. `clock`
+ * words an instant as the listing does.
  * @param schedules Every factory's schedules as they are listed (`ScheduleListed`).
  * @param clock How an ISO instant is worded in the listing.
  */

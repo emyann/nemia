@@ -289,7 +289,7 @@ describe('approvalRefusal: what may be approved, and what is refused before the 
 describe('approvalRefusal: a step that has not signed off, each in its own words', () => {
   const unfiled = atPlan({ steps: { plan: { taskId: null }, implement: { taskId: null }, review: { taskId: null } } });
   for (const [row, r, p, closeoutOf, facts] of [
-    ['not filed', unfiled, phases({}), signedDone, ['plan has not signed off yet', 'not been filed', 'nemia ls r-1']],
+    ['not filed', unfiled, phases({}), signedDone, ['plan has not signed off yet', 'not been filed', 'nemia get runs r-1']],
     ['still running', atPlan(), phases({ t1: 'running' }), signedDone, ['plan has not signed off yet', 'still running']],
     [
       'signed off blocked',
@@ -336,7 +336,7 @@ describe('approvalRefusal: approved already, and a send-back asked', () => {
     const filed = run({ plan: 't1', implement: 't2', review: 't3' }, { gates: ['plan'], approvals: [approval('plan', 1, 'yes')] });
     const all = phases({ t1: 'succeeded', t2: 'succeeded', t3: 'succeeded' });
     const refusal = refused(filed, 'plan', all);
-    names(refusal, 'try 1 of plan is already approved', 'with words', 'has been filed', 'nemia ls r-1');
+    names(refusal, 'try 1 of plan is already approved', 'with words', 'has been filed', 'nemia get runs r-1');
     assert.ok(!refusal?.includes('nemia retry'), refusal ?? '');
     const sendBack = retryRefusal(PLANNED, filed, 'plan', { mode: 'continue', message: 'x' }, all, signedDone, asked);
     assert.ok(sendBack?.startsWith('plan signed off done'), sendBack ?? '');
@@ -345,7 +345,7 @@ describe('approvalRefusal: approved already, and a send-back asked', () => {
     const one: StepSpec[] = [step('implement')];
     const r = run({ implement: 't1' }, { gates: ['implement'], approvals: [approval('implement', 1)] });
     const refusal = approvalRefusal(one, r, 'implement', undefined, phases({ t1: 'succeeded' }), signedDone, asked);
-    names(refusal, 'try 1 of implement is already approved', 'nothing waits on it', 'nemia ls r-1');
+    names(refusal, 'try 1 of implement is already approved', 'nothing waits on it', 'nemia get runs r-1');
     assert.ok(!refusal?.includes('nemia retry'), refusal ?? '');
   });
   test('REFUSED a send-back already asked for, of the try after', () => {
@@ -396,7 +396,7 @@ describe('approvalRefusal: a gated table condition, never filed, at the gate the
     assert.equal(triaged(atTriage(), PLAN_DONE, planSaid('web')), null);
   });
   test('REFUSED while its producer has not signed off: where the run stands is named', () => {
-    names(triaged(atTriage(), phases({ t1: 'running' }), planSaid('web')), 'nemia ls r-1');
+    names(triaged(atTriage(), phases({ t1: 'running' }), planSaid('web')), 'nemia get runs r-1');
   });
   test('REFUSED its table answering no route: the line that routes it by hand is named', () => {
     names(triaged(atTriage(), PLAN_DONE, planSaid('mobile')), 'nemia route r-1 triage <web|backend>');

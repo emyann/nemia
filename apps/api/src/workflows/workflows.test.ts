@@ -861,7 +861,7 @@ describe('POST /api/namespaces/default/runs: what a start refuses, writing nothi
       const { error } = (await res.json()) as { error: string };
       return error;
     };
-    tells(await refusedBy(['no-such-run']), '--after no-such-run: ', ['no run no-such-run', 'nemia ls']);
+    tells(await refusedBy(['no-such-run']), '--after no-such-run: ', ['no run no-such-run', 'nemia get runs']);
     tells(await refusedBy(['p-running', 'p-cancelled']), '--after p-cancelled: ', [
       'cancelled at 2026-09-14T00:30:00.000Z',
       'without --after p-cancelled',
@@ -883,7 +883,7 @@ describe('POST /api/namespaces/default/runs: what a start refuses, writing nothi
     assert.equal(missing.status, 404);
     const missingSaid = ((await missing.json()) as { error: string }).error;
     assert.ok(missingSaid.startsWith('--from no-such-run: '), missingSaid);
-    for (const fact of ['no run no-such-run', 'nemia ls']) assert.ok(missingSaid.includes(fact), `${fact}: ${missingSaid}`);
+    for (const fact of ['no run no-such-run', 'nemia get runs']) assert.ok(missingSaid.includes(fact), `${fact}: ${missingSaid}`);
     assert.deepEqual(runFiles(), before);
     assert.deepEqual(filedTasks(), []);
   });

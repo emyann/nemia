@@ -69,7 +69,7 @@ export const ownNote = (step: Pick<StepSpec, 'body' | 'agent'>) => (step.agent ?
 export type ToDecide = { kind: 'approve'; step: string } | { kind: 'result'; branches: string[] };
 
 /**
- * What `nemia ls` says after `→ to decide:`, and the board's banner: what is to be decided, and the command that decides it. Pure.
+ * What `nemia get runs` says after `→ to decide:`, and the board's banner: what is to be decided, and the command that decides it. Pure.
  * @param run The run's id and base branch.
  * @param t What the run waits on a person to decide.
  */

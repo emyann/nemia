@@ -23,7 +23,7 @@ import { approved, gated, tryNow } from './laws.ts';
 export const sendBack = assume(retryable, { pure: true });
 
 /**
- * Every step's word on this pass, as the run's status and `nemia ls` read it (`runWords`, routed-words.ts): where it stands, with its
+ * Every step's word on this pass, as the run's status and `nemia get runs` read it (`runWords`, routed-words.ts): where it stands, with its
  * routing laid over it — a table condition never filed reads `awaiting approval` once its table answered, where it is gated and the try
  * it is on is not approved. Its loop over the steps, each read off the words before it, is not read by the verifier: what the gate
  * leans on is declared here, trusted, and held on real runs by `brokenOn` (`test/gate-assumptions.test.ts`).
@@ -137,7 +137,7 @@ const approvalRefusalSpec = spec<
     },
     onlyWhereItWaits: {
       description:
-        "Only a step the run reads awaiting approval is approved — the word the run's status and nemia ls read, routing and all — and a filed one where it stands at its gate",
+        "Only a step the run reads awaiting approval is approved — the word the run's status and nemia get runs read, routing and all — and a filed one where it stands at its gate",
       condition: ({ input: [steps, run, name, , p, c, a, v, , s], output }) =>
         output !== null || atItsGate(steps, run, name, p, c, a, v, s),
     },

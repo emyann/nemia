@@ -379,7 +379,7 @@ function runReads(home: string, held: Held) {
     read: (id) =>
       Effect.gen(function* () {
         const record = yield* recordOf(id);
-        if (record === undefined) return yield* new Missing({ message: `no such run: ${id}  (try 'nemia ls')` });
+        if (record === undefined) return yield* new Missing({ message: `no such run: ${id}  (try 'nemia get runs')` });
         const [asks, marks] = [yield* asksOf(id), yield* marksOf(id)];
         const run = yield* fromThrow(() => composedRun(recordIn(id, record.value, record.key), waitingOf(id, asks), marksFrom(id, marks)));
         return yield* fromThrow(() => paused(home, run));

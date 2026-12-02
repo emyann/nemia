@@ -148,16 +148,16 @@ function refusedWords(
     return no(
       loops.length
         ? `${run.id} has ${loops.length} loops, closing at ${loops.join(', ')}: name the one whose ask to take back — ${takeBackCommand(of, run.id, '<step>')}.`
-        : `no step of ${run.id} has \`loop:\`, so it has no ${kind} to take back. See where it stands: nemia ls ${run.id}.`,
+        : `no step of ${run.id} has \`loop:\`, so it has no ${kind} to take back. See where it stands: nemia get runs ${run.id}.`,
     );
   }
   if (stop === 'loopless')
     return no(
-      `${step.name} has no \`loop:\`, so there is no ${kind} of its loop to take back${loops.length ? ` — this run's loops close at ${loops.join(', ')}` : ''}. See where it stands: nemia ls ${run.id}.`,
+      `${step.name} has no \`loop:\`, so there is no ${kind} of its loop to take back${loops.length ? ` — this run's loops close at ${loops.join(', ')}` : ''}. See where it stands: nemia get runs ${run.id}.`,
     );
   if (stop === 'handed-on')
     return no(
-      `${step.name}'s loop was accepted as it stands, and that acceptance has handed on: what waits on it has been filed, so taking it back would undo nothing. See where the run stands: nemia ls ${run.id}.`,
+      `${step.name}'s loop was accepted as it stands, and that acceptance has handed on: what waits on it has been filed, so taking it back would undo nothing. See where the run stands: nemia get runs ${run.id}.`,
     );
   return unaskedWords(of, run, step.name, key);
 }
@@ -177,5 +177,5 @@ function unaskedWords(of: AskTakenOf, run: Run, stepName: string, key: AskKey | 
           : of === 'gate'
             ? `nothing waits at the approval of try ${n} of ${step.name}`
             : `try ${n} of ${step.name} is not asked for`;
-  return `${what}, so there is nothing to take back. To ask it: ${askAgain(of, run.id, step.name)}. See where it stands: nemia ls ${run.id}.`;
+  return `${what}, so there is nothing to take back. To ask it: ${askAgain(of, run.id, step.name)}. See where it stands: nemia get runs ${run.id}.`;
 }

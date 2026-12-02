@@ -252,11 +252,11 @@ function validateSlot(steps: readonly StepSpec[]) {
  * for the steps `loadWorkflows` reads, since a folder lists them so. `resume:` is in `after` already, and `loop:` is the edge back, which
  * orders nothing. Pure.
  *
- * What a run's steps are listed in. In the folder's order, alphabetical, `nemia start`, `nemia ls`, `nemia decide` and the board read a
- * `plan → implement ⇄ review` workflow as implement, plan, review. The order given breaks a tie, not the name, so a workflow frozen in an
- * order that already runs forward reads as it was frozen: the board lists a run's steps in its record's order, and holds that to `list`'s.
- * It ends on any input, because a record read back is not validated again: an `after` naming a step that is not here orders nothing, and
- * steps that wait on each other go last, as given, rather than nowhere.
+ * What a run's steps are listed in. In the folder's order, alphabetical, `nemia start`, `nemia get runs`, `nemia decide` and the board
+ * read a `plan → implement ⇄ review` workflow as implement, plan, review. The order given breaks a tie, not the name, so a workflow
+ * frozen in an order that already runs forward reads as it was frozen: the board lists a run's steps in its record's order, and holds
+ * that to `list`'s. It ends on any input, because a record read back is not validated again: an `after` naming a step that is not here
+ * orders nothing, and steps that wait on each other go last, as given, rather than nowhere.
  * @param steps The steps, in the order given.
  */
 export function orderSteps<S extends Pick<StepSpec, 'name' | 'after'>>(steps: readonly S[]) {
@@ -427,7 +427,7 @@ export function fansOut(steps: readonly StepSpec[]) {
 /**
  * The steps nothing waits on — where a run's work ends up.
  *
- * A run that succeeded is useless if nobody can find what it produced, so this is what `nemia ls`
+ * A run that succeeded is useless if nobody can find what it produced, so this is what `nemia get runs`
  * reports as the result. Usually one step; several when a workflow deliberately ends wide.
  * @param steps The workflow's steps.
  */

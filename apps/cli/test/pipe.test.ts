@@ -1,6 +1,6 @@
 /**
  * A verb's whole output reaches a pipe before `nemia` exits. A pipe holds 64 KiB; what a verb prints past that waits in the process
- * until the reader drains it, and a bin that called `process.exit` as soon as the verb answered dropped the tail (`nemia ls -o wide |
+ * until the reader drains it, and a bin that called `process.exit` as soon as the verb answered dropped the tail (`nemia get runs -o wide |
  * awk` lost 219 of 321 lines). The reader here drains nothing until the child has exited or a short while has passed, whichever is
  * first: a bin that exits on a full pipe has exited by then, and one that waits for its streams is still there to be read.
  */
@@ -14,8 +14,8 @@ const BIN = path.join(import.meta.dirname, '..', 'bin');
 const CARDS = 1500;
 const LONG = 'x'.repeat(120);
 
-/** The page the reads ask: the most cards one page holds, since `nemia inbox` prints one page and names the next. */
-const PAGE = ['inbox', '--all', '--limit', '500'];
+/** The page the reads ask: the most cards one page holds, since `nemia get cards` prints one page and names the next. */
+const PAGE = ['get', 'cards', '--all', '--limit', '500'];
 const name = (i: number) => `card-${String(i).padStart(4, '0')}-${LONG}`;
 
 const store = await servedStore('nemia-cli-pipe-', (root) => {
@@ -45,7 +45,7 @@ const slowlyRead = (argv: readonly string[], bin = 'nemia', holdMs = 1000) =>
     run.on('close', (code) => resolve({ code, out, err }));
   }) satisfies Promise<Said>;
 
-test('a page of `nemia inbox --all` and `wf inbox --all`, longer than a pipe holds, reach a slow reader whole, with exit 0', async () => {
+test('a page of `nemia get cards --all` and `wf get cards --all`, longer than a pipe holds, reach a slow reader whole, with exit 0', async () => {
   const eager = await store.nemia(PAGE);
   assert.equal(eager.code, 0, eager.err);
   assert.ok(Buffer.byteLength(eager.out) > 2 * 64 * 1024, `the output outgrows a pipe: ${Buffer.byteLength(eager.out)} bytes`);
@@ -54,7 +54,7 @@ test('a page of `nemia inbox --all` and `wf inbox --all`, longer than a pipe hol
     assert.equal(slow.code, 0, slow.err);
     assert.deepEqual(firstWords(slow.out), firstWords(eager.out), `every line reached ${bin}'s slow reader`);
     assert.equal(slow.out.trimEnd().split('\n').at(-1), eager.out.trimEnd().split('\n').at(-1), 'down to the last line');
-    assert.match(slow.out, /more: nemia inbox --all --limit 500 --continue \S+/, 'and the line that names the next page');
+    assert.match(slow.out, /more: nemia get cards --all --limit 500 --continue \S+/, 'and the line that names the next page');
   }
 });
 

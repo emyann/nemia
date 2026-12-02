@@ -15,6 +15,23 @@ const canvasOf = (page: Page) => page.locator('.react-flow').first();
 /** The block of the factory `name`. */
 const blockOf = (page: Page, name: string) => canvasOf(page).locator(`.react-flow__node [data-factory="${name}"]`);
 
+/**
+ * Presses the block of the factory `name` (`click` or `dblclick`) at the middle of the part of it the canvas shows, as a person does a
+ * block the bar half covers. Pressed at its own middle, a block whose middle the canvas clips is scrolled into view by Playwright, through
+ * React Flow's wrapper, which React Flow scrolls back on its `scroll` event: a press that lands on either side of that lands on another
+ * block, or on none.
+ */
+async function pressBlock(page: Page, name: string, how: 'click' | 'dblclick' = 'click') {
+  const block = blockOf(page, name);
+  await expectVisible(block, `${name}'s block is drawn`);
+  const [box, canvas] = await Promise.all([block.boundingBox(), canvasOf(page).boundingBox()]);
+  if (!box || !canvas) throw new Refused(`${name}'s block and the canvas are on the page`);
+  const [left, right] = [Math.max(box.x, canvas.x), Math.min(box.x + box.width, canvas.x + canvas.width)];
+  const [top, bottom] = [Math.max(box.y, canvas.y), Math.min(box.y + box.height, canvas.y + canvas.height)];
+  if (right <= left || bottom <= top) throw new Refused(`${name}'s block shows on the canvas — it is outside it`);
+  await block[how]({ position: { x: (left + right) / 2 - box.x, y: (top + bottom) / 2 - box.y } });
+}
+
 /** The bar showing the factory `name`. */
 const factoryBar = (page: Page, name: string) => page.locator(`aside[data-bar="factory:${name}"]`);
 
@@ -70,7 +87,7 @@ async function clickPane(page: Page) {
  * controls left of the bar; again closes it; another switches it.
  */
 async function presses(page: Page) {
-  await blockOf(page, LAST).click();
+  await pressBlock(page, LAST);
   const bar = await expectFactory(page, LAST, `a click on ${LAST}'s block shows the factory in the bar`);
   await settled(page);
   const node = canvasOf(page).locator(`.react-flow__node[data-id="${LAST}"]`);
@@ -82,15 +99,15 @@ async function presses(page: Page) {
   await expectLeftOf(node, bar, 'left of the bar');
   await expectLeftOf(canvasOf(page).locator('.react-flow__controls'), bar, "and the canvas's zoom controls");
   await photograph(page, path.join(OUT, `factories-bar-last-${await themeOf(page)}.png`));
-  await blockOf(page, LAST).click();
+  await pressBlock(page, LAST);
   await expectNoBar(page, `a click on ${LAST}'s block again closes the bar`);
   await expectCount(canvasOf(page).locator('[data-inspected]'), 0, 'and no block is ringed');
 
   await settled(page);
-  await blockOf(page, HIRING).click();
+  await pressBlock(page, HIRING);
   await expectFactory(page, HIRING, `a click on ${HIRING}'s block shows it`);
   await settled(page);
-  await blockOf(page, LAST).click();
+  await pressBlock(page, LAST);
   await expectFactory(page, LAST, `a click on ${LAST}'s block then switches the bar to it`);
   await settled(page);
   await clickPane(page);
@@ -116,7 +133,7 @@ async function contents(page: Page) {
   await page.keyboard.press('Escape');
   await expectNoBar(page, `Escape closes ${HIRING}'s bar, and the canvas widens again to fit every block`);
   await settled(page);
-  await blockOf(page, broken).click();
+  await pressBlock(page, broken);
   const why = await expectFactory(page, broken, `a click on ${broken}'s block shows it`);
   await expectVisible(
     why.locator('[data-error]', { hasText: /^Its file does not read: [\s\S]*volumes/ }),
@@ -130,12 +147,12 @@ async function contents(page: Page) {
 
 /** The bar's Open and a double click on a block each open the factory's floor, with no bar. */
 async function opens(page: Page) {
-  await blockOf(page, HIRING).click();
+  await pressBlock(page, HIRING);
   const bar = await expectFactory(page, HIRING, `a click on ${HIRING}'s block shows it`);
   await bar.getByRole('link', { name: 'Open', exact: true }).click();
   await expectAt(page, `/factories/${HIRING}`, "the bar's Open opens the factory's floor");
   await visit(page, '/');
-  await blockOf(page, HIRING).dblclick();
+  await pressBlock(page, HIRING, 'dblclick');
   await expectAt(page, `/factories/${HIRING}`, `a double click on ${HIRING}'s block opens its floor`);
   if (barInUrl(page) !== null) throw new Refused(`the floor opens with no bar — it is ${page.url()}`);
   await visit(page, '/');

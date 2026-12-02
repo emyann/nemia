@@ -7,7 +7,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { amendment } from '../sdlc/workflows/janitor/groom.ts';
 
-const BODY = 'Read src/old.ts at line 12, then run wf ls.\n\nThe verb is `wf ls`.';
+const BODY = 'Read src/old.ts at line 12, then run wf get runs.\n\nThe verb is `wf get runs`.';
 
 const fact = (was: string, now: string) => ({ was, now, why: 'moved' });
 
@@ -24,21 +24,25 @@ const rows: Array<{ name: string; facts: ReturnType<typeof fact>[]; is: ReturnTy
     facts: [fact('src/old.ts', 'src/new.ts'), fact('line 99', 'line 3')],
     is: { kind: 'refused', reason: 'missing', fact: 1 },
   },
-  { name: 'a was the body holds twice is refused', facts: [fact('wf ls', 'nemia ls')], is: { kind: 'refused', reason: 'twice', fact: 0 } },
+  {
+    name: 'a was the body holds twice is refused',
+    facts: [fact('wf get runs', 'nemia get runs')],
+    is: { kind: 'refused', reason: 'twice', fact: 0 },
+  },
   {
     name: 'one fact found once is replaced where it stands',
     facts: [fact('src/old.ts', 'src/new.ts')],
-    is: { kind: 'amended', body: 'Read src/new.ts at line 12, then run wf ls.\n\nThe verb is `wf ls`.' },
+    is: { kind: 'amended', body: 'Read src/new.ts at line 12, then run wf get runs.\n\nThe verb is `wf get runs`.' },
   },
   {
     name: 'two facts apply in order',
     facts: [fact('src/old.ts', 'src/new.ts'), fact('line 12', 'line 30')],
-    is: { kind: 'amended', body: 'Read src/new.ts at line 30, then run wf ls.\n\nThe verb is `wf ls`.' },
+    is: { kind: 'amended', body: 'Read src/new.ts at line 30, then run wf get runs.\n\nThe verb is `wf get runs`.' },
   },
   {
     name: 'a second fact is placed in the body as the first left it',
-    facts: [fact('run wf ls.', 'run nemia ls.'), fact('wf ls', 'nemia ls')],
-    is: { kind: 'amended', body: 'Read src/old.ts at line 12, then run nemia ls.\n\nThe verb is `nemia ls`.' },
+    facts: [fact('run wf get runs.', 'run nemia get runs.'), fact('wf get runs', 'nemia get runs')],
+    is: { kind: 'amended', body: 'Read src/old.ts at line 12, then run nemia get runs.\n\nThe verb is `nemia get runs`.' },
   },
   {
     name: 'a fact that empties the body is not refused: the title is the write’s to check',

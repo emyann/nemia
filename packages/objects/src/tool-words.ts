@@ -358,7 +358,7 @@ const WHERE_KEYS = {
   namespace: {
     type: 'string',
     description:
-      "The namespace the object is in: the name of its factory. Left out, a one-object call asks outside a namespace first (a run's or a card's own name, the library, a subscription), then in default.",
+      "The namespace the object is in: the name of its factory. Left out, a call asks outside a namespace first where the kind has a read there (a run's or a card's name or list, the library, a subscription), then in default.",
   },
   allNamespaces: {
     type: 'boolean',

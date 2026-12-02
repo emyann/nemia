@@ -4,8 +4,8 @@
  * approving it does; a step retried, answered, over its budget and nudged; and a run on two branches read side by side. Each fact is read
  * off the read model — what the branch touched, the lesson, the check-affecting files in full, what each step consumed and where its time
  * went — never off a screen: the lines a person reads of it are the client's (`apps/cli/test/decide.test.ts`). The test place says a
- * branch's commands in words of its own; a rename and a binary file, a lint config's diff and the git processes `nemia ls` costs are read
- * on git in `screens-git.boundary.test.ts`. A program's answer equal to its plain face is in `faces.test.ts`.
+ * branch's commands in words of its own; a rename and a binary file, a lint config's diff and the git processes `nemia get runs` costs
+ * are read on git in `screens-git.boundary.test.ts`. A program's answer equal to its plain face is in `faces.test.ts`.
  *
  * The test's store is its own, at `ROOT`, given as `ENV`.
  */
@@ -64,7 +64,7 @@ const stage = staged({ runWith, main, engineOf, env: ENV });
 
 /** One pass of the tick over the run `id`, on the stage's engine. */
 const tick = (id: string) => stage.runWith(stage.board().e, advanceRun(runRecord(ROOT, id)));
-/** A pass's read of where every run's branches stand, written to `standing.json` as the tick writes it: what `nemia ls` reads. */
+/** A pass's read of where every run's branches stand, written to `standing.json` as the tick writes it: what `nemia get runs` reads. */
 const aPass = () => stage.runWith(stage.board().e, passStanding(listRuns(ROOT)));
 
 /** The run `opts` start, in a factory of its own that sets `RADIUS`: what its decision flags is that factory's. */
@@ -191,15 +191,15 @@ const offered = (d: Decidable, label: Decidable['commands'][number]['label']) =>
   assert.ok(command !== undefined, `${label} is offered: ${JSON.stringify(d.commands)}`);
   return command;
 };
-/** What `nemia ls <id>` answers of the run: its record and its listing (`listedRow`). */
+/** What `nemia get runs <id>` answers of the run: its record and its listing (`listedRow`). */
 const listed = async (id: string) => {
   const answered = (await typed(['ls', id], stage.board().e, undefined, stage.place().place, ENV)) as RunsListed;
   const row = answered.runs.find((r) => r.run.id === id);
-  assert.ok(row, `nemia ls ${id} answers the run`);
+  assert.ok(row, `nemia get runs ${id} answers the run`);
   return { run: row.run, listing: listedRow(answered, id) };
 };
 /**
- * The values `nemia ls` gives a person of a run, in one text: each step's word, note, cost and branch, who it waits on, what it holds
+ * The values `nemia get runs` gives a person of a run, in one text: each step's word, note, cost and branch, who it waits on, what it holds
  * for, what is to decide and its cost; not the run's record or its assessment, which the listing carries for the doors.
  */
 const lsSaid = ({ run, listing }: { run: Run; listing: Listing }) =>
@@ -211,7 +211,7 @@ const lsSaid = ({ run, listing }: { run: Run; listing: Listing }) =>
     toDecide: decideSaid({ run, listing }),
     cost: listing.cost,
   });
-/** What `nemia ls` decides of a run's ending (`toDecide`), in the words of the decision (`toDecideWords`); none where nothing is. */
+/** What `nemia get runs` decides of a run's ending (`toDecide`), in the words of the decision (`toDecideWords`); none where nothing is. */
 const decideSaid = ({ run, listing }: { run: Run; listing: Listing }) => listing.toDecide && toDecideWords(run, listing.toDecide);
 
 /** An approval as `nemia approve` writes one: a file of a person's beside the retry asks. */
@@ -304,7 +304,7 @@ describe('a run waiting on you, read and landed: its screens, and what approving
     },
   );
   s.test(
-    "the decision and `nemia ls` say nothing of a run's momentum, its admission or a step's Remote Control, whether the engine's record carries them or not",
+    "the decision and `nemia get runs` say nothing of a run's momentum, its admission or a step's Remote Control, whether the engine's record carries them or not",
     async () => {
       const screens = async () => ({
         decide: JSON.stringify((await decisionOn(stage, a.run.id)).decision),
@@ -367,7 +367,7 @@ describe('a run waiting on you, read and landed: its screens, and what approving
     assert.equal(lessonLine([gone]), 'lesson  not known — wf/never could not be read');
   });
   s.test(
-    "a measured cost on both reads: the decision's beside what each step used, with the api and tool time, and the run's; `nemia ls` beside each step's word and on the run's line — and a run nobody measured says no dollar",
+    "a measured cost on both reads: the decision's beside what each step used, with the api and tool time, and the run's; `nemia get runs` beside each step's word and on the run's line — and a run nobody measured says no dollar",
     async () => {
       const run = await started({ brief: 'add sub', repo: aRepo(), workflowDir: folder(), isolate: false });
       await tick(run.id);
@@ -399,7 +399,7 @@ describe('a run waiting on you, read and landed: its screens, and what approving
         ],
       );
 
-      assert.ok(!lsSaid(await listed(a.run.id)).includes('$'), 'the awaiting run measured no cost: no dollar on `nemia ls`');
+      assert.ok(!lsSaid(await listed(a.run.id)).includes('$'), 'the awaiting run measured no cost: no dollar on `nemia get runs`');
       const { d: bare } = await decidable(a.run.id);
       assert.equal(bare.cost, 'run not measured', "nor on the decision, where the run's cost says not measured");
       assert.ok(!JSON.stringify([bare.used, bare.total, bare.cost]).includes('$'), JSON.stringify(bare.used));
@@ -580,7 +580,7 @@ describe('a run waiting on you, read and landed: its screens, and what approving
   );
 });
 
-describe('a step retried, answered, over its budget and nudged: what `nemia decide` and `nemia ls` say of each try', () => {
+describe('a step retried, answered, over its budget and nudged: what `nemia decide` and `nemia get runs` say of each try', () => {
   const s = story(test);
   let id = '';
   s.test('a blocked step is told the nemia retry --message that answers it, and nothing is answered yet', async () => {
@@ -687,7 +687,7 @@ describe('a step retried, answered, over its budget and nudged: what `nemia deci
     },
   );
   s.test(
-    "UNSIGNED after the run's own nudge: the decision and `nemia ls` say the run nudged it to sign off once, and that it ended unsigned again — the nudge spent, the step yours",
+    "UNSIGNED after the run's own nudge: the decision and `nemia get runs` say the run nudged it to sign off once, and that it ended unsigned again — the nudge spent, the step yours",
     async () => {
       const run = await started({ brief: 'add sub, unsigned', repo: aRepo(), workflowDir: folder(), isolate: false });
       await tick(run.id);

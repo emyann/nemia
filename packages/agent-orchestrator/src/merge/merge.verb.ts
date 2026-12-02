@@ -27,8 +27,8 @@ import { RunId } from '../record/record.model.ts';
 type MergeAsked = { run: Run; ask: MergeAsk; file: string };
 
 /**
- * What a merge decides on of a run's steps (`MergeReads`), off their tasks as `nemia ls` reads them: the closeouts read with the run's
- * steps, and each check's verdict.
+ * What a merge decides on of a run's steps (`MergeReads`), off their tasks as `nemia get runs` reads them: the closeouts read with the
+ * run's steps, and each check's verdict.
  */
 function mergeReads(
   steps: readonly StepSpec[],
@@ -109,7 +109,7 @@ export const mergeRun = Effect.fn('merge')(function* (id: string, stepName?: str
   if (!(yield* (yield* RunDoor).runs.exists(RunId.read(id))))
     return yield* Effect.fail(
       new Missing({
-        message: `no such run: ${id}. nemia refresh --base takes a run by its id, as nemia ls lists it: nemia refresh <runId> [<step>] --base.`,
+        message: `no such run: ${id}. nemia refresh --base takes a run by its id, as nemia get runs lists it: nemia refresh <runId> [<step>] --base.`,
       }),
     );
   const run = yield* (yield* RunDoor).runs.read(RunId.read(id));
@@ -145,7 +145,7 @@ export const mergeRun = Effect.fn('merge')(function* (id: string, stepName?: str
             `nemia refresh ${id} ${ask.step} --base --off`,
           );
     return yield* Effect.fail(
-      new Conflict({ message: why ?? `a merge into ${ask.merge.target}'s work is already asked. Wait for it: nemia ls ${id}.` }),
+      new Conflict({ message: why ?? `a merge into ${ask.merge.target}'s work is already asked. Wait for it: nemia get runs ${id}.` }),
     );
   }
   return { run, ask, file: written.where } satisfies MergeAsked;

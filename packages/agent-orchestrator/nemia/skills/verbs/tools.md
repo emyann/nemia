@@ -16,7 +16,7 @@ Generated from the command table and the Api, never edited by hand: from the rep
     one. A path to a workflow folder, and a folder of cards, are refused:
     file each card (nemia inbox add <card>) and start it by its name
     --after <runId>: file nothing of this run until that run has succeeded
-    (nemia ls says succeeded), or a person ran nemia release on it; the
+    (nemia get runs says succeeded), or a person ran nemia release on it; the
     run starts from the base branch as it is then; once per run.
     --from <runId>: hand this run what that run concluded, as context,
     and wait on nothing: succeeded or still in flight, it is read once,
@@ -36,7 +36,7 @@ Generated from the command table and the Api, never edited by hand: from the rep
     as the brief: file an inbox card with nemia inbox add <file>
     --input <file>: copied into the run's own inputs/ directory, and named
     on every step's brief under what was asked for; once per file
-    --card <name>: an inbox card, as nemia inbox lists it, copied as it
+    --card <name>: an inbox card, as nemia get cards lists it, copied as it
     reads now into the run's inputs/cards/<name>.md and named on every
     step's brief beside the files; once per card. A name with no card is
     refused before anything is written
@@ -50,7 +50,7 @@ Generated from the command table and the Api, never edited by hand: from the rep
     only one: --repo only finds the factory, and the start says so where
     it differs
     The default factory is history only: --factory default is refused
-    a card of the inbox (nemia inbox --help), by its name, starts its body,
+    a card of the inbox (nemia inbox add --help), by its name, starts its body,
     or --brief "<brief>" in its place, and stays in the inbox, listed as
     started: --workflows, a name, is its workflow: unless given, --factory
     its factory:, and a card that names no factory either way is refused;
@@ -88,7 +88,7 @@ Its arguments:
     one. A path to a workflow folder, and a folder of cards, are refused:
     file each card (nemia inbox add <card>) and start it by its name
     --after <runId>: file nothing of this run until that run has succeeded
-    (nemia ls says succeeded), or a person ran nemia release on it; the
+    (nemia get runs says succeeded), or a person ran nemia release on it; the
     run starts from the base branch as it is then; once per run.
     --from <runId>: hand this run what that run concluded, as context,
     and wait on nothing: succeeded or still in flight, it is read once,
@@ -108,7 +108,7 @@ Its arguments:
     as the brief: file an inbox card with nemia inbox add <file>
     --input <file>: copied into the run's own inputs/ directory, and named
     on every step's brief under what was asked for; once per file
-    --card <name>: an inbox card, as nemia inbox lists it, copied as it
+    --card <name>: an inbox card, as nemia get cards lists it, copied as it
     reads now into the run's inputs/cards/<name>.md and named on every
     step's brief beside the files; once per card. A name with no card is
     refused before anything is written
@@ -122,7 +122,7 @@ Its arguments:
     only one: --repo only finds the factory, and the start says so where
     it differs
     The default factory is history only: --factory default is refused
-    a card of the inbox (nemia inbox --help), by its name, starts its body,
+    a card of the inbox (nemia inbox add --help), by its name, starts its body,
     or --brief "<brief>" in its place, and stays in the inbox, listed as
     started: --workflows, a name, is its workflow: unless given, --factory
     its factory:, and a card that names no factory either way is refused;
@@ -148,37 +148,6 @@ Its arguments:
 - gates (--gate at a shell): The steps gated in this run (--gate): each one's closeout waits for an approval before anything after it is filed.
 - noWorktree (--no-worktree at a shell): Whether the run works with no worktree of its own (--no-worktree).
 - inputs (--input at a shell): The files handed to its steps (`--input <file>`), each by its name.
-
-## inbox
-
-```text
-  nemia inbox
-    a page of the cards still in play: name, first line, workflow when set,
-    and started as <runId>, <phase> (nemia inbox --help); --all: those whose
-    run ended too; -l: the cards whose labels match; --search <words>: those
-    whose title or name hold them; --phase <phase>: those in it; --sort
-    newest|oldest|name; --limit <n>, --continue <token>: the page; --show-labels,
-    -L <key>: their labels on each line; -o wide: every column
-```
-
-Lists the inbox's cards of every namespace, a page at a time; ?labelSelector= keeps those whose labels match, ?fieldSelector= those in a phase, in play or chained, ?orderBy= sorts them and ?search= keeps those whose title or name hold its words. Its metadata counts the cards per phase and lists the labels in use, counted before the fieldSelector and the page. Answers a CardList, or the same page as a Table where the request asks for one.
-
-Calls `GET /api/cards`.
-
-Its arguments:
-
-- limit (--limit at a shell): The most items a page holds, a whole number from 1.
-- continue (--continue at a shell): The token the page before answered, to read the page after it; absent, the first page.
-- labelSelector: A label query, or several given again, that keeps the objects whose labels match any of them; absent, every object.
-- selector (-l at a shell): The retired spelling of labelSelector, read the same.
-- resourceVersion: With watch=true, the resourceVersion of the last event or bookmark a reader was sent, or of a page's metadata, to resume the stream from: a keyspace revision for a watched kind (410 once compacted, 400 past the head), a byte of the feed for the Event lists; the runs list refuses one.
-- fieldSelector: A fieldSelector in Kubernetes' spelling, comma-joined terms that must all hold: status.inPlay=true|false, status.chained=true|false, status.phase=<notStarted|blocked|waiting|working|done|failed|cancelled>, each with =, == or !=; empty or absent, every card.
-- orderBy: How the cards are ordered: metadata.name (the default) or metadata.creationTimestamp, ascending, or with a trailing " desc" for descending. One field; ties are broken by name.
-- search (--search at a shell): Words a card's title or name must hold, each of them, whatever their case; empty or absent, every card.
-
-- On the port: Answers a line per item, as `inbox -o wide` prints them.
-- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
-- On the port: Sends fieldSelector=status.inPlay=true where the call gives no fieldSelector: give it to ask otherwise.
 
 ## inbox_add
 
@@ -837,7 +806,7 @@ Its arguments:
 ```text
   nemia say <runId> <step> "<words>"
     tell a step's running session something, through its harness: the
-    engine journals the words on the step's task, nemia ls notes the step
+    engine journals the words on the step's task, nemia get runs notes the step
     said to, and nemia decide prints them under it. A try that continues
     the session is handed them again, as ## Said to your session.
     Words to a step not filed yet (waiting on --after, a hold or an
@@ -860,39 +829,6 @@ Its arguments:
 - step (<step> at a shell): The step's name.
 - text (<text> at a shell): The words said to the step's running session.
 - from: Retired: who wrote the words is the caller the token says. One naming an agent is refused; one naming the person is read no further.
-
-## ls
-
-```text
-  nemia ls [<runId>] [-l <key>=<value>] [--show-labels] [-L <key>] [-o wide]
-    runs and their steps — a run waiting on another says waiting on <run>,
-    one the cap on runs in flight holds waiting for a run slot (2 of 2 in
-    flight); what each step's tries and the run have cost, where measured;
-    last, whether a nemia up ticks the store and when its last pass was;
-    first, while the store is paused, Pausing: N finishing and each
-    session or check at work, or Paused once none is, then each
-    check it holds; a step whose check it holds
-    says waiting on the pause. -l: the runs whose labels match (team=core,
-    given again for another); --show-labels: each run with its labels;
-    -L <key>: that label beside each run, given again for another; -o
-    wide: every column, each step among them
-```
-
-Lists the runs of every namespace, a page at a time, each judged into its run object; ?labelSelector= and ?fieldSelector= keep those that match. Answers a RunList, or the same page as a Table where the request asks for one.
-
-Calls `GET /api/runs`.
-
-Its arguments:
-
-- limit: The most items a page holds, a whole number from 1.
-- continue: The token the page before answered, to read the page after it; absent, the first page.
-- labelSelector: A label query, or several given again, that keeps the objects whose labels match any of them; absent, every object.
-- selector (-l at a shell): The retired spelling of labelSelector, read the same.
-- resourceVersion: With watch=true, the resourceVersion of the last event or bookmark a reader was sent, or of a page's metadata, to resume the stream from: a keyspace revision for a watched kind (410 once compacted, 400 past the head), a byte of the feed for the Event lists; the runs list refuses one.
-- fieldSelector: The runs in one state or outcome, as one term: status.state=<state> or status.state!=<state>, status.outcome=<outcome> or status.outcome!=<outcome>.
-
-- On the port: Answers a line per item, as `ls -o wide` prints them.
-- On the port: Answers 20 at most unless limit is given; a last line or metadata.continue names the token for the next page.
 
 ## check-output
 
@@ -949,7 +885,7 @@ Its arguments:
     tries, time, cost, checks and gate waits; first the last 14 days
     against the 14 before. A number nothing measured reads —, never 0.
     --line: one line, for a recap; --json: the whole answer; -l: the
-    runs whose labels it takes, as nemia ls -l takes them
+    runs whose labels it takes, as nemia get runs -l takes them
 ```
 
 Reads the flow numbers of every run in the store over the range and filters asked: each group's, the runs that did not read, and the system's health. Answers Stats.
@@ -1275,10 +1211,10 @@ Its arguments:
   nemia hold <runId> [--until <runId> ...] [--why "<words>"] [--by <name>]
     file nothing more of a run until other runs succeed, as --after would
     have: what is in flight finishes, nothing new is filed, and nothing
-    is asked of you — nemia ls and nemia decide say held until <run> succeeds, and
+    is asked of you — nemia get runs and nemia decide say held until <run> succeeds, and
     what a step asks is asked once the hold lifts. The tick lifts it when
     every run named has succeeded (or been released: nemia release). With no --until, the run is held until a
-    person lifts it (--off), and no tick lifts it: nemia ls and nemia
+    person lifts it (--off), and no tick lifts it: nemia get runs and nemia
     decide say held until a person lifts it. Refused of a run cancelled,
     pruned, succeeded or already held, and of a run named that is unknown,
     the run itself, or one that already waits on it, through --after or a
@@ -1307,10 +1243,10 @@ Its arguments:
   nemia hold <runId> [--until <runId> ...] [--why "<words>"] [--by <name>]
     file nothing more of a run until other runs succeed, as --after would
     have: what is in flight finishes, nothing new is filed, and nothing
-    is asked of you — nemia ls and nemia decide say held until <run> succeeds, and
+    is asked of you — nemia get runs and nemia decide say held until <run> succeeds, and
     what a step asks is asked once the hold lifts. The tick lifts it when
     every run named has succeeded (or been released: nemia release). With no --until, the run is held until a
-    person lifts it (--off), and no tick lifts it: nemia ls and nemia
+    person lifts it (--off), and no tick lifts it: nemia get runs and nemia
     decide say held until a person lifts it. Refused of a run cancelled,
     pruned, succeeded or already held, and of a run named that is unknown,
     the run itself, or one that already waits on it, through --after or a
@@ -1359,7 +1295,7 @@ Its arguments:
     answer, and leaves waiting on you, the bell and the counts, until they
     give it back (--off), the run is over, or an ask waits on them past
     their time, when it waits on you again. Nothing is refused because of it:
-    anyone may still answer. nemia ls says assigned to <name>. Refused of a
+    anyone may still answer. nemia get runs says assigned to <name>. Refused of a
     run cancelled, pruned or over, and of one someone already has in hand.
     --to: who has it (default: your OS user); --why: the reason;
     --for: how long an ask may wait on them (90s, 10m, 2h; from 1s to 23h;
@@ -1388,7 +1324,7 @@ Its arguments:
     answer, and leaves waiting on you, the bell and the counts, until they
     give it back (--off), the run is over, or an ask waits on them past
     their time, when it waits on you again. Nothing is refused because of it:
-    anyone may still answer. nemia ls says assigned to <name>. Refused of a
+    anyone may still answer. nemia get runs says assigned to <name>. Refused of a
     run cancelled, pruned or over, and of one someone already has in hand.
     --to: who has it (default: your OS user); --why: the reason;
     --for: how long an ask may wait on them (90s, 10m, 2h; from 1s to 23h;
@@ -1434,7 +1370,7 @@ Its arguments:
   nemia prune [<runId> ...] [--unmerged] [--artifacts] [--yes]
     free the space runs that are over hold: their worktrees, removed
     through git, and nothing else — each run's record, branches and
-    files are kept, and it stays on nemia ls, nemia decide and the board,
+    files are kept, and it stays on nemia get runs, nemia decide and the board,
     marked pruned. --artifacts removes its files too (runs/<id>/
     artifacts/: screenshots, logs), of a run whose worktrees are
     already gone as well; its record and branches are still kept.
@@ -1468,10 +1404,10 @@ Its arguments:
     still in flight once the timeout has passed is cut. A check runs on, its
     end recorded.
     Pausing: N sessions finishing a tool call, cut in M min while they
-    do, Paused once none does; nemia ls says each step paused.
+    do, Paused once none does; nemia get runs says each step paused.
     nemia start still writes a run, and approvals, retries and answers are
-    kept, not acted on: the pass after nemia resume files what waits. nemia ls,
-    nemia watch --once, nemia start and nemia up say it, and nemia ls names what finishes.
+    kept, not acted on: the pass after nemia resume files what waits. nemia get runs,
+    nemia watch --once, nemia start and nemia up say it, and nemia get runs names what finishes.
     Refused while a pause stands.
     --why: the reason, said wherever the pause is; --by: who pauses it
     (default: your OS user)
@@ -1940,8 +1876,9 @@ Its arguments:
 ## get
 
 ```text
-  nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [-o json|yaml|name]
-    the objects of a resource the api serves, or one by its name (nemia get --help)
+  nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [-o json|yaml|name|wide] [--show-labels] [-L <key>]...
+    the objects of a resource the api serves, or one by its name; runs prints
+    the runs' steps, what waits on you and the daemon, cards the cards in play (nemia get --help)
 ```
 
 Reads the objects of a kind, or one by its name: the kind's own list or read, found through discovery and called as its endpoint, so a list is a page and a line an item.
@@ -1952,7 +1889,7 @@ Its arguments:
 
 - resource: The kind to act on, by its plural as `explain` lists them: runs, cards, factories, skills, subscriptions, and the rest.
 - name: The object's name; left out, the kind's objects are listed.
-- namespace: The namespace the object is in: the name of its factory. Left out, a one-object call asks outside a namespace first (a run's or a card's own name, the library, a subscription), then in default.
+- namespace: The namespace the object is in: the name of its factory. Left out, a call asks outside a namespace first where the kind has a read there (a run's or a card's name or list, the library, a subscription), then in default.
 - allNamespaces: Ask outside a namespace: every namespace for a list, the store-wide name for one object.
 - limit: The most items a list page holds, a whole number from 1.
 - continue: The token of the next page, as the last page named it.
@@ -1977,7 +1914,7 @@ Its arguments:
 
 - resource: The kind to act on, by its plural as `explain` lists them: runs, cards, factories, skills, subscriptions, and the rest.
 - name: The object's name.
-- namespace: The namespace the object is in: the name of its factory. Left out, a one-object call asks outside a namespace first (a run's or a card's own name, the library, a subscription), then in default.
+- namespace: The namespace the object is in: the name of its factory. Left out, a call asks outside a namespace first where the kind has a read there (a run's or a card's name or list, the library, a subscription), then in default.
 - allNamespaces: Ask outside a namespace: every namespace for a list, the store-wide name for one object.
 
 ## delete
@@ -1995,7 +1932,7 @@ Its arguments:
 
 - resource: The kind to act on, by its plural as `explain` lists them: runs, cards, factories, skills, subscriptions, and the rest.
 - name: The object's name.
-- namespace: The namespace the object is in: the name of its factory. Left out, a one-object call asks outside a namespace first (a run's or a card's own name, the library, a subscription), then in default.
+- namespace: The namespace the object is in: the name of its factory. Left out, a call asks outside a namespace first where the kind has a read there (a run's or a card's name or list, the library, a subscription), then in default.
 - allNamespaces: Ask outside a namespace: every namespace for a list, the store-wide name for one object.
 
 ## label
@@ -2013,7 +1950,7 @@ Its arguments:
 
 - resource: The kind to act on, by its plural as `explain` lists them: runs, cards, factories, skills, subscriptions, and the rest.
 - name: The object's name.
-- namespace: The namespace the object is in: the name of its factory. Left out, a one-object call asks outside a namespace first (a run's or a card's own name, the library, a subscription), then in default.
+- namespace: The namespace the object is in: the name of its factory. Left out, a call asks outside a namespace first where the kind has a read there (a run's or a card's name or list, the library, a subscription), then in default.
 - allNamespaces: Ask outside a namespace: every namespace for a list, the store-wide name for one object.
 - labels: The edits, in kubectl's words: key=value to set a label, key- to remove one.
 - overwrite: Whether a set may change a value the label already has; left out, it may not.
@@ -2033,7 +1970,7 @@ Its arguments:
 
 - resource: The kind to act on, by its plural as `explain` lists them: runs, cards, factories, skills, subscriptions, and the rest.
 - name: The object's name.
-- namespace: The namespace the object is in: the name of its factory. Left out, a one-object call asks outside a namespace first (a run's or a card's own name, the library, a subscription), then in default.
+- namespace: The namespace the object is in: the name of its factory. Left out, a call asks outside a namespace first where the kind has a read there (a run's or a card's name or list, the library, a subscription), then in default.
 - allNamespaces: Ask outside a namespace: every namespace for a list, the store-wide name for one object.
 
 ## propose

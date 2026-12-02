@@ -2,7 +2,7 @@
  * The informer: each run's judgement (`Judgement`, summary/judgement.verb.ts), kept in memory for a process that serves, so the tick's
  * pass judges a run once and the requests that read it — the run object, its sub-resources, the runs list — answer from that one
  * judgement instead of judging it again. A daemon gives one (`informerLayer`), which its passes fill and its requests read; a process
- * that gives none (`nemia record`, `nemia ls`, a test) judges each run on demand, as before.
+ * that gives none (`nemia record`, `nemia get runs`, a test) judges each run on demand, as before.
  *
  * A cache of a pure function, never a source of truth, keyed by what the run was judged on — its files in the store (its stamp in
  * the Run door, the record and every marker and ask a person writes beside it), each of its tasks' journals (a line on the engine's feed,

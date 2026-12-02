@@ -26,12 +26,12 @@ In this order, a line or two each, and leave out a part with nothing in it:
 2. **Waiting on you**: each step at its gate, each step's question, each loop out of rounds, each step at its cap, oldest first, with
    how long it has waited; then each run you held, and until what.
 3. **Failed or blocked**: each, with the step and the reason in its own words.
-4. **Spent**: what the runs spent since the last recap (`nemia ls`), your own sessions' spend (`nemia level`), and the quota's pace,
+4. **Spent**: what the runs spent since the last recap (`nemia get runs`), your own sessions' spend (`nemia level`), and the quota's pace,
    read with `nemia daemon --include quota` (its tool on the port: `daemon`): each window's used share and when it resets, or why there is none.
 5. **At auto**: for each factory whose level changed to auto since the last recap (a `level changed` line), where your rules can
    approve no step at its gate, or only some (`nemia policy reach nemia --factory <name>`), say so in a line, and offer the rules it
    suggests, in their words.
 6. **Next**: the one thing you recommend the person do now, and why.
 
-Read `nemia ls` for what is in flight and `nemia decide <run>` for a run whose state you report. Quote a step's words rather than
+Read `nemia get runs` for what is in flight and `nemia decide <run>` for a run whose state you report. Quote a step's words rather than
 paraphrase them. Offer to bring what waits, with the `bring-what-waits` skill, rather than bring it unasked.

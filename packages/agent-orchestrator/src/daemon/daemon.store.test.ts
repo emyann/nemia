@@ -90,7 +90,7 @@ const monoAgo = (m: number) => ({ boot: BOOT, ms: Number(process.hrtime.bigint()
 
 /**
  * The instant a test that reads an age or a stamp seeds `Date` at, before it writes its fixture: the CLI reads the clock itself, so only
- * a seeded clock makes every age `nemia up`, `nemia ls` and `nemia tick` print the fixture's own, whatever the machine's clock does
+ * a seeded clock makes every age `nemia up`, `nemia get runs` and `nemia tick` print the fixture's own, whatever the machine's clock does
  * meanwhile.
  */
 const NOW = Date.parse('2026-10-02T12:00:00.000Z');
@@ -207,7 +207,7 @@ const typed = async (t: TestContext, argv: string[], e: Engine) => {
   return { printed, threw };
 };
 
-/** What `nemia ls` answers (`RunsListed`), and its line on who ticks the store, in the daemon's own words (`daemonLine`), now. */
+/** What `nemia get runs` answers (`RunsListed`), and its line on who ticks the store, in the daemon's own words (`daemonLine`), now. */
 const listed = async (e: Engine) => {
   const answered = (await told(['ls'], e, undefined, stand().place, ENV)) as RunsListed;
   return { runs: answered.runs, daemon: daemonLine(answered.daemon, Date.now()) };
@@ -428,7 +428,7 @@ describe('one daemon per store: taken, beaten, refused to a second, taken over w
       assert.equal(
         daemon,
         `nemia up: ticking, pid ${LIVE}, every 4000ms — last pass 3s ago (${at(-3000)})`,
-        '`nemia ls` says who ticks, last, and its pass 3s ago',
+        '`nemia get runs` says who ticks, last, and its pass 3s ago',
       );
     },
   );

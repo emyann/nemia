@@ -1,7 +1,7 @@
 /**
- * A person's try of a step, from the run's side: what may be asked (`retryable`), the tries due now (`retriesDue`), and what `nemia ls` and
- * `nemia decide` say of them (`tryNote`, `retryLines`, `answerLines`, `deniedOffer`, `overBudgetLine`). Pure; the ask itself, and the
- * record of a try, are `retry-ask.ts`'s, and what `nemia retry` refuses (`retryRefusal`) is `retry-refusal.ts`'s.
+ * A person's try of a step, from the run's side: what may be asked (`retryable`), the tries due now (`retriesDue`), and what `nemia get
+ * runs` and `nemia decide` say of them (`tryNote`, `retryLines`, `answerLines`, `deniedOffer`, `overBudgetLine`). Pure; the ask itself,
+ * and the record of a try, are `retry-ask.ts`'s, and what `nemia retry` refuses (`retryRefusal`) is `retry-refusal.ts`'s.
  */
 import type { StepSpec } from '../step/step.ts';
 import {
@@ -566,9 +566,9 @@ const askedBy = (ask: RetryAsk) => (ask.interrupted === undefined ? 'ask' : 'pau
 const STOPPED_FIRST: readonly RetryMode[] = ['continue', 'fresh'];
 
 /**
- * How a step's record reached the try it is on, for `nemia ls` and `nemia decide`: `try 2, by retries: 2` — and for a step of a loop past
- * its first round, the round, before any try within it: `round 2 of 3`, `round 2 of 3, try 3, by retries: 1`. Empty on a first try.
- * A try a person asked for with a message says so, last: `try 2, continued on your word, answered` — `answered` is the caller's
+ * How a step's record reached the try it is on, for `nemia get runs` and `nemia decide`: `try 2, by retries: 2` — and for a step of a
+ * loop past its first round, the round, before any try within it: `round 2 of 3`, `round 2 of 3, try 3, by retries: 1`. Empty on a first
+ * try. A try a person asked for with a message says so, last: `try 2, continued on your word, answered` — `answered` is the caller's
  * reading of the ask files (`answerOf`), since the record keeps no message. A cap a person raised is said beside the try it was raised
  * for: `budget $5`.
  * @param step The step.
@@ -871,7 +871,7 @@ function shownList(words: readonly string[]) {
 
 /**
  * `nemia decide`'s OVER BUDGET line, saying for each step why it is held. A step whose own tries cost its budget or more gives the amounts:
- * `implement ($4.25 of $3)`. A looping step held because its round would file such a step again names that step, as `nemia ls` does:
+ * `implement ($4.25 of $3)`. A looping step held because its round would file such a step again names that step, as `nemia get runs` does:
  * `review (held: its round would file implement again, which has cost $4.25 of its $3 budget)`. Pure. Undefined with no step over budget.
  * How each ended on its own work is on its own line — FAILED, UNSIGNED, FAILED CHECK (`decision`). On a pruned run it waits on nobody, and
  * says the run was pruned where it would say so: the raise it waits for, a try or a round, is refused (`prunedRefusal`), as `listing`

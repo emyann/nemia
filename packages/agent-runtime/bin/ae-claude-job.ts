@@ -31,7 +31,9 @@
  *   0.3.308 (`docs/harness.md`, *The claude.ai bridge*). No bridge never fails the job: the session runs on, and the file says why.
  * - Where the task asks for Code Mode (`claude.codeMode`, experimental), `attachedOptions` switches it on in the session's settings, and
  *   the session's messages are watched for the refusal Claude Code says before its `init` (`codeModeWatch`): Claude Code that cannot give
- *   it starts with the ordinary tools, and the job is ended with its reason and text on stderr, exit 1, rather than run as not asked.
+ *   it starts with the ordinary tools, and the job is ended with its reason and text on stderr, exit 1, rather than run as not asked. A
+ *   continued session started without Code Mode, which Claude Code says goes on with the ordinary tools (no reason given), goes on: its
+ *   words are put on stderr, which the worker tees into the run's log, and the job is not ended.
  * - Where the runner names a hold file and the store's sessions' drain (`io.holdFile`, `io.drainFile`), the job is held by that drain as an
  *   attached session is by its holder's (`jobHoldOf`, `src/harness/claude/job-hooks.ts`, through what the two share in `job-hold.ts`): a
  *   call in flight when it is put finishes, and the next call of the main thread waits at its `PreToolUse` hook (the SDK's
@@ -245,10 +247,14 @@ const ran = async ({ request, io }: Requested) => {
   const bridged = bridgeOf(request, io.bridgeFile);
   const heard = heardBy(io.heardFile);
   let failed: boolean | undefined;
-  const codeMode = codeModeWatch(codeModeAsked(request), (why) => {
-    ends();
-    throw new Refused(why);
-  });
+  const codeMode = codeModeWatch(
+    codeModeAsked(request),
+    (why) => {
+      ends();
+      throw new Refused(why);
+    },
+    (words) => process.stderr.write(`[ae-claude-job] ${words}\n`),
+  );
   try {
     for await (const m of session as AsyncIterable<SDKMessage>) {
       await flushed(process.stdout, `${JSON.stringify(m)}\n`);

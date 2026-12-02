@@ -441,7 +441,11 @@ Claude Code that cannot give Code Mode does not fail: it says so and starts with
 before `init`. A session that does start in Code Mode writes none, and **its `init`'s `tools` does not list `REPL`** (measured by the operator
 on 2.1.333, through `claude -p` and `query()`; the first design read `init`'s tools and was wrong). So the job (`bin/ae-claude-job.ts`) and a
 held session judge the start by that notification (`codeModeWatch`, `codeModeStartOf`, `contracts/code-mode.contract.ts`) and end a session
-that asked and was refused, with Claude Code's reason and text on stderr (a job leaves 1). `claudeRefuses` refuses at filing what cannot hold with it: Remote Control,
+that asked and was refused, with Claude Code's reason and text on stderr (a job leaves 1). A continued session (`resume`) started without
+Code Mode is kept out of it by Claude Code, which says so on the same key with no `code_mode_refusal` and `priority: 'medium'` ("Code Mode
+is on, but this session isn't using it, so it continues with the ordinary tools. New sessions use Code Mode.", read in 2.1.333's bundle,
+where the refusal's notice carries `code_mode_refusal` and `priority: 'high'`): that session goes on, a job's stderr saying so in Claude
+Code's words, a held session's notice captured with its messages. So turning `codeMode` on under a run in flight fails no continued try. `claudeRefuses` refuses at filing what cannot hold with it: Remote Control,
 settings given as a file path (the runtime rewrites no file), and a deny of `REPL`. Another harness refuses the key by its `claude` block.
 A session started in Code Mode resumes only with it on. A program stops after ten minutes unless it runs in the background. Re-check
 that the refusal is still said as a `code-mode-opt-in` notification at each SDK bump. Calls a program makes reach Claude Code's permission rules

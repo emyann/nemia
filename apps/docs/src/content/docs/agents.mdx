@@ -77,11 +77,15 @@ Every call a program makes passes the same rules as a direct call: the agent's a
 admission. A call that is denied inside a program is refused and recorded as a denial. A program stops after ten minutes.
 
 Code Mode may change or be removed in any Claude Code release. A step that asks for it where it is not available is refused, and a
-session that Claude Code starts without Code Mode is ended with Claude Code's reason; it never runs on without it. It cannot be used with `remote: true`, and a
+session that Claude Code refuses Code Mode to is ended with Claude Code's reason; it never runs on without it. It cannot be used with `remote: true`, and a
 deny rule for `REPL` is refused.
 
 To turn it off, delete the `codeMode` line. A session already started in Code Mode can be resumed only with Code Mode on, so a step
 retried after the line is gone starts a new session or is refused by Claude Code.
+
+Turning it on reaches runs already in flight when the factory's `revisions` is `follow` ([its revisions](/factories/#its-revisions)). A step retried then resumes a session
+that started without Code Mode, and Claude Code keeps that session on the ordinary tools. The try goes on without Code Mode, and its
+log says so in Claude Code's words. The next new session uses Code Mode.
 
 ## Tools and the fence
 

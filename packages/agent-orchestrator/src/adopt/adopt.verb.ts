@@ -103,7 +103,7 @@ export type AdoptPreview = { kind: 'adopt'; plan: AdoptPlan; digest: string; lin
  * over would change (`adoptPlan`) — its runs those the run list counts waiting or in flight (`kindOf`) — its digest, and the adopt
  * line; nothing written, and no `--plan` asked. Run with the store's root given (`StoreRoot`). Refused as `takeoverAsked` refuses.
  */
-export const adoptPreview = Effect.fn('adoptPreview')(function* (args: Args) {
+const adoptPreview = Effect.fn('adoptPreview')(function* (args: Args) {
   const home = yield* StoreRoot;
   const verb = 'nemia factory adopt --dry-run';
   const notDone = 'Nothing was written.';

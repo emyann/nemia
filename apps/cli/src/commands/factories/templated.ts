@@ -58,13 +58,20 @@ async function templateSent(given: string, command: string, env: NodeJS.ProcessE
   );
 }
 
-/** The template `--template` names, sent; none where it is not given, for the api to refuse in its words. */
+/**
+ * The template `--template` names, sent; none where it is not given, for the api to refuse in its words.
+ * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
+ * @param command The command's name, which a refusal names.
+ */
 export const templateOf = async (args: Args, command: string) => {
   const given = textArg(args, 'template');
   return given === undefined ? {} : { template: await templateSent(given, command) };
 };
 
-/** The `--set` words, where any were given. */
+/**
+ * The `--set` words, where any were given.
+ * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
+ */
 export const setsOf = (args: Args) => {
   const sets = listArg(args, 'sets');
   return (sets.length ? { sets } : {}) satisfies { sets?: readonly string[] } as { sets?: readonly string[] };

@@ -25,7 +25,6 @@ import {
   clearCustomInstructions,
   engine,
   writeCustomInstructions,
-  type AgentsRead,
   type CardRead,
 } from 'agent-orchestrator';
 import { runWith } from '../../test/builtin-place.ts';
@@ -360,7 +359,7 @@ describe('a person reads the agents: both places listed, one read by name, the c
       writeCustomInstructions(root, 'reviewer', 'Say it in French.', repo);
       try {
         const all = await listed();
-        const { agents: read } = (await runWith(engine(process.env), AGENTS_READ.handler({ repo }))) as AgentsRead;
+        const { agents: read } = await runWith(engine(process.env), AGENTS_READ.handler({ repo }));
         assert.ok(read.find((a) => a.name === 'reviewer' && a.from === 'user')?.custom, 'the package read the custom file');
         const board = (one: object) => {
           const {

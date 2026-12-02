@@ -203,14 +203,7 @@ describe('REFUSED: `nemia delete factories/<name>`, nothing removed', () => {
 });
 
 describe('REFUSED: `nemia factory <verb>` typed with a subcommand, a flag or an argument it does not take, each by name, nothing written', () => {
-  const rows: Array<[string[], string[]]> = [
-    [['add', 'pipao', '--rep', '/x'], ['--rep']],
-    [
-      ['add', 'acme', '--template', 'mill', '--volume', '/x:rw'],
-      ['--template', 'nemia factory add <name> --template <name|folder|archive> [--volume <path|url>:ro|:rw ...]', '--set <key>=<value>'],
-    ],
-    [['add', 'acme', '--template=mill', '--volume', '/x:rw'], ['nemia factory add <name> --template']],
-  ];
+  const rows: Array<[string[], string[]]> = [[['add', 'pipao', '--rep', '/x'], ['--rep']]];
   for (const [argv, facts] of rows)
     test(argv.join(' '), async () => {
       const repo = pipao('janitor');

@@ -220,7 +220,7 @@ const PINNED: Record<string, string[]> = {
     'TOKEN_LEAST',
     'tokenFloor',
     'floorOf',
-    'agentClassOf',
+    'requestClassOf',
     'agentFileOf',
     'agentRead',
     'agentSkillsFound',

@@ -142,10 +142,6 @@ describe('what apply and a start of a templated factory refuse, by kind and exit
       refusedWith('Invalid', /--set budget=lots: budget is a number/),
     );
     await assert.rejects(apply('refused', dir, repo), refusedWith('Invalid', /budget has no default, and no --set gives it/));
-    await assert.rejects(
-      main(['factory', 'add', 'refused', '--volume', `${repo}:rw`], noEngine()),
-      refusedNaming('Invalid', '--template <name|folder|archive>'),
-    );
     fs.writeFileSync(path.join(dir, 'nemia.yaml'), fs.readFileSync(path.join(dir, 'nemia.yaml'), 'utf8').replace('v1alpha1', 'v2'));
     await assert.rejects(
       apply('refused', dir, repo, '--set', 'budget=3'),

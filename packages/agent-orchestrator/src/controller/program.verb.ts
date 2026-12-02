@@ -9,7 +9,7 @@ import { Cause, Effect, type Duration } from 'effect';
 import { programsOnce } from '../program/program.verb.ts';
 
 /** How often the controller reads the factories' programs and the engine again. */
-export const PROGRAMS_EVERY = '5 seconds';
+const PROGRAMS_EVERY = '5 seconds';
 
 /**
  * The controller, for as long as it runs: a beat each `every`; a beat that fails is a warning, and the next is tried a beat later.

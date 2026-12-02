@@ -9,7 +9,7 @@ import { Cause, Effect, type Duration } from 'effect';
 import { reconcileOnce } from '../factory/applied/applied.verb.ts';
 
 /** The controller's pace, which no caller shortens. */
-export const RECONCILE_EVERY: Duration.Input = '5 seconds';
+const RECONCILE_EVERY: Duration.Input = '5 seconds';
 
 /**
  * The controller, for as long as it runs: a pass each `RECONCILE_EVERY`; a pass that fails is a warning, and the next is tried a pass

@@ -369,7 +369,7 @@ const limitRefusal = (config: Settings, scope: (parent?: string) => string | und
  * person's `nemia` on this machine presents a token with nothing typed. Before the engine holds anything it puts the store's tools
  * folder first on its own PATH, its place's tools after it and their variables set (`toolsOnPath`), and adopts each harness a release
  * carries that the tools folder lacks (`adoptedAtStart`); once the engine holds, it files the install of each harness an upgrade
- * carries that is not at its pin (`carriedFiled`); on a tenth it reads the machine's needs every `NEEDS_EVERY` (`needs`), into the
+ * carries that is not at its pin (`carriedFiled`); on another it reads the machine's needs every `NEEDS_EVERY` (`needs`), into the
  * memory the process gives (`NeedsMemory`) or one of its own, its place's needs among them, and every pass reads them, so a run that
  * has filed nothing waits on a missing need (`runNeeds`). On another, once the first pass has answered and every `NEEDS_EVERY` after,
  * it reads the store's readiness over that memory (`readied`), and hands each pass the latest read, whose moves the pass writes to the

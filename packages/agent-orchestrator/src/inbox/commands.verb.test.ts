@@ -66,10 +66,10 @@ test("the cards in play by default — a card whose run ended left out and count
     const argv = ['inbox', ...(args.all ? ['--all'] : []), ...(args.selector ?? []).flatMap((s) => ['-l', s])];
     const { cards, ended } = await runWith(
       e,
-      (removedVerb(argv)?.handler() ?? Effect.die('no such reading')) as unknown as Effect.Effect<
-        { cards: { name: string; state: string }[]; ended: number },
-        never
-      >,
+      (removedVerb(argv)?.handler() ?? Effect.die('no such reading')) as unknown as Effect.Effect<{
+        cards: { name: string; state: string }[];
+        ended: number;
+      }>,
     );
     return { cards: cards.map((c) => [c.name, c.state]), ended };
   };

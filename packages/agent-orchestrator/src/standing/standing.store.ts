@@ -3,7 +3,7 @@
  * (`writeStanding`), each repository, place and base branch a pass asked the place's `standing` of with what it answered, or the words it
  * was not read with, and when (`StoodRead`). Read back by `readStanding`, decoded by its schema.
  *
- * Beneath the controllers, on the place (`place.store.ts`), whose answer it keeps as the place's schema decodes it.
+ * Beneath the verbs, on the place (`place.store.ts`), whose answer it keeps as the place's schema decodes it.
  */
 import fs from 'node:fs';
 import path from 'node:path';

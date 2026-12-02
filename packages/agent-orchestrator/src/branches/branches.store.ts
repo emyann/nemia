@@ -4,8 +4,8 @@
  * answers off what the place's `standing` said (`standingReader`), never off a git process of its own. What a branch changed against the
  * run's base is the place's to say (`changes.store.ts`).
  *
- * Beneath the controllers, beside `record.store.ts`, handed a run's steps by the program that read them (`stepsOf`): it imports neither
- * the engine nor a controller, and `runner.ts` re-exports most of what it exports.
+ * Beneath the verbs, beside `record.store.ts`, handed a run's steps by the program that read them (`stepsOf`): it imports neither
+ * the engine nor a verb, and `runner.ts` re-exports most of what it exports.
  */
 import { askedOf, branchesAsked, resultSteps } from './branches.ts';
 import type { Assessment } from '../tick/assess.ts';

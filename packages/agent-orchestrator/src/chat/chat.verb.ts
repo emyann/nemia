@@ -12,7 +12,7 @@
  * rejoins lists from it. Where the follow is refused or ends (her session ended, a harness that cannot follow), it reads the record on a
  * beat, the last session's transcript from the runtime's cursor, and asks for the follow again each beat.
  *
- * A controller: it reaches the runtime through the client, and is the one writer of the outbox, of the read mark and of the stops.
+ * A verb: it reaches the runtime through the client, and is the one writer of the outbox, of the read mark and of the stops.
  */
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';

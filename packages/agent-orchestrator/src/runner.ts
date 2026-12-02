@@ -3,8 +3,8 @@
  *
  * The runtime is reached through one client, `runtime-client.ts`, the only file that imports `agent-runtime`: it creates the runtime
  * (`engine()`, `HARNESSES`) and names its types. Its words come through its pure door, `agent-runtime/vocabulary`, which any file imports:
- * `HARNESS_CHOICES`, the words each harness takes per key, is re-exported from there. The controllers are a verb each, in its feature's
- * folder, and each imports the client, or a controller that does, never the runtime: `views.verb.ts` (what the runtime's views of a run's
+ * `HARNESS_CHOICES`, the words each harness takes per key, is re-exported from there. Each is a verb, in its feature's
+ * folder, and each imports the client, or a verb that does, never the runtime: `views.verb.ts` (what the runtime's views of a run's
  * tasks say), `start.verb.ts`, `plan.verb.ts` and `inbox.verb.ts` (starting runs, plans and inbox cards), `tick.verb.ts` and
  * `advance.verb.ts` (a pass — `tickRun`, `advanceRun` — and the filings it adopts), what a person asks of a run (`cancel.verb.ts`,
  * `retry.verb.ts`, `gate.verb.ts`, `say.verb.ts`, `wait.verb.ts`, `round.verb.ts`), the table of the commands that call them, each defined
@@ -14,7 +14,7 @@
  * and `chat.verb.ts` (a chat with a long-lived task, read and written). They import one way — views and starting beneath the tick, the tick
  * beneath the rest — so no cycle forms among them (`test/boundary.test.ts`).
  *
- * What of the I/O never names the engine sits beneath the controllers, and this file re-exports what it exported of them:
+ * What of the I/O never names the engine sits beneath the verbs, and this file re-exports what it exported of them:
  * `record.store.ts` (a run's id, its files' names, a step's check stderr, artifacts and inputs), `files.store.ts` (the inbox's folder,
  * `inboxDir`), the Run door (`RunDoor`, `runs.store.ts`), which a run's record and a person's files beside it are
  * read and written through, `daemon.store.ts` (`tick.json` and who ticks the store), `feed.store.ts` (the feed's file), `worktree.store.ts`
@@ -26,7 +26,7 @@
  * instructions for one, and a skill read and written), `place.store.ts` (a place skill's verbs run and heard), `plan.store.ts` (a plan
  * folder read), `inbox.store.ts` (the inbox's cards filed, queued and dropped), `factory.store.ts` (the factories, `factoriesDir`),
  * `config.store.ts` (the `WF_` environment) and `root.store.ts` (the store's root as the service a program is given, `StoreRoot`)
- * and `telemetry.store.ts` (what a daemon's process logs and exports, `telemetryLayer`). They import neither the runtime nor a controller,
+ * and `telemetry.store.ts` (what a daemon's process logs and exports, `telemetryLayer`). They import neither the runtime nor a verb,
  * and load as a tree: the bottom, beneath `record.store.ts`, beneath `worktree.store.ts` and `write.store.ts`, beneath the rest, so no
  * cycle can form (`test/boundary.test.ts`).
  */

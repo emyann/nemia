@@ -11,7 +11,7 @@
  * The checkpoints themselves, skipped after one fails, are `story` of `test-kit/checkpoints`, re-exported here.
  *
  * The stage is what a story's checkpoints share, made new for each top-level test (`eachTest`): the test place, the engine's stand-in
- * and the controllers' engine over it, `runWith`/`runPlaced`/`main` given that place, and a steered clock made on first ask. It
+ * and the verbs' engine over it, `runWith`/`runPlaced`/`main` given that place, and a steered clock made on first ask. It
  * reaches nothing real, so a file told on it stays off `stand-ins.baseline.ts`. The file hands in the runner's `runWith`, the CLI's
  * `main` and the client's `engineOf`, and the environment its store is named by (`env`, `{ WF_ROOT: ROOT, … }`), which the stage's
  * programs are given as `StoreRoot` and `StoreConfig` and `main` reads; without one, the throwaway `test/ambient.ts` names.
@@ -41,7 +41,7 @@ type TestEngine = ReturnType<typeof testEngine>;
 
 /**
  * The engine's stand-in, `settle` taking the attempt's closeout and exit code as arguments, `end` its own settle taking whatever the
- * attempt ended with (a reason, a cost, its denials, what it printed), and the controllers' engine over it.
+ * attempt ended with (a reason, a cost, its denials, what it printed), and the verbs' engine over it.
  */
 export type Board = Omit<TestEngine, 'settle'> & {
   settle: (id: string, phase: EnginePhase, closeout?: unknown, exitCode?: number) => void;
@@ -53,7 +53,7 @@ export type Board = Omit<TestEngine, 'settle'> & {
 export type Stage = {
   /** The test place: its layer, its `world` and the `place` a command is given. */
   place: () => ReturnType<typeof testPlace>;
-  /** The engine's stand-in and the controllers' engine over it. */
+  /** The engine's stand-in and the verbs' engine over it. */
   board: () => Board;
   /** `program` over the engine `e`, given this test's place, the store's root and the proposals pass a tick's pass is composed with. */
   runWith: <A, E>(

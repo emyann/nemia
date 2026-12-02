@@ -3,7 +3,7 @@
  * its graph, what it cost and how long it has been at work; a run whose task's journal does not read answered off its record alone
  * (`unjudged`). A run is judged once (`Judgement`) and read through the informer (`informerRead`), which the daemon's pass fills: a run
  * at rest is answered from it while nothing it was judged on has moved, a moving one within the pass that judged it, so a poll reads the
- * journals of the runs still moving and of none other. A controller: it reads the store, the engine's journals and feed through the
+ * journals of the runs still moving and of none other. A verb: it reads the store, the engine's journals and feed through the
  * client, and where branches stand off `standing.json` (`standingSnapshot`).
  */
 import path from 'node:path';

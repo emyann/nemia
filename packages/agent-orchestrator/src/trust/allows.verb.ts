@@ -3,7 +3,7 @@
  * give a session started there (`projectAllows`), and carries beside them the sentence about the harness's trust of that repository,
  * asked only where a judgement refuses (`untrustedNote`). Read by `nemia start` and once a pass, and judged by `unallowedRefusal`.
  *
- * A controller: it reaches the runtime through the client (`runtime-client.ts`), as the trust beside it does.
+ * A verb: it reaches the runtime through the client (`runtime-client.ts`), as the trust beside it does.
  */
 import { folderTrust, projectAllows } from '../runtime-client.ts';
 import { DEFAULT_HARNESS } from '../harness/harness.ts';

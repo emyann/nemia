@@ -1,6 +1,6 @@
 /**
  * `nemia route <run> <condition> <route>`, an entry of the command table: a person's route for a condition's try, written to the run's asks
- * folder (`routeAsk`), which wins over the condition's own answer on the next pass (`answeredRoute`). A controller, served on both sides:
+ * folder (`routeAsk`), which wins over the condition's own answer on the next pass (`answeredRoute`). A verb, served on both sides:
  * the api's Run `route` (`POST /api/namespaces/:namespace/runs/:name/steps/:step/route`) calls it with its typed input (`RouteInput`).
  */
 import { ROUTE_WORDS } from 'objects';

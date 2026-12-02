@@ -71,7 +71,7 @@ Before she acts in a factory, she reads its [instruction file](/factories/#its-i
 
 ## The keeper
 
-Nobody starts Nemia by hand. The daemon's keeper does (`packages/agent-orchestrator/src/nemia/keep.verb.ts`). On each beat, it
+Nobody starts Nemia by hand. The daemon's keeper does (`packages/agent-orchestrator/src/controller/nemia.verb.ts`, `packages/agent-orchestrator/src/nemia/keep.verb.ts`). On each beat, it
 re-reads the levels, reads her task from the runtime and her chat and subscription from the store, and does whatever is due
 (`nemiaDue`):
 
@@ -128,5 +128,5 @@ board uses to follow a step live (see [A2A](/a2a/#a-subscription)).
 This page is based on `packages/agent-orchestrator/README.md` (_Nemia, the store's own agent_),
 `packages/agent-orchestrator/docs/features.md` (the Nemia sections, checked against the code), and on
 `packages/agent-orchestrator/nemia/agents/nemia.md`, `packages/agent-orchestrator/src/nemia/nemia.ts`,
-`packages/agent-orchestrator/src/nemia/keep.verb.ts`, `packages/agent-orchestrator/src/level/level.ts`, and
+`packages/agent-orchestrator/src/controller/nemia.verb.ts`, `packages/agent-orchestrator/src/nemia/keep.verb.ts`, `packages/agent-orchestrator/src/level/level.ts`, and
 `packages/agent-orchestrator/src/admission/class.ts`.

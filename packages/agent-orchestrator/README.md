@@ -2348,7 +2348,7 @@ spec:
   writes: [ci-green]
 ```
 
-- **The daemon keeps each program running per factory** (`programs()`, `src/program/program.verb.ts`): one task of the runtime's command
+- **The daemon keeps each program running per factory** (`programController`, `src/controller/program.verb.ts`; its beat `programsOnce` is in `src/program/program.verb.ts`): one task of the runtime's command
   harness, long-lived (`restartPolicy: 'Always'`), run in the factory's tree with `WF_CARRIED_FILES`, `WF_FACTORY` and its own session
   token, which writes through the api as any token holder does. The runtime restarts a program whose process ends, with its back-off;
   the controller files what a factory declares and stops what it no longer does (`programsDue`, proved by
@@ -4431,7 +4431,7 @@ A run held lifts its marker and forgets nothing: it is still there to be read.
 
 The marker's code is a feature folder of its own, `src/forget/forgetting/`, beside `src/forget/`, which removes
 the run: `forgetting.ts` (pure) shares the engine's answer out by run and words it; `forgetting.verb.ts`
-(a controller) asks the engine to forget and lifts the marker, for `wf rm` (`forgetTasks`) and the tick
+(a verb) asks the engine to forget and lifts the marker, for `wf rm` (`forgetTasks`) and the tick
 (`finishForgetting`). `wf prune` asks it dry through `runsForgetting`, in `src/forget/forget.verb.ts`
 beside `forgetRun`, so it reads each run's tasks as `wf rm` does.
 
@@ -4815,7 +4815,7 @@ holding a concurrency slot forever.
 | `src/config/config.store.ts` | the `WF_` environment, each variable an Effect `Config` with its default, read by a plain reader that refuses a value the variable does not take by name, exit 2 (`wfRoot`, `maxConcurrent`, `maxRuns`, `verifiesRest`); at the bottom of the store's tree, and reads no disk |
 | `src/inbox/inbox.store.ts` | the inbox's cards read, filed, queued, dropped (`readInbox`, `addToInbox`, `queueInInbox`, `dropFromInbox`) through the Card door (`CardDoor`, `src/cards/cards.store.ts`), and a path named as a card (`inboxNameAt(home, path)`) |
 | `src/factory/factory.store.ts` | the factories on disk (`factoriesDirAt`): read, a file that does not decode listed with why (`readFactoriesAt`), one read for a start (`readFactoryAt`), filed through a hidden file linked onto its name (`addFactoryAt`), given workflows and relieved of them, hired into and fired from, the file rewritten whole (`attachWorkflowAt`, `hireAgentAt`, `fireAgentAt`), removed (`removeFactoryAt`), each taking the store's root first, called by the Factory door alone |
-| `src/factory/rules/rules.ts`, `rules.store.ts`, `rules.verb.ts` | a factory's rules — the file's name and where it is kept (`FACTORY_RULES_FILE`, `rulesFile`) and what it may not open with (`factoryRulesRefusal`), pure; read without throwing, written whole and removed (`readRules`, `writeRules`, `clearRules`), store; and `nemia factory rules` (`FACTORY_RULES`, `factoryRules`), controller |
+| `src/factory/rules/rules.ts`, `rules.store.ts`, `rules.verb.ts` | a factory's rules — the file's name and where it is kept (`FACTORY_RULES_FILE`, `rulesFile`) and what it may not open with (`factoryRulesRefusal`), pure; read without throwing, written whole and removed (`readRules`, `writeRules`, `clearRules`), store; and `nemia factory rules` (`FACTORY_RULES`, `factoryRules`), verb |
 | `src/runtime-client.ts` | the runtime client, the one file that imports agent-runtime: the engine (`engine`, over the runtime's `Engine` service as a layer; `engineOf` over any such layer, as `testEngine` of `agent-runtime/testing` gives one to a test), which files every task `queued` and is built with no ceiling, the harnesses it runs (`HARNESSES`), `nameFor`, the lifecycle as data the board draws (`lifecycleGraph`), and the runtime's types, passed through |
 | `src/views/views.verb.ts` | the programs `taskPhasesRead`, `checkReportsRead`, `refusalRead`, `parentRead` and `parentsRead`; what the engine's views of a run's tasks say: whether its closeout was asked and signed (`closeoutAsked`), its check's exit (`exitVerdicts`), what it consumed (`consumption`), its closeout (`closeoutOf`), and a parent run (`parentRead`) — what a consumer that words a step as `wf get runs` does uses off the views it already has, with no `logs` call |
 | `src/views/views-words.ts` | a step's phase off its view (`phaseOfView`), and the words `wf get runs` and `wf decide` say of how its session ended (`endWords`, `wordOfView`) — pure |
@@ -4840,6 +4840,7 @@ holding a concurrency slot forever.
 | `src/feed/feed.ts` | the feed of what the tick judged — pure: the line, a run's, a daemon's (`startedLine`) or the store's (`storeOnce`, its pause put and lifted; `leftEndedLine`, a finished run's processes ended), the fold of the lines and what a pass owes it (`foldFeed`, `feedChanges`), a line in words (`feedLineWords`), and a run's steps as the feed says them (`feedWords`); the file is `src/feed/feed.store.ts`'s |
 | `src/watch/selector.ts` | the feed's selector grammar — pure: the keys a selector may name (`SELECTABLE_KEYS`, the labels and the five reserved, which no label may take: `labelKeysRefusal`), every malformed form refused by name (`selectorsRefusal`), the parse of checked text (`parseSelectors`), what a line offers a selector (`selectableOf`) and whether it is selected (`selects`) |
 | `src/cli/main.ts` | the verbs' table: `main`, which looks up the command in the table and runs it, or prints the help; and the runners of the commands the CLI runs itself (`RUNS`): `wf tick`, `wf up` and `wf watch` — with its liveness (`livenessLines`) — and `wf rm` and `wf prune` |
+| `src/controller/run.verb.ts`, `factory.verb.ts`, `program.verb.ts`, `nemia.verb.ts`, `subscription.verb.ts` | the controllers, one loop and its pace per kind they own (`runController`, `factoryController`, `programController`, `nemiaController`, `subscriptionController`), each calling the pass that stays in its kind's folder; started by `up`, listed in `docs/architecture.md`, *The controllers* |
 | `src/daemon/up.verb.ts` | the daemon's loop, one for its two kinds, the api's process and `wf up`: `up`, which takes the store's lease in its scope and lets it go as the scope closes; `holdUrl`, which writes into the lease where the api serves; and `runMain`, which runs either as the process's command |
 | `src/cli/flags.ts`, `src/cli/start.ts`, `src/cli/runs.ts` | what the CLI's verbs and runners share: the help, a usage refusal, a person's yes; the runners of `wf start` (a brief, or a folder of cards) and `wf inbox add`, which read the files and folders their command line names; and the runners of `wf agents custom`, `wf rm` and `wf prune` |
 | `src/command/commands.verb.ts`, `src/command/entry.verb.ts` | the command table, the in-process CLI's: every entry listed once in `nemia`'s help order (`COMMANDS`, `TABLE`, `RAN`), each defined in its feature's folder (`src/<feature>/commands.verb.ts`: `retry`, `revisions`, `say`, `list`, `cap`, `roster`, `object`, `stats`, `series`, `steps`, `cancel`, `wait`, `forget`, `pause`, `tick`, `watch`, beside `gate`, `inbox`, `labels` and `start`); an entry's two shapes (`Command`, `Ran`) and what the entries share (`checked`, the selector and label flags) |
@@ -4880,24 +4881,24 @@ for the same reason, and so does the `wf` command.
 
 `assess()` is pure and has no idea the runtime exists — the same split as the runtime's `decide`, one layer up. Every
 file in `src/` and `bin/` is of one of five kinds, and `test/boundary.test.ts` fails the suite on a file of none. A file
-in a feature folder (`src/<feature>/`) says its kind by its name — `x.store.ts` a store, `x.verb.ts` a controller,
+in a feature folder (`src/<feature>/`) says its kind by its name — `x.store.ts` a store, `x.verb.ts` a verb,
 `x.model.ts` a model (a context's entities as Effect Schemas, `docs/model.md`), any other name pure — and `src/cli/` is the
-CLI's; a file at the top of `src/` is named in `PURE`, `STORE`, `CONTROLLER` or
+CLI's; a file at the top of `src/` is named in `PURE`, `STORE`, `VERB` or
 `CLIENT`. **Pure** files (`tick/assess.ts`, `workflow.ts`, `check/check.ts` and the rest) import no runtime, read no disk,
-spawn nothing, and import no file of the other kinds. **Store** files are the I/O beneath the controllers: they import
-no runtime, never a controller and not the client, and load as a tree — `record/places.store.ts`, `skills/read.store.ts`
+spawn nothing, and import no file of the other kinds. **Store** files are the I/O beneath the verbs: they import
+no runtime, never a verb and not the client, and load as a tree — `record/places.store.ts`, `skills/read.store.ts`
 (the skills read), `meter/tally.store.ts` (the pass's meter) and `config/config.store.ts` (the `WF_` environment) at the
 bottom, `agents/read.store.ts` (the agents read, and a person's custom instructions) on the skills read,
 `folder/folder.store.ts` on both reads, `record/record.store.ts` on the bottom, the folders and the revisions,
 `workspace/worktree.store.ts` on `record.store.ts`, `places.store.ts` and `tally.store.ts`, `folder/write.store.ts` on
 `record.store.ts`, the two reads and the factories — and outside the store only the client and the
-controllers beneath the CLI import them. **Controllers** use the runtime through the client: `runner.ts`, the root, which
+verbs beneath the CLI import them. **Verbs** use the runtime through the client: `runner.ts`, the root, which
 re-exports; the tick (`tick/tick.verb.ts`, `tick/advance.verb.ts`) and the verbs, one feature each (`start/start.verb.ts`,
 `decide/decide.verb.ts` and the rest), which import one another one way, with no cycle; and `src/cli/` and
 the bins, `bin/nemia.ts` and its alias `bin/wf.ts` — a file of `src/cli/` reaches the package only through `runner.ts`, `workflow.ts` and
 its own folder, and each bin only through `cli/main.ts` and `cli/exit.ts`, which it imports first, so a refusal thrown as the package loads exits 2 too. **The client**, `runtime-client.ts`, alone imports agent-runtime, a type included: the runtime is reached
-through one client (`CLIENT` in the same test), which every controller beneath the CLI reaches, itself or through a
-controller it imports, and which imports no controller. `test/layout.test.ts` holds the folders by the rule every
+through one client (`CLIENT` in the same test), which every verb beneath the CLI reaches, itself or through a
+verb it imports, and which imports no verb. `test/layout.test.ts` holds the folders by the rule every
 package keeps (`docs/architecture.md`, *Folders, in every package*): a concept at most `src/<concept>/<part>/` deep with no
 count of its files, no folder named `utils` or the like, no two files that need each other's values, no source file that
 imports a test, and a part's pure code imported from outside its concept through the part's face — its `index.ts`, or its

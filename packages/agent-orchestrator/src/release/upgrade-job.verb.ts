@@ -4,7 +4,7 @@
  * run exactly as typed at the machine — on the runtime as a command task, so it outlives the daemon its take-over restarts; `upgradeOf`
  * reads it back through the engine, its phase and the end of what it printed; `followUpgrade` follows that output as it grows, from its
  * first byte, then the upgrade as it ended, read again by whichever daemon serves the store; `upgradesRead` says the release going back
- * goes to (`previousRelease`, with the floor's words where it refuses it) and the store's last upgrade. A controller, reaching the runtime
+ * goes to (`previousRelease`, with the floor's words where it refuses it) and the store's last upgrade. A verb, reaching the runtime
  * through the client.
  */
 import path from 'node:path';

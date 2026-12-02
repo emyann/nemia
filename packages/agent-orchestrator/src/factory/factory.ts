@@ -107,7 +107,7 @@ export type Program = { readonly run: string; readonly writes: readonly string[]
  * takes on its cards and runs, when it names any — its file's, or its tree's wiring's where it is made from a template, which renders
  * them from its manifest's `spec.labelValues`: a write that gives such a key another value is refused (`labelValuesJudged`).
  * `programs`: the programs its template declares (`programs/<name>/program.yaml`), by name, read from its tree's wiring, which the
- * daemon keeps running for it (`programs()`).
+ * daemon keeps running for it (`programController`).
  * `radius`: the globs of the files a branch changes that its team wants shown at decide (`agentFacing`, `checkAffecting`, `lessons`),
  * kept as `labelValues` is, rendered from its manifest's `spec.radius`; none flags nothing. `firstWorkflow`: the workflow a first
  * card on it runs in, from its manifest's `spec.firstWorkflow`.

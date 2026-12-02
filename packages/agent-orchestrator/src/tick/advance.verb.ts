@@ -4,7 +4,7 @@
  * that answers a task held open; then keep the tips and write the run's record, which this file alone writes. It reads and adopts through
  * `readAndAdopt` (adopt/run-adopt.verb.ts), as `nemia cancel`, `nemia delete runs` and `nemia prune` do. Beside it, the steps
  * owed a hand-off
- * (`handOffOwed`), which `prune` reads. A controller, reaching the runtime through the client (`runtime-client.ts`).
+ * (`handOffOwed`), which `prune` reads. A verb, reaching the runtime through the client (`runtime-client.ts`).
  */
 import { RunId } from '../record/record.model.ts';
 import type { Refusal } from '../refusal/refusal.ts';

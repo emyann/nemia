@@ -2,7 +2,7 @@
  * The pass's meter, on the engine: each of its verbs counted in its phase (`meteredEngine`), a pass's cost from those counts and the
  * runtime's totals before and after it (`costOf`), and that cost put into the process's metrics (`recordPassMetrics`), beside the facts
  * of the steps it saw settle (`recordStepMetrics`), each series of theirs exported at zero before its first value (`seriesBorn`), as the
- * pass's own are once a daemon holds the store (`PASS_SERIES`). A controller, wrapping
+ * pass's own are once a daemon holds the store (`PASS_SERIES`). A verb, wrapping
  * the engine whose type the client gives (`runtime-client.ts`).
  */
 import { Context, Effect, Exit, Metric, Option } from 'effect';

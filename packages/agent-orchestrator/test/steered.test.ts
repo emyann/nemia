@@ -1,7 +1,7 @@
 /**
  * The steered clock (`test/steered.ts`) wakes a rest only once it was asked, and no file that runs is given Effect's testing entry.
  *
- * A controller's wait is on Effect's clock, which a test replaces with `steeredClock()`. The first two tests hold the order a steered
+ * A verb's wait is on Effect's clock, which a test replaces with `steeredClock()`. The first two tests hold the order a steered
  * test follows: wait for the rest asked, then move the clock. The others refuse `effect/testing` in a file of `src`, `bin` or `place`
  * that is no test, so a clock a test steers never ships.
  */
@@ -17,7 +17,7 @@ import { specifiersIn, withoutComments } from 'test-kit/imports';
 const PKG = path.join(import.meta.dirname, '..');
 const FROM_ROOT = 'packages/agent-orchestrator';
 
-/** A program as a controller's loop is: real work that ends when `worked` does, then a rest of five seconds. */
+/** A program as a verb's loop is: real work that ends when `worked` does, then a rest of five seconds. */
 const restsAfter = (worked: Promise<void>) => Effect.promise(() => worked).pipe(Effect.andThen(Effect.sleep('5 seconds')));
 
 test(

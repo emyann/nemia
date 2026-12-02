@@ -1,7 +1,7 @@
 /**
  * `nemia release`: let go every run that waits on this one — `--after`, `nemia hold --until` and a card's `after:` alike — by a person's
  * hand, for a run that will not succeed on its own: one that failed and was merged by hand, or called off. It writes the person's own
- * file once and never takes it back, refused before anything is written. A controller, reaching the runtime through the client
+ * file once and never takes it back, refused before anything is written. A verb, reaching the runtime through the client
  * (`runtime-client.ts`): the verb is a program that fails with its refusal (`Invalid`, `Missing`, `Conflict`) and dies of anything else the
  * store or the engine throws.
  */

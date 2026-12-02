@@ -68,7 +68,7 @@ serves them and lets three routes through with no token, each named by its metho
 **A condition a step waits on, and the programs that write it, are the orchestrator's** (`src/condition/`, `src/program/`): what a
 written condition means for a check is decided from the run's record alone (`conditionStanding`), and kept as a file of the run's asks
 laid on the record as a person's route is; a decided one is filed as a check's task. A template's programs are kept running by a
-controller beside the keeper (`programs()`), each as a `command` task the runtime restarts (`restartPolicy: 'Always'`: how often and
+program controller (`src/controller/program.verb.ts`), each as a `command` task the runtime restarts (`restartPolicy: 'Always'`: how often and
 how soon are the runtime's, which task runs is the controller's).
 
 **Each run's judgement is the orchestrator's, held in memory by the daemon that serves it — the informer** (`Informer`,
@@ -188,7 +188,7 @@ by `nemia policy propose` alone) and the person's confirmed list (`auto/<agent>.
 drop` alone, classed `ask` and asked every time, `asksAlways`; a confirm carries the words the person read, refused once the rule
 reads otherwise), the builtin rule in force while none is confirmed
 (`DEFAULT_POLICY`). Whether a rule allows an answer is pure (`allowedBy` over `Facts`, `src/auto/auto.ts` and `facts.ts`); the facts are
-read off the run by a controller (`seenOf`, `src/admission/seen.verb.ts`), and admission gives unasked what the list allows in a run at
+read off the run by a verb (`seenOf`, `src/admission/seen.verb.ts`), and admission gives unasked what the list allows in a run at
 `auto` (`nemia admit --auto <agent>`), naming no agent of its own.
 
 **The daemon and its lease** are the orchestrator's (`src/daemon/`, `up` in `src/daemon/up.verb.ts`): one store takes one daemon, which
@@ -277,8 +277,8 @@ line of the feed. `--json` prints each line whole with its cursor; `-l` keeps th
 person.
 
 **Subscriptions** are the feed said to a long-lived task: `nemia apply -f subscription.yaml` (`src/subscription/subscription.verb.ts`,
-also `POST /api/subscriptions/:name`) puts a record at `/registry/subscriptions/<name>` of the keyspace, the person's, and the daemon's deliverer (`deliver`
-in `src/subscription/deliver.verb.ts`, forked by `up`) follows the feed for each, writing where it is beside it
+also `POST /api/subscriptions/:name`) puts a record at `/registry/subscriptions/<name>` of the keyspace, the person's, and the daemon's deliverer (`subscriptionController`
+in `src/controller/subscription.verb.ts`, forked by `up`; its read is `subscriptionsOnce` in `src/subscription/deliver.verb.ts`) follows the feed for each, writing where it is beside it
 (`/registry/deliveries/<name>`, its one writer, stamped with the subscription it is for). A subscription's filter is a list of selectors in the same grammar `nemia
 watch -l` reads (`-l`, its `selectors`; the default `waits=person`), and the lines one of them takes in one read of the feed are said
 to the task at once, in one message through the runtime's `say`, the routine lines riding them as a digest; with no wake, the digest is
@@ -289,8 +289,8 @@ message is told at least once, to the harness's inbox, and said again whole by a
 whether the session reads it is the runtime's (`agent-runtime/docs/open-issues.md`, #12, #14–#16). A subscription given a floor
 (`--at-least`, its `scope`) is told only of the runs whose factory is at it or above, read as each line comes.
 
-**Nemia**, the store's own agent, is the orchestrator's: a long-lived task the daemon's keeper (`keep` in `src/nemia/keep.verb.ts`,
-forked by `up`) files while any factory is above `manual` and stops once none is, level-triggered off the levels (`nemia level`) and
+**Nemia**, the store's own agent, is the orchestrator's: a long-lived task the daemon's keeper (`nemiaController` in `src/controller/nemia.verb.ts`,
+forked by `up`; its beat is `keepOnce` in `src/nemia/keep.verb.ts`) files while any factory is above `manual` and stops once none is, level-triggered off the levels (`nemia level`) and
 her task's view, and subscribes to the feed under the name `nemia`, which no person gives or takes away; her subscription and her
 admission carry her floor, `semi-auto`, so a factory at `manual` is left alone. What she is
 — her instruction, her fence and her skills — is built into the package's `nemia/` folder, outside `src`, and holds no word of this
@@ -466,6 +466,37 @@ kept saying a harness's word for good (`HARNESS_KEPT`, rule 4) are no debt and d
 
 Nothing here moves until its own card; a change elsewhere does not move it on the side.
 
+## The controllers
+
+A **controller** is a control loop in Kubernetes' sense: it owns a kind the api serves, reads its objects as declared, acts until the world matches, and writes the object's status (or the record that status is read from). Level-triggered: a pass carries nothing from the one before. Each lives in `packages/agent-orchestrator/src/controller/<kind>.verb.ts`, holding the loop and its pace alone; its pass stays in its kind's folder. `up` (`src/daemon/up.verb.ts`) starts them, and `test/boundary.test.ts` holds the folder (every file a verb, and `up` alone imports one).
+
+Any other loop is a **sweep**: it keeps the machine or the store in order and owns no kind's status. A sweep runs on `sweepLoop` (`src/forget/prune/free.verb.ts`) in its feature's folder and is no controller. A future loop is judged by that test: a kind it owns and a status it writes make a controller in `src/controller/`.
+
+| Controller | Reconciles | Writes | Pace | File | Its pass |
+| --- | --- | --- | --- | --- | --- |
+| run | Runs and approved Proposals | each run's record and status record (`/registry/runstatus/<id>`), a proposal's phase | the daemon's interval (`nemia up [ms]`, `DEFAULT_EVERY_MS`, 4 s) | `src/controller/run.verb.ts` | `tickRun` (`src/tick/tick.verb.ts`), `withProposalsPass` (`src/apply/pass.verb.ts`) |
+| factory | Factories made from a template | base, tree and status: `observedGeneration`, conditions `Applied` and `ConflictsPending` | 5 s | `src/controller/factory.verb.ts` | `reconcileOnce` (`src/factory/applied/applied.verb.ts`) |
+| program | Programs a factory's template declares | the task filed for each, and its record `programs.json`, which a Program's phase (`Pending`, `Running`, `Down`) is read off | 5 s | `src/controller/program.verb.ts` | `programsOnce` (`src/program/program.verb.ts`) |
+| nemia | Nemia's session against the factories' levels and her chat | her task, her subscription and her record `session.json` | 5 s | `src/controller/nemia.verb.ts` | `keepOnce` (`src/nemia/keep.verb.ts`) |
+| subscription | Subscriptions | each one's delivery cursor and the words said to its task | 5 s | `src/controller/subscription.verb.ts` | `subscriptionsOnce` (`src/subscription/deliver.verb.ts`) |
+
+Beside them, in other layers: the runtime's own loop over tasks (`reconcile` and `settleTask`, `packages/agent-runtime/src/core/engine/engine.ts`), and sdlc's two Programs (`packages/templates/sdlc/programs/ci-watch` and `programs/land`), which the program controller runs and which write the conditions `ci`, `base-ci`, `turn` and `landed`.
+
+The sweeps `up` forks, none of them a controller:
+
+| Sweep | What it keeps | Pace | File |
+| --- | --- | --- | --- |
+| `free` | frees the worktrees of finished runs | 5 s | `src/forget/prune/free.verb.ts` |
+| `clones` | clones a factory's volume again where its folder is gone; it writes no status | 30 s | `src/factory/clones/clones.verb.ts` |
+| `disk` | measures what the store takes on disk | `DISK_EVERY`, 10 min | `src/disk/disk.verb.ts` |
+| `retain` | removes the installed releases no one needs | `RETAIN_EVERY`, 5 min | `src/retention/retention.verb.ts` |
+| `releaseCheck` | asks for the newest release | 6 h | `src/release/check.verb.ts` |
+| `needs`, `readied` | reads the machine's needs and the store's readiness | `NEEDS_EVERY`, 1 min | `src/needs/sweep.verb.ts` |
+| `definitionSweep` | reads the definitions' files again for the index | 2 s | `src/keyspace/compact.verb.ts` |
+| `compaction` | compacts the keyspace | 5 min | `src/keyspace/compact.verb.ts` |
+| quota and models | ask each harness for its quota and its models | 10 min and 1 h | `src/daemon/up.verb.ts` |
+| the beat | keeps the daemon's lease alive | the daemon's interval | `src/daemon/daemon.store.ts` |
+
 ## Pure core, effectful shell
 
 Each package keeps its judgement in a pure function and applies it in a shell that does the I/O. In the runtime, the
@@ -474,7 +505,7 @@ core is `decide` (`packages/agent-runtime/src/core/domain.ts`) and the shell is 
 (`src/core/lifecycle.ts`, XState used as a pure transition function, never run) for the edge: an event with no edge is
 refused and reported on the pass, never guessed at. In the orchestrator, the
 core is `assess` (`packages/agent-orchestrator/src/tick/assess.ts`), which judges one value (`AssessRead`) cut from the pass's one read of
-a run (`RunRead`, built by `readRun` in `src/tick/told.verb.ts`), and the shell is the controllers `src/runner.ts` re-exports. The core is
+a run (`RunRead`, built by `readRun` in `src/tick/told.verb.ts`), and the shell is the verbs `src/runner.ts` re-exports. The core is
 tested as data. The shell reads the world, asks the core, and applies one decision; an `if` that judges belongs in the core.
 
 Two facts a program needs are services with no default, given where the program is composed and by nothing else, so a program that
@@ -509,7 +540,7 @@ do; the pattern — `doorOf`, `checked`, `fromThrow` and `rootedDoor` in `src/do
 `Context.Reference` whose default value is rooted (`rootedDoor`) — the keyspace door at the `StoreRoot` the program is given, refused
 `Invalid` where it was given none — so a program given no door reads the records of its own store, and one given the memory layer reads
 that with no root at all. A default here departs from the rule above on purpose: `RunDoor` is no fact of where a program runs, as the
-place and the root are, and requiring it would have changed the type of every controller and of each of their callers at once. Every
+place and the root are, and requiring it would have changed the type of every verb and of each of their callers at once. Every
 caller of `src` yields the door: there is no synchronous face, and `test/run-store.test.ts` refuses a read of runs past it with no
 baseline. A store's run files, as a store before the keyspace kept them (`runs/<id>.json`, `runs/<id>.asks/`, `started/<card>.json`),
 are imported by the keyspace's open whenever `runs/` or `started/` moved since the last import (`runsImported`): each run in one
@@ -533,7 +564,7 @@ written back through the door, whose decode refuses a factory that breaks it; on
 verb's. Its default departs from the Run door's on one point, which the pattern now carries for every door after it: it is *rooted*
 (`rootedDoor`, `src/door/door.store.ts`), the door over the files at the `StoreRoot` the program is given, read when a method runs,
 and `Invalid`, naming the fix, where none was given — a new door may read no root of its own module's (rule 4's `root-given`), and a
-required service would change every controller's type at once. The Run door keeps its module-root default until its files store takes
+required service would change every verb's type at once. The Run door keeps its module-root default until its files store takes
 a root. No file of `src` but the door's imports the stores it is over or calls one, with no baseline (`src/factory/door/factories.store.test.ts`);
 a caller that has no door given opens one at its root (`doorAt`) and runs the Effect it asks (`factoryOrNone`, `listedAt`, `startFactory`).
 
@@ -628,7 +659,7 @@ is a byte offset on both (`feedDoorMemory`, `src/feed/memory.store.ts`, in `STAN
 (`test/feed-walks.ts`). A read is refused `Invalid` from a cursor at no line's boundary, and an append whose line the model's `FeedLine`
 refuses writes none of it. The layer carries nothing between passes: the fold's memo is the caller's (`emitFeed`, `feedPass`), started
 afresh when the end's generation changes or its cursor no longer falls on a line. `src/feed/feed.verb.ts` reaches the store through the
-door alone and the runtime not at all, so it is the one controller that needs no client (`DOORED_ONLY`, `test/boundary.test.ts`); the
+door alone and the runtime not at all, so it is the one verb that needs no client (`DOORED_ONLY`, `test/boundary.test.ts`); the
 CLI's follow and the tick's message still call the module spellings, counted in `test/feed-door.baseline.ts`.
 
 **The keyspace, and the Proposal door on it.** The orchestrator's store of records is one SQLite file, `<root>/db/state.db`, opened
@@ -721,7 +752,7 @@ alone (`OBJECTS` in the orchestrator's `contract.test.ts`), and no file of the r
 refusals by kind, are exported from `agent-orchestrator`. XState is a dependency
 of the runtime alone: `src/core/lifecycle.ts` is the one file of any workspace that imports it, and neither entry exports it,
 the machine, or the readings `decide` moves by. `agent-runtime` exports the lifecycle's graph as plain data (`lifecycleGraph`: its states, edges and a person's verbs),
-which the board draws. The packages' entries are Effect, and the api is the system's public interface: a controller is a program its
+which the board draws. The packages' entries are Effect, and the api is the system's public interface: a verb is a program its
 caller runs over the engine with `runWith`, and `ae` runs each verb of `Engine.layer(…)` as an Effect. No entry of the runtime exports
 a function that answers a Promise (`packages/agent-runtime/test/plain-faces.test.ts`).
 
@@ -737,16 +768,16 @@ with the layers' blocks on planted files.
 
 **2. Inside the orchestrator, every file is of one of five kinds**, held by
 `packages/agent-orchestrator/test/boundary.test.ts`. A file in a feature folder (`src/<feature>/`) says its kind by its
-name: `x.store.ts` is a store, `x.verb.ts` a controller, `x.model.ts` a model, any other name pure, and every file of `src/cli/`
+name: `x.store.ts` is a store, `x.verb.ts` a verb, `x.model.ts` a model, any other name pure, and every file of `src/cli/`
 is the CLI's.
-A file at the top of `src/` is named in `PURE`, `STORE`, `CONTROLLER` or `CLIENT`.
+A file at the top of `src/` is named in `PURE`, `STORE`, `VERB` or `CLIENT`.
 
 - **pure** imports no agent-runtime, no node:fs (nor fs/promises), no node:child_process, no node:http, node:https,
   node:net or node:os, reads neither `process.env` nor `fetch`, and imports no file of the other kinds: radius, rendering,
   retry, run and workflow at the top, and the folders' own — agents, artifacts, branches, cap,
   check, closeout, daemon, disk, ending, feed, folder, former, gate, harness, inbox, keys, keyspace, level, merge, meter, plan, prune, record, refusal,
   rest, say, series, skills, status, step, subscription, timeline, views, wait, workflow, workspace.
-- **store** is the I/O beneath the controllers. It imports no agent-runtime, never a controller and not the client:
+- **store** is the I/O beneath the verbs. It imports no agent-runtime, never a verb and not the client:
   branches and artifacts at the top, and record.store, folder.store, write.store, worktree.store, agents.store,
   custom.store, read.store (in agents and in skills), skills.store, plan.store, daemon.store, feed.store, inbox.store, tally.store,
   places.store, config.store, whole-file.store, alive.store, series.store, subscription.store, level.store, disk.store, a2a.store,
@@ -760,16 +791,16 @@ A file at the top of `src/` is named in `PURE`, `STORE`, `CONTROLLER` or `CLIENT
   agents/read.store.ts and skills/read.store.ts; record/record.store.ts imports only the bottom stores and folder.store.ts;
   workspace/worktree.store.ts imports only record.store.ts, places.store.ts, tally.store.ts and place/place.store.ts; folder/write.store.ts
   imports only record.store.ts, the two reads and factory/factory.store.ts. Any other store file imports only these, and none imports it.
-  Outside the store, only the client and the controllers beneath the CLI import a store file, and one of them imports
+  Outside the store, only the client and the verbs beneath the CLI import a store file, and one of them imports
   each.
-- **controller** uses the runtime through the client: runner.ts, the package's root, which re-exports by name; the tick
+- **verb** uses the runtime through the client: runner.ts, the package's root, which re-exports by name; the tick
   (tick.verb, advance.verb) and the verbs beneath it, one feature each (views.verb, file.verb, cap.verb,
   meter.verb, start.verb, plan.verb, inbox.verb, cancel.verb, retry.verb, gate.verb, say.verb, wait.verb, round.verb,
   merge.verb, list.verb, decide.verb, forget.verb, prune.verb, free.verb, disk.verb); and src/cli/ and the bins,
-  bin/nemia.ts and its alias bin/wf.ts, above it. A verb reaches the client itself or through a controller it imports.
+  bin/nemia.ts and its alias bin/wf.ts, above it. A verb reaches the client itself or through a verb it imports.
   src/cli/ reaches the package only through runner.ts, workflow.ts and its own files, and each bin only through cli/main.ts
   and cli/exit.ts. The client and
-  the controllers import one another with no cycle.
+  the verbs import one another with no cycle.
 - **client** is `src/runtime-client.ts`, the subject of the third rule.
 - **model** is a layer's declaration of its entities as Effect Schemas — its branded ids, its aggregates and their invariants —
   beside each context's glossary (`record/record.model.ts` for run-core), with the printer and the whole diagram in `src/model/`,
@@ -791,9 +822,9 @@ from outside its concept through the part's face; a store, a verb or a model is 
 
 **3. The runtime is reached through one client.** Of the orchestrator's files, `src/runtime-client.ts` alone imports
 agent-runtime, a type included (`CLIENT` in test/boundary.test.ts). It creates the runtime (`engine(env)`, `HARNESSES`): the
-runtime's `Engine` service from `agent-runtime`, built once, each verb an Effect a controller's program reads with `asked`
-(`engineOf`, which a test hands a layer of its own); a caller runs a program over it with `runWith`. It passes the runtime's surface through rather than wrapping it. Every controller beneath the CLI reaches it, itself or
-through a controller it imports, but the feed's verb, which reaches no runtime (`DOORED_ONLY`), and it imports no controller. The runtime's behaviour comes through the client; its vocabulary through
+runtime's `Engine` service from `agent-runtime`, built once, each verb an Effect a verb's program reads with `asked`
+(`engineOf`, which a test hands a layer of its own); a caller runs a program over it with `runWith`. It passes the runtime's surface through rather than wrapping it. Every verb beneath the CLI reaches it, itself or
+through a verb it imports, but the feed's verb, which reaches no runtime (`DOORED_ONLY`), and it imports no verb. The runtime's behaviour comes through the client; its vocabulary through
 its pure door, `agent-runtime/vocabulary` (`src/vocabulary.ts`: the words each harness takes, per key (`HARNESS_CHOICES`), `fenceReach`, `unruledIn`, and the folders a
 harness reads as its own configuration in a mounted folder (`configFolderIn`), with no Effect and no I/O, held by `packages/agent-runtime/test/vocabulary-door.test.ts`), which any file of the orchestrator imports, a pure one included
 (`VOCABULARY` in test/boundary.test.ts).

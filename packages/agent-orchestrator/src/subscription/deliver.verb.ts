@@ -23,10 +23,11 @@
  * level that does not read fails the read instead (`LevelUnread`), said once as a warning: the cursor is not kept, and the feed is read
  * again from it a beat later, so the line is said once the level reads.
  *
- * A controller: it reaches the runtime through the client (`EngineService`), run by `up` (`daemon/up.verb.ts`) once it holds the store.
+ * A verb: it reaches the runtime through the client (`EngineService`), run by the subscription controller
+ * (`controller/subscription.verb.ts`, which `up` starts) once it holds the store.
  */
 import type { StoreRoot } from '../config/root.store.ts';
-import { Cause, Data, Effect, FiberMap, Metric, Ref, Schedule, Semaphore, Stream, type Duration } from 'effect';
+import { Data, Effect, FiberMap, Metric, Ref, Schedule, Semaphore, Stream, type Duration } from 'effect';
 import type { NonEmptyReadonlyArray } from 'effect/Array';
 import { instantNow } from '../daemon/daemon.store.ts';
 import { isRunLine, type FeedLine } from '../feed/index.ts';
@@ -71,7 +72,7 @@ export type DeliverOptions = {
 };
 
 /** The deliverer's pace when it is given none. */
-const DELIVER_DEFAULTS: DeliverOptions = {
+export const DELIVER_DEFAULTS: DeliverOptions = {
   every: '5 seconds',
   beat: '1 second',
   digestCheck: '30 seconds',
@@ -134,10 +135,10 @@ const keep = (d: Delivering, next: Delivery) =>
   );
 
 /** Each line said once, for as long as the deliverer runs: a file that does not read is read again every beat. */
-type SaidOnce = (line: string) => Effect.Effect<void>;
+export type SaidOnce = (line: string) => Effect.Effect<void>;
 
 /** A `SaidOnce` over a set of its own: each line a warning the first time. */
-const saidOnce = () => {
+export const saidOnce = () => {
   const said = new Set<string>();
   return ((line) =>
     Effect.suspend(() => {
@@ -267,9 +268,13 @@ const delivering = (name: string, sub: Subscription, o: DeliverOptions, say: Sai
 
 /**
  * One read of the subscriptions: each gone stopped, then each deliverer's file whose subscription is gone dropped, then each new or changed
- * started, a changed one's deliverer stopped first. `started` holds what each running one was started with.
+ * started, a changed one's deliverer stopped first.
+ * @param fibers The fibers of the deliverers running, by subscription name.
+ * @param started What each running one was started with, by name.
+ * @param o The deliverer's pace.
+ * @param say Where a line said once goes.
  */
-const reconcile = (fibers: FiberMap.FiberMap<string>, started: Map<string, string>, o: DeliverOptions, say: SaidOnce) =>
+export const subscriptionsOnce = (fibers: FiberMap.FiberMap<string>, started: Map<string, string>, o: DeliverOptions, say: SaidOnce) =>
   Effect.gen(function* () {
     const door = yield* SubscriptionDoor;
     const { listed: subs, left } = yield* door.subscriptions.list();
@@ -289,23 +294,3 @@ const reconcile = (fibers: FiberMap.FiberMap<string>, started: Map<string, strin
       yield* FiberMap.run(fibers, name, delivering(name, subscription, o, say));
     }
   });
-
-/**
- * The deliverer, for as long as it runs: the subscriptions read again each `every` (`reconcile`), each delivered by a fiber of its own.
- * A read that throws is a warning, and the next is tried a beat later.
- * @param options The deliverer's pace (`every`, `beat`, `digestCheck`, `retry`, `retryCap`); each left out takes its default.
- */
-export const deliver = (options: Partial<DeliverOptions> = {}) => {
-  const o = { ...DELIVER_DEFAULTS, ...options };
-  return Effect.scoped(
-    Effect.gen(function* () {
-      const fibers = yield* FiberMap.make<string>();
-      const started = new Map<string, string>();
-      const say = saidOnce();
-      const pass = Effect.suspend(() => reconcile(fibers, started, o, say)).pipe(
-        Effect.catchCause((cause) => Effect.logWarning(`the subscriptions could not be read: ${Cause.pretty(cause)}`)),
-      );
-      return yield* Effect.forever(pass.pipe(Effect.andThen(Effect.sleep(o.every))));
-    }),
-  ) satisfies Effect.Effect<never, never, EngineService | StoreRoot>;
-};

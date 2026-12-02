@@ -1,6 +1,6 @@
 /**
  * `followStep`: one step's session followed live, across a person's answer, the next turn and a try, waking on the feed between them;
- * `followTask`: any task's session followed the same way, across its attempts, waking on its view read again. A controller: it reaches
+ * `followTask`: any task's session followed the same way, across its attempts, waking on its view read again. A verb: it reaches
  * the runtime's `follow`, `view` and `transcript` through the client (`runtime-client.ts`), and the run's record and the feed beneath
  * it; a stream its caller runs over the engine (`EngineService`).
  */

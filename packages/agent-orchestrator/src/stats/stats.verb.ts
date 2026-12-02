@@ -4,7 +4,7 @@
  * same views (`deniedCallsOf`, `skillsLoadedOf`, `filesTouchedOf`), each try's counts read off its own task's closeout (`taskCloseout`),
  * and the rules and paths each step's skills declare read off their frozen copies (`renderedSkillRules`, `renderedSkillApplies`, and
  * the run's frozen home's `homeSkillApplies`): no
- * session's log nor transcript, and no skill of the checkout. A controller, reaching the runtime through the client (`runtime-client.ts`):
+ * session's log nor transcript, and no skill of the checkout. A verb, reaching the runtime through the client (`runtime-client.ts`):
  * an Effect program that requires the engine as a service (`EngineService`), run by a caller with `runWith`. It writes nothing. It keeps
  * nothing between
  * calls but in the memo a caller hands it (`StatsMemo`): each finished run's facts, while its inputs stand.

@@ -1,6 +1,6 @@
 /**
  * What recent runs of a run's workflow cost (`costsRead`), read off the store and the engine through the stats' one reader of a run's facts
- * (`factsRead`), and only as far back as the window (`RECENT_RUNS`): never the whole store's journals. A controller, reaching the runtime
+ * (`factsRead`), and only as far back as the window (`RECENT_RUNS`): never the whole store's journals. A verb, reaching the runtime
  * through the client (`runtime-client.ts`). It writes nothing and keeps nothing between calls.
  */
 import { Effect, Exit } from 'effect';

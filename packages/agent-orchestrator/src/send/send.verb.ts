@@ -4,7 +4,7 @@
  * keeps `sent` once; a `forEach:` node starts one run for each part of a list a step signed off with, in order, each after the runs of the
  * parts it needs, and keeps `sent` once every part has its run; a `card: backlog` node files the run's card back to the inbox, unqueued,
  * under a name its run and node derive.
- * A controller.
+ * A verb.
  */
 import { Effect } from 'effect';
 import type { StepSpec } from '../workflow.ts';

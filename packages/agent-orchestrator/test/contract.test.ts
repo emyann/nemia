@@ -2,7 +2,7 @@
  * Between packages, only the public contract (`docs/architecture.md`, rule 1), for this package.
  *
  * The apps reach packages/agent-orchestrator through `agent-orchestrator`, `agent-orchestrator/run` and `agent-orchestrator/workflow`
- * alone. `./workflow` is the pure format, and what reads a folder from disk, the controllers and the refusals by kind are exported from
+ * alone. `./workflow` is the pure format, and what reads a folder from disk, the verbs and the refusals by kind are exported from
  * `agent-orchestrator`. Spawning `bin/wf.ts` is the package's CLI, not an import, and prose that names a file in src/ is not a route
  * to it. The client (`apps/cli`) spawns that CLI through two entries of its own, `agent-orchestrator/bin` and
  * `agent-orchestrator/bin/wf`, which are resolved, never imported, and by `apps/cli/src/local.ts`, the templates' test helper and the
@@ -358,7 +358,7 @@ test("no file of this package's src, bin or place imports the templates workspac
   );
 });
 
-/** What reads a workflow folder from disk: exported from the root, beside the controller, and never from the pure format's entry. */
+/** What reads a workflow folder from disk: exported from the root, beside the verb, and never from the pure format's entry. */
 const READERS = [
   'agentsFor',
   'agentUsers',

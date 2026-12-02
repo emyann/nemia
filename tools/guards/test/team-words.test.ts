@@ -14,7 +14,7 @@ import { splitFrontmatter } from 'agent-orchestrator/workflow';
 import { REPO } from 'test-kit/repo';
 
 /** This repository's placement vocabulary, which no file of the mechanism may name. */
-const REPOSITORY_WORDS = /agent-runtime|agent-orchestrator|apps\/api|runtime-client|docs\/architecture\.md|pure,\s*store,\s*controller/;
+const REPOSITORY_WORDS = /agent-runtime|agent-orchestrator|apps\/api|runtime-client|docs\/architecture\.md|pure,\s*store,\s*verb/;
 
 /** Each file of the mechanism, by path from the repository's root, with a name it must hold, and whether its body alone is read. */
 const MECHANISM: Array<{ file: string; holds: string; body: boolean }> = [
@@ -37,8 +37,8 @@ test("the matcher refuses each of this repository's placement words in planted t
     'the orchestrator reaches agent-orchestrator/run',
     'the api, apps/api/src/workflows',
     'through src/runtime-client.ts alone',
-    'each file is pure, store, controller or the client',
-    'a kind: pure,\n  store, controller',
+    'each file is pure, store, verb or the client',
+    'a kind: pure,\n  store, verb',
   ])
     assert.match(planted, REPOSITORY_WORDS, planted);
   assert.doesNotMatch("the boundaries the repository's own rules define, in its CLAUDE.md files", REPOSITORY_WORDS);

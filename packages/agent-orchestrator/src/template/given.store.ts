@@ -5,7 +5,7 @@
  * api's, the template given is made the source a verb reads (`withTemplateTaken`): a name as it is, a path of the api's machine as it is
  * where it is whole, and an archive kept under the store
  * by its name and the digest of its content (`sentTemplatesDir`), since a factory made from it reads it again on every pass of the
- * controller; one kept by this request alone is removed as the request ends where nothing was made of it.
+ * verb; one kept by this request alone is removed as the request ends where nothing was made of it.
  */
 import fs from 'node:fs';
 import path from 'node:path';

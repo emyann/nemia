@@ -6,7 +6,7 @@
  * (`untrusted.json`, the keeper's record, there only while its write is refused), and what is built in with her in the package's
  * `nemia/` folder, a plugin: her definition (`agents/nemia.md`), her skills and the MCP port's server entry.
  *
- * Beneath the controllers, beside `subscription.store.ts`: it imports no store of runs.
+ * Beneath the verbs, beside `subscription.store.ts`: it imports no store of runs.
  */
 import fs from 'node:fs';
 import path from 'node:path';

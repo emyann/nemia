@@ -1,6 +1,6 @@
 /**
  * The needs' sweep as the daemon runs it, beside its passes: apart from `needs.verb.ts`, which the pass and the informer read, since the
- * sweep's loop (`sweepLoop`) is a controller's that reaches the pass. And the readiness read swept on the same rest (`readied`), which
+ * sweep's loop (`sweepLoop`) is a verb's that reaches the pass. And the readiness read swept on the same rest (`readied`), which
  * the passes hand the feed.
  */
 import { Effect } from 'effect';

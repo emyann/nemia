@@ -1,6 +1,6 @@
 /**
  * `nemia retry`: ask for another try of a step, by writing the person's ask and nothing else, refused before anything is written. A
- * controller, reaching the runtime through the client (`runtime-client.ts`): an Effect program that requires the engine as a service
+ * verb, reaching the runtime through the client (`runtime-client.ts`): an Effect program that requires the engine as a service
  * (`retryRun`, over `EngineService`), run by a caller with `runWith`.
  */
 import { Effect } from 'effect';

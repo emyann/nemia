@@ -22,17 +22,17 @@ import { addPass, summaryDue, summaryLine, type Interval, type Reading } from '.
 import { PASS_SERIES } from '../meter/meter.verb.ts';
 import { seriesBorn } from '../telemetry/telemetry.store.ts';
 import { heldLines, pausedWords, RESUMED } from '../pause/pause.ts';
-import { refusalLines, tickRun, type Pass } from '../tick/tick.verb.ts';
-import { withProposalsPass } from '../apply/pass.verb.ts';
+import { refusalLines, type Pass } from '../tick/tick.verb.ts';
+import { runController } from '../controller/run.verb.ts';
 import { beat, ceilings, heldServes, heldUrl, passed, releaseStore, stillHeld, takeStore, type TakenStore } from './daemon.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { takenFromLine, type HolderKind } from './daemon.ts';
-import { deliver } from '../subscription/deliver.verb.ts';
+import { subscriptionController } from '../controller/subscription.verb.ts';
 import { DAEMON_STARTED, startedLine } from '../feed/index.ts';
 import { emitDaemonStarted, FEED_FOLLOW_BEATS, FEED_FOLLOW_LINES, FEED_FOLLOW_READS } from '../feed/feed.verb.ts';
-import { keep } from '../nemia/keep.verb.ts';
-import { programs } from '../program/program.verb.ts';
-import { reconcile } from '../factory/applied/applied.verb.ts';
+import { nemiaController } from '../controller/nemia.verb.ts';
+import { programController } from '../controller/program.verb.ts';
+import { factoryController } from '../controller/factory.verb.ts';
 import { free } from '../forget/prune/free.verb.ts';
 import { clones } from '../factory/clones/clones.verb.ts';
 import { compaction, definitionSweep } from '../keyspace/compact.verb.ts';
@@ -344,41 +344,41 @@ const limitRefusal = (config: Settings, scope: (parent?: string) => string | und
 
 /**
  * The daemon: refused before anything where its memory limit cannot be held on this host (`limitRefusal`, `WF_MEMORY_LIMIT`); then the
- * store's lease taken as `holder` (`takeStore`, refused by name while another daemon of either kind ticks it) and let go
- * as its scope closes, however it ends, so a signal that stops it leaves the store free at once; the engine's attached sessions held
- * (`hold`) inside it, so as the scope closes each is let go between two tool calls, before the lease, and what that hold serves on its own
- * port written onto the lease beside the api's url (`heldServes`), by this process, which is the one that holds it — so another process on
- * this store can follow one of those sessions live rather than off the files; its series and the caller's (`series`) born at zero and
+ * store's lease taken as `holder` (`takeStore`, refused by name while another daemon of either kind ticks it) and let go as its scope
+ * closes, however it ends, so a signal that stops it leaves the store free at once; the engine's attached sessions held (`hold`) inside
+ * it, so as the scope closes each is let go between two tool calls, before the lease, and what that hold serves on its own port written
+ * onto the lease beside the api's url (`heldServes`), by this process, which is the one that holds it — so another process on this
+ * store can follow one of those sessions live rather than off the files; its series and the caller's (`series`) born at zero and
  * exported so (`DAEMON_SERIES`, `seriesBorn`) before anything counts into them; its line in the feed (`saidStarted`); `onTaken`; then a
- * pass on `e` every interval, each written down (`passed`) and logged (`logPass`), through whatever logger the process provides. It beats
- * on a fiber forked in the scope, so a long pass is not taken for stalled and taken over mid-pass, and it fails at the first pass that
- * finds the store taken over (`stillHeld`, `takenFromLine`). On another fiber in the scope it asks each harness for its quota, at once and
- * every `QUOTA_EVERY_MS` (`askedQuota`, through `quota` where given), sets the quota's gauges at each good reading (`QUOTA_METRICS`), and
- * hands each pass the latest reading, which the pass keeps among the recent and so in the series. On a third it delivers the store's
- * subscriptions to the feed (`deliver`), on a fourth it keeps Nemia at the person's level (`keep`), on a fifth it brings each factory made
- * from a template to it (`reconcile`), and on a sixth it frees the worktrees of the runs the latest pass answered finished (`free`), which
- * no pass waits on. On a seventh, once the first pass has answered and every `DISK_EVERY` after, it measures what the store takes on the
- * disk (`disk`), asking the engine what it keeps by task, and hands each pass the latest reading as it does the quota: no pass walks the
- * store, and a sweep that failed leaves the passes none. On an eighth, once the first pass has answered and every `RETAIN_EVERY` after,
- * it removes the installed releases no one needs (`retain`), pinning the one this process runs: by then each session it adopted has
- * recorded what it runs on. On a ninth, once the first pass has answered, an archive install asks for the newest release every six hours
- * (`releaseCheck`), unless `NEMIA_RELEASE_CHECK=off`. As it takes the store it raises the store's floor to the oldest release that reads
- * what this one writes, never lowering it (`raiseStoreFloor`), each factory's file an earlier release wrote moved first into one list
- * of volumes (`volumesMoved`), so `nemia upgrade` refuses to go back past it, and puts the person's
- * credential in place (`credentialKept`), so the person's `nemia` on this machine presents a token with nothing typed. Before the
- * engine holds anything it puts the store's tools folder first on its own PATH, its place's tools after it and their variables set
- * (`toolsOnPath`), and adopts each harness a release carries that the tools folder lacks (`adoptedAtStart`); once the engine
- * holds, it files the install of each harness an upgrade carries that is not at its pin (`carriedFiled`); on a tenth it reads the
- * machine's needs every `NEEDS_EVERY` (`needs`), into the memory the process gives (`NeedsMemory`) or one of its own, its place's needs
- * among them, and every pass reads them, so a run that has filed nothing waits on a missing need (`runNeeds`). On an eleventh, once the
- * first pass has answered and every `NEEDS_EVERY` after, it reads the store's readiness over that memory (`readied`), and hands each
- * pass the latest read, whose moves the pass writes to the feed: `not ready` while a piece a run waits on is missing, `ready` once none
- * is. On a twelfth it reads the definitions' files again every `DEFINITIONS_EVERY` for the index (`definitionSweep`), and
- * compacts the keyspace every `KEYSPACE_COMPACT_EVERY` (`compaction`), keeping at least the last 5 minutes of revisions a watch can
- * start from. All of it with its event loop watched (`eventLoopWatched`): the loop's delay recorded into a
- * histogram exported with the rest (`EVENT_LOOP_DELAY`), and a stall of a second or more logged once, naming the span that was running
- * as the loop came back; and its memory recorded every 10 s (`memoryWatched`), its V8 heap and its resident size, exported beside
- * it (`MEMORY`).
+ * pass on `e` every interval, each written down (`passed`) and logged (`logPass`), through whatever logger the process provides. It
+ * beats on a fiber forked in the scope, so a long pass is not taken for stalled and taken over mid-pass, and it fails at the first pass
+ * that finds the store taken over (`stillHeld`, `takenFromLine`). On another fiber in the scope it asks each harness for its quota, at
+ * once and every `QUOTA_EVERY_MS` (`askedQuota`, through `quota` where given), sets the quota's gauges at each good reading
+ * (`QUOTA_METRICS`), and hands each pass the latest reading, which the pass keeps among the recent and so in the series. The
+ * controllers run on fibers of their own (`subscriptionController`, `nemiaController`, `programController`, `factoryController`; the
+ * list is `docs/architecture.md`, *The controllers*), and the run controller is this loop (`runController`). On another it frees the
+ * worktrees of the runs the latest pass answered finished (`free`), which no pass waits on. On another, once the first pass has
+ * answered and every `DISK_EVERY` after, it measures what the store takes on the disk (`disk`), asking the engine what it keeps by
+ * task, and hands each pass the latest reading as it does the quota: no pass walks the store, and a sweep that failed leaves the passes
+ * none. On another, once the first pass has answered and every `RETAIN_EVERY` after, it removes the installed releases no one needs
+ * (`retain`), pinning the one this process runs: by then each session it adopted has recorded what it runs on. On another, once the
+ * first pass has answered, an archive install asks for the newest release every six hours (`releaseCheck`), unless
+ * `NEMIA_RELEASE_CHECK=off`. As it takes the store it raises the store's floor to the oldest release that reads what this one writes,
+ * never lowering it (`raiseStoreFloor`), each factory's file an earlier release wrote moved first into one list of volumes
+ * (`volumesMoved`), so `nemia upgrade` refuses to go back past it, and puts the person's credential in place (`credentialKept`), so the
+ * person's `nemia` on this machine presents a token with nothing typed. Before the engine holds anything it puts the store's tools
+ * folder first on its own PATH, its place's tools after it and their variables set (`toolsOnPath`), and adopts each harness a release
+ * carries that the tools folder lacks (`adoptedAtStart`); once the engine holds, it files the install of each harness an upgrade
+ * carries that is not at its pin (`carriedFiled`); on a tenth it reads the machine's needs every `NEEDS_EVERY` (`needs`), into the
+ * memory the process gives (`NeedsMemory`) or one of its own, its place's needs among them, and every pass reads them, so a run that
+ * has filed nothing waits on a missing need (`runNeeds`). On another, once the first pass has answered and every `NEEDS_EVERY` after,
+ * it reads the store's readiness over that memory (`readied`), and hands each pass the latest read, whose moves the pass writes to the
+ * feed: `not ready` while a piece a run waits on is missing, `ready` once none is. On another it reads the definitions' files again
+ * every `DEFINITIONS_EVERY` for the index (`definitionSweep`), and compacts the keyspace every `KEYSPACE_COMPACT_EVERY` (`compaction`),
+ * keeping at least the last 5 minutes of revisions a watch can start from. All of it with its event loop watched (`eventLoopWatched`):
+ * the loop's delay recorded into a histogram exported with the rest (`EVENT_LOOP_DELAY`), and a stall of a second or more logged once,
+ * naming the span that was running as the loop came back; and its memory recorded every 10 s (`memoryWatched`), its V8 heap and its
+ * resident size, exported beside it (`MEMORY`).
  * @param e The engine every pass runs on, whose sessions the daemon holds.
  * @param options Its interval, its repository, its kind and the rest of what it runs with (`UpOptions`).
  */
@@ -399,6 +399,13 @@ const volumesMoved = Effect.gen(function* () {
   for (const file of moved) yield* Effect.logInfo(`${file} moved into one list of volumes: its repositories are its writable volumes.`);
   for (const { file, why } of left) yield* Effect.logWarning(`${file} was left in the shape an earlier release wrote: ${why}.`);
 });
+
+/** Fails, saying who took the store, where `held` is no longer the lease of `home`: the check before each pass. */
+const stillOwned = (home: string, held: TakenStore['held'], holder: HolderKind) =>
+  Effect.suspend(() => {
+    const by = stillHeld(home, held);
+    return by ? Effect.fail(new Error(takenFromLine(by, home, holder))) : Effect.void;
+  });
 
 /** The daemon `up` runs with its event loop watched: its doc says what it does. */
 const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, models, scope }: UpOptions) =>
@@ -437,10 +444,10 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
       ),
     );
     yield* Effect.forkScoped(modelsAskedEvery(models ?? ((name) => e.models(name)), home));
-    yield* Effect.forkScoped(over(e)(deliver()));
-    yield* Effect.forkScoped(over(e)(keep()));
-    yield* Effect.forkScoped(over(e)(programs()));
-    yield* Effect.forkScoped(reconcile());
+    yield* Effect.forkScoped(over(e)(subscriptionController()));
+    yield* Effect.forkScoped(over(e)(nemiaController()));
+    yield* Effect.forkScoped(over(e)(programController()));
+    yield* Effect.forkScoped(factoryController());
     yield* Effect.forkScoped(clones());
     yield* Effect.forkScoped(compaction());
     yield* Effect.forkScoped(definitionSweep());
@@ -467,19 +474,18 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
     yield* saidStarted(taken);
     if (onTaken) yield* onTaken(taken);
     let said = NOTHING_SAID;
-    for (;;) {
-      const by = stillHeld(home, taken.held);
-      if (by) return yield* Effect.fail(new Error(takenFromLine(by, home, holder)));
-      const pass = yield* withProposalsPass(tickRun({ repo, quota: () => reading, disk: () => measured, readiness: () => ready })).pipe(
-        Effect.provideService(NeedsMemory, memo),
-        over(e),
-      );
-      passed(home, taken.held);
-      rested = pass.runs;
-      yield* Deferred.succeed(answered, undefined);
-      said = yield* logPass(pass, said);
-      yield* Effect.sleep(every);
-    }
+    return yield* runController(
+      every,
+      { repo, quota: () => reading, disk: () => measured, readiness: () => ready },
+      stillOwned(home, taken.held, holder),
+      (pass) =>
+        Effect.gen(function* () {
+          passed(home, taken.held);
+          rested = pass.runs;
+          yield* Deferred.succeed(answered, undefined);
+          said = yield* logPass(pass, said);
+        }),
+    ).pipe(Effect.provideService(NeedsMemory, memo), over(e));
   }) satisfies Effect.Effect<never, unknown, Scope.Scope | PlaceService | StoreRoot | StoreConfig>;
 
 /**

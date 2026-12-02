@@ -1,16 +1,17 @@
 /**
- * A factory made from a template. `nemia factory apply`, an entry of the command table, served on the api as the Factory's `apply`, files
- * `factories/<name>.json` with the template it was made from, its parameters given with `--set`, and nothing else (`FACTORY_APPLY`). The
- * factory controller (`reconcile`): on each pass, level-triggered, each factory made from a template is read against its template, its base
- * (`applied/`) rendered once where it is absent, its tree seeded once from the base where it is absent, an upgrade to the version its file
- * wants merged three ways once the person has chosen for each conflict, and an owner's resolution — a Workflow's, an Agent's, a Skill's, a
- * Hire's or the Factory's — proposed by `nemia factory resolve`, has applied (`upgradePass`), and its status written — the version and
- * digest of its base and its conditions, `Applied` and `ConflictsPending` (`reconcileFactory`). Nothing is carried between passes: what a
- * pass does, it reads off the disk. A tree once seeded is the person's, written here again only by an upgrade's merge, and never over a
- * write of theirs made since the merge read it.
+ * A factory made from a template. `nemia factory apply`, an entry of the command table, served on the api as the Factory's `apply`,
+ * files `factories/<name>.json` with the template it was made from, its parameters given with `--set`, and nothing else
+ * (`FACTORY_APPLY`). The factory controller (`factoryController`, in `controller/factory.verb.ts`, which runs `reconcileOnce` here): on
+ * each pass, level-triggered, each factory made from a template is read against its template, its base (`applied/`) rendered once where
+ * it is absent, its tree seeded once from the base where it is absent, an upgrade to the version its file wants merged three ways once
+ * the person has chosen for each conflict, and an owner's resolution — a Workflow's, an Agent's, a Skill's, a Hire's or the Factory's —
+ * proposed by `nemia factory resolve`, has applied (`upgradePass`), and its status written — the version and digest of its base and its
+ * conditions, `Applied` and `ConflictsPending` (`reconcileFactory`). Nothing is carried between passes: what a pass does, it reads off
+ * the disk. A tree once seeded is the person's, written here again only by an upgrade's merge, and never over a write of theirs made
+ * since the merge read it.
  */
 import fs from 'node:fs';
-import { Cause, Clock, Duration, Effect } from 'effect';
+import { Cause, Clock, Effect } from 'effect';
 import { tried } from '../../runtime-client.ts';
 import type { Args } from '../../command/command.ts';
 import type { Served } from '../../command/entry.verb.ts';
@@ -699,20 +700,6 @@ export const reconcileOnce = Effect.fn('reconcileOnce')(function* () {
   }
   return done;
 });
-
-/** The controller's pace, which no caller shortens. */
-const RECONCILE_EVERY: Duration.Input = '5 seconds';
-
-/**
- * The controller, for as long as it runs: a pass each `RECONCILE_EVERY`; a pass that fails is a warning, and the next is tried a pass
- * later.
- */
-export const reconcile = () => {
-  const pass = Effect.suspend(() => reconcileOnce()).pipe(
-    Effect.catchCause((cause) => Effect.logWarning(`The factories could not be reconciled this pass: ${Cause.pretty(cause)}`)),
-  );
-  return Effect.forever(pass.pipe(Effect.andThen(Effect.sleep(RECONCILE_EVERY))));
-};
 
 /** The words under `key`, or none. */
 const textOf = (args: Args, key: string) => {

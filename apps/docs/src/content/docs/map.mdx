@@ -72,11 +72,11 @@ gates, the inbox, factories, levels, stats, and agent definitions. Its decisions
 **It never touches** whether the work is good: a step decides that, through an agent or a check. It imports no harness library, and
 it reaches git only through its place skill (`packages/agent-orchestrator/test/git-calls.test.ts`).
 
-**Its entry points** are three: `agent-orchestrator` (`packages/agent-orchestrator/src/runner.ts`), with the controllers and the
+**Its entry points** are three: `agent-orchestrator` (`packages/agent-orchestrator/src/runner.ts`), with the verbs and the
 refusals by kind; `agent-orchestrator/run` (`packages/agent-orchestrator/src/run.ts`), with `assess` and the terms that describe a
 run; and `agent-orchestrator/workflow` (`packages/agent-orchestrator/src/workflow.ts`), the workflow format, pure.
 
-**Inside it,** every file is one of four kinds: pure, store, controller, or the client (`packages/agent-orchestrator/test/boundary.test.ts`).
+**Inside it,** every file is one of five kinds: pure, store, verb, model, or the client (`packages/agent-orchestrator/test/boundary.test.ts`). Its control loops, the controllers, are in `packages/agent-orchestrator/src/controller/`.
 
 [How a run lives](/how-a-run-lives/) shows how a run moves through it, pass by pass. Workflows, agents, and factories each have their
 own page: [Workflows](/workflows/), [Agents](/agents/), [Factories](/factories/).

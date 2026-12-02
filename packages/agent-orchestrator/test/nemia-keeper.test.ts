@@ -28,7 +28,8 @@ import { until } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
 import { names } from './assessed.ts';
-import { keep, keepOnce, nemiaSpec } from '../src/nemia/keep.verb.ts';
+import { keepOnce, nemiaSpec } from '../src/nemia/keep.verb.ts';
+import { nemiaController } from '../src/controller/nemia.verb.ts';
 import { LEVEL } from '../src/nemia/level.verb.ts';
 import { typed } from './typed.ts';
 import { MEMORY } from '../src/nemia/memory.verb.ts';
@@ -232,7 +233,9 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
     async (sub) => {
       const b = stage.board();
       const clock = stage.clock();
-      const keeper = Effect.runFork(over(viewed())(keep()).pipe(Effect.provide(clock.layer), Effect.provideService(StoreRoot, ROOT)));
+      const keeper = Effect.runFork(
+        over(viewed())(nemiaController()).pipe(Effect.provide(clock.layer), Effect.provideService(StoreRoot, ROOT)),
+      );
       const stopped = () => Effect.runPromise(Fiber.interrupt(keeper));
       try {
         await until(sub, () => clock.asked.length === 1, 'the first beat done', { bell: clock.bell });

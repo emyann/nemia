@@ -2,7 +2,7 @@
  * A harness's check turn, started and read back: `startTurn` files one tiny real turn through an installed, signed-in harness as an
  * ordinary job of it — its smallest declared model (`turnModel`), its held fence with no allow rule, a spend cap and a deadline, asked for
  * a one-word statement — or answers the one of that harness still running; `turnOf` reads it back through the engine and judges it
- * (`turnCheckOf`), in the harness's own words where it failed. A controller, reaching the runtime through the client, as a fix is.
+ * (`turnCheckOf`), in the harness's own words where it failed. A verb, reaching the runtime through the client, as a fix is.
  */
 import fs from 'node:fs';
 import { randomBytes } from 'node:crypto';

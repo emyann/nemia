@@ -1,7 +1,7 @@
 /**
  * `nemia inbox resend`: a started card sent on, filed again as a card of its own (`<run>-resent`) to the workflow a person names or naming
  * none for its factory's card triggers, handed the runs it was started as, then the run it came from cancelled when that run waits on a
- * person. A controller: an Effect program over the Card door, the runs' judgement through the engine (`cardRuns`) and `cancelRun`.
+ * person. A verb: an Effect program over the Card door, the runs' judgement through the engine (`cardRuns`) and `cancelRun`.
  */
 import { Cause, Effect, Exit } from 'effect';
 import type { Actor } from 'objects';

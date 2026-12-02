@@ -5,7 +5,7 @@
  * (`needs`, run by `sweepLoop`): every check of the builtin places, of every declared harness (`harnessNeedsOf`), of every factory's
  * workflows, of each repository-scoped need in every trusted factory's repository, and of every run that has filed nothing and asked
  * since the last sweep. Level-triggered: each sweep reads every check again, and a reading is never a transition.
- * A controller: it reads the store's factories and folders and runs the checks.
+ * A verb: it reads the store's factories and folders and runs the checks.
  */
 import { workedOn } from '../factory/factory.ts';
 import { spawn } from 'node:child_process';

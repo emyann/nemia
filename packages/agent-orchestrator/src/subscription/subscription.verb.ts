@@ -5,7 +5,7 @@
  * deliverer (`deliver.verb.ts`); its file is put and dropped through the Subscription door (`SubscriptionDoor`), at the store's root the
  * handler is given (`StoreRoot`).
  *
- * A controller: it reads the task off the engine (`EngineService`, `asked`) before it puts the subscription, and the feed's size, where
+ * A verb: it reads the task off the engine (`EngineService`, `asked`) before it puts the subscription, and the feed's size, where
  * the subscription's news starts.
  */
 import { Effect, Schema } from 'effect';
@@ -125,9 +125,9 @@ export const SUBSCRIBE: Handled<Subscribed, SubscribeInput> = {
 };
 
 /**
- * A subscription taken away (the general `delete` of subscriptions), its file removed alone (`subscriptions.drop`); the deliverer's next
- * read of the subscriptions stops it and removes its `<name>.state.json` (`reconcile` in `deliver.verb.ts`). Refused (`Invalid`): a name
- * that is no subscription's, whoever asks.
+ * A subscription taken away (the general `delete` of subscriptions), its file removed alone (`subscriptions.drop`); the deliverer's
+ * next read of the subscriptions stops it and removes its `<name>.state.json` (`subscriptionsOnce` in `deliver.verb.ts`). Refused
+ * (`Invalid`): a name that is no subscription's, whoever asks.
  */
 export const UNSUBSCRIBE: Handled<{ name: string }, UnsubscribeInput> = {
   input: UnsubscribeInput,

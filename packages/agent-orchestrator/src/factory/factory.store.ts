@@ -8,7 +8,7 @@
  * templated factory's tree is files, and a write back of its wiring writes the tree. A person's verbs are their one writer; the judgement
  * is `factory.ts`'s words and `wiring.ts`'s decision.
  *
- * Beneath the controllers, beside `record.store.ts`, the one store file it imports; `runner.ts` re-exports what the package exports of it.
+ * Beneath the verbs, beside `record.store.ts`, the one store file it imports; `runner.ts` re-exports what the package exports of it.
  */
 import { DEFAULT_NAMESPACE } from 'objects';
 import fs from 'node:fs';

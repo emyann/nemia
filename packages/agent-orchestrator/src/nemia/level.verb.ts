@@ -116,7 +116,9 @@ const factoryFileAsked = (ask: FactoryAsk, store: Level, at: Date) =>
     const door = yield* FactoryDoor;
     if (!(yield* door.factories.list()).includes(ask.factory))
       return yield* Effect.fail(
-        new Missing({ message: `no factory is named ${ask.factory}: nemia factory ls lists the store's factories. Nothing was written.` }),
+        new Missing({
+          message: `no factory is named ${ask.factory}: nemia get factories lists the store's factories. Nothing was written.`,
+        }),
       );
     const current = yield* door.level.read(FactoryName.read(ask.factory)).pipe(Effect.catch(() => Effect.succeed(undefined)));
     const asked = factoryAsked(ask, current, store, at);

@@ -39,7 +39,7 @@ const ENV: Env = {
  * api runs it; any other through this CLI's `cli`.
  */
 const typedOrCli = (argv: string[], e?: Engine, _demand?: unknown, place?: Place, env?: Env) =>
-  (COMMAND_WORDS.some((w) => w.name === argv[0])
+  (COMMAND_WORDS.some((w) => w.name === argv[0] || w.name.startsWith(`${argv[0]} `))
     ? typed(argv, e, undefined, place, env)
     : cli(argv, e, undefined, place, env)) satisfies Promise<unknown>;
 const stage = staged({ runWith, main: typedOrCli, engineOf, env: ENV });

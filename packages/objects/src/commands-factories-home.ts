@@ -30,7 +30,7 @@ const HOME_SPEC: Spec = {
     arg.startsWith('-')
       ? `nemia factory home does not take ${arg}. It takes the factory, the repository to add beside it, and --claude-md on|off: nemia factory home ${HOME_USAGE}.`
       : `nemia factory home takes one factory and one repository, and ${arg} is a third: nemia factory home ${HOME_USAGE}.`,
-  missing: `nemia factory home takes the factory whose home to open, as nemia factory ls lists it: nemia factory home ${HOME_USAGE}.`,
+  missing: `nemia factory home takes the factory whose home to open, as nemia get factories lists it: nemia factory home ${HOME_USAGE}.`,
 };
 
 /** What `nemia factory home` refuses of what was typed, before the api is asked; null where it takes it. */

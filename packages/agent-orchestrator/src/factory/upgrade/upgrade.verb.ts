@@ -145,7 +145,7 @@ function rendered(home: string, factory: Factory, status: Status | undefined, ve
   const base = entriesIn(appliedDir(home, name));
   if (!base.length)
     throw new Conflict({
-      message: `${verb}: ${name} is not rendered yet, so there is no base to merge with: start the daemon, nemia up, and try again once nemia factory ls shows it applied. ${notDone}`,
+      message: `${verb}: ${name} is not rendered yet, so there is no base to merge with: start the daemon, nemia up, and try again once nemia get factories shows it applied. ${notDone}`,
     });
   return { factory: factory as Templated, from: status?.version ?? undefined, base, status };
 }
@@ -435,7 +435,7 @@ const resolved = Effect.fn('resolved')(function* (args: Args) {
   if (from === undefined)
     return yield* Effect.fail(
       new Conflict({
-        message: `${verb}: no status names the version ${factory.name}'s base was applied at, so no upgrade of it can be merged: name it, nemia factory upgrade ${factory.name} --to <it> [--template <name|folder|archive>], and upgrade again once nemia factory ls shows it applied. ${notDone}`,
+        message: `${verb}: no status names the version ${factory.name}'s base was applied at, so no upgrade of it can be merged: name it, nemia factory upgrade ${factory.name} --to <it> [--template <name|folder|archive>], and upgrade again once nemia get factories shows it applied. ${notDone}`,
       }),
     );
   const source = factory.template.source;

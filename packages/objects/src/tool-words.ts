@@ -118,8 +118,8 @@ export type LinkedTool = {
 };
 
 /**
- * The tools of `entry`'s links (`served`), in order: the first named by the verb, each space `_` (`factory ls` is the tool
- * factory_ls), every other by its `as`; a later link with no `as` gives no tool, which the orchestrator's `commandBreaks` refuses.
+ * The tools of `entry`'s links (`served`), in order: the first named by the verb, each space `_` (`inbox add` is the tool
+ * inbox_add), every other by its `as`; a later link with no `as` gives no tool, which the orchestrator's `commandBreaks` refuses.
  * @param entry The entry: its name and its links.
  */
 export const toolsOf = (entry: Pick<CommandWords, 'name' | 'served'>) =>
@@ -362,7 +362,8 @@ const WHERE_KEYS = {
   },
   allNamespaces: {
     type: 'boolean',
-    description: 'Ask outside a namespace: every namespace for a list, the store-wide name for one object.',
+    description:
+      "Ask outside a namespace: every namespace for a list, the store-wide name for one object, the store's library for a skill, an agent, an MCP server or a workflow.",
   },
 } satisfies Record<string, JsonSchema>;
 

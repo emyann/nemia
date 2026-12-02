@@ -23,7 +23,7 @@ import type { Served } from '../layer.ts';
 import { givenSkills, type GivenSkill } from '../skills/skills.ts';
 
 /**
- * One agent as the board lists it: the package's reading of it (`AgentReading`, as `nemia agents` reads it) but the file of a person's
+ * One agent as the board lists it: the package's reading of it (`AgentReading`, as `nemia get agents` reads it) but the file of a person's
  * custom instructions, which the board does not show, and two facts of the board's own:
  *
  * - `given`: each skill its `skills:` gives, in its order — where a start finds it, your library, the repository, or none; its card entry

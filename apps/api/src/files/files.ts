@@ -85,7 +85,7 @@ const uploaded = (namespace: string, parts: Stream.Stream<Multipart.Part, Multip
     if (begun === undefined)
       return yield* Effect.fail(
         new Invalid({
-          error: `${ROUTE} keeps files for a factory, and \`${namespace}\` names none: upload it to a namespace nemia factory ls lists, or to default.`,
+          error: `${ROUTE} keeps files for a factory, and \`${namespace}\` names none: upload it to a namespace nemia get factories lists, or to default.`,
         }),
       );
     const { id } = begun;

@@ -93,6 +93,29 @@ test('get of runs across every namespace lists outside a namespace', async () =>
   );
 });
 
+test('get of a definition kind across every namespace reads the store library: its list, and an item by its name', async () => {
+  for (const plural of ['skills', 'agents', 'mcpservers', 'workflows']) {
+    const list = await asked('get', { resource: plural, allNamespaces: true });
+    assert.equal(list.seen[0]?.method, 'GET');
+    assert.ok(list.seen[0]?.path.startsWith(`/api/${plural}?`), `${plural} lists the library at /api/${plural}`);
+    const one = await asked('get', { resource: plural, allNamespaces: true, name: 'x' });
+    assert.deepEqual(
+      one.seen.map((r) => [r.method, r.path]),
+      [['GET', `/api/${plural}/x`]],
+    );
+  }
+});
+
+test("get of a factory's library adds, of the factories, and of a namespace's agents with a repository, reads each one's own route", async () => {
+  const adds = await asked('get', { resource: 'libraryadds', namespace: 'f' });
+  assert.ok(adds.seen[0]?.path.startsWith('/api/namespaces/f/libraryadds'));
+  const factories = await asked('get', { resource: 'factories' });
+  assert.ok(factories.seen[0]?.path.startsWith('/api/factories'));
+  const agents = await asked('get', { resource: 'agents', namespace: 'default', repo: '/some/repo' });
+  assert.ok(agents.seen[0]?.path.startsWith('/api/namespaces/default/agents'));
+  assert.ok(agents.seen[0]?.path.includes('repo=%2Fsome%2Frepo'));
+});
+
 test("apply of cards by a name writes the namespace's card with the call's other keys as the body", async () => {
   const { seen } = await asked('apply', { resource: 'cards', name: 'idea', spec: { title: 'A card' } });
   assert.deepEqual(

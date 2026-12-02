@@ -36,8 +36,8 @@ export const proposedForms = (names: readonly string[]) =>
  * The client's own verbs (`apps/cli`), which no entry of the table serves, as an agent's fence reads them: a proposal made or undone, and
  * a proposal approved or declined — each an act, which the api judges by who calls (`proposalApproval`; a decline is the person's); the
  * server's upgrade (`server upgrade`), asked of the person, which the allow of `nemia server`, a read, would reach unasked without its
- * own rule; and the library's writes (`library add`, `library rm`), classed by their words, which the allow of `nemia library`, a
- * read, would reach unasked without their own rule.
+ * own rule; and the library's writes (`library add`, `library rm`), classed by their words: no entry of the table serves them, so
+ * no class would be read for them without these rows.
  */
 export const CLIENT_CLASSES: readonly { readonly name: string; readonly class: CommandClass }[] = [
   { name: 'propose', class: 'act' },

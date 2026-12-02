@@ -1,7 +1,7 @@
 /**
  * A person's change of a factory, through the Factory door (`FactoryDoor`): its wiring — a workflow attached or detached, a hire, a fire,
  * a schedule — read, judged and written back (`wire`).
- * What `nemia factory`'s verbs and `nemia apply -f schedule.yaml -n <factory>` run; the judgement is `wiring.ts`'s, the disk's
+ * What the `nemia factory <verb>`s and `nemia apply -f schedule.yaml -n <factory>` run; the judgement is `wiring.ts`'s, the disk's
  * facts the verb's own
  * (`onDisk`).
  */

@@ -1,6 +1,6 @@
 /**
- * `nemia` as a story of the factories types it, for a stage to take as its `main` (`staged({ main: factoryTyped, … })`): a `nemia
- * factory` verb, which the client holds, run onto its entry's handler as the api calls it (`typed`); `nemia factory resolve` given the
+ * `nemia` as a story of the factories types it, for a stage to take as its `main` (`staged({ main: factoryTyped, … })`): a
+ * `factory …` verb, which the client holds, run onto its entry's handler as the api calls it (`typed`); `nemia factory resolve` given the
  * proposer the api gives it (`withResolutionProposer`), since a choice that composes an owner's file proposes it; and any other verb as
  * `told` runs it (`nemia start` on its handler, `nemia tick` by the old CLI). Each answers what its handler answers and prints nothing
  * of a factory's: the client prints, and its tests hold the lines.

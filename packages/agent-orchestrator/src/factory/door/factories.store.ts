@@ -63,7 +63,7 @@ const notDefault = <A>(name: string, refusal: string, act: Effect.Effect<A, Refu
   isDefault(name) ? Effect.fail(new Conflict({ message: refusal })) : act;
 
 /** The refusal of the default factory's folder, which no move takes: it is no file, and its runs and cards are the store's own. */
-const DEFAULT_FOLDER_REFUSAL = `\`${DEFAULT_NAMESPACE}\` is the default factory: it holds every run and card that names no factory, and has no folder of its own to move. Move a factory nemia factory ls lists. Nothing was moved.`;
+const DEFAULT_FOLDER_REFUSAL = `\`${DEFAULT_NAMESPACE}\` is the default factory: it holds every run and card that names no factory, and has no folder of its own to move. Move a factory nemia get factories lists. Nothing was moved.`;
 
 /** `act` on the factory `name`, refused for the default factory as `nemia factory <verb>` is (`defaultFactoryRefusal`). */
 const notDefaultBy = <A>(name: string, verb: FactoryWrite, act: Effect.Effect<A, Refusal>) =>
@@ -277,7 +277,7 @@ export const FactoryDoor = Context.Reference<FactoryDoorShape>('agent-orchestrat
  * The factory `name` filed, read through the door: what a verb that changes a factory reads, the default factory, which `nemia factory
  * <verb>` does not take, refused `Conflict` as the door refuses its writes. A write asked it, so a miss says nothing was changed.
  * @param name The factory's name, as the person typed it.
- * @param verb The `nemia factory` verb that asks, named in the default factory's refusal.
+ * @param verb The `nemia factory <verb>` that asks, named in the default factory's refusal.
  */
 export const filedFactory = (name: string, verb: FactoryWrite) =>
   Effect.gen(function* () {

@@ -120,7 +120,7 @@ export const selectorFlag = (command: string) =>
   }) satisfies Flag;
 
 /** `--json`: a read's answer printed as JSON rather than YAML, a printing of the client's alone. */
-export const ANSWER_JSON = {
+const ANSWER_JSON = {
   flag: '--json',
   kind: 'switch',
   key: 'json',

@@ -9,8 +9,7 @@ import path from 'node:path';
 import { Effect, Schema } from 'effect';
 import { tried } from '../runtime-client.ts';
 import { Invalid } from '../refusal/refusal.ts';
-import type { Flag, Positional, Spec } from '../command/command.ts';
-import type { Command, Handled } from '../command/entry.verb.ts';
+import type { Handled } from '../command/entry.verb.ts';
 import { yoursOrRefused } from '../yours/yours.ts';
 import { templatedOf } from '../factory/door/factories.store.ts';
 import {
@@ -27,31 +26,12 @@ import type { SkillOther } from './skills.ts';
 
 export type { SkillPage } from './skill-door.store.ts';
 
-/** A text flag under `key`, as the api hands it. */
-const keyed = (key: string) => ({ flag: `--${key}`, kind: 'text', key }) satisfies Flag;
-
-/** The spec of an entry served on the api alone: its positionals, and its text flags by key. */
-const apiSpec = (positionals: readonly Positional[], keys: readonly string[]) =>
-  ({
-    positionals,
-    flags: keys.map(keyed),
-    unknown: (arg) => `the board's skills take no ${arg}.`,
-  }) satisfies Spec;
-
 /** What `skills`' handler takes: the skill folders to read. */
 export const SkillsInput = Schema.Struct({ skills: Schema.optionalKey(Schema.Array(Schema.String)) });
 export type SkillsInput = typeof SkillsInput.Type;
 
 /** Each skill folder `skills` names read now through the door (the skill named by its folder), by folder. */
-export const SKILLS_LIST: Command<Record<string, SkillRead>, SkillsInput> = {
-  name: 'skills',
-  served: [{ endpoint: 'skills.list' }],
-  usage: '[<skills> ...]',
-  help: ['the skill folders named, each read'],
-  spec: apiSpec([{ key: 'skills', takes: 'many', kind: 'name' }], []),
-  writes: false,
-  class: 'read',
-  only: { side: 'api', why: "the board's skill picker lists every skill by place; at the command line a person lists the folders" },
+export const SKILLS_LIST: Handled<Record<string, SkillRead>, SkillsInput> = {
   input: SkillsInput,
   handler: ({ skills: dirs = [] }) =>
     Effect.gen(function* () {
@@ -64,7 +44,6 @@ export const SKILLS_LIST: Command<Record<string, SkillRead>, SkillsInput> = {
       );
       return Object.fromEntries(reads);
     }),
-  print: () => [],
 };
 
 /**
@@ -181,6 +160,3 @@ export const skillRemoved = Effect.fn('skillRemoved')(function* (library: string
   yield* definitionDoorSaid('Skill', undefined, name, there, door.skills.remove(SkillName.read(name), library, held));
   yield* definitionsSwept();
 });
-
-/** The board's skill entries, in the order the table lists them. */
-export const SKILL_ENTRIES: readonly Command[] = [SKILLS_LIST] as readonly Command[];

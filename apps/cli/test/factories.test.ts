@@ -1,5 +1,5 @@
 /**
- * `nemia factory` and its writes of a factory's own parts, told as a person types them under this machine's context: each parsed and
+ * `nemia factory <verb>` and its writes of a factory's own parts, told as a person types them under this machine's context: each parsed and
  * helped from `objects`' `COMMAND_WORDS`, run by the client's runner (`src/commands/factories/`) through the api serving a scratch store
  * (`served.ts`), and printed from what the api answers. A path the daemon keeps — a repository, a volume — typed relative to where the
  * command is typed is sent whole (`pathSent`); a file of words is read here, `-` from stdin, and its text sent. A write is seen in the
@@ -82,13 +82,18 @@ async function refused(argv: readonly string[], code: number, named: string) {
   assert.ok(said.err.includes(named), `nemia ${argv.join(' ')} names ${named}: ${said.err}`);
 }
 
+test('`factory add --help` prints the factory manual: every form of the factory verbs', async () => {
+  const said = await out(['factory', 'add', '--help']);
+  assert.ok(said.includes('nemia factory apply <name> --template'), said);
+});
+
 describe('a person files a factory, wires its parts, sees each in the listing, and removes it', () => {
   const s = story(test);
   s.test('`factory add` with a repository typed relative files it on the folder by its whole path', async () => {
     const said = await out(['factory', 'add', 'mill', '--volume', 'mill:rw', '--no-trust']);
     assert.match(said, new RegExp(`^mill  ${repo}$`, 'm'));
     assert.match(said, /^filed: \/registry\/factories\/mill$/m);
-    assert.match(await out(['factory', 'ls']), new RegExp(`^mill +${repo}$`, 'm'));
+    assert.match(await out(['get', 'factories']), new RegExp(`^mill +${repo}( |$)`, 'm'));
   });
   s.test('a factory is written whole by apply: its workflows, settings and cost lines, at the version it was read at', async () => {
     const changed = await edited('mill', (spec) => {
@@ -97,9 +102,9 @@ describe('a person files a factory, wires its parts, sees each in the listing, a
       spec.costLines = { make: 80 };
     });
     assert.match(changed, /^factories\/mill configured$/m);
-    const listed = await out(['factory']);
-    assert.match(listed, /^ +workflows: make$/m);
-    assert.match(listed, /^ +cost line make \$80\.00$/m);
+    const listed = await out(['get', 'factories', '-o', 'wide']);
+    assert.match(listed, /^mill .* make /m);
+    assert.match(listed, /make \$80\.00/);
     assert.match(
       await out([
         'apply',
@@ -119,8 +124,8 @@ describe('a person files a factory, wires its parts, sees each in the listing, a
       spec.harnessSettings = undefined;
       spec.costLines = { make: 12.5 };
     });
-    const again = await out(['factory']);
-    assert.match(again, /^ +cost line make \$12\.50$/m);
+    const again = await out(['get', 'factories', '-o', 'wide']);
+    assert.match(again, /make \$12\.50/);
     assert.doesNotMatch(again, /claude\.language/);
     await edited('mill', (spec) => {
       spec.revisions = 'pinned';
@@ -136,14 +141,14 @@ describe('a person files a factory, wires its parts, sees each in the listing, a
       await out(['apply', '-f', await filed('make.code', 'Hire', { workflow: 'make', step: 'code', agent: 'reviewer' }, 'mill')]),
       /^hires\/make\.code configured$/m,
     );
-    assert.match(await out(['factory']), /^ +make\/code ← reviewer$/m);
+    assert.match(await out(['get', 'factories', '-o', 'wide']), /make\/code ← reviewer/);
     assert.equal(await out(['delete', 'hires/make.code', '-n', 'mill']), 'hires/make.code deleted\n');
   });
   s.test('a schedule is applied, the listing says its next fire, and delete takes it back; a second one finds none', async () => {
     const make = (cron: string) => filed('make', 'Schedule', { cron, brief: 'Read the stats' }, 'mill');
     assert.match(await out(['apply', '-f', await make('0 9 * * 1')]), /^schedules\/make created$/m);
     assert.match(await out(['apply', '-f', await make('0 8 * * 1')]), /^schedules\/make configured$/m);
-    assert.match(await out(['factory', 'ls']), /^ +schedule make  0 8 \* \* 1  "Read the stats"$/m);
+    assert.match(await out(['get', 'schedules', '-n', 'mill']), /^make .*0 8 \* \* 1/m);
     assert.equal(await out(['delete', 'schedules/make', '-n', 'mill']), 'schedules/make deleted\n');
     assert.notEqual((await nemia(['delete', 'schedules/make', '-n', 'mill'])).code, 0);
   });
@@ -155,11 +160,7 @@ describe('a person files a factory, wires its parts, sees each in the listing, a
     assert.equal(misnamed.code, 2);
     assert.ok(misnamed.err.includes('metadata.name to notes'), misnamed.err);
     assert.match(await out(['apply', '--no-trust', '-f', await volume({})]), /^volumes\/notes created$/m);
-    assert.match(
-      await out(['factory', 'ls']),
-      new RegExp(`not trusted for Claude Code: ${notes} `),
-      '--no-trust leaves the writable volume untrusted',
-    );
+    assert.match(await out(['get', 'factories']), new RegExp(`Claude Code: ${notes}`), '--no-trust leaves the writable volume untrusted');
     assert.match(await out(['apply', '-f', await volume({ claudeMd: true, skills: false })]), /^volumes\/notes configured$/m);
     assert.match(await out(['get', 'volumes/notes', '-n', 'mill', '-o', 'yaml']), /claudeMd: true\n[\s\S]*skills: false/);
     const elsewhere = await nemia(['apply', '-f', await filed(name, 'Volume', { path: repo, readOnly: false }, 'mill')]);
@@ -172,7 +173,7 @@ describe('a person files a factory, wires its parts, sees each in the listing, a
     assert.match(await out(['apply', '-f', await server('https://a.example/mcp')]), /^mcpservers\/docs created$/m);
     assert.match(await out(['apply', '-f', await server('https://b.example/mcp')]), /^mcpservers\/docs configured$/m);
     const listed = await out(['get', 'mcpservers', '-n', 'mill']);
-    assert.match(listed, /^NAME +TYPE +URL +STATE +TOOLS +ERROR/m);
+    assert.match(listed, /^NAME +ORIGIN +TYPE +URL +STATE +TOOLS +ERROR/m);
     assert.match(listed, /^docs +http +https:\/\/b\.example\/mcp +\S+/m);
     assert.equal(await out(['delete', 'mcpservers/docs', '-n', 'mill']), 'mcpservers/docs deleted\n');
     assert.doesNotMatch(await out(['get', 'mcpservers', '-n', 'mill']), /docs/);
@@ -189,7 +190,6 @@ describe('a person files a factory, wires its parts, sees each in the listing, a
     assert.match(await out(['factory', 'instruction', 'mill', '--store']), /^mill: instruction kept in the store: /m);
     assert.match(await out(['factory', 'instruct', 'mill', '--file', 'NEMIA.md']), /^mill: instruction written to /m);
     assert.match(await out(['factory', 'instruction', 'mill']), /^The mill presses drafts\.$/m);
-    assert.match(await out(['factory', 'ls']), /^ +instruction: kept in the store$/m);
     assert.match(await out(['factory', 'instruct', 'mill', '--clear']), /^mill: instruction removed, /m);
     assert.match(await out(['factory', 'instruct', 'mill', '--clear']), /^mill has no instruction in the store to remove$/m);
   });
@@ -231,12 +231,12 @@ describe('a person files a factory, wires its parts, sees each in the listing, a
     const changed = await nemia(['edit', 'factories/mill'], '', { EDITOR: script });
     assert.equal(changed.code, 0, changed.err);
     assert.match(changed.out, /^factories\/mill configured$/m);
-    assert.match(await out(['factory', 'ls']), /^ +revisions: follow$/m);
+    assert.match(await out(['get', 'factories', '-o', 'wide']), /\bfollow\b/);
   });
   s.test('`delete factories/mill` removes it, and the listing holds the default alone', async () => {
     assert.equal(await out(['delete', 'factories/mill']), 'factories/mill deleted\n');
-    const listed = await out(['factory', 'ls']);
+    const listed = await out(['get', 'factories']);
     assert.doesNotMatch(listed, /^mill /m);
-    assert.match(listed, /^default  every run and card that names no factory/m);
+    assert.match(listed, /^default +every run and card that names no factory/m);
   });
 });

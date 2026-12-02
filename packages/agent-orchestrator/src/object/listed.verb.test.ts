@@ -1,5 +1,6 @@
 /**
- * Objects listed the one way (`objectsListed`), on the factories as objects off a listing as `nemia factory` reads it, its file beside it
+ * Objects listed the one way (`objectsListed`), on the factories as objects off a listing as `nemia get factories` reads it, its file
+ * beside it
  * in a scratch store: a page walked and selected as a CardList is.
  */
 import { factoriesNow } from '../../testing.ts';

@@ -323,6 +323,10 @@ test("the read-only agents' rendered fences run every read, and no write, progra
 /** The store's reads, in the spellings a session types. */
 const STORE_READ_CALLS: Call[] = [
   'nemia get cards -A',
+  'nemia get skills -A',
+  'nemia get skills s -A -o yaml',
+  'nemia get libraryadds -n f',
+  'nemia get factories',
   'nemia get cards -n f -o yaml',
   'nemia get cards c-1 -o json',
   'nemia get runs -n f -l team=core -o name',
@@ -379,6 +383,8 @@ const NEVER_STORE: Call[] = [
   'nemia memory feed-cursor',
   'nemia open --no-browser',
   'nemia factory apply f --template t',
+  'nemia library add skills s --factory f',
+  'nemia library rm skills s --factory f',
   'WF_SESSION_TOKEN= nemia get cards -A',
   'nemia get cards -A && nemia inbox add x',
   'nemia get cards --all; nemia inbox queue c-1',

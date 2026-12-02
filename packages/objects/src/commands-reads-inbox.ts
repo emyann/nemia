@@ -17,7 +17,7 @@ runs/. A card is a plan's card with two differences — its keys optional, and i
     workflow: dev              # what runs it, by name, chosen at start when the card does not say
     queued: 2026-09-16T10:00:00.000Z   # when it was queued to start on its own: nemia inbox queue writes it
     gate: review               # the step whose closeout waits for nemia approve in the run it starts
-    factory: acme              # the factory it is started in (nemia factory --help); required to start
+    factory: acme              # the factory it is started in (nemia factory add --help); required to start
     from: add-cache-a1b2       # runs its run is handed as context, comma-separated: read, never waited on
     after: add-a-cache-k2q9    # cards it waits on, comma-separated: queued and started once each has succeeded
     labels: { team: core }     # a person's labels: what -l selects it by, copied to the run it starts

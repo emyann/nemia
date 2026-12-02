@@ -1,5 +1,6 @@
 /**
- * `nemia agents`, its card and a person's custom instructions for an agent, as their handlers answer them (`AGENTS`, `AGENT_CARD`,
+ * `nemia get agents`, `nemia agents card` and a person's custom instructions for an agent, as their handlers answer them (`AGENTS`,
+ * `AGENT_CARD`,
  * `AGENTS_CUSTOM`), told as a person's story: the two places agents are read from, each with what it can do; one agent's card and the
  * place it was found in; and custom instructions written, read, listed and cleared. The client (`apps/cli`) prints these and its test
  * (`apps/cli/test/definitions.test.ts`) holds the lines. And a table: each refusal of a handler at shipped defaults, by its exit code and
@@ -22,6 +23,7 @@ import { Effect, Layer } from 'effect';
 import { anAgent as aDraft } from './agent-walks.ts';
 import { clearCustomInstructions, writeCustomInstructions } from '../src/custom/custom.store.ts';
 import { AGENTS_CUSTOM } from '../src/custom/custom.verb.ts';
+import { AGENTS } from '../src/roster/commands.verb.ts';
 import { Invalid } from '../src/refusal/refusal.ts';
 import { agentsRead } from '../src/roster/roster.store.ts';
 import type { AgentsRead, CardRead } from '../src/roster/roster.ts';
@@ -100,7 +102,7 @@ describe("nemia agents' handlers: both places read with what each agent can do, 
   const one = (read: AgentsRead, name: string) => read.agents.find((a) => a.name === name);
   s.test('nemia agents reads both places, the repository first, each agent by what it is for and what it says it can do', async () => {
     anAgent(YOURS, 'archivist', 'Files it away.');
-    const read = await asked<AgentsRead>('agents', '--repo', repo);
+    const read = await handled(AGENTS, { repo }, { e: noEngine(), env: ENV });
     assert.deepEqual(
       read.agents.map(({ name, from, description }) => ({ name, from, description })),
       [
@@ -135,7 +137,7 @@ describe("nemia agents' handlers: both places read with what each agent can do, 
       fs.writeFileSync(path.join(theirs, 'plain.md'), '---\ndescription: Does one thing.\n---\nDo it.\n');
       fs.writeFileSync(path.join(theirs, 'mute.md'), '---\nmodel: opus\n---\nDo it.\n');
       anAgent(theirs, 'scout', 'Looks.', SKILL, 'mcp: playwright, docs\n');
-      const read = await asked<AgentsRead>('agents', '--repo', repo);
+      const read = await handled(AGENTS, { repo }, { e: noEngine(), env: ENV });
       assert.deepEqual(
         one(read, 'plain')?.card?.map(({ id, name, description }) => ({ id, name, description })),
         [{ id: 'plain', name: 'plain', description: 'Does one thing.' }],
@@ -159,8 +161,7 @@ describe("nemia agents' handlers: both places read with what each agent can do, 
     assert.deepEqual(card.capabilities, { streaming: false, pushNotifications: false, extendedAgentCard: false });
     assert.match(card.version, /^\d+$/, 'the card is at a revision, the number an object of it is served at');
   });
-  s.test('nemia agents and nemia agents card take --repo joined as they take it apart', async () => {
-    assert.deepEqual(await asked('agents', `--repo=${repo}`), await asked('agents', '--repo', repo));
+  s.test('nemia agents card takes --repo joined as it takes it apart', async () => {
     assert.deepEqual(await asked('agents', 'card', 'scribe', `--repo=${repo}`), await asked('agents', 'card', 'scribe', '--repo', repo));
   });
   s.test(
@@ -171,11 +172,11 @@ describe("nemia agents' handlers: both places read with what each agent can do, 
       assert.deepEqual(written, { name: 'scribe', file, words: 'Write it down in French.', error: null });
       assert.equal(fs.readFileSync(file, 'utf8'), 'Write it down in French.\n');
       assert.deepEqual(await asked('agents', 'custom', 'scribe', '--repo', repo), written);
-      assert.equal(one(await asked<AgentsRead>('agents', '--repo', repo), 'scribe')?.custom, file);
+      assert.equal(one(await handled(AGENTS, { repo }, { e: noEngine(), env: ENV }), 'scribe')?.custom, file);
       assert.deepEqual(await asked('agents', 'custom', 'scribe', '--clear', '--repo', repo), { name: 'scribe', file, removed: true });
       assert.equal(fs.existsSync(file), false);
       assert.deepEqual(await asked('agents', 'custom', 'scribe', '--clear', '--repo', repo), { name: 'scribe', file, removed: false });
-      assert.equal(one(await asked<AgentsRead>('agents', '--repo', repo), 'scribe')?.custom, null);
+      assert.equal(one(await handled(AGENTS, { repo }, { e: noEngine(), env: ENV }), 'scribe')?.custom, null);
     },
   );
   s.test('a link at the file is replaced with the words, never written through', async () => {
@@ -232,7 +233,7 @@ describe("nemia agents' handlers: both places read with what each agent can do, 
   });
 });
 
-describe('REFUSED at shipped defaults: nemia agents, its card and its custom words, each by its exit code and what it names, writing nothing', () => {
+describe('REFUSED at shipped defaults: nemia agents card and its custom words, each by its exit code and what it names, writing nothing', () => {
   const repo = repoAt('refused');
   const theirs = path.join(repo, 'workflows', 'agents');
   anAgent(theirs, 'twin', 'The repository’s.');
@@ -245,13 +246,13 @@ describe('REFUSED at shipped defaults: nemia agents, its card and its custom wor
     undefined,
     'no agent named ghost',
     'Looked in',
-    'nemia agents lists them',
+    'nemia get agents lists them',
   );
   row(
     'a --from that is neither place',
     ['agents', 'card', 'twin', '--repo', repo, '--from', 'elsewhere'],
     undefined,
-    'nemia agents --from takes repo or user, not elsewhere',
+    'nemia agents card --from takes repo or user, not elsewhere',
   );
   test('a card for an agent in both places with nothing saying which; said which, each place answers for its own', async () => {
     anAgent(YOURS, 'twin', 'Yours.');

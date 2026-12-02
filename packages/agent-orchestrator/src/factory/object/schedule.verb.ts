@@ -1,7 +1,7 @@
 /**
  * A factory's schedules as objects (`Schedule`, `ScheduleList`, from `objects`), in the factory's namespace, each named by its workflow:
  * its spec what the factory's file holds (its cron, brief, repository and zone), its status the package's listing of it
- * (`schedulesListed`, as `nemia factory` reads it) — when it was filed (`since`), its next fire, its last scheduled run and a kept
+ * (`schedulesListed`, as `nemia get schedules` reads it) — when it was filed (`since`), its next fire, its last scheduled run and a kept
  * refusal of its latest fire. The default factory schedules nothing. What a schedule fired is found among every run's record, read through
  * the memo a caller that polls hands in (`keptRuns`): a warm read reads no finished run's record, and a run started since is read.
  */

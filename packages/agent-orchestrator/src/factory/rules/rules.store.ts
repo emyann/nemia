@@ -125,7 +125,7 @@ export function rulesWritten(file: string, factory: Pick<Factory, 'name' | 'tree
   const folder = path.dirname(file);
   if (factory.tree !== undefined && !fs.statSync(folder, { throwIfNoEntry: false })?.isDirectory())
     throw new Conflict({
-      message: `${name} is made from a template, and its tree is not rendered yet, at ${folder}: start the daemon, nemia up, and write its rules once nemia factory ls shows it applied. Nothing was written.`,
+      message: `${name} is made from a template, and its tree is not rendered yet, at ${folder}: start the daemon, nemia up, and write its rules once nemia get factories shows it applied. Nothing was written.`,
     });
   const there = fs.lstatSync(folder, { throwIfNoEntry: false });
   if (there && !there.isDirectory()) fs.rmSync(folder, { force: true });

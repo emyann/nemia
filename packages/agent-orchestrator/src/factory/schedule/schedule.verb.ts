@@ -40,7 +40,7 @@ const started = (r: Read, due: string) =>
     if (repo === undefined)
       return yield* Effect.fail(
         new Missing({
-          message: `The factory ${r.factory.name} is no longer filed, so its schedule of ${r.workflow} starts nothing: see the factories with nemia factory ls. Nothing was started.`,
+          message: `The factory ${r.factory.name} is no longer filed, so its schedule of ${r.workflow} starts nothing: see the factories with nemia get factories. Nothing was started.`,
         }),
       );
     return yield* startRun({

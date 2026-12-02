@@ -91,7 +91,7 @@ function factoryNamed(all: readonly FactoryListing[], name: string) {
       message: `${noFactoryLine(
         name,
         all.map((f) => f.name),
-      )} Name a factory nemia factory ls lists with --factory.`,
+      )} Name a factory nemia get factories lists with --factory.`,
     });
   if ('error' in found)
     throw new Missing({ message: `${found.file} ${found.error}: fix or remove the file (nemia delete factories/${name}).` });

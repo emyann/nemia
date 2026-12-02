@@ -30,10 +30,10 @@ export const libraryAddState: LibraryAddStateOf = (held) => {
 };
 
 /** Nothing of that name in the library to add. */
-const NOT_HELD = 'The library holds no item of that name: list it (`nemia library`) for the names it holds, or make it there first.';
+const NOT_HELD = 'The library holds no item of that name: list it (`nemia get <kind> -A`) for the names it holds, or make it there first.';
 
 /** Nothing of that name added to take off. */
-const NOT_ADDED = 'The factory has not added that item: list its adds (`nemia library --factory <factory>`) for the names it has.';
+const NOT_ADDED = 'The factory has not added that item: list its adds (`nemia get libraryadds -n <factory>`) for the names it has.';
 
 /**
  * Why an add or a removal of an add is refused, or null where it goes on.

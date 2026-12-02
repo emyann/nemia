@@ -330,7 +330,6 @@ const PINNED: Record<string, string[]> = {
     'factoryDraftIn',
     'factoryDraftOf',
     'factoryInstruction',
-    'factoryLines',
     'factoryNameRefusal',
     'factoryRepo',
     'factoryRules',

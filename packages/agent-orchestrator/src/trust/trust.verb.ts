@@ -16,9 +16,7 @@ import { HARNESSES } from '../harness/harness.ts';
 import { PlaceService } from '../place/place.store.ts';
 import { Missing } from '../refusal/refusal.ts';
 import type { PlaceTrust } from './trust.ts';
-import { rootOf, untrustedPlaces } from './untrusted.verb.ts';
-
-export { untrustedPlaces };
+import { rootOf } from './untrusted.verb.ts';
 
 /** What a throw of the runtime's write says, as one sentence. */
 const threwWords = (err: unknown) => (err instanceof Error ? err.message : String(err));

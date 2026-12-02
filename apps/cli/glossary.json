@@ -58,7 +58,7 @@
     },
     {
       "term": "get",
-      "meaning": "`nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [-o json|yaml|name|wide] [--show-labels] [-L <key>]...` (`apps/cli/src/objects/get.ts`): a resource's objects as a table (NAMESPACE with `-A`, NAME, STATE, AGE), or one by its name, in the namespace `-n` names, else across all where the api lists the kind across all; `-o yaml` is what `nemia apply -f` reads back. `nemia get runs` prints the pause, the runs with their steps and what waits on you, the schedules and the daemon's line (`apps/cli/src/objects/get-runs.ts`), and `nemia get cards` the cards in play and how to start one (`apps/cli/src/objects/get-cards.ts`).",
+      "meaning": "`nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [-o json|yaml|name|wide] [--show-labels] [-L <key>]...` (`apps/cli/src/objects/get.ts`): a resource's objects as the api's table of its kind (NAMESPACE with `-A`), or one by its name, in the namespace `-n` names, else across all where the api lists the kind across all; with `-A`, a skill, an agent, an MCP server or a workflow is read in the store's library, in no namespace, with the factories that use each (`library` in `KIND_CALLS`, `apps/cli/src/objects/kinds.ts`); a factory's library adds are `nemia get libraryadds -n <factory>` and the factories `nemia get factories`; `-o yaml` is what `nemia apply -f` reads back. `nemia get runs` prints the pause, the runs with their steps and what waits on you, the schedules and the daemon's line (`apps/cli/src/objects/get-runs.ts`), and `nemia get cards` the cards in play and how to start one (`apps/cli/src/objects/get-cards.ts`).",
       "retired": [
         {
           "spelling": "nemia ls",
@@ -67,6 +67,34 @@
         {
           "spelling": "nemia inbox --all",
           "card": "tool-reduction: get runs and get cards replace ls and inbox"
+        },
+        {
+          "spelling": "nemia factory ls",
+          "card": "tool-reduction: get reads the library, agents and factories"
+        },
+        {
+          "spelling": "nemia library --factory",
+          "card": "tool-reduction: get reads the library, agents and factories"
+        },
+        {
+          "spelling": "nemia library skills",
+          "card": "tool-reduction: get reads the library, agents and factories"
+        },
+        {
+          "spelling": "nemia library agents",
+          "card": "tool-reduction: get reads the library, agents and factories"
+        },
+        {
+          "spelling": "nemia library mcpservers",
+          "card": "tool-reduction: get reads the library, agents and factories"
+        },
+        {
+          "spelling": "nemia library workflows",
+          "card": "tool-reduction: get reads the library, agents and factories"
+        },
+        {
+          "spelling": "nemia agents --repo",
+          "card": "tool-reduction: get reads the library, agents and factories"
         }
       ]
     },

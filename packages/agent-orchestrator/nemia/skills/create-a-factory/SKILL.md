@@ -4,7 +4,7 @@ description: Make a whole factory, short of a run — propose a template Nemia s
 ---
 # Create a factory
 
-A factory is a set of repositories, the workflows attached to it, and the agents hired into their steps (`nemia factory --help`). You
+A factory is a set of repositories, the workflows attached to it, and the agents hired into their steps (`nemia factory add --help`). You
 make one whole, short of a run, and stop before any work starts: starting is the person's next step, not part of making it.
 
 A line here written `nemia <verb> …` names the verb `<verb>`: at a shell, type it as written; on the MCP port, call its tool, whose
@@ -15,7 +15,7 @@ Each write to a factory's definition prompts the person (the `verbs` skill): say
 ## 1. Ask what it is for
 
 What the factory builds, on which repositories, and how its work should go: the steps, who does each, what is checked, where a
-person decides. Read what exists first — `nemia factory`, `nemia agents --repo <path>`, the repository's own `workflows/` folder — and
+person decides. Read what exists first — `nemia get factories`, `nemia get agents -n <factory>`, the repository's own `workflows/` folder — and
 build on it rather than beside it.
 
 ## 2. Propose a template, where one fits
@@ -113,7 +113,7 @@ started it, follow it with `nemia get runs`, and bring what it did.
 
 Say what is in place and what is not, apart:
 
-- **Placed**: the factory, its repositories, the workflows attached, each hire, its instruction — as `nemia factory` reads them now.
+- **Placed**: the factory, its repositories, the workflows attached, each hire, its instruction — as `nemia get factories` and `nemia get agents -n <factory>` read them now.
 - **Written**: each workflow, agent and skill you wrote into yours, by its file, for the person to read; and each try, with what it did.
 - **Drafted, not placed**: each schema or skill file still only in your folder.
 - **Next**, in one line: the draft to place first, where one waits; else to give it its first volume, the repository it works on —

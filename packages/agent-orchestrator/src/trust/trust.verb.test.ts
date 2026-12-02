@@ -19,7 +19,8 @@ import { placeOver, unreadBy } from '../../test/place-over.ts';
 import { scratch } from 'test-kit/scratch';
 import { heldUnasked } from '../../test/unasked.ts';
 import { story } from '../../test/story.ts';
-import { typed as handlerOf } from '../../test/typed.ts';
+import { handled, typed as handlerOf } from '../../test/typed.ts';
+import { untrustedPlaces } from './untrusted.verb.ts';
 import { engineOf } from '../runtime-client.ts';
 import { readFactoriesAt } from '../../testing.ts';
 import type { Env } from '../config/config.store.ts';
@@ -50,8 +51,12 @@ const typed = (argv: string[], place = stand().place) => handlerOf(argv, engineO
 const asked = async (argv: string[], place = stand().place) => (await typed(argv, place)) as Asked;
 
 /** The places the listing says are not trusted, on `place`. */
-const untrusted = async (place = stand().place) =>
-  ((await typed(['factory', 'ls'], place)) as { untrusted: readonly Untrusted[] }).untrusted;
+const untrusted = (place = stand().place) =>
+  handled(
+    { handler: () => untrustedPlaces(readFactoriesAt(ROOT)) },
+    {},
+    { e: engineOf(engine().layer), place, env: ENV },
+  ) satisfies Promise<readonly Untrusted[]>;
 
 /** The trusts of `answer` written now, with what each grants and the way back. */
 const wrote = (answer: Asked) => answer.trusts.flatMap((one) => ('wrote' in one && one.wrote ? [one] : []));
@@ -161,7 +166,6 @@ describe("a factory's places trusted: added, left as they are, listed and truste
         'each with what is withheld, and the trust that gives it, since one can be kept',
       );
       assert.ok(lacking.every((one) => one.withheld !== ''));
-      assert.deepEqual(await typed(['factory']), await typed(['factory', 'ls']), 'the bare form lists the same');
 
       const done = await asked(['factory', 'trust', 'one']);
       assert.deepEqual(trusted(), [plain, repo].sort());

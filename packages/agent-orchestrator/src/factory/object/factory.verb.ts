@@ -1,7 +1,7 @@
 /**
  * The factories as objects (`Factory`, `FactoryList`, from `objects`), cluster-scoped: the default factory first, on no repository,
- * offering every workflow, hiring no one and keeping no file; then each factory of the store as `nemia
- * factory` lists it (`factoriesListed`), a file that does not read listed all the same, its `status.error` saying why, so it hides no
+ * offering every workflow, hiring no one and keeping no file; then each factory of the store as `nemia get
+ * factories` lists it (`factoriesListed`), a file that does not read listed all the same, its `status.error` saying why, so it hides no
  * other. A factory's parts read it through `factoryFiled`: its spec and its listing, off one read of the store's factories, no status, and
  * no run. A factory's `metadata.generation` is its file's count of changes to its spec (`generationOf`); its status the controller's
  * status record (`/registry/applied/<name>`: its conditions, each with the time it last moved, the generation that pass observed, the

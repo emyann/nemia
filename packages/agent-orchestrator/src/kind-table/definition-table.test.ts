@@ -51,13 +51,14 @@ test('a workflow prints its origin, its steps counted, its description cut at it
   assert.deepEqual(
     table.rows.map((row) => row.cells),
     [
-      ['build', 'repo', 2, 'Builds a card.', '', false, 'design.schema.json'],
+      ['build', 'repo', 2, 'Builds a card.', '', '', false, 'design.schema.json'],
       [
         'broken',
         'repo',
         2,
         'Builds a card.',
         'does not read: no step; shadowed by factory; cannot start: no agent',
+        '',
         false,
         'design.schema.json',
       ],

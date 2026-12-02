@@ -219,7 +219,7 @@ export function skillsFromOf(layers: ToldLayers, found: SkillsFound, repo: strin
  * read now, never frozen: `layers` as a start would tell them with no task, the agent the factory hires into the step (`hired`), with no
  * factory the factories that hire into it (`hiredIn`), where each skill is found (`skillsFrom`), the newest runs of the folder that hold
  * the step, in the factory where one is named (`recentRuns`), and whether an agent can be hired into it, with those it can (`hiring`, the
- * agents listed through `nemia agents`' entry, `AGENTS`).
+ * agents listed through the `AGENTS` handler).
  * @param s The request's services, its caller and the place it is answered in.
  * @param asked The step's name, as the path gives it.
  */

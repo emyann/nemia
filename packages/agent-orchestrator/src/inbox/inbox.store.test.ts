@@ -567,7 +567,7 @@ describe('REFUSED by name at shipped defaults: `nemia inbox add` and `nemia dele
       () => addToInbox({ text: 'an idea', factory: 'Pipao' }),
       '`factory: Pipao`',
       'pipao, say',
-      'nemia factory ls',
+      'nemia get factories',
     ],
   };
   for (const [name, [refused, ...named]] of Object.entries(adds))

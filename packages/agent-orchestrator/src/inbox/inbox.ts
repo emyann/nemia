@@ -275,7 +275,7 @@ export const afterLine = (cards: readonly string[] | undefined) => (cards?.lengt
 /** Refuses a card's `factory:` that is not a factory's name (`factoryNameRefusal`), naming the file and the fix. */
 function refuseFactoryKey(file: string, factory: string) {
   const refused = factoryNameRefusal(factory);
-  if (refused) refuse(`${file}: \`factory: ${factory}\` — ${refused} Correct it to a factory nemia factory ls lists.`);
+  if (refused) refuse(`${file}: \`factory: ${factory}\` — ${refused} Correct it to a factory nemia get factories lists.`);
 }
 
 /**
@@ -390,7 +390,7 @@ export function cardWorkflowRefusal(where: string, workflow: string, notDone: st
   const refused = workflow.trim() === '' ? undefined : workflowNameRefusal(workflow);
   return refused === undefined
     ? undefined
-    : `${where} ${workflow}: ${refused} A card names the workflow its factory offers, by name — nemia factory ls lists them. ${notDone}`;
+    : `${where} ${workflow}: ${refused} A card names the workflow its factory offers, by name — nemia get factories lists them. ${notDone}`;
 }
 
 /**

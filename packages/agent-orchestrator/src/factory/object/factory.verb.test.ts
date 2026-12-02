@@ -1,5 +1,6 @@
 /**
- * The factories as objects (factory.verb.ts), off a listing as `nemia factory` reads it, its file beside it, and the controller's status
+ * The factories as objects (factory.verb.ts), off a listing as `nemia get factories` reads it, its file beside it, and the controller's
+ * status
  * file in a scratch store: the default factory listed first and got, a stray file listed with its error, the generation and the status
  * read, and the commands a person types for it; and a factory's home read whole (`factoryHomeOf`), in a scratch store, its tree copied in,
  * named by the digest a run's copy takes, and its refusals. Their page and selection are `src/object/listed.verb.test.ts`'s.

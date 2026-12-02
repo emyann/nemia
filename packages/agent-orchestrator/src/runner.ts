@@ -193,7 +193,6 @@ export { cardToStart, planLines, planStopped, type Card, type Planned } from './
 export { INBOX_KEY_MEANINGS, INBOX_KEYS, inboxLines, inboxNameRefusal, noCardLine, queueLine, queueOrder } from './inbox/index.ts';
 export type { CardRun, CardState, InboxListing, QueueStarted, MissedStart } from './inbox/index.ts';
 export {
-  factoryLines,
   factoryNameRefusal,
   factoryRepo,
   fillsOf,

@@ -44,16 +44,6 @@ token of the next. A refusal says what to do next.
 They write nothing: run them unasked, as often as you need. One that sets with some words prompts the person given them.
 
 ```text
-  nemia factory
-                               the store's factories: the default first — every run and card that
-                               names no factory, read, never written — then each by name with its
-                               repositories (nemia factory --help)
-                               each tool's words: tools.md#factory
-                               on the port: factory
-  nemia factory ls
-                               the same, by its name
-                               each tool's words: tools.md#factory_ls
-                               on the port: factory_ls
   nemia factory diff <name> --to <x.y.z> [--template <name|folder|archive>] [--set <key>=<value> ...] | <name> --template <name|folder|archive> [--set <key>=<value> ...]
                                preview a templated factory's upgrade: what merges cleanly, and each
                                conflict with its sides; onto a template of another name, a switch
@@ -115,12 +105,6 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                --json: the whole answer
                                each tool's words: tools.md#series
                                on the port: series
-  nemia agents [--repo .]
-                               the agents a step may name, the repository's then the library's: what each is
-                               for, what it says it can do (an entry for each skill, read off its
-                               SKILL.md), and the skills it is given (its skills:)
-                               each tool's words: tools.md#agents
-                               on the port: agents
   nemia agents card <name> [--repo .] [--from repo|user]
                                that agent in the shape of an A2A Agent Card, JSON on stdout and
                                nothing else — every field the protocol marks REQUIRED but
@@ -252,13 +236,6 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                what a resource the api serves is, and each of its fields (nemia explain --help)
                                each tool's words: tools.md#explain
                                on the port: explain
-  nemia library [skills|agents|mcpservers|workflows [<name>] [--json]] [--factory <factory>]
-                               the store's library: the user library's skills, agents, MCP servers and
-                               workflows beside the builtins, each with the factories that add it;
-                               --factory: that factory's adds, each with its state and the fix of a missing one;
-                               given a kind and a name, that item whole, as YAML (--json: as JSON)
-                               each tool's words: tools.md#library, tools.md#library_agents, tools.md#library_mcpservers, tools.md#library_workflows, tools.md#library_adds, tools.md#library_skill, tools.md#library_agent, tools.md#library_mcpserver, tools.md#library_workflow
-                               on the port: library, library_agents, library_mcpservers, library_workflows, library_adds, library_skill, library_agent, library_mcpserver, library_workflow
   nemia record <runId> [--include <parts>] [--json]
                                a run's record and what is kept beside it, as YAML; --include <parts>,
                                comma-separated: record (the default), lines (the decide and refresh lines,
@@ -342,7 +319,7 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                refused before anything is written
                                --factory <name>: the workflow must be attached to the factory, whose
                                hires fill its steps, and a step left with no agent is refused (nemia
-                               factory --help). Without it, the run is started in the factory whose
+                               factory add --help). Without it, the run is started in the factory whose
                                repository holds --repo, else the daemon's own repository, when one
                                factory alone does; none, or two, is refused, naming the fix. In a
                                factory the run works on the repository it names for the workflow

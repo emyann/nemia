@@ -15,8 +15,11 @@ export type SidebarFactory = { readonly name: string; readonly default: boolean 
  */
 export type SidebarRun = { readonly factory: string | null; readonly waits: boolean; readonly working: boolean };
 
-/** What a factory's line says: how many of its runs wait on the person, and whether a session of it is at work. */
-export type FactorySigns = { readonly waiting: number; readonly alive: boolean };
+/**
+ * What a factory's line says: how many of its runs wait on the person, how many are in flight (those of the read that wait on nobody,
+ * which Home says as `5 in flight`), and whether a session of it is at work.
+ */
+export type FactorySigns = { readonly waiting: number; readonly inFlight: number; readonly alive: boolean };
 
 /** Whether `run` is in `factory`: it names it, or it names none and `factory` is the default. */
 const isIn = (run: SidebarRun, factory: SidebarFactory) => (factory.default ? run.factory === null : run.factory === factory.name);
@@ -31,9 +34,18 @@ const factorySignsSpec = spec<(factory: SidebarFactory, runs: readonly SidebarRu
       description: 'A factory shows the at-work sign exactly where a session of one of its own runs is at work',
       condition: ({ input: [factory, runs], output }) => output.alive === runs.some((run) => isIn(run, factory) && run.working),
     },
+    inFlightExactlyWhereOneWaitsOnNobody: {
+      description: 'A factory counts a run in flight exactly where one of its own runs waits on nobody, never another factory\'s',
+      condition: ({ input: [factory, runs], output }) => output.inFlight > 0 === runs.some((run) => isIn(run, factory) && !run.waits),
+    },
+    everyOwnRunCountedOnce: {
+      description: 'Each of its own runs is counted once, waiting or in flight, so the two counts add up to the runs it holds',
+      condition: ({ input: [factory, runs], output }) =>
+        output.waiting + output.inFlight === runs.filter((run) => isIn(run, factory)).length,
+    },
     neverBelowNothing: {
-      description: 'A factory never counts fewer than nothing waiting on the person',
-      condition: ({ output }) => output.waiting >= 0,
+      description: 'A factory never counts fewer than nothing waiting on the person, nor in flight',
+      condition: ({ output }) => output.waiting >= 0 && output.inFlight >= 0,
     },
   },
 });

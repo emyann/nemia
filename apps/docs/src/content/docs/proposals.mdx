@@ -104,6 +104,11 @@ Nemia judges every call an agent makes against the roles bound to it, and it rec
 the feed as an `Ungranted` event and in the counts of `nemia stats --json` and `GET /api/stats`. Nothing is refused for it yet: the call is answered as it always was.
 A call made in a run is kept with the run, and any other for 30 days. Your own calls are never judged.
 
+The board lists these calls on its Roles page: in Settings, under Roles for the whole store, and from each factory's Settings for that factory.
+The page also lists the roles and their bindings, with the command word each rule serves beside it. Each call is offered as a rule to add: to a
+role you wrote that is already bound to the caller, or as a new role and binding for it. One press writes it. A call made by an agent that acts
+in no factory is granted in every factory, which the row says before you press.
+
 ## Delegations and rules at auto
 
 By default, no agent approves anything. To let one, you write it a Delegation: what it may approve in one factory, in the shape of a

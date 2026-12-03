@@ -15,6 +15,7 @@ import { Route as CapabilitiesRouteImport } from './routes/capabilities'
 import { Route as ChatRouteImport } from './routes/chat'
 import { Route as InboxRouteImport } from './routes/inbox'
 import { Route as LibraryRouteImport } from './routes/library'
+import { Route as RolesRouteImport } from './routes/roles'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as StatsRouteImport } from './routes/stats'
@@ -34,6 +35,7 @@ import { Route as AgentsFromAgentRouteImport } from './routes/agents_.$from.$age
 import { Route as AgentsSkillsNewRouteImport } from './routes/agents_.skills.new'
 import { Route as FactoriesFactoryAgentsRouteImport } from './routes/factories.$factory_.agents'
 import { Route as FactoriesFactoryInboxRouteImport } from './routes/factories.$factory_.inbox'
+import { Route as FactoriesFactoryRolesRouteImport } from './routes/factories.$factory_.roles'
 import { Route as FactoriesFactorySettingsRouteImport } from './routes/factories.$factory_.settings'
 import { Route as FactoriesFactorySkillsRouteImport } from './routes/factories.$factory_.skills'
 import { Route as FactoriesFactoryVolumeRouteImport } from './routes/factories.$factory_.volume'
@@ -82,6 +84,11 @@ const InboxRoute = InboxRouteImport.update({
 const LibraryRoute = LibraryRouteImport.update({
   id: '/library',
   path: '/library',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RolesRoute = RolesRouteImport.update({
+  id: '/roles',
+  path: '/roles',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsRoute = SettingsRouteImport.update({
@@ -177,6 +184,11 @@ const FactoriesFactoryAgentsRoute = FactoriesFactoryAgentsRouteImport.update({
 const FactoriesFactoryInboxRoute = FactoriesFactoryInboxRouteImport.update({
   id: '/factories/$factory_/inbox',
   path: '/factories/$factory/inbox',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FactoriesFactoryRolesRoute = FactoriesFactoryRolesRouteImport.update({
+  id: '/factories/$factory_/roles',
+  path: '/factories/$factory/roles',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FactoriesFactorySettingsRoute =
@@ -295,6 +307,7 @@ export interface FileRoutesByFullPath {
   '/chat': typeof ChatRoute
   '/inbox': typeof InboxRoute
   '/library': typeof LibraryRoute
+  '/roles': typeof RolesRoute
   '/settings': typeof SettingsRoute
   '/setup': typeof SetupRoute
   '/stats': typeof StatsRoute
@@ -314,6 +327,7 @@ export interface FileRoutesByFullPath {
   '/agents/skills/new': typeof AgentsSkillsNewRoute
   '/factories/$factory/agents': typeof FactoriesFactoryAgentsRoute
   '/factories/$factory/inbox': typeof FactoriesFactoryInboxRoute
+  '/factories/$factory/roles': typeof FactoriesFactoryRolesRoute
   '/factories/$factory/settings': typeof FactoriesFactorySettingsRoute
   '/factories/$factory/skills': typeof FactoriesFactorySkillsRoute
   '/factories/$factory/volume': typeof FactoriesFactoryVolumeRoute
@@ -341,6 +355,7 @@ export interface FileRoutesByTo {
   '/chat': typeof ChatRoute
   '/inbox': typeof InboxRoute
   '/library': typeof LibraryRoute
+  '/roles': typeof RolesRoute
   '/settings': typeof SettingsRoute
   '/setup': typeof SetupRoute
   '/stats': typeof StatsRoute
@@ -360,6 +375,7 @@ export interface FileRoutesByTo {
   '/agents/skills/new': typeof AgentsSkillsNewRoute
   '/factories/$factory/agents': typeof FactoriesFactoryAgentsRoute
   '/factories/$factory/inbox': typeof FactoriesFactoryInboxRoute
+  '/factories/$factory/roles': typeof FactoriesFactoryRolesRoute
   '/factories/$factory/settings': typeof FactoriesFactorySettingsRoute
   '/factories/$factory/skills': typeof FactoriesFactorySkillsRoute
   '/factories/$factory/volume': typeof FactoriesFactoryVolumeRoute
@@ -388,6 +404,7 @@ export interface FileRoutesById {
   '/chat': typeof ChatRoute
   '/inbox': typeof InboxRoute
   '/library': typeof LibraryRoute
+  '/roles': typeof RolesRoute
   '/settings': typeof SettingsRoute
   '/setup': typeof SetupRoute
   '/stats': typeof StatsRoute
@@ -407,6 +424,7 @@ export interface FileRoutesById {
   '/agents_/skills/new': typeof AgentsSkillsNewRoute
   '/factories/$factory_/agents': typeof FactoriesFactoryAgentsRoute
   '/factories/$factory_/inbox': typeof FactoriesFactoryInboxRoute
+  '/factories/$factory_/roles': typeof FactoriesFactoryRolesRoute
   '/factories/$factory_/settings': typeof FactoriesFactorySettingsRoute
   '/factories/$factory_/skills': typeof FactoriesFactorySkillsRoute
   '/factories/$factory_/volume': typeof FactoriesFactoryVolumeRoute
@@ -436,6 +454,7 @@ export interface FileRouteTypes {
     | '/chat'
     | '/inbox'
     | '/library'
+    | '/roles'
     | '/settings'
     | '/setup'
     | '/stats'
@@ -455,6 +474,7 @@ export interface FileRouteTypes {
     | '/agents/skills/new'
     | '/factories/$factory/agents'
     | '/factories/$factory/inbox'
+    | '/factories/$factory/roles'
     | '/factories/$factory/settings'
     | '/factories/$factory/skills'
     | '/factories/$factory/volume'
@@ -482,6 +502,7 @@ export interface FileRouteTypes {
     | '/chat'
     | '/inbox'
     | '/library'
+    | '/roles'
     | '/settings'
     | '/setup'
     | '/stats'
@@ -501,6 +522,7 @@ export interface FileRouteTypes {
     | '/agents/skills/new'
     | '/factories/$factory/agents'
     | '/factories/$factory/inbox'
+    | '/factories/$factory/roles'
     | '/factories/$factory/settings'
     | '/factories/$factory/skills'
     | '/factories/$factory/volume'
@@ -528,6 +550,7 @@ export interface FileRouteTypes {
     | '/chat'
     | '/inbox'
     | '/library'
+    | '/roles'
     | '/settings'
     | '/setup'
     | '/stats'
@@ -547,6 +570,7 @@ export interface FileRouteTypes {
     | '/agents_/skills/new'
     | '/factories/$factory_/agents'
     | '/factories/$factory_/inbox'
+    | '/factories/$factory_/roles'
     | '/factories/$factory_/settings'
     | '/factories/$factory_/skills'
     | '/factories/$factory_/volume'
@@ -575,6 +599,7 @@ export interface RootRouteChildren {
   ChatRoute: typeof ChatRoute
   InboxRoute: typeof InboxRoute
   LibraryRoute: typeof LibraryRoute
+  RolesRoute: typeof RolesRoute
   SettingsRoute: typeof SettingsRoute
   SetupRoute: typeof SetupRoute
   StatsRoute: typeof StatsRoute
@@ -594,6 +619,7 @@ export interface RootRouteChildren {
   AgentsSkillsNewRoute: typeof AgentsSkillsNewRoute
   FactoriesFactoryAgentsRoute: typeof FactoriesFactoryAgentsRoute
   FactoriesFactoryInboxRoute: typeof FactoriesFactoryInboxRoute
+  FactoriesFactoryRolesRoute: typeof FactoriesFactoryRolesRoute
   FactoriesFactorySettingsRoute: typeof FactoriesFactorySettingsRoute
   FactoriesFactorySkillsRoute: typeof FactoriesFactorySkillsRoute
   FactoriesFactoryVolumeRoute: typeof FactoriesFactoryVolumeRoute
@@ -657,6 +683,13 @@ declare module '@tanstack/react-router' {
       path: '/library'
       fullPath: '/library'
       preLoaderRoute: typeof LibraryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/roles': {
+      id: '/roles'
+      path: '/roles'
+      fullPath: '/roles'
+      preLoaderRoute: typeof RolesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings': {
@@ -790,6 +823,13 @@ declare module '@tanstack/react-router' {
       path: '/factories/$factory/inbox'
       fullPath: '/factories/$factory/inbox'
       preLoaderRoute: typeof FactoriesFactoryInboxRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/factories/$factory_/roles': {
+      id: '/factories/$factory_/roles'
+      path: '/factories/$factory/roles'
+      fullPath: '/factories/$factory/roles'
+      preLoaderRoute: typeof FactoriesFactoryRolesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/factories/$factory_/settings': {
@@ -935,6 +975,7 @@ const rootRouteChildren: RootRouteChildren = {
   ChatRoute: ChatRoute,
   InboxRoute: InboxRoute,
   LibraryRoute: LibraryRoute,
+  RolesRoute: RolesRoute,
   SettingsRoute: SettingsRoute,
   SetupRoute: SetupRoute,
   StatsRoute: StatsRoute,
@@ -954,6 +995,7 @@ const rootRouteChildren: RootRouteChildren = {
   AgentsSkillsNewRoute: AgentsSkillsNewRoute,
   FactoriesFactoryAgentsRoute: FactoriesFactoryAgentsRoute,
   FactoriesFactoryInboxRoute: FactoriesFactoryInboxRoute,
+  FactoriesFactoryRolesRoute: FactoriesFactoryRolesRoute,
   FactoriesFactorySettingsRoute: FactoriesFactorySettingsRoute,
   FactoriesFactorySkillsRoute: FactoriesFactorySkillsRoute,
   FactoriesFactoryVolumeRoute: FactoriesFactoryVolumeRoute,

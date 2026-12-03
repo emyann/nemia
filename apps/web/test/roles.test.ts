@@ -1,0 +1,53 @@
+/**
+ * What the Roles page reads of the store (src/lib/roles.ts): the join of each binding to the role it names, and the offer a call makes
+ * where several roles the person wrote are bound to its caller.
+ */
+import { test } from 'vitest';
+import assert from 'node:assert/strict';
+import { grantOfferOf, grantsOf, placesOf, type HeldBinding, type HeldRole, type UngrantedCall } from '../src/lib/roles.ts';
+
+const role = (name: string, namespace: string | null) =>
+  ({
+    kind: namespace === null ? 'ClusterRole' : 'Role',
+    name,
+    namespace,
+    builtin: false,
+    rules: [{ resources: ['workflows'], verbs: ['get'], resourceNames: [] }],
+  }) satisfies HeldRole;
+
+const binding = (name: string, namespace: string, roleName: string) =>
+  ({
+    kind: 'RoleBinding',
+    name,
+    namespace,
+    roleRef: { kind: 'Role', name: roleName },
+    subjects: [{ kind: 'Agent', name: 'critic' }],
+  }) satisfies HeldBinding;
+
+const call = {
+  subject: { kind: 'Agent', name: 'critic' },
+  factory: 'acme',
+  workflow: null,
+  step: null,
+  verb: 'delete',
+  resource: 'runs',
+  scope: 'acme',
+} satisfies UngrantedCall;
+
+test('a RoleBinding names a Role of its own namespace only: a Role of another factory with the same name is not joined', () => {
+  assert.deepEqual(grantsOf([role('r', 'beta')], [binding('b', 'acme', 'r')]), []);
+  assert.equal(
+    grantsOf([role('r', 'acme'), role('r', 'beta')], [binding('b', 'acme', 'r')])
+      .map((g) => g.role.namespace)
+      .join(),
+    'acme',
+  );
+});
+
+test('every role the person wrote that is bound to the caller is offered to add the rule to', () => {
+  const roles = [role('one', 'acme'), role('two', 'acme')];
+  const bindings = [binding('b1', 'acme', 'one'), binding('b2', 'acme', 'two')];
+  const offer = grantOfferOf(call, grantsOf(roles, bindings), placesOf(roles, bindings));
+  assert.equal(offer.kind, 'add');
+  assert.deepEqual(offer.kind === 'add' ? offer.roles.map((r) => r.name) : [], ['one', 'two']);
+});

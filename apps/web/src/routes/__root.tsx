@@ -58,7 +58,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
  * which a page that fills the window takes off its height beside `--frame-top` and `--frame-foot`, so no page's height assumes they
  * are not there. Then the page, under the strip of its place's tabs, Settings' or the Library's, on a tab's page (`FrameTabs`,
  * `tabsOf`), in the frame's grid (`FrameGrid`), by the span the deepest matched route's `staticData.frame` names (`wide` by default),
- * and bare for `bleed`. The page's column (`<main data-frame-page>`) is the named container `@container/page`, and a page lays out by
+ * and bare for `bleed`. The strip is read at the page last loaded, so a page going away is not redrawn under its destination's strip.
+ * The page's column (`<main data-frame-page>`) is the named container `@container/page`, and a page lays out by
  * it (`@<size>/page:`), never by the window: beside the pane and the docked sheet it is narrower than the window
  * (`test/page-room.test.ts`). At the right of the frame's row, the frame's one side sheet (`FrameSheet`): docked, the third pane at
  * 1600 and wider, or the kit's modal sheet on a narrow screen. It shows one thing at a time: what the address's `?bar=` names
@@ -77,6 +78,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
  */
 function Root() {
   const path = useRouterState({ select: (state) => state.location.pathname });
+  const shown = useRouterState({ select: (state) => state.resolvedLocation?.pathname ?? state.location.pathname });
   const frame = useMatches({
     select: (matches) => matches.reduce<PageSpan>((span, match) => match.staticData?.frame ?? span, 'wide'),
   });
@@ -109,7 +111,7 @@ function Root() {
                         <LinkRefusal />
                       </div>
                     </div>
-                    <FrameTabs path={path}>
+                    <FrameTabs path={shown}>
                       {frame === 'bleed' ? (
                         <Outlet />
                       ) : (

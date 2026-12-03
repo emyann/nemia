@@ -9,8 +9,9 @@
  * program itself. A subject's namespace, or else a RoleBinding's own, must be the caller's factory; a ClusterRoleBinding's subject with
  * none holds the caller in every factory. A RoleBinding covers the requests in its factory; a ClusterRoleBinding every one. A rule covers a
  * request where it names its resource (`runs`, or `runs/retry` for a sub-resource) and its verb, names no names or the request's, and,
- * where it is limited to the caller's own run (`ownRun`), the request reaches that run. Judging grants or refuses nothing: the api
- * records an ungranted call and answers it as it does today. Pure.
+ * where it is limited to the caller's own run (`ownRun`), the request reaches that run. A subject that is the group of every caller
+ * (`system:authenticated`, Kubernetes' group of the same name) holds every subject caller in every factory. Judging grants or refuses
+ * nothing: what an ungranted call becomes, recorded or refused, is the factory's access mode's (`access-verdict.contract.ts`). Pure.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { ResourceVerb, RoleRule, RoleSubject } from 'objects';
@@ -57,11 +58,20 @@ export type GrantBinding = {
 export type GrantRole = { readonly kind: 'Role' | 'ClusterRole'; readonly name: string };
 
 /**
+ * The group every caller of the api is in, Kubernetes' `system:authenticated`: a binding's subject of it holds every subject caller, in
+ * every factory, and the built-in binding `system:discovery` grants health and discovery through it.
+ */
+export type EveryCaller = { readonly kind: 'Group'; readonly name: 'system:authenticated' };
+
+/** A subject of a binding as the judgement reads it: an agent, a step, a program, or the group of every caller. */
+export type GrantSubject = RoleSubject | EveryCaller;
+
+/**
  * One binding as the judgement is handed it: the binding, its subjects, the role it names and that role's rules (none where it is gone).
  */
 export type BoundGrant = {
   readonly binding: GrantBinding;
-  readonly subjects: readonly RoleSubject[];
+  readonly subjects: readonly GrantSubject[];
   readonly role: GrantRole;
   readonly rules: readonly RoleRule[];
 };
@@ -84,8 +94,12 @@ const resourceOf = (request: GrantRequest) =>
 const namespaceOf = (subject: RoleSubject, binding: GrantBinding) =>
   subject.namespace !== undefined ? subject.namespace : binding.namespace;
 
-/** Whether `subject`, a subject of `binding`, is `caller`: its kind is what the caller's token was minted for, its names the caller's. */
-const isCaller = (subject: RoleSubject, binding: GrantBinding, caller: Subject) => {
+/**
+ * Whether `subject`, a subject of `binding`, is `caller`: the group of every caller is; else its kind is what the caller's token was minted
+ * for, its names the caller's.
+ */
+const isCaller = (subject: GrantSubject, binding: GrantBinding, caller: Subject) => {
+  if (subject.kind === 'Group') return subject.name === 'system:authenticated';
   const namespace = namespaceOf(subject, binding);
   if (namespace !== null && namespace !== caller.factory) return false;
   if (subject.kind === 'Agent') return caller.holds === 'agent' && subject.name === caller.name;

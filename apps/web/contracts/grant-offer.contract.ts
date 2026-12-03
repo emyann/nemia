@@ -50,6 +50,15 @@ export type Place = {
 };
 
 /**
+ * The group every caller of the api is in, Kubernetes' `system:authenticated`, which the built-in binding `system:discovery` names: it holds
+ * every caller, as the api's judgement reads it.
+ */
+export type EveryCaller = { readonly kind: 'Group'; readonly name: 'system:authenticated' };
+
+/** A subject of a binding as the board reads it: an agent, a step, a program, or the group of every caller. */
+export type BoundSubject = RoleSubject | EveryCaller;
+
+/**
  * One binding with the role it names: where the role is and whether it is built in (read-only), its rules, the binding's own namespace
  * (null: a ClusterRoleBinding, store-wide) and its subjects.
  */
@@ -58,7 +67,7 @@ export type BoundGrant = {
   readonly builtin: boolean;
   readonly rules: readonly RoleRule[];
   readonly namespace: string | null;
-  readonly subjects: readonly RoleSubject[];
+  readonly subjects: readonly BoundSubject[];
 };
 
 /** What the row offers: already granted, and by which role; the roles to add the rule to; a new role and binding; or nothing. */
@@ -68,8 +77,12 @@ export type GrantOffer =
   | { readonly kind: 'create'; readonly role: RoleAt; readonly binding: string; readonly subject: RoleSubject }
   | { readonly kind: 'taken'; readonly name: string };
 
-/** Whether `subject`, a subject of a binding in `namespace`, is the caller of `call`: as the api's `isCaller` judges it. */
-const holdsCaller = (subject: RoleSubject, namespace: string | null, call: UngrantedCall) => {
+/**
+ * Whether `subject`, a subject of a binding in `namespace`, is the caller of `call`: as the api's `isCaller` judges it, the group of every
+ * caller holding every one.
+ */
+const holdsCaller = (subject: BoundSubject, namespace: string | null, call: UngrantedCall) => {
+  if (subject.kind === 'Group') return subject.name === 'system:authenticated';
   const where = subject.namespace !== undefined ? subject.namespace : namespace;
   if (where !== null && where !== call.factory) return false;
   if (subject.kind === 'Agent') return call.subject.kind === 'Agent' && subject.name === call.subject.name;

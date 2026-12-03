@@ -83,20 +83,12 @@ test("a person's token mints a token of the person's, and one for an agent bound
   const theirs = await send('POST', '/api/tokens', personToken, {
     name: 'tokens-mill-review',
     agent: 'review',
-    holds: 'agent',
     factory: 'mill',
     narrowed: 'read',
   });
   assert.equal(theirs.status, 201);
   const { token, createdAt, ...held } = (await theirs.json()) as TokenMinted;
-  assert.deepEqual(held, {
-    name: 'tokens-mill-review',
-    holder: 'agent',
-    agent: 'review',
-    holds: 'agent',
-    factory: 'mill',
-    narrowed: 'read',
-  });
+  assert.deepEqual(held, { name: 'tokens-mill-review', holder: 'agent', agent: 'review', factory: 'mill', narrowed: 'read' });
   assert.equal(typeof token, 'string');
   assert.equal(typeof createdAt, 'string');
 });

@@ -47,10 +47,13 @@ test('two records that differ only in the factory the request reached are two ro
     '2026-12-03',
     () => true,
   );
-  assert.deepEqual(rows.map((r) => [r.request.factory, r.count]).sort(), [
-    ['acme', 1],
-    ['beta', 1],
-  ]);
+  assert.deepEqual(
+    rows.map((r) => [r.request.factory, r.count]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+    [
+      ['acme', 1],
+      ['beta', 1],
+    ],
+  );
 });
 
 test('a call outside the days asked, and a call of a run not kept, is not counted', () => {

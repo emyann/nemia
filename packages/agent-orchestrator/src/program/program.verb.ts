@@ -24,6 +24,7 @@ import { needsEnv } from '../needs/needs.verb.ts';
 import { ownBin } from '../nemia/level.store.ts';
 import { CARRIED_FOLDER } from '../step/step.ts';
 import {
+  PROGRAM_RESOURCES,
   programDownMessage,
   programStatus,
   programTaskId,
@@ -80,7 +81,7 @@ export const declaredPrograms = (listing: readonly FactoryListing[]) =>
 /**
  * A program's task as the engine is asked to file it: the command harness, long-lived, its line run by the shell in the factory's tree,
  * its stdout and stderr one stream, the tools folder and the daemon's own bin first on its path, the factory's name and carried files
- * and its session token in its environment.
+ * and its session token in its environment, and the memory a program asks (`PROGRAM_RESOURCES`) in place of a session's defaults.
  * @param d The program, as `declaredPrograms` gives it.
  * @param token The program's session token, minted as it is filed.
  * @param home The store's root folder.
@@ -94,6 +95,7 @@ const programSpec = (d: Declared, token: string, home: string) => {
     restartPolicy: 'Always',
     brief: `program ${d.name} of ${d.factory}: ${d.program.run}`,
     cwd: d.tree,
+    resources: PROGRAM_RESOURCES,
     config: {
       command: ['sh', '-c', `exec 2>&1\n${d.program.run}`],
       env: {

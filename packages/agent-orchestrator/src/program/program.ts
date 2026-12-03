@@ -9,13 +9,21 @@ import type { ProgramsDueOf } from '../../contracts/programs-due.contract.ts';
 import type { Program as ProgramObject } from 'objects';
 import type { Program } from '../factory/factory.ts';
 
+/**
+ * What every program's task asks of the machine's memory, a container's `resources`: a request near what a program's node process holds
+ * (about 90 MB), so admission counts it at that and not at a session's default ask (`WF_MEMORY_REQUEST`), and a limit that leaves it
+ * room. Sessions and checks keep the engine's defaults.
+ */
+export const PROGRAM_RESOURCES = { requests: { memory: '256Mi' }, limits: { memory: '1Gi' } } as const;
+
 /** The id every program's task begins with, which the record of the controller and a person's `nemia get runs` tell it by. */
 const PROGRAM_PREFIX = 'program-';
 
 /**
  * The id of the task that runs `program` of `factory`: the factory's name, the program's, and a digest of the line it runs, the
- * conditions it writes, the factory's generation and its tree, so a program whose declaration or factory changed is a new task and the old
- * one is stopped.
+ * conditions it writes, the factory's generation, its tree and the memory its task asks (`PROGRAM_RESOURCES`), so a program whose
+ * declaration, factory or ask changed is a new task and the old one is stopped: a daemon upgraded to a new ask refiles every program
+ * already running under it.
  * @param factory The factory's name.
  * @param name The program's name.
  * @param program The program as the template declares it.
@@ -24,7 +32,7 @@ const PROGRAM_PREFIX = 'program-';
  */
 export const programTaskId = (factory: string, name: string, program: Program, generation: number | undefined, tree: string) => {
   const digest = createHash('sha256')
-    .update(JSON.stringify([program.run, program.writes, generation ?? 1, tree]))
+    .update(JSON.stringify([program.run, program.writes, generation ?? 1, tree, PROGRAM_RESOURCES]))
     .digest('hex')
     .slice(0, 8);
   return `${PROGRAM_PREFIX}${factory}-${name}-${digest}`;

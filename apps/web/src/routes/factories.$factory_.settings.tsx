@@ -8,7 +8,6 @@ import { FactoryRules } from '@/components/factory/FactoryRules';
 import { TemplateCard } from '@/components/factory/TemplateCard';
 import { FactoryTrust } from '@/components/factory/FactoryTrust';
 import { FactoryTriggers } from '@/components/factory/FactoryTriggers';
-import { FactoryServers } from '@/components/factory/FactoryServers';
 import { FactoryPrograms } from '@/components/factory/FactoryPrograms';
 import { FactoryVolumes } from '@/components/factory/FactoryVolumes';
 import { LibraryAdds } from '@/components/library/LibraryAdds';
@@ -17,29 +16,18 @@ import { NemiaFactoryLevel } from '@/components/nemia/NemiaFactoryLevel';
 import { levelQuery } from '@/lib/api/nemia';
 import { factoryLevel, Trail } from '@/components/nav/Trail';
 import { delegationsQuery } from '@/lib/api/proposals';
-import {
-  factoriesQuery,
-  factoryInstructionQuery,
-  factorySchedulesQuery,
-  factoryRulesQuery,
-  factoryServersQuery,
-} from '@/lib/api/factories';
+import { factoriesQuery, factoryInstructionQuery, factorySchedulesQuery, factoryRulesQuery } from '@/lib/api/factories';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /**
  * A factory's settings, at /factories/$factory/settings: `$factory_` draws it on its own, not inside the factory's route,
- * which has no outlet for it. It waits for the factories, then prefetches the rules, the instruction, the delegations, the
- * schedules and the MCP servers of a factory a person made, each of which says why it does not read in its own section; the
- * default factory and a name no factory has ask for none. The servers are prefetched because something that mounts beside the
- * page after its first render narrows a canvas already fitted — and because that read spawns a harness session, which the
- * loader makes once per visit rather than on each render. The query never goes stale (`factoryServersQuery`), so the loader
- * reads it as stale on entering the page (`OPENED`) and the section's mount reads nothing again; a preload, on a link's hover,
- * reads none, since the page it would read for is not open.
-
+ * which has no outlet for it. It waits for the factories, then prefetches the rules, the instruction, the delegations and the
+ * schedules of a factory a person made, each of which says why it does not read in its own section; the
+ * default factory and a name no factory has ask for none.
  */
 export const Route = createFileRoute('/factories/$factory_/settings')({
   staticData: { frame: 'reading' },
-  loader: async ({ context, params, cause }) => {
+  loader: async ({ context, params }) => {
     const factories = await context.queryClient.ensureQueryData(factoriesQuery);
     void context.queryClient.prefetchQuery(levelQuery);
     if (factories.some((f) => f.name === params.factory && !f.default))
@@ -48,20 +36,11 @@ export const Route = createFileRoute('/factories/$factory_/settings')({
         context.queryClient.prefetchQuery(factoryInstructionQuery(params.factory)),
         context.queryClient.prefetchQuery(delegationsQuery(params.factory)),
         context.queryClient.prefetchQuery(factorySchedulesQuery(params.factory)),
-        cause === 'preload'
-          ? undefined
-          : context.queryClient.prefetchQuery({ ...factoryServersQuery(params.factory), staleTime: OPENED[cause] }),
       ]);
   },
   component: SettingsPage,
   errorComponent: ({ error }) => <ReadTrouble what="the factories" error={error} className="p-4" />,
 });
-
-/**
- * How old the servers' states may be for the loader to keep them: none on entering the page, which reads them once, and any while the
- * page stays open (a search or a reload of the route's own), which leaves the read to Check again.
- */
-const OPENED = { enter: 0, stay: Infinity } as const;
 
 /**
  * What a person sets of one factory: first, the template it is made from, where it has one, read-only (`TemplateCard`); the line that opens
@@ -122,7 +101,6 @@ function SettingsPage() {
             </TextLink>
           </p>
           <FactoryInstruction name={name} />
-          <FactoryServers name={name} />
           <LibraryAdds name={name} />
           <FactoryTriggers name={name} line={factory.commands.trigger} scheduleLine={factory.commands.schedule} />
         </>

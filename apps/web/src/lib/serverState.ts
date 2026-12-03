@@ -1,6 +1,6 @@
 /**
  * What a factory server's state means on the board: the harness's own word — `connected`, `needs-auth`, `failed`, `pending`,
- * `disabled` — or none read, drawn in the one meaning each carries. One writer, read by the factory's settings page and by
+ * `disabled` — or none read, drawn in the one meaning each carries. One writer, read by the factory's MCP page and by
  * Capabilities, so the same word is the same colour on both.
  *
  * A colour means one of five things here: `needs-auth` is **yours**, the one state that waits on a person; `connected` is **alive**;

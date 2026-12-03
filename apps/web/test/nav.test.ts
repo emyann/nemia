@@ -24,10 +24,10 @@ describe("STORE_LINES and FACTORY_PLACES: the sidebar's store lines and an open 
       ],
     );
   });
-  test('an open factory lists its Inbox, Runs, Proposals, Workflows, Agents and Skills, its Settings no line among them', () => {
+  test('an open factory lists its Inbox, Runs, Proposals, Workflows, Agents, Skills and MCP, its Settings no line among them', () => {
     assert.deepEqual(
       FACTORY_PLACES.map((place) => place.label),
-      ['Inbox', 'Runs', 'Proposals', 'Workflows', 'Agents', 'Skills'],
+      ['Inbox', 'Runs', 'Proposals', 'Workflows', 'Agents', 'Skills', 'MCP'],
     );
   });
 });
@@ -82,6 +82,7 @@ describe('seatOf: each page of the seat table at its level, under its destinatio
       ['/factories/kit/agents/a', 'agents'],
       ['/factories/kit/skills', 'skills'],
       ['/factories/kit/skills/s', 'skills'],
+      ['/factories/kit/mcp', 'mcp'],
     ];
     for (const [path, place] of rows) assert.deepEqual(seatOf(path), { level: 'factory', factory: 'kit', place }, path);
     assert.deepEqual(seatOf('/factories/a%20b/runs'), { level: 'factory', factory: 'a b', place: 'runs' });
@@ -133,6 +134,7 @@ test("pageNameOf: a page's head names its factory's place, a factory agent's pag
     ['/factories/kit/settings', 'Settings'],
     ['/factories/kit/agents', 'Agents'],
     ['/factories/kit/agents/note-writer', 'Note writer'],
+    ['/factories/kit/mcp', 'MCP'],
     ['/', 'Home'],
     ['/runs', 'Runs'],
     ['/labels/k/v', 'Runs'],
@@ -186,6 +188,7 @@ test("tabsOf: a tab's page has the strip of its place, in its order, and any oth
     '/runs',
     '/stats',
     '/factories/kit/skills',
+    '/factories/kit/mcp',
     '/factories/kit/workflows',
     '/factories/kit/agents',
     '/factories/kit/settings',

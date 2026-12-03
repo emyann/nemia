@@ -93,6 +93,7 @@ const CALLS: ReadonlyArray<readonly [string, GrantCaller, readonly GrantRequest[
           call('list', 'cards', null, null),
           call('get', 'stats', null, null),
           call('get', 'runs'),
+          call('get', 'cards'),
           call('create', 'cards'),
           call('update', 'cards'),
           call('delete', 'cards'),
@@ -106,6 +107,7 @@ describe('sdlc, applied and rendered, grants each call its steps, programs and n
   const bound = async (store: string) => ({
     inFactory: await atStore(store, boundGrantsFor(FACTORY)),
     storeWide: await atStore(store, boundGrantsFor(null)),
+    other: await atStore(store, boundGrantsFor('other')),
   });
   const held = {} as { grants: Bound };
 
@@ -122,6 +124,19 @@ describe('sdlc, applied and rendered, grants each call its steps, programs and n
 
   test('REFUSED: grace deletes a run, which no role of the team grants her', () => {
     assert.equal(grantOf(call('delete', 'runs'), agent('grace', 'implement'), held.grants.inFactory).decision, 'ungranted');
+  });
+
+  test('REFUSED: an agent that holds the name of a program updates a run condition, which only the programs are granted', () => {
+    assert.equal(grantOf(call('update', 'runs', 'conditions'), agent('land'), held.grants.inFactory).decision, 'ungranted');
+  });
+
+  test('REFUSED: argus deletes a card, which only the janitor nodes are granted', () => {
+    assert.equal(grantOf(call('delete', 'cards'), agent('argus'), held.grants.inFactory).decision, 'ungranted');
+  });
+
+  test('REFUSED: a janitor node files a card in another factory, which is left to that factory', () => {
+    const request = call('create', 'cards', null, 'other');
+    assert.equal(grantOf(request, node('file-cards'), held.grants.other).decision, 'ungranted');
   });
 
   test('REFUSED: a read-only agent creates a card, which no role of the team grants it', () => {

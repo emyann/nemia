@@ -317,8 +317,8 @@ spend that needs a person's word is `yours`.
 - **Pink, on a live link (`#ff2e97`):** the colour of what moves along a
   live link, a packet on a wire, only while it moves: never text, never a
   fill, about 30° from the failure red. It is the board's own variable,
-  defined by the first change that draws a moving link (the Floor's or a
-  run graph's live wires), and not before.
+  defined by the first change that draws a moving link (a run
+  graph's live wires), and not before.
 - **Failure** is kept for what failed, readable on every rung. A board
   where nothing failed does not show it.
 - **Rest** is the label's grey, with black ink, for what is at rest: a

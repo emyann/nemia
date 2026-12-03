@@ -1,37 +1,22 @@
 /**
- * The floor's frame and what shows in it: whether it is laid out, whether a card is in view under React Flow's transform, and where to
- * move the view to bring one into it. Pure, for the Factory's floor (`FactoryCanvas`) and its node test.
+ * A canvas's frame and what shows in it: whether it is laid out, whether a card is in view under React Flow's transform, and where to
+ * move the view to bring one into it. Pure, for the factories' canvas (`FactoriesCanvas`) and its node test.
  */
+
+/** React Flow's transform: the pan across and down, in the frame's pixels, and the zoom. */
+type Transform = readonly [x: number, y: number, zoom: number];
 
 /** How big a frame is drawn, in its own pixels. */
 export type Size = { width: number; height: number };
 
-/** A card's box on the floor, in the floor's units. */
+/** A card's box on the canvas, in the canvas's units. */
 export type Box = { x: number; y: number; width: number; height: number };
-
-/** React Flow's transform: the pan across and down, in the frame's pixels, and the zoom. */
-export type Transform = readonly [x: number, y: number, zoom: number];
 
 /**
  * How big `el` is laid out, in its own pixels: 0 × 0 while it is hidden or off the page.
  * @param el The element the frame is drawn in, by its client width and height.
  */
 export const sizeOf = (el: { clientWidth: number; clientHeight: number }) => ({ width: el.clientWidth, height: el.clientHeight });
-
-/** What a card is to React Flow's store, in so far as it says where the card is drawn on the floor and how big it measured. */
-type Measured = { internals: { positionAbsolute: { x: number; y: number } }; measured: { width?: number; height?: number } };
-
-/**
- * The boxes of `nodes` on the floor, as React Flow's store keeps them (`nodeLookup`); a card not measured yet takes no room.
- * @param nodes The cards as React Flow's store keeps them: where each is drawn and how big it measured.
- */
-export function boxesOf(nodes: Iterable<Measured>) {
-  return [...nodes].map(({ internals, measured }) => ({
-    ...internals.positionAbsolute,
-    width: measured.width ?? 0,
-    height: measured.height ?? 0,
-  }));
-}
 
 /** How much of the frame a card brought into view may take across or down, at most. */
 const ROOM = 0.9;
@@ -49,26 +34,13 @@ function drawn(box: Box, [x, y, zoom]: Transform) {
 
 /**
  * Whether all of `box` is drawn inside a frame of `size` under `transform`.
- * @param box The card's box on the floor, in the floor's units.
+ * @param box The card's box on the canvas, in the canvas's units.
  * @param transform React Flow's transform: the pan, in the frame's pixels, and the zoom.
  * @param size How big the frame is drawn, in its own pixels.
  */
 export function wholeInView(box: Box, transform: Transform, size: Size) {
   const at = drawn(box, transform);
   return at.x >= 0 && at.y >= 0 && at.x + at.width <= size.width && at.y + at.height <= size.height;
-}
-
-/**
- * Whether any of `boxes` is drawn, even in part, inside a frame of `size` under `transform`; none is in no frame without a size.
- * @param boxes The cards' boxes on the floor, in the floor's units.
- * @param transform React Flow's transform: the pan, in the frame's pixels, and the zoom.
- * @param size How big the frame is drawn, in its own pixels.
- */
-export function anyInView(boxes: readonly Box[], transform: Transform, size: Size) {
-  return boxes.some((box) => {
-    const at = drawn(box, transform);
-    return at.x < size.width && at.y < size.height && at.x + at.width > 0 && at.y + at.height > 0;
-  });
 }
 
 /**
@@ -85,7 +57,7 @@ function aim(start: number, length: number, room: number, zoom: number) {
  * room's middle, or, on a side it does not fit even then, its left at the room's left or its top at the room's top. Null when all of it
  * is in that room already, and when the frame has no room below its panels — hidden, squeezed flat, or a strip — which has no middle
  * to aim at: a caller that must bring the card into view waits until the frame has one.
- * @param box The card's box on the floor, in the floor's units.
+ * @param box The card's box on the canvas, in the canvas's units.
  * @param transform React Flow's transform now: the pan, in the frame's pixels, and the zoom.
  * @param size How big the frame is drawn, in its own pixels.
  * @param minZoom The least zoom the view may take to fit the card.

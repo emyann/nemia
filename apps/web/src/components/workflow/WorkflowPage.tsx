@@ -258,7 +258,7 @@ function Workflow({
 
 /**
  * The workflow's head: its name, where it is read from, in `factory` when it is read in a named
- * one, the factories in `tags`, each linked to its floor, its step count and its folder, as the api names it; Build where `onBuild` is
+ * one, the factories in `tags`, each linked to its Runs, its step count and its folder, as the api names it; Build where `onBuild` is
  * given, Remove for `removable`, the folder the board removes, and why it has no builder.
  */
 function WorkflowHeader({

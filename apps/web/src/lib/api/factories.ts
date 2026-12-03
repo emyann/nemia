@@ -187,8 +187,8 @@ export const factoriesQuery = queryOptions({
 });
 
 /**
- * The factories as a floor places them, by their name and whether each is the default factory, in the order the api lists them: one read
- * of the list, no factory's lines asked, so a factory's floor waits on nothing more. Under `['factories']`, so a write that reads the
+ * The factories as a pane places them, by their name and whether each is the default factory, in the order the api lists them: one read
+ * of the list, no factory's lines asked, so a factory's page waits on nothing more. Under `['factories']`, so a write that reads the
  * factories again reads it too.
  */
 export const factoryPlacesQuery = queryOptions({

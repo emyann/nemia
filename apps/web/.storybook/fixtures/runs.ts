@@ -560,7 +560,7 @@ export const READS: Record<'1sw7' | '72wy' | 'vqvd', { steps: StepRead[] }> = {
   },
 };
 
-/** The floor's runs: 1sw7 at work, a run waiting on lgll, one for a run slot, one held, and vqvd waiting on you, its land failed. */
+/** Runs at work: 1sw7 at work, one waiting on lgll, one for a run slot, one held, and vqvd waiting on you, its land failed. */
 export const onTheFloor: RunList = listOf([VQVD, AT_WORK, WAITING_ON_LGLL[0], FOR_A_SLOT, HELD], { waiting: 1, inFlight: 4, finished: 0 });
 
 /** The runs in flight when nothing waits on you, as the list answers them: lgll being checked and two waiting on the checkout it holds. */

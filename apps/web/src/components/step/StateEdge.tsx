@@ -4,10 +4,10 @@ import { useReducedMotion } from '../../lib/useReducedMotion';
 import { PacketChip } from './PacketChip';
 
 /**
- * What an edge on a canvas is drawn from: what it says (`CanvasEdge.state`), whether it is a loop's edge back, whether it is a line of
- * what a run reads as context (`read`), faint and dotted, which no run waits on, and the packet a step handed along it, if one.
+ * What an edge on a canvas is drawn from: what it says (`CanvasEdge.state`), whether it is a loop's edge back, whether its route was not
+ * taken, and the packet a step handed along it, if one.
  */
-type StateEdgeData = { state: EdgeState; loop: boolean; read?: boolean; untaken?: boolean; packet?: Packet };
+type StateEdgeData = { state: EdgeState; loop: boolean; untaken?: boolean; packet?: Packet };
 export type StateFlowEdge = Edge<StateEdgeData, 'state'>;
 
 /**
@@ -15,9 +15,9 @@ export type StateFlowEdge = Edge<StateEdgeData, 'state'>;
  * colour, with a dot travelling its path (`Travelling`). An `after` edge is React Flow's bezier between the nodes' sides. A
  * loop's edge back curves beneath the row from under its looping step (`loopPath`), dashed, with the round it is on beside
  * it, and moves as a running edge does while its round is due. Its arrow is the `markerEnd` `stepEdges` gives it, in its colour.
- * Its label is drawn after the dot, so the dot passes under the round and not over its words. A line of what a run reads is faint and
- * dotted, with no arrow (`READ_LINE`). A route its condition did not take is thin and faint (`UNTAKEN`), its label kept. An edge that
- * carries a packet draws it as a chip at its middle (`PacketChip`), under its label where it has one.
+ * Its label is drawn after the dot, so the dot passes under the round and not over its words. A route its condition did not take is thin
+ * and faint (`UNTAKEN`), its label kept. An edge that carries a packet draws it as a chip at its middle (`PacketChip`), under its label
+ * where it has one.
  */
 export function StateEdge({
   sourceX,
@@ -30,7 +30,7 @@ export function StateEdge({
   label,
   data,
 }: EdgeProps<StateFlowEdge>) {
-  const { state, loop, read = false, untaken = false, packet } = data ?? { state: 'to-come', loop: false };
+  const { state, loop, untaken = false, packet } = data ?? { state: 'to-come', loop: false };
   const { path, labelX, labelY } = loop
     ? loopPath({ x: sourceX, y: sourceY }, { x: targetX, y: targetY })
     : bezier(getBezierPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition }));
@@ -39,10 +39,10 @@ export function StateEdge({
     <>
       <BaseEdge
         path={path}
-        markerEnd={read ? undefined : markerEnd}
-        data-state={read ? 'read' : state}
+        markerEnd={markerEnd}
+        data-state={state}
         data-untaken={untaken || undefined}
-        style={read ? READ_LINE : { stroke, ...edgeLine(state, loop), ...(untaken ? UNTAKEN : {}) }}
+        style={{ stroke, ...edgeLine(state, loop), ...(untaken ? UNTAKEN : {}) }}
       />
       {state === 'running' && <Travelling path={path} colour={stroke} />}
       <EdgeText
@@ -64,15 +64,6 @@ export function StateEdge({
 
 /** A route not taken: a hairline, faint, dashed as work that will not come. */
 const UNTAKEN = { strokeWidth: 0.75, opacity: 0.4 } as const;
-
-/** A line of what a run reads as context: faint and dotted, beneath every wait. */
-export const READ_LINE = {
-  stroke: 'var(--md-sys-color-outline)',
-  strokeWidth: 1.25,
-  strokeDasharray: '1 5',
-  strokeLinecap: 'round',
-  opacity: 0.8,
-} as const;
 
 const bezier = ([path, labelX, labelY]: ReturnType<typeof getBezierPath>) => ({ path, labelX, labelY });
 

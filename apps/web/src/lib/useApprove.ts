@@ -13,7 +13,7 @@ type ApprovalBody = { message?: string; answers?: readonly QuestionAnswer[]; bud
  * An approval of a step through the api (`approveStep`) — at its gate, or of a loop out of rounds as it stands, which the package ends
  * as the CLI's `approve` does — then `onApproved`, then the run read again once (`runsMoved`): its detail, and the list the Factory's card
  * reads, each by its own key, never a decision, which is keyed by the state it was read for. Sent in the run's namespace: `namespace`
- * where the caller holds it, as a card on the floor does, else the run's own (`useRunNamespace`).
+ * where the caller holds it, as a row of the list does, else the run's own (`useRunNamespace`).
  * @param runId The run's id.
  * @param step The name of the step approved.
  */

@@ -31,7 +31,7 @@ export const Route = createFileRoute('/')({
   },
   /**
    * Waits for the factories and the light answer of each, which the blocks count, for the strip's two reads of the factory in view (the
-   * runs not finished, and those finished today), and for its caps, daemon and quota, so the strip has its height before the floor is
+   * runs not finished, and those finished today), and for its caps, daemon and quota, so the strip has its height before the page is
    * fitted under it.
    */
   loader: async ({ context }) => {

@@ -4,13 +4,13 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { anyInView, boxesOf, revealView, sized, sizeOf, wholeInView, type Transform } from '../src/lib/frame.ts';
+import { revealView, sized, sizeOf, wholeInView } from '../src/lib/frame.ts';
 
 const FRAME = { width: 768, height: 638 };
 const CARD = { x: 400, y: 0, width: 352, height: 288 };
-const AT_REST: Transform = [0, 0, 1];
+const AT_REST = [0, 0, 1] as const;
 
-describe('sized, sizeOf and boxesOf: what the floor measures of its frame and cards', () => {
+describe('sized and sizeOf: what the board measures of a frame', () => {
   test('a frame hidden or squeezed flat has no size, and one drawn has', () => {
     assert.equal(sized({ width: 0, height: 0 }), false);
     assert.equal(sized({ width: 768, height: 0 }), false);
@@ -18,19 +18,9 @@ describe('sized, sizeOf and boxesOf: what the floor measures of its frame and ca
     assert.equal(sized(FRAME), true);
     assert.deepEqual(sizeOf({ clientWidth: 704, clientHeight: 0 }), { width: 704, height: 0 });
   });
-  test("a card's box is where React Flow drew it and how big it measured it, and a card not measured takes no room", () => {
-    const boxes = boxesOf([
-      { internals: { positionAbsolute: { x: 384, y: 320 } }, measured: { width: 352, height: 280 } },
-      { internals: { positionAbsolute: { x: 0, y: 0 } }, measured: {} },
-    ]);
-    assert.deepEqual(boxes, [
-      { x: 384, y: 320, width: 352, height: 280 },
-      { x: 0, y: 0, width: 0, height: 0 },
-    ]);
-  });
 });
 
-describe('revealView, wholeInView and anyInView: which card is in view, and the view aimed at one', () => {
+describe('revealView and wholeInView: which card is in view, and the view aimed at one', () => {
   test('no view is aimed at a frame without a size, where the card would land above and left of it', () => {
     assert.equal(revealView(CARD, [-2000, -2000, 1], { width: 0, height: 0 }, 0.4), null);
     assert.equal(revealView(CARD, [-2000, -2000, 1], { width: 704, height: 0 }, 0.4), null);
@@ -55,16 +45,6 @@ describe('revealView, wholeInView and anyInView: which card is in view, and the 
     assert.equal(revealView(tall, AT_REST, FRAME, 0.4)!.zoom, (0.9 * 638) / 1276);
     assert.equal(revealView(tall, AT_REST, { width: 768, height: 100 }, 0.4)!.zoom, 0.4);
     assert.equal(revealView(CARD, [-2000, -2000, 0.5], FRAME, 0.4)!.zoom, 0.5);
-  });
-  test('the floor shows a card while any part of one is in the frame, and none once every card is above and left of it', () => {
-    const cards = [CARD, { x: 0, y: 400, width: 352, height: 288 }];
-    assert.equal(anyInView(cards, AT_REST, FRAME), true);
-    assert.equal(anyInView(cards, [-751, 0, 1], FRAME), true);
-    assert.equal(anyInView(cards, [-752, -688, 1], FRAME), false);
-    assert.equal(anyInView(cards, [768, 0, 1], FRAME), false);
-    assert.equal(anyInView(cards, [0, 638, 1], FRAME), false);
-    assert.equal(anyInView(cards, AT_REST, { width: 0, height: 0 }), false);
-    assert.equal(anyInView([], AT_REST, FRAME), false);
   });
   test("a card that does not fit the frame even at the least zoom shows its head, its left and its top at the room's", () => {
     const tall = { x: 384, y: 640, width: 352, height: 1276 };

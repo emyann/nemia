@@ -1,6 +1,6 @@
 /**
- * A factory's proposals and the reads its pane and its floor draw from, for their stories (`Factory/ProposalCard`, `Frame/FactoryPane`,
- * `Factory/FactoryCanvas`): proposals typed by `objects`' own `Proposal` (`proposal`), so a key the api adds or renames fails the
+ * A factory's proposals and the reads its pane and its pages draw from, for their stories (`Factory/ProposalCard`, `Frame/FactoryPane`):
+ * proposals typed by `objects`' own `Proposal` (`proposal`), so a key the api adds or renames fails the
  * typecheck here first; a factory as the board views it (`factoryView`); a card not started (`unstartedCard`) or queued (`queuedCard`);
  * and the frame's light answer of the runs (`openRuns`). Each story seeds its own query client with them (`seeded`), its queries never
  * asked of the network, so the part draws the state the story names.

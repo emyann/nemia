@@ -5,7 +5,7 @@ import { useNow } from '@/lib/useNow';
 import { troubleOf } from '@/lib/api/read';
 
 /**
- * The subscription's quota over a factory's floor, led by `Quota on this machine:`, since it is the machine's and not the factory's: each
+ * The subscription's quota over a factory's page, led by `Quota on this machine:`, since it is the machine's and not the factory's: each
  * window Claude Code answered with, as a percentage used with its reset in the person's own time, and how old the answer is — on a
  * machine signed in by a token, the windows its sessions' own turns were told, and how long ago a turn was told them — or, when
  * there is nothing to show as now, the api's sentence saying why and what to do, with the last good reading under it, dimmed and dated, so
@@ -95,7 +95,7 @@ function Window({
   );
 }
 
-/** What the quota is, before it: the machine's, whichever factory's floor shows it. */
+/** What the quota is, before it: the machine's, whichever factory's page shows it. */
 function Lead() {
   return <span data-quota-machine>Quota on this machine:</span>;
 }

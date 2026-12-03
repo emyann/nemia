@@ -1,15 +1,12 @@
 /**
  * The namespace a run's named actions are sent in: its factory, `default` for a run of none. Said by the run's own object, which every
  * page, bar and preview that offers an action has read already (`runObjectQuery`), so an action asks for nothing more there; or given by
- * a caller that holds the run's row, as a card on the floor does (`namespaceOf` of its factory).
+ * a caller that holds the run's row, as a row of the list does (`namespaceOf` of its factory).
  */
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { Run } from 'objects';
 import { runObjectQuery } from './api/run.ts';
 import { namespaceOf } from './factories.ts';
-
-/** A run by its name and the namespace its actions are sent in. */
-export type RunAt = { id: string; namespace: string };
 
 /** The namespace of a run object: its own, `default` where it names none. */
 const namespaceOfRun = (run: Run) => namespaceOf(run.metadata.namespace);

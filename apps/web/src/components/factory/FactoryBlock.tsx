@@ -13,7 +13,7 @@ export const BLOCK_SIZE = { width: 288, height: 176 } as const;
  * One factory on the Factories canvas, like an outpost on a map: its name — `default` badged for the default factory — the repositories
  * it works on by their folders' names, what its runs are doing, and the workflows it offers and the steps it hires into. A factory whose
  * file does not read says why instead, in the package's words, in three lines and whole in its `title`. The block is no link: a press on
- * it shows the factory in the frame's bar, and while the bar does it is ringed and marked `data-inspected`; its floor is a double click
+ * it shows the factory in the frame's bar, and while the bar does it is ringed and marked `data-inspected`; its Runs are a double click
  * away, or the bar's Open.
  */
 export function FactoryBlockNode({ data: block }: NodeProps<FactoryFlowNode>) {

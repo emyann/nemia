@@ -284,12 +284,9 @@ const STATE_DRAWERS = [
   'look/run.recipe.ts',
   'look/RunMarks.tsx',
   'look/RunPanel.tsx',
-  'run/RunNode.tsx',
   'step/CanvasLegend.tsx',
   'step/MachineNode.tsx',
   'step/MachineEdge.tsx',
-  'factory/FactoryCanvas.tsx',
-  'inbox/QueueLane.tsx',
   'look/StepGraph.tsx',
 ];
 

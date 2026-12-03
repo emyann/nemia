@@ -1,5 +1,4 @@
 import type { CardState, InboxEntry } from './api/inbox.ts';
-import type { Ceilings } from './api/ceilings.ts';
 import type { Factory } from './api/factories.ts';
 import type { WorkflowListing } from './api/workflows.ts';
 import { type CardPhase, type CardWait, DEFAULT_NAMESPACE, INBOX_SORTS } from 'objects';
@@ -139,16 +138,6 @@ export function startPlace(entry: Pick<InboxEntry, 'workflow'>, picked: string, 
 }
 
 /**
- * A place in a queue as a person says it: `1st`, `2nd`, `3rd`, `4th`, `11th`, `21st`.
- * @param n The place, counted from 1.
- */
-export function ordinal(n: number) {
-  const tens = n % 100;
-  const suffix = tens >= 11 && tens <= 13 ? 'th' : (({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th');
-  return `${n}${suffix}`;
-}
-
-/**
  * The line of a card's waits on the cards of its `after:` not succeeded: each card, the card its work stands at where it is another, and
  * that
  * card's state, or that the store has no such card, or the cycle; and, where only a person can release one, `Needs you:` with the fix.
@@ -173,14 +162,6 @@ export const waitWords = (name: string, waits: readonly CardWait[]) => {
  */
 export const clashWords = (clash: readonly string[]) =>
   `Waiting: triggers ${clash.join(', ')} clash. Change a selector, or the card's labels.`;
-
-/**
- * The queue, as the tick starts it: every card with a place, in its order (the package's `queueOrder`, whose places the listing carries) —
- * a card whose start was refused among them, where it keeps its place; a card a record says was started, which has none, not.
- * @param entries The inbox's entries.
- */
-export const queueOf = (entries: readonly InboxEntry[]) =>
-  entries.filter((e) => e.queued?.place).sort((a, b) => a.queued!.place! - b.queued!.place!);
 
 /**
  * Whether the page offers Queue on a card: it names a factory (`unassigned`) and a workflow — a queued card starts on its own, in the
@@ -261,23 +242,6 @@ export function triedLine(
   return tried.refused
     ? `Not started at ${at}${on}${why} It stays queued, and the tick does not try it again while it reads the same: edit the card, or take it off the queue and queue it again.`
     : `Failed at ${at}${on}${why} Not a refusal: the tick tries it again on every pass, where it keeps its place.`;
-}
-
-/**
- * A factory's floor's line on the cap: `2 of 4 run slots taken on this machine · 3 queued`, or `no cap on this machine · 3 queued` — the
- * queue, the factory's own, left out when it is empty. The cap and its count are the machine's (`Ceilings.inFlight`), not the factory's,
- * and it says so; the count is the cap's, not the floor's, and said in the package's word for what the cap holds, a run slot (`slotWord`):
- * beside the floor's `4 in flight`, which counts a run waiting on runs too, `3 of 4 runs in flight` would read as a full floor with a slot
- * free.
- * @param ceilings The machine's cap on runs in flight and the runs it holds; a cap of 0 is no cap.
- * @param queued How many of the factory's cards are queued.
- */
-export function capLine(ceilings: Pick<Ceilings, 'cap' | 'inFlight'>, queued: number) {
-  const cap =
-    ceilings.cap > 0 && ceilings.inFlight
-      ? `${ceilings.inFlight.length} of ${ceilings.cap} run slots taken on this machine`
-      : 'no cap on this machine';
-  return queued > 0 ? `${cap} · ${queued} queued` : cap;
 }
 
 /**

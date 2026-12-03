@@ -47,7 +47,7 @@ const { createElement } = await import('react');
 const { renderToStaticMarkup } = await import('react-dom/server');
 const { StatusChip, StepNote } = await import('../src/components/step/StatusChip.tsx');
 const { StepNode } = await import('../src/components/step/StepNode.tsx');
-const { afterEdges, readEdges, stepData, stepEdges } = await import('../src/components/step/stepGraph.ts');
+const { stepData, stepEdges } = await import('../src/components/step/stepGraph.ts');
 type StepGraphFacts = import('../src/components/step/stepGraph.ts').StepGraphFacts;
 
 /** Of a run, exactly what its graph's edges are drawn from (`StepGraphFacts`): a test of `stepEdges` gives it no more. */
@@ -1927,82 +1927,6 @@ test("a step's facts say `place` only for a step in a folder the run makes, on a
   assert.equal(placeOf({ ...inFolder, place: null }), undefined, 'nor one without the line');
 });
 
-test("the Factory's legend adds the edge between two cards, dashed and still as it is while a run waits until one succeeds, and the faint dotted line of a run read — and a run's page's legend does not", () => {
-  const legendOf = (cards: boolean) =>
-    withMotion(false, () => renderToStaticMarkup(createElement(ReactFlowProvider, null, createElement(CanvasLegend, { cards }))));
-  const itemsOf = (html: string) =>
-    new Map(
-      html
-        .split(/<span class="flex items-center gap-1"(?: title="[^"]*")?>/)
-        .slice(1)
-        .map((item) => [/([a-z ]+)<\/span>(?:<\/div>){0,2}$/.exec(item)?.[1], item]),
-    );
-  assert.deepEqual([...itemsOf(legendOf(false)).keys()], ['pending', 'running', 'done', 'loops back', 'human gate']);
-  const items = itemsOf(legendOf(true));
-  assert.deepEqual(
-    [...items.keys()],
-    ['pending', 'running', 'done', 'loops back', 'waits until it succeeds', 'reads what it concluded', 'human gate', 'to decide'],
-    'the edge between cards, the line of what a card reads, and the ring round a card whose result nobody has decided, which only the Factory draws',
-  );
-  assert.match(items.get('to decide')!, /ring-1 ring-yours/);
-  const html = legendOf(true);
-  assert.match(html, /title="A run that has started draws no line from its waits\."[^>]*>[\s\S]*?waits until it succeeds/);
-  const reads = items.get('reads what it concluded')!;
-  assert.match(reads, /data-sample="reads"/);
-  assert.match(reads, /stroke-dasharray:1 5/);
-  assert.doesNotMatch(reads, / Z"/, 'no arrow: it waits on nothing');
-  const cards = items.get('waits until it succeeds')!;
-  assert.match(cards, /data-sample="cards"/);
-  assert.equal((cards.match(/<rect /g) ?? []).length, 2, 'a card at each end');
-  assert.match(cards, /stroke:var\(--edge-to-come\);stroke-width:1.5;stroke-dasharray:5 4/);
-  assert.equal(travelling(cards).length, 0);
-});
-
-/** What the api says of a card that still waits on `runs` before anything of it is filed (`RunWaiting`); null for none. */
-const waitingOnRuns = (runs: string[]) =>
-  (runs.length
-    ? { runs: runs.map((run) => ({ run, missing: false, cancelledAt: null, failed: false })), word: '', advice: '', waitingOnYou: false }
-    : null) satisfies RunView['waiting'];
-
-test('the edges between cards are drawn only for live waits: dashed, out of one handle into the other, never moving — and a line of what the focused card reads, faint and dotted, with no arrow', () => {
-  const card = (id: string, waits: string[], context: string[] = []) => ({ id, waiting: waitingOnRuns(waits), context });
-  const runs = [card('a', []), card('b', ['a']), card('d', ['a', 'b'], ['a'])];
-  const edges = afterEdges(runs);
-  const shape = ({ id, source, target, type, sourceHandle, targetHandle, data }: StateFlowEdge) => ({
-    id,
-    source,
-    target,
-    type,
-    sourceHandle,
-    targetHandle,
-    data,
-  });
-  const toCome = { type: 'state', sourceHandle: undefined, targetHandle: undefined, data: { state: 'to-come', loop: false } };
-  assert.deepEqual(
-    edges.map(shape),
-    [
-      { id: 'after:a->b', source: 'a', target: 'b', ...toCome },
-      { id: 'after:b->d', source: 'b', target: 'd', ...toCome },
-    ],
-    "out of a card's one source handle, on its right, and into its one target handle, on the left: no handle named; a→d goes by b",
-  );
-  const markup = edges.map(edgeMarkup).join('');
-  assert.equal((markup.match(/stroke-dasharray:5 4/g) ?? []).length, 2, 'every wait dashed');
-  assert.equal(travelling(markup).length, 0);
-
-  assert.deepEqual(readEdges(runs, null), [], 'nothing read is drawn without a focus');
-  const [read, ...more] = readEdges(runs, 'd');
-  assert.deepEqual(more, []);
-  assert.deepEqual(
-    { id: read.id, source: read.source, target: read.target, className: read.className, markerEnd: read.markerEnd },
-    { id: 'read:a->d', source: 'a', target: 'd', className: 'context-edge', markerEnd: undefined },
-  );
-  const line = edgeMarkup(read);
-  assert.match(line, /data-state="read"/);
-  assert.match(line, /stroke-dasharray:1 5/);
-  assert.doesNotMatch(line, /marker-end/);
-});
-
 /** A step's cost as the api gives it: what its tries cost, of a cap where it has one, and whether that is the cap or more. */
 const priced = (spent: number | null, cap: number | null, over = false) => ({
   spent: spent === null ? null : { usd: spent, measured: 2, unmeasured: 0, said: `$${spent.toFixed(2)}` },
@@ -2472,29 +2396,6 @@ test('on a run a person holds, a step at its gate is drawn held — no human gat
     nodeMarkup({ ...runOf('running (working)', { waitingOnYou: [] }), holding: HOLDING, holdUntil: ['p-1'] }),
     /data-state="working"/,
   );
-});
-
-test('a hold is drawn between two cards as an --after edge is: from the run it is held until into the held card, dashed — and none once it landed', () => {
-  const card = (id: string, held: Array<{ run: string; released: boolean }>) => ({
-    id,
-    waiting: null,
-    holding: held.length
-      ? {
-          at: '2026-09-13T00:30:00.000Z',
-          runs: held.map((h) => ({ ...h, missing: false, cancelledAt: null, failed: false })),
-          word: '',
-          advice: '',
-          waitingOnYou: false,
-        }
-      : null,
-  });
-  const edges = afterEdges([card('p', []), card('h', [{ run: 'p', released: false }])]);
-  assert.deepEqual(
-    edges.map(({ id, source, target, type, data }) => ({ id, source, target, type, data })),
-    [{ id: 'hold:p->h', source: 'p', target: 'h', type: 'state', data: { state: 'to-come', loop: false } }],
-  );
-  assert.match(edgeMarkup(edges[0]), /stroke-dasharray:5 4/);
-  assert.deepEqual(afterEdges([card('p', []), card('h', [{ run: 'p', released: true }])]), [], 'a hold whose run landed is no wait');
 });
 
 /** The looping run's one step, at plan's gate with that closeout — or signed off with none, or still running. */

@@ -5,7 +5,7 @@ import { useNow } from '@/lib/useNow';
 import { troubleOf } from '@/lib/api/read';
 
 /**
- * Over the Factory's floor when nothing ticks the store: why — no daemon, the api or the CLI's daemon stopped, gone, or silent past its
+ * Over a factory's page when nothing ticks the store: why — no daemon, the api or the CLI's daemon stopped, gone, or silent past its
  * stale mark — and how to start one, so a run that waits is not read as a machine being slow. Nothing while a daemon ticks, and nothing
  * until it is read; why, when it cannot be. The CLI `ls`'s own line on hover. A row of its own under the counts, since it never fits beside
  * them. Its age moves between reads, on a clock of its own: the api is read again every minute while the feed is followed.

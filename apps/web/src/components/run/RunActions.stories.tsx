@@ -81,7 +81,7 @@ function Rows({ runs }: { runs: readonly ListedRun[] }) {
   );
 }
 
-/** A run as the floor's card, whose actions are asked for on it. */
+/** A run as a card, whose actions are asked for on it. */
 function Card({ run }: { run: RunView }) {
   return (
     <div style={{ width: 300 }}>
@@ -134,7 +134,7 @@ export const OnARow: StoryObj<typeof meta> = {
 };
 
 /**
- * A floor's card: the menu key on its focused title opens its run's actions, a right-click on the card opens them too, and so does a
+ * A card: the menu key on its focused title opens its run's actions, a right-click on the card opens them too, and so does a
  * finger resting on it.
  */
 export const OnACard: StoryObj<typeof meta> = {

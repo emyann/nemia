@@ -2,7 +2,7 @@
  * The frame's side sheet for a factory: what its block on the Factories canvas says, in a bar beside it — its name, its repositories,
  * what its runs are doing and what it offers, a place of it that is not trusted, or why its file does not read — read from the factories
  * and the runs, which a read again
- * keeps current. Its floor, which Open visits, has its runs.
+ * keeps current. Its Runs, which Open visits, list its runs.
  */
 import { useQuery } from '@tanstack/react-query';
 import { TriangleAlert } from 'lucide-react';

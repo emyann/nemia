@@ -88,7 +88,7 @@ const kept = (all: readonly WorkflowRow[], { text }: Filter) => all.filter((one)
 
 /**
  * Every workflow read with no factory that the filter keeps, each tagged with the factories it is in (`workflowFactories`), linked to
- * their floors — nothing while they are unread or for one in none; or, with none at all, how one is added; or, where the filter keeps
+ * their Runs — nothing while they are unread or for one in none; or, with none at all, how one is added; or, where the filter keeps
  * none, that nothing matches.
  */
 function Every({ address, filter }: { address: PagePlace; filter: Filter }) {
@@ -148,7 +148,7 @@ function InFactory({ place, address, filter }: { place: Place; address: PagePlac
 /**
  * A workflow's card, compact: its name, linked to its page at `address`, which holds the rest — its README, its graph, its steps and a
  * start, and for one of yours its builder; where it is
- * read from, in `factory` when the list is a named factory's; the factories in `tags`, each linked to its floor; its step count and its
+ * read from, in `factory` when the list is a named factory's; the factories in `tags`, each linked to its Runs; its step count and its
  * description; or, for one that does not read, a line saying so.
  */
 function WorkflowCard({

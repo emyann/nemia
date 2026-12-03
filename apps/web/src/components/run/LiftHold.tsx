@@ -1,10 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Body, Button, Popover, PopoverTrigger, Title } from '@/components/ui/ds';
+import { Button } from '@/components/ui/ds';
 import { liftHold } from '../../lib/api/runs.ts';
-import { Refusal } from '../gate/Ask';
 import { runsMoved } from '@/lib/runWrites';
 import { useRunNamespace } from '@/lib/runNamespace';
-import { Pending, CutPress } from '@/components/look';
+import { Pending } from '@/components/look';
 
 /** What a lift does, said before the second press: the package's `unhold`, as the CLI's `hold <run> --off` runs it. */
 const LIFTS = 'It goes on at the next tick, and what its steps asked while it was held is asked again.';
@@ -63,55 +62,5 @@ export function LiftHold({ id, onClose }: { id: string; onClose: () => void }) {
         </span>
       )}
     </span>
-  );
-}
-
-/**
- * Lift on the Factory's card, beside its `held` chip: the button opens a popover over the card, where the second press lifts the hold. In
- * the card's footer, which it fits, so a held card is no taller for it (`CELL_HEIGHT`). Clicks inside are the card's own, as `CardGate`'s.
- */
-export function CardLift({ id, namespace }: { id: string; namespace: string }) {
-  return (
-    <span
-      role="presentation"
-      className="nodrag"
-      onClick={(event) => event.stopPropagation()}
-      onDoubleClick={(event) => event.stopPropagation()}
-    >
-      <PopoverTrigger>
-        <Button variant="outlined" size="xsmall" data-lift={id} className="h-6 px-2">
-          Lift…
-        </Button>
-        <Popover aria-label={`Lift the hold on ${id}`} placement="bottom end" offset={6} className="w-72">
-          {({ close }) => <LiftForm id={id} namespace={namespace} onClose={close} />}
-        </Popover>
-      </PopoverTrigger>
-    </span>
-  );
-}
-
-/** The lift, confirmed in the card's popover: what it does, and the press that does it. */
-function LiftForm({ id, namespace, onClose }: { id: string; namespace: string; onClose: () => void }) {
-  const lift = useLift(id, namespace, onClose);
-  return (
-    <div className="space-y-2">
-      <Title size="small" component="h2">{`Lift the hold on ${id}?`}</Title>
-      <Body size="small" colorRole="on-surface-variant">
-        {LIFTS}
-      </Body>
-      <div className="flex items-center gap-2">
-        <CutPress pending={lift.isPending} onPress={() => lift.mutate()} isDisabled={lift.isPending}>
-          {lift.isPending ? 'Lifting…' : 'Lift'}
-        </CutPress>
-        <Button variant="tonal" size="xsmall" onPress={onClose} isDisabled={lift.isPending}>
-          Keep it
-        </Button>
-      </div>
-      {lift.isError && (
-        <div role="alert" data-lift-refused>
-          <Refusal error={lift.error} not="Not lifted" />
-        </div>
-      )}
-    </div>
   );
 }

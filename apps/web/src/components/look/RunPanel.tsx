@@ -174,7 +174,7 @@ export function RunsWaiting({ run, among, className }: { run: PanelRun; among: r
   );
 }
 
-/** The panel's foot: its step's session's last line, once read, in mono on the floor's ground, and Open run. */
+/** The panel's foot: its step's session's last line, once read, in mono on the panel's ground, and Open run. */
 export function PanelFoot({
   run,
   step,
@@ -226,7 +226,7 @@ export function NamedGraph({
 
 /**
  * What wraps each node of the panel's graph where a press shows its step: a button, `data-tile` its step, pressed while it is the
- * step shown, that hands its step to `onStep`; `still` its class (`nodrag` on the floor).
+ * step shown, that hands its step to `onStep`; `still` its class (`nodrag` on a canvas).
  * @param pick The step shown, and what a press does with a step.
  * @param still The class of the button.
  */

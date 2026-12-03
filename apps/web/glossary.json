@@ -228,7 +228,7 @@
     },
     {
       "term": "Factory pane",
-      "meaning": "one factory's pane, 360 wide beside the rail on a page under its path: the switcher and Start a run at its head, then its places, Floor, Runs, Inbox, Workflows, Agents, Skills and Settings (`PANE_PLACES`, `apps/web/src/components/frame/FactoryPane.tsx`). How it stands — docked, folded by the menu button or Ctrl+B and kept in the `sidebar_state` cookie, covered by the side sheet under 1600 pixels, or in the drawer under 768 — is `frameFold`'s `pane` (`apps/web/src/lib/frameFold.ts`, proved by `apps/web/contracts/frame-fold.contract.ts`).",
+      "meaning": "one factory's pane, 360 wide beside the rail on a page under its path: the switcher at its head, then its places, Runs, Inbox, Workflows, Agents, Skills, Proposals and Settings (`PANE_PLACES`, `apps/web/src/components/frame/FactoryPane.tsx`). How it stands — docked, folded by the menu button or Ctrl+B and kept in the `sidebar_state` cookie, covered by the side sheet under 1600 pixels, or in the drawer under 768 — is `frameFold`'s `pane` (`apps/web/src/lib/frameFold.ts`, proved by `apps/web/contracts/frame-fold.contract.ts`).",
       "type": "PaneForm"
     },
     {
@@ -255,12 +255,12 @@
     },
     {
       "term": "Run size",
-      "meaning": "how much of a run one drawing says: `xs` its mark in a sentence, `sm` a line, `md` a runs table's row or the floor's card, `lg` the waiting card, `xl` the opened floor card, its panel. Each size says all the one under it does and more (`says`, `apps/web/src/lib/runSays.ts`, proved by `apps/web/contracts/run-says.contract.ts`), and one part draws them all, `Run` (`apps/web/src/components/look/Run.tsx`).",
+      "meaning": "how much of a run one drawing says: `xs` its mark in a sentence, `sm` a line, `md` a runs table's row, `lg` the waiting card, `xl` the opened panel. Each size says all the one under it does and more (`says`, `apps/web/src/lib/runSays.ts`, proved by `apps/web/contracts/run-says.contract.ts`), and one part draws them all, `Run` (`apps/web/src/components/look/Run.tsx`).",
       "type": "RunSize"
     },
     {
       "term": "Welcome",
-      "meaning": "the page a fresh store opens on, `/welcome`, in place of the empty floor: a store with no harness activated and no factory filed, whose person has not skipped the harness in this browser (`welcomeAsked`, `apps/web/src/lib/welcome.ts`); it activates a harness and shows its two checks (`WelcomePage`, `apps/web/src/components/welcome/WelcomePage.tsx`)."
+      "meaning": "the page a fresh store opens on, `/welcome`, in place of the empty Factories page: a store with no harness activated and no factory filed, whose person has not skipped the harness in this browser (`welcomeAsked`, `apps/web/src/lib/welcome.ts`); it activates a harness and shows its two checks (`WelcomePage`, `apps/web/src/components/welcome/WelcomePage.tsx`)."
     },
     {
       "term": "Factory step",

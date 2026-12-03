@@ -1,6 +1,6 @@
 /**
  * The machine split by factory, without React Flow: a block for each factory, with what it holds; the runs and the queued cards of one
- * factory; where a factory's floor starts a run; and, for the pages that list the whole machine, the factory each run or card is tagged
+ * factory; where a factory starts a run; and, for the pages that list the whole machine, the factory each run or card is tagged
  * with, the place of a run that a harness does not trust (`untrustedFor`), what the factory picked keeps, the factories a workflow listed
  * with no factory is in, and where the address's place reads a list of
  * workflows. A run or a card belongs to the factory it names, and one naming none to the default factory. Pure.
@@ -8,7 +8,6 @@
 import { DEFAULT_NAMESPACE } from 'objects';
 import { namespaceOf } from './api/namespace.ts';
 import type { Factory, FactoryCondition, FactoryUntrusted } from './api/factories.ts';
-import type { InboxEntry } from './api/inbox.ts';
 import { type OpenRuns } from './api/runs.ts';
 import { judged, type UnjudgedRun } from './api/judged.ts';
 import type { RunView } from './api/judged.ts';
@@ -29,7 +28,7 @@ export type FactoryPlace = Pick<Factory, 'name' | 'default'>;
 
 /**
  * A factory as its block shows it: its name, its repositories by their folders' names, how many runs it holds, how many are in flight as
- * the floor counts them (`inFlight`) and how many wait on you (`waitsOnYou`), how many workflows it offers — null for the default
+ * the Runs count them (`inFlight`) and how many wait on you (`waitsOnYou`), how many workflows it offers — null for the default
  * factory, which offers every one — and how many steps it hires into. `error` says why its file does not read; null for every other.
  */
 export type FactoryBlock = {
@@ -82,13 +81,6 @@ const isIn = (item: { factory: string | null }, factory: FactoryPlace) =>
  */
 export const runsIn = <T extends { factory: string | null }>(runs: readonly T[], factory: FactoryPlace) =>
   runs.filter((run) => isIn(run, factory));
-
-/**
- * The cards in `factory`, in their order: the queue of its floor keeps these alone.
- * @param cards The inbox's cards.
- * @param factory The factory, by its name and whether it is the default.
- */
-export const queuedIn = (cards: readonly InboxEntry[], factory: FactoryPlace) => cards.filter((card) => isIn(card, factory));
 
 /**
  * `factory` as its block and its bar show it, holding those of `runs` that are in it.
@@ -222,16 +214,16 @@ export function startRepo(factory: Wired, workflow: string) {
   return { refused, why } satisfies StartRepo as StartRepo;
 }
 
-/** The repository a floor or an address starts on in `factory`: the one `named`, else its only one, else none until a person picks. */
+/** The repository a start or an address starts on in `factory`: the one `named`, else its only one, else none until a person picks. */
 const repoOn = (repos: readonly string[], named: string | null) => named ?? (repos.length === 1 ? (repos[0] ?? null) : null);
 
 /**
- * Where a factory's floor starts a run: the factory, its repositories and the one it starts on — its only one, else null until a person
+ * Where a factory starts a run: the factory, its repositories and the one it starts on — its only one, else null until a person
  * picks — or why it cannot start, for a factory whose file does not read or one on no repository. Null for the default factory, whose
- * floor starts none: a run started from a floor names its factory, and a run in none is started from the Workflows page.
+ * start is none: a run started from a factory's Runs names its factory, and a run in none is started from the Workflows page.
  * @param factory The factory as the api answers it.
  */
-export const floorPlace = (factory: Factory) => {
+export const startPlace = (factory: Factory) => {
   if (factory.default)
     return null satisfies { factory: string; repos: string[]; repo: string | null } | { why: string } | null as
       | { factory: string; repos: string[]; repo: string | null }
@@ -313,7 +305,7 @@ export type ListPlace =
 
 /**
  * Where `address` reads a list of workflows among `factories` (`ListPlace`): `every` for no factory and for the default one; `refused`
- * for a name no factory has, a factory whose file does not read and one on no repository, in `floorPlace`'s words; `in` the factory on
+ * for a name no factory has, a factory whose file does not read and one on no repository, in `startPlace`'s words; `in` the factory on
  * the repository the address names, else its only one (`repoOn`); `pick` where it has several and the address names none — never a
  * guess among them, nor the default factory's repository.
  * @param address The address's place: the factory and the repository it names, each where it names one.
@@ -323,13 +315,13 @@ export const listPlace = (address: PagePlace, factories: readonly Factory[]) => 
   const { factory: name, repo } = address;
   if (name === undefined || name === DEFAULT_NAMESPACE) return { kind: 'every' } satisfies ListPlace as ListPlace;
   const factory = factories.find((f) => f.name === name && !f.default);
-  const floor = factory ? floorPlace(factory) : null;
-  if (!floor) return { kind: 'refused', factory: name, why: `No factory is named ${name}.` } satisfies ListPlace as ListPlace;
-  if ('why' in floor) return { kind: 'refused', factory: name, why: floor.why } satisfies ListPlace as ListPlace;
-  const on = repoOn(floor.repos, repo ?? null);
+  const start = factory ? startPlace(factory) : null;
+  if (!start) return { kind: 'refused', factory: name, why: `No factory is named ${name}.` } satisfies ListPlace as ListPlace;
+  if ('why' in start) return { kind: 'refused', factory: name, why: start.why } satisfies ListPlace as ListPlace;
+  const on = repoOn(start.repos, repo ?? null);
   return (on === null
-    ? { kind: 'pick', factory: name, repos: floor.repos }
-    : { kind: 'in', place: { factory: name, repo: on }, repos: floor.repos }) satisfies ListPlace as ListPlace;
+    ? { kind: 'pick', factory: name, repos: start.repos }
+    : { kind: 'in', place: { factory: name, repo: on }, repos: start.repos }) satisfies ListPlace as ListPlace;
 };
 
 /**

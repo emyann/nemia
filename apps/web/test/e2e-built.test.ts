@@ -15,7 +15,7 @@ function repository() {
   const web = path.join(repo, 'apps', 'web');
   for (const [file, text] of [
     ['apps/web/src/main.tsx', 'a'],
-    ['apps/web/test/e2e/pages/010-factory.ts', 'a'],
+    ['apps/web/test/e2e/pages/030-quota.ts', 'a'],
     ['apps/web/dist/index.html', 'a'],
     ['packages/objects/src/index.ts', 'a'],
     ['package-lock.json', '{}'],
@@ -32,7 +32,7 @@ test('a build stamped with its sources is current, until a file of the board or 
   assert.equal(current(web, built, {}), false, 'no stamp: nobody says what dist/ was built from');
   stamp(web, built);
   assert.equal(current(web, inputsOf(web, repo), {}), true);
-  fs.writeFileSync(path.join(web, 'test', 'e2e', 'pages', '010-factory.ts'), 'longer');
+  fs.writeFileSync(path.join(web, 'test', 'e2e', 'pages', '030-quota.ts'), 'longer');
   assert.equal(current(web, inputsOf(web, repo), {}), true, 'a page of the e2e is not built');
   for (const file of ['apps/web/src/main.tsx', 'packages/objects/src/index.ts', 'package-lock.json']) {
     const kept = fs.readFileSync(path.join(repo, file), 'utf8');

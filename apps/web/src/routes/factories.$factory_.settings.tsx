@@ -67,7 +67,7 @@ const OPENED = { enter: 0, stay: Infinity } as const;
  * what every agent hired into it is told (`FactoryRules`); the agents it lets approve its proposals (`FactoryDelegations`); its
  * instruction, what Nemia is to know about it (`FactoryInstruction`); then its triggers, its schedules among them, read for this factory
  * alone (`FactoryTriggers`). The default factory, and a name no factory has, have no settings to keep, and say so: neither the rules
- * nor the instruction is read for them. Its head says where it is: the factory, leading to its floor, then Settings.
+ * nor the instruction is read for them. Its head says where it is: the factory, leading to its Runs, then Settings.
  */
 function SettingsPage() {
   const { factory: name } = Route.useParams();

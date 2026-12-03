@@ -9,8 +9,8 @@ const under = (to: string) => (path: string) => path === to || path.startsWith(`
 /** A destination of the store's rail, by its key. */
 type RailId = 'factories' | 'waiting' | 'agents' | 'skills' | 'library' | 'stats' | 'settings';
 
-/** A place of a factory's pane, by its key: the factory's floor, then its lists, then its settings. */
-export type PanePlace = 'floor' | 'runs' | 'inbox' | 'workflows' | 'agents' | 'skills' | 'proposals' | 'settings';
+/** A place of a factory's pane, by its key: its lists, then its settings. */
+export type PanePlace = 'runs' | 'inbox' | 'workflows' | 'agents' | 'skills' | 'proposals' | 'settings';
 
 /**
  * Where a page sits in the frame: at the store's level, under a destination of the rail or her face (`nemia`, her chat's own page); or at
@@ -53,7 +53,7 @@ const STORE_SEATS: readonly { lights: (path: string) => boolean; rail: RailId | 
   { lights: under('/chat'), rail: 'nemia', name: 'Nemia' },
 ];
 
-/** The pane's place each first segment under a factory's path opens, its floor being the path itself. */
+/** The pane's place each first segment under a factory's path opens. */
 const PLACE_OF_SEGMENT: Readonly<Record<string, PanePlace>> = {
   runs: 'runs',
   inbox: 'inbox',
@@ -66,16 +66,16 @@ const PLACE_OF_SEGMENT: Readonly<Record<string, PanePlace>> = {
 };
 
 /**
- * Where the page at `path` sits: under `/factories/<name>`, that factory's level, at the pane's place its next segment names (its floor
- * for none); every other page of the board, the store's level, under the rail's destination that holds it; none for an address no route
- * has. The path alone decides: no page's search names its level.
+ * Where the page at `path` sits: under `/factories/<name>`, that factory's level, at the pane's place its next segment names (its Runs,
+ * where the address leads, for none); every other page of the board, the store's level, under the rail's destination that holds it; none
+ * for an address no route has. The path alone decides: no page's search names its level.
  *
  * @param path the address of the page
  */
 export function seatOf(path: string) {
   const factory = /^\/factories\/([^/]+)(?:\/([^/]+))?/.exec(path);
   if (factory) {
-    const place = factory[2] === undefined ? 'floor' : PLACE_OF_SEGMENT[factory[2]];
+    const place = factory[2] === undefined ? 'runs' : PLACE_OF_SEGMENT[factory[2]];
     return (place && { level: 'factory', factory: decodeURIComponent(factory[1] ?? ''), place }) satisfies Seat | undefined;
   }
   const store = STORE_SEATS.find((seat) => seat.lights(path));
@@ -106,7 +106,8 @@ export function inboxListOf(path: string) {
  * @param path The address of the page.
  */
 export function runsListOf(path: string) {
-  return path === '' ? { factory: '' } : undefined;
+  const found = /^\/factories\/([^/]+)\/runs\/?$/.exec(path);
+  return found === null ? undefined : { factory: decodeURIComponent(found[1] ?? '') };
 }
 
 /** A destination of the rail: its key, its name and its icon. */
@@ -182,11 +183,10 @@ export function litOf(seat: Seat | undefined) {
 type PanePlaceItem = { readonly id: PanePlace; readonly label: string };
 
 /**
- * The factory pane's places, in their order: the floor, its runs, its inbox, its workflows, its agents, its skills, its proposals and its
+ * The factory pane's places, in their order: its runs, its inbox, its workflows, its agents, its skills, its proposals and its
  * settings.
  */
 export const PANE_PLACES: readonly PanePlaceItem[] = [
-  { id: 'floor', label: 'Floor' },
   { id: 'runs', label: 'Runs' },
   { id: 'inbox', label: 'Inbox' },
   { id: 'workflows', label: 'Workflows' },
@@ -197,13 +197,12 @@ export const PANE_PLACES: readonly PanePlaceItem[] = [
 ];
 
 /**
- * The address of `place` in `factory`'s pane, its name escaped: its floor at `/factories/<name>`, every other place under it.
+ * The address of `place` in `factory`'s pane, its name escaped, under `/factories/<name>`.
  *
  * @param place the pane's place
  * @param factory the factory's name
  */
-export const placeHref = (place: PanePlace, factory: string) =>
-  `/factories/${encodeURIComponent(factory)}${place === 'floor' ? '' : `/${place}`}`;
+export const placeHref = (place: PanePlace, factory: string) => `/factories/${encodeURIComponent(factory)}/${place}`;
 
 /**
  * The open runs the frame counts at `path`: the run list of the factory the page sits in (`seatOf`), every factory's at the store's
@@ -223,7 +222,7 @@ const OBJECT_PLACES: ReadonlySet<string> = new Set(['runs', 'inbox', 'proposals'
  * Where picking `factory` takes the page at `path` with `search`, as an address: on a factory's page, the same place in the picked
  * factory, every key of its search kept but `repo`, the repository of the factory left — a workflow's page, a step's, an agent's or a
  * skill's the same name read there, a run's, a card's or a proposal's page the place's list; on the
- * store's Capabilities, the picked factory's Skills; on any other page of the store's level, the picked factory's floor.
+ * store's Capabilities, the picked factory's Skills; on any other page of the store's level, the picked factory's Runs.
  *
  * @param path the address of the page
  * @param search the page's search
@@ -231,9 +230,7 @@ const OBJECT_PLACES: ReadonlySet<string> = new Set(['runs', 'inbox', 'proposals'
  */
 export function pickTo(path: string, search: Record<string, unknown>, factory: string) {
   const seat = seatOf(path);
-  const floor = placeHref('floor', factory);
-  if (seat?.level !== 'factory') return path === '/capabilities' ? placeHref('skills', factory) : floor;
-  if (seat.place === 'floor') return floor;
+  if (seat?.level !== 'factory') return placeHref(path === '/capabilities' ? 'skills' : 'runs', factory);
   if (seat.place === 'settings') return placeHref('settings', factory);
   const rest = path.split('/').slice(4);
   const { repo: _repo, ...kept } = search;

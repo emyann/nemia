@@ -423,7 +423,6 @@ test('no page, nor anything a page reaches, reads the whole list of the runs, bu
     'src/lib/footer.ts',
     'src/routes/index.tsx',
     'src/components/frame/OverviewStrip.tsx',
-    'src/components/factory/FactoryCanvas.tsx',
     'src/components/run/StartRun.tsx',
     'src/components/agent/ContextPicker.tsx',
     'src/components/run/HoldRun.tsx',
@@ -725,12 +724,9 @@ const STATE_WORDS: ReadonlyArray<[where: string, word: string]> = [
 
 /**
  * The places outside `src/lib/words.ts` that draw a state, each by its file and what holds it there: where a run stands
- * (`standingOf`), and the floor's tag of a run waiting on you (`data-waits-on-you`).
+ * (`standingOf`).
  */
-const DRAWN_STATES: ReadonlyArray<[file: string, holder: string]> = [
-  ['src/lib/factory.ts', 'standingOf'],
-  ['src/components/run/RunNode.tsx', 'data-waits-on-you'],
-];
+const DRAWN_STATES: ReadonlyArray<[file: string, holder: string]> = [['src/lib/factory.ts', 'standingOf']];
 
 /** A place that draws a state, as the scan found it: where it is, how many times its holder was found, and each text it says. */
 type Drawn = { where: string; found: number; said: string[] };
@@ -888,22 +884,6 @@ test('REFUSED: a state of more than one word, a retired state phrase or phrasing
     [standing("'waiting on you'"), standing('STANDING.waiting')].map((drawn) => breaksOf(drawn).length),
     [1, 0],
     "a phrase planted in standingOf refused, its word read from the table passes, and its type's words are no state's",
-  );
-  const floor = (tag: string) =>
-    drawnStates(
-      planted(
-        'src/components/run/RunNode.tsx',
-        `export const x = <Tag data-waits-on-you className="bg-yours-container text-on-yours-container">${tag}</Tag>;\n`,
-      ),
-      [['src/components/run/RunNode.tsx', 'data-waits-on-you']],
-    );
-  assert.deepEqual(
-    [floor('waiting on you'), floor('{STANDING.waiting}')].map((drawn) => [drawn[0]?.found, breaksOf(drawn).length]),
-    [
-      [1, 1],
-      [1, 0],
-    ],
-    'the floor tag found by its attribute, its phrase refused and its class names read as no word of it',
   );
   const spelled = retiredStateBreaks(
     planted('src/components/X.tsx', "export const x = <span>{'waits on you'}</span>;\nconst g = 'At work';\nconst t = `${g} at work`;\n"),

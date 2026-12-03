@@ -28,7 +28,8 @@ import { factoryController } from '../../controller/factory.verb.ts';
 import { appliedDir, treeDir } from './applied.store.ts';
 import { factoriesNow, factoryText, keysUnder, plantFactory, plantKey, readStatus, recordText } from '../../../testing.ts';
 import { appliedKey } from '../door/index.ts';
-import { Effect, Fiber } from 'effect';
+import { Effect, Fiber, PubSub } from 'effect';
+import { StoreWrites } from '../../pace/pace.store.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { engineOf } from '../../runtime-client.ts';
 import { filedFromTemplate } from './applied.verb.ts';
@@ -219,6 +220,24 @@ test(
     assert.equal(readStatus(ROOT, 'paced')?.version, '0.1.0', 'rendered by the pass at five seconds');
   },
 );
+
+test('a write of a factory wakes the controller at the floor: a factory applied is rendered before five seconds', WAITED, async (t) => {
+  vi.spyOn(console, 'log');
+  const hub = Effect.runSync(PubSub.sliding<string>(16));
+  const clock = steeredClock();
+  const loop = Effect.runFork(
+    factoryController().pipe(Effect.provide(clock.layer), Effect.provideService(StoreRoot, ROOT), Effect.provideService(StoreWrites, hub)),
+  );
+  t.onTestFinished(() => Effect.runPromise(Fiber.interrupt(loop)));
+  await until(t, () => clock.asked.length === 1, 'the first pass done', { bell: clock.bell });
+  const { dir, repo } = template();
+  await apply('woken', dir, repo, '--set', 'budget=7');
+  assert.equal(readStatus(ROOT, 'woken'), undefined, 'not rendered before a pass');
+  Effect.runSync(PubSub.publish(hub, '/registry/factories/woken'));
+  await until(t, () => clock.asked.includes(1_000), 'the floor asked', { bell: clock.bell });
+  await clock.adjust(1_000);
+  await until(t, () => readStatus(ROOT, 'woken')?.version === '0.1.0', 'rendered at one second', { bell: clock.bell });
+});
 
 describe('what the controller says of a template or parameters moved since the render, its base and tree kept', () => {
   test('a template moved to another version is drift: the base and tree are left as they are, and Applied says so', async () => {

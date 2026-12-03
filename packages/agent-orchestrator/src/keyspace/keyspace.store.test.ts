@@ -10,8 +10,9 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { Effect, Exit, Scope } from 'effect';
+import { Effect, Exit, PubSub, Scope } from 'effect';
 import { scratch } from 'test-kit/scratch';
+import { storeWritesLayer, StoreWrites } from '../pace/pace.store.ts';
 import { KEYSPACE_MIGRATIONS, KEYSPACE_SCHEMA, keyspaceAt, keyspaceIn, type KeyWriteOf } from './keyspace.store.ts';
 
 /** A fresh keyspace file of its own. */
@@ -424,5 +425,85 @@ describe("the keyspace's table, migrated by Effect's Migrator", () => {
     await Effect.runPromise(Scope.close(again, Exit.void));
     assert.deepEqual(raw(file, 'SELECT id, name, value FROM kine ORDER BY id'), rows);
     assert.deepEqual(raw(file, 'SELECT migration_id, name FROM effect_sql_migrations ORDER BY migration_id'), migrations);
+  });
+});
+
+describe("the keyspace publishes the keys a committed write touched to the process's hub", () => {
+  const published = <A, E>(program: (ks: Awaited<ReturnType<typeof opened>>) => Effect.Effect<A, E>) =>
+    Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const hub = yield* StoreWrites;
+          assert.ok(hub, 'a hub is provided');
+          const sub = yield* PubSub.subscribe(hub);
+          const ks = yield* Effect.promise(() => opened());
+          yield* Effect.exit(program(ks));
+          return yield* PubSub.takeBetween(sub, 0, 100);
+        }).pipe(Effect.provide(storeWritesLayer())),
+      ),
+    );
+  const opened = () => Effect.runPromise(keyspaceAt(fileOf()));
+
+  test('a write publishes its key, a transaction each of its keys, and a body each key it wrote', async () => {
+    assert.deepEqual(await published((ks) => ks.write('/registry/runs/a', create('1'))), ['/registry/runs/a']);
+    assert.deepEqual(
+      await published((ks) =>
+        ks.txn([
+          ['/registry/runs/a', create('1')],
+          ['/registry/cards/b', create('2')],
+        ]),
+      ),
+      ['/registry/runs/a', '/registry/cards/b'],
+    );
+    assert.deepEqual(
+      await published((ks) =>
+        ks.within((tx) =>
+          Effect.gen(function* () {
+            yield* tx.get('/registry/runs/read');
+            yield* tx.write('/registry/runs/a', create('1'));
+            yield* tx.write('/registry/levels/f', create('2'));
+          }),
+        ),
+      ),
+      ['/registry/runs/a', '/registry/levels/f'],
+    );
+  });
+
+  test('a write refused, a transaction rolled back and a body that fails after a write publish nothing', async () => {
+    assert.deepEqual(
+      await published((ks) =>
+        Effect.gen(function* () {
+          yield* ks.write('/registry/runs/a', create('1'));
+          return yield* ks.write('/registry/runs/a', create('again'));
+        }),
+      ),
+      ['/registry/runs/a'],
+      'only the first, which committed',
+    );
+    assert.deepEqual(
+      await published((ks) =>
+        ks.txn([
+          ['/registry/t/b', create('b')],
+          ['/registry/t/b', create('c')],
+        ]),
+      ),
+      [],
+    );
+    assert.deepEqual(
+      await published((ks) =>
+        ks.within((tx) =>
+          Effect.gen(function* () {
+            yield* tx.write('/registry/t/a', create('1'));
+            return yield* Effect.fail('the body failed');
+          }),
+        ),
+      ),
+      [],
+    );
+  });
+
+  test('with no hub provided, a write is as it was', async () => {
+    const ks = await opened();
+    assert.equal((await Effect.runPromise(ks.write('/registry/runs/a', create('1')))).key, '/registry/runs/a');
   });
 });

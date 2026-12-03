@@ -25,7 +25,11 @@ export const HOOK_HOLD_S = 86_400;
  */
 export const JOB_HOLD_MS = 23 * 3_600_000;
 
-/** How often a job reads the drain file, in milliseconds, held or not. A job's request shortens it (`holdPollMs`). */
+/**
+ * How often a job reads the drain file, in milliseconds, held or not. A job's request shortens it (`holdPollMs`). A poll, not a wake:
+ * its writer may be another process (the drain file the daemon writes), which no signal of this one reaches, and 250 ms is below a
+ * person's notice.
+ */
 export const JOB_HOLD_POLL_MS = 250;
 
 /**

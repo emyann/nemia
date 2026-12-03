@@ -468,34 +468,42 @@ Nothing here moves until its own card; a change elsewhere does not move it on th
 
 ## The controllers
 
-A **controller** is a control loop in Kubernetes' sense: it owns a kind the api serves, reads its objects as declared, acts until the world matches, and writes the object's status (or the record that status is read from). Level-triggered: a pass carries nothing from the one before. Each lives in `packages/agent-orchestrator/src/controller/<kind>.verb.ts`, holding the loop and its pace alone; its pass stays in its kind's folder. `up` (`src/daemon/up.verb.ts`) starts them, and `test/boundary.test.ts` holds the folder (every file a verb, and `up` alone imports one).
+A **controller** is a control loop in Kubernetes' sense: it owns a kind the api serves, reads its objects as declared, acts until the world matches, and writes the object's status (or the record that status is read from). Each lives in `packages/agent-orchestrator/src/controller/<kind>.verb.ts`, holding the loop and its pace alone; its pass stays in its kind's folder. `up` (`src/daemon/up.verb.ts`) starts them, and `test/boundary.test.ts` holds the folder (every file a verb, and `up` alone imports one).
 
-Any other loop is a **sweep**: it keeps the machine or the store in order and owns no kind's status. A sweep runs on `sweepLoop` (`src/forget/prune/free.verb.ts`) in its feature's folder and is no controller. A future loop is judged by that test: a kind it owns and a status it writes make a controller in `src/controller/`.
+Every loop keeps one rule, Kubernetes' (an informer's event puts a key on a work queue; the controller reads the object and acts on that alone; a periodic resync is the backstop), as `followFeed` (`src/feed/feed.verb.ts`) keeps it in the code, waking on the feed's hub with a beat of its own. In three parts:
 
-| Controller | Reconciles | Writes | Pace | File | Its pass |
-| --- | --- | --- | --- | --- | --- |
-| run | Runs and approved Proposals | each run's record and status record (`/registry/runstatus/<id>`), a proposal's phase | the daemon's interval (`nemia up [ms]`, `DEFAULT_EVERY_MS`, 4 s) | `src/controller/run.verb.ts` | `tickRun` (`src/tick/tick.verb.ts`), `withProposalsPass` (`src/apply/pass.verb.ts`) |
-| factory | Factories made from a template | base, tree and status: `observedGeneration`, conditions `Applied` and `ConflictsPending` | 5 s | `src/controller/factory.verb.ts` | `reconcileOnce` (`src/factory/applied/applied.verb.ts`) |
-| program | Programs a factory's template declares | the task filed for each, and its record `programs.json`, which a Program's phase (`Pending`, `Running`, `Down`) is read off | 5 s | `src/controller/program.verb.ts` | `programsOnce` (`src/program/program.verb.ts`) |
-| nemia | Nemia's session against the factories' levels and her chat | her task, her subscription and her record `session.json` | 5 s | `src/controller/nemia.verb.ts` | `keepOnce` (`src/nemia/keep.verb.ts`) |
-| subscription | Subscriptions | each one's delivery cursor and the words said to its task | 5 s | `src/controller/subscription.verb.ts` | `subscriptionsOnce` (`src/subscription/deliver.verb.ts`) |
+1. **An event wakes a loop.** It decides *when* a pass runs, never *what* it does. The event is a name: a key the store wrote (`StoreWrites`, which the keyspace publishes to once a write has committed) or a word the chat took. No loop reads more of it than its prefix.
+2. **The loop reads the current state and acts on that alone** (level-triggered): a pass carries nothing from the one before, and a burst of events is one pass. The run controller also passes again at once when the pass moved something (`passMoved`, proved by `packages/agent-orchestrator/contracts/pass-moved.contract.ts`).
+3. **A timer is the backstop.** Each loop passes at its pace whatever came. A write from another process (`--local`, a `nemia tick` by hand, a file edited by hand), the pause file and the runtime's tasks settling reach a loop by its backstop alone.
+
+`paced` (`src/forget/prune/free.verb.ts`, beside the signal `StoreWrites` of `src/pace/pace.store.ts`) is that rule as one helper, with a floor of a second between two passes. A loop left on a timer alone says why in its doc, by its pace: a sweep reads what no key of the store says (the disk, the machine, a folder), or what only time moves.
+
+Any other loop is a **sweep**: it keeps the machine or the store in order and owns no kind's status. A sweep runs on `paced` (`src/forget/prune/free.verb.ts`) in its feature's folder and is no controller. A future loop is judged by that test: a kind it owns and a status it writes make a controller in `src/controller/`.
+
+| Controller | Reconciles | Writes | Wakes on | Backstop | File | Its pass |
+| --- | --- | --- | --- | --- | --- | --- |
+| run | Runs and approved Proposals | each run's record and status record (`/registry/runstatus/<id>`), a proposal's phase | every key of the store but `/registry/runstatus/`, which it alone writes; and again at once when a pass moved something | the daemon's interval (`nemia up [ms]`, `DEFAULT_EVERY_MS`, 4 s) | `src/controller/run.verb.ts` | `tickRun` (`src/tick/tick.verb.ts`), `withProposalsPass` (`src/apply/pass.verb.ts`) |
+| factory | Factories made from a template | base, tree and status: `observedGeneration`, conditions `Applied` and `ConflictsPending` | `/registry/factories/`, `/registry/applied/` | 5 s | `src/controller/factory.verb.ts` | `reconcileOnce` (`src/factory/applied/applied.verb.ts`) |
+| program | Programs a factory's template declares | the task filed for each, and its record `programs.json`, which a Program's phase (`Pending`, `Running`, `Down`) is read off | `/registry/factories/`, `/registry/applied/` | 5 s | `src/controller/program.verb.ts` | `programsOnce` (`src/program/program.verb.ts`) |
+| nemia | Nemia's session against the factories' levels and her chat | her task, her subscription and her record `session.json` | the person's chat words, `/registry/levels/`, `/registry/subscriptions/` | 5 s | `src/controller/nemia.verb.ts` | `keepOnce` (`src/nemia/keep.verb.ts`) |
+| subscription | Subscriptions | each one's delivery cursor and the words said to its task | `/registry/subscriptions/` | 5 s | `src/controller/subscription.verb.ts` | `subscriptionsOnce` (`src/subscription/deliver.verb.ts`) |
 
 Beside them, in other layers: the runtime's own loop over tasks (`reconcile` and `settleTask`, `packages/agent-runtime/src/core/engine/engine.ts`), and sdlc's two Programs (`packages/templates/sdlc/programs/ci-watch` and `programs/land`), which the program controller runs and which write the conditions `ci`, `base-ci`, `turn` and `landed`.
 
 The sweeps `up` forks, none of them a controller:
 
-| Sweep | What it keeps | Pace | File |
-| --- | --- | --- | --- |
-| `free` | frees the worktrees of finished runs | 5 s | `src/forget/prune/free.verb.ts` |
-| `clones` | clones a factory's volume again where its folder is gone; it writes no status | 30 s | `src/factory/clones/clones.verb.ts` |
-| `disk` | measures what the store takes on disk | `DISK_EVERY`, 10 min | `src/disk/disk.verb.ts` |
-| `retain` | removes the installed releases no one needs | `RETAIN_EVERY`, 5 min | `src/retention/retention.verb.ts` |
-| `releaseCheck` | asks for the newest release | 6 h | `src/release/check.verb.ts` |
-| `needs`, `readied` | reads the machine's needs and the store's readiness | `NEEDS_EVERY`, 1 min | `src/needs/sweep.verb.ts` |
-| `definitionSweep` | reads the definitions' files again for the index | 2 s | `src/keyspace/compact.verb.ts` |
-| `compaction` | compacts the keyspace | 5 min | `src/keyspace/compact.verb.ts` |
-| quota and models | ask each harness for its quota and its models | 10 min and 1 h | `src/daemon/up.verb.ts` |
-| the beat | keeps the daemon's lease alive | the daemon's interval | `src/daemon/daemon.store.ts` |
+| Sweep | What it keeps | Wakes on | Pace | File |
+| --- | --- | --- | --- | --- |
+| `free` | frees the worktrees of finished runs | each run pass: it reads the runs that pass answered | 5 s | `src/forget/prune/free.verb.ts` |
+| `clones` | clones a factory's volume again where its folder is gone; it writes no status | the timer alone: a clone is a folder a person or another process removes | 30 s | `src/factory/clones/clones.verb.ts` |
+| `disk` | measures what the store takes on disk | the timer alone: the disk changes under files whatever process writes them | `DISK_EVERY`, 10 min | `src/disk/disk.verb.ts` |
+| `retain` | removes the installed releases no one needs | the timer alone: releases are folders, and the processes that run them are the machine's | `RETAIN_EVERY`, 5 min | `src/retention/retention.verb.ts` |
+| `releaseCheck` | asks for the newest release | the timer alone: it asks a server | 6 h | `src/release/check.verb.ts` |
+| `needs`, `readied` | reads the machine's needs and the store's readiness | the timer alone: a need is met on the machine, which no key says | `NEEDS_EVERY`, 1 min | `src/needs/sweep.verb.ts` |
+| `definitionSweep` | reads the definitions' files again for the index | the timer alone: it reads files a person edits by hand | 2 s | `src/keyspace/compact.verb.ts` |
+| `compaction` | compacts the keyspace | the timer alone: only time moves what it compacts, and its own writes would wake it for nothing | 5 min | `src/keyspace/compact.verb.ts` |
+| quota and models | ask each harness for its quota and its models | the timer alone: it asks the harnesses, which write no key | 10 min and 1 h | `src/daemon/up.verb.ts` |
+| the beat | keeps the daemon's lease alive | the timer alone: the lease is a file, and the beat is how others know the daemon lives | the daemon's interval | `src/daemon/daemon.store.ts` |
 
 ## Pure core, effectful shell
 
@@ -716,7 +724,7 @@ of their code: the shape — a door per aggregate, its invariants refused at it,
 layers, and each keeps a runner of its own today (`test/door-walks.ts` above, `test/journal-walks.ts` and `test/engine-walks.ts` in the
 runtime). Hoisting one generic runner into `agent-runtime/testing`, which the orchestrator's doors would then take, is the candidate move.
 
-Both shells are level-triggered: a pass reads the world, decides and acts, and carries nothing between passes that the
+Both shells are level-triggered, and wake on an event with a timer as backstop (*The controllers*, which states the rule once): a pass reads the world, decides and acts, and carries nothing between passes that the
 next could not read again. The one thing the orchestrator's tick keeps in memory is a cache under that rule, not beside
 it: a finished run judged at rest on a full pass is answered from its memo while none of its inputs changed — its record,
 its files in the store, its tasks on the runtime's feed, its result branches' tips (`src/rest/rest.ts`, `restMemo` in
@@ -785,7 +793,7 @@ A file at the top of `src/` is named in `PURE`, `STORE`, `VERB` or `CLIENT`.
   SQLite file), record/places.store.ts, skills/read.store.ts (where agents and skills are looked for, and the skills read there),
   meter/tally.store.ts (the pass's meter), whole-file/whole-file.store.ts (`writeWhole`, a file's text written to a hidden file beside
   it and renamed over it), process/alive.store.ts (`alive`, whether a pid is there, a refusal for want of permission counting as there)
-  and config/config.store.ts, which import no store file; config/root.store.ts, the store's
+  and config/config.store.ts, and pace/pace.store.ts (the signal of the keys the store wrote), which import no store file; the keyspace imports the signal alone; config/root.store.ts, the store's
   root as the service a program is given, imports config.store.ts and nothing else. agents/read.store.ts (the
   agents read, and a person's custom instructions) imports only skills/read.store.ts; folder/folder.store.ts imports only
   agents/read.store.ts and skills/read.store.ts; record/record.store.ts imports only the bottom stores and folder.store.ts;

@@ -6,7 +6,7 @@
  * approves. Pure.
  */
 import { PERSON_APPROVED_RESOURCES } from 'objects';
-import { grantOf } from '../role/grant.ts';
+import { grantOf } from '../role/index.ts';
 import type { BoundGrant, GrantCaller, GrantRequest } from '../../contracts/role-grant.contract.ts';
 import type {
   ApprovalGranted,

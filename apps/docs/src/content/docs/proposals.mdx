@@ -112,7 +112,7 @@ in no factory is granted in every factory, which the row says before you press.
 ## Roles and rules at auto
 
 By default, no agent approves anything. An agent approves a proposal only where the roles bound to it grant two things: the approval
-itself (`create` on `proposals/approve`), and every change the proposal makes (its verb on its resource and name). This is Kubernetes'
+itself (`create` on the `approve` of proposals), and every change the proposal makes (its verb on its resource and name). This is Kubernetes'
 escalation rule: no one grants by an approval what they don't hold. You write the role and bind it, as you write any role. The rule below
 lets `ada` approve updates to workflows in `pipao`.
 
@@ -149,7 +149,7 @@ spec:
 nemia apply -f ada-approves.yaml
 ```
 
-A role alone approves nothing more than it says. The built-in `edit` role grants `proposals/approve` and every write but those on access,
+A role alone approves nothing more than it says. The built-in `edit` role grants the approval of proposals and every write but those on access,
 so an agent bound to it can approve, at `auto` and under a confirmed rule, any proposal that doesn't change a Role or a RoleBinding.
 Only you change roles and bindings, whatever a role says.
 

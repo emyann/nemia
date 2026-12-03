@@ -3,7 +3,7 @@
  * rule covers that the roles bound to the agent do not grant at every name the rule names, and the approval of proposals where they do
  * not grant that. Empty: the rule may be confirmed. Each pair is judged by the roles' one judgement (`grantOf`). Pure.
  */
-import { grantOf } from '../role/grant.ts';
+import { grantOf } from '../role/index.ts';
 import type { ChangeVerb } from '../../contracts/proposal-approval.contract.ts';
 import type { ApprovalUngranted, Past, ProposalRuleReach, ReachesPast, RuleSite } from '../../contracts/proposal-rule.contract.ts';
 import type { BoundGrant, GrantCaller } from '../../contracts/role-grant.contract.ts';

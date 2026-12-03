@@ -644,8 +644,7 @@ export {
 export { RoleDoor, type RoleDoorShape } from './role/role.store.ts';
 export { grantOf, type GrantAnswer, type GrantCaller, type GrantRequest } from './role/index.ts';
 export { boundGrantsFor } from './role/grant.verb.ts';
-export { UngrantedDoor } from './role/ungranted.store.ts';
-export { ungrantedRecorded, type UngrantedCaller } from './role/ungranted.verb.ts';
+export { ungrantedRecorded } from './role/ungranted.verb.ts';
 export type { TokenSubject } from './token/token.ts';
 export { decisionRead, diffFiles, DIFF_LINES, runDecision, type DecisionRead } from './decide/decision.verb.ts';
 export { slotsRead } from './cap/slots-read.verb.ts';

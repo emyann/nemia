@@ -543,18 +543,40 @@ export type UngrantedRow = {
 const SUBJECT_KINDS = { agent: 'Agent', step: 'Step', program: 'Program' } as const;
 
 /**
+ * Whether a record is one the query's filters keep: its agent (the subject, where it is an agent), step, workflow or factory is the one
+ * asked for; a record names no repository, so one asked for keeps none.
+ * @param r The record of the call.
+ * @param filters The query's filters, each a key and its value.
+ */
+const filtered = (r: UngrantedRecord, filters: Partial<Record<ByKey, string>>) =>
+  Object.entries(filters).every(([key, value]) => {
+    if (key === 'agent') return r.subject.holds === 'agent' && r.subject.name === value;
+    if (key === 'step') return r.step === value;
+    if (key === 'workflow') return r.workflow === value;
+    if (key === 'factory') return r.factory === value;
+    return false;
+  });
+
+/**
  * The calls no role granted that were recorded on the days `from` to `to`, of the runs `taken` keeps, counted by subject, place and call,
  * most first, then by their words. Pure.
  * @param records The records kept of calls no role granted.
  * @param from The first day kept; none where null.
  * @param to The last day kept.
  * @param taken Whether the run of that id is kept.
+ * @param filters The query's filters (`agent`, `step`, `workflow`, `factory`, `repo`), each keeping the records it names.
  */
-export function ungrantedRowsOf(records: readonly UngrantedRecord[], from: string | null, to: string, taken: (run: string) => boolean) {
+export function ungrantedRowsOf(
+  records: readonly UngrantedRecord[],
+  from: string | null,
+  to: string,
+  taken: (run: string) => boolean,
+  filters: Partial<Record<ByKey, string>> = {},
+) {
   const rows = new Map<string, UngrantedRow>();
   for (const r of records) {
     const day = r.at.slice(0, 10);
-    if ((from !== null && day < from) || day > to || (r.run !== null && !taken(r.run))) continue;
+    if ((from !== null && day < from) || day > to || (r.run !== null && !taken(r.run)) || !filtered(r, filters)) continue;
     const q = r.request;
     const call = `${q.verb} ${q.resource}${q.subresource === null ? '' : `/${q.subresource}`}`;
     const row: UngrantedRow = {
@@ -791,7 +813,7 @@ export function statsOf(
     groups: by ? keys.map((key) => ({ key, ...groupOf(having(kept, by, key), from, to, today) })) : [],
     unreadable: [...unreadable],
     health: healthOver(from, to),
-    ungranted: ungrantedRowsOf(ungranted, from, to, taken),
+    ungranted: ungrantedRowsOf(ungranted, from, to, taken, filters),
   };
 }
 

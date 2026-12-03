@@ -11,7 +11,7 @@ import { UngrantedDoor } from './ungranted.store.ts';
 import type { UngrantedRecord } from './ungranted.model.ts';
 
 /** How many days the records outside a run are kept. */
-export const UNGRANTED_KEPT_DAYS = 30;
+const UNGRANTED_KEPT_DAYS = 30;
 
 const DAY_MS = 86_400_000;
 

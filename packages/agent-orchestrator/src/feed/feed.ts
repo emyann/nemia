@@ -1076,8 +1076,9 @@ function ungrantedLines(fold: FeedFold, at: string, records: readonly UngrantedR
       ...(r.step !== null ? { step: r.step } : {}),
     } satisfies Once,
   }));
+  const recordOf = new Map<Once, UngrantedRecord>(offers.map((offer) => [offer.once, offer.r]));
   const aboutOf = (o: Once) => {
-    const r = offers.find((offer) => offer.once === o)?.r;
+    const r = recordOf.get(o);
     const at_ = r === undefined ? undefined : stepOf(r);
     return at_ === undefined ? STORE_INVOLVED : onceInvolved(at_.run, at_.step);
   };

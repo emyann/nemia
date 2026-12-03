@@ -46,3 +46,19 @@ test('a call outside the days asked, and a call of a run not kept, is not counte
     [1],
   );
 });
+
+test('the query’s filters keep the records they name, a call outside a run included, and a repository keeps none', () => {
+  const records = [
+    call('r-1'),
+    call('r-2', { factory: 'beta', workflow: 'quick', step: 'review' }),
+    call('r-3', { subject: { holds: 'program', name: 'land' }, run: null, factory: 'beta', workflow: null, step: null }),
+  ];
+  const counted = (filters: Parameters<typeof ungrantedRowsOf>[4]) =>
+    ungrantedRowsOf(records, null, '2026-12-03', () => true, filters).map((r) => r.subject.name);
+  assert.deepEqual(counted({}), ['implement', 'implement', 'land']);
+  assert.deepEqual(counted({ factory: 'beta' }), ['implement', 'land']);
+  assert.deepEqual(counted({ factory: 'acme', agent: 'implement' }), ['implement']);
+  assert.deepEqual(counted({ workflow: 'quick' }), ['implement']);
+  assert.deepEqual(counted({ step: 'review' }), ['implement']);
+  assert.deepEqual(counted({ repo: '/x' }), []);
+});

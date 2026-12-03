@@ -113,6 +113,16 @@ const covers = (rule: RoleRule, request: GrantRequest, caller: Subject) =>
 const anyGrants = (request: GrantRequest, caller: Subject, bound: readonly BoundGrant[]) =>
   bound.some((grant) => holds(grant, caller) && inScope(grant, request) && grant.rules.some((rule) => covers(rule, request, caller)));
 
+/** Whether two lists hold the same words in the same order. */
+const sameWords = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((word, i) => word === b[i]);
+
+/** Whether two rules say the same: the same resources, names and verbs, and the same limit to the caller's own run. */
+const sameRule = (a: RoleRule, b: RoleRule) =>
+  sameWords(a.resources, b.resources) &&
+  sameWords(a.resourceNames, b.resourceNames) &&
+  sameWords(a.verbs, b.verbs) &&
+  a.ownRun === b.ownRun;
+
 /** Whether `a` and `b` name one binding. */
 const sameBinding = (a: GrantBinding, b: GrantBinding) => a.kind === b.kind && a.name === b.name && a.namespace === b.namespace;
 
@@ -140,7 +150,7 @@ const grantOfSpec = spec<(request: GrantRequest, caller: GrantCaller, bound: rea
     },
     theGrantNamedGrants: {
       description:
-        'The binding a subject is granted by is one of those handed, it holds the subject in the request’s scope, and the rule named covers the request, as a rule of its role does',
+        'The binding a subject is granted by is one of those handed, it holds the subject in the request’s scope, and the rule named is one of that role’s and covers the request',
       condition: ({ input: [request, caller, bound], output }) =>
         caller.kind === 'person' ||
         output.decision === 'ungranted' ||
@@ -153,8 +163,7 @@ const grantOfSpec = spec<(request: GrantRequest, caller: GrantCaller, bound: rea
             grant.role.name === output.by.role.name &&
             holds(grant, caller) &&
             inScope(grant, request) &&
-            grant.rules.some((rule) => covers(rule, request, caller)) &&
-            covers(output.by.rule, request, caller),
+            grant.rules.some((rule) => output.by.kind === 'binding' && sameRule(rule, output.by.rule) && covers(rule, request, caller)),
         ),
     },
   },

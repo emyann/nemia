@@ -47,7 +47,6 @@ const PINNED: Record<string, string[]> = {
     'grantOf',
     'boundGrantsFor',
     'ungrantedRecorded',
-    'UngrantedDoor',
     'clusterRoleBindingGet',
     'clusterRoleBindingPut',
     'clusterRoleBindingRemove',

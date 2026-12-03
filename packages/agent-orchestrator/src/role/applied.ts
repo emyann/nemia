@@ -3,23 +3,46 @@
  * `contracts/access-applied.contract.ts`), and the tree's documents as the objects it compares (`shippedOf`). Pure: `applied.store.ts`
  * reads the tree and the Role door and writes what comes back.
  */
-import type { AccessApplied, AccessKind, AccessRef, HeldAccess, ShippedAccess } from '../../contracts/access-applied.contract.ts';
+import type {
+  AccessApplied,
+  AccessKind,
+  AccessRef,
+  HeldAccess,
+  RemovesAccess,
+  ShippedAccess,
+  TakesAccess,
+  WritesAccess,
+} from '../../contracts/access-applied.contract.ts';
 
 /** Whether `a` and `b` name one object: the same kind and name. */
 const same = (a: AccessRef, b: AccessRef) => a.kind === b.kind && a.name === b.name;
 
-/** Whether a person's record holds `ref`'s kind and name. */
 /** The record `held` holds of `ref`'s kind and name, or none. */
 const recordOf = (held: readonly HeldAccess[], ref: AccessRef) => held.find((h) => same(h, ref));
 
-/** Whether a person's record holds `ref`'s kind and name. */
-const personHolds = (held: readonly HeldAccess[], ref: AccessRef) => recordOf(held, ref)?.origin === 'user';
+/**
+ * Whether a pass writes a carried object.
+ * @param record The record the store holds of its kind and name, if any.
+ * @param carried The carried object.
+ * @public
+ */
+export const writes: WritesAccess = (record, carried) =>
+  record === undefined || (record.origin === 'template' && record.spec !== carried.spec);
 
-/** Whether the store holds `carried` already as the template's, with its spec. */
-const inPlace = (held: readonly HeldAccess[], carried: ShippedAccess) => {
-  const record = recordOf(held, carried);
-  return record !== undefined && record.origin === 'template' && record.spec === carried.spec;
-};
+/**
+ * Whether a carried object is said taken.
+ * @param record The record the store holds of its kind and name, if any.
+ * @public
+ */
+export const takes: TakesAccess = (record) => record !== undefined && record.origin === 'user';
+
+/**
+ * Whether a held record is removed.
+ * @param record The record the store holds.
+ * @param carried Whether the tree still carries its kind and name.
+ * @public
+ */
+export const removes: RemovesAccess = (record, carried) => record.origin === 'template' && !carried;
 
 /**
  * Each carried object the store lacks or holds as another spec, and no person's record holds; each record the template wrote that the tree
@@ -29,9 +52,16 @@ const inPlace = (held: readonly HeldAccess[], carried: ShippedAccess) => {
  * @public
  */
 export const accessApplied: AccessApplied = (carried, held) => ({
-  write: carried.filter((s) => !personHolds(held, s) && !inPlace(held, s)),
-  remove: held.filter((h) => h.origin === 'template' && !carried.some((s) => same(s, h))).map((h) => ({ kind: h.kind, name: h.name })),
-  taken: carried.filter((s) => personHolds(held, s)).map((s) => ({ kind: s.kind, name: s.name })),
+  write: carried.filter((s) => writes(recordOf(held, s), s)),
+  remove: held
+    .filter((h) =>
+      removes(
+        h,
+        carried.some((s) => same(s, h)),
+      ),
+    )
+    .map((h) => ({ kind: h.kind, name: h.name })),
+  taken: carried.filter((s) => takes(recordOf(held, s))).map((s) => ({ kind: s.kind, name: s.name })),
 });
 
 /**

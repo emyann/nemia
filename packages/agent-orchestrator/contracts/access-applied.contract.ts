@@ -40,56 +40,78 @@ export type AccessPlan = {
 /** Whether `a` and `b` name one object: the same kind and name. */
 const same = (a: AccessRef, b: AccessRef) => a.kind === b.kind && a.name === b.name;
 
-/** The record `held` holds of `ref`'s kind and name, or none. */
-const recordOf = (held: readonly HeldAccess[], ref: AccessRef) => held.find((h) => same(h, ref));
-
 /** Whether no two of `refs` name one object. */
 const unique = (refs: readonly AccessRef[]) => refs.every((a, i) => refs.every((b, j) => i === j || !same(a, b)));
 
 /** Whether a person's record holds `ref`'s kind and name. */
-const personHolds = (held: readonly HeldAccess[], ref: AccessRef) => recordOf(held, ref)?.origin === 'user';
+const writesSpec = spec<(record: HeldAccess | undefined, carried: ShippedAccess) => boolean>({
+  ensures: {
+    missingIsWritten: {
+      description: 'A carried object the store lacks is written',
+      condition: ({ input: [record], output }) => (record === undefined ? output : true),
+    },
+    changedIsWritten: {
+      description: 'A carried object the store holds as the template’s with another spec is written',
+      condition: ({ input: [record, carried], output }) =>
+        record !== undefined && record.origin === 'template' && record.spec !== carried.spec ? output : true,
+    },
+    inPlaceIsKept: {
+      description: 'A carried object the store already holds as the template’s, with its spec, is not written',
+      condition: ({ input: [record, carried], output }) =>
+        record !== undefined && record.origin === 'template' && record.spec === carried.spec ? !output : true,
+    },
+    aPersonsIsKept: {
+      description: 'A carried object a person’s record holds is not written',
+      condition: ({ input: [record], output }) => (record !== undefined && record.origin === 'user' ? !output : true),
+    },
+  },
+});
 
-/** Whether the store holds `carried` already as the template's, with its spec. */
-const inPlace = (held: readonly HeldAccess[], carried: ShippedAccess) => {
-  const record = recordOf(held, carried);
-  return record !== undefined && record.origin === 'template' && record.spec === carried.spec;
-};
+/** Whether a pass writes one carried object, given the record the store holds of its kind and name, if any. */
+export type WritesAccess = Implementation<typeof writesSpec>;
+
+const takenSpec = spec<(record: HeldAccess | undefined) => boolean>({
+  ensures: {
+    aPersonsIsTaken: {
+      description: 'A carried object a person’s record holds is said taken',
+      condition: ({ input: [record], output }) => (record !== undefined && record.origin === 'user' ? output : true),
+    },
+    nothingElseIsTaken: {
+      description: 'A carried object no person’s record holds is not said taken',
+      condition: ({ input: [record], output }) => (record === undefined || record.origin === 'template' ? !output : true),
+    },
+  },
+});
+
+/** Whether one carried object is said taken, given the record the store holds of its kind and name, if any. */
+export type TakesAccess = Implementation<typeof takenSpec>;
+
+const removesSpec = spec<(record: HeldAccess, carried: boolean) => boolean>({
+  ensures: {
+    uncarriedTemplateIsRemoved: {
+      description: 'A record the template wrote that the tree carries no more is removed',
+      condition: ({ input: [record, carried], output }) => (record.origin === 'template' && !carried ? output : true),
+    },
+    carriedIsKept: {
+      description: 'A record the tree still carries is not removed',
+      condition: ({ input: [, carried], output }) => (carried ? !output : true),
+    },
+    aPersonsIsNeverRemoved: {
+      description: 'A record a person wrote is not removed',
+      condition: ({ input: [record], output }) => (record.origin === 'user' ? !output : true),
+    },
+  },
+});
+
+/** Whether one held record is removed, given whether the tree still carries its kind and name. */
+export type RemovesAccess = Implementation<typeof removesSpec>;
 
 const accessAppliedSpec = spec<(carried: readonly ShippedAccess[], held: readonly HeldAccess[]) => AccessPlan>({
   requires: ({ input: [carried, held] }) => unique(carried) && unique(held),
   ensures: {
-    writesWhatIsMissingOrChanged: {
-      description: 'Each carried object no person holds is written where the store lacks it or holds another spec of it as the template’s',
-      condition: ({ input: [carried, held], output }) =>
-        carried.every((s) => personHolds(held, s) || inPlace(held, s) || output.write.some((w) => same(w, s) && w.spec === s.spec)),
-    },
     writesOnlyWhatIsShipped: {
       description: 'Each write is a carried object, as the tree carries it',
       condition: ({ input: [carried], output }) => output.write.every((w) => carried.some((s) => same(s, w) && s.spec === w.spec)),
-    },
-    writesNothingInPlace: {
-      description: 'A carried object the store already holds as the template’s, with its spec, is not written again',
-      condition: ({ input: [carried, held], output }) => output.write.every((w) => !carried.some((s) => same(s, w) && inPlace(held, s))),
-    },
-    neverWritesAPersonsRecord: {
-      description: 'No write names a record the person wrote',
-      condition: ({ input: [, held], output }) => output.write.every((w) => !personHolds(held, w)),
-    },
-    takenIsSaid: {
-      description: 'Each carried object whose kind and name a person’s record holds is said taken, and nothing else is',
-      condition: ({ input: [carried, held], output }) =>
-        carried.every((s) => !personHolds(held, s) || output.taken.some((t) => same(t, s))) &&
-        output.taken.every((t) => personHolds(held, t) && carried.some((s) => same(s, t))),
-    },
-    removesWhatIsShippedNoMore: {
-      description: 'Each record the template wrote that the tree carries no more is removed',
-      condition: ({ input: [carried, held], output }) =>
-        held.every((h) => h.origin !== 'template' || carried.some((s) => same(s, h)) || output.remove.some((r) => same(r, h))),
-    },
-    removesOnlyTheTemplatesOwn: {
-      description: 'Each removal is a record the template wrote that the tree carries no more: never a person’s, never one still carried',
-      condition: ({ input: [carried, held], output }) =>
-        output.remove.every((r) => recordOf(held, r)?.origin === 'template' && !carried.some((s) => same(s, r))),
     },
   },
 });

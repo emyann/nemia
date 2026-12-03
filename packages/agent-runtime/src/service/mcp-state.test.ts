@@ -92,7 +92,7 @@ const claudeLike = (signedIn: readonly string[] = []) => {
     return Object.entries(servers).map(([name, server]) => {
       const connected = !(name in cached) && ('headersHelper' in server || signedIn.includes(String(server.headers?.['X-MCP-Toolsets'])));
       if (!connected && !(name in cached)) fs.writeFileSync(cache, JSON.stringify({ ...cached, [name]: { timestamp: 1 } }));
-      return { name, status: connected ? 'connected' : 'needs-auth' } as McpServerStatus;
+      return { name, status: connected ? 'connected' : 'needs-auth' };
     });
   };
   return { ask, folders };

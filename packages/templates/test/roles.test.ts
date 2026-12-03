@@ -119,7 +119,14 @@ describe('a template whose role is malformed', () => {
     spawnSync('git', ['init', '-q'], { cwd: repo, env });
     const bad = copyOf(SDLC, { 'roles/proposer/role.yaml': (text) => text.replace('[proposals]', '[nosuch]') });
     await assert.rejects(handled(env, FACTORY_ADD, ['bad', '--template', bad, '--volume', `${repo}:rw`]), (err: Error) =>
-      err.message.includes('roles/proposer/role.yaml'),
+      ['roles/proposer/role.yaml', 'spec', 'rules', 'resources', 'nosuch'].every((word) => err.message.includes(word)),
+    );
+    const store = env.WF_ROOT ?? '';
+    const filed = fs.existsSync(store) ? (fs.readdirSync(store, { recursive: true }) as string[]) : [];
+    assert.deepEqual(
+      filed.filter((entry) => entry.split(path.sep).includes('bad')),
+      [],
+      'no folder of the factory bad was made',
     );
   });
 });

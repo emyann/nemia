@@ -242,7 +242,7 @@
     },
     {
       "term": "AccessApplied",
-      "meaning": "the condition of a templated factory that says whether the access its tree ships (its roles, rolebindings and clusterrolebindings folders) is held as records: `True` with reason `AccessKept`; `False` with `AccessTaken` where a person's record holds a shipped name, or `AccessUnread` where a file of the tree does not read (`FACTORY_CONDITION_TYPES`, `packages/objects/src/words.ts`)."
+      "meaning": "the condition of a templated factory that says whether the access its tree ships (its roles, rolebindings and clusterrolebindings folders) is held as records: `True` with reason `AccessKept`; `False` with `AccessTaken` where a person's record holds a shipped name, or `AccessUnread` where a file of the tree does not read or the Role door refuses it (`FACTORY_CONDITION_TYPES`, `packages/objects/src/words.ts`)."
     },
     {
       "term": "Library",

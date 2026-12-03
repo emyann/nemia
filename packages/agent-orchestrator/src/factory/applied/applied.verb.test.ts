@@ -33,7 +33,7 @@ import { Effect, Fiber, PubSub } from 'effect';
 import { StoreWrites } from '../../pace/pace.store.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { engineOf } from '../../runtime-client.ts';
-import { filedFromTemplate } from './applied.verb.ts';
+import { filedFromTemplate, reconcileOnce } from './applied.verb.ts';
 import { RoleDoor, type RoleDoorShape } from '../../role/role.store.ts';
 import { FACTORY_UPGRADE } from '../upgrade/upgrade.verb.ts';
 import { runWith as runEngine } from '../../runtime-client.ts';
@@ -627,7 +627,7 @@ describe("the controller keeps the access a template ships equal to the factory'
       ) as Effect.Effect<A>,
     );
   const roleOf = (factory: string, name: string) => door((d) => d.roles.read(factory, name));
-  const accessOf = (status: { conditions: readonly { type: string; status?: string; reason?: string }[] }) =>
+  const accessOf = (status: { conditions: readonly { type: string; status?: string; reason?: string; message?: string }[] }) =>
     status.conditions.find((c) => c.type === 'AccessApplied');
 
   test("the tree's objects are written as the template's, a pass over them writes nothing, and the tree's file changed is applied", async () => {
@@ -677,6 +677,44 @@ describe("the controller keeps the access a template ships equal to the factory'
       Effect.result(d.roles.write({ namespace: 'owner', name: 'reader', since: 'then', spec: { rules: [] } })),
     );
     assert.equal(refused._tag, 'Failure');
+  });
+
+  test("a factory removed leaves none of its template's records, and a pass over a store that holds none writes nothing", async () => {
+    vi.spyOn(console, 'log');
+    const { dir, repo } = template();
+    planted(dir, 'roles/reader/role.yaml', 'Role', 'reader', { rules: [RULE] });
+    planted(dir, 'clusterrolebindings/viewers/clusterrolebinding.yaml', 'ClusterRoleBinding', 'viewers', {
+      roleRef: { kind: 'ClusterRole', name: 'view' },
+      subjects: [{ kind: 'Program', name: 'land' }],
+    });
+    await apply('gone', dir, repo, '--set', 'budget=7');
+    await apply('stays', dir, repo, '--set', 'budget=7');
+    await reconciled(templated('gone'));
+    await reconciled(templated('stays'));
+    await main(['factory', 'rm', 'gone'], noEngine());
+    await Effect.runPromise(Effect.provideService(reconcileOnce(), StoreRoot, ROOT));
+    assert.equal(await roleOf('gone', 'reader'), undefined, 'the removed factory keeps no role');
+    assert.equal(await door((d) => d.clusterBindings.read(null, 'gone-viewers')), undefined, 'nor its store-wide binding');
+    assert.equal((await roleOf('stays', 'reader'))?.origin, 'template', "another factory's records stand");
+    assert.equal((await door((d) => d.clusterBindings.read(null, 'stays-viewers')))?.origin, 'template');
+  });
+
+  test('a folder the Role door refuses is said AccessUnread, naming the object, and the rest of the status is still written', async () => {
+    vi.spyOn(console, 'log');
+    const { dir, repo } = template();
+    planted(dir, 'roles/reader/role.yaml', 'Role', 'reader', { rules: [RULE] });
+    await apply('dotted', dir, repo, '--set', 'budget=7');
+    planted(treeDir(ROOT, 'dotted'), 'roles/.draft/role.yaml', 'Role', '.draft', { rules: [RULE] });
+    const status = await reconciled(templated('dotted'));
+    const access = accessOf(status);
+    assert.deepEqual([access?.status, access?.reason], ['False', 'AccessUnread']);
+    assert.match(String(access?.message), /Role \.draft/);
+    assert.equal(
+      status.conditions.some((c) => c.type === 'Applied'),
+      true,
+      'the factory status is written whole',
+    );
+    assert.equal((await roleOf('dotted', 'reader'))?.origin, 'template', 'the objects the door takes are written');
   });
 
   test('a file of the tree that does not read leaves every record as it is, said AccessUnread', async () => {

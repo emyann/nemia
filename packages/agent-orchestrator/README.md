@@ -2375,8 +2375,9 @@ The render copies these files to the same paths in the factory's tree, so an upg
 controller then keeps the Role door's records equal to the tree on each pass: it writes each object the tree ships as origin `template`
 (a ClusterRoleBinding as `<factory>-<name>`, each subject pinned to the factory), writes nothing where the store already holds it, and
 removes a record the tree ships no more. A record a person wrote under a shipped name stands, and the factory's `AccessApplied`
-condition says so (`AccessTaken`); a file of the tree that does not read leaves every record as it is (`AccessUnread`). A person's write
-or approved proposal over a template's record is refused: change its file in the tree instead.
+condition says so (`AccessTaken`); a file of the tree that does not read, or that the Role door refuses (a folder named with a leading dot, say), leaves the pass's
+records as they are (`AccessUnread`, naming the file). A factory removed, or filed again with no template, loses the records its template
+wrote on the next pass. A person's write or approved proposal over a template's record is refused: change its file in the tree instead.
 
 ## A command node: `run:`
 

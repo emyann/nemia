@@ -90,7 +90,7 @@ type YamlRead = { why: string; data?: undefined } | { why?: undefined; data: unk
  * The YAML in `text` as plain data, or why it does not parse: how the tree of a factory's access is read.
  * @param text The file's text.
  */
-export function yamlDataOf(text: string) {
+function yamlDataOf(text: string) {
   try {
     return { data: parse(text) as unknown } satisfies YamlRead as YamlRead;
   } catch (err) {
@@ -148,7 +148,7 @@ const ACCESS_SPECS = { Role: RoleSpec, RoleBinding: RoleBindingSpec, ClusterRole
  * refuses: a rule naming a resource or verb the api does not serve, a role reference of the wrong kind, a missing key, each at the key.
  * @param folder The template's folder as read.
  */
-export function accessSpecRefusals(folder: ReadFolder) {
+function accessSpecRefusals(folder: ReadFolder) {
   return [...folder.documents].flatMap(([file, doc]) => {
     const kind = documentFile(file, folder.name)?.kind;
     const spec = typeof doc === 'object' && doc !== null && 'spec' in doc ? doc.spec : undefined;

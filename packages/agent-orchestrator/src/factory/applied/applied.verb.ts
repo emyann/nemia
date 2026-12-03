@@ -71,7 +71,7 @@ import {
 import type { ProposalPhase } from 'objects';
 import { ProposalDoor } from '../../proposal/proposal.store.ts';
 import { addTemplateBuiltins } from '../../library/library.verb.ts';
-import { accessKept } from '../../role/applied.store.ts';
+import { accessKept, accessSwept } from '../../role/applied.store.ts';
 
 /**
  * A template rendered with a factory's parameters: its name (its tree's, which the lint holds equal to its manifest's), its version, the
@@ -702,7 +702,8 @@ function observed(
 /** One pass: every factory of the store made from a template, reconciled (`reconcileFactory`). The factories reconciled, by name. */
 export const reconcileOnce = Effect.fn('reconcileOnce')(function* () {
   const done: string[] = [];
-  for (const factory of yield* (yield* FactoryDoor).factories.listed()) {
+  const filed = yield* (yield* FactoryDoor).factories.listed();
+  for (const factory of filed) {
     if ('error' in factory || factory.template === undefined) continue;
     const templated = factory as Factory & { template: FactoryTemplate };
     yield* reconcileFactory(templated).pipe(
@@ -710,6 +711,10 @@ export const reconcileOnce = Effect.fn('reconcileOnce')(function* () {
     );
     done.push(factory.name);
   }
+  const live = filed.flatMap((f) => ('error' in f || f.template === undefined || f.tree === undefined ? [] : [f.name]));
+  yield* accessSwept(live).pipe(
+    Effect.catchCause((cause) => Effect.logWarning(`The access of removed factories could not be swept: ${Cause.pretty(cause)}`)),
+  );
   return done;
 });
 

@@ -5,21 +5,26 @@
  * namespace's objects to its manifests. Level-triggered: it reads the tree and the door and carries nothing between passes.
  */
 import { Effect } from 'effect';
-import type { AccessKind, HeldAccess } from '../../contracts/access-applied.contract.ts';
+import type { AccessKind, AccessRef, HeldAccess } from '../../contracts/access-applied.contract.ts';
 import type { Condition } from '../factory/applied/applied.store.ts';
 import { accessApplied, canonical, pinnedSpec, shippedOf, storedName, type AccessDocument } from './applied.ts';
 import { RoleDoor, type RoleDoorShape, type RoleRecord } from './role.store.ts';
 
 /** The access documents of a factory's tree as read (`accessIn`), or the first file that does not read and why. */
-export type AccessRead = { readonly documents: readonly AccessDocument[] } | { readonly unread: string; readonly why: string };
+type AccessRead = { readonly documents: readonly AccessDocument[] } | { readonly unread: string; readonly why: string };
 
 /** The condition `AccessApplied` of a pass. */
 const said = (status: boolean, reason: Condition['reason'], message: string) =>
   ({ type: 'AccessApplied', status: status ? 'True' : 'False', reason, message }) satisfies Condition;
 
+/** What a refusal says: its message, else its words. */
+const messageOf = (err: unknown) =>
+  typeof err === 'object' && err !== null && 'message' in err && typeof err.message === 'string' ? err.message : String(err);
+
 /** One collection of the door, as this pass reads and writes it. */
 type Collection = {
   readonly list: (namespace: string | null) => Effect.Effect<readonly RoleRecord<unknown>[], unknown>;
+  readonly templated: Effect.Effect<readonly RoleRecord<unknown>[], unknown>;
   readonly write: (record: RoleRecord<never>) => Effect.Effect<unknown, unknown>;
   readonly remove: (namespace: string | null, name: string, origin: 'template') => Effect.Effect<boolean, unknown>;
 };
@@ -91,17 +96,55 @@ export const accessKept = Effect.fn('accessKept')(function* (factory: string, re
   const collections = collectionsOf(yield* RoleDoor, factory);
   const held = yield* heldOf(collections, factory, new Set(specs.keys()));
   const plan = accessApplied(carried, held);
-  for (const object of plan.write) {
-    const { collection, namespace } = collections[object.kind];
-    yield* collection.write({
-      namespace,
-      name: object.name,
-      since: new Date().toISOString(),
-      spec: specs.get(`${object.kind}/${object.name}`) as never,
-      origin: 'template',
-      ...(object.kind === 'ClusterRoleBinding' ? { factory } : {}),
+  const refused: string[] = [];
+  const refusal = (ref: AccessRef) => (err: unknown) =>
+    Effect.sync(() => {
+      refused.push(`${ref.kind} ${ref.name}: ${messageOf(err)}`);
     });
+  for (const object of plan.write) {
+    const { collection, namespace }: { collection: Collection; namespace: string | null } = collections[object.kind];
+    yield* collection
+      .write({
+        namespace,
+        name: object.name,
+        since: new Date().toISOString(),
+        spec: specs.get(`${object.kind}/${object.name}`) as never,
+        origin: 'template',
+        ...(object.kind === 'ClusterRoleBinding' ? { factory } : {}),
+      })
+      .pipe(Effect.catch(refusal(object)));
   }
-  for (const ref of plan.remove) yield* collections[ref.kind].collection.remove(collections[ref.kind].namespace, ref.name, 'template');
+  for (const ref of plan.remove) {
+    const { collection, namespace }: { collection: Collection; namespace: string | null } = collections[ref.kind];
+    yield* collection.remove(namespace, ref.name, 'template').pipe(Effect.catch(refusal(ref)));
+  }
+  if (refused.length > 0)
+    return said(
+      false,
+      'AccessUnread',
+      `The Role door refused ${refused.join('; ')}: fix or remove the file in the tree, and the next pass applies the access.`,
+    );
   return conditionOf(carried.length, plan.remove.length, plan.taken);
+});
+
+/**
+ * Removes each record the template wrote whose factory is none of `live`, the factories whose tree carries access: a Role or RoleBinding
+ * of a namespace no live factory holds, a ClusterRoleBinding whose remembered factory is none. A factory removed, or filed again with no
+ * template, so leaves nothing of its template's access to a factory that takes its name. Level-triggered: it reads the door and decides.
+ * @param live The names of the factories made from a template whose tree is held.
+ */
+export const accessSwept = Effect.fn('accessSwept')(function* (live: readonly string[]) {
+  const door = yield* RoleDoor;
+  const kept = new Set(live);
+  const sweep = (collection: Collection) =>
+    Effect.gen(function* () {
+      let removed = 0;
+      for (const record of yield* collection.templated) {
+        const owner = record.factory ?? record.namespace;
+        if (owner !== null && kept.has(owner)) continue;
+        if (yield* collection.remove(record.namespace, record.name, 'template')) removed += 1;
+      }
+      return removed;
+    });
+  return (yield* sweep(door.roles)) + (yield* sweep(door.bindings)) + (yield* sweep(door.clusterBindings));
 });

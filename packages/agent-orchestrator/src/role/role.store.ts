@@ -31,9 +31,13 @@ export type RoleRecord<Spec> = {
   readonly factory?: string;
 };
 
-/** One collection of the door: a namespace's (or every, for a store-wide kind) records listed, one read, written whole, removed. */
+/**
+ * One collection of the door: a namespace's (or every, for a store-wide kind) records listed, the template's own in every namespace
+ * (`templated`), one read, written whole, removed.
+ */
 export type RoleCollection<Spec> = {
   readonly list: (namespace: string | null) => Effect.Effect<readonly RoleRecord<Spec>[], Refusal>;
+  readonly templated: Effect.Effect<readonly RoleRecord<Spec>[], Refusal>;
   readonly read: (namespace: string | null, name: string) => Effect.Effect<RoleRecord<Spec> | undefined, Refusal>;
   readonly write: (record: RoleRecord<Spec>) => Effect.Effect<RoleRecord<Spec>, Refusal>;
   readonly remove: (namespace: string | null, name: string, origin?: RoleRecord<Spec>['origin']) => Effect.Effect<boolean, Refusal>;
@@ -142,6 +146,29 @@ function recordIn<Spec>(text: string, key: string, namespace: string | null, nam
   } satisfies RoleRecord<Spec>;
 }
 
+/** The records of the template's own that the collection kept under `entry` holds, in every namespace. */
+function templatedIn<Spec>(
+  held: Effect.Effect<Keyspace | undefined, Refusal>,
+  entry: { readonly prefix: string; readonly namespaced: boolean; readonly schema: Schema.Top },
+) {
+  return Effect.gen(function* () {
+    const keyspace = yield* held;
+    if (keyspace === undefined) return [];
+    const { records } = yield* keyspace.list(entry.prefix);
+    const out: RoleRecord<Spec>[] = [];
+    for (const record of records) {
+      const rest = record.key.slice(entry.prefix.length);
+      const slash = entry.namespaced ? rest.indexOf('/') : -1;
+      if (entry.namespaced && slash < 0) continue;
+      const namespace = entry.namespaced ? rest.slice(0, slash) : null;
+      const name = entry.namespaced ? rest.slice(slash + 1) : rest;
+      const read = yield* fromThrow(() => recordIn<Spec>(record.value, record.key, namespace, name, entry.schema));
+      if (read.origin === 'template') out.push(read);
+    }
+    return out;
+  });
+}
+
 /** The collection kept under `prefix`, as the door's shape; a read asks `held`, and answers none where it answers no keyspace. */
 function collectionOf<Spec>(
   open: Effect.Effect<Keyspace, Refusal>,
@@ -164,6 +191,7 @@ function collectionOf<Spec>(
         }
         return out;
       }),
+    templated: templatedIn<Spec>(held, entry),
     read: (namespace, name) =>
       Effect.gen(function* () {
         yield* fromThrow(() => named(namespace, name));

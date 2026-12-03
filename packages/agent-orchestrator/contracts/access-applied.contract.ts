@@ -43,7 +43,7 @@ const same = (a: AccessRef, b: AccessRef) => a.kind === b.kind && a.name === b.n
 /** Whether no two of `refs` name one object. */
 const unique = (refs: readonly AccessRef[]) => refs.every((a, i) => refs.every((b, j) => i === j || !same(a, b)));
 
-/** Whether a person's record holds `ref`'s kind and name. */
+/** Whether a pass writes a carried object, given the record the store holds of its kind and name, if any. */
 const writesSpec = spec<(record: HeldAccess | undefined, carried: ShippedAccess) => boolean>({
   ensures: {
     missingIsWritten: {

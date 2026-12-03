@@ -434,3 +434,47 @@ test('a body that fails to be put fails the append, and no line is written: the 
   assert.deepEqual(await run(fresh, read('t1')), []);
   assert.deepEqual((await run(fresh, feed())).entries, []);
 });
+
+test('the texts read back are kept within a bound, least-recently-used', async () => {
+  const dir = root();
+  const ops = Journal.filesOps(dir);
+  const got = { reads: 0 };
+  const counted = {
+    ...ops,
+    bodies: { ...ops.bodies, get: (ref: Parameters<typeof ops.bodies.get>[0]) => (got.reads++, ops.bodies.get(ref)) },
+  };
+  const layer = Journal.layer(counted, { bodyCacheBytes: 10_000 });
+  const texts = ['one', 'two', 'three'].map((seed) => long(seed, 4096));
+  const huge = long('huge', 12_000);
+  const twin = [long('left', 3000), long('right', 3000)];
+  await run(
+    layer,
+    Effect.forEach(
+      texts.map((text, at) => [`t${at + 1}`, text] as const),
+      ([id, text]) => append(id, filed(text), [text]),
+      { discard: true },
+    ),
+  );
+  await run(layer, append('big', filed(huge), [huge]));
+  await run(layer, append('a', filed(twin.join('')), twin));
+  await run(layer, append('b', filed(twin.join('')), twin));
+  const reads = async (id: string) => {
+    const before = got.reads;
+    const events = await run(layer, read(id));
+    return [got.reads - before, (events[0] as { brief: string }).brief] as const;
+  };
+
+  assert.deepEqual((await reads('t1'))[0], 1);
+  assert.deepEqual((await reads('t2'))[0], 1);
+  assert.deepEqual((await reads('t3'))[0], 1);
+  assert.deepEqual((await reads('t3'))[0], 0, 'the last read is kept');
+  assert.deepEqual((await reads('t1'))[0], 1, 'the first was evicted for the bound');
+  assert.deepEqual((await reads('big'))[0], 1);
+  const [again, brief] = await reads('big');
+  assert.equal(again, 1, 'a text over the bound is never kept');
+  assert.equal(brief, huge);
+  const [first, joined] = await reads('a');
+  assert.equal(first, 2);
+  assert.equal(joined, twin.join(''));
+  assert.deepEqual(await reads('b'), [0, twin.join('')], 'the same parts, the same brief, read once');
+});

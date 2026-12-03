@@ -537,10 +537,12 @@ export class Journal extends Context.Service<Journal, JournalShape>()('engine/Jo
    * has each named body put before the entry naming it, and each entry read back as the event appended (`bodies.ts`); and
    * where an event in a former shape is read in the one the runtime reads (`upgrade`), whoever's store it is; and where every
    * append is traced and logged (`appendSaid`).
+   * @param ops The store the engine reads and writes through.
+   * @param options What a test shortens: `bodyCacheBytes`, the bytes of body text the resolver keeps (`BODY_CACHE_BYTES` if none).
    */
-  static layer = (ops: StoreOps) => {
+  static layer = (ops: StoreOps, options: { bodyCacheBytes?: number } = {}) => {
     const bodied = ops.bodies ? ops : undefined;
-    const bodies = resolver(bodied?.bodies);
+    const bodies = resolver(bodied?.bodies, options.bodyCacheBytes);
     return Layer.succeed(Journal)(
       Journal.of({
         list: ops.list.pipe(Effect.map((ids) => ids.map(TaskId.read))),

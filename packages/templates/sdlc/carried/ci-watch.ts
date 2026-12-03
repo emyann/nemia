@@ -7,7 +7,8 @@
  *   The round's `ci` (implement) and the land step's, at the head the landing program will merge, refreshed or not.
  * - `base-ci`, CI at the merge commit the run landed as on the base branch, where `--wait-on-ci` is true (`landingWaitsOnCi`).
  *
- * Every pass (`WF_CI_WATCH_SECONDS`, 30 s) it lists the factory's runs not finished (`nemia get runs --field-selector
+ * Each pass, woken by a line of the factory's runs' watch (`follow.ts`) or every 30 s at the latest (`WF_CI_WATCH_SECONDS`), it lists
+ * the factory's runs not finished (`nemia get runs --field-selector
  * status.state!=finished`), and for each step that is checking and waits on one of the conditions it asks `conditionDue` (`ci-write.ts`):
  * the condition is read only once every check before it has passed on this try, so a write never speaks of a head the step's checks have
  * not proved (`push` proves the pull request's head is the step's commit), and never while its session runs. Only then does it read GitHub
@@ -24,12 +25,14 @@
  * of the run's result branch, as git reads it in the step's workspace, is not the step's: nothing is written for it. A read that fails
  * for one run is said on stderr and the pass goes on to the next; `gh` signed out or missing writes nothing, and the steps wait.
  *
- * It polls: the server is reachable over Tailscale only, so no webhook reaches it. A red is told by what GitHub says and what the red
+ * It polls GitHub: the server is reachable over Tailscale only, so no webhook reaches it. A woken pass reads GitHub only for a condition
+ * nothing is written for yet (`pace.ts`); the 30 s pass reads every due one. A red is told by what GitHub says and what the red
  * jobs' logs say (`failures`, `rerunDue`, `ci-log.ts`): the change's, written `False` with the head, the failing jobs and the Actions
  * address, never the log lines, which the engineer reads through the GitHub server. A repository whose head and base declare no CI
  * workflow is written `True` within one pass, saying the local check judged it.
  *
- * It imports `ci-log.ts`, `ci-write.ts`, `refresh.ts`, `rerun.ts` and `exec.ts`, beside it: the run freezes the carried folder whole.
+ * It imports `ci-log.ts`, `ci-write.ts`, `follow.ts`, `pace.ts`, `refresh.ts`, `rerun.ts` and `exec.ts`, beside it: the run freezes the
+ * carried folder whole.
  */
 import { parseArgs } from 'node:util';
 import {
@@ -54,7 +57,9 @@ import {
   verdict,
 } from './ci-log.ts';
 import { type Act, type Ci, type HeadRead, type MergeRead, type Red, conditionDue, headWrite, mergeWrite } from './ci-write.ts';
-import { Refusal, run, seconds, sleep } from './exec.ts';
+import { Refusal, run, seconds } from './exec.ts';
+import { followRuns, runsScope } from './follow.ts';
+import { type PassKind, readsNow } from './pace.ts';
 import { lacksBase, refresh } from './refresh.ts';
 import { attemptOfRun, jobIdOf, judgedRed, redJobsOf, rerunOnce, runIdOf, toldSaid } from './rerun.ts';
 
@@ -110,8 +115,8 @@ type Written = { status: 'True' | 'False' | 'Unknown'; message: string };
 /** How many seconds a run GitHub queued at a head waits, never started, before it is dispatched; `WF_CI_STUCK_SECONDS` sets it. */
 const STUCK_SECONDS = 900;
 
-/** How many seconds between two passes; `WF_CI_WATCH_SECONDS` sets it. */
-const PASS_SECONDS = 30;
+/** The most seconds between two full passes; `WF_CI_WATCH_SECONDS` sets it. */
+const BACKSTOP_SECONDS = 30;
 
 /** What starts a message the watcher writes after a dispatch GitHub refused, so that the same refusal is not asked again each pass. */
 const REFUSED_DISPATCH = 'not dispatched';
@@ -855,8 +860,9 @@ function settle(a: Asked, waiting: ServedStepCheck, name: 'ci' | 'base-ci', chec
  * @param check The CI context's name (`ciCheck`).
  * @param waits Whether the factory waits on CI at the merge (`landingWaitsOnCi`).
  * @param given What the factory names for refreshing a conflicting pull request.
+ * @param kind Whether the pass is the backstop's, or a line woke it and it reads GitHub only for a condition nothing is written for yet.
  */
-function passOver(served: ServedRun, check: string, waits: boolean, given: Given) {
+function passOver(served: ServedRun, check: string, waits: boolean, given: Given, kind: PassKind) {
   const branch = branchOfRun(served);
   for (const step of served.status.steps) {
     const checks = checksOf(step);
@@ -864,6 +870,7 @@ function passOver(served: ServedRun, check: string, waits: boolean, given: Given
       const waiting = checks.find((c) => c.condition?.name === name);
       const due = conditionDue(step.status === 'checking', waiting !== undefined, aheadOf(checks, name));
       if (!waiting || !due) continue;
+      if (!readsNow({ woken: kind === 'woken', written: waiting.condition?.status === 'Unknown', freed: false })) continue;
       const cwd = step.workspace ?? folderOfRun(served);
       if (!branch || !cwd) {
         process.stderr.write(`nemia ci-watch: ${served.metadata.name} ${step.name}: no result branch or workspace to read GitHub from\n`);
@@ -877,15 +884,14 @@ function passOver(served: ServedRun, check: string, waits: boolean, given: Given
 
 /** The runs of the factory that are not finished, as the api serves them. */
 function unfinished() {
-  const factory = process.env.WF_FACTORY;
-  const args = ['get', 'runs', ...(factory ? ['-n', factory] : ['-A']), '--field-selector', 'status.state!=finished', '-o', 'json'];
+  const args = ['get', 'runs', ...runsScope(), '--field-selector', 'status.state!=finished', '-o', 'json'];
   const ran = run('nemia', args);
   if (ran.status !== 0) throw new Unread(`\`nemia ${args.join(' ')}\` failed: ${ran.err}`);
   return parsed<{ items?: ServedRun[] }>("the factory's runs", ran.out).items ?? [];
 }
 
 /** The whole run: the passes, until stopped, or one where `--once` says so. */
-function main() {
+async function main() {
   const { values } = parseArgs({
     options: {
       check: { type: 'string' },
@@ -912,16 +918,20 @@ function main() {
     derives: (values.derives ?? '').trim(),
     install: (values.install ?? '').trim(),
   };
-  for (;;) {
+  const pass = (kind: PassKind) => {
     try {
-      for (const served of unfinished()) passOver(served, check, waitOn === 'true', given);
+      for (const served of unfinished()) passOver(served, check, waitOn === 'true', given, kind);
     } catch (err) {
       if (!(err instanceof Refusal)) throw err;
       process.stderr.write(`nemia ci-watch: ${err.message}\n`);
     }
-    if (values.once) return 0;
-    sleep(seconds('WF_CI_WATCH_SECONDS', PASS_SECONDS));
+  };
+  if (values.once) {
+    pass('full');
+    return 0;
   }
+  await followRuns('nemia ci-watch', seconds('WF_CI_WATCH_SECONDS', BACKSTOP_SECONDS), pass);
+  return 0;
 }
 
-process.exitCode = main();
+process.exitCode = await main();

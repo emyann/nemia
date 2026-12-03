@@ -148,6 +148,8 @@ const HOLDS: Array<[RegExp, (file: string) => string]> = [
   [/^carried\/landing\.ts$/, () => 'export function standing'],
   [/^carried\/land-write\.ts$/, () => 'export const turnWrite'],
   [/^carried\/rerun\.ts$/, () => 'export function rerunOnce'],
+  [/^carried\/follow\.ts$/, () => 'export async function followRuns'],
+  [/^carried\/pace\.ts$/, () => 'export const nextPass'],
   [/^(?:carried|workflows\/[\w-]+)\/[\w-]+\.ts$/, (file) => `node ${path.basename(file)}`],
   [/^workflows\/[\w-]+\/[\w-]+\.md$/, (file) => STEP_HOLDS[path.basename(file, '.md')] ?? 'a step the guard knows'],
 ];

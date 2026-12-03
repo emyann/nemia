@@ -149,7 +149,10 @@ export const FactorySettings: Story = {
   },
 };
 
-/** Folded by the person: a narrow rail of marks, each named in a tooltip and to a screen reader, the open factory's mark turned over. */
+/**
+ * Folded by the person: a narrow rail of marks, each named in a tooltip and to a screen reader, the open factory's mark turned over,
+ * and the count of what waits on you on the mark of each factory where something does.
+ */
 export const Folded: Story = {
   args: { keptOpen: false },
   parameters: { at: '/factories/nemia/runs' },
@@ -157,6 +160,11 @@ export const Folded: Story = {
     await within(canvasElement).findByRole('link', { name: /^The factory harbour/ });
     await expect(canvasElement.querySelector('aside[data-sidebar]')).toHaveAttribute('data-sidebar-form', 'folded');
     await expect(canvasElement.querySelectorAll('[data-sidebar-place]')).toHaveLength(0);
+    const countOn = (factory: string) =>
+      canvasElement.querySelector(`[data-sidebar-factory="${factory}"] [data-factory-mark] [data-slot="badge"]`);
+    await expect(countOn('nemia')).toHaveTextContent('3');
+    await expect(countOn('harbour')).toHaveTextContent('1');
+    await expect(countOn('tsverify')).toBeNull();
   },
 };
 

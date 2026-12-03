@@ -1,7 +1,8 @@
 /**
  * What the factory's own parts read, typed by the board's views of `objects`: a workflow it offers on its repository (`listing`), the
  * template it is made from (`template`), its volumes (`volumes`), the line that opens its home (`homeLine`), the line that writes a card
- * trigger (`triggerLine`), the one that schedules a workflow (`scheduleLine`) and its instruction (`instruction`). Each story seeds its query client with them (`seeded`, beside the proposals' fixtures).
+ * trigger (`triggerLine`), the one that schedules a workflow (`scheduleLine`) and its instruction (`instruction`).
+ * Each story seeds its query client with them (`seeded`, beside the proposals' fixtures).
  */
 import type { FactoryTemplate, FactoryVolume } from '../../src/lib/api/factories';
 import type { WorkflowListing } from '../../src/lib/api/workflows';

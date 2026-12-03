@@ -121,18 +121,18 @@ async function onSettings(page: Page, bridge: typeof UP | typeof DOWN) {
   await page.route(isLevel, answered(bridgedLevel(bridge)));
   await page.reload({ waitUntil: 'load' });
   await idle(page);
-  return page.locator('[data-nemia-section] [data-nemia-reach]');
+  return page.locator('[data-nemia-page] [data-nemia-reach]');
 }
 
 export default {
   /**
    * A bridged session's web link on the board, its api answer routed, since the e2e's sessions raise no bridge: a step filed bridged
-   * draws a `reach` row on the run's page, and Nemia's section on Settings draws her link once, after her attach line, each an external
+   * draws a `reach` row on the run's page, and Nemia's section on her page draws her link once, after her attach line, each an external
    * link to the exact address; asked and not up, each says why instead, once, wrapped within its place on a phone however long a word the
    * runtime quotes. Nothing is written to the store.
    */
   name: 'bridge',
-  route: '/settings',
+  route: '/nemia',
   expect: async (page) => {
     try {
       const reach = await onSettings(page, UP);

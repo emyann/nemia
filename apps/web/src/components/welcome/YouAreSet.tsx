@@ -45,8 +45,8 @@ export function YouAreSet() {
                   <p className="m-0 text-body-medium text-on-surface-variant">
                     Raise her level, and she reads what your runs need and answers what she may, saying what she did.
                   </p>
-                  <CutButton to="/settings" quiet>
-                    Her level, in Settings
+                  <CutButton to="/nemia" quiet>
+                    Her level, on her page
                   </CutButton>
                 </>
               )}

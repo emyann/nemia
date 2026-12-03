@@ -13,7 +13,7 @@ import { TextLink } from '@/components/look';
 const RouterLinkButton = routeLink(Button);
 
 /**
- * Why her session stopped, and what to do: Start her session leads to her settings, where a level above Manual files her one, and Why
+ * Why her session stopped, and what to do: Start her session leads to her page, where a level above Manual files her one, and Why
  * it stopped to the same page's section. `words` is the board's own account of her session (`sessionOf`).
  */
 export function ChatStoppedBand({ words }: { words: string }) {
@@ -23,10 +23,10 @@ export function ChatStoppedBand({ words }: { words: string }) {
         {`${words} Your factories still tick; gates still come to you. What you write waits for her.`}
       </ConversationBand>
       <div className="flex flex-wrap gap-2">
-        <RouterLinkButton to="/settings" variant="tonal" size="xsmall">
+        <RouterLinkButton to="/nemia" variant="tonal" size="xsmall">
           Start her session
         </RouterLinkButton>
-        <TextLink to="/settings" className="self-center">
+        <TextLink to="/nemia" className="self-center">
           Why it stopped
         </TextLink>
       </div>

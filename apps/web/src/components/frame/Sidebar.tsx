@@ -295,8 +295,37 @@ function AccountMenu({ lit, folded }: { lit: boolean; folded: boolean }) {
   );
 }
 
+/** Her level line under her name, a link to her page, lit on it: `line` is her words, and a press calls `onGo`, which closes the drawer. */
+function HerLevelLine({ line, lit, onGo }: { line: string; lit: boolean; onGo?: () => void }) {
+  return (
+    <Link
+      href="/nemia"
+      aria-label={`Nemia's page: ${line}`}
+      aria-current={lit ? 'page' : undefined}
+      color="inherit"
+      underline="hover"
+      onClickCapture={onGo}
+      className={cn(
+        '-mx-1 rounded-shape-extra-small px-1 data-focus-visible:no-underline data-hovered:no-underline',
+        lit ? 'bg-secondary-container text-on-secondary-container' : 'hover:bg-surface-container-high',
+      )}
+    >
+      <Body
+        component="span"
+        size="medium"
+        colorRole={lit ? undefined : 'on-surface-variant'}
+        data-sidebar-level
+        className="font-mono leading-tight break-words uppercase"
+      >
+        {line}
+      </Body>
+    </Link>
+  );
+}
+
 /**
- * The sidebar's body, top to bottom: Nemia's face with her name and her level line, and the fold button; Home and Waiting; the caption
+ * The sidebar's body, top to bottom: Nemia's face with her name and her level line (a link to her page; her face opens her chat),
+ * and the fold button; Home and Waiting; the caption
  * Factories over the list of every factory, which scrolls, the open one showing its places on a hairline and its Settings at the end of
  * its line; Library and Stats at the foot, over the account block. `inDrawer` draws the lines 48 tall for a finger, and a press of a line
  * calls `onGo`, which closes the drawer.
@@ -328,17 +357,7 @@ function SidebarBody({
           <Title component="span" size="medium" className="font-brand leading-none">
             NEMIA
           </Title>
-          {level !== undefined && (
-            <Body
-              component="span"
-              size="medium"
-              colorRole="on-surface-variant"
-              data-sidebar-level
-              className="font-mono leading-tight break-words uppercase"
-            >
-              {herLine(level, presence)}
-            </Body>
-          )}
+          {level !== undefined && <HerLevelLine line={herLine(level, presence)} lit={lit === 'nemia'} onGo={onGo} />}
         </span>
         {!inDrawer && <MenuButton />}
       </div>

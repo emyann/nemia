@@ -1,20 +1,20 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { accountOf, photograph, pickLevel, themeOf } from '../board.ts';
+import { photograph, pickLevel, themeOf } from '../board.ts';
 import { expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import type { PageSpec } from '../visit.ts';
 import { OUT, store } from '../world.ts';
 
 export default {
   /**
-   * The rail's Settings leads to the store's settings, where no line is said of her folder's trust while the keeper refused none: it
+   * Her level line in the sidebar leads to her page, where no line is said of her folder's trust while the keeper refused none: it
    * trusts her folder itself. The e2e's api keeps no keeper, so the page writes the keeper's record of a refused trust, as the keeper
    * writes it where Claude Code's own file does not read: a pick of Semi-auto is written, a 200 that names no command and answers the
    * refusal, which stands under her level's switch, its words naming the file to mend and nothing to copy, and her session reads
    * untrusted. A pick of Manual takes it back, and the page removes the level file and the record it wrote.
    */
   name: 'nemia-untrusted',
-  route: '/settings',
+  route: '/nemia',
   expect: async (page) => {
     const nemia = path.join(store!, 'nemia');
     const levelFile = path.join(nemia, 'level.json');
@@ -24,12 +24,11 @@ export default {
     try {
       await page.goto(new URL('/', page.url()).href, { waitUntil: 'load' });
       await idle(page);
-      await accountOf(page).click();
-      await page.getByRole('menuitem', { name: 'Settings', exact: true }).click();
-      await page.waitForURL((url) => url.pathname === '/settings', { timeout: WAIT_MS });
+      await page.getByRole('link', { name: /^Nemia's page: / }).click();
+      await page.waitForURL((url) => url.pathname === '/nemia', { timeout: WAIT_MS });
       await idle(page);
-      await expectVisible(page.getByRole('heading', { level: 1, name: 'Settings' }), 'the account menu leads to the Settings page');
-      const section = page.locator('[data-nemia-section]');
+      await expectVisible(page.getByRole('heading', { level: 1, name: 'Nemia' }), 'her level line leads to her page');
+      const section = page.locator('[data-nemia-page]');
       await expectVisible(
         section.locator('[data-nemia-session][data-state="resting"]'),
         'her session rests, no level ever set: a message wakes her',

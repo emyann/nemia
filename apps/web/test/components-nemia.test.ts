@@ -30,9 +30,13 @@ const { ChatAskMany } = await import('../src/components/nemia/chat/ChatAskMany.t
 const { ChatActions } = await import('../src/components/nemia/chat/ChatActions.tsx');
 type AskQuestion = import('../src/lib/api/chat.ts').AskQuestion;
 
-/** Nemia's section, drawn over a cache holding `level`, her memory, `facts`, and each fact's words, read as if opened once. */
-async function nemiaWith(level: Record<string, unknown>, facts: string[] = []) {
-  const { NemiaSettings } = await import('../src/components/nemia/NemiaSettings.tsx');
+/**
+ * Nemia's page, drawn over a cache holding `level`, her memory, `facts`, and each fact's words, read as if opened once; `factory`
+ * draws that factory's section instead.
+ */
+async function nemiaWith(level: Record<string, unknown>, facts: string[] = [], factory?: string) {
+  const { NemiaPage } = await import('../src/components/nemia/NemiaPage.tsx');
+  const { NemiaFactoryLevel } = await import('../src/components/nemia/NemiaFactoryLevel.tsx');
   const client = new QueryClient();
   client.setQueryData(['nemia', 'level'], {
     level: 'manual',
@@ -53,7 +57,9 @@ async function nemiaWith(level: Record<string, unknown>, facts: string[] = []) {
   client.setQueryData(['nemia', 'memory'], { dir: '/store/nemia/memory', facts, fact: null });
   for (const name of facts)
     client.setQueryData(['nemia', 'memory', name], { dir: '/store/nemia/memory', facts, fact: { name, text: `What ${name} says.` } });
-  return renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(NemiaSettings)));
+  return factory === undefined
+    ? renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(NemiaPage)))
+    : routedWith(createElement(QueryClientProvider, { client }, createElement(NemiaFactoryLevel, { name: factory })));
 }
 
 /** The level the Select pressed at `mark` shows in `html`, or undefined where there is none. */
@@ -69,15 +75,19 @@ test("REFUSED to offer: the default factory's own switch or raise, a raise over 
     raise: null,
     ...over,
   });
-  const html = await nemiaWith({
+  const level = {
     factories: [
       row('default'),
       row('mill', { level: 'semi-auto', raise: { level: 'semi-auto', until: '2026-10-05T18:00:00.000Z' } }),
       row('quay'),
       row('harbour', { level: 'semi-auto', default: 'semi-auto', own: 'semi-auto' }),
     ],
-  });
-  const of = (factory: string) => html.slice(html.indexOf(`data-factory-level="${factory}"`)).split('</li>')[0];
+  };
+  const sections: Record<string, string> = {};
+  for (const name of ['default', 'mill', 'quay', 'harbour']) sections[name] = await nemiaWith(level, [], name);
+  const of = (factory: string) => sections[factory] ?? '';
+  assert.doesNotMatch(await nemiaWith(level), /data-factory-level/, 'the factories left her page');
+  assert.doesNotMatch(await nemiaWith(level, [], 'nowhere'), /data-factory-level/);
   assert.match(of('default'), /data-level="manual"/);
   assert.match(of('default'), /the store&#x27;s level, for runs in no factory/);
   assert.doesNotMatch(
@@ -103,17 +113,28 @@ test('at Auto: her level and a factory by default picked at Auto in one control 
     factories: [{ factory: 'quay', level: 'auto', default: 'auto', own: 'auto', raise: null }],
   });
   assert.equal(pickedAt(html, 'data-nemia-pick'), 'Auto');
-  assert.equal(pickedAt(html, 'data-factory-default'), 'Auto');
-  assert.equal(
-    html.split('data-slot="select-trigger"').length - 1,
-    2,
-    'one control for her level, one for the factory: no raise over Auto',
+  const quay = await nemiaWith(
+    { ...nemiaUp, level: 'auto', factories: [{ factory: 'quay', level: 'auto', default: 'auto', own: 'auto', raise: null }] },
+    [],
+    'quay',
   );
+  assert.equal(pickedAt(quay, 'data-factory-default'), 'Auto');
+  assert.equal(html.split('data-slot="select-trigger"').length - 1, 1, 'one control for her level');
+  assert.equal(quay.split('data-slot="select-trigger"').length - 1, 1, 'one control for the factory: no raise over Auto');
   assert.doesNotMatch(html, /data-slot="switch"/, 'no switch beside it');
   assert.match(
     html,
     /one kept from before asks you every answer until it is filed again — set her level and every factory above Manual to Manual, ending any raise, and once her session reads Resting, set them back\./,
   );
+});
+
+test('Turn Nemia on: offered while she and every factory are at Manual, with the command line, and by no level above', async () => {
+  const off = await nemiaWith({});
+  assert.match(off, /data-nemia-off/);
+  assert.match(off, /data-nemia-turn-on/);
+  assert.doesNotMatch(await nemiaWith({ ...nemiaUp }), /data-nemia-turn-on/, 'her level above Manual');
+  const raised = { factory: 'mill', level: 'semi-auto', default: 'manual', own: 'manual', raise: null };
+  assert.doesNotMatch(await nemiaWith({ factories: [raised] }), /data-nemia-turn-on/, 'a factory above Manual');
 });
 
 test('Nemia resting: her level picked at Manual, her session resting, no reach, and her memory empty with how to prune it', async () => {
@@ -136,7 +157,10 @@ test('Nemia up: her level picked at Semi-auto, her task and phase, the attach li
   assert.match(html, /data-state="up"/);
   assert.match(html, /data-nemia-task[^>]*>nemia-1</);
   assert.match(html, /data-nemia-phase[^>]*>running</);
-  assert.match(html, /data-nemia-attach[^>]*>attach 01234567<\/code><span title="Copy the command"[^>]*><button[^>]*data-copy/);
+  assert.match(
+    html,
+    /data-nemia-attach[^>]*>attach 01234567<\/code>(?:<\/span>)?<span title="Copy the command"[^>]*><button[^>]*data-copy/,
+  );
   assert.match(html, /<a href="https:\/\/example\.test\/code\/session_0123" target="_blank" rel="noreferrer"[^>]*data-nemia-bridge="true"/);
   assert.equal(
     html.split('https://example.test/code/session_0123</').length,
@@ -162,7 +186,7 @@ test('Nemia asked bridged and not up: why, in place of her link; not asked: her 
   assert.match(down, /data-bridge-why[^>]*class="[^"]*\bwrap-anywhere\b/, 'a word it quotes breaks where it must, on a phone too');
   assert.match(
     down,
-    /data-nemia-attach[^>]*>attach 01234567<\/code><span title="Copy the command"[^>]*><button[^>]*data-copy/,
+    /data-nemia-attach[^>]*>attach 01234567<\/code>(?:<\/span>)?<span title="Copy the command"[^>]*><button[^>]*data-copy/,
     'the attach line still to copy',
   );
 
@@ -176,7 +200,7 @@ const trustAt = (html: string) => {
   const at = html.indexOf('data-nemia-trust');
   if (at < 0) return 'none' as const satisfies 'level' | 'elsewhere' | 'none';
   return (
-    at > html.indexOf('data-nemia-pick') && at < html.indexOf('>Factories</h3>') ? ('level' as const) : ('elsewhere' as const)
+    at > html.indexOf('data-nemia-pick') && at < html.indexOf('data-auto-rules') ? ('level' as const) : ('elsewhere' as const)
   ) satisfies 'level' | 'elsewhere' | 'none';
 };
 
@@ -236,7 +260,7 @@ test("her session stopped is a status, the daemon lost an alert in the failure's
   assert.match(stopped, /data-band="stopped"[^>]*role="status"|role="status"[^>]*data-band="stopped"/);
   assert.match(stopped, /Her session stopped/);
   assert.match(stopped, /What you write waits for her\./);
-  assert.match(stopped, /href="\/settings"[^>]*>(?:(?!<\/a>).)*Start her session/, 'Start her session leads to her settings');
+  assert.match(stopped, /href="\/nemia"[^>]*>(?:(?!<\/a>).)*Start her session/, 'Start her session leads to her page');
   const lost = renderToStaticMarkup(
     createElement(ChatLostBand, { since: '2026-10-15T21:57:00.000Z', now: new Date('2026-10-15T22:00:00.000Z') }),
   );

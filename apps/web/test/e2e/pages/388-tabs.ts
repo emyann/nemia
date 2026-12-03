@@ -62,10 +62,10 @@ async function underHeader(page: Page) {
   await expectVisible(header.locator('[data-page-name]').getByText(PLACE, { exact: true }), `the header names the place, ${PLACE}`);
   await expectTexts(
     frameTabsOf(page, PLACE).getByRole('tab'),
-    ['Settings', 'Capabilities', 'Setup', 'Tokens', 'Roles'],
-    'the strip holds Settings, Capabilities, Setup, Tokens, then Roles',
+    ['Server', 'Capabilities', 'Setup', 'Tokens', 'Roles'],
+    'the strip holds Server, Capabilities, Setup, Tokens, then Roles',
   );
-  await expectTab(page, 'Settings', 'on /settings the Settings tab is selected');
+  await expectTab(page, 'Server', 'on /settings the Server tab is selected');
   const top = (await header.boundingBox())!;
   const strip = await frameTabsOf(page, PLACE).boundingBox();
   const panel = await page.getByRole('tabpanel').boundingBox();
@@ -99,12 +99,12 @@ async function keys(page: Page) {
   await tabOf(page, 'Capabilities').focus();
   await page.keyboard.press('ArrowLeft');
   const focused = await page.evaluate(() => document.activeElement?.textContent?.trim());
-  if (focused !== 'Settings') throw new Refused(`ArrowLeft moves the focus to Settings — it is on ${focused}`);
+  if (focused !== 'Server') throw new Refused(`ArrowLeft moves the focus to Server — it is on ${focused}`);
   await expectTab(page, 'Capabilities', 'and opens nothing: Capabilities is still selected');
   expectAt(page, '/capabilities', 'and the address is unchanged');
   const before = await page.evaluate(() => history.length);
   await page.keyboard.press('Enter');
-  await expectTab(page, 'Settings', 'Enter on Settings selects it');
+  await expectTab(page, 'Server', 'Enter on Server selects it');
   expectAt(page, '/settings', 'and opens its address');
   await idle(page);
   const after = await page.evaluate(() => history.length);

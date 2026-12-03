@@ -15,6 +15,7 @@ import { Route as CapabilitiesRouteImport } from './routes/capabilities'
 import { Route as ChatRouteImport } from './routes/chat'
 import { Route as InboxRouteImport } from './routes/inbox'
 import { Route as LibraryRouteImport } from './routes/library'
+import { Route as NemiaRouteImport } from './routes/nemia'
 import { Route as RolesRouteImport } from './routes/roles'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SetupRouteImport } from './routes/setup'
@@ -85,6 +86,11 @@ const InboxRoute = InboxRouteImport.update({
 const LibraryRoute = LibraryRouteImport.update({
   id: '/library',
   path: '/library',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NemiaRoute = NemiaRouteImport.update({
+  id: '/nemia',
+  path: '/nemia',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RolesRoute = RolesRouteImport.update({
@@ -313,6 +319,7 @@ export interface FileRoutesByFullPath {
   '/chat': typeof ChatRoute
   '/inbox': typeof InboxRoute
   '/library': typeof LibraryRoute
+  '/nemia': typeof NemiaRoute
   '/roles': typeof RolesRoute
   '/settings': typeof SettingsRoute
   '/setup': typeof SetupRoute
@@ -362,6 +369,7 @@ export interface FileRoutesByTo {
   '/chat': typeof ChatRoute
   '/inbox': typeof InboxRoute
   '/library': typeof LibraryRoute
+  '/nemia': typeof NemiaRoute
   '/roles': typeof RolesRoute
   '/settings': typeof SettingsRoute
   '/setup': typeof SetupRoute
@@ -412,6 +420,7 @@ export interface FileRoutesById {
   '/chat': typeof ChatRoute
   '/inbox': typeof InboxRoute
   '/library': typeof LibraryRoute
+  '/nemia': typeof NemiaRoute
   '/roles': typeof RolesRoute
   '/settings': typeof SettingsRoute
   '/setup': typeof SetupRoute
@@ -463,6 +472,7 @@ export interface FileRouteTypes {
     | '/chat'
     | '/inbox'
     | '/library'
+    | '/nemia'
     | '/roles'
     | '/settings'
     | '/setup'
@@ -512,6 +522,7 @@ export interface FileRouteTypes {
     | '/chat'
     | '/inbox'
     | '/library'
+    | '/nemia'
     | '/roles'
     | '/settings'
     | '/setup'
@@ -561,6 +572,7 @@ export interface FileRouteTypes {
     | '/chat'
     | '/inbox'
     | '/library'
+    | '/nemia'
     | '/roles'
     | '/settings'
     | '/setup'
@@ -611,6 +623,7 @@ export interface RootRouteChildren {
   ChatRoute: typeof ChatRoute
   InboxRoute: typeof InboxRoute
   LibraryRoute: typeof LibraryRoute
+  NemiaRoute: typeof NemiaRoute
   RolesRoute: typeof RolesRoute
   SettingsRoute: typeof SettingsRoute
   SetupRoute: typeof SetupRoute
@@ -696,6 +709,13 @@ declare module '@tanstack/react-router' {
       path: '/library'
       fullPath: '/library'
       preLoaderRoute: typeof LibraryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/nemia': {
+      id: '/nemia'
+      path: '/nemia'
+      fullPath: '/nemia'
+      preLoaderRoute: typeof NemiaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/roles': {
@@ -995,6 +1015,7 @@ const rootRouteChildren: RootRouteChildren = {
   ChatRoute: ChatRoute,
   InboxRoute: InboxRoute,
   LibraryRoute: LibraryRoute,
+  NemiaRoute: NemiaRoute,
   RolesRoute: RolesRoute,
   SettingsRoute: SettingsRoute,
   SetupRoute: SetupRoute,

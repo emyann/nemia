@@ -11,6 +11,8 @@ import { FactoryPrograms } from '@/components/factory/FactoryPrograms';
 import { FactoryVolumes } from '@/components/factory/FactoryVolumes';
 import { LibraryAdds } from '@/components/library/LibraryAdds';
 import { TextLink } from '@/components/look';
+import { NemiaFactoryLevel } from '@/components/nemia/NemiaFactoryLevel';
+import { levelQuery } from '@/lib/api/nemia';
 import { factoryLevel, Trail } from '@/components/nav/Trail';
 import { factoriesQuery, factoryInstructionQuery, factorySchedulesQuery, factoryRulesQuery } from '@/lib/api/factories';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
@@ -25,6 +27,7 @@ export const Route = createFileRoute('/factories/$factory_/settings')({
   staticData: { frame: 'reading' },
   loader: async ({ context, params }) => {
     const factories = await context.queryClient.ensureQueryData(factoriesQuery);
+    void context.queryClient.prefetchQuery(levelQuery);
     if (factories.some((f) => f.name === params.factory && !f.default))
       await Promise.all([
         context.queryClient.prefetchQuery(factoryRulesQuery(params.factory)),
@@ -45,7 +48,9 @@ export const Route = createFileRoute('/factories/$factory_/settings')({
  * what every agent hired into it is told (`FactoryRules`); its
  * instruction, what Nemia is to know about it (`FactoryInstruction`); then its triggers, its schedules among them, read for this factory
  * alone (`FactoryTriggers`). The default factory, and a name no factory has, have no settings to keep, and say so: neither the rules
- * nor the instruction is read for them. Its head says where it is: the factory, leading to its Runs, then Settings.
+ * nor the instruction is read for them.
+ * Right after its head, Nemia's level in the factory (`NemiaFactoryLevel`), a section of its own.
+ * Its head says where it is: the factory, leading to its Runs, then Settings.
  */
 function SettingsPage() {
   const { factory: name } = Route.useParams();
@@ -65,13 +70,17 @@ function SettingsPage() {
           No factory is named {name}: every factory is listed on Home.
         </p>
       ) : factory.default ? (
-        <p data-default-factory className="text-body-medium text-on-surface-variant">
-          The default factory has no file, so it keeps no settings: they are kept by the factories a person makes.
-        </p>
+        <>
+          <NemiaFactoryLevel name={name} />
+          <p data-default-factory className="text-body-medium text-on-surface-variant">
+            The default factory has no file, so it keeps no settings: they are kept by the factories a person makes.
+          </p>
+        </>
       ) : (
         <>
           {factory.template ? <TemplateCard template={factory.template} /> : null}
           {factory.commands.home === null ? null : <FactoryHome name={name} line={factory.commands.home} />}
+          <NemiaFactoryLevel name={name} />
           <FactoryTrust factory={factory} />
           <FactoryVolumes factory={factory} />
           <p data-volume-again className="-mt-4 text-body-medium">

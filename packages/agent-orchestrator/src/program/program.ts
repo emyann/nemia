@@ -16,6 +16,14 @@ import type { Program } from '../factory/factory.ts';
  */
 export const PROGRAM_RESOURCES = { requests: { memory: '256Mi' }, limits: { memory: '1Gi' } } as const;
 
+/**
+ * What a program's task is filed with: `PROGRAM_RESOURCES` where the host holds a memory limit, and its request alone where it does not,
+ * since the runtime refuses the start of a limited task on a host that makes no scope, where a task with no limit runs bare.
+ * @param holdsLimit Whether the host holds a memory limit: the runtime's probe (`scopeRefusal`) passes.
+ */
+export const programResources = (holdsLimit: boolean) =>
+  holdsLimit ? PROGRAM_RESOURCES : ({ requests: PROGRAM_RESOURCES.requests } satisfies Partial<typeof PROGRAM_RESOURCES>);
+
 /** The id every program's task begins with, which the record of the controller and a person's `nemia get runs` tell it by. */
 const PROGRAM_PREFIX = 'program-';
 

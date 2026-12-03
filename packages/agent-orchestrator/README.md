@@ -2351,7 +2351,8 @@ spec:
 - **The daemon keeps each program running per factory** (`programController`, `src/controller/program.verb.ts`; its beat `programsOnce` is in `src/program/program.verb.ts`): one task of the runtime's command
   harness, long-lived (`restartPolicy: 'Always'`), run in the factory's tree with `WF_CARRIED_FILES`, `WF_FACTORY` and its own session
   token, which writes through the api as any token holder does. Its task asks the memory a program uses, a request of 256Mi and a
-  limit of 1Gi (`PROGRAM_RESOURCES`), so admission counts it at that and not at a session's default ask (`WF_MEMORY_REQUEST`);
+  limit of 1Gi (`PROGRAM_RESOURCES`), so admission counts it at that and not at a session's default ask (`WF_MEMORY_REQUEST`). On
+  a host that makes no scope for a limit (the runtime's `scopeRefusal`), it is filed with the request alone and runs bare, as a session does there;
   the ask is part of the task's id, so a daemon whose ask changed stops each program filed under the old one and files it again. The runtime restarts a program whose process ends, with its back-off;
   the controller files what a factory declares and stops what it no longer does (`programsDue`, proved by
   `contracts/programs-due.contract.ts`), so a factory taken away stops its programs.

@@ -450,7 +450,7 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
     yield* Effect.forkScoped(modelsAskedEvery(models ?? ((name) => e.models(name)), home));
     yield* Effect.forkScoped(over(e)(subscriptionController()));
     yield* Effect.forkScoped(over(e)(nemiaController()));
-    yield* Effect.forkScoped(over(e)(programController(() => (scope ?? scopeRefusal)(config.cgroupParent) === undefined)));
+    yield* Effect.forkScoped(over(e)(programController()));
     yield* Effect.forkScoped(factoryController());
     yield* Effect.forkScoped(clones());
     yield* Effect.forkScoped(compaction());

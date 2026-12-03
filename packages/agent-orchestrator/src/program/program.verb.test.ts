@@ -2,9 +2,9 @@
  * The programs' controller over the engine's stand-in and a token store of its own (`programsBeat`): one task filed for a declared program
  * — the command harness, long-lived, in the factory's tree, with a session token whose record is no run's —, none filed again by a second
  * beat or once the runtime settled it, a stop asked for the one whose factory went, and the old id stopped and the new one filed where
- * what a program runs changed. The record of the ids it filed is the store's `programs.json`. A program an older daemon filed with no
- * memory of its own is stopped and filed again with it (`PROGRAM_RESOURCES`); how admission counts that ask is
- * `program.verb.boundary.test.ts`.
+ * what a program runs changed. The record of the ids it filed is the store's `programs.json`. A program an older daemon filed under
+ * another ask (none, or v1.55.0's fixed 1Gi limit) is stopped and filed again with its request alone (`PROGRAM_RESOURCES`); how
+ * admission counts that ask and the limit it runs under are `program.verb.boundary.test.ts`.
  */
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -35,17 +35,13 @@ const listed = (run: string, name = 'mill') =>
   }) as FactoryListing;
 
 /** A store of its own, an engine's stand-in, and a beat over the programs the given factories declare. */
-const world = (holdsLimit = true) => {
+const world = () => {
   const root = scratch('wf-programs-');
   const stand = testEngine();
   const layers = [EngineService.layer(engineOf(stand.layer)), tokenDoorAt(root), StoreRoot.layer(root)] as const;
   const beat = (...factories: FactoryListing[]) =>
     Effect.runPromise(
-      programsBeat(declaredPrograms(factories), () => holdsLimit).pipe(
-        Effect.provide(layers[0]),
-        Effect.provide(layers[1]),
-        Effect.provide(layers[2]),
-      ),
+      programsBeat(declaredPrograms(factories)).pipe(Effect.provide(layers[0]), Effect.provide(layers[1]), Effect.provide(layers[2])),
     );
   const record = () => JSON.parse(fs.readFileSync(path.join(root, 'programs.json'), 'utf8')) as string[];
   const tokenRecord = (token: string) =>
@@ -94,23 +90,40 @@ test('does not file again a program whose task the runtime settled, and forgets 
   assert.deepEqual(record(), [], 'the record forgets a settled task no factory declares');
 });
 
-test('a program an older daemon filed with no memory of its own is stopped, and filed again under a new id with it', async () => {
-  const { root, stand, beat } = world();
-  const old = `program-mill-ci-writer-${createHash('sha256')
-    .update(JSON.stringify(['node writer.ts', ['ci'], 1, '/trees/mill']))
+/**
+ * The id an older daemon gave the program `node writer.ts` of `mill`, from the fields its digest read.
+ * @param fields What its digest read after the line, the conditions, the generation and the tree: v1.55.0's ask, or nothing before it.
+ */
+const olderId = (...fields: unknown[]) =>
+  `program-mill-ci-writer-${createHash('sha256')
+    .update(JSON.stringify(['node writer.ts', ['ci'], 1, '/trees/mill', ...fields]))
     .digest('hex')
     .slice(0, 8)}`;
-  await Effect.runPromise(engineOf(stand.layer).file({ id: old, brief: 'program', cwd: '/trees/mill', harness: 'command' }));
-  fs.writeFileSync(path.join(root, 'programs.json'), JSON.stringify([old]));
-  await beat(listed('node writer.ts'));
-  assert.deepEqual(stand.stopped, [old]);
-  const refiled = stand.specs.at(-1);
-  assert.notEqual(refiled?.id, old);
-  assert.deepEqual(refiled?.resources, PROGRAM_RESOURCES);
-});
 
-test('on a host that holds no memory limit, a program is filed with its request alone, so the runtime runs it bare', async () => {
-  const { stand, beat } = world(false);
-  await beat(listed('node writer.ts'));
-  assert.deepEqual(stand.specs[0]?.resources, { requests: PROGRAM_RESOURCES.requests });
-});
+for (const [older, old, resources] of [
+  ['with no memory of its own', olderId(), undefined],
+  [
+    'under v1.55.0’s fixed 1Gi limit',
+    olderId({ requests: { memory: '256Mi' }, limits: { memory: '1Gi' } }),
+    { requests: { memory: '256Mi' }, limits: { memory: '1Gi' } },
+  ],
+] as const)
+  test(`a program an older daemon filed ${older} is stopped, and filed again under a new id with its request alone`, async () => {
+    const { root, stand, beat } = world();
+    await Effect.runPromise(
+      engineOf(stand.layer).file({
+        id: old,
+        brief: 'program',
+        cwd: '/trees/mill',
+        harness: 'command',
+        ...(resources ? { resources } : {}),
+      }),
+    );
+    fs.writeFileSync(path.join(root, 'programs.json'), JSON.stringify([old]));
+    await beat(listed('node writer.ts'));
+    assert.deepEqual(stand.stopped, [old]);
+    const refiled = stand.specs.at(-1);
+    assert.notEqual(refiled?.id, old);
+    assert.deepEqual(refiled?.resources, { requests: { memory: '256Mi' } });
+    assert.deepEqual(refiled?.resources, PROGRAM_RESOURCES);
+  });

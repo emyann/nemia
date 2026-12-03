@@ -364,12 +364,16 @@ function RailMark({
   name,
   lit,
   factory,
+  line,
+  count,
   children,
 }: {
   href: string;
   name: string;
   lit: boolean;
   factory?: string;
+  line?: string;
+  count?: number;
   children: ReactNode;
 }) {
   return (
@@ -379,14 +383,20 @@ function RailMark({
         aria-label={name}
         aria-current={lit ? 'page' : undefined}
         data-sidebar-factory={factory}
+        data-sidebar-line={line}
         color="inherit"
         underline="hover"
         className={cn(
-          'mx-auto grid size-10 shrink-0 place-items-center rounded-shape-extra-small data-focus-visible:no-underline data-hovered:no-underline',
+          'relative mx-auto grid size-10 shrink-0 place-items-center rounded-shape-extra-small data-focus-visible:no-underline data-hovered:no-underline',
           lit ? 'bg-secondary-container text-on-secondary-container' : 'text-on-surface-variant hover:bg-surface-container-high',
         )}
       >
         {children}
+        {count ? (
+          <span className="absolute top-0 right-0">
+            <Badge value={count} color="primary" />
+          </span>
+        ) : null}
       </Link>
       <Tooltip placement="right">{name}</Tooltip>
     </TooltipTrigger>
@@ -416,6 +426,8 @@ function FoldedBody({ path }: { path: string }) {
           key={line.id}
           href={line.href}
           lit={lit === line.id}
+          line={line.id}
+          count={line.id === 'waiting' ? waiting : undefined}
           name={
             line.id === 'waiting' && waiting > 0
               ? `Waiting, ${waiting} ${waiting === 1 ? 'waits' : 'wait'} on you in every factory`
@@ -439,7 +451,7 @@ function FoldedBody({ path }: { path: string }) {
         ))}
       </div>
       {STORE_LINES.foot.map((line) => (
-        <RailMark key={line.id} href={line.href} lit={lit === line.id} name={line.label}>
+        <RailMark key={line.id} href={line.href} lit={lit === line.id} line={line.id} name={line.label}>
           <Glyph name={line.glyph} size={20} />
         </RailMark>
       ))}

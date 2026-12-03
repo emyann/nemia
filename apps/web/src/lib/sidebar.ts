@@ -38,8 +38,8 @@ export function sidebarRunsOf(open: Pick<OpenRuns, 'waiting' | 'inFlight'>) {
 /**
  * The factories the sidebar lists, from what is read so far: none while `factories` is unread, and none while no factory is named and
  * `held`, the default factory's light answer, is unread. Else those the machine shows (`factoriesShown`), the default among them only
- * while its answer counts a run, and `open` after them where they leave it out: the default factory once one is filed, or a name no
- * factory has.
+ * while its answer counts a run, and `open` after them where they leave it out, the default factory once one is filed; a name no
+ * factory has is never listed, so no read is asked of it.
  * @param factories The factories the api listed, undefined while they are unread.
  * @param held The default factory's light answer, undefined while it is unread.
  * @param open The factory the page sits in, none at the store's level.
@@ -55,6 +55,7 @@ export function sidebarFactories(
     name: f.name,
     default: f.default,
   }));
-  if (open === undefined || listed.some((item) => item.name === open)) return listed;
-  return [...listed, { name: open, default: factories.find((f) => f.name === open)?.default ?? false }];
+  const own = factories.find((f) => f.name === open);
+  if (own === undefined || listed.some((item) => item.name === open)) return listed;
+  return [...listed, { name: own.name, default: own.default }];
 }

@@ -15,13 +15,12 @@ const names = (items: readonly { name: string }[]) => items.map((item) => item.n
 describe("sidebarFactories: the factories the sidebar lists, then the page's own when they leave it out, never twice", () => {
   const factories = [filed('default', { default: true, workflows: null }), filed('nemia'), filed('quay')];
   const counts = (finished: number) => ({ counts: { waiting: 0, inFlight: 0, finished } });
-  test("named factories only, in the api's order, the page's appended where they leave it out", () => {
+  test("named factories only, in the api's order, the page's appended where they leave it out and a factory has it", () => {
     assert.deepEqual(names(sidebarFactories(factories, undefined, undefined)), ['nemia', 'quay']);
     assert.deepEqual(names(sidebarFactories(factories, undefined, 'quay')), ['nemia', 'quay']);
     assert.deepEqual(names(sidebarFactories(factories, undefined, 'default')), ['nemia', 'quay', 'default']);
-    assert.deepEqual(names(sidebarFactories(factories, undefined, 'gone')), ['nemia', 'quay', 'gone']);
+    assert.deepEqual(names(sidebarFactories(factories, undefined, 'gone')), ['nemia', 'quay']);
     assert.equal(sidebarFactories(factories, undefined, 'default').at(-1)?.default, true, 'the default factory, said so');
-    assert.equal(sidebarFactories(factories, undefined, 'gone').at(-1)?.default, false, 'a name no factory has, not the default');
   });
   test('a default factory that holds a run is not listed once a factory is named', () => {
     assert.deepEqual(names(sidebarFactories(factories, counts(1), undefined)), ['nemia', 'quay']);

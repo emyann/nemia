@@ -74,6 +74,7 @@ const listedIn = (page: Page) =>
 
 /** Refuses unless the sidebar lists `names`, in their order. */
 async function expectListed(page: Page, names: readonly string[], assertion: string) {
+  await expectCount(sidebarOf(page).locator('[data-sidebar-factory]'), names.length, `${assertion}: ${names.length} lines`);
   const listed = await listedIn(page);
   if (listed.join() !== names.join()) throw new Refused(`${assertion}: ${names.join(', ')} — it lists ${listed.join(', ')}`);
 }
@@ -243,8 +244,9 @@ async function asksItsFactory(page: Page) {
   await choice(FACTORY).click();
   await expectVisible(page.getByRole('complementary', { name: `Start a run in ${FACTORY}` }), `picked, the bar starts a run in ${FACTORY}`);
   await expectAt(page, '/runs', `?bar=start%3A${FACTORY}`, `and the address names it start:${FACTORY}`);
-  await page.getByRole('complementary').getByRole('button', { name: 'Close' }).click();
-  await expectCount(page.getByRole('complementary'), 0, 'Close closes it');
+  const started = page.getByRole('complementary', { name: /^Start a run/ });
+  await started.getByRole('button', { name: 'Close' }).click();
+  await expectCount(started, 0, 'Close closes it');
 }
 
 /** On a phone the menu button opens the drawer, which holds the same lines 48 tall; a press on a factory closes it and opens its Runs. */

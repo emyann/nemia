@@ -34,11 +34,9 @@ export const pickedIn = (url: URL) => {
 /** The sidebar: docked or folded at the left of a window not narrow, or the narrow screen's drawer. */
 export const sidebarOf = (page: Page) => page.locator('aside[data-sidebar], [aria-label="Places"]') satisfies Locator;
 
-/** The store line of the sidebar named `name` (Home, Waiting, Library or Stats), by its label, whatever its badge adds to its name. */
+/** The store line of the sidebar named `name` (Home, Waiting, Library or Stats), by its id, the same docked and folded, whatever its badge adds to its name. */
 export const storeLineOf = (page: Page, name: string) =>
-  sidebarOf(page)
-    .locator('a[data-sidebar-line]')
-    .filter({ has: page.getByText(name, { exact: true }) }) satisfies Locator;
+  sidebarOf(page).locator(`a[data-sidebar-line="${name.toLowerCase()}"]`) satisfies Locator;
 
 /** The store line the sidebar lights: the page's own, one at most on every page of the board. */
 export const litOf = (page: Page) => sidebarOf(page).locator('a[data-sidebar-line][aria-current="page"]') satisfies Locator;

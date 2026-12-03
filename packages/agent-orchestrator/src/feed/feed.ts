@@ -54,7 +54,8 @@ import {
 } from './reason.ts';
 import { currentOf } from '../former-reason/former-reason.ts';
 import type { FactoryLevel } from '../level/level.ts';
-import type { Actor, EventWaits, Readiness } from 'objects';
+import type { Actor, EventRequest, EventWaits, Readiness } from 'objects';
+import type { UngrantedRecord } from '../role/ungranted.store.ts';
 import type { ConflictsDue } from '../../contracts/conflicts-said.contract.ts';
 import type { AddsMissingDue } from '../../contracts/adds-missing-said.contract.ts';
 
@@ -106,6 +107,7 @@ type Line = {
   message?: string;
   call?: string;
   try?: number;
+  request?: EventRequest;
 };
 
 /**
@@ -494,6 +496,7 @@ export type Once = {
   by?: string;
   why?: string;
   actor?: Actor;
+  request?: EventRequest;
 };
 
 /** What a one-shot offered is about: the run it is of, or its step, as `onceInvolved` says it — or the store, for `storeOnce`'s. */
@@ -1019,6 +1022,73 @@ function onceLines(fold: FeedFold, at: string, run: string, words: FeedWords) {
   );
 }
 
+/** The words of a record's subject kind, as an Event's request names it. */
+const SUBJECT_KINDS = { agent: 'Agent', step: 'Step', program: 'Program' } as const satisfies Record<UngrantedRecord['subject']['holds'], string>;
+
+/**
+ * A call no role granted, as the request an Event carries.
+ * @param r The record of the call.
+ */
+const requestOf = (r: UngrantedRecord) =>
+  ({
+    subject: { kind: SUBJECT_KINDS[r.subject.holds], name: r.subject.name },
+    verb: r.request.verb,
+    resource: r.request.resource,
+    subresource: r.request.subresource,
+    name: r.request.name,
+    factory: r.request.factory,
+    command: r.request.command,
+  }) satisfies EventRequest;
+
+/**
+ * What a person reads of a call no role granted: who made it, what it asked and where; a call outside a run carries its day, which tells one
+ * day's record from the next's.
+ * @param r The record of the call.
+ */
+const callWords = (r: UngrantedRecord) => {
+  const q = r.request;
+  const target = `${q.resource}${q.subresource === null ? '' : `/${q.subresource}`}${q.name === null ? '' : ` ${q.name}`}`;
+  const where = q.factory === null ? '' : ` in ${q.factory}`;
+  const word = q.command === null ? '' : ` (${q.command})`;
+  const day = r.run === null ? ` · ${r.at.slice(0, 10)}` : '';
+  return `${r.subject.holds} ${r.subject.name}: ${q.verb} ${target}${where}${word}${day}`;
+};
+
+/**
+ * The lines the calls no role granted owe the feed: one `Ungranted` one-shot per record, about its step where it names a run and a step,
+ * and about the store where it does not, its note the call in words (`callWords`) and its `request` the call as fields, each written once
+ * per occurrence (`oncePast`). Pure.
+ * @param fold What the feed has said so far.
+ * @param at When the pass wrote.
+ * @param records The records kept of calls no role granted.
+ */
+function ungrantedLines(fold: FeedFold, at: string, records: readonly UngrantedRecord[]) {
+  const stepOf = (r: UngrantedRecord) => (r.run !== null && r.step !== null ? { run: r.run, step: r.step } : undefined);
+  const offers = records.map((r) => ({
+    r,
+    once: { word: LINE_WORDS.Ungranted, note: callWords(r), request: requestOf(r), ...(r.step !== null ? { step: r.step } : {}) } satisfies Once,
+  }));
+  const aboutOf = (o: Once) => {
+    const r = offers.find((offer) => offer.once === o)?.r;
+    const at_ = r === undefined ? undefined : stepOf(r);
+    return at_ === undefined ? STORE_INVOLVED : onceInvolved(at_.run, at_.step);
+  };
+  const owed = new Set(oncePast(fold, aboutOf, offers.map((o) => o.once)));
+  return offers.flatMap(({ r, once }) => {
+    if (!owed.has(once)) return [];
+    const labels: FeedLabels = {
+      ...(r.run !== null ? { run: r.run } : {}),
+      ...(r.factory !== null ? { factory: r.factory } : {}),
+      ...(r.workflow !== null ? { workflow: r.workflow } : {}),
+      ...(r.step !== null ? { step: r.step } : {}),
+      agent: r.subject.name,
+    };
+    const base = { at, word: once.word, note: once.note, request: once.request, labels, involved: aboutOf(once) };
+    const step = stepOf(r);
+    return [upgraded(step === undefined ? ({ ...base, store: STORE } as StoreLine) : ({ ...base, run: step.run, step: step.step } as RunLine))];
+  });
+}
+
 /**
  * The lines a pass owes the feed: one for each run and each step whose word or note is not what the feed said of it last — a run the feed
  * has never named says each of its words once — one line for each one-shot the feed does not hold yet (`onceLines`), one `removed`
@@ -1045,6 +1115,7 @@ function onceLines(fold: FeedFold, at: string, run: string, words: FeedWords) {
  * @param missing Each recorded factory's library adds, or undefined where the pass read none.
  * @param clashes Each card the triggers of its factory clash on, or undefined where the pass read no inbox.
  * @param waits Each card whose wait only a person can release, or undefined where the pass read no inbox.
+ * @param ungranted The records of the calls no role granted, or undefined where the pass read none.
  */
 export function feedChanges(
   fold: FeedFold,
@@ -1059,6 +1130,7 @@ export function feedChanges(
   missing?: FeedMissing,
   clashes?: FeedClashes,
   waits?: FeedWaits,
+  ungranted?: readonly UngrantedRecord[],
 ) {
   const line = (run: string, step: string | undefined, said: FeedSaid, labels: FeedLabels) =>
     upgraded({
@@ -1091,6 +1163,7 @@ export function feedChanges(
     ...storeChanges(fold, at, pause, levels, readiness, resumed),
     ...factoryChanges(fold, at, conflicts, missing),
     ...cardChanges(fold, at, clashes, waits),
+    ...(ungranted === undefined ? [] : ungrantedLines(fold, at, ungranted)),
   ];
 }
 

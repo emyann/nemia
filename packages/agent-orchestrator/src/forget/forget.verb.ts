@@ -43,6 +43,7 @@ import { Invalid } from '../refusal/refusal.ts';
 import { engineForgetting, forgetTasks } from './forgetting/forgetting.verb.ts';
 import { forgettingOf, uncountedWords, type EngineForgetting } from './forgetting/forgetting.ts';
 import { RunDoor } from '../runs/runs.store.ts';
+import { UngrantedDoor } from '../role/ungranted.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { StoreRoot } from '../config/root.store.ts';
 
@@ -352,6 +353,7 @@ const removeKeyed = Effect.fnUntraced(function* (home: string, id: string, names
   const kept = yield* tried(() => untrustRunHome(home, id));
   if (kept) sayLeft(kept);
   const removed = yield* door.runs.forget(RunId.read(id));
+  yield* (yield* UngrantedDoor).forgetRun(id);
   const remove = (at: string) => {
     const st = lstatOf(at);
     if (!st) return;

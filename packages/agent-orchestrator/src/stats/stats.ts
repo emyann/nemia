@@ -41,6 +41,7 @@ import {
   type SkillRow,
 } from './discipline.ts';
 import type { SkillRule } from '../skills/skills.ts';
+import type { UngrantedRecord } from '../role/ungranted.store.ts';
 import { tallyValuesIn, tallyRowsOf, type TallyFact, type TallyRow } from '../tally/tally.ts';
 
 /** What a breakdown or a filter goes by: the step's agent, the step, the run's factory, its workflow's folder and its repository. */
@@ -527,6 +528,52 @@ type Group = {
 };
 
 /**
+ * One kind of call no role granted, counted (`Stats.ungranted`): who made it (what its token was minted for and its name), where (its factory,
+ * and the workflow and step of its run, null outside a run), the call in words, and how many distinct calls of it were recorded.
+ */
+export type UngrantedRow = {
+  subject: { kind: 'Agent' | 'Step' | 'Program'; name: string };
+  factory: string | null;
+  workflow: string | null;
+  step: string | null;
+  call: string;
+  count: number;
+};
+
+const SUBJECT_KINDS = { agent: 'Agent', step: 'Step', program: 'Program' } as const;
+
+/**
+ * The calls no role granted that were recorded on the days `from` to `to`, of the runs `taken` keeps, counted by subject, place and call,
+ * most first, then by their words. Pure.
+ * @param records The records kept of calls no role granted.
+ * @param from The first day kept; none where null.
+ * @param to The last day kept.
+ * @param taken Whether the run of that id is kept.
+ */
+export function ungrantedRowsOf(records: readonly UngrantedRecord[], from: string | null, to: string, taken: (run: string) => boolean) {
+  const rows = new Map<string, UngrantedRow>();
+  for (const r of records) {
+    const day = r.at.slice(0, 10);
+    if ((from !== null && day < from) || day > to || (r.run !== null && !taken(r.run))) continue;
+    const q = r.request;
+    const call = `${q.verb} ${q.resource}${q.subresource === null ? '' : `/${q.subresource}`}`;
+    const row: UngrantedRow = {
+      subject: { kind: SUBJECT_KINDS[r.subject.holds], name: r.subject.name },
+      factory: r.factory,
+      workflow: r.workflow,
+      step: r.step,
+      call,
+      count: 0,
+    };
+    const key = JSON.stringify([row.subject, row.factory, row.workflow, row.step, row.call]);
+    const kept = rows.get(key) ?? row;
+    kept.count += 1;
+    rows.set(key, kept);
+  }
+  return [...rows.values()].sort((a, b) => b.count - a.count || a.call.localeCompare(b.call));
+}
+
+/**
  * What `nemia stats` and `GET /api/stats` answer: the days asked for, the filters and the key, the numbers of every fact kept (`all`), and,
  * with a key, one group per value of it (`key`, null for a step with no agent or a run with no repository). `unreadable` names each run
  * left out because a journal of it does not read. `health` is the system's over the same days, off the series' hour lines (`Health`).
@@ -540,6 +587,7 @@ export type Stats = {
   groups: Array<Group & { key: string | null }>;
   unreadable: string[];
   health: Health;
+  ungranted: UngrantedRow[];
 };
 
 const mean = (values: ReadonlyArray<number | null>) => {
@@ -711,6 +759,7 @@ const byKey = (a: string | null, b: string | null) => (a === b ? 0 : a === null 
  * @param healthOver The system's health over the days answered, from the first, null where there is none, to the last; none kept where not
  *   given.
  * @param taken Whether the run of that id is kept, of the query's selectors; every run where not given.
+ * @param ungranted The records kept of calls no role granted; none where not given.
  */
 export function statsOf(
   facts: Facts,
@@ -719,6 +768,7 @@ export function statsOf(
   unreadable: readonly string[] = [],
   healthOver: (from: string | null, to: string) => Health = () => healthOf([]),
   taken: (run: string) => boolean = () => true,
+  ungranted: readonly UngrantedRecord[] = [],
 ) {
   const filters = Object.fromEntries(BY_KEYS.flatMap((k) => (query[k] === undefined ? [] : [[k, query[k]]]))) as Partial<
     Record<ByKey, string>
@@ -741,6 +791,7 @@ export function statsOf(
     groups: by ? keys.map((key) => ({ key, ...groupOf(having(kept, by, key), from, to, today) })) : [],
     unreadable: [...unreadable],
     health: healthOver(from, to),
+    ungranted: ungrantedRowsOf(ungranted, from, to, taken),
   };
 }
 

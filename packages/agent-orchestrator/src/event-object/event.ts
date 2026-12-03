@@ -110,6 +110,7 @@ export const eventOf = (line: FeedLine, start: number, end: number) => {
     ...(oneOf(ANSWER_VIA, line.via) ? { via: line.via } : {}),
     ...(line.call !== undefined ? { call: line.call } : {}),
     ...(line.try !== undefined ? { try: line.try } : {}),
+    ...(line.request !== undefined ? { request: line.request } : {}),
     ...('actor' in line && line.actor !== undefined ? { actor: line.actor } : {}),
   } satisfies Event;
 };

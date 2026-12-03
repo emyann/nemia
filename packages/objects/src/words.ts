@@ -536,6 +536,7 @@ export const EVENT_REASONS = [
   'SessionLost',
   'ClosedOut',
   'RevisionsBehind',
+  'Ungranted',
   'Unknown',
   'DaemonStarted',
   'StorePaused',
@@ -569,8 +570,8 @@ export const EVENT_TYPES = ['Normal', 'Warning'] as const;
 /** One of `EVENT_TYPES`. */
 export type EventType = (typeof EVENT_TYPES)[number];
 
-/** Whose deed an Event is: the tick's judgement, the runtime's journal, a person's verb, or a daemon that took the store. */
-export const EVENT_SOURCES = ['tick', 'runtime', 'person', 'daemon'] as const;
+/** Whose deed an Event is: the tick's judgement, the runtime's journal, a person's verb, a daemon that took the store, or the api's judgement of a call. */
+export const EVENT_SOURCES = ['tick', 'runtime', 'person', 'daemon', 'api'] as const;
 
 /** One of `EVENT_SOURCES`. */
 export type EventSource = (typeof EVENT_SOURCES)[number];

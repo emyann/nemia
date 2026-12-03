@@ -176,8 +176,11 @@ export function roleRecords(open: Effect.Effect<Keyspace, Refusal>, held: Effect
   } satisfies RoleDoorShape;
 }
 
-/** The keyspace of the store `home`, made where it is none, and the one a read reads, none where the store has no keyspace file yet. */
-const rootedKeyspace = (home: string) => {
+/**
+ * The keyspace of the store `home`, made where it is none, and the one a read reads, none where the store has no keyspace file yet.
+ * @param home The store's root folder.
+ */
+export const rootedKeyspace = (home: string) => {
   const open = keyspaceAt(keyspaceFile(home));
   const held = Effect.suspend(() => (fs.existsSync(keyspaceFile(home)) ? open : Effect.succeed(undefined))) satisfies Effect.Effect<
     Keyspace | undefined,

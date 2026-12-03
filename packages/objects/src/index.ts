@@ -303,7 +303,7 @@ export {
 export { Skill, SkillFile, SkillFiles, SkillList, SkillSpec, SkillStatus, SkillUser, SkillWrite, SkillDrafted } from './skill.ts';
 export { Template, TemplateList, TemplateParameter, TemplateSpec, TemplateStatus, TemplateText } from './template.ts';
 export { Subscription, SubscriptionList, SubscriptionScope, SubscriptionSpec, SubscriptionStatus } from './subscription.ts';
-export { Event, EventInvolved, EventList } from './event.ts';
+export { Event, EventInvolved, EventList, EventRequest } from './event.ts';
 export { WATCH_EVENT_TYPES, type WatchEventType, RESOURCE_VERBS, type ResourceVerb, QUEUED_TASKS, type QueuedTask } from './words.ts';
 export { AnyObjectList, BookmarkObject, WatchedObject, watchEventOf } from './watch.ts';
 export {

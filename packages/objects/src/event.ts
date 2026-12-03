@@ -15,14 +15,15 @@
  * - Its `metadata.name` is the byte of the feed its line starts at, and its `resourceVersion` the cursor just after it, the id the feed's
  *   stream sends it under: the feed only grows, so a name stays its line's.
  * - The fields the feed qualifies a reason with stay beside it: `waits`, `on` (what a `Waiting` line waits on), `via` (where an
- *   `AwaitingAnswer` line's answer is asked), and on a `ToolDenied` line the `call` denied and the step's `try`.
+ *   `AwaitingAnswer` line's answer is asked), and on a `ToolDenied` line the `call` denied and the step's `try`; and on an `Ungranted`
+ *   line the `request`: the call no role granted.
  *
  * Plain Schemas of JSON, as every object of this package is.
  */
 import { Schema } from 'effect';
 import { API_VERSION, ObjectMeta, listOf, describedNumber } from './meta.ts';
 import { Actor } from './token.ts';
-import { ANSWER_VIA, EVENT_REASONS, EVENT_SOURCES, EVENT_TYPES, EVENT_WAITS, INVOLVED_KINDS, WAIT_ON } from './words.ts';
+import { ANSWER_VIA, EVENT_REASONS, EVENT_SOURCES, EVENT_TYPES, EVENT_WAITS, INVOLVED_KINDS, RESOURCE_VERBS, WAIT_ON } from './words.ts';
 
 /** What an Event is about: its kind, and its name — a run's id, `<run>/<step>`, a daemon's pid, or `store`. */
 export const EventInvolved = Schema.Struct({
@@ -32,6 +33,21 @@ export const EventInvolved = Schema.Struct({
   name: Schema.String.annotate({ description: "Its name: a run's id, `<run>/<step>`, a daemon's pid, or store." }),
 });
 export type EventInvolved = typeof EventInvolved.Type;
+
+/** The call an Ungranted Event is of: who made it and the request the api answered, in Kubernetes' request attributes. */
+export const EventRequest = Schema.Struct({
+  subject: Schema.Struct({
+    kind: Schema.Literals(['Agent', 'Step', 'Program']).annotate({ description: 'What the caller was minted for: an agent, a step or a program.' }),
+    name: Schema.String.annotate({ description: "The caller's name: an agent's, a step's or a program's." }),
+  }).annotate({ description: 'Who made the call.' }),
+  verb: Schema.Literals(RESOURCE_VERBS).annotate({ description: 'The verb the request asked.' }),
+  resource: Schema.String.annotate({ description: 'The resource the request reached, as a rule names it: a plural.' }),
+  subresource: Schema.NullOr(Schema.String).annotate({ description: 'The sub-resource it reached; null where none.' }),
+  name: Schema.NullOr(Schema.String).annotate({ description: 'The name it reached; null where a list or a create.' }),
+  factory: Schema.NullOr(Schema.String).annotate({ description: 'The factory it acted in; null where none.' }),
+  command: Schema.NullOr(Schema.String).annotate({ description: "The command the endpoint serves, in the person's words; null where none." }),
+}).annotate({ description: 'The call no role granted, on an Ungranted line.' });
+export type EventRequest = typeof EventRequest.Type;
 
 /** A line of the feed, as an object. */
 export const Event = Schema.Struct({
@@ -69,6 +85,7 @@ export const Event = Schema.Struct({
   call: Schema.optionalKey(Schema.String.annotate({ description: 'The call denied, on a ToolDenied line; absent on any other.' })),
   try: Schema.optionalKey(describedNumber("The step's try the call was denied in, on a ToolDenied line; absent on any other.")),
   actor: Schema.optionalKey(Actor),
+  request: Schema.optionalKey(EventRequest),
 });
 export type Event = typeof Event.Type;
 

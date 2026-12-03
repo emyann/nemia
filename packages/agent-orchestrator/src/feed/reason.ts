@@ -10,7 +10,7 @@
  * the feed was signed, and a one-shot offered by its word — and `feed.test.ts` and `test/assessed.ts` hold the codes the listing sets
  * to what it reads off the same word.
  *
- * **The codes are the owner's.** The 52 entries below — 17 of a run, 26 of a step, 1 of a daemon, 6 of the store, 2 of a factory, 41
+ * **The codes are the owner's.** The 53 entries below — 17 of a run, 27 of a step, 1 of a daemon, 7 of the store, 2 of a factory, 42
  * distinct codes, eleven of them shared between a run and a step — were named at their slices' design gates. A code renamed is still read
  * under its former name (`FORMER_REASONS`, below), on a line on disk and in a stored selector, so a rename breaks none.
  *
@@ -40,11 +40,11 @@ export type { InvolvedKind };
 export type LineType = EventType;
 
 /**
- * Who a line is the deed of: the tick's own judgement, the runtime's journal read through the client, a person's verb, or a daemon that
- * took the store. A property of the reason (`sourceOf`), since a machine selects on it — and so the table's, not a branch in the stamp.
+ * Who a line is the deed of: the tick's own judgement, the runtime's journal read through the client, a person's verb, a daemon that
+ * took the store, or the api's judgement of a call. A property of the reason (`sourceOf`), since a machine selects on it — and so the table's, not a branch in the stamp.
  * `objects`' `EVENT_SOURCES` word for word (`packages/objects/src/words.ts`), held equal by `wordsHeld` (`object/run.model.ts`).
  */
-export const LINE_SOURCES = ['tick', 'runtime', 'person', 'daemon'] as const satisfies readonly EventSource[];
+export const LINE_SOURCES = ['tick', 'runtime', 'person', 'daemon', 'api'] as const satisfies readonly EventSource[];
 
 /** One of `LINE_SOURCES`. */
 export type LineSource = EventSource;
@@ -106,6 +106,7 @@ export const LINE_WORDS = {
   CardWaitFreed: 'card wait freed',
   RevisionsBehind: 'revisions behind',
   LeftEnded: 'left running, ended',
+  Ungranted: 'ungranted',
 } as const satisfies Partial<Record<keyof typeof REASONS, string>>;
 
 /**
@@ -166,6 +167,7 @@ export const REASONS = {
   CardWaitStalled: { kinds: ['Factory'], type: 'Warning', source: 'tick' },
   CardWaitFreed: { kinds: ['Factory'], type: 'Normal', source: 'tick' },
   LeftEnded: { kinds: ['Store'], type: 'Warning', source: 'daemon' },
+  Ungranted: { kinds: ['Step', 'Store'], type: 'Normal', source: 'api', once: true },
 } as const satisfies Record<string, Entry>;
 
 /** One of the feed's reasons, the code a machine selects on. */
@@ -284,6 +286,7 @@ const STEP_WORDS: readonly Rule[] = [
   { is: LINE_WORDS.SpawnFailed, reason: 'SpawnFailed' },
   { is: LINE_WORDS.SessionLost, reason: 'SessionLost' },
   { is: LINE_WORDS.ClosedOut, reason: 'ClosedOut' },
+  { is: LINE_WORDS.Ungranted, reason: 'Ungranted' },
   { is: 'unknown', reason: 'Unknown' },
 ];
 
@@ -301,6 +304,7 @@ const STORE_WORDS: readonly Rule[] = [
   { is: LINE_WORDS.NotReady, reason: 'NotReady' },
   { is: LINE_WORDS.Ready, reason: 'Ready' },
   { is: LINE_WORDS.LeftEnded, reason: 'LeftEnded' },
+  { is: LINE_WORDS.Ungranted, reason: 'Ungranted' },
 ];
 
 /**

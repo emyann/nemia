@@ -4,6 +4,7 @@
  * its shipped five seconds; what it says of a template or parameters moved since the render; and the factory's verbs reading and
  * writing its tree, and the places apply trusts. Its store is at `ROOT`, given as `ENV`.
  */
+import { harnessFolderOf } from '../factory.store.ts';
 import { configGiven } from '../../../test/config-given.ts';
 import { beforeAll, describe, test, vi } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
@@ -40,6 +41,9 @@ import { AGENTS_WRITE, draftSteps, factoryDraftOf, SKILLS_WRITE, WORKFLOWS_WRITE
 import type { Env } from '../../config/config.store.ts';
 
 const ROOT = scratch('wf-applied-');
+
+/** The folder a factory's sessions keep their harness's files in. */
+const folderOf = (factory: string) => harnessFolderOf(ROOT, factory, 'claude');
 const ENV: Env = { ...process.env, WF_ROOT: ROOT };
 const FACTORIES = path.join(ROOT, 'factories');
 
@@ -477,13 +481,13 @@ describe("what a templated factory's verbs read and write: its tree's wiring, in
     stand().world.repository(plain, {});
 
     const quiet = (await apply('quiet', dir, repo, '--set', 'budget=3', '--no-trust')) as { trusts: readonly PlaceTrust[] };
-    assert.deepEqual(trustedIn(config), []);
+    assert.deepEqual(trustedIn(folderOf('quiet')), []);
     assert.deepEqual(quiet.trusts, [], 'nothing asked, so nothing said');
 
     const trusting = (await apply('trusting', dir, workspace, '--volume', `${plain}:rw`, '--set', 'budget=3')) as {
       trusts: readonly PlaceTrust[];
     };
-    assert.deepEqual(trustedIn(config).sort(), [plain, repo].sort());
+    assert.deepEqual(trustedIn(folderOf('trusting')).sort(), [plain, repo].sort());
     const wrote = trusting.trusts.flatMap((one) => ('wrote' in one && one.wrote ? [one] : []));
     assert.deepEqual(
       wrote.map((one) => [one.place, one.folder]),
@@ -492,7 +496,7 @@ describe("what a templated factory's verbs read and write: its tree's wiring, in
         [plain, plain],
       ],
     );
-    names(wrote[1]?.back ?? '', `projects["${plain}"].hasTrustDialogAccepted`, path.join(config, '.claude.json'));
+    names(wrote[1]?.back ?? '', `projects["${plain}"].hasTrustDialogAccepted`, path.join(folderOf('trusting'), '.claude.json'));
   });
 });
 

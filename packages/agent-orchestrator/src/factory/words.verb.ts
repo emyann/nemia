@@ -150,7 +150,7 @@ export const WordsInput = Schema.Struct({
 export type WordsInput = typeof WordsInput.Type;
 
 /** A factory's rules and instruction as they read, and, on a part a clear took off, whether it had anything to remove. */
-type Words = { name: string; rules: FactoryRules; instruction: FactoryInstruction & { removed?: boolean } };
+export type FactoryWords = { name: string; rules: FactoryRules; instruction: FactoryInstruction & { removed?: boolean } };
 
 /** A factory's rules and instruction, as they read after the part named was written. */
 const wordsOf = ({ factory, rules, clearRules, instruction, clearInstruction, path, store, clearPlace }: WordsInput) =>
@@ -176,7 +176,7 @@ const wordsOf = ({ factory, rules, clearRules, instruction, clearInstruction, pa
  * path that is not one; an instruction its file keeps in a folder when the store's text is asked for (`Conflict`); and a templated
  * factory whose tree is not rendered yet.
  */
-export const FACTORY_WORDS: Served<Words, WordsInput> = {
+export const FACTORY_WORDS: Served<FactoryWords, WordsInput> = {
   ...FACTORY_WORDS_WORDS,
   input: WordsInput,
   handler: (args) => Effect.andThen(checked(FACTORY_WORDS_WORDS.check(args)), wordsOf(args)),

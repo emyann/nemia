@@ -264,7 +264,7 @@ function holdingOf(run: Run, holds: readonly Wait[]) {
  * @param inPlay Whether the run's phase is still in play.
  * @param now The instant judged at, in epoch milliseconds.
  */
-export function assigneeStandingOf(assignee: Assignee, asks: boolean, asksSince: string | null, inPlay: boolean, now: number) {
+function assigneeStandingOf(assignee: Assignee, asks: boolean, asksSince: string | null, inPlay: boolean, now: number) {
   const parsed = Date.parse(assignee.at);
   const at = Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : 0;
   const since = asksSince === null ? NaN : Date.parse(asksSince);
@@ -283,7 +283,7 @@ export function assigneeStandingOf(assignee: Assignee, asks: boolean, asksSince:
  * @param assignee Who has the run, as its file says; undefined where nobody does.
  * @param standing Where that assignee stands now (`assigneeStandingOf`).
  */
-export function runAssigneeOf(assignee: Assignee | undefined, standing: AssigneeStanding | null) {
+function runAssigneeOf(assignee: Assignee | undefined, standing: AssigneeStanding | null) {
   if (!assignee || standing?.kind !== 'stands') return null;
   const comesBackAt = standing.comesBackAt === null ? null : new Date(standing.comesBackAt).toISOString();
   return {

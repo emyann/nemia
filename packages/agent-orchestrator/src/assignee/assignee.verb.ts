@@ -17,7 +17,7 @@ import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 
 /** What `nemia assign` did: the run, and the assignee put on it or given back. */
-export type Assigning = { run: Run; assignee: Assignee };
+type Assigning = { run: Run; assignee: Assignee };
 
 /** The refusal of a run not there, naming the verb's forms. */
 const missing = (id: string) =>

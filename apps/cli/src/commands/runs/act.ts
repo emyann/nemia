@@ -57,7 +57,7 @@ export async function cancel(args: Args) {
  * What `nemia resend` prints of the run sent on: the card filed and where it goes, the run it is handed, and the run cancelled or why not.
  * @param sent What the api answers of the run sent on.
  */
-export const resentLines = (sent: RunResent) => {
+const resentLines = (sent: RunResent) => {
   const { card, from } = sent;
   const name = card.metadata.name;
   const goes =
@@ -127,7 +127,7 @@ export async function hold(args: Args) {
 }
 
 /** What `nemia release` prints of the release written. */
-export const releaseLines = ({ id, released }: RunReleased) => [
+const releaseLines = ({ id, released }: RunReleased) => [
   `${id}  waiters released at ${released.at} — every run that waits on it goes on at the next tick, whatever became of it`,
 ];
 

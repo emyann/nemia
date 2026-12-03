@@ -15,7 +15,7 @@ type Walk = AsyncDoorWalk<RoleDoorShape>;
 const RULES: RoleSpec = { rules: [{ resources: ['runs'], resourceNames: [], verbs: ['get', 'list'] }] };
 
 /** A role named `name` in `namespace` (null for a store-wide one), granting `spec`. */
-export const aRole = (name: string, namespace: string | null = 'acme', spec: RoleSpec = RULES) =>
+const aRole = (name: string, namespace: string | null = 'acme', spec: RoleSpec = RULES) =>
   ({ namespace, name, since: '2026-11-01T00:00:00.000Z', spec }) satisfies RoleRecord<RoleSpec>;
 
 export const ROLE_WALKS: Readonly<Record<string, readonly Walk[]>> = {

@@ -19,7 +19,10 @@ import { RUNSTATUS_PREFIX } from '../runs/run-keys.ts';
 import { tickRun, type Pass } from '../tick/tick.verb.ts';
 import { withProposalsPass } from '../apply/pass.verb.ts';
 
-/** Whether the run controller passes again at once, after its floor: what `contracts/pass-moved.contract.ts` proves. */
+/**
+ * Whether the run controller passes again at once, after its floor: what `contracts/pass-moved.contract.ts` proves.
+ * @public
+ */
 export const passMoved: PassMovedOf = ({ actions, admitted, filed, paused }) => actions > 0 || filed > 0 || (admitted > 0 && !paused);
 
 /**
@@ -27,7 +30,7 @@ export const passMoved: PassMovedOf = ({ actions, admitted, filed, paused }) => 
  * was paused.
  * @param pass What the pass did and read.
  */
-export const movesOf = (pass: Pass) =>
+const movesOf = (pass: Pass) =>
   ({
     actions: pass.runtime?.actions ?? 0,
     admitted: pass.runtime?.admitted ?? 0,

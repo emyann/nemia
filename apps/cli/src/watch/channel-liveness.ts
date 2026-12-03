@@ -62,7 +62,7 @@ export function lastedOf(ms: number) {
 }
 
 /** What a notice of the channel carries: its words, and its attributes. */
-export type LivenessNotice = { readonly content: string; readonly meta: Readonly<Record<string, string>> };
+type LivenessNotice = { readonly content: string; readonly meta: Readonly<Record<string, string>> };
 
 /** What the channel observed when it lost the api. */
 export type Lost = {

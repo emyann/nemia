@@ -12,7 +12,7 @@ import { RunnerError } from '../error.ts';
 import { programIn } from '../harness-bin.ts';
 import { heldInput, quotaExecutable, usageOptions } from './quota.ts';
 
-export type { ListedModel, ModelRow } from '../../../contracts/listed-models.contract.ts';
+export type { ModelRow } from '../../../contracts/listed-models.contract.ts';
 
 /** How long an ask may take before it is given up on, and its query closed. */
 const MODELS_TIMEOUT_MS = 15_000;
@@ -23,6 +23,7 @@ const idOf = (row: ModelRow) => row.resolvedModel ?? row.value;
 /**
  * The ids in `ids`, each once, in the order they first stand. Pure.
  * @param ids The canonical ids of the rows, in their order.
+ * @public
  */
 export const uniqueIdsOf: UniqueIdsOf = (ids) => {
   const placed = ids.map((id, at) => ({ id, at }));

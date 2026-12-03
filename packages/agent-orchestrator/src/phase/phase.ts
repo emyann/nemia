@@ -16,7 +16,7 @@ import type { Reason } from '../feed/index.ts';
 import type { StepStatus } from '../record/record.ts';
 import type { ListedPhase } from '../list/list.ts';
 import type { Assessment } from '../tick/assess.ts';
-import type { AsksOfAPerson, WaitFacts, WaitsOnYou } from '../../contracts/waits-on-you.contract.ts';
+import type { AsksOfAPerson, WaitsOnYou } from '../../contracts/waits-on-you.contract.ts';
 import type { AnswerVia, RUN_PHASE_OF as RUN_PHASES_OF, RunPhase, RunReason, STEP_PHASE_OF, StepPhase, StepReason, WaitOn } from 'objects';
 
 /**
@@ -332,8 +332,6 @@ export function runCodes(status: RunStatus, holding: readonly unknown[] | null, 
         : RUN_REASON_OF[status];
   return { ...q, phase: RUN_PHASE_OF[q.reason] };
 }
-
-export type { WaitFacts };
 
 /**
  * Whether anything of a run is a person's to answer, whoever has it in hand: nobody called it off, and a step of it waits on one, or a run

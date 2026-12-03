@@ -226,7 +226,7 @@ const unresolved = (entry: StoredEvent) =>
  * How many bytes of UTF-8 the resolver keeps of the texts it reads back, least-recently-used: 32 MiB, a few times the briefs of
  * the tasks open at once.
  */
-export const BODY_CACHE_BYTES = 32 * 1024 * 1024;
+const BODY_CACHE_BYTES = 32 * 1024 * 1024;
 
 /**
  * A cache of values by key, bounded by the bytes it is told each holds, the least recently used going first. It is not Effect's

@@ -99,6 +99,7 @@ export function overlaid(declared: Readonly<Record<string, Parameter>>, held: Pa
  * `case` over one that is no boolean.
  * @param expression The expression the parser found.
  * @param value The parameter's value, or `undefined` where there is none.
+ * @public
  */
 export const expressionWritten: ExpressionWritten = (expression, value) => {
   if (value === undefined) return { kind: 'refused', reason: 'undeclared' };

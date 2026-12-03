@@ -98,7 +98,7 @@ const together = (versions: readonly (string | null)[]) => {
  * What `there` of a door says is held: its version, none where nothing is at the name.
  * @param there What the door says is at the name.
  */
-export const heldVersion = (there: DefinitionThere) => (there.kind === 'held' ? there.version : null);
+const heldVersion = (there: DefinitionThere) => (there.kind === 'held' ? there.version : null);
 
 /**
  * The skills a folder of skills holds, each digested as the Skill door versions it, found in `scope`.

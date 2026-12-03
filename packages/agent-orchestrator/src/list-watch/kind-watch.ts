@@ -7,12 +7,13 @@
 import type { ObjectChangeOf, OwnRow } from '../../contracts/kind-watch.contract.ts';
 import { ASKS_PREFIX, RUNMARKS_PREFIX, RUNS_PREFIX, RUNSTATUS_PREFIX } from '../runs/run-keys.ts';
 
-export type { ObjectChange, OwnRow } from '../../contracts/kind-watch.contract.ts';
+export type { OwnRow } from '../../contracts/kind-watch.contract.ts';
 
 /**
  * What a watch sends of an object whose records moved after the revision it starts from.
  * @param after The revision the watch starts after.
  * @param own The latest row of the object's own record written after `after`, or null where only records beside it moved.
+ * @public
  */
 export const objectChange: ObjectChangeOf = (after, own) => {
   if (own === null) return 'MODIFIED';

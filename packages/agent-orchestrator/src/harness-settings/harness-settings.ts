@@ -24,7 +24,7 @@ export const SETTINGS_HARNESS = DEFAULT_HARNESS;
 const TAKES = { attribution: 'attribution', includeGitInstructions: 'boolean', language: 'string' } as const;
 
 /** The settings a factory may set, by name (`TAKES`). */
-export const SETTABLE = Object.keys(TAKES) as readonly FactorySetting[];
+const SETTABLE = Object.keys(TAKES) as readonly FactorySetting[];
 
 type FactorySetting = keyof typeof TAKES;
 

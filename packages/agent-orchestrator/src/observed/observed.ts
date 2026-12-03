@@ -5,8 +5,6 @@
  */
 import type { RecordDueOf } from '../../contracts/observed.contract.ts';
 
-export type { RecordDue } from '../../contracts/observed.contract.ts';
-
 /**
  * What to write of a record of an observed world.
  * @param held The text the record holds, or null where none is held.

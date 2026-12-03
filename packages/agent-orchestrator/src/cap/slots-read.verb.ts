@@ -6,8 +6,6 @@ import { Effect } from 'effect';
 import { EngineService, tried } from '../runtime-client.ts';
 import { slotSettled } from './cap.ts';
 import { slotsOf, storeRunsGiven } from './cap.verb.ts';
-
-export type { Slots } from './cap.verb.ts';
 import { lastCeilings } from '../daemon/daemon.store.ts';
 import { StoreConfig } from '../config/config.store.ts';
 import { Informer, informerRead } from '../rest/informer.verb.ts';

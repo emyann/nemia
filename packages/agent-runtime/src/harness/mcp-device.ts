@@ -12,18 +12,15 @@
 import { Option, Schema } from 'effect';
 import type {
   AuthServerMetadata,
-  HeldToken,
   PollAnswer,
-  PollOutcome,
   PollOutcomeOf,
   SignInRoute,
   SignInRouteOf,
-  TokenDue,
   TokenDueOf,
 } from '../../contracts/mcp-device.contract.ts';
 import type { RemoteMcpServer } from './seam.ts';
 
-export type { AuthServerMetadata, HeldToken, PollAnswer, PollOutcome, SignInRoute, TokenDue };
+export type { SignInRoute };
 
 /** The grant type of RFC 8628 §3.4, which a poll names and an authorization server's metadata lists. */
 export const DEVICE_GRANT = 'urn:ietf:params:oauth:grant-type:device_code';
@@ -42,6 +39,7 @@ const secure = (endpoint: string | null) => endpoint !== null && endpoint.starts
  * endpoints at https addresses, the browser otherwise.
  * @param metadata The provider's authorization server metadata, or undefined where it published none.
  * @param clientId The server's OAuth client id, or undefined where it names none.
+ * @public
  */
 export const signInRouteOf: SignInRouteOf = (metadata, clientId) => {
   if (
@@ -61,6 +59,7 @@ export const signInRouteOf: SignInRouteOf = (metadata, clientId) => {
 /**
  * What one answer of the token endpoint to a poll means: a token to hold, a wait at the same pace or a slower one, or an end.
  * @param answer The answer's `error` and `access_token`, null where absent.
+ * @public
  */
 export const pollOutcomeOf: PollOutcomeOf = (answer) => {
   if (given(answer.error)) {

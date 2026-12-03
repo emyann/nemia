@@ -467,6 +467,7 @@ export function workspacePlan(steps: readonly StepSpec[], step: StepSpec) {
  * route runs on every one, and is apart from none. Pure, proved by `contracts/routed-apart.contract.ts`.
  * @param a One follower: the condition it waits on and the routes it runs on.
  * @param b The other follower.
+ * @public
  */
 export const routedApart: RoutedApart = (a, b) =>
   a.condition !== null &&

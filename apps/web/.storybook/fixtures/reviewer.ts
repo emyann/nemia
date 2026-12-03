@@ -313,7 +313,7 @@ const atWork = (id: string, title: string, minutes: number, workflow: 'build' | 
  * The factory's runs not finished, with `runs` in flight.
  * @param runs The runs in flight.
  */
-export const open = (runs: OpenRuns['inFlight']) =>
+const open = (runs: OpenRuns['inFlight']) =>
   ({ asOf: '2026-11-27T10:00:00.000Z', counts: { waiting: 0, inFlight: runs.length, finished: 0 }, waiting: [], inFlight: runs }) satisfies OpenRuns;
 
 /** None of Reviewer's sessions at work. */

@@ -9,9 +9,6 @@ import path from 'node:path';
 import { DEFAULT_INSTRUCTION, factoryNameRefusal, type InstructionPlace } from './factory.ts';
 import { Conflict, Invalid } from '../refusal/refusal.ts';
 
-/** The words of a factory's instruction, null where there is no file; and why the file there does not read, null where it reads. */
-export type InstructionRead = { words: string | null; error: string | null };
-
 /**
  * A factory's instruction as it reads: its factory's `name`; `path`, the path in its first folder its file names, null where it names
  * none (`NEMIA.md`) or keeps it in the store; `store`, whether it is kept in the store; `file`, the file it is read from; `words`, null

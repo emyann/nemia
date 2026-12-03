@@ -155,6 +155,7 @@ const holderOf = (text: string) => {
  * @param holder What the lock file says of its holder.
  * @param waitedMs How long this process has waited on the lock.
  * @param boundMs How long it may wait.
+ * @public
  */
 export const refreshLockOf: RefreshLockOf = (holder, waitedMs, boundMs) => {
   if (holder === 'gone') return 'break';

@@ -4,17 +4,10 @@
  * runs` prints under the run (`assigneeWord`). Pure: the verb (`assignee.verb.ts`), the tick and the run's judgement read the record and
  * the clock, and ask these.
  */
-import type {
-  AssignPut,
-  AssignStop,
-  AssignStopOf,
-  AssigneeClock,
-  AssigneeStanding,
-  AssigneeStandingOf,
-} from '../../contracts/assignee.contract.ts';
+import type { AssignStop, AssignStopOf, AssigneeStanding, AssigneeStandingOf } from '../../contracts/assignee.contract.ts';
 import { type Actor, actorWords } from 'objects';
 
-export type { AssignPut, AssignStop, AssigneeClock, AssigneeStanding };
+export type { AssignStop, AssigneeStanding };
 
 /** How long an ask may wait on an assignee when no `--for` was given: an hour. */
 export const DEFAULT_FOR_MS = 3_600_000;

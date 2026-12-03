@@ -6,7 +6,7 @@
  */
 import type { ModelJudgedOf } from '../../contracts/model-listed.contract.ts';
 
-export type { ModelAsk, ModelJudged, ModelListed } from '../../contracts/model-listed.contract.ts';
+export type { ModelJudged, ModelListed } from '../../contracts/model-listed.contract.ts';
 
 /**
  * How `model` stands against the list `listed` its harness gave: taken where it is a canonical id the harness lists and keeps the step's

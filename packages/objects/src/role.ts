@@ -77,10 +77,6 @@ export type Role = typeof Role.Type;
 export const RoleList = listOf('Role', Role);
 export type RoleList = typeof RoleList.Type;
 
-/** A role written whole. */
-export const RoleWrite = RoleSpec;
-export type RoleWrite = typeof RoleWrite.Type;
-
 /** Where a ClusterRole comes from: `builtin`, one of Nemia's, read-only, or `user`, written by the person. */
 export const ClusterRoleStatus = Schema.Struct({
   origin: Schema.Literals(ROLE_ORIGINS).annotate({
@@ -103,10 +99,6 @@ export type ClusterRole = typeof ClusterRole.Type;
 /** A page of the store-wide roles. */
 export const ClusterRoleList = listOf('ClusterRole', ClusterRole);
 export type ClusterRoleList = typeof ClusterRoleList.Type;
-
-/** A ClusterRole written whole. */
-export const ClusterRoleWrite = RoleSpec;
-export type ClusterRoleWrite = typeof ClusterRoleWrite.Type;
 
 const SubjectNamespace = Schema.optionalKey(
   Schema.String.annotate({
@@ -181,10 +173,6 @@ export type RoleBinding = typeof RoleBinding.Type;
 export const RoleBindingList = listOf('RoleBinding', RoleBinding);
 export type RoleBindingList = typeof RoleBindingList.Type;
 
-/** A RoleBinding written whole. */
-export const RoleBindingWrite = RoleBindingSpec;
-export type RoleBindingWrite = typeof RoleBindingWrite.Type;
-
 /** A ClusterRoleBinding, store-wide. */
 export const ClusterRoleBinding = Schema.Struct({
   apiVersion: Schema.Literal(API_VERSION).annotate({ description: 'The version the object is served under, nemia/v1.' }),
@@ -199,7 +187,3 @@ export type ClusterRoleBinding = typeof ClusterRoleBinding.Type;
 /** A page of the ClusterRoleBindings. */
 export const ClusterRoleBindingList = listOf('ClusterRoleBinding', ClusterRoleBinding);
 export type ClusterRoleBindingList = typeof ClusterRoleBindingList.Type;
-
-/** A ClusterRoleBinding written whole. */
-export const ClusterRoleBindingWrite = ClusterRoleBindingSpec;
-export type ClusterRoleBindingWrite = typeof ClusterRoleBindingWrite.Type;

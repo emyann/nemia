@@ -86,24 +86,6 @@ export function tipsSeen(run: Run, branches: readonly string[], seen: Readonly<R
 }
 
 /**
- * The commit each of a run's result `branches` is at, as `heads` has it — or, for one `heads` does not have, the tip the run last saw
- * (`tipsSeen`). Pure: `heads` is every branch of
- * the repository and its commit as its caller read them, none where it read nothing.
- * @param run The run, by the tips it last saw.
- * @param branches Its result branches.
- * @param heads Every branch of the repository and its commit; undefined where its caller read nothing.
- */
-export function resultTips(run: Pick<Run, 'tips'>, branches: readonly string[], heads: Readonly<Record<string, string>> | undefined) {
-  const tips: Record<string, string> = Object.fromEntries(Object.entries(run.tips ?? {}).filter(([b]) => branches.includes(b)));
-  for (const branch of branches) {
-    if (!heads || !Object.hasOwn(heads, branch)) continue;
-    const head = heads[branch];
-    if (head !== undefined) tips[branch] = head;
-  }
-  return tips;
-}
-
-/**
  * Whether a branch has merged into its base, read off where the place's `standing` says it stands: yes when it is on
  * its base — `true` with work past its run's base, `'unchanged'` with none or where git could not tell — and false otherwise, or where
  * nothing was read. Pure.

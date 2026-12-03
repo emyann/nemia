@@ -11,15 +11,14 @@ import {
   ClusterRole,
   ClusterRoleBinding,
   ClusterRoleBindingList,
-  ClusterRoleBindingWrite,
+  ClusterRoleBindingSpec,
   ClusterRoleList,
-  ClusterRoleWrite,
   Role,
   RoleBinding,
   RoleBindingList,
-  RoleBindingWrite,
+  RoleBindingSpec,
   RoleList,
-  RoleWrite,
+  RoleSpec,
 } from './role.ts';
 import { Table } from './table.ts';
 
@@ -56,7 +55,7 @@ export class RolesGroup extends HttpApiGroup.make('roles').add(
   }).annotate(OpenApi.Description, "Reads one of a factory's roles by its name: the rules it grants. Answers the Role."),
   HttpApiEndpoint.put('put', '/api/namespaces/:namespace/roles/:name', {
     params: cardParams,
-    payload: RoleWrite,
+    payload: RoleSpec,
     success: RoleObject,
     error: roleErrors,
   }).annotate(
@@ -89,7 +88,7 @@ export class ClusterRolesGroup extends HttpApiGroup.make('clusterroles').add(
   ),
   HttpApiEndpoint.put('put', '/api/clusterroles/:name', {
     params: libraryParams,
-    payload: ClusterRoleWrite,
+    payload: RoleSpec,
     success: ClusterRoleObject,
     error: roleErrors,
   }).annotate(
@@ -127,7 +126,7 @@ export class RoleBindingsGroup extends HttpApiGroup.make('rolebindings').add(
   ),
   HttpApiEndpoint.put('put', '/api/namespaces/:namespace/rolebindings/:name', {
     params: cardParams,
-    payload: RoleBindingWrite,
+    payload: RoleBindingSpec,
     success: RoleBindingObject,
     error: roleErrors,
   }).annotate(
@@ -164,7 +163,7 @@ export class ClusterRoleBindingsGroup extends HttpApiGroup.make('clusterrolebind
   ),
   HttpApiEndpoint.put('put', '/api/clusterrolebindings/:name', {
     params: libraryParams,
-    payload: ClusterRoleBindingWrite,
+    payload: ClusterRoleBindingSpec,
     success: ClusterRoleBindingObject,
     error: roleErrors,
   }).annotate(

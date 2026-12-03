@@ -27,6 +27,7 @@
 import path from 'node:path';
 import { Effect } from 'effect';
 import {
+  accessSet,
   cloneTarget,
   factoryTable,
   factoryCommandsOf,
@@ -62,6 +63,7 @@ import {
   type TemplateGiven,
 } from 'objects';
 import type { Served } from '../layer.ts';
+import { personOnly } from '../caller/index.ts';
 import { factoryNamed, queryOf } from './parts/index.ts';
 import { answered, answeredWrite } from '../objects/refused.ts';
 import { wantsTable } from '../objects/table.ts';
@@ -260,6 +262,12 @@ export const factoriesHandlers = readsBounded(Api, 'factories', (handlers) =>
           FACTORY_PUT.handler({ factory: name, spec: payload.spec, resourceVersion: payload.metadata.resourceVersion }),
         );
         return { file, was };
+      }),
+    )
+    .handle('setAccess', ({ params: { name }, payload, query }) =>
+      answeredWrite((s: Served) => {
+        personOnly(s, `PUT /api/factories/${name}/access`, `\`nemia access ${name} ${payload.mode}\``);
+        return s.inRequest(accessSet(name, payload.mode, query.dryRun !== undefined));
       }),
     )
     .handle('words', ({ params: { name } }) => words('GET', name))

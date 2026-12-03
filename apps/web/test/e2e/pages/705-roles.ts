@@ -17,10 +17,10 @@ const TOKEN = 'e2e-roles-ops';
 export default {
   /**
    * What the Roles page shows and writes: the person mints a store-wide token for an agent, the agent lists a factory's runs with it
-   * (no role grants it, so the api records the call), and the factory's Roles page lists the built-in roles, and the call, its command
-   * word `get` beside it, offered as a new role. One press writes a ClusterRole and a ClusterRoleBinding named for the agent, which the
-   * page lists, and the row then reads granted. The store's Roles page lists the same role and the call. It takes its writes back — the
-   * role, the binding, the token and the record of the call — so each page after it reads the store as seeded.
+   * (no role grants it, so the api records the call), and the factory's Roles page lists the call, its command
+   * word `get` beside it, offered as a new role. One press writes a ClusterRole and a ClusterRoleBinding named for the agent, and the row
+   * then reads granted. The store's Roles page lists the built-in roles, that role and binding, and the call. It takes its writes back —
+   * the role, the binding, the token and the record of the call — so each page after it reads the store as seeded.
    */
   name: 'roles',
   route: `/factories/${FACTORY}/roles`,
@@ -37,8 +37,6 @@ export default {
       await page.reload({ waitUntil: 'load' });
       const roles = page.locator('[data-roles-page="loaded"]');
       await expectVisible(roles, "the factory's Roles page, once its reads are in");
-      for (const name of ['view', 'edit', 'admin'])
-        await expectVisible(roles.locator(`tr[data-role="${name}"] [data-role-builtin]`), `the built-in role ${name}, marked built-in`);
       const row = roles.locator('tr[data-ungranted="list runs"]', { hasText: AGENT });
       await expectVisible(row, "the agent's call, listed with the verb and the resource");
       await expectVisible(row.locator('[data-ungranted-command]', { hasText: 'get' }), "the call's command word, beside it");
@@ -47,8 +45,6 @@ export default {
       await settled(page);
       await photograph(page, path.join(OUT, `roles-offered-${await themeOf(page)}.png`), { fullPage: true });
       await row.getByRole('button', { name: 'Grant in a new role' }).click();
-      await expectVisible(roles.locator(`[data-section="roles"] tr[data-role="${AGENT}"]`), 'the role the press wrote, among the roles');
-      await expectVisible(roles.locator(`[data-section="bindings"] tr[data-binding="${AGENT}"]`), 'and its binding, among the bindings');
       await expectVisible(
         row.locator('[data-offer-granted]', { hasText: `Granted by ${AGENT}` }),
         'the call now read as granted by that role',
@@ -56,7 +52,10 @@ export default {
       await settled(page);
       await page.goto(api('/roles'), { waitUntil: 'load' });
       const store = page.locator('[data-roles-page="loaded"]');
-      await expectVisible(store.locator(`[data-section="roles"] tr[data-role="${AGENT}"]`), "the store's Roles page lists the role");
+      for (const name of ['view', 'edit', 'admin'])
+        await expectVisible(store.locator(`tr[data-role="${name}"] [data-role-builtin]`), `the built-in role ${name}, marked built-in`);
+      await expectVisible(store.locator(`[data-section="roles"] tr[data-role="${AGENT}"]`), 'the role the press wrote, among the roles');
+      await expectVisible(store.locator(`[data-section="bindings"] tr[data-binding="${AGENT}"]`), 'and its binding, among the bindings');
       await expectVisible(
         store.locator('tr[data-ungranted="list runs"]', { hasText: AGENT }).getByRole('link', { name: new RegExp(FACTORY) }),
         "and the call, leading to the factory's page, which reads that factory's roles",

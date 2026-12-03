@@ -15,7 +15,9 @@ export function SettingsMoved() {
         Nemia's level, her rules and her memory are on <TextLink to="/nemia">Nemia's own page</TextLink>, opened from her level under her
         name at the top of the sidebar.
       </Body>
-      <Body size="medium">Her level in one factory is in that factory's settings.</Body>
+      <Body size="medium">
+        Her level in one factory is in that factory's settings: the control at the end of the factory's line in the sidebar.
+      </Body>
     </section>
   );
 }

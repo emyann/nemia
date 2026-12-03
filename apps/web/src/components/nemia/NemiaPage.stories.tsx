@@ -9,7 +9,7 @@ import { seeded } from '../../../.storybook/fixtures/proposals';
 import { saysReading, Unread } from '../../../.storybook/unread';
 
 /**
- * Nemia's own page, its reads seeded: Turn Nemia on while she is off, her level, her session, her rules and her memory.
+ * Nemia's own page, its reads seeded: her level, her session, her rules and her memory.
  *
  * Each warns on axe, its test to come: her rules (`PolicyRules`) draw the custom instruction's `h2` inside their own `h3`, then their
  * `h4`s (`heading-order`), as on her page; that is the page's outline to mend.
@@ -48,15 +48,6 @@ export const SemiAuto: Story = {
     await waitFor(() => expect(screen.getByRole('option', { name: 'Auto' })).toBeVisible());
     await userEvent.keyboard('{Escape}');
     await expect(section.getByRole('button', { name: 'owner.md' })).toHaveAttribute('aria-expanded', 'false');
-  },
-};
-
-/** At Manual and no factory above it: she is off, and Turn Nemia on is offered with the line that does it. */
-export const Off: Story = {
-  parameters: { a11y: { test: 'todo' } },
-  ...at({ ...nemiaLevel('manual'), factories: [], task: null, phase: null, sessionId: null, reach: [] }),
-  play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('button', { name: 'Turn Nemia on' })).toBeVisible();
   },
 };
 

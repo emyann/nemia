@@ -255,6 +255,10 @@
       "type": "Seat"
     },
     {
+      "term": "Her page",
+      "meaning": "Nemia's own page at `/nemia`, which her level line in the sidebar opens: her level, her rules at Auto, her session, how to reach her, what she spent and was allowed, her memory, and Turn Nemia on while she and every factory are at Manual (`NemiaPage`, `apps/web/src/components/nemia/NemiaPage.tsx`); each factory's level is a section of that factory's settings (`NemiaFactoryLevel`, `apps/web/src/components/nemia/NemiaFactoryLevel.tsx`)."
+    },
+    {
       "term": "Factory path",
       "meaning": "the address of a factory's place, `/factories/<name>/<place>`, a run's, a step's and a card's page included: the factory is a segment of the path, never a key of the search. Every old address that named it as `?factory=` is sent to its path, its other keys kept (`factoryRedirect`, `apps/web/src/lib/factoryAddress.ts`, in the root's `beforeLoad`), and a run's or a card's page to where its namespace says (`objectHome`)."
     },

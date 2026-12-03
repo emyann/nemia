@@ -42,7 +42,7 @@ const RAIL_GROUPS = [
 export const RAIL_PLACES: readonly string[] = RAIL_GROUPS.flatMap(([, places]) => places);
 
 /** The factory pane's places, in their order. */
-export const PANE_PLACES = ['Floor', 'Runs', 'Inbox', 'Workflows', 'Agents', 'Skills', 'Proposals', 'Settings'] as const;
+export const PANE_PLACES = ['Runs', 'Inbox', 'Workflows', 'Agents', 'Skills', 'Proposals', 'Settings'] as const;
 
 /** The store's rail at the left of a window not narrow: her face, the menu button on a factory's page, and the groups. */
 export const railColumnOf = (page: Page) => page.locator('[data-frame-rail]') satisfies Locator;
@@ -94,8 +94,8 @@ export const pickerOf = (page: Page) => page.locator('[data-factory-picker]') sa
 export const sectionsOf = (page: Page) =>
   paneOf(page).locator('a[data-pane-place="runs"], a[data-pane-place="inbox"], a[data-pane-place="workflows"]') satisfies Locator;
 
-/** The pane's Start a run, which opens the start of a run in the frame's side sheet. */
-export const startOf = (page: Page) => paneOf(page).getByRole('button', { name: 'Start a run' }) satisfies Locator;
+/** The Start a run at the right of a factory's Runs page head, which opens the start of a run in the frame's side sheet. */
+export const startOf = (page: Page) => topBarOf(page).getByRole('button', { name: 'Start a run' }) satisfies Locator;
 
 /** The machine bar's line, which opens the machine's gauges in the frame's side sheet. */
 export const gaugesButtonOf = (page: Page) => machineBarOf(page).locator('button[data-gauges-button]') satisfies Locator;
@@ -463,9 +463,6 @@ export async function expectAlive(page: Page, face: string, who: string) {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await waitForLife(page, face, 'alive', `once the person no longer asks, ${who}'s face moves again, without a reload`);
 }
-
-/** The places of the queued cards, as the board says them. */
-export const PLACES_SAID = ['1st', '2nd', '3rd', '4th'] as const;
 
 /**
  * The path of the Card's verbs the board sends, in whatever namespace: the cards filed into (no `name`), a card (`name`), or its `verb`

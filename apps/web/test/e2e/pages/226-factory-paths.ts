@@ -12,15 +12,19 @@ const FACTORY = FACTORIES.hiring.name;
 /** The workflow and the agent the page reads in it, the repository's. */
 const { name: WORKFLOW, agent: AGENT } = WORKFLOWS.good;
 
-/** The factory's path. */
+/** The factory's address, which opens its Runs. */
 const AT = `/factories/${FACTORY}`;
+
+/** The page the factory's address opens, and the page each old link starts from. */
+const BEFORE = `${AT}/runs`;
 
 /**
  * Each old address, as a link of before the factory's paths wrote it, beside the path and search it reaches and the pane's place lit
  * there.
  */
 const OLD: ReadonlyArray<[string, string, (typeof PANE_PLACES)[number]]> = [
-  [`/?factory=${FACTORY}`, AT, 'Floor'],
+  [`/?factory=${FACTORY}`, `${AT}/runs`, 'Runs'],
+  [AT, `${AT}/runs`, 'Runs'],
   [`/runs?factory=${FACTORY}&l=a%3Db`, `${AT}/runs?l=a%3Db`, 'Runs'],
   [`/inbox?factory=${FACTORY}`, `${AT}/inbox`, 'Inbox'],
   [`/inbox/${QUEUE.first.name}`, `${AT}/inbox/${QUEUE.first.name}`, 'Inbox'],
@@ -34,7 +38,6 @@ const OLD: ReadonlyArray<[string, string, (typeof PANE_PLACES)[number]]> = [
 
 /** Every page under the factory's path, each place of its pane and the pages beneath them. */
 const PAGES: readonly string[] = [
-  AT,
   `${AT}/runs`,
   `${AT}/inbox`,
   `${AT}/workflows`,
@@ -65,15 +68,16 @@ const here = (page: Page) => {
  */
 async function oldLinks(page: Page) {
   for (const [from, to, lit] of OLD) {
-    await visit(page, AT);
+    await visit(page, BEFORE);
     await visit(page, from);
     await page.waitForURL(() => here(page) === to, { timeout: WAIT_MS }).catch(() => undefined);
     if (here(page) !== to) throw new Refused(`${from} reaches ${to} — it is at ${here(page)}`);
     await expectVisible(placeOf(page, lit).and(placeLitOf(page)), `${from} reaches its page with the pane drawn and ${lit} lit`);
     await expectCount(placeLitOf(page), 1, `and ${lit} alone lit`);
     await page.goBack({ waitUntil: 'load' });
-    await page.waitForURL(() => here(page) === AT, { timeout: WAIT_MS }).catch(() => undefined);
-    if (here(page) !== AT) throw new Refused(`Back from where ${from} led returns to ${AT}, the page before it — it is at ${here(page)}`);
+    await page.waitForURL(() => here(page) === BEFORE, { timeout: WAIT_MS }).catch(() => undefined);
+    if (here(page) !== BEFORE)
+      throw new Refused(`Back from where ${from} led returns to ${BEFORE}, the page before it — it is at ${here(page)}`);
     await idle(page);
   }
 }
@@ -113,13 +117,14 @@ async function inColumn(page: Page) {
 
 export default {
   /**
-   * A factory's places under its path: every link of before the paths, `?factory=` on a store page's address, reaches its page under
+   * A factory's places under its path: its address opens its Runs, and every link of before the paths, `?factory=` on a store
+   * page's address, reaches its page under
    * `/factories/<name>/`, its other keys kept, with the pane drawn and its place lit, and Back returns past it; a card of the factory
    * opened at the store's `/inbox/<name>` reaches its page under the path; and at 768 wide no page under the path lays out past its
    * column. The checkout's `dev` is offered in the factory for the page's length, and taken back after.
    */
   name: 'factory-paths',
-  route: AT,
+  route: BEFORE,
   expect: async (page) => {
     const takeBack = checkoutIn(store!, [WORKFLOW]);
     try {
@@ -127,7 +132,7 @@ export default {
       await inColumn(page);
     } finally {
       takeBack();
-      await visit(page, AT);
+      await visit(page, BEFORE);
     }
   },
 } satisfies PageSpec;

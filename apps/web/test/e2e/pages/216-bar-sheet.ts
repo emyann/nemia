@@ -15,15 +15,17 @@ import {
   startOf,
   themeOf,
 } from '../board.ts';
-import { expectInside, expectCount, expectNone, expectVisible, idle, Refused, settled } from '../checks.ts';
+import { expectCount, expectNone, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { ENDING, FACTORIES } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 import { OUT } from '../world.ts';
 
 /** The factory whose start the page opens in the sheet. */
 const FACTORY = FACTORIES.hiring.name;
-/** The floor the page starts on. */
-const FLOOR = `/factories/${FACTORY}`;
+/** The factory's address, which opens its Runs. */
+const ADDRESS = `/factories/${FACTORY}`;
+/** The page the page starts on: the factory's Runs. */
+const RUNS = `${ADDRESS}/runs`;
 /** The bar's value in the address, on any page. */
 const OPEN = `start:${FACTORY}`;
 /** The sheet's one width, Material's most for a side sheet. */
@@ -54,12 +56,21 @@ async function visit(page: Page, to: string) {
   await idle(page);
 }
 
-/** Presses the pane's Start a run and waits for the bar it opens in the sheet. */
+/** Presses the Start a run at the head of the factory's Runs and waits for the bar it opens in the sheet. */
 async function openFromSidebar(page: Page) {
   await startOf(page).click();
   const bar = barOf(page);
-  await expectVisible(bar, "the pane's Start a run opens its bar in the frame's side sheet");
+  await expectVisible(bar, "the head's Start a run opens its bar in the frame's side sheet");
   return bar;
+}
+
+/** Waits for the page to reach `pathname`, or refuses. */
+async function expectAt(page: Page, pathname: string, assertion: string) {
+  try {
+    await page.waitForURL((url) => url.pathname === pathname, { timeout: WAIT_MS });
+  } catch {
+    throw new Refused(`${assertion} — the page is at ${page.url()}`);
+  }
 }
 
 /** Refuses unless the address names no bar on `pathname`, and none is drawn. */
@@ -70,11 +81,11 @@ async function expectClosed(page: Page, pathname: string, assertion: string) {
     throw new Refused(`${assertion}: the address keeps ${pathname} and loses bar — it is ${url.pathname}${url.search}`);
 }
 
-/** Refuses unless the focus is back on the pane's Start a run, which opened the bar. */
+/** Refuses unless the focus is back on the head's Start a run, which opened the bar. */
 async function expectFocusBack(page: Page, assertion: string) {
   if (!(await startOf(page).evaluate((el) => el === document.activeElement))) {
     const now = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 120) ?? 'nothing');
-    throw new Refused(`${assertion}: the pane's Start a run holds the focus — ${now} does`);
+    throw new Refused(`${assertion}: the head's Start a run holds the focus — ${now} does`);
   }
 }
 
@@ -111,13 +122,27 @@ async function expectDocked(page: Page, bar: Locator, assertion: string) {
   }, `${assertion}: the sheet stands ${SHEET} wide at the window's right, beside the page and holding the bar`);
 }
 
+/** The factory's address opens its Runs, replacing its entry and keeping the bar its search names. */
+async function redirected(page: Page) {
+  await visit(page, `${ADDRESS}?bar=${OPEN}`);
+  await expectAt(page, RUNS, "the address with a bar opens the factory's Runs");
+  if (barInUrl(page) !== OPEN) throw new Refused(`the redirect keeps the bar in the address, bar=${OPEN} — it is ${page.url()}`);
+  await expectVisible(barOf(page), 'with the start still open');
+  await page.goBack({ waitUntil: 'load' });
+  await expectNone(
+    async () => (new URL(page.url()).pathname === ADDRESS ? 'it is at the bare address' : null),
+    'Back does not return to the bare address: the redirect replaced its entry',
+  );
+}
+
 /**
- * At 1600 the bar docks in the sheet beside the page and the factory pane: the page narrows by the sheet's width, the address names it, and
+ * At 1600 the bar docks in the sheet beside the page and the factory pane: the page narrows by the sheet's width, the address
+ * names it, and
  * nothing floats. A picture of it.
  */
 async function docks(page: Page) {
   await page.setViewportSize(WIDE);
-  await visit(page, FLOOR);
+  await visit(page, RUNS);
   const main = page.locator('main[data-frame-page]');
   const before = (await boxOf(main, 'the page')).width;
   const bar = await openFromSidebar(page);
@@ -139,7 +164,7 @@ async function inTheAddress(page: Page) {
   await idle(page);
   await expectVisible(barOf(page), 'a reload keeps the bar open');
   await page.goBack({ waitUntil: 'load' });
-  await expectClosed(page, FLOOR, 'Back closes the bar');
+  await expectClosed(page, RUNS, 'Back closes the bar');
   await expectSheetShows(page, 'none', 'and the sheet with it');
   await visit(page, `/runs?bar=${OPEN}`);
   await expectVisible(barOf(page), 'the same address opens the same bar on the Runs page');
@@ -151,24 +176,24 @@ async function inTheAddress(page: Page) {
 
 /**
  * Escape closes the bar, from inside it and from the page, in place of the history entry; so does its Close button; both give the focus
- * back to the pane's Start a run.
+ * back to the head's Start a run.
  */
 async function closes(page: Page) {
-  await visit(page, FLOOR);
+  await visit(page, RUNS);
   let bar = await openFromSidebar(page);
   if (!(await bar.evaluate((el) => el.contains(document.activeElement)))) throw new Refused('the bar takes the focus as it opens');
   await page.keyboard.press('Escape');
-  await expectClosed(page, FLOOR, 'Escape inside the bar closes it');
+  await expectClosed(page, RUNS, 'Escape inside the bar closes it');
   await expectFocusBack(page, 'Escape gives the focus back');
   await page.goBack({ waitUntil: 'load' });
-  await expectClosed(page, FLOOR, 'and replaces its entry: Back after closing it does not open it again');
+  await expectClosed(page, RUNS, 'and replaces its entry: Back after closing it does not open it again');
   await openFromSidebar(page);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press('Escape');
-  await expectClosed(page, FLOOR, 'Escape with the focus on the page closes the bar');
+  await expectClosed(page, RUNS, 'Escape with the focus on the page closes the bar');
   bar = await openFromSidebar(page);
   await bar.getByRole('button', { name: 'Close' }).click();
-  await expectClosed(page, FLOOR, 'its Close button closes the bar');
+  await expectClosed(page, RUNS, 'its Close button closes the bar');
   await expectFocusBack(page, 'its Close button gives the focus back');
 }
 
@@ -211,7 +236,7 @@ async function expectFaceSays(page: Page, shown: boolean, assertion: string) {
  */
 async function oneAtATime(page: Page) {
   await page.setViewportSize(WIDE);
-  await visit(page, FLOOR);
+  await visit(page, RUNS);
   const streams: string[] = [];
   const count = (request: Request) => {
     if (new URL(request.url()).pathname === CHAT_STREAM) streams.push(request.url());
@@ -263,7 +288,7 @@ async function oneAtATime(page: Page) {
  */
 async function paneCovered(page: Page) {
   await page.setViewportSize(MEDIUM);
-  await visit(page, FLOOR);
+  await visit(page, RUNS);
   await expectPane(page, true, 'at 1280 the pane stands before the sheet');
   const cookie = await railCookie(page);
   const bar = await openFromSidebar(page);
@@ -288,7 +313,7 @@ async function paneCovered(page: Page) {
  */
 async function onPhone(page: Page) {
   await page.setViewportSize({ width: 390, height: 844 });
-  await visit(page, `${FLOOR}?bar=${OPEN}`);
+  await visit(page, `${RUNS}?bar=${OPEN}`);
   const dialog = page.getByRole('dialog', { name: 'Start a run' });
   await expectVisible(dialog, 'on a phone the bar opens as a modal sheet named for it');
   await expectVisible(page.locator('[data-slot="side-sheet-overlay"]'), 'over a scrim');
@@ -332,8 +357,8 @@ async function onPhone(page: Page) {
 type Room = { at: string; main: number; tables: { scroll: number; client: number; lastRight: number; mainRight: number }[] };
 
 /**
- * Beside a run's sheet at 1280 and 1600 the Runs page, the Overview's strip and a factory's floor are still read: each table's last column
- * is in the page or reached by its own scroll, and the floor's buttons and minimap stand inside the floor. What each gives up is written to
+ * Beside a run's sheet at 1280 and 1600 the Runs page and the Overview's strip are still read: each table's last column
+ * is in the page or reached by its own scroll. What each gives up is written to
  * `bar-sheet-room.json` beside the pictures, which are taken of each.
  */
 async function pagesBeside(page: Page) {
@@ -369,16 +394,6 @@ async function pagesBeside(page: Page) {
     await expectVisible(page.locator(`aside[data-bar="${run}"]`), `at ${size.width} the run's bar opens beside the Overview`);
     await expectStripWhole(page, `beside a run's sheet at ${size.width}, the Overview's strip, laid out by its page column, reads whole`);
     await photograph(page, path.join(OUT, `bar-sheet-overview-${size.width}-${await themeOf(page)}.png`));
-
-    await visit(page, `/factories/default?bar=${run}`);
-    await expectVisible(page.locator(`aside[data-bar="${run}"]`), `at ${size.width} the run's bar opens beside the floor`);
-    await settled(page);
-    const floor = page.locator('.react-flow').first();
-    await expectInside(page.getByRole('button', { name: 'Reset layout' }), floor, `at ${size.width} the floor's buttons stand inside it`);
-    await expectInside(page.locator('.react-flow__minimap'), floor, `at ${size.width} the minimap stands inside the floor`);
-    const width = (await boxOf(floor, 'the floor')).width;
-    rooms.push({ at: `floor-${size.width}`, main: width, tables: [] });
-    await photograph(page, path.join(OUT, `bar-sheet-floor-${size.width}-${await themeOf(page)}.png`));
   }
   fs.mkdirSync(OUT, { recursive: true });
   fs.writeFileSync(path.join(OUT, 'bar-sheet-room.json'), `${JSON.stringify(rooms, null, 2)}\n`);
@@ -387,20 +402,22 @@ async function pagesBeside(page: Page) {
 export default {
   /**
    * What the address's `?bar=` names opens in the frame's one side sheet, docked at the right of the page as her chat is, opened here by
-   * the pane's Start a run on a factory's floor. At 1600 it is 400 wide beside the factory pane and the page narrows by as much. The
+   * the Start a run at the head of a factory's Runs. At 1600 it is 400 wide beside the factory pane and the page narrows by as much. The
    * address holds it, `?bar=start:<factory>`, the same on every page: a reload keeps it, Back closes it, and a link to another page
    * closes it. Escape and its Close button close it, Escape in place of its history entry, and give the focus back to what opened it;
    * Escape in a field of the page that holds text leaves the field. One sheet at a time: the bar and her chat replace each other, a bar
    * closed after replacing her leaves no sheet, and her chat's stream is kept throughout. At 1280 it covers the pane without
-   * writing `sidebar_state`. On a phone it is the kit's modal sheet. Beside a run's sheet at 1280 and 1600 the Runs page's tables and the
-   * floor are still read. The window's size is taken back.
+   * writing `sidebar_state`. On a phone it is the kit's modal sheet. Beside a run's sheet at 1280 and 1600 the Runs page's tables
+   * are still read. A factory's address, with the bar in its search, opens
+   * its Runs with the bar still open. The window's size is taken back.
    */
   name: 'bar-sheet',
-  route: FLOOR,
+  route: RUNS,
   expect: async (page) => {
     const home = page.url();
     const size = page.viewportSize();
     try {
+      await redirected(page);
       await docks(page);
       await inTheAddress(page);
       await closes(page);

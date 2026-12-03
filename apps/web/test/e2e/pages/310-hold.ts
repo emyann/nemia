@@ -1,7 +1,6 @@
 import path from 'node:path';
 import type { Page } from 'playwright';
 import { fed, openFold, partOf, photograph, themeOf } from '../board.ts';
-import { cardOf, expectClearOfEachOther, expectClearOfPanels, holdEdgeOf, photographCard, wordsSaying, gateApprove } from '../canvas.ts';
 import { expectCount, expectVisible, idle, literal, Refused, settled } from '../checks.ts';
 import { DIAMOND, GATED, HELD } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -9,61 +8,29 @@ import { dropStoredMarker, OUT, plantStoredMarker, storedMarker } from '../world
 
 export default {
   /**
-   * A run a person holds until another lands (`wf hold`), on the board, its floor laid out by Reset layout whatever the page before left
-   * open: GATED, at plan's gate, held until HELD, a run in flight on the same repository and branch, which `wf hold` takes (`holdRefusal`).
-   * Its card says the hold's word where its gate was, with how to lift it on hover, no Approve and not waiting on you; its gate reads held,
-   * and its step not filed reads as any step to come, its hover saying the hold;
-   * an edge comes into it from HELD's card, drawn as an `--after` edge is. Its page says the hold and how to lift it, links HELD, and
+   * A run a person holds until another lands (`wf hold`), on the board: GATED, at plan's gate, held until HELD, a run in flight
+   * on the same repository and branch, which `wf hold` takes (`holdRefusal`).
+   * Its page says the hold and how to lift it, links HELD, and
    * offers no answer. The hold is written as `wf hold` writes it, then taken back as `wf hold --off` does and said on the feed, so every
    * page after reads the store as seeded — and the card, read again, offers its gate as it did. That hold is one older code wrote, with
    * no why and no name, and reads the plain line; the one written next has both (`heldWithWords`). Last, a held run nothing of which has
    * started (`heldNotStarted`).
    */
   name: 'hold',
-  route: '/factories/default',
+  route: '/runs',
   expect: async (page) => {
     const { id, gated } = GATED;
     const until = HELD.id;
     const word = `held until ${until} succeeds`;
     const advice = `nothing of ${id} is filed, and nothing is asked of you, until ${until} has succeeded; to go on before then: nemia hold ${id} --off`;
-    await page.getByRole('button', { name: 'Reset layout' }).click();
-    await settled(page);
-    const card = cardOf(page, id);
-    const edge = holdEdgeOf(page, until, id);
-    await expectVisible(gateApprove(card), `before the hold, ${id}'s card offers ${gated}'s gate`);
-    await expectCount(edge, 0, 'and no hold edge comes into it');
-
     try {
       if (storedMarker(id, 'hold') !== null) throw new Refused(`no hold on ${id} before the page writes one — the hold record is there`);
       plantStoredMarker(id, 'hold', JSON.stringify({ at: new Date().toISOString(), until: [until] }, null, 2));
       fed(id, 'held');
 
-      const said = wordsSaying(card, word);
-      await expectVisible(said, `the card says ${word}`);
-      const title = await said.getAttribute('title');
-      if (title !== `${word}\n${advice}`)
-        throw new Refused(`the card's hold says itself whole and how to lift it on hover — it says ${JSON.stringify(title)}`);
-      await expectCount(gateApprove(card), 0, 'and offers no Approve: the package refuses it on a held run');
-      await expectCount(card.locator(`[data-gate-line="${gated}"]`), 0, 'nor says what approving would do');
-      await expectCount(card.locator('[data-waits-on-you]'), 0, 'and does not say it waits on you');
-      await expectVisible(card.getByText('held', { exact: true }), 'its badge says held');
-      await expectVisible(card.locator(`[data-run-steps] [data-step="${gated}"][data-state="held"]`), `${gated}'s node is held`);
-      for (const step of GATED.steps.filter((name) => name !== gated)) {
-        const pill = card.locator(`[data-run-steps] [data-step="${step}"][data-state="waiting"]`);
-        await expectVisible(pill, `${step}, not filed, is drawn as any step to come`);
-        if ((await pill.getAttribute('data-mark')) === 'yours')
-          throw new Refused(`${step}, held, is drawn as not started, never as waiting on you — its mark is yours`);
-      }
-      await expectCount(edge, 1, `an edge comes into ${id}'s card from ${until}'s, which it is held until`);
-      if ((await edge.locator('path').count()) < 1)
-        throw new Refused("the hold edge is drawn: it has a path, counted, since a straight edge's path is hidden to Playwright");
-      await expectVisible(cardOf(page, until), `${until}'s card is on the floor, for the edge to leave from`);
-      await expectClearOfEachOther(page);
-      await expectClearOfPanels(page, 'with a run held');
       await settled(page);
       const theme = await themeOf(page);
       await photograph(page, path.join(OUT, `hold-held-${theme}.png`), { fullPage: true });
-      await photographCard(page, card, path.join(OUT, `hold-card-${theme}.png`));
 
       await page.goto(new URL(`/runs/${id}`, page.url()).href, { waitUntil: 'load' });
       await idle(page);
@@ -91,20 +58,15 @@ export default {
 
     await expectCount(page.locator('section[aria-label="Held"]'), 0, 'with the hold lifted, the run page says no hold');
     await expectVisible(partOf(page, gated).getByRole('button', { name: 'Approve', exact: true }), `and offers ${gated}'s Approve again`);
-    await page.goto(new URL('/factories/default', page.url()).href, { waitUntil: 'load' });
-    await idle(page);
-    await expectVisible(gateApprove(card), `and on the Factory, ${id}'s card offers its gate again`);
-    await expectCount(wordsSaying(card, word), 0, 'and says no hold');
-    await expectCount(edge, 0, 'and no hold edge comes into it');
     await heldWithWords(page);
     await heldNotStarted(page);
   },
 } satisfies PageSpec;
 
 /**
- * GATED held until HELD as `wf hold --why … --by operator` writes it: its card on the Factory, its row on Runs, its page and its gate's
- * note each say the hold's why and who put it beside `held until`, in the package's words, the card clamped to its two lines and whole
- * on hover; the note names HELD off the hold alone. The hold is then taken back, and the run's page says no hold.
+ * GATED held until HELD as `wf hold --why … --by operator` writes it: its row on Runs, its page and its gate's
+ * note each say the hold's why and who put it beside `held until`, in the package's words; the note names HELD off the hold
+ * alone. The hold is then taken back, and the run's page says no hold.
  */
 async function heldWithWords(page: Page) {
   const { id, gated } = GATED;
@@ -118,17 +80,6 @@ async function heldWithWords(page: Page) {
     plantStoredMarker(id, 'hold', JSON.stringify({ at: new Date().toISOString(), until: [HELD.id], why, by: 'operator' }, null, 2));
     fed(id, 'held');
     const theme = await themeOf(page);
-
-    await page.goto(new URL('/factories/default', page.url()).href, { waitUntil: 'load' });
-    await idle(page);
-    const card = cardOf(page, id);
-    const said = wordsSaying(card, word);
-    await expectVisible(said, `the card says ${word}`);
-    const title = await said.getAttribute('title');
-    if (!title?.startsWith(`${word}\n`))
-      throw new Refused(`the card's hold says its why whole on hover — it says ${JSON.stringify(title)}`);
-    await settled(page);
-    await photographCard(page, card, path.join(OUT, `hold-said-card-${theme}.png`));
 
     await page.goto(new URL('/runs', page.url()).href, { waitUntil: 'load' });
     await idle(page);

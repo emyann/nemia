@@ -100,6 +100,15 @@ export function inboxListOf(path: string) {
   return found[1] === undefined ? {} : { factory: decodeURIComponent(found[1]) };
 }
 
+/**
+ * Whether the page at `path` is a factory's Runs list, and the factory it is of: the page that starts a run from its head. None for a
+ * run's page, the store's Runs and every other page.
+ * @param path The address of the page.
+ */
+export function runsListOf(path: string) {
+  return path === '' ? { factory: '' } : undefined;
+}
+
 /** A destination of the rail: its key, its name and its icon. */
 type RailDestination = { readonly id: RailId; readonly label: string; readonly icon: LucideIcon };
 

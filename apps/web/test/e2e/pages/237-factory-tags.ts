@@ -18,7 +18,7 @@ async function open(page: Page, route: string) {
 export default {
   /**
    * Each item says which factory it is in. On Workflows, yours `mine`, which FACTORIES' `hiring` is made to attach beside the checkout's
-   * `dev`, is tagged with it, linked to its floor, and not with `broken`, whose file does not read, and the factory picked in the address
+   * `dev`, is tagged with it, linked to its address, and not with `broken`, whose file does not read, and the factory picked in the address
    * keeps its two, or none and says so; the default factory lists no repository's. On Agents, your agent is tagged with no factory until
    * that factory is made to hire it, then with it. On Runs, FOLDER's row says its factory and every other run `default`; the
    * factory picked in the address keeps its runs alone, counted by the api, and each part says when it keeps none. On the
@@ -82,7 +82,7 @@ export default {
         [factory],
         `${yours.name} is tagged with the factory that attaches it, not with ${FACTORIES.broken}, whose file does not read`,
       );
-      await expectVisible(mine.locator(`a[data-factory-tag="${factory}"][href="/factories/${factory}"]`), 'its tag linked to the floor');
+      await expectVisible(mine.locator(`a[data-factory-tag="${factory}"][href="/factories/${factory}"]`), 'its tag linked to its address');
       await expectCount(page.locator('[data-factory-tag="default"]'), 0, 'and no workflow is tagged with the default factory');
       await shoot('workflows');
       const cards = page.locator('section[aria-label^="Workflow "]');
@@ -112,7 +112,7 @@ export default {
     try {
       await open(page, '/agents');
       await expectTexts(scribe.locator('[data-factory-tag]'), [factory], `${AGENTS.seeded.name}, hired by ${factory}, is tagged with it`);
-      await expectVisible(scribe.locator(`a[href="/factories/${factory}"]`), 'linked to its floor');
+      await expectVisible(scribe.locator(`a[href="/factories/${factory}"]`), 'linked to its address');
       await shoot('agents');
     } finally {
       hiring();

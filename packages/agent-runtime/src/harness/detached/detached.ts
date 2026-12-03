@@ -572,7 +572,7 @@ const sessionFilesOf = (spec: HarnessSpec, root: string) => {
       const reader = spec.transcript;
       const ids = sessions.flatMap((s) => (s.nativeId ? [s.nativeId] : []));
       if (!reader || !ids.length) return new Map<string, string[]>();
-      const folders = [...new Set(sessions.flatMap((s) => (runNamed(spec, root, s.name)?.run.harnessFolder ?? [])))];
+      const folders = [...new Set(sessions.flatMap((s) => runNamed(spec, root, s.name)?.run.harnessFolder ?? []))];
       const found = reader.records?.(ids, folders);
       const of = (id: string) => {
         if (found) return found.get(id) ?? [];
@@ -990,7 +990,10 @@ const runnerOf = (spec: HarnessSpec, root: string, bounds: ReturnType<typeof wor
               : {}),
             ...(input ? { input } : {}),
           };
-          fs.writeFileSync(runFile(r.name), firstRunFile({ ...plan, ...terminationOf(spec, r), ...capOf(r), ...folderOf(r), ...bounds, ...limit, ranIn }));
+          fs.writeFileSync(
+            runFile(r.name),
+            firstRunFile({ ...plan, ...terminationOf(spec, r), ...capOf(r), ...folderOf(r), ...bounds, ...limit, ranIn }),
+          );
 
           const pid = startWorker(runFile(r.name), r.cwd, argv, { log: logFile(r.name), bareIfRefused: limit.memoryLimit === undefined });
           if (pid !== undefined) writeLaunched(launchedFile(r.name), pid);

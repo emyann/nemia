@@ -74,6 +74,11 @@ export const filedConfig = <Own extends object>(
      * declare. `{}` or absent: every name resolves against the checkout, as it did.
      */
     servers?: FactoryServers;
+    /**
+     * The harness folder of the run's factory for a harness (`filedAt`, `harnessFolderFor`), so its sessions keep what they remember by a
+     * server's name in the factory's own folder. Absent, or answering undefined (the default factory, a harness with no folder): none.
+     */
+    harnessFolderFor?: (harness: string) => string | undefined;
     /** The step's workspace, absolute: its worktree, or the run's. Absent: the filing of a step with none, as before homes were. */
     workspace?: string;
     /** What the filing found on disk of where the session starts (`StartFound`): absent for a run that froze no home. */
@@ -105,6 +110,7 @@ export const filedConfig = <Own extends object>(
     ...mountsOf(placed.mounts.map(mountOf)),
     ...serversOf(step, t.servers),
     ...placed.servedFrom,
+    ...folderOf(step, t.harnessFolderFor),
     ...stepFilesEnv(step, t.runArtifacts, { workflowFiles: t.workflowFiles, carriedFiles: t.carriedFiles }, run.labels, t.sessionToken, {
       ...passedEnv,
       ...placed.env,
@@ -182,6 +188,12 @@ const placedOf = (
     env: Record<string, string>;
     own: <Own extends object>(own: Own) => { own: Own; env: Record<string, string> };
   };
+};
+
+/** The `harnessFolder` a step is filed with: the one its factory has for its harness (`filedConfig`'s `harnessFolderFor`), where there is one. */
+const folderOf = (step: StepSpec, folderFor: ((harness: string) => string | undefined) | undefined) => {
+  const folder = folderFor?.(step.harness ?? DEFAULT_HARNESS);
+  return folder === undefined ? {} : { harnessFolder: folder };
 };
 
 /**

@@ -232,7 +232,7 @@ const factoriesListed = Effect.fn('factoriesListed')(function* (
   placesOf: (listing: FactoryListing) => boolean = () => false,
 ) {
   const factories = yield* doorAt(home, (door) => door.factories.listed());
-  const listed: FactoryListed = { factories, untrusted: yield* untrustedPlaces(factories.filter(placesOf)) };
+  const listed: FactoryListed = { factories, untrusted: yield* untrustedPlaces(factories.filter(placesOf), home) };
   return listed;
 });
 

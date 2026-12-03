@@ -53,7 +53,7 @@ const asked = async (argv: string[], place = stand().place) => (await typed(argv
 /** The places the listing says are not trusted, on `place`. */
 const untrusted = (place = stand().place) =>
   handled(
-    { handler: () => untrustedPlaces(readFactoriesAt(ROOT)) },
+    { handler: () => untrustedPlaces(readFactoriesAt(ROOT), ROOT) },
     {},
     { e: engineOf(engine().layer), place, env: ENV },
   ) satisfies Promise<readonly Untrusted[]>;

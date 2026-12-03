@@ -61,7 +61,12 @@ const over = (source: PushSource, name: string, run: AttachedRun | undefined) =>
 /** The transcript of the session `name`'s Claude Code, read from `cursor`: the file `opsOf.transcript` reads, and its cursor. */
 const events = (name: string, run: AttachedRun, cursor: TranscriptCursor | undefined) =>
   Effect.tryPromise({
-    try: () => readTranscript(run.sessionId ? claudeTranscriptFile(run.sessionId, harnessFolderOfRun(run)) : undefined, cursor, claudeTranscriptEvents),
+    try: () =>
+      readTranscript(
+        run.sessionId ? claudeTranscriptFile(run.sessionId, harnessFolderOfRun(run)) : undefined,
+        cursor,
+        claudeTranscriptEvents,
+      ),
     catch: (e) => refusal(`\`${name}\`'s transcript cannot be read: ${e instanceof Error ? e.message : String(e)}`),
   });
 

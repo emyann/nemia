@@ -5,6 +5,7 @@
  * again (`FACTORY_TRUST`). The repository a folder is in is the place's answer (`root`), and the trust is the runtime's.
  */
 import { StoreRoot } from '../config/root.store.ts';
+import { harnessFolderFor } from '../factory/factory.store.ts';
 import { listedAt } from '../factory/door/factories.store.ts';
 import type { FactoryListing } from '../factory/factory.ts';
 import { Effect, Schema } from 'effect';
@@ -21,11 +22,14 @@ import { rootOf } from './untrusted.verb.ts';
 /** What a throw of the runtime's write says, as one sentence. */
 const threwWords = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-/** The trust of `dir` asked of every harness that keeps one, each harness's folder asked once: what was written, and what was not. */
-function given(dir: string, root: string | undefined) {
+/**
+ * The trust of `dir` asked of every harness that keeps one, each harness's folder asked once: what was written, and what was not,
+ * written in the harness folder the factory's sessions run under where there is one (`folderFor`).
+ */
+function given(dir: string, root: string | undefined, folderFor: (harness: string) => string | undefined = () => undefined) {
   const seen = new Set<string>();
   return HARNESSES.flatMap((harness) => {
-    const trust = trustFolder(harness, dir, undefined, root);
+    const trust = trustFolder(harness, dir, undefined, root, folderFor(harness));
     if (!trust || seen.has(`${trust.harness}\n${trust.folder}`)) return [];
     seen.add(`${trust.harness}\n${trust.folder}`);
     const { folder, grants, back, wrote, refused } = trust;
@@ -37,8 +41,13 @@ function given(dir: string, root: string | undefined) {
  * Gives each of `repos`, the places of a factory, its trust for every harness that keeps a trust of a folder, under the repository
  * the place answers for it. Answers what was asked of each, a place already trusted with `wrote` false and nothing refused. Never
  * fails: a place whose repository was not answered, and a write that threw, are each answered as not asked, with why.
+ * @param repos The places to trust, each by its folder.
+ * @param folderFor The harness folder the places' factory runs its sessions under, for a harness, where the trust is kept; absent, the harness's own.
  */
-export const trustPlaces = Effect.fn('trustPlaces')(function* (repos: readonly string[]) {
+export const trustPlaces = Effect.fn('trustPlaces')(function* (
+  repos: readonly string[],
+  folderFor?: (harness: string) => string | undefined,
+) {
   const place = yield* PlaceService;
   const asked = yield* Effect.forEach(
     repos,
@@ -46,7 +55,7 @@ export const trustPlaces = Effect.fn('trustPlaces')(function* (repos: readonly s
       Effect.map(rootOf(place, dir), (rooted) => {
         if ('unasked' in rooted) return [{ place: dir, unasked: rooted.unasked }] satisfies PlaceTrust[];
         try {
-          return given(dir, rooted.root) satisfies PlaceTrust[];
+          return given(dir, rooted.root, folderFor) satisfies PlaceTrust[];
         } catch (err) {
           return [{ place: dir, unasked: threwWords(err) }] satisfies PlaceTrust[];
         }
@@ -89,6 +98,6 @@ export const FACTORY_TRUST: Served<{ name: string; trusts: readonly PlaceTrust[]
       const home = yield* StoreRoot;
       const all = yield* listedAt(home);
       const repos = yield* tried(() => placesOf(all, name));
-      return { name, trusts: yield* trustPlaces(repos) };
+      return { name, trusts: yield* trustPlaces(repos, (harness) => harnessFolderFor(home, name, harness)) };
     }),
 };

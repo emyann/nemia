@@ -95,6 +95,40 @@ export function claudeTrustText(text: string, key: string) {
   return { text: `${JSON.stringify(next, null, 2)}${text.endsWith('\n') ? '\n' : ''}` } satisfies TrustText as TrustText;
 }
 
+/**
+ * The `projects` entries of `file` that say their folder's trust dialog was accepted, each entry as it is: what a harness folder is
+ * seeded with, so the trust a factory's folders had before it had a config folder of its own is kept. Empty for a file that is not
+ * there or does not read.
+ * @param file The `.claude.json` to read.
+ */
+const acceptedIn = (file: string) => {
+  try {
+    const projects = Option.getOrUndefined(projectsIn(fs.readFileSync(file, 'utf8')))?.projects ?? {};
+    return Object.fromEntries(Object.entries(projects).filter(([, entry]) => accepted(entry)));
+  } catch {
+    return {};
+  }
+};
+
+/** What a new `.claude.json` at `file` starts with: the engine's own trusted folders, where it is a harness folder's, none for the engine's. */
+const seedOf = (file: string) => (path.resolve(file) === path.resolve(claudeConfigFile()) ? {} : acceptedIn(claudeConfigFile()));
+
+/**
+ * Makes the harness folder's `.claude.json` at `file` where there is none, holding the folders the engine's own file trusts: the trust a
+ * factory's folders had before the factory had a config folder of its own. A file that is there is left as it is. Never throws.
+ * @param file The harness folder's `.claude.json`.
+ */
+export const claudeSeeded = (file: string) => {
+  const projects = seedOf(file);
+  if (fs.existsSync(file) || Object.keys(projects).length === 0) return;
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, `${JSON.stringify({ projects }, null, 2)}\n`, { flag: 'wx', mode: 0o600 });
+  } catch {
+    return;
+  }
+};
+
 /** The bytes of `file`, or null where there is none. */
 const bytesOf = (file: string) => {
   try {
@@ -112,7 +146,7 @@ const WRITES = 5;
 function created(file: string, key: string) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   try {
-    fs.writeFileSync(file, `${JSON.stringify({ projects: { [key]: { hasTrustDialogAccepted: true } } }, null, 2)}\n`, {
+    fs.writeFileSync(file, `${JSON.stringify({ projects: { ...seedOf(file), [key]: { hasTrustDialogAccepted: true } } }, null, 2)}\n`, {
       flag: 'wx',
       mode: 0o600,
     });

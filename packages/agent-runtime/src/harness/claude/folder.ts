@@ -32,9 +32,7 @@ export const claudeFolderOf = (folder: string | undefined) => folder ?? (process
  * @param folder The task's harness folder, or undefined for none.
  */
 export const claudeFolderEnv = (folder: string | undefined): Record<string, string> =>
-  folder === undefined
-    ? {}
-    : { CLAUDE_CONFIG_DIR: folder, CLAUDE_SECURESTORAGE_CONFIG_DIR: claudeCredentialsHome() };
+  folder === undefined ? {} : { CLAUDE_CONFIG_DIR: folder, CLAUDE_SECURESTORAGE_CONFIG_DIR: claudeCredentialsHome() };
 
 const Cache = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown));
 const readCache = Schema.decodeUnknownOption(Cache);

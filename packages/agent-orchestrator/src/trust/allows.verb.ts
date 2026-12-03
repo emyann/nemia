@@ -7,6 +7,7 @@
  */
 import { folderTrust, projectAllows } from '../runtime-client.ts';
 import { DEFAULT_HARNESS } from '../harness/harness.ts';
+import { harnessFolderFor } from '../factory/factory.store.ts';
 import { untrustedNote } from './trust.ts';
 
 /**
@@ -25,11 +26,22 @@ export const NO_ALLOWS: Allows = { rules: [], untrusted: () => undefined };
  * asks the trust again.
  * @param repo The repository's folder; undefined for a run that works on none.
  * @param factory The factory the run is started in; undefined for none.
+ * @param home The store's root, where the factory's harness folder is, which its sessions' trust is kept in; undefined for the harness's own.
  */
-export function repoAllows(repo: string | undefined, factory?: string) {
+export function repoAllows(repo: string | undefined, factory?: string, home?: string) {
   if (repo === undefined) return NO_ALLOWS;
   return {
     rules: projectAllows(DEFAULT_HARNESS, repo) ?? [],
-    untrusted: () => untrustedNote(folderTrust(DEFAULT_HARNESS, repo, undefined, repo), factory),
+    untrusted: () =>
+      untrustedNote(
+        folderTrust(
+          DEFAULT_HARNESS,
+          repo,
+          undefined,
+          repo,
+          home === undefined ? undefined : harnessFolderFor(home, factory, DEFAULT_HARNESS),
+        ),
+        factory,
+      ),
   };
 }

@@ -14,6 +14,8 @@ import type { Run } from '../record/record.ts';
 import { trustFolder, untrustFolder } from '../runtime-client.ts';
 import type { StepSpec } from '../workflow.ts';
 import { homeTrustRefused, homeUntrustRefused } from './trust.ts';
+import { factoriesDirAt, harnessFolderFor, harnessFolderOf } from '../factory/factory.store.ts';
+import path from 'node:path';
 
 /** The words of what a write threw. */
 const threwWords = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -35,14 +37,14 @@ const realOf = (dir: string) => {
  * @param run The run: its id and the digest of its frozen home.
  * @param steps The steps whose sessions are about to be filed.
  */
-export function trustRunHome(home: string, run: Pick<Run, 'id' | 'homeFiles'>, steps: readonly StepSpec[]) {
+export function trustRunHome(home: string, run: Pick<Run, 'id' | 'homeFiles' | 'factory'>, steps: readonly StepSpec[]) {
   if (run.homeFiles === undefined) return undefined;
   const dir = homeFilesDir(home, run, run.homeFiles);
   const startsThere = steps.filter((step) => startOf(step, '/', { home: dir, mcp: false, skills: {} }).cwd === dir);
   const folder = realOf(dir);
   for (const harness of new Set(startsThere.map((step) => step.harness ?? DEFAULT_HARNESS))) {
     try {
-      const given = trustFolder(harness, folder);
+      const given = trustFolder(harness, folder, undefined, undefined, harnessFolderFor(home, run.factory, harness));
       if (given !== undefined && !given.trusted) return homeTrustRefused(given);
     } catch (err) {
       return homeTrustRefused({ harness, folder, file: "the harness's own file", never: null, refused: null }, threwWords(err));
@@ -51,9 +53,23 @@ export function trustRunHome(home: string, run: Pick<Run, 'id' | 'homeFiles'>, s
   return undefined;
 }
 
+/** The harness folders of each factory in the store `home` for `harness` that are there now: where a run's trust may be kept besides the harness's own file. */
+const harnessFoldersIn = (home: string, harness: string) => {
+  try {
+    return fs
+      .readdirSync(factoriesDirAt(home), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => harnessFolderOf(home, entry.name, harness))
+      .filter((folder) => fs.existsSync(folder));
+  } catch {
+    return [];
+  }
+};
+
 /**
  * Takes back every record each harness keeps at or under the run's `home/`, its own trust of each copy and what the harness kept of
- * each folder a session started in, by the path as written and as its links resolve. Answers why some stayed, or undefined where none
+ * each folder a session started in, by the path as written and as its links resolve: in the harness's own file and in the folder of
+ * each factory (`harnessFolderOf`), the run's factory being no longer known. Answers why some stayed, or undefined where none
  * is left.
  * @param home The store's root.
  * @param id The run's id.
@@ -64,11 +80,13 @@ export function untrustRunHome(home: string, id: string) {
   const left: string[] = [];
   for (const harness of HARNESSES)
     for (const folder of folders) {
-      try {
-        const taken = untrustFolder(harness, folder);
-        if (taken !== undefined && taken.refused !== null) left.push(homeUntrustRefused(taken.harness, folder, taken.refused));
-      } catch (err) {
-        left.push(homeUntrustRefused(harness, folder, threwWords(err)));
+      for (const kept of [undefined, ...harnessFoldersIn(home, harness)]) {
+        try {
+          const taken = untrustFolder(harness, folder, undefined, kept);
+          if (taken !== undefined && taken.refused !== null) left.push(homeUntrustRefused(taken.harness, folder, taken.refused));
+        } catch (err) {
+          left.push(homeUntrustRefused(harness, folder, threwWords(err)));
+        }
       }
     }
   return left.length ? left.join('; ') : undefined;

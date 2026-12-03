@@ -125,7 +125,13 @@ export type McpSignedOut = { readonly ended: 'cancelled' | 'signed-out' };
  */
 export const SIGN_IN_FOLDER = 'mcp-sign-in';
 
-type Held = { readonly name: string; readonly key: string; readonly session: McpSignInSession; readonly until: string; readonly started: McpSignInStarted };
+type Held = {
+  readonly name: string;
+  readonly key: string;
+  readonly session: McpSignInSession;
+  readonly until: string;
+  readonly started: McpSignInStarted;
+};
 
 /** A sign-in by a code, waiting: ended by `abort`, which a cancel and a settle both fire. */
 type DeviceHold = { readonly abort: AbortController; readonly started: McpSignInStarted };
@@ -344,7 +350,8 @@ export const mcpSignInVerbsOf = (
       mkdirSync(cwd, { recursive: true });
       const ask = seams.ask ?? claudeMcpSignIn;
       const session = yield* Effect.tryPromise({
-        try: () => ask(name, server, {
+        try: () =>
+          ask(name, server, {
             cwd,
             executable: claudeExecutableOf(executable, harnessBin),
             redirectUri: redirectUriOf(port),

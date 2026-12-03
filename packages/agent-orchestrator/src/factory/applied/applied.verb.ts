@@ -766,6 +766,6 @@ export const FACTORY_APPLY: Served<Applied & { trusts: readonly PlaceTrust[] }> 
   handler: (args) =>
     Effect.gen(function* () {
       const filed = yield* applied(args);
-      return { ...filed, trusts: yield* volumesTrusted(filed.volumes, args.noTrust === true) };
+      return { ...filed, trusts: yield* volumesTrusted(filed.volumes, args.noTrust === true, filed.name) };
     }),
 };

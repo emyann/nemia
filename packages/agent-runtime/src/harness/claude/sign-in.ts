@@ -93,7 +93,12 @@ const askedIn = (executable: string, cwd: string | undefined, env: NodeJS.Proces
  * harness folder (`claudeFolderEnv`) and its own `config.env`, where a token given to the session is — as the user the engine runs as, bounded by `ms`.
  */
 const askClaudeSignIn = (executable: string, r: SpawnRequest, ms: number) =>
-  askedIn(executable, r.cwd, { ...withoutTelemetry(process.env), ...claudeFolderEnv(r.config?.harnessFolder), ...r.config?.env }, ms) satisfies Asked;
+  askedIn(
+    executable,
+    r.cwd,
+    { ...withoutTelemetry(process.env), ...claudeFolderEnv(r.config?.harnessFolder), ...r.config?.env },
+    ms,
+  ) satisfies Asked;
 
 /**
  * Whether Claude Code is signed in on this machine under `env` (less its telemetry), by `auth status` as a job's spawn asks it: the

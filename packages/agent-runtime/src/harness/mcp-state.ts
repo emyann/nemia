@@ -224,10 +224,7 @@ export const mcpServersRead = async (
   } = {},
 ) => {
   const { ask = claudeMcpStatus, executable, withinMs = MCP_STATE_MS, tokenFiles, harnessFolder } = how;
-  const handed = withTokenHelpers(
-    Object.fromEntries(Object.entries(servers).map(([name, s]) => [name, mcpServerOf(s)])),
-    tokenFiles,
-  );
+  const handed = withTokenHelpers(Object.fromEntries(Object.entries(servers).map(([name, s]) => [name, mcpServerOf(s)])), tokenFiles);
   forgetHeldNeedsAuth(claudeFolderOf(harnessFolder), Object.keys(tokenFiles ?? {}));
   const stop = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;

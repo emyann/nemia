@@ -109,7 +109,8 @@ export const claudeTranscriptFile = (sessionId: string, folder?: string) => tran
  * @param sessionIds The Claude Code sessions' ids whose transcript files are looked for.
  * @param folders The harness folders their tasks ran under, searched beside the engine's own.
  */
-export const claudeTranscriptRecords = (sessionIds: readonly string[], folders?: readonly string[]) => transcriptRecords(sessionIds, folders);
+export const claudeTranscriptRecords = (sessionIds: readonly string[], folders?: readonly string[]) =>
+  transcriptRecords(sessionIds, folders);
 
 /** A tool result's content as text: a string as it is, a list of blocks as their text, naming any that is not text. */
 const resultText = (content: BlockOf<'tool_result'>['content']) =>

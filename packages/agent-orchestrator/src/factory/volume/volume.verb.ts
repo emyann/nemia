@@ -22,6 +22,7 @@ import { cloned } from '../clones/clones.verb.ts';
 import { PlaceService } from '../../place/place.store.ts';
 import { rootOf } from '../../trust/untrusted.verb.ts';
 import { trustPlaces } from '../../trust/trust.verb.ts';
+import { harnessFolderFor } from '../factory.store.ts';
 import { EngineService } from '../../runtime-client.ts';
 import { howOf } from '../../summary/how.verb.ts';
 import { runsWorkingOn } from '../../summary/summary.verb.ts';
@@ -93,9 +94,13 @@ export const writableRooted = Effect.fn('writableRooted')(function* (volumes: re
  * read-only one, which no session of a step runs in.
  * @param volumes The volumes given.
  * @param noTrust Whether the person asked to leave them untrusted.
+ * @param factory The factory the volumes are of, whose harness folder the trust is kept in.
  */
-export const volumesTrusted = (volumes: readonly Volume[], noTrust: boolean) =>
-  noTrust ? Effect.succeed([] as PlaceTrust[]) : trustPlaces(workedOn({ volumes }));
+export const volumesTrusted = Effect.fn('volumesTrusted')(function* (volumes: readonly Volume[], noTrust: boolean, factory: string) {
+  if (noTrust) return [] as PlaceTrust[];
+  const home = yield* StoreRoot;
+  return yield* trustPlaces(workedOn({ volumes }), (harness) => harnessFolderFor(home, factory, harness));
+});
 
 /**
  * Why the repository `at` of the factory `factory` may not stop being worked on — taken off, or given again read-only — or undefined: the
@@ -163,7 +168,7 @@ export const FACTORY_VOLUME_ADD: Handled<Added> = {
       const { volumes, was } = withVolume(factory, volume);
       const template = factory.template === undefined || !sets.length ? {} : { template: withSets(factory.template, sets) };
       const file = yield* door.factories.rewrite({ ...factory, volumes, ...template });
-      const trusts = yield* volumesTrusted([volume], args.noTrust === true);
+      const trusts = yield* volumesTrusted([volume], args.noTrust === true, factory.name);
       const stored = volumes.find((v) => path.resolve(v.path) === volume.path) ?? volume;
       return { file, volume: volumeEntry(stored), was, trusts, ...(sets.length ? { params: sets } : {}) };
     });

@@ -329,7 +329,7 @@ const refusedStart = Effect.fnUntraced(function* (
     );
   if (found.listing !== undefined && (found.origin === 'workflow' || found.origin === 'repository')) {
     const factory = found.listing.name;
-    const untrusted = yield* untrustedPlaces([found.listing]);
+    const untrusted = yield* untrustedPlaces([found.listing], home);
     const origin: FixOrigin = { kind: 'workflow', trusted: untrusted.length === 0 };
     if (fixRefusal(origin) === 'untrusted')
       return yield* Effect.fail(

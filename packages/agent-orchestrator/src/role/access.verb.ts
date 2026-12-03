@@ -54,7 +54,7 @@ const refusedNow = (record: UngrantedRecord, factory: string, bound: ReadonlyMap
   const verdict = callVerdictOf(answer, caller, {
     request: record.request.factory === factory ? 'refuse' : 'record',
     caller: record.factory === factory ? 'refuse' : 'record',
-  });
+  }, null);
   return verdict.kind === 'refused';
 };
 

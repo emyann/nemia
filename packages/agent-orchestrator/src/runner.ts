@@ -650,7 +650,7 @@ export {
   type GrantCaller,
   type GrantRequest,
 } from './role/index.ts';
-export { boundGrantsFor } from './role/grant.verb.ts';
+export { boundGrantsFor, tokenGrantsFor } from './role/grant.verb.ts';
 export { ungrantedRecorded } from './role/ungranted.verb.ts';
 export type { TokenSubject } from './token/token.ts';
 export { decisionRead, diffFiles, DIFF_LINES, runDecision, type DecisionRead } from './decide/decision.verb.ts';

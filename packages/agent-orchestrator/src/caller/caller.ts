@@ -1,25 +1,24 @@
 /**
  * Who calls a proposal's program: the contract's `Caller` (`contracts/proposal-approval.contract.ts`), and, for an agent's session that is
- * a run's, its run and step, and for an agent's standing token its narrowing. The api obtains it from the token a request presents; a
+ * a run's, its run and step, and for an agent's standing token the roles it holds. The api obtains it from the token a request presents; a
  * program here only takes it. And the actor a write records of its caller (`actorOf`), objects' `Actor`, which the board shows.
  */
-import type { Actor } from 'objects';
+import type { Actor, RoleRef } from 'objects';
 import type { Caller } from '../../contracts/proposal-approval.contract.ts';
 import type { TokenSubject } from '../../contracts/session-caller.contract.ts';
-import type { FloorNarrowing } from '../../contracts/token-floor.contract.ts';
 
 export type { Caller } from '../../contracts/proposal-approval.contract.ts';
 
 /**
- * A caller, with the run and the step of its session where it is a run's, and the narrowing of the standing token it presented where an
- * agent presented one.
+ * A caller, with the run and the step of its session where it is a run's, and the roles of the standing token it presented where an
+ * agent presented one (null: a session's, whose roles are those bound to it).
  */
 export type ProposalCaller = Caller & {
   readonly run?: string | null;
   readonly step?: string | null;
   readonly holds?: TokenSubject;
   readonly workflow?: string | null;
-  readonly narrowed?: FloorNarrowing | null;
+  readonly roles?: readonly RoleRef[] | null;
 };
 
 /** The person, as an in-process program calls: no token presented, so under no token's name. */

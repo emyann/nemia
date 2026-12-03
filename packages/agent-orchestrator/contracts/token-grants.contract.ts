@@ -8,6 +8,7 @@
  * reads each role's rules (a role gone gives none) and the bindings.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
+import type { RoleRule } from 'objects';
 import type { BoundGrant, GrantRole } from './role-grant.contract.ts';
 
 /** An agent's standing token as its grants are made of it: its name, the agent it was minted for and its factory (null: store-wide). */
@@ -29,6 +30,28 @@ const toTheAgentAlone = (grant: BoundGrant, token: TokenGrantee) =>
   grant.subjects.length === 1 &&
   grant.subjects.every((subject) => subject.kind === 'Agent' && subject.name === token.agent && subject.namespace === undefined);
 
+/** Whether two lists hold the same words in the same order. */
+const sameWords = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((word, i) => word === b[i]);
+
+/** Whether two rules say the same. */
+const sameRule = (a: RoleRule, b: RoleRule) =>
+  sameWords(a.resources, b.resources) && sameWords(a.resourceNames, b.resourceNames) && sameWords(a.verbs, b.verbs) && a.ownRun === b.ownRun;
+
+/** Whether two lists of rules say the same, in the same order. */
+const sameRules = (a: BoundGrant['rules'], b: BoundGrant['rules']) => a.length === b.length && a.every((rule, i) => {
+    const other = b.at(i);
+    return other !== undefined && sameRule(rule, other);
+  });
+
+/** Whether two grants are one binding of one role with the same rules. */
+const sameGrant = (a: BoundGrant, b: BoundGrant) =>
+  a.binding.kind === b.binding.kind &&
+  a.binding.name === b.binding.name &&
+  a.binding.namespace === b.binding.namespace &&
+  a.role.kind === b.role.kind &&
+  a.role.name === b.role.name &&
+  sameRules(a.rules, b.rules);
+
 const tokenGrantsSpec = spec<(token: TokenGrantee, roles: readonly TokenRoleRules[], bound: readonly BoundGrant[]) => BoundGrant[]>({
   ensures: {
     eachRoleIsBoundToTheTokensAgent: {
@@ -41,7 +64,7 @@ const tokenGrantsSpec = spec<(token: TokenGrantee, roles: readonly TokenRoleRule
               toTheAgentAlone(grant, token) &&
               grant.role.kind === held.role.kind &&
               grant.role.name === held.role.name &&
-              grant.rules === held.rules,
+              sameRules(grant.rules, held.rules),
           ),
         ),
     },
@@ -53,18 +76,19 @@ const tokenGrantsSpec = spec<(token: TokenGrantee, roles: readonly TokenRoleRule
             grant.binding.kind !== 'Token' ||
             (isTokens(grant, token) &&
               toTheAgentAlone(grant, token) &&
-              roles.some((held) => held.role.kind === grant.role.kind && held.role.name === grant.role.name && held.rules === grant.rules)),
+              roles.some((held) => held.role.kind === grant.role.kind && held.role.name === grant.role.name && sameRules(held.rules, grant.rules))),
         ),
     },
     noBindingOfTheAgentHoldsTheToken: {
       description: 'Of what the store binds, only a binding that holds every caller is kept: none that names the agent holds its token',
       condition: ({ input: [, , bound], output }) =>
-        output.every((grant) => grant.binding.kind === 'Token' || (holdsEveryCaller(grant) && bound.includes(grant))),
+        output.every((grant) => grant.binding.kind === 'Token' || (holdsEveryCaller(grant) && bound.some((one) => sameGrant(one, grant)))),
     },
     whatHoldsEveryCallerHoldsTheToken: {
       description: 'Every binding of the group of every caller holds the token too, as it holds every caller',
       condition: ({ input: [, , bound], output }) =>
-        bound.every((grant) => grant.binding.kind === 'Token' || !holdsEveryCaller(grant) || output.includes(grant)),
+        bound.every((grant) => grant.binding.kind === 'Token' || !holdsEveryCaller(grant) ||
+        output.some((one) => one.binding.kind === grant.binding.kind && one.binding.name === grant.binding.name && one.binding.namespace === grant.binding.namespace && one.role.name === grant.role.name)),
     },
   },
 });

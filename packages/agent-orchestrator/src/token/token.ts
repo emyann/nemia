@@ -2,7 +2,7 @@
  * Who calls the api (`callerOf`), from the token a request presents and what its route needs of one (`TokenNeed`): none, where the route
  * needs none (an in-process program, which presents none), is the person under no token's name, and refused `token-required` where it
  * needs one; a standing token, one the person minted, is its holder — the person under the token's name, or an agent under its own, in
- * the factory the token is bound to, with its narrowing — whatever the route needs; one the store never minted is refused
+ * the factory the token is bound to, holding its roles — whatever the route needs; one the store never minted is refused
  * `unknown-token`; a session's, to a route that needs a standing one, `person-token-required`; one whose session's try is no longer the
  * live one `session-ended`; and a live one its agent in its factory, run and step. Pure: the store's reads of the records and the judge
  * of liveness are `caller.verb.ts`'s, afresh on each request.
@@ -36,7 +36,7 @@ export const callerOf: CallerOfToken = (presented, need, standing, record, live)
       workflow: null,
       step: null,
       token: standing.name,
-      narrowed: holder.narrowed,
+      roles: holder.roles,
     };
   }
   if (record === null) return { kind: 'refused', reason: 'unknown-token' };
@@ -51,6 +51,6 @@ export const callerOf: CallerOfToken = (presented, need, standing, record, live)
     workflow: record.workflow,
     step: record.step,
     token: null,
-    narrowed: null,
+    roles: null,
   };
 };

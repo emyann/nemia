@@ -403,8 +403,6 @@ export {
   type TokenRefusal,
   TOKEN_HOLDERS,
   type TokenHolderKind,
-  FLOOR_NARROWINGS,
-  type FloorNarrowingWord,
   FLOOR_REFUSALS,
   type FloorRefusalWord,
   GUARD_REFUSALS,

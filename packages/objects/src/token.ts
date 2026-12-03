@@ -1,13 +1,14 @@
 /**
  * Standing tokens and who acts: a token the person mints through the api (`TokensGroup`, `GET` and `POST /api/tokens`, `DELETE
  * /api/tokens/:name`), which says its holder — the person, under the name of the device it is for (`laptop`, `board`), or an agent under
- * its own name, bound to one factory or store-wide and maybe narrowed (`FLOOR_NARROWINGS`); and the actor a write records (`Actor`), the
+ * its own name, bound to one factory or store-wide and holding the roles named at mint (`RoleRef`); and the actor a write records (`Actor`), the
  * caller it was made by, which the board shows beside it (`actorWords`). Plain Schemas of JSON. Pure.
  */
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api';
 import { BadRequest, Conflict, Failed, Forbidden, Invalid, Missing } from './api-errors.ts';
-import { CALLER_KINDS, FLOOR_NARROWINGS, TOKEN_HOLDERS } from './words.ts';
+import { RoleRef } from './role.ts';
+import { CALLER_KINDS, TOKEN_HOLDERS } from './words.ts';
 
 /**
  * Who made a write, as the record keeps it: the person, under the name of the token they presented (`token`, absent for a program run
@@ -52,16 +53,16 @@ export function actorWords(actor: Actor) {
 
 /**
  * A standing token as `GET /api/tokens` lists it: its name, who holds it (`holder`), the agent that holds it, the factory it is bound to
- * (absent: store-wide) and its narrowing (absent: none), and when it was minted. Never the token, nor its digest.
+ * (absent: store-wide) and the roles it holds (absent for the person's), and when it was minted. Never the token, nor its digest.
  */
 export const Token = Schema.Struct({
   name: Schema.String.annotate({ description: "The token's name: for the person's, the device it is for (laptop, board)." }),
   holder: Schema.Literals(TOKEN_HOLDERS).annotate({ description: 'Who holds it: the person, or an agent.' }),
   agent: Schema.optionalKey(Schema.String.annotate({ description: 'The agent that holds it; absent for a token of the person.' })),
   factory: Schema.optionalKey(Schema.String.annotate({ description: 'The factory it is bound to; absent for a store-wide token.' })),
-  narrowed: Schema.optionalKey(
-    Schema.Literals(FLOOR_NARROWINGS).annotate({
-      description: "How an agent's token is narrowed below its floor; absent where it is not.",
+  roles: Schema.optionalKey(
+    Schema.Array(RoleRef).annotate({
+      description: 'The roles an agent\'s token holds, each a ClusterRole or a Role of its factory; the token is held to them at every access mode. Absent for the person\'s.',
     }),
   ),
   createdAt: Schema.String.annotate({ description: 'When it was minted (nemia token add), as an ISO 8601 time.' }),
@@ -76,21 +77,23 @@ export type TokenList = typeof TokenList.Type;
 
 /**
  * `POST /api/tokens`' body: the token's name, and for an agent's token the agent that holds it (`agent`), the factory it is bound to
- * (`factory`, left out: store-wide) and its narrowing (`narrowed`, left out: none). With no `agent` the token is the person's, and a
- * `factory` or a `narrowed` beside it is refused.
+ * (`factory`, left out: store-wide) and the roles it holds (`roles`, at least one for an agent's). With no `agent` the token is the person's, and a
+ * `factory` or `roles` beside it is refused.
  */
 export const TokenMint = Schema.Struct({
   name: Schema.String.annotate({ description: "The new token's name: for the person's, the device it is for." }),
   agent: Schema.optionalKey(
     Schema.String.annotate({
-      description: "The agent that holds it; left out, the token is the person's, and factory and narrowed are refused.",
+      description: "The agent that holds it; left out, the token is the person's, and factory and roles are refused.",
     }),
   ),
   factory: Schema.optionalKey(
     Schema.String.annotate({ description: "The factory an agent's token is bound to; left out, it is store-wide." }),
   ),
-  narrowed: Schema.optionalKey(
-    Schema.Literals(FLOOR_NARROWINGS).annotate({ description: "How an agent's token is narrowed below its floor; left out, it is not." }),
+  roles: Schema.optionalKey(
+    Schema.Array(RoleRef).annotate({
+      description: "The roles an agent's token holds, each a ClusterRole (built in or written) or a Role of its factory; at least one for an agent's, none for the person's.",
+    }),
   ),
 }).annotate({ identifier: 'TokenMint' });
 export type TokenMint = typeof TokenMint.Type;
@@ -109,7 +112,7 @@ export type TokenMinted = typeof TokenMinted.Type;
 export class TokensGroup extends HttpApiGroup.make('tokens').add(
   HttpApiEndpoint.get('list', '/api/tokens', { success: TokenList, error: [Forbidden, Failed] }).annotate(
     OpenApi.Description,
-    'Lists the standing tokens the store keeps by name, each with who holds it, the factory it is bound to and its narrowing; never the token. Answers TokenList.',
+    'Lists the standing tokens the store keeps by name, each with who holds it, the factory it is bound to and, for an agent, the roles it holds; never the token. Answers TokenList.',
   ),
   HttpApiEndpoint.post('mint', '/api/tokens', {
     payload: TokenMint,
@@ -117,7 +120,7 @@ export class TokensGroup extends HttpApiGroup.make('tokens').add(
     error: [BadRequest, Invalid, Conflict, Forbidden, Failed],
   }).annotate(
     OpenApi.Description,
-    "Mints a standing token for the person under a device's name, or for an agent, bound to a factory or store-wide and maybe narrowed. Answers TokenMinted with a 201, the token itself once, which the store keeps only the digest of.",
+    "Mints a standing token for the person under a device's name, or for an agent, bound to a factory or store-wide and holding the roles named. Answers TokenMinted with a 201, the token itself once, which the store keeps only the digest of.",
   ),
   HttpApiEndpoint.delete('retire', '/api/tokens/:name', {
     params: { name: Schema.String.annotate({ description: 'The name of the token to retire.' }) },

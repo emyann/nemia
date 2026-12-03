@@ -85,6 +85,15 @@ const refusedFor = (output: CallerOf, reason: TokenRefusal) => output.kind === '
 /** A token presented that is no standing one: a session's, or one the store never minted. */
 const sessionSide = (presented: boolean, standing: StandingRecord | null) => presented && standing === null;
 
+/** Whether the caller's roles are the holder's, by kind and name, in order. */
+const sameRoles = (a: readonly RoleRef[] | null, b: readonly RoleRef[]) =>
+  a !== null &&
+  a.length === b.length &&
+  a.every((role, i) => {
+    const other = b.at(i);
+    return other !== undefined && role.kind === other.kind && role.name === other.name;
+  });
+
 const callerOfSpec = spec<
   (presented: boolean, need: TokenNeed, standing: StandingRecord | null, record: TokenRecord | null, live: boolean) => CallerOf
 >({
@@ -114,7 +123,7 @@ const callerOfSpec = spec<
           output.agent === standing.holder.agent &&
           output.holds === 'agent' &&
           output.factory === standing.holder.factory &&
-          output.roles === standing.holder.roles &&
+          sameRoles(output.roles, standing.holder.roles) &&
           output.token === standing.name &&
           output.run === null &&
           output.workflow === null &&

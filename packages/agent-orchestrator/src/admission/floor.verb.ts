@@ -105,5 +105,5 @@ export const tokenFloor = Effect.fnUntraced(function* (caller: ProposalCaller, e
     ruled = waits && policyAllows(typed, [entry], yield* policyReadOf([typed], [entry], caller.agent, yield* StoreRoot));
   }
   const call: FloorCall = { class: resolved, factory, level, least: TOKEN_LEAST, waits, ruled };
-  return floorOf(call, { factory: caller.factory, narrowed: caller.narrowed ?? null }) satisfies FloorAnswer;
+  return floorOf(call, { factory: caller.factory }) satisfies FloorAnswer;
 });

@@ -679,7 +679,7 @@ describe("the controller keeps the access a template ships equal to the factory'
     assert.equal(refused._tag, 'Failure');
   });
 
-  test("a factory removed leaves none of its template's records, and a pass over a store that holds none writes nothing", async () => {
+  test("a factory removed leaves none of its template's records, a second pass changes nothing, and a record that does not read keeps its factory's", async () => {
     vi.spyOn(console, 'log');
     const { dir, repo } = template();
     planted(dir, 'roles/reader/role.yaml', 'Role', 'reader', { rules: [RULE] });
@@ -696,6 +696,18 @@ describe("the controller keeps the access a template ships equal to the factory'
     assert.equal(await roleOf('gone', 'reader'), undefined, 'the removed factory keeps no role');
     assert.equal(await door((d) => d.clusterBindings.read(null, 'gone-viewers')), undefined, 'nor its store-wide binding');
     assert.equal((await roleOf('stays', 'reader'))?.origin, 'template', "another factory's records stand");
+    assert.equal((await door((d) => d.clusterBindings.read(null, 'stays-viewers')))?.origin, 'template');
+    const since = (await roleOf('stays', 'reader'))?.since;
+    await Effect.runPromise(Effect.provideService(reconcileOnce(), StoreRoot, ROOT));
+    assert.equal((await roleOf('stays', 'reader'))?.since, since, 'a second pass writes nothing');
+    assert.equal(await roleOf('gone', 'reader'), undefined);
+    plantFactory(ROOT, 'stays', '{ not json');
+    await Effect.runPromise(Effect.provideService(reconcileOnce(), StoreRoot, ROOT));
+    assert.equal(
+      (await roleOf('stays', 'reader'))?.since,
+      since,
+      'a factory whose record does not read is unknown, not gone: its records stay',
+    );
     assert.equal((await door((d) => d.clusterBindings.read(null, 'stays-viewers')))?.origin, 'template');
   });
 

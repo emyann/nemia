@@ -711,7 +711,7 @@ export const reconcileOnce = Effect.fn('reconcileOnce')(function* () {
     );
     done.push(factory.name);
   }
-  const live = filed.flatMap((f) => ('error' in f || f.template === undefined || f.tree === undefined ? [] : [f.name]));
+  const live = filed.flatMap((f) => ('error' in f || (f.template !== undefined && f.tree !== undefined) ? [f.name] : []));
   yield* accessSwept(live).pipe(
     Effect.catchCause((cause) => Effect.logWarning(`The access of removed factories could not be swept: ${Cause.pretty(cause)}`)),
   );

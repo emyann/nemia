@@ -14,6 +14,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
+import fs from 'node:fs';
 import { keysUnder, plantRecord, runKey, testPlace } from 'agent-orchestrator/testing';
 import { TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { appOver, beforeEachTest, eachTest, engineFor } from './placed.ts';
@@ -44,6 +45,10 @@ plantRecord(
     steps: { implement: { taskId: 't-implement' } },
   }),
 );
+
+/** The store at `auto`, as `nemia level auto` writes it, so the floor lets a write in the factory through. */
+fs.mkdirSync(path.join(root, 'nemia'), { recursive: true });
+fs.writeFileSync(path.join(root, 'nemia', 'level.json'), JSON.stringify({ level: 'auto', since: '2026-09-14T06:00:00.000Z' }));
 
 const BOARD = {
   'content-type': 'application/json',

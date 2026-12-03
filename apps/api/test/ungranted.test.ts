@@ -99,7 +99,7 @@ describe('a session’s call that no role grants is answered as today and record
   s.test('a standing agent token’s call past its floor is answered 403 as today and records none', async () => {
     const minted = await request('/api/tokens', BOARD, {
       method: 'POST',
-      body: JSON.stringify({ name: 'ungranted-ops', agent: 'operator' }),
+      body: JSON.stringify({ name: 'ungranted-ops', agent: 'operator', roles: [{ kind: 'ClusterRole', name: 'edit' }] }),
     });
     assert.equal(minted.status, 201, await minted.clone().text());
     const { token } = (await minted.json()) as { token: string };

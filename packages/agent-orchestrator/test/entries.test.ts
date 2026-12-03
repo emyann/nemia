@@ -41,6 +41,7 @@ const PINNED: Record<string, string[]> = {
     'RoleDoor',
     'grantOf',
     'boundGrantsFor',
+    'tokenGrantsFor',
     'callVerdictOf',
     'accessModeOf',
     'accessSet',

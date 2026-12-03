@@ -33,12 +33,12 @@ const minted = (name: string, holder?: TokenHolder) =>
 /** A token of the person's. */
 const personToken = minted('tokens-laptop');
 
-/** A standing token the person minted for the agent `operator`, store-wide and holding edit. */
+/** A standing token the person minted for the agent `operator`, store-wide and holding admin, so the roles grant its calls and only the group's own refusal is read. */
 const agentToken = minted('tokens-ops', {
   kind: 'agent',
   agent: 'operator',
   factory: null,
-  roles: [{ kind: 'ClusterRole', name: 'edit' }],
+  roles: [{ kind: 'ClusterRole', name: 'admin' }],
 });
 
 const TASK = 't-tokens-session';

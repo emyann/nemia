@@ -258,9 +258,9 @@ test('a session token filed before tokens said what they were minted for reads a
 test('a standing token minted before roles, narrowed to read, to act or not at all, is rewritten once to hold view, edit and edit', () => {
   const home = aStore();
   const planted = [
-    ['narrowed-read', 'read'],
-    ['narrowed-null', null],
-    ['narrowed-act', 'act'],
+    ['old-read', 'read'],
+    ['old-none', null],
+    ['old-act', 'act'],
   ] as const;
   for (const [name, narrowed] of planted)
     plantKey(
@@ -281,9 +281,9 @@ test('a standing token minted before roles, narrowed to read, to act or not at a
   assert.deepEqual(held, [
     ['laptop', { kind: 'person' }],
     ...[
-      ['narrowed-act', 'edit'],
-      ['narrowed-null', 'edit'],
-      ['narrowed-read', 'view'],
+      ['old-act', 'edit'],
+      ['old-none', 'edit'],
+      ['old-read', 'view'],
     ].map(([name, role]) => [name, { kind: 'agent', agent: 'operator', factory: null, roles: [{ kind: 'ClusterRole', name: role }] }]),
   ]);
   const raw = planted.map(([name]) => recordText(home, `/registry/persontokens/${tokenDigest(name)}`) ?? '');

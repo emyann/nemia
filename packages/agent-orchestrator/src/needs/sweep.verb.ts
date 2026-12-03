@@ -5,7 +5,7 @@
  */
 import { Effect } from 'effect';
 import type { Readiness } from 'objects';
-import { paced } from '../pace/pace.ts';
+import { paced } from '../forget/prune/free.verb.ts';
 import { NEEDS_EVERY, NeedsMemory, needsOnce, type NeedsMemo } from './needs.verb.ts';
 import { liveFacts, readinessOf, type ReadinessFacts } from './readiness.verb.ts';
 

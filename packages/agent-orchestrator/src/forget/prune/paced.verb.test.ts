@@ -2,15 +2,15 @@
  * What `paced` does that no loop's own test proves again: its passes are the backstop apart where nothing wakes it; a name under its
  * wakes brings the next pass at the floor, before the backstop; a name outside them, or under an exception, brings nothing; a burst is
  * one pass; a name written during a pass is not lost; a pass that moved something is followed at the floor; a wake after the floor has
- * passed waits no more; and a failed pass is said once where the loop has words, and ends the loop where it has none. The signal the
- * keyspace and the chat publish to is held here too. All on a steered clock (`steeredClock`), each rest read off the clock.
+ * passed waits no more; and a failed pass is said once where the loop has words, and ends the loop where it has none. All on a steered
+ * clock (`steeredClock`), each rest read off the clock.
  */
 import { describe, test, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
-import { Effect, Exit, Fiber, Layer, Logger, PubSub } from 'effect';
+import { Effect, Exit, Fiber, Logger, PubSub } from 'effect';
 import { until } from 'agent-runtime/testing';
-import { steeredClock } from '../../test/steered.ts';
-import { paced, storeWritesLayer, StoreWrites, writesPublished, type Pace } from './pace.ts';
+import { steeredClock } from '../../../test/steered.ts';
+import { paced, type Pace } from './free.verb.ts';
 
 /** The loop's wakes, on a hub of the test's own. */
 const wakes = (hub: PubSub.PubSub<string>) => ({ hub, under: ['/registry/'], except: ['/registry/runstatus/'] });
@@ -159,23 +159,5 @@ describe('paced: a pass that fails', () => {
       paced(() => Effect.fail(new Error('lease lost')), { every: '5 seconds' }).pipe(Effect.provide(clock.layer)),
     );
     assert.ok(Exit.isFailure(exit));
-  });
-});
-
-describe("the store's writes", () => {
-  test('a name published where a hub is provided reaches a subscriber; where none is, nothing happens', async () => {
-    const heard = await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const hub = yield* StoreWrites;
-          assert.ok(hub);
-          const sub = yield* PubSub.subscribe(hub);
-          yield* writesPublished(['/registry/runs/a', '/registry/runs/b']);
-          return yield* PubSub.takeBetween(sub, 0, 10);
-        }).pipe(Effect.provide(Layer.fresh(storeWritesLayer()))),
-      ),
-    );
-    assert.deepEqual(heard, ['/registry/runs/a', '/registry/runs/b']);
-    await Effect.runPromise(writesPublished(['/registry/runs/a']));
   });
 });

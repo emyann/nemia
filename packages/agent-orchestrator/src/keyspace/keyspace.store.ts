@@ -27,7 +27,7 @@ import { SqliteClient, SqliteMigrator } from '@effect/sql-sqlite-node';
 import { Context, Data, Duration, Effect, Layer, Scope, Semaphore } from 'effect';
 import { SqlClient, SqlError } from 'effect/sql';
 import { Invalid } from '../refusal/refusal.ts';
-import { writesPublished } from '../pace/pace.ts';
+import { writesPublished } from '../pace/pace.store.ts';
 import {
   compactTo,
   keyspaceWrite,
@@ -387,7 +387,7 @@ const txnOf = (client: Context.Context<SqlClient.SqlClient>, wrote: string[]) =>
  * The keyspace over a client already opened and migrated. A read makes no span, as a file read made none: a list that reads a record per
  * run keeps its trace bounded whatever the number of runs; a write is traced. A write reads the head once it has committed, so the WAL's
  * read mark stands at its commit and a read after it, in any process, leaves the store's files as they were: a preview writes nothing.
- * Once a write has committed, the keys it wrote are published to the process's hub (`StoreWrites`, `pace/pace.ts`), which wakes the
+ * Once a write has committed, the keys it wrote are published to the process's hub (`StoreWrites`, `pace/pace.store.ts`), which wakes the
  * daemon's loops: a write, a transaction and a body each publish the keys they wrote, and one that is refused or rolled back none.
  */
 function keyspaceOver(client: Context.Context<SqlClient.SqlClient>) {

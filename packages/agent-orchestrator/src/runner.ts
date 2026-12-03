@@ -294,7 +294,7 @@ export type { HarnessCost, Interval, PassCost, PassCostRead, PassesRead, Phase, 
 export { feedCursorRefusal, feedFile, feedSize, freshFeedMemo, readFeed, readFeedEnds, watchFeed } from './feed/feed.store.ts';
 export { cursorFileStart, cutCursorFile, keepCursor } from './watch/cursor.store.ts';
 export { emitFeed, FEED_FOLLOW_BEATS, FEED_FOLLOW_READS, FEED_FOLLOWERS, FeedHub, feedHubLayer, followFeed } from './feed/feed.verb.ts';
-export { storeWritesLayer } from './pace/pace.ts';
+export { storeWritesLayer } from './pace/pace.store.ts';
 export { followStep, followTask } from './following/following.verb.ts';
 export type { StepMoment } from './following/following.ts';
 export type { Followed } from './feed/feed.verb.ts';

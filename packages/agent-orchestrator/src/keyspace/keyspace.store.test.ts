@@ -12,7 +12,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Effect, Exit, PubSub, Scope } from 'effect';
 import { scratch } from 'test-kit/scratch';
-import { storeWritesLayer, StoreWrites } from '../pace/pace.ts';
+import { storeWritesLayer, StoreWrites } from '../pace/pace.store.ts';
 import { KEYSPACE_MIGRATIONS, KEYSPACE_SCHEMA, keyspaceAt, keyspaceIn, type KeyWriteOf } from './keyspace.store.ts';
 
 /** A fresh keyspace file of its own. */

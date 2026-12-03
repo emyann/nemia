@@ -4,7 +4,7 @@
  * read, what is free, and the runs that hold the most; `disk` is the loop the daemon forks. A verb: it reads the disk and the
  * engine on every sweep and decides on nothing it remembers.
  */
-import { paced } from '../pace/pace.ts';
+import { paced } from '../forget/prune/free.verb.ts';
 import { runNamespace } from '../run-list/index.ts';
 import { Effect, Metric, type Duration } from 'effect';
 import { rootSpan } from '../meter/meter.verb.ts';

@@ -8,7 +8,7 @@
  */
 import type { StoreRoot } from '../config/root.store.ts';
 import { Cause, Effect, FiberMap } from 'effect';
-import { paced } from '../pace/pace.ts';
+import { paced } from '../forget/prune/free.verb.ts';
 import type { EngineService } from '../runtime-client.ts';
 import { SUBSCRIPTIONS_PREFIX } from '../subscription/subscription.store.ts';
 import { DELIVER_DEFAULTS, saidOnce, subscriptionsOnce, type DeliverOptions } from '../subscription/deliver.verb.ts';

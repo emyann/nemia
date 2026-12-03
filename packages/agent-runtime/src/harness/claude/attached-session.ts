@@ -220,7 +220,7 @@ const ASK_TOOL = 'AskUserQuestion';
 
 /**
  * How often a held ask reads whether the person's answer has been written, in milliseconds. A poll, not a wake: its writer may be
- * another process (the person's answer, written by whatever process serves the board), which no signal of this one reaches, and 250 ms
+ * another process (the person's answer, written by whatever process takes it), which no signal of this one reaches, and 250 ms
  * is below a person's notice.
  */
 const ASK_EVERY_MS = 250;

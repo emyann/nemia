@@ -476,9 +476,9 @@ Every loop keeps one rule, Kubernetes' (an informer's event puts a key on a work
 2. **The loop reads the current state and acts on that alone** (level-triggered): a pass carries nothing from the one before, and a burst of events is one pass. The run controller also passes again at once when the pass moved something (`passMoved`, proved by `packages/agent-orchestrator/contracts/pass-moved.contract.ts`).
 3. **A timer is the backstop.** Each loop passes at its pace whatever came. A write from another process (`--local`, a `nemia tick` by hand, a file edited by hand), the pause file and the runtime's tasks settling reach a loop by its backstop alone.
 
-`paced` (`src/pace/pace.ts`) is that rule as one helper, with a floor of a second between two passes. A loop left on a timer alone says why in its doc, by its pace: a sweep reads what no key of the store says (the disk, the machine, a folder), or what only time moves.
+`paced` (`src/forget/prune/free.verb.ts`, beside the signal `StoreWrites` of `src/pace/pace.store.ts`) is that rule as one helper, with a floor of a second between two passes. A loop left on a timer alone says why in its doc, by its pace: a sweep reads what no key of the store says (the disk, the machine, a folder), or what only time moves.
 
-Any other loop is a **sweep**: it keeps the machine or the store in order and owns no kind's status. A sweep runs on `paced` (`src/pace/pace.ts`) in its feature's folder and is no controller. A future loop is judged by that test: a kind it owns and a status it writes make a controller in `src/controller/`.
+Any other loop is a **sweep**: it keeps the machine or the store in order and owns no kind's status. A sweep runs on `paced` (`src/forget/prune/free.verb.ts`) in its feature's folder and is no controller. A future loop is judged by that test: a kind it owns and a status it writes make a controller in `src/controller/`.
 
 | Controller | Reconciles | Writes | Wakes on | Backstop | File | Its pass |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -793,7 +793,7 @@ A file at the top of `src/` is named in `PURE`, `STORE`, `VERB` or `CLIENT`.
   SQLite file), record/places.store.ts, skills/read.store.ts (where agents and skills are looked for, and the skills read there),
   meter/tally.store.ts (the pass's meter), whole-file/whole-file.store.ts (`writeWhole`, a file's text written to a hidden file beside
   it and renamed over it), process/alive.store.ts (`alive`, whether a pid is there, a refusal for want of permission counting as there)
-  and config/config.store.ts, which import no store file; config/root.store.ts, the store's
+  and config/config.store.ts, and pace/pace.store.ts (the signal of the keys the store wrote), which import no store file; the keyspace imports the signal alone; config/root.store.ts, the store's
   root as the service a program is given, imports config.store.ts and nothing else. agents/read.store.ts (the
   agents read, and a person's custom instructions) imports only skills/read.store.ts; folder/folder.store.ts imports only
   agents/read.store.ts and skills/read.store.ts; record/record.store.ts imports only the bottom stores and folder.store.ts;

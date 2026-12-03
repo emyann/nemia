@@ -33,7 +33,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Clock, Effect, Fiber, Layer, Logger, ManagedRuntime, Metric, PubSub, Schema } from 'effect';
-import { StoreWrites } from '../src/pace/pace.ts';
+import { StoreWrites } from '../src/pace/pace.store.ts';
 import { bell, until, WAITED, type Waiter } from 'agent-runtime/testing';
 import type { FeedLine, FeedWords } from '../src/feed/feed.ts';
 import type { FeedDoorShape } from '../src/feed/feed.store.ts';

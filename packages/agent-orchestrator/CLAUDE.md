@@ -34,7 +34,7 @@ of its kind, never from an older file that looks alike:
 
 ## Folders
 
-- **A control loop is a controller, in `src/controller/<kind>.verb.ts`**: the loop and its pace alone, its pass in its kind's folder, started by `up`; any other loop is a sweep on `paced` (`src/pace/pace.ts`, which both name their wakes and their backstop on) in its feature's folder (`docs/architecture.md`, *The controllers*). `test/boundary.test.ts` holds the folder: every file a verb, and only `up` imports one.
+- **A control loop is a controller, in `src/controller/<kind>.verb.ts`**: the loop and its pace alone, its pass in its kind's folder, started by `up`; any other loop is a sweep on `paced` (`src/forget/prune/free.verb.ts`, which both name their wakes and their backstop on) in its feature's folder (`docs/architecture.md`, *The controllers*). `test/boundary.test.ts` holds the folder: every file a verb, and only `up` imports one.
 - **The source (`src`, `bin`, `place`) is under `noUncheckedIndexedAccess`, and lint refuses a `!`** there (`.oxlintrc.json`, held by
   `packages/agent-orchestrator/test/index-reads.test.ts`): say what an absence means (the refusal or the miss the code already gives),
   never a cast or a default the contract does not give. A dictionary read stays a plain read, its `undefined` handled, with no

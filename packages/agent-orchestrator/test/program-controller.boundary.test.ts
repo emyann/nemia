@@ -13,7 +13,7 @@ import { scratch } from 'test-kit/scratch';
 import { steeredClock } from './steered.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { programController } from '../src/controller/program.verb.ts';
-import { StoreWrites } from '../src/pace/pace.ts';
+import { StoreWrites } from '../src/pace/pace.store.ts';
 import { EngineService, type Engine } from '../src/runtime-client.ts';
 
 /** A controller on a steered clock of its own, over a store that records one program filed, and how many beats asked the engine of it. */

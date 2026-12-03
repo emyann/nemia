@@ -9,7 +9,7 @@ import { Cause, Duration, Effect } from 'effect';
 import { CHAT_WRITTEN } from '../chat/chat.verb.ts';
 import { LEVELS_PREFIX } from '../factory/door/index.ts';
 import { KEEP_DEFAULTS, keepOnce, type KeepOptions } from '../nemia/keep.verb.ts';
-import { paced } from '../pace/pace.ts';
+import { paced } from '../forget/prune/free.verb.ts';
 import { SUBSCRIPTIONS_PREFIX } from '../subscription/subscription.store.ts';
 
 /**

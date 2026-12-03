@@ -15,7 +15,7 @@ import { steeredClock } from './steered.ts';
 import { typed } from './typed.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { runController } from '../src/controller/run.verb.ts';
-import { StoreWrites } from '../src/pace/pace.ts';
+import { StoreWrites } from '../src/pace/pace.store.ts';
 import { engineOf, runWith } from '../src/runtime-client.ts';
 
 const ROOT = scratch('wf-run-controller-');

@@ -17,7 +17,7 @@
 import { describe, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect, PubSub, Stream } from 'effect';
-import { storeWritesLayer, StoreWrites } from '../src/pace/pace.ts';
+import { storeWritesLayer, StoreWrites } from '../src/pace/pace.store.ts';
 import { bell, until } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';

@@ -22,7 +22,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Fiber, PubSub } from 'effect';
-import { StoreWrites } from '../src/pace/pace.ts';
+import { StoreWrites } from '../src/pace/pace.store.ts';
 import { argsRefusalOf, type TaskView } from 'agent-runtime';
 import { CONFIG_FOLDERS } from 'agent-runtime/vocabulary';
 import { until } from 'agent-runtime/testing';

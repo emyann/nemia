@@ -22,7 +22,7 @@ import { EngineService, asked, tried, type Engine, type TranscriptEvent } from '
 import { isRunLine } from '../feed/index.ts';
 import { FeedDoor } from '../feed/feed.store.ts';
 import { followFeed } from '../feed/feed.verb.ts';
-import { writesPublished } from '../pace/pace.ts';
+import { writesPublished } from '../pace/pace.store.ts';
 import type { StepMoment } from '../following/following.ts';
 import { setting } from '../config/config.store.ts';
 import { StoreRoot } from '../config/root.store.ts';

@@ -29,7 +29,7 @@ import { appliedDir, treeDir } from './applied.store.ts';
 import { factoriesNow, factoryText, keysUnder, plantFactory, plantKey, readStatus, recordText } from '../../../testing.ts';
 import { appliedKey } from '../door/index.ts';
 import { Effect, Fiber, PubSub } from 'effect';
-import { StoreWrites } from '../../pace/pace.ts';
+import { StoreWrites } from '../../pace/pace.store.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { engineOf } from '../../runtime-client.ts';
 import { FACTORY_APPLY } from './applied.verb.ts';

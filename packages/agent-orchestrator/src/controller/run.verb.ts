@@ -14,7 +14,7 @@
  */
 import { Effect, type Duration } from 'effect';
 import type { PassMovedOf, PassMoves } from '../../contracts/pass-moved.contract.ts';
-import { paced } from '../pace/pace.ts';
+import { paced } from '../forget/prune/free.verb.ts';
 import { RUNSTATUS_PREFIX } from '../runs/run-keys.ts';
 import { tickRun, type Pass } from '../tick/tick.verb.ts';
 import { withProposalsPass } from '../apply/pass.verb.ts';

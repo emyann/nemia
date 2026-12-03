@@ -9,7 +9,7 @@
 import { Cause, Effect, type Duration } from 'effect';
 import { reconcileOnce } from '../factory/applied/applied.verb.ts';
 import { APPLIED_PREFIX, FACTORIES_PREFIX } from '../factory/door/index.ts';
-import { paced } from '../pace/pace.ts';
+import { paced } from '../forget/prune/free.verb.ts';
 
 /** The controller's backstop, which no caller shortens. */
 const RECONCILE_EVERY: Duration.Input = '5 seconds';

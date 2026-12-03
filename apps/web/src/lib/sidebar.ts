@@ -9,8 +9,6 @@ import type { OpenRuns } from './api/runs.ts';
 import { working } from './atWork.ts';
 import { factoriesShown, holdsRuns } from './factories.ts';
 
-export type { SidebarFactory, SidebarRun };
-
 /**
  * What a factory's line says: how many of its runs wait on the person, and whether a session of it is at work.
  * @param factory The factory, by its name and whether it is the default.

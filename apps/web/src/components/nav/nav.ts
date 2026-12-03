@@ -6,7 +6,7 @@ import { openRunsQuery } from '../../lib/api/runs.ts';
 const under = (to: string) => (path: string) => path === to || path.startsWith(`${to}/`);
 
 /** A line of the store's level in the sidebar, by its key; `account` is the account block, which the Settings tabs sit under. */
-export type StorePlace = 'home' | 'waiting' | 'library' | 'stats' | 'account';
+type StorePlace = 'home' | 'waiting' | 'library' | 'stats' | 'account';
 
 /** A place of a factory, by its key: its lists, then its settings, which the sidebar draws as a control and not a line. */
 export type FactoryPlace = 'inbox' | 'runs' | 'proposals' | 'workflows' | 'agents' | 'skills' | 'settings';

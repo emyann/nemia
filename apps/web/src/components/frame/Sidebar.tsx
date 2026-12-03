@@ -2,7 +2,21 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo, type ReactNode } from 'react';
 import { DEFAULT_NAMESPACE } from 'objects';
 import { AtWorkSign, FactoryMark, Glyph } from '@/components/look';
-import { Avatar, Badge, Button, IconButton, Link, ListItem, Menu, NavigationDrawer, Tooltip, TooltipTrigger } from '@/components/ui/ds';
+import {
+  Avatar,
+  Badge,
+  Body,
+  Button,
+  IconButton,
+  Label,
+  Link,
+  ListItem,
+  Menu,
+  NavigationDrawer,
+  Title,
+  Tooltip,
+  TooltipTrigger,
+} from '@/components/ui/ds';
 import { factoriesQuery } from '@/lib/api/factories';
 import { factoryInboxQuery } from '@/lib/api/inbox';
 import { levelQuery } from '@/lib/api/nemia';
@@ -131,7 +145,9 @@ function StoreLine({ line, lit, count, where }: { line: (typeof STORE_LINES)['to
         data-sidebar-line={line.id}
       >
         <Glyph name={line.glyph} size={20} />
-        <span className="min-w-0 flex-1 truncate text-body-large font-medium">{line.label}</span>
+        <Label component="span" size="large" className="min-w-0 flex-1 truncate">
+          {line.label}
+        </Label>
         {count ? <Badge value={count} color="primary" /> : null}
       </Line>
     </div>
@@ -155,7 +171,11 @@ function Places({
   const inbox = useQuery(factoryInboxQuery(factory)).data?.counts.notStarted;
   const proposals = useQuery({ ...waitingProposalsQuery(factory), enabled: !isDefault }).data?.length;
   const counts: Partial<Record<FactoryPlace, ReactNode>> = {
-    inbox: inbox ? <span className="font-mono text-body-medium text-on-surface-variant">{inbox}</span> : undefined,
+    inbox: inbox ? (
+      <Body component="span" size="medium" colorRole="on-surface-variant" className="font-mono">
+        {inbox}
+      </Body>
+    ) : undefined,
     runs: runs > 0 ? <Badge value={runs} color="primary" /> : undefined,
     proposals: proposals ? <Badge value={proposals} color="primary" /> : undefined,
   };
@@ -174,7 +194,9 @@ function Places({
             data-sidebar-place={place.id}
           >
             <Glyph name={place.glyph} size={18} />
-            <span className="min-w-0 flex-1 truncate text-body-medium">{place.label}</span>
+            <Body component="span" size="medium" className="min-w-0 flex-1 truncate">
+              {place.label}
+            </Body>
             {counts[place.id]}
           </Line>
         </div>
@@ -228,7 +250,9 @@ function FactoryLine({
         data-sidebar-factory={factory.name}
       >
         <FactoryMark name={factory.name} among={names} open={open} />
-        <span className={cn('min-w-0 flex-1 truncate text-body-large font-medium', inkOf(open))}>{factory.name}</span>
+        <Label component="span" size="large" className={cn('min-w-0 flex-1 truncate', inkOf(open))}>
+          {factory.name}
+        </Label>
         {signs.alive && <AtWorkSign />}
         {signs.waiting > 0 && !open && <Badge value={signs.waiting} color="primary" />}
       </Line>
@@ -278,7 +302,11 @@ function AccountMenu({ lit, folded }: { lit: boolean; folded: boolean }) {
           )}
         >
           <Avatar fallback="Y" size={32} className="bg-surface-container-highest text-on-surface" />
-          {!folded && <span className="text-body-large font-medium">Account</span>}
+          {!folded && (
+            <Label component="span" size="large">
+              Account
+            </Label>
+          )}
         </Button>
       }
     />
@@ -315,11 +343,19 @@ function SidebarBody({
       <div className="flex items-center gap-2.5 px-1 pb-2">
         <HerFace path={path} />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="font-brand text-title-medium leading-none">NEMIA</span>
+          <Title component="span" size="medium" className="font-brand leading-none">
+            NEMIA
+          </Title>
           {level !== undefined && (
-            <span data-sidebar-level className="truncate font-mono text-body-medium leading-none text-on-surface-variant uppercase">
+            <Body
+              component="span"
+              size="medium"
+              colorRole="on-surface-variant"
+              data-sidebar-level
+              className="truncate font-mono leading-none uppercase"
+            >
               {herLine(level, presence)}
-            </span>
+            </Body>
           )}
         </span>
         {!inDrawer && <MenuButton />}
@@ -327,7 +363,9 @@ function SidebarBody({
       {STORE_LINES.top.map((line) => (
         <StoreLine key={line.id} line={line} lit={lit === line.id} count={line.id === 'waiting' ? waiting : undefined} where={where} />
       ))}
-      <span className="mt-3 flex h-8 items-center px-2.5 font-label text-label-large text-on-surface-variant uppercase">Factories</span>
+      <Label component="span" size="large" colorRole="on-surface-variant" className="mt-3 flex h-8 items-center px-2.5 uppercase">
+        Factories
+      </Label>
       <div data-sidebar-factories className="flex min-h-[72px] flex-1 flex-col gap-0.5 overflow-y-auto">
         {lines.map((line) => {
           const isOpen = line.factory.name === open;

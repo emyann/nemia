@@ -27,7 +27,7 @@ import { workedOnNone } from './src/factory/factory.store.ts';
 import { factoriesDirAt } from './src/factory/factory.store.ts';
 import { wire } from './src/factory/wiring/wire.verb.ts';
 import { ownAgentRefusal } from './src/factory/wiring/own-agent.store.ts';
-import { instructionPlaced } from './src/factory/instruction.verb.ts';
+import { instructionPlaced } from './src/factory/words.verb.ts';
 import { treeDir } from './src/factory/applied/applied.store.ts';
 import { Invalid, Missing } from './src/refusal/refusal.ts';
 import { unhiredFireRefusal, unscheduledRefusal, type Factory, type FactoryTemplate, type InstructionAt } from './src/factory/factory.ts';

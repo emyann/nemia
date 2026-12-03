@@ -1,7 +1,7 @@
 /**
  * The runs as the board reads them off the RunList (`runs.listAll`, `runs.list`), each made the board's one view of a run (`runViewOf`)
  * or said unjudged (`UnjudgedRun`): the light answer of the runs not finished (`openRunsQuery`), the finished runs a page at a time
- * (`finishedRunsQuery`, `finishedPagesQuery`) or those finished today (`finishedTodayQuery`), and a label's runs whole
+ * (`finishedRunsQuery`, `finishedPagesQuery`) and a label's runs whole
  * (`runsSelectedQuery`); and a run's named actions, each in the run's namespace. No page reads every run (`test/structure.test.ts`).
  */
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
@@ -12,7 +12,6 @@ import { selectorKey } from './selector.ts';
 import { call, partOf, read, runs, type RunListQuery } from './objects.ts';
 import { factoryIn } from './namespace.ts';
 import { runViewOf, type RunView, type UnjudgedRun } from './judged.ts';
-import type { FinishedPageRead, ReadsOnToday } from '../../../contracts/finished-today.contract.ts';
 
 export type { RunClock, RunOutcome, StepCost } from 'objects';
 
@@ -200,56 +199,14 @@ export const finishedRunsQuery = (factory: string | undefined, older: readonly s
   });
 };
 
-/**
- * Whether the strip reads the page after `page` to have every run finished today, the day beginning at `dayStart` (epoch ms): the list
- * answers the newest finished first, so a page that holds a run finished before the day began is the last that holds one of today's.
- * Proved by `contracts/finished-today.contract.ts`.
- * @param page The page read: when each of its runs finished, in epoch ms, and whether a page follows it.
- * @param dayStart When the day began, in epoch ms.
- */
-export const readsOnToday: ReadsOnToday = (page: FinishedPageRead, dayStart: number) =>
-  page.next && page.finishedMs.length > 0 && page.finishedMs.every((ms) => ms >= dayStart);
-
-/** How many finished runs a page of a picker, or of the strip's read of today, holds. */
+/** How many finished runs a page of a picker holds. */
 const PICKED_SIZE = 50;
-
-/** A page of the finished runs as `readsOnToday` reads it. */
-const pageRead = (page: FinishedPage) => ({
-  finishedMs: page.runs.map((run) => Date.parse(run.finishedAt)),
-  next: page.continue !== null,
-});
 
 /** One page of the finished runs of every factory or of `factory`, `PICKED_SIZE` a page, from `from`, the first page for none. */
 const finishedPage = (factory: string | undefined, from: string | undefined) =>
   listOf(factory, { fieldSelector: FINISHED_SELECTOR, limit: PICKED_SIZE, ...(from === undefined ? {} : { continue: from }) }).then(
     finishedOf,
   );
-
-/** The runs finished at or after `dayStart`, newest first, read a page at a time while `readsOnToday` says so. */
-async function finishedSince(factory: string | undefined, dayStart: number) {
-  const kept: FinishedRun[] = [];
-  let page = await finishedPage(factory, undefined);
-  for (;;) {
-    kept.push(...page.runs.filter((run) => Date.parse(run.finishedAt) >= dayStart));
-    if (!readsOnToday(pageRead(page), dayStart) || page.continue === null) return kept;
-    page = await finishedPage(factory, page.continue);
-  }
-}
-
-/**
- * The runs finished since the day began at `dayStart` (epoch ms), of every factory or of `factory` alone, newest finished first: the
- * strip's. Read off `GET /api/runs?fieldSelector=status.state=finished&limit=50` page by page until a page reaches into the day before
- * (`readsOnToday`). Keyed `['runs-finished', factory, 'today', dayStart]`, so the feed and a write read it again as they read every page
- * of the finished runs; paced as `runsSelectedQuery` is.
- * @param factory The factory whose runs are read, by its namespace (`default` the runs of none); undefined for every factory.
- * @param dayStart When the day began, in epoch ms.
- */
-export const finishedTodayQuery = (factory: string | undefined, dayStart: number) =>
-  queryOptions({
-    queryKey: ['runs-finished', factory ?? null, 'today', dayStart],
-    queryFn: () => finishedSince(factory, dayStart),
-    refetchInterval: () => pace(5_000),
-  });
 
 /**
  * The finished runs of every factory, newest finished first, `PICKED_SIZE` a page, each page from the token the one before it answered:

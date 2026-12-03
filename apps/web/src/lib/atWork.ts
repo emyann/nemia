@@ -1,5 +1,5 @@
 /**
- * The steps at work by an agent in the runs not finished (`stepsAtWorkOf`), which the Overview's strip counts and an agent's page lists,
+ * The steps at work by an agent in the runs not finished (`stepsAtWorkOf`), which an agent's page lists,
  * and what an agent's page says it is doing (`activityOf`, proved by `contracts/agent-activity.contract.ts`). Pure.
  */
 import type { Activity, ActivityOf, AtWorkRow } from '../../contracts/agent-activity.contract.ts';

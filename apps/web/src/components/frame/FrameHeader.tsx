@@ -1,6 +1,7 @@
 import { FactoryMark, PageName } from '@/components/look';
 import { Body, Link } from '@/components/ui/ds';
-import { HerFace, MenuButton, useListedFactories } from './Sidebar';
+import { useListedFactories } from '@/lib/useFactoryLines';
+import { HerFace, MenuButton } from './Sidebar';
 import { useFrameSidebar } from './HerSheet';
 import { inboxListOf, pageNameOf, placeHref, runsListOf, seatFactory, seatOf } from '../nav/nav';
 import { RunsStart } from '../factory/FactoryStart';

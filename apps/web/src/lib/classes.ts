@@ -20,7 +20,7 @@ export const FLOOR_BOX = 'overflow-hidden rounded border border-outline-variant'
 /** The floor of a run's page, one of the pages read most: ruled above and below and boxed by nothing, so a node on it is a first box. */
 export const FLOOR_RULED = 'overflow-hidden border-y border-outline-variant';
 
-/** The frame's left and right edge, the same on every page: the grid's own, the strip of tabs' and the Overview's. */
+/** The frame's left and right edge, the same on every page: the grid's own and the strip of tabs'. */
 export const FRAME_EDGE = 'px-3 @lg/page:px-6';
 
 /** The kit dialog's shell for a cut frame: it draws no surface of its own, and keeps the scrim, the focus trap and Escape. */

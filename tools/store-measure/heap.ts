@@ -141,7 +141,7 @@ async function serving(root: string, fence: Fence) {
   const memo = services.get('api/ReadMemo') as ReadMemoShape | undefined;
   const informer = Context.get(context, orch.Informer);
   if (!engine || !memo || !informer)
-    throw new Error('the api no longer gives its engine, ReadMemo and informer under these names: read the api's layer.ts');
+    throw new Error('the api no longer gives its engine, ReadMemo and informer under these names: read layer.ts of the api');
   return { wf, env, token, orch, place, built, context, engine, memo, informer };
 }
 

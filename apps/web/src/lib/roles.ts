@@ -15,7 +15,7 @@ import type {
   UngrantedCall,
 } from '../../contracts/grant-offer.contract.ts';
 
-export type { BoundGrant, GrantOffer, Place, RoleAt, UngrantedCall } from '../../contracts/grant-offer.contract.ts';
+export type { GrantOffer, Place, RoleAt, UngrantedCall } from '../../contracts/grant-offer.contract.ts';
 
 /** One row of `Stats.ungranted`. */
 type UngrantedRow = Stats['ungranted'][number];

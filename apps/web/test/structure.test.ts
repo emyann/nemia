@@ -422,7 +422,7 @@ test('no page, nor anything a page reaches, reads the whole list of the runs, bu
     'src/components/frame/FrameHeader.tsx',
     'src/lib/footer.ts',
     'src/routes/index.tsx',
-    'src/components/frame/OverviewStrip.tsx',
+    'src/components/home/HomePage.tsx',
     'src/components/run/StartRun.tsx',
     'src/components/agent/ContextPicker.tsx',
     'src/components/run/HoldRun.tsx',
@@ -451,8 +451,8 @@ test('REFUSED: a read of every run on a page, or in a part a page draws; a JSDoc
     ['src/components/frame/x.tsx', "import { runsSelectedQuery } from '../../lib/api/runs.ts';\nexport const x = runsSelectedQuery('');\n"],
   ]);
   assert.deepEqual(brokenFiles(wholeListBreaks(through)), ['src/components/frame/x.tsx']);
-  const strip = 'src/components/frame/OverviewStrip.tsx';
-  const said = new Map([...texts, [strip, `${texts.get(strip)!}\n/** Not \`runsQuery\`: the light answer. */\nexport const y = 1;\n`]]);
+  const home = 'src/components/home/HomePage.tsx';
+  const said = new Map([...texts, [home, `${texts.get(home)!}\n/** Not \`runsQuery\`: the light answer. */\nexport const y = 1;\n`]]);
   assert.deepEqual(wholeListBreaks(said), []);
   const stale = { ...KEPT_WHOLE, 'src/routes/stats.tsx': 'reads every run no more' };
   assert.deepEqual(brokenFiles(wholeListBreaks(texts, stale)), ['src/routes/stats.tsx']);

@@ -7,15 +7,10 @@
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { Factory } from '../src/lib/api/factories.ts';
-import type { RunView } from '../src/lib/api/judged.ts';
 import {
   conditionAmiss,
-  blockOf,
   untrustedFor,
   factoriesShown,
-  openBlockOf,
-  openBlocks,
-  runsOf,
   factoryIn,
   namespaceOf,
   pagePlaceOf,
@@ -24,12 +19,10 @@ import {
   hirePlaceOf,
   listPlace,
   fromWord,
-  runsIn,
   shownIn,
   startRepo,
   whyNotStarted,
   workflowFactories,
-  type FactoryRun,
 } from '../src/lib/factories.ts';
 import { placeQuery } from '../src/lib/api/workflows.ts';
 
@@ -64,27 +57,8 @@ const factory = (name: string, extra: Partial<Factory> = {}) =>
 /** The default factory as the api lists it: on the api's repository, offering every workflow and hiring no one. */
 const fallback = factory('default', { default: true, worksOn: ['/code/app'], workflows: null, hires: {} });
 
-/** A run finished in `factory`, which nothing moves and nobody is asked about; `extra` puts keys over it. */
-const run = (id: string, factoryName: string | null, extra: Partial<RunView> = {}) =>
-  ({
-    id,
-    factory: factoryName,
-    status: 'succeeded',
-    moving: false,
-    waitingOnYou: [],
-    cancelledAt: null,
-    waiting: null,
-    holding: null,
-    ...extra,
-  }) satisfies FactoryRun & { id: string };
-
 const names = (xs: readonly { name: string }[]) => xs.map((x) => x.name);
 
-/** A factory's light answer as its block reads it: how many of its runs wait, are in flight and are finished. */
-const answer = (waiting: number, inFlight: number, finished: number) => ({ counts: { waiting, inFlight, finished } });
-
-/** The light answers of `factories`, each of `counts`, by name, as the Overview reads them. */
-const answers = (factories: readonly { name: string }[], counts = answer(0, 0, 0)) => new Map(factories.map((f) => [f.name, counts]));
 const ids = (xs: readonly { id: string }[]) => xs.map((x) => x.id);
 
 /** A run or a card of each factory, in the order a page lists them: one of the default factory names none, one names it as `default`. */
@@ -96,92 +70,14 @@ const tagged = [
   { id: 'n-2', factory: 'nemia' },
 ];
 
-describe('openBlocks, blockOf, factoriesShown: the machine split into a block a factory, and what each counts', () => {
-  test('the default factory is a block only while no factory is filed and its answer counts a run (`held`), whatever the order it is listed in', () => {
-    const nemia = factory('nemia');
-    const broken = factory('broken', { worksOn: [], workflows: [], hires: {}, error: '/wf/factories/broken.json is not JSON' });
-    const blocks = (factories: Factory[], held: boolean) => names(openBlocks(factories, answers(factories), held));
-    assert.deepEqual(blocks([fallback], true), ['default']);
-    assert.deepEqual(blocks([fallback], false), []);
-    assert.deepEqual(blocks([fallback, nemia], false), ['nemia']);
-    assert.deepEqual(blocks([fallback, nemia], true), ['nemia']);
-    assert.deepEqual(blocks([nemia, factory('pipao'), fallback], true), ['nemia', 'pipao']);
-    assert.deepEqual(blocks([fallback, broken], true), ['broken']);
-  });
-  test('a factory shown whose answer is not read yet has no block, and hides no other', () => {
-    const harbour = factory('harbour');
-    assert.deepEqual(names(openBlocks([fallback, harbour, factory('quay')], answers([harbour]), false)), ['harbour']);
-  });
-  test("each run is in the factory its record names, the default factory's naming none: a pipao run in neither default nor nemia", () => {
-    const runs = [run('d', null), run('n', 'nemia'), run('p', 'pipao')];
-    assert.deepEqual(ids(runsIn(runs, fallback)), ['d']);
-    assert.deepEqual(ids(runsIn(runs, factory('nemia'))), ['n']);
-    assert.deepEqual(ids(runsIn(runs, factory('pipao'))), ['p']);
-    assert.deepEqual(ids(runsIn(runs, factory('nope'))), []);
-  });
-  test("a block's runs, in flight and waiting on you are its own answer's counts, never another factory's; its workflows and hires its file's", () => {
-    const opens = new Map([
-      ['harbour', answer(1, 3, 4)],
-      ['default', answer(2, 5, 7)],
-    ]);
-    const [harbour] = openBlocks([fallback, factory('harbour')], opens, true);
-    const [def] = openBlocks([fallback], opens, true);
-    assert.deepEqual(
-      { ...harbour },
-      {
-        name: 'harbour',
-        default: false,
-        repos: ['nemia'],
-        runs: 8,
-        inFlight: 3,
-        waitsOnYou: 1,
-        workflows: 1,
-        hires: 1,
-        error: null,
-      },
-    );
-    assert.deepEqual([def.runs, def.inFlight, def.waitsOnYou, def.workflows, def.hires, def.repos], [14, 5, 2, null, 0, ['app']]);
-  });
-  test('a factory whose file does not read is still a block, with why, and hides no other', () => {
-    const broken = factory('broken', { worksOn: [], workflows: [], hires: {}, error: '/wf/factories/broken.json is not JSON' });
-    const factories = [fallback, factory('nemia'), broken, factory('pipao')];
-    const blocks = openBlocks(factories, answers(factories), false);
-    assert.deepEqual(names(blocks), ['nemia', 'broken', 'pipao']);
-    assert.deepEqual(
-      blocks.map((b) => [b.error, b.runs, b.inFlight, b.waitsOnYou, b.workflows, b.hires]),
-      [
-        [null, 0, 0, 0, 1, 1],
-        ['/wf/factories/broken.json is not JSON', 0, 0, 0, 0, 0],
-        [null, 0, 0, 0, 1, 1],
-      ],
-    );
-  });
-  test("REFUSED: a factory's bar off its light answer counts every run, those waiting and those in flight by the api's counts", () => {
-    const holding = { at: 'x', runs: [], word: 'held until r-0 succeeds', advice: 'wait', waitingOnYou: false };
-    const working = run('working', 'nemia', { status: 'running', moving: true });
-    const held = run('held', 'nemia', { status: 'running', holding });
-    const gate = run('gate', 'nemia', { status: 'running', waitingOnYou: ['plan'] });
-    const stopped = run('stopped', 'nemia', { status: 'failed', waitingOnYou: ['plan'] });
-    const done = run('done', 'nemia');
-    const open = { counts: { waiting: 2, inFlight: 2, finished: 1 }, waiting: [gate, stopped], inFlight: [working, held] };
-    const block = openBlockOf(factory('nemia'), open);
-    assert.equal(runsOf(block), '2 in flight · 2 waiting on you · 5 runs');
-    assert.equal(
-      blockOf(factory('nemia'), [working, held, gate, stopped, done]).inFlight,
-      3,
-      'the whole list still counts a running run at its gate in flight: the pages that read it keep that rule',
-    );
-    assert.equal(openBlockOf(factory('nemia'), { ...open, counts: { waiting: 4, inFlight: 2, finished: 30 } }).runs, 36);
-    assert.equal(openBlockOf(factory('nemia'), { ...open, counts: { waiting: 4, inFlight: 2, finished: 30 } }).waitsOnYou, 4);
-    assert.equal(openBlockOf(factory('nemia'), { ...open, counts: { waiting: 4, inFlight: 6, finished: 30 } }).inFlight, 6);
-    assert.equal(runsOf(openBlockOf(factory('nemia'), { counts: { waiting: 0, inFlight: 0, finished: 0 } })), 'No runs yet');
-  });
+describe('factoriesShown: which factories the machine lists', () => {
   test('REFUSED: the default factory is shown only while no factory is named and it holds a run', () => {
     const nemia = factory('nemia');
     assert.deepEqual(names(factoriesShown([fallback], true)), ['default']);
     assert.deepEqual(names(factoriesShown([fallback], false)), []);
     assert.deepEqual(names(factoriesShown([fallback, nemia], true)), ['nemia']);
     assert.deepEqual(names(factoriesShown([nemia, fallback], false)), ['nemia']);
+    assert.deepEqual(names(factoriesShown([nemia, factory('pipao'), fallback], true)), ['nemia', 'pipao']);
   });
 });
 

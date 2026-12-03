@@ -2,7 +2,7 @@
  * What a factory's line of the sidebar says of it (`factorySigns`, src/lib/sidebar.ts), from the store-wide read of the runs not finished
  * (`openRunsQuery()`, every run carrying its factory): how many of its runs wait on the person, and whether a session of it is at work.
  * A run belongs to the factory it names, and a run naming none to the default factory, as every list of the board reads it
- * (`runsIn`, src/lib/factories.ts). No read is asked per factory: the sidebar groups the one read itself.
+ * No read is asked per factory: the sidebar and Home group the one read itself.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
@@ -35,7 +35,7 @@ const factorySignsSpec = spec<(factory: SidebarFactory, runs: readonly SidebarRu
       condition: ({ input: [factory, runs], output }) => output.alive === runs.some((run) => isIn(run, factory) && run.working),
     },
     inFlightExactlyWhereOneWaitsOnNobody: {
-      description: 'A factory counts a run in flight exactly where one of its own runs waits on nobody, never another factory\'s',
+      description: "A factory counts a run in flight exactly where one of its own runs waits on nobody, never another factory's",
       condition: ({ input: [factory, runs], output }) => output.inFlight > 0 === runs.some((run) => isIn(run, factory) && !run.waits),
     },
     everyOwnRunCountedOnce: {

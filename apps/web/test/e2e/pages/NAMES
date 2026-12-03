@@ -43,7 +43,7 @@ questions
 gate-questions
 gate-questions-refused
 raise-questions
-factories
+home
 inbox-factory
 inbox-factory-reads
 factory-start
@@ -51,7 +51,6 @@ factory-tags
 debug-closed
 bar-sheet
 run-bar
-factories-bar
 workflow-bar
 told-layers
 custom-instructions
@@ -73,7 +72,6 @@ merge-try
 step-hire
 step-hire-refused
 nemia-untrusted
-nemia-turn-on
 nemia
 factory-levels
 factory-agent
@@ -100,7 +98,6 @@ runs-bars
 folder-skills
 stats
 waiting-bar
-overview-strip
 runs-preview
 chat
 chat-talk
@@ -150,3 +147,4 @@ welcome
 waiting-approve
 frame-grid
 roles
+home-empty

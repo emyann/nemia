@@ -25,7 +25,7 @@
  * `HKB_REPO` names it too, the folder its tick works in, which places no request.
  * And the workflows the Workflows page lists, in the checkout's `workflows/` and in the store's: WORKFLOWS. And the cards the Inbox page
  * lists, in the store's `inbox/`: CARDS, and the queued ones the Factory draws as ghosts, with the cap the daemon last ran with: QUEUE.
- * And the factories the Factories canvas draws, in the store's `factories/`: FACTORIES, FOLDER's run started in one of them.
+ * And the factories Home lists, in the store's `factories/`: FACTORIES, FOLDER's run started in one of them.
  *
  * Written by hand rather than through agent-orchestrator: the web app imports no package, and a record
  * format that moves under the pages should fail here, where a person would see it.

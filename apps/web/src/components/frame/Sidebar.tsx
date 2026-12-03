@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useMemo, type ReactNode } from 'react';
-import { DEFAULT_NAMESPACE } from 'objects';
+import type { ReactNode } from 'react';
 import { AtWorkSign, FactoryMark, Glyph } from '@/components/look';
 import {
   Avatar,
@@ -17,13 +16,11 @@ import {
   Tooltip,
   TooltipTrigger,
 } from '@/components/ui/ds';
-import { factoriesQuery } from '@/lib/api/factories';
 import { factoryInboxQuery } from '@/lib/api/inbox';
 import { levelQuery } from '@/lib/api/nemia';
 import { waitingProposalsQuery } from '@/lib/api/proposals';
-import { openRunsQuery } from '@/lib/api/runs';
 import { herLine } from '@/lib/nemia';
-import { factorySigns, sidebarFactories, sidebarRunsOf } from '@/lib/sidebar';
+import { useFactoryLines } from '@/lib/useFactoryLines';
 import { cn } from '@/lib/utils';
 import { FACTORY_PLACES, placeHref, seatFactory, seatOf, STORE_LINES, storeLitOf, type FactoryPlace } from '../nav/nav';
 import { NemiaRailFace } from '../nemia/NemiaRailFace';
@@ -203,21 +200,6 @@ function Places({
       ))}
     </nav>
   );
-}
-
-/** What the sidebar reads once: the factories it lists, the store-wide open runs, and each listed factory's signs off them. */
-function useFactoryLines(open: string | undefined) {
-  const factories = useQuery(factoriesQuery);
-  const runs = useQuery(openRunsQuery());
-  const unnamed = factories.data !== undefined && factories.data.every((f) => f.default);
-  const held = useQuery({ ...openRunsQuery(DEFAULT_NAMESPACE), refetchInterval: false, enabled: unnamed });
-  const rows = useMemo(() => (runs.data ? sidebarRunsOf(runs.data) : []), [runs.data]);
-  const listed = sidebarFactories(factories.data, held.data, open);
-  const names = listed.map((factory) => factory.name);
-  return {
-    waiting: runs.data?.counts.waiting ?? 0,
-    lines: listed.map((factory) => ({ factory, signs: factorySigns(factory, rows), names })),
-  };
 }
 
 /** What a factory's line says to a screen reader: its name, what waits on you in it, and that it opens its runs. */

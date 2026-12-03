@@ -37,7 +37,10 @@ const listed = (run: string, name = 'mill') =>
     programs: { 'ci-writer': { run, writes: ['ci'] } },
   }) as FactoryListing;
 
-/** A store of its own, an engine's stand-in (or the engine `over` builds at the store's root), and a beat over the programs the given factories declare. */
+/**
+ * A store of its own, an engine's stand-in (or the engine `over` builds at the store's root), and a beat over the programs the given
+ * factories declare.
+ */
 const world = (over?: (root: string) => Engine) => {
   const root = scratch('wf-programs-');
   const stand = testEngine();

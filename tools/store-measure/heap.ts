@@ -5,7 +5,8 @@
  * It copies both stores as `report.ts` does (`copyStore`, fenced by `installFence`, read through `readOnlyPlace`) and builds the api's
  * serving layer as the daemon does (`liveOf`: one app, with its engine, its tick memo, `ReadMemo` and the informer), and runs its passes
  * on that app's own engine with the app's context given (`up(e, …)` in the api's `main.ts`), not on an engine of its own, fenced as
- * its reads are. One pass
+ * its reads are, and with Claude Code's own config folder (`CLAUDE_CONFIG_DIR`) in the copy, where a read that trusts a folder writes
+ * it. One pass
  * first, then `--passes` − 1 rounds of a pass and the board's reads (`HEAP_READS`: the run list, a run's page, a step's recent runs, the
  * stats), with a gc between rounds. While each pass and read runs, the heap is sampled (`sample.ts`: `heapPeakMb` is a lower bound
  * where `blindMs` is large; `maxRssMb` is the whole process's exact mark). After the last round it puts the app's holders on
@@ -400,6 +401,22 @@ function snapshotOf(done: Awaited<ReturnType<typeof measured>>, root: string) {
   return { findings, snapshot };
 }
 
+/**
+ * `run` with Claude Code's config folder at `dir`, then as it was.
+ * @param dir The folder Claude Code's `.claude.json` is read and written in meanwhile.
+ * @param run What is measured.
+ */
+async function inClaudeConfig<T>(dir: string, run: () => Promise<T>) {
+  const was = process.env.CLAUDE_CONFIG_DIR;
+  process.env.CLAUDE_CONFIG_DIR = dir;
+  try {
+    return await run();
+  } finally {
+    if (was === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+    else process.env.CLAUDE_CONFIG_DIR = was;
+  }
+}
+
 type HeapAskedArgs = Exclude<ReturnType<typeof heapArgsOf>, string>;
 
 const one = (n: number) => n.toFixed(1);
@@ -478,7 +495,7 @@ export async function main(args: readonly string[]) {
     const fence = installFence([root]);
     let numbers: Awaited<ReturnType<typeof measured>>;
     try {
-      numbers = await measured(asked, root, fence);
+      numbers = await inClaudeConfig(path.join(root, 'claude'), () => measured(asked, root, fence));
     } finally {
       fence.uninstall();
     }

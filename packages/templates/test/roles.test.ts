@@ -59,8 +59,7 @@ const MORE_READS = [
 /** Each caller of the team with the calls it makes today: what its fences allow and its programs and nodes run. */
 const CALLS: ReadonlyArray<readonly [string, GrantCaller, readonly GrantRequest[]]> = [
   ...['seldon', 'agora', 'iris', 'argus'].map(
-    (name) =>
-      [`agent ${name}`, agent(name), [...READS, ...MORE_READS, call('get', 'runs', 'steps'), call('create', 'proposals')]] as const,
+    (name) => [`agent ${name}`, agent(name), [...READS, ...MORE_READS, call('get', 'runs', 'steps'), call('create', 'proposals')]] as const,
   ),
   ['agent grace', agent('grace', 'implement'), [...READS, ...MORE_READS]],
   [

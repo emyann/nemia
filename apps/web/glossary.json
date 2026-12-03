@@ -297,6 +297,15 @@
       "type": "WayOut"
     },
     {
+      "term": "Factory mark",
+      "meaning": "a factory's initial in the brand face on a tile with its top right corner cut, at rest, open, at work and waiting; its first two letters where another factory shown beside it has the same initial (`apps/web/src/lib/factoryMark.ts`, proved by `apps/web/contracts/factory-mark.contract.ts`), drawn by `apps/web/src/components/look/FactoryMark.tsx`."
+    },
+    {
+      "term": "Glyph",
+      "meaning": "one of the navigation's drawn signs, on a grid of 24 with a stroke of 1.5, square ends and mitred joins, named by its `GlyphName` and drawn by `apps/web/src/components/look/Glyph.tsx`.",
+      "type": "GlyphName"
+    },
+    {
       "term": "View",
       "meaning": "the page, and each thing that opens over it: a dialog, a popover's form, a side sheet. It holds at most one filled action, the look's cut button (`apps/web/DESIGN.md`, *Ink and the one action*), counted in each drawn story by `filledViews` and judged by `overFilled` (`apps/web/.storybook/filled.ts`, proved by `apps/web/contracts/one-filled.contract.ts`); a button of the kit's or shadcn's drawn filled or as words alone is refused where it is written (`buttonForms`, `apps/web/test/stories.ts`).",
       "type": "ViewFilled"

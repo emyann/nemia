@@ -14,7 +14,7 @@ const markLettersSpec = spec<(name: string, among: readonly string[]) => string>
   requires: ({ input: [name] }) => name.length >= 1,
   ensures: {
     initialWhenNoOtherSharesIt: {
-      description: "A factory whose initial no other factory shown beside it has is marked by that initial alone",
+      description: 'A factory whose initial no other factory shown beside it has is marked by that initial alone',
       condition: ({ input: [name, among], output }) => (initialShared(name, among) ? true : output === name.slice(0, 1)),
     },
     firstTwoLettersWhenAnotherSharesIt: {

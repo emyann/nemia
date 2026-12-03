@@ -56,6 +56,7 @@ export interface Outside {
 }
 
 const NUMERAL = "the label face's numeral (Archivo, width 125, weight 800), which no role sizes; settled by the Runs page";
+const MARK = "a factory mark's letters in the brand face, sized to its tile, which no role sizes (the owner's drawing of 2026-12-02)";
 const PROSE = 'rendered markdown takes the size of the surface it stands on: a role would fix it at one size everywhere';
 
 /** The sizes no role gives, each valid in its file alone. */
@@ -64,6 +65,10 @@ export const OUTSIDE: Outside[] = [
   { file: 'src/components/look/Plate.tsx', size: 'tracking-[-0.02em]', why: NUMERAL },
   { file: 'src/components/look/Sticker.tsx', size: 'text-[22px]', why: NUMERAL },
   { file: 'src/components/look/Sticker.tsx', size: 'leading-[26px]', why: NUMERAL },
+  { file: 'src/components/look/FactoryMark.tsx', size: 'text-[11px]', why: MARK },
+  { file: 'src/components/look/FactoryMark.tsx', size: 'text-[9px]', why: MARK },
+  { file: 'src/components/look/FactoryMark.tsx', size: 'text-[22px]', why: MARK },
+  { file: 'src/components/look/FactoryMark.tsx', size: 'text-[18px]', why: MARK },
   { file: 'src/components/agent/FactoryAgentPage.tsx', size: 'text-[17px]', why: NUMERAL },
   { file: 'src/components/agent/FactoryAgentPage.tsx', size: 'leading-[22px]', why: NUMERAL },
   { file: 'src/components/markdown/Markdown.tsx', size: 'text-[1.15em]', why: PROSE },

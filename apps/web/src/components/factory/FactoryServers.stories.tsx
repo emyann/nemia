@@ -23,7 +23,7 @@ const server = (name: string, state: string | null, more: Partial<FactoryServer>
     ...more,
   }) satisfies FactoryServer;
 
-/** The box a section of the settings page gives its list. */
+/** The box the MCP page gives its list. */
 const BOX: CSSProperties = { width: 720 };
 
 /** Nemia's builtin servers, as the form offers them: a press fills the fields, so a person types no address and no client id. */

@@ -147,6 +147,24 @@ async function expectSignIn(section: Locator, name: string, state: string | null
   }
 }
 
+/** The factory's Settings page draws no servers section and reads no states: the section is the MCP page's alone. */
+async function settingsHoldsNone(page: Page) {
+  const reads: Request[] = [];
+  const count = (request: Request) => {
+    if (isStatesRead(request)) reads.push(request);
+  };
+  page.on('request', count);
+  try {
+    await page.goto(new URL(`/factories/${FACTORY}/settings`, page.url()).href, { waitUntil: 'load' });
+    await idle(page);
+  } finally {
+    page.off('request', count);
+  }
+  await expectVisible(page.locator('[data-factory-settings]'), "the factory's settings page is drawn");
+  await expectCount(page.locator('section[data-factory-servers]'), 0, 'and it holds no servers section');
+  if (reads.length) throw new Refused(`the settings page reads no states — it read them ${reads.length} times`);
+}
+
 /**
  * Press Check again, which is the card's own interaction: the states are read when the page opens and on this press alone, never on
  * the board's poll. The press must make the read happen again — a refetch wired to another query key, or a press left disabled, would
@@ -392,7 +410,7 @@ async function reloadsACode(page: Page) {
 
 export default {
   /**
-   * A factory's MCP servers on its settings page: the two the record holds, each a row with the state its harness reported — or none
+   * A factory's MCP servers on its MCP page: the two the record holds, each a row with the state its harness reported — or none
    * read, drawn as unread, which is not an absence — its address, its headers and the client it signs in as. Each chip is held to the
    * state the api answered for that server, not to a word fixed here: the read starts a real harness session that dials the recorded
    * addresses, so which word comes back is the network's and the harness's, and what the page is about is that the board carries it.
@@ -409,7 +427,7 @@ export default {
    * looks like drawn is the `ServerForm` stories' business, as the chips' colours are `ServerState`'s.
    */
   name: 'factory-servers',
-  route: `/factories/${FACTORY}/settings`,
+  route: `/factories/${FACTORY}/mcp`,
   expect: async (page) => {
     const folder = path.join(store!, 'factories', FACTORY);
     storeServers(FACTORY, RECORDED);
@@ -417,7 +435,7 @@ export default {
     try {
       const states = await statesRead(page, "the page's load", () => page.reload({ waitUntil: 'load' }));
       const section = page.locator('section[data-factory-servers]');
-      await expectVisible(section, "the factory's servers are a section of its settings");
+      await expectVisible(section, "the factory's servers are a section of its MCP page");
       await expectVisible(
         section.locator('[data-servers-told]', { hasText: 'before the checkout' }),
         'the section says the record is resolved before the checkout',
@@ -434,6 +452,7 @@ export default {
       await keepsTheMask(page, section);
       await pastesBack(page);
       await reloadsACode(page);
+      await settingsHoldsNone(page);
     } finally {
       storeServers(FACTORY, {});
       fs.rmSync(folder, { recursive: true, force: true });

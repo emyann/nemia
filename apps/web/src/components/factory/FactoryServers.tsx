@@ -1,5 +1,5 @@
 /**
- * A factory's own MCP servers, on its settings page: each server the factory records, with the state its harness reports now, and a
+ * A factory's own MCP servers, on its MCP page: each server the factory records, with the state its harness reports now, and a
  * form to record a remote one. A server is removed from its row.
  *
  * **The state is read on load and on a press, never on the board's poll.** Reading one spawns a short-lived harness session, so the

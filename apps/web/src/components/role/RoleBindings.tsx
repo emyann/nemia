@@ -1,11 +1,11 @@
 import type { RoleSubject } from 'objects';
-import { Cell, Column, Row, Table, TableBody, TableHeader } from '@/components/ui/ds';
+import { Body, Cell, Column, Label, Row, Table, TableBody, TableHeader } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
 import { CutFrame, FRAMED_ROW, FRAMED_TABLE, TableAtCut } from '@/components/look';
 import type { HeldBinding } from '@/lib/roles';
 
 /** A column's heading, in the look's small caps. */
-const HEAD = 'text-label-small uppercase';
+const HEAD = 'uppercase';
 
 /**
  * Who a subject is, in words: `agent critic`, `step build.design`, `program land`, and `in <factory>` where it names one.
@@ -28,16 +28,24 @@ export function RoleBindings({ bindings }: { bindings: readonly HeldBinding[] })
         <Table aria-label="Bindings" density="dense" className={cn('min-w-[720px] table-fixed', FRAMED_TABLE)}>
           <TableHeader>
             <Column id="name" isRowHeader className={HEAD}>
-              Name
+              <Label size="small" component="span">
+                Name
+              </Label>
             </Column>
             <Column id="where" className={cn(HEAD, 'w-32')}>
-              Where
+              <Label size="small" component="span">
+                Where
+              </Label>
             </Column>
             <Column id="role" className={cn(HEAD, 'w-56')}>
-              Grants
+              <Label size="small" component="span">
+                Grants
+              </Label>
             </Column>
             <Column id="subjects" className={HEAD}>
-              To
+              <Label size="small" component="span">
+                To
+              </Label>
             </Column>
           </TableHeader>
           <TableBody>
@@ -48,15 +56,25 @@ export function RoleBindings({ bindings }: { bindings: readonly HeldBinding[] })
                 data-binding={binding.name}
                 className={FRAMED_ROW}
               >
-                <Cell className="font-mono text-body-medium break-all">{binding.name}</Cell>
-                <Cell data-binding-where className="text-body-medium">
-                  {whereOf(binding)}
+                <Cell>
+                  <Body size="medium" component="span" className="font-mono break-all">
+                    {binding.name}
+                  </Body>
                 </Cell>
-                <Cell data-binding-role className="text-body-medium break-all">
-                  {binding.roleRef.kind} <span className="font-mono">{binding.roleRef.name}</span>
+                <Cell data-binding-where>
+                  <Body size="medium" component="span">
+                    {whereOf(binding)}
+                  </Body>
                 </Cell>
-                <Cell data-binding-subjects className="font-mono text-body-small">
-                  {binding.subjects.length === 0 ? '—' : binding.subjects.map((subject) => subjectWords(subject)).join(', ')}
+                <Cell data-binding-role>
+                  <Body size="medium" component="span" className="break-all">
+                    {binding.roleRef.kind} <span className="font-mono">{binding.roleRef.name}</span>
+                  </Body>
+                </Cell>
+                <Cell data-binding-subjects>
+                  <Body size="small" component="span" className="font-mono">
+                    {binding.subjects.length === 0 ? '—' : binding.subjects.map((subject) => subjectWords(subject)).join(', ')}
+                  </Body>
                 </Cell>
               </Row>
             ))}

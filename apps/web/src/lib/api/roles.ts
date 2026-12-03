@@ -7,45 +7,45 @@
 import { queryOptions } from '@tanstack/react-query';
 import { Stats, type RoleRule } from 'objects';
 import { clusterRoleBindings, clusterRoles, call, read, roleBindings, roles } from './objects.ts';
-import { heldBindingOf, heldRoleOf, roleKey, type GrantOffer, type HeldRole, type RoleAt, type UngrantedCall } from '../roles.ts';
+import type { GrantOffer, HeldRole, RoleAt, UngrantedCall } from '../roles.ts';
 
 /** The key every read of a role or a binding is under, which a write invalidates. */
 export const ACCESS_KEY = ['access'] as const;
 
 /**
- * The Roles of the factory `factory`, as the page holds them.
+ * The Roles of the factory `factory`, as the api serves them.
  * @param factory The factory's name.
  */
 export const rolesQuery = (factory: string) =>
   queryOptions({
     retry: false,
     queryKey: [...ACCESS_KEY, 'roles', factory],
-    queryFn: async () => (await roles.list(factory)).items.map(heldRoleOf),
+    queryFn: async () => (await roles.list(factory)).items,
   });
 
 /**
- * The RoleBindings of the factory `factory`, as the page holds them.
+ * The RoleBindings of the factory `factory`, as the api serves them.
  * @param factory The factory's name.
  */
 export const roleBindingsQuery = (factory: string) =>
   queryOptions({
     retry: false,
     queryKey: [...ACCESS_KEY, 'rolebindings', factory],
-    queryFn: async () => (await roleBindings.list(factory)).items.map(heldBindingOf),
+    queryFn: async () => (await roleBindings.list(factory)).items,
   });
 
-/** The ClusterRoles, the built-in view, edit and admin among them, as the page holds them. */
+/** The ClusterRoles, the built-in view, edit and admin among them, as the api serves them. */
 export const clusterRolesQuery = queryOptions({
   retry: false,
   queryKey: [...ACCESS_KEY, 'clusterroles'],
-  queryFn: async () => (await clusterRoles.list()).items.map(heldRoleOf),
+  queryFn: async () => (await clusterRoles.list()).items,
 });
 
-/** The ClusterRoleBindings, as the page holds them. */
+/** The ClusterRoleBindings, as the api serves them. */
 export const clusterRoleBindingsQuery = queryOptions({
   retry: false,
   queryKey: [...ACCESS_KEY, 'clusterrolebindings'],
-  queryFn: async () => (await clusterRoleBindings.list()).items.map(heldBindingOf),
+  queryFn: async () => (await clusterRoleBindings.list()).items,
 });
 
 /** The calls no role granted, counted by caller, place and call, most first (`Stats.ungranted`). */
@@ -69,7 +69,7 @@ const ruleOf = (call: UngrantedCall) => ({ resources: [call.resource], resourceN
  * @param asked The call no role granted.
  */
 export const addRuleTo = (held: readonly HeldRole[], at: RoleAt, asked: UngrantedCall) => {
-  const role = held.find((one) => roleKey(one) === roleKey(at));
+  const role = held.find((one) => one.kind === at.kind && one.name === at.name && one.namespace === at.namespace);
   if (role === undefined) return Promise.reject(new Error(`The role ${at.name} is not read: reload the page, then add the rule.`));
   const spec = { rules: [...role.rules, ruleOf(asked)] };
   return (at.namespace === null ? clusterRoles.put(at.name, spec) : roles.put(at.namespace, at.name, spec)).then(() => undefined);

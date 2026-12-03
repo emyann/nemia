@@ -1,11 +1,11 @@
-import { Cell, Column, Row, Table, TableBody, TableHeader, Tag } from '@/components/ui/ds';
+import { Body, Cell, Column, Label, Row, Table, TableBody, TableHeader, Tag } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
 import { CutFrame, FRAMED_ROW, FRAMED_TABLE, TableAtCut } from '@/components/look';
 import { Fold } from '@/components/step/part/Fold';
 import { roleKey, ruleCommandsOf, type HeldRole } from '@/lib/roles';
 
 /** A column's heading, in the look's small caps. */
-const HEAD = 'text-label-small uppercase';
+const HEAD = 'uppercase';
 
 /** One rule of a role, as the role holds it. */
 type Rule = HeldRole['rules'][number];
@@ -20,7 +20,7 @@ function RuleLines({ rule }: { rule: Rule }) {
       {rule.resources.map((resource) => {
         const words = [...new Set(rule.verbs.flatMap((verb) => ruleCommandsOf(resource, verb)))];
         return (
-          <span key={resource} data-rule-resource={resource} className="text-body-small">
+          <Body key={resource} size="small" component="span" data-rule-resource={resource}>
             <span className="font-mono">
               {rule.verbs.join(', ')} {resource}
             </span>
@@ -30,13 +30,13 @@ function RuleLines({ rule }: { rule: Rule }) {
                 · {words.join(', ')}
               </span>
             )}
-          </span>
+          </Body>
         );
       })}
-      <span className="text-label-small text-on-surface-variant">
+      <Label size="small" component="span" colorRole="on-surface-variant">
         {rule.resourceNames.length === 0 ? 'any name' : `named ${rule.resourceNames.join(', ')}`}
         {rule.ownRun === true ? ', own run only' : ''}
-      </span>
+      </Label>
     </li>
   );
 }
@@ -52,28 +52,38 @@ export function RoleRules({ roles }: { roles: readonly HeldRole[] }) {
         <Table aria-label="Roles" density="dense" className={cn('min-w-[720px] table-fixed', FRAMED_TABLE)}>
           <TableHeader>
             <Column id="name" isRowHeader className={cn(HEAD, 'w-56')}>
-              Name
+              <Label size="small" component="span">
+                Name
+              </Label>
             </Column>
             <Column id="where" className={cn(HEAD, 'w-32')}>
-              Where
+              <Label size="small" component="span">
+                Where
+              </Label>
             </Column>
             <Column id="rules" className={HEAD}>
-              Rules
+              <Label size="small" component="span">
+                Rules
+              </Label>
             </Column>
           </TableHeader>
           <TableBody>
             {roles.map((role) => (
               <Row key={roleKey(role)} id={roleKey(role)} data-role={role.name} className={FRAMED_ROW}>
-                <Cell className="font-mono text-body-medium break-all">
-                  {role.name}{' '}
-                  {role.builtin && (
-                    <Tag variant="outlined" color="neutral" data-role-builtin>
-                      built-in
-                    </Tag>
-                  )}
+                <Cell>
+                  <Body size="medium" component="span" className="font-mono break-all">
+                    {role.name}{' '}
+                    {role.builtin && (
+                      <Tag variant="outlined" color="neutral" data-role-builtin>
+                        built-in
+                      </Tag>
+                    )}
+                  </Body>
                 </Cell>
-                <Cell data-role-where className="text-body-medium">
-                  {role.namespace ?? 'store-wide'}
+                <Cell data-role-where>
+                  <Body size="medium" component="span">
+                    {role.namespace ?? 'store-wide'}
+                  </Body>
                 </Cell>
                 <Cell>
                   <Fold name={`role-${role.name}`} title={`${role.rules.length} ${role.rules.length === 1 ? 'rule' : 'rules'}`}>

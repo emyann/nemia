@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Stats } from 'objects';
-import { Button, Cell, Column, Row, Table, TableBody, TableHeader } from '@/components/ui/ds';
+import { Body, Button, Cell, Column, Label, Row, Table, TableBody, TableHeader } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
 import { CutFrame, FRAMED_ROW, FRAMED_TABLE, TableAtCut, TextLink } from '@/components/look';
 import { Refusal } from '@/components/gate/Ask';
@@ -22,7 +22,7 @@ import {
 import { subjectWords } from './RoleBindings';
 
 /** A column's heading, in the look's small caps. */
-const HEAD = 'text-label-small uppercase';
+const HEAD = 'uppercase';
 
 /** One row of the calls no role granted. */
 type CallRow = Stats['ungranted'][number];
@@ -115,34 +115,44 @@ function CallLine({
       data-offer={offer?.kind ?? 'elsewhere'}
       className={FRAMED_ROW}
     >
-      <Cell data-ungranted-who className="font-mono text-body-small break-all">
-        {whoOf(row)}
+      <Cell data-ungranted-who>
+        <Body size="small" component="span" className="font-mono break-all">
+          {whoOf(row)}
+        </Body>
       </Cell>
-      <Cell data-ungranted-where className="text-body-small break-all">
-        {whereOf(row)}
+      <Cell data-ungranted-where>
+        <Body size="small" component="span" className="break-all">
+          {whereOf(row)}
+        </Body>
       </Cell>
-      <Cell className="text-body-medium">
-        <span data-ungranted-call className="font-mono">
-          {callWords(row)}
-        </span>
-        {row.request.command === null ? null : (
-          <span data-ungranted-command className="font-mono text-on-surface-variant">
-            {' '}
-            · {row.request.command}
+      <Cell>
+        <Body size="medium" component="span">
+          <span data-ungranted-call className="font-mono">
+            {callWords(row)}
           </span>
-        )}
+          {row.request.command === null ? null : (
+            <span data-ungranted-command className="font-mono text-on-surface-variant">
+              {' '}
+              · {row.request.command}
+            </span>
+          )}
+        </Body>
       </Cell>
-      <Cell data-ungranted-count className="font-mono text-body-medium">
-        {row.count}
+      <Cell data-ungranted-count>
+        <Body size="medium" component="span" className="font-mono">
+          {row.count}
+        </Body>
       </Cell>
-      <Cell className="text-body-small">
-        {offer === undefined ? (
-          <TextLink to="/factories/$factory/roles" params={{ factory: row.request.factory ?? '' }}>
-            Offered on {row.request.factory}'s roles
-          </TextLink>
-        ) : (
-          <Offer offer={offer} call={ungrantedCallOf(row)} busy={busy} onPress={onPress} />
-        )}
+      <Cell>
+        <Body size="small" component="div">
+          {offer === undefined ? (
+            <TextLink to="/factories/$factory/roles" params={{ factory: row.request.factory ?? '' }}>
+              Offered on {row.request.factory}'s roles
+            </TextLink>
+          ) : (
+            <Offer offer={offer} call={ungrantedCallOf(row)} busy={busy} onPress={onPress} />
+          )}
+        </Body>
       </Cell>
     </Row>
   );
@@ -153,19 +163,29 @@ function CallsHead() {
   return (
     <TableHeader>
       <Column id="who" isRowHeader className={cn(HEAD, 'w-40')}>
-        Who
+        <Label size="small" component="span">
+          Who
+        </Label>
       </Column>
       <Column id="where" className={cn(HEAD, 'w-44')}>
-        Where
+        <Label size="small" component="span">
+          Where
+        </Label>
       </Column>
       <Column id="call" className={cn(HEAD, 'w-48')}>
-        Call
+        <Label size="small" component="span">
+          Call
+        </Label>
       </Column>
       <Column id="count" className={cn(HEAD, 'w-20')}>
-        Times
+        <Label size="small" component="span">
+          Times
+        </Label>
       </Column>
       <Column id="offer" className={HEAD}>
-        Rule to add
+        <Label size="small" component="span">
+          Rule to add
+        </Label>
       </Column>
     </TableHeader>
   );
@@ -189,10 +209,6 @@ const offerOf = (row: CallRow, atStore: boolean, grants: readonly BoundGrant[], 
  * role or a role and a binding written; once answered, the roles and bindings are read again. A write the api refuses is said in its
  * words. At the store's level a call that reached a factory leads to that factory's page, which reads that factory's roles, and offers
  * nothing.
- * @param rows The stats' rows of the calls no role granted.
- * @param roles Every role read: the factory's own and the ClusterRoles.
- * @param bindings Every binding read.
- * @param atStore Whether the page is the store's, where a call that reached a factory is offered on that factory's page.
  */
 export function UngrantedCalls({
   rows,
@@ -214,9 +230,9 @@ export function UngrantedCalls({
   });
   if (rows.length === 0)
     return (
-      <p data-ungranted-none className="text-body-medium text-on-surface-variant">
+      <Body size="medium" data-ungranted-none colorRole="on-surface-variant">
         No call has been refused for want of a role.
-      </p>
+      </Body>
     );
   return (
     <div className="flex flex-col gap-4">

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import { atRest } from '../../../.storybook/play';
 import { BUILTIN, FACTORY_ROLES, HELD_ROLES } from '../../../.storybook/fixtures/roles';
 import { heldRoleOf } from '@/lib/roles';
@@ -43,7 +43,7 @@ export const Written: Story = {
     const role = canvasElement.querySelector<HTMLElement>('[data-role="reviewer"]')!;
     await expect(role.querySelector('[data-role-builtin]')).toBeNull();
     await userEvent.click(within(role).getByRole('button', { name: /rules?/ }));
-    await expect(await within(role).findByText(/own run only/)).toBeVisible();
+    await waitFor(() => expect(within(role).getByText(/own run only/)).toBeVisible());
     await expect(within(role).getByText(/named critic/)).toBeVisible();
     atRest();
   },

@@ -147,7 +147,7 @@ export const Refused: Story = {
   },
   play: async ({ canvasElement, userEvent }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Add to reviewer' }));
-    await expect(await within(canvasElement).findByText('only the person writes roles')).toBeVisible();
+    await waitFor(() => expect(within(canvasElement).getByText('only the person writes roles')).toBeVisible());
     await expect(canvasElement.querySelectorAll('tbody tr')).toHaveLength(1);
     atRest();
   },

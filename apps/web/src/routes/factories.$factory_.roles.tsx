@@ -1,6 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { Body } from '@/components/ui/ds';
 import { RolesPage } from '@/components/role/RolesPage';
 import { factoriesQuery } from '@/lib/api/factories';
 import { clusterRoleBindingsQuery, clusterRolesQuery, roleBindingsQuery, rolesQuery, ungrantedQuery } from '@/lib/api/roles';
@@ -34,15 +35,15 @@ function FactoryRoles() {
   const factory = factories.find((f) => f.name === name);
   if (factory === undefined)
     return (
-      <p data-no-factory={name} className="text-body-medium text-on-surface-variant">
+      <Body size="medium" data-no-factory={name} colorRole="on-surface-variant">
         No factory is named {name}: the factories are listed on the Factories page.
-      </p>
+      </Body>
     );
   if (factory.default)
     return (
-      <p data-default-factory className="text-body-medium text-on-surface-variant">
+      <Body size="medium" data-default-factory colorRole="on-surface-variant">
         The default factory keeps no roles of its own: the store's are on the Roles page of Settings.
-      </p>
+      </Body>
     );
   return <RolesPage factory={name} />;
 }

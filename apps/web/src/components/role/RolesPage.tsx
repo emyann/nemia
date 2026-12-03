@@ -2,7 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { Reading, ReadingLines, SectionHead } from '@/components/look';
+import { Body, Title } from '@/components/ui/ds';
 import { factoryLevel, Trail } from '@/components/nav/Trail';
+import { heldBindingOf, heldRoleOf } from '@/lib/roles';
 import { clusterRoleBindingsQuery, clusterRolesQuery, roleBindingsQuery, rolesQuery, ungrantedQuery } from '@/lib/api/roles';
 import { RoleBindings } from './RoleBindings';
 import { RoleRules } from './RoleRules';
@@ -12,7 +14,7 @@ import { UngrantedCalls } from './UngrantedCalls';
 function SectionReading({ label }: { label: string }) {
   return (
     <Reading label={label}>
-      <ReadingLines widths={['w-3/4', 'w-2/3']} className="gap-2 text-body-medium" />
+      <ReadingLines widths={['w-3/4', 'w-2/3']} className="gap-2" />
     </Reading>
   );
 }
@@ -47,8 +49,8 @@ function Section({
 
 /** The roles the page reads: the factory's own beside the ClusterRoles, and what stands in the way of them. */
 function useRolesOf(factory: string | undefined) {
-  const own = useQuery({ ...rolesQuery(factory ?? ''), enabled: factory !== undefined });
-  const cluster = useQuery(clusterRolesQuery);
+  const own = useQuery({ ...rolesQuery(factory ?? ''), select: (items) => items.map(heldRoleOf), enabled: factory !== undefined });
+  const cluster = useQuery({ ...clusterRolesQuery, select: (items) => items.map(heldRoleOf) });
   return {
     items: [...(own.data ?? []), ...(cluster.data ?? [])],
     error: own.error ?? cluster.error,
@@ -58,8 +60,12 @@ function useRolesOf(factory: string | undefined) {
 
 /** The bindings the page reads: the factory's own beside the ClusterRoleBindings, and what stands in the way of them. */
 function useBindingsOf(factory: string | undefined) {
-  const own = useQuery({ ...roleBindingsQuery(factory ?? ''), enabled: factory !== undefined });
-  const cluster = useQuery(clusterRoleBindingsQuery);
+  const own = useQuery({
+    ...roleBindingsQuery(factory ?? ''),
+    select: (items) => items.map(heldBindingOf),
+    enabled: factory !== undefined,
+  });
+  const cluster = useQuery({ ...clusterRoleBindingsQuery, select: (items) => items.map(heldBindingOf) });
   return {
     items: [...(own.data ?? []), ...(cluster.data ?? [])],
     error: own.error ?? cluster.error,
@@ -90,8 +96,7 @@ function useRolesRead(factory: string | undefined) {
  * ClusterRoleBindings and every call no role granted; at a factory's level: its Roles and RoleBindings beside the ClusterRoles and
  * ClusterRoleBindings that reach it, and the calls that reached it. Each rule shows the command word that serves it; each call no role
  * granted is offered as a rule to add (`UngrantedCalls`), a write of the person's own, since no agent may write one.
- * @param factory The factory the page is of; none for the store's.
- */
+ *  */
 export function RolesPage({ factory }: { factory?: string }) {
   const read = useRolesRead(factory);
   return (
@@ -99,11 +104,13 @@ export function RolesPage({ factory }: { factory?: string }) {
       <header className="flex flex-col gap-3">
         {factory !== undefined && <Trail levels={[...factoryLevel(factory), { name: 'Settings' }, { name: 'Roles' }]} />}
         <div className="flex flex-col gap-1">
-          <h1 className="text-title-large">Roles</h1>
-          <p className="text-body-medium text-on-surface-variant">
+          <Title size="large" component="h1">
+            Roles
+          </Title>
+          <Body size="medium" colorRole="on-surface-variant">
             Who may do what{factory === undefined ? '' : ` in ${factory}`}. Roles and bindings are written by you alone: no agent may write
             one.
-          </p>
+          </Body>
         </div>
       </header>
       <Section

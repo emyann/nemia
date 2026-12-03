@@ -34,4 +34,4 @@ const world = globalThis as Record<string, unknown>;
 world[REGISTRY] = registry;
 world.plantedKey = key;
 global.gc?.();
-v8.writeHeapSnapshot(process.argv[2] as string);
+v8.writeHeapSnapshot(process.argv[2]);

@@ -104,7 +104,7 @@ const FLAGS = ['--from', '--engine', '--passes', '--json', '--compare', '--snaps
 export function heapArgsOf(args: readonly string[], env: NodeJS.ProcessEnv) {
   const given: Record<string, string> = {};
   for (let i = 0; i < args.length; i += 2) {
-    const flag = args[i] as string;
+    const flag = args[i];
     if (!FLAGS.includes(flag)) return `${flag} is not a flag of the heap measure. ${USAGE}`;
     const value = args[i + 1];
     if (value === undefined || value.startsWith('--')) return `${flag} takes a value. ${USAGE}`;
@@ -254,7 +254,7 @@ function passOf(s: Served, fence: Fence) {
   const program = orch
     .withProposalsPass(orch.tickRun({ repo: s.wf, verifyRest: false }))
     .pipe(Effect.provide(Layer.merge(orch.PlaceService.layer(s.place), orch.storeConfigLayer(s.env))), Effect.provideContext(s.context));
-  return () => orch.runWith(pe as never, program as never);
+  return () => orch.runWith(pe as never, program);
 }
 
 /** What each pass and read did over the rounds, folded: the spread of its times, its highest peak and its largest growth. */

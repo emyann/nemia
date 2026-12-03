@@ -69,7 +69,7 @@ class Lexer {
 
   feed(chunk: Buffer) {
     for (let i = 0; i < chunk.length; i++) {
-      const b = chunk[i] as number;
+      const b = chunk[i];
       if (this.capturing) this.captured.push(b);
       if (this.inString) this.stringByte(b);
       else this.plainByte(b);
@@ -172,8 +172,7 @@ export async function snapshotRead(file: string) {
   };
   const edgeAt = { type: at(ef, 'type'), name: at(ef, 'name_or_index'), to: at(ef, 'to_node') };
   const firstEdge = new Uint32Array(header.node_count + 1);
-  for (let i = 0; i < header.node_count; i++)
-    firstEdge[i + 1] = (firstEdge[i] as number) + (lexer.nodes[i * nf.length + nodeAt.edgeCount] as number);
+  for (let i = 0; i < header.node_count; i++) firstEdge[i + 1] = firstEdge[i] + lexer.nodes[i * nf.length + nodeAt.edgeCount];
   return {
     nodes: lexer.nodes,
     edges: lexer.edges,
@@ -203,8 +202,7 @@ export function essentialOf(graph: Graph) {
 }
 
 /** The node an edge points at. */
-export const targetOf = (graph: Graph, edge: number) =>
-  (graph.edges[edge * graph.edgeStride + graph.edgeAt.to] as number) / graph.nodeStride;
+export const targetOf = (graph: Graph, edge: number) => graph.edges[edge * graph.edgeStride + graph.edgeAt.to] / graph.nodeStride;
 
 /** The nodes of the graph in postorder from the root over essential edges, and each node's place in it (NONE where it is not reached). */
 function postorderOf(graph: Graph, essential: (edge: number) => boolean) {
@@ -217,7 +215,7 @@ function postorderOf(graph: Graph, essential: (edge: number) => boolean) {
   let done = 0;
   state[0] = 1;
   const next = (n: number) => {
-    for (let edge = cursor[n] as number; edge < (graph.firstEdge[n + 1] as number); edge = cursor[n] as number) {
+    for (let edge = cursor[n]; edge < graph.firstEdge[n + 1]; edge = cursor[n]) {
       cursor[n] = edge + 1;
       const to = targetOf(graph, edge);
       if (essential(edge) && state[to] === 0) return to;
@@ -225,7 +223,7 @@ function postorderOf(graph: Graph, essential: (edge: number) => boolean) {
     return NONE;
   };
   while (top > 0) {
-    const n = stack[top - 1] as number;
+    const n = stack[top - 1];
     const to = next(n);
     if (to !== NONE) {
       state[to] = 1;
@@ -243,7 +241,7 @@ function postorderOf(graph: Graph, essential: (edge: number) => boolean) {
 function eachEssential(graph: Graph, essential: (edge: number) => boolean, place: Uint32Array, visit: (from: number, to: number) => void) {
   for (let n = 0; n < graph.count; n++) {
     if (place[n] === NONE) continue;
-    for (let e = graph.firstEdge[n] as number; e < (graph.firstEdge[n + 1] as number); e++) if (essential(e)) visit(n, targetOf(graph, e));
+    for (let e = graph.firstEdge[n]; e < graph.firstEdge[n + 1]; e++) if (essential(e)) visit(n, targetOf(graph, e));
   }
 }
 
@@ -253,10 +251,10 @@ function predecessorsOf(graph: Graph, essential: (edge: number) => boolean, plac
   eachEssential(graph, essential, place, (_from, to) => {
     starts[to + 2]++;
   });
-  for (let n = 2; n < starts.length; n++) starts[n] = (starts[n] as number) + (starts[n - 1] as number);
-  const preds = new Uint32Array(starts[starts.length - 1] as number);
+  for (let n = 2; n < starts.length; n++) starts[n] = starts[n] + starts[n - 1];
+  const preds = new Uint32Array(starts[starts.length - 1]);
   eachEssential(graph, essential, place, (from, to) => {
-    preds[(starts[to + 1] as number)++] = from;
+    preds[starts[to + 1]++] = from;
   });
   return { starts, preds };
 }
@@ -268,15 +266,15 @@ function dominatorsOf(order: Uint32Array, place: Uint32Array, rows: ReturnType<t
   doms[last] = last;
   const meet = (a: number, b: number) => {
     while (a !== b) {
-      while (a < b) a = doms[a] as number;
-      while (b < a) b = doms[b] as number;
+      while (a < b) a = doms[a];
+      while (b < a) b = doms[b];
     }
     return a;
   };
   const best = (n: number) => {
     let found = -1;
-    for (let p = rows.starts[n] as number; p < (rows.starts[n + 1] as number); p++) {
-      const at = place[rows.preds[p] as number] as number;
+    for (let p = rows.starts[n]; p < rows.starts[n + 1]; p++) {
+      const at = place[rows.preds[p]];
       if (doms[at] !== -1) found = found === -1 ? at : meet(at, found);
     }
     return found;
@@ -284,7 +282,7 @@ function dominatorsOf(order: Uint32Array, place: Uint32Array, rows: ReturnType<t
   for (let changed = true; changed;) {
     changed = false;
     for (let i = last - 1; i >= 0; i--) {
-      const found = best(order[i] as number);
+      const found = best(order[i]);
       if (found !== doms[i]) {
         doms[i] = found;
         changed = true;
@@ -308,14 +306,14 @@ export function retainedOf(graph: Graph) {
   const idom = new Uint32Array(graph.count).fill(NONE);
   const retained = new Float64Array(graph.count);
   for (let i = 0; i < order.length; i++) {
-    const n = order[i] as number;
-    retained[n] = graph.nodes[n * graph.nodeStride + graph.nodeAt.selfSize] as number;
+    const n = order[i];
+    retained[n] = graph.nodes[n * graph.nodeStride + graph.nodeAt.selfSize];
   }
   for (let i = 0; i < order.length - 1; i++) {
-    const n = order[i] as number;
-    const d = order[doms[i] as number] as number;
+    const n = order[i];
+    const d = order[doms[i]];
     idom[n] = d;
-    retained[d] = (retained[d] as number) + (retained[n] as number);
+    retained[d] = retained[d] + retained[n];
   }
   return { idom, retained } satisfies Retained;
 }

@@ -64,22 +64,20 @@ type Chains = { parent: Uint32Array; via: Uint32Array; label: Uint32Array; label
 
 const mb = (bytes: number) => Math.round(bytes / 1e3) / 1e3;
 
-const typeName = (graph: Graph, node: number) =>
-  graph.nodeTypes[graph.nodes[node * graph.nodeStride + graph.nodeAt.type] as number] as string;
-const nameOf = (graph: Graph, node: number) => graph.strings[graph.nodes[node * graph.nodeStride + graph.nodeAt.name] as number] ?? '';
-const sizeOf = (graph: Graph, node: number) => graph.nodes[node * graph.nodeStride + graph.nodeAt.selfSize] as number;
-const edgeType = (graph: Graph, edge: number) =>
-  graph.edgeTypes[graph.edges[edge * graph.edgeStride + graph.edgeAt.type] as number] as string;
+const typeName = (graph: Graph, node: number) => graph.nodeTypes[graph.nodes[node * graph.nodeStride + graph.nodeAt.type]];
+const nameOf = (graph: Graph, node: number) => graph.strings[graph.nodes[node * graph.nodeStride + graph.nodeAt.name]] ?? '';
+const sizeOf = (graph: Graph, node: number) => graph.nodes[node * graph.nodeStride + graph.nodeAt.selfSize];
+const edgeType = (graph: Graph, edge: number) => graph.edgeTypes[graph.edges[edge * graph.edgeStride + graph.edgeAt.type]];
 
 /** The name of an edge: a property's, a variable's, an internal slot's, or an array slot's index. */
 function edgeName(graph: Graph, edge: number) {
-  const raw = graph.edges[edge * graph.edgeStride + graph.edgeAt.name] as number;
+  const raw = graph.edges[edge * graph.edgeStride + graph.edgeAt.name];
   const type = edgeType(graph, edge);
   return type === 'element' || type === 'hidden' ? String(raw) : (graph.strings[raw] ?? '');
 }
 
 /** The edges of `node`, as the range `[from, to)` of edge indexes. */
-const edgesOf = (graph: Graph, node: number) => [graph.firstEdge[node] as number, graph.firstEdge[node + 1] as number] as const;
+const edgesOf = (graph: Graph, node: number) => [graph.firstEdge[node], graph.firstEdge[node + 1]] as const;
 
 /** The file a closure was compiled from: its `shared` function info's `script`, by the script's file name; `?` where it is not found. */
 function fileOf(graph: Graph, closure: number) {
@@ -98,7 +96,7 @@ function closureOf(graph: Graph, chains: Chains, context: number) {
   let n = context;
   for (let hop = 0; hop < 6 && n !== NONE; hop++) {
     if (typeName(graph, n) === 'closure') return n;
-    n = chains.parent[n] as number;
+    n = chains.parent[n];
   }
   return undefined;
 }
@@ -127,7 +125,7 @@ function registryOf(graph: Graph, registry: string | undefined) {
 
 /** The label a node takes as `edge` reaches it from `from`: a closure's variable names itself, any other edge keeps its source's label. */
 function labelFor(graph: Graph, chains: Chains, from: number, edge: number, ids: Map<string, number>) {
-  if (edgeType(graph, edge) !== 'context') return chains.label[from] as number;
+  if (edgeType(graph, edge) !== 'context') return chains.label[from];
   const closure = closureOf(graph, chains, from);
   const text = `${edgeName(graph, edge)} in ${closure === undefined ? '?' : fileOf(graph, closure)}`;
   let id = ids.get(text);
@@ -169,7 +167,7 @@ function chainsOf(graph: Graph, registry: ReturnType<typeof registryOf>) {
   }
   if (!seen[0]) push(0);
   while (head < tail) {
-    const n = queue[head++] as number;
+    const n = queue[head++];
     const [from, to] = edgesOf(graph, n);
     for (let e = from; e < to; e++) {
       const t = targetOf(graph, e);
@@ -224,8 +222,7 @@ function reachableOf(graph: Graph, owned: (edge: number) => boolean, node: numbe
 /** The chain of edge names from the root to `node`, its last ten, joined. */
 function chainText(graph: Graph, chains: Chains, node: number) {
   const names: string[] = [];
-  for (let n = node; chains.parent[n] !== NONE && names.length < 40; n = chains.parent[n] as number)
-    names.push(edgeName(graph, chains.via[n] as number));
+  for (let n = node; chains.parent[n] !== NONE && names.length < 40; n = chains.parent[n]) names.push(edgeName(graph, chains.via[n]));
   return (names.length > 10 ? '… › ' : '') + names.slice(0, 10).reverse().join(' › ');
 }
 
@@ -233,10 +230,10 @@ function chainText(graph: Graph, chains: Chains, node: number) {
 function fieldOf(graph: Graph, chains: Chains, node: number) {
   let n = node;
   for (let hop = 0; hop < 16 && chains.parent[n] !== NONE; hop++) {
-    const edge = chains.via[n] as number;
+    const edge = chains.via[n];
     const type = edgeType(graph, edge);
     if (type === 'property' || type === 'context') return edgeName(graph, edge);
-    n = chains.parent[n] as number;
+    n = chains.parent[n];
   }
   return '(none)';
 }
@@ -246,20 +243,19 @@ function unnamedOf(graph: Graph, chains: Chains, dom: ReturnType<typeof retained
   const least = 256 * 1024;
   const found: number[] = [];
   for (let n = 1; n < graph.count; n++)
-    if ((dom.retained[n] as number) >= least && typeName(graph, n) === 'object' && !chains.labels[chains.label[n] as number]?.registry)
-      found.push(n);
-  found.sort((a, b) => (dom.retained[b] as number) - (dom.retained[a] as number));
+    if (dom.retained[n] >= least && typeName(graph, n) === 'object' && !chains.labels[chains.label[n]]?.registry) found.push(n);
+  found.sort((a, b) => dom.retained[b] - dom.retained[a]);
   const kept = new Set<number>();
   const out: Retainer[] = [];
   for (const n of found) {
-    const d = dom.idom[n] as number;
-    if (kept.has(d) && (dom.retained[n] as number) > 0.9 * (dom.retained[d] as number)) continue;
+    const d = dom.idom[n];
+    if (kept.has(d) && dom.retained[n] > 0.9 * dom.retained[d]) continue;
     kept.add(n);
     out.push({
       name: nameOf(graph, n),
       type: typeName(graph, n),
-      retainedMb: mb(dom.retained[n] as number),
-      holder: chains.labels[chains.label[n] as number]?.text || '(none)',
+      retainedMb: mb(dom.retained[n]),
+      holder: chains.labels[chains.label[n]]?.text || '(none)',
       chain: chainText(graph, chains, n),
     });
     if (out.length === top) break;
@@ -269,8 +265,8 @@ function unnamedOf(graph: Graph, chains: Chains, dom: ReturnType<typeof retained
 
 /** Whether a string is the source of a script or held by a root of the engine's own, which no store text reaches. */
 function isScaffolding(graph: Graph, chains: Chains, node: number) {
-  const via = chains.via[node] as number;
-  const parent = chains.parent[node] as number;
+  const via = chains.via[node];
+  const parent = chains.parent[node];
   if (via === NONE || parent === NONE) return false;
   return (edgeType(graph, via) === 'internal' && edgeName(graph, via) === 'source') || typeName(graph, parent) === 'synthetic';
 }
@@ -279,11 +275,11 @@ function isScaffolding(graph: Graph, chains: Chains, node: number) {
 function closuresOf(graph: Graph, chains: Chains, dom: ReturnType<typeof retainedOf>, top: number) {
   const found = new Map<string, { most: number; instances: number }>();
   for (let n = 1; n < graph.count; n++) {
-    const via = chains.via[n] as number;
+    const via = chains.via[n];
     if (via === NONE || edgeType(graph, via) !== 'context') continue;
-    const holder = chains.labels[chains.label[n] as number]?.text ?? '';
+    const holder = chains.labels[chains.label[n]]?.text ?? '';
     const one = found.get(holder) ?? { most: 0, instances: 0 };
-    one.most = Math.max(one.most, dom.retained[n] as number);
+    one.most = Math.max(one.most, dom.retained[n]);
     one.instances++;
     found.set(holder, one);
   }
@@ -311,7 +307,7 @@ function textsOf(graph: Graph, chains: Chains, minBytes: number) {
     const type = graph.nodes[n * graph.nodeStride + graph.nodeAt.type];
     if (type === cons) consStrings++;
     if (type !== string || sizeOf(graph, n) < minBytes || isScaffolding(graph, chains, n)) continue;
-    const holder = chains.labels[chains.label[n] as number]?.text || '(none)';
+    const holder = chains.labels[chains.label[n]]?.text || '(none)';
     const field = fieldOf(graph, chains, n);
     const group = groups.get(`${holder}\0${field}`) ?? { holder, field, strings: 0, bytes: 0, texts: new Map() };
     groups.set(`${holder}\0${field}`, group);
@@ -362,13 +358,13 @@ export function heapFindings(graph: Graph, options: FindOptions = {}) {
   const owned = ownedOf(graph);
   const holders = (registry?.holders ?? []).map((h, i) => ({
     name: h.name,
-    retainedMb: mb(dom.retained[h.node] as number),
+    retainedMb: mb(dom.retained[h.node]),
     reachableMb: mb(reachableOf(graph, owned, h.node, stamp, i + 1)),
   }));
   const { consStrings, groups } = textsOf(graph, chains, minTextBytes);
   return {
     nodes: graph.count,
-    edges: graph.firstEdge[graph.count] as number,
+    edges: graph.firstEdge[graph.count],
     holders,
     unnamed: unnamedOf(graph, chains, dom, top),
     closures: closuresOf(graph, chains, dom, 30),

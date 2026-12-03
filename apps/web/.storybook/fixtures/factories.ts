@@ -33,6 +33,7 @@ export const block = (name: string, error: string | null = null) => ({
   runs: 3,
   inFlight: 2,
   waitsOnYou: 1,
+  access: 'record' as const,
   workflows: 2,
   hires: 4,
   error,

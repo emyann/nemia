@@ -1,5 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
+import { FactoryAccess } from '@/components/factory/FactoryAccess';
 import { FactoryCostLines } from '@/components/factory/FactoryCostLines';
 import { FactoryDelegations } from '@/components/factory/FactoryDelegations';
 import { FactoryHome } from '@/components/factory/FactoryHome';
@@ -68,8 +69,9 @@ const OPENED = { enter: 0, stay: Infinity } as const;
  * none); the cost line it sets per workflow it offers, which a gate whose caps pass it says (`FactoryCostLines`); its rules,
  * what every agent hired into it is told (`FactoryRules`); the agents it lets approve its proposals (`FactoryDelegations`); its
  * instruction, what Nemia is to know about it (`FactoryInstruction`); then its triggers, its schedules among them, read for this factory
- * alone (`FactoryTriggers`). The default factory, and a name no factory has, have no settings to keep, and say so: neither the rules
- * nor the instruction is read for them. Its head says where it is: the factory, leading to its Runs, then Settings.
+ * alone (`FactoryTriggers`); and, after its delegations, its access mode (`FactoryAccess`), which the default factory has too. The
+ * default factory, and a name no factory has, have no other settings to keep, and say so: neither the rules nor the instruction is read
+ * for them. Its head says where it is: the factory, leading to its Runs, then Settings.
  */
 function SettingsPage() {
   const { factory: name } = Route.useParams();
@@ -89,9 +91,12 @@ function SettingsPage() {
           No factory is named {name}: the factories are listed on the Factories page.
         </p>
       ) : factory.default ? (
-        <p data-default-factory className="text-body-medium text-on-surface-variant">
-          The default factory has no file, so it keeps no settings: they are kept by the factories a person makes.
-        </p>
+        <>
+          <p data-default-factory className="text-body-medium text-on-surface-variant">
+            The default factory has no file, so it keeps no settings but its access mode: the rest are kept by the factories a person makes.
+          </p>
+          <FactoryAccess factory={factory} />
+        </>
       ) : (
         <>
           {factory.template ? <TemplateCard template={factory.template} /> : null}
@@ -107,6 +112,7 @@ function SettingsPage() {
           <FactoryCostLines factory={factory} />
           <FactoryRules name={name} />
           <FactoryDelegations name={name} />
+          <FactoryAccess factory={factory} />
           <p data-roles-link className="-mt-4 text-body-medium">
             <TextLink to="/factories/$factory/roles" params={{ factory: name }}>
               Roles, and the calls no role granted

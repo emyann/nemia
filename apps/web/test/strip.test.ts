@@ -58,6 +58,7 @@ const factory = (name: string, hires: Record<string, string>) =>
     volumes: [],
     costLines: {},
     workflowRepos: {},
+    access: 'record' as const,
     firstWorkflow: null,
     template: null,
   }) satisfies Factory;

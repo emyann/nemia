@@ -8,6 +8,7 @@
  */
 import { queryOptions } from '@tanstack/react-query';
 import {
+  type AccessMode,
   DEFAULT_NAMESPACE,
   type Factory as FactoryObject,
   type FactoryCommands,
@@ -110,6 +111,8 @@ export type Factory = {
   costLines: Record<string, number>;
   /** The folder name of each workflow's repository, by the workflow's name (`startRepo`). */
   workflowRepos: Record<string, string>;
+  /** What it does with a call no role grants: `record` it, or `refuse` it; `record` where its record names none. */
+  access: AccessMode;
   /** The workflow a first card on it runs in, null where it names none (`firstWorkflowOf`). */
   firstWorkflow: string | null;
   /** How it comes to land as a clone of its template's followed host would: absent where its template follows none. */
@@ -160,6 +163,7 @@ export const factoryViewOf = (factory: FactoryObject, commands: FactoryCommands)
     untrusted: status.untrusted.map((u) => ({ place: u.place, harness: u.harness, withheld: u.withheld, never: u.never ?? null })),
     costLines: { ...spec.costLines },
     workflowRepos: { ...spec.workflowRepos },
+    access: spec.access ?? 'record',
     firstWorkflow: spec.firstWorkflow ?? null,
     ...(commands.follow === undefined ? {} : { follow: commands.follow }),
     volumes: spec.volumes.map((v) => ({
@@ -274,6 +278,15 @@ export const factoryViewQuery = (name: string) =>
       return factoryViewOf(factory, commands);
     },
   });
+
+/**
+ * Switch the factory `name` to the access mode `mode`, or, under `dryRun`, only preview it: what the api answered, the calls the
+ * factory would refuse among it. Rejects with a `WriteRefusal` in the package's words.
+ * @param name The factory's name.
+ * @param mode The mode to switch to.
+ * @param dryRun Whether to preview alone.
+ */
+export const setAccess = (name: string, mode: AccessMode, dryRun: boolean) => factories.setAccess(name, mode, dryRun);
 
 /**
  * File an empty factory named `name`, with no volume: what the filing answered. Rejects with a `WriteRefusal` in the package's words: a

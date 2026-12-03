@@ -34,6 +34,7 @@ function factoryBlockMarkup(inspected: boolean) {
     runs: 1,
     inFlight: 0,
     waitsOnYou: 0,
+    access: 'record' as const,
     workflows: 1,
     hires: 1,
     error: null,

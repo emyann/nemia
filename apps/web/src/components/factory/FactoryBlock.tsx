@@ -33,6 +33,9 @@ export function FactoryBlockNode({ data: block }: NodeProps<FactoryFlowNode>) {
           {block.name}
         </Body>
         {block.default && <Tag>default</Tag>}
+        <Tag data-factory-access={block.access} className="ml-auto">
+          Access: {block.access}
+        </Tag>
       </span>
       {block.error ? (
         <span className="flex gap-2 text-failure" title={block.error} data-error>

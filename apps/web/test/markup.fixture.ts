@@ -552,6 +552,7 @@ export const filed = (name: string, extra: Partial<import('../src/lib/api/factor
     volumes: [],
     costLines: {},
     workflowRepos: {},
+    access: 'record' as const,
     firstWorkflow: null,
     template: null,
     ...extra,
@@ -607,6 +608,7 @@ const listedFactory = (name: string, repos: string[], error: string | null = nul
   error,
   commands: { attach: '', rm: '', add: '', schedule: '' },
   workflowRepos: {},
+  access: 'record' as const,
   template: null,
 });
 

@@ -14,6 +14,7 @@ type UngrantedRow = Stats['ungranted'][number];
 
 /** Whether `subject`, a subject of a binding in `namespace`, is the caller of `call`: as the api's `isCaller` judges it. */
 const holdsCaller = (subject: RoleSubject, namespace: string | null, call: UngrantedCall) => {
+  if (subject.kind === 'Group') return subject.name === 'system:authenticated';
   const where = subject.namespace !== undefined ? subject.namespace : namespace;
   if (where !== null && where !== call.factory) return false;
   if (subject.kind === 'Agent') return call.subject.kind === 'Agent' && subject.name === call.subject.name;

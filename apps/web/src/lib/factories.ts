@@ -41,6 +41,7 @@ export type FactoryBlock = {
   workflows: number | null;
   hires: number;
   error: string | null;
+  access: Factory['access'];
 };
 
 /** A place a run works on that a harness does not trust: the place as the api said it, its factory, and the line that trusts it. */
@@ -99,6 +100,7 @@ export const blockOf = (factory: Factory, runs: readonly FactoryRun[]) => {
     workflows: factory.workflows === null ? null : factory.workflows.length,
     hires: Object.keys(factory.hires).length,
     error: factory.error,
+    access: factory.access,
   };
 };
 

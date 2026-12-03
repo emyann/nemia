@@ -404,6 +404,7 @@ const factoryOn = (name: string, repos: string[], error: string | null = null) =
     volumes: [],
     costLines: {},
     workflowRepos: {},
+    access: 'record' as const,
     firstWorkflow: null,
     template: null,
   }) satisfies Factory;

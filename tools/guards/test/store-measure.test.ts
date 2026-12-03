@@ -415,6 +415,10 @@ test('the snapshot reader names the planted holders, their texts by field, and t
   const closure = found.texts.find((t) => t.field === 'kept');
   assert.match(closure?.holder ?? '', /^kept in heap-planted\.ts$/);
   assert.ok((closure?.mb ?? 0) >= 0.3);
+  assert.ok(
+    found.closures.some((c) => c.holder === 'kept in heap-planted.ts' && c.retainedMb >= 0.3),
+    'a closure variable is named by its file',
+  );
   const holder = (name: string) => found.holders.find((h) => h.name === name);
   assert.ok((holder('planted')?.retainedMb ?? 0) * 1e6 >= 4 * 8192);
   assert.ok((holder('weak')?.retainedMb ?? 1) * 1e6 < 5000, 'a WeakMap value is retained by its key, not by the map');

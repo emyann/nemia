@@ -42,8 +42,19 @@ export type TextGroup = {
   top: { head: string; bytes: number; copies: number }[];
 };
 
+/** A variable of a closure's context, by its label: the most one value of it retains, and how many values are held under that label. */
+export type Closure = { holder: string; retainedMb: number; instances: number };
+
 /** What a snapshot said. */
-export type Findings = { nodes: number; edges: number; holders: Holder[]; unnamed: Retainer[]; texts: TextGroup[]; consStrings: number };
+export type Findings = {
+  closures: Closure[];
+  nodes: number;
+  edges: number;
+  holders: Holder[];
+  unnamed: Retainer[];
+  texts: TextGroup[];
+  consStrings: number;
+};
 
 /** What `heapFindings` is asked: the registry's property name, the least a text is to be grouped, and how many retainers to keep. */
 export type FindOptions = { registry?: string; minTextBytes?: number; top?: number };
@@ -264,6 +275,24 @@ function isScaffolding(graph: Graph, chains: Chains, node: number) {
   return (edgeType(graph, via) === 'internal' && edgeName(graph, via) === 'source') || typeName(graph, parent) === 'synthetic';
 }
 
+/** The values held by variables of closures, by label (`kept in journal.ts`): the largest of each and how many there are. */
+function closuresOf(graph: Graph, chains: Chains, dom: ReturnType<typeof retainedOf>, top: number) {
+  const found = new Map<string, { most: number; instances: number }>();
+  for (let n = 1; n < graph.count; n++) {
+    const via = chains.via[n] as number;
+    if (via === NONE || edgeType(graph, via) !== 'context') continue;
+    const holder = chains.labels[chains.label[n] as number]?.text ?? '';
+    const one = found.get(holder) ?? { most: 0, instances: 0 };
+    one.most = Math.max(one.most, dom.retained[n] as number);
+    one.instances++;
+    found.set(holder, one);
+  }
+  return [...found.entries()]
+    .map(([holder, one]) => ({ holder, retainedMb: mb(one.most), instances: one.instances }))
+    .sort((a, b) => b.retainedMb - a.retainedMb)
+    .slice(0, top) satisfies Closure[];
+}
+
 type Acc = {
   holder: string;
   field: string;
@@ -342,6 +371,7 @@ export function heapFindings(graph: Graph, options: FindOptions = {}) {
     edges: graph.firstEdge[graph.count] as number,
     holders,
     unnamed: unnamedOf(graph, chains, dom, top),
+    closures: closuresOf(graph, chains, dom, 30),
     texts: groups
       .map(groupOf)
       .sort((a, b) => b.mb - a.mb)
@@ -354,7 +384,7 @@ export function heapFindings(graph: Graph, options: FindOptions = {}) {
  * The findings as markdown tables.
  * @param findings What `heapFindings` said.
  */
-export function findingsRendered(findings: Pick<Findings, 'holders' | 'unnamed' | 'texts'>) {
+export function findingsRendered(findings: Pick<Findings, 'holders' | 'unnamed' | 'closures' | 'texts'>) {
   const rows = (head: string, lines: string[][]) => (lines.length ? [head, ...lines.map((l) => `| ${l.join(' | ')} |`)].join('\n') : '');
   return [
     rows(
@@ -364,6 +394,10 @@ export function findingsRendered(findings: Pick<Findings, 'holders' | 'unnamed' 
     rows(
       '| unnamed object | retained MB | holder | chain |\n|---|---|---|---|',
       findings.unnamed.map((r) => [r.name, String(r.retainedMb), r.holder, r.chain]),
+    ),
+    rows(
+      '| closure variable | retained MB | values |\n|---|---|---|',
+      findings.closures.map((c) => [c.holder, String(c.retainedMb), String(c.instances)]),
     ),
     rows(
       '| holder | field | strings | MB | distinct | copies | copied MB | most copied |\n|---|---|---|---|---|---|---|---|',

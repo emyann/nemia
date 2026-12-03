@@ -84,6 +84,7 @@ export type HeapMeasure = {
   asked: HeapAsked;
   holders: Findings['holders'];
   unnamed: Findings['unnamed'];
+  closures: Findings['closures'];
   texts: Findings['texts'];
   consStrings: number;
   snapshot: { mb: number; nodes: number; edges: number; ms: number; kept: string | null };
@@ -156,8 +157,7 @@ const newestOf = (listing: { id: string; status: string; createdAt: string }[], 
     .at(0)?.id ?? null;
 
 type Item = {
-  metadata: { name: string; namespace?: string; creationTimestamp: string };
-  spec?: { workflow?: string };
+  metadata: { name: string; namespace?: string; creationTimestamp: string; labels?: Record<string, string> };
   status: { status: string };
 };
 
@@ -195,7 +195,7 @@ async function chosen(root: string, fence: Fence) {
       finishedRun,
       openRun,
       factory: of?.metadata.namespace ?? null,
-      workflow: of?.spec?.workflow ?? null,
+      workflow: of?.metadata.labels?.workflow ?? null,
       step,
     };
     return {
@@ -471,6 +471,7 @@ export async function main(args: readonly string[]) {
       snapshot,
       holders: findings.holders,
       unnamed: findings.unnamed,
+      closures: findings.closures,
       texts: findings.texts,
       consStrings: findings.consStrings,
       refusals: fence.refusals,

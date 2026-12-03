@@ -1,0 +1,10 @@
+apiVersion: nemia.dev/v1alpha1
+kind: Role
+metadata:
+  name: access-reader
+  description: "Read the factory's roles and who they are bound to, as the team does when it designs or reviews a change to them."
+spec:
+  rules:
+    - resources: [roles, rolebindings]
+      resourceNames: []
+      verbs: [get, list, watch]

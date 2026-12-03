@@ -1,0 +1,20 @@
+apiVersion: nemia.dev/v1alpha1
+kind: RoleBinding
+metadata:
+  name: access-readers
+  description: "The agents that read the factory's roles and bindings."
+spec:
+  roleRef:
+    kind: Role
+    name: access-reader
+  subjects:
+    - kind: Agent
+      name: seldon
+    - kind: Agent
+      name: agora
+    - kind: Agent
+      name: iris
+    - kind: Agent
+      name: argus
+    - kind: Agent
+      name: grace

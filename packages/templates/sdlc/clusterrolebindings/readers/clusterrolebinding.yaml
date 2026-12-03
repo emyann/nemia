@@ -2,7 +2,7 @@ apiVersion: nemia.dev/v1alpha1
 kind: ClusterRoleBinding
 metadata:
   name: readers
-  description: "Every read the team's agents, programs and janitor nodes make today: health, discovery, stats, lists of every factory and a run by its id. Their fences already allow `nemia get` of any kind."
+  description: "Every read the team's agents, programs and janitor nodes make: health, discovery, stats, events, runs, programs, schedules and factories, in every factory and across the store."
 spec:
   roleRef:
     kind: ClusterRole
@@ -16,6 +16,8 @@ spec:
       name: iris
     - kind: Agent
       name: argus
+    - kind: Agent
+      name: grace
     - kind: Program
       name: land
     - kind: Program

@@ -41,13 +41,27 @@ const READS = [
   call('list', 'cards'),
   call('list', 'cards', null, null),
   call('get', 'cards'),
+  call('list', 'events'),
+  call('list', 'events', null, null),
+];
+
+/** What the team reads of the factory's own access, and of the store besides. */
+const MORE_READS = [
+  call('list', 'rolebindings'),
+  call('list', 'programs'),
+  call('list', 'schedules'),
+  call('list', 'factories', null, null),
+  call('get', 'factories'),
+  call('get', 'pause', null, null),
+  call('get', 'daemon', null, null),
 ];
 
 /** Each caller of the team with the calls it makes today: what its fences allow and its programs and nodes run. */
 const CALLS: ReadonlyArray<readonly [string, GrantCaller, readonly GrantRequest[]]> = [
   ...['seldon', 'agora', 'iris', 'argus'].map(
-    (name) => [`agent ${name}`, agent(name), [...READS, call('get', 'runs', 'steps'), call('create', 'proposals')]] as const,
+    (name) => [`agent ${name}`, agent(name), [...READS, ...MORE_READS, call('get', 'runs', 'steps'), call('create', 'proposals')]] as const,
   ),
+  ['agent grace', agent('grace', 'implement'), [...READS, ...MORE_READS]],
   [
     'agent argus at its step',
     agent('argus', 'argus'),
@@ -79,6 +93,7 @@ const CALLS: ReadonlyArray<readonly [string, GrantCaller, readonly GrantRequest[
           call('list', 'cards', null, null),
           call('get', 'stats', null, null),
           call('get', 'runs'),
+          call('get', 'cards'),
           call('create', 'cards'),
           call('update', 'cards'),
           call('delete', 'cards'),
@@ -92,6 +107,7 @@ describe('sdlc, applied and rendered, grants each call its steps, programs and n
   const bound = async (store: string) => ({
     inFactory: await atStore(store, boundGrantsFor(FACTORY)),
     storeWide: await atStore(store, boundGrantsFor(null)),
+    other: await atStore(store, boundGrantsFor('other')),
   });
   const held = {} as { grants: Bound };
 
@@ -105,6 +121,23 @@ describe('sdlc, applied and rendered, grants each call its steps, programs and n
         const answer = grantOf(request, caller, request.factory === null ? held.grants.storeWide : held.grants.inFactory);
         assert.equal(answer.decision, 'granted');
       });
+
+  test('REFUSED: grace deletes a run, which no role of the team grants her', () => {
+    assert.equal(grantOf(call('delete', 'runs'), agent('grace', 'implement'), held.grants.inFactory).decision, 'ungranted');
+  });
+
+  test('REFUSED: an agent that holds the name of a program updates a run condition, which only the programs are granted', () => {
+    assert.equal(grantOf(call('update', 'runs', 'conditions'), agent('land'), held.grants.inFactory).decision, 'ungranted');
+  });
+
+  test('REFUSED: argus deletes a card, which only the janitor nodes are granted', () => {
+    assert.equal(grantOf(call('delete', 'cards'), agent('argus'), held.grants.inFactory).decision, 'ungranted');
+  });
+
+  test('REFUSED: a janitor node files a card in another factory, which is left to that factory', () => {
+    const request = call('create', 'cards', null, 'other');
+    assert.equal(grantOf(request, node('file-cards'), held.grants.other).decision, 'ungranted');
+  });
 
   test('REFUSED: a read-only agent creates a card, which no role of the team grants it', () => {
     assert.equal(grantOf(call('create', 'cards'), agent('seldon'), held.grants.inFactory).decision, 'ungranted');

@@ -16,7 +16,8 @@
  */
 import { describe, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
-import { Effect, Stream } from 'effect';
+import { Effect, PubSub, Stream } from 'effect';
+import { storeWritesLayer, StoreWrites } from '../src/pace/pace.ts';
 import { bell, until } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
@@ -24,6 +25,7 @@ import { names } from './assessed.ts';
 import type { EnginePhase } from '../src/views/views-words.ts';
 import type { Env } from '../src/config/config.store.ts';
 import {
+  CHAT_WRITTEN,
   chatAnswer,
   chatHistory,
   chatRead,
@@ -169,8 +171,30 @@ const asksOf = (dir: string) =>
     phase: 'idle',
   });
 
+/** The names `program` published to the process's hub (`StoreWrites`) while it ran, whether it succeeded or was refused. */
+const published = <A, E>(program: Effect.Effect<A, E, never>) =>
+  run(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const hub = yield* StoreWrites;
+        assert.ok(hub, 'a hub is provided');
+        const sub = yield* PubSub.subscribe(hub);
+        yield* Effect.exit(program);
+        return yield* PubSub.takeBetween(sub, 0, 10);
+      }),
+    ).pipe(Effect.provide(storeWritesLayer())),
+  );
+
 describe("She is written to: the person's words kept while she is down, said once she is up, and never twice", () => {
   const s = story(test);
+  s.test(
+    "the person's words are published to the store's writes once their line is written, and a refused send publishes nothing",
+    async () => {
+      const place = { tasks: [], dir: scratch('wf-nemia-chat-dir-'), wakes: true };
+      assert.deepEqual(await published(chatSay(place, '  ', PERSON)), []);
+      assert.deepEqual(await published(chatSay(place, 'Go', PERSON)), [CHAT_WRITTEN]);
+    },
+  );
   s.test('REFUSED: a send that is empty or too long puts nothing in the outbox; one that is not is put there once', async () => {
     const place = { tasks: [], dir: scratch('wf-nemia-chat-dir-'), wakes: true };
     await assert.rejects(run(chatSay(place, '  ', PERSON)), (err: Error) => {
@@ -475,7 +499,10 @@ describe('She asks, and the person answers: on the board, back through the call 
     stage.board().plantAsk(open.id, RAW);
     await run(recordAsks(open.id, open.dir));
     const place = { tasks: [open.id], dir: open.dir, wakes: true };
-    const answer = await run(chatAnswer(place, { id: 'call-1', picks: [{ question: QUESTION, labels: ['Cut it on read'] }] }));
+    const picks = [{ question: QUESTION, labels: ['Cut it on read'] }];
+    assert.deepEqual(await published(chatAnswer(place, { id: 'call-9', picks })), [], 'an answer to no question publishes nothing');
+    assert.deepEqual(await published(chatAnswer(place, { id: 'call-1', picks })), [CHAT_WRITTEN], 'and one that is written publishes once');
+    const answer = readAnswers(open.dir)[0]!;
     assert.deepEqual(answer.answers, { [QUESTION]: 'Cut it on read' });
     assert.deepEqual(readAnswers(open.dir), [answer]);
     const read = await run(chatHistory(place, { limit: 50 }));

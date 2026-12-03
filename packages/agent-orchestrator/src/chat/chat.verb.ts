@@ -22,6 +22,7 @@ import { EngineService, asked, tried, type Engine, type TranscriptEvent } from '
 import { isRunLine } from '../feed/index.ts';
 import { FeedDoor } from '../feed/feed.store.ts';
 import { followFeed } from '../feed/feed.verb.ts';
+import { writesPublished } from '../pace/pace.ts';
 import type { StepMoment } from '../following/following.ts';
 import { setting } from '../config/config.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
@@ -456,6 +457,9 @@ export const followChat = Effect.fn('followChat')(function* (
   return { first, rest };
 });
 
+/** The name the chat publishes to the store's writes (`writesPublished`) once a word or an answer of the person is written. */
+export const CHAT_WRITTEN = '/chat/';
+
 /** A new outbox entry's id: the time it was written in base 36 and six random hex digits. */
 const entryId = () => `${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`;
 
@@ -480,6 +484,7 @@ export const chatSay = Effect.fn('chatSay')(function* (place: ChatPlace, text: s
   const at = new Date().toISOString();
   const entry: OutboxEntry = speaker.kind === 'agent' ? { id: entryId(), at, text, from: speaker } : { id: entryId(), at, text };
   yield* tried(() => appendOutbox(place.dir, entry));
+  yield* writesPublished([CHAT_WRITTEN]);
   return entry;
 });
 
@@ -506,6 +511,7 @@ export const chatAnswer = Effect.fn('chatAnswer')(function* (place: ChatPlace, g
   const answers = yield* tried(() => answerFor(ask, given.picks));
   const answer: AskAnswer = { id: given.id, at: new Date().toISOString(), answers };
   yield* tried(() => appendAnswer(place.dir, answer));
+  yield* writesPublished([CHAT_WRITTEN]);
   return answer;
 });
 

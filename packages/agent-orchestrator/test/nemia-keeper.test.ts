@@ -21,7 +21,8 @@ import { heldDate, teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Effect, Fiber } from 'effect';
+import { Effect, Fiber, PubSub } from 'effect';
+import { StoreWrites } from '../src/pace/pace.ts';
 import { argsRefusalOf, type TaskView } from 'agent-runtime';
 import { CONFIG_FOLDERS } from 'agent-runtime/vocabulary';
 import { until } from 'agent-runtime/testing';
@@ -32,6 +33,7 @@ import { keepOnce, nemiaSpec } from '../src/nemia/keep.verb.ts';
 import { nemiaController } from '../src/controller/nemia.verb.ts';
 import { LEVEL } from '../src/nemia/level.verb.ts';
 import { typed } from './typed.ts';
+import { steeredClock } from './steered.ts';
 import { MEMORY } from '../src/nemia/memory.verb.ts';
 import { appendOutbox, chatDir, stopsFile } from '../src/chat/chat.store.ts';
 import { framedFor } from '../src/chat/chat.ts';
@@ -228,6 +230,34 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
       fs.rmSync(levelFile(ROOT));
     },
   );
+  s.test('a level written wakes the keeper at the floor: her task is filed before five seconds', async (sub) => {
+    const b = stage.board();
+    const clock = steeredClock();
+    const hub = Effect.runSync(PubSub.sliding<string>(16));
+    const keeper = Effect.runFork(
+      over(viewed())(nemiaController()).pipe(
+        Effect.provide(clock.layer),
+        Effect.provideService(StoreRoot, ROOT),
+        Effect.provideService(StoreWrites, hub),
+      ),
+    );
+    const stopped = () => Effect.runPromise(Fiber.interrupt(keeper));
+    try {
+      await until(sub, () => clock.asked.length === 1, 'the first beat done', { bell: clock.bell });
+      vi.advanceTimersByTime(1);
+      const filings = b.filings.length;
+      await level({ level: 'semi-auto' });
+      Effect.runSync(PubSub.publish(hub, levelKey('keeper-wake')));
+      await until(sub, () => clock.asked.includes(1_000), 'the floor asked', { bell: clock.bell });
+      await clock.adjust(1_000);
+      await until(sub, () => b.filings.length > filings, 'her task filed at one second', { bell: clock.bell });
+      assert.deepEqual(b.filings.slice(filings), [herTask()]);
+    } finally {
+      await stopped();
+    }
+    await letGo();
+    fs.rmSync(levelFile(ROOT));
+  });
   s.test(
     'REFUSED at shipped defaults: a level set after a beat files her task not before five seconds, and at the next beat',
     async (sub) => {
@@ -858,4 +888,26 @@ describe("Her task's mounts are those the runtime takes, whatever switches a fac
     assert.deepEqual(spec.config.mounts, [{ path: repo, readOnly: true }]);
     assert.equal(argsRefusalOf(spec), undefined);
   });
+});
+
+test('a chat word wakes the keeper at the floor, and a key of no kind of hers wakes nothing', async (sub) => {
+  stage.board();
+  const clock = stage.clock();
+  const hub = Effect.runSync(PubSub.sliding<string>(16));
+  const keeper = Effect.runFork(
+    over(viewed())(nemiaController()).pipe(
+      Effect.provide(clock.layer),
+      Effect.provideService(StoreRoot, ROOT),
+      Effect.provideService(StoreWrites, hub),
+    ),
+  );
+  sub.onTestFinished(() => Effect.runPromise(Fiber.interrupt(keeper)));
+  await until(sub, () => clock.asked.length === 1, 'the first beat done', { bell: clock.bell });
+  Effect.runSync(PubSub.publish(hub, '/registry/runs/other'));
+  await clock.adjust(999);
+  assert.deepEqual(clock.asked, [5_000], 'a run written is no word of hers: no floor asked, no beat');
+  Effect.runSync(PubSub.publish(hub, '/chat/'));
+  await until(sub, () => clock.asked.includes(1), 'what is left of the floor asked', { bell: clock.bell });
+  await clock.adjust(1);
+  await until(sub, () => clock.asked.length === 3, 'a beat at the chat word', { bell: clock.bell });
 });

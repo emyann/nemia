@@ -6,7 +6,7 @@
  * removes what a crashed upgrade left (`sweptLeftovers`, by `leftovers`' rule): a dead build's folder, a dead pointer link, an old
  * build log.
  */
-import { sweepLoop } from '../forget/prune/free.verb.ts';
+import { paced } from '../pace/pace.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, type Duration } from 'effect';
@@ -152,12 +152,15 @@ export const retainOnce = Effect.fn('retainOnce')(function* (
 
 /**
  * The retention, for as long as the daemon runs: a sweep (`retainOnce`) of the store `StoreRoot` names, then a rest of `RETAIN_EVERY`
- * (`sweepLoop`).
+ * (`paced`). It wakes on no write: the releases installed are folders on disk, and the processes that run them are the machine's.
  * @param processes The releases the store's processes run.
  */
 export const retain = (processes: readonly ProcessRelease[]) =>
   Effect.gen(function* () {
     const home = yield* StoreRoot;
     const memory = freshRetainMemory();
-    return yield* sweepLoop(() => retainOnce(home, processes, memory), RETAIN_EVERY, 'No release could be removed this sweep');
+    return yield* paced(() => retainOnce(home, processes, memory), {
+      every: RETAIN_EVERY,
+      words: 'No release could be removed this sweep',
+    });
   });

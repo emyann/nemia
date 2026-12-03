@@ -32,7 +32,8 @@ import { teardowns, outlived } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Clock, Effect, Fiber, Layer, Logger, ManagedRuntime, Metric, Schema } from 'effect';
+import { Clock, Effect, Fiber, Layer, Logger, ManagedRuntime, Metric, PubSub, Schema } from 'effect';
+import { StoreWrites } from '../src/pace/pace.ts';
 import { bell, until, WAITED, type Waiter } from 'agent-runtime/testing';
 import type { FeedLine, FeedWords } from '../src/feed/feed.ts';
 import type { FeedDoorShape } from '../src/feed/feed.store.ts';
@@ -240,6 +241,7 @@ const delivering = (
   w: World,
   rt?: ManagedRuntime.ManagedRuntime<never, never>,
   runs: Layer.Layer<never> = Layer.empty,
+  hub?: PubSub.PubSub<string>,
 ) => {
   const clock = stage.clock();
   let fiber: Fiber.Fiber<never> | undefined;
@@ -251,6 +253,7 @@ const delivering = (
       Effect.provide(runs),
       Effect.provide(w.layer),
       Effect.provideService(StoreRoot, ROOT),
+      Effect.provideService(StoreWrites, hub),
     );
     fiber = rt ? rt.runFork(program) : Effect.runFork(program);
   };
@@ -890,6 +893,25 @@ const unkept = (source: string) => {
     drops: /t\.onTestFinished\(\s*\(\)\s*=>\s*\{[^}]*subscriptions\s*\.\s*drop\(\s*SubscriptionName\.read\(\s*name\s*\)\s*\)/.test(body),
   } satisfies { puts: number; drops: boolean };
 };
+
+test(
+  'a write of a subscription wakes the deliverer at the floor: a subscription put is read and delivered before five seconds',
+  WAITED,
+  async (t) => {
+    const w = inMemory();
+    const { e } = engineFor();
+    const task = await longLived('t-woken');
+    const hub = Effect.runSync(PubSub.sliding<string>(16));
+    const d = delivering(t, e, w, undefined, Layer.empty, hub);
+    await d.quiet(1, 'the deliverer at rest with no subscription');
+    assert.equal(d.clock.asked.includes(30_000), false, 'no subscription, no digest check');
+    await typed(w, SUBSCRIBE, ['woken', task]);
+    Effect.runSync(PubSub.publish(hub, '/registry/subscriptions/woken'));
+    await until(t, () => d.clock.asked.includes(1_000), 'the floor asked', { bell: d.clock.bell });
+    await d.clock.adjust('1 second');
+    await until(t, () => d.clock.asked.includes(30_000), 'its deliverer started: its digest check asked', { bell: d.clock.bell });
+  },
+);
 
 test('REFUSED: every subscription a story here puts is put through kept, which drops it once the test ends, whatever its verdict', () => {
   const source = fs.readFileSync(import.meta.filename, 'utf8');

@@ -39,7 +39,8 @@ const passMovedSpec = spec<(moves: PassMoves) => boolean>({
       condition: ({ input: [m], output }) => (startable(m) ? output : true),
     },
     pausedAdmittedWaits: {
-      description: 'A task admitted on a paused store passes nothing again by itself: the pause starts none, and a later pass reads its lift',
+      description:
+        'A task admitted on a paused store passes nothing again by itself: the pause starts none, and a later pass reads its lift',
       condition: ({ input: [m], output }) => (m.paused && m.actions === 0 && m.filed === 0 ? !output : true),
     },
     quietWaits: {

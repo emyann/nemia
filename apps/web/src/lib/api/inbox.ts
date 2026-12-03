@@ -171,7 +171,7 @@ export const factoryInboxQuery = (factory: string) =>
   queryOptions({
     queryKey: ['inbox', { factory }],
     queryFn: async () => {
-      const list = await cards.list(namespaceOf(factory), {});
+      const list = await cards.list(namespaceOf(factory), { fieldSelector: IN_PLAY });
       return { entries: entriesOf(list), counts: list.metadata.counts };
     },
     staleTime: INBOX_FRESH_MS,

@@ -14,6 +14,7 @@ import {
   type RoleBinding,
   type RoleBindingSpec,
   type RoleSpec,
+  type RoleStatus,
 } from 'objects';
 import { Forbidden, Invalid, Missing } from '../refusal/refusal.ts';
 import type { ProposalCaller } from '../caller/index.ts';
@@ -81,7 +82,13 @@ function verbsOf<Spec, Obj extends { readonly metadata: { readonly name: string 
               message: `${name} is one of Nemia's built-in roles, served read-only: write a ${serving.what} of another name and bind that. Nothing was written.`,
             }),
           );
-        const written = yield* serving.collection(yield* RoleDoor).write({ namespace, name, since: new Date().toISOString(), spec });
+        const written = yield* serving.collection(yield* RoleDoor).write({
+          namespace,
+          name,
+          since: new Date().toISOString(),
+          spec,
+          origin: 'user',
+        });
         return serving.object(written, yield* at);
       }),
     remove: (caller: ProposalCaller, namespace: string | null, name: string) =>
@@ -100,11 +107,15 @@ function verbsOf<Spec, Obj extends { readonly metadata: { readonly name: string 
             new Missing({ message: `there is no ${serving.what} ${name}${serving.namespaced ? ` in ${namespace}` : ''} to remove.` }),
           );
         const revisions = yield* at;
-        yield* door.remove(namespace, name);
+        yield* door.remove(namespace, name, 'user');
         return serving.object(record, revisions);
       }),
   };
 }
+
+/** The status an object of a record serves: who wrote it, and the factory that keeps a template's store-wide object. */
+const statusOf = (record: { readonly origin?: 'template' | 'user'; readonly factory?: string }) =>
+  ({ origin: record.origin ?? 'user', ...(record.factory === undefined ? {} : { factory: record.factory }) }) satisfies RoleStatus;
 
 const meta = (record: { readonly namespace: string | null; readonly name: string; readonly since: string }, at: AtRevisions) => ({
   name: record.name,
@@ -118,7 +129,13 @@ const roles = verbsOf<RoleSpec, Role>({
   what: 'role',
   namespaced: true,
   collection: (door) => door.roles,
-  object: (record, at) => ({ apiVersion: API_VERSION, kind: 'Role', metadata: meta(record, at), spec: record.spec }),
+  object: (record, at) => ({
+    apiVersion: API_VERSION,
+    kind: 'Role',
+    metadata: meta(record, at),
+    spec: record.spec,
+    status: statusOf(record),
+  }),
 });
 
 const clusterRoles = verbsOf<RoleSpec, ClusterRole>({
@@ -131,7 +148,7 @@ const clusterRoles = verbsOf<RoleSpec, ClusterRole>({
     kind: 'ClusterRole',
     metadata: meta(record, at),
     spec: record.spec,
-    status: { origin: 'user' },
+    status: { origin: record.origin ?? 'user' },
   }),
   builtins: (at) =>
     builtinClusterRoles(BUILTIN_SINCE).map((role) => ({
@@ -145,7 +162,13 @@ const bindings = verbsOf<RoleBindingSpec, RoleBinding>({
   what: 'role binding',
   namespaced: true,
   collection: (door) => door.bindings,
-  object: (record, at) => ({ apiVersion: API_VERSION, kind: 'RoleBinding', metadata: meta(record, at), spec: record.spec }),
+  object: (record, at) => ({
+    apiVersion: API_VERSION,
+    kind: 'RoleBinding',
+    metadata: meta(record, at),
+    spec: record.spec,
+    status: statusOf(record),
+  }),
 });
 
 const clusterBindings = verbsOf<ClusterRoleBindingSpec, ClusterRoleBinding>({
@@ -153,7 +176,13 @@ const clusterBindings = verbsOf<ClusterRoleBindingSpec, ClusterRoleBinding>({
   what: 'cluster role binding',
   namespaced: false,
   collection: (door) => door.clusterBindings,
-  object: (record, at) => ({ apiVersion: API_VERSION, kind: 'ClusterRoleBinding', metadata: meta(record, at), spec: record.spec }),
+  object: (record, at) => ({
+    apiVersion: API_VERSION,
+    kind: 'ClusterRoleBinding',
+    metadata: meta(record, at),
+    spec: record.spec,
+    status: statusOf(record),
+  }),
 });
 
 /**

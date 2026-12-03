@@ -686,6 +686,43 @@ describe('the check of a template folder: the whole folder passes, and each rule
       'a list of strings',
     );
   });
+  test("a template's access: each holder's document is in the layout, and a stray file, a deeper path or an empty name is out", () => {
+    const rule = { resources: ['runs'], resourceNames: [], verbs: ['get'] };
+    const withAccess = (docs: Record<string, any>) => {
+      docs['roles/reader/role.yaml'] = doc('Role', 'reader', { rules: [rule] });
+      docs['rolebindings/readers/rolebinding.yaml'] = doc('RoleBinding', 'readers', {
+        roleRef: { kind: 'Role', name: 'reader' },
+        subjects: [{ kind: 'Agent', name: 'implementer' }],
+      });
+      docs['clusterrolebindings/viewers/clusterrolebinding.yaml'] = doc('ClusterRoleBinding', 'viewers', {
+        roleRef: { kind: 'ClusterRole', name: 'view' },
+        subjects: [{ kind: 'Program', name: 'land' }],
+      });
+    };
+    assert.deepEqual(refusalsOf(withAccess), []);
+    for (const holder of ['roles/reader/notes.md', 'rolebindings/readers/extra.yaml', 'clusterrolebindings/viewers/a/b.yaml', 'roles/a/b/role.yaml']) {
+      const refusals = refusalsOf(withAccess, (others) => [...others, holder]);
+      assertRefused(refusals, holder, [], 'outside the template');
+    }
+    for (const stray of ['roles//role.yaml', 'rolebindings//rolebinding.yaml', 'clusterrolebindings//clusterrolebinding.yaml'])
+      assert.ok(refusalsOf(withAccess, (others) => [...others, stray]).some((r) => r.file.startsWith(stray.split('/')[0] ?? '')));
+  });
+  test('a role naming a resource the api does not serve is refused at its rule, a subject that names a namespace and an unshipped Role are refused', () => {
+    const rule = { resources: ['runs'], resourceNames: [], verbs: ['get'] };
+    const broken = refusalsOf((docs) => {
+      docs['roles/reader/role.yaml'] = doc('Role', 'reader', { rules: [{ ...rule, resources: ['nosuch'] }] });
+    });
+    assert.ok(broken.some((r) => r.file === 'roles/reader/role.yaml' && r.at[0] === 'spec' && r.at[1] === 'rules' && r.at[2] === 0));
+    const bound = refusalsOf((docs) => {
+      docs['roles/reader/role.yaml'] = doc('Role', 'reader', { rules: [rule] });
+      docs['rolebindings/readers/rolebinding.yaml'] = doc('RoleBinding', 'readers', {
+        roleRef: { kind: 'Role', name: 'absent' },
+        subjects: [{ kind: 'Agent', name: 'implementer', namespace: 'other' }],
+      });
+    });
+    assertRefused(bound, 'rolebindings/readers/rolebinding.yaml', ['spec', 'subjects', 0, 'namespace'], 'names a namespace');
+    assertRefused(bound, 'rolebindings/readers/rolebinding.yaml', ['spec', 'roleRef', 'name'], 'carry roles/absent/role.yaml');
+  });
   test('every refusal comes back at once, sorted by file', () => {
     const refusals = refusalsOf((d) => {
       d['workflows/dev/workflow.yaml'].spec.steps[3].after = ['nope'];

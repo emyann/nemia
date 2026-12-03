@@ -34,6 +34,7 @@ import { StoreWrites } from '../../pace/pace.store.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { engineOf } from '../../runtime-client.ts';
 import { filedFromTemplate } from './applied.verb.ts';
+import { RoleDoor, type RoleDoorShape } from '../../role/role.store.ts';
 import { FACTORY_UPGRADE } from '../upgrade/upgrade.verb.ts';
 import { runWith as runEngine } from '../../runtime-client.ts';
 import { withBuiltins } from '../../../test/templated.ts';
@@ -606,5 +607,86 @@ describe('a builtin template, named: applied, recorded by its name, read whereve
     const none = path.join(scratch('wf-applied-none-'), 'templates');
     await assert.rejects(applyNamed(none, 'nope', 'team', s.repo, 'budget=3'), refusedNaming('Missing', 'no builtin template', './team'));
     assert.deepEqual(filed(), before);
+  });
+});
+
+describe("the controller keeps the access a template ships equal to the factory's tree", () => {
+  const RULE = { resources: ['runs'], resourceNames: [], verbs: ['get'] };
+  const planted = (dir: string, file: string, kind: string, name: string, spec: object) => {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    fs.writeFileSync(path.join(dir, file), stringify({ apiVersion: 'nemia.dev/v1alpha1', kind, metadata: { name }, spec }));
+  };
+  const door = <A>(use: (door: RoleDoorShape) => Effect.Effect<A, unknown>) =>
+    Effect.runPromise(
+      Effect.provideService(
+        Effect.gen(function* () {
+          return yield* use(yield* RoleDoor);
+        }),
+        StoreRoot,
+        ROOT,
+      ) as Effect.Effect<A, never, never>,
+    );
+  const roleOf = (factory: string, name: string) => door((d) => d.roles.read(factory, name));
+  const accessOf = (status: { conditions: readonly { type: string; status?: string; reason?: string }[] }) =>
+    status.conditions.find((c) => c.type === 'AccessApplied');
+
+  test("the tree's objects are written as the template's, a pass over them writes nothing, and the tree's file changed is applied", async () => {
+    vi.spyOn(console, 'log');
+    const { dir, repo } = template();
+    planted(dir, 'roles/reader/role.yaml', 'Role', 'reader', { rules: [RULE] });
+    planted(dir, 'rolebindings/readers/rolebinding.yaml', 'RoleBinding', 'readers', {
+      roleRef: { kind: 'Role', name: 'reader' },
+      subjects: [{ kind: 'Agent', name: 'reviewer' }],
+    });
+    planted(dir, 'clusterrolebindings/viewers/clusterrolebinding.yaml', 'ClusterRoleBinding', 'viewers', {
+      roleRef: { kind: 'ClusterRole', name: 'view' },
+      subjects: [{ kind: 'Program', name: 'land' }],
+    });
+    await apply('keeper', dir, repo, '--set', 'budget=7');
+    const first = await reconciled(templated('keeper'));
+    assert.equal(accessOf(first)?.status, 'True');
+    const role = await roleOf('keeper', 'reader');
+    assert.equal(role?.origin, 'template');
+    const cluster = await door((d) => d.clusterBindings.read(null, 'keeper-viewers'));
+    assert.equal(cluster?.factory, 'keeper');
+    assert.deepEqual(cluster?.spec.subjects, [{ kind: 'Program', name: 'land', namespace: 'keeper' }]);
+    await reconciled(templated('keeper'));
+    assert.equal((await roleOf('keeper', 'reader'))?.since, role?.since, 'a pass over what the tree ships writes nothing');
+    const file = path.join(treeDir(ROOT, 'keeper'), 'roles/reader/role.yaml');
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('get', 'list'));
+    await reconciled(templated('keeper'));
+    assert.deepEqual((await roleOf('keeper', 'reader'))?.spec.rules[0]?.verbs, ['list']);
+    fs.rmSync(path.dirname(file), { recursive: true });
+    await reconciled(templated('keeper'));
+    assert.equal(await roleOf('keeper', 'reader'), undefined, 'a file the tree ships no more removes its record');
+  });
+
+  test("a person's write over a record the template keeps is refused, and a person's record of a shipped name stands, said taken", async () => {
+    vi.spyOn(console, 'log');
+    const { dir, repo } = template();
+    planted(dir, 'roles/reader/role.yaml', 'Role', 'reader', { rules: [RULE] });
+    planted(dir, 'roles/own/role.yaml', 'Role', 'own', { rules: [RULE] });
+    await apply('owner', dir, repo, '--set', 'budget=7');
+    await door((d) => d.roles.write({ namespace: 'owner', name: 'own', since: 'then', spec: { rules: [] }, origin: 'user' }));
+    const status = await reconciled(templated('owner'));
+    const access = accessOf(status);
+    assert.deepEqual([access?.status, access?.reason], ['False', 'AccessTaken']);
+    assert.deepEqual((await roleOf('owner', 'own'))?.spec, { rules: [] }, "the person's record stands");
+    assert.equal((await roleOf('owner', 'reader'))?.origin, 'template');
+    const refused = await door((d) => (Effect.result(d.roles.write({ namespace: 'owner', name: 'reader', since: 'then', spec: { rules: [] } }))),
+    );
+    assert.equal(refused._tag, 'Failure');
+  });
+
+  test('a file of the tree that does not read leaves every record as it is, said AccessUnread', async () => {
+    vi.spyOn(console, 'log');
+    const { dir, repo } = template();
+    planted(dir, 'roles/reader/role.yaml', 'Role', 'reader', { rules: [RULE] });
+    await apply('unread', dir, repo, '--set', 'budget=7');
+    await reconciled(templated('unread'));
+    fs.writeFileSync(path.join(treeDir(ROOT, 'unread'), 'roles/reader/role.yaml'), 'spec: [unclosed');
+    const status = await reconciled(templated('unread'));
+    assert.equal(accessOf(status)?.reason, 'AccessUnread');
+    assert.equal((await roleOf('unread', 'reader'))?.origin, 'template');
   });
 });

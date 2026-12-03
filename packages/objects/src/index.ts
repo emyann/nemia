@@ -343,6 +343,7 @@ export {
   RoleBindingSpec,
   RoleList,
   RoleRef,
+  RoleStatus,
   RoleRule,
   RoleSpec,
   RoleSubject,

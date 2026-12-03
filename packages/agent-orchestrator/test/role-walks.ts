@@ -16,7 +16,10 @@ const RULES: RoleSpec = { rules: [{ resources: ['runs'], resourceNames: [], verb
 
 /** A role named `name` in `namespace` (null for a store-wide one), granting `spec`. */
 const aRole = (name: string, namespace: string | null = 'acme', spec: RoleSpec = RULES) =>
-  ({ namespace, name, since: '2026-11-01T00:00:00.000Z', spec }) satisfies RoleRecord<RoleSpec>;
+  ({ namespace, name, since: '2026-11-01T00:00:00.000Z', spec, origin: 'user' }) satisfies RoleRecord<RoleSpec>;
+
+/** A role the template keeps, as the factory's pass writes it. */
+const aTemplateRole = (name: string, spec: RoleSpec = RULES) => ({ ...aRole(name, 'acme', spec), origin: 'template' }) satisfies RoleRecord<RoleSpec>;
 
 export const ROLE_WALKS: Readonly<Record<string, readonly Walk[]>> = {
   'roles.list': [
@@ -67,6 +70,36 @@ export const ROLE_WALKS: Readonly<Record<string, readonly Walk[]>> = {
         return [await settled(door.roles.remove('acme', 'reader')), await settled(door.roles.read('acme', 'reader'))];
       },
       says: [true, undefined],
+    },
+  ],
+  'roles.kept by the template': [
+    {
+      name: 'REFUSED: a person writes over a template record, Conflict, and the record stands',
+      walk: async ({ door }) => {
+        await settled(door.roles.write(aTemplateRole('reader')));
+        const other: RoleSpec = { rules: [{ resources: ['cards'], resourceNames: [], verbs: ['get'] }] };
+        return [await acted(door.roles.write(aRole('reader', 'acme', other))), await settled(door.roles.read('acme', 'reader'))];
+      },
+      says: [{ refused: 'Conflict' }, aTemplateRole('reader')],
+    },
+    {
+      name: 'REFUSED: a person removes a template record, Conflict, and the record stands',
+      walk: async ({ door }) => {
+        await settled(door.roles.write(aTemplateRole('reader')));
+        return [await acted(door.roles.remove('acme', 'reader', 'user')), await settled(door.roles.read('acme', 'reader'))];
+      },
+      says: [{ refused: 'Conflict' }, aTemplateRole('reader')],
+    },
+    {
+      name: 'the template writes over and removes its own record',
+      walk: async ({ door }) => {
+        await settled(door.roles.write(aTemplateRole('reader')));
+        const other: RoleSpec = { rules: [{ resources: ['cards'], resourceNames: [], verbs: ['get'] }] };
+        await settled(door.roles.write(aTemplateRole('reader', other)));
+        const changed = (await settled(door.roles.read('acme', 'reader')))?.spec;
+        return [changed, await settled(door.roles.remove('acme', 'reader', 'template')), await settled(door.roles.read('acme', 'reader'))];
+      },
+      says: [{ rules: [{ resources: ['cards'], resourceNames: [], verbs: ['get'] }] }, true, undefined],
     },
   ],
   'clusterRoles.list': [

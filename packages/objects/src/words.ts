@@ -269,7 +269,7 @@ export const TOLD_VIA = ['prompt', 'brief'] as const;
 export type ToldVia = (typeof TOLD_VIA)[number];
 
 /** The conditions the controller says of a templated factory: whether its base holds the template, and whether an upgrade waits. */
-export const FACTORY_CONDITION_TYPES = ['Applied', 'ConflictsPending'] as const;
+export const FACTORY_CONDITION_TYPES = ['Applied', 'ConflictsPending', 'AccessApplied'] as const;
 
 /** One of `FACTORY_CONDITION_TYPES`. */
 export type FactoryConditionType = (typeof FACTORY_CONDITION_TYPES)[number];
@@ -287,6 +287,9 @@ export const FACTORY_CONDITION_REASONS = [
   'Merged',
   'UpgradePending',
   'Conflicts',
+  'AccessKept',
+  'AccessTaken',
+  'AccessUnread',
 ] as const;
 
 /** One of `FACTORY_CONDITION_REASONS`. */
@@ -684,8 +687,11 @@ export const PROPOSABLE_KINDS = [
 /** What a binding's `roleRef` names: a factory's Role, or a store-wide ClusterRole. */
 export const ROLE_REF_KINDS = ['Role', 'ClusterRole'] as const;
 
-/** Where a ClusterRole comes from: Nemia's own (`builtin`, served read-only) or written by the person (`user`). */
-export const ROLE_ORIGINS = ['builtin', 'user'] as const;
+/**
+ * Where an object of access comes from: Nemia's own (`builtin`, served read-only), written by the person (`user`), or shipped by the
+ * template a factory was made from and kept from its tree (`template`).
+ */
+export const ROLE_ORIGINS = ['builtin', 'user', 'template'] as const;
 
 /**
  * The resources whose change grants access, as a proposal's changes name them: the plural of each role kind. Only the person approves a

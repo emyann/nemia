@@ -1,0 +1,10 @@
+apiVersion: nemia.dev/v1alpha1
+kind: Role
+metadata:
+  name: condition-writer
+  description: "Write a run's conditions, as the programs land and ci-watch do."
+spec:
+  rules:
+    - resources: [runs/conditions]
+      resourceNames: []
+      verbs: [update]

@@ -5,7 +5,7 @@
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Schema } from 'effect';
-import { ClusterRoleBindingSpec, RoleBindingSpec, RoleRule, RoleSpec } from 'objects';
+import { ClusterRoleBinding, ClusterRoleBindingSpec, Role, RoleBinding, RoleBindingSpec, RoleRule, RoleSpec, RoleStatus } from 'objects';
 
 const decodes = (schema: Schema.Decoder<unknown>, value: unknown) => Schema.decodeUnknownExit(schema)(value)._tag === 'Success';
 
@@ -55,5 +55,31 @@ describe('a binding', () => {
 
   test('REFUSED: a subject of kind User', () => {
     assert.ok(!decodes(RoleBindingSpec, { roleRef, subjects: [{ kind: 'User', name: 'x' }] }));
+  });
+});
+
+describe('a status of access', () => {
+  const metadata = { name: 'x', creationTimestamp: '2026-01-01T00:00:00.000Z', resourceVersion: '1' };
+  const head = (kind: string) => ({ apiVersion: 'nemia/v1', kind, metadata });
+  const subjects = [{ kind: 'Agent', name: 'seldon' }];
+
+  test('each of the three kinds decodes with the origin user or template', () => {
+    for (const origin of ['user', 'template']) {
+      const status = { origin };
+      assert.ok(decodes(Role, { ...head('Role'), spec: { rules: [] }, status }));
+      assert.ok(decodes(RoleBinding, { ...head('RoleBinding'), spec: { roleRef: { kind: 'Role', name: 'r' }, subjects }, status }));
+      assert.ok(
+        decodes(ClusterRoleBinding, {
+          ...head('ClusterRoleBinding'),
+          spec: { roleRef: { kind: 'ClusterRole', name: 'view' }, subjects },
+          status: { origin, factory: 'f' },
+        }),
+      );
+    }
+  });
+
+  test('REFUSED: an origin that is neither, and builtin, which names no record of these kinds', () => {
+    assert.ok(!decodes(RoleStatus, { origin: 'person' }));
+    assert.ok(!decodes(RoleStatus, { origin: 'builtin' }));
   });
 });

@@ -237,6 +237,14 @@
       ]
     },
     {
+      "term": "Access origin",
+      "meaning": "who wrote an object of access (a Role, a RoleBinding, a ClusterRoleBinding), in its status: `user`, the person, by a write or an approved proposal; or `template`, the factory's template, which keeps it from the factory's tree each pass and refuses a person's write over it (`ROLE_ORIGINS`, `packages/objects/src/words.ts`)."
+    },
+    {
+      "term": "AccessApplied",
+      "meaning": "the condition of a templated factory that says whether the access its tree ships (`roles/`, `rolebindings/`, `clusterrolebindings/`) is held as records: `True` with reason `AccessKept`; `False` with `AccessTaken` where a person's record holds a shipped name, or `AccessUnread` where a file of the tree does not read (`FACTORY_CONDITION_TYPES`, `packages/objects/src/words.ts`)."
+    },
+    {
       "term": "Library",
       "meaning": "the store's one library of skills, agents, MCP servers and workflows, served in no namespace (`/api/skills`, `/api/agents`, `/api/mcpservers`, `/api/workflows`): the person's items (origin `user`) beside what Nemia ships (`builtin`). A factory resolves a library item only once it has added it."
     },

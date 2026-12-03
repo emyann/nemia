@@ -173,6 +173,9 @@ type Spec = Record<string, unknown>;
 /** The tree's folder of workflows, agents and skills, as yours lays them out. */
 const WORKFLOWS = 'workflows';
 
+/** The holders of a template's access, each file of them copied byte for byte to the same path at the tree's root. */
+const ACCESS_FOLDERS: readonly string[] = ['roles', 'rolebindings', 'clusterrolebindings'];
+
 /** The keys of a harness's block that today's format writes as they are. */
 const BLOCK_WORDS = ['model', 'effort', 'context', 'codeMode', 'tracing'] as const;
 
@@ -500,6 +503,7 @@ function renderRules(rules: string | undefined, out: Rendered) {
  * agent, each skill carried whole (a `skill.yaml` left behind: what it fetches is refused by the check), `factory.json` holding every
  * workflow, the manifest's hires, its revisions policy, its card triggers whose selector renders non-empty, its label values and its
  * programs, the
+ * template's access (`roles/`, `rolebindings/`, `clusterrolebindings/`) copied as it is to the same paths at the tree's root, the
  * template's `home/` carried whole into the tree's `home/` (`HOME_FOLDER`), `NEMIA.md` from the manifest's instruction or the template's
  * own, and `RULES.md` from its rules, as `renderRules` writes them. Refused, each by name, nothing to write: what `renderStep`,
  * `renderAgent` or `renderRules` refuses, and a block of a harness the step or agent does not run on.
@@ -547,6 +551,7 @@ export function renderFactory(read: TemplateRead, params: Params) {
       out.copies.push({ path: `${WORKFLOWS}/${file}`, from: file });
     if (holder === CARRIED_FOLDER) out.copies.push({ path: `${WORKFLOWS}/${file}`, from: file });
     if (holder === HOME_FOLDER) out.copies.push({ path: file, from: file });
+    if (ACCESS_FOLDERS.includes(holder ?? '')) out.copies.push({ path: file, from: file });
   }
   const instruction = textOr(manifest.instruction, 'NEMIA.md', read, params);
   if (instruction !== undefined) out.files.push({ path: 'NEMIA.md', text: `${instruction.trim()}\n` });

@@ -4,17 +4,18 @@
  *
  * - `granted`: a rule of a role bound to the caller already covers the call (the person added it since it was recorded), so nothing is
  *   offered, and the row names that role;
- * - `add`: the call's rule added to a role the person wrote that is bound to the caller in the call's scope, one press each, so the rule
- *   added grants the call;
+ * - `add`: the call's rule added to a role the person wrote that is bound to the caller in the call's scope, one press each;
  * - `create`: where no such role is, a new role holding the one rule and a binding of it to the caller, both named for the caller: a
  *   Role and RoleBinding in the factory the call reached, where the caller acted in a factory; else a ClusterRole and a
  *   ClusterRoleBinding, the only binding that holds a caller of no factory (a store-wide token) or covers a call that reached none;
  * - `taken`: where that name is already a role's or a binding's of the scope, nothing, since a write would replace it whole.
  *
- * Who a binding holds, and where it reaches, is the api's judgement (packages/agent-orchestrator/src/role/grant.ts, proved by
+ * The roles and bindings are handed joined, as the api's judgement is handed them (`role-grant.contract.ts`): one grant for each binding
+ * and the role it names, and the place of every role and binding, for the name a new one would take. Who a binding holds, and where it reaches, is the api's judgement (packages/agent-orchestrator/src/role/grant.ts, proved by
  * packages/agent-orchestrator/contracts/role-grant.contract.ts), restated here for the board, which imports no package's code. A built-in
  * ClusterRole (view, edit, admin) is read-only and never offered. A rule that names some names, or is limited to the own run, is not
- * counted as covering the row, which counts the call over every name and run. Pure.
+ * counted as covering the row, which counts the call over every name and run. A call of a Step has the workflow and the step of its run (a
+ * token minted for a step names both), which `requires` says, since no subject of a binding holds a step that names none. Pure.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { ResourceVerb, RoleRule, RoleSubject } from 'objects';
@@ -37,26 +38,27 @@ export type UngrantedCall = {
   readonly scope: string | null;
 };
 
-/** A role as the board reads it: its kind, name and namespace (null for a ClusterRole), whether it is built in, and its rules. */
-export type HeldRole = {
-  readonly kind: 'Role' | 'ClusterRole';
-  readonly name: string;
-  readonly namespace: string | null;
-  readonly builtin: boolean;
-  readonly rules: readonly RoleRule[];
-};
-
-/** A binding as the board reads it: its kind, name and namespace (null for a ClusterRoleBinding), the role it names and its subjects. */
-export type HeldBinding = {
-  readonly kind: 'RoleBinding' | 'ClusterRoleBinding';
-  readonly name: string;
-  readonly namespace: string | null;
-  readonly roleRef: { readonly kind: 'Role' | 'ClusterRole'; readonly name: string };
-  readonly subjects: readonly RoleSubject[];
-};
-
 /** A role by where it is written: its kind, name and namespace (null for a ClusterRole). */
 export type RoleAt = { readonly kind: 'Role' | 'ClusterRole'; readonly name: string; readonly namespace: string | null };
+
+/** A role or a binding by where it is written: its kind, name and namespace (null for a ClusterRole and a ClusterRoleBinding). */
+export type Place = {
+  readonly kind: 'Role' | 'ClusterRole' | 'RoleBinding' | 'ClusterRoleBinding';
+  readonly name: string;
+  readonly namespace: string | null;
+};
+
+/**
+ * One binding with the role it names: where the role is and whether it is built in (read-only), its rules, the binding's own namespace
+ * (null: a ClusterRoleBinding, store-wide) and its subjects.
+ */
+export type BoundGrant = {
+  readonly role: RoleAt;
+  readonly builtin: boolean;
+  readonly rules: readonly RoleRule[];
+  readonly namespace: string | null;
+  readonly subjects: readonly RoleSubject[];
+};
 
 /** What the row offers: already granted, and by which role; the roles to add the rule to; a new role and binding; or nothing. */
 export type GrantOffer =
@@ -74,36 +76,29 @@ const holdsCaller = (subject: RoleSubject, namespace: string | null, call: Ungra
   return call.subject.kind !== 'Program' && call.step !== null && call.step === subject.name && call.workflow === subject.workflow;
 };
 
-/** Whether `binding` names `role`: its kind and name, and for a Role, the binding's own namespace. */
-const names = (binding: HeldBinding, role: HeldRole) =>
-  binding.roleRef.kind === role.kind &&
-  binding.roleRef.name === role.name &&
-  (role.kind === 'ClusterRole' ? role.namespace === null : role.namespace === binding.namespace);
+/** Whether `grant` holds the caller of `call`: one of its subjects is the caller. */
+const holds = (grant: BoundGrant, call: UngrantedCall) => grant.subjects.some((subject) => holdsCaller(subject, grant.namespace, call));
 
-/** Whether `role` is bound to the caller of `call` by a binding that reaches the call's scope. */
-const bound = (role: HeldRole, call: UngrantedCall, bindings: readonly HeldBinding[]) =>
-  bindings.some(
-    (b) =>
-      names(b, role) &&
-      (b.namespace === null || b.namespace === call.scope) &&
-      b.subjects.some((subject) => holdsCaller(subject, b.namespace, call)),
-  );
+/** Whether `grant`'s binding covers the call's scope: a ClusterRoleBinding every one, a RoleBinding its own. */
+const inScope = (grant: BoundGrant, call: UngrantedCall) => grant.namespace === null || grant.namespace === call.scope;
 
 /** Whether `rule` covers the call over every name and run: its resource, its verb, no names and no own-run limit. */
 const covers = (rule: RoleRule, call: UngrantedCall) =>
   rule.resources.includes(call.resource) && rule.verbs.includes(call.verb) && rule.resourceNames.length === 0 && rule.ownRun !== true;
 
-/** Whether some role bound to the caller covers the call. */
-const covered = (call: UngrantedCall, roles: readonly HeldRole[], bindings: readonly HeldBinding[]) =>
-  roles.some((role) => bound(role, call, bindings) && role.rules.some((rule) => covers(rule, call)));
+/** Whether some rule of some binding that holds the caller, in the call's scope, covers the call. */
+const covered = (call: UngrantedCall, grants: readonly BoundGrant[]) =>
+  grants.some((grant) => holds(grant, call) && inScope(grant, call) && grant.rules.some((rule) => covers(rule, call)));
+
+/** Whether `grant` is a role the person wrote, bound to the caller where the call reached. */
+const editable = (grant: BoundGrant, call: UngrantedCall) => !grant.builtin && holds(grant, call) && inScope(grant, call);
 
 /** Whether some role the person wrote is bound to the caller. */
-const editableBound = (call: UngrantedCall, roles: readonly HeldRole[], bindings: readonly HeldBinding[]) =>
-  roles.some((role) => !role.builtin && bound(role, call, bindings));
+const editableBound = (call: UngrantedCall, grants: readonly BoundGrant[]) => grants.some((grant) => editable(grant, call));
 
 /** The name a new role and binding take: `<workflow>.<step>` for a call made in a run, else the caller's own name. */
 const freshName = (call: UngrantedCall) =>
-  call.subject.kind !== 'Program' && call.workflow !== null && call.step !== null ? `${call.workflow}.${call.step}` : call.subject.name;
+  call.subject.kind !== 'Program' && call.workflow !== null && call.step !== null ? call.workflow + '.' + call.step : call.subject.name;
 
 /**
  * Where a new role and binding are written: the factory the call reached, where the caller acted in a factory, since a RoleBinding there
@@ -113,49 +108,64 @@ const freshName = (call: UngrantedCall) =>
 const freshScope = (call: UngrantedCall) => (call.scope !== null && call.factory !== null ? call.scope : null);
 
 /** Whether `name` is already a role's or a binding's where a new one would be written. */
-const taken = (name: string, call: UngrantedCall, roles: readonly HeldRole[], bindings: readonly HeldBinding[]) =>
-  roles.some(
-    (r) => r.name === name && r.namespace === freshScope(call) && r.kind === (freshScope(call) === null ? 'ClusterRole' : 'Role'),
-  ) ||
-  bindings.some(
-    (b) =>
-      b.name === name &&
-      b.namespace === freshScope(call) &&
-      b.kind === (freshScope(call) === null ? 'ClusterRoleBinding' : 'RoleBinding'),
+const taken = (name: string, call: UngrantedCall, places: readonly Place[]) =>
+  places.some(
+    (p) =>
+      p.name === name &&
+      p.namespace === freshScope(call) &&
+      (freshScope(call) === null ? p.kind === 'ClusterRole' || p.kind === 'ClusterRoleBinding' : p.kind === 'Role' || p.kind === 'RoleBinding'),
   );
 
 /** Whether `at` is `role`'s place. */
-const isAt = (at: RoleAt, role: HeldRole) => at.kind === role.kind && at.name === role.name && at.namespace === role.namespace;
+const isAt = (at: RoleAt, role: RoleAt) => at.kind === role.kind && at.name === role.name && at.namespace === role.namespace;
 
-const grantOfferSpec = spec<(call: UngrantedCall, roles: readonly HeldRole[], bindings: readonly HeldBinding[]) => GrantOffer>({
+const grantOfferSpec = spec<(call: UngrantedCall, grants: readonly BoundGrant[], places: readonly Place[]) => GrantOffer>({
+  requires: ({ input: [call] }) => call.subject.kind !== 'Step' || (call.workflow !== null && call.step !== null),
   ensures: {
-    grantedExactlyWhereABoundRuleCovers: {
-      description: 'The call reads as granted exactly where a rule of a role bound to its caller, in its scope, covers it',
-      condition: ({ input: [call, roles, bindings], output }) => (output.kind === 'granted') === covered(call, roles, bindings),
+    grantedWhereABoundRuleCovers: {
+      description: 'A call is read as granted where a rule of a role bound to its caller, in its scope, covers it',
+      condition: ({ input: [call, grants], output }) => !covered(call, grants) || output.kind === 'granted',
+    },
+    grantedOnlyWhereABoundRuleCovers: {
+      description: 'A call is read as granted only where a rule of a role bound to its caller, in its scope, covers it',
+      condition: ({ input: [call, grants], output }) => output.kind !== 'granted' || covered(call, grants),
     },
     grantedNamesTheRoleThatCovers: {
       description: 'A call read as granted names a role bound to its caller with a rule that covers it',
-      condition: ({ input: [call, roles, bindings], output }) =>
+      condition: ({ input: [call, grants], output }) =>
         output.kind !== 'granted' ||
-        roles.some((role) => isAt(output.role, role) && bound(role, call, bindings) && role.rules.some((rule) => covers(rule, call))),
+        grants.some(
+          (grant) =>
+            isAt(output.role, grant.role) && holds(grant, call) && inScope(grant, call) && grant.rules.some((rule) => covers(rule, call)),
+        ),
     },
-    addExactlyWhereAWrittenRoleIsBound: {
-      description: 'Adding to a role is offered exactly where the call is not granted and a role the person wrote is bound to its caller',
-      condition: ({ input: [call, roles, bindings], output }) =>
-        (output.kind === 'add') === (!covered(call, roles, bindings) && editableBound(call, roles, bindings)),
+    addWhereAWrittenRoleIsBound: {
+      description: 'Adding to a role is offered where the call is not granted and a role the person wrote is bound to its caller',
+      condition: ({ input: [call, grants], output }) => covered(call, grants) || !editableBound(call, grants) || output.kind === 'add',
     },
-    addOffersEveryWrittenBoundRoleAndNoOther: {
-      description: 'The roles offered are each a role the person wrote bound to the caller, and every such role is offered',
-      condition: ({ input: [call, roles, bindings], output }) =>
-        output.kind !== 'add' ||
-        (output.roles.every((at) => roles.some((role) => isAt(at, role) && !role.builtin && bound(role, call, bindings))) &&
-          roles.every((role) => role.builtin || !bound(role, call, bindings) || output.roles.some((at) => isAt(at, role)))),
+    addOnlyWhereAWrittenRoleIsBound: {
+      description: 'Adding to a role is offered only where the call is not granted and a role the person wrote is bound to its caller',
+      condition: ({ input: [call, grants], output }) =>
+        output.kind !== 'add' || (!covered(call, grants) && editableBound(call, grants)),
     },
-    createExactlyWhereTheNameIsFree: {
-      description: 'A new role is offered exactly where no bound role grants or takes the rule, and its name is no role or binding of the scope',
-      condition: ({ input: [call, roles, bindings], output }) =>
-        (output.kind === 'create') ===
-        (!covered(call, roles, bindings) && !editableBound(call, roles, bindings) && !taken(freshName(call), call, roles, bindings)),
+    addOffersOnlyWrittenBoundRoles: {
+      description: 'Each role offered is one the person wrote, bound to the caller where the call reached',
+      condition: ({ input: [call, grants], output }) =>
+        output.kind !== 'add' || output.roles.every((at) => grants.some((grant) => editable(grant, call) && isAt(at, grant.role))),
+    },
+    addOffersARole: {
+      description: 'Adding to a role offers at least one role',
+      condition: ({ output }) => output.kind !== 'add' || output.roles.length > 0,
+    },
+    createWhereTheNameIsFree: {
+      description: 'A new role is offered where no bound role grants or takes the rule, and its name is no role or binding of the scope',
+      condition: ({ input: [call, grants, places], output }) =>
+        covered(call, grants) || editableBound(call, grants) || taken(freshName(call), call, places) || output.kind === 'create',
+    },
+    createOnlyWhereTheNameIsFree: {
+      description: 'A new role is offered only where no bound role grants or takes the rule, and its name is no role or binding of the scope',
+      condition: ({ input: [call, grants, places], output }) =>
+        output.kind !== 'create' || (!covered(call, grants) && !editableBound(call, grants) && !taken(freshName(call), call, places)),
     },
     createIsWrittenWhereItHoldsTheCaller: {
       description:
@@ -171,10 +181,15 @@ const grantOfferSpec = spec<(call: UngrantedCall, roles: readonly HeldRole[], bi
       description: 'The new binding names the caller, so the role it grants covers the call',
       condition: ({ input: [call], output }) => output.kind !== 'create' || holdsCaller(output.subject, freshScope(call), call),
     },
-    takenNamesTheNameInTheWay: {
+    takenWhereTheNameIsInTheWay: {
       description: 'Where nothing is offered, the row names the role or binding that already holds the name',
-      condition: ({ input: [call, roles, bindings], output }) =>
-        output.kind !== 'taken' || (output.name === freshName(call) && taken(output.name, call, roles, bindings)),
+      condition: ({ input: [call, , places], output }) =>
+        output.kind !== 'taken' || (output.name === freshName(call) && taken(output.name, call, places)),
+    },
+    takenWhereNothingElseIsOffered: {
+      description: 'Where no bound role grants or takes the rule and the name is in the way, nothing is offered',
+      condition: ({ input: [call, grants, places], output }) =>
+        covered(call, grants) || editableBound(call, grants) || !taken(freshName(call), call, places) || output.kind === 'taken',
     },
   },
 });

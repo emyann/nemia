@@ -1,16 +1,17 @@
 /**
  * A program's task, as the programs' controller files it (`programsBeat`), over the runtime's own engine under the store's own admission
- * (`storeAdmission`, `storeLimits`) and a planted machine: it asks the memory a program uses (`PROGRAM_RESOURCES`), and admission counts
- * it at that, where a session with none of its own keeps the store's default ask (`WF_MEMORY_REQUEST`); and on a host that makes no scope
- * (the runtime's probe, `scopeRefusal`, of a program that refuses, `false`), whose harness refuses a limited start as the runtime's
- * `scopeFor` does, the program is filed with no limit and starts. A boundary test: the engine's stand-in has no pass that admits.
+ * (`storeAdmission`, `storeLimits`) and a planted machine: it asks the memory a program holds at rest (`PROGRAM_RESOURCES`) and no limit,
+ * admission counts it at that, where a session with none of its own keeps the store's default ask (`WF_MEMORY_REQUEST`), and it starts
+ * under the store's default limit (`WF_MEMORY_LIMIT`); and on a host with no limit set, whose harness refuses a limited start as the
+ * runtime's `scopeFor` does on a host that makes no scope, the program starts bare. A boundary test: the engine's stand-in has no pass
+ * that admits.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect } from 'effect';
-import { Engine as RuntimeEngine, scopeRefusal, type Sighting } from 'agent-runtime';
+import { Engine as RuntimeEngine, type Sighting } from 'agent-runtime';
 import { scratch } from 'test-kit/scratch';
 import { StoreRoot } from '../config/root.store.ts';
 import { settingsOf, type Env } from '../config/config.store.ts';
@@ -83,19 +84,18 @@ const engineAt = (root: string, env: Env, h: AsyncRunner) => {
  * One beat of the controller over `factories` on `e`, at the store `root`.
  * @param root The store's root.
  * @param e The engine.
- * @param holdsLimit Whether the host holds a memory limit.
  * @param factories The factories that declare programs.
  */
-const beatOn = (root: string, e: ReturnType<typeof engineAt>, holdsLimit: () => boolean, factories: readonly FactoryListing[]) =>
+const beatOn = (root: string, e: ReturnType<typeof engineAt>, factories: readonly FactoryListing[]) =>
   Effect.runPromise(
-    programsBeat(declaredPrograms(factories), holdsLimit).pipe(
+    programsBeat(declaredPrograms(factories)).pipe(
       Effect.provide(EngineService.layer(e)),
       Effect.provide(tokenDoorAt(root)),
       Effect.provide(StoreRoot.layer(root)),
     ),
   );
 
-test('a program’s task asks 256Mi and is limited to 1Gi, and the store’s admission counts it at that, where a session keeps the store’s default ask', async () => {
+test('a program’s task asks 256Mi and no limit, the store’s admission counts it at that, where a session keeps the store’s default ask, and it starts under the store’s default limit', async () => {
   const root = scratch('wf-programs-admitted-');
   const env: Env = {
     ...process.env,
@@ -107,19 +107,26 @@ test('a program’s task asks 256Mi and is limited to 1Gi, and the store’s adm
     WF_KEPT_TURNS: '0',
   };
   const e = engineAt(root, env, working().runner);
-  await beatOn(root, e, () => true, [listed('mill'), listed('forge')]);
+  await beatOn(root, e, [listed('mill'), listed('forge')]);
   const session = await Effect.runPromise(e.file({ brief: 'a session', cwd: '/r', harness: 'claude' }));
   const pass = await Effect.runPromise(e.tick());
   const programs = pass.views.filter((v) => v.id.startsWith('program-'));
   assert.equal(programs.length, 2);
   for (const v of programs) {
-    assert.deepEqual(v.state.resources, PROGRAM_RESOURCES);
+    assert.deepEqual(v.state.resources, { requests: { memory: '256Mi' } });
     assert.equal(v.admission, 'admitted', 'two programs at 256Mi fit the 1Gi above the floor, where two at 2048Mi would not');
   }
   assert.deepEqual(pass.views.find((v) => v.id === session)?.waits, { for: 'memory', needBytes: 2048 * MI, roomBytes: 512 * MI });
+  await Effect.runPromise(e.tick());
+  for (const v of programs)
+    assert.deepEqual(
+      (await Effect.runPromise(e.view(v.id))).state.attempts?.at(-1)?.resources,
+      { limits: { memory: '8Gi' }, requests: { memory: '256Mi' } },
+      'it runs under the store’s default limit beside its own request',
+    );
 });
 
-test('on a host that makes no scope, a program is filed with its request alone and starts, where a limited one would be refused its start', async () => {
+test('on a host with no memory limit set, a program starts bare, where a limited one would be refused its start', async () => {
   const root = scratch('wf-programs-scopeless-');
   const env: Env = {
     ...process.env,
@@ -132,13 +139,13 @@ test('on a host that makes no scope, a program is filed with its request alone a
   };
   const h = working(true);
   const e = engineAt(root, env, h.runner);
-  await beatOn(root, e, () => scopeRefusal(undefined, 'false') === undefined, [listed('mill')]);
+  await beatOn(root, e, [listed('mill')]);
   await Effect.runPromise(e.tick());
   await Effect.runPromise(e.tick());
   const [id] = JSON.parse(fs.readFileSync(path.join(root, 'programs.json'), 'utf8')) as string[];
   assert.ok(id);
   const view = await Effect.runPromise(e.view(id));
-  assert.deepEqual(view.state.resources, { requests: PROGRAM_RESOURCES.requests });
+  assert.deepEqual(view.state.resources, PROGRAM_RESOURCES);
   assert.equal(view.state.settled ?? null, null, 'its start was not refused');
   assert.equal(h.sessions.size, 1, 'its session was spawned');
 });

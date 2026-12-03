@@ -24,8 +24,8 @@ import { needsEnv } from '../needs/needs.verb.ts';
 import { ownBin } from '../nemia/level.store.ts';
 import { CARRIED_FOLDER } from '../step/step.ts';
 import {
+  PROGRAM_RESOURCES,
   programDownMessage,
-  programResources,
   programStatus,
   programTaskId,
   programsDue,
@@ -81,13 +81,12 @@ export const declaredPrograms = (listing: readonly FactoryListing[]) =>
 /**
  * A program's task as the engine is asked to file it: the command harness, long-lived, its line run by the shell in the factory's tree,
  * its stdout and stderr one stream, the tools folder and the daemon's own bin first on its path, the factory's name and carried files
- * and its session token in its environment, and the memory a program asks (`programResources`) in place of a session's defaults.
+ * and its session token in its environment, and the memory a program asks (`PROGRAM_RESOURCES`) in place of a session's defaults.
  * @param d The program, as `declaredPrograms` gives it.
  * @param token The program's session token, minted as it is filed.
  * @param home The store's root folder.
- * @param holdsLimit Whether the host holds a memory limit, so the task is filed with one.
  */
-const programSpec = (d: Declared, token: string, home: string, holdsLimit: boolean) => {
+const programSpec = (d: Declared, token: string, home: string) => {
   const bin = ownBin();
   const base = { ...process.env, ...(bin === undefined ? {} : { PATH: `${bin}${path.delimiter}${process.env.PATH ?? ''}` }) };
   return {
@@ -96,7 +95,7 @@ const programSpec = (d: Declared, token: string, home: string, holdsLimit: boole
     restartPolicy: 'Always',
     brief: `program ${d.name} of ${d.factory}: ${d.program.run}`,
     cwd: d.tree,
-    resources: programResources(holdsLimit),
+    resources: PROGRAM_RESOURCES,
     config: {
       command: ['sh', '-c', `exec 2>&1\n${d.program.run}`],
       env: {
@@ -128,10 +127,8 @@ const heldOf = (e: Engine, ids: readonly string[]) =>
  * One beat over the programs `declared`: the tasks of the record read off the engine, each task owed filed (its id recorded first, so a
  * filing that fails is tried again under the same id) and each owed a stop asked. Answers what it filed and what it stopped.
  * @param declared The programs the factories' templates declare now (`declaredPrograms`).
- * @param holdsLimit Asks whether the host holds a memory limit, only on a beat that files a task: the tasks it files are limited where
- * it does.
  */
-export const programsBeat = Effect.fn('programsBeat')(function* (declared: readonly Declared[], holdsLimit: () => boolean) {
+export const programsBeat = Effect.fn('programsBeat')(function* (declared: readonly Declared[]) {
   const home = yield* StoreRoot;
   const e = yield* EngineService;
   const ids = filedIds(home);
@@ -143,10 +140,9 @@ export const programsBeat = Effect.fn('programsBeat')(function* (declared: reado
   recorded(home, [
     ...new Set([...ids.filter((id) => declared.some((d) => d.id === id) || held.some((h) => h.id === id && !h.settled)), ...due.file]),
   ]);
-  const limited = due.file.length > 0 && holdsLimit();
   for (const id of due.file) {
     const d = declared.find((one) => one.id === id);
-    if (d !== undefined) yield* asked('file', e.file(programSpec(d, yield* programToken(d), home, limited)));
+    if (d !== undefined) yield* asked('file', e.file(programSpec(d, yield* programToken(d), home)));
   }
   for (const h of held.filter((one) => one.settled && declared.some((d) => d.id === one.id)))
     yield* Effect.logWarning(programDownMessage(h.id));
@@ -154,12 +150,9 @@ export const programsBeat = Effect.fn('programsBeat')(function* (declared: reado
   return due;
 });
 
-/**
- * One beat: the programs declared read, then `programsBeat` over them.
- * @param holdsLimit Asks whether the host holds a memory limit, as `programsBeat` takes it.
- */
-export const programsOnce = Effect.fn('programsOnce')(function* (holdsLimit: () => boolean) {
-  return yield* programsBeat(declaredPrograms(yield* listedAt(yield* StoreRoot)), holdsLimit);
+/** One beat: the programs declared read, then `programsBeat` over them. */
+export const programsOnce = Effect.fn('programsOnce')(function* () {
+  return yield* programsBeat(declaredPrograms(yield* listedAt(yield* StoreRoot)));
 });
 
 /**

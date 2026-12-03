@@ -11,7 +11,8 @@
  * - `taken`: where that name is already a role's or a binding's of the scope, nothing, since a write would replace it whole.
  *
  * The roles and bindings are handed joined, as the api's judgement is handed them (`role-grant.contract.ts`): one grant for each binding
- * and the role it names, and the place of every role and binding, for the name a new one would take. Who a binding holds, and where it reaches, is the api's judgement (packages/agent-orchestrator/src/role/grant.ts, proved by
+ * and the role it names, and the place of every role and binding, for the name a new one would take. Who a binding holds, and where it
+ * reaches, is the api's judgement (packages/agent-orchestrator/src/role/grant.ts, proved by
  * packages/agent-orchestrator/contracts/role-grant.contract.ts), restated here for the board, which imports no package's code. A built-in
  * ClusterRole (view, edit, admin) is read-only and never offered. A rule that names some names, or is limited to the own run, is not
  * counted as covering the row, which counts the call over every name and run. A call of a Step has the workflow and the step of its run (a
@@ -113,7 +114,9 @@ const taken = (name: string, call: UngrantedCall, places: readonly Place[]) =>
     (p) =>
       p.name === name &&
       p.namespace === freshScope(call) &&
-      (freshScope(call) === null ? p.kind === 'ClusterRole' || p.kind === 'ClusterRoleBinding' : p.kind === 'Role' || p.kind === 'RoleBinding'),
+      (freshScope(call) === null
+        ? p.kind === 'ClusterRole' || p.kind === 'ClusterRoleBinding'
+        : p.kind === 'Role' || p.kind === 'RoleBinding'),
   );
 
 /** Whether `at` is `role`'s place. */
@@ -145,8 +148,7 @@ const grantOfferSpec = spec<(call: UngrantedCall, grants: readonly BoundGrant[],
     },
     addOnlyWhereAWrittenRoleIsBound: {
       description: 'Adding to a role is offered only where the call is not granted and a role the person wrote is bound to its caller',
-      condition: ({ input: [call, grants], output }) =>
-        output.kind !== 'add' || (!covered(call, grants) && editableBound(call, grants)),
+      condition: ({ input: [call, grants], output }) => output.kind !== 'add' || (!covered(call, grants) && editableBound(call, grants)),
     },
     addOffersOnlyWrittenBoundRoles: {
       description: 'Each role offered is one the person wrote, bound to the caller where the call reached',
@@ -163,7 +165,8 @@ const grantOfferSpec = spec<(call: UngrantedCall, grants: readonly BoundGrant[],
         covered(call, grants) || editableBound(call, grants) || taken(freshName(call), call, places) || output.kind === 'create',
     },
     createOnlyWhereTheNameIsFree: {
-      description: 'A new role is offered only where no bound role grants or takes the rule, and its name is no role or binding of the scope',
+      description:
+        'A new role is offered only where no bound role grants or takes the rule, and its name is no role or binding of the scope',
       condition: ({ input: [call, grants, places], output }) =>
         output.kind !== 'create' || (!covered(call, grants) && !editableBound(call, grants) && !taken(freshName(call), call, places)),
     },

@@ -1,25 +1,88 @@
 import { useQuery } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { Reading, ReadingLines, SectionHead } from '@/components/look';
 import { factoryLevel, Trail } from '@/components/nav/Trail';
-import {
-  clusterRoleBindingsQuery,
-  clusterRolesQuery,
-  roleBindingsQuery,
-  rolesQuery,
-  ungrantedQuery,
-} from '@/lib/api/roles';
+import { clusterRoleBindingsQuery, clusterRolesQuery, roleBindingsQuery, rolesQuery, ungrantedQuery } from '@/lib/api/roles';
 import { RoleBindings } from './RoleBindings';
 import { RoleRules } from './RoleRules';
 import { UngrantedCalls } from './UngrantedCalls';
 
-/** A section's place while its read is out. */
+/** What a section draws while its read is out: the shape of its lines. */
 function SectionReading({ label }: { label: string }) {
   return (
     <Reading label={label}>
       <ReadingLines widths={['w-3/4', 'w-2/3']} className="gap-2 text-body-medium" />
     </Reading>
   );
+}
+
+/** A section of the page: its head, with its count, and what it draws, which is its read's trouble or its wait where it has either. */
+function Section({
+  name,
+  word,
+  count,
+  tone,
+  error,
+  waiting,
+  label,
+  children,
+}: {
+  name: string;
+  word: string;
+  count: number;
+  tone: 'rest' | 'yours';
+  error: unknown;
+  waiting: boolean;
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <section data-section={name} aria-label={word} className="flex flex-col gap-4">
+      <SectionHead count={count} word={word} tone={tone} />
+      {error ? <ReadTrouble what={`the ${word.toLowerCase()}`} error={error} /> : waiting ? <SectionReading label={label} /> : children}
+    </section>
+  );
+}
+
+/** The roles the page reads: the factory's own beside the ClusterRoles, and what stands in the way of them. */
+function useRolesOf(factory: string | undefined) {
+  const own = useQuery({ ...rolesQuery(factory ?? ''), enabled: factory !== undefined });
+  const cluster = useQuery(clusterRolesQuery);
+  return {
+    items: [...(own.data ?? []), ...(cluster.data ?? [])],
+    error: own.error ?? cluster.error,
+    waiting: cluster.data === undefined || (factory !== undefined && own.data === undefined),
+  };
+}
+
+/** The bindings the page reads: the factory's own beside the ClusterRoleBindings, and what stands in the way of them. */
+function useBindingsOf(factory: string | undefined) {
+  const own = useQuery({ ...roleBindingsQuery(factory ?? ''), enabled: factory !== undefined });
+  const cluster = useQuery(clusterRoleBindingsQuery);
+  return {
+    items: [...(own.data ?? []), ...(cluster.data ?? [])],
+    error: own.error ?? cluster.error,
+    waiting: cluster.data === undefined || (factory !== undefined && own.data === undefined),
+  };
+}
+
+/** What the page reads: the roles and bindings of the factory beside the store's, and the calls no role granted. */
+function useRolesRead(factory: string | undefined) {
+  const roles = useRolesOf(factory);
+  const bindings = useBindingsOf(factory);
+  const ungranted = useQuery(ungrantedQuery);
+  const rows = (ungranted.data ?? []).filter((row) => factory === undefined || row.request.factory === factory);
+  const callsError = ungranted.error ?? roles.error ?? bindings.error;
+  const callsWaiting = roles.waiting || bindings.waiting || ungranted.data === undefined;
+  return {
+    roles,
+    bindings,
+    rows,
+    callsError,
+    callsWaiting,
+    state: callsError ? 'refused' : callsWaiting ? 'reading' : 'loaded',
+  };
 }
 
 /**
@@ -30,64 +93,52 @@ function SectionReading({ label }: { label: string }) {
  * @param factory The factory the page is of; none for the store's.
  */
 export function RolesPage({ factory }: { factory?: string }) {
-  const own = factory !== undefined;
-  const ownRoles = useQuery({ ...rolesQuery(factory ?? ''), enabled: own });
-  const ownBindings = useQuery({ ...roleBindingsQuery(factory ?? ''), enabled: own });
-  const clusterRoles = useQuery(clusterRolesQuery);
-  const clusterBindings = useQuery(clusterRoleBindingsQuery);
-  const ungranted = useQuery(ungrantedQuery);
-  const roles = own ? ownRoles : undefined;
-  const roleRead = [...(roles?.data ?? []), ...(clusterRoles.data ?? [])];
-  const bindingRead = [...(own ? (ownBindings.data ?? []) : []), ...(clusterBindings.data ?? [])];
-  const rows = (ungranted.data ?? []).filter((row) => factory === undefined || row.request.factory === factory);
-  const rolesFailed = ownRoles.error ?? clusterRoles.error;
-  const bindingsFailed = ownBindings.error ?? clusterBindings.error;
-  const rolesWait = clusterRoles.data === undefined || (own && ownRoles.data === undefined);
-  const bindingsWait = clusterBindings.data === undefined || (own && ownBindings.data === undefined);
-  const state = rolesFailed || bindingsFailed || ungranted.isError ? 'refused' : rolesWait || bindingsWait || ungranted.isPending ? 'reading' : 'loaded';
+  const read = useRolesRead(factory);
   return (
-    <article data-roles-page={state} data-roles-factory={factory} className="flex w-full flex-col gap-10">
+    <article data-roles-page={read.state} data-roles-factory={factory} className="flex w-full flex-col gap-10">
       <header className="flex flex-col gap-3">
-        {own && <Trail levels={[...factoryLevel(factory), { name: 'Settings' }, { name: 'Roles' }]} />}
+        {factory !== undefined && <Trail levels={[...factoryLevel(factory), { name: 'Settings' }, { name: 'Roles' }]} />}
         <div className="flex flex-col gap-1">
           <h1 className="text-title-large">Roles</h1>
           <p className="text-body-medium text-on-surface-variant">
-            Who may do what{own ? ` in ${factory}` : ''}. Roles and bindings are written by you alone: no agent may write one.
+            Who may do what{factory === undefined ? '' : ` in ${factory}`}. Roles and bindings are written by you alone: no agent may write
+            one.
           </p>
         </div>
       </header>
-      <section data-section="roles" aria-label="Roles" className="flex flex-col gap-4">
-        <SectionHead count={roleRead.length} word="Roles" tone="rest" />
-        {rolesFailed ? (
-          <ReadTrouble what="the roles" error={rolesFailed} />
-        ) : rolesWait ? (
-          <SectionReading label="Reading the roles…" />
-        ) : (
-          <RoleRules roles={roleRead} />
-        )}
-      </section>
-      <section data-section="bindings" aria-label="Bindings" className="flex flex-col gap-4">
-        <SectionHead count={bindingRead.length} word="Bindings" tone="rest" />
-        {bindingsFailed ? (
-          <ReadTrouble what="the bindings" error={bindingsFailed} />
-        ) : bindingsWait ? (
-          <SectionReading label="Reading the bindings…" />
-        ) : (
-          <RoleBindings bindings={bindingRead} />
-        )}
-      </section>
-      <section data-section="ungranted" aria-label="Calls no role granted" className="flex flex-col gap-4">
-        <SectionHead count={rows.length} word="Calls no role granted" tone={rows.length === 0 ? 'rest' : 'yours'} />
-        {ungranted.isError ? (
-          <ReadTrouble what="the calls no role granted" error={ungranted.error} />
-        ) : ungranted.data === undefined || rolesWait || bindingsWait ? (
-          <SectionReading label="Reading the calls no role granted…" />
-        ) : rolesFailed || bindingsFailed ? (
-          <ReadTrouble what="the roles the calls are judged by" error={rolesFailed ?? bindingsFailed} />
-        ) : (
-          <UngrantedCalls rows={rows} roles={roleRead} bindings={bindingRead} atStore={!own} />
-        )}
-      </section>
+      <Section
+        name="roles"
+        word="Roles"
+        count={read.roles.items.length}
+        tone="rest"
+        error={read.roles.error}
+        waiting={read.roles.waiting}
+        label="Reading the roles…"
+      >
+        <RoleRules roles={read.roles.items} />
+      </Section>
+      <Section
+        name="bindings"
+        word="Bindings"
+        count={read.bindings.items.length}
+        tone="rest"
+        error={read.bindings.error}
+        waiting={read.bindings.waiting}
+        label="Reading the bindings…"
+      >
+        <RoleBindings bindings={read.bindings.items} />
+      </Section>
+      <Section
+        name="ungranted"
+        word="Calls no role granted"
+        count={read.rows.length}
+        tone={read.rows.length === 0 ? 'rest' : 'yours'}
+        error={read.callsError}
+        waiting={read.callsWaiting}
+        label="Reading the calls no role granted…"
+      >
+        <UngrantedCalls rows={read.rows} roles={read.roles.items} bindings={read.bindings.items} atStore={factory === undefined} />
+      </Section>
     </article>
   );
 }

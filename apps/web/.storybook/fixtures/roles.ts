@@ -5,7 +5,7 @@
  */
 import { http, HttpResponse } from 'msw';
 import type { ClusterRole, ClusterRoleBinding, Role, RoleBinding, Stats } from 'objects';
-import { heldBindingOf, heldRoleOf, ungrantedCallOf, type HeldBinding, type HeldRole, type UngrantedCall } from '../../src/lib/roles';
+import { heldBindingOf, heldRoleOf, type HeldBinding, type HeldRole } from '../../src/lib/roles';
 
 /** The factory every fixture here is in. */
 export const FACTORY = 'nemia';
@@ -24,24 +24,27 @@ const meta = (name: string, namespace?: string) => ({
 type Rule = Role['spec']['rules'][number];
 
 /** The rule that names `resources` and `verbs`, over every name. */
-export const rule = (resources: string[], verbs: Rule['verbs'], over: Partial<Rule> = {}): Rule => ({ resources, resourceNames: [], verbs, ...over });
+export const rule = (resources: string[], verbs: Rule['verbs'], over: Partial<Rule> = {}) =>
+  ({ resources, resourceNames: [], verbs, ...over }) satisfies Rule;
 
 /** A Role of the factory, holding `rules`. */
-export const roleOf = (name: string, rules: Rule[], namespace = FACTORY): Role => ({
-  apiVersion: 'nemia/v1',
-  kind: 'Role',
-  metadata: meta(name, namespace),
-  spec: { rules },
-});
+export const roleOf = (name: string, rules: Rule[], namespace = FACTORY) =>
+  ({
+    apiVersion: 'nemia/v1',
+    kind: 'Role',
+    metadata: meta(name, namespace),
+    spec: { rules },
+  }) satisfies Role;
 
 /** A ClusterRole holding `rules`, built in or the person's. */
-export const clusterRoleOf = (name: string, rules: Rule[], origin: 'builtin' | 'user' = 'user'): ClusterRole => ({
-  apiVersion: 'nemia/v1',
-  kind: 'ClusterRole',
-  metadata: meta(name),
-  spec: { rules },
-  status: { origin },
-});
+export const clusterRoleOf = (name: string, rules: Rule[], origin: 'builtin' | 'user' = 'user') =>
+  ({
+    apiVersion: 'nemia/v1',
+    kind: 'ClusterRole',
+    metadata: meta(name),
+    spec: { rules },
+    status: { origin },
+  }) satisfies ClusterRole;
 
 /** A RoleBinding of the factory that grants the role `role` of `kind` to `subjects`. */
 export const bindingOf = (
@@ -50,20 +53,22 @@ export const bindingOf = (
   subjects: RoleBinding['spec']['subjects'],
   kind: 'Role' | 'ClusterRole' = 'Role',
   namespace = FACTORY,
-): RoleBinding => ({
-  apiVersion: 'nemia/v1',
-  kind: 'RoleBinding',
-  metadata: meta(name, namespace),
-  spec: { roleRef: { kind, name: role }, subjects },
-});
+) =>
+  ({
+    apiVersion: 'nemia/v1',
+    kind: 'RoleBinding',
+    metadata: meta(name, namespace),
+    spec: { roleRef: { kind, name: role }, subjects },
+  }) satisfies RoleBinding;
 
 /** A ClusterRoleBinding that grants the ClusterRole `role` to `subjects`. */
-export const clusterBindingOf = (name: string, role: string, subjects: ClusterRoleBinding['spec']['subjects']): ClusterRoleBinding => ({
-  apiVersion: 'nemia/v1',
-  kind: 'ClusterRoleBinding',
-  metadata: meta(name),
-  spec: { roleRef: { kind: 'ClusterRole', name: role }, subjects },
-});
+export const clusterBindingOf = (name: string, role: string, subjects: ClusterRoleBinding['spec']['subjects']) =>
+  ({
+    apiVersion: 'nemia/v1',
+    kind: 'ClusterRoleBinding',
+    metadata: meta(name),
+    spec: { roleRef: { kind: 'ClusterRole', name: role }, subjects },
+  }) satisfies ClusterRoleBinding;
 
 /** The three built-in ClusterRoles, short of the rules the api holds in them. */
 export const BUILTIN: ClusterRole[] = [
@@ -108,16 +113,11 @@ export const rowOf = (
   place: { factory: string | null; workflow: string | null; step: string | null },
   request: Row['request'],
   count: number,
-): Row => ({ subject, ...place, request, count });
+) => ({ subject, ...place, request, count }) satisfies Row;
 
 /** The request `verb resource` that reached `factory`, whose command word is `command`. */
-export const requestOf = (verb: Row['request']['verb'], resource: string, factory: string | null, command: string | null): Row['request'] => ({
-  verb,
-  resource,
-  subresource: null,
-  factory,
-  command,
-});
+export const requestOf = (verb: Row['request']['verb'], resource: string, factory: string | null, command: string | null) =>
+  ({ verb, resource, subresource: null, factory, command }) satisfies Row['request'];
 
 /** The calls no role granted, one a story state: each offer the page makes has a row. */
 export const ROWS = {
@@ -165,8 +165,6 @@ export const ROWS = {
   ),
 } satisfies Record<string, Row>;
 
-/** A row's call as the contract reads it. */
-export const callOf = (row: Row): UngrantedCall => ungrantedCallOf(row);
 
 /** The roles of the factory and the ClusterRoles, as the page holds them. */
 export const HELD_ROLES: HeldRole[] = [...FACTORY_ROLES, ...CLUSTER_ROLES].map(heldRoleOf);

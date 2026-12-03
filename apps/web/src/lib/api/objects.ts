@@ -892,7 +892,8 @@ export const roles = {
 /** The store-wide roles, the built-in view, edit and admin among them (read-only), the rest written whole by the person alone. */
 export const clusterRoles = {
   /** Every ClusterRole, every page. */
-  list: () => everyPage((asked) => call((c) => c.clusterroles.listAll({ query: asked }).pipe(Effect.flatMap(listed)), read(ClusterRoleList))),
+  list: () =>
+    everyPage((asked) => call((c) => c.clusterroles.listAll({ query: asked }).pipe(Effect.flatMap(listed)), read(ClusterRoleList))),
   /** The ClusterRole `name` written whole as `spec`: answers it as it then reads. */
   put: (name: string, spec: RoleSpec) =>
     call((c) => c.clusterroles.put({ params: { name }, payload: spec }), write(ClusterRole, ROLE_WRITTEN)),

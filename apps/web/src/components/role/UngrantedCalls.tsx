@@ -11,9 +11,11 @@ import {
   placesOf,
   roleKey,
   ungrantedCallOf,
+  type BoundGrant,
   type GrantOffer,
   type HeldBinding,
   type HeldRole,
+  type Place,
   type RoleAt,
   type UngrantedCall,
 } from '@/lib/roles';
@@ -31,12 +33,13 @@ type Create = Extract<GrantOffer, { kind: 'create' }>;
 /** What a press writes, for the call it grants: the rule added to the role `to`, or a new role and its binding. */
 type Press = { call: UngrantedCall; to: RoleAt } | { call: UngrantedCall; create: Create };
 
-/** Who made a call, in words: `agent critic`, or `step build.review` where it was made in a run's step. */
+/** Who made a call, in words: `agent critic`, `step build.review` where it was made in a run's step. */
 const whoOf = (row: CallRow) => `${row.subject.kind.toLowerCase()} ${row.subject.name}`;
 
-/** Where a call ran, in words: its factory, workflow and step, a dash where it ran in none. */
+/** Where a call ran, in words: its factory, then its workflow and step, a dash where it ran in none. */
 const whereOf = (row: CallRow) => {
-  const parts = [row.factory, row.workflow === null ? null : `${row.workflow}${row.step === null ? '' : `.${row.step}`}`].filter((p) => p !== null);
+  const run = row.workflow === null ? null : `${row.workflow}${row.step === null ? '' : `.${row.step}`}`;
+  const parts = [row.factory, run].filter((part) => part !== null);
   return parts.length === 0 ? '—' : parts.join(' · ');
 };
 
@@ -50,12 +53,142 @@ const createWords = (offer: Create) =>
     ? `Writes the ClusterRole and ClusterRoleBinding ${offer.role.name}, store-wide: it grants the call in every factory, to ${subjectWords(offer.subject)}.`
     : `Writes the Role and RoleBinding ${offer.role.name} in ${offer.role.namespace}, to ${subjectWords(offer.subject)}.`;
 
+/** What a row offers, said and pressed: the role that grants it, the roles to add it to, the new role, or the name in the way. */
+function Offer({ offer, call, busy, onPress }: { offer: GrantOffer; call: UngrantedCall; busy: boolean; onPress: (press: Press) => void }) {
+  if (offer.kind === 'granted')
+    return (
+      <span data-offer-granted>
+        Granted by <span className="font-mono">{offer.role.name}</span>
+      </span>
+    );
+  if (offer.kind === 'taken')
+    return (
+      <span data-offer-taken>
+        A role or binding named <span className="font-mono">{offer.name}</span> is already written: add the rule to it, or rename it.
+      </span>
+    );
+  if (offer.kind === 'add')
+    return (
+      <div className="flex flex-wrap gap-2">
+        {[...new Map(offer.roles.map((to) => [roleKey(to), to])).values()].map((to) => (
+          <Button
+            key={roleKey(to)}
+            variant="outlined"
+            size="xsmall"
+            data-offer-add={to.name}
+            isDisabled={busy}
+            onPress={() => onPress({ call, to })}
+          >
+            Add to {to.name}
+          </Button>
+        ))}
+      </div>
+    );
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <Button variant="outlined" size="xsmall" data-offer-create isDisabled={busy} onPress={() => onPress({ call, create: offer })}>
+        Grant in a new role
+      </Button>
+      <span data-offer-words className="text-on-surface-variant">
+        {createWords(offer)}
+      </span>
+    </div>
+  );
+}
+
+/** One row of a call: who, where, the call and its command word, how many times, and its offer, or the factory's page that offers it. */
+function CallLine({
+  row,
+  offer,
+  busy,
+  onPress,
+}: {
+  row: CallRow;
+  offer: GrantOffer | undefined;
+  busy: boolean;
+  onPress: (press: Press) => void;
+}) {
+  return (
+    <Row
+      id={`${whoOf(row)}/${whereOf(row)}/${callWords(row)}`}
+      data-ungranted={callWords(row)}
+      data-offer={offer?.kind ?? 'elsewhere'}
+      className={FRAMED_ROW}
+    >
+      <Cell data-ungranted-who className="font-mono text-body-small break-all">
+        {whoOf(row)}
+      </Cell>
+      <Cell data-ungranted-where className="text-body-small break-all">
+        {whereOf(row)}
+      </Cell>
+      <Cell className="text-body-medium">
+        <span data-ungranted-call className="font-mono">
+          {callWords(row)}
+        </span>
+        {row.request.command === null ? null : (
+          <span data-ungranted-command className="font-mono text-on-surface-variant">
+            {' '}
+            · {row.request.command}
+          </span>
+        )}
+      </Cell>
+      <Cell data-ungranted-count className="font-mono text-body-medium">
+        {row.count}
+      </Cell>
+      <Cell className="text-body-small">
+        {offer === undefined ? (
+          <TextLink to="/factories/$factory/roles" params={{ factory: row.request.factory ?? '' }}>
+            Offered on {row.request.factory}'s roles
+          </TextLink>
+        ) : (
+          <Offer offer={offer} call={ungrantedCallOf(row)} busy={busy} onPress={onPress} />
+        )}
+      </Cell>
+    </Row>
+  );
+}
+
+/** The table's head. */
+function CallsHead() {
+  return (
+    <TableHeader>
+      <Column id="who" isRowHeader className={cn(HEAD, 'w-40')}>
+        Who
+      </Column>
+      <Column id="where" className={cn(HEAD, 'w-44')}>
+        Where
+      </Column>
+      <Column id="call" className={cn(HEAD, 'w-48')}>
+        Call
+      </Column>
+      <Column id="count" className={cn(HEAD, 'w-20')}>
+        Times
+      </Column>
+      <Column id="offer" className={HEAD}>
+        Rule to add
+      </Column>
+    </TableHeader>
+  );
+}
+
 /**
- * The calls no role granted in a table framed by the look's cut, one row each: who made the call, where it ran, the call, its command word,
- * how many times it was recorded, and what it offers (`grantOfferOf`): that a role already grants it; the roles the person wrote that it may
- * be added to; a new role and binding; or that the name is taken. A press is a write of the person's own, the rule added to a role or a role
- * and a binding written; once answered, the roles and bindings are read again. A write the api refuses is said in its words. At the store's
- * level a call that reached a factory leads to that factory's page, which reads that factory's roles, and offers nothing.
+ * What a row offers, judged against the roles and bindings read: none where, at the store's level, the call reached a factory, whose page
+ * reads that factory's roles and offers it.
+ * @param row The row of the call.
+ * @param atStore Whether the page is the store's.
+ * @param grants Each binding with the role it names.
+ * @param places Every role and binding read.
+ */
+const offerOf = (row: CallRow, atStore: boolean, grants: readonly BoundGrant[], places: readonly Place[]) =>
+  atStore && row.request.factory !== null ? undefined : grantOfferOf(ungrantedCallOf(row), grants, places);
+
+/**
+ * The calls no role granted in a table framed by the look's cut, one row each: who made the call, where it ran, the call, its command
+ * word, how many times it was recorded, and what it offers (`grantOfferOf`): that a role already grants it; the roles the person wrote
+ * that it may be added to; a new role and binding; or that the name is taken. A press is a write of the person's own, the rule added to a
+ * role or a role and a binding written; once answered, the roles and bindings are read again. A write the api refuses is said in its
+ * words. At the store's level a call that reached a factory leads to that factory's page, which reads that factory's roles, and offers
+ * nothing.
  * @param rows The stats' rows of the calls no role granted.
  * @param roles Every role read: the factory's own and the ClusterRoles.
  * @param bindings Every binding read.
@@ -90,118 +223,25 @@ export function UngrantedCalls({
       <CutFrame size={24}>
         <TableAtCut data-table-box>
           <Table aria-label="Calls no role granted" density="dense" className={cn('min-w-[880px] table-fixed', FRAMED_TABLE)}>
-            <TableHeader>
-              <Column id="who" isRowHeader className={cn(HEAD, 'w-40')}>
-                Who
-              </Column>
-              <Column id="where" className={cn(HEAD, 'w-44')}>
-                Where
-              </Column>
-              <Column id="call" className={cn(HEAD, 'w-48')}>
-                Call
-              </Column>
-              <Column id="count" className={cn(HEAD, 'w-20')}>
-                Times
-              </Column>
-              <Column id="offer" className={HEAD}>
-                Rule to add
-              </Column>
-            </TableHeader>
+            <CallsHead />
             <TableBody>
-              {rows.map((row, at) => {
-                const call = ungrantedCallOf(row);
-                const reachedFactory = atStore && row.request.factory !== null;
-                const offer = reachedFactory ? undefined : grantOfferOf(call, grants, places);
-                return (
-                  <Row key={at} id={String(at)} data-ungranted={callWords(row)} data-offer={offer?.kind ?? 'elsewhere'} className={FRAMED_ROW}>
-                    <Cell data-ungranted-who className="font-mono text-body-small break-all">
-                      {whoOf(row)}
-                    </Cell>
-                    <Cell data-ungranted-where className="text-body-small break-all">
-                      {whereOf(row)}
-                    </Cell>
-                    <Cell className="text-body-medium">
-                      <span data-ungranted-call className="font-mono">
-                        {callWords(row)}
-                      </span>
-                      {row.request.command === null ? null : (
-                        <span data-ungranted-command className="font-mono text-on-surface-variant">
-                          {' '}
-                          · {row.request.command}
-                        </span>
-                      )}
-                    </Cell>
-                    <Cell data-ungranted-count className="font-mono text-body-medium">
-                      {row.count}
-                    </Cell>
-                    <Cell className="text-body-small">
-                      {offer === undefined ? (
-                        <TextLink to="/factories/$factory/roles" params={{ factory: row.request.factory ?? '' }}>
-                          Offered on {row.request.factory}'s roles
-                        </TextLink>
-                      ) : (
-                        <Offer
-                          offer={offer}
-                          call={call}
-                          busy={press.isPending}
-                          onPress={(next) => {
-                            press.reset();
-                            press.mutate(next);
-                          }}
-                        />
-                      )}
-                    </Cell>
-                  </Row>
-                );
-              })}
+              {rows.map((row, at) => (
+                <CallLine
+                  key={at}
+                  row={row}
+                  offer={offerOf(row, atStore, grants, places)}
+                  busy={press.isPending}
+                  onPress={(next) => {
+                    press.reset();
+                    press.mutate(next);
+                  }}
+                />
+              ))}
             </TableBody>
           </Table>
         </TableAtCut>
       </CutFrame>
       {press.isError && <Refusal error={press.error} not="Not granted" />}
-    </div>
-  );
-}
-
-/** What a row offers, said and pressed: the role that grants it, the roles to add it to, the new role, or the name in the way. */
-function Offer({ offer, call, busy, onPress }: { offer: GrantOffer; call: UngrantedCall; busy: boolean; onPress: (press: Press) => void }) {
-  if (offer.kind === 'granted')
-    return (
-      <span data-offer-granted>
-        Granted by <span className="font-mono">{offer.role.name}</span>
-      </span>
-    );
-  if (offer.kind === 'taken')
-    return (
-      <span data-offer-taken>
-        A role or binding named <span className="font-mono">{offer.name}</span> is already written: add the rule to it, or rename it.
-      </span>
-    );
-  if (offer.kind === 'add')
-    return (
-      <div className="flex flex-wrap gap-2">
-        {offer.roles.map((to) => (
-          <Button
-            key={roleKey(to)}
-            variant="outlined"
-            size="xsmall"
-            data-offer-add={to.name}
-            isDisabled={busy}
-            onPress={() => onPress({ call, to })}
-          >
-            Add to {to.name}
-          </Button>
-        ))}
-      </div>
-    );
-  return (
-    <div className="flex flex-col items-start gap-1">
-      <Button variant="outlined" size="xsmall" data-offer-create isDisabled={busy} onPress={() => onPress({ call, create: offer })}>
-        Grant in a new role
-      </Button>
-      <span data-offer-words className="text-on-surface-variant">
-        {createWords(offer)}
-      </span>
     </div>
   );
 }

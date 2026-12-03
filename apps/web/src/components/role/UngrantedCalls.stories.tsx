@@ -67,7 +67,7 @@ export const Granted: Story = {
   },
 };
 
-/** A call the critic's role could hold: its rule is offered to add to that role, and the press writes the role whole with the rule appended. */
+/** A call the critic's role could hold: its rule is offered to add to that role; the press writes the role whole, the rule appended. */
 export const AddToRole: Story = {
   tags: ['network'],
   args: { rows: [ROWS.add] },
@@ -84,7 +84,7 @@ export const AddToRole: Story = {
   },
 };
 
-/** A step's call whose agent holds no role: a new role and binding for the step, in the factory the call reached; the press writes the role, then the binding. */
+/** A step's call whose agent holds no role: a new role and binding for the step, in the factory it reached, the role first. */
 export const CreateRole: Story = {
   tags: ['network'],
   args: { rows: [ROWS.create] },
@@ -139,7 +139,11 @@ export const Refused: Story = {
   tags: ['network'],
   args: { rows: [ROWS.add] },
   parameters: {
-    msw: [http.put('/api/namespaces/:namespace/roles/:name', () => HttpResponse.json({ error: 'only the person writes roles' }, { status: 403 }))],
+    msw: [
+      http.put('/api/namespaces/:namespace/roles/:name', () =>
+        HttpResponse.json({ error: 'only the person writes roles' }, { status: 403 }),
+      ),
+    ],
   },
   play: async ({ canvasElement, userEvent }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Add to reviewer' }));
@@ -151,7 +155,12 @@ export const Refused: Story = {
 
 /** On the store's page, a call that reached a factory leads to that factory's roles and offers nothing to press. */
 export const OtherFactory: Story = {
-  args: { rows: [ROWS.other], roles: CLUSTER_ROLES.map((role) => HELD_ROLES.find((h) => h.name === role.metadata.name)!), bindings: [], atStore: true },
+  args: {
+    rows: [ROWS.other],
+    roles: CLUSTER_ROLES.map((role) => HELD_ROLES.find((h) => h.name === role.metadata.name)!),
+    bindings: [],
+    atStore: true,
+  },
   play: async ({ canvasElement }) => {
     const row = canvasElement.querySelector('[data-offer="elsewhere"]')!;
     await expect(within(row as HTMLElement).getByRole('link', { name: /acme/ })).toHaveAttribute('href', '/factories/acme/roles');

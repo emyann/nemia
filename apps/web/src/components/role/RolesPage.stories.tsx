@@ -4,7 +4,7 @@ import { FACTORY, REFUSED_WORDS, ROWS, reads, refused } from '../../../.storyboo
 import { saysReading, Unread } from '../../../.storybook/unread';
 import { RolesPage } from './RolesPage';
 
-/** The roles page's body, its reads answered by MSW from typed fixtures: the store's level, a factory's, and the page while it reads or is refused. */
+/** The roles page's body, its reads answered by MSW from typed fixtures: the store's level, a factory's, and reading or refused. */
 const meta: Meta<typeof RolesPage> = {
   title: 'Pages/RolesPage',
   component: RolesPage,

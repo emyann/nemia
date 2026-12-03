@@ -1,8 +1,8 @@
 /**
  * The roles and bindings the Roles page reads (`GET /api/namespaces/{factory}/roles`, `…/rolebindings`, `/api/clusterroles`,
- * `/api/clusterrolebindings`) and the calls no role granted (`Stats.ungranted`, of `GET /api/stats`), and what a press on an ungranted call
- * writes: the person's own role and binding, since no agent may. Read through the objects' client; read on each visit of the page and after a
- * write, never polled: the stats are the daemon's heaviest read.
+ * `/api/clusterrolebindings`) and the calls no role granted (`Stats.ungranted`, of `GET /api/stats`), and what a press on an
+ * ungranted call writes: the person's own role and binding, since no agent may. Read through the objects' client; read on each visit of
+ * the page and after a write, never polled: the stats are the daemon's heaviest read.
  */
 import { queryOptions } from '@tanstack/react-query';
 import { Stats, type RoleRule } from 'objects';
@@ -17,7 +17,11 @@ export const ACCESS_KEY = ['access'] as const;
  * @param factory The factory's name.
  */
 export const rolesQuery = (factory: string) =>
-  queryOptions({ retry: false, queryKey: [...ACCESS_KEY, 'roles', factory], queryFn: async () => (await roles.list(factory)).items.map(heldRoleOf) });
+  queryOptions({
+    retry: false,
+    queryKey: [...ACCESS_KEY, 'roles', factory],
+    queryFn: async () => (await roles.list(factory)).items.map(heldRoleOf),
+  });
 
 /**
  * The RoleBindings of the factory `factory`, as the page holds them.
@@ -55,7 +59,7 @@ export const ungrantedQuery = queryOptions({
  * The rule that grants `call`: its resource and its verb, over every name.
  * @param call The call no role granted.
  */
-const ruleOf = (call: UngrantedCall): RoleRule => ({ resources: [call.resource], resourceNames: [], verbs: [call.verb] });
+const ruleOf = (call: UngrantedCall) => ({ resources: [call.resource], resourceNames: [], verbs: [call.verb] }) satisfies RoleRule;
 
 /**
  * Adds the rule that grants `call` to the role at `at`, which is written whole with its rules and the new one; answers the role as it then

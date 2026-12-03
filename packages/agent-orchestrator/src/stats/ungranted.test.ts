@@ -28,7 +28,12 @@ test('two calls of one step on two runs are one row counting two, and a programâ
   assert.deepEqual(
     rows.map((r) => [r.subject, r.step, r.request, r.count]),
     [
-      [{ kind: 'Agent', name: 'implement' }, 'implement', { verb: 'get', resource: 'runs', subresource: null, factory: 'acme', command: 'get' }, 2],
+      [
+        { kind: 'Agent', name: 'implement' },
+        'implement',
+        { verb: 'get', resource: 'runs', subresource: null, factory: 'acme', command: 'get' },
+        2,
+      ],
       [{ kind: 'Program', name: 'land' }, null, { verb: 'get', resource: 'runs', subresource: null, factory: 'acme', command: 'get' }, 1],
     ],
   );
@@ -42,7 +47,10 @@ test('two records that differ only in the factory the request reached are two ro
     '2026-12-03',
     () => true,
   );
-  assert.deepEqual(rows.map((r) => [r.request.factory, r.count]).sort(), [['acme', 1], ['beta', 1]]);
+  assert.deepEqual(rows.map((r) => [r.request.factory, r.count]).sort(), [
+    ['acme', 1],
+    ['beta', 1],
+  ]);
 });
 
 test('a call outside the days asked, and a call of a run not kept, is not counted', () => {

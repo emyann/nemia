@@ -47,15 +47,18 @@ const taken = (name: string, call: UngrantedCall, places: readonly Place[]) =>
     (p) =>
       p.name === name &&
       p.namespace === freshScope(call) &&
-      (freshScope(call) === null ? p.kind === 'ClusterRole' || p.kind === 'ClusterRoleBinding' : p.kind === 'Role' || p.kind === 'RoleBinding'),
+      (freshScope(call) === null
+        ? p.kind === 'ClusterRole' || p.kind === 'ClusterRoleBinding'
+        : p.kind === 'Role' || p.kind === 'RoleBinding'),
   );
 
-/** Who the new binding names: the program, the step for a call made in a run, else the agent; in its factory where that is not the binding's. */
-const freshSubject = (call: UngrantedCall): RoleSubject => {
+/** Whom the new binding names: the program, a run's step, else the agent; in its factory if that is not the binding's. */
+const freshSubject = (call: UngrantedCall) => {
   const namespace = call.factory !== null && call.factory !== freshScope(call) ? { namespace: call.factory } : {};
-  if (call.subject.kind === 'Program') return { kind: 'Program', name: call.subject.name, ...namespace };
-  if (call.workflow !== null && call.step !== null) return { kind: 'Step', workflow: call.workflow, name: call.step, ...namespace };
-  return { kind: 'Agent', name: call.subject.name, ...namespace };
+  if (call.subject.kind === 'Program') return { kind: 'Program', name: call.subject.name, ...namespace } satisfies RoleSubject;
+  if (call.workflow !== null && call.step !== null)
+    return { kind: 'Step', workflow: call.workflow, name: call.step, ...namespace } satisfies RoleSubject;
+  return { kind: 'Agent', name: call.subject.name, ...namespace } satisfies RoleSubject;
 };
 
 /** The places of the roles the person wrote that are bound to the caller where the call reached. */
@@ -108,25 +111,27 @@ export type HeldBinding = {
  * A Role or a ClusterRole as the page holds it.
  * @param role The served role.
  */
-export const heldRoleOf = (role: Role | ClusterRole): HeldRole => ({
-  kind: role.kind,
-  name: role.metadata.name,
-  namespace: role.kind === 'Role' ? (role.metadata.namespace ?? null) : null,
-  builtin: role.kind === 'ClusterRole' && role.status.origin === 'builtin',
-  rules: role.spec.rules,
-});
+export const heldRoleOf = (role: Role | ClusterRole) =>
+  ({
+    kind: role.kind,
+    name: role.metadata.name,
+    namespace: role.kind === 'Role' ? (role.metadata.namespace ?? null) : null,
+    builtin: role.kind === 'ClusterRole' && role.status.origin === 'builtin',
+    rules: role.spec.rules,
+  }) satisfies HeldRole;
 
 /**
  * A RoleBinding or a ClusterRoleBinding as the page holds it.
  * @param binding The served binding.
  */
-export const heldBindingOf = (binding: RoleBinding | ClusterRoleBinding): HeldBinding => ({
-  kind: binding.kind,
-  name: binding.metadata.name,
-  namespace: binding.kind === 'RoleBinding' ? (binding.metadata.namespace ?? null) : null,
-  roleRef: binding.spec.roleRef,
-  subjects: binding.spec.subjects,
-});
+export const heldBindingOf = (binding: RoleBinding | ClusterRoleBinding) =>
+  ({
+    kind: binding.kind,
+    name: binding.metadata.name,
+    namespace: binding.kind === 'RoleBinding' ? (binding.metadata.namespace ?? null) : null,
+    roleRef: binding.spec.roleRef,
+    subjects: binding.spec.subjects,
+  }) satisfies HeldBinding;
 
 /**
  * Each binding with the role it names, as the contract reads them: a RoleBinding names a Role of its own namespace or a ClusterRole; a
@@ -134,7 +139,7 @@ export const heldBindingOf = (binding: RoleBinding | ClusterRoleBinding): HeldBi
  * @param roles Every role read.
  * @param bindings Every binding read.
  */
-export const grantsOf = (roles: readonly HeldRole[], bindings: readonly HeldBinding[]): BoundGrant[] =>
+export const grantsOf = (roles: readonly HeldRole[], bindings: readonly HeldBinding[]) =>
   bindings.flatMap((binding) =>
     roles
       .filter(
@@ -143,13 +148,16 @@ export const grantsOf = (roles: readonly HeldRole[], bindings: readonly HeldBind
           role.name === binding.roleRef.name &&
           (role.kind === 'ClusterRole' ? role.namespace === null : role.namespace === binding.namespace),
       )
-      .map((role) => ({
-        role: { kind: role.kind, name: role.name, namespace: role.namespace },
-        builtin: role.builtin,
-        rules: role.rules,
-        namespace: binding.namespace,
-        subjects: binding.subjects,
-      })),
+      .map(
+        (role) =>
+          ({
+            role: { kind: role.kind, name: role.name, namespace: role.namespace },
+            builtin: role.builtin,
+            rules: role.rules,
+            namespace: binding.namespace,
+            subjects: binding.subjects,
+          }) satisfies BoundGrant,
+      ),
   );
 
 /**
@@ -157,22 +165,23 @@ export const grantsOf = (roles: readonly HeldRole[], bindings: readonly HeldBind
  * @param roles Every role read.
  * @param bindings Every binding read.
  */
-export const placesOf = (roles: readonly HeldRole[], bindings: readonly HeldBinding[]): Place[] =>
-  [...roles, ...bindings].map((held) => ({ kind: held.kind, name: held.name, namespace: held.namespace }));
+export const placesOf = (roles: readonly HeldRole[], bindings: readonly HeldBinding[]) =>
+  [...roles, ...bindings].map((held) => ({ kind: held.kind, name: held.name, namespace: held.namespace }) satisfies Place);
 
 /**
  * A stats row as the call the contract reads.
  * @param row The row of `Stats.ungranted`.
  */
-export const ungrantedCallOf = (row: UngrantedRow): UngrantedCall => ({
-  subject: row.subject,
-  factory: row.factory,
-  workflow: row.workflow,
-  step: row.step,
-  verb: row.request.verb,
-  resource: ruleResourceOf(row.request),
-  scope: row.request.factory,
-});
+export const ungrantedCallOf = (row: UngrantedRow) =>
+  ({
+    subject: row.subject,
+    factory: row.factory,
+    workflow: row.workflow,
+    step: row.step,
+    verb: row.request.verb,
+    resource: ruleResourceOf(row.request),
+    scope: row.request.factory,
+  }) satisfies UngrantedCall;
 
 /**
  * The command words that serve a rule's resource and verb, as the api's table gives them: each distinct, none for an endpoint with no
@@ -180,7 +189,7 @@ export const ungrantedCallOf = (row: UngrantedRow): UngrantedCall => ({
  * @param resource The rule's resource, `runs` or `runs/retry`.
  * @param verb The rule's verb.
  */
-export const ruleCommandsOf = (resource: string, verb: ResourceVerb): string[] => {
+export const ruleCommandsOf = (resource: string, verb: ResourceVerb) => {
   const asked = verb === 'watch' ? 'list' : verb;
   const words = Object.values(REQUEST_ATTRIBUTES)
     .filter((a) => ruleResourceOf(a) === resource && a.verb === asked)

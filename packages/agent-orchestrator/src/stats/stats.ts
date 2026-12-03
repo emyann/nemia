@@ -537,7 +537,13 @@ export type UngrantedRow = {
   factory: string | null;
   workflow: string | null;
   step: string | null;
-  request: { verb: UngrantedRecord['request']['verb']; resource: string; subresource: string | null; factory: string | null; command: string | null };
+  request: {
+    verb: UngrantedRecord['request']['verb'];
+    resource: string;
+    subresource: string | null;
+    factory: string | null;
+    command: string | null;
+  };
   count: number;
 };
 

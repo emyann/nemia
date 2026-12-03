@@ -3,13 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { RolesPage } from '@/components/role/RolesPage';
 import { factoriesQuery } from '@/lib/api/factories';
-import {
-  clusterRoleBindingsQuery,
-  clusterRolesQuery,
-  roleBindingsQuery,
-  rolesQuery,
-  ungrantedQuery,
-} from '@/lib/api/roles';
+import { clusterRoleBindingsQuery, clusterRolesQuery, roleBindingsQuery, rolesQuery, ungrantedQuery } from '@/lib/api/roles';
 
 /**
  * A factory's roles, at /factories/$factory/roles: `$factory_` draws it on its own, as its settings are, which it sits under. It waits for

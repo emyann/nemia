@@ -41,10 +41,18 @@ import type { TokenHolder, TokenRecord } from './token.ts';
  */
 export type TokenFiled = TokenRecord & { readonly task: string };
 
+/**
+ * A record filed before tokens said what they were minted for (no `holds`, no `workflow`) reads as an agent's, in no workflow: the
+ * records of live sessions' tokens survive the daemon's restart on this code, and a session whose token read as unknown would be refused
+ * 401 until its try ended. This is the one reading of an older record, not a path kept for later: every record minted now says both.
+ */
+
 const TokenFiledSchema = Schema.Struct({
   agent: Schema.String,
+  holds: Schema.optionalKey(Schema.Literals(['agent', 'step', 'program'])),
   factory: Schema.NullOr(Schema.String),
   run: Schema.NullOr(Schema.String),
+  workflow: Schema.optionalKey(Schema.NullOr(Schema.String)),
   step: Schema.NullOr(Schema.String),
   attempt: Schema.Number,
   task: Schema.String,
@@ -194,7 +202,10 @@ const sessionTokens = (open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effe
         const record = keyspace === undefined ? undefined : yield* keyspace.get(`${TOKENS}${tokenDigest(token)}`);
         return record === undefined
           ? null
-          : Option.getOrNull(Schema.decodeUnknownOption(Schema.fromJsonString(TokenFiledSchema))(record.value));
+          : Option.match(Schema.decodeUnknownOption(Schema.fromJsonString(TokenFiledSchema))(record.value), {
+              onNone: () => null,
+              onSome: (filed): TokenFiled => ({ ...filed, holds: filed.holds ?? 'agent', workflow: filed.workflow ?? null }),
+            });
       }),
   }) satisfies TokenDoorShape['tokens'];
 
@@ -366,13 +377,13 @@ export const revokePersonToken = (home: string, name: string) => atRoot(home, (d
  * A step's session token, minted as its try `attempt` is filed as the engine's task `task`, through the token door: its agent (the step's
  * name where it has none), the run's factory (the default one where it names none: null is Nemia's alone) and the run and step.
  * Answered as the field `filedConfig` takes; none for a step on a remote harness, which reads no config of this machine's.
- * @param run The run the try is of: its id and its factory.
+ * @param run The run the try is of: its id, its factory and its workflow's folder.
  * @param step The step the try is of: its name, its agent and its harness.
  * @param task The id of the engine's task the try is filed as.
  * @param attempt The try's number, written on the record.
  */
 export const stepToken = Effect.fnUntraced(function* (
-  run: Pick<Run, 'id' | 'factory'>,
+  run: Pick<Run, 'id' | 'factory' | 'workflowDir'>,
   step: Pick<StepSpec, 'name' | 'agent' | 'harness'>,
   task: string,
   attempt: number,
@@ -384,17 +395,24 @@ export const stepToken = Effect.fnUntraced(function* (
 /**
  * A session token minted through the token door for the try `attempt` of `step` of `run`, filed as the task `task`, whatever its harness:
  * what a check or a command carries in its environment (`SESSION_TOKEN`).
- * @param run The run the try is of: its id and its factory.
+ * @param run The run the try is of: its id, its factory and its workflow's folder.
  * @param step The step the try is of: its name and its agent.
  * @param task The id of the engine's task the try is filed as.
  * @param attempt The try's number, written on the record.
  */
-export const sessionTokenFor = (run: Pick<Run, 'id' | 'factory'>, step: Pick<StepSpec, 'name' | 'agent'>, task: string, attempt: number) =>
+export const sessionTokenFor = (
+  run: Pick<Run, 'id' | 'factory' | 'workflowDir'>,
+  step: Pick<StepSpec, 'name' | 'agent'>,
+  task: string,
+  attempt: number,
+) =>
   Effect.flatMap(TokenDoor, (door) =>
     door.tokens.mint({
       agent: step.agent?.name ?? step.name,
+      holds: step.agent ? 'agent' : 'step',
       factory: runNamespace(run.factory),
       run: run.id,
+      workflow: path.basename(run.workflowDir),
       step: step.name,
       attempt,
       task,

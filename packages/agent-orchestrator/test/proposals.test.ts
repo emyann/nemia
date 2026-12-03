@@ -113,8 +113,10 @@ const agentOf = (agent: string, factoryName: string, runId?: string) => {
   const answered: FromToken = {
     kind: 'agent',
     agent,
+    holds: 'agent',
     factory: factoryName,
     run: runId ?? null,
+    workflow: null,
     step: runId === undefined ? null : 'design',
     token: null,
     narrowed: null,

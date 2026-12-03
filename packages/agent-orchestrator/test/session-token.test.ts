@@ -211,14 +211,16 @@ describe('a command node is filed once its parent signed off, its line run on th
 describe("a session that is no run's is live while its task has not settled, in no factory", () => {
   test('live while filed and unsettled, ended once settled', async () => {
     const task = 'nemia-session-token';
-    const token = mintToken(ROOT, { agent: 'nemia', factory: null, run: null, step: null, attempt: 1, task });
+    const token = mintToken(ROOT, { agent: 'nemia', holds: 'agent', factory: null, run: null, workflow: null, step: null, attempt: 1, task });
     assert.deepEqual(await callerBy(token), { kind: 'refused', reason: 'session-ended' });
     await Effect.runPromise(stage.board().e.file({ id: task, brief: 'be on', cwd: ROOT, restartPolicy: 'Always' }));
     assert.deepEqual(await callerBy(token), {
       kind: 'agent',
       agent: 'nemia',
+      holds: 'agent',
       factory: null,
       run: null,
+      workflow: null,
       step: null,
       token: null,
       narrowed: null,
@@ -260,7 +262,7 @@ describe('a standing token is its holder whatever the route needs, until retired
   });
   test("a live session's token is refused person-token-required where the route needs a standing one", async () => {
     const task = 'nemia-person-need';
-    const token = mintToken(ROOT, { agent: 'nemia', factory: null, run: null, step: null, attempt: 1, task });
+    const token = mintToken(ROOT, { agent: 'nemia', holds: 'agent', factory: null, run: null, workflow: null, step: null, attempt: 1, task });
     await Effect.runPromise(stage.board().e.file({ id: task, brief: 'be on', cwd: ROOT, restartPolicy: 'Always' }));
     assert.equal((await callerBy(token, 'token')).kind, 'agent');
     assert.deepEqual(await callerBy(token, 'standing'), { kind: 'refused', reason: 'person-token-required' });

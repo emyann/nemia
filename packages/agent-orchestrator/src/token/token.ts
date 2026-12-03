@@ -11,7 +11,7 @@ import type { CallerOfToken } from '../../contracts/session-caller.contract.ts';
 
 export type { TokenNeed } from '../../contracts/session-caller.contract.ts';
 
-export type { CallerOf, StandingRecord, TokenHolder, TokenRecord } from '../../contracts/session-caller.contract.ts';
+export type { CallerOf, StandingRecord, TokenHolder, TokenRecord, TokenSubject } from '../../contracts/session-caller.contract.ts';
 
 /**
  * The caller a request is, from whether it presented a token, what its route needs of one, the standing record the store keeps of it
@@ -30,8 +30,10 @@ export const callerOf: CallerOfToken = (presented, need, standing, record, live)
     return {
       kind: 'agent',
       agent: holder.agent,
+      holds: 'agent',
       factory: holder.factory,
       run: null,
+      workflow: null,
       step: null,
       token: standing.name,
       narrowed: holder.narrowed,
@@ -43,8 +45,10 @@ export const callerOf: CallerOfToken = (presented, need, standing, record, live)
   return {
     kind: 'agent',
     agent: record.agent,
+    holds: record.holds,
     factory: record.factory,
     run: record.run,
+    workflow: record.workflow,
     step: record.step,
     token: null,
     narrowed: null,

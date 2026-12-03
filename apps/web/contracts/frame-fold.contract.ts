@@ -77,7 +77,8 @@ const frameFoldSpec = spec<(at: FrameAt) => FrameFold>({
       condition: ({ input: [at], output }) => (output.sheet === 'modal') === (sheetWanted(at) && at.width === 'narrow'),
     },
     theSidebarIsADrawerOnlyOnANarrowScreen: {
-      description: 'The sidebar is the modal drawer exactly on a narrow screen, on every page, and stands at the window\'s left on every other',
+      description:
+        "The sidebar is the modal drawer exactly on a narrow screen, on every page, and stands at the window's left on every other",
       condition: ({ input: [at], output }) => (output.sidebar === 'drawer') === (at.width === 'narrow'),
     },
     aFoldedSidebarStaysFolded: {
@@ -85,7 +86,8 @@ const frameFoldSpec = spec<(at: FrameAt) => FrameFold>({
       condition: ({ input: [at], output }) => (at.width !== 'narrow' && !at.sidebarOpen ? output.sidebar === 'folded' : true),
     },
     theSheetFoldsTheSidebarUnderWide: {
-      description: 'Under 1600 the docked sheet folds the sidebar to its rail, whatever it shows, and the fold the person keeps is back once it closes',
+      description:
+        'Under 1600 the docked sheet folds the sidebar to its rail, whatever it shows, and the fold the person keeps is back once it closes',
       condition: ({ input: [at], output }) => (sheetTakesTheRoom(at) ? output.sidebar === 'folded' : true),
     },
     theSidebarIsDockedOtherwise: {

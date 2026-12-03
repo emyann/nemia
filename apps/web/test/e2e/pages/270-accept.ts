@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { fed, openFold, partOf, photograph, sidebar, themeOf, isRunAction } from '../board.ts';
+import { fed, openFold, partOf, photograph, themeOf, isRunAction } from '../board.ts';
 import { expectCount, expectVisible, Refused, settled, WAIT_MS } from '../checks.ts';
 import { LOOPING } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -19,7 +19,6 @@ export default {
   name: 'accept',
   route: `/runs/${LOOPING.id}`,
   expect: async (page) => {
-    await sidebar(page);
     const { id, exhausted: step } = LOOPING;
     if (Object.keys(storedAsks(id)).length > 0)
       throw new Refused(

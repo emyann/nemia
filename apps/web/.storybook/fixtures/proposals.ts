@@ -1,5 +1,5 @@
 /**
- * A factory's proposals and the reads its pane and its pages draw from, for their stories (`Factory/ProposalCard`, `Frame/FactoryPane`):
+ * A factory's proposals and the reads its pane and its pages draw from, for their stories (`Factory/ProposalCard`, `Frame/Sidebar`):
  * proposals typed by `objects`' own `Proposal` (`proposal`), so a key the api adds or renames fails the
  * typecheck here first; a factory as the board views it (`factoryView`); a card not started (`unstartedCard`) or queued (`queuedCard`);
  * and the frame's light answer of the runs (`openRuns`). Each story seeds its own query client with them (`seeded`), its queries never
@@ -112,7 +112,7 @@ export const queuedCard = (name: string, factory: string, place: number) => ({
   queued: { at: AT, place },
 }) satisfies InboxEntry;
 
-/** The frame's light answer of the runs: `waiting` runs wait on the person, none listed, since the pane reads the counts alone. */
+/** The frame's light answer of the runs: `waiting` runs wait on the person, none listed, since the sidebar reads the counts alone. */
 export const openRuns = (waiting: number) => ({
   asOf: AT,
   counts: { waiting, inFlight: 0, finished: 0 },

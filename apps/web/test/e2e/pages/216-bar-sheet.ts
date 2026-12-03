@@ -9,9 +9,8 @@ import {
   gaugesButtonOf,
   herFaceOf,
   openChat,
+  storeLineOf,
   photograph,
-  paneOf,
-  railPlace,
   startOf,
   themeOf,
 } from '../board.ts';
@@ -30,9 +29,9 @@ const RUNS = `${ADDRESS}/runs`;
 const OPEN = `start:${FACTORY}`;
 /** The sheet's one width, Material's most for a side sheet. */
 const SHEET = 400;
-/** The window at 1600, where the sheet docks beside the factory pane. */
+/** The window at 1600, where the sheet docks beside the page and the sidebar. */
 const WIDE = { width: 1600, height: 900 };
-/** The window at 1280, where the sheet covers the factory pane. */
+/** The window at 1280, where the sheet docks beside the page and folds the sidebar to its rail. */
 const MEDIUM = { width: 1280, height: 800 };
 /** Her chat's stream, which the frame follows once for the visit. */
 const CHAT_STREAM = '/api/nemia/chat/stream';
@@ -89,18 +88,6 @@ async function expectFocusBack(page: Page, assertion: string) {
   }
 }
 
-/** The factory pane is drawn beside the rail when `shown`, and is not drawn when not. */
-const expectPane = (page: Page, shown: boolean, assertion: string) => expectCount(paneOf(page), shown ? 1 : 0, assertion);
-
-/** This browser's `sidebar_state` pair: none where it was never written. */
-const railCookie = (page: Page) =>
-  page.evaluate(() =>
-    document.cookie
-      .split(';')
-      .map((pair) => pair.trim())
-      .find((pair) => pair.startsWith('sidebar_state=')),
-  ) satisfies Promise<string | undefined>;
-
 /**
  * The bar stands docked in the frame's layout: the sheet 400 wide at the window's right, the bar inside it, the page ending where the
  * sheet begins, nothing modal over the page.
@@ -136,9 +123,8 @@ async function redirected(page: Page) {
 }
 
 /**
- * At 1600 the bar docks in the sheet beside the page and the factory pane: the page narrows by the sheet's width, the address
- * names it, and
- * nothing floats. A picture of it.
+ * At 1600 the bar docks in the sheet beside the page: the page narrows by the sheet's width, the address names it, and nothing
+ * floats. A picture of it.
  */
 async function docks(page: Page) {
   await page.setViewportSize(WIDE);
@@ -149,7 +135,6 @@ async function docks(page: Page) {
   if (barInUrl(page) !== OPEN) throw new Refused(`the address names the bar as bar=${OPEN} — it is ${page.url()}`);
   await expectSheetShows(page, 'bar', 'the sheet shows the bar');
   await expectDocked(page, bar, 'at 1600');
-  await expectPane(page, true, 'at 1600 the pane stays docked beside the sheet');
   await expectNone(async () => {
     const after = (await boxOf(main, 'the page')).width;
     return Math.abs(before - after - SHEET) > 2 ? `${before} became ${after}` : null;
@@ -169,9 +154,9 @@ async function inTheAddress(page: Page) {
   await visit(page, `/runs?bar=${OPEN}`);
   await expectVisible(barOf(page), 'the same address opens the same bar on the Runs page');
   await expectVisible(page.locator('header', { hasText: 'Runs' }), 'with the Runs page beside it');
-  await railPlace(page, 'Agents').click();
+  await storeLineOf(page, 'Library').click();
   await idle(page);
-  await expectClosed(page, '/agents', 'a link to another page closes the bar');
+  await expectClosed(page, '/library', 'a link to another page closes the bar');
 }
 
 /**
@@ -283,31 +268,6 @@ async function oneAtATime(page: Page) {
 }
 
 /**
- * At 1280 the factory pane is covered while the bar's sheet is open and comes back when it closes, with no `sidebar_state` written:
- * the person folded nothing. A picture of it covered.
- */
-async function paneCovered(page: Page) {
-  await page.setViewportSize(MEDIUM);
-  await visit(page, RUNS);
-  await expectPane(page, true, 'at 1280 the pane stands before the sheet');
-  const cookie = await railCookie(page);
-  const bar = await openFromSidebar(page);
-  await expectDocked(page, bar, 'at 1280');
-  await expectPane(page, false, 'at 1280 the sheet covers the pane');
-  if ((await railCookie(page)) !== cookie) throw new Refused('covering the pane writes no sidebar_state');
-  await settled(page);
-  await photograph(page, path.join(OUT, `bar-sheet-covered-${await themeOf(page)}.png`));
-  await bar.getByRole('button', { name: 'Close' }).click();
-  await expectSheetShows(page, 'none', 'Close closes the sheet');
-  await expectPane(page, true, 'and the pane comes back');
-  await openFromSidebar(page);
-  await expectPane(page, false, 'opened again, the sheet covers the pane again');
-  await barOf(page).getByRole('button', { name: 'Close' }).click();
-  await expectPane(page, true, 'and the pane comes back as the sheet closes');
-  if ((await railCookie(page)) !== cookie) throw new Refused('closing the sheet writes no sidebar_state');
-}
-
-/**
  * On a phone the bar is the kit's modal sheet at the window's right, a dialog named for it. Its Close and Escape close it and give the
  * focus back to the control that opened it, and Back after Escape does not open it again.
  */
@@ -402,12 +362,12 @@ async function pagesBeside(page: Page) {
 export default {
   /**
    * What the address's `?bar=` names opens in the frame's one side sheet, docked at the right of the page as her chat is, opened here by
-   * the Start a run at the head of a factory's Runs. At 1600 it is 400 wide beside the factory pane and the page narrows by as much. The
+   * the Start a run at the head of a factory's Runs. At 1600 it is 400 wide beside the page, which narrows by as much. The
    * address holds it, `?bar=start:<factory>`, the same on every page: a reload keeps it, Back closes it, and a link to another page
    * closes it. Escape and its Close button close it, Escape in place of its history entry, and give the focus back to what opened it;
    * Escape in a field of the page that holds text leaves the field. One sheet at a time: the bar and her chat replace each other, a bar
-   * closed after replacing her leaves no sheet, and her chat's stream is kept throughout. At 1280 it covers the pane without
-   * writing `sidebar_state`. On a phone it is the kit's modal sheet. Beside a run's sheet at 1280 and 1600 the Runs page's tables
+   * closed after replacing her leaves no sheet, and her chat's stream is kept throughout. On a phone it is the kit's modal sheet.
+   * Beside a run's sheet at 1280 and 1600 the Runs page's tables
    * are still read. A factory's address, with the bar in its search, opens
    * its Runs with the bar still open. The window's size is taken back.
    */
@@ -423,7 +383,6 @@ export default {
       await closes(page);
       await pageField(page);
       await oneAtATime(page);
-      await paneCovered(page);
       await pagesBeside(page);
       await onPhone(page);
     } finally {

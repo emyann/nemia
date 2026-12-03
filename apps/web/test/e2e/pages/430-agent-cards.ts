@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
-import { photograph, sidebar, themeOf, widthPast } from '../board.ts';
+import { photograph, themeOf, widthPast } from '../board.ts';
 import { expectCount, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { AGENTS } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -70,7 +70,6 @@ export default {
   name: 'agent-cards',
   route: '/agents',
   expect: async (page) => {
-    await sidebar(page);
     const people = [AGENTS.seeded.name];
     await expectCount(
       page.locator('section[data-agent]'),

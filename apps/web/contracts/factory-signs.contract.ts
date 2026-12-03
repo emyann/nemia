@@ -24,8 +24,8 @@ const isIn = (run: SidebarRun, factory: SidebarFactory) => (factory.default ? ru
 const factorySignsSpec = spec<(factory: SidebarFactory, runs: readonly SidebarRun[]) => FactorySigns>({
   ensures: {
     countsWhatWaitsInIt: {
-      description: 'A factory counts something waiting on the person exactly where one of its own runs waits, never another factory\'s',
-      condition: ({ input: [factory, runs], output }) => (output.waiting > 0) === runs.some((run) => isIn(run, factory) && run.waits),
+      description: "A factory counts something waiting on the person exactly where one of its own runs waits, never another factory's",
+      condition: ({ input: [factory, runs], output }) => output.waiting > 0 === runs.some((run) => isIn(run, factory) && run.waits),
     },
     aliveExactlyWhenItsSessionWorks: {
       description: 'A factory shows the at-work sign exactly where a session of one of its own runs is at work',

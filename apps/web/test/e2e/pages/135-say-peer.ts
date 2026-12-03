@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { photograph, sidebar, themeOf } from '../board.ts';
+import { photograph, themeOf } from '../board.ts';
 import { expectCount, expectNone, expectVisible, Refused, settled } from '../checks.ts';
 import { attachedFiles, DRAFT_TRANSCRIPT, SAYING } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -28,7 +28,6 @@ export default {
   route: `/runs/${SAYING.run}/steps/${SAYING.step}`,
   follows: true,
   expect: async (page) => {
-    await sidebar(page);
     const taskId = `${SAYING.run}-${SAYING.step}`;
     const journal = path.join(store!, 'engine', 'tasks', `${taskId}.jsonl`);
     const engineFeed = path.join(store!, 'engine', 'feed.jsonl');

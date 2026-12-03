@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { photograph, sidebar, themeOf } from '../board.ts';
+import { photograph, themeOf } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { lines, NEIGHBOUR } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -134,7 +134,6 @@ export default {
   route: '/runs',
   follows: true,
   expect: async (page) => {
-    await sidebar(page);
     const f = files();
     const feed = fs.readFileSync(f.feed, 'utf8');
     try {

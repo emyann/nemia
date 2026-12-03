@@ -1,48 +1,43 @@
 /**
- * Where each page sits in the frame (src/components/nav/nav.ts): its seat, read from its path alone — the store's level under a destination
- * of the rail, or one factory's under a place of its pane — what the rail lights, where the rail and the pane lead, the tabs of Settings
- * and of the Library, and where picking another factory takes a page.
+ * Where each page sits in the frame (src/components/nav/nav.ts): its seat, read from its path alone — the store's level under a line of
+ * the sidebar, or one factory's under a place of its own — what the sidebar lights, where its lines lead, and the tabs of Settings and
+ * of the Library.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import {
-  litOf,
-  pageNameOf,
-  PANE_PLACES,
-  pickTo,
-  placeHref,
-  RAIL_GROUPS,
-  railHref,
-  runsListOf,
-  seatOf,
-  tabsOf,
-} from '../src/components/nav/nav.ts';
+import { FACTORY_PLACES, pageNameOf, placeHref, runsListOf, seatOf, STORE_LINES, storeLitOf, tabsOf } from '../src/components/nav/nav.ts';
 
-describe("RAIL_GROUPS and PANE_PLACES: the store rail's groups and the factory pane's places, in their order", () => {
-  test('the rail holds what spans factories, then yours, then the person’s, each group its destinations in order', () => {
+describe("STORE_LINES and FACTORY_PLACES: the sidebar's store lines and an open factory's places, in their order", () => {
+  test('Home and Waiting above the factories, Library and Stats at the foot, each leading to its page', () => {
     assert.deepEqual(
-      RAIL_GROUPS.map((group) => [group.label, group.items.map((item) => item.label)]),
+      STORE_LINES.top.map((line) => [line.label, line.href]),
       [
-        ['Across factories', ['Factories', 'Waiting']],
-        ['Yours', ['Agents', 'Skills', 'Library']],
-        ['You', ['Stats', 'Settings']],
+        ['Home', '/'],
+        ['Waiting', '/runs'],
+      ],
+    );
+    assert.deepEqual(
+      STORE_LINES.foot.map((line) => [line.label, line.href]),
+      [
+        ['Library', '/library'],
+        ['Stats', '/stats'],
       ],
     );
   });
-  test('the pane holds the runs, the inbox, the workflows, the agents, the skills, the proposals and the settings', () => {
+  test('an open factory lists its Inbox, Runs, Proposals, Workflows, Agents and Skills, its Settings no line among them', () => {
     assert.deepEqual(
-      PANE_PLACES.map((place) => place.label),
-      ['Runs', 'Inbox', 'Workflows', 'Agents', 'Skills', 'Proposals', 'Settings'],
+      FACTORY_PLACES.map((place) => place.label),
+      ['Inbox', 'Runs', 'Proposals', 'Workflows', 'Agents', 'Skills'],
     );
   });
 });
 
 describe('seatOf: each page of the seat table at its level, under its destination or place', () => {
-  test('a page of the store sits under the rail’s destination that holds it', () => {
+  test('a page of the store sits under the sidebar’s line that holds it', () => {
     const rows: [string, string][] = [
-      ['/', 'factories'],
-      ['/welcome', 'factories'],
-      ['/welcome/factory', 'factories'],
+      ['/', 'home'],
+      ['/welcome', 'home'],
+      ['/welcome/factory', 'home'],
       ['/runs', 'waiting'],
       ['/runs/r-1', 'waiting'],
       ['/runs/r-1/steps/s', 'waiting'],
@@ -56,16 +51,16 @@ describe('seatOf: each page of the seat table at its level, under its destinatio
       ['/agents/user/a', 'library'],
       ['/agents/skills/new', 'library'],
       ['/agents/skills/user/s', 'library'],
-      ['/capabilities', 'settings'],
-      ['/settings', 'settings'],
-      ['/setup', 'settings'],
-      ['/tokens', 'settings'],
+      ['/capabilities', 'account'],
+      ['/settings', 'account'],
+      ['/setup', 'account'],
+      ['/tokens', 'account'],
       ['/library', 'library'],
       ['/library/x', 'library'],
       ['/stats', 'stats'],
       ['/chat', 'nemia'],
     ];
-    for (const [path, rail] of rows) assert.deepEqual(seatOf(path), { level: 'store', rail }, path);
+    for (const [path, place] of rows) assert.deepEqual(seatOf(path), { level: 'store', place }, path);
   });
   test('a page under /factories/<name> sits in that factory, at the place its next segment names, its name decoded', () => {
     const rows: [string, string][] = [
@@ -106,24 +101,21 @@ describe('seatOf: each page of the seat table at its level, under its destinatio
   });
 });
 
-describe('litOf, railHref and placeHref: what the rail lights, and where the rail and the pane lead', () => {
-  test('the rail lights a store page’s destination, Factories on any factory’s page, and none on her chat’s page', () => {
-    assert.equal(litOf(seatOf('/runs')), 'waiting');
-    assert.equal(litOf(seatOf('/factories/kit/runs/r-1')), 'factories');
-    assert.equal(litOf(seatOf('/agents/skills/new')), 'library');
-    assert.equal(litOf(seatOf('/workflows')), 'library');
-    assert.equal(litOf(seatOf('/chat')), undefined, 'her face says her page');
-    assert.equal(litOf(undefined), undefined);
-  });
-  test('each destination leads to its page, Skills to its section of the Agents page, the Library to its own', () => {
-    assert.deepEqual(
-      RAIL_GROUPS.flatMap((group) => group.items).map((item) => railHref(item.id)),
-      ['/', '/runs', '/agents', '/agents#skills', '/library', '/stats', '/settings'],
-    );
+describe('storeLitOf and placeHref: what the sidebar lights, and where a place leads', () => {
+  test('a store page lights its own line, the account block on a Settings tab, and nothing on a factory’s page or on her chat’s', () => {
+    assert.equal(storeLitOf(seatOf('/')), 'home');
+    assert.equal(storeLitOf(seatOf('/runs')), 'waiting');
+    assert.equal(storeLitOf(seatOf('/inbox')), 'waiting');
+    assert.equal(storeLitOf(seatOf('/agents/skills/new')), 'library');
+    assert.equal(storeLitOf(seatOf('/workflows')), 'library');
+    assert.equal(storeLitOf(seatOf('/tokens')), 'account');
+    assert.equal(storeLitOf(seatOf('/factories/kit/runs/r-1')), undefined, 'the factory’s own line is open');
+    assert.equal(storeLitOf(seatOf('/chat')), undefined, 'her face says her page');
+    assert.equal(storeLitOf(undefined), undefined);
   });
   test('each place leads under its factory’s path, the name escaped', () => {
     assert.equal(placeHref('runs', 'a b/c'), '/factories/a%20b%2Fc/runs');
-    for (const place of PANE_PLACES)
+    for (const place of FACTORY_PLACES)
       assert.deepEqual(seatOf(placeHref(place.id, 'kit')), { level: 'factory', factory: 'kit', place: place.id });
   });
 });
@@ -134,9 +126,10 @@ test("pageNameOf: a page's head names its factory's place, a factory agent's pag
     ['/factories/kit', 'Runs'],
     ['/factories/kit/proposals', 'Proposals'],
     ['/factories/kit/proposals/p', 'Proposals'],
+    ['/factories/kit/settings', 'Settings'],
     ['/factories/kit/agents', 'Agents'],
     ['/factories/kit/agents/note-writer', 'Note writer'],
-    ['/', 'Factories'],
+    ['/', 'Home'],
     ['/runs', 'Runs'],
     ['/labels/k/v', 'Runs'],
     ['/inbox/card', 'Inbox'],
@@ -193,34 +186,6 @@ test("tabsOf: a tab's page has the strip of its place, in its order, and any oth
     '/factories/kit/settings',
   ])
     assert.equal(tabsOf(path), undefined, `refused: ${path} is no tab's page`);
-});
-
-describe('pickTo: where picking another factory takes a page', () => {
-  test("a factory's list keeps its place and every key of its search but the repository of the factory left", () => {
-    assert.equal(pickTo('/factories/a/runs', { l: 'x', repo: 'r' }, 'b'), '/factories/b/runs?l=x');
-    assert.equal(pickTo('/factories/a/inbox', { cards: 'ended' }, 'b'), '/factories/b/inbox?cards=ended');
-  });
-  test("a run's or a card's page goes to the place's list, its object being the factory left's", () => {
-    assert.equal(pickTo('/factories/a/runs/abc', {}, 'b'), '/factories/b/runs');
-    assert.equal(pickTo('/factories/a/runs/abc/steps/s', { bar: 'x' }, 'b'), '/factories/b/runs');
-    assert.equal(pickTo('/factories/a/inbox/card', {}, 'b'), '/factories/b/inbox');
-  });
-  test('a workflow’s page, a step’s, an agent’s or a skill’s is the same name read in the factory picked', () => {
-    assert.equal(pickTo('/factories/a/workflows/repo/dev/review', { repo: 'r' }, 'b'), '/factories/b/workflows/repo/dev/review');
-    assert.equal(pickTo('/factories/a/agents/x', { from: 'repo' }, 'b'), '/factories/b/agents/x?from=repo');
-  });
-  test('the settings go to the picked factory’s settings, and a factory’s bare address to its Runs', () => {
-    assert.equal(pickTo('/factories/a', {}, 'b'), '/factories/b/runs');
-    assert.equal(pickTo('/factories/a/settings', {}, 'b'), '/factories/b/settings');
-  });
-  test('the proposals and a proposal’s page go to the picked factory’s proposals, the proposal being the factory left’s', () => {
-    assert.equal(pickTo('/factories/a/proposals', {}, 'b'), '/factories/b/proposals');
-    assert.equal(pickTo('/factories/a/proposals/p', {}, 'b'), '/factories/b/proposals');
-  });
-  test("a store page goes to the picked factory's Runs, the store's Capabilities to its Skills", () => {
-    assert.equal(pickTo('/stats', {}, 'b'), '/factories/b/runs');
-    assert.equal(pickTo('/capabilities', {}, 'b'), '/factories/b/skills');
-  });
 });
 
 test("runsListOf: a factory's Runs list names its factory, decoded; a run's page, the store's runs and any other page none", () => {

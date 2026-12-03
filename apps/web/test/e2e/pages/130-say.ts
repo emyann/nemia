@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { fed, openFold, partOf, photograph, sidebar, themeOf, isRunAction } from '../board.ts';
+import { fed, openFold, partOf, photograph, themeOf, isRunAction } from '../board.ts';
 import { expectCount, expectNone, expectVisible, Refused, settled, WAIT_MS, watch } from '../checks.ts';
 import { attachedFiles, DRAFT_TRANSCRIPT, SAYING } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -22,7 +22,6 @@ export default {
   route: `/runs/${SAYING.run}/steps/${SAYING.step}`,
   follows: true,
   expect: async (page) => {
-    await sidebar(page);
     const taskId = `${SAYING.run}-${SAYING.step}`;
     const journal = path.join(store!, 'engine', 'tasks', `${taskId}.jsonl`);
     const engineFeed = path.join(store!, 'engine', 'feed.jsonl');

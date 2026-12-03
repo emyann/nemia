@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { expectKeys, expectRendered, expectSource, filesIn, placeLitOf, placeOf, sidebar } from '../board.ts';
+import { expectKeys, expectRendered, expectSource, filesIn, sidebarPlaceLitOf, sidebarPlaceOf } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused } from '../checks.ts';
 import { checkoutIn, FACTORIES, WORKFLOWS } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -20,8 +20,7 @@ export default {
       const at = `/factories/${FACTORIES.hiring.name}/workflows/repo/${WORKFLOWS.good.name}/review`;
       await page.goto(new URL(at, page.url()).href, { waitUntil: 'load' });
       await idle(page);
-      await sidebar(page);
-      await expectVisible(placeLitOf(page).and(placeOf(page, 'Workflows')), "the pane lights Workflows on a step's page");
+      await expectVisible(sidebarPlaceLitOf(page).and(sidebarPlaceOf(page, 'Workflows')), "the sidebar lights Workflows on a step's page");
       const { good } = WORKFLOWS;
       const folder = path.join(store!, 'checkout', 'workflows', good.name);
       const before = filesIn(folder);

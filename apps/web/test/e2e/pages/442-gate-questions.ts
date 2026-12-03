@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
 import { actorWords, type Actor } from 'objects';
-import { fed, openFold, partOf, photograph, sidebar, stepBar, themeOf, isRunAction } from '../board.ts';
+import { fed, openFold, partOf, photograph, stepBar, themeOf, isRunAction } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { ASKING, writeAsking } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -54,7 +54,6 @@ export default {
   name: 'gate-questions',
   route: '/runs',
   expect: async (page) => {
-    await sidebar(page);
     const written = writeAsking(store!);
     const { id, gated, cut, where } = ASKING;
     try {

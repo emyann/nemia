@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { fed, openFold, partOf, photograph, sidebar, themeOf, isRunAction } from '../board.ts';
+import { fed, openFold, partOf, photograph, themeOf, isRunAction } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
 import { FAKE } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -21,7 +21,6 @@ export default {
   name: 'answer',
   route: `/runs/${FAKE.id}`,
   expect: async (page) => {
-    await sidebar(page);
     const retried = (r: { request: () => { method: () => string }; url: () => string }) =>
       r.request().method() === 'POST' && isRunAction(new URL(r.url()).pathname, FAKE.id, `/steps/${FAKE.blocked}/retry`);
     const file = `retry-${FAKE.blocked}-2`;

@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { photograph, railPlace, themeOf } from '../board.ts';
+import { photograph, storeLineOf, themeOf } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, WAIT_MS } from '../checks.ts';
 import { AGENTS, WORKFLOWS } from '../seed.ts';
 import type { Page } from 'playwright';
@@ -24,7 +24,7 @@ async function open(page: Page, route: string) {
 export default {
   /**
    * The whole lists filter by the kit's search bar, kept in the address. On the Library, typing keeps what matches by name or
-   * description, in any case, writes it to the address as `?q=`, and a reload keeps it, while the rail's Library, an address with no
+   * description, in any case, writes it to the address as `?q=`, and a reload keeps it, while the sidebar's Library, an address with no
    * filter, empties the field and brings every item back; the Agents page, opened with a filter, lists the agent it keeps, and typing on
    * its Skills, opened at `#skills`, keeps that place in the address; the Workflows page, opened with one that keeps nothing, says so,
    * and Clear the filter brings the list back and takes `?q=` off the address.
@@ -50,8 +50,8 @@ export default {
     if ((await field.inputValue()) !== 'NOTES')
       throw new Refused(`the field holds the address's filter: it holds ${await field.inputValue()}`);
 
-    await railPlace(page, 'Library').click();
-    await addressHolds(page, undefined, "the rail's Library opens it with no filter");
+    await storeLineOf(page, 'Library').click();
+    await addressHolds(page, undefined, "the sidebar's Library opens it with no filter");
     await expectVisible(
       page.locator(`[data-library-item="Skill.${made.skill.id}"]`),
       'the field takes the address it did not send: every item is back',

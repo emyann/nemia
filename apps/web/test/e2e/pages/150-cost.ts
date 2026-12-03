@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
-import { openFold, partOf, photograph, sidebar, themeOf, stepBar, isRunAction } from '../board.ts';
+import { openFold, partOf, photograph, themeOf, stepBar, isRunAction } from '../board.ts';
 import { expectCount, expectInside, expectUncut, expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
 import { COSTLY } from '../seed.ts';
 import { dollars } from '../../../src/lib/money.ts';
@@ -45,7 +45,6 @@ export default {
   name: 'cost',
   route: `/runs/${COSTLY.id}`,
   expect: async (page) => {
-    await sidebar(page);
     const { over, held, asks: askingStep } = COSTLY;
     await expectCount(
       page.getByText(/no longer reads as a workflow|has changed since this run started/),

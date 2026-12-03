@@ -428,7 +428,7 @@ describe('an upgrade with a conflict: previewed, filed, waited on with the statu
     assert.match(textIn(tree(), REVIEW), /^budget: 7$/m);
     const staged = fs
       .readdirSync(path.join(FACTORIES, 'crew'))
-      .filter((f) => !['applied', 'proposals', 'resolutions.json', 'tree'].includes(f));
+      .filter((f) => !['applied', 'harness', 'proposals', 'resolutions.json', 'tree'].includes(f));
     assert.deepEqual(staged, [], 'no folder is left staged beside it');
     const board = stage.board();
     assert.deepEqual([board.filings, board.stopped], [[], []], 'no command of the story filed on the engine');

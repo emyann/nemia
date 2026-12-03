@@ -4,6 +4,7 @@
  * act of taking it back from a folder its caller made and is removing, with every folder inside it (`untrustFolder`). Each answers
  * `undefined` for a harness that keeps no trust of a folder, which is given nothing.
  */
+import fs from 'node:fs';
 import path from 'node:path';
 import {
   claudeConfigFile,
@@ -45,19 +46,21 @@ const keepsTrust = (harness: string) => harness === 'claude';
  * @param dir The folder whose trust is read.
  * @param file The harness's own file its trust is kept in, or undefined for its default.
  * @param repository The root of the repository's main checkout, where the trust is kept; undefined to keep it under `dir`.
- * @param harnessFolder The harness folder the sessions run under, whose own file holds the trust where `file` is absent.
+ * @param harnessFolder The harness folder the sessions run under, whose own file holds the trust where `file` is absent. A folder with
+ *   no file yet reads the trust the engine's own file holds, which the folder's first file starts with.
  */
 export function folderTrust(harness: string, dir: string, file?: string, repository?: string, harnessFolder?: string) {
   if (!keepsTrust(harness)) return undefined;
   const folder = claudeTrustKey(dir, repository);
   const at = file ?? claudeConfigFile(harnessFolder);
+  const inherited = file === undefined && harnessFolder !== undefined && !fs.existsSync(at);
   return {
     harness: 'Claude Code',
     folder,
     file: at,
     grants: `the allow rules of ${folder}/.claude/settings.json, for a session started there or in a worktree of it, and the start of a background session there`,
     back: `set projects["${folder}"].hasTrustDialogAccepted to false in ${at}`,
-    trusted: claudeTrusts(folder, at),
+    trusted: claudeTrusts(folder, at) || (inherited && claudeTrusts(folder, claudeConfigFile())),
     never: claudeNeverKeeps(folder)
       ? `Claude Code keeps no trust of a home directory past one session: name a folder inside ${folder} instead`
       : null,

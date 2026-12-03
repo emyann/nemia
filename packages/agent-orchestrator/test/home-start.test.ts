@@ -54,8 +54,9 @@ const pass = (id: string) => stage.runWith(stage.board().e, advanceRun(runRecord
 /** What `nemia start` answers: what its handler answered, and the facts the client words (`StartedAnswer`). */
 const started = async (argv: string[]) => factsOf((await stage.main(['start', ...argv])) as Started);
 
-/** The scratch `.claude.json` the harness keeps its trust in (`test/ambient.ts` sets `CLAUDE_CONFIG_DIR`). */
-const CONFIG_FILE = path.join(process.env.CLAUDE_CONFIG_DIR!, '.claude.json');
+/** The `.claude.json` the harness keeps the trust of the factory `homed` in: its own harness folder's. */
+const CONFIG_FILE = path.join(ROOT, 'factories', 'homed', 'harness', 'claude', '.claude.json');
+const UNHOMED_FILE = path.join(ROOT, 'factories', 'unhomed', 'harness', 'claude', '.claude.json');
 /** The `projects` the harness's file holds now, by folder. */
 const projects = () =>
   (fs.existsSync(CONFIG_FILE) ? (JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')).projects ?? {}) : {}) as Record<
@@ -202,24 +203,24 @@ describe("a start whose run's home cannot be trusted is refused, and leaves no r
     return t.end;
   });
   test("REFUSED: a harness's file that does not read refuses the start Invalid, naming the file, and nothing is started", async () => {
-    const kept = fs.existsSync(CONFIG_FILE) ? fs.readFileSync(CONFIG_FILE, 'utf8') : undefined;
+    const kept = fs.existsSync(UNHOMED_FILE) ? fs.readFileSync(UNHOMED_FILE, 'utf8') : undefined;
     const runs = () => [...runFolderNames(ROOT), ...keysUnder(ROOT, '/registry/runs/')].sort();
     const before = runs();
-    fs.mkdirSync(path.dirname(CONFIG_FILE), { recursive: true });
-    fs.writeFileSync(CONFIG_FILE, '[]');
+    fs.mkdirSync(path.dirname(UNHOMED_FILE), { recursive: true });
+    fs.writeFileSync(UNHOMED_FILE, '[]');
     try {
       await assert.rejects(started(['build it', '--workflows', plain, '--factory', 'unhomed', '--repo', repo]), (err: unknown) => {
         const refused = err as Error & { _tag?: string; exitCode?: number };
         assert.equal(refused._tag, 'Invalid');
         assert.equal(refused.exitCode, 2);
-        assert.ok(refused.message.includes(CONFIG_FILE), `the refusal names the file: ${refused.message}`);
+        assert.ok(refused.message.includes(UNHOMED_FILE), `the refusal names the file: ${refused.message}`);
         return true;
       });
       assert.deepEqual(runs(), before, 'no run record and no run folder is left');
-      assert.equal(fs.readFileSync(CONFIG_FILE, 'utf8'), '[]', "the harness's file is left as it is");
+      assert.equal(fs.readFileSync(UNHOMED_FILE, 'utf8'), '[]', "the harness's file is left as it is");
     } finally {
-      if (kept === undefined) fs.rmSync(CONFIG_FILE, { force: true });
-      else fs.writeFileSync(CONFIG_FILE, kept);
+      if (kept === undefined) fs.rmSync(UNHOMED_FILE, { force: true });
+      else fs.writeFileSync(UNHOMED_FILE, kept);
     }
   });
 });

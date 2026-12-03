@@ -7,7 +7,7 @@
  */
 import { folderTrust, projectAllows } from '../runtime-client.ts';
 import { DEFAULT_HARNESS } from '../harness/harness.ts';
-import { harnessFolderFor } from '../factory/factory.store.ts';
+import { harnessFolderFor } from '../factory/harness-folder.ts';
 import { untrustedNote } from './trust.ts';
 
 /**

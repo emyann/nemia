@@ -3,9 +3,8 @@
  * git place answers, trusted for Claude Code where the store runs. Git is its whole subject, so its place is a real repository; the
  * trust writes Claude Code's `.claude.json` in the harness's scratch `CLAUDE_CONFIG_DIR`, never the person's.
  */
-import { config } from '../../test/harness.ts';
-import { beforeAll, describe, test } from 'vitest';
-import { teardowns } from 'test-kit/checkpoints';
+import { root } from '../../test/harness.ts';
+import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -38,12 +37,7 @@ async function answered<T>(res: Response | Promise<Response>, status = 200) {
 }
 
 describe("a person trusts a factory's places again: each is trusted for Claude Code where the store runs, and a factory unknown is refused", () => {
-  let claudeJson!: string;
-  beforeAll(() => {
-    const t = teardowns();
-    claudeJson = path.join(config, '.claude.json');
-    return t.end;
-  });
+  const claudeJson = path.join(root, 'factories', 'mill', 'harness', 'claude', '.claude.json');
   const s = story(test);
   const trusted = () =>
     fs.existsSync(claudeJson) &&

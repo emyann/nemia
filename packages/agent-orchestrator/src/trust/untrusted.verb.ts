@@ -7,7 +7,7 @@ import { Effect } from 'effect';
 import { folderTrust } from '../runtime-client.ts';
 import type { FactoryListing } from '../factory/factory.ts';
 import { HARNESSES } from '../harness/harness.ts';
-import { harnessFolderFor } from '../factory/factory.store.ts';
+import { harnessFolderFor } from '../factory/harness-folder.ts';
 import { PlaceService, type Place } from '../place/place.store.ts';
 import { unansweredWords } from '../place/place.ts';
 

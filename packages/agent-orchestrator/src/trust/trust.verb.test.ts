@@ -20,7 +20,7 @@ import { scratch } from 'test-kit/scratch';
 import { heldUnasked } from '../../test/unasked.ts';
 import { story } from '../../test/story.ts';
 import { handled, typed as handlerOf } from '../../test/typed.ts';
-import { harnessFolderOf } from '../factory/factory.store.ts';
+import { harnessFolderOf } from '../factory/harness-folder.ts';
 import { untrustedPlaces } from './untrusted.verb.ts';
 import { engineOf } from '../runtime-client.ts';
 import { readFactoriesAt } from '../../testing.ts';

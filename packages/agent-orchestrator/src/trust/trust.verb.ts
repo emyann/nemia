@@ -5,7 +5,7 @@
  * again (`FACTORY_TRUST`). The repository a folder is in is the place's answer (`root`), and the trust is the runtime's.
  */
 import { StoreRoot } from '../config/root.store.ts';
-import { harnessFolderFor } from '../factory/factory.store.ts';
+import { harnessFolderFor } from '../factory/harness-folder.ts';
 import { listedAt } from '../factory/door/factories.store.ts';
 import type { FactoryListing } from '../factory/factory.ts';
 import { Effect, Schema } from 'effect';

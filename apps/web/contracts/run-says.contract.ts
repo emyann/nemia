@@ -14,7 +14,7 @@ import { type Implementation, spec } from '@emyann/tsverify';
 /** How much a run says: a mark, a line, a row or a card, a card, a panel. */
 export type RunSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
-/** The shape of a run at md: a row of a list, or a card of the floor. */
+/** The shape of a run at md: a row of a list, or a card. */
 export type RunLayout = 'row' | 'card';
 
 /** One thing a run can say. */

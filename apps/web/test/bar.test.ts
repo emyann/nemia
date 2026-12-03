@@ -137,7 +137,7 @@ describe('barOpens: what Open visits', () => {
     assert.deepEqual(barOpens(SPEC), { ...page, search: {} }, 'with no place, none rides along');
     assert.deepEqual(barOpens(RUN, { factory: 'pipao' }), { to: '/runs/$runId', params: { runId: 'abc' } }, "a run's page reads no place");
   });
-  test("Open visits a factory's floor for a factory", () => {
+  test("Open visits a factory's Runs for a factory", () => {
     assert.deepEqual(barOpens(FACTORY), { to: '/factories/$factory', params: { factory: 'hiring' } });
   });
   test("Open visits a run's page for a run, the step's session for a step, and nothing for the start of a run", () => {

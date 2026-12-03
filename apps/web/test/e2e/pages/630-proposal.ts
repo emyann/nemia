@@ -24,7 +24,7 @@ const goto = async (page: Page, to: string) => {
   await idle(page);
 };
 
-/** How often the pane reads the factory's inbox again (`factoryInboxQuery`): no poll is sent sooner after it mounts. */
+/** How long after the page answers a read still counts as its mount's: the pane's inbox read (`factoryInboxQuery`) is not polled. */
 const QUEUE_POLL_MS = 5_000;
 
 /** Each request the page makes while `work` runs. */

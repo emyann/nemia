@@ -57,7 +57,7 @@ type Held = {
 /**
  * What a person has to decide about the run's result, off the api's `toDecide`: a step's gate, or a branch nobody merged. Null
  * while there is nothing — and for a listing without `toDecide`, read tolerantly as `onYouOf` is, since the Factory polls the list and a
- * refusal would take the whole floor down for a word.
+ * refusal would take the whole page down for a word.
  * @param run The run, by the api's `toDecide`; absent or null where there is nothing to decide.
  */
 export const toDecideOf = (run: { toDecide?: Frozen<RunToDecide> | null }) => run.toDecide ?? null;
@@ -118,10 +118,10 @@ export const waitedMs = (run: Pick<RunView, 'createdAt' | 'startedAt'>) =>
 
 /**
  * Whether a run's clock still counts, second by second: the time at work of a run a task of which still runs (`AtWork.since`), and the
- * wait of a run nothing of which is filed yet and nobody called off — `finished` on the floor for one that waits on a run that never
+ * wait of a run nothing of which is filed yet and nobody called off — `finished` for one that waits on a run that never
  * lands, and waiting all the same. A run without the api's time at work counts while it is in flight, as `finished` says.
  * @param run The run's times: created, started, called off, and its time at work where the api gives it.
- * @param finished Whether the floor reads the run as finished, not in flight.
+ * @param finished Whether the run is read as finished, not in flight.
  */
 export const clockCounts = (run: Clocked, finished: boolean) => {
   if (run.startedAt === null) return run.cancelledAt === null;
@@ -161,7 +161,7 @@ function workedTitle(run: Clocked & { startedAt: string; atWork: AtWork }, now: 
   return `At work ${durationWords(atWorkMs(run.atWork, now), 'second')}. Started ${whole(run.startedAt)}, ${end}.${waitedSentence(run)}`;
 }
 
-/** Where a run's clock is drawn: on a card of the Factory's floor or a run's page, or in a row of the runs page's tables. */
+/** Where a run's clock is drawn: on a card or a run's page, or in a row of the runs page's tables. */
 type ClockPlace = 'card' | 'row';
 
 /** What a run's clock says in a table's column, where there is room for one short fact: the time at work, to the minute. */

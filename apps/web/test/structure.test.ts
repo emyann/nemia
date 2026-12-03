@@ -18,7 +18,7 @@
  * `HAND_TROUBLES`, empty). A story and the kit's files are let through both: their words are a stand-in's and another repository's.
  *
  * A person's words for a step's state are written once, in `src/lib/words.ts`'s `PERSON`: each state the board names is one word
- * (`stateWordBreaks`), there and where a run's standing and the floor's tag draw one (`drawnStates`), no file spells a state's phrase
+ * (`stateWordBreaks`), there and where a run's standing draws one (`drawnStates`), no file spells a state's phrase
  * from before it was one word (`retiredStateBreaks`), no file says a retired phrasing (`retiredBreaks`), and no hover says a runtime
  * word (`hoverRuntimeBreaks`). A person's words for an offer are written once,
  * in its `OFFERS`: no other file spells a sentence of it (`offerWordBreaks`).
@@ -708,7 +708,7 @@ const retiredStateBreaks = (texts: ReadonlyMap<string, string>) =>
 
 /**
  * Each state word the board names, by where it is written: a step's rail, a run's end, a card's state, a proposal's phase, where a run
- * stands (its header, the start form and the floor's tag), the chat's tag over an ask, and a hold's run that was cancelled.
+ * stands (its header, the start form and its tag), the chat's tag over an ask, and a hold's run that was cancelled.
  */
 const STATE_WORDS: ReadonlyArray<[where: string, word: string]> = [
   ...Object.entries(PERSON).map(([state, words]) => [`PERSON.${state}.rail`, words.rail] satisfies [string, string]),

@@ -25,13 +25,15 @@ import {
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /**
- * A factory's settings, at /factories/$factory/settings: `$factory_` draws it on its own, not inside the floor, which has no outlet for it.
- * It waits for the factories, then prefetches the rules, the instruction, the delegations, the schedules and the MCP servers of a factory a
- * person made, each of which says why it does not read in its own section; the default factory and a name no factory has ask for none. The
- * servers are prefetched because something that mounts beside the floor after its first render narrows a floor already fitted — and because
- * that read spawns a harness session, which the loader makes once per visit rather than on each render. The query never goes stale
- * (`factoryServersQuery`), so the loader reads it as stale on entering the page (`OPENED`) and the section's mount reads nothing again; a
- * preload, on a link's hover, reads none, since the page it would read for is not open.
+ * A factory's settings, at /factories/$factory/settings: `$factory_` draws it on its own, not inside the factory's route,
+ * which has no outlet for it. It waits for the factories, then prefetches the rules, the instruction, the delegations, the
+ * schedules and the MCP servers of a factory a person made, each of which says why it does not read in its own section; the
+ * default factory and a name no factory has ask for none. The servers are prefetched because something that mounts beside the
+ * page after its first render narrows a canvas already fitted — and because that read spawns a harness session, which the
+ * loader makes once per visit rather than on each render. The query never goes stale (`factoryServersQuery`), so the loader
+ * reads it as stale on entering the page (`OPENED`) and the section's mount reads nothing again; a preload, on a link's hover,
+ * reads none, since the page it would read for is not open.
+
  */
 export const Route = createFileRoute('/factories/$factory_/settings')({
   staticData: { frame: 'reading' },

@@ -1,7 +1,7 @@
 /**
  * A run's steps as its card on the Factory draws them, without React: a small flowchart, left to right. Pure.
  *
- * At rest a run's steps are its workflow's graph drawn small (`graphOf`, which `StepGraph` draws on the floor's card, the runs page's row
+ * At rest a run's steps are its workflow's graph drawn small (`graphOf`, which `StepGraph` draws on a card, the runs page's row
  * and the waiting card): a point per step, laid out by the run's own layering (`layers`), so a fan-out is two lanes and a fan-in meets to
  * the right of its parents, with a line between points for each `after` edge and a right-angled one under the row for a `loop` edge
  * back. A row is narrow, so the graph holds at most `GRAPH_SLOTS` columns: the ones around where the run is now, the columns before and
@@ -59,7 +59,7 @@ export const flowSteps = (run: {
 /**
  * The layering's columns, left first; on a cycle, the run's order a column each, and what is wrong. The same, with `UNGRAPHED`, for a run
  * an api older than the board listed with no graph: the list is read tolerantly (`onYouOf`), so each card says what to do rather than the
- * floor refusing every run.
+ * page refusing every run.
  */
 function columnsOf(names: readonly string[], graph: Frozen<RunGraph>) {
   if (!Array.isArray((graph as Partial<Frozen<RunGraph>> | undefined)?.edges))

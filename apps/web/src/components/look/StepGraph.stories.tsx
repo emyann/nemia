@@ -100,7 +100,7 @@ export const Folded: Story = { args: { run: LONG } };
 export const Ungraphed: Story = { args: { run: UNGRAPHED_RUN } };
 
 /**
- * A forked graph naming its steps, as the opened floor card does: each under its own node, a fork's two lanes one row each, so no two
+ * A forked graph naming its steps, as an opened panel does: each under its own node, a fork's two lanes one row each, so no two
  * names share a box.
  */
 export const Named: Story = {

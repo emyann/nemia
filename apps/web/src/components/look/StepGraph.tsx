@@ -176,7 +176,7 @@ function Told({ said, children }: { said: string; children: ReactNode }) {
  * width holds the columns away from where the run is fold into a count. Read aloud as one group, each step and its word (`railSaid`). With
  * `wrap`, each node is put inside what it gives (a button that opens the step); without, each says its name and word in the kit's tooltip.
  * A run listed without its graph says what to do (`UNGRAPHED`). `width` is 188 pixels by default; `className` is the box's, `nodrag` on
- * the floor. With `named`, each step is named under its node in small caps, its agent and what `named` says of it (its time and cost)
+ * a canvas. With `named`, each step is named under its node in small caps, its agent and what `named` says of it (its time and cost)
  * under that, a fork's lanes one row each in their order (`namedRows`), and the box is that much taller.
  */
 export function StepGraph({

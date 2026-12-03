@@ -94,7 +94,7 @@ describe('a factory at refuse answers 403 to what no role grants', () => {
     const answer = (await res.json()) as {
       dryRun: boolean;
       mode: string;
-      refused: { subject: { name: string }; request: { verb: string; resource: string } }[];
+      refused: { subject: { name: string }; request: { verb: string; resource: string; subresource: string | null } }[];
     };
     assert.equal(answer.dryRun, true);
     assert.deepEqual(

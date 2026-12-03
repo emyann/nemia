@@ -260,7 +260,8 @@ const grantJudged = (group: string, name: string, args: ReadonlyArray<unknown>, 
  * that is an agent presenting one (`tokenFloor`, the package's), the command its endpoint serves read off the table (`floorEntryOf`): a
  * request past the floor answered 403, `Forbidden` with the floor's reason and words that name what the person does instead
  * (`floorWords`), and the handler never run. The person's tokens and a session's are never judged by the floor: the handler runs as it
- * is, once the roles bound to an agent's caller have judged the call (`grantJudged`), which records and never refuses.
+ * is, once the roles bound to an agent's caller have judged the call (`grantJudged`), which records, and refuses where a factory's
+ * access mode says so.
  * @param group The endpoint's group.
  * @param name The endpoint's name in its group.
  * @param handler The endpoint's handler.

@@ -642,9 +642,8 @@ export {
   rolesList,
 } from './role/role.verb.ts';
 export { RoleDoor, type RoleDoorShape } from './role/role.store.ts';
+export { accessModeOf, accessSet } from './role/access.verb.ts';
 export {
-  accessModeOf,
-  accessSet,
   callVerdictOf,
   grantOf,
   type CallMode,

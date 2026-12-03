@@ -35,8 +35,7 @@ import {
   type FactoryHeld,
 } from '../factory.store.ts';
 import { levelDiffers } from './generation.ts';
-import { levelOf, levelText } from '../../level/level.store.ts';
-import { accessOf, accessText } from './access.store.ts';
+import { accessOf, accessText, levelOf, levelText } from '../../level/level.store.ts';
 import type { AccessMode } from 'objects';
 import { serversOf, serversTextOf } from '../servers/servers.store.ts';
 import { statusOf, statusText } from '../applied/applied.store.ts';

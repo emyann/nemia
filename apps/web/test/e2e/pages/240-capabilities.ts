@@ -104,7 +104,11 @@ export default {
   expect: async (page) => {
     await sidebar(page);
     await expectVisible(railPlace(page, 'Settings').and(litOf(page)), 'the rail lights Settings on its page');
-    await expectTexts(frameTabsOf(page).locator('[aria-selected="true"]'), ['Capabilities'], "the strip's Capabilities tab is selected");
+    await expectTexts(
+      frameTabsOf(page, 'Settings').locator('[aria-selected="true"]'),
+      ['Capabilities'],
+      "the strip's Capabilities tab is selected",
+    );
     await visit(page, '/capabilities?factory=default');
     if (new URL(page.url()).pathname !== '/factories/default/skills')
       throw new Refused(`the old address of the default factory's capabilities reaches its Skills — it is at ${page.url()}`);

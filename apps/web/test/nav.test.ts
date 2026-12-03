@@ -1,7 +1,7 @@
 /**
  * Where each page sits in the frame (src/components/nav/nav.ts): its seat, read from its path alone — the store's level under a destination
- * of the rail, or one factory's under a place of its pane — what the rail lights, where the rail and the pane lead, the tabs of Settings,
- * and where picking another factory takes a page.
+ * of the rail, or one factory's under a place of its pane — what the rail lights, where the rail and the pane lead, the tabs of Settings
+ * and of the Library, and where picking another factory takes a page.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -38,18 +38,19 @@ describe('seatOf: each page of the seat table at its level, under its destinatio
       ['/labels/k/v', 'waiting'],
       ['/inbox', 'waiting'],
       ['/inbox/card', 'waiting'],
-      ['/workflows', 'agents'],
-      ['/workflows/repo/dev/review', 'agents'],
-      ['/agents', 'agents'],
-      ['/agents/new', 'agents'],
-      ['/agents/user/a', 'agents'],
-      ['/agents/skills/new', 'skills'],
-      ['/agents/skills/user/s', 'skills'],
+      ['/workflows', 'library'],
+      ['/workflows/repo/dev/review', 'library'],
+      ['/agents', 'library'],
+      ['/agents/new', 'library'],
+      ['/agents/user/a', 'library'],
+      ['/agents/skills/new', 'library'],
+      ['/agents/skills/user/s', 'library'],
       ['/capabilities', 'settings'],
       ['/settings', 'settings'],
       ['/setup', 'settings'],
       ['/tokens', 'settings'],
       ['/library', 'library'],
+      ['/library/x', 'library'],
       ['/stats', 'stats'],
       ['/chat', 'nemia'],
     ];
@@ -82,6 +83,8 @@ describe('seatOf: each page of the seat table at its level, under its destinatio
       '/welcomex',
       '/chatx',
       '/agentsx',
+      '/workflowsx',
+      '/libraryx',
       '/runsx',
       '/statsx',
       '/settingsx',
@@ -96,6 +99,8 @@ describe('litOf, railHref and placeHref: what the rail lights, and where the rai
   test('the rail lights a store page’s destination, Factories on any factory’s page, and none on her chat’s page', () => {
     assert.equal(litOf(seatOf('/runs')), 'waiting');
     assert.equal(litOf(seatOf('/factories/kit/runs/r-1')), 'factories');
+    assert.equal(litOf(seatOf('/agents/skills/new')), 'library');
+    assert.equal(litOf(seatOf('/workflows')), 'library');
     assert.equal(litOf(seatOf('/chat')), undefined, 'her face says her page');
     assert.equal(litOf(undefined), undefined);
   });
@@ -125,9 +130,11 @@ test("pageNameOf: a page's head names its factory's place, a factory agent's pag
     ['/runs', 'Runs'],
     ['/labels/k/v', 'Runs'],
     ['/inbox/card', 'Inbox'],
-    ['/workflows/repo/dev', 'Workflows'],
-    ['/agents/user/a', 'Agents'],
-    ['/agents/skills/new', 'Skills'],
+    ['/workflows', 'Library'],
+    ['/workflows/repo/dev', 'Library'],
+    ['/agents', 'Library'],
+    ['/agents/user/a', 'Library'],
+    ['/agents/skills/new', 'Library'],
     ['/library', 'Library'],
     ['/library/x', 'Library'],
     ['/stats', 'Stats'],
@@ -138,15 +145,43 @@ test("pageNameOf: a page's head names its factory's place, a factory agent's pag
   for (const [path, name] of rows) assert.equal(pageNameOf(path), name, path);
 });
 
-test("tabsOf: a tab's page has the tabs of Settings, in their order, and any other page none", () => {
+test("tabsOf: a tab's page has the strip of its place, in its order, and any other page none", () => {
   for (const path of ['/settings', '/setup', '/capabilities', '/tokens']) {
+    assert.equal(tabsOf(path)?.label, 'Settings', path);
     assert.deepEqual(
-      tabsOf(path)?.map((tab) => tab.label),
+      tabsOf(path)?.tabs.map((tab) => tab.label),
       ['Settings', 'Capabilities', 'Setup', 'Tokens'],
       path,
     );
   }
-  for (const path of ['/settings/x', '/setupx', '/agents', '/', '/runs', '/factories/kit/skills', '/factories/kit/settings'])
+  for (const path of ['/library', '/agents', '/workflows']) {
+    assert.equal(tabsOf(path)?.label, 'Library', path);
+    assert.deepEqual(
+      tabsOf(path)?.tabs.map((tab) => tab.label),
+      ['Library', 'Agents and skills', 'Workflows'],
+      path,
+    );
+    assert.deepEqual(
+      tabsOf(path)?.tabs.map((tab) => tab.to),
+      ['/library', '/agents', '/workflows'],
+      path,
+    );
+  }
+  for (const path of [
+    '/settings/x',
+    '/setupx',
+    '/agents/new',
+    '/agents/skills/new',
+    '/workflows/repo/dev',
+    '/library/x',
+    '/',
+    '/runs',
+    '/stats',
+    '/factories/kit/skills',
+    '/factories/kit/workflows',
+    '/factories/kit/agents',
+    '/factories/kit/settings',
+  ])
     assert.equal(tabsOf(path), undefined, `refused: ${path} is no tab's page`);
 });
 

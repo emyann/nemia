@@ -62,8 +62,18 @@ test("a tab's page is drawn under the strip of Settings' tabs, each a link to it
   );
 });
 
+test("the Library's pages are drawn under the strip named Library, each a link, the page's own alone selected", async () => {
+  const html = await frameTabsAt('/workflows');
+  assert.match(html, /role="tablist"[^>]*aria-label="Library"|aria-label="Library"[^>]*role="tablist"/, html);
+  assert.deepEqual(tabsIn(html), [
+    { tag: 'a', href: '/library', name: 'Library', selected: false },
+    { tag: 'a', href: '/agents', name: 'Agents and skills', selected: false },
+    { tag: 'a', href: '/workflows', name: 'Workflows', selected: true },
+  ]);
+});
+
 test('a page with one view draws no strip: its page bare', async () => {
-  for (const path of ['/agents', '/machinesx']) {
+  for (const path of ['/stats', '/machinesx']) {
     const html = await frameTabsAt(path);
     assert.doesNotMatch(html, /role="tab/, `refused: ${path} has no tabs`);
     assert.equal(html, '<p data-page="">the page</p>', path);

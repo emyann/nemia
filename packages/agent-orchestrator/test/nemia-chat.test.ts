@@ -172,7 +172,7 @@ const asksOf = (dir: string) =>
   });
 
 /** The names `program` published to the process's hub (`StoreWrites`) while it ran, whether it succeeded or was refused. */
-const published = <A, E>(program: Effect.Effect<A, E, never>) =>
+const published = <A, E>(program: Effect.Effect<A, E>) =>
   run(
     Effect.scoped(
       Effect.gen(function* () {
@@ -502,7 +502,7 @@ describe('She asks, and the person answers: on the board, back through the call 
     const picks = [{ question: QUESTION, labels: ['Cut it on read'] }];
     assert.deepEqual(await published(chatAnswer(place, { id: 'call-9', picks })), [], 'an answer to no question publishes nothing');
     assert.deepEqual(await published(chatAnswer(place, { id: 'call-1', picks })), [CHAT_WRITTEN], 'and one that is written publishes once');
-    const answer = readAnswers(open.dir)[0]!;
+    const answer = readAnswers(open.dir)[0];
     assert.deepEqual(answer.answers, { [QUESTION]: 'Cut it on read' });
     assert.deepEqual(readAnswers(open.dir), [answer]);
     const read = await run(chatHistory(place, { limit: 50 }));

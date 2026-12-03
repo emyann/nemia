@@ -46,7 +46,6 @@ plantRecord(
   }),
 );
 
-/** The store at `auto`, as `nemia level auto` writes it, so the floor lets a write in the factory through. */
 fs.mkdirSync(path.join(root, 'nemia'), { recursive: true });
 fs.writeFileSync(path.join(root, 'nemia', 'level.json'), JSON.stringify({ level: 'auto', since: '2026-09-14T06:00:00.000Z' }));
 

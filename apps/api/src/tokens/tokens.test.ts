@@ -33,7 +33,7 @@ const minted = (name: string, holder?: TokenHolder) =>
 /** A token of the person's. */
 const personToken = minted('tokens-laptop');
 
-/** A standing token the person minted for the agent `operator`, store-wide and holding admin, so the roles grant its calls and only the group's own refusal is read. */
+/** A standing token minted for the agent `operator`, store-wide and holding admin, so its roles grant the calls the group refuses. */
 const agentToken = minted('tokens-ops', {
   kind: 'agent',
   agent: 'operator',

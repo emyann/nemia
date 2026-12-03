@@ -52,7 +52,7 @@ const ChatHistoryObject = ChatHistory.annotate({ identifier: 'ChatHistory' });
  * - `GET /api/nemia/memory` and `GET /api/nemia/memory/:fact` — the facts she keeps, and one's words; 404 for a fact she does not keep.
  * - `GET /api/policy/:name` — an agent's rules for auto; 422 for a name that is no agent's or a file of rules that does not read.
  *   `PUT /api/policy/:name/rules/:id` confirms a proposed rule as the person read it (`{ words }`): 404 for a rule not proposed, 409 for
- *   one that reads otherwise since or is in force already, 422 for blank words or a rule reaching past the agent's delegation. `DELETE`
+ *   one that reads otherwise since or is in force already, 422 for blank words or a rule reaching past the agent's roles. `DELETE`
  *   takes one out of force. `PUT /api/policy/:name/proposal` writes what the agent proposes, its JSON text in `{ words }`, over what it
  *   proposed, none in force until confirmed: 422 for a name that is no agent's or words that are no proposal.
  * - `GET /api/policy/:name/reach?factory|run` — which steps at their gate the agent's rules in force could ever approve, in one factory or

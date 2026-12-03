@@ -143,8 +143,6 @@ export const READS: { readonly [K in ApiGetName]: ReadBound } = {
   'events.get': ONE,
   'proposals.list': LIST_BY_FIELD,
   'proposals.get': ONE,
-  'delegations.list': LIST,
-  'delegations.get': ONE,
   'roles.list': LIST,
   'roles.get': ONE,
   'clusterroles.listAll': LIST,

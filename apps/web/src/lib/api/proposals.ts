@@ -1,17 +1,17 @@
 /**
- * A factory's proposals and delegations, as the board reads and judges them (`apps/api/src/proposals/`): the factory's proposals
+ * A factory's proposals, as the board reads and judges them (`apps/api/src/proposals/`): the factory's proposals
  * (`proposalsQuery`) and those that wait (`waitingProposalsQuery`), each a row of the list's `Table` (`ProposalRow`), none of its objects,
  * so the list reads whatever their number and size; one proposal whole (`proposalQuery`), its approval and its decline, the
- * person's; and the factory's delegations (`delegationsQuery`), each written whole and removed by the person alone. The board sends no
+ * person's. The board sends no
  * session token, so every write is the person's.
  */
 import { queryOptions } from '@tanstack/react-query';
 import { Schema } from 'effect';
-import { PROPOSAL_PHASES, type DelegationWrite, type ProposalPhase, type TableColumnDefinition } from 'objects';
+import { PROPOSAL_PHASES, type ProposalPhase, type TableColumnDefinition } from 'objects';
 import { pace } from '../feed.ts';
 import { decoded } from './read.ts';
 import { retryUnlessGone } from './gone.ts';
-import { agents, delegations, proposals } from './objects.ts';
+import { proposals } from './objects.ts';
 
 /**
  * The key of the factory `factory`'s proposals, which a judgement invalidates with every key under it (`waitingProposalsKey`).
@@ -129,53 +129,3 @@ export const approveProposal = (factory: string, name: string) => proposals.appr
  * @param name The proposal's name.
  */
 export const declineProposal = (factory: string, name: string) => proposals.decline(factory, name);
-
-/**
- * The key of the factory `factory`'s delegations, which a write invalidates.
- * @param factory The factory's name.
- */
-export const delegationsKey = (factory: string) => ['delegations', factory] as const;
-
-/**
- * The delegations of the factory `factory`, one per agent it lets approve proposals.
- * @param factory The factory's name.
- */
-export const delegationsQuery = (factory: string) =>
-  queryOptions({
-    queryKey: delegationsKey(factory),
-    queryFn: async () => (await delegations.list(factory)).items,
-  });
-
-/**
- * Write the delegation of `agent` in `factory` whole as `spec`, the person's. Rejects with a `WriteRefusal` in the api's words.
- * @param factory The factory's name.
- * @param agent The name of the agent the delegation lets approve proposals.
- * @param spec The delegation, written whole.
- */
-export const putDelegation = (factory: string, agent: string, spec: DelegationWrite) => delegations.put(factory, agent, spec);
-
-/**
- * Remove the delegation of `agent` in `factory`, the person's. Rejects with a `WriteRefusal` in the api's words.
- * @param factory The factory's name.
- * @param agent The name of the agent the delegation lets approve proposals.
- */
-export const removeDelegation = (factory: string, agent: string) => delegations.delete(factory, agent);
-
-/** An agent a delegation may name: its file's name, and its `role:` line, null where it has none. */
-export type DelegableAgent = { readonly name: string; readonly role: string | null };
-
-/**
- * The agents the factory `factory` serves, which its delegations may name, once each by name, in the order of their names, with the role
- * the first of each name says: read on the settings page's visit.
- * @param factory The factory's name.
- */
-export const delegableAgentsQuery = (factory: string) =>
-  queryOptions({
-    queryKey: ['delegable-agents', factory],
-    queryFn: async () => {
-      const byName = new Map<string, DelegableAgent>();
-      for (const a of await agents.list(factory))
-        if (!byName.has(a.metadata.name)) byName.set(a.metadata.name, { name: a.metadata.name, role: a.spec.role ?? null });
-      return [...byName.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-    },
-  });

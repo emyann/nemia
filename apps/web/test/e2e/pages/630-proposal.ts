@@ -290,69 +290,21 @@ async function listedOnPage(page: Page, name: string) {
 }
 
 /**
- * The settings' agent field, centred in the window, with `text` typed in it: the window has finished its scroll before the list opens,
- * since a scroll closes an open list.
- * @param page The page on the factory's settings.
- * @param text What is typed.
+ * Her roles, written over the api as the person writes them: a Role of FACTORY that grants the approval of proposals and the updates of
+ * hires, and a RoleBinding of it to her, so that the rule she proposed reaches nothing her roles do not grant.
  */
-async function agentTyped(page: Page, text: string) {
-  const field = page.locator('[data-delegation-form]').getByRole('combobox', { name: 'Agent' });
-  await idle(page);
-  await field.evaluate(async (input) => {
-    input.scrollIntoView({ block: 'center', behavior: 'instant' });
-    for (let frame = 0; frame < 2; frame++) await new Promise((next) => requestAnimationFrame(next));
+async function herRoleBound(page: Page) {
+  const role = await send(page, 'PUT', `/api/namespaces/${FACTORY}/roles/nemia-approves`, {
+    rules: [
+      { resources: ['proposals/approve'], resourceNames: [], verbs: ['create'] },
+      { resources: ['hires'], resourceNames: [], verbs: ['update'] },
+    ],
   });
-  await field.fill(text);
-  return field;
-}
-
-/**
- * Her delegation, written through the factory's settings: `nemia` is no agent the factory serves, so the list holds nothing it names,
- * and the name typed is written as it is.
- */
-async function herDelegationWritten(page: Page) {
-  await goto(page, `/factories/${FACTORY}/settings`);
-  const form = page.locator('[data-delegation-form]');
-  await agentTyped(page, 'nemia');
-  await expectVisible(page.getByText('No matches'), 'the list holds no agent of the factory named so');
-  await settled(page);
-  await photograph(page, path.join(OUT, `proposal-delegation-unlisted-${await themeOf(page)}.png`));
-  await page.keyboard.press('Tab');
-  await form.locator('[data-delegation-resource="hires"]').click();
-  await form.locator('[data-delegation-verb="update"]').click();
-  await form.locator('[data-delegation-save]').click();
-  await expectVisible(
-    page.locator('[data-delegation="nemia"]').filter({ hasText: 'update hires, any name' }),
-    'her delegation, a name the list does not hold, is written as typed',
-  );
-}
-
-/**
- * On the settings, the form writes a delegation of the seeded agent, picked from the list its first letters narrow, over hires'
- * updates; it
- * is listed, then removed.
- */
-async function delegated(page: Page) {
-  await goto(page, `/factories/${FACTORY}/settings`);
-  const form = page.locator('[data-delegation-form]');
-  const field = await agentTyped(page, AGENTS.seeded.name.slice(0, 3));
-  const option = page.getByRole('option').filter({ hasText: `· ${AGENTS.seeded.name}` });
-  await expectVisible(option, "typing narrows the agent's list to the factory's agents it names");
-  await settled(page);
-  await photograph(page, path.join(OUT, `proposal-delegation-agent-${await themeOf(page)}.png`));
-  await option.click();
-  const picked = await field.inputValue();
-  if (picked !== AGENTS.seeded.name) throw new Refused(`a pick writes the agent's name in the field, which holds ${picked}`);
-  await form.locator('[data-delegation-resource="hires"]').click();
-  await form.locator('[data-delegation-verb="update"]').click();
-  await form.locator('[data-delegation-save]').click();
-  const row = page.locator(`[data-delegation="${AGENTS.seeded.name}"]`);
-  await expectVisible(row.filter({ hasText: 'update hires, any name' }), 'the delegation written is listed with its grant');
-  await row.scrollIntoViewIfNeeded();
-  await settled(page);
-  await photograph(page.locator('[data-factory-delegations]'), path.join(OUT, `proposal-delegations-${await themeOf(page)}.png`));
-  await row.locator('[data-delegation-remove]').click();
-  await expectCount(page.locator('[data-delegation]'), 0, 'Remove takes it out');
+  const binding = await send(page, 'PUT', `/api/namespaces/${FACTORY}/rolebindings/nemia-approves`, {
+    roleRef: { kind: 'Role', name: 'nemia-approves' },
+    subjects: [{ kind: 'Agent', name: 'nemia' }],
+  });
+  if (role !== 200 || binding !== 200) throw new Refused(`her role and its binding are written: the api answered ${role} and ${binding}`);
 }
 
 /** Her rule over FACTORY's proposals, as she proposes it: approve the updates of hires she makes, never where they widen access. */
@@ -384,8 +336,8 @@ async function ruleWritten(page: Page, control: Locator, method: 'PUT' | 'DELETE
 
 /**
  * Her policy on Nemia's page: her proposed rule over FACTORY's proposals waits on a Confirm; confirmed, it is in force over proposals
- * with a Drop, and reads in force among what she proposed, once her delegation, written through the factory's settings, grants what it
- * reaches; dropped, it is out of force again. The folder of her rules is taken back.
+ * with a Drop, and reads in force among what she proposed, once her roles, written over the api, grant what it reaches; dropped, it is
+ * out of force again. The folder of her rules is taken back.
  */
 async function ruledOverProposals(page: Page) {
   const auto = path.join(store!, 'auto');
@@ -394,9 +346,8 @@ async function ruledOverProposals(page: Page) {
     path.join(auto, 'nemia.proposed.json'),
     JSON.stringify({ at: '2026-11-06T10:00:00.000Z', rules: [PROPOSAL_RULE], guidance: [], digest: 'none' }),
   );
-  const delegation = `/api/namespaces/${FACTORY}/delegations/nemia`;
   try {
-    await herDelegationWritten(page);
+    await herRoleBound(page);
     await goto(page, '/nemia');
     const part = page.locator('[data-nemia-page] [data-auto-rules]');
     const proposedRule = part.locator(`[data-auto-proposed="true"] [data-auto-proposal-rule="${PROPOSAL_RULE.id}"]`);
@@ -414,7 +365,8 @@ async function ruledOverProposals(page: Page) {
     await ruleWritten(page, inForce.locator('[data-auto-drop]'), 'DELETE', 'her rule over proposals is dropped');
     await expectCount(part.locator('[data-auto-proposal-rules]'), 0, 'dropped, no rule over proposals is in force');
   } finally {
-    await send(page, 'DELETE', delegation, undefined);
+    await send(page, 'DELETE', `/api/namespaces/${FACTORY}/rolebindings/nemia-approves`, undefined);
+    await send(page, 'DELETE', `/api/namespaces/${FACTORY}/roles/nemia-approves`, undefined);
     fs.rmSync(auto, { recursive: true, force: true });
   }
 }
@@ -425,7 +377,7 @@ export default {
    * store's keyspace), which her message links: her chat draws it under her words with its mark, and Approve applies it there, after
    * which it offers nothing. The factory's proposals page lists it, waiting, then applied, the pane's Proposals lit and counting what
    * waits off the proposals that wait alone, and its Runs list none, asking the cards once; its link opens its page with the same part,
-   * whose way back is the proposals page. On the factory's settings, the form writes a delegation, listed, then removed. On Nemia's
+   * whose way back is the proposals page. On Nemia's
    * settings, her proposed rule over the factory's proposals is confirmed, read in force, then dropped. The page takes back the factory,
    * its proposal, its folder and hires, and her chat, and her rules.
    */
@@ -448,7 +400,6 @@ export default {
       await listedWaiting(page, name);
       await approvedInChat(page, name);
       await listedOnPage(page, name);
-      await delegated(page);
       await ruledOverProposals(page);
     } finally {
       back();

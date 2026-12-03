@@ -133,7 +133,7 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
   has written. Three edges of that number: a definition read before any sweep is served at the next revision, which a hand edit before the next sweep leaves the same, so a save at that read passes and writes over the edit (the tests number the index first, `definitionsIndexed`); a restore to exactly the
   record's text returns a definition to the record's own revision (no update is lost, the files being the same), and under a daemon, in the ~2 s before a sweep, a
   reader that saw a hand edit is not sent its undo. Each object's revision is the orchestrator's (`atRevisions`); the api stamps only what no verb of its stamps — a Card,
-  Proposal and Delegation list, an Agent, a Skill and a Workflow, and a template's documents at the Template's revision
+  Proposal list, an Agent, a Skill and a Workflow, and a template's documents at the Template's revision
   (`src/objects/revisioned.ts`). A watch resumed from a revision sends DELETED for an
   object the watcher held as of it (`was`, the own record's value read by `Keyspace.before`, matched against the path's namespace and the
   label selectors: `watchFilterOf`), and for none it could not hold. Discovery (`GET /api`,

@@ -61,7 +61,7 @@ export const definitionsServed = (found: readonly DefinitionFound[], asked: Defi
       return one === null ? [] : [{ name: f.name, origin: one.origin, shadowedBy: one.shadowedBy }];
     });
 
-/** A factory's own definitions are its tree, changed by a proposal the person, or an agent within its delegation, approves. */
+/** A factory's own definitions are its tree, changed by a proposal the person, or an agent its roles let, approves. */
 const FACTORYS_WAY =
   "A factory's own definitions are its tree, and change the factory's way, never through this path: propose the objects with `nemia propose -f <file> -n <factory>`.";
 

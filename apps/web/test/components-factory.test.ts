@@ -264,24 +264,6 @@ test('REFUSED: the start of a card that names no factory draws no start form bef
   assert.doesNotMatch(none, /<select|<form/);
 });
 
-test("a factory's delegations list each agent's grants in words with a Remove, beside the form that writes one", async () => {
-  const { FactoryDelegations } = await import('../src/components/factory/FactoryDelegations.tsx');
-  const delegation = {
-    apiVersion: 'nemia/v1' as const,
-    kind: 'Delegation' as const,
-    metadata: { name: 'planner', namespace: 'acme', resourceVersion: '1', creationTimestamp: '2026-11-06T10:00:00Z' },
-    spec: { rules: [{ resources: ['hires'], resourceNames: [], verbs: ['update' as const] }] },
-  };
-  const html = await routedWith(createElement(FactoryDelegations, { name: 'acme' }), [
-    [['delegations', 'acme'], [delegation]],
-    [['delegable-agents', 'acme'], [{ name: 'planner', role: 'plans the work' }]],
-  ]);
-  assert.match(html, /data-delegation="planner"[^]*data-delegation-grant[^>]*>update hires, any name<[^]*data-delegation-remove/);
-  assert.match(html, /data-delegation-form[^]*data-delegation-resource="hires"[^]*data-delegation-verb="update"/);
-  const none = await routedWith(createElement(FactoryDelegations, { name: 'acme' }), [[['delegations', 'acme'], []]]);
-  assert.match(none, /data-no-delegation/);
-});
-
 test("a factory's Proposals page lists its rows, what waits first; a read that fails says what to do by its kind, never a dev command", async () => {
   const { FactoryProposals } = await import('../src/components/factory/FactoryProposals.tsx');
   const { proposalsQuery } = await import('../src/lib/api/proposals.ts');

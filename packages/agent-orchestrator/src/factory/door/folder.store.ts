@@ -1,6 +1,6 @@
 /**
  * A factory's own folder as a whole, `<home>/factories/<name>/`, on disk: its files read, every one but those that stay with the store
- * (`FOLDER_STAYS`: its proposals, delegations and harness state), placed where no folder is — staged in a hidden sibling and renamed
+ * (`FOLDER_STAYS`: its proposals and harness state), placed where no folder is — staged in a hidden sibling and renamed
  * into place, so no reader sees half of one and nothing is left of a placing that fails — and removed whole. What the Factory door's
  * files layer is over for its `folder` (`factories.store.ts`); a factory moved between stores reads and places it
  * (`src/factory/move/move.verb.ts`).

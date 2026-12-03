@@ -68,7 +68,7 @@
     "apps/web/src/components/ui/ds/**": ["files", "exports", "types", "duplicates"],
     // Two names for one shape, each a word of the api (a Spec and the body a write sends; a caller's kind and a token's holder):
     // folding one into the other renames a served word, which is no dead code.
-    "packages/objects/src/{delegation,proposal,schedule,trigger,words}.ts": ["duplicates"]
+    "packages/objects/src/{proposal,schedule,trigger,words}.ts": ["duplicates"]
   },
   // Programs of the machine a test or a script runs, never a package: Codex's CLI, systemd's, and the installed `nemia`.
   "ignoreBinaries": ["codex", "systemd-run", "nemia"]

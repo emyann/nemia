@@ -2,7 +2,7 @@
  * Who a request is from: the token it presents (`Authorization: Bearer <token>`, else the board's cookie, `TOKEN_COOKIE`) and what its
  * route needs of one (`needOf`, proved by `apps/api/contracts/token-need.contract.ts`), asked of the
  * package (`sessionCaller`). Resolved once per request, before any router is reached (`callerGate`, app.ts), and put on the request for
- * `served` to hand every handler as `caller` (layer.ts): a proposal's and a delegation's handlers read it there.
+ * `served` to hand every handler as `caller` (layer.ts): a proposal's handlers read it there.
  *
  * What a route needs: the MCP port (`/mcp`) always a standing token, one the person minted, held by the person or an agent; a route the api
  * answers (`API_PATHS`) a token, any live one, on every store, loopback included: no request to the api is the person for presenting none.
@@ -10,7 +10,7 @@
  * its own secret, and a page of the board (board/board.ts) none: it carries no data of the store. The person's own `nemia` presents the
  * credential the daemon keeps for it with nothing to type.
  *
- * Every request that presents a token is judged, whatever its route, not only the proposals' and delegations': a session's client sends
+ * Every request that presents a token is judged, whatever its route, not only the proposals': a session's client sends
  * its token on every request (apps/cli), so a token refused on a read is the same forged or ended token a write would carry, and a
  * session that learns so on its first request learns it before it acts. A header that is not `Bearer <token>`, no token where the route
  * needs one, a session's where it needs a standing one, and a token the store never minted or whose try is no longer the live one, are

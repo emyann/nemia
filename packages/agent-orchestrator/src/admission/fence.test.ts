@@ -48,7 +48,11 @@ test('her fence is derived from the classes: reads, her writes and answers run u
       'Bash(nemia library add:*)',
       'Bash(nemia library rm:*)',
     ],
-    deny: ['Bash(nemia tick:*)', ASSIGNED],
+    deny: [
+      'Bash(nemia tick:*)',
+      ...PROPOSED_INSTEAD.flatMap((row) => row.flags.map((flag) => `Bash(nemia ${row.name} *${flag}*)`)),
+      ASSIGNED,
+    ],
   });
 });
 

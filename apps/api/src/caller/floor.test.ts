@@ -197,7 +197,6 @@ describe('floorEntryOf: an endpoint is the entry that links it; one no entry lin
     ['cards.listAll', 'GET', 'get', 'read'],
     ['schedules.list', 'GET', 'get', 'read'],
     ['factories.listAll', 'GET', 'get', 'read'],
-    ['factories.words', 'GET', 'factory words', 'read'],
     ['skills.listLibrary', 'GET', 'get', 'read'],
     ['agents.listLibrary', 'GET', 'get', 'read'],
     ['mcpservers.listLibrary', 'GET', 'get', 'read'],
@@ -253,6 +252,12 @@ describe('floorEntryOf: a write that reads under its dry-run flag is a read wher
     const request = { method: 'POST', query: {} };
     assert.equal(requestClassOf(floorEntryOf('factories.create', request), request), 'ask');
   });
+});
+
+test("a get of a factory's words is the entry `factory words`, a read", () => {
+  const request = { method: 'GET' };
+  const entry = floorEntryOf('factories.words', request);
+  assert.deepEqual([entry.name, requestClassOf(entry, request)], ['factory words', 'read']);
 });
 
 describe("floorEntryOf: a put of a factory's words is judged by its body: its rules and instruction are out of reach, where the instruction is kept is asked", () => {

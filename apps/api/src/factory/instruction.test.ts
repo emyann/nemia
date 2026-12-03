@@ -9,7 +9,7 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { factoryInstruction } from 'agent-orchestrator';
+import { factoryRules } from 'agent-orchestrator';
 import { addFactory, factoriesNow, recordText, setInstruction } from 'agent-orchestrator/testing';
 import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
@@ -108,7 +108,7 @@ describe('the instruction routes: what a read or a write refuses, changing nothi
     const ghost = await refused(() => app.request('/api/factories/ghost/words'), 404);
     assert.equal(
       ghost,
-      packageSays(() => factoriesNow(root, factoryInstruction(root, 'ghost'))),
+      packageSays(() => factoriesNow(root, factoryRules(root, 'ghost'))),
     );
     for (const fact of ['ghost', 'mill']) assert.ok(ghost.includes(fact), `${fact}: ${ghost}`);
     assert.match(await refused(() => send('PUT', '/api/factories/ghost/words', { place: { store: true } }), 404), /Nothing was changed\.$/);
@@ -117,7 +117,7 @@ describe('the instruction routes: what a read or a write refuses, changing nothi
     const fallback = await refused(() => app.request('/api/factories/default/words'), 409);
     assert.equal(
       fallback,
-      packageSays(() => factoriesNow(root, factoryInstruction(root, 'default'))),
+      packageSays(() => factoriesNow(root, factoryRules(root, 'default'))),
     );
     await refused(() => send('PUT', '/api/factories/default/words', { instruction: 'No.' }), 409);
   });

@@ -1191,7 +1191,10 @@ async function withRegated(page: Page, drawn: () => Given) {
   await contrastHolds(page, ['[data-now-words]']);
 
   await enterOnPlace(page, 'Agents', '/agents');
-  await expectVisible(railPlace(page, 'Agents').and(litOf(page)), 'reached with Enter, Agents is lit in the rail');
+  await expectVisible(
+    railPlace(page, 'Library').and(litOf(page)),
+    'reached with Enter, Agents sits in the Library, which is lit in the rail',
+  );
   await enterOnPlace(page, 'Waiting', '/runs');
   await expectCount(
     section(page, 'waiting').locator('article[data-run]'),

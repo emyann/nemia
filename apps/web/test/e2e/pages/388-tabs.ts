@@ -9,7 +9,7 @@ import { OUT } from '../world.ts';
 const PLACE = 'Settings';
 
 /** The strip's tab named `name`. */
-const tabOf = (page: Page, name: string) => frameTabsOf(page).getByRole('tab', { name, exact: true });
+const tabOf = (page: Page, name: string) => frameTabsOf(page, PLACE).getByRole('tab', { name, exact: true });
 
 /** Refuses unless the address is `pathname`, with no `?bar=`. */
 function expectAt(page: Page, pathname: string, assertion: string) {
@@ -19,10 +19,33 @@ function expectAt(page: Page, pathname: string, assertion: string) {
 }
 
 /** Refuses unless the strip selects `name` alone, and the rail lights the place alone. */
-async function expectTab(page: Page, name: string, assertion: string) {
-  await expectTexts(frameTabsOf(page).locator('[aria-selected="true"]'), [name], assertion);
-  await expectVisible(railPlace(page, PLACE).and(litOf(page)), `${assertion}: the rail lights ${PLACE}`);
+async function expectTab(page: Page, name: string, assertion: string, place = PLACE) {
+  await expectTexts(frameTabsOf(page, place).locator('[aria-selected="true"]'), [name], assertion);
+  await expectVisible(railPlace(page, place).and(litOf(page)), `${assertion}: the rail lights ${place}`);
   await expectCount(litOf(page), 1, `${assertion}: and no other place`);
+}
+
+/** One press on the Library's strip: Agents and skills opens its own page, its tab alone selected, the rail and header saying Library. */
+async function libraryPress(page: Page) {
+  await page.goto(new URL('/library', page.url()).href);
+  await idle(page);
+  await expectTexts(
+    frameTabsOf(page, 'Library').getByRole('tab'),
+    ['Library', 'Agents and skills', 'Workflows'],
+    'the Library strip holds Library, Agents and skills, then Workflows',
+  );
+  await expectTab(page, 'Library', 'on /library the Library tab is selected', 'Library');
+  await frameTabsOf(page, 'Library').getByRole('tab', { name: 'Agents and skills', exact: true }).click();
+  await idle(page);
+  expectAt(page, '/agents', 'a press on Agents and skills opens its own address');
+  await expectTab(page, 'Agents and skills', 'and selects its tab alone', 'Library');
+  await expectVisible(
+    page.locator('header[data-frame-header] [data-page-name]').getByText('Library', { exact: true }),
+    'and the header names Library',
+  );
+  await page.goto(new URL('/stats', page.url()).href);
+  await idle(page);
+  await expectCount(page.getByRole('tablist'), 0, 'a page with one view has no strip');
 }
 
 /** The strip sits under the header and above the page, across the page's width, the header naming the place. */
@@ -30,13 +53,13 @@ async function underHeader(page: Page) {
   const header = page.locator('header[data-frame-header]');
   await expectVisible(header.locator('[data-page-name]').getByText(PLACE, { exact: true }), `the header names the place, ${PLACE}`);
   await expectTexts(
-    frameTabsOf(page).getByRole('tab'),
+    frameTabsOf(page, PLACE).getByRole('tab'),
     ['Settings', 'Capabilities', 'Setup', 'Tokens'],
     'the strip holds Settings, Capabilities, Setup, then Tokens',
   );
   await expectTab(page, 'Settings', 'on /settings the Settings tab is selected');
   const top = (await header.boundingBox())!;
-  const strip = await frameTabsOf(page).boundingBox();
+  const strip = await frameTabsOf(page, PLACE).boundingBox();
   const panel = await page.getByRole('tabpanel').boundingBox();
   if (!strip || !panel || strip.y < top.y + top.height - 1 || panel.y < strip.y + strip.height - 1)
     throw new Refused(
@@ -88,12 +111,12 @@ async function keys(page: Page) {
 async function onPhone(page: Page) {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await expectUncut(frameTabsOf(page).getByRole('tab'), 'on a phone each tab is read whole');
+  await expectUncut(frameTabsOf(page, PLACE).getByRole('tab'), 'on a phone each tab is read whole');
   await expectUncut(
     page.locator('header[data-frame-header] [data-page-name]').getByText(PLACE, { exact: true }),
     'and the header names the place whole',
   );
-  const strip = await frameTabsOf(page).locator('xpath=..').boundingBox();
+  const strip = await frameTabsOf(page, PLACE).locator('xpath=..').boundingBox();
   if (!strip || strip.x < -1 || strip.x + strip.width > 391)
     throw new Refused(`the strip fits a 390 wide screen, scrolling sideways — it is ${strip?.width} wide at ${strip?.x}`);
   await settled(page);
@@ -102,10 +125,11 @@ async function onPhone(page: Page) {
 
 export default {
   /**
-   * The frame's tabs: Settings is one destination in the rail with a tab each, Settings, Capabilities, Setup and Tokens, in a strip under
-   * the top bar and above the page. A tab is its own address: a click opens it, closing the side sheet, and a next visit opens the same
-   * tab. The arrow keys move between the tabs without opening one, and Enter opens one, once. A page with one view, Agents, has no strip.
-   * The window's size is taken back.
+   * The frame's tabs: Settings is one destination in the rail with a tab each, Settings, Capabilities, Setup and Tokens, in a strip
+   * under the top bar and above the page. A tab is its own address: a click opens it, closing the side sheet, and a next visit opens
+   * the same tab. The arrow keys move between the tabs without opening one, and Enter opens one, once. The Library has a strip of its
+   * own, Library, Agents and skills and Workflows: a press on one tab opens its page, the rail and the header saying Library. A page
+   * with one view, Stats, has no strip. The window's size is taken back.
    */
   name: 'tabs',
   route: '/settings',
@@ -117,10 +141,7 @@ export default {
       await keys(page);
       await onPhone(page);
       if (size) await page.setViewportSize(size);
-      await page.goto(new URL('/agents', page.url()).href);
-      await idle(page);
-      await expectVisible(railPlace(page, 'Agents').and(litOf(page)), 'on Agents');
-      await expectCount(frameTabsOf(page), 0, 'a page with one view has no strip');
+      await libraryPress(page);
     } finally {
       if (size) await page.setViewportSize(size);
     }

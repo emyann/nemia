@@ -70,8 +70,12 @@ export const placeOf = (page: Page, name: (typeof PANE_PLACES)[number]) =>
 /** The pane's place lit: the one the page sits at. */
 export const placeLitOf = (page: Page) => paneOf(page).locator('a[data-pane-place][aria-current="page"]') satisfies Locator;
 
-/** The frame's strip of Settings' tabs, under the page's head and above the page. */
-export const frameTabsOf = (page: Page) => page.getByRole('tablist', { name: 'Settings', exact: true }) satisfies Locator;
+/**
+ * The frame's strip of tabs named `place`, under the page's head and above the page.
+ * @param page The page.
+ * @param place The strip's name: Settings or Library.
+ */
+export const frameTabsOf = (page: Page, place: string) => page.getByRole('tablist', { name: place, exact: true }) satisfies Locator;
 
 /**
  * A level of a deep page's trail, by its name: a link up to that level's page, or the page itself, the last.

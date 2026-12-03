@@ -24,7 +24,7 @@ export default {
   route: '/agents',
   expect: async (page) => {
     await sidebar(page);
-    await expectVisible(railPlace(page, 'Agents').and(litOf(page)), 'the rail lights Agents on its page');
+    await expectVisible(railPlace(page, 'Library').and(litOf(page)), 'the rail lights Library on its page');
     const { good } = WORKFLOWS;
     const { seeded, made, naming } = AGENTS;
     const agentsDir = path.join(store!, 'workflows', 'agents');

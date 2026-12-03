@@ -20,23 +20,39 @@ export type Seat =
   | { readonly level: 'store'; readonly rail: RailId | 'nemia' }
   | { readonly level: 'factory'; readonly factory: string; readonly place: PanePlace };
 
-/**
- * The tabs of Settings, in their order: what is set for the whole store, what the repository offers a step, what the server needs
- * to run its factories, and the person's tokens, which reach the store.
- */
-const SETTINGS_TABS = [
-  { to: '/settings', label: 'Settings' },
-  { to: '/capabilities', label: 'Capabilities' },
-  { to: '/setup', label: 'Setup' },
-  { to: '/tokens', label: 'Tokens' },
-] as const;
+/** A strip of tabs: its name, said to a screen reader, and its tabs in their order, each the address of its page and its name. */
+type Strip = { readonly label: string; readonly tabs: readonly { readonly to: string; readonly label: string }[] };
 
 /**
- * The tabs of the place whose tab's page `path` is, itself and not a page under it; none on any other page.
+ * The strip of Settings, its tabs in their order: what is set for the whole store, what the repository offers a step, what the server
+ * needs to run its factories, and the person's tokens, which reach the store.
+ */
+const SETTINGS: Strip = {
+  label: 'Settings',
+  tabs: [
+    { to: '/settings', label: 'Settings' },
+    { to: '/capabilities', label: 'Capabilities' },
+    { to: '/setup', label: 'Setup' },
+    { to: '/tokens', label: 'Tokens' },
+  ],
+};
+
+/** The strip of the Library, its tabs in their order: what the factories add of every kind, the agents and skills, and the workflows. */
+const LIBRARY: Strip = {
+  label: 'Library',
+  tabs: [
+    { to: '/library', label: 'Library' },
+    { to: '/agents', label: 'Agents and skills' },
+    { to: '/workflows', label: 'Workflows' },
+  ],
+};
+
+/**
+ * The strip of the place whose tab's page `path` is, itself and not a page under it; none on any other page.
  *
  * @param path the address of the page
  */
-export const tabsOf = (path: string) => (SETTINGS_TABS.some((tab) => tab.to === path) ? SETTINGS_TABS : undefined);
+export const tabsOf = (path: string) => [SETTINGS, LIBRARY].find((strip) => strip.tabs.some((tab) => tab.to === path));
 
 /** The store's pages, each with the rail destination it sits under, in the order they are read: the first that holds the path wins. */
 const STORE_SEATS: readonly { lights: (path: string) => boolean; rail: RailId | 'nemia'; name: string }[] = [
@@ -44,12 +60,9 @@ const STORE_SEATS: readonly { lights: (path: string) => boolean; rail: RailId | 
   { lights: under('/welcome'), rail: 'factories', name: 'Welcome' },
   { lights: (path) => under('/runs')(path) || under('/labels')(path), rail: 'waiting', name: 'Runs' },
   { lights: under('/inbox'), rail: 'waiting', name: 'Inbox' },
-  { lights: under('/agents/skills'), rail: 'skills', name: 'Skills' },
-  { lights: under('/agents'), rail: 'agents', name: 'Agents' },
-  { lights: under('/workflows'), rail: 'agents', name: 'Workflows' },
-  { lights: under('/library'), rail: 'library', name: 'Library' },
+  { lights: (path) => LIBRARY.tabs.some((tab) => under(tab.to)(path)), rail: 'library', name: 'Library' },
   { lights: under('/stats'), rail: 'stats', name: 'Stats' },
-  { lights: (path) => SETTINGS_TABS.some((tab) => under(tab.to)(path)), rail: 'settings', name: 'Settings' },
+  { lights: (path) => SETTINGS.tabs.some((tab) => under(tab.to)(path)), rail: 'settings', name: 'Settings' },
   { lights: under('/chat'), rail: 'nemia', name: 'Nemia' },
 ];
 
@@ -241,7 +254,7 @@ export function pickTo(path: string, search: Record<string, unknown>, factory: s
 
 /**
  * The name a page's head gives the page at `path`: under a factory's path its pane's place, at the store's level the page's own, the
- * rail's destination it sits under holding several (Waiting the runs and the inbox, Agents the agents and the workflows); none for an
+ * rail's destination it sits under holding several (Waiting the runs and the inbox, the Library its three pages); none for an
  * address no route has. A factory's agent's page is named by the agent, as a person's.
  *
  * @param path the address of the page

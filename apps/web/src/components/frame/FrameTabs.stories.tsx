@@ -17,8 +17,8 @@ const drawn = ({ path }: Args) => (
 );
 
 /**
- * The frame's strip of Settings' tabs, the kit's primary `Tabs`, `TabList`, `Tab` and `TabPanel`, a story a state: Settings selected,
- * another tab selected, and a page with one view, drawn bare.
+ * The frame's strips of tabs, Settings' and the Library's, the kit's primary `Tabs`, `TabList`, `Tab` and `TabPanel`, a story a
+ * state: Settings selected, another tab selected, the Library's strip, and a page with one view, drawn bare.
  */
 const meta: Meta<Args> = { title: 'Frame/FrameTabs', args: { path: '/settings' }, render: drawn };
 export default meta;
@@ -45,11 +45,24 @@ export const OnTokens: Story = {
   },
 };
 
-/** A page with one view: no strip, the page bare. */
-export const OnePage: Story = {
+/** On the Library's Agents and skills page: the strip named Library, its three tabs, Agents and skills alone selected. */
+export const OnAgents: Story = {
   args: { path: '/agents' },
   play: async ({ canvasElement }) => {
+    const strip = within(canvasElement).getByRole('tablist', { name: 'Library' });
+    const tabs = within(strip).getAllByRole('tab');
+    await expect(tabs.map((tab) => tab.textContent)).toEqual(['Library', 'Agents and skills', 'Workflows']);
+    await expect(tabs.map((tab) => tab.getAttribute('href'))).toEqual(['/library', '/agents', '/workflows']);
+    await expect(within(strip).getByRole('tab', { selected: true })).toHaveTextContent('Agents and skills');
+    await expect(within(canvasElement).getByRole('tabpanel')).toHaveTextContent('The page at /agents.');
+  },
+};
+
+/** A page with one view: no strip, the page bare. */
+export const OnePage: Story = {
+  args: { path: '/stats' },
+  play: async ({ canvasElement }) => {
     await expect(within(canvasElement).queryByRole('tablist')).toBeNull();
-    await expect(within(canvasElement).getByText('The page at /agents.')).toBeVisible();
+    await expect(within(canvasElement).getByText('The page at /stats.')).toBeVisible();
   },
 };

@@ -34,7 +34,7 @@ export class Invalid extends TaggedError('Invalid')<{ readonly message: string }
  */
 export class Forbidden extends TaggedError('Forbidden')<{
   readonly message: string;
-  readonly reason: ProposalRefusal | 'own-step';
+  readonly reason: ProposalRefusal | 'own-step' | 'unwritten';
 }> {
   readonly exitCode = 2;
 }

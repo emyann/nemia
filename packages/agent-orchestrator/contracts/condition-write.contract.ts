@@ -6,16 +6,25 @@
  * - `own-step`: the caller is a session of the very step it writes for, its own try's session or one of its checks (a token minted for
  *   that run and that step), whatever the condition: a step never vouches for its own work. A person, a token the person minted, and a
  *   session of any other step or of no run (a template's program) are not refused by it.
+ * - `unwritten`: the caller is a factory's program whose `writes:` does not name the condition, at every access mode: a program writes
+ *   the conditions it says it writes, and no other.
  * - `undeclared`: the step waits on no condition of that name (no check of its `checks:` names it in `condition:`).
  * - `other-try`: the write speaks of a try that is not the one the step is on: a writer reads the step's try again and writes for it.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
 /** Why a condition's write is refused. */
-export type ConditionWriteRefusal = 'own-step' | 'undeclared' | 'other-try';
+export type ConditionWriteRefusal = 'own-step' | 'unwritten' | 'undeclared' | 'other-try';
 
-/** Who writes: the run and step its session's token was minted for, each null for a caller that is no step's session. */
-export type ConditionWriter = { readonly run: string | null; readonly step: string | null };
+/**
+ * Who writes: the run and step its session's token was minted for, each null for a caller that is no step's session, and, for a factory's
+ * program, the conditions its `writes:` names (none where the program is no longer declared); null for a caller that is no program.
+ */
+export type ConditionWriter = {
+  readonly run: string | null;
+  readonly step: string | null;
+  readonly writes: readonly string[] | null;
+};
 
 /** What is written for: the run, the step, the condition's name, and the try it speaks of. */
 export type ConditionTarget = { readonly run: string; readonly step: string; readonly condition: string; readonly try: number };
@@ -29,6 +38,10 @@ const ownStep = (writer: ConditionWriter, target: ConditionTarget) => writer.run
 /** Whether the step waits on the target's condition. */
 const declared = (step: ConditionStep, target: ConditionTarget) => step.waitsOn.some((name) => name === target.condition);
 
+/** Whether the writer is a program whose `writes:` does not name the target's condition. */
+const unnamed = (writer: ConditionWriter, target: ConditionTarget) =>
+  writer.writes !== null && !writer.writes.some((name) => name === target.condition);
+
 const conditionWriteRefusalSpec = spec<
   (writer: ConditionWriter, target: ConditionTarget, step: ConditionStep) => ConditionWriteRefusal | null
 >({
@@ -37,20 +50,30 @@ const conditionWriteRefusalSpec = spec<
       description: "A session of the step itself is refused writing any of that step's conditions",
       condition: ({ input: [writer, target], output }) => !ownStep(writer, target) || output === 'own-step',
     },
+    aProgramWritesOnlyWhatItNames: {
+      description: 'A program is refused a condition its `writes:` does not name, whatever the step waits on',
+      condition: ({ input: [writer, target], output }) => ownStep(writer, target) || !unnamed(writer, target) || output === 'unwritten',
+    },
     undeclaredIsRefused: {
       description: 'Another writer is refused a condition the step does not wait on',
       condition: ({ input: [writer, target, step], output }) =>
-        ownStep(writer, target) || declared(step, target) || output === 'undeclared',
+        ownStep(writer, target) || unnamed(writer, target) || declared(step, target) || output === 'undeclared',
     },
     otherTryIsRefused: {
       description: 'Another writer is refused a declared condition written for a try the step is not on',
       condition: ({ input: [writer, target, step], output }) =>
-        ownStep(writer, target) || !declared(step, target) || target.try === step.currentTry || output === 'other-try',
+        ownStep(writer, target) ||
+        unnamed(writer, target) ||
+        !declared(step, target) ||
+        target.try === step.currentTry ||
+        output === 'other-try',
     },
     writtenExactlyWhenNothingRefuses: {
-      description: "A write by anyone but the step's own session, of a condition the step waits on, for the try it is on, is taken",
+      description:
+        "A write by anyone but the step's own session, of a condition the step waits on and the writer, a program, names, for the try it is on, is taken",
       condition: ({ input: [writer, target, step], output }) =>
-        (output === null) === (!ownStep(writer, target) && declared(step, target) && target.try === step.currentTry),
+        (output === null) ===
+        (!ownStep(writer, target) && !unnamed(writer, target) && declared(step, target) && target.try === step.currentTry),
     },
   },
 });

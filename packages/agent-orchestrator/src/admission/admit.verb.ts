@@ -137,7 +137,7 @@ const policyRead = (line: string, table: Parameters<typeof admissionOf>[1], agen
 
 /**
  * What admission reads at `auto` for the typed `commands`, read by `table`'s specs, as `policyRead` reads them off a shell line: what the
- * floor of an agent's standing token reads of the one command its request serves (`floor.verb.ts`).
+ * floor of an agent's call reads of the one command its request serves (`floor.verb.ts`).
  */
 export const policyReadOf = Effect.fnUntraced(function* (
   commands: readonly Typed[],

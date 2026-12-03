@@ -41,6 +41,9 @@ import type { TokenHolder, TokenRecord } from './token.ts';
  */
 export type TokenFiled = TokenRecord & { readonly task: string };
 
+/** A session token as it is minted: `asks` is left out where its harness asks the person nothing (a record that names none reads false). */
+export type TokenMinted = Omit<TokenFiled, 'asks'> & { readonly asks?: boolean };
+
 /**
  * A record filed before tokens said what they were minted for (no `holds`, no `workflow`) reads as an agent's, in no workflow: the
  * records of live sessions' tokens survive the daemon's restart on this code, and a session whose token read as unknown would be refused
@@ -50,6 +53,7 @@ export type TokenFiled = TokenRecord & { readonly task: string };
 const TokenFiledSchema = Schema.Struct({
   agent: Schema.String,
   holds: Schema.optionalKey(Schema.Literals(['agent', 'step', 'program'])),
+  asks: Schema.optionalKey(Schema.Boolean),
   factory: Schema.NullOr(Schema.String),
   run: Schema.NullOr(Schema.String),
   workflow: Schema.optionalKey(Schema.NullOr(Schema.String)),
@@ -147,7 +151,7 @@ const personsIn = (records: readonly { readonly key: string; readonly value: str
 /** The token door's shape: session tokens minted and read; standing tokens minted by name, read by digest, listed and removed by name. */
 export type TokenDoorShape = {
   readonly tokens: {
-    readonly mint: (record: TokenFiled) => Effect.Effect<string, Refusal>;
+    readonly mint: (record: TokenMinted) => Effect.Effect<string, Refusal>;
     readonly read: (token: string) => Effect.Effect<TokenFiled | null, Refusal>;
   };
   readonly persons: {
@@ -204,7 +208,13 @@ const sessionTokens = (open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effe
           ? null
           : Option.match(Schema.decodeUnknownOption(Schema.fromJsonString(TokenFiledSchema))(record.value), {
               onNone: () => null,
-              onSome: (filed) => ({ ...filed, holds: filed.holds ?? 'agent', workflow: filed.workflow ?? null }) satisfies TokenFiled,
+              onSome: (filed) =>
+                ({
+                  ...filed,
+                  holds: filed.holds ?? 'agent',
+                  asks: filed.asks ?? false,
+                  workflow: filed.workflow ?? null,
+                }) satisfies TokenFiled,
             });
       }),
   }) satisfies TokenDoorShape['tokens'];
@@ -334,7 +344,7 @@ const atRoot = <A>(home: string, act: (door: TokenDoorShape) => Effect.Effect<A,
  * @param home The store's root folder.
  * @param record What the token vouches for: the session's agent, factory, run, step, attempt and task.
  */
-export const mintToken = (home: string, record: TokenFiled) => atRoot(home, (door) => door.tokens.mint(record));
+export const mintToken = (home: string, record: TokenMinted) => atRoot(home, (door) => door.tokens.mint(record));
 
 /**
  * The record the store keeps of `token` at the root `home` (`tokens.read`), at once, or null where it minted none.

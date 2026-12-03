@@ -12,17 +12,13 @@ import {
   PROPOSAL_REFUSALS,
   TOKEN_REFUSALS,
   WRITE_WAYS,
-  type FloorRefusalWord,
-  type ProposalRefusal,
 } from './words.ts';
 
-/** The floor's refusals a proposal's do not already say (`other-factory` is both's, said once). */
-const FLOOR_ONLY = FLOOR_REFUSALS.filter(
-  (r): r is Exclude<FloorRefusalWord, ProposalRefusal> => !(PROPOSAL_REFUSALS as readonly string[]).includes(r),
-);
-
-/** The condition write's refusals that are a 403: a step's own session writing for its step (`own-step`). */
-const CONDITION_FORBIDDEN = CONDITION_WRITE_REFUSALS.filter((r) => r === 'own-step');
+/**
+ * The condition write's refusals that are a 403: a step's own session writing for its step (`own-step`), a program writing what it does
+ * not name (`unwritten`).
+ */
+const CONDITION_FORBIDDEN = CONDITION_WRITE_REFUSALS.filter((r) => r === 'own-step' || r === 'unwritten');
 
 /** The sentence every refusal carries under `error`. */
 const ErrorSentence = Schema.String.annotate({
@@ -68,16 +64,16 @@ export class Invalid extends Schema.Class<Invalid>('Invalid')(
 /**
  * A caller the api knows, refused what it asks: an approval its standing does not reach, a proposal in another factory, a write only the
  * person makes — a 403, with its reason (`PROPOSAL_REFUSALS`); or a write the api's guard refuses before its body is read, addressed to
- * another host or made by a page on another site (`GUARD_REFUSALS`); or what an agent's standing token asks past its floor
+ * another host or made by a page on another site (`GUARD_REFUSALS`); or what an agent asks past its floor
  * (`FLOOR_REFUSALS`).
  */
 export class Forbidden extends Schema.Class<Forbidden>('Forbidden')(
   {
     error: ErrorSentence,
     reason: Schema.optionalKey(
-      Schema.Literals([...PROPOSAL_REFUSALS, ...GUARD_REFUSALS, ...FLOOR_ONLY, ...CONDITION_FORBIDDEN, ...ACCESS_REFUSALS]).annotate({
+      Schema.Literals([...PROPOSAL_REFUSALS, ...GUARD_REFUSALS, ...FLOOR_REFUSALS, ...CONDITION_FORBIDDEN, ...ACCESS_REFUSALS]).annotate({
         description:
-          "Why, as a code: a proposal's refusal, the api's guard refusing a write from another host or site, a standing token asking past its floor, a step's own session writing a condition its step waits on, or a call no role grants made where a factory is at refuse (ungranted).",
+          "Why, as a code: a proposal's refusal, the api's guard refusing a write from another host or site, an agent asking past its floor (a token's narrowing, a factory's level, the gate rule), a step's own session writing a condition its step waits on, a program writing one its writes: does not name (unwritten), or a call no role grants: made where a factory is at refuse, or one the person keeps (ungranted).",
       }),
     ),
   },

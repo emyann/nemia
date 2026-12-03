@@ -5,7 +5,7 @@
  * every endpoint by the wrapper every group is built with (`readsBounded`, objects/answer-bound.ts).
  */
 import type { GrantCaller, GrantRequest, ProposalCaller } from 'agent-orchestrator';
-import { REQUEST_ATTRIBUTES, type ApiEndpointName } from 'objects';
+import { DEFAULT_NAMESPACE, REQUEST_ATTRIBUTES, type ApiEndpointName } from 'objects';
 
 /** `value` as a record of its keys, or none where it is no object. */
 const partsOf = (value: unknown) => (typeof value === 'object' && value !== null ? (value as Readonly<Record<string, unknown>>) : {});
@@ -60,24 +60,42 @@ export const grantCallerOf = (caller: ProposalCaller) =>
       }) satisfies GrantCaller;
 
 /**
- * The words of a call refused because a factory is at refuse and no role grants it (`Forbidden`, reason `ungranted`): the route, who
- * called and what the request asked (its verb, resource and sub-resource, the name, the command word), the factory that refuses, and how
- * to add the rule: a Role and a RoleBinding for the caller, proposed with `nemia propose`, or offered on the factory's Roles page from
- * its ungranted calls.
+ * The words of a call refused because no role grants it (`Forbidden`, reason `ungranted`), where a factory is at refuse or where the person
+ * keeps the call (a command asked of them first, or out of an agent's reach), which no mode lets through: the route, who called and what
+ * the request asked (its verb, resource and sub-resource, the name, the command word), the factory that refuses, and how to add the rule:
+ * a Role and a RoleBinding for the caller, proposed with `nemia propose`, or offered on the factory's Roles page from its ungranted
+ * calls.
  * @param route The method and path of the request.
  * @param request What the request asks, in the words a role rule names it.
  * @param command The command word that reaches its endpoint, or null where none does.
  * @param who The subject that called.
- * @param factory The factory at refuse that refused it.
+ * @param factory The factory at refuse that refused it, or null where the person keeps the call.
  */
 export const ungrantedWords = (
   route: string,
   request: GrantRequest,
   command: string | null,
   who: Extract<GrantCaller, { readonly kind: 'subject' }>,
-  factory: string,
+  factory: string | null,
 ) => {
   const resource = request.subresource === null ? request.resource : `${request.resource}/${request.subresource}`;
   const asked = `${request.verb} ${resource}${request.name === null ? '' : ` ${request.name}`}${command === null ? '' : ` (nemia ${command})`}`;
-  return `${route} asks to ${asked}, and no role grants it to the ${who.holds} ${who.name}: the factory ${factory} refuses what no role grants. Add the rule: write a Role with the rule (verbs ${request.verb}, resources ${resource}) and a RoleBinding to ${who.name} in a file, and send it with \`nemia propose -f <file> -n ${factory}\`, or add it from the Roles page of the factory, /factories/${factory}/roles, which offers it from the ungranted calls. To record such calls instead of refusing them, the person runs \`nemia access ${factory} record\`.`;
+  const at = factory ?? request.factory ?? who.factory ?? DEFAULT_NAMESPACE;
+  const why =
+    factory === null
+      ? `the person keeps this command, which no access mode lets through without a role`
+      : `the factory ${factory} refuses what no role grants`;
+  const rule = `Add the rule: write a Role with the rule (verbs ${request.verb}, resources ${resource}) and a RoleBinding to ${who.name} in a file, and send it with \`nemia propose -f <file> -n ${at}\`, or add it from the Roles page of the factory, /factories/${at}/roles, which offers it from the ungranted calls.`;
+  const record =
+    factory === null ? '' : ` To record such calls instead of refusing them, the person runs \`nemia access ${factory} record\`.`;
+  return `${route} asks to ${asked}, and no role grants it to the ${who.holds} ${who.name}: ${why}. ${rule}${record}`;
 };
+
+/**
+ * The words of a call the person keeps (a command asked of them first, or out of an agent's reach) that no row of the table of request
+ * attributes names, so no rule can grant it: the person does it.
+ * @param route The method and path of the request.
+ * @param who The subject that called.
+ */
+export const heldUnnamedWords = (route: string, who: Extract<GrantCaller, { readonly kind: 'subject' }>) =>
+  `${route} is a command the person keeps, and no role can grant it to the ${who.holds} ${who.name}: the person does it with their own nemia, or the board.`;

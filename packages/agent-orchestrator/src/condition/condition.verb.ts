@@ -3,11 +3,16 @@
  * person or by a program of the template (`conditionStanding` reads it on every pass). A verb, served on both sides: the api's
  * Run `condition` (`PUT /api/namespaces/:namespace/runs/:name/steps/:step/conditions/:condition`) calls it with its typed input.
  * Refused before anything is written, each refusal naming the fix: a run or step not there (`Missing`), a condition the step waits on
- * no check of (`Invalid`), a try the step is not on (`Conflict`), and a session of the step itself (`Forbidden`, `own-step`).
+ * no check of (`Invalid`), a try the step is not on (`Conflict`), a session of the step itself (`Forbidden`, `own-step`) and a program
+ * of the factory whose `writes:` does not name the condition (`Forbidden`, `unwritten`).
  */
 import { CONDITION_WORDS, WRITTEN_CONDITION_STATUSES } from 'objects';
 import { Effect, Schema } from 'effect';
 import type { Served } from '../command/entry.verb.ts';
+import { StoreRoot } from '../config/root.store.ts';
+import { listedAt } from '../factory/door/factories.store.ts';
+import type { FactoryListing } from '../factory/factory.ts';
+import { declaredPrograms } from '../program/program.verb.ts';
 import { Conflict, Forbidden, Invalid, Missing } from '../refusal/refusal.ts';
 import { stepChecks } from '../step/step.ts';
 import { tryOf } from '../record/record.ts';
@@ -22,11 +27,33 @@ const ConditionCaller = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal('agent'),
     agent: Schema.String,
+    holds: Schema.optionalKey(Schema.Literals(['agent', 'step', 'program'])),
     factory: Schema.NullOr(Schema.String),
     run: Schema.optionalKey(Schema.NullOr(Schema.String)),
     step: Schema.optionalKey(Schema.NullOr(Schema.String)),
   }),
 ]);
+
+/**
+ * The conditions the program `agent` of the factory `factory` declares it writes (`writes:`): none where the factory does not declare it.
+ * @param listing The store's factories, as the Factory door lists them.
+ * @param factory The factory the program is of, null where its token names none.
+ * @param agent The program's name, as its token names it.
+ * @public
+ */
+export const declaredWrites = (listing: readonly FactoryListing[], factory: string | null, agent: string) => [
+  ...(declaredPrograms(listing.filter((l) => l.name === factory)).find((d) => d.name === agent)?.program.writes ?? []),
+];
+
+/**
+ * The conditions the program `caller` is writes, as its factory declares it: none where it is no longer declared; null where the caller is
+ * no program (a person, a step's session, a standing token), whose write no `writes:` bounds.
+ * @param caller Who writes.
+ */
+const programWrites = Effect.fnUntraced(function* (caller: ConditionInput['caller']) {
+  if (caller.kind !== 'agent' || caller.holds !== 'program') return null;
+  return declaredWrites(yield* listedAt(yield* StoreRoot), caller.factory, caller.agent);
+});
 
 /**
  * What `nemia condition` takes: the run, the step, the condition's name, its status, the try it speaks of and the writer's words, and the
@@ -75,8 +102,9 @@ export const CONDITION: Served<
       );
     const waitsOn = stepChecks(spec).flatMap((c) => (c.condition === undefined ? [] : [c.condition]));
     const currentTry = tryOf(run, step);
+    const writes = yield* programWrites(caller);
     const refused = conditionWriteRefusal(
-      caller.kind === 'agent' ? { run: caller.run ?? null, step: caller.step ?? null } : { run: null, step: null },
+      caller.kind === 'agent' ? { run: caller.run ?? null, step: caller.step ?? null, writes } : { run: null, step: null, writes: null },
       { run: runId, step, condition, try: n },
       { waitsOn, currentTry },
     );
@@ -85,6 +113,13 @@ export const CONDITION: Served<
         new Forbidden({
           reason: 'own-step',
           message: `${step}'s own session, and its checks, cannot write ${step}'s conditions: a step never vouches for its own work. The template's program or a person writes ${condition}: nemia condition ${runId} ${step} ${condition} --status True|False|Unknown.`,
+        }),
+      );
+    if (refused === 'unwritten')
+      return yield* Effect.fail(
+        new Forbidden({
+          reason: 'unwritten',
+          message: `The program ${caller.kind === 'agent' ? caller.agent : ''} writes ${writes?.length ? writes.join(', ') : 'no condition'} (its \`writes:\`), not ${condition}. Add ${condition} to its \`writes:\` in programs/<name>/program.yaml and apply the template (nemia factory upgrade), or a person writes it: nemia condition ${runId} ${step} ${condition} --status True|False|Unknown.`,
         }),
       );
     if (refused === 'undeclared')

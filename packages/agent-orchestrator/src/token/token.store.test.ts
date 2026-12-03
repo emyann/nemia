@@ -241,6 +241,7 @@ test('a session token filed before tokens said what they were minted for reads a
   assert.deepEqual(read, {
     agent: 'implement',
     holds: 'agent',
+    asks: false,
     factory: 'acme',
     run: 'r-1',
     workflow: null,

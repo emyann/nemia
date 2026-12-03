@@ -1,7 +1,7 @@
 /**
  * The pairing routes on a store marked exposed (`WF_EXPOSED=1`): a client with no token asks for a pairing and claims it, the person lists
  * and approves it, and the token the claim answers is one the api then takes; a first-visit link sets the board's HttpOnly cookie once.
- * The person's side refuses no token (401) and a session's (403 `person-only`). Statuses, phases and cookie attributes are asserted,
+ * The person's side refuses no token (401) and a session's (403 `ungranted`). Statuses, phases and cookie attributes are asserted,
  * never a sentence. A pairing and a link's claim, the writes with no token, are taken from another device at a name the store is served at
  * (`WF_SERVED_NAMES`, the address it binds), and refused for their host at any other, and at every name but the loopback on a store not
  * marked exposed.
@@ -103,7 +103,7 @@ test('a full pairing: asked, waiting, approved by the person, claimed once, and 
   sessionRunning();
   const bySession = await approve(sessionToken);
   assert.equal(bySession.status, 403, "a session's token approves no pairing");
-  assert.equal(((await bySession.json()) as { reason?: string }).reason, 'person-only');
+  assert.equal(((await bySession.json()) as { reason?: string }).reason, 'ungranted');
   const approved = await approve(personToken);
   assert.equal(approved.status, 200, await approved.clone().text());
   assert.equal(((await approved.json()) as Pairing).phase, 'claimable');

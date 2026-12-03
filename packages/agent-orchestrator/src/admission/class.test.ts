@@ -1,6 +1,6 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { classBreaks, requestClassOf } from './class.ts';
+import { classBreaks, heldBy, requestClassOf } from './class.ts';
 import { FACTORY_WORDS_WORDS } from 'objects';
 
 /** A switch a fixture's spec takes. */
@@ -76,4 +76,17 @@ test("an agent's put of a factory's words is judged by the body: the words are o
   for (const place of [{ path: 'NEMIA.md' }, { store: true }, null]) assert.equal(judged('PUT', { place }), 'ask', JSON.stringify(place));
   for (const body of [{ rules: 'x' }, { rules: null }, { instruction: 'x' }, { instruction: null }, { place: { store: true }, rules: 'x' }])
     assert.equal(judged('PUT', body), 'none', JSON.stringify(body));
+});
+
+test('the person keeps a call classed ask or none, and no other', () => {
+  assert.deepEqual(
+    (['read', 'act', 'answer', 'ask', 'none'] as const).map((c) => [c, heldBy(c)]),
+    [
+      ['read', false],
+      ['act', false],
+      ['answer', false],
+      ['ask', true],
+      ['none', true],
+    ],
+  );
 });

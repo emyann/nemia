@@ -11,8 +11,8 @@ import type { FloorNarrowing } from '../../contracts/token-floor.contract.ts';
 export type { Caller } from '../../contracts/proposal-approval.contract.ts';
 
 /**
- * A caller, with the run and the step of its session where it is a run's, and the narrowing of the standing token it presented where an
- * agent presented one.
+ * A caller, with the run and the step of its session where it is a run's, the narrowing of the standing token it presented where an
+ * agent presented one, and whether its harness asks the person before each call (`asks`).
  */
 export type ProposalCaller = Caller & {
   readonly run?: string | null;
@@ -20,6 +20,7 @@ export type ProposalCaller = Caller & {
   readonly holds?: TokenSubject;
   readonly workflow?: string | null;
   readonly narrowed?: FloorNarrowing | null;
+  readonly asks?: boolean;
 };
 
 /** The person, as an in-process program calls: no token presented, so under no token's name. */

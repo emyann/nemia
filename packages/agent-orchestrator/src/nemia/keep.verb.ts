@@ -205,7 +205,17 @@ const herCustom = Effect.fnUntraced(function* () {
  */
 const herToken = (id: string) =>
   Effect.flatMap(TokenDoor, (door) =>
-    door.tokens.mint({ agent: 'nemia', holds: 'agent', factory: null, run: null, workflow: null, step: null, attempt: 1, task: id }),
+    door.tokens.mint({
+      agent: 'nemia',
+      holds: 'agent',
+      asks: true,
+      factory: null,
+      run: null,
+      workflow: null,
+      step: null,
+      attempt: 1,
+      task: id,
+    }),
   );
 
 /**

@@ -54,9 +54,13 @@ export const builtinClusterRoles = (at: string) =>
       }) satisfies ClusterRole,
   );
 
+/** The name of the built-in ClusterRoleBinding that grants Nemia's agent the commands the person asks first (`system:nemia`). */
+export const NEMIA_BINDING_NAME = 'system:nemia';
+
 /**
  * The built-in ClusterRoleBindings: `system:discovery`, which grants the role of that name to the group of every caller, as Kubernetes
- * binds its `system:discovery` to `system:authenticated`.
+ * binds its `system:discovery` to `system:authenticated`; and `system:nemia`, which binds `edit` to the agent `nemia`, so what her chat
+ * asks the person first (and the person said yes to) is a call a role grants, as Kubernetes binds its own components.
  * @param at The time they are said to have been made.
  */
 export const builtinClusterRoleBindings = (at: string) =>
@@ -68,6 +72,16 @@ export const builtinClusterRoleBindings = (at: string) =>
       spec: {
         roleRef: { kind: 'ClusterRole', name: DISCOVERY_NAME },
         subjects: [{ kind: 'Group', name: 'system:authenticated' }],
+      },
+      status: { origin: 'builtin' },
+    },
+    {
+      apiVersion: API_VERSION,
+      kind: 'ClusterRoleBinding',
+      metadata: { name: NEMIA_BINDING_NAME, creationTimestamp: at, resourceVersion: '0' },
+      spec: {
+        roleRef: { kind: 'ClusterRole', name: 'edit' },
+        subjects: [{ kind: 'Agent', name: 'nemia' }],
       },
       status: { origin: 'builtin' },
     },

@@ -220,10 +220,10 @@ describe('a proposal filed by a live session names its agent, run and step; the 
     assert.equal((await app().request(`${ns}/proposals/${proposal.metadata.name}`)).status, 200);
     assert.equal((await app().request(`${ns}/proposals/nothing-here`)).status, 404);
   });
-  test('REFUSED: the session declining it, which is the person alone, is 403 person-only', async () => {
+  test('REFUSED: the session declining it, which is the person alone, is 403 ungranted', async () => {
     const res = await ask(`${ns}/proposals/${proposal.metadata.name}/decline`, 'POST', {}, token);
     assert.equal(res.status, 403);
-    assert.equal(((await res.json()) as { reason?: string }).reason, 'person-only');
+    assert.equal(((await res.json()) as { reason?: string }).reason, 'ungranted');
   });
   test("the person's approval answers 200 applied, and the tree holds the change", async () => {
     const res = await ask(`${ns}/proposals/${proposal.metadata.name}/approve`, 'POST', {});
@@ -387,7 +387,7 @@ test("roles and their bindings are the person's: written, read, listed and remov
   const role = { rules: [{ resources: ['runs'], resourceNames: [], verbs: ['get', 'list'], ownRun: true }] };
   const refused = await ask(`${ns}/roles/reader`, 'PUT', role, token);
   assert.equal(refused.status, 403);
-  assert.equal(((await refused.json()) as { reason?: string }).reason, 'person-only');
+  assert.equal(((await refused.json()) as { reason?: string }).reason, 'ungranted');
   assert.equal((await app().request(`${ns}/roles/reader`)).status, 404, 'nothing was written');
   const broken = await ask(`${ns}/roles/reader`, 'PUT', { rules: [{ resources: ['runs/frobnicate'], resourceNames: [], verbs: ['get'] }] });
   assert.ok(broken.status >= 400 && broken.status < 500, 'a rule naming no served resource is refused');

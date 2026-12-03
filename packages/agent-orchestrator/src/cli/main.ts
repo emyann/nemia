@@ -3,7 +3,7 @@
  */
 import path from 'node:path';
 import { Effect, Layer, Schema } from 'effect';
-import { COMMAND_WORDS } from 'objects';
+import { COMMAND_WORDS, DRY_RUN_ALL } from 'objects';
 import {
   breakdownLines,
   ceilingLines,
@@ -201,7 +201,7 @@ async function commanded(
   if (args === undefined) return console.log(HELP);
   const wrong = command.check?.(args);
   if (wrong) usage(wrong);
-  if (command.ticks === true) await Effect.runPromise(ensureDaemon(demand(wfRoot(env))));
+  if (command.ticks === true && args.dryRun !== DRY_RUN_ALL) await Effect.runPromise(ensureDaemon(demand(wfRoot(env))));
   const runner = RUNS.get(command.name);
   if (runner) return runner(env, args, e, place);
   if (command.handler === undefined)

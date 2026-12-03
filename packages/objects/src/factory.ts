@@ -13,9 +13,9 @@
  * or its status does.
  *
  * And the writes that name a template or a folder, with what each answers: a factory filed (`FactoryCreate`,
- * `FactoryCreated`), a factory made from a template (`FactoryApplyWrite`,
- * `FactoryApplied`), a hand-made one taken over by one (`FactoryAdoptWrite`, `FactoryAdopted`), the preview of either change
- * (`FactoryDiffWrite`, `FactoryPlan`), an upgrade filed (`FactoryUpgradeWrite`, `FactoryUpgraded`) and a conflict's choice
+ * `FactoryCreated`, from a template where it names one), a hand-made one taken over by one (`FactoryAdoptWrite`, `FactoryAdopted`, or its
+ * preview `FactoryAdoptPlan`), an upgrade filed (`FactoryUpgradeWrite`, `FactoryUpgraded`, or its preview `FactoryUpgradePlan`) and a
+ * conflict's choice
  * (`FactoryResolveWrite`, `FactoryResolved`). A template travels as `TemplateGiven`: a builtin template by its name, any other packed as
  * `nemia template pack` packs it; a volume's path names a folder of the machine the api runs on, and a volume may be a git URL instead,
  * which that machine clones under its store. Plain Schemas of JSON, as every object of this package is.
@@ -434,7 +434,8 @@ export type TemplateGiven = typeof TemplateGiven.Type;
  * A factory filed (`POST /api/factories`): its name, its volumes, none or several, each a folder of the machine the api runs on by its
  * whole path or a git URL that machine clones under its store, marked `:ro` or `:rw` as `nemia apply -f volume.yaml -n
  * <factory>` spells it, and, with
- * `noTrust`, its writable volumes left untrusted. A volume refused is refused by the verb, in the command line's words.
+ * `noTrust`, its writable volumes left untrusted; made from `template` where one is given, its parameters as `--set` words (`sets`). A
+ * volume refused is refused by the verb, in the command line's words.
  */
 export const FactoryCreate = Schema.Struct({
   name: Schema.String.annotate({ description: 'The name of the factory to file.' }),
@@ -444,54 +445,32 @@ export const FactoryCreate = Schema.Struct({
         'Its volumes, each a folder of the machine the api runs on by its whole path, or a git URL that machine clones, marked :ro or :rw.',
     }),
   ),
+  template: Schema.optionalKey(TemplateGiven.annotate({ description: 'The template to make the factory from; none files it by hand.' })),
+  sets: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate({
+      description: "The template's parameters as `--set` words, `<key>=<value>`; asked only with a template.",
+    }),
+  ),
   noTrust: Schema.optionalKey(Schema.Boolean.annotate({ description: 'Whether to leave its places untrusted.' })),
 });
 export type FactoryCreate = typeof FactoryCreate.Type;
 
-/** What a filing answers: the factory, its volumes, its record's key, and what was asked for each of its places' trust. */
+/**
+ * What a filing answers: the factory, its volumes, its record's key, and what was asked for each of its places' trust; where it was made
+ * from a template, the template, where it is read, and the tree it runs from.
+ */
 export const FactoryCreated = Schema.Struct({
   name: Schema.String.annotate({ description: 'The factory filed.' }),
   volumes: Schema.Array(FactoryVolume).annotate({ description: 'Its volumes, none where it was filed with none.' }),
   file: Schema.String.annotate({ description: "Its record's key." }),
+  template: Schema.optionalKey(
+    FactoryTemplate.annotate({ description: 'The template it was made from; absent where it was filed by hand.' }),
+  ),
+  place: Schema.optionalKey(Schema.String.annotate({ description: 'Where the template is read; absent where it was filed by hand.' })),
+  tree: Schema.optionalKey(Schema.String.annotate({ description: 'The tree it runs from; absent where it was filed by hand.' })),
   trusts: Schema.Array(FactoryPlaceTrust).annotate({ description: "What was asked for each of its places' trust." }),
 });
 export type FactoryCreated = typeof FactoryCreated.Type;
-
-/**
- * A factory made from a template (`POST /api/factories/<name>/apply`): the template, its volumes, none or several, each a folder of the
- * machine the api runs on or a git URL that machine clones under its store, marked `:ro` or `:rw`, its parameters as `--set` words
- * (`<key>=<value>`), and, with `noTrust`, its places left untrusted. A template left out is refused by the verb, in the command line's
- * words.
- */
-export const FactoryApplyWrite = Schema.Struct({
-  template: Schema.optionalKey(TemplateGiven.annotate({ description: 'The template to make the factory from.' })),
-  volumes: Schema.optionalKey(
-    Schema.Array(Schema.String).annotate({
-      description:
-        'Its volumes, each a folder of the machine the api runs on by its whole path, or a git URL that machine clones, marked :ro or :rw.',
-    }),
-  ),
-  sets: Schema.optionalKey(
-    Schema.Array(Schema.String).annotate({ description: "The template's parameters as `--set` words, `<key>=<value>`." }),
-  ),
-  noTrust: Schema.optionalKey(Schema.Boolean.annotate({ description: 'Whether to leave its places untrusted.' })),
-});
-export type FactoryApplyWrite = typeof FactoryApplyWrite.Type;
-
-/**
- * What an apply filed: the factory, its volumes, its file, the template it was made from and where that is read, the tree it runs
- * from, and what was asked for each of its places' trust.
- */
-export const FactoryApplied = Schema.Struct({
-  name: Schema.String.annotate({ description: 'The factory filed.' }),
-  volumes: Schema.Array(FactoryVolume).annotate({ description: 'Its volumes, none where it was made with none.' }),
-  file: Schema.String.annotate({ description: "Its record's key." }),
-  template: FactoryTemplate.annotate({ description: 'The template it was made from.' }),
-  place: Schema.String.annotate({ description: 'Where the template is read.' }),
-  tree: Schema.String.annotate({ description: 'The tree it runs from.' }),
-  trusts: Schema.Array(FactoryPlaceTrust).annotate({ description: "What was asked for each of its places' trust." }),
-});
-export type FactoryApplied = typeof FactoryApplied.Type;
 
 /**
  * A hand-made factory taken over by a template (`POST /api/factories/<factory>/adopt`): the template, its parameters as `--set` words,
@@ -514,20 +493,6 @@ export const FactoryAdopted = Schema.Struct({
   tree: Schema.String.annotate({ description: 'The tree it runs from.' }),
 });
 export type FactoryAdopted = typeof FactoryAdopted.Type;
-
-/**
- * The preview of a factory's change (`POST /api/factories/<factory>/diff`), nothing written: of a templated factory, its upgrade to `to`,
- * from the template it names or another (`template`); of a hand-made one, its takeover by `template`; each with its parameters as `--set`
- * words.
- */
-export const FactoryDiffWrite = Schema.Struct({
-  to: Schema.optionalKey(Schema.String.annotate({ description: 'The version an upgrade is previewed to.' })),
-  template: Schema.optionalKey(TemplateGiven.annotate({ description: 'The template to preview, where another than the factory names.' })),
-  sets: Schema.optionalKey(
-    Schema.Array(Schema.String).annotate({ description: "The template's parameters as `--set` words, `<key>=<value>`." }),
-  ),
-});
-export type FactoryDiffWrite = typeof FactoryDiffWrite.Type;
 
 /** Which side a cleanly merged file's change came from: the template's, the factory's, or both alike. */
 export const MERGED_FROM = ['template', 'factory', 'both'] as const;
@@ -649,10 +614,6 @@ export const FactoryAdoptPlan = Schema.Struct({
   line: Schema.String.annotate({ description: "The line that adopts the factory, with the plan's digest." }),
 });
 export type FactoryAdoptPlan = typeof FactoryAdoptPlan.Type;
-
-/** What a preview answers: a templated factory's upgrade, or a hand-made one's takeover, told apart by `kind`. */
-export const FactoryPlan = Schema.Union([FactoryUpgradePlan, FactoryAdoptPlan]);
-export type FactoryPlan = typeof FactoryPlan.Type;
 
 /**
  * An upgrade filed (`POST /api/factories/<factory>/upgrade`): the version wanted, the template where it is read from another, the

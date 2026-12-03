@@ -44,15 +44,6 @@ token of the next. A refusal says what to do next.
 They write nothing: run them unasked, as often as you need. One that sets with some words prompts the person given them.
 
 ```text
-  nemia factory diff <name> --to <x.y.z> [--template <name|folder|archive>] [--set <key>=<value> ...] | <name> --template <name|folder|archive> [--set <key>=<value> ...]
-                               preview a templated factory's upgrade: what merges cleanly, and each
-                               conflict with its sides; onto a template of another name, a switch
-                               with no common base; or a hand-made factory's takeover by a
-                               template, and the plan nemia factory adopt takes; nothing is written.
-                               To change a parameter alone: --to the version applied, and
-                               --set <key>=<value> for each; it prints the line that files it
-                               each tool's words: tools.md#factory_diff
-                               on the port: factory_diff
   nemia factory rules <name> [--file <path>|- | --clear]
                                a factory's rules and policies: words told to every agent hired into
                                it, after its custom instructions and before the step's own note,
@@ -524,26 +515,27 @@ They write, and are yours to run unasked, on your judgement: say what you did.
 Each asks the person at a prompt every time it runs: say what it does before you run it.
 
 ```text
-  nemia factory add <name> [--volume <path|url>:ro|:rw ...] [--no-trust]
+  nemia factory add <name> [--template <name|folder|archive>] [--volume <path|url>:ro|:rw ...] [--set <key>=<value> ...] [--no-trust]
                                file a factory: a lowercase slug, with none or several volumes, each a folder or
-                               a git URL, cloned; each writable one trusted for its steps unless --no-trust
+                               a git URL, cloned; each writable one trusted for its steps unless --no-trust;
+                               with --template, made from a template that passes its check, its parameters
+                               given with --set; the daemon renders its tree
                                each tool's words: tools.md#factory_add
                                on the port: factory_add
-  nemia factory apply <name> --template <name|folder|archive> [--volume <path|url>:ro|:rw ...] [--set <key>=<value> ...] [--no-trust]
-                               make a factory from a template that passes its check, its parameters
-                               given with --set; the daemon renders its tree
-                               each tool's words: tools.md#factory_apply
-                               on the port: factory_apply
-  nemia factory adopt <name> --template <name|folder|archive> [--set <key>=<value> ...] --plan <digest>
-                               take a hand-made factory over by a template, in place, as nemia factory
-                               diff previewed it: its name, cards, runs and stats stay
+  nemia factory adopt <name> --template <name|folder|archive> [--set <key>=<value> ...] (--dry-run | --plan <digest>)
+                               take a hand-made factory over by a template, in place: its name, cards,
+                               runs and stats stay; --dry-run previews it, prints the plan and its
+                               digest, and writes nothing
+                               reads with --dry-run; asked every time without it
                                each tool's words: tools.md#factory_adopt
                                on the port: factory_adopt
-  nemia factory upgrade <name> --to <x.y.z> [--template <name|folder|archive>] [--set <key>=<value> ...] [--plan <digest>] [--downgrade]
+  nemia factory upgrade <name> --to <x.y.z> [--template <name|folder|archive>] [--set <key>=<value> ...] [--plan <digest>] [--downgrade] [--dry-run]
                                upgrade a templated factory: its file wants --to, and the daemon merges
                                the template's change into its tree once each conflict is resolved;
                                with --to the version applied and --set, a change of its parameters
-                               alone, filed with the --plan nemia factory diff printed for it
+                               alone, filed with the --plan --dry-run printed for it; --dry-run
+                               previews the merge, each conflict with its sides, and writes nothing
+                               reads with --dry-run; asked every time without it
                                each tool's words: tools.md#factory_upgrade
                                on the port: factory_upgrade
   nemia factory resolve <name> <conflict> --ours|--theirs|--file <path>

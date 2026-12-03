@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
-import { TokenDoor, tokenDoorAt } from 'agent-orchestrator';
+import { requestClassOf, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { app } from '../app.ts';
 import { floorEntryOf } from './floor.ts';
 import { approvalKey, plantRecord, recordText, runKey, markerText } from 'agent-orchestrator/testing';
@@ -152,6 +152,14 @@ test('REFUSED 403 narrowed: the daemon part of GET /api/daemon, by default or as
     assert.deepEqual(await refusalOf(await get(url, BOUND_TO_A)), [403, 'other-factory'], url);
 });
 
+test('the floor reads a dry run: an upgrade or an adopt with ?dryRun=All is no refusal of the floor, and without it asks the person', async () => {
+  for (const verb of ['upgrade', 'adopt']) {
+    const url = `/api/factories/a/${verb}`;
+    assert.deepEqual(await refusalOf(await post(url, {}, STORE_WIDE)), [403, 'asks-the-person'], verb);
+    assert.notEqual((await post(`${url}?dryRun=All`, {}, STORE_WIDE)).status, 403, `${verb} as a dry run`);
+  }
+});
+
 test('a read is answered to an agent’s token, narrowed or not', async () => {
   for (const token of [STORE_WIDE, READ_ONLY]) {
     const res = await app.request('/api/runs', { headers: { authorization: `Bearer ${token}` } });
@@ -227,6 +235,21 @@ describe('floorEntryOf: an endpoint is the entry that links it; one no entry lin
       const entry = floorEntryOf(endpoint, method);
       assert.deepEqual([entry.name, entry.class], [name, cls]);
     });
+});
+
+describe('floorEntryOf: a write that reads under its dry-run flag is a read where the request says dryRun=All, and asked otherwise', () => {
+  for (const endpoint of ['factories.upgrade', 'factories.adopt'])
+    for (const [query, cls] of [
+      [{ dryRun: 'All' }, 'read'],
+      [{}, 'ask'],
+      [{ dryRun: 'all' }, 'ask'],
+    ] as const)
+      test(`POST ${endpoint} ${JSON.stringify(query)} is ${cls}`, () => {
+        assert.equal(requestClassOf(floorEntryOf(endpoint, 'POST', query), 'POST', query), cls);
+      });
+  test('POST factories.create is asked, with or without a template', () => {
+    assert.equal(requestClassOf(floorEntryOf('factories.create', 'POST', {}), 'POST', {}), 'ask');
+  });
 });
 
 describe('floorEntryOf: GET /api/daemon is judged by the parts it asks, as the reads it folded were', () => {

@@ -5,7 +5,7 @@
  * step; a markdown file's frontmatter by key and its body by line; any other text by line (`diff3Lines`). A conflict is named by its
  * address, its id on the command line: `<path>` for the whole file, `<path>#<key>` for a frontmatter key, `factory.json#hires.<w>/<s>`
  * for a hire, `<path>:<a>-<b>` for base lines. The person's choices are composed into the tree's files (`compose`), and the merge said as
- * `nemia factory diff` prints it (`planLines`). Pure.
+ * `nemia factory upgrade --dry-run` prints it (`planLines`). Pure.
  */
 import { diff2Lines, diff3Lines, linesOf } from './lines.ts';
 import { waitKeyRefusal, waitRefused } from '../../workflow/index.ts';
@@ -537,7 +537,7 @@ export const conflictCut = (conflict: Conflict, max = KEPT_LINES) => {
     ...(conflict.message === undefined ? {} : { message: conflict.message }),
     base: cutSide(conflict.base, max, `applied/${file}`),
     ours: cutSide(conflict.ours, max, `tree/${file}`),
-    theirs: cutSide(conflict.theirs, max, `${file} as the template renders it (nemia factory diff)`),
+    theirs: cutSide(conflict.theirs, max, `${file} as the template renders it (nemia factory upgrade --dry-run)`),
   };
 };
 
@@ -557,7 +557,8 @@ export type PlanNext = { line: string; digest: string; dropped: readonly string[
 export type Switched = { from: string; to: string };
 
 /**
- * What `nemia factory diff` prints of the merge of `name`'s upgrade from `from` to `to`: where it is a switch (`switched`), both templates
+ * What `nemia factory upgrade --dry-run` prints of the merge of `name`'s upgrade from `from` to `to`: where it is a switch
+ * (`switched`), both templates
  * and that it has no common base; what merges cleanly, then each conflict, its base side where it has one, the parameters the upgrade
  * drops where any, the plan's digest, and `next`'s line, which files it; then, where there are conflicts, the line that resolves each,
  * after the upgrade's, since a resolve is taken for an upgrade once it is filed.

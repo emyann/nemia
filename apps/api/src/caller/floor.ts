@@ -1,13 +1,15 @@
 /**
  * What the floor of an agent's standing token judges a request of the `Api` as: the command entry its endpoint serves, read off the
  * table's `served` links (the package's `TABLE` and `CLI_VERBS`), the strictest for an agent where several link one endpoint, and, where
- * none does, a read for a GET and out of reach otherwise (`floorEntryOf`); and the words of a refusal of the floor, each naming what the
+ * none does, a read for a GET and out of reach otherwise (`floorEntryOf`), a write that reads under its dry-run flag a read where the
+ * request's query says a dry run (`requestClassOf`, the package's one judgement of a class, which the token's floor reads alike); and
+ * the words of a refusal of the floor, each naming what the
  * person types or clicks instead (`floorWords`). The judgement is the package's (`tokenFloor`), run for every endpoint by the wrapper
  * every group is built with (`readsBounded`, objects/answer-bound.ts).
  */
 import {
-  agentClassOf,
   CLI_VERBS,
+  requestClassOf,
   TABLE,
   TOKEN_LEAST,
   type AdmissionEntry,
@@ -21,12 +23,6 @@ type Resolved = 'read' | 'act' | 'ask' | 'answer' | 'none';
 
 /** How far each class is from what runs unasked: the strictest of several entries is the one an agent's call is judged by. */
 const STRICTNESS: Readonly<Record<Resolved, number>> = { read: 0, act: 1, answer: 2, ask: 3, none: 4 };
-
-/** The class of `entry` for an agent's call by `method`: out of reach where an agent never types it, and a setter's bare read for a GET. */
-const resolvedOf = (entry: AdmissionEntry, method: string) => {
-  const c = agentClassOf(entry);
-  return typeof c !== 'object' ? c : method === 'GET' ? c.bare : c.sets;
-};
 
 /** Every entry of the table, the CLI's verbs among them. */
 const TABLED: ReadonlySet<AdmissionEntry & { readonly served?: readonly { readonly endpoint: string }[]; readonly general?: GeneralVerb }> =
@@ -110,10 +106,11 @@ export function floorEntryOf(endpoint: string, method: string, query?: unknown) 
   const linked = LINKED.get(endpoint) ?? [];
   const [first, ...rest] = linked;
   if (first === undefined) return { name: endpoint, class: method === 'GET' ? 'read' : (UNLINKED[endpoint] ?? 'none') };
-  return rest.reduce(
-    (strictest, entry) => (STRICTNESS[resolvedOf(entry, method)] > STRICTNESS[resolvedOf(strictest, method)] ? entry : strictest),
+  const strictest = rest.reduce(
+    (held, entry) => (STRICTNESS[requestClassOf(entry, method, query)] > STRICTNESS[requestClassOf(held, method, query)] ? entry : held),
     first,
   );
+  return strictest;
 }
 
 /** How the person raises the factory `factory` to `least`, as admission says it: the store's for the default factory, else its own. */

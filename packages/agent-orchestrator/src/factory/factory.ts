@@ -223,7 +223,10 @@ export const volumeMark = (v: Pick<Volume, 'readOnly'>) => (v.readOnly ? ':ro' :
  */
 export const revisionsOf = (factory: Pick<Factory, 'revisions'> | undefined) => factory?.revisions ?? DEFAULT_REVISIONS;
 
-/** The template a factory was made from (`nemia factory apply`): its folder, its version then, and the parameters given, by name. */
+/**
+ * The template a factory was made from (`nemia factory add --template`): its folder, its version then, and the parameters given, by
+ * name.
+ */
 export type FactoryTemplate = { source: string; version: string; params: Readonly<Record<string, string | number | boolean>> };
 
 /**
@@ -373,13 +376,13 @@ const INSTEAD: Record<FactoryWrite, string> = {
   unschedule: 'It schedules nothing: unschedule in a factory nemia get factories lists.',
   trigger: 'It offers every workflow found, and queues no card by itself: trigger in a factory nemia get factories lists.',
   untrigger: 'It triggers nothing: untrigger in a factory nemia get factories lists.',
-  upgrade: 'It is made from no template: upgrade a factory nemia factory apply made.',
+  upgrade: 'It is made from no template: upgrade a factory nemia factory add --template made.',
   volume: 'It mounts no volume, and no run is started in it: add one to a factory nemia get factories lists.',
   setting: 'It holds no harness settings, and no run is started in it: set one on a factory nemia get factories lists.',
   'cost-line': 'It sets no cost line, and no run is started in it: set one on a factory nemia get factories lists.',
   write: 'Write a factory nemia get factories lists.',
   adopt:
-    'It holds every run and card that names no factory: take over a factory nemia get factories lists, or make one with nemia factory apply.',
+    'It holds every run and card that names no factory: take over a factory nemia get factories lists, or make one with nemia factory add --template.',
 };
 
 /** The command that writes what each verb names, as a refusal says it. */
@@ -1014,7 +1017,7 @@ export const triggeredDetachRefusal = (factory: string, workflow: string, trigge
  * @param triggers The names of its template's triggers on it.
  */
 export const templateTriggeredDetachRefusal = (factory: string, workflow: string, triggers: readonly string[]) =>
-  `${factory}'s template triggers ${workflow} by ${triggers.join(', ')}, which would queue cards on a workflow it no longer offers: set the parameter each trigger's selector reads empty, at the version applied — nemia factory upgrade ${factory} --to <its version> --set <parameter>= --plan <the digest nemia factory diff prints> — then detach it. Nothing was detached.`;
+  `${factory}'s template triggers ${workflow} by ${triggers.join(', ')}, which would queue cards on a workflow it no longer offers: set the parameter each trigger's selector reads empty, at the version applied — nemia factory upgrade ${factory} --to <its version> --set <parameter>= --plan <the digest nemia factory upgrade --dry-run prints> — then detach it. Nothing was detached.`;
 
 /**
  * Why `factory` cannot name a trigger `name`: its schedule of the workflow so named is the trigger of the time kind by that name.
@@ -1036,7 +1039,7 @@ export const triggerSelectorRefusal = (refusal: string) => `--labels: ${refusal}
  * @param file The file of the factory already there.
  */
 export const takenFactoryRefusal = (name: string, file: string) =>
-  `There is a factory ${name} already, at ${file}, and it was left as it was. See it with nemia get factories; to name other repositories, nemia delete factories/${name}, then add it again; to put a template onto it in place, keeping its cards and runs, nemia factory diff ${name} --template <name|folder|archive>, then nemia factory adopt.`;
+  `There is a factory ${name} already, at ${file}, and it was left as it was. See it with nemia get factories; to name other repositories, nemia delete factories/${name}, then add it again; to put a template onto it in place, keeping its cards and runs, nemia factory adopt ${name} --dry-run --template <name|folder|archive>, then nemia factory adopt.`;
 
 /**
  * Why the wiring of a templated factory `name` is not written: its tree, at `tree`, is not rendered yet; then what was not done.

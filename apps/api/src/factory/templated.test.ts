@@ -2,9 +2,12 @@
  * The Factory's writes that name a template or a folder, served as endpoints of `objects`' `Api` and calling the package's entries by
  * type: a factory filed (`nemia factory add`), a volume mounted and taken off (`nemia apply -f volume.yaml -n <factory>`,
  * `rm`), a factory made from a
- * template sent packed by `nemia template pack`'s code, named as a builtin or by its folder's whole path (`nemia factory apply`), a
- * hand-made one previewed and taken over (`nemia factory diff`, `adopt`), a templated one previewed and upgraded by the plan's digest
- * (`nemia factory diff`, `upgrade`), and a conflict's choice sent as its text (`nemia factory resolve`). Each is a story in the harness's
+ * template sent packed by `nemia template pack`'s code, named as a builtin or by its folder's whole path (`nemia factory add
+ * --template`), a
+ * hand-made one previewed and taken over (`nemia factory upgrade --dry-run`, `adopt`), a templated one previewed and upgraded by the
+ * plan's digest
+ * (`nemia factory upgrade --dry-run`, `upgrade`), and a conflict's choice sent as its text (`nemia factory resolve`). Each is a story
+ * in the harness's
  * store whose answer is read back from disk, then its refusals by status, each leaving the factory's file as it was; an archive sent is
  * kept under the store where a factory is made from it, and gone after a preview or a refusal. A factory filed or applied on a
  * repository's git URL is cloned by the place under the store, and refused with nothing filed where it cannot be. Over the stand-ins
@@ -28,9 +31,9 @@ import { OBJECT_BODY_LIMIT } from '../objects/serve.ts';
 
 type FactoryCreated = import('objects').FactoryCreated;
 type Volume = import('objects').Volume;
-type FactoryApplied = import('objects').FactoryApplied;
+type FactoryMade = Required<import('objects').FactoryCreated>;
 type FactoryAdopted = import('objects').FactoryAdopted;
-type FactoryPlan = import('objects').FactoryPlan;
+type FactoryPreview = import('objects').FactoryUpgradePlan | import('objects').FactoryAdoptPlan;
 type FactoryUpgraded = import('objects').FactoryUpgraded;
 type FactoryResolved = import('objects').FactoryResolved;
 
@@ -183,9 +186,9 @@ describe('a person on another machine files a factory by its git URL over the ap
     assert.deepEqual(file.volumes, [{ path: into, readOnly: false, origin: url, name: 'r' }]);
     assert.equal(stand().world.head(into), head);
   });
-  s.test('an apply naming the repository by its URL files the factory on the same clone, with its origin', async () => {
-    const body = await answered<FactoryApplied>(
-      send('POST', '/api/factories/kiln/apply', { template: { name: 'mill' }, volumes: [`${url}:rw`], noTrust: true }),
+  s.test('a make from a template naming the repository by its URL files the factory on the same clone, with its origin', async () => {
+    const body = await answered<FactoryMade>(
+      send('POST', '/api/factories', { name: 'kiln', template: { name: 'mill' }, volumes: [`${url}:rw`], noTrust: true }),
     );
     assert.deepEqual(
       body.volumes.map((v) => v.path),
@@ -210,7 +213,7 @@ describe('a person on another machine files a factory by its git URL over the ap
     await refused('relative', () => send('POST', '/api/factories', { name: 'relative', volumes: ['repo:rw'], noTrust: true }), 422);
     await refused(
       'relative',
-      () => send('POST', '/api/factories/relative/apply', { template: { name: 'mill' }, volumes: ['repo:rw'], noTrust: true }),
+      () => send('POST', '/api/factories', { name: 'relative', template: { name: 'mill' }, volumes: ['repo:rw'], noTrust: true }),
       422,
     );
   });
@@ -220,8 +223,8 @@ describe('a person applies a template sent packed, and a builtin by its name; th
   const s = story(test);
   s.test("an archive packed by template pack's code makes the factory, read from the store's copy of it", async () => {
     const before = sent();
-    const body = await answered<FactoryApplied>(
-      send('POST', '/api/factories/pressed/apply', { template: await given(press), volumes: [`${repo}:rw`], noTrust: true }),
+    const body = await answered<FactoryMade>(
+      send('POST', '/api/factories', { name: 'pressed', template: await given(press), volumes: [`${repo}:rw`], noTrust: true }),
     );
     const kept = sent().filter((f) => !before.includes(f));
     assert.equal(kept.length, 1, 'the archive sent is kept under the store');
@@ -230,23 +233,23 @@ describe('a person applies a template sent packed, and a builtin by its name; th
   });
   s.test("a builtin's name makes the factory from the builtin template of that name, and keeps nothing", async () => {
     const before = sent();
-    const body = await answered<FactoryApplied>(
-      send('POST', '/api/factories/milled/apply', { template: { name: 'mill' }, volumes: [`${repo}:rw`], noTrust: true }),
+    const body = await answered<FactoryMade>(
+      send('POST', '/api/factories', { name: 'milled', template: { name: 'mill' }, volumes: [`${repo}:rw`], noTrust: true }),
     );
     assert.deepEqual([body.template.source, body.place], ['mill', path.join(builtins, 'mill')]);
     assert.deepEqual(sent(), before);
   });
   s.test("a template's folder of the api's machine, by its whole path, makes the factory read from it, and keeps nothing", async () => {
     const before = sent();
-    const body = await answered<FactoryApplied>(
-      send('POST', '/api/factories/foldered/apply', { template: { path: press }, volumes: [`${repo}:rw`], noTrust: true }),
+    const body = await answered<FactoryMade>(
+      send('POST', '/api/factories', { name: 'foldered', template: { path: press }, volumes: [`${repo}:rw`], noTrust: true }),
     );
     assert.equal(body.template.source, press);
     assert.equal(JSON.parse(fileOf('foldered') ?? '{}').template.source, press);
     assert.deepEqual(sent(), before);
     await refused(
       'broken',
-      () => send('POST', '/api/factories/broken/apply', { template: { path: 'press' }, volumes: [`${repo}:rw`] }),
+      () => send('POST', '/api/factories', { name: 'broken', template: { path: 'press' }, volumes: [`${repo}:rw`] }),
       422,
     );
   });
@@ -257,21 +260,21 @@ describe('a person applies a template sent packed, and a builtin by its name; th
       const bytes = Buffer.from('no archive').toString('base64');
       await refused(
         'broken',
-        () => send('POST', '/api/factories/broken/apply', { template: { archive: bytes }, volumes: [`${repo}:rw`] }),
+        () => send('POST', '/api/factories', { name: 'broken', template: { archive: bytes }, volumes: [`${repo}:rw`] }),
         422,
       );
       await refused(
         'broken',
-        () => send('POST', '/api/factories/broken/apply', { template: { name: '../mill' }, volumes: [`${repo}:rw`] }),
+        () => send('POST', '/api/factories', { name: 'broken', template: { name: '../mill' }, volumes: [`${repo}:rw`] }),
         422,
       );
       const large = 'A'.repeat(Number(OBJECT_BODY_LIMIT) + 1);
       await refused(
         'broken',
-        () => send('POST', '/api/factories/broken/apply', { template: { archive: large }, volumes: [`${repo}:rw`] }),
+        () => send('POST', '/api/factories', { name: 'broken', template: { archive: large }, volumes: [`${repo}:rw`] }),
         413,
       );
-      assert.deepEqual(sent(), before, 'a refused apply keeps no archive');
+      assert.deepEqual(sent(), before, 'a refused make keeps no archive');
     },
   );
   s.test('REFUSED: a template that cannot make the factory is a 422, and the archive it sent is gone', async () => {
@@ -280,7 +283,7 @@ describe('a person applies a template sent packed, and a builtin by its name; th
     fs.rmSync(path.join(bare, 'nemia.yaml'));
     await refused(
       'bare',
-      async () => send('POST', '/api/factories/bare/apply', { template: await given(bare), volumes: [`${repo}:rw`] }),
+      async () => send('POST', '/api/factories', { name: 'bare', template: await given(bare), volumes: [`${repo}:rw`] }),
       422,
     );
     assert.deepEqual(sent(), before);
@@ -290,9 +293,9 @@ describe('a person applies a template sent packed, and a builtin by its name; th
 describe('a person previews the takeover of a hand-made factory, then takes it over by its digest', () => {
   const s = story(test);
   let digest = '';
-  s.test('a diff with the template sent answers the takeover and its digest, and keeps no archive', async () => {
+  s.test('a dry-run adopt with the template sent answers the takeover and its digest, and keeps no archive', async () => {
     const before = sent();
-    const plan = await answered<FactoryPlan>(send('POST', '/api/factories/plain/diff', { template: await given(press) }));
+    const plan = await answered<FactoryPreview>(send('POST', '/api/factories/plain/adopt?dryRun=All', { template: await given(press) }));
     assert.equal(plan.kind, 'adopt');
     if (plan.kind !== 'adopt') return;
     assert.deepEqual(plan.plan.workflows.added, ['press']);
@@ -322,8 +325,8 @@ describe("a person previews a templated factory's upgrade, files it by its diges
   beforeAll(async () => {
     const t = teardowns();
     folder = template(scratch('nemia-api-templated-next-'), 'press');
-    await answered<FactoryApplied>(
-      send('POST', '/api/factories/next/apply', { template: await given(folder), volumes: [`${repo}:rw`], noTrust: true }),
+    await answered<FactoryMade>(
+      send('POST', '/api/factories', { name: 'next', template: await given(folder), volumes: [`${repo}:rw`], noTrust: true }),
     );
     await reconciled();
     tree = path.join(root, 'factories', 'next', 'tree');
@@ -335,8 +338,10 @@ describe("a person previews a templated factory's upgrade, files it by its diges
   });
   const s = story(test);
   let digest = '';
-  s.test('a diff to 0.2.0 with the template sent answers the merge, its conflict and the digest', async () => {
-    const plan = await answered<FactoryPlan>(send('POST', '/api/factories/next/diff', { to: '0.2.0', template: await given(folder) }));
+  s.test('a dry-run upgrade to 0.2.0 with the template sent answers the merge, its conflict and the digest', async () => {
+    const plan = await answered<FactoryPreview>(
+      send('POST', '/api/factories/next/upgrade?dryRun=All', { to: '0.2.0', template: await given(folder) }),
+    );
     assert.equal(plan.kind, 'upgrade');
     if (plan.kind !== 'upgrade') return;
     assert.deepEqual([plan.from, plan.to], ['0.1.0', '0.2.0']);
@@ -363,12 +368,12 @@ describe("a person previews a templated factory's upgrade, files it by its diges
   });
   s.test('REFUSED: a choice for no conflict is a 404, and one that gives no choice a 422', async () => {
     await refused('next', () => send('POST', '/api/factories/next/resolve', { conflict: 'nowhere.md', text: 'x' }), 404);
-    const plan = await answered<FactoryPlan>(send('POST', '/api/factories/next/diff', { to: '0.2.0' }));
+    const plan = await answered<FactoryPreview>(send('POST', '/api/factories/next/upgrade?dryRun=All', { to: '0.2.0' }));
     const at = plan.kind === 'upgrade' ? (plan.merge.conflicts[0]?.at ?? '') : '';
     await refused('next', () => send('POST', '/api/factories/next/resolve', { conflict: at }), 422);
   });
   s.test("the conflict resolved with a file's text sent: its choice kept, none left", async () => {
-    const plan = await answered<FactoryPlan>(send('POST', '/api/factories/next/diff', { to: '0.2.0' }));
+    const plan = await answered<FactoryPreview>(send('POST', '/api/factories/next/upgrade?dryRun=All', { to: '0.2.0' }));
     const at = plan.kind === 'upgrade' ? (plan.merge.conflicts[0]?.at ?? '') : '';
     const body = await answered<FactoryResolved>(
       send('POST', '/api/factories/next/resolve', { conflict: at, text: 'Draft it together.\n' }),

@@ -31,7 +31,7 @@ function controlled(t: TestContext) {
   const hub = Effect.runSync(PubSub.sliding<string>(16));
   const clock = steeredClock();
   const loop = Effect.runFork(
-    programController().pipe(
+    programController(() => false).pipe(
       Effect.provide(clock.layer),
       Effect.provideService(StoreRoot, root),
       Effect.provideService(EngineService, engine),

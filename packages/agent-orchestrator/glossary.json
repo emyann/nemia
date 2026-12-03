@@ -183,12 +183,16 @@
       }
     },
     {
-      "term": "Diff",
-      "meaning": "what an upgrade of a templated factory would merge, each conflict named, nothing written: `nemia factory diff`, as kubectl's diff previews an apply. `nemia factory plan`, its former name, still runs with a hint.",
+      "term": "Dry run",
+      "meaning": "a call that previews itself and writes nothing: `nemia factory upgrade --dry-run` prints what an upgrade of a templated factory would merge, each conflict named, and `nemia factory adopt --dry-run` what a takeover would change, each with its plan's digest; on the api, `?dryRun=All` on the same endpoint, as Kubernetes spells it. For an agent a dry run is a read, and any call of these verbs without the flag is asked of the person every time.",
       "retired": [
         {
           "spelling": "factory plan",
           "card": "decision 8: one spelling to list, to read one thing, and to remove"
+        },
+        {
+          "spelling": "factory diff",
+          "card": "tool-reduction: dry-run upgrades; factory add takes a template"
         }
       ]
     },

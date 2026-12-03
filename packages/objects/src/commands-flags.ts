@@ -119,6 +119,15 @@ export const selectorFlag = (command: string) =>
     takes: `${command} -l takes a selector of the runs' labels: ${SELECTOR_FLAG_FORM}`,
   }) satisfies Flag;
 
+/**
+ * The value of the api's `dryRun` query, and of `--dry-run`'s key: every stage runs, and the last, the write, is left out (Kubernetes'
+ * `dryRun=All`).
+ */
+export const DRY_RUN_ALL = 'All';
+
+/** `--dry-run`, on `nemia factory upgrade` and `adopt`: the call previews itself, prints the plan's digest and writes nothing. */
+export const DRY_RUN = { flag: '--dry-run', kind: 'switch', sets: { dryRun: DRY_RUN_ALL } } as const satisfies Flag;
+
 /** `--json`: a read's answer printed as JSON rather than YAML, a printing of the client's alone. */
 const ANSWER_JSON = {
   flag: '--json',

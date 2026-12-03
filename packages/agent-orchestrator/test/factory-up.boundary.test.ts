@@ -1,6 +1,7 @@
 /**
  * `nemia up` as a person runs it brings a factory made from a template to it: a process of its own, on a scratch store where
- * `nemia factory apply` filed the factory's record alone, renders its base, seeds its tree and writes its status, with no other verb run.
+ * `nemia factory add --template` filed the factory's record alone, renders its base, seeds its tree and writes its status, with no
+ * other verb run.
  * `WF_VERIFY_REST=1` judges in full every run a pass answers from its memo, in the child as in any test that ticks a store.
  */
 import { test } from 'vitest';
@@ -20,7 +21,7 @@ const PKG = path.join(import.meta.dirname, '..');
 const BIN = path.join(PKG, 'bin', 'nemia.ts');
 
 test(
-  'nemia up runs the factory controller: a factory nemia factory apply filed gets its status, its read-only base and its tree',
+  'nemia up runs the factory controller: a factory nemia factory add --template filed gets its status, its read-only base and its tree',
   WAITED,
   async (t) => {
     const root = scratch('wf-factory-up-');
@@ -41,7 +42,7 @@ test(
     const template = path.join(scratch('wf-factory-up-template-'), 'team');
     nemia('template', 'export', template, '--from', repo);
     await typed(
-      ['factory', 'apply', 'shaped', '--template', template, '--volume', `${repo}:rw`],
+      ['factory', 'add', 'shaped', '--template', template, '--volume', `${repo}:rw`],
       engine(env),
       undefined,
       builtinGitPlace,

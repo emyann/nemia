@@ -1,6 +1,6 @@
 /**
  * The factory step's reads and writes as the api answers them, for its stories (`Pages/Welcome factory` and its parts): the templates
- * Nemia builds in typed by `objects`' own `Template` and `TemplateList`, an apply answered by its `FactoryApplied` and a filing by its
+ * Nemia builds in typed by `objects`' own `Template` and `TemplateList`, a filing, from a template or by hand, answered by its
  * `FactoryCreated`, so a key the api renames fails the typecheck here; and the MSW handlers a story names in `parameters.msw`, each
  * write's body kept in `sent` for its play to read; and the factories listed, the default one and those a person made (`factoriesHeld`).
  */
@@ -58,22 +58,14 @@ const listOf = (items: readonly Template[]) => ({
   items: [...items],
 }) satisfies TemplateList;
 
-/** An apply of sdlc answered: the factory `name`, with no volume. */
-const applied = (name: string) => ({
+/** A filing answered: the factory `name`, with no volume, made from sdlc where `made`. */
+const created = (name: string, made: boolean) => ({
   name,
   volumes: [],
   file: `/home/me/.agent-workflows/factories/${name}.yaml`,
-  template: { source: 'builtin:sdlc', version: '3.11.0', params: {} },
-  place: 'builtin:sdlc',
-  tree: `/home/me/.agent-workflows/factories/${name}/tree`,
-  trusts: [],
-});
-
-/** A filing answered: the empty factory `name`, with no volume. */
-const created = (name: string) => ({
-  name,
-  volumes: [],
-  file: `/home/me/.agent-workflows/factories/${name}.yaml`,
+  ...(made
+    ? { template: { source: 'builtin:sdlc', version: '3.11.0', params: {} }, place: 'builtin:sdlc', tree: `/home/me/.agent-workflows/factories/${name}/tree` }
+    : {}),
   trusts: [],
 });
 
@@ -86,18 +78,13 @@ export const TAKEN = 'a factory named my-app is already filed: choose another na
 /** The handlers of a store that serves `items` and answers each write, or refuses each with `TAKEN` (409) where `refuse`. */
 const answering = (items: readonly Template[], refuse = false) => [
   http.get('/api/templates', () => HttpResponse.json(listOf(items))),
-  http.post('/api/factories/:name/apply', async ({ params, request }) => {
-    const name = String(params.name);
-    sent.push({ route: `POST /api/factories/${name}/apply`, body: await request.json() });
-    await delay(150);
-    return refuse ? HttpResponse.json({ error: TAKEN }, { status: 409 }) : HttpResponse.json(applied(name));
-  }),
   http.post('/api/factories', async ({ request }) => {
     const body: unknown = await request.json();
     sent.push({ route: 'POST /api/factories', body });
     await delay(150);
     const name = typeof body === 'object' && body !== null ? String(Reflect.get(body, 'name')) : '';
-    return refuse ? HttpResponse.json({ error: TAKEN }, { status: 409 }) : HttpResponse.json(created(name));
+    const made = typeof body === 'object' && body !== null && Reflect.has(body, 'template');
+    return refuse ? HttpResponse.json({ error: TAKEN }, { status: 409 }) : HttpResponse.json(created(name, made));
   }),
 ];
 

@@ -85,7 +85,7 @@ this machine's daemon, reached through its api. It sits beside the board, above 
   `factory commands`, `factory server sign-in`, `workflows keys`, `library <kind> <name>`)
   prints it as YAML, or JSON with `--json`, through `src/commands/answer.ts`, its one printer.
 - **The feed's stream is followed under `src/watch/` alone**: no other file names `/api/feed/stream` or an `EventSource`. `nemia watch`
-  prints its lines; `nemia channel` (`src/watch/channel.ts`, a verb of `CLIENT_VERBS`) pushes them into a Claude Code session as its
+  prints its lines; a list's watch is followed by `src/watch/list.ts` (`followList`), which `nemia get -w` prints through `src/objects/get-watch.ts`, and the channel reads its frames with the same `framesOf`; `nemia channel` (`src/watch/channel.ts`, a verb of `CLIENT_VERBS`) pushes them into a Claude Code session as its
   notifications, a stdio MCP server Claude Code spawns. Its notifications are `objects`' Events, read off the Event list's watch
   (`?watch=true&resourceVersion=`), each by `channelNotice` (proved by `contracts/channel-notice.contract.ts`), and its Claude Code words
   (`claude/channel`, the notification's method, the instructions) stay in that file: no other file of the repository's layers says them

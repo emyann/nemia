@@ -1,7 +1,7 @@
 /**
- * A hand-made factory taken over in place by a template, as the command line asks it: `nemia factory diff <name> --template …` previews
- * the takeover and writes nothing (`adoptPreview`, run by `FACTORY_PLAN` on a factory made from no template), printing the plan's digest;
- * `nemia factory adopt <name> --template … --plan <digest>` writes it (`FACTORY_ADOPT`), refused where the digest is not the plan's now.
+ * A hand-made factory taken over in place by a template, as the command line asks it: `nemia factory adopt <name> --template … --dry-run`
+ * previews the takeover and writes nothing (`adoptPreview`), printing the plan's digest; `nemia factory adopt <name> --template … --plan
+ * <digest>` writes it (`FACTORY_ADOPT`), refused where the digest is not the plan's now.
  * The takeover stages the render as the factory's base and tree, then gives its file the template: its name, repositories, schedules,
  * instruction, cards, runs and stats stay, and a run in flight keeps the workflow frozen on its record. The daemon writes its status on its
  * next pass. Judged by `adopt.ts`, read and staged by `adopt.store.ts`.
@@ -11,7 +11,7 @@ import { EngineService, tried } from '../runtime-client.ts';
 import { informerMemo } from '../rest/informer.verb.ts';
 import { runsSummarized } from '../summary/summary.verb.ts';
 import { runInFactory, kindOf } from '../run-state/run-state.ts';
-import { FACTORY_ADOPT_WORDS } from 'objects';
+import { DRY_RUN_ALL, FACTORY_ADOPT_WORDS } from 'objects';
 import type { Args } from '../command/command.ts';
 import type { Served } from '../command/entry.verb.ts';
 import { Conflict, Invalid } from '../refusal/refusal.ts';
@@ -52,8 +52,8 @@ const adoptLine = (name: string, source: string, sets: readonly string[], digest
  * @param source The template's source as the person named it.
  * @param sets The `--set` words given, each `name=value`.
  */
-const diffLine = (name: string, source: string, sets: readonly string[]) =>
-  `nemia factory diff ${[name, '--template', source, ...sets.flatMap((s) => ['--set', s])].map(shellArg).join(' ')}`;
+const previewLine = (name: string, source: string, sets: readonly string[]) =>
+  `nemia factory adopt ${[name, '--template', source, ...sets.flatMap((s) => ['--set', s]), '--dry-run'].map(shellArg).join(' ')}`;
 
 /** What a takeover is asked of: the factory as it is, the template's source and `--set` words, and its render. */
 type Asked = {
@@ -95,28 +95,19 @@ const takeoverAsked = Effect.fn('takeoverAsked')(function* (args: Args, verb: st
   return { factory, source, sets, render } satisfies Asked;
 });
 
-/** What `nemia factory diff` previews of a hand-made factory: the plan, its digest, and the line that takes it over. */
+/** What `nemia factory adopt --dry-run` previews of a hand-made factory: the plan, its digest, and the line that takes it over. */
 export type AdoptPreview = { kind: 'adopt'; plan: AdoptPlan; digest: string; line: string };
 
 /**
- * `nemia factory diff <name> --template <name|folder|archive> [--set …] [--to <x.y.z>]` on a factory made from no template: what taking it
+ * `nemia factory adopt <name> --template <name|folder|archive> [--set …] --dry-run` on a factory made from no template: what taking it
  * over would change (`adoptPlan`) — its runs those the run list counts waiting or in flight (`kindOf`) — its digest, and the adopt
- * line; nothing written. Run with the store's root given
- * (`StoreRoot`). Refused as `takeoverAsked` refuses, and a `--to`
- * other than the template's version (`Conflict`).
+ * line; nothing written, and no `--plan` asked. Run with the store's root given (`StoreRoot`). Refused as `takeoverAsked` refuses.
  */
-export const adoptPreview = Effect.fn('adoptPreview')(function* (args: Args) {
+const adoptPreview = Effect.fn('adoptPreview')(function* (args: Args) {
   const home = yield* StoreRoot;
-  const verb = 'nemia factory diff';
+  const verb = 'nemia factory adopt --dry-run';
   const notDone = 'Nothing was written.';
   const { factory, source, sets, render } = yield* takeoverAsked(args, verb, notDone);
-  const to = textOf(args, 'to');
-  if (to !== undefined && to !== render.version)
-    return yield* Effect.fail(
-      new Conflict({
-        message: `${verb}: ${source} is at version ${render.version}, not ${to}: a takeover takes the template as it is, so leave --to out, or name a folder or archive at ${to} with --template. ${notDone}`,
-      }),
-    );
   const read = yield* adoptionAt(home, factory, render, notDone);
   const digest = yield* tried(() => planDigest(factory, render, source));
   const summaries = yield* runsSummarized(yield* EngineService, {
@@ -142,7 +133,7 @@ const adoptedNow = Effect.fn('adoptedNow')(function* (args: Args) {
   const verb = 'nemia factory adopt';
   const notDone = 'Nothing was taken over.';
   const { factory, source, sets, render } = yield* takeoverAsked(args, verb, notDone);
-  const preview = diffLine(factory.name, source, sets);
+  const preview = previewLine(factory.name, source, sets);
   const plan = textOf(args, 'plan');
   if (plan === undefined)
     return yield* Effect.fail(
@@ -167,8 +158,11 @@ const adoptedNow = Effect.fn('adoptedNow')(function* (args: Args) {
   return { name: factory.name, file, template, tree } satisfies Adopted;
 });
 
-/** `nemia factory adopt`: a hand-made factory taken over in place by the template whose takeover `nemia factory diff` previewed. */
-export const FACTORY_ADOPT: Served<Adopted> = {
+/**
+ * `nemia factory adopt`: a hand-made factory taken over in place by the template whose takeover `--dry-run` previewed; with `--dry-run`,
+ * that preview (`adoptPreview`), nothing written.
+ */
+export const FACTORY_ADOPT: Served<Adopted | AdoptPreview> = {
   ...FACTORY_ADOPT_WORDS,
-  handler: (args) => adoptedNow(args),
+  handler: (args) => (args.dryRun === DRY_RUN_ALL ? adoptPreview(args) : adoptedNow(args)),
 };

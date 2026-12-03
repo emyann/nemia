@@ -53,3 +53,17 @@ test("REFUSED: asksAlways on a class but ask, and a write of the person's rules 
     ],
   );
 });
+
+test('REFUSED: a write that reads under --dry-run left out of asksAlways, one that writes nothing, and one whose spec lacks the flag', () => {
+  const c = { bare: 'ask', readsUnder: '--dry-run' } as const;
+  const spec = { flags: [flag('--dry-run')] };
+  assert.deepEqual(classBreaks([{ name: 'upgrade', writes: true, class: c, asksAlways: true, spec }]), []);
+  const broken = (given: Partial<Parameters<typeof classBreaks>[0][number]>) =>
+    classBreaks([{ name: 'upgrade', writes: true, class: c, asksAlways: true, spec, ...given }]);
+  assert.equal(broken({ asksAlways: undefined }).length, 1);
+  assert.match(broken({ asksAlways: undefined }).join(), /asksAlways/);
+  assert.equal(broken({ writes: false }).length, 1);
+  assert.match(broken({ writes: false }).join(), /writes nothing/);
+  assert.equal(broken({ spec: { flags: [] } }).length, 1);
+  assert.match(broken({ spec: { flags: [] } }).join(), /--dry-run/);
+});

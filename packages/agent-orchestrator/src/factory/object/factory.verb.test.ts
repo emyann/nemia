@@ -172,7 +172,7 @@ test('a factory whose template declares a boolean that follows a host is told ho
     lands: { type: 'boolean', description: 'whether it lands there', default: false, whenOrigin: 'example.org' },
   });
   assert.deepEqual([follow?.host, follow?.parameter], ['example.org', 'lands']);
-  assert.match(follow?.line ?? '', /^nemia factory diff acme --to 4\.9\.0 --set lands=true$/);
+  assert.match(follow?.line ?? '', /^nemia factory upgrade acme --to 4\.9\.0 --set lands=true --dry-run$/);
   assert.equal(followOf('acme', '4.9.0', { lands: { type: 'boolean', description: 'whether it lands', default: false } }), undefined);
 });
 

@@ -80,7 +80,7 @@ describe('`admissionOf` with no floor and no rules: what answers the person is a
     'nemia policy confirm nemia tries --words "Try implement again on its own."',
     'nemia policy rm nemia default',
     'nemia record r && nemia policy confirm nemia tries',
-    'nemia factory apply made --template /t --volume /r:rw',
+    'nemia factory add made --template /t --volume /r:rw',
     'nemia factory upgrade made --to 0.2.0',
     'nemia factory adopt made --template /t --plan sha256:0a1b',
     "nemia factory resolve made 'workflows/dev/review.md#rounds' --theirs",
@@ -91,6 +91,38 @@ describe('`admissionOf` with no floor and no rules: what answers the person is a
   test('a write of the rules says it is asked every time', () => {
     names(answerOf('nemia policy confirm nemia tries')?.message, 'nemia policy confirm nemia tries is yours', 'asked every time');
   });
+});
+
+describe('`admissionOf` of a write that reads under --dry-run: a dry run in words the shell passes as written is a read, any other call of it is asked every time', () => {
+  for (const line of [
+    'nemia factory upgrade made --to 0.2.0 --dry-run',
+    'nemia factory adopt made --template /t --dry-run',
+    'nemia factory upgrade made --to 0.2.0 --template /srv/t-1.tgz --set github=true --set org=acme,core --dry-run',
+    'nemia factory upgrade made --dry-run --to 0.2.0',
+  ])
+    test(`a dry run is no ask: ${line}`, () => {
+      assert.equal(decided(line), undefined, line);
+    });
+  for (const line of [
+    'nemia factory upgrade made --to 0.2.0',
+    'nemia factory adopt made --template /t --plan sha256:0a1b',
+    'nemia factory upgrade made --to 0.2.0 --template --dry-run',
+    'nemia factory upgrade made --to 0.2.0 --set "a --dry-run"',
+    'nemia factory upgrade made --to 0.2.0 --set a\\ --dry-run',
+    'nemia factory upgrade made --to 0.2.0 --set $X --dry-run',
+    'nemia factory upgrade made --to {0.2.0,--template} --dry-run',
+    'nemia factory upgrade made --to 0.2.* --dry-run',
+    'nemia factory upgrade made --to 0.2.0 --template /t/[ab] --dry-run',
+    'nemia factory upgrade made --to 0.2.0 --template ~/t --dry-run',
+    'nemia factory upgrade made --to 0.2.0 #--dry-run',
+    'nemia factory upgrade made --to 0.2.0 --dry-run && nemia get runs',
+    'nemia factory upgrade made --to 0.2.0 --dry-run > out',
+    'nemia factory add made --template /t',
+    'nemia factory add made',
+  ])
+    test(`REFUSED to run unasked: ${line}`, () => {
+      assert.equal(decided(line), 'ask', line);
+    });
 });
 
 /** A floor of semi-auto over the store of the fixtures: `r` and `s` in pipao, at manual; `t` in hkb, at semi-auto; `gone` unread. */
@@ -221,7 +253,7 @@ describe('`admissionOf` under her floor and at auto: below the floor denied, unr
     assert.equal(decidedAt('nemia retry r gate --budget 5', atAuto([DEFAULT_POLICY, TRIES])), 'ask');
     assert.equal(decidedAt('nemia retry r gate --budget=5', atAuto([DEFAULT_POLICY, TRIES])), 'ask');
   });
-  test("REFUSED at auto: a confirm or a drop of a rule, and a factory's apply, adopt, upgrade and resolve, are asked every time", () => {
+  test("REFUSED at auto: a confirm or a drop of a rule, and a factory's add, adopt, upgrade and resolve, are asked every time", () => {
     for (const line of [
       'nemia policy confirm nemia tries',
       "nemia policy confirm nemia tries --words 'Try implement again on its own once its check passed and it has cost under $20.'",
@@ -229,7 +261,7 @@ describe('`admissionOf` under her floor and at auto: below the floor denied, unr
       'nemia policy rm nemia default',
       'nemia record r && nemia policy confirm nemia tries',
       'nemia auto drop nemia default',
-      'nemia factory apply made --template /t --volume /r:rw',
+      'nemia factory add made --template /t --volume /r:rw',
       'nemia factory upgrade made --to 0.2.0',
       'nemia factory adopt made --template /t --plan sha256:0a1b',
       "nemia factory resolve made 'workflows/dev/review.md#rounds' --theirs",
@@ -238,13 +270,17 @@ describe('`admissionOf` under her floor and at auto: below the floor denied, unr
   });
   test("the rules' read and a factory's plan are no ask, at auto", () => {
     assert.equal(decidedAt('nemia policy nemia', atAuto([DEFAULT_POLICY])), undefined, 'the read is no ask');
-    assert.equal(decidedAt('nemia factory diff made --to 0.2.0', atAuto([DEFAULT_POLICY])), undefined, 'the plan is no ask');
-    assert.equal(decidedAt('nemia factory diff made --template /t', atAuto([DEFAULT_POLICY])), undefined, "a takeover's plan is no ask");
+    assert.equal(decidedAt('nemia factory upgrade made --to 0.2.0 --dry-run', atAuto([DEFAULT_POLICY])), undefined, 'the plan is no ask');
+    assert.equal(
+      decidedAt('nemia factory adopt made --dry-run --template /t', atAuto([DEFAULT_POLICY])),
+      undefined,
+      "a takeover's plan is no ask",
+    );
   });
 });
 
 test('REFUSED to name a factory unscoped: every factory verb but the two that file a new factory takes it under the key admission reads', () => {
-  const unscoped = TABLE.filter((e) => e.name.startsWith('factory ') && e.name !== 'factory add' && e.name !== 'factory apply')
+  const unscoped = TABLE.filter((e) => e.name.startsWith('factory ') && e.name !== 'factory add')
     .filter((e) => (e.spec?.positionals.length ?? 0) > 0 && e.spec?.positionals[0].key !== 'factory')
     .map((e) => e.name);
   assert.deepEqual(unscoped, []);

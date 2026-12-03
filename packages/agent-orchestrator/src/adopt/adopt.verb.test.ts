@@ -1,7 +1,8 @@
 /**
  * A hand-made factory taken over in place by a template, told as one person's story on the stage (`test/story.ts`) over a scratch
  * store: a factory made by hand with a repository, a schedule, an instruction, a key a later nemia wrote, a card filed for its workflow
- * and a run in flight. `nemia factory diff --template` previews the takeover and writes nothing; `nemia factory adopt --plan` writes it;
+ * and a run in flight. `nemia factory adopt --dry-run --template` previews the takeover and writes nothing; `nemia factory adopt
+ * --plan` writes it;
  * the card then starts on the tree; the run in flight keeps its record; the controller's next pass finds the factory applied; and a
  * takeover stopped between its writes is finished by the next. Then what `nemia factory adopt` refuses, each with nothing written.
  * The test's own store is at `ROOT`, its settings given as `ENV`.
@@ -21,7 +22,6 @@ import { appliedDir, treeDir } from '../factory/applied/applied.store.ts';
 import { advanceRun, startRun } from '../runner.ts';
 import { told, type StartedAnswer } from '../../test/typed.ts';
 import { engineOf, runWith } from '../runtime-client.ts';
-import { FACTORY_PLAN } from '../factory/upgrade/upgrade.verb.ts';
 import { FACTORY_ADOPT } from './adopt.verb.ts';
 import { withBuiltins } from '../../test/templated.ts';
 import type { Env } from '../config/config.store.ts';
@@ -66,9 +66,9 @@ const refusedWith =
   (err: Error & { exitCode?: number; _tag?: string }) =>
     err._tag === tag && err.exitCode === 2 && patterns.every((pattern) => pattern.test(err.message));
 
-/** The takeover `nemia factory diff <name> --template <dir>` previews: its plan, its digest and the line that takes it over. */
+/** The takeover `nemia factory adopt <name> --dry-run --template <dir>` previews: its plan, its digest and the line that takes it over. */
 const previewed = async (name: string, dir: string) =>
-  (await stage.main(['factory', 'diff', name, '--template', dir])) as {
+  (await stage.main(['factory', 'adopt', name, '--template', dir, '--dry-run'])) as {
     plan: { runs: { ids: readonly string[] } };
     digest: string;
     line: string;
@@ -140,7 +140,7 @@ describe('a hand-made factory taken over by a template: previewed, written, its 
       cardFile = card('views', 'crew', 'dev');
     },
   );
-  s.test('nemia factory diff --template previews the takeover, answers its digest, and writes nothing', async () => {
+  s.test('nemia factory adopt --dry-run --template previews the takeover, answers its digest, and writes nothing', async () => {
     const before = bytesUnder(ROOT);
     const planned = await previewed('crew', dir);
     assert.deepEqual(bytesUnder(ROOT), before, 'the preview writes nothing');
@@ -211,7 +211,7 @@ describe('what nemia factory adopt refuses, each with nothing written', () => {
   const planOf = async (_t: unknown, name: string) => (await previewed(name, dir)).digest;
   test('no --plan: Invalid, naming the preview', async () => {
     await madeByHand('noplan', repo);
-    await nothingWritten(['factory', 'adopt', 'noplan', '--template', dir], refusedWith('Invalid', /nemia factory diff noplan/));
+    await nothingWritten(['factory', 'adopt', 'noplan', '--template', dir], refusedWith('Invalid', /nemia factory adopt noplan/));
   });
   test("a plan gone stale since the factory's file changed: Conflict, naming the preview again", async (t) => {
     await madeByHand('stale', repo);
@@ -219,11 +219,11 @@ describe('what nemia factory adopt refuses, each with nothing written', () => {
     await printedBy('factory', 'revisions', 'stale', 'follow');
     await nothingWritten(
       ['factory', 'adopt', 'stale', '--template', dir, '--plan', plan],
-      refusedWith('Conflict', /nemia factory diff stale/),
+      refusedWith('Conflict', /nemia factory adopt stale/),
     );
   });
   test('a factory made from a template already: Conflict, naming the upgrade', async () => {
-    await printedBy('factory', 'apply', 'made', '--template', dir, '--volume', `${repo}:rw`, '--no-trust');
+    await printedBy('factory', 'add', 'made', '--template', dir, '--volume', `${repo}:rw`, '--no-trust');
     await nothingWritten(
       ['factory', 'adopt', 'made', '--template', dir, '--plan', 'sha256:0'],
       refusedWith('Conflict', /nemia factory upgrade made/),
@@ -294,7 +294,10 @@ describe('--template names a builtin template by its name: the takeover records 
     stage.runWith(stage.board().e, withBuiltins((command.handler as Function)(args, undefined, ROOT), builtins)) as Promise<D>;
   test('REFUSED Missing, nothing written: a preview and a takeover by a name no builtin template has', async () => {
     const before = bytesUnder(ROOT);
-    await assert.rejects(handled(FACTORY_PLAN, { factory: 'named', template: 'nope' }), refusedWith('Missing', /\bteam\b/, /\.\/nope/));
+    await assert.rejects(
+      handled(FACTORY_ADOPT, { factory: 'named', template: 'nope', dryRun: 'All' }),
+      refusedWith('Missing', /\bteam\b/, /\.\/nope/),
+    );
     await assert.rejects(
       handled(FACTORY_ADOPT, { factory: 'named', template: 'nope', plan: 'sha256:0' }),
       refusedWith('Missing', /\bteam\b/, /\.\/nope/),
@@ -302,7 +305,7 @@ describe('--template names a builtin template by its name: the takeover records 
     assert.deepEqual(bytesUnder(ROOT), before);
   });
   test("a factory taken over by --template <name> records the name, and the controller's pass finds it applied", async () => {
-    const preview = await handled<{ digest: string; line: string }>(FACTORY_PLAN, { factory: 'named', template: 'team' });
+    const preview = await handled<{ digest: string; line: string }>(FACTORY_ADOPT, { factory: 'named', template: 'team', dryRun: 'All' });
     assert.ok(preview.line.includes('--template team '), preview.line);
     await handled(FACTORY_ADOPT, { factory: 'named', template: 'team', plan: preview.digest });
     assert.equal((fileOf('named').template as { source: string }).source, 'team');

@@ -32,7 +32,7 @@ import { Effect, Fiber, PubSub } from 'effect';
 import { StoreWrites } from '../../pace/pace.store.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { engineOf } from '../../runtime-client.ts';
-import { FACTORY_APPLY } from './applied.verb.ts';
+import { filedFromTemplate } from './applied.verb.ts';
 import { FACTORY_UPGRADE } from '../upgrade/upgrade.verb.ts';
 import { runWith as runEngine } from '../../runtime-client.ts';
 import { withBuiltins } from '../../../test/templated.ts';
@@ -121,9 +121,9 @@ const filed = () =>
     ),
   ].sort();
 
-/** `nemia factory apply` of the template `dir` as `name`, in the repository `repo`, with `rest` after. */
+/** `nemia factory add --template` of the template `dir` as `name`, in the repository `repo`, with `rest` after. */
 const apply = (name: string, dir: string, repo: string, ...rest: string[]) =>
-  main(['factory', 'apply', name, '--template', dir, '--volume', `${repo}:rw`, ...rest], noEngine());
+  main(['factory', 'add', name, '--template', dir, '--volume', `${repo}:rw`, ...rest], noEngine());
 
 /** The factory `name`, read as the controller reads it. */
 const templated = (name: string) =>
@@ -143,14 +143,20 @@ describe('what apply and a start of a templated factory refuse, by kind and exit
       refusedWith('Invalid', /--set budget=lots: budget is a number/),
     );
     await assert.rejects(apply('refused', dir, repo), refusedWith('Invalid', /budget has no default, and no --set gives it/));
-    await assert.rejects(
-      main(['factory', 'apply', 'refused', '--volume', `${repo}:rw`], noEngine()),
-      refusedNaming('Invalid', '--template <name|folder|archive>'),
-    );
     fs.writeFileSync(path.join(dir, 'nemia.yaml'), fs.readFileSync(path.join(dir, 'nemia.yaml'), 'utf8').replace('v1alpha1', 'v2'));
     await assert.rejects(
       apply('refused', dir, repo, '--set', 'budget=3'),
       refusedWith('Invalid', /nemia\.yaml:1:\d+: apiVersion is "nemia\.dev\/v2"/),
+    );
+    assert.deepEqual(filed(), before);
+  });
+  test('REFUSED: add with --set and no --template is Invalid, and files nothing', async () => {
+    vi.spyOn(console, 'log');
+    const { repo } = template();
+    const before = filed();
+    await assert.rejects(
+      main(['factory', 'add', 'handmade', '--set', 'budget=3', '--volume', `${repo}:rw`], noEngine()),
+      refusedNaming('Invalid', '--set', '--template'),
     );
     assert.deepEqual(filed(), before);
   });
@@ -251,7 +257,7 @@ describe('what the controller says of a template or parameters moved since the r
     assert.deepEqual(listed().status, { applied: '0.1.0', conditions: status.conditions });
     const { message: drift, lastTransitionTime: _driftedAt, ...drifted } = status.conditions[0];
     assert.deepEqual(drifted, { type: 'Applied', status: 'False', reason: 'VersionDrift' });
-    assert.ok(drift.includes('nemia factory diff drifted --to 0.2.0'), drift);
+    assert.ok(drift.includes('nemia factory upgrade drifted --to 0.2.0 --dry-run'), drift);
     assert.ok(drift.includes('nemia factory upgrade drifted --to 0.2.0'), drift);
     assert.equal(status.digest, first.digest);
     assert.doesNotMatch(fs.readFileSync(path.join(treeDir(ROOT, 'drifted'), 'workflows/dev/review.md'), 'utf8'), /^rounds: 5$/m);
@@ -283,7 +289,7 @@ describe('what the controller says of a template or parameters moved since the r
     const both = await reconciled(templated('moved'));
     const { message: moved, lastTransitionTime: _movedAt, ...together } = both.conditions[0];
     assert.deepEqual(together, { type: 'Applied', status: 'False', reason: 'ParamsChanged' });
-    assert.ok(moved.includes('nemia factory diff moved --to <version> --set'), moved);
+    assert.ok(moved.includes('nemia factory upgrade moved --to <version> --dry-run --set'), moved);
     assert.ok(moved.includes('put the template'), moved);
     assert.deepEqual([both.digest, both.params], [merged.digest, merged.params]);
     assert.match(review(appliedDir(ROOT, 'moved')), /^budget: 9$/m);
@@ -517,11 +523,11 @@ const trustedIn = (dir: string) => {
   return Object.keys(projects).filter((key) => projects[key].hasTrustDialogAccepted === true);
 };
 
-/** `nemia factory apply`'s handler, its template the word `given`, with `builtins` as the folder of the builtin templates. */
+/** `nemia factory add --template`'s handler, its template the word `given`, with `builtins` as the folder of the builtin templates. */
 const applyNamed = (builtins: string, name: string, given: string, repo: string, ...sets: string[]) =>
   runEngine(
     noEngine(),
-    withBuiltins(FACTORY_APPLY.handler({ name, template: given, volumes: [`${repo}:rw`], sets, noTrust: true }), builtins).pipe(
+    withBuiltins(filedFromTemplate({ name, volumes: [`${repo}:rw`], sets, noTrust: true }, given), builtins).pipe(
       Effect.provide(stand().layer),
       Effect.provide(configGiven(ROOT, ENV)),
     ),

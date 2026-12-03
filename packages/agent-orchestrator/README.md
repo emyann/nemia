@@ -1296,7 +1296,7 @@ Review the change in this workspace as a second engineer would, and look at it a
   outside the folder — absolute, or up and out with `..` — before it is read. Each refusal names the fix.
 - **A step that hires an agent declares one output, merged from the agent's `output:` and its own**: the agent's fields first, then
   the step's, each with one owner, recorded on the frozen step (`owners`). A field both declare is refused at every load — a board
-  save, a factory apply, a start — naming the field and both declarers: the step declares only what it adds.
+  save, an apply of a factory, a start — naming the field and both declarers: the step declares only what it adds.
 - **`tally: <field>, <field>.<flag>, <field>.<key>=<value>`** names what `wf stats` counts of the step's
   closeouts: a field of its `output:` schema that is an array (its items are counted), an integer or a
   number (its value is summed), an array's field and a boolean of its items (the items where it is
@@ -2350,7 +2350,10 @@ spec:
 
 - **The daemon keeps each program running per factory** (`programController`, `src/controller/program.verb.ts`; its beat `programsOnce` is in `src/program/program.verb.ts`): one task of the runtime's command
   harness, long-lived (`restartPolicy: 'Always'`), run in the factory's tree with `WF_CARRIED_FILES`, `WF_FACTORY` and its own session
-  token, which writes through the api as any token holder does. The runtime restarts a program whose process ends, with its back-off;
+  token, which writes through the api as any token holder does. Its task asks the memory a program uses, a request of 256Mi and a
+  limit of 1Gi (`PROGRAM_RESOURCES`), so admission counts it at that and not at a session's default ask (`WF_MEMORY_REQUEST`). On
+  a host that makes no scope for a limit (the runtime's `scopeRefusal`), it is filed with the request alone and runs bare, as a session does there;
+  the ask is part of the task's id, so a daemon whose ask changed stops each program filed under the old one and files it again. The runtime restarts a program whose process ends, with its back-off;
   the controller files what a factory declares and stops what it no longer does (`programsDue`, proved by
   `contracts/programs-due.contract.ts`), so a factory taken away stops its programs.
 - **A program is a kind with a status**, served in its factory's namespace (`GET /api/namespaces/<factory>/programs`, `programList`,
@@ -3466,7 +3469,7 @@ $ nemia delete factories/pipao
   `rm` refuse its name, `default`. A `default.json` written by hand is listed as a file to remove by hand, never as a factory.
 - **A repository is a directory**, resolved from where `wf` is typed, as `wf start --repo` records one, and named once.
 - **A place added to a factory is trusted for its steps' harness, then and there** (`trustPlaces`, `src/trust/trust.verb.ts`): `wf
-  factory add` and `wf factory apply` ask the place the repository each folder is in (its `root` verb: the main checkout's root, from
+  factory add` (with or without `--template`) asks the place the repository each folder is in (its `root` verb: the main checkout's root, from
   a subfolder or a worktree too, none for a plain folder), and the runtime gives that folder its trust for every harness that keeps
   one (`trustFolder`), so the allow rules of the place's own settings apply to the steps' sessions. The add prints the place, what the
   trust grants and how to take it back, and nothing for a place already trusted or a harness that keeps no trust; `--no-trust` files

@@ -16,6 +16,7 @@ import { type Implementation, spec } from '@emyann/tsverify';
  *
  * - `contextTokens`, `claudeFlags` (a task's `config.claude`, carried whole), `codexArgs` (`config.codex`), `commandArgs` (`command`,
  *   `niceness`, `terminationMessagePath`), `env`, `readOnlyMount`, `writableMount`, `callAdmission`, `projectMcp`, `enabledSkills`,
+ *   `harnessFolder` (a config folder of its own for a task's sessions),
  *   `pictures` (shown in a session's first message), `memoryLimit`, `bridge` (a session bridged to a remote control): a task's config
  *   it takes;
  * - `keepsOpen`: a session kept open until stopped (`restartPolicy: 'Always'`); `holdsCalls`: a call held open for a person (`mayAsk`);
@@ -33,6 +34,7 @@ export type Capability =
   | 'writableMount'
   | 'callAdmission'
   | 'projectMcp'
+  | 'harnessFolder'
   | 'enabledSkills'
   | 'pictures'
   | 'memoryLimit'

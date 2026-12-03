@@ -60,6 +60,7 @@ const harnessArgs = {
   mcp: Schema.optional(Schema.Record(Schema.String, McpServerSchema)),
   projectMcp: Schema.optional(Strings),
   projectMcpFrom: Schema.optional(Schema.String),
+  harnessFolder: Schema.optional(Schema.String),
   contextTokens: Schema.optional(Schema.Finite),
   background: Schema.optional(Schema.Boolean),
   budgetUsd: Schema.optional(Schema.Finite),

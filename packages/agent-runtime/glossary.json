@@ -168,6 +168,11 @@
       "type": "HarnessArgs"
     },
     {
+      "term": "Harness folder",
+      "meaning": "the config folder a task's harness runs its sessions under, `HarnessArgs.harnessFolder`: what the harness writes about a session — its trust of folders, its transcripts and what it remembers of a server by name — is the task's folder's, while its login and server credentials stay in the engine's own store. A task with none runs on the engine's own folder. Kept by the task through every attempt, and declared by the harnesses that take it (`harnessFolder`).",
+      "type": "HarnessArgs"
+    },
+    {
       "term": "Harness version",
       "meaning": "the version of the harness a session's process runs, as the harness says it: Claude Code's init message's `claude_code_version`, the last one it printed. Recorded on the attempt while it works (`harnessVersion`), carried and never judged.",
       "type": "Attempt"

@@ -21,6 +21,8 @@ import {
   type SpawnOptions,
 } from '@anthropic-ai/claude-agent-sdk';
 import { attachedOptions } from './session-options.ts';
+import { claudeFolderPrepared } from './folder.ts';
+import { claudeTranscriptCarried } from './transcript.ts';
 import { alive } from '../../process/alive.ts';
 import {
   appendAsk,
@@ -146,7 +148,11 @@ export const interruptTurn = async (live: Live | undefined) => {
   return true;
 };
 
-/** How often a call held at its hook reads whether it is still held, in milliseconds, where its session is given no other. */
+/**
+ * How often a call held at its hook reads whether it is still held, in milliseconds, where its session is given no other.
+ * A poll, not a wake: its writer may be another process (the daemon's pause), which no signal of this one reaches, and 250 ms is below
+ * a person's notice.
+ */
 export const HELD_POLL_MS = 250;
 
 /** How often a wait for a process to be gone reads whether it is, in milliseconds, where it is given no other. */
@@ -214,7 +220,11 @@ const cutWhileHeld = (signal: AbortSignal, ends: AbortSignal | undefined) =>
 /** The tool a session calls to ask a person a question, as Claude Code names it. */
 const ASK_TOOL = 'AskUserQuestion';
 
-/** How often a held ask reads whether the person's answer has been written, in milliseconds. */
+/**
+ * How often a held ask reads whether the person's answer has been written, in milliseconds. A poll, not a wake: its writer may be
+ * another process (the person's answer, written by whatever process takes it), which no signal of this one reaches, and 250 ms
+ * is below a person's notice.
+ */
 const ASK_EVERY_MS = 250;
 
 /** What a call that would ask a person is told where no answer reached it, declared beside the permission's own words. */
@@ -723,6 +733,8 @@ export const startSession = (
   }
   writeRun(root, run);
   live.unanswered.add(live.input.push(opening));
+  claudeFolderPrepared(r.config?.harnessFolder, Object.keys(r.mcpTokenFiles ?? {}));
+  if (r.resumeFrom) claudeTranscriptCarried(r.config?.harnessFolder, r.resumeFrom);
   const q = query({
     prompt: live.input,
     options: {

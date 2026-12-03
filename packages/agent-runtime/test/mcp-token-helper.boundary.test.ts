@@ -149,6 +149,37 @@ describe('a job whose MCP server’s token lapsed while it ran keeps calling the
   });
 });
 
+describe('a job filed with a harness folder runs under it', WAITED, () => {
+  test("the session is given the folder as its config folder and the engine's own as its credentials' store, and its cache loses the name whose token is held", async (t) => {
+    const root = scratch('ae-helper-folder-');
+    const dir = path.join(root, 'work');
+    const folder = path.join(root, 'factories', 'f', 'harness', 'claude');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, 'mcp-needs-auth-cache.json'), JSON.stringify({ github: { timestamp: 1 }, other: { timestamp: 1 } }));
+    const server = { type: 'http' as const, url: 'http://127.0.0.1:9/mcp', oauth: { clientId: 'cid' } };
+    holdToken(root, 'github', server, grant, { tokenEndpoint: 'http://127.0.0.1:9/token', clientId: 'cid' });
+    const engine = builtEngine(Engine.layer({ root, harnesses: { claude: 'claude' }, claudeExecutable: STAND_IN }));
+    const plan = { id: JOB_ID, output: { outcome: 'done' } };
+    const taskId = await Effect.runPromise(
+      engine.file({
+        brief: 'start',
+        cwd: dir,
+        harness: 'claude',
+        closeoutSchema: { type: 'object' },
+        config: { harnessFolder: folder, mcp: { github: server }, env: { STANDIN_DIR: dir, STANDIN_PLAN: JSON.stringify(plan) } },
+      }),
+    );
+    t.onTestFinished(() => Effect.runPromise(Effect.ignore(engine.stop(taskId))));
+    await Effect.runPromise(engine.tick());
+    await until(t, () => fs.existsSync(path.join(dir, 'env.json')), 'the session started', { everyMs: 50 });
+    const env = JSON.parse(fs.readFileSync(path.join(dir, 'env.json'), 'utf8')) as Record<string, string>;
+    assert.equal(env.CLAUDE_CONFIG_DIR, folder);
+    assert.equal(env.CLAUDE_SECURESTORAGE_CONFIG_DIR, CONFIG);
+    assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(folder, 'mcp-needs-auth-cache.json'), 'utf8'))), ['other']);
+  });
+});
+
 describe('the helper, run by Claude Code as a child process', () => {
   const run = async (file: string) => {
     const { stdout } = await promisify(execFile)(process.execPath, [HELPER, file]);

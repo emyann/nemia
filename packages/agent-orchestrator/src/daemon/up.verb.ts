@@ -2,8 +2,12 @@
  * The daemon's loop, one for its two kinds: the api's process, which serves the board as it ticks, and `nemia up`, which only ticks. `up`
  * takes the store's lease in its scope and lets it go as the scope closes; `holdUrl` writes into the lease where the api serves; and
  * `runMain` runs either as the process's command, a signal letting go of the lease before the process exits.
+ *
+ * Its loops wake on the writes of the process they run in (`StoreWrites`, which the keyspace and the chat publish to) and keep their timer
+ * as backstop (`paced`): a write the api's handlers make wakes them at once, and a write another process makes is read at the backstop.
+ * The retention wakes after each run pass, on a hub of its own that `afterPass` publishes to.
  */
-import { Cause, Deferred, Effect, Exit, Fiber, Metric, type Scope } from 'effect';
+import { Cause, Deferred, Effect, Exit, Fiber, Metric, PubSub, type Scope } from 'effect';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathLedByTools, StoreRoot, toolsBinDir, toolsDir } from '../config/root.store.ts';
@@ -453,7 +457,8 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
     yield* Effect.forkScoped(definitionSweep());
     yield* Effect.forkScoped(needs(memo));
     let rested: Pass['runs'] = [];
-    yield* Effect.forkScoped(over(e)(free(() => rested)));
+    const passes = yield* Effect.acquireRelease(PubSub.sliding<string>(1), PubSub.shutdown);
+    yield* Effect.forkScoped(over(e)(free(() => rested, passes)));
     const answered = yield* Deferred.make<void>();
     let measured: DiskReading | undefined;
     yield* Effect.forkScoped(
@@ -482,7 +487,7 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
         Effect.gen(function* () {
           passed(home, taken.held);
           rested = pass.runs;
-          yield* Deferred.succeed(answered, undefined);
+          yield* Effect.all([PubSub.publish(passes, 'pass'), Deferred.succeed(answered, undefined)], { discard: true });
           said = yield* logPass(pass, said);
         }),
     ).pipe(Effect.provideService(NeedsMemory, memo), over(e));

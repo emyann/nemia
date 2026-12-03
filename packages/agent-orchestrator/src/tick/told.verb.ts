@@ -53,6 +53,7 @@ import { artifactsDir, filesUnder, foldersIn, inputsDir, isDirectory } from '../
 import { carriedFilesDir, startFoundAt, workflowFilesDir } from '../frozen/frozen.store.ts';
 import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
 import { FactoryDoor } from '../factory/door/factories.store.ts';
+import { harnessFolderFor } from '../factory/harness-folder/harness-folder.ts';
 import { FactoryName } from '../factory/factory.model.ts';
 import type { FactoryServers } from '../factory/servers/index.ts';
 import { addedServers } from '../library/library.verb.ts';
@@ -297,6 +298,9 @@ const handedRunsAt = (home: string, ids: readonly string[], through: readonly { 
  * @param home The store's root folder.
  * @param workspace The step's workspace, absolute.
  * @param servers The MCP servers the step is told (`StepTold.servers`).
+ *
+ * The filing's `harnessFolderFor` is the harness folder of the run's named factory for a harness (`harnessFolderFor`), none for the
+ * default factory.
  */
 export const filedAt = (
   run: Pick<
@@ -320,6 +324,7 @@ export const filedAt = (
   ...filedFoldersAt(home, run),
   servers,
   workspace,
+  harnessFolderFor: (harness: string) => harnessFolderFor(home, run.factory, harness),
   ...startFoundAt(home, run, workspace),
 });
 

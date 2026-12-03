@@ -343,21 +343,29 @@ export type TestEngine = {
   readonly failKept: (times: number) => void;
   /** The record of each `mcpState` read asked, by the server names it was handed, in order: one entry per read. */
   readonly mcpReads: Array<readonly string[]>;
+  /**
+   * The harness folder each `mcpState` read was handed, one entry a read in the order of `mcpReads`: undefined where it was handed
+   * none.
+   */
+  readonly mcpFolders: Array<string | undefined>;
   /** Plants the state the server `name` reads as, in place of what was planted before; one planted nothing reads `pending`. */
   readonly plantMcpState: (name: string, state: TestMcpState) => void;
   /** Makes every `mcpState` read a look that failed, with `why`; `undefined` lets them read again. */
   readonly failMcpState: (why: string | undefined) => void;
-  /** Each `mcpSignIn` asked and not refused, in order: the server's name, and the road it took (a callback port: the browser). */
-  readonly signIns: Array<{ readonly name: string; readonly route: McpSignInStarted['route'] }>;
+  /**
+   * Each `mcpSignIn` asked and not refused, in order: the server's name, the road it took (a callback port: the browser), and the harness
+   * folder it was asked under where it was given one.
+   */
+  readonly signIns: Array<{ readonly name: string; readonly route: McpSignInStarted['route']; readonly folder?: string }>;
   /** Each `mcpSignOut` asked and not refused, by the server's name, in order. */
   readonly signOuts: string[];
   /** Each `mcpSignInCallback` handed on, in order: the server's name and the address pasted, which a test of the stand-in reads. */
   readonly callbacks: Array<{ readonly name: string; readonly url: string }>;
   /**
-   * Settles `name`'s waiting sign-in on `state`, freeing its callback port, as the real hold does when the server connects or its
-   * time is up.
+   * Settles `name`'s waiting sign-in, under `folder` where it was asked under one, on `state`, freeing its callback port, as the real hold
+   * does when the server connects or its time is up.
    */
-  readonly settleSignIn: (name: string, state: McpSignInState) => void;
+  readonly settleSignIn: (name: string, state: McpSignInState, folder?: string) => void;
 };
 
 /**
@@ -498,6 +506,7 @@ type Held = Omit<
   | 'plantMcpState'
   | 'failMcpState'
   | 'mcpReads'
+  | 'mcpFolders'
   | 'signIns'
   | 'signOuts'
   | 'callbacks'

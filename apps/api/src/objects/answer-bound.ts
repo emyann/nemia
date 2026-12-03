@@ -9,7 +9,7 @@
  *
  * And the judgement of an agent's call, run where the endpoint a request reaches is first known (`floorHandled`): before every endpoint's
  * handler, writes included, the roles bound to the caller (a call the person keeps is refused unless one grants it, at every access
- * mode), then the floor (the level, the gate rule and a standing token's narrowing), refused 403.
+ * mode), then the floor (the level and the gate rule), refused 403.
  */
 import { Cause, Effect, Exit, Schema } from 'effect';
 import { HttpServerRequest, HttpServerResponse } from 'effect/http';

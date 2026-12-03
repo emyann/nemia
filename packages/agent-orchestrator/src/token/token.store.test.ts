@@ -273,14 +273,29 @@ test('a standing token minted before roles, narrowed to read, to act or not at a
         holder: { kind: 'agent', agent: 'operator', factory: null, narrowed },
       }),
     );
+  const current = [
+    ['new-view', [{ kind: 'ClusterRole', name: 'view' }]],
+    ['new-reader', [{ kind: 'Role', name: 'reader' }]],
+  ] as const;
+  for (const [name, roles] of current)
+    plantKey(
+      home,
+      `/registry/persontokens/${tokenDigest(name)}`,
+      JSON.stringify({ name, createdAt: '2026-11-01T00:00:00.000Z', holder: { kind: 'agent', agent: 'operator', factory: 'acme', roles } }),
+    );
+  const kept = current.map(([name]) => recordText(home, `/registry/persontokens/${tokenDigest(name)}`));
   plantKey(
     home,
     `/registry/persontokens/${tokenDigest('laptop')}`,
     JSON.stringify({ name: 'laptop', createdAt: '2026-11-01T00:00:00.000Z' }),
   );
-  const held = personTokens(home).map((record) => [record.name, holderOf(record)]);
+  const held = personTokens(home)
+    .map((record) => [record.name, holderOf(record)] as const)
+    .sort(([a], [b]) => a.localeCompare(b));
   assert.deepEqual(held, [
     ['laptop', { kind: 'person' }],
+    ['new-reader', { kind: 'agent', agent: 'operator', factory: 'acme', roles: [{ kind: 'Role', name: 'reader' }] }],
+    ['new-view', { kind: 'agent', agent: 'operator', factory: 'acme', roles: [{ kind: 'ClusterRole', name: 'view' }] }],
     ...[
       ['old-act', 'edit'],
       ['old-none', 'edit'],
@@ -291,6 +306,11 @@ test('a standing token minted before roles, narrowed to read, to act or not at a
   assert.ok(
     raw.every((text) => !text.includes('narrowed')),
     'the stored values say roles, never narrowed',
+  );
+  assert.deepEqual(
+    current.map(([name]) => recordText(home, `/registry/persontokens/${tokenDigest(name)}`)),
+    kept,
+    'a record already holding roles is left as it is, never read as narrowed to nothing',
   );
   personTokens(home);
   assert.deepEqual(

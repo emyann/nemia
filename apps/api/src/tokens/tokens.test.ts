@@ -170,13 +170,15 @@ test('REFUSED 401 token-required: each route of the group asked with no token', 
   }
 });
 
-test('REFUSED 422: a mint with a factory or roles and no agent, an agent with no role, an unknown ClusterRole, or a Role on a store-wide token, nothing minted', async () => {
+test('REFUSED 422: a mint with a factory or roles and no agent, an agent with no role, an unknown ClusterRole, a Role on a store-wide token, or a role name holding a comma or spaces, nothing minted', async () => {
   for (const body of [
     { name: 'tokens-factory-alone', factory: 'mill' },
     { name: 'tokens-roles-alone', roles: [{ kind: 'ClusterRole', name: 'view' }] },
     { name: 'tokens-agent-alone', agent: 'review' },
     { name: 'tokens-unknown-alone', agent: 'review', roles: [{ kind: 'ClusterRole', name: 'no-such-role' }] },
     { name: 'tokens-store-wide-alone', agent: 'review', roles: [{ kind: 'Role', name: 'reader' }] },
+    { name: 'tokens-comma-alone', agent: 'review', roles: [{ kind: 'ClusterRole', name: 'view,admin' }] },
+    { name: 'tokens-spaced-alone', agent: 'review', roles: [{ kind: 'ClusterRole', name: ' view' }] },
   ]) {
     const res = await send('POST', '/api/tokens', personToken, body);
     assert.equal(res.status, 422, JSON.stringify(body));

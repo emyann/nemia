@@ -12,7 +12,7 @@
  * Each 403 (`Forbidden`, reason `person-only`) unless the caller is the person: a token an agent holds never mints another, lists the
  * others or retires one.
  */
-import { TOKEN_ADD, TOKEN_LS, TOKEN_RM } from 'agent-orchestrator';
+import { Invalid, TOKEN_ADD, TOKEN_LS, TOKEN_RM } from 'agent-orchestrator';
 import { Api } from 'objects';
 import { personOnly } from '../caller/index.ts';
 import { readsBounded } from '../objects/answer-bound.ts';
@@ -30,6 +30,11 @@ export const tokensHandlers = readsBounded(Api, 'tokens', (handlers) =>
       answeredWrite((s) => {
         personOnly(s, 'POST /api/tokens', `\`nemia token add ${payload.name}\``);
         const { roles, ...rest } = payload;
+        const odd = (roles ?? []).find((role) => role.name.includes(',') || role.name !== role.name.trim());
+        if (odd !== undefined)
+          throw new Invalid({
+            message: `the role name "${odd.name}" holds a comma or surrounding spaces, and names no one role: name each role alone, as roles: [{ kind: "ClusterRole", name: "view" }].`,
+          });
         const named = (kind: 'ClusterRole' | 'Role') =>
           (roles ?? [])
             .filter((role) => role.kind === kind)

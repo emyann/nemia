@@ -136,14 +136,6 @@ describe('a person’s custom instructions for an agent: none at first, put in y
       fs.rmSync(CUSTOM, { recursive: true, force: true });
     }
   });
-  s.test('a clear is the write of words null: a body of no words, or of words not null, is not one', async () => {
-    writeCustomInstructions(root, 'scribe', 'Mind the margins.', repo);
-    const res = await clear(at('scribe'));
-    assert.equal(res.status, 200, await res.clone().text());
-    assert.deepEqual(held(), {});
-    const again = (await (await clear(at('scribe'))).json()) as CustomInstructionsAnswer;
-    assert.equal(again.removed, false, 'a second clear finds none');
-  });
   s.test(
     'a key the body does not take — `file`, `repo` the command line takes, `answers` another verb takes — is none of it: whatever it holds, the words are written in your store',
     async () => {
@@ -203,8 +195,11 @@ describe('what the instructions refuse — a name no place has, blank words, a f
       });
       assert.equal(res.status, 404, `${method} in a namespace`);
     }
-    const deleted = await app.request(at('scribe'), { method: 'DELETE' });
-    assert.ok(deleted.status >= 400, `DELETE at the library answers ${deleted.status}: it clears nothing`);
+    writeCustomInstructions(root, 'scribe', 'Mind the margins.', repo);
+    const deleted = await app.request(at('scribe'), { method: 'DELETE', headers: json });
+    assert.equal(deleted.status, 404, 'DELETE at the library');
+    assert.deepEqual(held(), { 'scribe.md': 'Mind the margins.\n' }, 'the words are still there');
+    assert.equal((await clear(at('scribe'))).status, 200, 'cleared, for what follows');
     assert.deepEqual(held(), {}, 'nothing written');
   });
 });

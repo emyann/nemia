@@ -46,7 +46,7 @@ test('a step whose factory server reports needs-auth is refused, and the same st
   const refused = read.refuses('claude', ['github', 'docs']);
   assert.match(refused!, new RegExp(`\`mcp: github, docs\` names \`github\` \\(needs-auth\\), which ${factory()} records`));
   assert.match(refused!, /a session of it would reach no tool of that server/, 'why it is not started');
-  assert.ok(refused!.includes("the factory's settings page"), refused!);
+  assert.ok(refused!.includes("the factory's MCP page"), refused!);
   assert.ok(refused!.includes('the next pass files the step'), refused!);
   assert.equal(read.refuses('claude', ['docs']), null, 'the same read, the connected server alone: filed');
   assert.equal(read.refuses('claude', undefined), null, 'a step that names no server: filed');

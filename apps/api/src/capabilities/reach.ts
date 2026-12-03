@@ -320,7 +320,7 @@ function allowedOf(
 /**
  * `servers` with the state the harness reports of each server the **default factory** records under the same name: the default factory
  * is the one every run and card that names none runs in, so a server it records is one the checkout's own steps are handed, and the
- * page shows the same chip the factory's settings page does.
+ * page shows the same chip the factory's MCP page does.
  *
  * A server the default factory does not record keeps `factoryState: null` — a `.mcp.json` server has no sign-in of ours to show — and
  * so does one whose state could not be read, which is not an absence. The read is one short-lived harness session for the whole

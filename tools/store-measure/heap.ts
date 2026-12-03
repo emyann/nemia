@@ -242,7 +242,8 @@ const heapNow = () => {
 /**
  * The pass the daemon runs, once, on the app's own engine, the app's context given, under the fence armed `read`, not `pass`: the pass
  * of the daemon runs each factory's machine checks (`checkRan`, as the api's own reads do), which a fence armed `pass` refuses as any
- * child but git, and `passEngine` already refuses each verb that would start, answer or stop a session; the one read of a server's state, which opens a Claude Code session, fails as the engine fails a refused one, so the pass goes on.
+ * child but git, and `passEngine` already refuses each verb that would start, answer or stop a session. The one read of a server's
+ * state, which opens a Claude Code session, fails as the engine fails a refused one, so the pass goes on.
  */
 function passOf(s: Served, fence: Fence) {
   const { orch } = s;

@@ -20,6 +20,7 @@
  * it missed is a bug in what it watches. Such a read hands the store nothing from memory (`given`). A verb: it reads the feed
  * through the client, the store's stamps and the tips its reader gives, and writes nothing.
  */
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { Context, Effect, Layer } from 'effect';
@@ -202,18 +203,19 @@ const committed = <T, O>(e: Engine, memo: InformerMemo<T, O>, held: ReadonlyMap<
   });
 
 /**
- * The JSON of each run object compared (`recordText`), kept by identity: a run is never changed in place, and the tick's memo hands the
- * very run it kept to every pass while its stamp holds (`keptOf`), so a run at rest is written out once, not twice a pass.
+ * The digest of each run object's JSON compared (`recordDigest`), kept by identity: a run is never changed in place, and the tick's memo
+ * hands the very run it kept to every pass while its stamp holds (`keptOf`), so a run at rest is written out once, not twice a pass. A
+ * digest, not the JSON, so a kept run costs a few bytes here whatever its record's size.
  */
-const recordTexts = new WeakMap<Run, string>();
+const recordDigests = new WeakMap<Run, string>();
 
-/** `run` as JSON, written once per run object (`recordTexts`). */
-const recordText = (run: Run) => {
-  const known = recordTexts.get(run);
+/** The sha256 of `run` as JSON, worked out once per run object (`recordDigests`). */
+const recordDigest = (run: Run) => {
+  const known = recordDigests.get(run);
   if (known !== undefined) return known;
-  const text = JSON.stringify(run);
-  recordTexts.set(run, text);
-  return text;
+  const digest = createHash('sha256').update(JSON.stringify(run)).digest('hex');
+  recordDigests.set(run, digest);
+  return digest;
 };
 
 /**
@@ -221,7 +223,7 @@ const recordText = (run: Run) => {
  * needs' readings stand (`needs`, `needsVersionOf`).
  */
 const judgedOn = <T, O>(entry: Entry<T, O>, run: Run, stamp: string | undefined, needs: number | undefined) =>
-  entry.stamp === stamp && (entry.run === run || recordText(entry.run) === recordText(run)) && entry.needs === needs;
+  entry.stamp === stamp && (entry.run === run || recordDigest(entry.run) === recordDigest(run)) && entry.needs === needs;
 
 /**
  * What the informer checks before it serves a run from memory, by each watch of `RUN_INPUTS` but `request`: the run's stamp

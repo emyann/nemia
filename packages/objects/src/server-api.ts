@@ -308,10 +308,23 @@ export const StatsQuery = {
   ),
 };
 
+/** One kind of call no role granted, counted: who made it, where, and what it asked, with how many times (`Stats.ungranted`). */
+const UngrantedRow = Schema.Struct({
+  subject: Schema.Struct({
+    kind: Schema.Literals(['Agent', 'Step', 'Program']).annotate({ description: "What the caller's token was minted for." }),
+    name: Schema.String.annotate({ description: 'The name of the agent, step or program.' }),
+  }).annotate({ description: 'Who made the call.' }),
+  factory: OrNull(Schema.String, 'The factory the caller acted in; null where it acted in none.'),
+  workflow: OrNull(Schema.String, 'The workflow of the run the caller was in; null where it was in none.'),
+  step: OrNull(Schema.String, 'The step of the run the caller was in; null where it was in none.'),
+  call: Schema.String.annotate({ description: 'The call in words: its verb and resource, such as get runs.' }),
+  count: describedNumber('How many distinct calls of it were recorded.'),
+}).annotate({ description: 'One kind of call no role granted, counted.' });
+
 /**
  * `GET /api/stats`: the flow numbers of every run in the store, as `nemia stats --json` prints them — the range, what the rows go by,
- * the filters, every run's group and each group's, the runs that did not read, and the system's health over the range. A group is read
- * by the board's own reader.
+ * the filters, every run's group and each group's, the runs that did not read, the system's health over the range, and the calls no role
+ * granted. A group is read by the board's own reader.
  */
 export const Stats = Schema.Struct({
   from: OrNull(Schema.String, 'The first day of the range, as YYYY-MM-DD; null where it has none.'),
@@ -326,6 +339,9 @@ export const Stats = Schema.Struct({
   }),
   unreadable: Schema.Array(Schema.String).annotate({ description: 'The ids of the runs that did not read.' }),
   health: Json("The system's health over the range: a pass's time, the store, the queue, the load and the quota windows."),
+  ungranted: Schema.Array(UngrantedRow).annotate({
+    description: 'The calls no role granted over the range, counted by caller, place and call, most first.',
+  }),
 });
 export type Stats = typeof Stats.Type;
 

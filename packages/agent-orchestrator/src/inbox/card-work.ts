@@ -32,7 +32,7 @@ export const cardWork = (card: string, runs: readonly WorkRun[]) => {
  * comparison the verifier does not read.
  * @param runs The runs to order.
  */
-export const byCreated = <R extends { readonly id: string; readonly created: number }>(runs: readonly R[]) =>
+const byCreated = <R extends { readonly id: string; readonly created: number }>(runs: readonly R[]) =>
   [...runs].sort((a, b) => a.created - b.created || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
 /** What `workRuns` reads of a run: its id, the card it was started from, the run whose node started it and when it was made. */

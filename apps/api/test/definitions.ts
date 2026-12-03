@@ -9,7 +9,7 @@ type Requesting = { request: (url: string, init?: RequestInit) => Response | Pro
 type Obj = { metadata: { name: string; resourceVersion: string }; spec: Record<string, unknown>; status: Record<string, unknown> };
 
 /** An object as its listing: its status, its spec, its name, `from` its origin, `version` its resourceVersion. */
-export const asListing = <T = Record<string, unknown>>(o: Obj) =>
+const asListing = <T = Record<string, unknown>>(o: Obj) =>
   ({
     ...o.status,
     ...o.spec,

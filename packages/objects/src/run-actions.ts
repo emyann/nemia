@@ -571,7 +571,7 @@ export const RunAssign = Schema.Struct({
 export type RunAssign = typeof RunAssign.Type;
 
 /** Who has a run in hand, as written: when, for how long an ask may wait on them, who and why. */
-export const RunAssigneeWritten = Schema.Struct({
+const RunAssigneeWritten = Schema.Struct({
   at: Schema.String.annotate({ description: 'When the run was assigned.' }),
   forMs: describedNumber('How long, in milliseconds, an ask may wait on them before the run comes back.'),
   name: Schema.optionalKey(Schema.String.annotate({ description: 'Who has it; absent where no name was given or known.' })),
@@ -581,7 +581,6 @@ export const RunAssigneeWritten = Schema.Struct({
   identifier: 'RunAssigneeWritten',
   description: 'Who has a run in hand, as written: when, how long an ask may wait on them, who and why.',
 });
-export type RunAssigneeWritten = typeof RunAssigneeWritten.Type;
 
 /** What an assignee put or given back answers: the run, whether it was given back, and the assignee. */
 export const RunAssigned = Schema.Struct({
@@ -603,7 +602,7 @@ const CancelStopped = Schema.Struct({
  * What a cancel did (`CancelPlan`, the orchestrator's): `cancel`, the run cancelled now and what was asked to stop; `already-cancelled`,
  * when it was cancelled before; `finished`, a run already over, whose status it says.
  */
-export const RunCancelPlan = Schema.Union([
+const RunCancelPlan = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal('cancel').annotate({ description: 'The run was cancelled now.' }),
     stop: Schema.Array(CancelStopped).annotate({ description: 'The tasks asked to stop.' }),
@@ -618,7 +617,6 @@ export const RunCancelPlan = Schema.Union([
     status: Schema.Literals(['succeeded', 'failed']).annotate({ description: 'How it ended.' }),
   }),
 ]);
-export type RunCancelPlan = typeof RunCancelPlan.Type;
 
 /** What a cancel answers: the run and the plan it followed (`nemia cancel`). */
 export const RunCancelled = Schema.Struct({

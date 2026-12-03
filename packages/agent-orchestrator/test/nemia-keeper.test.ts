@@ -340,7 +340,16 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
       assert.deepEqual(curls, [], 'no call of hers reaches the api but through a verb');
       const token = (spec.config.env as Record<string, string>)[SESSION_TOKEN] ?? '';
       assert.match(token, /^[A-Za-z0-9_-]{43}$/, 'her session token in her environment');
-      assert.deepEqual(readToken(ROOT, token), { agent: 'nemia', factory: null, run: null, step: null, attempt: 1, task: first });
+      assert.deepEqual(readToken(ROOT, token), {
+        agent: 'nemia',
+        holds: 'agent',
+        factory: null,
+        run: null,
+        workflow: null,
+        step: null,
+        attempt: 1,
+        task: first,
+      });
       const brief = (spec as unknown as { brief: string }).brief;
       assert.match(brief, /`nemia daemon --include quota`/);
       assert.ok(!brief.includes('curl') && !brief.includes('/api/'), 'her brief hands her no call of the api but a verb');

@@ -77,7 +77,7 @@ export function writeChanges(dir: string, from: Tree, to: Tree) {
 }
 
 /** The file whose presence says a merge is staged in the checkout `dir`. */
-export const stagedFile = (dir: string) => path.join(dir, OWN, 'staged');
+const stagedFile = (dir: string) => path.join(dir, OWN, 'staged');
 
 /** The staged file of `dir` written, or taken away with the place's folder when it holds nothing else. */
 export function markStaged(dir: string, staged: boolean) {

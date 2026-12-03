@@ -37,7 +37,16 @@ const personToken = Effect.runSync(
 /** A session's token, of no run, live while `TASK` is filed and unsettled. */
 const sessionToken = Effect.runSync(
   Effect.gen(function* () {
-    return yield* (yield* TokenDoor).tokens.mint({ agent: 'nemia', factory: null, run: null, step: null, attempt: 1, task: TASK });
+    return yield* (yield* TokenDoor).tokens.mint({
+      agent: 'nemia',
+      holds: 'agent',
+      factory: null,
+      run: null,
+      workflow: null,
+      step: null,
+      attempt: 1,
+      task: TASK,
+    });
   }).pipe(Effect.provide(tokenDoorAt(root))),
 );
 

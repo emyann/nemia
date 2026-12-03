@@ -38,5 +38,5 @@ export {
   checkFailurePolicyWritten,
   type CheckFailurePolicy,
 } from './check-policy.ts';
-export { checksDue, checksPhase, currentCheckTask, decidingCheckTask, standingOf, stepChecksDue } from './checks-due.ts';
+export { checksDue, checksPhase, currentCheckTask, decidingCheckTask, stepChecksDue } from './checks-due.ts';
 export { checksOf, checksWritten, waitChecksOf } from './checks-plan.ts';

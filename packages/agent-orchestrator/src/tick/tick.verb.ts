@@ -39,6 +39,8 @@ import { type Settings, setting, StoreConfig } from '../config/config.store.ts';
 import { feedFile } from '../feed/feed.store.ts';
 import type { FeedClashes, FeedConflicts, FeedMissing, FeedReadiness, FeedWaits } from '../feed/index.ts';
 import { emitFeed } from '../feed/feed.verb.ts';
+import type { UngrantedRecord } from '../role/ungranted.model.ts';
+import { ungrantedOf, ungrantedSwept } from '../role/ungranted.verb.ts';
 import { levelsNow } from '../level/levels.verb.ts';
 import { conflictsNow } from '../factory/applied/applied.verb.ts';
 import { addsMissingNow } from '../library/library.verb.ts';
@@ -318,6 +320,11 @@ const pass = Effect.fn('pass')(function* (engine: Engine, { repo, memo, verify, 
   const levels = yield* levelsNow().pipe(Effect.orElseSucceed(() => undefined));
   const conflicts = yield* conflictsNow().pipe(Effect.orElseSucceed(() => undefined));
   const missing = yield* addsMissingNow(home).pipe(Effect.orElseSucceed(() => undefined));
+  yield* withinEffect('act', ungrantedSwept(new Date())).pipe(Effect.orElseSucceed(() => 0));
+  const ungranted = yield* ungrantedOf.pipe(
+    Effect.map((kept) => kept.map((one) => one.record)),
+    Effect.orElseSucceed(() => undefined),
+  );
   const judging: Judging = { done: new Map(), unjudged: new Map() };
   const standing = yield* passStanding(runs, memo.standing);
   const read: PassRead = passRead(home, e, runs, config, standing, yield* passRevisions());
@@ -349,7 +356,7 @@ const pass = Effect.fn('pass')(function* (engine: Engine, { repo, memo, verify, 
       runs,
       judging,
       queue,
-      yield* feedErrorOf(home, runs, judging, pause, { levels, conflicts, missing, readiness, ...inbox }),
+      yield* feedErrorOf(home, runs, judging, pause, { levels, conflicts, missing, readiness, ungranted, ...inbox }),
     ),
     ...(scheduled ? { scheduled } : {}),
     ...(forgetting.length ? { forgetting } : {}),
@@ -551,7 +558,7 @@ const feedOf = <F>(id: string, judged: { feed: F } | undefined) => (judged ? [[i
  * put and lift the feed says), each factory's level in force it read beside it (`levels`, whose changes the feed says) and each
  * factory's `ConflictsPending` condition (`conflicts`, whose turns the feed says), each recorded factory's library adds (`missing`, whose
  * missing adds the feed says), each card the triggers of its factory clash on (`clashes`, whose clashes begun and ended the feed says)
- * and the store's readiness the daemon last read
+ * and the store's readiness the daemon last read, and the calls no role granted (`ungranted`, whose records the feed says once each)
  * (`readiness`, whose moves the feed says) — each undefined where it was not read, and nothing is said of it — or undefined once it was:
  * never the pass's failure.
  */
@@ -567,7 +574,9 @@ const feedErrorOf = (
     readiness,
     clashes,
     waits,
+    ungranted,
   }: {
+    ungranted: readonly UngrantedRecord[] | undefined;
     levels: readonly FactoryLevel[] | undefined;
     conflicts: FeedConflicts | undefined;
     missing: FeedMissing | undefined;
@@ -586,6 +595,7 @@ const feedErrorOf = (
       ...(missing === undefined ? {} : { missing }),
       ...(clashes === undefined ? {} : { clashes }),
       ...(waits === undefined ? {} : { waits }),
+      ...(ungranted === undefined ? {} : { ungranted }),
       ...readOf(readiness?.()),
     }),
   ).pipe(

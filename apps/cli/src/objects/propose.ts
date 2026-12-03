@@ -272,7 +272,7 @@ export async function propose(args: readonly string[]) {
  * @param namespace The factory the proposal is made in.
  * @param payload The proposal asked: its objects, and when it applies and why where they are said.
  */
-export async function proposalMade(verb: string, namespace: string, payload: ProposalCreate) {
+async function proposalMade(verb: string, namespace: string, payload: ProposalCreate) {
   const made = await asked(verb, (c) => c.proposals.create({ params: { namespace }, payload }));
   process.stdout.write(proposalLines(made, namespace));
   return 0;

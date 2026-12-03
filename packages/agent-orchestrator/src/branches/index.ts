@@ -10,7 +10,6 @@ export {
   NO_RADIUS,
   parseGlobs,
   resultSteps,
-  resultTips,
   mergedOver,
   tipBranches,
   tipsSeen,

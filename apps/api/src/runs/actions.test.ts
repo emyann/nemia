@@ -498,7 +498,16 @@ const sessionOf = (run: string, step: string) => ({
   ...BOARD,
   authorization: `Bearer ${Effect.runSync(
     Effect.gen(function* () {
-      return yield* (yield* TokenDoor).tokens.mint({ agent: 'implementer', factory: null, run, step, attempt: 1, task: `${run}-${step}` });
+      return yield* (yield* TokenDoor).tokens.mint({
+        agent: 'implementer',
+        holds: 'agent',
+        factory: null,
+        run,
+        workflow: null,
+        step,
+        attempt: 1,
+        task: `${run}-${step}`,
+      });
     }).pipe(Effect.provide(tokenDoorAt(root))),
   )}`,
 });
@@ -528,8 +537,10 @@ describe('PUT …/conditions/:condition judged by the session that presents it: 
       Effect.gen(function* () {
         return yield* (yield* TokenDoor).tokens.mint({
           agent: 'ci-writer',
+          holds: 'agent',
           factory: 'mill',
           run: null,
+          workflow: null,
           step: null,
           attempt: 1,
           task: 'program-mill-ci-writer',

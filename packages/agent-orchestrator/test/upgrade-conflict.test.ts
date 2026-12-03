@@ -491,7 +491,16 @@ describe("a workflow's resolution declined: the status says to resolve again, an
 describe("a workflow's resolution made from a session: its agent's in its own factory, refused in another", () => {
   const s = story(test);
   const liveToken = async (factoryName: string, task: string) => {
-    const token = mintToken(ROOT, { agent: 'implementer', factory: factoryName, run: null, step: null, attempt: 1, task });
+    const token = mintToken(ROOT, {
+      agent: 'implementer',
+      holds: 'agent',
+      factory: factoryName,
+      run: null,
+      workflow: null,
+      step: null,
+      attempt: 1,
+      task,
+    });
     await Effect.runPromise(stage.board().e.file({ id: task, brief: 'resolve it', cwd: ROOT, restartPolicy: 'Always' }));
     return token;
   };

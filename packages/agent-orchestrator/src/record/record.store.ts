@@ -448,14 +448,15 @@ export const composedRun = (run: Run, asks: readonly AskEntry[], marks: RunMarks
  * @param id The run's id.
  * @param text The record's text.
  * @param where Where a person finds the record: its key.
+ * @param share A reviver that answers a long text as one string shared with the other records read (`sharedTexts`); left out, none is.
  */
-export const recordIn = (id: string, text: string, where: string) =>
+export const recordIn = (id: string, text: string, where: string, share?: (key: string, value: unknown) => unknown) =>
   within('records', () => {
     countRecord();
     countRead(Buffer.byteLength(text, 'utf8'));
     let raw: unknown;
     try {
-      raw = upgradeTries(JSON.parse(text));
+      raw = upgradeTries(JSON.parse(text, share));
     } catch (err) {
       if (!(err instanceof SyntaxError)) throw err;
       throw new UnreadableRecord(where, id, `is not JSON (${err.message})`);

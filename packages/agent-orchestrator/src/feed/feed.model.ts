@@ -62,6 +62,17 @@ const signed = {
   source: Schema.optional(Schema.String),
   message: Schema.optional(Schema.String),
   call: Schema.optional(Schema.String),
+  request: Schema.optional(
+    Schema.Struct({
+      subject: Schema.Struct({ kind: Schema.String, name: Schema.String }),
+      verb: Schema.String,
+      resource: Schema.String,
+      subresource: Schema.NullOr(Schema.String),
+      name: Schema.NullOr(Schema.String),
+      factory: Schema.NullOr(Schema.String),
+      command: Schema.NullOr(Schema.String),
+    }),
+  ),
 };
 
 /**

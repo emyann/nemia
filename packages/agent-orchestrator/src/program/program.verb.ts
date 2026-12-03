@@ -109,7 +109,16 @@ const programSpec = (d: Declared, token: string, home: string) => {
 /** The program's token for its task `id`, minted through the token door: in its factory, no run's, live while its task is unsettled. */
 const programToken = (d: Declared) =>
   Effect.flatMap(TokenDoor, (door) =>
-    door.tokens.mint({ agent: d.name, factory: d.factory, run: null, step: null, attempt: 1, task: d.id }),
+    door.tokens.mint({
+      agent: d.name,
+      holds: 'program',
+      factory: d.factory,
+      run: null,
+      workflow: null,
+      step: null,
+      attempt: 1,
+      task: d.id,
+    }),
   );
 
 /** The engine's view of the tasks `ids`, a task it holds none under left out. */

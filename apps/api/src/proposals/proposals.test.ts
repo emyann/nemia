@@ -102,8 +102,10 @@ const token = Effect.runSync(
   Effect.gen(function* () {
     return yield* (yield* TokenDoor).tokens.mint({
       agent: 'implementer',
+      holds: 'agent',
       factory: FACTORY,
       run: RUN,
+      workflow: null,
       step: 'design',
       attempt: 1,
       task: TASK,

@@ -204,7 +204,9 @@ const herCustom = Effect.fnUntraced(function* () {
  * works in every one, and no run's; live while `id` is filed and unsettled (`liveSession`).
  */
 const herToken = (id: string) =>
-  Effect.flatMap(TokenDoor, (door) => door.tokens.mint({ agent: 'nemia', factory: null, run: null, step: null, attempt: 1, task: id }));
+  Effect.flatMap(TokenDoor, (door) =>
+    door.tokens.mint({ agent: 'nemia', holds: 'agent', factory: null, run: null, workflow: null, step: null, attempt: 1, task: id }),
+  );
 
 /**
  * The session of her latest filed task before `id` among `tasks`, which a new task continues, or undefined where none of them holds one.

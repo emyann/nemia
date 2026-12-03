@@ -27,7 +27,7 @@ const ASSIGN_TAKES: Readonly<Record<string, string>> = { ...takesOf(ASSIGN_SAID,
  * timeout's form (`timeoutRefusal`), and `--off` with any of the three, which go with the assignee put next.
  * @param args The command line's arguments, by key.
  */
-export function assignRefusal(args: Args) {
+function assignRefusal(args: Args) {
   const said = ASSIGN_SAID.map((s) => saidRefusal(args, s, ASSIGN_TAKES)).find((r) => r !== null);
   if (said) return said;
   const time = args.for;

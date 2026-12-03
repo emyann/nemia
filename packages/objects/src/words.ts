@@ -418,14 +418,8 @@ export type SignInStateWord = (typeof SIGN_IN_STATES)[number];
 /** The road a sign-in takes: a code typed at the provider's page (`device`), or an address the person's browser opens (`browser`). */
 export const SIGN_IN_ROUTES = ['device', 'browser'] as const;
 
-/** One of `SIGN_IN_ROUTES`. */
-export type SignInRoute = (typeof SIGN_IN_ROUTES)[number];
-
 /** How a sign-out ended: a waiting sign-in was cancelled, or the sign-in a server held was removed. */
 export const SIGN_IN_ENDINGS = ['cancelled', 'signed-out'] as const;
-
-/** One of `SIGN_IN_ENDINGS`. */
-export type SignInEnding = (typeof SIGN_IN_ENDINGS)[number];
 
 /**
  * Where a definition — a Workflow, an Agent, a Skill — is read from, in the order a factory looks a name up: the factory's own tree
@@ -552,6 +546,7 @@ export const EVENT_REASONS = [
   'CardWaitStalled',
   'CardWaitFreed',
   'LeftEnded',
+  'Ungranted',
 ] as const;
 
 /** One of `EVENT_REASONS`. */
@@ -569,8 +564,11 @@ export const EVENT_TYPES = ['Normal', 'Warning'] as const;
 /** One of `EVENT_TYPES`. */
 export type EventType = (typeof EVENT_TYPES)[number];
 
-/** Whose deed an Event is: the tick's judgement, the runtime's journal, a person's verb, or a daemon that took the store. */
-export const EVENT_SOURCES = ['tick', 'runtime', 'person', 'daemon'] as const;
+/**
+ * Whose deed an Event is: the tick's judgement, the runtime's journal, a person's verb, a daemon that took the store, or the api's
+ * judgement of a call.
+ */
+export const EVENT_SOURCES = ['tick', 'runtime', 'person', 'daemon', 'api'] as const;
 
 /** One of `EVENT_SOURCES`. */
 export type EventSource = (typeof EVENT_SOURCES)[number];
@@ -1081,6 +1079,3 @@ export const READ_SHAPES = ['page', 'cursor', 'part', 'one', 'stream', 'bytes'] 
  * it).
  */
 export const PROGRAM_PHASES = ['Pending', 'Running', 'Down'] as const;
-
-/** One of `PROGRAM_PHASES`. */
-export type ProgramPhase = (typeof PROGRAM_PHASES)[number];

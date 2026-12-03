@@ -522,6 +522,25 @@ const listedOf = (list: unknown) => {
   };
 };
 
+/**
+ * Every run the api lists, read a hundred at a time (a store's whole list passes the api's bound in one answer).
+ * @param get Asks the app for a url and answers its JSON.
+ */
+async function everyRun(get: (url: string) => Promise<unknown>) {
+  const runs: Listed[] = [];
+  let unjudged = 0;
+  for (let next: string | undefined = ''; next !== undefined;) {
+    const page = (await get(`/api/runs?limit=100${next && `&continue=${encodeURIComponent(next)}`}`)) as {
+      metadata?: { continue?: string };
+    };
+    const listed = listedOf(page);
+    runs.push(...listed.runs);
+    unjudged += listed.unjudged;
+    next = page.metadata?.continue;
+  }
+  return { runs, unjudged };
+}
+
 /** The newest run of `listing`, by `createdAt`, finished or not; null where there is none. */
 const newestOf = (listing: readonly Listed[], finished: boolean) =>
   listing
@@ -603,7 +622,7 @@ async function measure(asked: Asked, root: string, fence: Fence) {
   const fresh = () => appOver(api, orch, place, env);
   const { repeat } = asked;
   const first = await fresh();
-  const { runs: listing, unjudged } = listedOf(await get(first.app, '/api/runs?limit=500'));
+  const { runs: listing, unjudged } = await everyRun((url) => get(first.app, url));
   const finishedRun = newestOf(listing, true);
   const openRun = newestOf(listing, false);
   const cards = ((await get(first.app, INBOX_URL)) as { items: { status: { runs: readonly string[] } }[] }).items;

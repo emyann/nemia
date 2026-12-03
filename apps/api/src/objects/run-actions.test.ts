@@ -297,7 +297,16 @@ const operatorToken = () =>
 const sessionToken = (id: string, step: string, task: string) =>
   Effect.runSync(
     Effect.gen(function* () {
-      return yield* (yield* TokenDoor).tokens.mint({ agent: 'reviewer', factory: null, run: id, step, attempt: 1, task });
+      return yield* (yield* TokenDoor).tokens.mint({
+        agent: 'reviewer',
+        holds: 'agent',
+        factory: null,
+        run: id,
+        workflow: null,
+        step,
+        attempt: 1,
+        task,
+      });
     }).pipe(Effect.provide(tokenDoorAt(root))),
   );
 

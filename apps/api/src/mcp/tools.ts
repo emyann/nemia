@@ -22,7 +22,7 @@ export type PortVerb = Pick<CommandSpec, 'name' | 'usage' | 'help' | 'class' | '
 export type CalledTool = Omit<LinkWords, 'said' | 'keys'> & { readonly fileKeys: readonly string[] };
 
 /** A tool of the port that calls one endpoint, as `tools/list` says it: what a call asks of the api, its description and its hints. */
-export type PortLinkTool = CalledTool & { readonly description: string; readonly annotations: ToolHints };
+type PortLinkTool = CalledTool & { readonly description: string; readonly annotations: ToolHints };
 
 /** A general tool of the port (`get`, `apply`, `delete`, `label`, `copy`): its words, description and hints; the endpoint is found at call
  * time. */

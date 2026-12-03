@@ -143,6 +143,7 @@ function hiresIn(text: string | undefined) {
  * @param agent The agent the resolution removes.
  * @param tree The tree's hires now.
  * @param composed The hires the upgrade composes.
+ * @public
  */
 export const agentHiresFired: AgentHiresFired = (agent, tree, composed) => {
   const into = (hires: Hires) => hires.filter((hire) => hire.agent === agent).map((hire) => hire.step);
@@ -151,7 +152,7 @@ export const agentHiresFired: AgentHiresFired = (agent, tree, composed) => {
 };
 
 /** One object an owner proposes: its kind, its name and its spec, undefined for a removal. */
-export type OwnerObject = { kind: ResolutionOwner['kind']; name: string; spec: unknown };
+type OwnerObject = { kind: ResolutionOwner['kind']; name: string; spec: unknown };
 
 /** The Hire `<workflow>/<step>` fired: its object, which hires no one into the step. */
 const fired = (step: string) => {

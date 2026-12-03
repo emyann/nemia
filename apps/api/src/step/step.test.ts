@@ -12,21 +12,37 @@ import { hireRefusalOf, SkillDoor, type FactoryListing } from 'agent-orchestrato
 import { StoreRoot } from '../store.ts';
 import type { Run, ToldLayers } from 'agent-orchestrator/run';
 import { scratch } from 'test-kit/scratch';
-import { hiredInOf, hiringOf, RECENT_RUNS, recentRunsOf, skillsFromOf, unreadAgentsRefusal, workflowPageOf } from './step.ts';
+import { hiredInOf, hiringOf, RECENT_RUNS, recentRunsOf, skillsFromOf, stepRun, unreadAgentsRefusal, workflowPageOf } from './step.ts';
 
 const home = '/store';
 const served = '/own';
 
 /** A run of the folder `dir` made at `createdAt`, holding the step `implement`, in `factory` where one is given: the keys these read. */
 const runOf = (id: string, dir: string, createdAt: string, factory?: string, taskId: string | null = null) =>
-  ({
+  stepRun({
     id,
     brief: `Brief ${id}`,
     createdAt,
     workflowDir: dir,
     steps: { implement: { taskId } },
     ...(factory && { factory }),
-  }) as unknown as Run;
+  } as unknown as Run);
+
+test("a run as a step's page keeps it: its brief and its step names, and none of a frozen step's body or tries", () => {
+  const body = 'x'.repeat(64 * 1024);
+  const run = {
+    id: 'r1',
+    brief: 'Brief',
+    createdAt: '2026-10-01T00:00:00Z',
+    workflowDir: '/r/folder',
+    steps: Object.fromEntries(['a', 'b', 'c'].map((n) => [n, { taskId: `t-${n}`, tries: [{ text: body }, { text: body }] }])),
+    workflow: ['a', 'b', 'c'].map((name) => ({ name, body })),
+  } as unknown as Run;
+  const kept = stepRun(run);
+  assert.ok(JSON.stringify(kept).length - run.brief.length < 2048, 'what it keeps does not depend on the frozen text');
+  assert.deepEqual(kept.steps, ['a', 'b', 'c']);
+  assert.deepEqual(kept.filed, ['a', 'b', 'c']);
+});
 
 test("a run's workflow page: yours in its factory, its repository's in its factory or on the repository the request reads, and none for a folder the board does not page", () => {
   assert.deepEqual(workflowPageOf({ workflowDir: '/store/workflows/build', repo: '/r', factory: 'nemia' }, served, home), {

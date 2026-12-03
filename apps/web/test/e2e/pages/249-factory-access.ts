@@ -3,7 +3,7 @@ import { photograph, themeOf, ungrantedTakenBack } from '../board.ts';
 import { expectVisible, Refused, settled } from '../checks.ts';
 import { FACTORIES } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
-import { dropStoredKey, OUT } from '../world.ts';
+import { dropStoredKey, OUT, storeFactory, storedFactory } from '../world.ts';
 
 /** The factory whose access mode the page switches. */
 const FACTORY = FACTORIES.hiring.name;
@@ -20,7 +20,7 @@ export default {
    * runs (the call is recorded, no role grants it). The section reads record. Switching to refuse opens the dialog, which lists that
    * call with its offer to add a rule; confirming reads refuse, the Factories page marks the factory's block refuse, and the agent's
    * same call is answered 403. Switching back to record answers it again. It takes back its writes — the token, the records of the
-   * call and the mode's record — so each page after it reads the store as seeded.
+   * call, the mode's record and the factory's file, whose generation each switch counts — so each page after it reads the store as seeded.
    */
   name: 'factory-access',
   route: `/factories/${FACTORY}/settings`,
@@ -32,6 +32,7 @@ export default {
     const { token } = (await minted.json()) as { token: string };
     const asAgent = { headers: { authorization: `Bearer ${token}` } };
     const listing = api(`/api/namespaces/${FACTORY}/runs`);
+    const fileText = storedFactory(FACTORY);
     try {
       const first = await page.request.get(listing, asAgent);
       if (first.status() !== 200) throw new Refused(`at record the agent's call is answered — it answered ${first.status()}`);
@@ -56,7 +57,7 @@ export default {
       if (refused.status() !== 403) throw new Refused(`at refuse the agent's call is refused — it answered ${refused.status()}`);
       const reason = ((await refused.json()) as { reason?: string }).reason;
       if (reason !== 'ungranted') throw new Refused(`the refusal's reason is ungranted — it said ${String(reason)}`);
-      await page.goto(api('/factories'), { waitUntil: 'load' });
+      await page.goto(api('/'), { waitUntil: 'load' });
       await expectVisible(
         page.locator(`[data-factory="${FACTORY}"] [data-factory-access="refuse"]`),
         "the Factories page marks the factory's block refuse",
@@ -70,6 +71,7 @@ export default {
       await page.request.delete(api(`/api/tokens/${TOKEN}`), { data: {} });
       ungrantedTakenBack();
       dropStoredKey(`/registry/access/${FACTORY}`);
+      storeFactory(FACTORY, fileText);
     }
   },
 } satisfies PageSpec;

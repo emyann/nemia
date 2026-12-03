@@ -74,9 +74,9 @@ function Case({
 
 /**
  * A box that scrolls sideways, narrower than what it holds, and at its far end, out of view, a focusable mark whose held tooltip says
- * `SAID`: the focus scrolls the box to it.
+ * `SAID`, showing `children`: the focus scrolls the box to it.
  */
-function Beyond() {
+function Beyond({ children }: { children: ReactNode }) {
   return (
     <div data-case="beyond" style={{ width: 200 }}>
       <Label size="small" component="span" colorRole="on-surface-variant" className="uppercase">
@@ -95,7 +95,7 @@ function Beyond() {
                 tabIndex={0}
                 className={cn('block w-fit text-on-surface', focusRing())}
               >
-                every record
+                {children}
               </Body>
             </Focusable>
             <HeldTooltip>{SAID}</HeldTooltip>
@@ -167,9 +167,10 @@ const frames = async (count: number) => {
  * by its arrows at a phone's width does.
  */
 export const ScrolledToByTheFocus: StoryObj<{ short: string }> = {
-  render: () => (
+  args: { short: 'every record' },
+  render: ({ short }) => (
     <div style={BOARD}>
-      <Beyond />
+      <Beyond>{short}</Beyond>
     </div>
   ),
   play: async ({ canvasElement, userEvent }) => {

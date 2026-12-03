@@ -127,7 +127,7 @@ nemia config current-context
 Set `NEMIA_CONTEXT=<name>` to use another context for a single command. With a remote context, reads and client commands (runs,
 proposals, the inbox, decisions) go to the server, and so does every other command about the store. `nemia` parses the command,
 checks it, and prints the answer on your laptop as usual, while the server does the work. Files a command names on your laptop travel
-with the request: a card for `nemia inbox add -f`, a template folder or archive for `nemia factory apply --template`, or a file for
+with the request: a card for `nemia inbox add -f`, a template folder or archive for `nemia factory add --template --template`, or a file for
 `nemia factory resolve --file`. A volume's path (`--volume`) refers to a folder on the server, not on your laptop. A volume's git URL
 is cloned on the server, with the server's own git credentials. A command the server doesn't support yet is rejected, with the
 context to switch to (`NEMIA_CONTEXT=local`) or the machine to run it on.
@@ -271,7 +271,7 @@ lockfile change, and takes one `node_modules` on disk. A failed install is retri
 told to run `npm ci`. If a repository's install needs an environment variable (for an install script), set it in the daemon's
 environment. A repository without a `package-lock.json` gets nothing installed.
 
-From a laptop with a remote context, the same command (and `nemia factory apply … --volume <url>:rw`, or `nemia apply -f volume.yaml -n <factory>`)
+From a laptop with a remote context, the same command (and `nemia factory add --template … --volume <url>:rw`, or `nemia apply -f volume.yaml -n <factory>`)
 creates the factory on the server. The server clones the repository with its own credentials, so set up the SSH key or credential
 helper there, not on your laptop.
 

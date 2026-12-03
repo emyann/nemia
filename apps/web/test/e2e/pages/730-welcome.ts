@@ -108,13 +108,11 @@ async function makesFromTemplate(page: Page) {
   await step.getByRole('textbox', { name: /Name/ }).fill(MADE);
   await settled(page);
   await photograph(page, path.join(OUT, `welcome-factory-template-${await themeOf(page)}.png`));
-  const applied = page.waitForResponse(
-    (r) => r.request().method() === 'POST' && new URL(r.url()).pathname === `/api/factories/${MADE}/apply`,
-  );
+  const applied = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/factories');
   await step.locator('[data-factory-make]').click();
   const answer = await applied;
-  if (answer.status() !== 200) throw new Refused(`Make applies sdlc as ${MADE} — the api answered ${answer.status()}`);
-  await expectVisible(page.locator('article[data-factory-step="made"]'), 'the apply answered, the step shows the factory made');
+  if (answer.status() !== 200) throw new Refused(`Make files sdlc as ${MADE} — the api answered ${answer.status()}`);
+  await expectVisible(page.locator('article[data-factory-step="made"]'), 'the filing answered, the step shows the factory made');
   await expectVisible(page.locator('article[data-factory-step="made"] [data-welcome-next]'), 'made, Next names what comes next');
   const read = await asked(page, 'GET', `/api/factories/${MADE}`);
   const spec = (read.body as { spec?: { template?: { source?: string }; volumes?: unknown[] } } | undefined)?.spec;

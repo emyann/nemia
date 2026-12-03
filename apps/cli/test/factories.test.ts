@@ -84,7 +84,7 @@ async function refused(argv: readonly string[], code: number, named: string) {
 
 test('`factory add --help` prints the factory manual: every form of the factory verbs', async () => {
   const said = await out(['factory', 'add', '--help']);
-  assert.ok(said.includes('nemia factory apply <name> --template'), said);
+  assert.ok(said.includes('nemia factory add <name> [--template'), said);
 });
 
 describe('a person files a factory, wires its parts, sees each in the listing, and removes it', () => {

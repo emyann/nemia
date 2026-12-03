@@ -141,10 +141,14 @@ test("an upgrade's conflict names the proposal its resolution waits on: its phas
 
 test("a template travels by its name, packed in base64, or by a path of the daemon's machine; REFUSED: none of them, or no text", () => {
   for (const template of [{ name: 'sdlc' }, { archive: 'H4sIAAAA' }, { path: '/srv/sdlc' }])
-    assert.deepEqual(taken('factories', 'apply', { template, volumes: ['/srv/repo:rw'] }), { template, volumes: ['/srv/repo:rw'] });
-  assert.equal(taken('factories', 'apply', { template: { path: 7 }, volumes: [] }), undefined);
-  assert.equal(taken('factories', 'apply', { template: {}, volumes: [] }), undefined);
-  assert.deepEqual(taken('factories', 'apply', {}), {}, "a template left out is the verb's to refuse, in its words");
+    assert.deepEqual(taken('factories', 'create', { name: 'mill', template, volumes: ['/srv/repo:rw'] }), {
+      name: 'mill',
+      template,
+      volumes: ['/srv/repo:rw'],
+    });
+  assert.equal(taken('factories', 'create', { name: 'mill', template: { path: 7 }, volumes: [] }), undefined);
+  assert.equal(taken('factories', 'create', { name: 'mill', template: {}, volumes: [] }), undefined);
+  assert.deepEqual(taken('factories', 'create', { name: 'mill' }), { name: 'mill' }, 'a template left out files the factory by hand');
   assert.equal(Schema.decodeUnknownExit(TemplateGiven)({ name: 1 })._tag, 'Failure');
 });
 
@@ -161,7 +165,7 @@ test('a factory filed, as the Api takes and answers it; REFUSED: a filing whose 
   assert.deepEqual(answered('factories', 'create', created), created);
 });
 
-test('a preview answers an upgrade or a takeover, told apart by kind; REFUSED: a kind, a side or a hire change off its words', () => {
+test('a dry run answers an upgrade or a takeover as its plan, told apart by kind; REFUSED: a kind, a side or a hire change off its words', () => {
   const upgrade = {
     kind: 'upgrade',
     name: 'mill',
@@ -174,9 +178,9 @@ test('a preview answers an upgrade or a takeover, told apart by kind; REFUSED: a
     },
     next: { line: 'nemia factory upgrade mill --to 1.1.0', digest: 'sha256:ab', dropped: [] },
   };
-  assert.deepEqual(answered('factories', 'diff', upgrade), upgrade);
+  assert.deepEqual(answered('factories', 'upgrade', upgrade), upgrade);
   const unnamed = { ...upgrade, from: undefined, switched: { from: 'mill', to: 'press' } };
-  assert.deepEqual(answered('factories', 'diff', unnamed), JSON.parse(JSON.stringify(unnamed)), 'a base no status names has no from');
+  assert.deepEqual(answered('factories', 'upgrade', unnamed), JSON.parse(JSON.stringify(unnamed)), 'a base no status names has no from');
   const adopt = {
     kind: 'adopt',
     plan: {
@@ -192,21 +196,21 @@ test('a preview answers an upgrade or a takeover, told apart by kind; REFUSED: a
     digest: 'sha256:cd',
     line: 'nemia factory adopt mill --template /store/x.tgz --plan sha256:cd',
   };
-  assert.deepEqual(answered('factories', 'diff', adopt), adopt);
-  assert.equal(answered('factories', 'diff', { ...upgrade, kind: 'switch' }), undefined);
-  assert.equal(answered('factories', 'diff', { ...upgrade, merge: { ...upgrade.merge, base: 'some' } }), undefined);
-  assert.equal(answered('factories', 'diff', { ...adopt, plan: { ...adopt.plan, hires: [{ step: 's', kind: 'moved' }] } }), undefined);
-  assert.deepEqual(taken('factories', 'diff', { to: '1.1.0', template: { name: 'sdlc' }, sets: ['a=1'] }), {
+  assert.deepEqual(answered('factories', 'adopt', adopt), adopt);
+  assert.equal(answered('factories', 'upgrade', { ...upgrade, kind: 'switch' }), undefined);
+  assert.equal(answered('factories', 'upgrade', { ...upgrade, merge: { ...upgrade.merge, base: 'some' } }), undefined);
+  assert.equal(answered('factories', 'adopt', { ...adopt, plan: { ...adopt.plan, hires: [{ step: 's', kind: 'moved' }] } }), undefined);
+  assert.deepEqual(taken('factories', 'upgrade', { to: '1.1.0', template: { name: 'sdlc' }, sets: ['a=1'] }), {
     to: '1.1.0',
     template: { name: 'sdlc' },
     sets: ['a=1'],
   });
 });
 
-test("an apply, a takeover, an upgrade and a conflict's choice, as the Api takes and answers them; REFUSED: a choice's file as a path", () => {
+test("a templated filing, a takeover, an upgrade and a conflict's choice, as the Api takes and answers them; REFUSED: a choice's file as a path", () => {
   const template = { source: '/store/templates-given/ab.tgz', version: '1.0.0', params: { budget: 7 } };
   const applied = { name: 'mill', volumes: [], file: '/f', template, place: template.source, tree: '/t', trusts: [] };
-  assert.deepEqual(answered('factories', 'apply', applied), applied);
+  assert.deepEqual(answered('factories', 'create', applied), applied);
   assert.deepEqual(taken('factories', 'adopt', { template: { name: 'sdlc' }, plan: 'sha256:cd' }), {
     template: { name: 'sdlc' },
     plan: 'sha256:cd',

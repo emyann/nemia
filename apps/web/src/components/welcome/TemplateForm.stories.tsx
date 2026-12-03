@@ -51,11 +51,11 @@ export const Made: Story = {
     await userEvent.type(form.getByRole('textbox', { name: /Name/ }), 'my-app');
     await userEvent.click(form.getByRole('button', { name: 'Make the factory' }));
     await waitFor(() => expect(args.onMade).toHaveBeenCalledWith('my-app'), { timeout: 5000 });
-    await expect(sent).toEqual([{ route: 'POST /api/factories/my-app/apply', body: { template: { name: 'sdlc' } } }]);
+    await expect(sent).toEqual([{ route: 'POST /api/factories', body: { name: 'my-app', template: { name: 'sdlc' } } }]);
   },
 };
 
-/** The apply refused: the api's words said as an alert, and the press offered again. */
+/** The make refused: the api's words said as an alert, and the press offered again. */
 export const Refused: Story = {
   parameters: { msw: writesRefused },
   play: async ({ args, canvasElement, userEvent }) => {
@@ -107,8 +107,8 @@ export const Filled: Story = {
     await waitFor(() => expect(args.onMade).toHaveBeenCalledWith('my-app'), { timeout: 5000 });
     await expect(sent).toEqual([
       {
-        route: 'POST /api/factories/my-app/apply',
-        body: { template: { name: 'sdlc' }, sets: ['frontDoorLabel=route', 'landingWaitsOnCi=false'] },
+        route: 'POST /api/factories',
+        body: { name: 'my-app', template: { name: 'sdlc' }, sets: ['frontDoorLabel=route', 'landingWaitsOnCi=false'] },
       },
     ]);
   },

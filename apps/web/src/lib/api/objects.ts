@@ -46,8 +46,6 @@ import {
   type CardStart,
   type CardWrite,
   Factory,
-  FactoryApplied,
-  type FactoryApplyWrite,
   FactoryCommands,
   type FactoryCreate,
   FactoryCreated,
@@ -634,11 +632,11 @@ export const templates = {
 export const factories = {
   /** Every factory, the default one among them (`GET /api/factories`), every page. */
   listAll: () => everyPage((asked) => call((c) => c.factories.listAll({ query: asked }).pipe(Effect.flatMap(listed)), read(FactoryList))),
-  /** A factory filed (`POST /api/factories`): by its name, with the volumes the body names, none where it names none. */
+  /**
+   * A factory filed (`POST /api/factories`): by its name, with the volumes the body names, none where it names none, made from the
+   * template it names.
+   */
   create: (body: FactoryCreate) => call((c) => c.factories.create({ payload: body }), write(FactoryCreated, FACTORY_FILED)),
-  /** The factory `name` made from the template the body names (`POST /api/factories/:name/apply`), its parameters at their defaults. */
-  apply: (name: string, body: FactoryApplyWrite) =>
-    call((c) => c.factories.apply({ params: { name }, payload: body }), write(FactoryApplied, FACTORY_FILED)),
   /** The factory `name`. */
   get: (name: string) => call((c) => c.factories.get({ params: { name } }), read(Factory)),
   /** The lines a person types for the factory `name`: attach, rm, add, schedule, trust, volume, and each unschedule and volume rm. */

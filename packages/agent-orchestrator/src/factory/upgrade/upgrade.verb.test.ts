@@ -27,7 +27,7 @@ import { appliedDir, conflictDigest, digestOf, entriesIn, resolutionsFile, swapT
 import { dropRecord, factoriesNow, recordRevision } from '../../../testing.ts';
 import { appliedKey, factoryKey } from '../door/index.ts';
 import { engineOf } from '../../runtime-client.ts';
-import { FACTORY_PLAN, FACTORY_UPGRADE } from './upgrade.verb.ts';
+import { FACTORY_UPGRADE } from './upgrade.verb.ts';
 import { withBuiltins } from '../../../test/templated.ts';
 import type { Env } from '../../config/config.store.ts';
 import { approveProgram, declineProgram } from '../../approval/approve.verb.ts';
@@ -85,7 +85,7 @@ async function applied(name: string, rules?: string) {
   edit(dir, 'workflows/dev/workflow.yaml', (spec) => {
     spec.steps[1].budget = { param: 'budget' };
   });
-  await main(['factory', 'apply', name, '--template', dir, '--volume', `${repo}:rw`, '--set', 'budget=7'], noEngine());
+  await main(['factory', 'add', name, '--template', dir, '--volume', `${repo}:rw`, '--set', 'budget=7'], noEngine());
   await reconciled(templated(name));
   return { dir, repo };
 }
@@ -140,7 +140,7 @@ const rewrite = (folder: string, file: string, from: string, to: string) => {
   fs.writeFileSync(path.join(folder, file), text.replace(from, to));
 };
 
-/** What `nemia factory diff <args>` previews of an upgrade: the versions, the switch, and what files it. */
+/** What `nemia factory upgrade <args> --dry-run` previews of an upgrade: the versions, the switch, and what files it. */
 type Previewed = {
   name: string;
   from?: string;
@@ -149,14 +149,14 @@ type Previewed = {
   switched?: { from: string; to: string };
 };
 
-/** The upgrade `nemia factory diff <args>` previews. */
-const previewOf = async (...args: string[]) => (await main(['factory', 'diff', ...args], noEngine())) as Previewed;
+/** The upgrade `nemia factory upgrade <args> --dry-run` previews. */
+const previewOf = async (...args: string[]) => (await main(['factory', 'upgrade', ...args, '--dry-run'], noEngine())) as Previewed;
 
-test('upgrade refuses, writing nothing: no template, no render, a --to that is no version, the template at another, the same, a downgrade; and diff no --template on a hand-made one', async () => {
+test('upgrade refuses, writing nothing: no template, no render, a --to that is no version, the template at another, the same, a downgrade; and the dry run no --template on a hand-made one', async () => {
   vi.spyOn(console, 'log');
   const { dir, repo } = await applied('kept');
   await main(['factory', 'add', 'plain', '--volume', `${repo}:rw`], noEngine());
-  await main(['factory', 'apply', 'unrendered', '--template', dir, '--volume', `${repo}:rw`, '--set', 'budget=7'], noEngine());
+  await main(['factory', 'add', 'unrendered', '--template', dir, '--volume', `${repo}:rw`, '--set', 'budget=7'], noEngine());
   const before = held();
   const upgrade = (name: string, ...rest: string[]) => main(['factory', 'upgrade', name, ...rest], noEngine());
   await assert.rejects(upgrade('plain', '--to', '0.2.0'), refusedWith('Invalid', /plain is not made from a template/));
@@ -177,7 +177,7 @@ test('upgrade refuses, writing nothing: no template, no render, a --to that is n
   released(dir, '0.0.9', 5);
   await assert.rejects(upgrade('kept', '--to', '0.0.9'), refusedWith('Conflict', /0\.0\.9 is below 0\.1\.0[^]*--to 0\.0\.9 --downgrade/));
   released(dir, '0.2.0', 5);
-  const diff = (name: string, ...rest: string[]) => main(['factory', 'diff', name, ...rest], noEngine());
+  const diff = (name: string, ...rest: string[]) => main(['factory', 'upgrade', name, ...rest, '--dry-run'], noEngine());
   await assert.rejects(diff('plain', '--to', '0.2.0'), refusedWith('Invalid', /--template </));
   edit(dir, 'nemia.yaml', (spec) => {
     spec.parameters.gated = { type: 'boolean', description: 'a gate before the ship' };
@@ -281,7 +281,7 @@ test('an upgrade onto a template that declares other parameters: --set given, th
   const filedAs = JSON.parse(factoryText(ROOT, 'onto') ?? '');
   const before = held();
   const onto = ['onto', '--to', '0.2.0', '--template', other];
-  await assert.rejects(main(['factory', 'diff', ...onto], noEngine()), refusedWith('Invalid', /cap has no default/));
+  await assert.rejects(main(['factory', 'upgrade', ...onto, '--dry-run'], noEngine()), refusedWith('Invalid', /cap has no default/));
   const preview = await previewOf(...onto, '--set', 'cap=9');
   assert.deepEqual(preview.next.dropped, ['budget']);
   const { digest } = preview.next;
@@ -290,8 +290,8 @@ test('an upgrade onto a template that declares other parameters: --set given, th
   const stale = (await previewOf(...onto, '--set', 'cap=8')).next.digest;
   assert.notEqual(stale, digest, 'another --set is another plan');
   const upgrade = (...rest: string[]) => main(['factory', 'upgrade', ...onto, ...rest], noEngine());
-  await assert.rejects(upgrade('--set', 'cap=9'), refusedWith('Invalid', /nemia factory diff onto --to 0\.2\.0/));
-  await assert.rejects(upgrade('--set', 'cap=9', '--plan', stale), refusedWith('Conflict', /nemia factory diff onto --to 0\.2\.0/));
+  await assert.rejects(upgrade('--set', 'cap=9'), refusedWith('Invalid', /nemia factory upgrade onto --to 0\.2\.0/));
+  await assert.rejects(upgrade('--set', 'cap=9', '--plan', stale), refusedWith('Conflict', /nemia factory upgrade onto --to 0\.2\.0/));
   await assert.rejects(
     upgrade('--set', 'cap=9', '--set', 'budget=3', '--plan', digest),
     refusedWith('Invalid', /declares no parameter budget/),
@@ -309,7 +309,10 @@ test('an upgrade onto a template that declares other parameters: --set given, th
     new RegExp(`^nemia factory upgrade onto --to 0\\.2\\.0 --template \\S+ --plan sha256:[0-9a-f]{64}$`),
     'a parameter dropped with no --set given still holds the upgrade to its plan',
   );
-  await assert.rejects(main(['factory', 'upgrade', ...bare], noEngine()), refusedWith('Invalid', /nemia factory diff onto --to 0\.2\.0/));
+  await assert.rejects(
+    main(['factory', 'upgrade', ...bare], noEngine()),
+    refusedWith('Invalid', /nemia factory upgrade onto --to 0\.2\.0/),
+  );
   assert.deepEqual(held(), before, 'the previews and every refusal write nothing');
   const folder = bytesUnder(path.join(FACTORIES, 'onto'));
   const filed = (await main(['factory', 'upgrade', ...onto, '--set', 'cap=9', '--plan', digest], noEngine())) as { dropped: string[] };
@@ -474,7 +477,7 @@ test("REFUSED Invalid, nothing proposed: a workflow's conflict resolved with tex
   assert.deepEqual([kept.choices, kept.proposals], [{ [`${REVIEW}#rounds`]: { text: 'rounds: [5\n' } }, undefined]);
 });
 
-/** The plan's digest `nemia factory diff` previewed in `preview`, and the line that files it. */
+/** The plan's digest `nemia factory upgrade --dry-run` previewed in `preview`, and the line that files it. */
 const planIn = (preview: Previewed) => ({ plan: preview.next.digest, line: preview.next.line });
 
 describe('a parameter set again at the version applied: previewed, filed with its plan, merged with no new version', () => {
@@ -492,8 +495,8 @@ describe('a parameter set again at the version applied: previewed, filed with it
     assert.doesNotMatch(line, /--downgrade/);
     const { plan: stale } = planIn(await previewOf('reset', '--to', '0.1.0', '--set', 'budget=8'));
     const upgrade = (...rest: string[]) => main(['factory', 'upgrade', 'reset', '--to', '0.1.0', '--set', 'budget=9', ...rest], noEngine());
-    await assert.rejects(upgrade(), refusedWith('Invalid', /nemia factory diff reset --to 0\.1\.0 --set budget=9/));
-    await assert.rejects(upgrade('--plan', stale), refusedWith('Conflict', /nemia factory diff reset --to 0\.1\.0/));
+    await assert.rejects(upgrade(), refusedWith('Invalid', /nemia factory upgrade reset --to 0\.1\.0 --set budget=9/));
+    await assert.rejects(upgrade('--plan', stale), refusedWith('Conflict', /nemia factory upgrade reset --to 0\.1\.0/));
     assert.deepEqual(held(), before, 'the previews and the refusals write nothing');
     const folder = bytesUnder(path.join(FACTORIES, 'reset'));
     await upgrade('--plan', plan);
@@ -527,9 +530,9 @@ describe('a parameter set again at the version applied: previewed, filed with it
       spec.steps[1].rounds = 5;
     });
     const before = held();
-    for (const verb of ['diff', 'upgrade'])
+    for (const words of [['--dry-run'], []])
       await assert.rejects(
-        main(['factory', verb, 'edited', '--to', '0.1.0', '--set', 'budget=9'], noEngine()),
+        main(['factory', 'upgrade', 'edited', '--to', '0.1.0', '--set', 'budget=9', ...words], noEngine()),
         refusedWith('Conflict', /the template at 0\.1\.0 now renders other content/),
       );
     assert.deepEqual(held(), before);
@@ -600,7 +603,7 @@ async function appliedWithHire(name: string) {
   edit(dir, 'nemia.yaml', (spec) => {
     spec.hires = { ...spec.hires, 'dev/ship': 'closer' };
   });
-  await main(['factory', 'apply', name, '--template', dir, '--volume', `${repo}:rw`], noEngine());
+  await main(['factory', 'add', name, '--template', dir, '--volume', `${repo}:rw`], noEngine());
   await reconciled(templated(name));
   return dir;
 }
@@ -787,11 +790,11 @@ describe('--template names a builtin template by its name: an upgrade records th
     released(path.join(builtins, 'team'), '0.2.0', 5);
     return t.end;
   });
-  test('REFUSED Missing, nothing written: diff and upgrade to a name no builtin template has', async () => {
+  test('REFUSED Missing, nothing written: the dry run and the upgrade to a name no builtin template has', async () => {
     const before = bytesUnder(ROOT);
-    for (const command of [FACTORY_PLAN, FACTORY_UPGRADE] as Served<object>[])
+    for (const dryRun of ['All', undefined])
       await assert.rejects(
-        handledWith(builtins, command, { factory: 'from-folder', to: '0.2.0', template: 'nope' }),
+        handledWith(builtins, FACTORY_UPGRADE as Served<object>, { factory: 'from-folder', to: '0.2.0', template: 'nope', dryRun }),
         refusedWith('Missing', /\bteam\b/, /\.\/nope/),
       );
     assert.deepEqual(bytesUnder(ROOT), before);

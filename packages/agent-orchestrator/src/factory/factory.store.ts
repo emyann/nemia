@@ -106,7 +106,8 @@ const VolumeEntrySchema = Schema.StructWithRest(
  * line it sets for each workflow it offers (`costLines`), kept here for the same reason; the repository each workflow works on, by folder
  * name (`workflowRepos`), where it is made from no
  * template (one made from a template keeps it in its tree's wiring, as an attach writes it); and the template it was made from, when it was
- * (`nemia factory apply`): its folder, its version and the parameters given; its `generation`, the count of changes to its spec, absent on
+ * (`nemia factory add --template`): its folder, its version and the parameters given; its `generation`, the count of changes to its
+ * spec, absent on
  * a file written before the counter; a volume's `name`; its own card triggers, by name (`triggers`), kept here as its schedules are; and
  * the values each label key it names takes (`labelValues`), where it is made from no template (one made from a template keeps them in
  * its tree's wiring, rendered from its manifest); and, kept the same way, its `radius` and `firstWorkflow`. A key a later `nemia` writes

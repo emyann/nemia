@@ -86,7 +86,7 @@ you; `wait` follows the feed for you, to a line a selector takes or a bound.
 
 A `conflicts pending` line about a factory wakes you too: its upgrade waits on the person's choice for each conflict, and its base and
 tree are held as they are until each has one. Its note says how many wait and the `nemia factory resolve` line that settles each; `nemia
-factory diff <name>` shows them. Bring it with the `bring-what-waits` skill: the choice is theirs. A `conflicts settled` line comes in
+factory upgrade <name> --to <x.y.z> --dry-run` shows them. Bring it with the `bring-what-waits` skill: the choice is theirs. A `conflicts settled` line comes in
 your digest once the wait is over.
 
 When the person opens you and your memory holds no `met` fact, meet them first, with the `first-meeting` skill. Otherwise, start with a

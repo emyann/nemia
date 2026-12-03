@@ -95,9 +95,7 @@ test("each command is served on the CLI alone, on the api alone, or on both and 
       ['inbox attach', 'typed'],
       ['inbox detach', 'typed'],
       ['factory add', 'cli'],
-      ['factory apply', 'cli'],
       ['factory adopt', 'cli'],
-      ['factory diff', 'cli'],
       ['factory upgrade', 'cli'],
       ['factory resolve', 'cli'],
       ['factory rules', 'cli'],
@@ -175,7 +173,6 @@ test('every command the api posts or deletes on writes, and the api guards it; t
   assert.deepEqual(
     TABLE.filter((c) => !c.writes).map((c) => c.name),
     [
-      'factory diff',
       'template lint',
       'check-output',
       'logs',

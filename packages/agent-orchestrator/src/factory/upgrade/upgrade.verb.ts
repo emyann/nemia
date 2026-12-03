@@ -1,6 +1,7 @@
 /**
- * A templated factory's upgrade, as the command line asks it: `nemia factory diff` previews the merge of its tree with the template at
- * another version, rendered with the factory's parameters overlaid by each `--set`, and writes nothing (`FACTORY_PLAN`); `nemia factory
+ * A templated factory's upgrade, as the command line asks it: `nemia factory upgrade --dry-run` previews the merge of its tree with the
+ * template at
+ * another version, rendered with the factory's parameters overlaid by each `--set`, and writes nothing (`previewed`); `nemia factory
  * upgrade` writes the version wanted, the template's source where `--template` names one, and the parameters it rendered with, into the
  * factory's file alone (`FACTORY_UPGRADE`), and the factory controller merges it; `nemia factory resolve` writes the person's choice for
  * one conflict into `resolutions.json` (`FACTORY_RESOLVE`), and, for a conflict an object of the tree owns (`resolvedBy`: a Workflow, an
@@ -13,7 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { tried } from '../../runtime-client.ts';
-import { FACTORY_DIFF_WORDS, FACTORY_RESOLVE_WORDS, FACTORY_UPGRADE_WORDS } from 'objects';
+import { DRY_RUN_ALL, FACTORY_RESOLVE_WORDS, FACTORY_UPGRADE_WORDS } from 'objects';
 import type { Args } from '../../command/command.ts';
 import type { Served } from '../../command/entry.verb.ts';
 import { Conflict, Invalid, Missing } from '../../refusal/refusal.ts';
@@ -72,7 +73,7 @@ import {
   type ResolutionOwner,
 } from './index.ts';
 import type { Status } from '../applied/applied.store.ts';
-import { adoptPreview, shellArg, type AdoptPreview } from '../../adopt/adopt.verb.ts';
+import { shellArg } from '../../adopt/adopt.verb.ts';
 import { planDigest } from '../../adopt/adopt.store.ts';
 
 /** A factory made from a template. */
@@ -140,7 +141,7 @@ function rendered(home: string, factory: Factory, status: Status | undefined, ve
   const name = factory.name;
   if (factory.template === undefined)
     throw new Invalid({
-      message: `${verb}: ${name} is not made from a template, so it has none to upgrade; to put one onto it in place, nemia factory diff ${name} --template <name|folder|archive> previews the takeover, then nemia factory adopt. ${notDone}`,
+      message: `${verb}: ${name} is not made from a template, so it has none to upgrade; to put one onto it in place, nemia factory adopt ${name} --template <name|folder|archive> --dry-run previews the takeover, then nemia factory adopt. ${notDone}`,
     });
   const base = entriesIn(appliedDir(home, name));
   if (!base.length)
@@ -294,12 +295,13 @@ const planRequired = (asked: Asked, args: Args) =>
 
 /** The line that previews the upgrade `asked` as `args` give it. */
 const previewLine = (asked: Asked, args: Args) =>
-  `nemia factory diff ${[
+  `nemia factory upgrade ${[
     asked.factory.name,
     '--to',
     asked.to,
     ...(textOf(args, 'template') === undefined ? [] : ['--template', asked.source]),
     ...setsGiven(args).flatMap((set) => ['--set', set]),
+    '--dry-run',
   ]
     .map(shellArg)
     .join(' ')}`;
@@ -330,7 +332,7 @@ const mergeOf = (home: string, name: string, base: readonly Entry[], render: Ren
     ? mergeTrees(base, entriesIn(treeDir(home, name)), render.entries)
     : switchTrees(entriesIn(treeDir(home, name)), render.entries);
 
-/** What `nemia factory diff` previews of a templated factory: the factory, the versions, the merge, and what files it. */
+/** What `nemia factory upgrade --dry-run` previews of a templated factory: the factory, the versions, the merge, and what files it. */
 type Planned = {
   kind: 'upgrade';
   name: string;
@@ -342,27 +344,18 @@ type Planned = {
 };
 
 /**
- * `nemia factory diff`: on a templated factory, the merge an upgrade would make, what merges cleanly and each conflict, the parameters
- * it drops, the plan's digest and the upgrade line that files it; on one made by hand, the takeover a template would make
- * (`adoptPreview`). Nothing written.
+ * `nemia factory upgrade --dry-run`: the merge an upgrade would make, what merges cleanly and each conflict, the parameters it drops, the
+ * plan's digest and the upgrade line that files it. Nothing written. Refused as `upgradeAsked` refuses: a factory made by hand is
+ * refused naming the takeover's own preview, `nemia factory adopt --dry-run`.
  */
-export const FACTORY_PLAN: Served<Planned | AdoptPreview> = {
-  ...FACTORY_DIFF_WORDS,
-  handler: (args) =>
-    Effect.gen(function* () {
-      const verb = 'nemia factory diff';
-      const notDone = 'Nothing was written.';
-      const name = textOf(args, 'factory') ?? '';
-      const now = yield* filedFactory(name, 'upgrade');
-      if (now.template === undefined) return yield* adoptPreview(args);
-      const home = yield* StoreRoot;
-      const asked = yield* upgradeAsked(args, verb, notDone, false);
-      const { factory, from, to, render, base, switched } = asked;
-      const merge = yield* tried(() => mergeOf(home, factory.name, base, render, switched));
-      const next = yield* tried(() => nextOf(home, asked, args));
-      return { kind: 'upgrade', name: factory.name, from, to, merge, next, ...(switched ? { switched } : {}) } satisfies Planned;
-    }),
-};
+const previewed = Effect.fn('previewed')(function* (args: Args) {
+  const home = yield* StoreRoot;
+  const asked = yield* upgradeAsked(args, 'nemia factory upgrade --dry-run', 'Nothing was written.', false);
+  const { factory, from, to, render, base, switched } = asked;
+  const merge = yield* tried(() => mergeOf(home, factory.name, base, render, switched));
+  const next = yield* tried(() => nextOf(home, asked, args));
+  return { kind: 'upgrade', name: factory.name, from, to, merge, next, ...(switched ? { switched } : {}) } satisfies Planned;
+});
 
 /** What `nemia factory upgrade` filed: the factory, the versions, its file, the parameters dropped, and the conflicts it waits on. */
 type Upgraded = { name: string; from: string | undefined; to: string; file: string; dropped: readonly string[]; conflicts: number };
@@ -372,22 +365,24 @@ type Upgraded = { name: string; from: string | undefined; to: string; file: stri
  * file; the daemon merges it. One that changes the parameters, a `--set` given or one dropped, is held to its preview's `--plan`
  * (`planHeld`).
  */
-export const FACTORY_UPGRADE: Served<Upgraded> = {
+export const FACTORY_UPGRADE: Served<Upgraded | Planned> = {
   ...FACTORY_UPGRADE_WORDS,
   handler: (args) =>
-    Effect.gen(function* () {
-      const verb = 'nemia factory upgrade';
-      const notDone = 'Nothing was upgraded.';
-      const home = yield* StoreRoot;
-      const asked = yield* upgradeAsked(args, verb, notDone);
-      const { factory, from, to, source, render, base, switched } = yield* tried(() => planHeld(home, asked, args, verb, notDone));
-      const conflicts = yield* tried(() => mergeOf(home, factory.name, base, render, switched).conflicts.length);
-      const door = yield* FactoryDoor;
-      const now = yield* filedFactory(factory.name, 'upgrade');
-      const template = now.template ?? factory.template;
-      const file = yield* door.factories.rewrite({ ...now, template: { ...template, version: to, source, params: render.params } });
-      return { name: factory.name, from, to, file, dropped: render.dropped, conflicts };
-    }),
+    args.dryRun === DRY_RUN_ALL
+      ? previewed(args)
+      : Effect.gen(function* () {
+          const verb = 'nemia factory upgrade';
+          const notDone = 'Nothing was upgraded.';
+          const home = yield* StoreRoot;
+          const asked = yield* upgradeAsked(args, verb, notDone);
+          const { factory, from, to, source, render, base, switched } = yield* tried(() => planHeld(home, asked, args, verb, notDone));
+          const conflicts = yield* tried(() => mergeOf(home, factory.name, base, render, switched).conflicts.length);
+          const door = yield* FactoryDoor;
+          const now = yield* filedFactory(factory.name, 'upgrade');
+          const template = now.template ?? factory.template;
+          const file = yield* door.factories.rewrite({ ...now, template: { ...template, version: to, source, params: render.params } });
+          return { name: factory.name, from, to, file, dropped: render.dropped, conflicts };
+        }),
 };
 
 /** The text of the file `given` resolves a conflict with, refused where it is not there (`Invalid`). */
@@ -445,7 +440,7 @@ const resolved = Effect.fn('resolved')(function* (args: Args) {
   if (ahead !== undefined && to === from && sameTemplate)
     return yield* Effect.fail(
       new Conflict({
-        message: `${verb}: no upgrade of ${factory.name} to ${ahead} is filed yet, and a conflict nemia factory diff showed for it is resolved for that upgrade: file it first, nemia factory upgrade ${factory.name} --to ${ahead}, then resolve the conflict again. ${notDone}`,
+        message: `${verb}: no upgrade of ${factory.name} to ${ahead} is filed yet, and a conflict nemia factory upgrade --dry-run showed for it is resolved for that upgrade: file it first, nemia factory upgrade ${factory.name} --to ${ahead}, then resolve the conflict again. ${notDone}`,
       }),
     );
   const render = yield* judgedTo(verb, factory, source, to, notDone, read);
@@ -454,7 +449,7 @@ const resolved = Effect.fn('resolved')(function* (args: Args) {
   if (to === from && switched === undefined && same !== 'params')
     return yield* Effect.fail(
       new Conflict({
-        message: `${verb}: no upgrade of ${factory.name} is under way, so it has no conflict to resolve: nemia factory diff ${factory.name} --to <x.y.z>, then nemia factory upgrade. ${notDone}`,
+        message: `${verb}: no upgrade of ${factory.name} is under way, so it has no conflict to resolve: nemia factory upgrade ${factory.name} --to <x.y.z> --dry-run, then nemia factory upgrade. ${notDone}`,
       }),
     );
   const merging = { from, to, template: render.name, base: digestOf(base) };
@@ -526,7 +521,7 @@ const resolvedWith = Effect.fn('resolvedWith')(function* (
   if (!merge.conflicts.some((c) => c.at === at))
     return yield* Effect.fail(
       new Missing({
-        message: `${verb}: ${at} is no conflict of ${factory.name}'s upgrade to ${to}; ${merge.conflicts.length ? `its conflicts: ${merge.conflicts.map((c) => c.at).join(', ')}` : 'it has none'} (nemia factory diff ${factory.name} --to ${to}). ${notDone}`,
+        message: `${verb}: ${at} is no conflict of ${factory.name}'s upgrade to ${to}; ${merge.conflicts.length ? `its conflicts: ${merge.conflicts.map((c) => c.at).join(', ')}` : 'it has none'} (nemia factory upgrade ${factory.name} --to ${to} --dry-run). ${notDone}`,
       }),
     );
   const choice = yield* tried(() => choiceOf(args));

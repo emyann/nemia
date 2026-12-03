@@ -194,7 +194,7 @@ describe('an install unpacked from an archive, its source an address: the page r
     assert.deepEqual(answer.unread?.commands, FILE_FACTORY);
     assert.ok(
       FILE_FACTORY.some((line) => line.startsWith('nemia factory add')) &&
-        FILE_FACTORY.some((line) => line.startsWith('nemia factory apply')),
+        FILE_FACTORY.some((line) => line.startsWith('nemia factory add') && line.includes('--template')),
     );
     assert.equal(answer.skills.length + answer.agents.length + answer.mcp.length + answer.steps.length, 0, 'no list under a path');
     namesNoAddress(answer);

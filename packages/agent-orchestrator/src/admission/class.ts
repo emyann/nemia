@@ -3,7 +3,8 @@
  * break the rules (`classBreaks`). Pure: an agent's fence is derived from the classes (`nemiaFence`), and a call's admission reads them
  * (`admissionOf`).
  */
-import { type CommandClass, LIBRARY_ADD_WORDS, LIBRARY_RM_WORDS } from 'objects';
+import { type CommandClass, DRY_RUN_ALL, LIBRARY_ADD_WORDS, LIBRARY_RM_WORDS } from 'objects';
+import type { CallClassOf, ClassRead, ClassWord } from '../../contracts/call-class.contract.ts';
 
 /** The class of a command an agent calls (`objects`' `CommandClass`, which the client reads too), said once in its entry. */
 export type { CommandClass } from 'objects';
@@ -22,7 +23,45 @@ export const PROPOSED_INSTEAD: readonly string[] = ['factory rules', 'factory in
  */
 export function agentClassOf(entry: { readonly name: string; readonly class: CommandClass }) {
   if (!PROPOSED_INSTEAD.includes(entry.name)) return entry.class satisfies CommandClass;
-  return (typeof entry.class === 'object' ? { ...entry.class, sets: 'none' } : 'none') satisfies CommandClass;
+  return (typeof entry.class === 'object' && 'sets' in entry.class ? { ...entry.class, sets: 'none' } : 'none') satisfies CommandClass;
+}
+
+/**
+ * A command's class in the words the judgement reads it by (`ClassRead`): a plain word, a setter by what it is when it sets, or a write
+ * that reads under its dry-run flag.
+ * @param c The class of a command (`agentClassOf`).
+ */
+export const classReadOf = (c: CommandClass) =>
+  (typeof c === 'string'
+    ? { form: 'plain', is: c }
+    : 'sets' in c
+      ? { form: 'setter', sets: c.sets }
+      : { form: 'dry-run' }) satisfies ClassRead;
+
+/**
+ * The class a call of a command is judged by, proved by `contracts/call-class.contract.ts`: a plain class its own; a setter a read where
+ * the call does not set and its `sets` where it does; a write that reads under its dry-run flag a read where the call says a dry run in
+ * plain words, and asked of the person otherwise. Every reader of a class judges by it: admission from a shell line's words, both floors
+ * from a request's method and query.
+ * @param cls The command's class, as `classReadOf` says it.
+ * @param said What the call says: whether it sets, whether it says a dry run, and whether its words read as the shell passes them.
+ */
+export const callClassOf: CallClassOf = (cls, said) => {
+  if (cls.form === 'plain') return cls.is;
+  if (cls.form === 'setter') return said.sets ? cls.sets : 'read';
+  return said.dryRun && said.plain ? 'read' : 'ask';
+};
+
+/**
+ * The class of `entry` for an agent's request by `method` and `query`, judged by `callClassOf`: a request sets by any method but GET, says
+ * a dry run by `?dryRun=All`, and is always plain, its query decoded. The floor of a standing token and the api's floor judge by it.
+ * @param entry The table's entry: its name and its own class.
+ * @param method The request's HTTP method.
+ * @param query The request's decoded query, where it has one.
+ */
+export function requestClassOf(entry: { readonly name: string; readonly class: CommandClass }, method: string, query?: unknown) {
+  const dryRun = typeof query === 'object' && query !== null && (query as { readonly dryRun?: unknown }).dryRun === DRY_RUN_ALL;
+  return callClassOf(classReadOf(agentClassOf(entry)), { sets: method !== 'GET', dryRun, plain: true }) satisfies ClassWord;
 }
 
 /**
@@ -57,6 +96,9 @@ type Classed = {
   readonly spec?: { readonly flags: readonly { readonly flag: string; readonly only?: { readonly side: 'cli' | 'api' } }[] };
 };
 
+/** Whether `c` is the form of a write that reads under its dry-run flag. */
+const readsUnderDryRun = (c: CommandClass) => typeof c === 'object' && 'readsUnder' in c;
+
 /** The class a rule on a command's name gives every command it extends: an ask or an allow on `<name>:*`. */
 const covers = (c: CommandClass) => c === 'answer' || c === 'ask';
 
@@ -68,11 +110,26 @@ const ALWAYS_ASKED_UNDER = 'policy';
  * left out of an `ask` write under `nemia policy`, which writes the person's confirmed list.
  */
 function askedBreaks(c: Classed) {
-  if (c.asksAlways && c.class !== 'ask')
+  if (c.asksAlways && c.class !== 'ask' && !readsUnderDryRun(c.class))
     return [`${c.name} asks always and is classed ${JSON.stringify(c.class)}: asksAlways is a prompt's, so class it 'ask' or drop it`];
   if (!c.asksAlways && c.class === 'ask' && c.name.startsWith(`${ALWAYS_ASKED_UNDER} `))
     return [`${c.name} writes the person's rules for auto and is not asked always: give it asksAlways, so no allow at a prompt reaches it`];
   return [];
+}
+
+/**
+ * Where a write that reads under its dry-run flag `flag` breaks the rules: it is asked every time without the flag (`asksAlways`, which the
+ * fence's whole allow of the form leans on, the admit hook asking each call that is no dry run), and its spec takes the flag.
+ */
+function dryRunBreaks(c: Classed, flag: string) {
+  const breaks: string[] = [];
+  if (!c.asksAlways)
+    breaks.push(
+      `${c.name} reads under ${flag} and is not asked always: give it asksAlways, since the fence allows it whole and admission asks each call that is no dry run`,
+    );
+  if (!(c.spec?.flags ?? []).some((f) => f.flag === flag))
+    breaks.push(`${c.name} reads under ${flag}, which its spec does not take: add the flag to its spec`);
+  return breaks;
 }
 
 /**
@@ -85,6 +142,7 @@ function ownBreaks(c: Classed) {
   if (!c.writes && c.class !== 'read') return [`${c.name} writes nothing and is classed ${JSON.stringify(c.class)}: class it 'read'`];
   if (c.writes && c.class === 'read') return [`${c.name} writes and is classed 'read': class it as the write it is`];
   if (typeof c.class !== 'object') return [];
+  if ('readsUnder' in c.class) return dryRunBreaks(c, c.class.readsUnder);
   const said = [...c.class.setsBy, ...(c.class.readsBy ?? [])];
   return (c.spec?.flags ?? [])
     .filter((f) => f.only?.side !== 'api' && !said.includes(f.flag))

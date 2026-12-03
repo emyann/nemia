@@ -121,7 +121,7 @@ A factory made from a template is upgraded when its template has a new version. 
 conflict it raises: their tree and the template both changed the same part.
 
 When they ask for one, or the template has moved past the version the factory was applied at, preview it first with
-`nemia factory diff <factory> --to <version>` (`--template <name|folder|archive>` where the new version is elsewhere; a factory applied from a builtin template, by its name, reads it where that Nemia keeps it and needs none). It writes nothing.
+`nemia factory upgrade <factory> --to <version> --dry-run` (`--template <name|folder|archive>` where the new version is elsewhere; a factory applied from a builtin template, by its name, reads it where that Nemia keeps it and needs none). It writes nothing.
 Where the new version requires a parameter the factory does not hold, the diff refuses, naming it: give it with `--set <key>=<value>`,
 once per parameter, asking the person its value. It prints `dropped:` naming each parameter the factory holds that the new version
 does not declare, `plan:` its digest, then the upgrade line to type (`… files it`), and where there are conflicts, after it, the
@@ -169,7 +169,7 @@ upgrade, merged three ways.
 A factory made by hand can be taken over by a template, in place: its name, repositories, schedules, instruction, cards, runs and stats
 stay, and its workflows, hires and revisions policy become the template's. The takeover is the person's.
 
-When they ask for one, preview it first with `nemia factory diff <factory> --template <name|folder|archive>` (`--set <key>=<value>` once per
+When they ask for one, preview it first with `nemia factory adopt <factory> --dry-run --template <name|folder|archive>` (`--set <key>=<value>` once per
 parameter the template takes). It writes nothing, and prints the plan and its digest.
 
 Bring it:

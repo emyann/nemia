@@ -1,5 +1,6 @@
 /**
- * sdlc as a factory gets it: `nemia template lint` passes it, spawned as a person types it, and `nemia factory apply` renders it into a
+ * sdlc as a factory gets it: `nemia template lint` passes it, spawned as a person types it, and `nemia factory add --template` renders
+ * it into a
  * factory's tree with every parameter written where the template says it: the CI context in each implement check and each landing, the
  * round's check in build's implement check, the landing's refresh in each land's merge and its derived paths in each review, the rules
  * of the pull request's labels in each implement check, the areas in RULES.md, and no expression left in any file. Its way, `github`,
@@ -17,7 +18,7 @@ import fs from 'node:fs';
 import { factoryText } from 'agent-orchestrator/testing';
 import path from 'node:path';
 import yaml from 'js-yaml';
-import { FACTORY_APPLY, loadWorkflows } from 'agent-orchestrator';
+import { FACTORY_ADD, loadWorkflows } from 'agent-orchestrator';
 import { parseAgent, parseFolder, parseWorkflow, splitFrontmatter } from 'agent-orchestrator/workflow';
 import { assess, ranShape, workspacePlan } from 'agent-orchestrator/run';
 import { PERSONS_EXIT } from '../sdlc/carried/exec.ts';
@@ -477,7 +478,7 @@ test('REFUSED: a github that is no boolean, at apply, naming the --set that fixe
   fs.mkdirSync(repo);
   spawnSync('git', ['init', '-q'], { cwd: repo, env });
   await assert.rejects(
-    handled(env, FACTORY_APPLY, ['x', '--template', COPY, '--volume', `${repo}:rw`, '--no-trust', '--set', 'github=yes']),
+    handled(env, FACTORY_ADD, ['x', '--template', COPY, '--volume', `${repo}:rw`, '--no-trust', '--set', 'github=yes']),
     /--set github=(?:true|false)\b/,
   );
   assert.equal(

@@ -4,12 +4,12 @@
  * through at `auto` (`PolicyReads`), or is asked every time (`asksAlways`); the table's commands it types (`typedIn`), and the runs and
  * factories they name (`namedIn`). Pure: the caller reads the state (`admit.verb.ts`).
  */
-import { DEFAULT_NAMESPACE } from 'objects';
+import { DEFAULT_NAMESPACE, DRY_RUN_ALL } from 'objects';
 import type { AdmissionAnswer, AdmissionCall } from 'agent-runtime/vocabulary';
 import { parseArgv, renamedIn, type Spec } from '../command/command.ts';
 import { atLeast, type Level } from '../level/level.ts';
 import { allowedBy, RULE_ANSWERS, NO_FACTS, type PolicyRule, type Facts } from '../auto/index.ts';
-import type { CommandClass } from './class.ts';
+import { callClassOf, classReadOf, type CommandClass } from './class.ts';
 import type { ApproveForm } from '../gate/gate.ts';
 
 /**
@@ -278,9 +278,46 @@ export function policyAllows(typed: Typed, table: readonly Entry[], auto: Policy
   return allowedBy(auto.list, { answer: typed.name, step: answer.step }, facts) !== undefined;
 }
 
+/**
+ * The characters a shell line may hold for its words to be read as the shell passes them: ASCII letters and digits, a space, and `- _ .
+ * / : = ,
+ * @ +`, which a real call's flags, names, versions, paths, volumes and `--set` words need. Bash leaves each of these alone outside a
+ * quote, a
+ * brace, a glob, an expansion, a redirection or a separator, none of which is in the set. The line is the whole shell line, since a
+ * quote or a
+ * brace elsewhere on it can join a word of the command to another.
+ */
+const PLAIN_LINE = /^[A-Za-z0-9 \-_./:=,@+]*$/;
+
+/**
+ * Whether the typed command `typed` of `entry` says its dry-run flag as a flag of its own, by the entry's spec: its words parse and set
+ * `dryRun`.
+ */
+function saysDryRun(entry: Entry, typed: Typed) {
+  if (entry.spec === undefined) return false;
+  try {
+    return parseArgv(entry.spec, unredirected(typed.args))?.dryRun === DRY_RUN_ALL;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether the typed command `typed` of `entry`, on the shell line `line`, is a call the person is asked of every time: any command of the
+ * table that asks always, but a dry run — a write that reads under its flag (`callClassOf`) said as a flag of its own, in a line whose
+ * words
+ * the shell passes as written (`PLAIN_LINE`), which is a read and runs unasked.
+ */
+const askedEvery = (entry: Entry, typed: Typed, line: string) =>
+  entry.asksAlways === true &&
+  callClassOf(classReadOf(entry.class), { sets: true, dryRun: saysDryRun(entry, typed), plain: PLAIN_LINE.test(line) }) !== 'read';
+
 /** The ask of a command of `table` the person is asked every time (`asksAlways`) typed on the shell line `line`, or undefined for none. */
 function alwaysAsked(line: string, table: readonly Entry[]) {
-  const typed = typedIn(line, table).find((t) => table.find((e) => e.name === t.name)?.asksAlways);
+  const typed = typedIn(line, table).find((t) => {
+    const entry = table.find((e) => e.name === t.name);
+    return entry !== undefined && askedEvery(entry, t, line);
+  });
   if (typed === undefined) return undefined;
   return {
     decision: 'ask',

@@ -49,8 +49,11 @@ const SECTIONS: readonly { readonly class: 'read' | 'act' | 'ask' | 'answer'; re
   },
 ];
 
-/** The section a class is listed under: a command that reads bare and sets with some words is a read. */
-const sectionOf = (c: CommandClass) => (typeof c === 'object' ? 'read' : c);
+/**
+ * The section a class is listed under: a command that reads bare and sets with some words is a read, and a write that reads under its
+ * dry-run flag is asked.
+ */
+const sectionOf = (c: CommandClass) => (typeof c !== 'object' ? c : 'readsUnder' in c ? 'ask' : 'read');
 
 /** The names of an entry's tools on the port: one per link (`toolsOf`), and the tool of a general verb, named as the verb is. */
 const toolNamesOf = (entry: Entry) => [
@@ -76,7 +79,12 @@ function wordsLine(entry: Entry) {
  * where it is served (`servedLine`).
  */
 function helpLines(entry: Entry) {
-  const bare = typeof entry.class === 'object' ? [`reads bare; prompts the person given ${entry.class.setsBy.join(', ')}`] : [];
+  const bare =
+    typeof entry.class !== 'object'
+      ? []
+      : 'readsUnder' in entry.class
+        ? [`reads with ${entry.class.readsUnder}; asked every time without it`]
+        : [`reads bare; prompts the person given ${entry.class.setsBy.join(', ')}`];
   return [...entry.help, ...bare, ...wordsLine(entry), ...servedLine(entry)];
 }
 

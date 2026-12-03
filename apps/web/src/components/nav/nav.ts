@@ -24,7 +24,7 @@ type Strip = { readonly label: string; readonly tabs: readonly { readonly to: st
 
 /**
  * The strip of Settings, its tabs in their order: what is set for the whole store, what the repository offers a step, what the server
- * needs to run its factories, and the person's tokens, which reach the store.
+ * needs to run its factories, the person's tokens, which reach the store, and the roles that say who may do what in it.
  */
 const SETTINGS: Strip = {
   label: 'Settings',
@@ -33,6 +33,7 @@ const SETTINGS: Strip = {
     { to: '/capabilities', label: 'Capabilities' },
     { to: '/setup', label: 'Setup' },
     { to: '/tokens', label: 'Tokens' },
+    { to: '/roles', label: 'Roles' },
   ],
 };
 
@@ -75,6 +76,7 @@ const PLACE_OF_SEGMENT: Readonly<Record<string, FactoryPlace>> = {
   proposals: 'proposals',
   settings: 'settings',
   volume: 'settings',
+  roles: 'settings',
 };
 
 /**

@@ -18,7 +18,7 @@ import { HarnessModels } from './models.ts';
 import { Milestones } from './milestones.ts';
 import { UpgradesRead } from './upgrade.ts';
 import { Ceilings, Daemon, Metrics, PassesRead, Quota, SeriesRead } from './server-machine.ts';
-import { FEED_LINE_EVENTS, type FeedStreamEventName, FINISHING_KINDS, INTERRUPT_KINDS, STATS_BY } from './words.ts';
+import { FEED_LINE_EVENTS, type FeedStreamEventName, FINISHING_KINDS, INTERRUPT_KINDS, RESOURCE_VERBS, STATS_BY } from './words.ts';
 import { SubscriptionScope } from './subscription.ts';
 import { SessionReleaseSchema } from './run.ts';
 import { Event } from './event.ts';
@@ -317,7 +317,13 @@ const UngrantedRow = Schema.Struct({
   factory: OrNull(Schema.String, 'The factory the caller acted in; null where it acted in none.'),
   workflow: OrNull(Schema.String, 'The workflow of the run the caller was in; null where it was in none.'),
   step: OrNull(Schema.String, 'The step of the run the caller was in; null where it was in none.'),
-  call: Schema.String.annotate({ description: 'The call in words: its verb and resource, such as get runs.' }),
+  request: Schema.Struct({
+    verb: Schema.Literals(RESOURCE_VERBS).annotate({ description: 'The verb the request asked.' }),
+    resource: Schema.String.annotate({ description: 'The resource the request reached, as a rule names it: a plural.' }),
+    subresource: OrNull(Schema.String, 'The sub-resource it reached; null where none.'),
+    factory: OrNull(Schema.String, 'The factory the request reached; null where it reached none.'),
+    command: OrNull(Schema.String, "The command the endpoint serves, in the person's words; null where none."),
+  }).annotate({ description: 'The request, in the words a role rule names it.' }),
   count: describedNumber('How many distinct calls of it were recorded.'),
 }).annotate({ description: 'One kind of call no role granted, counted.' });
 

@@ -55,6 +55,7 @@ describe('seatOf: each page of the seat table at its level, under its destinatio
       ['/settings', 'account'],
       ['/setup', 'account'],
       ['/tokens', 'account'],
+      ['/roles', 'account'],
       ['/library', 'library'],
       ['/library/x', 'library'],
       ['/stats', 'stats'],
@@ -66,6 +67,7 @@ describe('seatOf: each page of the seat table at its level, under its destinatio
     const rows: [string, string][] = [
       ['/factories/kit', 'runs'],
       ['/factories/kit/settings', 'settings'],
+      ['/factories/kit/roles', 'settings'],
       ['/factories/kit/proposals', 'proposals'],
       ['/factories/kit/proposals/p', 'proposals'],
       ['/factories/kit/runs', 'runs'],
@@ -149,11 +151,11 @@ test("pageNameOf: a page's head names its factory's place, a factory agent's pag
 });
 
 test("tabsOf: a tab's page has the strip of its place, in its order, and any other page none", () => {
-  for (const path of ['/settings', '/setup', '/capabilities', '/tokens']) {
+  for (const path of ['/settings', '/setup', '/capabilities', '/tokens', '/roles']) {
     assert.equal(tabsOf(path)?.label, 'Settings', path);
     assert.deepEqual(
       tabsOf(path)?.tabs.map((tab) => tab.label),
-      ['Settings', 'Capabilities', 'Setup', 'Tokens'],
+      ['Settings', 'Capabilities', 'Setup', 'Tokens', 'Roles'],
       path,
     );
   }

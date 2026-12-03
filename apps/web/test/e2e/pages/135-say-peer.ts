@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
-import { photograph, themeOf } from '../board.ts';
+import { photograph, themeOf, ungrantedTakenBack } from '../board.ts';
 import { expectCount, expectNone, expectVisible, Refused, settled } from '../checks.ts';
 import { attachedFiles, DRAFT_TRANSCRIPT, SAYING } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -15,38 +14,6 @@ const OPS_TOKEN = 'e2e-say-peer-ops';
 
 /** The words as the session is handed them: in the frame that names the agent, never as the person's. */
 const FRAMED = `The agent operator writes, not the person: ${WORDS}`;
-
-/**
- * The records of the calls no role granted that the page's call left in the store's keyspace (`<store>/db/state.db`, laid out as Kine's),
- * taken back: a tombstone row appended for each live `/registry/ungranted/…` key, at the store's next revision, as the store deletes one,
- * and its pointers dropped. The operator's token is bound to no role, so the api records its call.
- */
-function ungrantedTakenBack() {
-  const file = path.join(store!, 'db', 'state.db');
-  if (!fs.existsSync(file)) return;
-  const db = new DatabaseSync(file, { timeout: 30_000 });
-  try {
-    db.exec('BEGIN IMMEDIATE');
-    const keys = db.prepare("SELECT DISTINCT name FROM kine WHERE name LIKE '/registry/ungranted/%'").all() as { name: string }[];
-    for (const { name: key } of keys) {
-      const last = db.prepare('SELECT id, create_revision, deleted, value FROM kine WHERE name = ? ORDER BY id DESC LIMIT 1').get(key) as
-        | { id: number; create_revision: number; deleted: number; value: string | Uint8Array }
-        | undefined;
-      if (last === undefined || last.deleted) continue;
-      const head = (db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'kine'").get() as { seq: number }).seq;
-      db.prepare(
-        'INSERT INTO kine (id, name, created, deleted, create_revision, prev_revision, lease, value, old_value) VALUES (?, ?, 0, 1, ?, ?, 0, ?, ?)',
-      ).run(head + 1, key, last.create_revision, last.id, last.value, last.value);
-      db.prepare('DELETE FROM kine_pointers WHERE name = ?').run(key);
-    }
-    db.exec('COMMIT');
-  } catch (err) {
-    if (db.isTransaction) db.exec('ROLLBACK');
-    throw err;
-  } finally {
-    db.close();
-  }
-}
 
 export default {
   /**

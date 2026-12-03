@@ -150,11 +150,15 @@ async function opens(page: Page) {
   await expectAt(page, `/factories/${OTHER}/runs`, '', "from a run's page, one press on a factory opens its Runs");
 }
 
-/** The account block opens a menu of Settings, Capabilities, Setup and Tokens, and Tokens leads to its page, the account lit. */
+/** The account block opens a menu of Settings, Capabilities, Setup, Tokens and Roles, and Tokens leads to its page, the account lit. */
 async function account(page: Page) {
   await visit(page, '/runs');
   await accountOf(page).click();
-  await expectTexts(page.getByRole('menuitem'), ['Settings', 'Capabilities', 'Setup', 'Tokens'], 'the account menu holds its four pages');
+  await expectTexts(
+    page.getByRole('menuitem'),
+    ['Settings', 'Capabilities', 'Setup', 'Tokens', 'Roles'],
+    'the account menu holds its five pages',
+  );
   await settled(page);
   await photograph(page, path.join(OUT, `sidebar-account-${await themeOf(page)}.png`));
   await page.getByRole('menuitem', { name: 'Tokens', exact: true }).click();
@@ -272,7 +276,7 @@ export default {
    * The one sidebar, on every page: her face, Home and Waiting, every factory under the caption Factories, Library and Stats, and the
    * account. One press on a factory's name opens its Runs, from any page; the open factory shows its places, Runs lit, and its Settings
    * control opens its settings. On Home no factory is open. Waiting's count and the open factory's Runs count are the light answers'.
-   * The account block opens its menu of four pages. Ctrl+B folds the sidebar to a rail on every page, the fold kept across a reload; at
+   * The account block opens its menu of five pages. Ctrl+B folds the sidebar to a rail on every page, the fold kept across a reload; at
    * 1200 her sheet folds it without writing the fold and it returns when the sheet closes, at 1600 it stays docked; the start of a run
    * in its factory, and in none asking for one; and on a phone the drawer, 48-tall lines, which a press on a factory closes. Each is
    * pictured. The window's size, and the fold, are taken back.

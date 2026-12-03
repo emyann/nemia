@@ -223,7 +223,7 @@
     },
     {
       "term": "Sidebar",
-      "meaning": "the one sidebar at the window's left on every page: her face and her level line, Home and Waiting, every factory as a line with its mark, its at-work sign and its count of runs waiting on the person, the open factory's places on a hairline (Inbox, Runs, Proposals, Workflows, Agents, Skills, with Settings at the end of its line), Library and Stats at the foot, and the account block that opens Settings, Capabilities, Setup and Tokens (`STORE_LINES`, `FACTORY_PLACES`, `apps/web/src/components/nav/nav.ts`; drawn by `apps/web/src/components/frame/Sidebar.tsx`). How it stands — docked, folded to a rail of marks by the menu button or Ctrl+B and kept in the `sidebar_state` cookie, folded while the side sheet is open under 1600 pixels, or the drawer under 768 — is `frameFold`'s `sidebar` (`apps/web/src/lib/frameFold.ts`, proved by `apps/web/contracts/frame-fold.contract.ts`).",
+      "meaning": "the one sidebar at the window's left on every page: her face and her level line, Home and Waiting, every factory as a line with its mark, its at-work sign and its count of runs waiting on the person, the open factory's places on a hairline (Inbox, Runs, Proposals, Workflows, Agents, Skills, with Settings at the end of its line), Library and Stats at the foot, and the account block that opens Settings, Capabilities, Setup, Tokens and Roles (`STORE_LINES`, `FACTORY_PLACES`, `apps/web/src/components/nav/nav.ts`; drawn by `apps/web/src/components/frame/Sidebar.tsx`). How it stands — docked, folded to a rail of marks by the menu button or Ctrl+B and kept in the `sidebar_state` cookie, folded while the side sheet is open under 1600 pixels, or the drawer under 768 — is `frameFold`'s `sidebar` (`apps/web/src/lib/frameFold.ts`, proved by `apps/web/contracts/frame-fold.contract.ts`).",
       "type": "SidebarForm",
       "retired": [
         {
@@ -314,6 +314,11 @@
       "term": "View",
       "meaning": "the page, and each thing that opens over it: a dialog, a popover's form, a side sheet. It holds at most one filled action, the look's cut button (`apps/web/DESIGN.md`, *Ink and the one action*), counted in each drawn story by `filledViews` and judged by `overFilled` (`apps/web/.storybook/filled.ts`, proved by `apps/web/contracts/one-filled.contract.ts`); a button of the kit's or shadcn's drawn filled or as words alone is refused where it is written (`buttonForms`, `apps/web/test/stories.ts`).",
       "type": "ViewFilled"
+    },
+    {
+      "term": "Grant offer",
+      "meaning": "what a call no role granted offers the person on the Roles page: that a role already grants it, the roles they wrote that its rule may be added to, a new role and binding for the caller, or nothing where that name is taken, as `grantOfferOf` names it (`apps/web/src/lib/roles.ts`, proved by `apps/web/contracts/grant-offer.contract.ts`), drawn by `apps/web/src/components/role/UngrantedCalls.tsx`. A built-in role is never offered.",
+      "type": "GrantOffer"
     }
   ]
 }

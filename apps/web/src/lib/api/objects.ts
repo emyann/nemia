@@ -38,6 +38,10 @@ import {
   Card,
   CardResent,
   CheckOutput,
+  ClusterRole,
+  ClusterRoleBinding,
+  ClusterRoleBindingList,
+  ClusterRoleList,
   Delegation,
   DelegationList,
   type DelegationWrite,
@@ -54,6 +58,13 @@ import {
   FactoryWords,
   type FactoryWordsWrite,
   type FactoryWrite,
+  Role,
+  RoleBinding,
+  RoleBindingList,
+  RoleList,
+  type RoleBindingSpec,
+  type ClusterRoleBindingSpec,
+  type RoleSpec,
   Volume,
   type VolumeSpec,
   Hire,
@@ -863,6 +874,53 @@ export const delegations = {
   /** The delegation of the agent `name` removed: answers it as it read. */
   delete: (namespace: string, name: string) =>
     call((c) => c.delegations.delete({ params: { namespace, name } }), write(Delegation, DELEGATION_WRITTEN)),
+};
+
+/** What a write of a role or a binding may have done, and what to look at before writing again. */
+const ROLE_WRITTEN = 'Roles and bindings may be changed: read them again before writing one again.';
+
+/** A factory's Roles, each written whole by the person alone. */
+export const roles = {
+  /** Every Role of the factory `namespace`, every page. */
+  list: (namespace: string) =>
+    everyPage((asked) => call((c) => c.roles.list({ params: { namespace }, query: asked }).pipe(Effect.flatMap(listed)), read(RoleList))),
+  /** The Role `name` of the factory `namespace` written whole as `spec`: answers it as it then reads. */
+  put: (namespace: string, name: string, spec: RoleSpec) =>
+    call((c) => c.roles.put({ params: { namespace, name }, payload: spec }), write(Role, ROLE_WRITTEN)),
+};
+
+/** The store-wide roles, the built-in view, edit and admin among them (read-only), the rest written whole by the person alone. */
+export const clusterRoles = {
+  /** Every ClusterRole, every page. */
+  list: () =>
+    everyPage((asked) => call((c) => c.clusterroles.listAll({ query: asked }).pipe(Effect.flatMap(listed)), read(ClusterRoleList))),
+  /** The ClusterRole `name` written whole as `spec`: answers it as it then reads. */
+  put: (name: string, spec: RoleSpec) =>
+    call((c) => c.clusterroles.put({ params: { name }, payload: spec }), write(ClusterRole, ROLE_WRITTEN)),
+};
+
+/** A factory's RoleBindings, each written whole by the person alone. */
+export const roleBindings = {
+  /** Every RoleBinding of the factory `namespace`, every page. */
+  list: (namespace: string) =>
+    everyPage((asked) =>
+      call((c) => c.rolebindings.list({ params: { namespace }, query: asked }).pipe(Effect.flatMap(listed)), read(RoleBindingList)),
+    ),
+  /** The RoleBinding `name` of the factory `namespace` written whole as `spec`: answers it as it then reads. */
+  put: (namespace: string, name: string, spec: RoleBindingSpec) =>
+    call((c) => c.rolebindings.put({ params: { namespace, name }, payload: spec }), write(RoleBinding, ROLE_WRITTEN)),
+};
+
+/** The ClusterRoleBindings, each written whole by the person alone. */
+export const clusterRoleBindings = {
+  /** Every ClusterRoleBinding, every page. */
+  list: () =>
+    everyPage((asked) =>
+      call((c) => c.clusterrolebindings.listAll({ query: asked }).pipe(Effect.flatMap(listed)), read(ClusterRoleBindingList)),
+    ),
+  /** The ClusterRoleBinding `name` written whole as `spec`: answers it as it then reads. */
+  put: (name: string, spec: ClusterRoleBindingSpec) =>
+    call((c) => c.clusterrolebindings.put({ params: { name }, payload: spec }), write(ClusterRoleBinding, ROLE_WRITTEN)),
 };
 
 /**

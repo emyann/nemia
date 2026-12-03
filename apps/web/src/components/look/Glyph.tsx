@@ -19,6 +19,7 @@ export const GLYPH_NAMES = [
   'tokens',
   'capabilities',
   'setup',
+  'roles',
 ] as const;
 
 /** The name of one of the navigation's glyphs. */
@@ -43,6 +44,7 @@ const LINES: Record<GlyphName, string> = {
   tokens: 'M4 9h6v6H4z M10 12h10 M17 12v3 M20 12v3',
   capabilities: 'M5 4h10l4 4v12H5z M9 12.5l2.5 2.5L15.5 10.5',
   setup: 'M4 6h3v3H4z M4 15h3v3H4z M10 7.5h10 M10 16.5h10',
+  roles: 'M5 4h14v9l-7 7-7-7z M9 11l2 2 4-4',
 };
 
 /** The glyph that is filled where the others are lines: Runs' middle box. */

@@ -353,7 +353,7 @@ const removeKeyed = Effect.fnUntraced(function* (home: string, id: string, names
   const kept = yield* tried(() => untrustRunHome(home, id));
   if (kept) sayLeft(kept);
   const removed = yield* door.runs.forget(RunId.read(id));
-  yield* (yield* UngrantedDoor).forgetRun(id);
+  yield* (yield* UngrantedDoor).calls.forgetRun(id);
   const remove = (at: string) => {
     const st = lstatOf(at);
     if (!st) return;

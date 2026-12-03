@@ -74,7 +74,7 @@ export const ungrantedRecorded = (caller: UngrantedCaller, request: GrantRequest
       },
       at: now.toISOString(),
     };
-    return yield* (yield* UngrantedDoor).record(record, digestOf(record));
+    return yield* (yield* UngrantedDoor).calls.record(record, digestOf(record));
   });
 
 /**
@@ -82,7 +82,7 @@ export const ungrantedRecorded = (caller: UngrantedCaller, request: GrantRequest
  * @param now The pass's clock.
  */
 export const ungrantedSwept = (now: Date) =>
-  Effect.flatMap(UngrantedDoor, (door) => door.removeDaysBefore(new Date(now.getTime() - UNGRANTED_KEPT_DAYS * DAY_MS).toISOString().slice(0, 10)));
+  Effect.flatMap(UngrantedDoor, (door) => door.calls.removeDaysBefore(new Date(now.getTime() - UNGRANTED_KEPT_DAYS * DAY_MS).toISOString().slice(0, 10)));
 
 /** Every record kept, by the key it is kept under. */
-export const ungrantedOf = Effect.flatMap(UngrantedDoor, (door) => door.list());
+export const ungrantedOf = Effect.flatMap(UngrantedDoor, (door) => door.calls.list());

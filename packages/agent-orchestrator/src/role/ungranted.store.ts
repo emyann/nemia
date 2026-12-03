@@ -38,7 +38,10 @@ export type UngrantedRecord = typeof UngrantedRecordSchema.Type;
 export type UngrantedKept = { readonly key: string; readonly record: UngrantedRecord };
 
 /** The Ungranted door's shape. */
-export type UngrantedDoorShape = {
+export type UngrantedDoorShape = { readonly calls: UngrantedCalls };
+
+/** The door's one group: the calls recorded. */
+type UngrantedCalls = {
   readonly record: (record: UngrantedRecord, digest: string) => Effect.Effect<boolean, Refusal>;
   readonly list: () => Effect.Effect<readonly UngrantedKept[], Refusal>;
   readonly forgetRun: (run: string) => Effect.Effect<number, Refusal>;
@@ -76,7 +79,7 @@ export function ungrantedRecords(open: Effect.Effect<Keyspace, Refusal>, held: E
       );
       return keys.length;
     });
-  return {
+  const calls = {
     record: (record, digest) =>
       Effect.gen(function* () {
         const keyspace = yield* open;
@@ -103,7 +106,8 @@ export function ungrantedRecords(open: Effect.Effect<Keyspace, Refusal>, held: E
       }),
     forgetRun: (run) => removed(`${RUNS}${run}/`, () => false),
     removeDaysBefore: (day) => removed(DAYS, (key) => key.slice(DAYS.length, DAYS.length + 10) >= day),
-  } satisfies UngrantedDoorShape;
+  } satisfies UngrantedCalls;
+  return { calls } satisfies UngrantedDoorShape;
 }
 
 /** The Ungranted door, as the service a program yields: rooted, refused `Invalid` where the program was given no store root. */

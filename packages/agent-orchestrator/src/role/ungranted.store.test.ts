@@ -37,7 +37,7 @@ test('a call outside a run is kept under its day, and forgetting a run removes t
       yield* ungrantedRecorded({ ...IN_RUN, run: 'r-2' }, GET_RUN, 'get', NOW);
       yield* ungrantedRecorded(PROGRAM, GET_RUN, 'get', NOW);
       const door = yield* UngrantedDoor;
-      assert.equal(yield* door.forgetRun('r-1'), 1);
+      assert.equal(yield* door.calls.forgetRun('r-1'), 1);
       const kept = yield* keysOf;
       assert.equal(kept.length, 2);
       assert.ok(kept.some((key) => key.includes('/days/2026-12-03/')));

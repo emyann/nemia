@@ -405,7 +405,7 @@ here.
   rejects with `ReadRefusal`, `WriteRefusal` or `UnreadAnswer` (`lib/api/read.ts`). The inbox's entry is made of a `Card` in one place (`entryOf`,
 - `lib/api/inbox.ts`), and the pages' view of a factory of a `Factory` and its `FactoryCommands` in one place (`factoryViewOf`,
   `lib/api/factories.ts`), which `factoriesQuery` reads together; a factory's schedules are read on its Settings alone
-  (`factorySchedulesQuery`), and the sidebar asks the open factory's cards in play of the api (`factoryInboxQuery`), never every card; a factory's
+  (`factorySchedulesQuery`), its MCP servers on its MCP place alone, `/factories/<name>/mcp`, once per visit (`OPENED`, `routes/factories.$factory_.mcp.tsx`; `factoryServersQuery`), and the sidebar asks the open factory's cards in play of the api (`factoryInboxQuery`), never every card; a factory's
   Inbox asks one page of its own namespace's cards (`inboxPageQuery` with its factory, paged and counted by the api), and the reads that take every page are the Inbox's chains (`chainsQuery`), the sidebar's cards in play (`factoryInboxQuery`) and a label's cards in play
   (`inboxSelectedQuery`), each over cards still in play alone.
   A hire is written to its `Hire`, named

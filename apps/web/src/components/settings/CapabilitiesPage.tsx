@@ -284,7 +284,7 @@ function DescribedRow({ item }: { item: Described }) {
 
 /**
  * One MCP server of the checkout's `.mcp.json`. Where the **default factory** — the one every run and card that names none runs in —
- * records a server of the same name, the same state chip the factory's settings page draws is drawn here (`ServerState`); a server it
+ * records a server of the same name, the same state chip the factory's MCP page draws is drawn here (`ServerState`); a server it
  * does not record has no sign-in of ours to show, and gets none.
  */
 function ServerRow({ server }: { server: McpServer }) {

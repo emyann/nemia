@@ -1,5 +1,5 @@
 /**
- * A server's sign-in on its row of a factory's settings page, for a server whose record signs in through Nemia (`oauth`): Sign out
+ * A server's sign-in on its row of a factory's MCP page, for a server whose record signs in through Nemia (`oauth`): Sign out
  * where it reads `connected`, nothing where it reads `disabled`, and Sign in at every other state — `needs-auth`, `pending`, `failed`
  * and a state unread alike, since a server with no sign-in can settle on any of them. A server without `oauth` draws nothing.
  *

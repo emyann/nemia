@@ -130,7 +130,7 @@ because Tailscale tunnels it.
 A factory on GitHub pushes each run's branch with git (`packages/templates/sdlc/carried/pull-request.ts`), labels and waits on its
 pull request with the GitHub CLI, and opens the pull request through the GitHub MCP server, which the factory adds. The daemon also
 uses git to clone a repository given by its URL. Git and the GitHub CLI use the server's own credentials, which **Nemia does not
-store**, so the server's Nemia user signs in to GitHub once. You sign the GitHub MCP server in from the board's settings page by
+store**, so the server's Nemia user signs in to GitHub once. You sign the GitHub MCP server in from the factory's MCP page on the board by
 typing a short code on GitHub's device page, with no address to copy. Nemia stores that token itself, refreshes it, and passes it to
 each session.
 

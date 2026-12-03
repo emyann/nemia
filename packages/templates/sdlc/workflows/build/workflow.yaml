@@ -26,7 +26,7 @@ spec:
         - message: "set git's name and email from the GitHub account gh is signed in to: its name (its login where it has none) and its noreply address, <id>+<login>@users.noreply.github.com; where gh is not signed in, take the next fix, which asks for a name and an email"
           command: "node \"$WF_CARRIED_FILES/needs.ts\" identity"
     - name: github-server
-      message: "the factory's github MCP server, added to the factory and signed in, through which Grace opens her pull request and Agora reads it and its checks: needed only where github is true. Add it on the factory's settings page, where Nemia's builtin github is offered, or by nemia apply -f server.yaml -n <factory>, then sign it in there"
+      message: "the factory's github MCP server, added to the factory and signed in, through which Grace opens her pull request and Agora reads it and its checks: needed only where github is true. Add it on the factory's MCP page, where Nemia's builtin github is offered, or by nemia apply -f server.yaml -n <factory>, then sign it in there"
       check: "if [ \"${{ parameters.github }}\" = true ]; then nemia get mcpservers/github -n \"$WF_FACTORY\" -o name >/dev/null; fi"
     - name: browser
       message: "the Chromium build the steps' browser tools launch, which they look at the web app with"

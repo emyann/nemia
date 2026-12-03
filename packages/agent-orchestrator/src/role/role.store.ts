@@ -37,7 +37,7 @@ export type RoleRecord<Spec> = {
  */
 export type RoleCollection<Spec> = {
   readonly list: (namespace: string | null) => Effect.Effect<readonly RoleRecord<Spec>[], Refusal>;
-  readonly templated: Effect.Effect<readonly RoleRecord<Spec>[], Refusal>;
+  readonly templated: () => Effect.Effect<readonly RoleRecord<Spec>[], Refusal>;
   readonly read: (namespace: string | null, name: string) => Effect.Effect<RoleRecord<Spec> | undefined, Refusal>;
   readonly write: (record: RoleRecord<Spec>) => Effect.Effect<RoleRecord<Spec>, Refusal>;
   readonly remove: (namespace: string | null, name: string, origin?: RoleRecord<Spec>['origin']) => Effect.Effect<boolean, Refusal>;
@@ -191,7 +191,7 @@ function collectionOf<Spec>(
         }
         return out;
       }),
-    templated: templatedIn<Spec>(held, entry),
+    templated: () => templatedIn<Spec>(held, entry),
     read: (namespace, name) =>
       Effect.gen(function* () {
         yield* fromThrow(() => named(namespace, name));

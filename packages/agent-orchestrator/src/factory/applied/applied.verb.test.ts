@@ -704,6 +704,7 @@ describe("the controller keeps the access a template ships equal to the factory'
     const { dir, repo } = template();
     planted(dir, 'roles/reader/role.yaml', 'Role', 'reader', { rules: [RULE] });
     await apply('dotted', dir, repo, '--set', 'budget=7');
+    await reconciled(templated('dotted'));
     planted(treeDir(ROOT, 'dotted'), 'roles/.draft/role.yaml', 'Role', '.draft', { rules: [RULE] });
     const status = await reconciled(templated('dotted'));
     const access = accessOf(status);

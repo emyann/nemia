@@ -24,7 +24,7 @@ const messageOf = (err: unknown) =>
 /** One collection of the door, as this pass reads and writes it. */
 type Collection = {
   readonly list: (namespace: string | null) => Effect.Effect<readonly RoleRecord<unknown>[], unknown>;
-  readonly templated: Effect.Effect<readonly RoleRecord<unknown>[], unknown>;
+  readonly templated: () => Effect.Effect<readonly RoleRecord<unknown>[], unknown>;
   readonly write: (record: RoleRecord<never>) => Effect.Effect<unknown, unknown>;
   readonly remove: (namespace: string | null, name: string, origin: 'template') => Effect.Effect<boolean, unknown>;
 };
@@ -139,7 +139,7 @@ export const accessSwept = Effect.fn('accessSwept')(function* (live: readonly st
   const sweep = (collection: Collection) =>
     Effect.gen(function* () {
       let removed = 0;
-      for (const record of yield* collection.templated) {
+      for (const record of yield* collection.templated()) {
         const owner = record.factory ?? record.namespace;
         if (owner !== null && kept.has(owner)) continue;
         if (yield* collection.remove(record.namespace, record.name, 'template')) removed += 1;

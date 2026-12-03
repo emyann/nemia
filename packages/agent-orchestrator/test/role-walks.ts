@@ -103,6 +103,38 @@ export const ROLE_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: [{ rules: [{ resources: ['cards'], resourceNames: [], verbs: ['get'] }] }, true, undefined],
     },
   ],
+  'roles.templated': [
+    { name: 'none written lists none', walk: async ({ door }) => await settled(door.roles.templated()), says: [] },
+    {
+      name: "the template's own records of every namespace, and no person's",
+      walk: async ({ door }) => {
+        await settled(door.roles.write(aRole('mine')));
+        await settled(door.roles.write(aTemplateRole('kept')));
+        await settled(door.roles.write({ ...aTemplateRole('other'), namespace: 'elsewhere' }));
+        return (await settled(door.roles.templated())).map((r) => `${r.namespace}/${r.name}`).sort();
+      },
+      says: ['acme/kept', 'elsewhere/other'],
+    },
+  ],
+  'clusterRoles.templated': [
+    { name: 'none written lists none', walk: async ({ door }) => await settled(door.clusterRoles.templated()), says: [] },
+  ],
+  'bindings.templated': [{ name: 'none written lists none', walk: async ({ door }) => await settled(door.bindings.templated()), says: [] }],
+  'clusterBindings.templated': [
+    { name: 'none written lists none', walk: async ({ door }) => await settled(door.clusterBindings.templated()), says: [] },
+    {
+      name: 'a store-wide template record is listed with the factory it remembers',
+      walk: async ({ door }) => {
+        const spec = { roleRef: { kind: 'ClusterRole', name: 'view' }, subjects: [] } as const;
+        await settled(door.clusterBindings.write({ namespace: null, name: 'mine', since: 'then', spec }));
+        await settled(
+          door.clusterBindings.write({ namespace: null, name: 'sdlc-readers', since: 'then', spec, origin: 'template', factory: 'sdlc' }),
+        );
+        return (await settled(door.clusterBindings.templated())).map((r) => [r.name, r.factory]);
+      },
+      says: [['sdlc-readers', 'sdlc']],
+    },
+  ],
   'clusterRoles.list': [
     { name: 'none written lists none', walk: async ({ door }) => await settled(door.clusterRoles.list(null)), says: [] },
   ],

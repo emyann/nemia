@@ -1,7 +1,6 @@
 import path from 'node:path';
 import type { Page } from 'playwright';
 import { askRunAction, fed, partOf, photograph, themeOf } from '../board.ts';
-import { cardOf, expectClearOfEachOther, expectClearOfPanels, holdEdgeOf, photographCard, wordsSaying, gateApprove } from '../canvas.ts';
 import { expectCount, expectVisible, idle, literal, Refused, settled } from '../checks.ts';
 import { GATED, HELD } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -10,12 +9,12 @@ import { dropStoredMarker, OUT, plantStoredMarker, storedMarker } from '../world
 export default {
   /**
    * A hold lifted on the board, as `wf hold <run> --off` lifts it (`DELETE /api/namespaces/:namespace/runs/:runId/hold`): GATED held until
-   * HELD, as the `hold` page holds it, lifted once from its card on the Factory and once from its page, each asked twice. The lift removes
-   * the hold's file — the page does not — and the board reads the run again of itself: no hold said, no hold edge, and plan's gate offered
+   * HELD, as the `hold` page holds it, lifted from its page, asked twice. The lift removes
+   * the hold's file — the page does not — and the board reads the run again of itself: no hold said, and plan's gate offered
    * again. What the api refuses is proven in its own tests (`apps/api/test/hold.test.ts`), since the e2e's watch counts every 4xx.
    */
   name: 'lift',
-  route: '/factories/default',
+  route: '/runs',
   expect: async (page) => {
     const { id, gated } = GATED;
     const until = HELD.id;
@@ -30,36 +29,7 @@ export default {
         throw new Refused(`the lift from ${where} removed the hold record once the api answered — it is still there`);
     };
     const theme = await themeOf(page);
-    await page.getByRole('button', { name: 'Reset layout' }).click();
-    await settled(page);
-    const card = cardOf(page, id);
-    const edge = holdEdgeOf(page, until, id);
-    await expectVisible(gateApprove(card), `before the hold, ${id}'s card offers ${gated}'s gate`);
-    await expectCount(page.locator('[data-lift]'), 0, 'and no card offers a lift: nothing on the floor is held');
-
     try {
-      holdIt();
-      await expectVisible(wordsSaying(card, word), `the card says ${word}`);
-      const button = card.locator(`[data-lift="${id}"]`);
-      await expectVisible(button, 'and offers Lift… beside its held chip');
-      await expectCount(page.locator('[data-lift]'), 1, 'on the held card alone');
-      await expectClearOfEachOther(page);
-      await expectClearOfPanels(page, 'with a held card offering its lift');
-      await photographCard(page, card, path.join(OUT, `lift-card-${theme}.png`));
-      await button.click();
-      const dialog = page.getByRole('dialog', { name: `Lift the hold on ${id}` });
-      await expectVisible(dialog.getByText(`Lift the hold on ${id}?`, { exact: true }), 'the first press asks');
-      if (!(storedMarker(id, 'hold') !== null)) throw new Refused('the first press lifts nothing: the hold is still on disk');
-      await settled(page);
-      await photograph(page, path.join(OUT, `lift-card-asking-${theme}.png`), { fullPage: true });
-      await dialog.getByRole('button', { name: 'Lift', exact: true }).click();
-      await expectCount(dialog, 0, 'the second press lifts, and the popover closes');
-      lifted('the card');
-      await expectCount(wordsSaying(card, word), 0, 'the card says no hold');
-      await expectCount(edge, 0, 'and no hold edge comes into it');
-      await expectCount(page.locator('[data-lift]'), 0, 'and offers no lift');
-      await expectVisible(gateApprove(card), `and offers ${gated}'s gate again`);
-
       holdIt();
       await page.goto(new URL(`/runs/${id}`, page.url()).href, { waitUntil: 'load' });
       await idle(page);

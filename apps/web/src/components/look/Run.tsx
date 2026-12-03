@@ -29,7 +29,7 @@ import { TextLink } from './TextLink';
 /** A run as the part draws it: its view, and where the list carries them, its clock's breakdown and its present wait on a person. */
 type PartRun = RunView & { readonly clock?: Clock | null; readonly waitingSince?: string | null };
 
-/** What a host puts each node of the graph inside: a button that opens the step, or shows it in the floor's bar. */
+/** What a host puts each node of the graph inside: a button that opens the step, or shows it in the frame's bar. */
 type GraphWrap = Parameters<typeof StepGraph>[0]['wrap'];
 
 /** The props of a run at a size. */
@@ -50,7 +50,7 @@ export type RunProps = {
   className?: string;
 };
 
-/** The step a panel's press shows, and what a press on a node does with its step: the floor shows it in its bar. */
+/** The step a panel's press shows, and what a press on a node does with its step: the frame shows it in its bar. */
 type StepPick = { selected: string | null; onStep: (step: string) => void };
 
 /**
@@ -106,7 +106,7 @@ const saying = (...things: RunSays[]) => ({ 'data-run-says': things.join(' ') })
  *
  * - **xs**, a mark: the step now's diamond and the id's end, a link (`RunMark`), where a run is named inside something else.
  * - **sm**, a line: and the step now as a small chip, the title on one line and the clock.
- * - **md**, a row of the runs table (`layout="row"`, the kit's `Row` with its Run, Now, Clock and Cost cells) or a card of the floor: and
+ * - **md**, a row of the runs table (`layout="row"`, the kit's `Row` with its Run, Now, Clock and Cost cells) or a card: and
  *   factory / workflow, the agent, the round as pips, the words of its wait (a run named a mark), the step graph (each node inside `wrap`),
  *   the step's budget ring, its cost and how many of `among` wait on it; a row its labels too, and a held run's row its hold line
  *   (`HoldLine`: why it is held and who holds it), and under it who has the run in hand (`AssigneeLine`).
@@ -116,10 +116,10 @@ const saying = (...things: RunSays[]) => ({ 'data-run-says': things.join(' ') })
  *
  * `asOf` is the instant its clock is said at. `pick` makes each node of the panel's graph a button that shows its step (`data-tile`,
  * pressed while it is the step shown); `ringed` draws a band in the cut's shape around a card, the focus colour or yellow. `titleEnd`
- * stands after the title (the floor's chevron), `action` before Open the run at lg (the waiting card's Approve or Answer), which then
+ * stands after the title (the card's chevron), `action` before Open the run at lg (the waiting card's Approve or Answer), which then
  * says the wait's words in the line's stead and stands Open the run at its own height (`CutButton`'s `beside`), `children` under
- * what the part says (the floor's lines), and `still` is the class of every
- * control the part draws (`nodrag` on the floor). A finished run is drawn at rest, by its last step and how it ended.
+ * what the part says (the card's lines), and `still` is the class of every
+ * control the part draws (`nodrag` on a canvas). A finished run is drawn at rest, by its last step and how it ended.
  * @param props The run, the size to draw it at, and what the surface gives it (`RunProps`).
  */
 export function Run(props: RunProps) {
@@ -363,7 +363,7 @@ function Eyebrow({ run }: { run: PartRun }) {
   );
 }
 
-/** The run as a card at md, the floor's: its eyebrow, its title on two lines, its step now and its graph over its cost. */
+/** The run as a card at md: its eyebrow, its title on two lines, its step now and its graph over its cost. */
 function RunCard({
   run,
   asOf,

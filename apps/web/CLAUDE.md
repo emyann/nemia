@@ -81,7 +81,7 @@ icon button in a cut (a composer's send), `CutButton` for the filled cut button 
 `CutCue` for a cue in a small cut frame beside a face or in a header, `MeaningTag` for a tag in a meaning's colour at the kit Tag's metrics (a session at work, which the theme's ink `secondary` no longer says), `CutTextField`, `CutTextArea`, `CutSelect` and `CutComboBox` for a labelled text field, a text area, a select and a field that suggests, each in a cut (no raw `<input>`), `CutSearch` for the search bar (chips, suggestions, `/` to focus it), `SectionHead` for a section's head with its count tag, `CutField` for a box that holds a field, whose edge lights round its cut when the focus is in it, which keeps what it holds inside its diagonals and sets a control given as `end` in from its cut; `Plate` for a section's heading and `PageName` for
 a page's name; `Sticker` for a tile that carries a number and `StatTile` for one over its breakdown; `BreakdownRows` for a breakdown's rows and
 `BreakdownPreview` for one hung off a focusable trigger of your own; `StepGraph` for a run's steps as its workflow's graph;
-`Run` for a run at any of its five sizes, from its mark in a sentence to the floor's opened panel (`RunMeta`, `RunClock` and
+`Run` for a run at any of its five sizes, from its mark in a sentence to its opened panel (`RunMeta`, `RunClock` and
 `RunCost` for its parts a table draws alone, `QuietLabels` for a run's labels said quietly, `HoldLine` for a held run's hold under
 its row's words, `AssigneeLine` for who has a run in hand, after the hold's, `RunMark` for another run named in a run's words); `Reading`
 for what a page or a part draws while its first read is out, the kit's `SkeletonGroup` named by the line it replaces around the kit's
@@ -232,7 +232,7 @@ here.
 - Each worker seeds its own store; a page reads only the seed and what it writes itself, takes its write back, and passes alone
   (`--pages <name>`) or after any other page. A worker whose store is not its seed at its end fails, naming the files (`leftOver`,
   `apps/web/test/e2e/print.ts`); a file the api writes as it serves goes in `UNPRINTED` there, with why.
-- A page's own pictures are taken only under `--photos` (`photograph` and `photographCard` do nothing otherwise, `photographing` in
+- A page's own pictures are taken only under `--photos` (`photograph` does nothing otherwise, `photographing` in
   `world.ts`): a page asserts nothing through a picture, and leaves no state a picture's zoom would have reset.
 - Name a page's own pictures `<name>-<what>-<theme>.png`; `<name>-<theme>.png` is the runner's: a run that pictures the page overwrites
   it, and a run that does not leaves an earlier run's where it is.
@@ -312,7 +312,7 @@ here.
   assumes the sort (`lib/longestFirst.ts`) that tsverify does not read, held on real rows by `test/agent-page.test.ts`. The kit dialog's cut-frame
   shell is `CUT_MODAL` (`lib/classes.ts`).
 - A class string two features share is `lib/classes.ts`'s, never a feature component's export. Its control strings (the buttons,
-  `TEXTAREA`, `POPOVER`) are retiring for the kit's parts and no file gains an import of one; the floor's frame (`FLOOR_BOX`) stays.
+  `TEXTAREA`, `POPOVER`) are retiring for the kit's parts and no file gains an import of one; a canvas's frame (`FLOOR_BOX`) stays.
 - A followed stream's event is decoded by `streamDataOf` (`lib/api/stream.ts`); one that does not decode is an `UnreadAnswer`, which
   `follow` says as its could-not-be-read line while the stream goes on.
 - No export of `src` is dead: `test/dead-exports.test.ts` refuses a name no other file of `src`, `test`, `.storybook` or `contracts`
@@ -340,7 +340,7 @@ here.
   sticker there and both runs tables their Clock (`RunClock`) and their Cost (`RunCost`, the run's tokens by kind,
   `tokensBreakdown`), both of `look/RunFigures.tsx`, and the Overview's Spent tile today's tokens, so the card and the rows say one thing.
 - A run is drawn by one part, `Run` (`look/Run.tsx`, its recipe `look/run.recipe.ts`), at five sizes: `xs` its mark in a sentence, `sm`
-  a line, `md` the runs table's row (`layout="row"`) or the floor's card, `lg` the waiting card, `xl` the opened floor card with its
+  a line, `md` the runs table's row (`layout="row"`) or a card, `lg` the waiting card, `xl` the opened panel with its
   graph's steps named and its facts. What each size says is `says` (`lib/runSays.ts`, proved by `contracts/run-says.contract.ts`), each
   saying all the one under it does; each slot carries the things it says as `data-run-says`, which `test/parts.test.ts` reads against it.
 - What a run's Clock says has one writer, `runClock` (`lib/factory.ts`): a card says a sentence, a table's row the time at work alone
@@ -369,7 +369,10 @@ here.
   factory's under a place of its pane — is `seatOf` (`components/nav/nav.ts`), read from the path alone, through `useSeat`; a page's
   factory is a segment of its path, never `?factory=`, which `factoryRedirect` (`lib/factoryAddress.ts`, in the root's `beforeLoad`)
   sends to its path, and `test/factory-address.test.ts` refuses in any other file. A page both levels draw is one body under
-  `components/<noun>/` (`RunsPage`, `InboxPage`, `WorkflowPage`, `AgentPage`, …), its two route files thin.
+  `components/<noun>/` (`RunsPage`, `InboxPage`, `WorkflowPage`, `AgentPage`, …), its two route files thin. A factory's bare address,
+  `/factories/<name>`, has no page: its loader sends it to that factory's Runs (`routes/factories.$factory.tsx`), keeping the search; a name no
+  factory has draws `NoSuchFactory`. A factory's Runs list is headed by one filled press, Start a run (`RunsStart`, in `FrameHeader`), which opens
+  the start in the side sheet (`?bar=start:<name>`).
 - How the frame stands around its one side sheet — what it shows (what the address's `?bar=` names, else Nemia's chat), the pane
   covered by it under 1600, folded by the menu button or Ctrl+B, docked, in a drawer or modal — is `frameFold` (`lib/frameFold.ts`,
   proved by `contracts/frame-fold.contract.ts`), read through `useFrameFold`; only the person's fold is written to the `sidebar_state`
@@ -389,7 +392,7 @@ here.
   translated there alone: `status.ts` reads the codes, `runWords.ts` and `stepPart.ts` compose.
   **A state the board names is one word** (`working`, `waiting`, `retry`, `pending`, `cancelled`), as a modern app names it, and the
   sentence goes in its meaning, on hover: a step's rail, a run's end (`ENDED`), a card's state (`CARD_WORDS`), a proposal's phase
-  (`PROPOSAL_WORDS`), where a run stands (`STANDING`: the run's header, the start form and the floor's tag), the chat's tag over an ask
+  (`PROPOSAL_WORDS`), where a run stands (`STANDING`: the run's header and the start form), the chat's tag over an ask
   (`ASKING`) and a hold's run that was cancelled (`NOW_WORDS.calledOff`) alike; a count (`3 waiting on you`) is a line, not a state. A yellow tag that says what to do (`approve <step>`, `past budget`, `try it again`) is an action, not a
   state, and keeps its words. `test/structure.test.ts` refuses a state of more than one word, a state's phrase from before it was one
   word (`waits on you`, `called off`) spelled as a word of its own, a retired phrasing (`waits for you`, `check refused`, `not signed`)
@@ -402,8 +405,8 @@ here.
   rejects with `ReadRefusal`, `WriteRefusal` or `UnreadAnswer` (`lib/api/read.ts`). The inbox's entry is made of a `Card` in one place (`entryOf`,
 - `lib/api/inbox.ts`), and the pages' view of a factory of a `Factory` and its `FactoryCommands` in one place (`factoryViewOf`,
   `lib/api/factories.ts`), which `factoriesQuery` reads together; a factory's schedules are read on its Settings alone
-  (`factorySchedulesQuery`), and a floor asks its factory's cards in play of the api (`factoryInboxQuery`), never every card; a factory's
-  Inbox asks one page of its own namespace's cards (`inboxPageQuery` with its factory, paged and counted by the api), and the reads that take every page are the Inbox's chains (`chainsQuery`), a floor's cards in play (`factoryInboxQuery`) and a label's cards in play
+  (`factorySchedulesQuery`), and a factory's pane asks its factory's cards in play of the api (`factoryInboxQuery`), never every card; a factory's
+  Inbox asks one page of its own namespace's cards (`inboxPageQuery` with its factory, paged and counted by the api), and the reads that take every page are the Inbox's chains (`chainsQuery`), a pane's cards in play (`factoryInboxQuery`) and a label's cards in play
   (`inboxSelectedQuery`), each over cards still in play alone.
   A hire is written to its `Hire`, named
   `<workflow>.<step>`; a server's header is served as the mask (`HEADER_MASK`), and a form sends it back unchanged to keep the value.
@@ -502,7 +505,7 @@ e2e page*.
   raw `<svg` in a custom property — and worn by a part that writes `data-grain`: `label` whole on a label, `quiet`, a third of the
   frame's former weight (the owner's pick of 2026-11-25), on a cut frame's ground layer, clipped with it, and none on a frame inside
   another, which `CutFrame` knows from a context it provides, so grain never doubles (`test/parts.test.ts`).
-- Text dimmed by an `opacity` falls under 4.5:1: sink a card into the floor (`bg-background`) or use the muted ink instead.
+- Text dimmed by an `opacity` falls under 4.5:1: sink a card into the page (`bg-background`) or use the muted ink instead.
 - A text that stands on `ScanLines` is `unmeasured` by the contrast measure, its ground being an image, and an unmeasured text is never
   refused: a page of the look measures through `contrastHolds` (`apps/web/test/e2e/runs-contrast.ts`), which flattens the ground first. A
   grain is the one image it reads: a tile of one colour, measured plain and at its far 2% (`GRAIN_TAIL`, a row said `grained`), and a cut
@@ -511,8 +514,6 @@ e2e page*.
 
 ### The browser: Playwright, React Flow and React Aria
 
-- Photograph a card with `photographCard` (`apps/web/test/e2e/canvas.ts`), not `card.screenshot()`: the fitted floor draws it at a third
-  of its size.
 - A straight SVG edge path fails `toBeVisible()`: count edge paths instead.
 - Drag with `page.mouse` (down, `move(…, { steps: 12 })`, up), never `dragTo`: React Flow moves a node from the second pointer move, and
   a handle has `pointer-events: none` until a drag starts (`drawEdge` in `canvas.ts`). In the browser tools, synthesize mouse events a few
@@ -527,17 +528,10 @@ e2e page*.
 - Chromium writes a console error, `Failed to load resource`, for every 4xx: a page expecting one refusal allows that line too.
 - Playwright reports neither `requestfinished` nor `requestfailed` for a request a navigation leaves behind (`track` in `checks.ts`).
 - `hasText` reads `textContent`, which puts no space between elements: put `{' '}` between a label and what follows it.
-- A React Aria switch, checkbox or radio is clicked through its `<label>` (`showFinished` in `canvas.ts`); a sheet is closed with its
+- A React Aria switch, checkbox or radio is clicked through its `<label>`; a sheet is closed with its
   Close button, not Escape.
-- A card must fit its cell (`CELL_HEIGHT`): `expectClearOfEachOther` measures it after a Reset layout. The fit is padded by the panels
-  over the floor (`fitClear`), and `expectClearOfPanels` refuses a card under one; read a size on a card in its own pixels
-  (`offsetHeight`).
-- Something that mounts beside the floor after its first render narrows a floor already fitted: load what it draws in the route's loader
-  (`prefetchQuery`), and fit again when it comes or goes. A read the floor must not wait on (its queue's cards, `factoryInboxQuery`) the
-  loader starts without awaiting it, and the floor fits again as it comes (`laned`, `FactoryCanvas.tsx`).
-- A full-page screenshot can lay the page out a pixel wide for a moment, and the floor's frame then measures 0 tall: aim no view at a
-  frame without room (`revealView` in `apps/web/src/lib/frame.ts`) and watch its size on both axes (`useFrameSize`); `factory-frame`
-  forces it.
+- A full-page screenshot can lay the page out a pixel wide for a moment, and a canvas's frame then measures 0 tall: aim no view at a
+  frame without room (`revealView` in `apps/web/src/lib/frame.ts`) and watch its size on both axes (`useFrameSize`).
 - A line that `truncate`s in a node holds about thirty characters: say the short form there, the whole sentence in its `title`, and prove
   it is read whole with `expectUncut`.
 - A box the browser lays between two pixels is drawn from the next whole one, and `boundingBox` carries float noise: a test that reads a

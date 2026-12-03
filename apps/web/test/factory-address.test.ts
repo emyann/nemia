@@ -30,7 +30,7 @@ const split = (href: string) => {
 describe('factoryRedirect: each address of before the factory’s paths reaches its page under the factory’s path', () => {
   test('each row of the table goes to its path, every other key kept and `factory` dropped', () => {
     const rows: [string, string][] = [
-      ['/', '/factories/kit'],
+      ['/', '/factories/kit/runs'],
       ['/runs', '/factories/kit/runs'],
       ['/runs/', '/factories/kit/runs'],
       ['/inbox', '/factories/kit/inbox'],

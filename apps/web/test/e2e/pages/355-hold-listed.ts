@@ -2,7 +2,6 @@ import os from 'node:os';
 import path from 'node:path';
 import type { Page } from 'playwright';
 import { fed, isRunAction, photograph, themeOf } from '../board.ts';
-import { cardOf } from '../canvas.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { NEIGHBOUR } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -16,8 +15,7 @@ export default {
    * A run's actions open where it is listed: a right-click on NEIGHBOUR's row of the runs in flight opens the kit's context menu on the
    * run page's list of actions, Hold… among them; its press asks the hold's own question, as the run page's Hold… does, in a popover beside
    * the row; a why given, Hold writes the hold's file and the popover closes, and the row's menu then offers Lift… and no Hold…, whose
-   * press asks the lift's question, and whose Lift removes the file. On the floor, a right-click on its card opens the same actions, and
-   * does not show the run in the bar as the card's own press does. A hold the page leaves is taken back as `nemia hold --off` takes it.
+   * press asks the lift's question, and whose Lift removes the file. A hold the page leaves is taken back as `nemia hold --off` takes it.
    */
   name: 'hold-listed',
   route: '/runs',
@@ -64,17 +62,6 @@ export default {
       await lift.getByRole('button', { name: 'Lift', exact: true }).click();
       await expectCount(lift, 0, 'the lift closes the popover');
       if (storedMarker(id, 'hold') !== null) throw new Refused(`the lift removed the hold record — it is still there`);
-
-      await page.goto(new URL('/factories/default', page.url()).href, { waitUntil: 'load' });
-      await idle(page);
-      const card = cardOf(page, id);
-      await card.locator('article[data-run]').click({ button: 'right' });
-      await expectVisible(menu.getByRole('menuitem', { name: 'Hold…' }), "on the floor, a right-click on the run's card opens its actions");
-      await expectCount(page.locator('[data-inspected]'), 0, "and is not the card's own press: the bar shows no run");
-      await settled(page);
-      await photograph(page, path.join(OUT, `hold-listed-floor-${await themeOf(page)}.png`));
-      await page.keyboard.press('Escape');
-      await expectCount(menu, 0, 'Escape closes the menu');
     } finally {
       await takeBack(page, id);
     }

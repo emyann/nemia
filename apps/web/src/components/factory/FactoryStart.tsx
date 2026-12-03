@@ -1,51 +1,44 @@
 /**
- * A run's start: the factory pane's button that opens it in the frame's side sheet (`BarPanel`), and what the bar then shows — with no
- * factory yet, the factories to start it in; then the repository the run starts on — the factory's one, or, where it has several, the
- * one its wiring gives the workflow picked (`startRepo`), said and never picked — the workflows the factory offers there, each that
- * cannot start saying why, and `StartRun` in the factory for the one picked, as the CLI's `start --factory` starts it.
+ * A run's start: the button at the head of a factory's Runs that opens it in the frame's side sheet (`BarPanel`), and what the bar then
+ * shows — with no factory yet, the factories to start it in; then the repository the run starts on — the factory's one, or, where it
+ * has several, the one its wiring gives the workflow picked (`startRepo`), said and never picked — the workflows the factory offers
+ * there, each that cannot start saying why, and `StartRun` in the factory for the one picked, as the CLI's `start --factory` starts it.
  */
 import { useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, PlusIcon, Select, SelectItem, Skeleton } from '@/components/ui/ds';
+import { Button, Select, SelectItem, Skeleton } from '@/components/ui/ds';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
 import { factoryWorkflowsQuery, type Place, type WorkflowRow } from '@/lib/api/workflows';
-import { floorPlace, startRepo, whyNotStarted } from '@/lib/factories';
+import { startPlace, startRepo, whyNotStarted } from '@/lib/factories';
 import { workflowKey } from '@/lib/inbox';
 import { useBar } from '@/lib/useBar';
 import { BarPanel } from '../frame/BarPanel';
 import { StartRun } from '../run/StartRun';
-import { RadioTile, RadioTileGroup, Reading, ReadingLines } from '@/components/look';
+import { CutPress, RadioTile, RadioTileGroup, Reading, ReadingLines } from '@/components/look';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 const code = (text: string) => <code className="font-mono text-body-small">{text}</code>;
 const path = (text: string) => <code className="font-mono text-body-small break-all">{text}</code>;
 
-/** The factory a run is started in from the pane of `name`: that one when its floor starts runs, else none yet. */
+/** The factory a run is started in from the Runs of `name`: that one when it starts runs, else none yet. */
 function startIn(factories: readonly Factory[] | undefined, name: string) {
   const factory = factories?.find((f) => f.name === name);
-  return factory && floorPlace(factory) ? factory.name : null;
+  return factory && startPlace(factory) ? factory.name : null;
 }
 
 /**
- * The factory pane's Start a run: the kit's tonal button, never yellow, which says nothing waits on the person. A press opens the bar on
- * the start of a run in the factory `name`, or, where it starts none from its floor, on the question which.
+ * The Start a run at the right of a factory's Runs head: the page's one filled press (`CutPress`). A press opens the bar on the start of a
+ * run in the factory `name`, the one whose Runs the page is, or, where it starts none (the default factory), on the question which.
  */
-export function PaneStart({ name }: { name: string }) {
+export function RunsStart({ name }: { name: string }) {
   const factories = useQuery(factoriesQuery);
   const { open, show } = useBar();
   const factory = startIn(factories.data, name);
   const expanded = open?.kind === 'start' && open.factory === factory;
   return (
-    <Button
-      variant="tonal"
-      icon={PlusIcon}
-      data-pane-start
-      aria-expanded={expanded}
-      onPress={() => show({ kind: 'start', factory })}
-      className="w-full"
-    >
+    <CutPress data-runs-start="" aria-expanded={expanded} onPress={() => show({ kind: 'start', factory })}>
       Start a run
-    </Button>
+    </CutPress>
   );
 }
 
@@ -63,11 +56,11 @@ export function StartBar({ factory: name }: { factory: string | null }) {
 function StartIn({ name }: { name: string }) {
   const factories = useQuery(factoriesQuery);
   const factory = factories.data?.find((f) => f.name === name);
-  const place = factory ? floorPlace(factory) : null;
+  const place = factory ? startPlace(factory) : null;
   return (
     <BarPanel
       title={<>Start a run in {name}</>}
-      description="A run of one of the workflows the factory offers, with its hires, on one of its repositories; it shows on its floor."
+      description="A run of one of the workflows the factory offers, with its hires, on one of its repositories; it shows in its Runs."
     >
       {factories.error ? (
         <ReadTrouble what="the factories" error={factories.error} />
@@ -119,15 +112,15 @@ function AskFactory() {
 }
 
 /**
- * The factories a run can be started in, one a button, the default factory left out, since its floor starts none: one that cannot start
- * says why (`floorPlace`) and cannot be pressed. A press opens the bar on the start in that factory, which the address then names; moving
+ * The factories a run can be started in, one a button, the default factory left out, since it starts none: one that cannot start
+ * says why (`startPlace`) and cannot be pressed. A press opens the bar on the start in that factory, which the address then names; moving
  * through the list with the keyboard picks none.
  */
 export function FactoryChoice({ factories }: { factories: readonly Factory[] }) {
   const { show } = useBar();
   const legend = useId();
   const places = factories.flatMap((factory) => {
-    const place = floorPlace(factory);
+    const place = startPlace(factory);
     return place ? [{ name: factory.name, why: 'why' in place ? place.why : null }] : [];
   });
   return (

@@ -16,7 +16,6 @@ import {
   nextBar,
   specStep,
   type Bar,
-  wholeMachine,
 } from '../src/lib/bar.ts';
 
 const HIRING: Bar = { kind: 'start', factory: 'hiring' };
@@ -138,7 +137,7 @@ describe('barOpens: what Open visits', () => {
     assert.deepEqual(barOpens(SPEC), { ...page, search: {} }, 'with no place, none rides along');
     assert.deepEqual(barOpens(RUN, { factory: 'pipao' }), { to: '/runs/$runId', params: { runId: 'abc' } }, "a run's page reads no place");
   });
-  test("Open visits a factory's floor for a factory", () => {
+  test("Open visits a factory's Runs for a factory", () => {
     assert.deepEqual(barOpens(FACTORY), { to: '/factories/$factory', params: { factory: 'hiring' } });
   });
   test("Open visits a run's page for a run, the step's session for a step, and nothing for the start of a run", () => {
@@ -215,7 +214,7 @@ describe('escapeDoes and focusGoesBack: how the bar closes, and where the focus 
   });
 });
 
-describe("BAR_NAMES and wholeMachine: the sheet's name for each kind of bar, and what is the whole machine's", () => {
+describe("BAR_NAMES: the sheet's name for each kind of bar", () => {
   test('each kind of bar names its modal sheet, each by a name of its own', () => {
     const names = Object.values(BAR_NAMES);
     assert.equal(names.length, 7, 'start, factory, run, step, spec, gauges and waiting');
@@ -224,21 +223,5 @@ describe("BAR_NAMES and wholeMachine: the sheet's name for each kind of bar, and
       'no kind is named by nothing',
     );
     assert.equal(new Set(names).size, names.length, 'no two kinds share a name');
-  });
-  test("REFUSED: the floor gives its queue lane's room to a bar of the whole machine alone: its gauges, the runs waiting on you", () => {
-    assert.equal(wholeMachine({ kind: 'gauges' }), true);
-    assert.equal(wholeMachine({ kind: 'waiting' }), true);
-    const pages: Bar[] = [
-      { kind: 'factory', factory: 'nemia' },
-      { kind: 'run', run: 'r' },
-      { kind: 'step', run: 'r', step: 'plan' },
-      { kind: 'spec', from: 'repo', workflow: 'dev', step: 'plan' },
-      { kind: 'start', factory: null },
-    ];
-    assert.deepEqual(
-      pages.map((bar) => [bar.kind, wholeMachine(bar)]),
-      pages.map((bar) => [bar.kind, false]),
-    );
-    assert.equal(wholeMachine(undefined), false, 'nor no bar at all');
   });
 });

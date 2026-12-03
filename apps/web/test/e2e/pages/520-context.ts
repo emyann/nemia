@@ -2,7 +2,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
 import { openFold, partOf, photograph, themeOf } from '../board.ts';
-import { cardOf, showFinished } from '../canvas.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { CARDS, DIAMOND, FACTORIES, FAKE, hiringStarts, WORKFLOWS } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -115,41 +114,6 @@ function written(filed: boolean) {
 }
 
 /**
- * The Factory: READER's card says it reads two runs in a chip, each by its id and title on hover, and draws no line of them at rest; its
- * wait on `running` is drawn. Hovered, a faint line comes from FAKE, the one on the floor; with the finished shown, from `landed` too.
- */
-async function onTheFactory(page: Page) {
-  await goto(page, '/factories/default');
-  const card = cardOf(page, READER.id);
-  const chip = card.locator('[data-context]');
-  await expectVisible(chip.filter({ hasText: 'reads 2 runs' }), "READER's card says in a chip how many runs it reads");
-  const title = await chip.getAttribute('title');
-  if (title !== READER.reads.join('\n'))
-    throw new Refused(`the chip says each run on hover, by id and title — it says ${JSON.stringify(title)}`);
-  const reads = page.locator('.react-flow__edge.context-edge');
-  const wait = page.locator(`.react-flow__edge[data-id="after:${DIAMOND.running.id}->${READER.id}"]`);
-  await expectCount(wait, 1, `the wait on ${DIAMOND.running.id}, which has not landed, is drawn`);
-  await page.mouse.move(1, 1);
-  await expectCount(reads, 0, 'no line of what a card reads while no card is hovered');
-  const floor = page.locator('.react-flow').first();
-  await shoot(page, floor, 'floor');
-  await card.hover();
-  await expectCount(reads, 1, 'hovered, one line of what it reads: from FAKE, the one on the floor');
-  await expectCount(page.locator(`.react-flow__edge[data-id="read:${FAKE.id}->${READER.id}"]`), 1, 'from FAKE to READER');
-  await expectCount(reads.locator('[marker-end]'), 0, 'with no arrow: it waits on nothing');
-  await shoot(page, floor, 'hovered');
-  await page.mouse.move(1, 1);
-  await expectCount(reads, 0, 'its lines gone once the pointer leaves');
-  await showFinished(page);
-  await expectVisible(cardOf(page, DIAMOND.landed.id), `with the finished shown, ${DIAMOND.landed.id}'s card is read onto the floor`);
-  await settled(page);
-  await card.hover();
-  await expectCount(reads, 2, `with the finished shown, a line from ${DIAMOND.landed.id} too`);
-  await shoot(page, floor, 'hovered-finished');
-  await page.mouse.move(1, 1);
-}
-
-/**
  * The lines the api's `concluded` section for `id` quotes in its fences — what the run was asked, what its steps said — which the preview
  * must say each of: it draws the section the api answers, not an account of it.
  */
@@ -251,8 +215,7 @@ async function wideThenPhone(page: Page, look: (what: string) => Promise<void>) 
 
 export default {
   /**
-   * Context is no wait, on the board. A run that waits on a run still in flight and reads two others: its card says so in a chip, each run
-   * by id and title on hover, and draws the faint line of what it reads only while hovered, from a run on the floor; the start form's Reads
+   * Context is no wait, on the board. A run that waits on a run still in flight and reads two others: the start form's Reads
    * list shows what each pick would hand, badged where it has not landed — on the checkout's `dev` in FACTORIES' `hiring`, made able to
    * start it and taken back after, the default factory working on no repository; an inbox card's `from:` is changed through the same list
    * and taken back; and once its step is filed, its run page draws its task in parts, each run handed a block headed by how. The page
@@ -265,7 +228,6 @@ export default {
     const fed = fs.readFileSync(feed, 'utf8');
     let files = written(false);
     try {
-      await onTheFactory(page);
       const starts = hiringStarts(store!);
       try {
         await goto(page, `/workflows/repo/${WORKFLOWS.good.name}?factory=${FACTORIES.hiring.name}`);

@@ -6,7 +6,6 @@ import { factoryInboxQuery } from '@/lib/api/inbox';
 import { waitingProposalsQuery } from '@/lib/api/proposals';
 import { cn } from '@/lib/utils';
 import { FactoryPicker } from '../factory/FactoryPicker';
-import { PaneStart } from '../factory/FactoryStart';
 import { frameRunsQuery, PANE_PLACES, type PanePlace, placeHref } from '../nav/nav';
 
 /** What a place of the pane draws: its line under its name, and the count of its badge where it has one. */
@@ -35,7 +34,7 @@ const countOf = (line: PlaceLine | undefined) =>
 
 /**
  * What a place of the pane says under its name: Runs how many wait on the person, off the frame's one count of the runs (`frameRunsQuery`),
- * and the Inbox how many of the factory's cards are not started, off the counts by phase of the list the floor reads
+ * and the Inbox how many of the factory's cards are not started, off the counts by phase of the list its Inbox reads
  * (`factoryInboxQuery`), each count on its badge (`counted`); Proposals how many proposals wait on the person, asked of the api by
  * phase as the rows of their Table (`waitingProposalsQuery`) and never as the whole list, read for a factory a person made alone, the
  * default factory having none; none for any other place, or before they are read.
@@ -91,7 +90,7 @@ function PanePlaces({ path, factory, lit, onPicked }: { path: string; factory: s
 
 /**
  * The factory pane, one factory's: the list pane of the frame's list-detail layout, 360 wide on `surface-container-low`. At its head the
- * switcher (`FactoryPicker`) on `surface-container-high`, then Start a run (`PaneStart`); under them the factory's places (`PanePlaces`),
+ * switcher (`FactoryPicker`) on `surface-container-high`; under it the factory's places (`PanePlaces`),
  * the one the page at `path` sits at lit. Docked, it stands as tall as the window less the machine bar; in the narrow screen's drawer
  * (`inDrawer`) it takes the drawer's height, and a place pressed closes the drawer (`onPicked`).
  */
@@ -118,7 +117,6 @@ export function FactoryPane({
     >
       <div data-pane-head className="flex flex-col gap-3 rounded-shape-large bg-surface-container-high p-3">
         <FactoryPicker path={path} search={search} picked={factory} />
-        <PaneStart name={factory} />
       </div>
       <PanePlaces path={path} factory={factory} lit={lit} onPicked={onPicked} />
     </aside>

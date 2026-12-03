@@ -57,7 +57,7 @@ export default meta;
 
 type Story = StoryObj<typeof Trail>;
 
-/** A factory's settings: the factory, then Settings; the factory leads to its floor. */
+/** A factory's settings: the factory, then Settings; the factory leads to its Runs. */
 export const Settings: Story = {
   play: async ({ canvasElement }) => {
     await expectLevels(canvasElement, [FACTORY, 'Settings']);

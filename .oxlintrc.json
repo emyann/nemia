@@ -673,12 +673,6 @@
       }
     },
     {
-      "files": ["apps/web/src/components/factory/FactoryCanvas.tsx"],
-      "rules": {
-        "max-lines-per-function": ["error", { "max": 231, "skipBlankLines": true, "skipComments": true }]
-      }
-    },
-    {
       "files": ["apps/web/src/components/run/PruneRun.tsx"],
       "rules": {
         "max-lines-per-function": ["error", { "max": 83, "skipBlankLines": true, "skipComments": true }]
@@ -695,13 +689,6 @@
       "files": ["apps/web/src/components/run/RunCanvas.tsx"],
       "rules": {
         "max-lines-per-function": ["error", { "max": 83, "skipBlankLines": true, "skipComments": true }]
-      }
-    },
-    {
-      "files": ["apps/web/src/components/run/RunNode.tsx"],
-      "rules": {
-        "complexity": ["error", { "max": 24 }],
-        "sonarjs/cognitive-complexity": ["error", 16]
       }
     },
     {
@@ -728,14 +715,6 @@
       "files": ["apps/web/src/components/workflow/WorkflowBuilder.tsx"],
       "rules": {
         "max-lines-per-function": ["error", { "max": 196, "skipBlankLines": true, "skipComments": true }]
-      }
-    },
-    {
-      "files": ["apps/web/src/lib/factory.ts"],
-      "rules": {
-        "max-lines-per-function": ["error", { "max": 124, "skipBlankLines": true, "skipComments": true }],
-        "complexity": ["error", { "max": 28 }],
-        "sonarjs/cognitive-complexity": ["error", 21]
       }
     },
     {

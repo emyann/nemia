@@ -162,7 +162,7 @@ test('REFUSED: the start in no factory yet offers each factory a run starts in, 
   assert.match(await pagedWith(createElement(FactoryChoice, { factories: [factories[0]] })), /No factory is filed to start a run in/);
 });
 
-test("REFUSED: the floor's start in a factory of several repositories offers no repository to pick: the workflow is picked, and the wiring places it", async () => {
+test('REFUSED: the start in a factory of several repositories offers no repository to pick: the workflow is picked, and the wiring places it', async () => {
   const { StartBar } = await import('../src/components/factory/FactoryStart.tsx');
   const factory = filed('quay', { worksOn: ['/code/a', '/code/b'], workflows: ['dev'], workflowRepos: { dev: 'b' } });
   const html = await pagedWith(createElement(StartBar, { factory: 'quay' }), [[['factories'], [factory]], STORE_ANSWER]);

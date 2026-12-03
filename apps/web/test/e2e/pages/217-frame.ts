@@ -16,12 +16,12 @@ import {
   themeOf,
   topBarOf,
 } from '../board.ts';
-import { expectCount, expectNone, expectVisible, idle, Refused, settled } from '../checks.ts';
+import { expectCount, expectNone, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { FACTORIES } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 import { OUT } from '../world.ts';
 
-/** The factory whose floor the page stands on. */
+/** The factory whose pages the page stands on. */
 const FACTORY = FACTORIES.hiring.name;
 
 /** The pane's width, as the design draws it. */
@@ -168,7 +168,8 @@ async function onPhone(page: Page) {
 
 export default {
   /**
-   * The frame on a factory's floor: the store's rail at the left, Factories alone lit; the factory pane beside it, then the page's
+   * The frame on a factory's page, its address first, which opens its Runs: the store's rail at the left, Factories alone lit;
+   * the factory pane beside it, then the page's
    * column, then her sheet when open, over the machine bar across the foot; at 1600 the sheet is a third pane, under it the sheet covers
    * the pane; at 768 the column keeps its 328 pixels. The menu button and Ctrl+B fold the pane, kept across a reload; on a phone a
    * drawer holds the rail and the pane. The pane is left unfolded and the window's size taken back.
@@ -178,9 +179,13 @@ export default {
   expect: async (page) => {
     const size = page.viewportSize();
     try {
+      await page.waitForURL((url) => url.pathname === `/factories/${FACTORY}/runs`, { timeout: WAIT_MS });
       await expectVisible(railPlace(page, 'Factories').and(litOf(page)), "the rail lights Factories on a factory's page");
       await expectCount(litOf(page), 1, 'and no other destination');
-      await expectVisible(placeOf(page, 'Floor').and(page.locator('[aria-current="page"]')), 'the pane lights its Floor');
+      await expectVisible(
+        placeOf(page, 'Runs').and(page.locator('[aria-current="page"]')),
+        "the factory's address opens its Runs, which the pane lights",
+      );
       await expectCount(page.locator('[data-gauges-button]'), 1, 'the gauges stand once, in the machine bar');
       await expectCount(topBarOf(page).locator('[data-pause], [data-factory-picker]'), 0, 'the page head holds no pause and no switcher');
       for (const width of [1600, 1280, 1024, 768]) await atWidth(page, width);

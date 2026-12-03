@@ -1132,51 +1132,6 @@ export function seedDiamond(repo: string, root: string, now = Date.now()) {
 }
 
 /**
- * A run of FACTORIES' `hiring` started `--after` DIAMOND's `running`, a run of the default factory that may still land: on its factory's
- * floor, a ghost that names `running` and draws no card of it. Not seeded with the rest, so no count of the store's runs moves: the page
- * that reads it writes it (`seedChained`) and takes it back.
- */
-export const CHAINED = {
-  id: 'waits-in-a-factory-e2e16',
-  title: 'Waits in a factory',
-  factory: FACTORIES.hiring.name,
-  after: [DIAMOND.running.id],
-  /** What `wf get runs` says of its root, and its card with it. */
-  word: DIAMOND.words.bottom,
-} as const;
-
-/**
- * Write CHAINED's record into the store at `root`, as the diamond's are written (`seedDiamond`), on the checkout at `repo`, from its
- * `main`: in its factory, nothing of it filed. The page takes it back (`dropStoredRun`).
- */
-export function seedChained(root: string, repo: string, now = Date.now()) {
-  const base = execFileSync('git', ['rev-parse', 'main'], { cwd: repo, encoding: 'utf8' }).trim();
-  const workflowDir = path.join(root, 'workflow-diamond');
-  storeRecord(
-    CHAINED.id,
-    JSON.stringify(
-      {
-        id: CHAINED.id,
-        repo,
-        workspace: repo,
-        baseRef: base,
-        branch: 'main',
-        isolate: true,
-        brief: `${CHAINED.title}\n\nA run seeded by npm run e2e, in the factory ${CHAINED.factory}: after ${CHAINED.after.join(' and ')}.`,
-        workflowDir,
-        workflow: [{ name: 'implement', after: [], body: 'Implement it.', harness: 'claude' }],
-        after: CHAINED.after,
-        factory: CHAINED.factory,
-        createdAt: new Date(now).toISOString(),
-        steps: { implement: { taskId: null } },
-      },
-      null,
-      2,
-    ),
-  );
-}
-
-/**
  * HELD's `implement`, as its session said it before the harness stopped it: the prompt, words, a call and its result, and the harness's
  * line, an assistant message the harness made up (`isApiErrorMessage`): no model wrote it.
  */
@@ -1648,24 +1603,18 @@ export const QUEUE = {
   sessions: 2,
 } as const;
 
-/** The three queued cards, in the queue's order. */
-export const QUEUED = [QUEUE.first, QUEUE.refused, QUEUE.third] as const;
-
-/** The queued cards a factory's floor draws as ghosts: FACTORIES.hiring's, and the default floor's, which holds the card of no factory. */
-export const QUEUED_IN = { hiring: [QUEUE.first, QUEUE.refused], default: [QUEUE.third] } as const;
-
 /**
  * Why the tick's start of QUEUE.refused was refused, in the package's words for a card whose workflow is no folder in the inbox, in its
  * factory's tree or in its repository (`workflowFolder`'s sentence, after the card's file and line as `cardWorkflow` says them).
  */
-export const refusedWhy = (root: string, repo: string) =>
+const refusedWhy = (root: string, repo: string) =>
   `${QUEUE.refused.name}.md: \`workflow: ${QUEUE.refused.workflow}\` — no workflow folder at ${path.join(root, 'inbox', QUEUE.refused.workflow)}, nor a workflow named ${QUEUE.refused.workflow} in ${path.join(repo, 'workflows')}. The repository's workflows are: broken, dev — name one, or give the path to a workflow folder.`;
 
 /**
  * Why the tick's start of QUEUE.third was refused, in the package's words for a queued card that names no factory
  * (`unfactoredCardRefusal`, with no start's flag): the card named by the command that shows it, and the factories that read, by name.
  */
-export const unfactoredWhy = () => {
+const unfactoredWhy = () => {
   const names = [FACTORIES.hiring.name, FACTORIES.bare, ...FACTORIES.others].sort().join(', ');
   return `nemia get card ${QUEUE.third.name}: this card names no factory, and a card is started only in the factory named for it, never one taken from its folder or its repo:, which can be two factories'. Write \`factory: <name>\` in its frontmatter — one of ${names}; a new card names it as it is filed: nemia inbox add "<idea>" --factory <name>. Nothing was started.`;
 };
@@ -1679,13 +1628,9 @@ const queuedCardText = (card: { workflow: string; body: string }, queued: string
 
 /**
  * What the daemon's last pass cost, as the tick writes it to `tick-stats.json` (`recordPassCost`): 212 ms over twelve run records, most of
- * it observing claude, which the Factory's header says beside the cap (`a pass takes 212 ms`), with the breakdown on hover.
+ * it observing claude.
  */
-export const PASS = {
-  ms: 212.4,
-  line: 'a pass takes 212 ms',
-  totals: '212 ms, 12 run records read, 812.0 kB read, 1 process started.',
-  seen: 'It saw 12 runs in the store, 3 tasks not settled, 1 queued and 2 admitted.',
+const PASS = {
   cost: (at: string) => ({
     at,
     ms: 212.4,

@@ -25,7 +25,6 @@ import {
 import { startRun, type WorkflowListing } from '../src/lib/api/workflows.ts';
 import { type Factory } from '../src/lib/api/factories.ts';
 import {
-  capLine,
   CARD_KIND,
   chainOffered,
   cardFiling,
@@ -43,9 +42,7 @@ import {
   factoryRepoOf,
   inboxBadgeTitle,
   inPlay,
-  ordinal,
   queueable,
-  queueOf,
   startedCard,
   startPlace,
   triedLine,
@@ -288,48 +285,7 @@ describe('fileCard, dropCard, startCard, queueCard: what the board sends the api
   });
 });
 
-describe('ordinal, queueOf, queueable, triedLine, capLine: the queue as the page and the Factory say it', () => {
-  test('a place is said as a person says it: 1st, 2nd, 3rd, then th — 11th to 13th too — and 21st, 102nd', () => {
-    assert.deepEqual([1, 2, 3, 4, 10, 11, 12, 13, 14, 21, 22, 23, 101, 102, 111, 112, 113].map(ordinal), [
-      '1st',
-      '2nd',
-      '3rd',
-      '4th',
-      '10th',
-      '11th',
-      '12th',
-      '13th',
-      '14th',
-      '21st',
-      '22nd',
-      '23rd',
-      '101st',
-      '102nd',
-      '111th',
-      '112th',
-      '113th',
-    ]);
-  });
-  test("the queue is every card with a place, in its place's order, whatever order the inbox lists them in — a refused card in its place, a started one not", () => {
-    const at = '2026-09-16T10:00:00.000Z';
-    const cards = [
-      entry('a-third', at, { workflow: 'dev', state: 'queued', queued: { at, place: 3 } }),
-      entry('b-parked', at, { workflow: 'dev' }),
-      entry('c-first', at, { workflow: 'dev', state: 'queued', queued: { at, place: 1 } }),
-      entry('d-started', at, { workflow: 'dev', state: 'running', queued: { at, place: null }, startedAs: ['r-1'] }),
-      entry('e-refused', at, {
-        workflow: 'gone',
-        state: 'refused',
-        queued: { at, place: 2 },
-        tried: { at, repo: '/code/app', why: 'no workflow gone.', refused: true },
-      }),
-    ];
-    assert.deepEqual(
-      queueOf(cards).map((c) => c.name),
-      ['c-first', 'e-refused', 'a-third'],
-    );
-    assert.deepEqual(queueOf([]), []);
-  });
+describe('queueable, triedLine: what a card may be queued for, and what its last try says', () => {
   test('REFUSED: a try is shown on a queued or refused card that carries one, never on a started one, whatever it carries', () => {
     const at = '2026-09-16T10:00:00.000Z';
     const tried = { at, repo: '/code/app', why: 'no workflow gone.', refused: true };
@@ -419,14 +375,6 @@ describe('ordinal, queueOf, queueable, triedLine, capLine: the queue as the page
       ),
       'Failed at then on /code/app: git: not a git repository. Not a refusal: the tick tries it again on every pass, where it keeps its place.',
     );
-  });
-  test("a factory's floor says the run slots taken of the machine's cap, on this machine, and how many are queued — `no cap` with none, and the queue left out when empty", () => {
-    assert.equal(capLine({ cap: 4, inFlight: ['a', 'b'] }, 3), '2 of 4 run slots taken on this machine · 3 queued');
-    assert.equal(capLine({ cap: 4, inFlight: ['a', 'b'] }, 0), '2 of 4 run slots taken on this machine');
-    assert.equal(capLine({ cap: 1, inFlight: [] }, 1), '0 of 1 run slots taken on this machine · 1 queued');
-    assert.equal(capLine({ cap: 0, inFlight: null }, 3), 'no cap on this machine · 3 queued');
-    assert.equal(capLine({ cap: 0, inFlight: null }, 0), 'no cap on this machine');
-    assert.equal(capLine({ cap: 0, inFlight: ['a'] }, 0), 'no cap on this machine', 'a count with no cap is no count against one');
   });
 });
 
@@ -568,7 +516,7 @@ describe("cardPlace, cardFiling, factoriesOffered: a card's factory and place, t
     const gone = startPlace(entry('a', null), 'gone', FACTORIES, FILE_FACTORY);
     assert.ok(gone && 'why' in gone, 'a factory the store does not have says why');
   });
-  test("the floor's cards are its factory's in play, asked of the api, never every card of every factory", async (t) => {
+  test("the pane's cards are its factory's in play, asked of the api, never every card of every factory", async (t) => {
     const sent = sending(t, () => answered(200, cardList()));
     await (factoryInboxQuery('pair').queryFn as unknown as () => Promise<InboxEntry[]>)();
     await (factoryInboxQuery('default').queryFn as unknown as () => Promise<InboxEntry[]>)();
@@ -698,18 +646,18 @@ describe('inboxSearch, inboxAskedOf, chainsPulled: what the Inbox page keeps in 
     assert.equal(inboxAskedOf({ phase: 'working' }).fieldSelector, 'status.phase=working', 'a state is one flat page of that phase');
     assert.equal(inboxAskedOf({ cards: 'closed' }).fieldSelector, 'status.inPlay=false');
   });
-  test("a page is one read of the api, with its counts and the labels in use, and the floor's read carries the counts the pane says", async (t) => {
+  test("a page is one read of the api, with its counts and the labels in use, and the pane's read carries the counts it says", async (t) => {
     const sent = sending(t, () => answered(200, cardList()));
     const asked = inboxAskedOf({ search: 'reads' });
     const page = await (inboxPageQuery(asked, 'pair').queryFn as unknown as () => Promise<{ entries: unknown[]; next: string | null }>)();
     assert.deepEqual([page.entries, page.next], [[], null]);
-    const floor = await (factoryInboxQuery('pair').queryFn as unknown as () => Promise<{ counts: Record<string, number> }>)();
-    assert.equal(floor.counts.notStarted, 0);
+    const pane = await (factoryInboxQuery('pair').queryFn as unknown as () => Promise<{ counts: Record<string, number> }>)();
+    assert.equal(pane.counts.notStarted, 0);
     const [first, second] = sent.map((r) => new URL(r.url, 'http://board'));
     assert.equal(first?.pathname, '/api/namespaces/pair/cards');
     assert.equal(first?.searchParams.get('search'), 'reads');
     assert.equal(first?.searchParams.get('limit'), String(INBOX_PAGE));
-    assert.equal(second?.searchParams.get('fieldSelector'), 'status.inPlay=true', 'the floor is the one read of the pane');
+    assert.equal(second?.searchParams.get('fieldSelector'), 'status.inPlay=true', 'the pane has the one read of its cards');
     assert.equal(sent.length, 2, 'one read each: no page past the first');
     assert.equal(inboxPageQuery(asked).queryKey[0], 'inbox');
     assert.notDeepEqual(inboxPageQuery(asked).queryKey, inboxPageQuery(asked, 'pair').queryKey, 'each factory its own key');

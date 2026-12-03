@@ -42,7 +42,7 @@ const statusOf = (applied: typeof RENDERED) => ({
   conditions: [applied, NO_UPGRADE],
 });
 
-/** Go to the page `at` of the factory `name`, its floor for none, read again. */
+/** Go to the page `at` of the factory `name`, its address for none, read again. */
 async function factoryAt(page: Page, name: string, at = '') {
   await page.goto(new URL(`/factories/${name}${at}`, page.url()).href, { waitUntil: 'load' });
   await idle(page);
@@ -61,8 +61,8 @@ export default {
   /**
    * A factory made from a template shows it as the first section of its Settings, read-only: where it is, the version wanted and the one
    * its tree was applied at, each parameter, and each condition the daemon wrote, in its words, the one amiss in the destructive colour;
-   * its floor draws no template. Before the daemon renders it, the card says so and shows no condition; rendered, Applied is True; drifted,
-   * False. A factory made from none shows no template on its Settings. Each state photographed, and the floor that holds the floor alone.
+   * its Runs draw no template. Before the daemon renders it, the card says so and shows no condition; rendered, Applied is True; drifted,
+   * False. A factory made from none shows no template on its Settings. Each state photographed.
    */
   name: 'factory-template',
   route: '/',
@@ -73,9 +73,9 @@ export default {
     const writeStatus = (applied: typeof RENDERED) => storeStatus(SHAPED, statusOf(applied));
     try {
       storeFactory(file, `${JSON.stringify({ volumes: worked([path.join(store!, 'checkout')]), template: TEMPLATE }, null, 2)}\n`);
-      await factoryAt(page, SHAPED);
-      await expectCount(page.locator('[data-template], [data-factory-template]'), 0, 'the floor draws no template');
-      await pictured(page, 'floor');
+      await factoryAt(page, SHAPED, '/runs');
+      await expectCount(page.locator('[data-template], [data-factory-template]'), 0, "the factory's Runs draw no template");
+      await pictured(page, 'runs');
       await settingsOf(page, SHAPED);
       await expectVisible(card.getByText('Template', { exact: true }), 'the templated factory shows its template on its Settings');
       await expectVisible(card.locator('[data-template-version]', { hasText: TEMPLATE.version }), 'with the version wanted');

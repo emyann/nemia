@@ -13,8 +13,6 @@ import {
   edgesOf,
   edgeState,
   edgeStroke,
-  forgetFactoryLayout,
-  forgetFactoryOpen,
   forgetLayout,
   LOOP_DEPTH,
   loopLabel,
@@ -22,15 +20,9 @@ import {
   packetLabel,
   packetsOf,
   parseLayout,
-  parseOpen,
   place,
   secondClick,
-  readFactoryLayout,
-  readFactoryOpen,
-  readNarrowFactoryLayout,
   readLayout,
-  saveFactoryLayout,
-  saveFactoryOpen,
   saveLayout,
   type EdgeStep,
 } from '../src/lib/canvas.ts';
@@ -401,15 +393,9 @@ describe('place, parseLayout and parseOpen: a saved layout and open set read bac
     assert.deepEqual(Object.fromEntries(parseLayout('{"a":{"x":1,"y":-2.5}}')!), { a: { x: 1, y: -2.5 } });
     assert.deepEqual(parseLayout('{}'), new Map());
   });
-  test('a saved open set is refused unless it is a list of run ids', () => {
-    const refused = [null, '', 'not json', 'null', '{}', '"r-1"', '3', '[1]', '["r-1",null]', '["r-1",["r-2"]]', '[""]'];
-    for (const raw of refused) assert.deepEqual(parseOpen(raw), [], String(raw));
-    assert.deepEqual(parseOpen('["r-2","r-1","r-2"]'), ['r-2', 'r-1']);
-    assert.deepEqual(parseOpen('[]'), []);
-  });
 });
 
-describe('the layout store: per run and per Factory, until forgotten, on storage that refuses or is absent', () => {
+describe('the layout store: per run, until forgotten, on storage that refuses or is absent', () => {
   test('storage that refuses every call is survived: nothing read, nothing thrown', (t) => {
     const refuse = () => {
       throw new Error('SecurityError: storage is disabled');
@@ -418,9 +404,6 @@ describe('the layout store: per run and per Factory, until forgotten, on storage
     assert.equal(readLayout('r-1'), null);
     assert.doesNotThrow(() => saveLayout('r-1', new Map([['a', { x: 1, y: 2 }]])));
     assert.doesNotThrow(() => forgetLayout('r-1'));
-    assert.equal(readFactoryLayout(), null);
-    assert.doesNotThrow(() => saveFactoryLayout(new Map([['r-1', { x: 1, y: 2 }]])));
-    assert.doesNotThrow(() => forgetFactoryLayout());
   });
   test('a layout is kept per run until it is forgotten', (t) => {
     const kept = new Map<string, string>();
@@ -445,50 +428,6 @@ describe('the layout store: per run and per Factory, until forgotten, on storage
       { implement: { x: 300, y: 0 } },
       'what is arranged now is read back, and the old arrangement is not laid over it',
     );
-  });
-  test("the Factory's arrangement is kept apart from every run's, until it is forgotten", (t) => {
-    stubStorage(t, memory(new Map()));
-    saveFactoryLayout(new Map([['r-1', { x: 320, y: 0 }]]));
-    assert.deepEqual(Object.fromEntries(readFactoryLayout()!), { 'r-1': { x: 320, y: 0 } });
-    assert.equal(readLayout('r-1'), null);
-    forgetFactoryLayout();
-    assert.equal(readFactoryLayout(), null);
-  });
-  test("the Factory's arrangement saved at the old cell width is read apart, until one is saved or it is forgotten", (t) => {
-    const narrow = JSON.stringify({ 'r-1': { x: 320, y: 0 } });
-    const kept = new Map([['hkb:factory-layout', narrow]]);
-    stubStorage(t, memory(kept));
-    assert.equal(readFactoryLayout(), null, "not read as the arrangement at today's width: its cards are a narrower cell apart");
-    assert.deepEqual(Object.fromEntries(readNarrowFactoryLayout()!), { 'r-1': { x: 320, y: 0 } });
-    saveFactoryLayout(new Map([['r-1', { x: 384, y: 0 }]]));
-    assert.equal(readNarrowFactoryLayout(), null, "the first arrangement saved at today's width is the one read from then on");
-    assert.deepEqual(Object.fromEntries(readFactoryLayout()!), { 'r-1': { x: 384, y: 0 } });
-    kept.set('hkb:factory-layout', narrow);
-    forgetFactoryLayout();
-    assert.equal(readFactoryLayout(), null, 'Reset layout forgets both');
-    assert.equal(readNarrowFactoryLayout(), null, 'Reset layout forgets both');
-  });
-  test("the Factory's open runs are kept in the order opened, apart from its arrangement, until forgotten", (t) => {
-    stubStorage(t, memory(new Map()));
-    assert.deepEqual(readFactoryOpen(), []);
-    saveFactoryOpen(['r-2', 'r-1']);
-    assert.deepEqual(readFactoryOpen(), ['r-2', 'r-1']);
-    saveFactoryLayout(new Map([['r-1', { x: 320, y: 0 }]]));
-    forgetFactoryLayout();
-    assert.deepEqual(readFactoryOpen(), ['r-2', 'r-1'], 'forgetting the arrangement is not closing the runs');
-    saveFactoryLayout(new Map([['r-1', { x: 320, y: 0 }]]));
-    forgetFactoryOpen();
-    assert.deepEqual(readFactoryOpen(), []);
-    assert.deepEqual(Object.fromEntries(readFactoryLayout()!), { 'r-1': { x: 320, y: 0 } });
-  });
-  test('a browser that refuses storage keeps no run open, and throws nothing', (t) => {
-    const refuse = () => {
-      throw new Error('SecurityError: storage is disabled');
-    };
-    stubStorage(t, { getItem: refuse, setItem: refuse, removeItem: refuse });
-    assert.deepEqual(readFactoryOpen(), []);
-    assert.doesNotThrow(() => saveFactoryOpen(['r-1']));
-    assert.doesNotThrow(() => forgetFactoryOpen());
   });
 });
 

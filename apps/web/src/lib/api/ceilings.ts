@@ -10,9 +10,6 @@ import { pace } from '../feed.ts';
 import { call, partOf, read } from './objects.ts';
 import { decoded } from './read.ts';
 
-/** The phases of a pass (`PHASES` in agent-orchestrator's meter.ts; `PASS_PHASES` in lib/pass.ts keeps their order). */
-export type PassPhase = 'records' | 'asks' | 'journals' | 'revisions' | 'observe' | 'runtime' | 'place' | 'assess' | 'act';
-
 /** One phase's cost. */
 const PhaseCost = Schema.Struct({
   ms: Schema.Number,

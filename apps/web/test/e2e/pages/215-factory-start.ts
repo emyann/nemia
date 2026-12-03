@@ -43,7 +43,7 @@ function fileRecordsTakenBack(factory: string, names: readonly string[]) {
 }
 
 /** The brief the page starts its run with. */
-const BRIEF = 'Start a run from the floor of its factory';
+const BRIEF = 'Start a run from the Runs page of its factory';
 /** The file the page hands its run, and its bytes: a PNG's signature and a little more, as small as a screenshot gets. */
 const SHOT = 'shot.png';
 const SHOT_BYTES = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
@@ -57,17 +57,16 @@ const REVIEWER = 'reviewer-e2e';
 const withHires = (text: string, hires: Record<string, string>) => JSON.stringify({ ...(JSON.parse(text) as object), hires }, null, 2);
 
 /**
- * Open the pane's start on a fresh load of the floor, with no bar open (one would cover the pane under 1600), and the side sheet it
- * opens.
+ * Open the head's start on a fresh load of the factory's Runs, with no bar open, and the side sheet it opens.
  */
 async function openStart(page: Page) {
-  const floor = new URL(page.url());
-  floor.searchParams.delete('bar');
-  await page.goto(floor.href, { waitUntil: 'load' });
+  const runs = new URL(page.url());
+  runs.searchParams.delete('bar');
+  await page.goto(runs.href, { waitUntil: 'load' });
   await idle(page);
   await startOf(page).click();
   const bar = page.getByRole('complementary', { name: `Start a run in ${FACTORIES.hiring.name}` });
-  await expectVisible(bar, "the pane's Start a run opens its bar in the side sheet, naming the factory");
+  await expectVisible(bar, "the head's Start a run opens its bar in the side sheet, naming the factory");
   return bar;
 }
 
@@ -133,7 +132,7 @@ async function severalRepos(page: Page, workflow: string, checkout: string, them
 
 export default {
   /**
-   * A run is started from a factory's floor: the pane's Start a run opens its bar in the side sheet on the factory's one repository,
+   * A run is started from a factory's Runs page: the head's Start a run opens its bar in the side sheet on the factory's one repository,
    * fixed, listing the workflows it offers there with its hires. A workflow whose step the factory hires no one into says so in the
    * package's words and cannot be picked. Once the factory hires into it, it is picked; Escape in its brief leaves the field and keeps the
    * brief, and a second Escape closes the bar. Picked again, with a file chosen, the file is listed, uploaded to the factory's files by
@@ -143,7 +142,7 @@ export default {
    * the workflow is picked by name, and, unwired, it says why with the attach; wired by the factory's file, it says the wired one.
    */
   name: 'factory-start',
-  route: `/factories/${FACTORIES.hiring.name}`,
+  route: `/factories/${FACTORIES.hiring.name}/runs`,
   expect: async (page) => {
     const checkout = path.join(store!, 'checkout');
     const factory = FACTORIES.hiring.name;
@@ -231,7 +230,7 @@ export default {
       const seen = problems();
       if (seen.length)
         throw new Refused(
-          `no console error and no failed request while starting a run from a floor — ${seen.length} seen:\n    ${seen.join('\n    ')}`,
+          `no console error and no failed request while starting a run from a factory's Runs — ${seen.length} seen:\n    ${seen.join('\n    ')}`,
         );
     } finally {
       await other.close();

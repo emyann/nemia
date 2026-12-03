@@ -145,16 +145,16 @@ async function contents(page: Page) {
   await expectNoBar(page, 'Escape closes it');
 }
 
-/** The bar's Open and a double click on a block each open the factory's floor, with no bar. */
+/** The bar's Open and a double click on a block each open the factory's Runs, with no bar. */
 async function opens(page: Page) {
   await pressBlock(page, HIRING);
   const bar = await expectFactory(page, HIRING, `a click on ${HIRING}'s block shows it`);
   await bar.getByRole('link', { name: 'Open', exact: true }).click();
-  await expectAt(page, `/factories/${HIRING}`, "the bar's Open opens the factory's floor");
+  await expectAt(page, `/factories/${HIRING}/runs`, "the bar's Open opens the factory's Runs");
   await visit(page, '/');
   await pressBlock(page, HIRING, 'dblclick');
-  await expectAt(page, `/factories/${HIRING}`, `a double click on ${HIRING}'s block opens its floor`);
-  if (barInUrl(page) !== null) throw new Refused(`the floor opens with no bar — it is ${page.url()}`);
+  await expectAt(page, `/factories/${HIRING}/runs`, `a double click on ${HIRING}'s block opens its Runs`);
+  if (barInUrl(page) !== null) throw new Refused(`the Runs open with no bar — it is ${page.url()}`);
   await visit(page, '/');
 }
 
@@ -175,7 +175,7 @@ export default {
   /**
    * The Factories and the frame's bar: a click or Enter on a block shows its factory in the bar, ringed, with the block and the canvas's
    * controls clear of the bar; again, or the empty canvas, closes it, and another block switches it. The factory bar says what the block
-   * says: its repositories, its runs and what it offers, or why its file does not read. Open and a double click open the factory's floor.
+   * says: its repositories, its runs and what it offers, or why its file does not read. Open and a double click open the factory's Runs.
    * The start of a run is not closed by the canvas.
    */
   name: 'factories-bar',

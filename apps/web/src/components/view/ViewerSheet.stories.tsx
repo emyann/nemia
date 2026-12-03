@@ -11,7 +11,7 @@ import { linesOf, onTheFloor } from '../../../.storybook/fixtures/runs';
 import { TextFile, ViewerSheet } from './ViewerSheet';
 import { saysReading, Unread } from '../../../.storybook/unread';
 
-/** The run whose step's files the sheet shows: the first on the floor, its first step holding two files. */
+/** The run whose step's files the sheet shows: the first at work, its first step holding two files. */
 const FLOOR_RUN = onTheFloor.items[0];
 
 /** The step whose files are viewed. */

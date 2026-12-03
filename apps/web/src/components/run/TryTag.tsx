@@ -3,8 +3,8 @@ import { AgentLink } from '../agent/AgentParts';
 import { WorkflowLink } from '../workflow/WorkflowLink';
 import { Body, Label } from '@/components/ui/ds';
 
-/** The tag a try's run wears on Runs, on the Factory and on its own page: started from an agent's page, and not from a workflow. */
-export function TryTag({ agent }: { agent: string }) {
+/** The tag a try's run wears on Runs and on its own page: started from an agent's page, and not from a workflow. */
+function TryTag({ agent }: { agent: string }) {
   return (
     <Label
       size="small"

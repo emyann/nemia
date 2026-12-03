@@ -177,7 +177,7 @@ export const Failure: StoryObj = {
   ),
 };
 
-/** A frame given a ground of its own (`ground`), the floor's, in place of the card's, as a run's tone mixes one. */
+/** A frame given a ground of its own (`ground`), a canvas's, in place of the card's, as a run's tone mixes one. */
 export const Grounded: StoryObj<typeof CutFrame> = {
   args: { hue: 'alive', ground: 'bg-background' },
   render: (args) => (

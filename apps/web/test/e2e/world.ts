@@ -369,13 +369,6 @@ export function storedRuns() {
   ) as string[];
 }
 
-/** The record of every run in the seeded store, read in one go: what a page reads to place a run of its own among them. */
-export function storedRecords() {
-  return (
-    JSON.parse(inApi("return JSON.stringify(t.keysUnder(root, t.runKey('')).map((key) => t.recordText(root, key) ?? ''));")) as string[]
-  ).map((text) => JSON.parse(text) as Record<string, unknown>);
-}
-
 /**
  * What the seeded store holds of its runs, sorted: `record <id>` for each run whose record it holds, and the name of each file under
  * `runs/`: what a page compares before and after a refusal that writes nothing.

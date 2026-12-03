@@ -605,7 +605,7 @@ test("a character card holds one link to its agent's page, and its nodes' links 
   assert.doesNotMatch(html, /<a [^>]*>(?:(?!<\/a>)[\s\S])*<a /, 'no link inside a link');
 });
 
-test("REFUSED: a character card tags each factory its agent fills a step in, linked to its floor above the card's own link; none for none", async () => {
+test("REFUSED: a character card tags each factory its agent fills a step in, linked to its Runs above the card's own link; none for none", async () => {
   const html = await agentCard({ factories: ['nemia', 'pipao'] });
   const tags = [...html.matchAll(/<a [^>]*data-factory-tag="([^"]+)"[^>]*>/g)];
   assert.deepEqual(
@@ -613,7 +613,7 @@ test("REFUSED: a character card tags each factory its agent fills a step in, lin
     ['nemia', 'pipao'],
     html,
   );
-  for (const [tag, name] of tags) assert.match(tag, new RegExp(`href="/factories/${name}"`), "each opens its factory's floor");
+  for (const [tag, name] of tags) assert.match(tag, new RegExp(`href="/factories/${name}"`), "each opens its factory's Runs");
   assert.match(html, /data-factory-tags[^>]*class="[^"]*relative z-10/, "above the name's link stretched over the card");
   assert.doesNotMatch(html, /<a [^>]*>(?:(?!<\/a>)[\s\S])*<a /, 'no link inside a link');
   assert.doesNotMatch(html, /title=/, 'no tooltip: the name link stretched over the card would take its hover');

@@ -35,7 +35,7 @@ Every caption was written for the film, and each one matches a line of the root 
 | 04 card | 22–30 | the card form; "A card describes what you want."; "You describe a piece of work on a card." | the opening paragraph, *Cards and landings* |
 | 05 run | 30–40 | a run's ladder; "Start a card, and a run of agent steps begins."; "An agent does each step. A check decides whether the run continues." | *Workflows of agent steps*, *Checks* |
 | 06 gate | 40–50 | a step waiting; "When a step has a gate, it waits for you."; "Nothing after it starts until you approve." | *Gates that wait on you* |
-| 07 lands | 50–58 | the floor, then a landed run; "A run ends with a landing."; "The work is merged into your base branch once a check passes on the merged code." | the opening paragraph, *Cards and landings* |
+| 07 lands | 50–58 | the Runs, then a landed run; "A run ends with a landing."; "The work is merged into your base branch once a check passes on the merged code." | the opening paragraph, *Cards and landings* |
 | 08 end | 58–65 | the install line; "Works with Claude Code or Codex."; the repository's address | *Claude Code or Codex as the harness* |
 
 `apps/docs/test/readme.test.ts` keeps `nemia.mp4` under 20 MiB and `poster.png` under 1 MiB. When a board picture or a README claim

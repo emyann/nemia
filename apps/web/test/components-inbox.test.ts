@@ -30,15 +30,6 @@ test("REFUSED: a queued card's last try says when as the board writes an instant
   assert.match(words, /^\d{1,2} [A-Z][a-z]{2} (\d{4}, )?\d{1,2}:\d\d [AP]M$/, 'three days ago is another day: never its time alone');
 });
 
-test("a queued card's ghost says how long ago it was queued as every page says an age: just now under a minute, then in minutes", async () => {
-  const { QueueLane } = await import('../src/components/inbox/QueueLane.tsx');
-  const queuedAgo = (ms: number, name: string) =>
-    inboxCard({ name, workflow: 'dev', state: 'queued', queued: { at: new Date(Date.now() - ms).toISOString(), place: 1 } });
-  const html = await routedWith(createElement(QueueLane, { cards: [queuedAgo(20_000, 'fresh'), queuedAgo(3 * 60_000 + 20_000, 'older')] }));
-  const ages = [...html.matchAll(/<time[^>]*>([^<]*)<\/time>/g)].map((m) => m[1]);
-  assert.deepEqual(ages, ['queued just now', 'queued 3 minutes ago']);
-});
-
 /** `LISTED` with the factory `pair` wiring `dev` to `wired`, the folder name of one of its repositories, or to none. */
 const pairWired = (wired: string | null) =>
   LISTED.map((f) =>
@@ -67,22 +58,4 @@ test("a card's start in a factory of two repositories shows the one its wiring g
   assert.match(unwired, /data-unwired="unwired"/);
   assert.match(unwired, /nemia edit factories\/pair \(workflowRepos\.dev: one of a, b\)/, 'naming the attach that wires it');
   assert.doesNotMatch(unwired, /data-factory-repo|>Repository<\/label>/, 'and no repository to start on, nor to pick');
-});
-
-test("a queued card's ghost says the repository its factory wires for its workflow, or not wired — never the card's nor the daemon's", async () => {
-  const { QueueLane } = await import('../src/components/inbox/QueueLane.tsx');
-  const queued = inboxCard({
-    name: 'q',
-    factory: 'pair',
-    workflow: 'dev',
-    repo: '/r/a',
-    state: 'queued',
-    queued: { at: new Date().toISOString(), place: 1 },
-  });
-  const lane = (wired: string | null) => routedWith(createElement(QueueLane, { cards: [queued] }), [[['factories'], pairWired(wired)]]);
-  assert.match(await lane('b'), /data-ghost-repo="true"[^>]*title="\/r\/b"[^>]*>b<\/span>/);
-  const unwired = await lane(null);
-  assert.match(unwired, /data-ghost-repo="not wired"[^>]*>not wired<\/span>/);
-  assert.match(unwired, /title="[^"]*nemia edit factories\/pair \(workflowRepos\.dev/, 'the attach on hover');
-  assert.doesNotMatch(unwired, /daemon/);
 });

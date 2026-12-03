@@ -24,7 +24,7 @@ const goto = async (page: Page, to: string) => {
   await idle(page);
 };
 
-/** How often the floor's queue reads the inbox again (`refetchInterval` in `FactoryCanvas`): no poll is sent sooner after it mounts. */
+/** How long after the page answers a read still counts as its mount's: the pane's inbox read (`factoryInboxQuery`) is not polled. */
 const QUEUE_POLL_MS = 5_000;
 
 /** Each request the page makes while `work` runs. */
@@ -45,7 +45,7 @@ const pathOf = (request: Request) => new URL(request.url()).pathname;
 
 /**
  * The reads of `asked` the page made as it mounted, by the browser's own clock: each sent before `QUEUE_POLL_MS` had passed since the
- * first was answered. The floor's queue mounts after the route's loader has its answer, so its first poll is sent no sooner than that: a
+ * first was answered. The pane mounts after the route's loader has its answer, so its first poll is sent no sooner than that: a
  * poll is never counted, however long the page took to load and settle, and a second read as it mounts always is.
  * @param asked The requests of one read, as the page sent them.
  */
@@ -116,43 +116,44 @@ function appliedBeside(name: string, applied: string) {
 }
 
 /**
- * The floor of FACTORY, loaded whole beside an applied proposal written next to the one that waits (`appliedBeside`), asks its factory's
- * cards in play once as it mounts (`mountReads`), never every card of every factory, and the pane's Proposals line asks the proposals that
- * wait (`WAITING_SELECTOR`), never the whole list, and counts the one: the floor's readers of the cards share one read, and only the
+ * The Runs of FACTORY, loaded whole beside an applied proposal written next to the one that waits (`appliedBeside`), asks its factory's
+ * cards in play once as it mounts (`mountReads`), never every card of every factory, and the pane's Proposals line asks the
+ * proposals that
+ * wait (`WAITING_SELECTOR`), never the whole list, and counts the one: the pane's readers of the cards share one read, and only the
  * proposals page reads every proposal whole. The applied proposal is taken back.
  * @param page The page.
  * @param name The proposal that waits.
  */
-async function floorReads(page: Page, name: string) {
+async function runsReads(page: Page, name: string) {
   const proposals = `/api/namespaces/${FACTORY}/proposals`;
   const applied = `${name}-applied`;
   appliedBeside(name, applied);
   try {
     const heard = await heardDuring(page, async () => {
-      await goto(page, `/factories/${FACTORY}`);
+      await goto(page, `/factories/${FACTORY}/runs`);
       await expectVisible(
         placeOf(page, 'Proposals').getByText('1 wait on you'),
-        "the floor's pane counts the proposal that waits, and not the one applied beside it",
+        'the pane counts the proposal that waits, and not the one applied beside it',
       );
     });
     const every = heard.filter((r) => pathOf(r) === '/api/cards');
     if (every.length > 0)
-      throw new Refused(`the floor never asks every card of every factory — it asked ${every.map((r) => r.url()).join(', ')}`);
+      throw new Refused(`the Runs never ask every card of every factory — it asked ${every.map((r) => r.url()).join(', ')}`);
     const cards = mountReads(heard.filter((r) => pathOf(r) === `/api/namespaces/${FACTORY}/cards`));
     if (cards.length !== 1)
       throw new Refused(
-        `the floor asks its factory's cards once as it mounts — it asked ${cards.length} times: ${cards.map((r) => r.url()).join(', ')}`,
+        `the Runs ask the factory's cards once as they mount — it asked ${cards.length} times: ${cards.map((r) => r.url()).join(', ')}`,
       );
     const selector = new URL(cards[0]?.url() ?? '').searchParams.get('fieldSelector');
     if (selector !== 'status.inPlay=true')
-      throw new Refused(`the floor asks the api for its cards in play (status.inPlay=true) — it asked with ${selector}`);
+      throw new Refused(`the Runs ask the api for the cards in play (status.inPlay=true) — it asked with ${selector}`);
     const asked = heard.filter((r) => pathOf(r) === proposals).map((r) => new URL(r.url()));
     if (!asked.some((url) => url.searchParams.get('fieldSelector') === WAITING_SELECTOR))
       throw new Refused(`the pane asks ${proposals} for the proposals that wait (${WAITING_SELECTOR}) — it asked none`);
     const whole = asked.filter((url) => url.searchParams.get('fieldSelector') !== WAITING_SELECTOR);
     if (whole.length > 0)
       throw new Refused(
-        `the floor never asks the whole list of proposals — it asked ${whole.map((u) => `${u.pathname}${u.search}`).join(', ')}`,
+        `the Runs never ask the whole list of proposals — it asked ${whole.map((u) => `${u.pathname}${u.search}`).join(', ')}`,
       );
   } finally {
     keyspaceWritten(applied, applied, () => undefined);
@@ -241,12 +242,13 @@ async function proposalsLit(page: Page, where: string) {
 }
 
 /**
- * Waiting, the proposal is listed on the factory's proposals page, and the pane's Proposals counts it as one that waits on you; the floor
- * draws no proposal and no template, and asks its cards once and no whole list of proposals (`floorReads`).
+ * Waiting, the proposal is listed on the factory's proposals page, and the pane's Proposals counts it as one that waits on you;
+ * the factory's Runs
+ * draw no proposal and no template, and ask its cards once and no whole list of proposals (`runsReads`).
  */
 async function listedWaiting(page: Page, name: string) {
-  await floorReads(page, name);
-  await expectCount(page.locator('[data-factory-proposals], [data-factory-proposal]'), 0, 'the floor lists no proposal');
+  await runsReads(page, name);
+  await expectCount(page.locator('[data-factory-proposals], [data-factory-proposal]'), 0, "the factory's Runs list no proposal");
   await expectCount(page.locator('[data-template]'), 0, 'nor any template');
   await goto(page, `/factories/${FACTORY}/proposals`);
   await expectVisible(
@@ -319,7 +321,8 @@ async function herDelegationWritten(page: Page) {
 }
 
 /**
- * On the settings, the form writes a delegation of the seeded agent, picked from the list its first letters narrow, over hires' updates; it
+ * On the settings, the form writes a delegation of the seeded agent, picked from the list its first letters narrow, over hires'
+ * updates; it
  * is listed, then removed.
  */
 async function delegated(page: Page) {
@@ -414,7 +417,7 @@ export default {
    * A factory's proposal on the board. In a factory the page writes, a proposal of Nemia's that widens access (its record changed in the
    * store's keyspace), which her message links: her chat draws it under her words with its mark, and Approve applies it there, after
    * which it offers nothing. The factory's proposals page lists it, waiting, then applied, the pane's Proposals lit and counting what
-   * waits off the proposals that wait alone, and the floor lists none, asking the cards once; its link opens its page with the same part,
+   * waits off the proposals that wait alone, and its Runs list none, asking the cards once; its link opens its page with the same part,
    * whose way back is the proposals page. On the factory's settings, the form writes a delegation, listed, then removed. On Nemia's
    * settings, her proposed rule over the factory's proposals is confirmed, read in force, then dropped. The page takes back the factory,
    * its proposal, its folder and hires, and her chat, and her rules.

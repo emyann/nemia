@@ -1,7 +1,6 @@
 import { MarkerType } from '@xyflow/react';
 import type { RunDetail, StepView } from '../../lib/runView';
 import { edgesOf, edgeStroke, LOOP_SOURCE, LOOP_TARGET, type EdgeState, type Packet } from '../../lib/canvas';
-import { contextEdges, runEdges } from '../../lib/factory';
 import { nodeKinds, routedOf, routesOf, takenRoutes } from '../../lib/routing';
 import { statePaint, stepState, type StepState } from '../../lib/status';
 import type { StateFlowEdge } from './StateEdge';
@@ -87,34 +86,4 @@ export function stepEdges(facts: StepGraphFacts, packets: readonly Packet[] = []
     const labelled = e.label ? { ...edge, label: e.label } : edge;
     return e.kind === 'loop' ? { ...labelled, sourceHandle: LOOP_SOURCE, targetHandle: LOOP_TARGET } : labelled;
   }) satisfies StateFlowEdge[] as StateFlowEdge[];
-}
-
-/**
- * The edges between the Factory's cards (`runEdges`): from a run into each card on the floor that still waits on it, out of the one card's
- * right side and into the other's left, dashed: a wait that is over draws nothing.
- *
- * @param runs the runs on the Factory's floor
- */
-export function afterEdges(runs: Parameters<typeof runEdges>[0]) {
-  return runEdges(runs).map((e) => drawn(e.id, e.source, e.target, e.state, false)) satisfies StateFlowEdge[];
-}
-
-/**
- * The lines of what the focused card reads as context (`contextEdges`): faint and dotted, with no arrow, under the class `context-edge`.
- * None without a focus.
- *
- * @param runs the runs on the Factory's floor
- * @param focus the run whose context is drawn, null for none
- */
-export function readEdges(runs: Parameters<typeof contextEdges>[0], focus: string | null) {
-  return contextEdges(runs, focus).map((e) => ({
-    id: e.id,
-    source: e.source,
-    target: e.target,
-    type: 'state',
-    data: { state: 'to-come', loop: false, read: true },
-    className: 'context-edge',
-    selectable: false,
-    focusable: false,
-  })) satisfies StateFlowEdge[] as StateFlowEdge[];
 }

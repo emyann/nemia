@@ -1,6 +1,5 @@
 import type { Page } from 'playwright';
 import { runPath } from '../board.ts';
-import { cardOf } from '../canvas.ts';
 import { expectCount, expectVisible, idle, Refused } from '../checks.ts';
 import { GATED } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -34,8 +33,8 @@ export default {
    * A run in someone's hand is theirs to answer, and the board says so wherever it lists the run. GATED waits at its plan's gate: before,
    * its card is under Waiting on you, which is what the bell counts, and it has no row in flight. Given to ann (`POST …/assignee`, as
    * `nemia assign` does), it leaves Waiting on you — the count chip is one fewer, and no card of it is left there — and is a row in In
-   * flight, with the grey line that says who has it and why, beside its ask, which stays asked; on the Factory's floor its card is not
-   * yellow's and says who has it. Given back (`DELETE`), it is under Waiting on you again, with no line, and the counts are as they were.
+   * flight, with the grey line that says who has it and why, beside its ask, which stays asked. Given back (`DELETE`), it is
+   * under Waiting on you again, with no line, and the counts are as they were.
    * The assignee the page leaves is taken back, as `nemia assign --off` takes it.
    */
   name: 'assignee-listed',
@@ -69,12 +68,6 @@ export default {
         throw new Refused(
           `the counts follow: one fewer waiting on you, one more in flight — they say ${counts}, from ${before} and ${inFlight}`,
         );
-
-      await page.goto(new URL('/factories/default', page.url()).href, { waitUntil: 'load' });
-      await idle(page);
-      const card = cardOf(page, id);
-      await expectVisible(card.locator('[data-assignee-chip]'), "on the floor, the run's card says who has it");
-      await expectCount(card.locator('text="waiting on you"'), 0, 'and does not say it waits on you');
 
       const back = await sent(page, 'DELETE');
       if (back.status !== 200) throw new Refused(`the api takes the run back — it answered ${back.status}: ${back.text}`);

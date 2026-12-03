@@ -4,7 +4,7 @@ import type { Quota, QuotaWindow } from '@/lib/api/quota';
 import { QuotaLine } from './QuotaLine';
 
 /**
- * The quota over a factory's floor: an ask's answer, the windows a token's sessions heard with a turn, and a token none of whose sessions
+ * The quota over a factory's page: an ask's answer, the windows a token's sessions heard with a turn, and a token none of whose sessions
  * has reported one yet. Times are counted back from when the story is drawn, since the line says how long ago against the clock.
  */
 const meta: Meta = { title: 'Frame/QuotaLine' };

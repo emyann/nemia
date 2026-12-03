@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { photograph, recordedUsage, reloadForQuota, themeOf } from '../board.ts';
-import { expectClearOfEachOther } from '../canvas.ts';
 import { expectCount, expectTexts, expectVisible, Refused, settled } from '../checks.ts';
 import { clockWord } from '../../../src/lib/quota.ts';
 import { QUOTA } from '../seed.ts';
@@ -17,10 +16,10 @@ export default {
    * the week resets three days out and always reads with one, and the five-hour window's reset crosses midnight in the two hours before it.
    * Then three ways the harness cannot answer — no plan, a request it refuses, and a `claude` that ends before it answers — each asked
    * again on the reload, read in the state the change makes (`reloadForQuota`), and said in a sentence, with no number. The answer is put
-   * back as seeded, and the floor beside the gauges leaves every card clear of the one beneath it.
+   * back as seeded.
    */
   name: 'quota',
-  route: '/factories/default?bar=gauges',
+  route: '/factories/default/runs?bar=gauges',
   expect: async (page) => {
     const file = path.join(store!, QUOTA.file);
     const written = fs.readFileSync(file, 'utf8');
@@ -53,7 +52,7 @@ export default {
       await expectTexts(
         line.locator('[data-quota-machine]'),
         ['Quota on this machine:'],
-        "led by whose it is: the machine's, not the factory's whose floor shows it",
+        "led by whose it is: the machine's, not the factory's page it is read on",
       );
       const { rate_limits: limits } = (
         JSON.parse(written) as { response: { response: { rate_limits: Record<'five_hour' | 'seven_day', { resets_at: string }> } } }
@@ -116,9 +115,5 @@ export default {
     }
     await reloadForQuota(page, 'fresh');
     await expectCount(page.locator('[data-quota="fresh"]'), 1, 'with the answer put back, the gauges show the quota again');
-
-    await page.getByRole('button', { name: 'Reset layout' }).click();
-    await settled(page);
-    await expectClearOfEachOther(page);
   },
 } satisfies PageSpec;

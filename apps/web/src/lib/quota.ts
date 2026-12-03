@@ -1,5 +1,5 @@
 /**
- * The words of the quota over the Factory's floor (`QuotaLine`), from what the api judged (`Quota`). Pure: the time and the time zone are
+ * The words of the quota over a factory's page (`QuotaLine`), from what the api judged (`Quota`). Pure: the time and the time zone are
  * handed in, the browser's own on the page.
  */
 import { format, isSameDay } from 'date-fns';

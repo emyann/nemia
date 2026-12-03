@@ -1,6 +1,10 @@
 import type { CSSProperties } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { expect, waitFor, within } from 'storybook/test';
+import { DEFAULT_NAMESPACE } from 'objects';
+import { factoriesQuery } from '@/lib/api/factories';
+import { FACTORY, factoryView, seeded } from '../../../.storybook/fixtures/proposals';
 import { FrameHeader } from './FrameHeader';
 import { FramePaneProvider } from './HerSheet';
 
@@ -31,6 +35,24 @@ export const NamesThePage: Story = {
     const head = within(canvasElement);
     await expect(head.getByText('Runs')).toBeVisible();
     await expect(head.queryByRole('button')).toBeNull();
+  },
+};
+
+/** The head of a factory's Runs: its name, and at the right the one filled press, Start a run, which opens the start in the side sheet. */
+export const StartsARun: Story = {
+  args: { path: `/factories/${FACTORY}/runs` },
+  render: (args) => (
+    <QueryClientProvider client={seeded([[factoriesQuery.queryKey, [factoryView(DEFAULT_NAMESPACE, true), factoryView(FACTORY)]]])}>
+      {drawn(args)}
+    </QueryClientProvider>
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    const head = within(canvasElement);
+    const start = await head.findByRole('button', { name: 'Start a run' });
+    await expect(head.getAllByRole('button')).toHaveLength(1);
+    await expect(start).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(start);
+    await waitFor(() => expect(start).toHaveAttribute('aria-expanded', 'true'));
   },
 };
 

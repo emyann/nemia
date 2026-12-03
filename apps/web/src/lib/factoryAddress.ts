@@ -16,7 +16,7 @@ const fromSearch = (match: RegExpExecArray) => (match[1] === 'repo' ? { from: 'r
 
 /** Each page of before the factory's paths whose `?factory=` names its factory, and the path under `/factories/<name>` it now has. */
 const OLD_PAGES: readonly { at: RegExp; rest: (match: RegExpExecArray) => string; adds?: (match: RegExpExecArray) => object }[] = [
-  { at: /^\/$/, rest: () => '' },
+  { at: /^\/$/, rest: () => '/runs' },
   { at: /^\/runs\/?$/, rest: () => '/runs' },
   { at: /^\/inbox$/, rest: () => '/inbox' },
   { at: /^\/workflows((?:\/[^/]+){2,3})?$/, rest: (match) => `/workflows${match[1] ?? ''}` },

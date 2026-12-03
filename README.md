@@ -35,7 +35,7 @@ a harness, a first factory, a first volume, and a first card.
 - **Claude Code or Codex as the harness.** The harness runs every agent session in your factories. Nemia doesn't ship one: you choose
   it on the welcome page.
 
-![The Factory's floor, with runs in flight and one at a gate](apps/web/test/approved/factory-factorycanvas--runs-on-the-floor.png)
+![A factory's Runs, with runs in flight and one waiting on you](apps/web/test/approved/pages-runs--every-state.png)
 
 ## Learn more
 

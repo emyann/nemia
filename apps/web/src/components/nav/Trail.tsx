@@ -33,7 +33,7 @@ export function Trail({ levels }: { levels: readonly TrailLevel[] }) {
 }
 
 /**
- * The first level of a page under a factory's path: the factory, leading to its floor; none at the store's level.
+ * The first level of a page under a factory's path: the factory, leading to its Runs; none at the store's level.
  *
  * @param factory the factory the page sits in, none at the store's level
  */

@@ -1,7 +1,4 @@
-factory
-factory-gate
 quota
-factory-gate-long-names
 runs
 run
 run-radius
@@ -22,7 +19,6 @@ card
 workflow-step
 agents
 capabilities
-factory-mid-gate
 quota-unanswered
 outcome
 folder
@@ -41,7 +37,6 @@ debug-path
 debug-polled
 debug-live
 debug-wide
-factory-frame
 faces
 agent-cards
 questions
@@ -54,10 +49,8 @@ inbox-factory-reads
 factory-start
 factory-tags
 debug-closed
-factory-chained
 bar-sheet
 run-bar
-factory-bar
 factories-bar
 workflow-bar
 frame
@@ -155,6 +148,5 @@ factory-paths
 hold-listed
 assignee-listed
 welcome
-factory-cards-later
 waiting-approve
 frame-grid

@@ -3,7 +3,6 @@ import path from 'node:path';
 import type { Page } from 'playwright';
 import { waitsOnYou } from '../../../src/lib/factory.ts';
 import { askRunAction, fed, partOf, photograph, themeOf, isRunAction, rowsAnswered } from '../board.ts';
-import { cardOf, wordsSaying, gateApprove } from '../canvas.ts';
 import { expectCount, expectVisible, idle, literal, Refused, settled, WAIT_MS } from '../checks.ts';
 import { GATED } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -60,14 +59,6 @@ export default {
       await idle(page);
       await settled(page);
       await photograph(page, path.join(OUT, `hold-open-run-${theme}.png`), { fullPage: true });
-
-      await page.goto(new URL('/factories/default', page.url()).href, { waitUntil: 'load' });
-      await idle(page);
-      const card = cardOf(page, id);
-      await expectVisible(wordsSaying(card, word), `GATED's card says ${word}, in grey`);
-      await expectCount(gateApprove(card), 0, 'and offers no Approve');
-      await page.goto(new URL(`/runs/${id}`, page.url()).href, { waitUntil: 'load' });
-      await idle(page);
 
       const lift = await askRunAction(page, 'Lift…', `Lift the hold on ${id}`);
       await lift.getByRole('button', { name: 'Lift', exact: true }).click();

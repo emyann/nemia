@@ -2,7 +2,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
 import { fedDaemon, photograph, themeOf } from '../board.ts';
-import { expectClearOfEachOther, expectClearOfPanels } from '../canvas.ts';
 import { expectCount, expectUncut, expectVisible, idle, Refused, settled } from '../checks.ts';
 import type { PageSpec } from '../visit.ts';
 import { OUT, store } from '../world.ts';
@@ -36,14 +35,14 @@ export default {
    * store has no daemon.json, which is true — the e2e's api runs with `--no-tick` — so the dot is down and the gauges say so and how to
    * start one: the api. Then a daemon heard from just now, said on the feed as a daemon says it on starting (`fedDaemon`): the dot is ok
    * with no reload, read on that line and not on the fallback a minute later. Then a nemia up alive and silent for 20 minutes, past the 15
-   * that are stale at every 4 s: the dot warns, and the gauges say it stalled, with its silence and the command, each card on the floor
-   * beside them clear of the one beneath it and of the panels. Then an api holder silent as long: said by its kind. Then each heard from
-   * just now: the dot is ok, the gauges say the api's own line and no sentence, and the cap is still over the floor. Then the api's last
+   * that are stale at every 4 s: the dot warns, and the gauges say it stalled, with its silence and the command.
+   * Then an api holder silent as long: said by its kind. Then each heard from
+   * just now: the dot is ok, the gauges say the api's own line and no sentence. Then the api's last
    * pass could not read a harness (`tick-stats.json`'s `unobserved`): the dot warns, `ticking, harness unread`, its title the api's line
    * and each reason on a line of its own. The files are taken back, and the store reads as seeded again.
    */
   name: 'daemon',
-  route: '/factories/default?bar=gauges',
+  route: '/factories/default/runs?bar=gauges',
   expect: async (page) => {
     const file = path.join(store!, 'daemon.json');
     const stats = path.join(store!, 'tick-stats.json');
@@ -97,10 +96,6 @@ export default {
       }
       await expectUncut(stalled, 'the line is read whole, wrapped rather than cut');
       await shoot('stale');
-      await page.getByRole('button', { name: 'Reset layout' }).click();
-      await settled(page);
-      await expectClearOfEachOther(page);
-      await expectClearOfPanels(page, 'with the gauges beside the floor');
 
       fs.writeFileSync(file, daemonFile(20 * MIN + 30_000, API_HOLDER));
       await reload(page);
@@ -119,7 +114,6 @@ export default {
       ] as const) {
         fs.writeFileSync(file, daemonFile(1_000, holder));
         await reload(page);
-        await expectVisible(page.locator('[data-cap]'), 'the cap is still said over the floor');
         await expectCount(
           line,
           0,

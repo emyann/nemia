@@ -133,7 +133,7 @@ const sameBar = (one: Bar, other: Bar) => barValue(one) === barValue(other);
 export const nextBar = (open: Bar | undefined, pressed: Bar) => (open && sameBar(open, pressed) ? undefined : pressed);
 
 /**
- * The page Open visits from the bar: a factory's floor, a run's page, a step's session, a workflow's step's page, or none for what is no
+ * The page Open visits from the bar: a factory's Runs, a run's page, a step's session, a workflow's step's page, or none for what is no
  * page, the start of a run, the gauges and the runs waiting on you.
  */
 type BarPage =
@@ -156,7 +156,7 @@ export const stepPage = (bar: Extract<Bar, { kind: 'spec' }>, place: PagePlace =
   }) satisfies Extract<BarPage, { search: PagePlace }> as Extract<BarPage, { search: PagePlace }>;
 
 /**
- * The page the bar's Open visits for `bar`: a factory's floor for a factory, a run's page for a run, the step's session for a step, the
+ * The page the bar's Open visits for `bar`: a factory's Runs for a factory, a run's page for a run, the step's session for a step, the
  * step's page for a workflow's step, read in `place`, the place the page under the bar is read in, and none for the start of a run, the
  * gauges or the runs waiting on you, which have no page of their own: each row of those opens its run's.
  * @param bar What the bar shows.
@@ -185,25 +185,6 @@ export function barOpens(bar: Bar, place: PagePlace = {}) {
     case 'gauges':
     case 'waiting':
       return null satisfies BarPage | null as BarPage | null;
-  }
-}
-
-/**
- * Whether `open` shows what is the whole machine's, not a page's: its gauges, or the runs waiting on you across every factory.
- * @param open What the bar shows, or undefined while it is closed.
- */
-export function wholeMachine(open: Bar | undefined) {
-  switch (open?.kind) {
-    case 'gauges':
-    case 'waiting':
-      return true;
-    case 'factory':
-    case 'run':
-    case 'step':
-    case 'spec':
-    case 'start':
-    case undefined:
-      return false;
   }
 }
 

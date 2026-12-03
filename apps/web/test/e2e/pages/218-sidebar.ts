@@ -91,7 +91,7 @@ async function badgeColour(page: Page) {
 /**
  * The default factory's pane counts the seed's runs waiting on you on its Runs badge. On a factory's list, another factory picked keeps
  * the place under its path, every place of the pane leading under it and its lines its own; on a run's page a factory picked opens its
- * runs; Factories in the rail leads to the store's floor.
+ * runs; Factories in the rail leads to the store's Factories page.
  */
 async function picks(page: Page) {
   await waitingIs(page, 'on the store');
@@ -119,7 +119,7 @@ async function picks(page: Page) {
   await expectAt(page, `/factories/${OTHER}/workflows`, '', 'Workflows stays in the factory');
   await sidebar(page);
   await railPlace(page, 'Factories').click();
-  await expectAt(page, '/', '', 'Factories leads to the store floor');
+  await expectAt(page, '/', '', 'Factories leads to the store page');
   await sidebar(page);
   await visit(page, `/runs/${FOLDER.id}`);
   const home = pickedIn(new URL(page.url()));
@@ -131,13 +131,14 @@ async function picks(page: Page) {
 }
 
 /**
- * The pane's Start a run starts in its factory, named in the address. An address naming the start in no factory asks for the factory
+ * The Start a run on a factory's Runs starts in its factory, named in the address. An address naming the start in no factory asks
+ * for the factory
  * first; moving through the factories with the keyboard picks none, and pressing one opens the start in it, named in the address.
  */
 async function asksItsFactory(page: Page) {
   await visit(page, `/factories/${FACTORY}/runs`);
   await startOf(page).click();
-  await expectVisible(page.getByRole('complementary', { name: `Start a run in ${FACTORY}` }), `the pane's start starts in ${FACTORY}`);
+  await expectVisible(page.getByRole('complementary', { name: `Start a run in ${FACTORY}` }), `the head's start starts in ${FACTORY}`);
   await expectAt(page, `/factories/${FACTORY}/runs`, `?bar=start%3A${FACTORY}`, `and the address names it start:${FACTORY}`);
   await visit(page, '/runs?bar=start');
   const bar = page.getByRole('complementary', { name: 'Start a run', exact: true });

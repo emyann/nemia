@@ -298,7 +298,7 @@ describe("the factories are read as objects and made the pages' view: the Factor
       "no schedules asked: only a factory's Settings draws them",
     );
   });
-  test("the places of the floor are one read of the list, no factory's lines asked", async (t) => {
+  test("the places of the pane are one read of the list, no factory's lines asked", async (t) => {
     const sent = serving(t, (url) => {
       if (url.startsWith('/api/factories?') || url === '/api/factories')
         return factoryList(factoryObject({ metadata: { name: 'default' }, spec: { workflows: undefined } }), factoryObject());

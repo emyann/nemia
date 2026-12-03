@@ -3,7 +3,7 @@
  * its own parts (`ui/ds/components/Chip.tsx`). Each slot names the kit's roles.
  *
  * Three axes. `size` is how much it says, each size all the one under it says and more (`says`, `lib/runSays.ts`). `layout` is its
- * shape at md, where the runs list draws a row and the floor a card of the same things. `tone` is its state's meaning, the one colour
+ * shape at md, where the runs list draws a row and a card the same things. `tone` is its state's meaning, the one colour
  * it carries (`ChipTone`, `lib/nowChip.ts`): on its chip, its words and, as a card, its edge and its ground — the surface mixed with
  * that tone's role, two roles and nothing else; in light, yours and failure keep the card's own ground, where their inks would fall under
  * 4.5:1 on the mix.

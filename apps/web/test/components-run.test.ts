@@ -33,7 +33,6 @@ import {
 
 const { createElement } = await import('react');
 const { renderToStaticMarkup } = await import('react-dom/server');
-const { ReactFlowProvider } = await import('@xyflow/react');
 const { RunGone } = await import('../src/components/run/RunGone.tsx');
 const { KindsBehind } = await import('../src/components/run/KindsBehind.tsx');
 const { RunClock: RunClockCell, RunCost: RunCostCell } = await import('../src/components/look/RunFigures.tsx');
@@ -361,81 +360,6 @@ test("a try's run is tagged try and names the agent it tried, linked to its page
     }),
   );
   assert.match(paged, /href="\/factories\/nemia\/workflows\/user\/notes\?repo=%2Fcode%2Fapp"/, paged);
-});
-
-/** A run's card on the floor, inside the router its title links with, as the floor draws it: shown in the bar or not (`inspected`). */
-async function cardMarkup(run: RunDetail, inspected: boolean, reads: string[] = [], open = false) {
-  const { RunNode } = await import('../src/components/run/RunNode.tsx');
-  const data = {
-    run,
-    among: [],
-    reads,
-    finished: false,
-    open,
-    detail: null,
-    trouble: null,
-    inspected,
-    selected: null,
-    onToggle() {},
-    onStep() {},
-  };
-  const props = { id: run.id, type: 'run' as const, data, dragging: false, zIndex: 0, isConnectable: false, positionAbsoluteX: 0 };
-  return pagedWith(createElement(ReactFlowProvider, null, createElement(RunNode, { ...props, positionAbsoluteY: 0 } as never)));
-}
-
-test('the card the bar shows is banded in the cut and marked as inspected, and a card it does not show is not', async () => {
-  const shown = await cardMarkup(atGate(), true);
-  assert.match(shown, /data-inspected="true"/);
-  assert.match(shown, /data-ringed="focus"/);
-  const other = await cardMarkup(atGate(), false);
-  assert.doesNotMatch(other, /data-inspected/);
-  assert.doesNotMatch(other, /data-ringed="focus"/);
-});
-
-test('a card that reads runs as context says how many in a chip, each run on hover by its id and title — and a card that reads none has none', async () => {
-  const { readsLines } = await import('../src/lib/factory.ts');
-  const reader = atGate({}, { context: ['landed-a1', 'gone-b2'] });
-  const reads = readsLines(reader, [{ id: 'landed-a1', brief: '# Cache the floor\nand more' }]);
-  assert.deepEqual(reads, ['landed-a1 — Cache the floor', 'gone-b2'], 'a run the list does not have is said by its id');
-  const html = await cardMarkup(reader, false, reads);
-  const chip = /<span[^>]*data-context="true"[^>]*>[\s\S]*?<\/span>/.exec(html)?.[0] ?? '';
-  assert.match(chip, /title="landed-a1 — Cache the floor\ngone-b2"/);
-  assert.match(chip, />⧉ reads 2 runs</);
-  assert.doesNotMatch(await cardMarkup(atGate(), false), /data-context/);
-});
-
-test("a ghost's card says it waits on the first run it waits on, by its mark, and opened names every run it waits on, each a link", async () => {
-  const base = atGate({}, { waitingOnYou: [], waitingOnYouWords: [] });
-  const ghost: RunDetail = {
-    ...base,
-    toDecide: null,
-    steps: base.steps.map((step) => ({ ...step, phase: 'pending', reason: 'Waiting', on: 'run' as const })),
-    waiting: {
-      runs: [
-        { run: 'a-1x2y', missing: false, cancelledAt: null, failed: false },
-        { run: 'b-3z', missing: false, cancelledAt: null, failed: false },
-      ],
-      word: 'after a-1x2y and b-3z land',
-      advice: 'it starts once both land',
-      waitingOnYou: false,
-    },
-  };
-  const html = await cardMarkup(ghost, false);
-  assert.match(html, /data-ghost-run="true"/, 'the card is a ghost');
-  const words = /<span[^>]*data-now-words="true"[^>]*>([\s\S]*?)<\/span><\/span>(?=<\/span>)/.exec(html)?.[0] ?? '';
-  assert.match(words, /title="[^"]*\nit starts once both land"/, "its words whole, then the api's advice, on hover");
-  assert.deepEqual(
-    [...words.matchAll(/data-run-mark="([^"]+)"/g)].map((m) => m[1]),
-    ['a-1x2y'],
-    'the run it waits on is its mark',
-  );
-  const opened = await cardMarkup(ghost, false, [], true);
-  const waitsOn = /data-runs="Waits on"[\s\S]*?(?=data-runs="Waited on by")/.exec(opened)?.[0] ?? '';
-  assert.deepEqual(
-    [...waitsOn.matchAll(/href="\/runs\/([^"]+)"/g)].map((m) => m[1]),
-    ['a-1x2y', 'b-3z'],
-    'opened, each run it waits on is a link to its page',
-  );
 });
 
 test("the run bar: the run's title and id, what it asks of a person (`AsksOfYou`), its steps each a button with its status, and its brief", async () => {

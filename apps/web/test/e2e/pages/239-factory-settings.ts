@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
-import { photograph, sidebar, themeOf } from '../board.ts';
+import { photograph, placeOf, sidebar, themeOf } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { budgetWord } from '../../../src/lib/money.ts';
 import { FACTORIES, WORKFLOWS } from '../seed.ts';
@@ -133,11 +133,11 @@ async function expectKept(section: Locator, kept: 'store' | 'folder', file: stri
 }
 
 /**
- * The floor's Settings leads to the factory's settings page, whose sidebar still picks the factory, and which reads the instruction from
+ * The pane's Settings leads to the factory's settings page, whose sidebar still picks the factory, and which reads the instruction from
  * `NEMIA.md`, no file there yet.
  */
 async function followSettings(page: Page, section: Locator, checkout: string) {
-  await page.locator('[data-floor-options]').getByRole('link', { name: 'Settings', exact: true }).click();
+  await placeOf(page, 'Settings').click();
   await page.waitForURL((url) => url.pathname === `/factories/${FACTORY}/settings`, { timeout: WAIT_MS });
   await idle(page);
   await expectVisible(page.getByRole('heading', { level: 1, name: FACTORY }), "the page is headed with the factory's name");
@@ -217,7 +217,7 @@ const asRead = (text: string) => ({ generation: 1, ...(JSON.parse(text) as Recor
 
 export default {
   /**
-   * A factory's settings, reached by the Settings link on its floor. Its rules, drawn above its instruction: none yet; written, they are
+   * A factory's settings, reached by the Settings place of its pane. Its rules, drawn above its instruction: none yet; written, they are
    * the store's `RULES.md` for the factory, read again on a reload, then cleared, asked twice. Its instruction, said as Nemia's, read by
    * default from `NEMIA.md` in the factory's first folder, no file there yet. Pointed at a file of that folder, it reads that file and
    * the factory's file names its path; Back to NEMIA.md undoes it. Kept in the store, its words are saved to the store's file and read
@@ -226,7 +226,7 @@ export default {
    * file's `costLines`, shown and read again on a reload, then cleared.
    */
   name: 'factory-settings',
-  route: `/factories/${FACTORY}`,
+  route: `/factories/${FACTORY}/runs`,
   expect: async (page) => {
     const checkout = path.join(store!, 'checkout');
     const factoryName = FACTORY;

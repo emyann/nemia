@@ -32,7 +32,7 @@ export const MODES: Record<RetryMode, string> = {
  * agent-orchestrator). Its `answers` are a person's to the questions the step's closeout asks, which the api checks and writes as
  * the try's message, the `message` beside them their note.
  *
- * Sent in the run's namespace: `namespace` where the caller holds it, as a card on the floor does, else the run's own (`useRunNamespace`).
+ * Sent in the run's namespace: `namespace` where the caller holds it, as a card does, else the run's own (`useRunNamespace`).
  *
  * @param runId the run the try is asked of
  * @param step the step the try is asked for, unless a mutation names another

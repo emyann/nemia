@@ -1,47 +1,36 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { createFileRoute } from '@tanstack/react-router';
-import { FactoryCanvas } from '@/components/factory/FactoryCanvas';
+import { createFileRoute, defaultStringifySearch, redirect } from '@tanstack/react-router';
 import { routeLink } from '@/components/nav/routeLink';
+import { placeHref } from '@/components/nav/nav';
 import { Button, Card, CardContent, Title } from '@/components/ui/ds';
 import { factoryPlacesQuery } from '@/lib/api/factories';
-import { factoryInboxQuery } from '@/lib/api/inbox';
-import { openRunsQuery } from '@/lib/api/runs';
 import { storeQuery } from '@/lib/api/store';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 export const Route = createFileRoute('/factories/$factory')({
   /**
-   * Waits for the factories as places (`factoryPlacesQuery`, the list alone, no factory's lines) and the factory's runs that are not
-   * finished (`openRunsQuery`, its namespace its name, `default` the runs of no factory), and nothing more: the floor draws as soon as
-   * those are read. It starts the factory's cards in play (`factoryInboxQuery`) for the queue's ghosts beside the floor without waiting on
-   * them, so the page never waits on the inbox; the lane comes after, and the floor fits again as it comes (`FactoryCanvas`). A prefetch
-   * never throws: what cannot be read says so over the floor, and the runs are drawn all the same.
+   * A factory's address opens its Runs: waits for the factories as places (`factoryPlacesQuery`, the list alone, no factory's lines) and,
+   * where the name is one of them, redirects to the factory's Runs in place of its history entry, the address's search kept whole. A name
+   * no factory has is left to the page, which says so.
    */
-  loader: async ({ context, params }) => {
-    void context.queryClient.prefetchQuery(factoryInboxQuery(params.factory));
-    await Promise.all([
-      context.queryClient.ensureQueryData(factoryPlacesQuery),
-      context.queryClient.ensureQueryData(openRunsQuery(params.factory)),
-    ]);
+  loader: async ({ context, params, location }) => {
+    const factories = await context.queryClient.ensureQueryData(factoryPlacesQuery);
+    if (factories.some((f) => f.name === params.factory))
+      throw redirect({ href: `${placeHref('runs', params.factory)}${defaultStringifySearch(location.search)}`, replace: true });
   },
   staticData: { frame: 'bleed' },
   component: FactoryPage,
-  errorComponent: ({ error }) => <ReadTrouble what="the factories and their runs" error={error} className="p-4" />,
+  errorComponent: ({ error }) => <ReadTrouble what="the factories" error={error} className="p-4" />,
 });
 
 /**
- * Inside a factory: its floor alone, the strip over the runs it holds and the cards queued in it (`FactoryCanvas`), the factory named in
- * the top bar's picker (`FactoryPicker`). Nothing is drawn above the floor: the template the factory is made from is a section of its
- * Settings, and its proposals a page of their own (`/factories/$factory/proposals`). A name the api lists no factory by says so: no route
- * of the api is asked about it.
+ * A name the api lists no factory by says so, how to make it, and leads back to the Factories: no route of the api is asked about it.
+ * A listed name never draws: its loader redirects to its Runs.
  */
 function FactoryPage() {
   const { factory: name } = Route.useParams();
-  const { data: factories } = useSuspenseQuery(factoryPlacesQuery);
-  const { data: open } = useSuspenseQuery(openRunsQuery(name));
-  const factory = factories.find((f) => f.name === name);
-  if (!factory) return <NoSuchFactory name={name} />;
-  return <FactoryCanvas open={open} factory={factory} />;
+  useSuspenseQuery(factoryPlacesQuery);
+  return <NoSuchFactory name={name} />;
 }
 
 /** A button to a route, as the router draws its links (`routeLink`). */

@@ -297,19 +297,6 @@ export function parseLayout(raw: string | null) {
 const layoutKey = (runId: string) => `nemia:canvas-layout:v2:${runId}`;
 
 /**
- * The Factory's arrangement, one per browser: where each run's card was left, by run id.
- *
- * `v2`, the key of an arrangement whose cells are wide enough to hold a card's rail. One under the key an older board wrote puts its cards
- * a narrower cell apart: it is read only while no `v2` one is saved, widened on the way (`widenLayout`), and forgotten when the first `v2`
- * one is.
- */
-const FACTORY_KEY = 'nemia:factory-layout:v2';
-const NARROW_FACTORY_KEY = 'hkb:factory-layout';
-
-/** The Factory's open runs, one list per browser, beside its arrangement: whose cards are open on their steps, in the order opened. */
-const FACTORY_OPEN_KEY = 'nemia:factory-open';
-
-/**
  * Where a person left a run's steps, as this browser saved it; null where it saved none, or storage is refused.
  * @param runId The run's id.
  */
@@ -326,39 +313,3 @@ export const saveLayout = (runId: string, at: ReadonlyMap<string, Point>) =>
  * @param runId The run's id.
  */
 export const forgetLayout = (runId: string) => forgetStored(layoutKey(runId));
-
-export const readFactoryLayout = () => readStored(FACTORY_KEY, parseLayout, null);
-/** The arrangement saved while a cell was narrower, as it was saved: for `widenLayout`. */
-export const readNarrowFactoryLayout = () => readStored(NARROW_FACTORY_KEY, parseLayout, null);
-/**
- * Saves the Factory's arrangement under the `v2` key, and forgets the one saved while a cell was narrower.
- * @param at Where each run's card was left, by run id.
- */
-export const saveFactoryLayout = (at: ReadonlyMap<string, Point>) => {
-  store(FACTORY_KEY, JSON.stringify(Object.fromEntries(at)));
-  forgetStored(NARROW_FACTORY_KEY);
-};
-export const forgetFactoryLayout = () => {
-  forgetStored(FACTORY_KEY);
-  forgetStored(NARROW_FACTORY_KEY);
-};
-
-export const readFactoryOpen = () => readStored(FACTORY_OPEN_KEY, parseOpen, []);
-/**
- * Saves the Factory's open runs, in this browser.
- * @param ids The ids of the runs whose cards are open, in the order opened.
- */
-export const saveFactoryOpen = (ids: readonly string[]) => store(FACTORY_OPEN_KEY, JSON.stringify(ids));
-export const forgetFactoryOpen = () => forgetStored(FACTORY_OPEN_KEY);
-
-/**
- * The open runs as they were saved: run ids, each once, in order; none for anything that is not a list of ids.
- * @param raw What storage holds under the open runs' key, or null where it holds nothing.
- */
-export function parseOpen(raw: string | null) {
-  if (raw === null) return [];
-  const json = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(raw);
-  if (Option.isNone(json)) return [];
-  const value = json.value;
-  return Array.isArray(value) && value.every((id) => typeof id === 'string' && id !== '') ? [...new Set<string>(value)] : [];
-}

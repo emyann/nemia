@@ -1,13 +1,12 @@
 /**
  * The factories as the board splits the machine by them (src/lib/factories.ts): a block a factory, the default one only while no factory
- * is filed and it holds runs; each run and queued card in the factory its record or card names, the default factory's naming none; where a
- * floor starts a run; and, for the pages that list the whole machine, the factory each run or card is tagged with, what the factory picked
+ * is filed and it holds runs; each run in the factory its record names, the default factory's naming none; where a factory starts a run;
+ * and, for the pages that list the whole machine, the factory each run or card is tagged with, what the factory picked
  * keeps, the factories a workflow listed with no factory is in and where the address's place reads a list of workflows.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { Factory } from '../src/lib/api/factories.ts';
-import type { InboxEntry } from '../src/lib/api/inbox.ts';
 import type { RunView } from '../src/lib/api/judged.ts';
 import {
   conditionAmiss,
@@ -20,12 +19,11 @@ import {
   factoryIn,
   namespaceOf,
   pagePlaceOf,
-  floorPlace,
+  startPlace,
   hireOnCreate,
   hirePlaceOf,
   listPlace,
   fromWord,
-  queuedIn,
   runsIn,
   shownIn,
   startRepo,
@@ -121,12 +119,6 @@ describe('openBlocks, blockOf, factoriesShown: the machine split into a block a 
     assert.deepEqual(ids(runsIn(runs, factory('pipao'))), ['p']);
     assert.deepEqual(ids(runsIn(runs, factory('nope'))), []);
   });
-  test("each queued card is in the factory it names, the default factory's naming none", () => {
-    const card = (name: string, factoryName: string | null) => ({ name, factory: factoryName }) as InboxEntry;
-    const cards = [card('d', null), card('n', 'nemia')];
-    assert.deepEqual(names(queuedIn(cards, fallback)), ['d']);
-    assert.deepEqual(names(queuedIn(cards, factory('nemia'))), ['n']);
-  });
   test("a block's runs, in flight and waiting on you are its own answer's counts, never another factory's; its workflows and hires its file's", () => {
     const opens = new Map([
       ['harbour', answer(1, 3, 4)],
@@ -193,7 +185,7 @@ describe('openBlocks, blockOf, factoriesShown: the machine split into a block a 
   });
 });
 
-describe('startRepo, floorPlace, whyNotStarted, untrustedFor: where a workflow or a floor starts a run, and why it cannot', () => {
+describe('startRepo, startPlace, whyNotStarted, untrustedFor: where a workflow or a factory starts a run, and why it cannot', () => {
   test("a workflow starts on the repository the factory's wiring names for it, else its only one; never on a card's: the orchestrator's workflowRepo", () => {
     const pair = { worksOn: ['/r/app', '/r/docs'] };
     const rows: Array<[string, Partial<Factory>, string, string | null, 'none' | 'unwired' | 'unknown' | 'shared' | null]> = [
@@ -237,20 +229,20 @@ describe('startRepo, floorPlace, whyNotStarted, untrustedFor: where a workflow o
     assert.equal(placeQuery({ factory: 'default', repo: '/code/app' }), '');
     assert.equal(placeQuery({ factory: 'hiring', repo: '/r/x' }), '?factory=hiring&repo=%2Fr%2Fx');
   });
-  test('the default floor starts no run: every run started from a floor names its factory', () => {
-    assert.equal(floorPlace(fallback), null);
+  test('the default factory starts no run: every run started from a factory names its factory', () => {
+    assert.equal(startPlace(fallback), null);
   });
-  test('a named floor starts on its one repository, on none until a person picks among several, and says why when it cannot start', () => {
-    assert.deepEqual(floorPlace(factory('nemia')), { factory: 'nemia', repos: ['/code/nemia'], repo: '/code/nemia' });
-    assert.deepEqual(floorPlace(factory('pair', { worksOn: ['/r/a', '/r/b'] })), {
+  test('a named factory starts on its one repository, on none until a person picks among several, and says why when it cannot start', () => {
+    assert.deepEqual(startPlace(factory('nemia')), { factory: 'nemia', repos: ['/code/nemia'], repo: '/code/nemia' });
+    assert.deepEqual(startPlace(factory('pair', { worksOn: ['/r/a', '/r/b'] })), {
       factory: 'pair',
       repos: ['/r/a', '/r/b'],
       repo: null,
     });
-    const broken = floorPlace(factory('broken', { worksOn: ['/r/a'], error: '/wf/factories/broken.json is not JSON' }));
+    const broken = startPlace(factory('broken', { worksOn: ['/r/a'], error: '/wf/factories/broken.json is not JSON' }));
     assert.ok(broken && 'why' in broken, 'a factory whose file does not read cannot start');
     assert.match(broken.why, /broken[\s\S]*\/wf\/factories\/broken\.json is not JSON/);
-    const none = floorPlace(factory('bare', { worksOn: [] }));
+    const none = startPlace(factory('bare', { worksOn: [] }));
     assert.ok(none && 'why' in none, 'a factory on no repository cannot start');
     assert.match(none.why, /bare/);
   });
@@ -339,9 +331,9 @@ describe('namespaceOf, factoryIn, shownIn, workflowFactories, listPlace, hirePla
     assert.deepEqual(listPlace({ factory: 'gone' }, factories), { kind: 'refused', factory: 'gone', why: 'No factory is named gone.' });
     assert.deepEqual(listPlace({ factory: 'gone' }, []), { kind: 'refused', factory: 'gone', why: 'No factory is named gone.' });
     const why = (name: string, of: Factory) => {
-      const floor = floorPlace(of);
-      assert.ok(floor && 'why' in floor);
-      assert.deepEqual(listPlace({ factory: name, repo: '/x' }, factories), { kind: 'refused', factory: name, why: floor.why });
+      const start = startPlace(of);
+      assert.ok(start && 'why' in start);
+      assert.deepEqual(listPlace({ factory: name, repo: '/x' }, factories), { kind: 'refused', factory: name, why: start.why });
     };
     why('broken', broken);
     why('homeless', homeless);

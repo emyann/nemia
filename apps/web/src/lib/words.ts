@@ -269,7 +269,7 @@ export const NOW_WORDS = {
 } as const;
 
 /**
- * Where a run stands, in a word, as the start form, the run's header and the floor's run tag name it (`standingOf`): waiting on a
+ * Where a run stands, in a word, as the start form, the run's header and its tag name it (`standingOf`): waiting on a
  * person, running, or finished; a cancelled run says `ENDED.cancelled.word`.
  */
 export const STANDING = { waiting: 'waiting', running: 'running', finished: 'finished' } as const;

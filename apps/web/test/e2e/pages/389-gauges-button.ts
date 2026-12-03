@@ -8,9 +8,6 @@ import { expectCount, expectTexts, expectVisible, feedAnswered, idle, Refused, s
 import type { PageSpec } from '../visit.ts';
 import { OUT } from '../world.ts';
 
-/** The Factory's queue lane, beside the floor. */
-const lane = (page: Page) => page.getByRole('complementary', { name: 'Queued cards' }) satisfies Locator;
-
 /** The gauges button's own box, which carries what its dot and mark say. */
 const markOf = (page: Page) => machineBarOf(page).locator('[data-gauges-button]') satisfies Locator;
 
@@ -34,7 +31,7 @@ async function says(page: Page) {
 
 /**
  * Pressed, the button opens the machine's gauges in the frame's side sheet — the daemon, the feed, what is at work as the api's runs make
- * it, the quota and the version the api answers — the queue lane giving its room to the floor; pressed again it closes them.
+ * it, the quota and the version the api answers; pressed again it closes them.
  */
 async function opens(page: Page) {
   await gaugesButtonOf(page).click();
@@ -56,13 +53,11 @@ async function opens(page: Page) {
     'and the version the api answers',
   );
   if ((await gaugesButtonOf(page).getAttribute('aria-expanded')) !== 'true') throw new Refused('the button says the gauges are open');
-  await expectCount(lane(page), 0, 'the queue lane gives its room to the floor while the gauges are open');
   await settled(page);
   await photograph(page, path.join(OUT, `gauges-button-open-${await themeOf(page)}.png`));
   await gaugesButtonOf(page).click();
   await page.waitForURL((url) => !url.searchParams.has('bar'));
   await expectCount(bar, 0, 'pressed again, the gauges close');
-  await expectVisible(lane(page), 'and the queue lane is back');
 }
 
 export default {
@@ -72,7 +67,7 @@ export default {
    * is its own page's (`480-pause.ts`).
    */
   name: 'gauges-button',
-  route: '/factories/default',
+  route: '/factories/default/runs',
   expect: async (page) => {
     await says(page);
     await opens(page);

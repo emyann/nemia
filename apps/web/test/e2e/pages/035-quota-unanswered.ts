@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { photograph, recordedUsage, reloadForQuota, themeOf } from '../board.ts';
-import { expectClearOfEachOther } from '../canvas.ts';
 import { expectCount, expectVisible, Refused, settled } from '../checks.ts';
 import { QUOTA } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -12,11 +11,11 @@ export default {
    * The quota when Claude Code, signed in to a subscription, answers get_usage with rate_limits null: Anthropic's usage service gave it
    * nothing. The machine's gauges say so in their own words, not as a shape they do not read, and under the sentence the last good reading
    * — the one the quota page left, read on its last reload — both windows dimmed and dated; the bottom bar keeps that reading in short,
-   * dimmed and marked too, and the floor beside the gauges leaves every card clear of the one beneath it. The e2e's api asks on every read
+   * dimmed and marked too. The e2e's api asks on every read
    * (HKB_QUOTA_KEEP_MS and HKB_QUOTA_BACKOFF_MS 0), so the api's waits are its own tests'; the answer is put back.
    */
   name: 'quota-unanswered',
-  route: '/factories/default?bar=gauges',
+  route: '/factories/default/runs?bar=gauges',
   expect: async (page) => {
     const file = path.join(store!, QUOTA.file);
     const written = fs.readFileSync(file, 'utf8');
@@ -65,10 +64,6 @@ export default {
       await expectCount(short.and(page.locator('[data-marked]')), 1, `its week, ${QUOTA.week.used}% used, still marked`);
       await settled(page);
       await photograph(page, path.join(OUT, `factory-quota-unanswered-${await themeOf(page)}.png`), { fullPage: true });
-
-      await page.getByRole('button', { name: 'Reset layout' }).click();
-      await settled(page);
-      await expectClearOfEachOther(page);
     } finally {
       fs.writeFileSync(file, written);
     }

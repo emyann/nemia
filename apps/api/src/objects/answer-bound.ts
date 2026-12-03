@@ -10,12 +10,12 @@
  * And the floor of an agent's standing token, run where the endpoint a request reaches is first known (`floorHandled`): before every
  * endpoint's handler, writes included, a request an agent's token reaches past its floor is refused 403.
  */
-import { Effect, Exit, Schema } from 'effect';
+import { Cause, Effect, Exit, Schema } from 'effect';
 import { HttpServerRequest, HttpServerResponse } from 'effect/http';
 import { HttpApiBuilder } from 'effect/http-api';
-import { tokenFloor } from 'agent-orchestrator';
+import { boundGrantsFor, grantOf, tokenFloor, ungrantedRecorded } from 'agent-orchestrator';
 import { Api, type ApiGetName, Forbidden, READS } from 'objects';
-import { floorEntryOf, floorWords } from '../caller/index.ts';
+import { floorEntryOf, floorWords, grantCallerOf, grantRequestOf } from '../caller/index.ts';
 import { answered, type ApiError, bodyOf, ServedNow, statusOf } from './refused.ts';
 
 /** The JSON length of `text` as a JSON string: its quotes, and each character as `JSON.stringify` escapes it. */
@@ -194,10 +194,44 @@ const isRead = (group: string, name: string) => methodOf(group, name) === 'GET';
 const partsOf = (value: unknown) => (typeof value === 'object' && value !== null ? (value as Readonly<Record<string, unknown>>) : {});
 
 /**
+ * The judgement of the roles bound to the caller, for the endpoint `name` of the group `group` called with `args`: where the caller is an
+ * agent, its request (`grantRequestOf`) read against the bindings that could hold it (`boundGrantsFor`, `grantOf`), and a call no role
+ * grants recorded once (`ungrantedRecorded`). The person's calls read nothing. Judging refuses nothing and changes no answer: whatever
+ * fails here is logged and the handler runs as it would have.
+ * @param group The endpoint's group.
+ * @param name The endpoint's name in its group.
+ * @param args The handler's arguments: its path, query and payload.
+ */
+const grantJudged = (group: string, name: string, args: ReadonlyArray<unknown>) =>
+  Effect.gen(function* () {
+    const s = yield* ServedNow;
+    const { caller } = s;
+    if (caller.kind !== 'agent') return;
+    const parts = partsOf(args[0]);
+    const judged = grantRequestOf(`${group}.${name}`, parts.params, parts.query, caller);
+    if (judged === undefined) return;
+    const who = grantCallerOf(caller);
+    if (who.kind !== 'subject') return;
+    const answer = yield* Effect.tryPromise(() =>
+      s.inRequest(Effect.map(boundGrantsFor(judged.request.factory), (bound) => grantOf(judged.request, who, bound))),
+    );
+    if (answer.decision === 'granted') return;
+    yield* Effect.tryPromise(() => s.inRequest(ungrantedRecorded(who, judged.request, judged.command)));
+  }).pipe(
+    Effect.exit,
+    Effect.flatMap((exit) =>
+      Exit.isFailure(exit) && !Cause.hasInterrupts(exit.cause)
+        ? Effect.logWarning(`the call to ${group}.${name} was not judged against the roles: ${Cause.pretty(exit.cause)}`)
+        : Effect.void,
+    ),
+  );
+
+/**
  * `handler`, the handler of the endpoint `name` of the group `group`, judged first by the floor of an agent's standing token for a caller
  * that is an agent presenting one (`tokenFloor`, the package's), the command its endpoint serves read off the table (`floorEntryOf`): a
  * request past the floor answered 403, `Forbidden` with the floor's reason and words that name what the person does instead
- * (`floorWords`), and the handler never run. The person's tokens and a session's are never judged here: the handler runs as it is.
+ * (`floorWords`), and the handler never run. The person's tokens and a session's are never judged by the floor: the handler runs as it
+ * is, once the roles bound to an agent's caller have judged the call (`grantJudged`), which records and never refuses.
  * @param group The endpoint's group.
  * @param name The endpoint's name in its group.
  * @param handler The endpoint's handler.
@@ -210,14 +244,21 @@ const floorHandled = <Args extends ReadonlyArray<unknown>, A, E, R>(
   ((...args) =>
     Effect.gen(function* () {
       const { caller } = yield* ServedNow;
-      if (caller.kind !== 'agent' || !caller.token) return yield* handler(...args);
+      if (caller.kind !== 'agent') return yield* handler(...args);
+      if (!caller.token) {
+        yield* grantJudged(group, name, args);
+        return yield* handler(...args);
+      }
       const method = methodOf(group, name) ?? 'POST';
       const parts = partsOf(args[0]);
       const entry = floorEntryOf(`${group}.${name}`, { method, query: parts.query, payload: parts.payload });
       const answer = yield* answered((s) =>
         s.inRequest(tokenFloor(caller, entry, { method, group, params: parts.params, query: parts.query, payload: parts.payload })),
       );
-      if (answer === undefined || answer.decision === 'allow') return yield* handler(...args);
+      if (answer === undefined || answer.decision === 'allow') {
+        yield* grantJudged(group, name, args);
+        return yield* handler(...args);
+      }
       const request = yield* HttpServerRequest.HttpServerRequest;
       const route = `${method} ${new URL(request.url, 'http://api').pathname}`;
       const namespace = partsOf(parts.params).namespace;

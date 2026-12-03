@@ -223,8 +223,10 @@ const endedToken = (s: Store) =>
     Effect.gen(function* () {
       return yield* (yield* TokenDoor).tokens.mint({
         agent: 'drafter',
+        holds: 'agent',
         factory: null,
         run: null,
+        workflow: null,
         step: null,
         attempt: 1,
         task: 't-move-ended',

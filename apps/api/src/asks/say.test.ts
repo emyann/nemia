@@ -232,8 +232,10 @@ describe("who says words to a step: a session by its token as its agent, framed;
       Effect.gen(function* () {
         return yield* (yield* TokenDoor).tokens.mint({
           agent: 'implementer',
+          holds: 'agent',
           factory: null,
           run: R,
+          workflow: null,
           step: 'implement',
           attempt: 1,
           task: 't-implement',

@@ -37,6 +37,7 @@ import {
   type StoreLine,
 } from './feed.ts';
 import { FeedDoor, feedPass } from './feed.store.ts';
+import type { UngrantedRecord } from '../role/ungranted.model.ts';
 
 /**
  * This process's fold of the feed, as far as it has read it (`feedPass`): a restarted daemon starts from none, and reads the feed once.
@@ -169,6 +170,7 @@ export const emitFeed = Effect.fn('emitFeed')(function* (
     readiness?: FeedReadiness;
     clashes?: FeedClashes;
     waits?: FeedWaits;
+    ungranted?: readonly UngrantedRecord[];
   } = {},
 ) {
   const appended = yield* withinEffect('act', feedPass(yield* FeedDoor, memo, now, pass));

@@ -5,6 +5,7 @@
  */
 import type { Actor } from 'objects';
 import type { Caller } from '../../contracts/proposal-approval.contract.ts';
+import type { TokenSubject } from '../../contracts/session-caller.contract.ts';
 import type { FloorNarrowing } from '../../contracts/token-floor.contract.ts';
 
 export type { Caller } from '../../contracts/proposal-approval.contract.ts';
@@ -16,6 +17,8 @@ export type { Caller } from '../../contracts/proposal-approval.contract.ts';
 export type ProposalCaller = Caller & {
   readonly run?: string | null;
   readonly step?: string | null;
+  readonly holds?: TokenSubject;
+  readonly workflow?: string | null;
   readonly narrowed?: FloorNarrowing | null;
 };
 

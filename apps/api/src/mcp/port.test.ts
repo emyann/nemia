@@ -392,7 +392,16 @@ for (const era of ERAS)
 
 test("REFUSED 401 at the port: no token, a session's token, a token never minted, and one revoked", async () => {
   const sessionToken = door((d) =>
-    d.tokens.mint({ agent: 'nemia', factory: null, run: null, step: null, attempt: 1, task: 't-port-session' }),
+    d.tokens.mint({
+      agent: 'nemia',
+      holds: 'agent',
+      factory: null,
+      run: null,
+      workflow: null,
+      step: null,
+      attempt: 1,
+      task: 't-port-session',
+    }),
   );
   Effect.runSync(engineFor(standIn()).file({ id: 't-port-session', brief: 'Be on.', cwd: root, harness: 'claude' }));
   standIn().settle('t-port-session', 'working');

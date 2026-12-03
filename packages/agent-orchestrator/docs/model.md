@@ -318,6 +318,7 @@ erDiagram
     string source "optional"
     string message "optional"
     string call "optional"
+    object request "optional"
     TryNumber try FK "optional"
   }
   DaemonLine {
@@ -334,6 +335,7 @@ erDiagram
     string source "optional"
     string message "optional"
     string call "optional"
+    object request "optional"
   }
   StoreLine {
     string at
@@ -351,6 +353,7 @@ erDiagram
     string source "optional"
     string message "optional"
     string call "optional"
+    object request "optional"
   }
   FactoryLine {
     string at
@@ -366,6 +369,7 @@ erDiagram
     string source "optional"
     string message "optional"
     string call "optional"
+    object request "optional"
   }
   Run ||--o{ RepositoryRun : id
   Workflow ||--o{ RepositoryRun : workflowDir

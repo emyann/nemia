@@ -916,6 +916,16 @@
       "type": "BuiltinGrants"
     },
     {
+      "term": "Ungranted call",
+      "meaning": "a call the api answered that no role bound to its caller grants, recorded once per distinct call of a caller (a run's with the run, any other under its day, kept 30 days), and said on the feed as an Ungranted Event and counted in the stats. Judging refuses nothing (`UngrantedRecord`, `packages/agent-orchestrator/src/role/ungranted.model.ts`).",
+      "type": "UngrantedRecord"
+    },
+    {
+      "term": "Token subject",
+      "meaning": "what a session token was minted for, the subject its roles are bound to: an agent (a session, or a command that runs as one), a step (a command node or check whose step names no agent) or a program (`TokenSubject`, `packages/agent-orchestrator/contracts/session-caller.contract.ts`).",
+      "type": "TokenSubject"
+    },
+    {
       "term": "Delegation",
       "meaning": "what the person lets one agent approve in one factory unasked at `auto`, by resource, name and verb, as a Kubernetes Role bound to one ServiceAccount: a file per agent in the factory's delegations folder (`packages/agent-orchestrator/src/delegation/delegation.store.ts`), written and removed by the person alone; none by default, so an agent with none approves nothing. Taken back, an approval it carried goes back to the person on the next pass.",
       "type": "DelegationRecord"

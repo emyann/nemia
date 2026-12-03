@@ -2,7 +2,7 @@
  * The machine's needs, read: each declared check run as a shell command (`checkRan`), under a time limit, with the tools folder first on
  * its PATH, and what it said kept in this process's memory of the readings (`NeedsMemory`), which the pass hands `assess` for each run
  * (`runNeeds`, read by `readRun`) and the readiness read lists. The sweep (`needsOnce`) runs beside the passes, as the disk's does
- * (`needs`, run by `sweepLoop`): every check of the builtin places, of every declared harness (`harnessNeedsOf`), of every factory's
+ * (`needs`, run by `paced`): every check of the builtin places, of every declared harness (`harnessNeedsOf`), of every factory's
  * workflows, of each repository-scoped need in every trusted factory's repository, and of every run that has filed nothing and asked
  * since the last sweep. Level-triggered: each sweep reads every check again, and a reading is never a transition.
  * A verb: it reads the store's factories and folders and runs the checks.

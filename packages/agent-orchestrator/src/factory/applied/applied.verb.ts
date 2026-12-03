@@ -1,7 +1,7 @@
 /**
- * A factory made from a template. `nemia factory apply`, an entry of the command table, served on the api as the Factory's `apply`,
- * files `factories/<name>.json` with the template it was made from, its parameters given with `--set`, and nothing else
- * (`FACTORY_APPLY`). The factory controller (`factoryController`, in `controller/factory.verb.ts`, which runs `reconcileOnce` here): on
+ * A factory made from a template. `nemia factory add --template`, an entry of the command table, served on the api as the Factory's
+ * `create`, files `factories/<name>.json` with the template it was made from, its parameters given with `--set`, and nothing else
+ * (`filedFromTemplate`). The factory controller (`factoryController`, in `controller/factory.verb.ts`, which runs `reconcileOnce` here): on
  * each pass, level-triggered, each factory made from a template is read against its template, its base (`applied/`) rendered once where
  * it is absent, its tree seeded once from the base where it is absent, an upgrade to the version its file wants merged three ways once
  * the person has chosen for each conflict, and an owner's resolution — a Workflow's, an Agent's, a Skill's, a Hire's or the Factory's —
@@ -14,7 +14,6 @@ import fs from 'node:fs';
 import { Cause, Clock, Effect } from 'effect';
 import { tried } from '../../runtime-client.ts';
 import type { Args } from '../../command/command.ts';
-import type { Served } from '../../command/entry.verb.ts';
 import { Invalid } from '../../refusal/refusal.ts';
 import { clonesOf, FactoryDoor, factoryOrNone, refuseName, volumesGiven } from '../door/factories.store.ts';
 import { volumesTrusted, writableRooted } from '../volume/volume.verb.ts';
@@ -47,7 +46,6 @@ import {
 import { overlaid, renderFactory, resolveParams, type Params } from './index.ts';
 import { transitionedAt } from './condition-time.ts';
 import { generationOf } from '../door/index.ts';
-import type { PlaceTrust } from '../../trust/trust.ts';
 import {
   approveLine,
   baseTemplateOf,
@@ -70,7 +68,7 @@ import {
   type TreeMerge,
   type UpgradeResolution,
 } from '../upgrade/index.ts';
-import { FACTORY_APPLY_WORDS, type ProposalPhase } from 'objects';
+import type { ProposalPhase } from 'objects';
 import { ProposalDoor } from '../../proposal/proposal.store.ts';
 import { addTemplateBuiltins } from '../../library/library.verb.ts';
 
@@ -181,7 +179,7 @@ function conditionOf(factory: Factory & { template: FactoryTemplate }, version: 
       'Applied',
       false,
       'VersionDrift',
-      `The template is at version ${read.version}, and ${factory.name} was applied at ${version}: its base and tree are left as they are. Put the template back at ${version}, or upgrade to ${read.version}: nemia factory diff ${factory.name} --to ${read.version}, then nemia factory upgrade ${factory.name} --to ${read.version}.`,
+      `The template is at version ${read.version}, and ${factory.name} was applied at ${version}: its base and tree are left as they are. Put the template back at ${version}, or upgrade to ${read.version}: nemia factory upgrade ${factory.name} --to ${read.version} --dry-run, then nemia factory upgrade ${factory.name} --to ${read.version}.`,
     ) satisfies RenderedAt | Condition;
   return read satisfies RenderedAt | Condition;
 }
@@ -208,7 +206,7 @@ function appliedOf(factory: Factory & { template: FactoryTemplate }, base: strin
       'Applied',
       false,
       'ParamsChanged',
-      `The parameters in ${factory.name}'s file differ from those its base was rendered with, and the template's files changed under version ${now.version} too: its base and tree are left as they are. Give the template a new version for its change and upgrade with the parameters, nemia factory diff ${factory.name} --to <version> --set <key>=<value>, then the line it prints; or put the template's files back, and the next pass merges the parameters.`,
+      `The parameters in ${factory.name}'s file differ from those its base was rendered with, and the template's files changed under version ${now.version} too: its base and tree are left as they are. Give the template a new version for its change and upgrade with the parameters, nemia factory upgrade ${factory.name} --to <version> --dry-run --set <key>=<value>, then the line it prints; or put the template's files back, and the next pass merges the parameters.`,
     ) satisfies Condition;
   return condition(
     'Applied',
@@ -372,7 +370,7 @@ function waiting(
       : from === template.version
         ? `given its new parameters at ${from}`
         : `upgraded from ${from} to ${template.version}`;
-  const diff = `nemia factory diff ${name} --to ${template.version}${switched === undefined ? '' : ` --template ${template.source}`}`;
+  const diff = `nemia factory upgrade ${name} --to ${template.version}${switched === undefined ? '' : ` --template ${template.source}`} --dry-run`;
   return [
     condition(
       'Applied',
@@ -714,26 +712,19 @@ const manyOf = (args: Args, key: string) => {
 };
 
 /**
- * What `nemia factory apply` filed: the factory, its repositories, its file, the template it was made from and the folder or archive it
- * was read at, and the tree it runs from.
+ * What `nemia factory add --template` filed: the factory, its repositories, its file, the template it was made from and the folder or
+ * archive it was read at, and the tree it runs from.
  */
 type Applied = { name: string; volumes: readonly Volume[]; file: string; template: FactoryTemplate; place: string; tree: string };
 
 /**
- * The factory `args` name, made from the template in `--template` with `--set`'s parameters, after those its first writable volume sets
- * (`originSetsAt`), so a person's own win. Refused, before anything is written: no
- * `--template` (`Invalid`); the volumes (`volumesGiven`); a template that does not pass its check, a parameter not declared, of the
- * wrong type or required and not given, and what the render refuses (`Invalid`, every one at once); then as `addFactory` refuses.
+ * The factory `args` name, made from the template `given` with `--set`'s parameters, after those its first writable volume sets
+ * (`originSetsAt`), so a person's own win. Refused, before anything is written: the volumes (`volumesGiven`); a template that does not
+ * pass its check, a parameter not declared, of the wrong type or required and not given, and what the render refuses (`Invalid`, every one
+ * at once); then as `addFactory` refuses.
  */
-const applied = Effect.fn('applied')(function* (args: Args) {
+const applied = Effect.fn('applied')(function* (args: Args, given: string) {
   const name = textOf(args, 'name') ?? '';
-  const given = textOf(args, 'template');
-  if (given === undefined)
-    return yield* Effect.fail(
-      new Invalid({
-        message: `nemia factory apply makes a factory from a template: name a builtin template, or a template's folder or archive, with --template <name|folder|archive>. Nothing was filed.`,
-      }),
-    );
   const home = yield* StoreRoot;
   const volumes = yield* tried(() => {
     refuseName(name, 'add');
@@ -758,14 +749,12 @@ const applied = Effect.fn('applied')(function* (args: Args) {
 });
 
 /**
- * `nemia factory apply`: a factory filed from a template, its writable volumes then trusted as `nemia factory add` trusts them unless
- * `--no-trust` (`volumesTrusted`); the daemon renders its tree.
+ * `nemia factory add --template`: a factory filed from the template `given`, its writable volumes then trusted unless `--no-trust`
+ * (`volumesTrusted`); the daemon renders its tree.
+ * @param args What `factory add` was handed: the name, volumes, `--set` words and `--no-trust`.
+ * @param given The template's name, folder or archive.
  */
-export const FACTORY_APPLY: Served<Applied & { trusts: readonly PlaceTrust[] }> = {
-  ...FACTORY_APPLY_WORDS,
-  handler: (args) =>
-    Effect.gen(function* () {
-      const filed = yield* applied(args);
-      return { ...filed, trusts: yield* volumesTrusted(filed.volumes, args.noTrust === true, filed.name) };
-    }),
-};
+export const filedFromTemplate = Effect.fn('filedFromTemplate')(function* (args: Args, given: string) {
+  const filed = yield* applied(args, given);
+  return { ...filed, trusts: yield* volumesTrusted(filed.volumes, args.noTrust === true, filed.name) };
+});

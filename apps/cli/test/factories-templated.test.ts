@@ -1,5 +1,6 @@
 /**
- * The factory made from a template, told as a person types it: `nemia factory apply`, `diff`, `adopt`, `upgrade` and `resolve`, run by
+ * The factory made from a template, told as a person types it: `nemia factory add --template`, `adopt`, `upgrade` and `resolve`, the
+ * first two and `upgrade` with `--dry-run`, run by
  * the client's runner (`src/commands/factories/templated.ts`) through the api serving a scratch store (`served.ts`). Under this machine's
  * context a template's folder typed relative is sent by its whole path, which the factory reads again on every pass; under a remote one
  * it is packed on this machine and sent as an archive the daemon keeps, and a repository is sent as typed, the daemon's machine's path,
@@ -77,15 +78,15 @@ const fileOf = (root: string, name: string) => JSON.parse(factoryText(root, name
 
 describe("under this machine's context a person makes a factory from a template's folder, and takes a hand-made one over by it", () => {
   const s = story(test);
-  s.test('`factory apply` with a folder typed relative makes the factory read from that folder, by its whole path', async () => {
-    const said = await out(['factory', 'apply', 'pressed', '--template', './press', '--volume', 'mill:rw', '--no-trust']);
+  s.test('`factory add --template` with a folder typed relative makes the factory read from that folder, by its whole path', async () => {
+    const said = await out(['factory', 'add', 'pressed', '--template', './press', '--volume', 'mill:rw', '--no-trust']);
     assert.match(said, new RegExp(`made from ${press} at 0\\.1\\.0`));
     assert.equal(fileOf(store.root, 'pressed').template?.source, press);
     assert.match(await out(['get', 'factories', '-o', 'wide']), new RegExp(`${press} 0\\.1\\.0, not rendered yet`));
   });
-  s.test('`factory diff` previews a hand-made factory taken over; `adopt` by the digest it printed takes it over', async () => {
+  s.test('`factory adopt --dry-run` previews a hand-made factory taken over; `adopt` by the digest it printed takes it over', async () => {
     await out(['factory', 'add', 'plain', '--volume', 'mill:rw', '--no-trust']);
-    const plan = await out(['factory', 'diff', 'plain', '--template', './press']);
+    const plan = await out(['factory', 'adopt', 'plain', '--template', './press', '--dry-run']);
     assert.match(plan, /^plain: taken over by the template, in place/m);
     const digest = /^plan: (sha256:\S+)$/m.exec(plan)?.[1] ?? assert.fail(plan);
     const adopted = await out(['factory', 'adopt', 'plain', '--template', './press', '--plan', digest]);
@@ -127,8 +128,8 @@ describe("under a remote context, a template folder is packed here and kept by t
     return t.end;
   });
   const s = story(test);
-  s.test('`factory apply` packs the folder and sends it: the daemon keeps the archive, and the factory names it', async () => {
-    await out(['factory', 'apply', 'away', '--template', './press', '--volume', `${repo}:rw`, '--no-trust'], laptop);
+  s.test('`factory add --template` packs the folder and sends it: the daemon keeps the archive, and the factory names it', async () => {
+    await out(['factory', 'add', 'away', '--template', './press', '--volume', `${repo}:rw`, '--no-trust'], laptop);
     const source = fileOf(exposed.root, 'away').template?.source ?? '';
     assert.ok(source.startsWith(path.join(exposed.root, 'templates-sent')), source);
     assert.match(await out(['get', 'factories'], laptop), /^away +/m);

@@ -1,7 +1,8 @@
 /**
  * A switch onto another template, told as one person's story on the stage (`story.ts`) over a scratch store: a factory applied from the
  * tests' team exported as the template `team` at 0.1.0, nothing edited on its tree, then moved onto `other` at 1.0.0, a template of
- * another name that holds other rules, another hire and another step's words, and none of an agent `team` holds. `nemia factory diff`
+ * another name that holds other rules, another hire and another step's words, and none of an agent `team` holds. `nemia factory upgrade
+ * --dry-run`
  * says it is a switch with no common base and lists every file the two hold differently as a conflict, writing nothing; `nemia factory
  * upgrade` is held to its `--plan`; the controller waits with the status alone; each conflict is resolved, and the merge keeps each
  * choice. After it, `other` at 1.1.0 read from another folder of the same name merges three ways again.
@@ -72,7 +73,7 @@ const refusedWith =
 const factory = (name: string) =>
   readFactoryAt(ROOT, name) as ReturnType<typeof readFactoryAt> & { template: NonNullable<ReturnType<typeof readFactoryAt>['template']> };
 
-/** What `nemia factory diff` previews of an upgrade: the versions, the switch, the merge and what files it. */
+/** What `nemia factory upgrade --dry-run` previews of an upgrade: the versions, the switch, the merge and what files it. */
 type Preview = {
   from?: string;
   to: string;
@@ -85,8 +86,8 @@ type Preview = {
   next: { line: string; digest: string };
 };
 
-/** The upgrade `nemia factory diff <argv>` previews, run onto its handler as the api calls it. */
-const previewOf = async (...argv: string[]) => (await stage.main(['factory', 'diff', ...argv])) as Preview;
+/** The upgrade `nemia factory upgrade --dry-run <argv>` previews, run onto its handler as the api calls it. */
+const previewOf = async (...argv: string[]) => (await stage.main(['factory', 'upgrade', ...argv, '--dry-run'])) as Preview;
 
 /** The versions and the switch of `preview`, as its head says them: `[switched from, from, switched to, to]`. */
 const headOf = (preview: Preview) => [preview.switched?.from, preview.from, preview.switched?.to, preview.to];
@@ -133,14 +134,14 @@ describe('a switch onto another template: previewed with no common base, held to
   let applied: Record<string, string> = {};
   s.test('a factory applied from team at 0.1.0, nothing edited on its tree, its base named team', async () => {
     dirs = templates();
-    await stage.main(['factory', 'apply', 'crew', '--template', dirs.team, '--volume', `${dirs.repo}:rw`]);
+    await stage.main(['factory', 'add', 'crew', '--template', dirs.team, '--volume', `${dirs.repo}:rw`]);
     const status = await reconciled(factory('crew'));
     assert.deepEqual([status.conditions[0]?.reason, status.template, status.version], ['Rendered', 'team', '0.1.0']);
     assert.ok(fs.existsSync(path.join(tree(), ALMA)), 'the tree holds the agent only team has');
     applied = bytesUnder(appliedDir(ROOT, 'crew'));
   });
   s.test(
-    'nemia factory diff says it is a switch with no common base, and lists each file the two hold differently as a conflict',
+    'nemia factory upgrade --dry-run says it is a switch with no common base, and lists each file the two hold differently as a conflict',
     async () => {
       const before = bytesUnder(FACTORIES);
       const preview = await previewOf('crew', '--to', '1.0.0', '--template', dirs.other);
@@ -253,9 +254,9 @@ describe('a switch onto another template: previewed with no common base, held to
 test('a base whose status names no template is refused a switch until a pass names it; an upgrade under way stays three-way', async () => {
   vi.spyOn(console, 'log');
   const dirs = templates();
-  await stage.main(['factory', 'apply', 'later', '--template', dirs.team, '--volume', `${dirs.repo}:rw`]);
+  await stage.main(['factory', 'add', 'later', '--template', dirs.team, '--volume', `${dirs.repo}:rw`]);
   await reconciled(factory('later'));
-  const diff = ['factory', 'diff', 'later', '--to', '1.0.0', '--template', dirs.other];
+  const diff = ['factory', 'upgrade', 'later', '--to', '1.0.0', '--template', dirs.other, '--dry-run'];
   const unnamed = (change: (status: Record<string, unknown>) => void = () => {}) => {
     const { template: _named, ...status } = JSON.parse(recordText(ROOT, appliedKey('later')) ?? '{}');
     change(status);
@@ -285,7 +286,7 @@ test('a base whose status names no template is refused a switch until a pass nam
 test('a base unnamed whose template cannot be read is named by no pass, and the refusal says to put the template back', async () => {
   vi.spyOn(console, 'log');
   const dirs = templates();
-  await stage.main(['factory', 'apply', 'moved', '--template', dirs.team, '--volume', `${dirs.repo}:rw`]);
+  await stage.main(['factory', 'add', 'moved', '--template', dirs.team, '--volume', `${dirs.repo}:rw`]);
   await reconciled(factory('moved'));
   const { template: _named, ...status } = JSON.parse(recordText(ROOT, appliedKey('moved')) ?? '{}');
   plantKey(ROOT, appliedKey('moved'), JSON.stringify(status));
@@ -294,7 +295,7 @@ test('a base unnamed whose template cannot be read is named by no pass, and the 
   const gone = await reconciled(factory('moved'));
   assert.deepEqual([gone.conditions[0]?.reason, gone.template], ['TemplateInvalid', undefined], 'a folder gone names nothing');
   const before = bytesUnder(FACTORIES);
-  const diff = ['factory', 'diff', 'moved', '--to', '1.0.0', '--template', dirs.other];
+  const diff = ['factory', 'upgrade', 'moved', '--to', '1.0.0', '--template', dirs.other, '--dry-run'];
   await assert.rejects(
     stage.main(diff),
     (err: Error & { exitCode?: number; _tag?: string }) =>
@@ -309,7 +310,7 @@ test('a base unnamed whose template cannot be read is named by no pass, and the 
 test('a factory whose template changed under its version is named after that template, and switched from it with no base', async () => {
   vi.spyOn(console, 'log');
   const dirs = templates();
-  await stage.main(['factory', 'apply', 'kit', '--template', dirs.team, '--volume', `${dirs.repo}:rw`]);
+  await stage.main(['factory', 'add', 'kit', '--template', dirs.team, '--volume', `${dirs.repo}:rw`]);
   await reconciled(factory('kit'));
   rewrite(dirs.team, RULES, 'Never push.', 'Never push to main.');
   const { template: _named, ...status } = JSON.parse(recordText(ROOT, appliedKey('kit')) ?? '{}');

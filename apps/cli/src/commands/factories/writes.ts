@@ -1,5 +1,6 @@
 /**
- * The runners of a factory's own writes: `nemia factory add` (its volumes sent as `volumeSent` says) and `trust`. Each asks
+ * The runners of a factory's own writes: `nemia factory add` (its volumes sent as `volumeSent` says, its template as `templateOf` says)
+ * and `trust`. Each asks
  * its endpoint and
  * prints what the answer says it wrote.
  */
@@ -7,19 +8,35 @@ import type { Args } from 'objects';
 import { asked } from '../../objects.ts';
 import { listArg, said, switchArg } from '../requests.ts';
 import { textOf, trustedLines, volumeSent, worksOnLine } from './lines.ts';
+import { setsOf, templateOf } from './templated.ts';
 
 /**
- * `nemia factory add`: the factory filed with its volumes, none or several, then the trust asked for each writable one unless
- * `--no-trust`.
+ * `nemia factory add`: the factory filed with its volumes, none or several, made from its template where `--template` names one, then the
+ * trust asked for each writable one unless `--no-trust`.
  * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
  */
 export async function factoryAdd(args: Args) {
   const name = textOf(args, 'name');
   const volumes = listArg(args, 'volumes').map((v) => volumeSent(v));
-  const filed = await asked('factory add', (c) =>
-    c.factories.create({ payload: { name, volumes, ...(switchArg(args, 'noTrust') ? { noTrust: true } : {}) } }),
-  );
-  said([`${filed.name}  ${worksOnLine(filed.volumes)}`, `filed: ${filed.file}`, ...trustedLines(filed.name, filed.trusts)]);
+  const payload = {
+    name,
+    volumes,
+    ...(await templateOf(args, 'factory add')),
+    ...setsOf(args),
+    ...(switchArg(args, 'noTrust') ? { noTrust: true } : {}),
+  };
+  const filed = await asked('factory add', (c) => c.factories.create({ payload }));
+  const { template, place, tree } = filed;
+  said([
+    `${filed.name}  ${worksOnLine(filed.volumes)}`,
+    `filed: ${filed.file}`,
+    ...(template === undefined
+      ? []
+      : [
+          `made from ${place === template.source ? template.source : `the builtin template ${template.source} (${place ?? template.source})`} at ${template.version}; the daemon renders its tree into ${tree ?? ''} on its next pass (nemia up)`,
+        ]),
+    ...trustedLines(filed.name, filed.trusts),
+  ]);
   return 0;
 }
 

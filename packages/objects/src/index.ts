@@ -193,14 +193,10 @@ export {
   TemplateGiven,
   FactoryCreate,
   FactoryCreated,
-  FactoryApplyWrite,
-  FactoryApplied,
   FactoryAdoptWrite,
   FactoryAdopted,
-  FactoryDiffWrite,
   FactoryUpgradePlan,
   FactoryAdoptPlan,
-  FactoryPlan,
   FactoryUpgradeWrite,
   FactoryUpgraded,
   FactoryResolveWrite,
@@ -640,6 +636,7 @@ export {
 export { writerSpec } from './commands-writers.ts';
 export { RENAMED, RENAMED_FLAGS, RETIRED_COMMANDS, renamedIn, retiredIn, type Renamed } from './commands-renamed.ts';
 export {
+  DRY_RUN_ALL,
   SELECTOR_FLAG_FORM,
   leftOut,
   saidFlags,
@@ -694,15 +691,7 @@ export {
 export { CardLabelLeftOut, CardQueue, CardResend, CardResent, RunResend, RunResent } from './card.ts';
 export { FACTORY_ADD_WORDS, FACTORY_COMMANDS_WORDS, FACTORY_TRUST_WORDS, FACTORY_WORDS } from './commands-factories.ts';
 export { FACTORY_SERVER_SIGN_IN_WORDS } from './commands-factories-parts.ts';
-export {
-  APPLY_USAGE,
-  FACTORY_ADOPT_WORDS,
-  FACTORY_APPLY_WORDS,
-  FACTORY_DIFF_WORDS,
-  FACTORY_RESOLVE_WORDS,
-  FACTORY_UPGRADE_WORDS,
-  NO_TRUST,
-} from './commands-factories-templated.ts';
+export { FACTORY_ADOPT_WORDS, FACTORY_RESOLVE_WORDS, FACTORY_UPGRADE_WORDS, NO_TRUST } from './commands-factories-templated.ts';
 export { FACTORY_INSTRUCT_WORDS, FACTORY_INSTRUCTION_WORDS, FACTORY_RULES_WORDS } from './commands-factories-words.ts';
 export { FACTORY_MANUAL } from './commands-factories-manual.ts';
 export {

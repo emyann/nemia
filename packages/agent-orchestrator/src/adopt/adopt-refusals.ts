@@ -11,7 +11,7 @@ export type AdoptedCard = { readonly name: string; readonly workflow: string | n
  * @param name The factory's name.
  */
 export const templatedAdoptRefusal = (name: string) =>
-  `${name} is made from a template already, so it is upgraded, not taken over: nemia factory diff ${name} --to <x.y.z>, then nemia factory upgrade ${name} --to <x.y.z>.`;
+  `${name} is made from a template already, so it is upgraded, not taken over: nemia factory upgrade ${name} --to <x.y.z> --dry-run, then nemia factory upgrade ${name} --to <x.y.z>.`;
 
 /**
  * Why the factory `name` is not taken over: each card filed and not started, whose workflow the template does not offer.

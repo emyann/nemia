@@ -6,7 +6,7 @@
  * The import refuses every refusal before it writes anything — the name taken, the file sent that does not read as a factory, every
  * repository and volume the target cannot take, together, each naming its flag, the folder sent that does not unpack, a card that does not
  * read — then clones, places the folder, files the factory and its cards, and takes back what it wrote, in reverse, on a failure after.
- * The template is the caller's to take under the store before (`withTemplateTaken`, `'made'`), as `nemia factory apply`'s is.
+ * The template is the caller's to take under the store before (`withTemplateTaken`, `'made'`), as `nemia factory add --template`'s is.
  */
 import path from 'node:path';
 import { Effect, Option, Schema } from 'effect';

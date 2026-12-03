@@ -37,7 +37,7 @@ import {
   VolumeSpec,
   WorkflowSpec,
 } from 'objects';
-import { everyPage, type ObjectsClient, type PageAsked } from '../objects.ts';
+import { everyPage, type ObjectsClient, type ObjectsUrls, type PageAsked } from '../objects.ts';
 
 /** What every kind's metadata carries: a Run served before it had one carries no `resourceVersion`. */
 type ServedMeta = Pick<ObjectMeta, 'name' | 'namespace' | 'labels' | 'creationTimestamp'> & {
@@ -110,6 +110,12 @@ export type KindCalls = {
     /** The store's library of a definition kind, in no namespace, which `-A` reads. */
     readonly library?: (labelSelector: readonly string[]) => Call<Page | Table>;
   };
+  /** The URL of each list's watch (`?watch=true`), keyed as `list` is, built by the same `Api`'s `urlBuilder`. */
+  readonly watch: {
+    readonly in?: (namespace: string, labelSelector: readonly string[], fieldSelector?: string) => (urls: ObjectsUrls) => string;
+    readonly all?: (labelSelector: readonly string[], fieldSelector?: string) => (urls: ObjectsUrls) => string;
+    readonly library?: (labelSelector: readonly string[]) => (urls: ObjectsUrls) => string;
+  };
   readonly get: {
     readonly in?: (namespace: string, name: string) => Call<Served>;
     readonly all?: (name: string) => Call<Served>;
@@ -127,6 +133,15 @@ export type KindCalls = {
 
 /** A list's query: the page asked, and the selectors, sent as `labelSelector` where any was given. */
 const query = (labelSelector: readonly string[], page: PageAsked) => (labelSelector.length ? { ...page, labelSelector } : page);
+
+/** A list's watch query: `watch=true`, and the selectors where any was given. */
+const watching = (labelSelector: readonly string[]) => ({ watch: 'true', ...(labelSelector.length ? { labelSelector } : {}) });
+
+/** The Run list's watch query: a list's, and `fieldSelector` where one was given. */
+const runWatching = (labelSelector: readonly string[], fieldSelector: string | undefined) => ({
+  ...watching(labelSelector),
+  ...(fieldSelector === undefined ? {} : { fieldSelector }),
+});
 
 /** The Run list's query: a list's, and `fieldSelector` where one was given. */
 const runQuery = (labelSelector: readonly string[], fieldSelector: string | undefined, page: PageAsked) => ({
@@ -181,6 +196,10 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
       in: (namespace, s, f) => (c) => everyPage((page) => c.runs.list({ params: { namespace }, query: runQuery(s, f, page) })),
       all: (s, f) => (c) => everyPage((page) => c.runs.listAll({ query: runQuery(s, f, page) })),
     },
+    watch: {
+      in: (namespace, s, f) => (u) => u.runs.list({ params: { namespace }, query: runWatching(s, f) }),
+      all: (s, f) => (u) => u.runs.listAll({ query: runWatching(s, f) }),
+    },
     get: {
       in: (namespace, name) => (c) => c.runs.get({ params: { namespace, name } }),
       all: (name) => (c) => c.runs.show({ params: { name } }),
@@ -212,6 +231,10 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
       in: (namespace, s) => (c) => everyPage((page) => c.cards.list({ params: { namespace }, query: query(s, page) })),
       all: (s) => (c) => everyPage((page) => c.cards.listAll({ query: query(s, page) })),
     },
+    watch: {
+      in: (namespace, s) => (u) => u.cards.list({ params: { namespace }, query: watching(s) }),
+      all: (s) => (u) => u.cards.listAll({ query: watching(s) }),
+    },
     get: {
       in: (namespace, name) => (c) => c.cards.get({ params: { namespace, name } }),
       all: (name) => (c) => c.cards.getAll({ params: { name } }),
@@ -239,6 +262,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
   },
   Factory: {
     list: { all: (s) => (c) => everyPage((page) => c.factories.listAll({ query: query(s, page) })) },
+    watch: { all: (s) => (u) => u.factories.listAll({ query: watching(s) }) },
     get: { all: (name) => (c) => c.factories.get({ params: { name } }) },
     delete: { all: (name) => (c) => c.factories.delete({ params: { name } }) },
     writes: writable(
@@ -253,6 +277,10 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     list: {
       in: (namespace, s) => (c) => everyPage((page) => c.mcpservers.list({ params: { namespace }, query: query(s, page) })),
       library: (s) => (c) => everyPage((page) => c.mcpservers.listLibrary({ query: query(s, page) })),
+    },
+    watch: {
+      in: (namespace, s) => (u) => u.mcpservers.list({ params: { namespace }, query: watching(s) }),
+      library: (s) => (u) => u.mcpservers.listLibrary({ query: watching(s) }),
     },
     get: {
       in: (namespace, name) => (c) => c.mcpservers.get({ params: { namespace, name } }),
@@ -270,6 +298,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
   },
   Schedule: {
     list: { in: (namespace, s) => (c) => everyPage((page) => c.schedules.list({ params: { namespace }, query: query(s, page) })) },
+    watch: { in: (namespace, s) => (u) => u.schedules.list({ params: { namespace }, query: watching(s) }) },
     get: { in: (namespace, name) => (c) => c.schedules.get({ params: { namespace, name } }) },
     delete: { in: (namespace, name) => (c) => c.schedules.delete({ params: { namespace, name } }) },
     writes: writable(Schema.decodeUnknownSync(ScheduleSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
@@ -278,6 +307,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
   },
   Trigger: {
     list: { in: (namespace, s) => (c) => everyPage((page) => c.triggers.list({ params: { namespace }, query: query(s, page) })) },
+    watch: { in: (namespace, s) => (u) => u.triggers.list({ params: { namespace }, query: watching(s) }) },
     get: { in: (namespace, name) => (c) => c.triggers.get({ params: { namespace, name } }) },
     delete: { in: (namespace, name) => (c) => c.triggers.delete({ params: { namespace, name } }) },
     writes: writable(Schema.decodeUnknownSync(TriggerSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
@@ -286,6 +316,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
   },
   Hire: {
     list: { in: (namespace, s) => (c) => everyPage((page) => c.hires.list({ params: { namespace }, query: query(s, page) })) },
+    watch: { in: (namespace, s) => (u) => u.hires.list({ params: { namespace }, query: watching(s) }) },
     get: { in: (namespace, name) => (c) => c.hires.get({ params: { namespace, name } }) },
     delete: { in: (namespace, name) => (c) => c.hires.delete({ params: { namespace, name } }) },
     writes: writable(Schema.decodeUnknownSync(HireSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
@@ -294,6 +325,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
   },
   LibraryAdd: {
     list: { in: (namespace, s) => (c) => everyPage((page) => c.libraryadds.list({ params: { namespace }, query: query(s, page) })) },
+    watch: { in: (namespace, s) => (u) => u.libraryadds.list({ params: { namespace }, query: watching(s) }) },
     get: { in: (namespace, name) => (c) => c.libraryadds.get({ params: { namespace, name } }) },
     delete: { in: (namespace, name) => (c) => c.libraryadds.delete({ params: { namespace, name } }) },
     writes: writable(Schema.decodeUnknownSync(LibraryAddSpec), { create: false, update: true, upsert: true, labels: false }, () => ({
@@ -302,6 +334,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
   },
   Volume: {
     list: { in: (namespace, s) => (c) => everyPage((page) => c.volumes.list({ params: { namespace }, query: query(s, page) })) },
+    watch: { in: (namespace, s) => (u) => u.volumes.list({ params: { namespace }, query: watching(s) }) },
     get: { in: (namespace, name) => (c) => c.volumes.get({ params: { namespace, name } }) },
     delete: { in: (namespace, name) => (c) => c.volumes.delete({ params: { namespace, name } }) },
     writes: writable(Schema.decodeUnknownSync(VolumeSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
@@ -310,12 +343,17 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
   },
   Program: {
     list: { in: (namespace, s) => (c) => everyPage((page) => c.programs.list({ params: { namespace }, query: query(s, page) })) },
+    watch: { in: (namespace, s) => (u) => u.programs.list({ params: { namespace }, query: watching(s) }) },
     get: { in: (namespace, name) => (c) => c.programs.get({ params: { namespace, name } }) },
   },
   Workflow: {
     list: {
       in: (namespace, s) => (c) => everyPage((page) => c.workflows.list({ params: { namespace }, query: query(s, page) })),
       library: (s) => (c) => everyPage((page) => c.workflows.listLibrary({ query: query(s, page) })),
+    },
+    watch: {
+      in: (namespace, s) => (u) => u.workflows.list({ params: { namespace }, query: watching(s) }),
+      library: (s) => (u) => u.workflows.listLibrary({ query: watching(s) }),
     },
     get: {
       in: (namespace, name) => (c) => c.workflows.get({ params: { namespace, name }, query: {} }),
@@ -347,6 +385,10 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     list: {
       in: (namespace, s) => (c) => everyPage((page) => c.agents.list({ params: { namespace }, query: query(s, page) })),
       library: (s) => (c) => everyPage((page) => c.agents.listLibrary({ query: query(s, page) })),
+    },
+    watch: {
+      in: (namespace, s) => (u) => u.agents.list({ params: { namespace }, query: watching(s) }),
+      library: (s) => (u) => u.agents.listLibrary({ query: watching(s) }),
     },
     get: {
       in: (namespace, name) => (c) => c.agents.get({ params: { namespace, name }, query: {} }),
@@ -385,6 +427,10 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
       in: (namespace, s) => (c) => everyPage((page) => c.skills.list({ params: { namespace }, query: query(s, page) })),
       library: (s) => (c) => everyPage((page) => c.skills.listLibrary({ query: query(s, page) })),
     },
+    watch: {
+      in: (namespace, s) => (u) => u.skills.list({ params: { namespace }, query: watching(s) }),
+      library: (s) => (u) => u.skills.listLibrary({ query: watching(s) }),
+    },
     get: {
       in: (namespace, name) => (c) => c.skills.get({ params: { namespace, name }, query: {} }),
       library: (name) => (c) => c.skills.getLibrary({ params: { name }, query: {} }),
@@ -403,10 +449,12 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
   },
   Template: {
     list: { all: (s) => (c) => everyPage((page) => c.templates.listAll({ query: query(s, page) })) },
+    watch: { all: (s) => (u) => u.templates.listAll({ query: watching(s) }) },
     get: { all: (name) => (c) => c.templates.get({ params: { name } }) },
   },
   Subscription: {
     list: { all: (s) => (c) => everyPage((page) => c.subscriptions.listAll({ query: query(s, page) })) },
+    watch: { all: (s) => (u) => u.subscriptions.listAll({ query: watching(s) }) },
     get: { all: (name) => (c) => c.subscriptions.get({ params: { name } }) },
     delete: { all: (name) => (c) => c.subscriptions.unsubscribe({ params: { name } }) },
     writes: writable(Schema.decodeUnknownSync(SubscriptionSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
@@ -426,6 +474,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
   },
   Proposal: {
     list: { in: (namespace, s) => (c) => everyPage((page) => c.proposals.list({ params: { namespace }, query: query(s, page) })) },
+    watch: { in: (namespace, s) => (u) => u.proposals.list({ params: { namespace }, query: watching(s) }) },
     get: { in: (namespace, name) => (c) => c.proposals.get({ params: { namespace, name } }) },
     writes: writable(
       Schema.decodeUnknownSync(ProposalSpec),
@@ -435,6 +484,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
   },
   Delegation: {
     list: { in: (namespace, s) => (c) => everyPage((page) => c.delegations.list({ params: { namespace }, query: query(s, page) })) },
+    watch: { in: (namespace, s) => (u) => u.delegations.list({ params: { namespace }, query: watching(s) }) },
     get: { in: (namespace, name) => (c) => c.delegations.get({ params: { namespace, name } }) },
     delete: { in: (namespace, name) => (c) => c.delegations.delete({ params: { namespace, name } }) },
     writes: writable(Schema.decodeUnknownSync(DelegationSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
@@ -445,6 +495,10 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     list: {
       in: (namespace, s) => (c) => everyPage((page) => c.events.list({ params: { namespace }, query: query(s, page) })),
       all: (s) => (c) => everyPage((page) => c.events.listAll({ query: query(s, page) })),
+    },
+    watch: {
+      in: (namespace, s) => (u) => u.events.list({ params: { namespace }, query: watching(s) }),
+      all: (s) => (u) => u.events.listAll({ query: watching(s) }),
     },
     get: {
       in: (namespace, name) => (c) => c.events.get({ params: { namespace, name } }),

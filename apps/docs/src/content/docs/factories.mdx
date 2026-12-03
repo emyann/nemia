@@ -23,7 +23,7 @@ nemia start "add a flag" --workflows build --factory pipao
 ```
 
 You can also create a factory from a template, which gives it workflows, agents, and hires all at once. Nemia has one built in:
-[sdlc](/sdlc/), the team that builds Nemia. `nemia factory apply` finds it by name.
+[sdlc](/sdlc/), the team that builds Nemia. `nemia factory add --template` finds it by name.
 
 ## Its volumes
 
@@ -62,7 +62,7 @@ nemia delete volumes/notes -n pipao                         # take a volume off,
 - A store written by an earlier release, whose files used `"repos"` and `"origins"`, is migrated once, when its daemon starts. Each
   repository becomes a writable volume with its origin, and those keys are no longer read.
 
-When you give a factory a writable volume (`nemia factory add`, `nemia factory apply`, `nemia apply -f volume.yaml -n <factory>`), Nemia trusts it
+When you give a factory a writable volume (`nemia factory add`, `nemia factory add --template`, `nemia apply -f volume.yaml -n <factory>`), Nemia trusts it
 for the harness its steps run on, right then. For Claude Code, that is the folder's entry in Claude Code's own configuration file, at
 the repository's root. Without that trust, the harness ignores the allow rules in the folder's own project settings, and a step is
 denied commands the repository meant to allow. The command prints the location, what the trust grants, and how to revoke it.
@@ -217,7 +217,7 @@ A factory created from a template keeps the parameters it was applied with in it
 new template version, preview the change at the version the factory is on, then run the command the preview prints last:
 
 ```bash
-nemia factory diff pipao --to 2.5.0 --set ciCheck=build          # 2.5.0, the version applied
+nemia factory upgrade pipao --to 2.5.0 --dry-run --set ciCheck=build          # 2.5.0, the version applied
 nemia factory upgrade pipao --to 2.5.0 --set ciCheck=build --plan sha256:…
 ```
 
@@ -244,7 +244,7 @@ factory's status gives one line that proposes the object again, and asks you aga
 chose. Resolving an agent's removal also fires the hires of that agent, in the same proposal.
 
 When an upgrade turns a step into a wait node, any key of yours on that step that a wait node can't take (`disallowedTools`, `budget`
-and so on) shows up in `nemia factory diff` as a conflict, with the reason, so you settle it before you approve anything. A choice that would remove a skill, the rules, or the instruction file (which no proposal can remove) is rejected, and the
+and so on) shows up in `nemia factory upgrade --dry-run` as a conflict, with the reason, so you settle it before you approve anything. A choice that would remove a skill, the rules, or the instruction file (which no proposal can remove) is rejected, and the
 choice is kept: keep the existing version with `--ours`, or provide a file.
 
 Every other conflict is settled by your choice alone. That covers the factory file's other keys (its revisions policy is your

@@ -70,7 +70,7 @@ async function unread(page: Page) {
         'No factory is filed in this store, and the default factory reads no repository: file a factory, and the page reads its repository.',
       factory: null,
       repos: [],
-      commands: ['nemia factory add <name> --volume <path|url>:rw', 'nemia factory apply <name> --template <name> --volume <path|url>:rw'],
+      commands: ['nemia factory add <name> --volume <path|url>:rw', 'nemia factory add <name> --template <name> --volume <path|url>:rw'],
     }),
   };
   for (const [reason, body] of Object.entries(held)) {
@@ -83,7 +83,7 @@ async function unread(page: Page) {
           page.locator(`a[data-pick-repo="${repo}"][href*="repo="]`),
           `each repository a link to the page read on it (${repo})`,
         );
-    else await expectCount(page.locator('[data-command]'), 2, 'the lines that file a factory, add and apply');
+    else await expectCount(page.locator('[data-command]'), 2, 'the lines that file a factory, add and add from a template');
     await photograph(page, path.join(OUT, `capabilities-${reason}-${theme}.png`), { fullPage: true });
     await page.unroute('**/api/capabilities**');
   }

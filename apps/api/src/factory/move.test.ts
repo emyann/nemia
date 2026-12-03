@@ -43,12 +43,12 @@ import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
 import { appOver, eachTest } from '../../test/placed.ts';
 
-type FactoryApplied = import('objects').FactoryApplied;
+type FactoryMade = Required<import('objects').FactoryCreated>;
 type FactoryExport = import('objects').FactoryExport;
 type FactoryImported = import('objects').FactoryImported;
 type FactoryObject = import('objects').Factory;
 type FactoryInstruction = import('objects').FactoryInstruction;
-type FactoryPlan = import('objects').FactoryPlan;
+type FactoryPreview = import('objects').FactoryUpgradePlan | import('objects').FactoryAdoptPlan;
 type FactoryRules = import('objects').FactoryRules;
 type FactoryUpgraded = import('objects').FactoryUpgraded;
 
@@ -245,7 +245,7 @@ describe("a templated factory moved to a store of a later install: its lineage, 
   let originDir!: string;
   let other!: string;
   let otherThere!: string;
-  let applied!: FactoryApplied;
+  let applied!: FactoryMade;
   let sourceTree!: string;
   let clone!: string;
   let before!: Record<string, string>;
@@ -258,8 +258,8 @@ describe("a templated factory moved to a store of a later install: its lineage, 
     other = scratch('nemia-api-move-other-');
     otherThere = scratch('nemia-api-move-other-there-');
     await answered(send(source, 'POST', '/api/factories', { name: 'quarry', volumes: [`${other}:ro`], noTrust: true }));
-    applied = await answered<FactoryApplied>(
-      send(source, 'POST', '/api/factories/mill/apply', { template: { name: 'mill' }, volumes: [`${origin}:rw`], noTrust: true }),
+    applied = await answered<FactoryMade>(
+      send(source, 'POST', '/api/factories', { name: 'mill', template: { name: 'mill' }, volumes: [`${origin}:rw`], noTrust: true }),
     );
     await answered(send(source, 'PUT', `/api/namespaces/mill/volumes/${volumeBase(other)}`, { spec: { path: other, readOnly: true } }));
     await reconciled(source, OLDER);
@@ -414,7 +414,7 @@ describe("a templated factory moved to a store of a later install: its lineage, 
     "an upgrade to the target's version merges against the base that moved: the tree's edit kept, the new version's change taken",
     async () => {
       await reconciled(target, OLDER);
-      const plan = await answered<FactoryPlan>(send(target, 'POST', '/api/factories/mill/diff', { to: '0.2.0' }));
+      const plan = await answered<FactoryPreview>(send(target, 'POST', '/api/factories/mill/upgrade?dryRun=All', { to: '0.2.0' }));
       assert.equal(plan.kind, 'upgrade');
       if (plan.kind !== 'upgrade') return;
       assert.deepEqual([plan.from, plan.to, plan.merge.conflicts], ['0.1.0', '0.2.0', []]);

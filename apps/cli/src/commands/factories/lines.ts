@@ -54,7 +54,7 @@ const trustCommandOf = (factory: string) => `nemia factory trust ${factory}`;
 const keptUnder = (place: string, folder: string) => (folder === place ? place : `${place} (kept under ${folder})`);
 
 /**
- * The lines `nemia factory add`, `apply` and `trust` print of the trust asked for `factory`'s places: for each one written, the place,
+ * The lines `nemia factory add` and `trust` print of the trust asked for `factory`'s places: for each one written, the place,
  * the harness, what it grants and how to take it back; for each one not given, why and what repairs it. None for a place already
  * trusted, nor for a harness that keeps no trust.
  * @param factory The factory's name, said in the command that asks the trust again.

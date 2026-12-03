@@ -22,6 +22,12 @@ const any = (name: string) => `Bash(nemia ${name}:*)`;
  * - a read, her own write and an answer to what waits on the person run unasked, bare and with any words. Admission asks an answer of the
  *   person where it answers what waits (`admissionOf`): a rule cannot read the run's state;
  * - a write classed `ask` asks, whatever follows;
+ * - a write that reads under its dry-run flag (`readsUnder`) is allowed whole, bare and with any words: a rule cannot say a flag of its own
+ *   (the harness checks deny, then ask, then allow, and a hook's allow lifts no ask rule, and a glob on the flag also matches the word
+ *   hidden
+ *   in another argument), so admission asks each call of it that is no dry run (`alwaysAsked`: the form is `asksAlways`, which
+ *   `classBreaks`
+ *   requires). Her task is always filed with her admission (`nemiaSpec`); a fence used without it would run these unasked;
  * - a command that reads bare runs unasked, and asks with each word or flag that sets: a word right after its name, a flag anywhere;
  * - a command out of her reach is denied, a factory's definition written by hand among them (`agentClassOf`, and the `factory` form of a
  *   definition's write by itself, `proposedForms`), which she proposes;
@@ -44,6 +50,7 @@ export function nemiaFence(table: readonly Entry[]) {
     const c = agentClassOf(entry);
     if (c === 'none') fence.deny.push(any(name));
     else if (c === 'ask') fence.ask.push(any(name));
+    else if (typeof c === 'object' && 'readsUnder' in c) fence.allow.push(...unasked(name));
     else if (typeof c === 'object') {
       fence.allow.push(...unasked(name));
       const setting = c.setsBy.map((s) => (s.startsWith('-') ? `Bash(nemia ${name} *${s}*)` : `Bash(nemia ${name} ${s}:*)`));

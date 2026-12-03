@@ -246,12 +246,18 @@
     },
     {
       "term": "Applied template",
-      "meaning": "the template a factory was made from by `nemia factory apply`, or taken over by `nemia factory adopt`, as its file records it under `template`: the template's source (a folder or archive by its whole path, or the name of a builtin template, resolved on every read), the version the factory wants, and the parameters given with `--set`.",
-      "type": "AppliedTemplate"
+      "meaning": "the template a factory was made from by `nemia factory add --template`, or taken over by `nemia factory adopt`, as its file records it under `template`: the template's source (a folder or archive by its whole path, or the name of a builtin template, resolved on every read), the version the factory wants, and the parameters given with `--set`.",
+      "type": "AppliedTemplate",
+      "retired": [
+        {
+          "spelling": "factory apply",
+          "card": "tool-reduction: dry-run upgrades; factory add takes a template"
+        }
+      ]
     },
     {
       "term": "Adoption",
-      "meaning": "a factory made by hand taken over in place by a template: `nemia factory diff <name> --template …` previews it as a plan with its digest, and `nemia factory adopt … --plan <digest>` writes it, the render staged as the factory's base and tree and the template named in its file; its name, repositories, schedules, instruction, cards, runs and stats stay. The plan is `AdoptPlan`, judged by `adoptRefusal` in `packages/agent-orchestrator/src/adopt/adopt.ts`.",
+      "meaning": "a factory made by hand taken over in place by a template: `nemia factory adopt <name> --template … --dry-run` previews it as a plan with its digest, and `nemia factory adopt … --plan <digest>` writes it, the render staged as the factory's base and tree and the template named in its file; its name, repositories, schedules, instruction, cards, runs and stats stay. The plan is `AdoptPlan`, judged by `adoptRefusal` in `packages/agent-orchestrator/src/adopt/adopt.ts`.",
       "type": "AdoptPlan"
     },
     {
@@ -296,7 +302,7 @@
     },
     {
       "term": "Clone",
-      "meaning": "a factory's repository named by its git URL: kept in the store under `clones/<host>/<path>` (`cloneTarget`, proved by `packages/agent-orchestrator/contracts/clone-target.contract.ts`, in `packages/agent-orchestrator/src/factory/clones/clones.ts`), its URL recorded on its volume as its `origin`, cloned by the place's `clone` when the factory is added or applied, on the api's machine where that is asked over the api (`factories.create`, `factories.apply`), and again by the daemon's sweep when its folder is gone (`clonesOnce`). The machine's own git credentials make it; Nemia holds none.",
+      "meaning": "a factory's repository named by its git URL: kept in the store under `clones/<host>/<path>` (`cloneTarget`, proved by `packages/agent-orchestrator/contracts/clone-target.contract.ts`, in `packages/agent-orchestrator/src/factory/clones/clones.ts`), its URL recorded on its volume as its `origin`, cloned by the place's `clone` when the factory is added, from a template or not, on the api's machine where that is asked over the api (`factories.create`), and again by the daemon's sweep when its folder is gone (`clonesOnce`). The machine's own git credentials make it; Nemia holds none.",
       "type": "CloneTarget"
     },
     {

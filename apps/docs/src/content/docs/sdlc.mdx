@@ -14,7 +14,7 @@ hired into the factory.
 branch and never pushes. The run does that instead: by default in your own checkout, once the local check passes, or on GitHub
 through the scripts the template includes.
 
-**Its entry point** is its name. `nemia factory apply` treats a bare word passed to its template flag as a built-in template, and the
+**Its entry point** is its name. `nemia factory add --template` treats a bare word passed to its template flag as a built-in template, and the
 factory's file records that name. Its folder is in the templates workspace, `packages/templates/`.
 
 ## Its agents
@@ -78,7 +78,7 @@ Write storeRoot the way Claude Code reads a path in a permission rule: `~/` for 
 any other absolute path, such as `--set storeRoot=//srv/nemia` for a store at `/srv/nemia`. With one slash, Claude Code reads the path
 relative to the settings folder, so the fence would block nothing.
 
-To change a parameter later without a new version of sdlc, preview the change with `nemia factory diff`, passing `--to` the version
+To change a parameter later without a new version of sdlc, preview the change with `nemia factory upgrade --dry-run`, passing `--to` the version
 the factory is on and a `--set` for each parameter. Then run the upgrade command it prints
 ([change a template's parameter](/factories/#change-a-templates-parameter)).
 
@@ -105,7 +105,7 @@ week starts: `nemia label cards/<card> sdlc/stage=sprint --overwrite`.
 ## Apply it
 
 ```bash
-nemia factory apply myapp --template sdlc --volume ~/code/myapp:rw \
+nemia factory add myapp --template sdlc --volume ~/code/myapp:rw \
   --set localCheck='npm run lint && npm test' \
   --set areas='src, docs and scripts'
 ```
@@ -113,7 +113,7 @@ nemia factory apply myapp --template sdlc --volume ~/code/myapp:rw \
 That factory works in your checkout, with no remote. To check and land on GitHub instead:
 
 ```bash
-nemia factory apply myapp --template sdlc --volume ~/code/myapp:rw \
+nemia factory add myapp --template sdlc --volume ~/code/myapp:rw \
   --set github=true \
   --set ciCheck=build \
   --set roundCheck='npm run lint'
@@ -122,7 +122,7 @@ nemia factory apply myapp --template sdlc --volume ~/code/myapp:rw \
 This creates the factory `myapp` on the repository, from sdlc with your parameters, and trusts the repository for the harness, as
 [a factory's volumes](/factories/#its-volumes) explains (`--no-trust` skips the trust). The daemon renders the template into the
 factory, and its workflows and agents are yours to change afterwards. You can repeat `--set`, once per parameter, and `--volume`
-too, for a factory that works on more than one repository or reads a folder (`:ro`). `nemia factory diff` and
+too, for a factory that works on more than one repository or reads a folder (`:ro`). `nemia factory upgrade --dry-run` and
 `nemia factory upgrade` accept the same name for their template flag.
 
 ## In your checkout, the default
@@ -153,14 +153,14 @@ so CI is then the only check its changes face. Set roundCheck to the commands yo
 
 sdlc 1.0.0 landed on GitHub, and had no github parameter. From 2.0.0, the default is your checkout. So a factory applied at 1.0.0
 that should stay on GitHub needs `github: true` when it upgrades. Preview the upgrade with
-`nemia factory diff <name> --to 2.0.0 --set github=true`, which lists each parameter the factory has that 2.0.0 doesn't declare
+`nemia factory upgrade <name> --to 2.0.0 --dry-run --set github=true`, which lists each parameter the factory has that 2.0.0 doesn't declare
 (`dropped:`). Then run the upgrade command it prints (`… files it`), which includes the same `--set` and the plan's `--plan`. A new
 factory sets it when you apply the template, with `--set github=true`.
 
 ## Upgrading to 5.0.0
 
 sdlc 5.0.0 removes the frontDoorLabel parameter, with no alias, and adds the `front-door` trigger based on [its labels](#its-labels).
-Preview the upgrade with `nemia factory diff <name> --to 5.0.0`, which lists frontDoorLabel as `dropped:`, then run the upgrade
+Preview the upgrade with `nemia factory upgrade <name> --to 5.0.0 --dry-run`, which lists frontDoorLabel as `dropped:`, then run the upgrade
 command it prints. A card with the old key is no longer queued: label it `sdlc/stage=sprint` and `sdlc/state=ready-to-work` so the
 front door routes it.
 
@@ -168,7 +168,7 @@ front door routes it.
 
 A factory applied from a different template, such as one you made by hand, can switch to sdlc through an upgrade. Because the two
 templates share no common base, nothing can tell your own changes apart from the old template's text. Preview the switch with
-`nemia factory diff <name> --to <version> --template sdlc`. Its first line names both templates, and its `switch:` line says there
+`nemia factory upgrade <name> --to <version> --dry-run --template sdlc`. Its first line names both templates, and its `switch:` line says there
 is no common base.
 
 - A file both have, identical, is clean.

@@ -4,7 +4,8 @@
  * `declares-ci` by the round's checks — in a scratch repository whose `origin` is a bare repository, so a push is a real push
  * and a diverged tip a real rejection, with a stub `gh` first on the PATH that records each call and answers from a fixture
  * (`test/origin.ts`), each a bounded subprocess. No verb waits on CI: the watch is `ci-watch.boundary.test.ts`'s. Build's implement check
- * is read off sdlc as a factory gets it, rendered by `nemia factory apply` and the controller on a scratch store, on GitHub with its round
+ * is read off sdlc as a factory gets it, rendered by `nemia factory add --template` and the controller on a scratch store, on GitHub
+ * with its round
  * check and its CI context set as parameters, and each clause that runs the script is run as the run runs a check (`checkArgv`); at
  * sdlc's default, in the checkout, it is run whole, and pushes nothing.
  *

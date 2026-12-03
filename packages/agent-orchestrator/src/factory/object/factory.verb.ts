@@ -342,7 +342,7 @@ export const factoryCommandsOf = Effect.fn('factoryCommandsOf')(function* (home:
 
 /**
  * The first parameter of `declared` that follows a host (`whenOrigin`), with the line that previews the factory `name` at `version` with it
- * set true (`nemia factory diff`), which prints the upgrade's line to type; none where no boolean of it follows one.
+ * set true (`nemia factory upgrade --dry-run`), which prints the upgrade's line to type; none where no boolean of it follows one.
  * @param name The factory's name.
  * @param version The template's version the factory is applied at.
  * @param declared The parameters its template declares, by name.
@@ -353,7 +353,11 @@ export const followOf = (name: string, version: string, declared: Readonly<Recor
     .find(([, p]) => p.type === 'boolean' && p.whenOrigin !== undefined);
   if (found === undefined || found[1].whenOrigin === undefined) return undefined;
   const [parameter, { whenOrigin: host }] = found;
-  return { host, parameter, line: commandLine(named('factory diff'), { factory: name }, { to: version, sets: `${parameter}=true` }) };
+  return {
+    host,
+    parameter,
+    line: `${commandLine(named('factory upgrade'), { factory: name }, { to: version, sets: `${parameter}=true` })} --dry-run`,
+  };
 };
 
 /**
@@ -368,7 +372,7 @@ export const factoryHomeOf = Effect.fn('factoryHomeOf')(function* (name: string)
   if (tree === undefined)
     return yield* Effect.fail(
       new Missing({
-        message: `${name} has no home: it was not made from a template, and a home is a template's. Take it over by one that gives a home/ (nemia factory diff ${name} --template <folder|archive>, then nemia factory adopt), then open it again.`,
+        message: `${name} has no home: it was not made from a template, and a home is a template's. Take it over by one that gives a home/ (nemia factory adopt ${name} --dry-run --template <folder|archive>, then nemia factory adopt), then open it again.`,
       }),
     );
   const files = yield* tried(() => homeFilesOf(tree));

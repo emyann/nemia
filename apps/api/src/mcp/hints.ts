@@ -7,10 +7,11 @@ import type { CommandSpec } from 'agent-orchestrator';
 import type { ToolHintsOf } from '../../contracts/tool-hints.contract.ts';
 
 /**
- * A verb's class as the hints read it: its word, and `setting` for the setting form of a verb that reads bare.
+ * A verb's class as the hints read it: its word, `setting` for the setting form of a verb that reads bare, and `ask` for a write that reads
+ * under its dry-run flag, whose tool is static and so as destructive as the write (the person's standing token judges a dry run a read).
  * @param cls The verb's class, as the command table says it.
  */
-export const classWordOf = (cls: CommandSpec['class']) => (typeof cls === 'object' ? 'setting' : cls);
+export const classWordOf = (cls: CommandSpec['class']) => (typeof cls !== 'object' ? cls : 'readsUnder' in cls ? 'ask' : 'setting');
 
 /**
  * The hints of a tool whose verb is of class `cls` and whose endpoint answers `method`: read-only exactly when the endpoint is a GET, and

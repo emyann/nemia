@@ -184,7 +184,7 @@ of its kind, never from an older file that looks alike:
   given (`src/agents/agent-door.store.test.ts` refuses one). A new rule of which root wins is a law of `contracts/lookup.contract.ts`, and of a definition's version a
   law of `contracts/definition-version.contract.ts`, not a row of a test.
 - **A template is read and written through the Template door (`TemplateDoor`, `src/template/door/templates.store.ts`), whose default is
-  rooted** as the Factory door's: a program that yields it — the template verbs, `nemia factory apply`, diff, upgrade and resolve, the
+  rooted** as the Factory door's: a program that yields it — the template verbs, `nemia factory add --template`, diff, upgrade and resolve, the
   factory controller (`reconcileFactory`) — is given `StoreRoot`, and a test runs it with one
   (`test/templated.ts`) or gives `templateDoorMemory()` (`src/template/door/memory.store.ts`). The door checks a tree's name and paths
   (`TemplateTreeWrite`), never the template's lint: a verb that must refuse a template that does not pass checks it first (`checkedTree`).

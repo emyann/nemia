@@ -32,7 +32,7 @@ const streams = (schema: unknown) => {
  * The most tools the port lists, which only shrinks: the tool reduction brings the port down tool by tool (the general verbs fold the
  * per-kind ones), and a limit raised is a finding. Lower it with every tool taken off.
  */
-const TOOL_CEILING = 91;
+const TOOL_CEILING = 89;
 
 /** The tools, as the port serves them. */
 const TOOLS = portTools(TABLE, CLI_VERBS, Api);
@@ -106,13 +106,15 @@ test("hold takes the run's path, required, and the payload's until", () => {
   assert.equal(hold.method, 'POST');
 });
 
-test('factory_add and factory_apply are tools that POST their volumes, each a path or a git URL the server clones', () => {
-  for (const name of ['factory_add', 'factory_apply']) {
-    const t = tool(name);
-    assert.equal(t.method, 'POST', name);
-    assert.ok('volumes' in t.inputSchema.properties, `${name} takes volumes`);
-    assert.ok(t.description.includes('--volume <path|url>:ro|:rw'), `${name}'s description names a --volume by its URL`);
-  }
+test('factory_add is a tool that POSTs its volumes, each a path or a git URL the server clones, and its template and parameters', () => {
+  const t = tool('factory_add');
+  assert.equal(t.method, 'POST');
+  for (const key of ['volumes', 'template', 'sets']) assert.ok(key in t.inputSchema.properties, `factory_add takes ${key}`);
+  assert.ok(t.description.includes('--volume <path|url>:ro|:rw'), "factory_add's description names a --volume by its URL");
+});
+
+test('factory_upgrade and factory_adopt take dryRun, the preview that writes nothing', () => {
+  for (const name of ['factory_upgrade', 'factory_adopt']) assert.ok('dryRun' in tool(name).inputSchema.properties, `${name} takes dryRun`);
 });
 
 test("inbox_resend POSTs a started card to resend, the card's path required and the workflow left to choose", () => {

@@ -11,10 +11,11 @@
 import { Effect, Schema } from 'effect';
 import { FACTORY_ADD_WORDS, HireWrite } from 'objects';
 import { tried } from '../runtime-client.ts';
-import { Missing } from '../refusal/refusal.ts';
+import { Invalid, Missing } from '../refusal/refusal.ts';
 import type { Args } from '../command/command.ts';
 import { tableEntry, type Handled, type Served } from '../command/entry.verb.ts';
-import { unhiredFireRefusal, workedOn, type Factory, type Volume } from './factory.ts';
+import { unhiredFireRefusal, workedOn, type Factory, type FactoryTemplate, type Volume } from './factory.ts';
+import { filedFromTemplate } from './applied/applied.verb.ts';
 import { clonesOf, FactoryDoor, refuseName, volumesGiven } from './door/factories.store.ts';
 import { cloned } from './clones/clones.verb.ts';
 import { volumesTrusted, writableRooted } from './volume/volume.verb.ts';
@@ -41,16 +42,39 @@ import { FACTORY_TRUST } from '../trust/trust.verb.ts';
 const textOf = (args: Args, key: string) => (typeof args[key] === 'string' ? args[key] : '');
 
 /**
+ * What `nemia factory add` filed: the factory, its volumes, its file and what was asked of each place's trust; where it was made from a
+ * template, the template, where it is read and the tree it runs from.
+ */
+type Filed = {
+  name: string;
+  volumes: readonly Volume[];
+  file: string;
+  trusts: readonly PlaceTrust[];
+  template?: FactoryTemplate;
+  place?: string;
+  tree?: string;
+};
+
+/**
  * `nemia factory add`: one factory filed, with its volumes, none or several (`volumesGiven`), each URL cloned and each writable one a git
  * repository (`writableRooted`), and where; then, unless `--no-trust`, each writable one trusted for the harnesses that keep a trust
  * (`volumesTrusted`), and what was done of it. A factory that works on no repository keeps its instruction in the store, so a volume
- * given it later does not move where it is read.
+ * given it later does not move where it is read. With `--template` it is made from that template (`filedFromTemplate`), its parameters
+ * given with `--set`, which a factory filed by hand has none of (`Invalid`).
  */
-export const FACTORY_ADD: Served<{ name: string; volumes: readonly Volume[]; file: string; trusts: readonly PlaceTrust[] }> = {
+export const FACTORY_ADD: Served<Filed> = {
   ...FACTORY_ADD_WORDS,
   handler: (args) =>
     Effect.gen(function* () {
       const name = textOf(args, 'name');
+      const template = args.template;
+      if (typeof template === 'string') return yield* filedFromTemplate(args, template);
+      if (Array.isArray(args.sets) && args.sets.length > 0)
+        return yield* Effect.fail(
+          new Invalid({
+            message: `nemia factory add takes --set for the parameters of a template: nemia factory add ${name} --template <name|folder|archive> --set <key>=<value>. Nothing was filed.`,
+          }),
+        );
       const given = Array.isArray(args.volumes) ? args.volumes : [];
       const home = yield* StoreRoot;
       const volumes = yield* tried(() => {

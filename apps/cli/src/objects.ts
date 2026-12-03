@@ -14,11 +14,32 @@
  */
 import { Cause, Effect, Exit, Option } from 'effect';
 import { FetchHttpClient, HttpClientError } from 'effect/http';
-import { Answered, apiClient, type ApiClient, type APIResource, Conflict, LIST_PAGE, READ_BOUND_MS, type Table, timedOut } from 'objects';
+import { HttpApiClient } from 'effect/http-api';
+import {
+  Answered,
+  Api,
+  apiClient,
+  type ApiClient,
+  type APIResource,
+  Conflict,
+  LIST_PAGE,
+  READ_BOUND_MS,
+  type Table,
+  timedOut,
+} from 'objects';
 import { callerToken, olderThanThis, Refused, unanswered } from './client.ts';
 import { servedWith } from './daemon.ts';
 import { clientRelease } from './release.ts';
 import { resourceNamed } from './objects/resource.ts';
+
+/** The URL of each endpoint of the `Api`, built by its typed route table (`urlsAt`). */
+export type ObjectsUrls = ReturnType<typeof urlsAt>;
+
+/**
+ * The URLs of the `Api`'s endpoints at `base`, built by the same typed layout the client calls, so a route is never spelled by hand.
+ * @param base The daemon's url the routes are read against.
+ */
+export const urlsAt = (base: string) => HttpApiClient.urlBuilder(Api, { baseUrl: base });
 
 /** What a read asks of: every group of the `Api`, each endpoint a method. */
 export type ObjectsClient = ApiClient;

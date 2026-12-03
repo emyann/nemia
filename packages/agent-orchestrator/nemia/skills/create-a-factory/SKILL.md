@@ -33,7 +33,7 @@ of its new versions is an upgrade they decide, merged into what they changed, a 
 
 Never apply a template unasked. On their yes, read its `parameters` with them, each one's description and default, and ask for the
 value of each the default does not fit; then say what the line does and run it, which prompts them:
-`nemia factory apply <name> --template <template>`, a `--volume <path|url>:rw` for each repository it works on that they named, as an
+`nemia factory add <name> --template <template>`, a `--volume <path|url>:rw` for each repository it works on that they named, as an
 absolute path or a git URL, and `--set <key>=<value>` for each parameter they chose. The factory then holds its workflows, attached,
 and its hires: go to the last section, and say what stands.
 

@@ -3,7 +3,8 @@
  * tells, by digests alone, what wanting the version the base already holds asks: nothing, where the base is already the render wanted;
  * a change of the factory's parameters alone, where the base is still the template at that version rendered with the parameters it was
  * rendered with (so the template did not change under its version, and the render wanted differs only by the parameters); else a
- * template changed under the same version, which no upgrade takes. `nemia factory diff`, `upgrade` and `resolve` and the factory
+ * template changed under the same version, which no upgrade takes. `nemia factory upgrade --dry-run`, `upgrade` and `resolve` and the
+ * factory
  * controller judge by it alike. `choicesApply` says whether the person's choices kept in `resolutions.json` answer the merge under way:
  * those made for its version, its template and the base it merges from, so a merge since made leaves no choice to the next one at the
  * same version; a file written before the base was recorded holds choices made for a version's upgrade, never for a change of

@@ -1,6 +1,6 @@
 /**
  * What the tests of a template share: its folder, the orchestrator's CLI spawned on a scratch store (`nemia`), a scratch copy of a
- * template (`copyOf`), and a template applied and rendered as a factory's tree (`rendered`): filed by `nemia factory apply`, then
+ * template (`copyOf`), and a template applied and rendered as a factory's tree (`rendered`): filed by `nemia factory add --template`, then
  * rendered by the factory controller of a `nemia up` stopped as soon as each tree is seeded, since only the daemon renders a tree.
  *
  * Every spawn runs on a scratch store and a scratch home (`WF_ROOT`, `AE_ROOT`, `HOME`), so nothing of the person's is read or written.
@@ -17,7 +17,7 @@ import { readStatus } from 'agent-orchestrator/testing';
 import {
   builtinGitPlace,
   engine,
-  FACTORY_APPLY,
+  FACTORY_ADD,
   parseArgv,
   PlaceService,
   runWith,
@@ -92,7 +92,7 @@ export type Applied = { name: string; template: string; sets?: string[] };
 
 /**
  * Each of `factories` applied on one scratch store, each over a scratch repository of its own, then rendered by `nemia up`, stopped once
- * each factory has its status written: by name, its tree and its conditions. Throws where `nemia factory apply` refuses one.
+ * each factory has its status written: by name, its tree and its conditions. Throws where `nemia factory add --template` refuses one.
  */
 export async function rendered(factories: readonly Applied[]) {
   const root = scratch('nemia-applied-');
@@ -101,7 +101,7 @@ export async function rendered(factories: readonly Applied[]) {
     const repo = path.join(root, 'repos', name);
     fs.mkdirSync(repo, { recursive: true });
     spawnSync('git', ['init', '-q'], { cwd: repo, env });
-    await handled(env, FACTORY_APPLY, [
+    await handled(env, FACTORY_ADD, [
       name,
       '--template',
       template,

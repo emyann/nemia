@@ -7,7 +7,7 @@
  * as their own layer and frozen at `nemia start`, edited and cleared, reaching only later runs; the instruction kept in the folder, then
  * in the store, written from a file and cleared. And a table: rules that cannot be told stop a start in their factory.
  *
- * The rest of the area: the refusals of a write of the rules and of `nemia factory rules` as tables in `src/factory/rules/`, and the guards
+ * The rest of the area: the refusals of a write of the rules and of `nemia factory words` as tables in `src/factory/rules/`, and the guards
  * a rules or instruction file is read through, shared, in `src/factory/instruction.store.test.ts`; a factory's removal, which takes both,
  * in `factory-start.test.ts`. The story lives here, beside the layers it proves on a run, since a start is what freezes them. The test's
  * store is its own, at `ROOT`, given as `ENV`.
@@ -29,7 +29,7 @@ import { scratch } from 'test-kit/scratch';
 import { teamCopy } from './team.ts';
 import { names } from './assessed.ts';
 import { staged, story } from './story.ts';
-import { FACTORY_INSTRUCT, FACTORY_RULES, factoryInstruction, factoryRules, runWith as runEngine, startRun } from '../src/runner.ts';
+import { FACTORY_WORDS, factoryInstruction, factoryRules, runWith as runEngine, startRun } from '../src/runner.ts';
 import { addFactoryAt, attachWorkflowAt, readFactoryAt, setInstructionAt } from '../testing.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { factoryTyped } from './factory-typed.ts';
@@ -86,14 +86,19 @@ const promptOf = (run: Parameters<typeof agentFilesDir>[1], step: string) =>
 /** The runs written under the store. */
 const runsWritten = () => [...runFolderNames(ROOT), ...keysUnder(ROOT, '/registry/runs/')] satisfies string[];
 
-/** `nemia factory rules` run with `args`, as the CLI and the api run it. */
-const rulesOf = (args: Parameters<typeof FACTORY_RULES.handler>[0]) => stage.runWith(stage.board().e, FACTORY_RULES.handler(args));
+/** The rules `nemia factory words` answers run with `args`, as the CLI and the api run it. */
+const rulesOf = async (args: Parameters<typeof FACTORY_WORDS.handler>[0]) =>
+  (await stage.runWith(stage.board().e, FACTORY_WORDS.handler(args))).rules;
 
-/** What `nemia factory instruction` and `instruct` answer: the instruction read after, and whether a clear took words off. */
+/** The instruction `nemia factory words` answers run with `args`. */
+const instructionOf = async (args: Parameters<typeof FACTORY_WORDS.handler>[0]) =>
+  (await stage.runWith(stage.board().e, FACTORY_WORDS.handler(args))).instruction;
+
+/** What `nemia factory words` answers of the instruction: the instruction read after, and whether a clear took words off. */
 type Instruction = Effect.Success<ReturnType<typeof factoryInstruction>> & { removed?: boolean };
 
 /** What `nemia <argv>` answers, run onto its entry's handler as the api calls it. */
-const answeredBy = async (...argv: string[]) => (await stage.main(argv)) as Instruction;
+const answeredBy = async (...argv: string[]) => ((await stage.main(argv)) as { instruction: Instruction }).instruction;
 
 /** A step's keys, its words and its rules set aside: what the rules must not move. */
 const keysOf = (steps: readonly StepSpec[]) =>
@@ -122,8 +127,8 @@ describe("a factory's rules and its instruction, from none to cleared: told as t
     none = await started(here, 'no rules', 'pipao');
     for (const step of frozen(none.id)) assert.equal('factoryRules' in step.agent!, false, step.name);
   });
-  s.test('`nemia factory rules` writes them trimmed, and reads them back', async () => {
-    const written = await rulesOf({ factory: 'pipao', words: '\n\nBefore: never push on a Friday.\n\n' });
+  s.test('`nemia factory words --rules` writes them trimmed, and reads them back', async () => {
+    const written = await rulesOf({ factory: 'pipao', rules: '\n\nBefore: never push on a Friday.\n\n' });
     assert.deepEqual(written, { name: 'pipao', file: FILE, words: 'Before: never push on a Friday.', error: null });
     assert.equal(fs.readFileSync(FILE, 'utf8'), 'Before: never push on a Friday.\n');
     assert.deepEqual(factoriesNow(ROOT, factoryRules(ROOT, 'pipao')), written);
@@ -154,7 +159,7 @@ describe("a factory's rules and its instruction, from none to cleared: told as t
       }
       const prompt = promptOf(told, 'implement');
       assert.ok(prompt.includes('Before: never push on a Friday.') && !prompt.includes('After:'), `${when}: ${prompt}`);
-      const cleared = await rulesOf({ factory: 'pipao', clear: true });
+      const cleared = await rulesOf({ factory: 'pipao', clearRules: true });
       assert.deepEqual(
         [cleared.removed, cleared.words, fs.existsSync(FILE)],
         [when === 'after an edit', null, false],
@@ -213,10 +218,10 @@ describe("a factory's rules and its instruction, from none to cleared: told as t
     });
     fs.writeFileSync(path.join(here.repo, 'NEMIA.md'), 'Ship small.\n');
     assert.equal(factoriesNow(ROOT, factoryInstruction(ROOT, 'pipao')).words, 'Ship small.\n');
-    const read = await answeredBy('factory', 'instruction', 'pipao');
+    const read = await answeredBy('factory', 'words', 'pipao');
     assert.deepEqual([read.file, read.store, read.words], [path.join(here.repo, 'NEMIA.md'), false, 'Ship small.\n']);
   });
-  s.test('`nemia factory instruction` writes where it is kept, a path or the store, every other key of the file kept', () => {
+  s.test('`--path` and `--store` write where it is kept, a path or the store, every other key of the file kept', () => {
     const others = JSON.parse(recordText(ROOT, record) ?? '');
     setInstructionAt(ROOT, { factory: 'pipao', at: { path: 'docs/../docs/X.md' } });
     assert.deepEqual(JSON.parse(recordText(ROOT, record) ?? ''), { ...others, instruction: { path: 'docs/X.md' } });
@@ -224,15 +229,12 @@ describe("a factory's rules and its instruction, from none to cleared: told as t
     assert.deepEqual(JSON.parse(recordText(ROOT, record) ?? ''), { ...others, instruction: { store: true } });
     assert.deepEqual(readFactoryAt(ROOT, 'pipao').instruction, { store: true });
   });
-  s.test('kept in the store: `nemia factory instruct` writes its words trimmed, and the words a file holds', async () => {
-    const written = await stage.runWith(
-      stage.board().e,
-      FACTORY_INSTRUCT.handler({ factory: 'pipao', words: '  Ship small.  ', clear: false }),
-    );
+  s.test('kept in the store: `nemia factory words --instruction` writes its words trimmed, and the words a file holds', async () => {
+    const written = await instructionOf({ factory: 'pipao', instruction: '  Ship small.  ' });
     const kept = path.join(ROOT, 'factories', 'pipao', 'NEMIA.md');
     assert.equal(written.words, 'Ship small.\n');
     assert.equal(fs.readFileSync(kept, 'utf8'), 'Ship small.\n');
-    const again = await stage.runWith(stage.board().e, FACTORY_INSTRUCT.handler({ factory: 'pipao', words: 'Be brief.\n' }));
+    const again = await instructionOf({ factory: 'pipao', instruction: 'Be brief.\n' });
     assert.deepEqual([again.file, again.removed], [kept, undefined]);
     assert.equal(factoriesNow(ROOT, factoryInstruction(ROOT, 'pipao')).words, 'Be brief.\n');
   });
@@ -243,14 +245,17 @@ describe("a factory's rules and its instruction, from none to cleared: told as t
     setInstructionAt(ROOT, { factory: 'pipao', at: { store: true } });
     assert.equal(factoriesNow(ROOT, factoryInstruction(ROOT, 'pipao')).words, 'Be brief.\n');
   });
-  s.test('`nemia factory instruct --clear` removes the words; a clear of where it is kept removes the key, never null', async () => {
-    const kept = path.join(ROOT, 'factories', 'pipao', 'NEMIA.md');
-    const cleared = await answeredBy('factory', 'instruct', 'pipao', '--clear');
-    assert.deepEqual([cleared.file, cleared.removed], [kept, true]);
-    assert.equal(factoriesNow(ROOT, factoryInstruction(ROOT, 'pipao')).stored, false);
-    setInstructionAt(ROOT, { factory: 'pipao', at: undefined });
-    assert.ok(!('instruction' in JSON.parse(recordText(ROOT, record) ?? '')), 'the key removed, never null');
-  });
+  s.test(
+    '`nemia factory words --clear-instruction` removes the words; a clear of where it is kept removes the key, never null',
+    async () => {
+      const kept = path.join(ROOT, 'factories', 'pipao', 'NEMIA.md');
+      const cleared = await answeredBy('factory', 'words', 'pipao', '--clear-instruction');
+      assert.deepEqual([cleared.file, cleared.removed], [kept, true]);
+      assert.equal(factoriesNow(ROOT, factoryInstruction(ROOT, 'pipao')).stored, false);
+      setInstructionAt(ROOT, { factory: 'pipao', at: undefined });
+      assert.ok(!('instruction' in JSON.parse(recordText(ROOT, record) ?? '')), 'the key removed, never null');
+    },
+  );
 });
 
 describe('REFUSED at shipped defaults: rules that cannot be told stop a start in the factory, naming the file and the clear; no run written', () => {
@@ -271,7 +276,7 @@ describe('REFUSED at shipped defaults: rules that cannot be told stop a start in
       const before = runsWritten();
       await assert.rejects(started(here, row, 'pipao'), (err: Error & { exitCode?: number; _tag?: string }) => {
         assert.deepEqual([err._tag, err.exitCode], ['Invalid', 2], err.message);
-        names(err.message, fact, here.file, 'nemia factory rules pipao --clear');
+        names(err.message, fact, here.file, 'nemia factory words pipao --clear-rules');
         return true;
       });
       assert.deepEqual(runsWritten(), before, 'nothing started');

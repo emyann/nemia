@@ -86,16 +86,16 @@ describe('what a step was told reads, layer by layer, as the run froze it: no la
       fs.writeFileSync(STEP, '---\nworkspace: folder\nagent: layered\n---\nWrite the note.\n');
       addFactory({ name: 'ruled', volumes: [scratch('nemia-api-layers-ruled-')].map((r) => `${r}:rw`) });
       attachWorkflow({ factory: 'ruled', workflow: 'layers' });
-      const rules = (method: string, words?: string) =>
-        app().request('/api/factories/ruled/rules', {
-          method,
+      const rules = (words: string | null) =>
+        app().request('/api/factories/ruled/words', {
+          method: 'PUT',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(words === undefined ? {} : { words }),
+          body: JSON.stringify({ rules: words }),
         });
-      assert.equal((await rules('PUT', 'Never push on a Friday.')).status, 200);
+      assert.equal((await rules('Never push on a Friday.')).status, 200);
       const start = () => runWith(engine(), startRun({ brief: 'Write a note.', repo: '', workflowDir: TEAM, factory: 'ruled' }));
       const run = await start();
-      for (const edit of [() => rules('PUT', 'Push whenever.'), () => rules('DELETE')]) {
+      for (const edit of [() => rules('Push whenever.'), () => rules(null)]) {
         assert.equal((await edit()).status, 200);
         const write = await toldWrite(run.id);
         assert.equal(write.layers?.factory, 'Never push on a Friday.');

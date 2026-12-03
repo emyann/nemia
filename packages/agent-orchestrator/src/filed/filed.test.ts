@@ -18,6 +18,7 @@ import type { FactoryServers } from '../factory/servers/servers.ts';
 import { configRefusal } from '../runtime-client.ts';
 import { filedRefusal, lineOf, type FiledFlags, type FiledStep } from '../keys/index.ts';
 import { names } from '../../test/assessed.ts';
+import { harnessFolderFor } from '../factory/harness-folder/harness-folder.ts';
 
 const stepOf = (lines = '') => parseWorkflow('look', `---\nplace: git\n${lines}---\nLook.\n`);
 const filed = (step: StepSpec, servers?: FactoryServers, labels?: Run['labels']) =>
@@ -298,5 +299,34 @@ describe("filedRefusal: the runtime's refusal of a filed config, after the step'
   });
   test('a config the runtime takes is no refusal', () => {
     assert.equal(said('claude', { model: 'opus', effort: 'high' }, { model: 'opus', effort: 'high', budgetUsd: undefined }), undefined);
+  });
+});
+
+describe("filedConfig: a step is filed its factory's harness folder where its harness has one", () => {
+  const filedFor = (step: StepSpec, folderFor?: (harness: string) => string | undefined) =>
+    filedConfig(
+      step,
+      [step],
+      { gates: [] },
+      {
+        model: undefined,
+        budgetUsd: undefined,
+        runArtifacts: '/runs/r/artifacts',
+        inbox: '/inbox',
+        own: {},
+        ...(folderFor === undefined ? {} : { harnessFolderFor: folderFor }),
+      },
+    );
+  test("a named factory's step on Claude Code is filed the folder, two factories two folders, and a step filed with none gets no key", () => {
+    const step = stepOf();
+    const of = (factory: string | undefined) => filedFor(step, (harness) => harnessFolderFor('/store', factory, harness));
+    assert.equal(of('design').harnessFolder, '/store/factories/design/harness/claude');
+    assert.equal(of('delivery').harnessFolder, '/store/factories/delivery/harness/claude');
+    assert.equal('harnessFolder' in of(undefined), false, "the default factory runs on the harness's own folder");
+    assert.equal('harnessFolder' in filedFor(step), false);
+  });
+  test('a harness that declares no folder is given none', () => {
+    assert.equal(harnessFolderFor('/store', 'design', 'codex'), undefined);
+    assert.equal(harnessFolderFor('/store', 'design', 'claude'), '/store/factories/design/harness/claude');
   });
 });

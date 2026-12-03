@@ -249,7 +249,7 @@ export function instructionAt(factory: Pick<Factory, 'name' | 'volumes' | 'instr
   const [folder] = workedOn(factory);
   if (folder === undefined)
     throw new Invalid({
-      message: `the factory ${factory.name} works on no repository, so its instruction has no folder: ${volumeAddLine(factory.name)}, or keep it in the store with nemia factory instruction ${factory.name} --store`,
+      message: `the factory ${factory.name} works on no repository, so its instruction has no folder: ${volumeAddLine(factory.name)}, or keep it in the store with nemia factory words ${factory.name} --store`,
     });
   const relative = at?.path ?? DEFAULT_INSTRUCTION;
   return { in: 'folder', folder, path: relative, file: path.join(folder, relative) } satisfies InstructionPlace;
@@ -393,10 +393,10 @@ const WRITTEN_BY: Record<FactoryWrite, string> = {
   detach: 'nemia edit factories/<name>',
   hire: 'nemia apply of a Hire',
   fire: 'nemia delete of a Hire',
-  instruction: 'nemia factory instruction',
-  instruct: 'nemia factory instruct',
+  instruction: 'nemia factory words',
+  instruct: 'nemia factory words',
   revisions: 'nemia edit factories/<name>',
-  rules: 'nemia factory rules',
+  rules: 'nemia factory words',
   schedule: 'nemia apply of a Schedule',
   unschedule: 'nemia delete of a Schedule',
   trigger: 'nemia apply of a Trigger',

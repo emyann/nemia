@@ -232,7 +232,7 @@ describe('floorEntryOf: an endpoint is the entry that links it; one no entry lin
     ['runs.delete', 'DELETE', 'delete', 'ask'],
   ] as const)
     test(`${method} ${endpoint}`, () => {
-      const entry = floorEntryOf(endpoint, method);
+      const entry = floorEntryOf(endpoint, { method });
       assert.deepEqual([entry.name, entry.class], [name, cls]);
     });
 });
@@ -245,11 +245,36 @@ describe('floorEntryOf: a write that reads under its dry-run flag is a read wher
       [{ dryRun: 'all' }, 'ask'],
     ] as const)
       test(`POST ${endpoint} ${JSON.stringify(query)} is ${cls}`, () => {
-        assert.equal(requestClassOf(floorEntryOf(endpoint, 'POST', query), 'POST', query), cls);
+        const request = { method: 'POST', query };
+        assert.equal(requestClassOf(floorEntryOf(endpoint, request), request), cls);
       });
   test('POST factories.create is asked, with or without a template', () => {
-    assert.equal(requestClassOf(floorEntryOf('factories.create', 'POST', {}), 'POST', {}), 'ask');
+    const request = { method: 'POST', query: {} };
+    assert.equal(requestClassOf(floorEntryOf('factories.create', request), request), 'ask');
   });
+});
+
+test("a get of a factory's words is the entry `factory words`, a read", () => {
+  const request = { method: 'GET' };
+  const entry = floorEntryOf('factories.words', request);
+  assert.deepEqual([entry.name, requestClassOf(entry, request)], ['factory words', 'read']);
+});
+
+describe("floorEntryOf: a put of a factory's words is judged by its body: its rules and instruction are out of reach, where the instruction is kept is asked", () => {
+  for (const [payload, cls] of [
+    [{ rules: 'x' }, 'none'],
+    [{ rules: null }, 'none'],
+    [{ instruction: 'x' }, 'none'],
+    [{ instruction: null }, 'none'],
+    [{ place: { store: true }, rules: 'x' }, 'none'],
+    [{ place: { path: 'NEMIA.md' } }, 'ask'],
+    [{ place: { store: true } }, 'ask'],
+    [{ place: null }, 'ask'],
+  ] as const)
+    test(`PUT factories.putWords ${JSON.stringify(payload)} is ${cls}`, () => {
+      const request = { method: 'PUT', payload };
+      assert.equal(requestClassOf(floorEntryOf('factories.putWords', request), request), cls);
+    });
 });
 
 describe('floorEntryOf: GET /api/daemon is judged by the parts it asks, as the reads it folded were', () => {
@@ -266,6 +291,6 @@ describe('floorEntryOf: GET /api/daemon is judged by the parts it asks, as the r
     ['quota,ceilings,passes', 'read'],
   ] as const)
     test(`include=${include ?? '(none)'} is ${cls}`, () => {
-      assert.equal(floorEntryOf('server.daemon', 'GET', include === undefined ? {} : { include }).class, cls);
+      assert.equal(floorEntryOf('server.daemon', { method: 'GET', query: include === undefined ? {} : { include } }).class, cls);
     });
 });

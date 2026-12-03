@@ -60,6 +60,7 @@ import {
   thisHolder,
   writeRun,
   type AttachedRun,
+  harnessFolderOfRun,
 } from './attached-file.ts';
 import {
   cutTurn,
@@ -622,8 +623,9 @@ const opsOf = (
     transcript: (name, after) =>
       Effect.tryPromise({
         try: () => {
-          const id = readRun(filesOf(root, name).run)?.sessionId;
-          return readTranscript(id ? claudeTranscriptFile(id) : undefined, after, claudeTranscriptEvents);
+          const held = readRun(filesOf(root, name).run);
+          const id = held?.sessionId;
+          return readTranscript(id ? claudeTranscriptFile(id, harnessFolderOfRun(held)) : undefined, after, claudeTranscriptEvents);
         },
         catch: failed('transcript'),
       }),

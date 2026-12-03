@@ -76,8 +76,8 @@ const WRITTEN = {
   fire: 'nemia delete of a Hire',
   attach: 'nemia edit factories/<name>',
   detach: 'nemia edit factories/<name>',
-  instruction: 'nemia factory instruction',
-  instruct: 'nemia factory instruct',
+  instruction: 'nemia factory words',
+  instruct: 'nemia factory words',
 } as const;
 
 describe('defaultFactoryRefusal: the default factory is read, never written, so no verb that writes a factory takes it', () => {

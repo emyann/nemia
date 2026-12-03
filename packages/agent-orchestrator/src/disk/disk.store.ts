@@ -4,6 +4,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { FACTORIES_FOLDER } from '../factory/harness-folder/harness-folder.ts';
 import { kindAt, partOf, PER_RUN, type DiskPart, type DiskRoot } from './disk.ts';
 
 /** The bytes a block of `lstat` counts, whatever the file system's own block is. */
@@ -33,6 +34,31 @@ function runRoots(part: DiskPart, at: string) {
 }
 
 /**
+ * The roots of the factories' folder `at`, `other`: the folder alone, each name under it whole but a factory's own folder, which is
+ * counted alone with each name under it but its `harness` folder, whose records the runtime counts as `sessions` (`withKept`).
+ */
+function factoriesRoots(at: string) {
+  try {
+    return [
+      alone('other', at),
+      ...fs.readdirSync(at).flatMap((name) => {
+        const inner = path.join(at, name);
+        if (!fs.statSync(inner).isDirectory()) return [{ part: 'other', kind: kindAt('other'), path: inner } satisfies DiskRoot];
+        return [
+          alone('other', inner),
+          ...fs
+            .readdirSync(inner)
+            .filter((entry) => entry !== 'harness')
+            .map((entry) => ({ part: 'other', kind: kindAt('other'), path: path.join(inner, entry) }) satisfies DiskRoot),
+        ];
+      }),
+    ] satisfies DiskRoot[];
+  } catch {
+    return [{ part: 'other', kind: kindAt('other'), path: at }] satisfies DiskRoot[];
+  }
+}
+
+/**
  * Everything the store's root holds, as the roots of one walk, which together count each name of the store once: the root alone, as
  * `other`; each name under it whole, by its part (`partOf`); and for a part kept by run (`PER_RUN`), its folder alone and each name
  * under it.
@@ -48,6 +74,7 @@ export function storeRoots(home: string) {
     ...names.flatMap((name) => {
       const part = partOf(name);
       const at = path.join(home, name);
+      if (name === FACTORIES_FOLDER) return factoriesRoots(at);
       return (PER_RUN.includes(part) ? runRoots(part, at) : [{ part, kind: kindAt(part), path: at }]) satisfies DiskRoot[];
     }),
   ] satisfies DiskRoot[] as DiskRoot[];

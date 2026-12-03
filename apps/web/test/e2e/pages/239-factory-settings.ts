@@ -20,25 +20,20 @@ const README = path.join('workflows', WORKFLOWS.good.name, 'README.md');
 /** The workflow the factory offers, whose cost line the page sets and clears, and the line it sets. */
 const LINED = { workflow: WORKFLOWS.good.name, usd: 80 } as const;
 
-const route = `/api/factories/${FACTORY}/instruction`;
-const rulesRoute = `/api/factories/${FACTORY}/rules`;
-
-/** Which route a press writes: the instruction's, its words', the rules', or the factory's own, written whole, for a cost line. */
-type Written = 'instruction' | 'words' | 'rules' | 'costLine';
+/** Which route a press writes: the factory's words (its rules and instruction), or its own, written whole, for a cost line. */
+type Written = 'words' | 'costLine';
 
 const ROUTES: Record<Written, string> = {
-  instruction: route,
-  words: `${route}/words`,
-  rules: rulesRoute,
+  words: `/api/factories/${FACTORY}/words`,
   costLine: `/api/factories/${FACTORY}`,
 };
 
 /** The answer to the next `method` on the route of `what`. */
-const answered = (page: Page, method: 'PUT' | 'DELETE', what: Written) =>
+const answered = (page: Page, method: 'PUT', what: Written) =>
   page.waitForResponse((r) => r.request().method() === method && new URL(r.url()).pathname === ROUTES[what], { timeout: WAIT_MS });
 
 /** Press `button` in `section`, wait for the api's answer to `method` on the route of `what`, and refuse any but a 200. */
-async function wrote(page: Page, section: Locator, button: string, method: 'PUT' | 'DELETE', what: Written = 'instruction') {
+async function wrote(page: Page, section: Locator, button: string, method: 'PUT', what: Written = 'words') {
   const [answer] = await Promise.all([answered(page, method, what), section.getByRole('button', { name: button, exact: true }).click()]);
   if (answer.status() !== 200) throw new Refused(`${button} writes — the api answered ${answer.status()}: ${await answer.text()}`);
   await idle(page);
@@ -74,7 +69,7 @@ async function keepRules(page: Page, kept: string) {
   if ((await words.inputValue()) !== '') throw new Refused(`a factory with no rules shows none — ${await words.inputValue()}`);
   await expectCount(section.getByRole('button', { name: 'Clear…' }), 0, 'with no rules kept, there is nothing to clear');
   await words.fill(RULES);
-  await wrote(page, section, 'Save', 'PUT', 'rules');
+  await wrote(page, section, 'Save', 'PUT');
   if (!fs.existsSync(kept) || fs.readFileSync(kept, 'utf8') !== `${RULES}\n`)
     throw new Refused(`saved, the rules are ${kept}'s — it holds ${fs.existsSync(kept) ? fs.readFileSync(kept, 'utf8') : 'nothing'}`);
   await expectVisible(section.locator('[data-rules-done]', { hasText: 'Saved' }), 'the page says they are saved');
@@ -88,7 +83,7 @@ async function keepRules(page: Page, kept: string) {
   await expectVisible(section.locator('[data-rules-clear-asks]'), 'Clear asks once more before it removes them');
   await settled(page);
   await photograph(section, path.join(OUT, `factory-settings-rules-clear-${await themeOf(page)}.png`));
-  await wrote(page, section, 'Clear', 'DELETE', 'rules');
+  await wrote(page, section, 'Clear', 'PUT');
   if (fs.existsSync(kept)) throw new Refused(`cleared, ${kept} is gone`);
   if ((await words.inputValue()) !== '') throw new Refused(`cleared, the rules are empty — ${await words.inputValue()}`);
   await expectVisible(section.locator('[data-rules-done]', { hasText: 'Cleared' }), 'the page says they are cleared');
@@ -170,7 +165,7 @@ async function pointAtFile(page: Page, section: Locator, checkout: string, facto
     throw new Refused(`the factory's file names the path — it says ${JSON.stringify(record.instruction)}`);
   await settled(page);
   await photograph(page, path.join(OUT, `factory-settings-file-${await themeOf(page)}.png`));
-  await wrote(page, section, 'Back to NEMIA.md', 'DELETE');
+  await wrote(page, section, 'Back to NEMIA.md', 'PUT');
   await expectKept(section, 'folder', path.join(checkout, 'NEMIA.md'), 'Back to NEMIA.md reads NEMIA.md again');
 }
 
@@ -181,7 +176,7 @@ async function keepInStore(page: Page, section: Locator, stored: string) {
   if (await section.getByRole('button', { name: 'Read this file' }).isEnabled())
     throw new Refused('kept in the store, an empty path reads no file: Read this file waits for one');
   await section.getByRole('textbox', { name: 'Words' }).fill(WORDS);
-  await wrote(page, section, 'Save', 'PUT', 'words');
+  await wrote(page, section, 'Save', 'PUT');
   if (!fs.existsSync(stored) || fs.readFileSync(stored, 'utf8').trim() !== WORDS)
     throw new Refused(`saved, the words are ${stored}'s — it holds ${fs.existsSync(stored) ? fs.readFileSync(stored, 'utf8') : 'nothing'}`);
   await expectVisible(section.locator('[data-instruction-done]', { hasText: 'Saved.' }), 'the page says they are saved');
@@ -197,7 +192,7 @@ async function keepInStore(page: Page, section: Locator, stored: string) {
 
   await section.getByRole('button', { name: 'Clear…' }).click();
   await expectVisible(section.locator('[data-instruction-clear-asks]'), 'Clear asks once more before it removes them');
-  await wrote(page, section, 'Clear', 'DELETE', 'words');
+  await wrote(page, section, 'Clear', 'PUT');
   if (fs.existsSync(stored)) throw new Refused(`cleared, ${stored} is gone`);
   if ((await words.inputValue()) !== '') throw new Refused(`cleared, the words are empty — ${await words.inputValue()}`);
 }
@@ -246,7 +241,7 @@ export default {
       await keepRules(page, path.join(folder, 'RULES.md'));
       await pointAtFile(page, section, checkout, factoryName);
       await keepInStore(page, section, stored);
-      await wrote(page, section, 'Back to NEMIA.md', 'DELETE');
+      await wrote(page, section, 'Back to NEMIA.md', 'PUT');
       await expectKept(section, 'folder', path.join(checkout, 'NEMIA.md'), 'Back to NEMIA.md reads NEMIA.md again');
       if (JSON.stringify(asRead(storedFactory(factoryName))) !== JSON.stringify(asRead(factoryText)))
         throw new Refused(`back to NEMIA.md, the factory's file is as it was — it holds ${storedFactory(factoryName)}`);

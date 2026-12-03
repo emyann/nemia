@@ -174,14 +174,14 @@ export {
   FactoryCommands,
   FactoryCondition,
   FactoryInstruction,
-  FactoryInstructionWords,
-  FactoryInstructionWrite,
+  FactoryInstructionPlace,
   FactoryList,
   FactoryPlaceTrust,
   FactoryRemoved,
   FactoryWrite,
   FactoryRules,
-  FactoryRulesWrite,
+  FactoryWords,
+  FactoryWordsWrite,
   FactorySpec,
   FactoryStatus,
   FactoryTemplate,
@@ -692,7 +692,7 @@ export { CardLabelLeftOut, CardQueue, CardResend, CardResent, RunResend, RunRese
 export { FACTORY_ADD_WORDS, FACTORY_COMMANDS_WORDS, FACTORY_TRUST_WORDS, FACTORY_WORDS } from './commands-factories.ts';
 export { FACTORY_SERVER_SIGN_IN_WORDS } from './commands-factories-parts.ts';
 export { FACTORY_ADOPT_WORDS, FACTORY_RESOLVE_WORDS, FACTORY_UPGRADE_WORDS, NO_TRUST } from './commands-factories-templated.ts';
-export { FACTORY_INSTRUCT_WORDS, FACTORY_INSTRUCTION_WORDS, FACTORY_RULES_WORDS } from './commands-factories-words.ts';
+export { FACTORY_WORDS_WORDS } from './commands-factories-words.ts';
 export { FACTORY_MANUAL } from './commands-factories-manual.ts';
 export {
   DEFINITION_WORDS,

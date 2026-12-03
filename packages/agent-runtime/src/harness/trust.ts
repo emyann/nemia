@@ -4,11 +4,13 @@
  * act of taking it back from a folder its caller made and is removing, with every folder inside it (`untrustFolder`). Each answers
  * `undefined` for a harness that keeps no trust of a folder, which is given nothing.
  */
+import fs from 'node:fs';
 import path from 'node:path';
 import {
   claudeConfigFile,
   claudeHoldsHome,
   claudeNeverKeeps,
+  claudeSeeded,
   claudeTrust,
   claudeTrustKey,
   claudeTrusts,
@@ -44,18 +46,21 @@ const keepsTrust = (harness: string) => harness === 'claude';
  * @param dir The folder whose trust is read.
  * @param file The harness's own file its trust is kept in, or undefined for its default.
  * @param repository The root of the repository's main checkout, where the trust is kept; undefined to keep it under `dir`.
+ * @param harnessFolder The harness folder the sessions run under, whose own file holds the trust where `file` is absent. A folder with
+ *   no file yet reads the trust the engine's own file holds, which the folder's first file starts with.
  */
-export function folderTrust(harness: string, dir: string, file?: string, repository?: string) {
+export function folderTrust(harness: string, dir: string, file?: string, repository?: string, harnessFolder?: string) {
   if (!keepsTrust(harness)) return undefined;
   const folder = claudeTrustKey(dir, repository);
-  const at = file ?? claudeConfigFile();
+  const at = file ?? claudeConfigFile(harnessFolder);
+  const inherited = file === undefined && harnessFolder !== undefined && !fs.existsSync(at);
   return {
     harness: 'Claude Code',
     folder,
     file: at,
     grants: `the allow rules of ${folder}/.claude/settings.json, for a session started there or in a worktree of it, and the start of a background session there`,
     back: `set projects["${folder}"].hasTrustDialogAccepted to false in ${at}`,
-    trusted: claudeTrusts(folder, at),
+    trusted: claudeTrusts(folder, at) || (inherited && claudeTrusts(folder, claudeConfigFile())),
     never: claudeNeverKeeps(folder)
       ? `Claude Code keeps no trust of a home directory past one session: name a folder inside ${folder} instead`
       : null,
@@ -71,11 +76,13 @@ export function folderTrust(harness: string, dir: string, file?: string, reposit
  * @param dir The folder to trust.
  * @param file The harness's own file its trust is kept in, or undefined for its default.
  * @param repository The root of the repository's main checkout, where the trust is kept; undefined to keep it under `dir`.
+ * @param harnessFolder The harness folder the sessions run under, whose own file holds the trust where `file` is absent.
  */
-export function trustFolder(harness: string, dir: string, file?: string, repository?: string) {
-  const before = folderTrust(harness, dir, file, repository);
+export function trustFolder(harness: string, dir: string, file?: string, repository?: string, harnessFolder?: string) {
+  const before = folderTrust(harness, dir, file, repository, harnessFolder);
   if (!before) return undefined;
   if (before.never) return { ...before, wrote: false, refused: before.trusted ? null : before.never };
+  if (harnessFolder !== undefined && file === undefined) claudeSeeded(before.file);
   const { wrote, refused } = claudeTrust(before.folder, before.file);
   return { ...before, trusted: wrote || refused === null, wrote, refused };
 }
@@ -88,9 +95,10 @@ export function trustFolder(harness: string, dir: string, file?: string, reposit
  * @param dir The folder whose trust is read.
  * @param file The harness's own file its trust is kept in, or undefined for its default.
  * @param repository The root of the repository's main checkout, where the trust is kept; undefined to keep it under `dir`.
+ * @param harnessFolder The harness folder the sessions run under, whose own file holds the trust where `file` is absent.
  */
-export const trustedFolder = (harness: string, dir: string, file?: string, repository?: string) =>
-  folderTrust(harness, dir, file, repository)?.trusted;
+export const trustedFolder = (harness: string, dir: string, file?: string, repository?: string, harnessFolder?: string) =>
+  folderTrust(harness, dir, file, repository, harnessFolder)?.trusted;
 
 /**
  * A taking back asked for: the harness's name, the file it keeps its trust in, the keys removed, and why it could not where it removed
@@ -111,11 +119,12 @@ export type FolderUntrusted = {
  * @param harness The harness's name.
  * @param dir The folder whose records, and those of every folder inside it, are removed.
  * @param file The harness's own file its trust is kept in, or undefined for its default.
+ * @param harnessFolder The harness folder the sessions run under, whose own file holds the records where `file` is absent.
  */
-export function untrustFolder(harness: string, dir: string, file?: string) {
+export function untrustFolder(harness: string, dir: string, file?: string, harnessFolder?: string) {
   if (!keepsTrust(harness)) return undefined;
   const folder = path.resolve(dir);
-  const at = file ?? claudeConfigFile();
+  const at = file ?? claudeConfigFile(harnessFolder);
   if (claudeHoldsHome(folder))
     return {
       harness: 'Claude Code',

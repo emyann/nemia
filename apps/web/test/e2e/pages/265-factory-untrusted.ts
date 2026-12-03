@@ -28,16 +28,16 @@ export default {
    * A factory one of whose places no harness trusts. The page files the seeded run's repository, where a step was denied two calls, as
    * the place of a factory, which the seed's trust does not cover: the factory's settings, pictured with no bar over them, and then
    * its bar, each say the place and the line that trusts it as the api answers it, and the run's denied row names the place as the
-   * likely cause. Once the harness's file trusts the place, none of the three says anything. The factory's file and the harness's are
-   * put back.
+   * likely cause. Once the factory's harness file trusts the place, none of the three says anything. The factory's file and its
+   * harness file are put back.
    */
   name: 'factory-untrusted',
   route: SETTINGS,
   expect: async (page) => {
     const file = FACTORY;
-    const config = path.join(store!, 'claude', '.claude.json');
+    const config = path.join(store!, 'factories', FACTORY, 'harness', 'claude', '.claude.json');
     const place = path.join(store!, 'hkb-v2');
-    const [filed, trusts] = [storedFactory(file), fs.readFileSync(config, 'utf8')];
+    const [filed, trusts] = [storedFactory(file), fs.existsSync(config) ? fs.readFileSync(config, 'utf8') : undefined];
     const caution = page.locator(`article[data-factory-settings="${FACTORY}"] [data-untrusted="${FACTORY}"]`);
     const inBar = page.locator(`[data-factory-bar="${FACTORY}"] [data-untrusted="${FACTORY}"]`);
     const denied = page.locator(`#step-${FAKE.refused} [data-fact="denied"]`);
@@ -70,7 +70,8 @@ export default {
       await settled(page);
       await photograph(page, path.join(OUT, `factory-untrusted-denied-${await themeOf(page)}.png`));
 
-      const held = JSON.parse(trusts) as { projects: Record<string, unknown> };
+      const held = JSON.parse(trusts ?? '{"projects":{}}') as { projects: Record<string, unknown> };
+      fs.mkdirSync(path.dirname(config), { recursive: true });
       fs.writeFileSync(config, JSON.stringify({ projects: { ...held.projects, [place]: { hasTrustDialogAccepted: true } } }, null, 2));
       await visit(page, SETTINGS);
       await expectVisible(page.locator(`[data-factory-bar="${FACTORY}"] [data-runs]`), "trusted, the factory's bar is drawn");
@@ -81,7 +82,8 @@ export default {
       await expectCount(page.locator('[data-denied-cause]'), 0, 'and names no cause');
     } finally {
       storeFactory(file, filed);
-      fs.writeFileSync(config, trusts);
+      if (trusts === undefined) fs.rmSync(config, { force: true });
+      else fs.writeFileSync(config, trusts);
     }
   },
 } satisfies PageSpec;

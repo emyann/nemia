@@ -93,7 +93,7 @@ function outsideFolder(at: Extract<InstructionPlace, { in: 'folder' }>) {
   const folder = path.resolve(at.folder);
   const file = path.resolve(at.file);
   if (!inside(folder, file) || file === folder)
-    return `${at.path} is not a file inside ${folder}: name one with nemia factory instruction <factory> --path <path>.`;
+    return `${at.path} is not a file inside ${folder}: name one with nemia factory words <factory> --path <path>.`;
   const realFolder = realOf(folder) ?? folder;
   const realFile = realOf(file);
   if (realFile !== undefined && !inside(realFolder, realFile))
@@ -130,7 +130,8 @@ export const storeKeeps = (home: string, name: string, file = instructionFile(ho
   fs.lstatSync(file, { throwIfNoEntry: false }) !== undefined;
 
 /**
- * `nemia factory instruct`: `words` written as the instruction the store keeps for the factory `name`, trimmed, at `file` (its tree's
+ * `nemia factory words --instruction`: `words` written as the instruction the store keeps for the factory `name`, trimmed, at `file`
+ * (its tree's
  * `NEMIA.md` where it was made from a template, else `storeFile`, the store's), and the file. A link at the file or at its folder is
  * replaced, never written through. Refused, writing nothing: blank words (`Invalid`), and a tree not rendered yet (`Conflict`), which a
  * write would leave unseeded.
@@ -149,7 +150,7 @@ export function writeInstructionText(
 ) {
   if (!words.trim())
     throw new Invalid({
-      message: `the instruction of ${name} is blank. Write the words Nemia is to know of the factory, or clear it: nemia factory instruct ${name} --clear. Nothing was written.`,
+      message: `the instruction of ${name} is blank. Write the words Nemia is to know of the factory, or clear it: nemia factory words ${name} --clear-instruction. Nothing was written.`,
     });
   const folder = path.dirname(file);
   if (file !== storeFile && !fs.statSync(folder, { throwIfNoEntry: false })?.isDirectory())

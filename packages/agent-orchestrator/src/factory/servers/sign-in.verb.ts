@@ -11,7 +11,7 @@
 import { Effect } from 'effect';
 import { EngineService, mcpServerOf, tried } from '../../runtime-client.ts';
 import { Conflict, Invalid, Missing } from '../../refusal/refusal.ts';
-import { factoryThere } from './servers.verb.ts';
+import { factoryThere, mcpFolderOf } from './servers.verb.ts';
 import { doorAt } from '../door/factories.store.ts';
 import { FactoryName } from '../factory.model.ts';
 import { addedServers } from '../../library/library.verb.ts';
@@ -21,7 +21,7 @@ import type { FactoryServers } from './servers.ts';
  * The server `server` of `factory`'s record, read through the Factory door at the store `home`, else the server of that name the factory
  * has added from the library (`addedServers`), as its sign-in is handed it; refused (`Missing`) for a factory or a server neither holds,
  * and (`Invalid`, naming the file and its fix) where the factory's `library.json` does not read. The engine holds a sign-in by the server's
- * name, so one sign-in to a library server serves every factory that adds it.
+ * name, so one sign-in to a library server serves every factory that adds it; a sign-in still waiting is the factory's.
  */
 const recorded = (factory: string, server: string, home: string, verb: string) =>
   doorAt(home, (door) =>
@@ -52,14 +52,14 @@ const kindOf = (e: { readonly message: string; readonly held: boolean; readonly 
 export const serverSignIn = Effect.fn('serverSignIn')(function* (factory: string, server: string, home: string) {
   const found = yield* recorded(factory, server, home, 'signed in to');
   const e = yield* EngineService;
-  return yield* e.mcpSignIn(server, found).pipe(Effect.mapError(kindOf));
+  return yield* e.mcpSignIn(server, found, mcpFolderOf(home, factory)).pipe(Effect.mapError(kindOf));
 });
 
 /** The state of `server`'s last sign-in on this engine, from memory: `none`, `waiting`, `connected`, `expired` or `failed`. */
 export const serverSignInState = Effect.fn('serverSignInState')(function* (factory: string, server: string, home: string) {
   yield* recorded(factory, server, home, 'read');
   const e = yield* EngineService;
-  return yield* e.mcpSignInState(server);
+  return yield* e.mcpSignInState(server, mcpFolderOf(home, factory));
 });
 
 /**
@@ -76,12 +76,12 @@ export const serverSignInCallback = Effect.fn('serverSignInCallback')(function* 
 ) {
   yield* recorded(factory, server, home, 'signed in to');
   const e = yield* EngineService;
-  return yield* e.mcpSignInCallback(server, url).pipe(Effect.mapError(kindOf));
+  return yield* e.mcpSignInCallback(server, url, mcpFolderOf(home, factory)).pipe(Effect.mapError(kindOf));
 });
 
 /** `server`'s waiting sign-in cancelled, or its sign-in removed: a session handed it then reads `needs-auth` until a person signs in. */
 export const serverSignOut = Effect.fn('serverSignOut')(function* (factory: string, server: string, home: string) {
   const found = yield* recorded(factory, server, home, 'signed out of');
   const e = yield* EngineService;
-  return yield* e.mcpSignOut(server, found).pipe(Effect.mapError(kindOf));
+  return yield* e.mcpSignOut(server, found, mcpFolderOf(home, factory)).pipe(Effect.mapError(kindOf));
 });

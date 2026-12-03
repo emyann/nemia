@@ -59,7 +59,7 @@ and tree/, then names the template in the factory's file: the tree's workflows, 
 revisions policy are read from then on, the file's own left in it, unread. Its name,
 repositories, schedules, instruction, cards, runs and stats stay; a run in flight keeps the
 workflow frozen on its record. The store's RULES.md is no longer read: the preview prints the
-nemia factory rules line that writes it into the tree. Refused: a factory made from a template
+nemia factory words --rules line that writes it into the tree. Refused: a factory made from a template
 already (upgrade it), a card filed and not started or a schedule naming a workflow the
 template does not offer, and a base or tree already there that is not the render.
 `;

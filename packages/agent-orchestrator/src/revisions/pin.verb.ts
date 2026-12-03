@@ -224,7 +224,7 @@ export const passRevisions = Effect.fn('passRevisions')(function* () {
   });
   const steps = (run: FolderRun) => Cache.get(stepsCache, JSON.stringify(where(run)));
   const allows = once(
-    (run: FolderRun) => repoAllows(run.repo, run.factory),
+    (run: FolderRun) => repoAllows(run.repo, run.factory, home),
     (run) => JSON.stringify(where(run).slice(1)),
   );
   const digestCache = yield* Cache.make({

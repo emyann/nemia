@@ -14,9 +14,15 @@ import { replaceFile } from '../../core/replace.ts';
 /** Claude Code's config folder when `CLAUDE_CONFIG_DIR` moves it nowhere: `.claude` in the home, read at call time. */
 export const claudeHome = () => path.join(os.homedir(), '.claude');
 
-/** Claude Code's own `.claude.json`: in `CLAUDE_CONFIG_DIR` when it is set, else beside `~/.claude`, read at call time. */
-export const claudeConfigFile = () =>
-  process.env.CLAUDE_CONFIG_DIR ? path.join(process.env.CLAUDE_CONFIG_DIR, '.claude.json') : path.join(os.homedir(), '.claude.json');
+/**
+ * Claude Code's own `.claude.json`: in the harness folder `folder` where one is given, else in `CLAUDE_CONFIG_DIR` when it is set,
+ * else beside `~/.claude`, read at call time.
+ * @param folder The harness folder the sessions run under, or undefined for the engine's own.
+ */
+export const claudeConfigFile = (folder?: string) => {
+  const dir = folder ?? process.env.CLAUDE_CONFIG_DIR;
+  return dir ? path.join(dir, '.claude.json') : path.join(os.homedir(), '.claude.json');
+};
 
 /**
  * The path Claude Code keeps its trust of the folder `dir` under: the root of the repository's main checkout where `repository` names
@@ -88,6 +94,43 @@ export function claudeTrustText(text: string, key: string) {
   const next = { ...config, projects: { ...projects, [key]: { ...entry, hasTrustDialogAccepted: true } } };
   return { text: `${JSON.stringify(next, null, 2)}${text.endsWith('\n') ? '\n' : ''}` } satisfies TrustText as TrustText;
 }
+
+/**
+ * The `projects` entries of `file` that say their folder's trust dialog was accepted, each entry as it is: what a harness folder is
+ * seeded with, so the trust the engine's folders had before a task had a config folder of its own is kept. Empty for a file that is not
+ * there or does not read.
+ * @param file The `.claude.json` to read.
+ */
+const acceptedIn = (file: string) => {
+  try {
+    const projects = Option.getOrUndefined(projectsIn(fs.readFileSync(file, 'utf8')))?.projects ?? {};
+    return Object.fromEntries(Object.entries(projects).filter(([, entry]) => accepted(entry)));
+  } catch {
+    return {};
+  }
+};
+
+/**
+ * What a new `.claude.json` at `file` starts with: the engine's own trusted folders, where it is a harness folder's, none for the
+ * engine's.
+ */
+const seedOf = (file: string) => (path.resolve(file) === path.resolve(claudeConfigFile()) ? {} : acceptedIn(claudeConfigFile()));
+
+/**
+ * Makes the harness folder's `.claude.json` at `file` where there is none, holding the folders the engine's own file trusts: the trust a
+ * the engine's folders had before a task had a config folder of its own. A file that is there is left as it is. Never throws.
+ * @param file The harness folder's `.claude.json`.
+ */
+export const claudeSeeded = (file: string) => {
+  const projects = seedOf(file);
+  if (fs.existsSync(file) || Object.keys(projects).length === 0) return;
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, `${JSON.stringify({ projects }, null, 2)}\n`, { flag: 'wx', mode: 0o600 });
+  } catch {
+    return;
+  }
+};
 
 /** The bytes of `file`, or null where there is none. */
 const bytesOf = (file: string) => {

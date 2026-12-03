@@ -20,7 +20,7 @@ import { heldUnasked } from '../../../test/unasked.ts';
 import type { Served } from '../../command/entry.verb.ts';
 import type { Args } from '../../command/command.ts';
 import { templated as programsAt } from '../../../test/templated.ts';
-import { FACTORY_RULES, factoryRules, runWith as runEngine } from '../../runner.ts';
+import { FACTORY_WORDS, factoryRules, runWith as runEngine } from '../../runner.ts';
 import { factoryText, keysUnder, readFactoryAt, recordText } from '../../../testing.ts';
 import { factoryTyped } from '../../../test/factory-typed.ts';
 import { appliedDir, conflictDigest, digestOf, entriesIn, resolutionsFile, swapTree, treeDir } from '../applied/applied.store.ts';
@@ -381,7 +381,7 @@ describe("a factory's rules carried by an upgrade: taken where the tree has none
   test('rules the person wrote and rules the template adds, with none in the base, are one conflict at RULES.md, resolved by a Factory proposal that a pass leaves fresh', async () => {
     vi.spyOn(console, 'log');
     const { dir } = await applied('both');
-    await runWith(noEngine(), FACTORY_RULES.handler({ factory: 'both', words: 'Ours: push whenever.' }));
+    await runWith(noEngine(), FACTORY_WORDS.handler({ factory: 'both', rules: 'Ours: push whenever.' }));
     assert.equal(textIn(treeDir(ROOT, 'both'), RULES), 'Ours: push whenever.\n', "a templated factory's rules are its tree's");
     released(dir, '0.2.0', 5);
     fs.writeFileSync(path.join(dir, RULES), 'Theirs: never push on a Friday.\n');
@@ -756,7 +756,7 @@ test("a swap whose new tree cannot be renamed in puts the person's tree back, or
   );
   failing.mockRestore();
   assert.deepEqual(bytesUnder(treeDir(ROOT, 'stuck')), tree, "the person's tree is put back whole");
-  assert.deepEqual(fs.readdirSync(path.join(FACTORIES, 'stuck')).sort(), ['applied', 'tree']);
+  assert.deepEqual(fs.readdirSync(path.join(FACTORIES, 'stuck')).sort(), ['applied', 'harness', 'tree']);
 
   // oxlint-disable-next-line landmines-testing/no-test-doubles -- the tree seeded between two renames: a race no seam gives
   vi.spyOn(fs, 'renameSync').mockImplementation((from: fs.PathLike, to: fs.PathLike) => {

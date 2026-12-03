@@ -19,13 +19,10 @@ import {
   FactoryWrite,
   FactoryUpgraded,
   FactoryUpgradeWrite,
-  FactoryInstruction,
-  FactoryInstructionWords,
-  FactoryInstructionWrite,
   FactoryList,
   FactoryRemoved,
-  FactoryRules,
-  FactoryRulesWrite,
+  FactoryWords,
+  FactoryWordsWrite,
   FactoryTrusted,
 } from './factory.ts';
 import { FactoryHome } from './factory-home.ts';
@@ -90,60 +87,22 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
     OpenApi.Description,
     "Writes a factory's spec whole, at the resourceVersion it was read at: the workflows it offers and the repository each works on, its harness settings, revisions policy, cost lines, label values, radius and first workflow. It makes no factory (Missing, naming nemia factory add) and changes none of its hires, volumes, template or level (Invalid, naming each: a Hire or a Volume is written by its own PUT, the template by nemia factory upgrade, the level by nemia level). Answers the Factory as it reads after, with the file written.",
   ),
-  HttpApiEndpoint.get('rules', '/api/factories/:name/rules', {
+  HttpApiEndpoint.get('words', '/api/factories/:name/words', {
     params: factoryParams,
-    success: FactoryRules,
+    success: FactoryWords,
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Reads a factory's rules: the file they are kept in, their words, and why that file does not read where it does not. Answers FactoryRules.",
+    "Reads a factory's words: its rules (the file they are kept in, their words, and why that file does not read) and its instruction (where it is kept, its words, why the file there does not read, and whether the store keeps text for it). Answers FactoryWords.",
   ),
-  HttpApiEndpoint.put('putRules', '/api/factories/:name/rules', {
+  HttpApiEndpoint.put('putWords', '/api/factories/:name/words', {
     params: factoryParams,
-    payload: FactoryRulesWrite,
-    success: FactoryRules,
-    error: objectErrors,
-  }).annotate(OpenApi.Description, "Writes a factory's rules from the words the body sends. Answers FactoryRules as they are now."),
-  HttpApiEndpoint.delete('deleteRules', '/api/factories/:name/rules', {
-    params: factoryParams,
-    success: FactoryRules,
-    error: objectErrors,
-  }).annotate(OpenApi.Description, "Clears a factory's rules. Answers FactoryRules, with whether there were any to remove."),
-  HttpApiEndpoint.get('instruction', '/api/factories/:name/instruction', {
-    params: factoryParams,
-    success: FactoryInstruction,
+    payload: FactoryWordsWrite,
+    success: FactoryWords,
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Reads a factory's instruction: where it is kept, its words, why the file there does not read, and whether the store keeps text for it. Answers FactoryInstruction.",
-  ),
-  HttpApiEndpoint.put('putInstruction', '/api/factories/:name/instruction', {
-    params: factoryParams,
-    payload: FactoryInstructionWrite,
-    success: FactoryInstruction,
-    error: objectErrors,
-  }).annotate(
-    OpenApi.Description,
-    "Places a factory's instruction: at the path the body names, or in the store's own keeping. Answers FactoryInstruction as it is now.",
-  ),
-  HttpApiEndpoint.delete('deleteInstruction', '/api/factories/:name/instruction', {
-    params: factoryParams,
-    success: FactoryInstruction,
-    error: objectErrors,
-  }).annotate(OpenApi.Description, "Clears where a factory's instruction is kept. Answers FactoryInstruction as it is now."),
-  HttpApiEndpoint.put('putInstructionWords', '/api/factories/:name/instruction/words', {
-    params: factoryParams,
-    payload: FactoryInstructionWords,
-    success: FactoryInstruction,
-    error: objectErrors,
-  }).annotate(OpenApi.Description, "Writes the words the store keeps as a factory's instruction. Answers FactoryInstruction as it is now."),
-  HttpApiEndpoint.delete('deleteInstructionWords', '/api/factories/:name/instruction/words', {
-    params: factoryParams,
-    success: FactoryInstruction,
-    error: objectErrors,
-  }).annotate(
-    OpenApi.Description,
-    "Takes off the words the store keeps as a factory's instruction, leaving where it is placed. Answers FactoryInstruction, with whether there was any text to remove.",
+    "Writes one part of a factory's words, the one the body names: its rules, the text the store keeps for its instruction, or where its instruction is kept (place); null clears it. A body naming none or more than one part is refused (Invalid), and writes nothing. Answers FactoryWords as they read now, with removed on the part a clear took off.",
   ),
   HttpApiEndpoint.get('commands', '/api/factories/:name/commands', {
     params: factoryParams,

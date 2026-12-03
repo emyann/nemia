@@ -68,6 +68,20 @@ const rules: FactoryRules = {
   error: null,
 };
 
+/** A factory's instruction as the api answers it: kept in the store, with words. */
+const instruction = {
+  name: 'mill',
+  path: null,
+  store: true,
+  file: '/home/me/.agent-workflows/factories/mill/NEMIA.md',
+  words: 'The mill presses drafts.',
+  error: null,
+  stored: true,
+};
+
+/** A factory's words as the api answers them: its rules and its instruction. */
+const wordsOf = (kept: FactoryRules) => ({ name: 'mill', rules: kept, instruction });
+
 describe("get, the Factory's and the inbox's reads: each decodes what the api gives, keeps out what it leaves out, drops what the board does not read, and keeps a refusal of the api's", () => {
   test('what the api leaves out stays out: an inbox entry never queued nor tried', async (t) => {
     const { lastStart: _, ...untried } = cardObject().status;
@@ -137,8 +151,9 @@ describe("get, the Factory's and the inbox's reads: each decodes what the api gi
     assert.equal(Object.hasOwn((await readCeilings()).pass ?? {}, 'runs'), false);
   });
   test("a clear's answer reads with whether a file was removed, the FactoryRules' own key", async (t) => {
-    answering(t, { ...rules, words: null, removed: true });
-    assert.deepEqual(await clearRules('mill'), { ...rules, words: null, removed: true });
+    const removed = { ...rules, words: null, removed: true };
+    answering(t, wordsOf(removed));
+    assert.deepEqual(await clearRules('mill'), removed);
   });
 });
 
@@ -360,14 +375,14 @@ test("a factory's servers are McpServer objects beside Nemia's builtin ones, eac
 
 describe("a factory's writes: its rules, a hire and a fire, each at its own route, each name one segment", () => {
   test("a factory's rules are written and cleared at the factory's own route, its name one segment", async (t) => {
-    const sent = serving(t, () => rules);
+    const sent = serving(t, () => wordsOf(rules));
     await factoryRulesQuery('the mill').queryFn?.({} as never);
     await writeRules('the mill', 'Never push.');
     await clearRules('the mill');
     assert.deepEqual(sent, [
-      { method: 'GET', url: '/api/factories/the%20mill/rules', body: undefined },
-      { method: 'PUT', url: '/api/factories/the%20mill/rules', body: { words: 'Never push.' } },
-      { method: 'DELETE', url: '/api/factories/the%20mill/rules', body: {} },
+      { method: 'GET', url: '/api/factories/the%20mill/words', body: undefined },
+      { method: 'PUT', url: '/api/factories/the%20mill/words', body: { rules: 'Never push.' } },
+      { method: 'PUT', url: '/api/factories/the%20mill/words', body: { rules: null } },
     ]);
   });
   test('a cost line is set and cleared by writing the Factory read just before, at the version it was read at', async (t) => {

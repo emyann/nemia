@@ -4,34 +4,76 @@
  * `renderTranscript` by the Agent SDK's (`harness/sdk.ts`).
  */
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { originOf, type TranscriptEvent, type TranscriptOriginKind } from '../seam.ts';
 import { isoTime } from '../transcript.ts';
+import { claudeFolderOf } from './folder.ts';
 import { Attachments, Blocks, type ContentBlock, decodeLine, type Line, lineOf, ResultTexts, writtenAt } from './lines.ts';
 
-/** The folder Claude Code writes its transcripts under, one folder per project: `projects` in `CLAUDE_CONFIG_DIR` or `~/.claude`. */
-const PROJECTS = path.join(process.env.CLAUDE_CONFIG_DIR ?? path.join(os.homedir(), '.claude'), 'projects');
+/**
+ * The folders Claude Code's transcripts of a task are under, each one folder per project (`projects` in a config folder): the task's
+ * harness folder first, then the engine's own, where a session filed before the folders was written.
+ */
+const projectsOf = (folder: string | undefined) =>
+  [...new Set([claudeFolderOf(folder), claudeFolderOf(undefined)])].map((f) => path.join(f, 'projects'));
+
 const transcripts = new Map<string, string>();
 
 /** Where a Claude Code session's transcript is, found once and remembered — or `undefined` while no project folder holds it. */
-const transcriptFile = (sessionId: string) => {
+const transcriptFile = (sessionId: string, folder?: string) => {
   const known = transcripts.get(sessionId);
   if (known && fs.existsSync(known)) return known;
-  let dirs: string[];
-  try {
-    dirs = fs.readdirSync(PROJECTS);
-  } catch {
-    return undefined;
-  }
-  for (const d of dirs) {
-    const f = path.join(PROJECTS, d, `${sessionId}.jsonl`);
-    if (fs.existsSync(f)) {
-      transcripts.set(sessionId, f);
-      return f;
+  for (const projects of projectsOf(folder)) {
+    let dirs: string[];
+    try {
+      dirs = fs.readdirSync(projects);
+    } catch {
+      continue;
+    }
+    for (const d of dirs) {
+      const f = path.join(projects, d, `${sessionId}.jsonl`);
+      if (fs.existsSync(f)) {
+        transcripts.set(sessionId, f);
+        return f;
+      }
     }
   }
   return undefined;
+};
+
+/**
+ * Carries a session started before its task had a harness folder into that folder, so that Claude Code, which looks for a session it
+ * resumes under the config folder it runs in, finds it: the session's transcript and the folder beside it, copied from the engine's own
+ * projects to the same project folder of `folder` where it has none there. Never throws.
+ * @param folder The task's harness folder, or undefined for the engine's own, which needs nothing carried.
+ * @param sessionId The Claude Code session to resume.
+ */
+export const claudeTranscriptCarried = (folder: string | undefined, sessionId: string) => {
+  if (folder === undefined) return;
+  const [own, engines] = [path.join(claudeFolderOf(folder), 'projects'), path.join(claudeFolderOf(undefined), 'projects')];
+  if (own === engines) return;
+  for (const d of listed(engines)) {
+    for (const name of [`${sessionId}.jsonl`, sessionId]) {
+      const from = path.join(engines, d, name);
+      const to = path.join(own, d, name);
+      if (!fs.existsSync(from) || fs.existsSync(to)) continue;
+      try {
+        fs.mkdirSync(path.dirname(to), { recursive: true });
+        fs.cpSync(from, to, { recursive: true, force: false });
+      } catch {
+        continue;
+      }
+    }
+  }
+};
+
+/** The names in `dir`, none where it cannot be listed. */
+const listed = (dir: string) => {
+  try {
+    return fs.readdirSync(dir);
+  } catch {
+    return [];
+  }
 };
 
 /**
@@ -39,26 +81,17 @@ const transcriptFile = (sessionId: string) => {
  * where it keeps one. Found in one pass over the project folders, each listed once, whatever the count of ids; an id no folder
  * holds has no key, and a record under an id not asked is never named.
  */
-const transcriptRecords = (sessionIds: readonly string[]) => {
+const transcriptRecords = (sessionIds: readonly string[], folders: readonly string[] = []) => {
   const asked = new Set(sessionIds);
   const found = new Map<string, string[]>();
   if (!asked.size) return found;
-  let dirs: string[];
-  try {
-    dirs = fs.readdirSync(PROJECTS);
-  } catch {
-    return found;
-  }
-  for (const d of dirs) {
-    let names: string[];
-    try {
-      names = fs.readdirSync(path.join(PROJECTS, d));
-    } catch {
-      continue;
-    }
-    for (const name of names) {
-      const id = name.endsWith('.jsonl') ? name.slice(0, -6) : name;
-      if (asked.has(id)) found.set(id, [...(found.get(id) ?? []), path.join(PROJECTS, d, name)]);
+  const all = new Set([...folders.map((f) => path.join(claudeFolderOf(f), 'projects')), ...projectsOf(undefined)]);
+  for (const projects of all) {
+    for (const d of listed(projects)) {
+      for (const name of listed(path.join(projects, d))) {
+        const id = name.endsWith('.jsonl') ? name.slice(0, -6) : name;
+        if (asked.has(id)) found.set(id, [...(found.get(id) ?? []), path.join(projects, d, name)]);
+      }
     }
   }
   return found;
@@ -70,9 +103,10 @@ const transcriptRecords = (sessionIds: readonly string[]) => {
  * stat fails.
  * Exported only for the tests that import it.
  * @param sessionId The Claude Code session's id, its transcript's file name.
+ * @param folder The task's harness folder, or undefined for the engine's own.
  */
-export const transcriptWrittenAt = async (sessionId: string) => {
-  const file = transcriptFile(sessionId);
+export const transcriptWrittenAt = async (sessionId: string, folder?: string) => {
+  const file = transcriptFile(sessionId, folder);
   if (!file) return undefined;
   try {
     return Math.trunc((await fs.promises.stat(file)).mtimeMs);
@@ -89,14 +123,17 @@ type BlockOf<T extends string> = Extract<ContentBlock, { type: T }>;
 /**
  * A Claude Code session's transcript file, for the runners that read one by a spec (`claudeJobSpec`).
  * @param sessionId The Claude Code session's id, its transcript's file name.
+ * @param folder The task's harness folder, or undefined for the engine's own.
  */
-export const claudeTranscriptFile = (sessionId: string) => transcriptFile(sessionId);
+export const claudeTranscriptFile = (sessionId: string, folder?: string) => transcriptFile(sessionId, folder);
 
 /**
  * A detached spec's `transcript.records` for Claude Code: `transcriptRecords`.
  * @param sessionIds The Claude Code sessions' ids whose transcript files are looked for.
+ * @param folders The harness folders their tasks ran under, searched beside the engine's own.
  */
-export const claudeTranscriptRecords = (sessionIds: readonly string[]) => transcriptRecords(sessionIds);
+export const claudeTranscriptRecords = (sessionIds: readonly string[], folders?: readonly string[]) =>
+  transcriptRecords(sessionIds, folders);
 
 /** A tool result's content as text: a string as it is, a list of blocks as their text, naming any that is not text. */
 const resultText = (content: BlockOf<'tool_result'>['content']) =>

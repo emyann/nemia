@@ -178,28 +178,31 @@ describe('a person files a factory, wires its parts, sees each in the listing, a
     assert.equal(await out(['delete', 'mcpservers/docs', '-n', 'mill']), 'mcpservers/docs deleted\n');
     assert.doesNotMatch(await out(['get', 'mcpservers', '-n', 'mill']), /docs/);
   });
-  s.test('`factory rules` writes the words of stdin, prints them bare, and removes them with --clear', async () => {
-    assert.match(await out(['factory', 'rules', 'mill', '--file', '-'], 'Keep it short.\n'), /^mill: rules written to /m);
-    assert.match(await out(['factory', 'rules', 'mill']), /^Keep it short\.$/m);
-    assert.match(await out(['factory', 'rules', 'mill', '--file', 'RULES.md']), /^mill: rules written to /m);
-    assert.match(await out(['factory', 'rules', 'mill']), /^Say what you changed\.$/m);
-    assert.match(await out(['factory', 'rules', 'mill', '--clear']), /^mill: rules removed, /m);
-    assert.match(await out(['factory', 'rules', 'mill', '--clear']), /^mill has no rules to remove$/m);
+  s.test('`factory words --rules` writes the words of stdin, prints them bare, and removes them with --clear-rules', async () => {
+    assert.match(await out(['factory', 'words', 'mill', '--rules', '-'], 'Keep it short.\n'), /^mill: rules written to /m);
+    assert.match(await out(['factory', 'words', 'mill']), /^Keep it short\.$/m);
+    assert.match(await out(['factory', 'words', 'mill', '--rules', 'RULES.md']), /^mill: rules written to /m);
+    assert.match(await out(['factory', 'words', 'mill']), /^Say what you changed\.$/m);
+    assert.match(await out(['factory', 'words', 'mill', '--clear-rules']), /^mill: rules removed, /m);
+    assert.match(await out(['factory', 'words', 'mill', '--clear-rules']), /^mill has no rules to remove$/m);
   });
-  s.test('`factory instruction --store`, then `instruct` writes its words from a file and takes them off once', async () => {
-    assert.match(await out(['factory', 'instruction', 'mill', '--store']), /^mill: instruction kept in the store: /m);
-    assert.match(await out(['factory', 'instruct', 'mill', '--file', 'NEMIA.md']), /^mill: instruction written to /m);
-    assert.match(await out(['factory', 'instruction', 'mill']), /^The mill presses drafts\.$/m);
-    assert.match(await out(['factory', 'instruct', 'mill', '--clear']), /^mill: instruction removed, /m);
-    assert.match(await out(['factory', 'instruct', 'mill', '--clear']), /^mill has no instruction in the store to remove$/m);
-  });
+  s.test(
+    '`factory words --store`, then `--instruction` writes its words from a file, and `--clear-instruction` takes them off once',
+    async () => {
+      assert.match(await out(['factory', 'words', 'mill', '--store']), /^mill: instruction kept in the store: /m);
+      assert.match(await out(['factory', 'words', 'mill', '--instruction', 'NEMIA.md']), /^mill: instruction written to /m);
+      assert.match(await out(['factory', 'words', 'mill']), /^The mill presses drafts\.$/m);
+      assert.match(await out(['factory', 'words', 'mill', '--clear-instruction']), /^mill: instruction removed, /m);
+      assert.match(await out(['factory', 'words', 'mill', '--clear-instruction']), /^mill has no instruction in the store to remove$/m);
+    },
+  );
   s.test('`trust` asks nothing of a harness here', async () => {
     assert.equal((await nemia(['factory', 'trust', 'mill'])).code, 0);
   });
   s.test('REFUSED, exit 2: a file that is not a spec, a rules file that is not there, before anything is asked', async () => {
     const notASpec = await nemia(['apply', '-f', await filed('docs', 'McpServer', { url: 'https://a.example/mcp' }, 'mill')]);
     assert.equal(notASpec.code, 2);
-    await refused(['factory', 'rules', 'mill', '--file', 'nowhere.md'], 2, path.join(here, 'nowhere.md'));
+    await refused(['factory', 'words', 'mill', '--rules', 'nowhere.md'], 2, path.join(here, 'nowhere.md'));
   });
   s.test(
     'REFUSED, exit 2, by the api: an apply of a factory whose hires differ is Invalid, and one that is not filed is Missing',

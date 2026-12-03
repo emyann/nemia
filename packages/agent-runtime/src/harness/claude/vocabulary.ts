@@ -563,6 +563,7 @@ export const CLAUDE_DECLARATION: HarnessDeclaration = {
     'writableMount',
     'callAdmission',
     'projectMcp',
+    'harnessFolder',
     'enabledSkills',
     'pictures',
     'memoryLimit',

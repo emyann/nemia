@@ -125,7 +125,13 @@ export type McpSignedOut = { readonly ended: 'cancelled' | 'signed-out' };
  */
 export const SIGN_IN_FOLDER = 'mcp-sign-in';
 
-type Held = { readonly name: string; readonly session: McpSignInSession; readonly until: string; readonly started: McpSignInStarted };
+type Held = {
+  readonly name: string;
+  readonly key: string;
+  readonly session: McpSignInSession;
+  readonly until: string;
+  readonly started: McpSignInStarted;
+};
 
 /** A sign-in by a code, waiting: ended by `abort`, which a cancel and a settle both fire. */
 type DeviceHold = { readonly abort: AbortController; readonly started: McpSignInStarted };
@@ -162,6 +168,14 @@ type SignInSeams = {
   readonly pace?: number;
 };
 
+/**
+ * The key a server's sign-in is kept under: its name, and the harness folder it runs under where there is one, so two callers'
+ * same-named servers are two sign-ins. A name holds no `|`, so the key is read back whole.
+ * @param name The name the server is recorded under.
+ * @param folder The harness folder of the caller the server is recorded for, or undefined for the engine's own.
+ */
+export const signInKeyOf = (name: string, folder: string | undefined) => (folder === undefined ? name : `${folder}|${name}`);
+
 /** The server a sign-in or sign-out may be asked of, or why not: a remote server with an OAuth client. */
 const signInRefusal = (name: unknown, server: unknown) => {
   if (typeof name !== 'string' || !/^[\w-]+$/.test(name)) {
@@ -188,27 +202,27 @@ const noCallbackPort = (name: string) =>
  */
 const portsHeld = (states: Map<string, McpSignInState>) => {
   const byPort = new Map<number, Held>();
-  const claimed = new Map<number, string>();
+  const claimed = new Map<number, { readonly name: string; readonly key: string }>();
   const waitsOn = (port: number) => {
     const held = byPort.get(port);
     if (held) return `a sign-in to \`${held.name}\` already waits on port ${port} until ${held.until}`;
     const starting = claimed.get(port);
-    return starting === undefined ? undefined : `a sign-in to \`${starting}\` is being started on port ${port}`;
+    return starting === undefined ? undefined : `a sign-in to \`${starting.name}\` is being started on port ${port}`;
   };
-  const portOf = (name: string) =>
-    [...byPort.entries()].find(([, h]) => h.name === name)?.[0] ?? [...claimed.entries()].find(([, n]) => n === name)?.[0];
+  const portOf = (key: string) =>
+    [...byPort.entries()].find(([, h]) => h.key === key)?.[0] ?? [...claimed.entries()].find(([, c]) => c.key === key)?.[0];
   const settle = (port: number, held: Held, state: McpSignInState) => {
     if (byPort.get(port) !== held) return;
     byPort.delete(port);
     held.session.end();
-    states.set(held.name, state);
+    states.set(held.key, state);
   };
   const cancel = (port: number) => {
     const held = byPort.get(port);
     if (held === undefined) return;
     byPort.delete(port);
     held.session.end();
-    states.delete(held.name);
+    states.delete(held.key);
   };
   return { byPort, claimed, waitsOn, portOf, settle, cancel };
 };
@@ -231,21 +245,25 @@ const cliFor = (seams: SignInSeams, executable: string | undefined, harnessBin: 
   ) satisfies McpCli | string;
 };
 
-/** Claude Code's sign-in of `server` cleared in `cwd` by `cli`, or why not: no CLI was found, or the remove failed. */
-const clearedFromClaude = async (cli: McpCli | string, name: string, server: RemoteMcpServer, cwd: string) => {
+/**
+ * Claude Code's sign-in of `server` cleared in `cwd` by `cli`, under the harness folder `folder`, or why not: no CLI was found, or the
+ * remove failed.
+ */
+const clearedFromClaude = async (cli: McpCli | string, name: string, server: RemoteMcpServer, cwd: string, folder: string | undefined) => {
   if (typeof cli === 'string') return cli;
   mkdirSync(cwd, { recursive: true });
-  return clearSignIn(cli, name, server, cwd);
+  return clearSignIn(cli, name, server, cwd, folder);
 };
 
 /**
- * The sign-ins by a code this engine holds, by server name: `start` asks the provider for a code and polls for the token in the
+ * The sign-ins by a code this engine holds, by server and harness folder (`signInKeyOf`): `start` asks the provider for a code and polls
+ * for the token in the
  * background (`pollDevice`), `has` says whether one waits, and `cancel` ends it, its state forgotten.
  */
 const devicesHeld = (states: Map<string, McpSignInState>, root: string, pace: number) => {
   const holds = new Map<string, DeviceHold>();
   const starting = new Set<string>();
-  const start = Effect.fnUntraced(function* (name: string, server: RemoteMcpServer, route: DeviceRoute, clientId: string) {
+  const start = Effect.fnUntraced(function* (name: string, key: string, server: RemoteMcpServer, route: DeviceRoute, clientId: string) {
     const code = yield* Effect.tryPromise({
       try: () => deviceCodeOf(route.deviceAuthorizationEndpoint, clientId),
       catch: (e) =>
@@ -254,12 +272,12 @@ const devicesHeld = (states: Map<string, McpSignInState>, root: string, pace: nu
     const until = new Date(Date.now() + code.expiresInSeconds * 1000).toISOString();
     const started = { route: 'device', userCode: code.userCode, verificationUri: code.verificationUri, until } satisfies McpSignInStarted;
     const hold: DeviceHold = { abort: new AbortController(), started };
-    holds.set(name, hold);
-    states.set(name, { state: 'waiting', until, started });
+    holds.set(key, hold);
+    states.set(key, { state: 'waiting', until, started });
     const settle = (state: McpSignInState) => {
-      if (holds.get(name) !== hold) return;
-      holds.delete(name);
-      states.set(name, state);
+      if (holds.get(key) !== hold) return;
+      holds.delete(key);
+      states.set(key, state);
     };
     void pollDevice({ ...code, ...route, clientId, server, root, name, signal: hold.abort.signal, pace }).then(
       (ended) => (ended === 'cancelled' ? undefined : settle(ended)),
@@ -267,20 +285,20 @@ const devicesHeld = (states: Map<string, McpSignInState>, root: string, pace: nu
     );
     return started;
   });
-  const cancel = (name: string) => {
-    const hold = holds.get(name);
+  const cancel = (key: string) => {
+    const hold = holds.get(key);
     if (hold === undefined) return false;
-    holds.delete(name);
+    holds.delete(key);
     hold.abort.abort();
-    states.delete(name);
+    states.delete(key);
     return true;
   };
-  const claim = (name: string) => {
-    if (holds.has(name) || starting.has(name)) return false;
-    starting.add(name);
+  const claim = (key: string) => {
+    if (holds.has(key) || starting.has(key)) return false;
+    starting.add(key);
     return true;
   };
-  return { start, cancel, claim, release: (name: string) => starting.delete(name) };
+  return { start, cancel, claim, release: (key: string) => starting.delete(key) };
 };
 
 /** The road `server` signs in by, asked of its provider; refused, in words that say to try again, where the provider cannot be reached. */
@@ -292,6 +310,18 @@ const routeAsked = (seams: SignInSeams, name: string, server: RemoteMcpServer) =
         message: `the provider of \`${name}\` could not be asked how to sign in: ${(e as Error).message}`,
         held: false,
       }),
+  });
+
+/** A browser sign-in `ask` starts for `name`, refused in words when the harness gave no address. */
+const sessionAsked = (
+  ask: NonNullable<SignInSeams['ask']>,
+  name: string,
+  server: RemoteMcpServer,
+  how: Parameters<NonNullable<SignInSeams['ask']>>[2],
+) =>
+  Effect.tryPromise({
+    try: () => ask(name, server, how),
+    catch: (e) => new McpSignInRefused({ message: `the harness gave no address to sign in at: ${(e as Error).message}`, held: false }),
   });
 
 /**
@@ -320,7 +350,8 @@ export const mcpSignInVerbsOf = (
   const refuse = (message: string, held = false) => Effect.fail(new McpSignInRefused({ message, held }));
   const declared = declaredOf(harnesses);
   const noClaude = () => (verbHarnessOf('mcp', undefined, declared).kind === 'taken' ? undefined : noSignInHarness(declared));
-  const browser = Effect.fnUntraced(function* (name: string, server: RemoteMcpServer) {
+  const browser = Effect.fnUntraced(function* (name: string, server: RemoteMcpServer, folder: string | undefined) {
+    const key = signInKeyOf(name, folder);
     const port = server.oauth?.callbackPort;
     if (port === undefined) return yield* refuse(noCallbackPort(name));
     const waiting = waitsOn(port);
@@ -330,44 +361,48 @@ export const mcpSignInVerbsOf = (
         true,
       );
     }
-    claimed.set(port, name);
+    claimed.set(port, { name, key });
     return yield* Effect.gen(function* () {
       mkdirSync(cwd, { recursive: true });
-      const ask = seams.ask ?? claudeMcpSignIn;
-      const session = yield* Effect.tryPromise({
-        try: () => ask(name, server, { cwd, executable: claudeExecutableOf(executable, harnessBin), redirectUri: redirectUriOf(port) }),
-        catch: (e) => new McpSignInRefused({ message: `the harness gave no address to sign in at: ${(e as Error).message}`, held: false }),
+      const session = yield* sessionAsked(seams.ask ?? claudeMcpSignIn, name, server, {
+        cwd,
+        executable: claudeExecutableOf(executable, harnessBin),
+        redirectUri: redirectUriOf(port),
+        ...(folder === undefined ? {} : { folder }),
       });
       const until = new Date(Date.now() + withinMs).toISOString();
       const started = { route: 'browser', authUrl: session.authUrl, until } satisfies McpSignInStarted;
-      const held: Held = { name, session, until, started };
+      const held: Held = { name, key, session, until, started };
       byPort.set(port, held);
-      states.set(name, { state: 'waiting', until, started });
+      states.set(key, { state: 'waiting', until, started });
       watched(held, withinMs, (state) => settle(port, held, state));
       return started;
     }).pipe(Effect.ensuring(Effect.sync(() => claimed.delete(port))));
   });
 
-  const mcpSignIn = Effect.fnUntraced(function* (name: string, server: RemoteMcpServer) {
+  const mcpSignIn = Effect.fnUntraced(function* (name: string, server: RemoteMcpServer, folder?: string) {
+    const key = signInKeyOf(name, folder);
     const refused = signInRefusal(name, server) ?? noClaude();
     const clientId = server.oauth?.clientId;
     if (refused || clientId === undefined) return yield* refuse(refused ?? noClient(name));
-    if (!devices.claim(name)) {
+    if (!devices.claim(key)) {
       return yield* refuse(`a sign-in to \`${name}\` already waits. Type its code at the provider, or cancel it and sign in again.`, true);
     }
     return yield* Effect.gen(function* () {
       const route = yield* routeAsked(seams, name, server);
-      return route.route === 'device' ? yield* devices.start(name, server, route, clientId) : yield* browser(name, server);
-    }).pipe(Effect.ensuring(Effect.sync(() => devices.release(name))));
+      return route.route === 'device' ? yield* devices.start(name, key, server, route, clientId) : yield* browser(name, server, folder);
+    }).pipe(Effect.ensuring(Effect.sync(() => devices.release(key))));
   });
 
-  const mcpSignInState = (name: string) => Effect.sync(() => states.get(name) ?? { state: 'none' }) satisfies Effect.Effect<McpSignInState>;
+  const mcpSignInState = (name: string, folder?: string) =>
+    Effect.sync(() => states.get(signInKeyOf(name, folder)) ?? { state: 'none' }) satisfies Effect.Effect<McpSignInState>;
 
-  const mcpSignOut = Effect.fnUntraced(function* (name: string, server: RemoteMcpServer) {
+  const mcpSignOut = Effect.fnUntraced(function* (name: string, server: RemoteMcpServer, folder?: string) {
+    const key = signInKeyOf(name, folder);
     const refused = signInRefusal(name, server) ?? noClaude();
     if (refused) return yield* refuse(refused);
-    if (devices.cancel(name)) return { ended: 'cancelled' as const } satisfies McpSignedOut;
-    const port = portOf(name);
+    if (devices.cancel(key)) return { ended: 'cancelled' as const } satisfies McpSignedOut;
+    const port = portOf(key);
     if (port !== undefined) {
       if (byPort.has(port)) {
         cancel(port);
@@ -375,9 +410,9 @@ export const mcpSignInVerbsOf = (
       }
       return yield* refuse(`${waitsOn(port)}: it is being started. Ask again in a moment.`, true);
     }
-    states.delete(name);
+    states.delete(key);
     if (dropToken(root, name, server)) return { ended: 'signed-out' as const } satisfies McpSignedOut;
-    const why = yield* Effect.promise(() => clearedFromClaude(cliFor(seams, executable, harnessBin), name, server, cwd));
+    const why = yield* Effect.promise(() => clearedFromClaude(cliFor(seams, executable, harnessBin), name, server, cwd, folder));
     if (why) return yield* refuse(why);
     return { ended: 'signed-out' as const } satisfies McpSignedOut;
   });
@@ -442,8 +477,9 @@ const pollDevice = async (
  * had the browser reached the port.
  */
 const callbackVerbOf = (byPort: ReadonlyMap<number, Held>, states: ReadonlyMap<string, McpSignInState>) =>
-  Effect.fnUntraced(function* (name: string, url: string) {
-    const port = [...byPort.entries()].find(([, h]) => h.name === name)?.[0];
+  Effect.fnUntraced(function* (name: string, url: string, folder?: string) {
+    const key = signInKeyOf(name, folder);
+    const port = [...byPort.entries()].find(([, h]) => h.key === key)?.[0];
     const held = port === undefined ? undefined : byPort.get(port);
     const refused = callbackRefused(name, port, url);
     if (refused !== undefined || held === undefined) return yield* Effect.fail(refused ?? noneWaiting(name));
@@ -455,7 +491,7 @@ const callbackVerbOf = (byPort: ReadonlyMap<number, Held>, states: ReadonlyMap<s
           held: false,
         }),
     });
-    return states.get(name) ?? ({ state: 'waiting', until: held.until } satisfies McpSignInState);
+    return states.get(key) ?? ({ state: 'waiting', until: held.until } satisfies McpSignInState);
   });
 
 /** `text` with every appearance of the pasted `url` taken out: its code and state are a sign-in's, and no refusal quotes them. */

@@ -3,7 +3,7 @@
  * its tree for one made from a template, and the refusal of a file that opens with a frontmatter block (`factoryRulesRefusal`), since
  * rules only add words — each refused row naming the file and the fix, never its sentence.
  *
- * The rules on disk are in `rules.store.test.ts`, `rules.verb.test.ts` and `../instruction.store.test.ts`; told to a run, in
+ * The rules on disk are in `rules.store.test.ts`, `../words.verb.test.ts` and `../instruction.store.test.ts`; told to a run, in
  * `test/factory-rules.test.ts`.
  */
 import { describe, test } from 'vitest';

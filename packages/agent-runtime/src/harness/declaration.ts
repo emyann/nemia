@@ -28,6 +28,7 @@ export const CAPABILITIES: readonly Capability[] = [
   'writableMount',
   'callAdmission',
   'projectMcp',
+  'harnessFolder',
   'enabledSkills',
   'pictures',
   'memoryLimit',

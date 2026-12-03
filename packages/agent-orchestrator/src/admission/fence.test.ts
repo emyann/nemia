@@ -2,6 +2,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { ASSIGNED, nemiaFence, widened } from './fence.ts';
 import { PROPOSED_INSTEAD } from './class.ts';
+import { FactoryWordsWrite } from 'objects';
 import type { CommandClass } from './class.ts';
 import { TABLE as COMMANDS } from '../command/commands.verb.ts';
 
@@ -47,7 +48,11 @@ test('her fence is derived from the classes: reads, her writes and answers run u
       'Bash(nemia library add:*)',
       'Bash(nemia library rm:*)',
     ],
-    deny: ['Bash(nemia tick:*)', ASSIGNED],
+    deny: [
+      'Bash(nemia tick:*)',
+      ...PROPOSED_INSTEAD.flatMap((row) => row.flags.map((flag) => `Bash(nemia ${row.name} *${flag}*)`)),
+      ASSIGNED,
+    ],
   });
 });
 
@@ -110,14 +115,33 @@ const unassigned = (line: string) => line.replace(/^(\w+=\S*\s+)+/, '');
 
 test("REFUSED for an agent: a factory's definition written by hand is out of her reach, and she proposes it instead", () => {
   const fence = nemiaFence(COMMANDS);
-  for (const name of PROPOSED_INSTEAD)
-    assert.ok(
-      COMMANDS.some((c) => c.name === name || name.startsWith(`${c.name} `)),
-      `${name} is an entry of the table, or a form of one`,
-    );
+  for (const row of PROPOSED_INSTEAD) {
+    const entry = COMMANDS.find((c) => c.name === row.name);
+    assert.ok(entry !== undefined, `${row.name} is an entry of the table`);
+    const setsBy = typeof entry.class === 'object' && 'setsBy' in entry.class ? entry.class.setsBy : [];
+    for (const flag of row.flags) assert.ok(setsBy.includes(flag), `${flag} is a flag ${row.name} sets by`);
+    for (const field of row.fields) assert.ok(field in FactoryWordsWrite.fields, `${field} is a field of the body ${row.name} is put`);
+  }
   const denied = (line: string) => fence.deny.some((rule) => reaches(rule, line));
-  for (const line of ['nemia factory rules acme --file r.md', 'nemia factory instruct acme --file i.md']) assert.ok(denied(line), line);
-  assert.ok(!denied('nemia factory rules acme'), 'the rules still read bare');
+  const asks = (line: string) => fence.ask.some((rule) => reaches(rule, line));
+  for (const line of [
+    'nemia factory words acme --rules r.md',
+    'nemia factory words acme --rules -',
+    'nemia factory words acme --clear-rules',
+    'nemia factory words acme --instruction i.md',
+    'nemia factory words acme --clear-instruction',
+    'nemia factory words acme --path p --rules r.md',
+  ])
+    assert.ok(denied(line), line);
+  for (const line of [
+    'nemia factory words acme --path NEMIA.md',
+    'nemia factory words acme --store',
+    'nemia factory words acme --clear-place',
+  ]) {
+    assert.ok(!denied(line), `${line} is not denied`);
+    assert.ok(asks(line), `${line} is asked of the person`);
+  }
+  assert.ok(!denied('nemia factory words acme') && !asks('nemia factory words acme'), 'the words still read bare');
   const allowed = (line: string) => fence.allow.some((rule) => reaches(rule, unassigned(line)));
   assert.ok(allowed('nemia propose -f change.yaml -n acme'));
   assert.ok(allowed('nemia proposals approve implementer-ab12c -n acme'));

@@ -115,7 +115,7 @@ const stepsIn = Effect.fnUntraced(function* (workflowDir: string, places: Places
   if (error !== null)
     return yield* Effect.fail(
       new Invalid({
-        message: `${error} Or remove the rules: nemia factory rules ${factory.name} --clear. Nothing was started.`,
+        message: `${error} Or remove the rules: nemia factory words ${factory.name} --clear-rules. Nothing was started.`,
       }),
     );
   const steps = yield* workflows.read(dir, places, fills);
@@ -841,7 +841,7 @@ export const startRun = Effect.fn('start')(function* (opts: StartOptions) {
     opts.gates,
     refused,
     givenAny(opts),
-    yield* tried(() => repoAllows(opts.repo, opts.factory)),
+    yield* tried(() => repoAllows(opts.repo, opts.factory, home)),
     found,
     harnessSettings,
     opts.models,

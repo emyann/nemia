@@ -83,9 +83,9 @@ async function printedBy(t: TestContext, ...argv: string[]) {
   return printed.flatMap((p) => p.split('\n'));
 }
 
-/** The folders the harness's file says are trusted. */
+/** The folders the harness file of the factory `trip` says are trusted. */
 const trusted = () => {
-  const file = path.join(CONFIG, '.claude.json');
+  const file = path.join(ROOT, 'factories', 'trip', 'harness', 'claude', '.claude.json');
   if (!fs.existsSync(file)) return [] satisfies string[];
   const { projects } = JSON.parse(fs.readFileSync(file, 'utf8')) as { projects: Record<string, { hasTrustDialogAccepted?: boolean }> };
   return Object.keys(projects).filter((key) => projects[key].hasTrustDialogAccepted === true) satisfies string[];
@@ -213,8 +213,8 @@ describe("a template's round trip: the team exported, checked, packed, unpacked,
     };
     assert.deepEqual(
       (fs.existsSync(FACTORIES) ? (fs.readdirSync(FACTORIES, { recursive: true }) as string[]) : []).filter((f) => f.startsWith('trip')),
-      [],
-      'no file, a record',
+      ['trip', 'trip/harness', 'trip/harness/claude', 'trip/harness/claude/.claude.json'],
+      'no file but the harness folder the trust is kept in, a record',
     );
     assert.deepEqual(JSON.parse(factoryText(ROOT, 'trip') ?? '{}'), {
       volumes: [{ path: repo, readOnly: false, name: volumeBase(repo) }],

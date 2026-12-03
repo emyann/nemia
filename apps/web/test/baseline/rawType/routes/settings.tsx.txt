@@ -1,2 +1,0 @@
-apps/web/src/routes/settings.tsx#text-body-medium
-apps/web/src/routes/settings.tsx#text-title-large

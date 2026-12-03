@@ -59,7 +59,8 @@ describe('seatOf: each page of the seat table at its level, under its destinatio
       ['/library', 'library'],
       ['/library/x', 'library'],
       ['/stats', 'stats'],
-      ['/chat', 'nemia'],
+      ['/nemia', 'nemia'],
+      ['/chat', 'chat'],
     ];
     for (const [path, place] of rows) assert.deepEqual(seatOf(path), { level: 'store', place }, path);
   });
@@ -113,7 +114,8 @@ describe('storeLitOf and placeHref: what the sidebar lights, and where a place l
     assert.equal(storeLitOf(seatOf('/workflows')), 'library');
     assert.equal(storeLitOf(seatOf('/tokens')), 'account');
     assert.equal(storeLitOf(seatOf('/factories/kit/runs/r-1')), undefined, 'the factory’s own line is open');
-    assert.equal(storeLitOf(seatOf('/chat')), undefined, 'her face says her page');
+    assert.equal(storeLitOf(seatOf('/nemia')), 'nemia', 'her level line says her page');
+    assert.equal(storeLitOf(seatOf('/chat')), undefined, 'her face says her chat');
     assert.equal(storeLitOf(undefined), undefined);
   });
   test('each place leads under its factory’s path, the name escaped', () => {
@@ -146,6 +148,7 @@ test("pageNameOf: a page's head names its factory's place, a factory agent's pag
     ['/library/x', 'Library'],
     ['/stats', 'Stats'],
     ['/tokens', 'Settings'],
+    ['/nemia', 'Nemia'],
     ['/chat', 'Nemia'],
     ['/nowhere', undefined],
   ];
@@ -157,7 +160,7 @@ test("tabsOf: a tab's page has the strip of its place, in its order, and any oth
     assert.equal(tabsOf(path)?.label, 'Settings', path);
     assert.deepEqual(
       tabsOf(path)?.tabs.map((tab) => tab.label),
-      ['Settings', 'Capabilities', 'Setup', 'Tokens', 'Roles'],
+      ['Server', 'Capabilities', 'Setup', 'Tokens', 'Roles'],
       path,
     );
   }

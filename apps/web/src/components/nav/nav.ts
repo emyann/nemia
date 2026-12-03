@@ -5,31 +5,34 @@ import { openRunsQuery } from '../../lib/api/runs.ts';
 /** Whether `path` is `to` or a page under it: `/agents/new` is under `/agents`, `/agentsx` is not. */
 const under = (to: string) => (path: string) => path === to || path.startsWith(`${to}/`);
 
-/** A line of the store's level in the sidebar, by its key; `account` is the account block, which the Settings tabs sit under. */
-type StorePlace = 'home' | 'waiting' | 'library' | 'stats' | 'account';
+/**
+ * A line of the store's level in the sidebar, by its key; `account` is the account block, which the Settings tabs sit under, and `nemia`
+ * her level line, which opens her page.
+ */
+type StorePlace = 'home' | 'waiting' | 'library' | 'stats' | 'account' | 'nemia';
 
 /** A place of a factory, by its key: its lists, then its settings, which the sidebar draws as a control and not a line. */
 export type FactoryPlace = 'inbox' | 'runs' | 'proposals' | 'workflows' | 'agents' | 'skills' | 'mcp' | 'settings';
 
 /**
- * Where a page sits in the frame: at the store's level, under a line of the sidebar or her face (`nemia`, her chat's own page); or at
- * one factory's level, under a place of that factory.
+ * Where a page sits in the frame: at the store's level, under a line of the sidebar, her level line or her face (`chat`, her chat's
+ * own page); or at one factory's level, under a place of that factory.
  */
 export type Seat =
-  | { readonly level: 'store'; readonly place: StorePlace | 'nemia' }
+  | { readonly level: 'store'; readonly place: StorePlace | 'chat' }
   | { readonly level: 'factory'; readonly factory: string; readonly place: FactoryPlace };
 
 /** A strip of tabs: its name, said to a screen reader, and its tabs in their order, each the address of its page and its name. */
 type Strip = { readonly label: string; readonly tabs: readonly { readonly to: string; readonly label: string }[] };
 
 /**
- * The strip of Settings, its tabs in their order: what is set for the whole store, what the repository offers a step, what the server
+ * The strip of Settings, its tabs in their order: the server's own settings, what the repository offers a step, what the server
  * needs to run its factories, the person's tokens, which reach the store, and the roles that say who may do what in it.
  */
 const SETTINGS: Strip = {
   label: 'Settings',
   tabs: [
-    { to: '/settings', label: 'Settings' },
+    { to: '/settings', label: 'Server' },
     { to: '/capabilities', label: 'Capabilities' },
     { to: '/setup', label: 'Setup' },
     { to: '/tokens', label: 'Tokens' },
@@ -55,7 +58,7 @@ const LIBRARY: Strip = {
 export const tabsOf = (path: string) => [SETTINGS, LIBRARY].find((strip) => strip.tabs.some((tab) => tab.to === path));
 
 /** The store's pages, each with the sidebar line it sits under, in the order they are read: the first that holds the path wins. */
-const STORE_SEATS: readonly { lights: (path: string) => boolean; place: StorePlace | 'nemia'; name: string }[] = [
+const STORE_SEATS: readonly { lights: (path: string) => boolean; place: StorePlace | 'chat'; name: string }[] = [
   { lights: (path) => path === '/', place: 'home', name: 'Home' },
   { lights: under('/welcome'), place: 'home', name: 'Welcome' },
   { lights: (path) => under('/runs')(path) || under('/labels')(path), place: 'waiting', name: 'Runs' },
@@ -63,7 +66,8 @@ const STORE_SEATS: readonly { lights: (path: string) => boolean; place: StorePla
   { lights: (path) => LIBRARY.tabs.some((tab) => under(tab.to)(path)), place: 'library', name: 'Library' },
   { lights: under('/stats'), place: 'stats', name: 'Stats' },
   { lights: (path) => SETTINGS.tabs.some((tab) => under(tab.to)(path)), place: 'account', name: 'Settings' },
-  { lights: under('/chat'), place: 'nemia', name: 'Nemia' },
+  { lights: under('/nemia'), place: 'nemia', name: 'Nemia' },
+  { lights: under('/chat'), place: 'chat', name: 'Nemia' },
 ];
 
 /** The place each first segment under a factory's path opens. */
@@ -126,7 +130,12 @@ export function runsListOf(path: string) {
 }
 
 /** A line of the store's level, as the sidebar draws it: its key, its name, where it leads and its glyph. */
-type StoreLine = { readonly id: Exclude<StorePlace, 'account'>; readonly label: string; readonly href: string; readonly glyph: GlyphName };
+type StoreLine = {
+  readonly id: Exclude<StorePlace, 'account' | 'nemia'>;
+  readonly label: string;
+  readonly href: string;
+  readonly glyph: GlyphName;
+};
 
 /** The store's lines of the sidebar: Home and Waiting above the factories, Library and Stats at its foot. */
 export const STORE_LINES: { readonly top: readonly StoreLine[]; readonly foot: readonly StoreLine[] } = {
@@ -156,11 +165,11 @@ export const FACTORY_PLACES: readonly FactoryLine[] = [
 
 /**
  * The line of the store's level the sidebar lights at `seat`: its own on a store page, the account block on a Settings tab, none on a
- * factory's page (its line is open), on her chat's page (her face says it) and for no seat.
+ * factory's page (its line is open), on her chat's page (her face says it) and for no seat; her level line on her page.
  *
  * @param seat where the page sits
  */
-export const storeLitOf = (seat: Seat | undefined) => (seat?.level === 'store' && seat.place !== 'nemia' ? seat.place : undefined);
+export const storeLitOf = (seat: Seat | undefined) => (seat?.level === 'store' && seat.place !== 'chat' ? seat.place : undefined);
 
 /**
  * The address of `place` in `factory`, its name escaped, under `/factories/<name>`.

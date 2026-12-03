@@ -335,7 +335,7 @@ async function ruleWritten(page: Page, control: Locator, method: 'PUT' | 'DELETE
 }
 
 /**
- * Her policy on Nemia's settings: her proposed rule over FACTORY's proposals waits on a Confirm; confirmed, it is in force over proposals
+ * Her policy on Nemia's page: her proposed rule over FACTORY's proposals waits on a Confirm; confirmed, it is in force over proposals
  * with a Drop, and reads in force among what she proposed, once her roles, written over the api, grant what it reaches; dropped, it is
  * out of force again. The folder of her rules is taken back.
  */
@@ -348,8 +348,8 @@ async function ruledOverProposals(page: Page) {
   );
   try {
     await herRoleBound(page);
-    await goto(page, '/settings');
-    const part = page.locator('[data-nemia-section] [data-auto-rules]');
+    await goto(page, '/nemia');
+    const part = page.locator('[data-nemia-page] [data-auto-rules]');
     const proposedRule = part.locator(`[data-auto-proposed="true"] [data-auto-proposal-rule="${PROPOSAL_RULE.id}"]`);
     await expectVisible(proposedRule.locator('[data-auto-confirm]'), 'her proposed rule over proposals waits on your Confirm');
     await proposedRule.scrollIntoViewIfNeeded();

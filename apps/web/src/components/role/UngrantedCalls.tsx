@@ -6,12 +6,12 @@ import { CutFrame, FRAMED_ROW, FRAMED_TABLE, TableAtCut, TextLink } from '@/comp
 import { Refusal } from '@/components/gate/Ask';
 import { ACCESS_KEY, addRuleTo, createGrant } from '@/lib/api/roles';
 import {
-  grantOfferOf,
+  grantOfferFor,
   grantsOf,
   placesOf,
   roleKey,
   ungrantedCallOf,
-  type BoundGrant,
+  type HeldGrant,
   type GrantOffer,
   type HeldBinding,
   type HeldRole,
@@ -199,12 +199,12 @@ function CallsHead() {
  * @param grants Each binding with the role it names.
  * @param places Every role and binding read.
  */
-const offerOf = (row: CallRow, atStore: boolean, grants: readonly BoundGrant[], places: readonly Place[]) =>
-  atStore && row.request.factory !== null ? undefined : grantOfferOf(ungrantedCallOf(row), grants, places);
+const offerOf = (row: CallRow, atStore: boolean, grants: readonly HeldGrant[], places: readonly Place[]) =>
+  atStore && row.request.factory !== null ? undefined : grantOfferFor(ungrantedCallOf(row), grants, places);
 
 /**
  * The calls no role granted in a table framed by the look's cut, one row each: who made the call, where it ran, the call, its command
- * word, how many times it was recorded, and what it offers (`grantOfferOf`): that a role already grants it; the roles the person wrote
+ * word, how many times it was recorded, and what it offers (`grantOfferFor`): that a role already grants it; the roles the person wrote
  * that it may be added to; a new role and binding; or that the name is taken. A press is a write of the person's own, the rule added to a
  * role or a role and a binding written; once answered, the roles and bindings are read again. A write the api refuses is said in its
  * words. At the store's level a call that reached a factory leads to that factory's page, which reads that factory's roles, and offers

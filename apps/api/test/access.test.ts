@@ -152,4 +152,13 @@ describe('a factory at refuse answers 403 to what no role grants', () => {
     assert.equal((await put(BOARD, 'record')).status, 200);
     assert.equal((await request('/api/namespaces/default/runs', AS_SESSION)).status, 200);
   });
+  s.test('a mode that does not read fails the call closed, and a call the roles grant never reads it', async () => {
+    plantRecord(root, '/registry/access/default', 'not json');
+    assert.equal((await request('/api/health', AS_SESSION)).status, 200);
+    const before = recorded();
+    const res = await request('/api/namespaces/default/cards', AS_SESSION);
+    assert.equal(res.status, 500);
+    assert.equal(recorded(), before);
+    assert.equal((await put(BOARD, 'record')).status, 200);
+  });
 });

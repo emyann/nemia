@@ -4,7 +4,7 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { grantOfferOf, grantsOf, placesOf, type HeldBinding, type HeldRole, type UngrantedCall } from '../src/lib/roles.ts';
+import { grantOfferFor, grantOfferOf, grantsOf, placesOf, type HeldBinding, type HeldRole, type UngrantedCall } from '../src/lib/roles.ts';
 
 const role = (name: string, namespace: string | null) =>
   ({
@@ -50,4 +50,27 @@ test('every role the person wrote that is bound to the caller is offered to add 
   const offer = grantOfferOf(call, grantsOf(roles, bindings), placesOf(roles, bindings));
   assert.equal(offer.kind, 'add');
   assert.deepEqual(offer.kind === 'add' ? offer.roles.map((r) => r.name) : [], ['one', 'two']);
+});
+
+test('a call a binding to the group of every caller covers is read as granted, which the proved offer never sees', () => {
+  const discovery = {
+    kind: 'ClusterRole',
+    name: 'system:discovery',
+    namespace: null,
+    builtin: true,
+    rules: [{ resources: ['health'], verbs: ['get'], resourceNames: [] }],
+  } satisfies HeldRole;
+  const everyone = {
+    kind: 'ClusterRoleBinding',
+    name: 'system:discovery',
+    namespace: null,
+    roleRef: { kind: 'ClusterRole', name: 'system:discovery' },
+    subjects: [{ kind: 'Group', name: 'system:authenticated' }],
+  } satisfies HeldBinding;
+  const health = { ...call, verb: 'get', resource: 'health' } satisfies UngrantedCall;
+  const grants = grantsOf([discovery], [everyone]);
+  const places = placesOf([discovery], [everyone]);
+  assert.deepEqual(grantOfferFor(health, grants, places), { kind: 'granted', role: grants[0]?.role });
+  assert.equal(grantOfferOf(health, grants, places).kind, 'create');
+  assert.equal(grantOfferFor(call, grants, places).kind, 'create');
 });

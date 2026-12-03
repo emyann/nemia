@@ -624,7 +624,7 @@ describe("the controller keeps the access a template ships equal to the factory'
         }),
         StoreRoot,
         ROOT,
-      ) as Effect.Effect<A, never, never>,
+      ) as Effect.Effect<A>,
     );
   const roleOf = (factory: string, name: string) => door((d) => d.roles.read(factory, name));
   const accessOf = (status: { conditions: readonly { type: string; status?: string; reason?: string }[] }) =>

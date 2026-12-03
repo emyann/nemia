@@ -113,7 +113,7 @@ function accessSpecIn(tree: string, file: string, kind: AccessKind) {
   const text = yamlDataOf(fs.readFileSync(path.join(tree, file), 'utf8'));
   if (text.why !== undefined) return { why: text.why } satisfies SpecRead as SpecRead;
   const doc = text.data as { spec?: unknown } | null;
-  const decoded = Schema.decodeUnknownResult(ACCESS_SPECS[kind] as Schema.ConstraintDecoder<unknown>)(doc?.spec);
+  const decoded = Schema.decodeUnknownResult(ACCESS_SPECS[kind])(doc?.spec);
   return (Result.isFailure(decoded)
     ? { why: `its spec is not what a ${kind} holds` }
     : { spec: decoded.success }) satisfies SpecRead as SpecRead;
@@ -153,7 +153,7 @@ export function accessSpecRefusals(folder: ReadFolder) {
     const kind = documentFile(file, folder.name)?.kind;
     const spec = typeof doc === 'object' && doc !== null && 'spec' in doc ? doc.spec : undefined;
     if ((kind !== 'Role' && kind !== 'RoleBinding' && kind !== 'ClusterRoleBinding') || spec === undefined) return [];
-    const decoded = Schema.decodeUnknownResult(ACCESS_SPECS[kind] as Schema.ConstraintDecoder<unknown>)(spec, { reportInput: true });
+    const decoded = Schema.decodeUnknownResult(ACCESS_SPECS[kind])(spec, { reportInput: true });
     if (Result.isSuccess(decoded)) return [];
     const place = refusedIn(decoded.failure.issue)[0];
     const at: Array<string | number> = ['spec', ...(place?.path ?? []).map((part) => (typeof part === 'number' ? part : String(part)))];

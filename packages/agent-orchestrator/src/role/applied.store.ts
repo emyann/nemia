@@ -27,9 +27,9 @@ type Collection = {
 /** Each kind's collection of the door and the namespace its records are in. */
 const collectionsOf = (door: RoleDoorShape, factory: string) =>
   ({
-    Role: { collection: door.roles as unknown as Collection, namespace: factory },
-    RoleBinding: { collection: door.bindings as unknown as Collection, namespace: factory },
-    ClusterRoleBinding: { collection: door.clusterBindings as unknown as Collection, namespace: null },
+    Role: { collection: door.roles, namespace: factory },
+    RoleBinding: { collection: door.bindings, namespace: factory },
+    ClusterRoleBinding: { collection: door.clusterBindings, namespace: null },
   }) satisfies Record<AccessKind, { collection: Collection; namespace: string | null }>;
 
 /** The records of the door a pass compares: the factory's own of each kind, and any record that holds a name the tree carries. */

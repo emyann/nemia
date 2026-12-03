@@ -179,6 +179,10 @@ const PAGES: Readonly<
   'events.list': { url: '/api/namespaces/default/events', planted: EVENTS },
   'proposals.list': { url: `/api/namespaces/${FACTORY}/proposals`, planted: PROPOSALS },
   'delegations.list': { url: `/api/namespaces/${FACTORY}/delegations`, planted: DELEGATIONS },
+  'roles.list': { url: `/api/namespaces/${FACTORY}/roles` },
+  'clusterroles.listAll': { url: '/api/clusterroles' },
+  'rolebindings.list': { url: `/api/namespaces/${FACTORY}/rolebindings` },
+  'clusterrolebindings.listAll': { url: '/api/clusterrolebindings' },
   'skills.list': { url: '/api/namespaces/default/skills', planted: SKILLS, before: skillsPlanted, after: skillsGone },
   'agents.list': { url: '/api/namespaces/default/agents', planted: AGENTS, before: agentsPlanted },
 };

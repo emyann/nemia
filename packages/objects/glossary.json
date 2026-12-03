@@ -376,7 +376,7 @@
     },
     {
       "term": "Role rule",
-      "meaning": "one grant of a role: resources, names among them and Kubernetes' seven verbs, an action a sub-resource (`create` on `runs/retry`), and `ownRun`, which limits it to the caller's own run (`RoleRule`, `packages/objects/src/role.ts`).",
+      "meaning": "one grant of a role: resources, names among them and Kubernetes' seven verbs, an action a sub-resource (the verb create on the sub-resource retry of runs), and `ownRun`, which limits it to the caller's own run (`RoleRule`, `packages/objects/src/role.ts`).",
       "type": "RoleRule"
     },
     {

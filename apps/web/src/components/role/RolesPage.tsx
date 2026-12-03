@@ -73,6 +73,17 @@ function useBindingsOf(factory: string | undefined) {
   };
 }
 
+/** What the factory's page lists: its own roles and bindings, and the ClusterRoles its bindings name; the store's page lists them all. */
+function listedAt<
+  R extends { kind: string; name: string; namespace: string | null },
+  B extends { namespace: string | null; roleRef: { kind: string; name: string } },
+>(factory: string | undefined, roles: readonly R[], bindings: readonly B[]) {
+  if (factory === undefined) return { roles, bindings };
+  const own = bindings.filter((b) => b.namespace === factory);
+  const named = (role: R) => role.namespace === factory || own.some((b) => b.roleRef.kind === role.kind && b.roleRef.name === role.name);
+  return { roles: roles.filter(named), bindings: own };
+}
+
 /** What the page reads: the roles and bindings of the factory beside the store's, and the calls no role granted. */
 function useRolesRead(factory: string | undefined) {
   const roles = useRolesOf(factory);
@@ -93,12 +104,13 @@ function useRolesRead(factory: string | undefined) {
 
 /**
  * Who may do what, and what was tried that nobody granted, at the store's level (`factory` none): the ClusterRoles and
- * ClusterRoleBindings and every call no role granted; at a factory's level: its Roles and RoleBindings beside the ClusterRoles and
- * ClusterRoleBindings that reach it, and the calls that reached it. Each rule shows the command word that serves it; each call no role
+ * ClusterRoleBindings and every call no role granted; at a factory's level: its Roles and RoleBindings beside the ClusterRoles its
+ * bindings name, and the calls that reached it. Each rule shows the command word that serves it; each call no role
  * granted is offered as a rule to add (`UngrantedCalls`), a write of the person's own, since no agent may write one.
  *  */
 export function RolesPage({ factory }: { factory?: string }) {
   const read = useRolesRead(factory);
+  const listed = listedAt(factory, read.roles.items, read.bindings.items);
   return (
     <article data-roles-page={read.state} data-roles-factory={factory} className="flex w-full flex-col gap-10">
       <header className="flex flex-col gap-3">
@@ -116,24 +128,24 @@ export function RolesPage({ factory }: { factory?: string }) {
       <Section
         name="roles"
         word="Roles"
-        count={read.roles.items.length}
+        count={listed.roles.length}
         tone="rest"
         error={read.roles.error}
         waiting={read.roles.waiting}
         label="Reading the roles…"
       >
-        <RoleRules roles={read.roles.items} />
+        <RoleRules roles={listed.roles} />
       </Section>
       <Section
         name="bindings"
         word="Bindings"
-        count={read.bindings.items.length}
+        count={listed.bindings.length}
         tone="rest"
         error={read.bindings.error}
         waiting={read.bindings.waiting}
         label="Reading the bindings…"
       >
-        <RoleBindings bindings={read.bindings.items} />
+        <RoleBindings bindings={listed.bindings} />
       </Section>
       <Section
         name="ungranted"

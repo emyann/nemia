@@ -13,7 +13,9 @@ import {
   bindingOf,
   clusterBindingOf,
   clusterRoleOf,
+  requestOf,
   roleOf,
+  rowOf,
   rule,
 } from '../../../.storybook/fixtures/roles';
 import { UngrantedCalls } from './UngrantedCalls';
@@ -131,6 +133,30 @@ export const Taken: Story = {
     const row = canvasElement.querySelector('[data-offer="taken"]')!;
     await expect(row).toHaveTextContent('reviewer');
     await expect(row.querySelector('[data-slot="button"]')).toBeNull();
+  },
+};
+
+/** Two calls that differ only in the factory they reached are two rows, each drawn at the store's level. */
+export const TwoFactories: Story = {
+  args: {
+    atStore: true,
+    rows: [
+      rowOf(
+        { kind: 'Agent', name: 'planner' },
+        { factory: 'acme', workflow: null, step: null },
+        requestOf('list', 'runs', 'acme', 'get'),
+        2,
+      ),
+      rowOf(
+        { kind: 'Agent', name: 'planner' },
+        { factory: 'acme', workflow: null, step: null },
+        requestOf('list', 'runs', 'beta', 'get'),
+        1,
+      ),
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelectorAll('tr[data-ungranted]')).toHaveLength(2);
   },
 };
 

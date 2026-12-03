@@ -110,7 +110,7 @@ function CallLine({
 }) {
   return (
     <Row
-      id={`${whoOf(row)}/${whereOf(row)}/${callWords(row)}`}
+      id={`${whoOf(row)}/${whereOf(row)}/${callWords(row)}/${row.request.factory ?? ''}/${row.request.command ?? ''}`}
       data-ungranted={callWords(row)}
       data-offer={offer?.kind ?? 'elsewhere'}
       className={FRAMED_ROW}

@@ -51,6 +51,8 @@ export const Factory: Story = {
   play: async ({ canvasElement }) => {
     const page = await loaded(canvasElement);
     await expect(page.querySelector('[data-section="roles"] tr[data-role="reviewer"]')).not.toBeNull();
+    await expect(page.querySelector('[data-section="roles"] tr[data-role="operator"]')).toBeNull();
+    await expect(page.querySelector('[data-section="bindings"] tr[data-binding="operator"]')).toBeNull();
     await expect(page.querySelectorAll('[data-section="ungranted"] tr[data-ungranted]')).toHaveLength(2);
     await expect(page.querySelector('[data-offer="granted"]')).toHaveTextContent('Granted by reviewer');
     await expect(page.querySelector('[data-trail]')).toHaveTextContent('Settings');

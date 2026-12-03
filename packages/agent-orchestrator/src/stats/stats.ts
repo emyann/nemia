@@ -529,14 +529,15 @@ type Group = {
 
 /**
  * One kind of call no role granted, counted (`Stats.ungranted`): who made it (what its token was minted for and its name), where (its
- * factory, and the workflow and step of its run, null outside a run), the call in words, and how many distinct calls of it were recorded.
+ * factory, and the workflow and step of its run, null outside a run), the request in a rule's words, and how many distinct calls of it were
+ * recorded.
  */
 export type UngrantedRow = {
   subject: { kind: 'Agent' | 'Step' | 'Program'; name: string };
   factory: string | null;
   workflow: string | null;
   step: string | null;
-  call: string;
+  request: { verb: UngrantedRecord['request']['verb']; resource: string; subresource: string | null; factory: string | null; command: string | null };
   count: number;
 };
 
@@ -556,6 +557,10 @@ const filtered = (r: UngrantedRecord, filters: Partial<Record<ByKey, string>>) =
     if (key === 'factory') return r.factory === value;
     return false;
   });
+
+/** A row's verb and resource in words, `get runs` or `create runs/retry`: what rows of one count are sorted by. */
+const wordsOf = (row: UngrantedRow) =>
+  `${row.request.verb} ${row.request.resource}${row.request.subresource === null ? '' : `/${row.request.subresource}`}`;
 
 /**
  * The calls no role granted that were recorded on the days `from` to `to`, of the runs `taken` keeps, counted by subject, place and call,
@@ -578,21 +583,20 @@ export function ungrantedRowsOf(
     const day = r.at.slice(0, 10);
     if ((from !== null && day < from) || day > to || (r.run !== null && !taken(r.run)) || !filtered(r, filters)) continue;
     const q = r.request;
-    const call = `${q.verb} ${q.resource}${q.subresource === null ? '' : `/${q.subresource}`}`;
     const row: UngrantedRow = {
       subject: { kind: SUBJECT_KINDS[r.subject.holds], name: r.subject.name },
       factory: r.factory,
       workflow: r.workflow,
       step: r.step,
-      call,
+      request: { verb: q.verb, resource: q.resource, subresource: q.subresource, factory: q.factory, command: q.command },
       count: 0,
     };
-    const key = JSON.stringify([row.subject, row.factory, row.workflow, row.step, row.call]);
+    const key = JSON.stringify([row.subject, row.factory, row.workflow, row.step, row.request]);
     const kept = rows.get(key) ?? row;
     kept.count += 1;
     rows.set(key, kept);
   }
-  return [...rows.values()].sort((a, b) => b.count - a.count || a.call.localeCompare(b.call));
+  return [...rows.values()].sort((a, b) => b.count - a.count || wordsOf(a).localeCompare(wordsOf(b)));
 }
 
 /**

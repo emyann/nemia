@@ -1,5 +1,5 @@
 import type { Page } from 'playwright';
-import { sidebar } from '../board.ts';
+import {} from '../board.ts';
 import { expectCount, expectVisible, idle, Refused } from '../checks.ts';
 import type { PageSpec } from '../visit.ts';
 
@@ -27,7 +27,6 @@ export default {
     await page.goto(new URL('/factories/default/settings', page.url()).href, { waitUntil: 'load' });
     await idle(page);
     await expectVisible(page.locator('[data-default-factory]'), 'the default factory says it keeps no settings');
-    await sidebar(page);
     await page.goto(new URL(`/factories/${UNKNOWN}/settings`, page.url()).href, { waitUntil: 'load' });
     await idle(page);
     await expectVisible(page.locator(`[data-no-factory="${UNKNOWN}"]`), 'a name no factory has says no factory is named so');

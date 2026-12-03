@@ -6,18 +6,18 @@ import { DEFAULT_NAMESPACE } from 'objects';
 import { factoriesQuery } from '@/lib/api/factories';
 import { FACTORY, factoryView, seeded } from '../../../.storybook/fixtures/proposals';
 import { FrameHeader } from './FrameHeader';
-import { FramePaneProvider } from './HerSheet';
+import { FrameSidebarProvider } from './HerSheet';
 
 /** What a story of the head draws: the page at `path`. */
 type Args = { path: string };
 
 /** The page's head at `path`, as wide as a page's column, under the frame's own state. */
 const drawn = ({ path }: Args) => (
-  <FramePaneProvider shortcut={false}>
+  <FrameSidebarProvider>
     <div style={{ width: 720, '--frame-top': '4rem' } as CSSProperties}>
       <FrameHeader path={path} />
     </div>
-  </FramePaneProvider>
+  </FrameSidebarProvider>
 );
 
 /**
@@ -29,7 +29,7 @@ export default meta;
 
 type Story = StoryObj<Args>;
 
-/** A page of the store's: its name, and no menu button, the rail holding it. */
+/** A page of the store's: its name, and no menu button, the sidebar holding it. */
 export const NamesThePage: Story = {
   play: async ({ canvasElement }) => {
     const head = within(canvasElement);

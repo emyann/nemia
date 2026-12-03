@@ -70,10 +70,9 @@ test("REFUSED: no reader of the frame applies the whole list's rule to the light
     'lib/footer.ts',
     'lib/bell.ts',
     'components/frame/MachineBar.tsx',
-    'components/frame/FactoryPane.tsx',
     'components/frame/GaugesBar.tsx',
     'components/frame/FrameHeader.tsx',
-    'components/frame/FrameRail.tsx',
+    'components/frame/Sidebar.tsx',
     'components/nemia/useNemiaPresence.ts',
     'components/nemia/NemiaRailFace.tsx',
     'components/frame/HerSheet.tsx',
@@ -97,7 +96,13 @@ test("REFUSED: no reader of the frame applies the whole list's rule to the light
 const frameRunsRead = (text: string) =>
   /const (\w+) = useQuery\(\s*frameRunsQuery\(path\)\s*\)\.data;/.exec(text)?.[1] satisfies string | undefined;
 
-describe("REFUSED: Nemia's cue, the pane's Runs line and the Runs page's count chip count the runs waiting off one query", () => {
+/**
+ * A read of the open runs asked for one factory, which the sidebar leaves to the one store-wide read (the default factory's light
+ * answer aside).
+ */
+const ASKED_PER_FACTORY = /openRunsQuery\((?!\)|DEFAULT_NAMESPACE\))/;
+
+describe("REFUSED: Nemia's cue, the sidebar's counts and the Runs page's count chip count the runs waiting off the frame's queries", () => {
   const read = (file: string) => fs.readFileSync(path.join(SRC, file), 'utf8');
   test("the frame's query at a page is the Runs page's own, every factory's at the store's level or the factory it sits in", () => {
     assert.deepEqual(frameRunsQuery('/runs').queryKey, openRunsQuery(undefined, undefined).queryKey, 'every factory');
@@ -113,18 +118,20 @@ describe("REFUSED: Nemia's cue, the pane's Runs line and the Runs page's count c
     assert.match(dock, new RegExp(`presenceOf\\(\\s*chat\\.state\\.presence,[^,]+,\\s*${counted}\\?\\.counts\\.waiting\\b`));
     assert.doesNotMatch(dock, /presence\.waitsOnYou/, "the api's own sum is no part of the cue");
   });
-  test("the pane's Runs line reads the same query, the rail's Waiting every factory's, and the Runs page its count chip off the same list", () => {
-    const pane = read('components/frame/FactoryPane.tsx');
-    assert.equal(frameRunsRead(pane), 'runs', "the pane's lines read the frame's query");
-    assert.match(pane, /runs\.counts\.waiting/);
-    const rail = read('components/frame/FrameRail.tsx');
-    assert.match(rail, /useQuery\(openRunsQuery\(\)\)/, "the rail's Waiting counts every factory");
-    assert.match(rail, /runs\.data\?\.counts\.waiting/);
+  test("the sidebar's Waiting is every factory's counts.waiting, each factory's line a grouping of that one read, and the Runs page's chip the same list", () => {
+    const sidebar = read('components/frame/Sidebar.tsx');
+    assert.match(sidebar, /useQuery\(openRunsQuery\(\)\)/, "Waiting counts every factory's runs");
+    assert.match(sidebar, /runs\.data\?\.counts\.waiting/);
+    assert.match(sidebar, /sidebarRunsOf\(runs\.data\)/, 'the factory lines group the same read');
+    assert.match(sidebar, /factorySigns\(factory, rows\)/);
+    assert.doesNotMatch(sidebar, ASKED_PER_FACTORY, "no read is asked per factory, but the default factory's light answer");
     const page = read('components/run/RunsPage.tsx');
     assert.match(page, /useSuspenseQuery\(openRunsQuery\(at\.factory, at\.l\)\)/);
     assert.match(page, /<SectionHead count=\{counts\.waiting\}/);
   });
-  test('the scan finds a reader of another query', () => {
+  test('the scan finds a reader of another query, and a read asked for one factory', () => {
+    assert.match('useQuery(openRunsQuery(name))', ASKED_PER_FACTORY);
+    assert.doesNotMatch('useQuery(openRunsQuery(DEFAULT_NAMESPACE))', ASKED_PER_FACTORY);
     assert.equal(frameRunsRead('const counted = useQuery(openRunsQuery()).data;'), undefined);
   });
 });

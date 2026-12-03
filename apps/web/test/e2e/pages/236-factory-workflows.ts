@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { photograph, themeOf } from '../board.ts';
+import { photograph, sidebarPlaceLitOf, sidebarPlaceOf, themeOf } from '../board.ts';
 import { expectCount, expectTexts, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { AGENTS, FACTORIES, WORKFLOWS, worked } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -182,8 +182,10 @@ export default {
       await goto(page, `/workflows/factory/${OWN.name}?factory=${TREED}`);
       await page.locator(`[data-step-row="${OWN.step}"] [data-agent-link="${TREE_AGENT.name}"]`).click();
       await expectIn(page, `/agents/${TREE_AGENT.name}`, `${OWN.name}'s step row links the tree's own agent in ${TREED}`);
-      const picker = page.locator('[data-factory-picker]');
-      await expectVisible(picker.getByText(TREED, { exact: true }), `the top bar says ${TREED} on the agent's page`);
+      await expectVisible(
+        sidebarPlaceOf(page, 'Agents').and(sidebarPlaceLitOf(page)),
+        `the sidebar has ${TREED} open, Agents lit, on the agent's page`,
+      );
       const agentPage = page.locator('article');
       const readOnly = agentPage.locator('[data-read-only][data-way="factory"]', { hasText: 'Read only' });
       await expectVisible(readOnly, `the tree's own ${TREE_AGENT.name} opens on its page in ${TREED}, read only`);
@@ -212,7 +214,10 @@ export default {
       await shoot('agent');
 
       await goto(page, `/agents/skills/factory/${TREE_SKILL.name}?factory=${TREED}`);
-      await expectVisible(picker.getByText(TREED, { exact: true }), `the top bar says ${TREED} on the skill's page`);
+      await expectVisible(
+        sidebarPlaceOf(page, 'Skills').and(sidebarPlaceLitOf(page)),
+        `the sidebar has ${TREED} open, Skills lit, on the skill's page`,
+      );
       const skillPage = page.locator('article');
       await expectVisible(
         skillPage.locator('h1', { hasText: TREE_SKILL.name }),

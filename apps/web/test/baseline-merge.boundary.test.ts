@@ -75,7 +75,7 @@ const src = (file: string) => `apps/web/src/components/${file}`;
 const seconds = (files: readonly string[]) => files.map((file) => `${src(file)}#@/components/ui/button:Button`);
 
 const CONVERSATION = ['conversation/Said.tsx', 'conversation/Turn.tsx', 'conversation/Trace.tsx'];
-const FACTORY = ['factory/FactoryBar.tsx', 'factory/FactoryBlock.tsx', 'factory/FactoryPicker.tsx'];
+const FACTORY = ['factory/FactoryBar.tsx', 'factory/FactoryBlock.tsx', 'factory/FactoryServers.tsx'];
 const AGENT = ['agent/AgentForm.tsx', 'agent/AgentPage.tsx', 'agent/AgentsPage.tsx', 'agent/ContextPicker.tsx', 'agent/SkillForm.tsx'];
 const AGENT_LATE = ['agent/SkillPage.tsx', 'agent/SkillPicker.tsx', 'agent/TryAgent.tsx'];
 

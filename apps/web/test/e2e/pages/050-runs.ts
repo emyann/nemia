@@ -28,9 +28,8 @@ import {
   photograph,
   photographBothWidths,
   reachClock,
-  sidebar,
   themeOf,
-  railPlace,
+  storeLineOf,
   litOf,
   finishedAnswered,
   openAnswered,
@@ -56,7 +55,7 @@ async function enterOnPlace(page: Page, place: string, route: string) {
     (window as unknown as { e2eNotReloaded?: true }).e2eNotReloaded = true;
     return history.length;
   });
-  await railPlace(page, place).focus();
+  await storeLineOf(page, place).focus();
   await page.keyboard.press('Enter');
   await page.waitForURL((url) => url.pathname === route, { timeout: WAIT_MS });
   const [kept, after] = await page.evaluate(
@@ -1190,9 +1189,9 @@ async function withRegated(page: Page, drawn: () => Given) {
   await narrow(page);
   await contrastHolds(page, ['[data-now-words]']);
 
-  await enterOnPlace(page, 'Agents', '/agents');
+  await enterOnPlace(page, 'Library', '/library');
   await expectVisible(
-    railPlace(page, 'Library').and(litOf(page)),
+    storeLineOf(page, 'Library').and(litOf(page)),
     'reached with Enter, Agents sits in the Library, which is lit in the rail',
   );
   await enterOnPlace(page, 'Waiting', '/runs');
@@ -1217,7 +1216,6 @@ export default {
   name: 'runs',
   route: '/runs',
   expect: async (page) => {
-    await sidebar(page);
     const drawn = answersDrawn(page);
     try {
       await withRegated(page, drawn.last);

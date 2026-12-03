@@ -32,44 +32,34 @@ export const pickedIn = (url: URL) => {
   return (name === undefined ? null : decodeURIComponent(name)) satisfies string | null;
 };
 
-/** The store rail's groups, in their order, each with its destinations in theirs. */
-const RAIL_GROUPS = [
-  ['Across factories', ['Factories', 'Waiting']],
-  ['Yours', ['Agents', 'Skills', 'Library']],
-  ['You', ['Stats', 'Settings']],
-] as const;
+/** The sidebar: docked or folded at the left of a window not narrow, or the narrow screen's drawer. */
+export const sidebarOf = (page: Page) => page.locator('aside[data-sidebar], [aria-label="Places"]') satisfies Locator;
 
-/** The rail's destinations, in its order, one column from the top. */
-export const RAIL_PLACES: readonly string[] = RAIL_GROUPS.flatMap(([, places]) => places);
+/** The store line of the sidebar named `name` (Home, Waiting, Library or Stats), by its id, docked or folded, whatever its badge adds. */
+export const storeLineOf = (page: Page, name: string) =>
+  sidebarOf(page).locator(`a[data-sidebar-line="${name.toLowerCase()}"]`) satisfies Locator;
 
-/** The factory pane's places, in their order. */
-export const PANE_PLACES = ['Runs', 'Inbox', 'Workflows', 'Agents', 'Skills', 'Proposals', 'Settings'] as const;
+/** The store line the sidebar lights: the page's own, one at most on every page of the board. */
+export const litOf = (page: Page) => sidebarOf(page).locator('a[data-sidebar-line][aria-current="page"]') satisfies Locator;
 
-/** The store's rail at the left of a window not narrow: her face, the menu button on a factory's page, and the groups. */
-export const railColumnOf = (page: Page) => page.locator('[data-frame-rail]') satisfies Locator;
+/** The line of the factory `name` in the sidebar, whose press opens its Runs. */
+export const factoryLineOf = (page: Page, name: string) => sidebarOf(page).locator(`a[data-sidebar-factory="${name}"]`) satisfies Locator;
 
-/** The destinations of the frame, the rail's on a wide window and the drawer's on a narrow one. */
-const railOf = (page: Page) => page.locator('[data-frame-rail], [aria-label="Places"]') satisfies Locator;
+/** The place of the open factory named `name` (Runs, Inbox, Proposals, Workflows, Agents or Skills), a line on its hairline. */
+export const sidebarPlaceOf = (page: Page, name: string) =>
+  sidebarOf(page).locator(`a[data-sidebar-place="${name.toLowerCase()}"]`) satisfies Locator;
 
-/** The rail's destination named `name`, by its label, whatever its badge adds to its name; never a place of the pane in the drawer. */
-export const railPlace = (page: Page, name: string) =>
-  railOf(page)
-    .getByRole('link')
-    .and(page.locator(':not([data-pane-place])'))
-    .filter({ has: page.getByText(name, { exact: true }) }) satisfies Locator;
+/** The place of the open factory the sidebar lights: the one the page sits at. */
+export const sidebarPlaceLitOf = (page: Page) => sidebarOf(page).locator('a[data-sidebar-place][aria-current="page"]') satisfies Locator;
 
-/** The destinations the rail lights: the page's own, one at most on every page of the board. */
-export const litOf = (page: Page) => railOf(page).locator('a[aria-current="page"]:not([data-pane-place])') satisfies Locator;
+/** The control at the end of the open factory's line, which opens its Settings. */
+export const settingsOf = (page: Page) => sidebarOf(page).locator('a[data-sidebar-settings]') satisfies Locator;
 
-/** The factory pane, docked beside the rail or in the narrow screen's drawer. */
-export const paneOf = (page: Page) => page.locator('[data-factory-pane]') satisfies Locator;
+/** The account block at the sidebar's foot, which opens the menu of Settings, Capabilities, Setup and Tokens. */
+export const accountOf = (page: Page) => sidebarOf(page).locator('[data-sidebar-account]') satisfies Locator;
 
-/** The pane's place named `name`. */
-export const placeOf = (page: Page, name: (typeof PANE_PLACES)[number]) =>
-  paneOf(page).locator(`a[data-pane-place="${name.toLowerCase()}"]`) satisfies Locator;
-
-/** The pane's place lit: the one the page sits at. */
-export const placeLitOf = (page: Page) => paneOf(page).locator('a[data-pane-place][aria-current="page"]') satisfies Locator;
+/** The account block lit: the page is one of the Settings tabs. */
+export const accountLitOf = (page: Page) => sidebarOf(page).locator('[data-sidebar-account="lit"]') satisfies Locator;
 
 /**
  * The frame's strip of tabs named `place`, under the page's head and above the page.
@@ -92,13 +82,6 @@ export const topBarOf = (page: Page) => page.locator('header[data-frame-header]'
 /** The machine bar at the window's foot. */
 export const machineBarOf = (page: Page) => page.locator('footer[data-machine-bar]') satisfies Locator;
 
-/** The factory pane's switcher. */
-export const pickerOf = (page: Page) => page.locator('[data-factory-picker]') satisfies Locator;
-
-/** The pane's lists, each a link: the Runs, the Inbox and the Workflows of its factory. */
-export const sectionsOf = (page: Page) =>
-  paneOf(page).locator('a[data-pane-place="runs"], a[data-pane-place="inbox"], a[data-pane-place="workflows"]') satisfies Locator;
-
 /** The Start a run at the right of a factory's Runs page head, which opens the start of a run in the frame's side sheet. */
 export const startOf = (page: Page) => topBarOf(page).getByRole('button', { name: 'Start a run' }) satisfies Locator;
 
@@ -111,15 +94,6 @@ export async function gaugesOf(page: Page) {
   if (!(await bar.isVisible())) await gaugesButtonOf(page).click();
   await expectVisible(bar, 'the machine bar opens the gauges in the side sheet');
   return bar;
-}
-
-/** Picks the factory `choice` in the pane's switcher. */
-export async function pick(page: Page, choice: string) {
-  await pickerOf(page).locator('button').first().click();
-  await page
-    .getByRole('option')
-    .filter({ has: page.getByText(choice, { exact: true }) })
-    .click();
 }
 
 /**
@@ -149,35 +123,6 @@ export async function heldIn(select: Locator) {
 export async function pickLevel(page: Page, trigger: Locator, word: 'Manual' | 'Semi-auto' | 'Auto') {
   await trigger.click();
   await page.getByRole('option', { name: word, exact: true }).click();
-}
-
-/**
- * On every page of a window not narrow: the machine bar with its gauges, the store's rail with its groups and their destinations in
- * their order, one lit at most; and on a factory's page whose pane is docked, the pane's switcher reading that factory.
- */
-export async function sidebar(page: Page) {
-  await expectVisible(gaugesButtonOf(page), 'the machine bar has its gauges');
-  for (const place of RAIL_PLACES) await expectVisible(railPlace(page, place), `the rail has ${place}`);
-  await expectCount(
-    railColumnOf(page).getByRole('link'),
-    RAIL_PLACES.length,
-    `the rail holds its ${RAIL_PLACES.length} destinations alone`,
-  );
-  const order = await Promise.all(RAIL_PLACES.map(async (place) => (await railPlace(page, place).boundingBox())?.y ?? -1));
-  if (order.some((y, at) => at > 0 && y <= order[at - 1]))
-    throw new Refused(`the rail lists its places in order, ${RAIL_PLACES.join(', ')}`);
-  if ((await litOf(page).count()) > 1) throw new Refused('the rail lights one destination at most');
-  const factory = pickedIn(new URL(page.url()));
-  if (factory === null) await expectCount(paneOf(page), 0, "a page of the store's level has no factory pane");
-  else if (await paneOf(page).isVisible()) await expectPicked(page, factory);
-}
-
-/** That the pane's switcher reads `name`, the factory the page sits in. */
-async function expectPicked(page: Page, name: string) {
-  await expectVisible(
-    pickerOf(page).locator('[data-slot="select-value"]').getByText(name, { exact: true }),
-    `the switcher reads ${name}, the factory the page sits in`,
-  );
 }
 
 /**
@@ -1089,7 +1034,7 @@ export function herStopped(at: string) {
   fs.writeFileSync(path.join(dir, 'stops.jsonl'), `${JSON.stringify({ at, attempt: 1 })}\n`);
 }
 
-/** Her face in the rail (or in the top bar on a narrow screen), the frame's side sheet that holds her chat or a bar, and her panel. */
+/** Her face in the sidebar (or in the top bar on a narrow screen), the frame's side sheet that holds her chat or a bar, and her panel. */
 export const herFaceOf = (page: Page) => page.locator('[data-nemia-face-button]') satisfies Locator;
 export const herSheetOf = (page: Page) => page.locator('[data-slot="side-sheet"]') satisfies Locator;
 
@@ -1157,7 +1102,7 @@ export async function expectUncovered(element: Locator, assertion: string) {
 export async function openChat(page: Page) {
   await herFaceOf(page).click();
   const panel = chatPanelOf(page);
-  await expectVisible(panel, "her face in the rail opens Nemia's chat");
+  await expectVisible(panel, "her face in the sidebar opens Nemia's chat");
   await expectSheetIn(page);
   return panel;
 }

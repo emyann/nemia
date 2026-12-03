@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { photograph, pickLevel, railPlace, themeOf } from '../board.ts';
+import { accountOf, photograph, pickLevel, themeOf } from '../board.ts';
 import { expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import type { PageSpec } from '../visit.ts';
 import { OUT, store } from '../world.ts';
@@ -24,10 +24,11 @@ export default {
     try {
       await page.goto(new URL('/', page.url()).href, { waitUntil: 'load' });
       await idle(page);
-      await railPlace(page, 'Settings').click();
+      await accountOf(page).click();
+      await page.getByRole('menuitem', { name: 'Settings', exact: true }).click();
       await page.waitForURL((url) => url.pathname === '/settings', { timeout: WAIT_MS });
       await idle(page);
-      await expectVisible(page.getByRole('heading', { level: 1, name: 'Settings' }), 'the rail leads to the Settings page');
+      await expectVisible(page.getByRole('heading', { level: 1, name: 'Settings' }), 'the account menu leads to the Settings page');
       const section = page.locator('[data-nemia-section]');
       await expectVisible(
         section.locator('[data-nemia-session][data-state="resting"]'),

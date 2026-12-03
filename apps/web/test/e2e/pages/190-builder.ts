@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page, Response } from 'playwright';
-import { filesIn, heldIn, photograph, pickIn, sidebar, themeOf } from '../board.ts';
+import { filesIn, heldIn, photograph, pickIn, themeOf } from '../board.ts';
 import { drawEdge } from '../canvas.ts';
 import { expectCount, expectTexts, expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
 import { AGENTS, WORKFLOWS } from '../seed.ts';
@@ -120,7 +120,6 @@ export default {
   name: 'builder',
   route: '/workflows',
   expect: async (page) => {
-    await sidebar(page);
     const { yours } = WORKFLOWS;
     const card = (p: Page, name: string) => p.locator(`article[aria-label="Workflow ${name}"]`);
     const open = async (p: Page, name: string) => {

@@ -81,19 +81,19 @@ test('a page with one view draws no strip: its page bare', async () => {
   }
 });
 
-test('REFUSED: the factory pane is drawn folded only where the cookie keeps sidebar_state=false, whole', async () => {
-  const { paneOpenOf } = await import('../src/lib/frameFold.ts');
-  assert.equal(paneOpenOf('a=1; sidebar_state=false'), false);
-  assert.equal(paneOpenOf('sidebar_state=false'), false);
+test('REFUSED: the sidebar is drawn folded only where the cookie keeps sidebar_state=false, whole', async () => {
+  const { sidebarOpenOf } = await import('../src/lib/frameFold.ts');
+  assert.equal(sidebarOpenOf('a=1; sidebar_state=false'), false);
+  assert.equal(sidebarOpenOf('sidebar_state=false'), false);
   for (const open of ['', 'sidebar_state=true', 'sidebar_statex=false', 'xsidebar_state=false', 'a=sidebar_state=false'])
-    assert.equal(paneOpenOf(open), true, open);
+    assert.equal(sidebarOpenOf(open), true, open);
 });
 
-test("the person's fold is kept as the cookie the pane is read from, for a week across the board", async () => {
-  const { paneCookie, paneOpenOf } = await import('../src/lib/frameFold.ts');
+test("the person's fold is kept as the cookie the sidebar is read from, for a week across the board", async () => {
+  const { sidebarCookie, sidebarOpenOf } = await import('../src/lib/frameFold.ts');
   for (const open of [true, false]) {
-    const [pair, ...attributes] = paneCookie(open).split('; ');
-    assert.equal(paneOpenOf(pair ?? ''), open);
+    const [pair, ...attributes] = sidebarCookie(open).split('; ');
+    assert.equal(sidebarOpenOf(pair ?? ''), open);
     assert.deepEqual(attributes, ['path=/', `max-age=${60 * 60 * 24 * 7}`]);
   }
 });

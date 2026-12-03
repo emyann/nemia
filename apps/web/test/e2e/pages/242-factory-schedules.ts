@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
-import { factoriesAnswered, photograph, sidebar, themeOf } from '../board.ts';
+import { factoriesAnswered, photograph, themeOf } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { FACTORIES, FOLDER, WORKFLOWS } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -178,7 +178,6 @@ export default {
       const kept = { due: '2026-01-01T09:00:00.000Z', at: '2026-01-01T09:00:03.000Z', run: FOLDER.id };
       fs.writeFileSync(path.join(tries, FACTORY, `${WORKFLOW}.json`), `${JSON.stringify(kept, null, 2)}\n`);
       await settingsOf(page, FACTORY);
-      await sidebar(page);
       await expectScheduled(page);
       await expectNone(page);
       await expectRefused(page, refuseLatest(factoryName, factory, schedule, tries));

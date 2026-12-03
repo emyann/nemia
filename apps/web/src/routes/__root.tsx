@@ -6,13 +6,11 @@ import { TanStackRouterDevtools } from '@tanstack/react-router-devtools';
 import { RouterProvider as AriaRouterProvider } from 'react-aria-components';
 import { FrameGrid, type PageSpan } from '@/components/frame/FrameGrid';
 import { FrameHeader } from '@/components/frame/FrameHeader';
-import { FrameRail } from '@/components/frame/FrameRail';
 import { FrameTabs } from '@/components/frame/FrameTabs';
 import { FrameSheet } from '@/components/frame/FrameSheet';
-import { FramePaneProvider, HerSheetProvider, useFrameFold } from '@/components/frame/HerSheet';
-import { FactoryPane } from '@/components/frame/FactoryPane';
+import { FrameSidebarProvider, HerSheetProvider } from '@/components/frame/HerSheet';
+import { Sidebar } from '@/components/frame/Sidebar';
 import { MachineBar } from '@/components/frame/MachineBar';
-import { seatOf } from '@/components/nav/nav';
 import { ariaNavigate } from '@/components/nav/ariaNavigate';
 import { factoryRedirect } from '@/lib/factoryAddress';
 import { LinkRefusal } from '@/components/frame/LinkRefusal';
@@ -46,11 +44,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 /**
- * The frame of every page, the layout of a list-detail frame in its regions: the store's rail at the left (`FrameRail`), across every
- * factory, collapsed and never folding, a modal drawer on a narrow screen; on a factory's page (`seatOf`) the factory pane beside it
- * (`FrameFactoryPane`), folded where the person folds it (the menu button, Ctrl+B on a factory's page alone, which has the pane, this
- * browser's `sidebar_state` cookie, `paneOpenOf`, held by `FramePaneProvider`) and covered by the docked sheet under 1600
- * (`frameFold`); then the page's column: its head (`FrameHeader`), as tall as `--frame-top`, naming the page, then the frame's lines:
+ * The frame of every page, its regions in a row: the sidebar at the left (`Sidebar`), the same on every page with every factory in it,
+ * folded where the person folds it (the menu button, Ctrl+B on every page, this browser's `sidebar_state` cookie, `sidebarOpenOf`, held
+ * by `FrameSidebarProvider`) and by the docked sheet under 1600 (`frameFold`), a modal drawer on a narrow screen; then the page's
+ * column: its head (`FrameHeader`), as tall as `--frame-top`, naming the page, then the frame's lines:
  * the line saying a newer release is out where one is (`NewerRelease`), the line saying a run waits on a piece the server misses,
  * linking to Setup (`SetupBanner`), and a first-visit link refused on a board that asks no token (`LinkRefusal`). The shell is as tall
  * as the window and the page's column is the one thing that scrolls, between the head and the machine bar, which never move: the
@@ -64,7 +61,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
  * (`test/page-room.test.ts`). At the right of the frame's row, the frame's one side sheet (`FrameSheet`): docked, the third pane at
  * 1600 and wider, or the kit's modal sheet on a narrow screen. It shows one thing at a time: what the address's `?bar=` names
  * (`OpenBar`), the same on every page, which a link to another page, carrying no `bar`, closes; or else her chat, which her face,
- * first in the rail, opens in place of the bar, held over the whole frame (`HerSheetProvider`) so it stays open across pages, and
+ * first in the sidebar, opens in place of the bar, held over the whole frame (`HerSheetProvider`) so it stays open across pages, and
  * closed when the address comes to name a bar. On a page whose route's `staticData` says it `ownsChat`, the chat page, her chat is
  * never drawn in the sheet, the page being the panel itself. Under the row, across the whole window, the machine bar (`MachineBar`),
  * as tall as `--frame-foot`: what the machine is doing, its gauges and the pause of every factory. The frame follows the workflow feed
@@ -82,7 +79,6 @@ function Root() {
   const frame = useMatches({
     select: (matches) => matches.reduce<PageSpan>((span, match) => match.staticData?.frame ?? span, 'wide'),
   });
-  const search: Record<string, unknown> = useRouterState({ select: (state) => state.location.search });
   const router = useRouter();
   const feed = useFeed();
   useScrollMark();
@@ -93,11 +89,10 @@ function Root() {
     <AriaRouterProvider navigate={ariaNavigate(router)}>
       <NemiaChatProvider>
         <HerSheetProvider>
-          <FramePaneProvider shortcut={seatOf(path)?.level === 'factory'}>
+          <FrameSidebarProvider>
             <div className="flex h-svh w-full flex-col overflow-hidden">
               <div data-frame-row className="flex min-h-0 w-full flex-1">
-                <FrameRail path={path} search={search} />
-                <FrameFactoryPane path={path} search={search} />
+                <Sidebar path={path} />
                 <div className="flex min-h-0 min-w-0 flex-1 flex-col" style={{ '--frame-lines': `${linesHeight}px` } as CSSProperties}>
                   <FrameHeader path={path} />
                   <main
@@ -128,19 +123,11 @@ function Root() {
               <ViewerSheet />
               <SnackbarRegion className="bottom-[calc(var(--frame-foot)+1rem)]" />
             </div>
-          </FramePaneProvider>
+          </FrameSidebarProvider>
         </HerSheetProvider>
       </NemiaChatProvider>
       <ReactQueryDevtools buttonPosition="bottom-left" />
       <TanStackRouterDevtools position="bottom-left" toggleButtonProps={{ style: ROUTER_TOOLS_AT }} />
     </AriaRouterProvider>
   );
-}
-
-/** The factory pane of the page at `path` with `search`, where the frame docks it (`frameFold`): a factory's page, open, uncovered. */
-function FrameFactoryPane({ path, search }: { path: string; search: Record<string, unknown> }) {
-  const fold = useFrameFold();
-  const seat = seatOf(path);
-  if (fold.pane !== 'docked' || seat?.level !== 'factory') return null;
-  return <FactoryPane path={path} search={search} factory={seat.factory} lit={seat.place} />;
 }

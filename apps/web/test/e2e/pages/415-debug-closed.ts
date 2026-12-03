@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { fed, LEDGER, openDebug, partOf, photograph, sidebar, themeOf } from '../board.ts';
+import { fed, LEDGER, openDebug, partOf, photograph, themeOf } from '../board.ts';
 import { expectCount, expectVisible, idle, settled } from '../checks.ts';
 import { FAKE, SESSION } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -19,7 +19,6 @@ export default {
   name: 'debug-closed',
   route: `/runs/${FAKE.id}`,
   expect: async (page) => {
-    await sidebar(page);
     const { id } = FAKE;
     const step = SESSION.step;
     const first = `${id}-${step}`;

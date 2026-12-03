@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
 import { actorWords, type Actor } from 'objects';
-import { fed, partOf, photograph, sidebar, themeOf, stepBar, isRunAction } from '../board.ts';
+import { fed, partOf, photograph, themeOf, stepBar, isRunAction } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import type { PageSpec } from '../visit.ts';
 import { ASKED } from '../seed.ts';
@@ -153,7 +153,6 @@ export default {
   name: 'questions',
   route: '/runs',
   expect: async (page) => {
-    await sidebar(page);
     const written = writeRun(store!);
     const { id, cut, where, done } = QUESTIONS;
     try {

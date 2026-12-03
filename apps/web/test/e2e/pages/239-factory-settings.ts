@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
-import { photograph, placeOf, sidebar, themeOf } from '../board.ts';
+import { photograph, settingsOf, themeOf } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { budgetWord } from '../../../src/lib/money.ts';
 import { FACTORIES, WORKFLOWS } from '../seed.ts';
@@ -133,15 +133,14 @@ async function expectKept(section: Locator, kept: 'store' | 'folder', file: stri
 }
 
 /**
- * The pane's Settings leads to the factory's settings page, whose sidebar still picks the factory, and which reads the instruction from
+ * The factory's Settings control leads to its settings page, whose sidebar still has the factory open, and which reads the instruction from
  * `NEMIA.md`, no file there yet.
  */
 async function followSettings(page: Page, section: Locator, checkout: string) {
-  await placeOf(page, 'Settings').click();
+  await settingsOf(page).click();
   await page.waitForURL((url) => url.pathname === `/factories/${FACTORY}/settings`, { timeout: WAIT_MS });
   await idle(page);
   await expectVisible(page.getByRole('heading', { level: 1, name: FACTORY }), "the page is headed with the factory's name");
-  await sidebar(page);
   await expectKept(
     section,
     'folder',

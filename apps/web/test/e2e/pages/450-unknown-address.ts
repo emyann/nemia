@@ -1,5 +1,5 @@
 import type { Page } from 'playwright';
-import { litOf, sidebar } from '../board.ts';
+import { litOf } from '../board.ts';
 import { expectCount, idle, Refused } from '../checks.ts';
 import { FACTORIES } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -19,17 +19,15 @@ const drawnOf = (page: Page) => page.locator('main[data-frame-page]').innerText(
 export default {
   /**
    * An address no route has: the frame stands around it with its destinations, none of them lit, and the top bar names no page; with a
-   * `?factory=` it draws the same, word for word, the redirect leaving it where it is, and no factory pane stands beside it.
+   * `?factory=` it draws the same, word for word, the redirect leaving it where it is, and no factory's places stand beside it.
    */
   name: 'unknown-address',
   route: NOWHERE,
   expect: async (page) => {
-    await sidebar(page);
     await expectCount(litOf(page), 0, 'an address no route has lights no destination');
     await expectCount(page.locator('header[data-frame-header] [data-page-name]'), 0, 'and the top bar names no page');
     const nowhere = await drawnOf(page);
     await visit(page, `${NOWHERE}?factory=${FACTORIES.hiring.name}`);
-    await sidebar(page);
     if ((await drawnOf(page)) !== nowhere) throw new Refused(`${NOWHERE} with a ?factory= draws what ${NOWHERE} draws`);
   },
 } satisfies PageSpec;

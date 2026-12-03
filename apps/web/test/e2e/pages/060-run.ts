@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { openConversation, openFold, partOf, photograph, sidebar, stepBar, themeOf } from '../board.ts';
+import { openConversation, openFold, partOf, photograph, stepBar, themeOf } from '../board.ts';
 import { OUT } from '../world.ts';
 import { expectCount, expectDrawn, expectInside, expectTwoDeep, expectUncut, expectVisible, Refused, settled, WAIT_MS } from '../checks.ts';
 import { FAKE, SESSION } from '../seed.ts';
@@ -19,7 +19,6 @@ export default {
   name: 'run',
   route: `/runs/${FAKE.id}`,
   expect: async (page) => {
-    await sidebar(page);
     const where = await openFold(page.locator('section[aria-label="Receipts"]'), 'where');
     await expectVisible(
       where.locator(`a[href="/workflows"][data-workflow="${FAKE.workflow}"]`),

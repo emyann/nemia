@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { expectAlive, filesIn, photograph, sidebar, themeOf, railPlace, litOf } from '../board.ts';
+import { expectAlive, filesIn, photograph, themeOf, storeLineOf, litOf } from '../board.ts';
 import { expectCount, expectTexts, expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
 import { AGENTS, checkoutIn, FACTORIES, WORKFLOWS } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -23,8 +23,7 @@ export default {
   name: 'agents',
   route: '/agents',
   expect: async (page) => {
-    await sidebar(page);
-    await expectVisible(railPlace(page, 'Library').and(litOf(page)), 'the rail lights Library on its page');
+    await expectVisible(storeLineOf(page, 'Library').and(litOf(page)), 'the sidebar lights Library on its page');
     const { good } = WORKFLOWS;
     const { seeded, made, naming } = AGENTS;
     const agentsDir = path.join(store!, 'workflows', 'agents');

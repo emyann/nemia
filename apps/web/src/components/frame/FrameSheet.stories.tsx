@@ -3,7 +3,7 @@ import { expect } from 'storybook/test';
 import { barValue } from '@/lib/bar';
 import { Unread } from '../../../.storybook/unread';
 import { FrameSheet } from './FrameSheet';
-import { FramePaneProvider, HerSheetProvider } from './HerSheet';
+import { FrameSidebarProvider, HerSheetProvider } from './HerSheet';
 
 /**
  * The frame's side sheet, docked at the right of the page on a screen wider than a tablet, on the page's ground: here it shows the
@@ -19,18 +19,18 @@ const meta: Meta<typeof FrameSheet> = {
   render: (args) => (
     <Unread>
       <HerSheetProvider>
-        <FramePaneProvider shortcut={false}>
+        <FrameSidebarProvider>
           <div style={{ display: 'flex', justifyContent: 'flex-end', height: 640 }}>
             <FrameSheet {...args} />
           </div>
-        </FramePaneProvider>
+        </FrameSidebarProvider>
       </HerSheetProvider>
     </Unread>
   ),
 };
 export default meta;
 
-/** Docked, showing the gauges: the sheet stands on the page's ground, the floor's rung, as the rail beside the page does. */
+/** Docked, showing the gauges: the sheet stands on the page's ground, the floor's rung, as the sidebar beside the page does. */
 export const Docked: StoryObj<typeof meta> = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-frame-sheet="docked"]')).not.toBeNull();

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Request } from 'playwright';
-import { fed, sidebar } from '../board.ts';
+import { fed } from '../board.ts';
 import { expectNone, expectVisible, idle, Refused } from '../checks.ts';
 import { attachedFiles, NEIGHBOUR, SAYING } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -22,7 +22,6 @@ export default {
   name: 'run-reads',
   route: `/runs/${RUN}`,
   expect: async (page) => {
-    await sidebar(page);
     const taskId = `${RUN}-${MOVES}`;
     const journal = path.join(store!, 'engine', 'tasks', `${taskId}.jsonl`);
     const engineFeed = path.join(store!, 'engine', 'feed.jsonl');
@@ -43,7 +42,6 @@ export default {
     page.on('request', heard);
     try {
       await page.reload({ waitUntil: 'load' });
-      await sidebar(page);
       await expectVisible(page.locator(`article#step-${MOVES}`), `the run's page draws ${MOVES}'s part in its ledger`);
       await idle(page);
       const loaded = [...asked];

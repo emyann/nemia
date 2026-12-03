@@ -1,6 +1,6 @@
 /**
  * The frame's one side sheet: the kit's standard side sheet, 400 wide, docked in the frame's row at the right of the page, the page
- * narrowing beside it — at 1600 and wider the third pane beside the factory pane, narrower in the factory pane's room — or on a narrow
+ * narrowing beside it — at 1600 and wider beside the docked sidebar, narrower with the sidebar folded to its rail — or on a narrow
  * screen the kit's modal sheet over the page. It shows one thing at a time (`FrameFold.shows`): what the address's `?bar=` names
  * (`OpenBar`), on every page, or else Nemia's chat (`HerPanel`) where her face opened it, off her own page (`/chat`), which is the panel
  * itself. Each holds its own header, so the kit's sheet is given no title and draws no header of its own.

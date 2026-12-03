@@ -451,13 +451,13 @@ test('the texts read back are kept within a bound, least-recently-used', async (
     layer,
     Effect.forEach(
       texts.map((text, at) => [`t${at + 1}`, text] as const),
-      ([id, text]) => append(id, filed(text), [text]),
+      ([id, text]) => append(id, filed(text, { closeoutSchema: undefined }), [text]),
       { discard: true },
     ),
   );
-  await run(layer, append('big', filed(huge), [huge]));
-  await run(layer, append('a', filed(twin.join('')), twin));
-  await run(layer, append('b', filed(twin.join('')), twin));
+  await run(layer, append('big', filed(huge, { closeoutSchema: undefined }), [huge]));
+  await run(layer, append('a', filed(twin.join(''), { closeoutSchema: undefined }), twin));
+  await run(layer, append('b', filed(twin.join(''), { closeoutSchema: undefined }), twin));
   const reads = async (id: string) => {
     const before = got.reads;
     const events = await run(layer, read(id));

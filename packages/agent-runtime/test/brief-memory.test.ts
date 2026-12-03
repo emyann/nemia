@@ -45,7 +45,7 @@ test('the heap kept after reading finished tasks that share one brief does not g
         Effect.gen(function* () {
           const j = yield* Journal;
           yield* j.append(TaskId.read(id), filed(), PARTS);
-          yield* j.append(TaskId.read(id), { kind: 'settled', outcome: 'succeeded' } as Event);
+          yield* j.append(TaskId.read(id), { kind: 'settled', at: '2026-10-05T00:00:01Z', outcome: 'succeeded' } satisfies Event);
         }),
       { discard: true },
     ).pipe(Effect.provide(journal)),

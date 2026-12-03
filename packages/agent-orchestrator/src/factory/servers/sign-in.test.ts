@@ -17,6 +17,7 @@ import { writeFactoryServers } from '../../../testing.ts';
 import { DEFAULT_NAMESPACE } from '../factory.ts';
 import { libraryAddsFile, writeLibraryAdds } from '../../library/library.store.ts';
 import { writeFileSync } from 'node:fs';
+import { harnessFolderOf } from '../factory.store.ts';
 
 const ROOT = scratch('wf-sign-in-');
 
@@ -117,4 +118,20 @@ test('a server the factory added from the library is signed in to by its name', 
   const broken = await refusal(runWith(engineOf(engine.layer), serverSignIn(DEFAULT_NAMESPACE, 'github', home)));
   assert.equal(broken._tag, 'Invalid', 'a broken record of the adds is said, never read as no adds');
   assert.deepEqual(engine.signIns, [{ name: 'github', route: 'device' }], 'and nothing more is signed in');
+});
+
+test("two factories' same-named servers are two sign-ins: each is asked under its own harness folder and waits apart from the other", async () => {
+  const engine = testEngine();
+  writeFactoryServers(ROOT, 'design', { github: { ...GITHUB, oauth: { clientId: NEMIA } } });
+  writeFactoryServers(ROOT, 'delivery', { github: { ...GITHUB, oauth: { clientId: NEMIA } } });
+  await runWith(engineOf(engine.layer), serverSignIn('design', 'github', ROOT));
+  await runWith(engineOf(engine.layer), serverSignIn('delivery', 'github', ROOT));
+  assert.deepEqual(engine.signIns, [
+    { name: 'github', route: 'device', folder: harnessFolderOf(ROOT, 'design', 'claude') },
+    { name: 'github', route: 'device', folder: harnessFolderOf(ROOT, 'delivery', 'claude') },
+  ]);
+  engine.settleSignIn('github', { state: 'connected' }, harnessFolderOf(ROOT, 'design', 'claude'));
+  const read = (factory: string) => runWith(engineOf(engine.layer), serverSignInState(factory, 'github', ROOT));
+  assert.equal((await read('design')).state, 'connected');
+  assert.equal((await read('delivery')).state, 'waiting', "the other factory's sign-in still waits");
 });

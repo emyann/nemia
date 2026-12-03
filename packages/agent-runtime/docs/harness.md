@@ -553,7 +553,7 @@ GitHub's at `https://api.githubcopilot.com/.well-known/oauth-protected-resource/
 `https://github.com/.well-known/oauth-authorization-server/login/oauth` — the runtime asks the provider's device endpoint for a code with
 the client id alone, polls the token endpoint (adding 5 s on `slow_down`), holds the token and its refresh token in
 `<root>/mcp-tokens/<name>-<hash>.json` (mode 0600, the hash that of the server's `type`, `url` and `headers`), refreshes it with the client
-id and no secret, and lays a `headersHelper` on the server where it builds `Options.mcpServers` (`withTokenHelpers`) and in the state read.
+id and no secret, and lays a `headersHelper` on the server where it builds `Options.mcpServers` (`withTokenHelpers`) and in the state read (`mcpServersRead`'s `tokenFiles`).
 GitHub's doc lists no client secret for a device poll or for refreshing a device-flow token.
 
 **A session that outlives its token (2026-11-27).** A GitHub App user token lives 8 hours (`expires_in` is always 28800), and using a
@@ -607,6 +607,29 @@ transcript saved, when it has one" (`sdk.d.ts:6441-6443`); this is what that sav
 - **A process killed (`SIGKILL`) prints no result and saves nothing, and its resume counts from nothing**: the resume's first result
   was 0.00037, its own turn alone. So a holder that kills its sessions' Claude Code loses what they spent, which is why the let-go ends
   them through the SDK (`parked`, `harness/claude/attached.ts`) and kills only what outlives its bound.
+
+## A config folder per factory (2026-12-03)
+
+Claude Code keeps what it remembers of a server that needs a sign-in in `<config folder>/mcp-needs-auth-cache.json`, keyed by the server's name
+alone: an entry under 15 minutes old makes an http or sse server read `needs-auth` before any helper or credential is consulted. Two factories
+that record a server of one name, with different headers, shared one entry in `~/.claude`, so one factory's unsigned server held the other's.
+So a task of a named factory carries `harnessFolder` (`HarnessArgs`, declared as the capability `harnessFolder`), and the runtime runs its
+sessions, its server-state reads and its sign-ins as `CLAUDE_CONFIG_DIR=<harnessFolder>` with `CLAUDE_SECURESTORAGE_CONFIG_DIR` set to the
+engine's own Claude folder (`claudeFolderEnv`, `src/harness/claude/folder.ts`). Read off the 0.3.333 binary: that second variable, which
+Claude Code does not document, places `.credentials.json` apart from the config folder, an empty value meaning `~/.claude`, and the file is
+opened with `O_NOFOLLOW`, so a symlinked credentials file is refused. So the login and every MCP credential stay in the one file they are in
+today, and no refresh token is held twice; the needs-auth cache, `.claude.json` (trust of folders, a local-scope server) and `projects/`
+(transcripts) are the folder's. **Measured:** `test/claude-folder.boundary.test.ts`, on the bundled binary, that `claude auth status` finds a login
+planted in the store only when it is given. A bump that drops the variable fails that test, and the folder per factory waits until it is designed
+again; on macOS the variable also changes the keychain item's name, so this is declared and measured for Linux only.
+
+What follows from it: a folder's first `.claude.json` is seeded with the folders the engine's own file trusts (`claudeSeeded`), so the trust a
+factory had before it had a folder survives; the transcript of a session is looked for in the task's folder, then the engine's own, and the run file
+keeps the folder (`RunFile.harnessFolder`, an attached session's `request.config`); a sign-in's progress is kept by server name and folder
+(`signInKeyOf`); and before a session or a state read, the entries of servers whose token the runtime holds are taken out of that folder's
+needs-auth cache (`forgetHeldNeedsAuth`), since a read made before the sign-in wrote them. A state read hands the helper of a held token
+(`withTokenHelpers`, after `mcpServerOf`) as a step's session is handed it: before 2026-12-03 it dropped it, so a server signed in by a code never
+read `connected` there, though the line above says it did.
 
 ## Installing a harness
 

@@ -26,7 +26,8 @@ export const NO_ALLOWS: Allows = { rules: [], untrusted: () => undefined };
  * asks the trust again.
  * @param repo The repository's folder; undefined for a run that works on none.
  * @param factory The factory the run is started in; undefined for none.
- * @param home The store's root, where the factory's harness folder is, which its sessions' trust is kept in; undefined for the harness's own.
+ * @param home The store's root, where the factory's harness folder is, which its sessions' trust is kept in; undefined for the harness's
+ * own.
  */
 export function repoAllows(repo: string | undefined, factory?: string, home?: string) {
   if (repo === undefined) return NO_ALLOWS;

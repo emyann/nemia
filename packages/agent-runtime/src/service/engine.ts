@@ -427,7 +427,8 @@ export type EngineShape = {
    * Refused — `McpStateRefused`, and nothing opened — in this order: a record that is not a map of servers by name; an empty record;
    * an entry with no `url`, a server the harness starts having no connection to report; and an engine with no Claude Code harness,
    * naming the harnesses it has.
-   * `harnessFolder` is the harness folder of the factory the server is recorded in (`HarnessArgs.harnessFolder`): the harness runs under it, so its
+   * `harnessFolder` is the harness folder of the factory the server is recorded in (`HarnessArgs.harnessFolder`): the harness runs under
+   * it, so its
    * per-server memory of a sign-in is the factory's alone and two factories' same-named servers never share one; absent, the engine's own.
    */
   readonly mcpState: (servers: Record<string, RemoteMcpServer>, harnessFolder?: string) => Effect.Effect<McpServersRead, McpStateRefused>;
@@ -443,7 +444,8 @@ export type EngineShape = {
    * Refused — `McpSignInRefused` — for a server with no OAuth client (or, by the browser, no callback port), an engine with no Claude
    * Code harness, a provider that could not be asked or gave no code, and (`held: true`) a sign-in to the server that still waits, or a
    * callback port another browser sign-in still waits on.
-   * `harnessFolder` is the harness folder of the factory the server is recorded in (`HarnessArgs.harnessFolder`): the harness runs under it, so its
+   * `harnessFolder` is the harness folder of the factory the server is recorded in (`HarnessArgs.harnessFolder`): the harness runs under
+   * it, so its
    * per-server memory of a sign-in is the factory's alone and two factories' same-named servers never share one; absent, the engine's own.
    */
   readonly mcpSignIn: (name: string, server: RemoteMcpServer, harnessFolder?: string) => Effect.Effect<McpSignInStarted, McpSignInRefused>;

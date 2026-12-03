@@ -41,6 +41,15 @@ const transcriptFile = (sessionId: string, folder?: string) => {
   return undefined;
 };
 
+/** The names in `dir`, none where it cannot be listed. */
+const listed = (dir: string) => {
+  try {
+    return fs.readdirSync(dir);
+  } catch {
+    return [];
+  }
+};
+
 /**
  * Claude Code's record of each session of `sessionIds`, by id: its transcript, and the folder beside it named by the same id
  * where it keeps one. Found in one pass over the project folders, each listed once, whatever the count of ids; an id no folder
@@ -52,20 +61,8 @@ const transcriptRecords = (sessionIds: readonly string[], folders: readonly stri
   if (!asked.size) return found;
   const all = new Set([...folders.map((f) => path.join(claudeFolderOf(f), 'projects')), ...projectsOf(undefined)]);
   for (const projects of all) {
-    let dirs: string[];
-    try {
-      dirs = fs.readdirSync(projects);
-    } catch {
-      continue;
-    }
-    for (const d of dirs) {
-      let names: string[];
-      try {
-        names = fs.readdirSync(path.join(projects, d));
-      } catch {
-        continue;
-      }
-      for (const name of names) {
+    for (const d of listed(projects)) {
+      for (const name of listed(path.join(projects, d))) {
         const id = name.endsWith('.jsonl') ? name.slice(0, -6) : name;
         if (asked.has(id)) found.set(id, [...(found.get(id) ?? []), path.join(projects, d, name)]);
       }

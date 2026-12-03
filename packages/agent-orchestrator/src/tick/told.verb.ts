@@ -281,7 +281,8 @@ const handedRunsAt = (home: string, ids: readonly string[]) =>
  * @param workspace The step's workspace, absolute.
  * @param servers The MCP servers the step is told (`StepTold.servers`).
  *
- * The filing's `harnessFolderFor` is the harness folder of the run's named factory for a harness (`harnessFolderFor`), none for the default factory.
+ * The filing's `harnessFolderFor` is the harness folder of the run's named factory for a harness (`harnessFolderFor`), none for the
+ * default factory.
  */
 export const filedAt = (
   run: Pick<Run, 'id' | 'inputs' | 'cards' | 'context' | 'factory' | 'workflowFiles' | 'carriedFiles' | 'homeFiles' | 'mounts' | 'volumes'>,

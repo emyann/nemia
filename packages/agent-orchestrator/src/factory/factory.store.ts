@@ -55,7 +55,8 @@ import { factoryKey, generationWritten } from './door/index.ts';
 export const factoriesDirAt = (home: string) => path.join(home, 'factories');
 
 /**
- * Where a harness keeps what it writes for a named factory's sessions, server-state reads and sign-ins: `<home>/factories/<factory>/harness/<harness>`,
+ * Where a harness keeps what it writes for a named factory's sessions, server-state reads and sign-ins:
+ * `<home>/factories/<factory>/harness/<harness>`,
  * a folder of the factory's own so that what the harness remembers by a server's name alone (its sign-in cache) is the factory's. The
  * harness makes it on its first use, and it goes with the factory's folder. The default factory has none and runs on the harness's own.
  * @param home The store's root.

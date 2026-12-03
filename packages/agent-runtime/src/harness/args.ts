@@ -464,7 +464,10 @@ const projectMcpRefusalOf = ({ projectMcp, projectMcpFrom, mcp }: HarnessArgs) =
 /** The variables a harness folder sets on a session, which a task's own `env` may not set beside it. */
 const FOLDER_VARIABLES = ['CLAUDE_CONFIG_DIR', 'CLAUDE_SECURESTORAGE_CONFIG_DIR'];
 
-/** Why a task's `harnessFolder` cannot be the folder its sessions run under — or `undefined`: no absolute folder, or an `env` that sets what it sets. */
+/**
+ * Why a task's `harnessFolder` cannot be the folder its sessions run under — or `undefined`: no absolute folder, or an `env` that sets
+ * what it sets.
+ */
 const harnessFolderRefusalOf = ({ harnessFolder, env }: HarnessArgs) => {
   if (harnessFolder === undefined) return undefined;
   if (!(isArg(harnessFolder) && path.isAbsolute(harnessFolder))) {

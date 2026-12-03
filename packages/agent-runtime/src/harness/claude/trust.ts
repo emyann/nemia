@@ -110,7 +110,10 @@ const acceptedIn = (file: string) => {
   }
 };
 
-/** What a new `.claude.json` at `file` starts with: the engine's own trusted folders, where it is a harness folder's, none for the engine's. */
+/**
+ * What a new `.claude.json` at `file` starts with: the engine's own trusted folders, where it is a harness folder's, none for the
+ * engine's.
+ */
 const seedOf = (file: string) => (path.resolve(file) === path.resolve(claudeConfigFile()) ? {} : acceptedIn(claudeConfigFile()));
 
 /**

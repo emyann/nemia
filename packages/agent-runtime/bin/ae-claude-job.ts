@@ -58,6 +58,7 @@ import fs from 'node:fs';
 import readline from 'node:readline';
 import { query, type SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { attachedOptions } from '../src/harness/claude/session-options.ts';
+import { claudeFolderPrepared } from '../src/harness/claude/folder.ts';
 import { bridgeDue, bridgeStateOf, enableBridge, type AttachedBridge } from '../src/harness/claude/session-bridge.ts';
 import { bridgeAsked, codeModeAsked } from '../src/harness/claude/vocabulary.ts';
 import { codeModeWatch } from '../src/harness/claude/code-mode.ts';
@@ -225,6 +226,7 @@ const ran = async ({ request, io }: Requested) => {
     throw new Refused((e as Error).message);
   }
   const input = inputOf(pictures);
+  claudeFolderPrepared(request.config?.harnessFolder, Object.keys(request.mcpTokenFiles ?? {}));
   let ends: () => void = () => {};
   const hold = io.hold === undefined ? undefined : jobHoldOf(io.hold, () => ends());
   const session = query({

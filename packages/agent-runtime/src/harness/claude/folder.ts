@@ -12,7 +12,7 @@ import { Option, Schema } from 'effect';
 import fs from 'node:fs';
 import path from 'node:path';
 import { replaceFile } from '../../core/replace.ts';
-import { claudeHome } from './trust.ts';
+import { claudeConfigFile, claudeHome, claudeSeeded } from './trust.ts';
 
 /** The needs-auth cache's file name, inside a config folder. */
 const NEEDS_AUTH_CACHE = 'mcp-needs-auth-cache.json';
@@ -31,11 +31,24 @@ export const claudeFolderOf = (folder: string | undefined) => folder ?? (process
  * for a task with no folder.
  * @param folder The task's harness folder, or undefined for none.
  */
-export const claudeFolderEnv = (folder: string | undefined): Record<string, string> =>
-  folder === undefined ? {} : { CLAUDE_CONFIG_DIR: folder, CLAUDE_SECURESTORAGE_CONFIG_DIR: claudeCredentialsHome() };
+export const claudeFolderEnv = (folder: string | undefined) =>
+  folder === undefined
+    ? ({} satisfies Record<string, string>)
+    : ({ CLAUDE_CONFIG_DIR: folder, CLAUDE_SECURESTORAGE_CONFIG_DIR: claudeCredentialsHome() } satisfies Record<string, string>);
 
 const Cache = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown));
 const readCache = Schema.decodeUnknownOption(Cache);
+
+/**
+ * What a session of a task is given before it starts, in its config folder: the folder's `.claude.json` seeded where there is none
+ * (`claudeSeeded`), and the needs-auth entries of the servers whose token the engine holds taken out (`forgetHeldNeedsAuth`). Never throws.
+ * @param folder The task's harness folder, or undefined for the engine's own.
+ * @param held The names of the task's servers whose token is held, from `SpawnRequest.mcpTokenFiles`.
+ */
+export const claudeFolderPrepared = (folder: string | undefined, held: readonly string[]) => {
+  if (folder !== undefined) claudeSeeded(claudeConfigFile(folder));
+  forgetHeldNeedsAuth(claudeFolderOf(folder), held);
+};
 
 /**
  * Removes the entries `names` from the needs-auth cache of the config folder `folder`: the servers whose token the engine holds, whose

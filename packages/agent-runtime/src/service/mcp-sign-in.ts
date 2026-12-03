@@ -245,7 +245,10 @@ const cliFor = (seams: SignInSeams, executable: string | undefined, harnessBin: 
   ) satisfies McpCli | string;
 };
 
-/** Claude Code's sign-in of `server` cleared in `cwd` by `cli`, under the harness folder `folder`, or why not: no CLI was found, or the remove failed. */
+/**
+ * Claude Code's sign-in of `server` cleared in `cwd` by `cli`, under the harness folder `folder`, or why not: no CLI was found, or the
+ * remove failed.
+ */
 const clearedFromClaude = async (cli: McpCli | string, name: string, server: RemoteMcpServer, cwd: string, folder: string | undefined) => {
   if (typeof cli === 'string') return cli;
   mkdirSync(cwd, { recursive: true });
@@ -253,7 +256,8 @@ const clearedFromClaude = async (cli: McpCli | string, name: string, server: Rem
 };
 
 /**
- * The sign-ins by a code this engine holds, by server and harness folder (`signInKeyOf`): `start` asks the provider for a code and polls for the token in the
+ * The sign-ins by a code this engine holds, by server and harness folder (`signInKeyOf`): `start` asks the provider for a code and polls
+ * for the token in the
  * background (`pollDevice`), `has` says whether one waits, and `cancel` ends it, its state forgotten.
  */
 const devicesHeld = (states: Map<string, McpSignInState>, root: string, pace: number) => {
@@ -308,6 +312,18 @@ const routeAsked = (seams: SignInSeams, name: string, server: RemoteMcpServer) =
       }),
   });
 
+/** A browser sign-in `ask` starts for `name`, refused in words when the harness gave no address. */
+const sessionAsked = (
+  ask: NonNullable<SignInSeams['ask']>,
+  name: string,
+  server: RemoteMcpServer,
+  how: Parameters<NonNullable<SignInSeams['ask']>>[2],
+) =>
+  Effect.tryPromise({
+    try: () => ask(name, server, how),
+    catch: (e) => new McpSignInRefused({ message: `the harness gave no address to sign in at: ${(e as Error).message}`, held: false }),
+  });
+
 /**
  * The four verbs over the harnesses this engine has, the hold of each waiting browser sign-in kept here by its callback port
  * (`portsHeld`) and of each waiting sign-in by a code by its server's name. Each is refused, with nothing spawned, where no harness of
@@ -348,16 +364,11 @@ export const mcpSignInVerbsOf = (
     claimed.set(port, { name, key });
     return yield* Effect.gen(function* () {
       mkdirSync(cwd, { recursive: true });
-      const ask = seams.ask ?? claudeMcpSignIn;
-      const session = yield* Effect.tryPromise({
-        try: () =>
-          ask(name, server, {
-            cwd,
-            executable: claudeExecutableOf(executable, harnessBin),
-            redirectUri: redirectUriOf(port),
-            ...(folder === undefined ? {} : { folder }),
-          }),
-        catch: (e) => new McpSignInRefused({ message: `the harness gave no address to sign in at: ${(e as Error).message}`, held: false }),
+      const session = yield* sessionAsked(seams.ask ?? claudeMcpSignIn, name, server, {
+        cwd,
+        executable: claudeExecutableOf(executable, harnessBin),
+        redirectUri: redirectUriOf(port),
+        ...(folder === undefined ? {} : { folder }),
       });
       const until = new Date(Date.now() + withinMs).toISOString();
       const started = { route: 'browser', authUrl: session.authUrl, until } satisfies McpSignInStarted;

@@ -15,7 +15,6 @@ import { trustFolder, untrustFolder } from '../runtime-client.ts';
 import type { StepSpec } from '../workflow.ts';
 import { homeTrustRefused, homeUntrustRefused } from './trust.ts';
 import { factoriesDirAt, harnessFolderFor, harnessFolderOf } from '../factory/factory.store.ts';
-import path from 'node:path';
 
 /** The words of what a write threw. */
 const threwWords = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -53,7 +52,10 @@ export function trustRunHome(home: string, run: Pick<Run, 'id' | 'homeFiles' | '
   return undefined;
 }
 
-/** The harness folders of each factory in the store `home` for `harness` that are there now: where a run's trust may be kept besides the harness's own file. */
+/**
+ * The harness folders of each factory in the store `home` for `harness` that are there now: where a run's trust may be kept besides
+ * the harness's own file.
+ */
 const harnessFoldersIn = (home: string, harness: string) => {
   try {
     return fs
@@ -74,6 +76,15 @@ const harnessFoldersIn = (home: string, harness: string) => {
  * @param home The store's root.
  * @param id The run's id.
  */
+const untrustedIn = (harness: string, folder: string, kept: string | undefined) => {
+  try {
+    const taken = untrustFolder(harness, folder, undefined, kept);
+    return taken !== undefined && taken.refused !== null ? homeUntrustRefused(taken.harness, folder, taken.refused) : undefined;
+  } catch (err) {
+    return homeUntrustRefused(harness, folder, threwWords(err));
+  }
+};
+
 export function untrustRunHome(home: string, id: string) {
   const dir = homeFilesDir(home, { id });
   const folders = [...new Set([dir, realOf(dir)])];
@@ -81,12 +92,8 @@ export function untrustRunHome(home: string, id: string) {
   for (const harness of HARNESSES)
     for (const folder of folders) {
       for (const kept of [undefined, ...harnessFoldersIn(home, harness)]) {
-        try {
-          const taken = untrustFolder(harness, folder, undefined, kept);
-          if (taken !== undefined && taken.refused !== null) left.push(homeUntrustRefused(taken.harness, folder, taken.refused));
-        } catch (err) {
-          left.push(homeUntrustRefused(harness, folder, threwWords(err)));
-        }
+        const refused = untrustedIn(harness, folder, kept);
+        if (refused !== undefined) left.push(refused);
       }
     }
   return left.length ? left.join('; ') : undefined;

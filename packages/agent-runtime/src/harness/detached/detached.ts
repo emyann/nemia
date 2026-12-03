@@ -889,6 +889,13 @@ const LEFT_RUNNING = (name: string, { group, scope }: Left) => {
   );
 };
 
+/** What a request's run file keeps of what it asked: its termination message, its spend cap and its harness folder. */
+const askedOf = (spec: HarnessSpec, r: SpawnRequest) => ({ ...terminationOf(spec, r), ...capOf(r), ...folderOf(r) });
+
+/** The run a request resumes and the cost it carries, where the harness carries one across a resume. */
+const resumedOf = <C>(spec: HarnessSpec, r: SpawnRequest, carried: (resumeFrom: string) => C) =>
+  spec.resumeCostCarried && r.resumeFrom ? { resumeFrom: r.resumeFrom, carried: carried(r.resumeFrom) } : {};
+
 /** What a look at a run finds: its sighting, a warning, or both. */
 type Looked = { sighting?: Sighting; warning?: string };
 
@@ -985,16 +992,10 @@ const runnerOf = (spec: HarnessSpec, root: string, bounds: ReturnType<typeof wor
             ...(spec.streams ? { streams } : {}),
             stopFile: stopFile(r.name),
             ...(spec.start ? { start: spec.start } : {}),
-            ...(spec.resumeCostCarried && r.resumeFrom
-              ? { resumeFrom: r.resumeFrom, carried: carriedBy(readAll(), r.resumeFrom, Date.now(), r.name) }
-              : {}),
+            ...resumedOf(spec, r, (from) => carriedBy(readAll(), from, Date.now(), r.name)),
             ...(input ? { input } : {}),
           };
-          fs.writeFileSync(
-            runFile(r.name),
-            firstRunFile({ ...plan, ...terminationOf(spec, r), ...capOf(r), ...folderOf(r), ...bounds, ...limit, ranIn }),
-          );
-
+          fs.writeFileSync(runFile(r.name), firstRunFile({ ...plan, ...askedOf(spec, r), ...bounds, ...limit, ranIn }));
           const pid = startWorker(runFile(r.name), r.cwd, argv, { log: logFile(r.name), bareIfRefused: limit.memoryLimit === undefined });
           if (pid !== undefined) writeLaunched(launchedFile(r.name), pid);
         },

@@ -190,7 +190,10 @@ const placedOf = (
   };
 };
 
-/** The `harnessFolder` a step is filed with: the one its factory has for its harness (`filedConfig`'s `harnessFolderFor`), where there is one. */
+/**
+ * The `harnessFolder` a step is filed with: the one its factory has for its harness (`filedConfig`'s `harnessFolderFor`), where there
+ * is one.
+ */
 const folderOf = (step: StepSpec, folderFor: ((harness: string) => string | undefined) | undefined) => {
   const folder = folderFor?.(step.harness ?? DEFAULT_HARNESS);
   return folder === undefined ? {} : { harnessFolder: folder };

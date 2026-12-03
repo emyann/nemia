@@ -374,3 +374,32 @@ const ROWS: { name: string; check: () => void }[] = [
 describe('attachedOptions: a bare task, the prompt files and the refusals of what the options cannot carry', () => {
   for (const row of ROWS) test(row.name, row.check);
 });
+
+describe("attachedOptions: a task's harness folder is the session's config folder, its credentials staying in the engine's store", () => {
+  const FOLDER = '/store/factories/f/harness/claude';
+  const spawn = (config: SpawnRequest['config']) =>
+    ({
+      name: 'ae/t/folder',
+      brief: 'work',
+      cwd: CWD,
+      ...(config ? { config } : {}),
+    }) satisfies SpawnRequest;
+
+  test("a task with a folder gets both variables, the second the engine's own folder", () => {
+    const before = process.env.CLAUDE_SECURESTORAGE_CONFIG_DIR;
+    process.env.CLAUDE_SECURESTORAGE_CONFIG_DIR = '/engine/store';
+    try {
+      const env = attachedOptions(spawn({ harnessFolder: FOLDER })).env;
+      assert.equal(env?.CLAUDE_CONFIG_DIR, FOLDER);
+      assert.equal(env?.CLAUDE_SECURESTORAGE_CONFIG_DIR, '/engine/store');
+    } finally {
+      if (before === undefined) delete process.env.CLAUDE_SECURESTORAGE_CONFIG_DIR;
+      else process.env.CLAUDE_SECURESTORAGE_CONFIG_DIR = before;
+    }
+  });
+  test("a task with none is given the engine's own environment and no variable of the runtime's", () => {
+    const given = attachedOptions(spawn(undefined)).env ?? {};
+    assert.equal(given.CLAUDE_CONFIG_DIR, process.env.CLAUDE_CONFIG_DIR);
+    assert.equal(given.CLAUDE_SECURESTORAGE_CONFIG_DIR, process.env.CLAUDE_SECURESTORAGE_CONFIG_DIR);
+  });
+});

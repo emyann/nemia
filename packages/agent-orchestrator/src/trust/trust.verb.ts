@@ -42,7 +42,8 @@ function given(dir: string, root: string | undefined, folderFor: (harness: strin
  * the place answers for it. Answers what was asked of each, a place already trusted with `wrote` false and nothing refused. Never
  * fails: a place whose repository was not answered, and a write that threw, are each answered as not asked, with why.
  * @param repos The places to trust, each by its folder.
- * @param folderFor The harness folder the places' factory runs its sessions under, for a harness, where the trust is kept; absent, the harness's own.
+ * @param folderFor The harness folder the places' factory runs its sessions under, for a harness, where the trust is kept; absent, the
+ * harness's own.
  */
 export const trustPlaces = Effect.fn('trustPlaces')(function* (
   repos: readonly string[],

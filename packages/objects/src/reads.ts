@@ -172,7 +172,6 @@ export const READS: { readonly [K in ApiGetName]: ReadBound } = {
   'upgrades.output': { shape: 'stream', why: 'sent one chunk at a time, never built as one answer' },
   'pairings.list': { shape: 'one', why: 'the tickets a person asked for, each short-lived: a handful at once' },
   'tokens.list': { shape: 'one', why: 'the tokens the person minted, each named by hand or for a client it paired: a handful' },
-  'nemia.instructions': ONE,
 };
 
 /** The query keys an endpoint takes, read off its query Schema's fields; none for one with no query. */

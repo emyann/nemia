@@ -147,7 +147,9 @@ test("`nemia agents custom`: an agent's words written from stdin, read bare, lis
 
   const hers = ok(await store.nemia(['agents', 'custom', 'nemia', '--file', '-'], 'Answer in French.\n'), 'hers');
   assert.match(hers, /her open session is told at the keeper's next beat/);
-  assert.match(ok(await store.nemia(['agents', 'custom', 'nemia', '--clear']), 'hers cleared'), /^nemia: custom instructions removed/);
+  const hersCleared = ok(await store.nemia(['agents', 'custom', 'nemia', '--clear']), 'hers cleared');
+  assert.match(hersCleared, /^nemia: custom instructions removed/);
+  assert.match(hersCleared, /her open session is told at the keeper's next beat/);
 
   const nowhere = await store.nemia(['agents', 'custom', 'archivist', '--file', path.join(LOOSE, 'nowhere.md')]);
   assert.equal(nowhere.code, 2, nowhere.err);

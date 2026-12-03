@@ -269,9 +269,9 @@ export const AgentCopied = Schema.Struct({
 export type AgentCopied = typeof AgentCopied.Type;
 
 /**
- * A person's custom instructions for an agent (`…/agents/<name>/instructions`), one record per agent name: the file they are kept in, the
- * words (null for none), and `error`, why a file there does not read — a link, a frontmatter block, not a file — which stops every run
- * naming the agent until it is cleared or written again.
+ * A person's custom instructions for an agent (`/api/agents/<name>/instructions`), one record per agent name: the file they
+ * are kept in, the words (null for none), and `error`, why a file there does not read — a link, a frontmatter block, not a
+ * file — which stops every run naming the agent until it is cleared or written again.
  */
 export const AgentInstructions = Schema.Struct({
   name: Schema.String.annotate({ description: 'The agent the instructions are for.' }),
@@ -283,19 +283,16 @@ export const AgentInstructions = Schema.Struct({
     description:
       'Why a file there does not read, which stops every run naming the agent until it is cleared or written again; null where it reads.',
   }),
+  removed: Schema.optionalKey(
+    Schema.Boolean.annotate({ description: 'Present on the answer of a clear: whether there were words to remove.' }),
+  ),
 }).annotate({ identifier: 'AgentInstructions' });
 export type AgentInstructions = typeof AgentInstructions.Type;
 
-/** Custom instructions written (`PUT …/instructions`): what the agent is told after its instructions. The last write wins. */
+/** Custom instructions written (`PUT …/instructions`): what the agent is told after its instructions, or null to clear them. */
 export const AgentInstructionsWrite = Schema.Struct({
-  words: Schema.String.annotate({ description: 'What the agent is told after its own instructions; the last write wins.' }),
+  words: Schema.NullOr(Schema.String).annotate({
+    description: 'What the agent is told after its own instructions; the last write wins. null removes them.',
+  }),
 }).annotate({ identifier: 'AgentInstructionsWrite' });
 export type AgentInstructionsWrite = typeof AgentInstructionsWrite.Type;
-
-/** Custom instructions cleared (`DELETE …/instructions`): the file looked at, and whether there were words to remove. */
-export const AgentInstructionsCleared = Schema.Struct({
-  name: Schema.String.annotate({ description: 'The agent whose instructions were cleared.' }),
-  file: Schema.String.annotate({ description: 'The file looked at.' }),
-  removed: Schema.Boolean.annotate({ description: 'Whether there were words to remove.' }),
-}).annotate({ identifier: 'AgentInstructionsCleared' });
-export type AgentInstructionsCleared = typeof AgentInstructionsCleared.Type;

@@ -113,8 +113,8 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                refused. A run keeps the words it was started with; nemia, the
                                store's own agent, is told them in her open session
                                reads bare; prompts the person given --file, --clear
-                               each tool's words: tools.md#agents_custom, tools.md#agents_custom_put, tools.md#agents_custom_delete, tools.md#nemia_instructions, tools.md#nemia_instructions_put, tools.md#nemia_instructions_delete
-                               on the port: agents_custom, agents_custom_put, agents_custom_delete, nemia_instructions, nemia_instructions_put, nemia_instructions_delete
+                               each tool's words: tools.md#agents_custom, tools.md#agents_custom_put
+                               on the port: agents_custom, agents_custom_put
   nemia wait [-l <key>=<value>]... [--from <cursor>] [--for <duration>]
                                wait for the feed's next line -l takes, and print it with the
                                cursor after it: from --from (a cursor a wait or nemia watch printed),

@@ -5,8 +5,8 @@
  * her folder's trust as `untrusted`, null once it is trusted; refuses a word that is no level with a 400 naming `level` (its body's
  * Schema, `NemiaLevelSet`), before anything is written; it raises a factory for a stretch and ends the raise, and refuses `for` with no
  * factory with a 422; `GET /api/level` lists each factory's level, the default factory first; `GET /api/nemia/memory` lists her facts, and
- * `/:fact` prints one, a fact she does not keep its 404; `/api/nemia/instructions` reads her custom instructions, none at first, writes
- * them (blank words refused 422, nothing written) and clears them.
+ * `/:fact` prints one, a fact she does not keep its 404; `/api/agents/nemia/instructions` reads her custom instructions, none at first,
+ * writes them (blank words refused 422, nothing written) and clears them (words null); `/api/nemia/instructions` is no route.
  *
  * At shipped defaults, over the harness's scratch store (`root`) and its Claude Code folder (`config`), and an engine of the test's on
  * which no task is filed.
@@ -146,21 +146,22 @@ describe('A person sets where Nemia is: manual by default, a word that is no lev
     'her custom instructions: none at first, written to her file and read back, blank words a 422 writing nothing, and cleared',
     async () => {
       const file = path.join(root, 'custom-instructions', 'nemia.md');
-      const none = await asked('GET', '/api/nemia/instructions');
+      const none = await asked('GET', '/api/agents/nemia/instructions');
       assert.equal(none.status, 200);
       assert.deepEqual(none.body, { name: 'nemia', file, words: null, error: null });
-      const written = await asked('PUT', '/api/nemia/instructions', { words: 'Answer in French.' });
+      const written = await asked('PUT', '/api/agents/nemia/instructions', { words: 'Answer in French.' });
       assert.equal(written.status, 200, String(written.body.error));
       assert.equal(written.body.words, 'Answer in French.');
       assert.equal(fs.readFileSync(file, 'utf8'), 'Answer in French.\n');
-      assert.equal((await asked('GET', '/api/nemia/instructions')).body.words, 'Answer in French.');
-      const blank = await asked('PUT', '/api/nemia/instructions', { words: '   ' });
+      assert.equal((await asked('GET', '/api/agents/nemia/instructions')).body.words, 'Answer in French.');
+      const blank = await asked('PUT', '/api/agents/nemia/instructions', { words: '   ' });
       assert.equal(blank.status, 422);
       assert.equal(fs.readFileSync(file, 'utf8'), 'Answer in French.\n', 'a refused write leaves her words as they were');
-      const cleared = await asked('DELETE', '/api/nemia/instructions');
+      const cleared = await asked('PUT', '/api/agents/nemia/instructions', { words: null });
       assert.equal(cleared.status, 200);
-      assert.deepEqual(cleared.body, { name: 'nemia', file, removed: true });
+      assert.deepEqual(cleared.body, { name: 'nemia', file, words: null, error: null, removed: true });
       assert.equal(fs.existsSync(file), false);
+      assert.equal((await asked('GET', '/api/nemia/instructions')).status, 404, 'hers is the agent nemia’s: no route of her own');
     },
   );
 });

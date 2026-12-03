@@ -277,6 +277,19 @@ describe("floorEntryOf: a put of a factory's words is judged by its body: its ru
     });
 });
 
+describe("floorEntryOf: an agent's custom instructions (Nemia's too) are `agents custom`: the read a read, a write or a clear asked", () => {
+  for (const [endpoint, method, payload, cls] of [
+    ['agents.instructions', 'GET', undefined, 'read'],
+    ['agents.putInstructions', 'PUT', { words: 'x' }, 'ask'],
+    ['agents.putInstructions', 'PUT', { words: null }, 'ask'],
+  ] as const)
+    test(`${method} ${endpoint} ${JSON.stringify(payload)} is ${cls}`, () => {
+      const request = { method, query: {}, payload };
+      const entry = floorEntryOf(endpoint, request);
+      assert.deepEqual([entry.name, requestClassOf(entry, request)], ['agents custom', cls]);
+    });
+});
+
 describe('floorEntryOf: GET /api/daemon is judged by the parts it asks, as the reads it folded were', () => {
   for (const [include, cls] of [
     [undefined, 'act'],

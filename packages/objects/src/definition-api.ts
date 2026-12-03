@@ -13,7 +13,6 @@ import {
   AgentCopy,
   AgentDrafted,
   AgentInstructions,
-  AgentInstructionsCleared,
   AgentInstructionsWrite,
   AgentList,
   AgentSources,
@@ -163,9 +162,10 @@ export class WorkflowsGroup extends HttpApiGroup.make('workflows').add(
 
 /**
  * A namespace's agents, as the workflows: listed, read and read as a card, a write sent there refused, naming its way; and an agent's
- * custom instructions, one record per agent's name, read in any namespace. The store's library, in no namespace: the person's agents
+ * custom instructions are the library's. The store's library, in no namespace: the person's agents
  * beside the builtins, listed with who uses each, read, the person's made, written and removed, tried, an agent file copied into it, and
- * the custom instructions written and cleared. And where agent files are looked for (`/api/agent-sources`), out of the library's paths,
+ * the custom instructions, one record per agent's name, read and written (null clears). And where agent files are looked for
+ * (`/api/agent-sources`), out of the library's paths,
  * where it would read as an agent's name.
  */
 export class AgentsGroup extends HttpApiGroup.make('agents').add(
@@ -221,14 +221,17 @@ export class AgentsGroup extends HttpApiGroup.make('agents').add(
     error: definitionErrors,
   }).annotate(
     OpenApi.Description,
-    "Writes the person's custom instructions for an agent's name, which every factory's steps on it are told.",
+    "Writes the person's custom instructions for an agent's name, which every factory's steps on it are told; words null clears them, and the answer says in removed whether there were words to remove.",
   ),
-  HttpApiEndpoint.delete('deleteInstructions', '/api/agents/:name/instructions', {
+  HttpApiEndpoint.get('instructions', '/api/agents/:name/instructions', {
     params: libraryParams,
     query: instructionsQuery,
-    success: AgentInstructionsCleared,
+    success: AgentInstructions,
     error: definitionErrors,
-  }).annotate(OpenApi.Description, "Clears the person's custom instructions for an agent's name."),
+  }).annotate(
+    OpenApi.Description,
+    "Reads a person's custom instructions for an agent's name, Nemia's included, told to whichever agent of that name a run finds: its file, its words, and why the file does not read where it does not. Answers AgentInstructions.",
+  ),
   HttpApiEndpoint.get('list', '/api/namespaces/:namespace/agents', {
     params: namespaceParams,
     query: { ...listQuery, ...originQuery, ...repoQuery },
@@ -296,15 +299,6 @@ export class AgentsGroup extends HttpApiGroup.make('agents').add(
   }).annotate(
     OpenApi.Description,
     "The agent files the store knows of, to copy into the person's library: each repository's, the library's, and those of a folder named.",
-  ),
-  HttpApiEndpoint.get('instructions', '/api/namespaces/:namespace/agents/:name/instructions', {
-    params: cardParams,
-    query: instructionsQuery,
-    success: AgentInstructions,
-    error: definitionErrors,
-  }).annotate(
-    OpenApi.Description,
-    "Reads a person's custom instructions for an agent's name, told to whichever agent of that name a run finds: its file, its words, and why the file does not read where it does not. Answers AgentInstructions.",
   ),
   HttpApiEndpoint.post('read', '/api/agents/read', { payload: DefinitionFiles, success: AgentDrafted, error: definitionErrors }).annotate(
     OpenApi.Description,

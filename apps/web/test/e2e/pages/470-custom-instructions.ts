@@ -19,8 +19,14 @@ const CUSTOM = {
 
 const route = `/api/agents/${CUSTOM.agent}/instructions`;
 
-const answered = (page: Page, method: 'PUT' | 'DELETE', at = route) =>
-  page.waitForResponse((r) => r.request().method() === method && new URL(r.url()).pathname === at, { timeout: WAIT_MS });
+const answered = (page: Page, kind: 'save' | 'clear', at = route) =>
+  page.waitForResponse(
+    (r) =>
+      r.request().method() === 'PUT' &&
+      new URL(r.url()).pathname === at &&
+      ((r.request().postDataJSON() as { words: string | null }).words === null) === (kind === 'clear'),
+    { timeout: WAIT_MS },
+  );
 
 /**
  * A repository's agent's custom instructions, saved and cleared on its page in FACTORIES' `hiring`, the factory on the checkout: the
@@ -38,7 +44,7 @@ async function savedForRepoAgent(page: Page) {
     await idle(page);
     const panel = page.locator('section[data-custom-instructions]');
     await panel.getByRole('textbox', { name: 'Words' }).fill(CUSTOM.words);
-    const [put] = await Promise.all([answered(page, 'PUT', at), panel.getByRole('button', { name: 'Save' }).click()]);
+    const [put] = await Promise.all([answered(page, 'save', at), panel.getByRole('button', { name: 'Save' }).click()]);
     if (put.status() !== 200)
       throw new Refused(
         `the api saves a repository's agent's words, as its page offers — it answered ${put.status()}: ${await put.text()}`,
@@ -49,7 +55,7 @@ async function savedForRepoAgent(page: Page) {
     await expectVisible(panel.locator('[data-custom-done]', { hasText: 'Saved' }), `the panel says ${agent}'s words are saved`);
     await panel.getByRole('button', { name: 'Clear…' }).click();
     const asks = panel.locator('[data-custom-clear-asks]');
-    const [cleared] = await Promise.all([answered(page, 'DELETE', at), asks.getByRole('button', { name: 'Clear', exact: true }).click()]);
+    const [cleared] = await Promise.all([answered(page, 'clear', at), asks.getByRole('button', { name: 'Clear', exact: true }).click()]);
     if (cleared.status() !== 200) throw new Refused(`the api clears ${agent}'s words — it answered ${cleared.status()}`);
     if (fs.existsSync(file)) throw new Refused(`cleared, ${file} is gone`);
     await idle(page);
@@ -71,7 +77,7 @@ async function refusedOn(page: Page, file: string) {
     await idle(refused);
     const panel = refused.locator('section[data-custom-instructions]');
     await panel.getByRole('textbox', { name: 'Words' }).fill(CUSTOM.frontmatter);
-    const [put] = await Promise.all([answered(refused, 'PUT'), panel.getByRole('button', { name: 'Save' }).click()]);
+    const [put] = await Promise.all([answered(refused, 'save'), panel.getByRole('button', { name: 'Save' }).click()]);
     const { error } = (await put.json()) as { error?: string };
     if (put.status() !== 422 || !error?.includes('opens with a frontmatter block'))
       throw new Refused(`the package refuses words opening with ---, as 422 — the api answered ${put.status()}: ${JSON.stringify(error)}`);
@@ -126,7 +132,7 @@ export default {
       await refusedOn(page, file);
 
       await panel.getByRole('textbox', { name: 'Words' }).fill(CUSTOM.words);
-      const [put] = await Promise.all([answered(page, 'PUT'), panel.getByRole('button', { name: 'Save' }).click()]);
+      const [put] = await Promise.all([answered(page, 'save'), panel.getByRole('button', { name: 'Save' }).click()]);
       if (put.status() !== 200) throw new Refused(`the api saves the words — it answered ${put.status()}: ${await put.text()}`);
       if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8').trim() !== CUSTOM.words)
         throw new Refused(
@@ -147,7 +153,7 @@ export default {
       await panel.getByRole('button', { name: 'Clear…' }).click();
       const asks = panel.locator('[data-custom-clear-asks]');
       await expectVisible(asks, 'Clear asks once more before it removes them');
-      const [cleared] = await Promise.all([answered(page, 'DELETE'), asks.getByRole('button', { name: 'Clear', exact: true }).click()]);
+      const [cleared] = await Promise.all([answered(page, 'clear'), asks.getByRole('button', { name: 'Clear', exact: true }).click()]);
       if (cleared.status() !== 200)
         throw new Refused(`the api clears the words — it answered ${cleared.status()}: ${await cleared.text()}`);
       if (fs.existsSync(file)) throw new Refused(`cleared, ${file} is gone`);

@@ -835,14 +835,13 @@ Its arguments:
     store's own agent, is told them in her open session
 ```
 
-Reads a person's custom instructions for an agent's name, told to whichever agent of that name a run finds: its file, its words, and why the file does not read where it does not. Answers AgentInstructions.
+Reads a person's custom instructions for an agent's name, Nemia's included, told to whichever agent of that name a run finds: its file, its words, and why the file does not read where it does not. Answers AgentInstructions.
 
-Calls `GET /api/namespaces/:namespace/agents/:name/instructions`.
+Calls `GET /api/agents/:name/instructions`.
 
 Its arguments:
 
-- namespace: The namespace the object is in: the name of its factory, default for one that names none.
-- name (<name> at a shell): The object's name, unique in its namespace for its kind.
+- name (<name> at a shell): The library item's name, unique in the store's library for its kind.
 - repo (--repo at a shell): The path on the api's machine of a repository a factory works on, whose agents the name is looked for in; absent, the person's library and the builtins alone.
 
 ## agents_custom_put
@@ -857,7 +856,7 @@ Its arguments:
     store's own agent, is told them in her open session
 ```
 
-Writes the person's custom instructions for an agent's name, which every factory's steps on it are told.
+Writes the person's custom instructions for an agent's name, which every factory's steps on it are told; words null clears them, and the answer says in removed whether there were words to remove.
 
 Calls `PUT /api/agents/:name/instructions`.
 
@@ -865,80 +864,7 @@ Its arguments:
 
 - name (<name> at a shell): The library item's name, unique in the store's library for its kind.
 - repo (--repo at a shell): The path on the api's machine of a repository a factory works on, whose agents the name is looked for in; absent, the person's library and the builtins alone.
-- words: What the agent is told after its own instructions; the last write wins.
-
-## agents_custom_delete
-
-```text
-  nemia agents custom <name> [--file <path>|-] [--clear] [--repo .]
-    your custom instructions for that agent: words you add to it without
-    rewriting it, kept in <store>/custom-instructions/<name>.md and told
-    after its instructions. Bare, prints them; --file writes them (- for
-    stdin); --clear removes them. Words only: a frontmatter block is
-    refused. A run keeps the words it was started with; nemia, the
-    store's own agent, is told them in her open session
-```
-
-Clears the person's custom instructions for an agent's name.
-
-Calls `DELETE /api/agents/:name/instructions`.
-
-Its arguments:
-
-- name (<name> at a shell): The library item's name, unique in the store's library for its kind.
-- repo (--repo at a shell): The path on the api's machine of a repository a factory works on, whose agents the name is looked for in; absent, the person's library and the builtins alone.
-
-## nemia_instructions
-
-```text
-  nemia agents custom <name> [--file <path>|-] [--clear] [--repo .]
-    your custom instructions for that agent: words you add to it without
-    rewriting it, kept in <store>/custom-instructions/<name>.md and told
-    after its instructions. Bare, prints them; --file writes them (- for
-    stdin); --clear removes them. Words only: a frontmatter block is
-    refused. A run keeps the words it was started with; nemia, the
-    store's own agent, is told them in her open session
-```
-
-Reads Nemia's custom instructions: the file they are kept in, their words, and why the file does not read where it does not. Answers NemiaInstructions.
-
-Calls `GET /api/nemia/instructions`.
-
-## nemia_instructions_put
-
-```text
-  nemia agents custom <name> [--file <path>|-] [--clear] [--repo .]
-    your custom instructions for that agent: words you add to it without
-    rewriting it, kept in <store>/custom-instructions/<name>.md and told
-    after its instructions. Bare, prints them; --file writes them (- for
-    stdin); --clear removes them. Words only: a frontmatter block is
-    refused. A run keeps the words it was started with; nemia, the
-    store's own agent, is told them in her open session
-```
-
-Writes Nemia's custom instructions, the words she is told after her own. Answers NemiaInstructions as they are now.
-
-Calls `PUT /api/nemia/instructions`.
-
-Its arguments:
-
-- words: The words she is told after her own instructions.
-
-## nemia_instructions_delete
-
-```text
-  nemia agents custom <name> [--file <path>|-] [--clear] [--repo .]
-    your custom instructions for that agent: words you add to it without
-    rewriting it, kept in <store>/custom-instructions/<name>.md and told
-    after its instructions. Bare, prints them; --file writes them (- for
-    stdin); --clear removes them. Words only: a frontmatter block is
-    refused. A run keeps the words it was started with; nemia, the
-    store's own agent, is told them in her open session
-```
-
-Clears Nemia's custom instructions. Answers NemiaInstructionsCleared, with whether there were words to remove.
-
-Calls `DELETE /api/nemia/instructions`.
+- words: What the agent is told after its own instructions; the last write wins. null removes them.
 
 ## agents_run
 

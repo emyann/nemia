@@ -82,7 +82,7 @@ export function CustomInstructions({ name, repo, reach = HIRED }: { name: string
   });
   const clear = useMutation({
     mutationFn: () => clearCustomInstructions(name, repo),
-    onSuccess: (cleared) => settle({ name, file: cleared.file, words: null, error: null }),
+    onSuccess: settle,
   });
   const done = save.isSuccess ? reach.saved : clear.isSuccess ? reach.cleared : null;
   const failed = save.error

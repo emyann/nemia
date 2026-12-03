@@ -7,7 +7,9 @@
  *
  * The usage refusals, the refused destination and the empty store's report spawn `report.ts` in a child of its own, under a timeout;
  * the rest are its functions, called here. The loop's measure (`loop.ts`) beside it: what it refuses to be called with, and its report
- * on an empty store, spawned the same way, with the passes, the loop's delay and the level's reads while they ran.
+ * on an empty store, spawned the same way, with the passes, the loop's delay and the level's reads while they ran. And the heap
+ * measure (`heap.ts`, its snapshot's reading `snapshot.ts` and `graph.ts`): what it refuses to be called with, its report on an empty
+ * store, and the findings it reads off a heap of known content planted by `fixtures/heap-planted.ts`.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -19,10 +21,15 @@ import { scratch } from 'test-kit/scratch';
 import { argsOf, invariantRefusals, MEASURES, rootAsWritten, type StoreMeasure } from '../../store-measure/report.ts';
 import { copyStore, destinationRefusal, gitVerdict, installFence, LEFT_OUT, readOnlyPlace } from '../../store-measure/fence.ts';
 import { loopArgsOf, spreadOf, type LoopMeasure } from '../../store-measure/loop.ts';
+import { heapArgsOf, HEAP_READS, type HeapMeasure } from '../../store-measure/heap.ts';
+import { snapshotRead } from '../../store-measure/graph.ts';
+import { heapFindings, REGISTRY } from '../../store-measure/snapshot.ts';
 import type { Place } from 'agent-orchestrator';
 
 const REPORT = path.join(import.meta.dirname, '..', '..', 'store-measure', 'report.ts');
 const LOOP = path.join(import.meta.dirname, '..', '..', 'store-measure', 'loop.ts');
+const HEAP = path.join(import.meta.dirname, '..', '..', 'store-measure', 'heap.ts');
+const PLANTED = path.join(import.meta.dirname, 'fixtures', 'heap-planted.ts');
 
 /** `report.ts` run with `args`, under a bound, in an environment of the test's own: no collector, and a home of its own. */
 const report = (args: string[], env: NodeJS.ProcessEnv = {}, gc = true, script = REPORT) => {
@@ -280,11 +287,13 @@ test('a report writes a store under the home folder as ~/…, and one elsewhere 
   assert.equal(rootAsWritten(path.join('/u', 'mea', 'x'), path.join('/u', 'me')), path.join('/u', 'mea', 'x'));
 });
 
-test('the measure composes the api through its entry (`api/app`), and hands its readers one environment, never writing a WF_ variable', () => {
-  const text = fs.readFileSync(REPORT, 'utf8');
-  assert.match(text, /'api\/app'/);
-  assert.doesNotMatch(text, /api\/src\//);
-  assert.doesNotMatch(text, /process\.env\.WF_\w+\s*=[^=]/);
+test('each measure composes the api through its entry (`api/app`), and hands its readers one environment, never writing a WF_ variable', () => {
+  for (const file of [REPORT, HEAP]) {
+    const text = fs.readFileSync(file, 'utf8');
+    assert.match(text, /'api\/app'/, file);
+    assert.doesNotMatch(text, /api\/src\//, file);
+    assert.doesNotMatch(text, /process\.env\.WF_\w+\s*=[^=]/, file);
+  }
 });
 
 test("the loop's measure refuses what it cannot be called with, and reads a spread's ranks off the times it is given", () => {
@@ -317,4 +326,103 @@ test("on an empty store the loop's measure times the passes, the loop's delay an
   assert.ok(written.level.max >= written.level.p99 && written.level.p99 >= written.level.p50);
   assert.deepEqual(written.refusals, []);
   assert.deepEqual(fs.readdirSync(from), [], 'the store itself was not written');
+});
+
+test('the heap measure refuses what it cannot be called with, exit 2, and a snapshot inside the checkout or a store', () => {
+  const from = scratch('store-measure-heap-from-');
+  const stores = ['--from', from, '--engine', from];
+  for (const args of [
+    ['--bogus'],
+    ['stray'],
+    ['--passes'],
+    [...stores, '--passes', '1'],
+    [...stores, '--passes', 'x'],
+    ['--json'],
+    ['--from', path.join(from, 'not-there')],
+  ])
+    assert.equal(typeof heapArgsOf(args, {}), 'string', `refused: ${args.join(' ')}`);
+  assert.equal(typeof heapArgsOf([...stores, '--passes', '2'], {}), 'object', 'the same stores with a good count are taken');
+  assert.deepEqual(heapArgsOf(['--from', from, '--engine', from, '--passes', '3', '--json', 'out.json'], {}), {
+    from,
+    engine: from,
+    passes: 3,
+    json: path.resolve('out.json'),
+    compare: undefined,
+    snapshot: undefined,
+  });
+  assert.deepEqual(heapArgsOf([], { WF_ROOT: from, AE_ROOT: from, HOME: '/nowhere' }), {
+    from,
+    engine: from,
+    passes: 6,
+    json: undefined,
+    compare: undefined,
+    snapshot: undefined,
+  });
+  assert.equal(report(['--bogus'], {}, true, HEAP).status, 2, 'an unknown flag');
+  assert.equal(report(['--from', from], {}, false, HEAP).status, 2, 'a heap measured with no collection to measure it after');
+  const inCheckout = path.join(path.resolve(import.meta.dirname, '..', '..', '..'), 'x.heapsnapshot');
+  assert.equal(
+    report(['--from', from, '--engine', from, '--snapshot', inCheckout], {}, true, HEAP).status,
+    2,
+    'a snapshot inside the checkout',
+  );
+  assert.equal(fs.existsSync(inCheckout), false);
+  assert.equal(
+    report(['--from', from, '--engine', from, '--snapshot', path.join(from, 'x.heapsnapshot')], {}, true, HEAP).status,
+    2,
+    'inside a store',
+  );
+});
+
+test('on an empty store the heap measure reports every read, names each memo, and leaves no folder or snapshot behind', () => {
+  const from = scratch('store-measure-heap-wf-');
+  const engine = scratch('store-measure-heap-ae-');
+  const tmp = scratch('store-measure-heap-tmp-');
+  const json = path.join(scratch('store-measure-heap-out-'), 'heap.json');
+  const ran = report(['--from', from, '--engine', engine, '--passes', '2', '--json', json], { TMPDIR: tmp }, true, HEAP);
+  assert.equal(ran.status, 0, ran.stderr);
+  const written = JSON.parse(fs.readFileSync(json, 'utf8')) as HeapMeasure;
+  assert.equal(written.counts.runs, 0);
+  assert.equal(written.counts.tasks, 0);
+  for (const key of ['built', 'afterOne', 'afterN'] as const) assert.ok(Number.isFinite(written.heapMb[key]), key);
+  assert.equal(written.heapMb.afterEach.length, 1);
+  assert.deepEqual(Object.keys(written.reads), [...HEAP_READS]);
+  for (const name of ['pass', 'runList', 'runFrame', 'stats'] as const) assert.ok(Number.isFinite(written.reads[name]?.ms.p50), name);
+  for (const name of ['runObjectFinished', 'runObjectOpen', 'stepRead', 'recordLines', 'stepRecentRuns'] as const)
+    assert.equal(written.reads[name], null, name);
+  const named = written.holders.map((h) => h.name);
+  for (const name of ['informer.runs', 'readMemo.records.step.runs', 'engine']) assert.ok(named.includes(name), name);
+  assert.equal(written.snapshot.kept, null);
+  assert.deepEqual(written.refusals, []);
+  assert.deepEqual(fs.readdirSync(from), [], 'the store itself was not written');
+  assert.deepEqual(fs.readdirSync(tmp), [], 'neither the copy nor the snapshot was left in the temp folder');
+});
+
+test('the snapshot reader names the planted holders, their texts by field, and the copies of one text', async () => {
+  const file = path.join(scratch('store-measure-planted-'), 'p.heapsnapshot');
+  const planted = spawnSync(process.execPath, ['--expose-gc', PLANTED, file], { encoding: 'utf8', timeout: 120_000 });
+  assert.equal(planted.status, 0, planted.stderr);
+  const found = heapFindings(await snapshotRead(file), { registry: REGISTRY });
+  const group = (holder: string, field: string) => found.texts.find((t) => t.holder === holder && t.field === field);
+  const brief = group('planted', 'brief');
+  assert.equal(brief?.strings, 4);
+  assert.equal(brief?.distinct, 2, 'two texts that differ only past the 1024th character are told apart');
+  assert.equal(brief?.copies, 2);
+  assert.equal(brief?.top[0]?.copies, 2);
+  assert.equal(group('planted', 'body')?.strings, 1);
+  assert.equal(
+    found.texts.some((t) => t.top.some((x) => x.head.startsWith('small-'))),
+    false,
+    'a text under 4 KB is not grouped',
+  );
+  const closure = found.texts.find((t) => t.field === 'kept');
+  assert.match(closure?.holder ?? '', /^kept in heap-planted\.ts$/);
+  assert.ok((closure?.mb ?? 0) >= 0.3);
+  assert.ok(
+    found.closures.some((c) => c.holder === 'kept in heap-planted.ts' && c.retainedMb >= 0.3),
+    'a closure variable is named by its file',
+  );
+  const holder = (name: string) => found.holders.find((h) => h.name === name);
+  assert.ok((holder('planted')?.retainedMb ?? 0) * 1e6 >= 4 * 8192);
+  assert.ok((holder('strong')?.retainedMb ?? 0) * 1e6 >= 5000, 'an object a WeakRef also points at is retained by its strong holder alone');
 });

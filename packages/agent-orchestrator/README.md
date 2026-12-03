@@ -4239,7 +4239,7 @@ written to `$WF_ROOT/tick-stats.json`, over the last pass's. Nothing decides on 
   warning annotated with how long the loop was held (`heldMs`) and the span of the daemon's most recently started and still open as it
   came back (`span`, its parents in `spans`), kept by a wrapping of the process's tracer (`openSpans`). A pass gives the loop up between
   two runs it judges in full (`advanceResting`), and so does a judgement of many runs (`judgementsOf`). What the passes cost the loop on a
-  copy of the store is `tools/store-measure/loop.ts`'s.
+  copy of the store is `tools/store-measure/loop.ts`'s, and what the heap holds there, and which memo holds it, is `tools/store-measure/heap.ts`'s.
 - **And records its memory** (`memoryWatched`, `src/telemetry/memory.store.ts`), so a leak or a burst shows as a line: every 10 s,
   `process.memoryUsage()` and `v8.getHeapStatistics()` are read into gauges in bytes (`MEMORY`), named by OpenTelemetry's semantic
   conventions for a Node runtime where one exists — `v8js.memory.heap.used` and `v8js.memory.heap.space.size` (the heap allocated and

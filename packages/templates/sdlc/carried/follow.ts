@@ -10,6 +10,9 @@ import { type PassKind, nextPass } from './pace.ts';
 /** The least seconds from a pass's beginning to a woken pass's, so a burst of lines is one pass. */
 export const FLOOR_SECONDS = 5;
 
+/** The program's own clock in whole milliseconds, which a change of the system's time never moves. */
+const tick = () => Math.round(performance.now());
+
 /** The scope of `nemia get runs` for the factory the program serves: its factory (`$WF_FACTORY`), else every one. */
 export const runsScope = () => (process.env.WF_FACTORY ? ['-n', process.env.WF_FACTORY] : ['-A']);
 
@@ -47,7 +50,7 @@ export async function followRuns(tag: string, backstopSeconds: number, pass: (ki
   };
   process.on('exit', () => child?.kill());
   const begin = (kind: PassKind) => {
-    const now = Date.now();
+    const now = tick();
     clock.passAt = now;
     if (kind === 'full') clock.fullAt = now;
     clock.lined = false;
@@ -66,7 +69,7 @@ export async function followRuns(tag: string, backstopSeconds: number, pass: (ki
             onLine = () => {};
             resolve(next.kind);
           },
-          Math.max(0, next.at - Date.now()),
+          Math.max(0, next.at - tick()),
         );
       };
       onLine = decide;

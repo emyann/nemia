@@ -53,7 +53,7 @@ address on her closeout as an artifact value. Her check pushes again through the
 script and refuses unless the pull request's head is the commit it judges — GitHub moves that head a moment after the push, so it is
 read again for up to 30 s before the refusal — then runs the round check, then the `local` check (the factory's local check where no CI is declared). Nothing in the check waits on CI: the `ci-watch` program
 (`programs/ci-watch/program.yaml`, one per factory, run from `ci-watch.ts` with `gh`'s sign-in) passes on each change to the factory's runs (it follows `nemia get runs --watch`) and every 30 s at the latest (`WF_CI_WATCH_SECONDS`). A pass woken by a change reads GitHub only for a condition nothing is written for yet; the 30 s pass reads every one, since the server is
-reachable over Tailscale only and no webhook reaches it. For each step of the factory's unfinished runs it for each step of the factory's unfinished runs that is checking and has reached a condition
+reachable over Tailscale only and no webhook reaches it. For each step of the factory's unfinished runs that is checking and has reached a condition
 (`conditionDue`: every check before it passed on this try, so `push` proved the pull request's head is the step's commit), reads GitHub and writes the
 condition for the try: `True` where the context passed at the head, `False` where it is red and the red is the change's, or the pull request conflicts with
 its base and no refresh can answer it (a merge of the base, named; where the factory names a refresh and the step has a workspace, the program first merges the base,

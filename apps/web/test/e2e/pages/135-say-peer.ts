@@ -42,7 +42,9 @@ export default {
     try {
       fs.mkdirSync(path.dirname(levelFile), { recursive: true });
       fs.writeFileSync(levelFile, `${JSON.stringify({ level: 'semi-auto', since: new Date().toISOString() })}\n`);
-      const minted = await page.request.post(tokens, { data: { name: OPS_TOKEN, agent: 'operator' } });
+      const minted = await page.request.post(tokens, {
+        data: { name: OPS_TOKEN, agent: 'operator', roles: [{ kind: 'ClusterRole', name: 'edit' }] },
+      });
       if (minted.status() !== 201)
         throw new Refused(`the person mints the operator a token of its own — it answered ${minted.status()}: ${await minted.text()}`);
       const { token } = (await minted.json()) as { token: string };

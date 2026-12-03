@@ -10,7 +10,7 @@ import { TOKEN_ADD_WORDS, TOKEN_LS_WORDS, TOKEN_RM_WORDS, type RoleRef, type Tok
 import type { Args } from '../command/command.ts';
 import type { Served } from '../command/entry.verb.ts';
 import { Invalid } from '../refusal/refusal.ts';
-import { builtinClusterRoles } from '../role/builtin.ts';
+import { builtinClusterRoles } from '../role/index.ts';
 import { RoleDoor } from '../role/role.store.ts';
 import type { TokenHolder } from './token.ts';
 import { TokenDoor, holderOf, type PersonTokenFiled } from './token.store.ts';

@@ -185,6 +185,23 @@ export function mintPersonToken(root: string, name: string, holder?: AgentHolder
 }
 
 /**
+ * A session's token for the step `step` of the run `run`, whose engine task `task` has not settled, planted on the store `root` at
+ * `/registry/tokens/<digest>` as the package's token store writes it, so a call under it is the agent's session's, judged by the roles
+ * bound to the agent. Answers the token and the key of its record, which a page takes back (`dropStoredKey`).
+ * @param root The store's root folder.
+ * @param record The agent, its factory, and the run, step and task the session is of.
+ */
+export function mintSessionToken(
+  root: string,
+  record: { agent: string; factory: string | null; run: string | null; step: string | null; task: string },
+) {
+  const token = crypto.randomBytes(32).toString('base64url');
+  const key = `/registry/tokens/${crypto.createHash('sha256').update(token).digest('hex')}`;
+  storeRecordAt(root, key, JSON.stringify({ ...record, holds: 'agent', workflow: 'build', attempt: 1 }));
+  return { token, key };
+}
+
+/**
  * `context` given the seat's token (`seatToken`) as the cookie the api keeps a browser's token in (`TOKEN_COOKIE`), HttpOnly on `/` of
  * the host `base` is on, as the api sets it on a sign-in, before any page of it loads: every read of the board, and every request a page
  * makes through it (`page.request`, `fetch` in the page), presents the person's token. A context meant to meet the token page is never

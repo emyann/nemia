@@ -13,6 +13,7 @@ import {
   engine,
   everyOf,
   feedHubLayer,
+  storeWritesLayer,
   lastPassCost,
   queueLine,
   refusalLines,
@@ -128,7 +129,8 @@ function upStats(home: string) {
 /**
  * `nemia up`: the headless daemon, a pass every interval until it is stopped, or `--stats`. It refuses its interval (`everyOf`) and its
  * ceilings (`ceilings`) before it takes the store, then runs the daemon's verb (`up`) as `nemia up` under `runMain`, its passes
- * said through the process's telemetry (`telemetryLayer`) and its feed's lines published to its live readers (`feedHubLayer`). A queued
+ * said through the process's telemetry (`telemetryLayer`), its feed's lines published to its live readers (`feedHubLayer`) and its loops
+ * woken by the writes of its own process (`storeWritesLayer`). A queued
  * card that names no repository starts on the one it is typed in, as `nemia start` takes `.`. Before anything it loads the person's sign-in
  * token file into the environment the sessions inherit, where `CLAUDE_CODE_OAUTH_TOKEN` is unset (`loadClaudeToken`), refused (exit 2)
  * where the file is readable by others, and says once, as it takes the store, the warning of a kept token near or past its year
@@ -160,7 +162,9 @@ function upVerb(env: Env, args: Args, e: Engine, place: Place) {
   return runMain(
     daemon.pipe(
       Effect.scoped,
-      Effect.provide(Layer.mergeAll(telemetryLayer(env), feedHubLayer(), PlaceService.layer(place), storeConfigLayer(env))),
+      Effect.provide(
+        Layer.mergeAll(telemetryLayer(env), feedHubLayer(), storeWritesLayer(), PlaceService.layer(place), storeConfigLayer(env)),
+      ),
     ),
   );
 }

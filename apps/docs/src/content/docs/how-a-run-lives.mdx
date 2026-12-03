@@ -15,7 +15,7 @@ and shows what moves it forward at each point. Two loops do this work, one in ea
   asks `decide` (`packages/agent-runtime/src/core/domain.ts`) for the one thing to do, and does it: admit, spawn, stop, or record an
   end.
 
-Both loops run every few seconds in one process: the store's daemon. Each daemon pass runs the runtime's pass first, then the
+Both loops run in one process, the store's daemon. A change made through the board or the API wakes the daemon at once, and with none it still passes every few seconds. Each daemon pass runs the runtime's pass first, then the
 orchestrator's, which judges every run on what the runtime just reported. There is one daemon per store
 (`~/.agent-workflows/daemon.json`, `WF_ROOT`): the API's process, or `nemia up` on a machine without the board.
 

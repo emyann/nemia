@@ -2,8 +2,9 @@
  * The programs' controller over the engine's stand-in and a token store of its own (`programsBeat`): one task filed for a declared program
  * — the command harness, long-lived, in the factory's tree, with a session token whose record is no run's —, none filed again by a second
  * beat or once the runtime settled it, a stop asked for the one whose factory went, and the old id stopped and the new one filed where
- * what a program runs changed. The record of the ids it filed is the store's `programs.json`. A program an older daemon filed with no memory
- * of its own is stopped and filed again with it (`PROGRAM_RESOURCES`); how admission counts that ask is `program.verb.boundary.test.ts`.
+ * what a program runs changed. The record of the ids it filed is the store's `programs.json`. A program an older daemon filed with no
+ * memory of its own is stopped and filed again with it (`PROGRAM_RESOURCES`); how admission counts that ask is
+ * `program.verb.boundary.test.ts`.
  */
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';

@@ -93,7 +93,9 @@ export const FactoryRuns: Story = {
     await expect(canvasElement.querySelector('[data-sidebar-place="runs"]')).toHaveAttribute('aria-current', 'page');
     await expect(canvasElement.querySelector('[data-sidebar-place="runs"] [data-slot="badge"]')).toHaveTextContent('3');
     await expect(canvasElement.querySelector('[data-sidebar-place="inbox"]')).toHaveTextContent('68');
-    await expect(canvasElement.querySelectorAll('[data-sidebar-place]')).toHaveLength(6);
+    await expect(canvasElement.querySelectorAll('[data-sidebar-place]')).toHaveLength(7);
+    await expect([...canvasElement.querySelectorAll('[data-sidebar-place]')].at(-1)).toHaveAttribute('data-sidebar-place', 'mcp');
+    await expect(bar.getByRole('link', { name: /MCP/ })).toHaveAttribute('href', '/factories/nemia/mcp');
     await expect(bar.getByRole('link', { name: 'Settings of the factory nemia' })).toBeVisible();
     await expect(bar.getByRole('link', { name: /^Waiting, 4 wait on you/ })).toBeVisible();
     await waitFor(() => expect(canvasElement.querySelector('[data-sidebar-level]')).toHaveTextContent('Semi-auto · up'));
@@ -147,7 +149,10 @@ export const FactorySettings: Story = {
   },
 };
 
-/** Folded by the person: a narrow rail of marks, each named in a tooltip and to a screen reader, the open factory's mark turned over. */
+/**
+ * Folded by the person: a narrow rail of marks, each named in a tooltip and to a screen reader, the open factory's mark turned over,
+ * and the count of what waits on you on the mark of each factory where something does.
+ */
 export const Folded: Story = {
   args: { keptOpen: false },
   parameters: { at: '/factories/nemia/runs' },
@@ -155,6 +160,11 @@ export const Folded: Story = {
     await within(canvasElement).findByRole('link', { name: /^The factory harbour/ });
     await expect(canvasElement.querySelector('aside[data-sidebar]')).toHaveAttribute('data-sidebar-form', 'folded');
     await expect(canvasElement.querySelectorAll('[data-sidebar-place]')).toHaveLength(0);
+    const countOn = (factory: string) =>
+      canvasElement.querySelector(`[data-sidebar-factory="${factory}"] [data-factory-mark] [data-slot="badge"]`);
+    await expect(countOn('nemia')).toHaveTextContent('3');
+    await expect(countOn('harbour')).toHaveTextContent('1');
+    await expect(countOn('tsverify')).toBeNull();
   },
 };
 

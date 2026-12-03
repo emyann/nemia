@@ -2353,7 +2353,7 @@ spec:
   token, which writes through the api as any token holder does. Its task asks the memory a program holds at rest, a request of 256Mi
   and no limit of its own (`PROGRAM_RESOURCES`), so admission counts it at that and not at a session's default ask (`WF_MEMORY_REQUEST`),
   and it runs under the engine's default limit (`WF_MEMORY_LIMIT`), as a session does, or bare on a host with none: what a program
-  runs (sdlc's landing runs `npm ci`) is no size a fixed limit knows; the ask is part of the task's id, so a daemon whose ask changed stops each program filed under the old one and files it again. The runtime restarts a program whose process ends, with its back-off;
+  runs (a factory's install of its dependencies, say) is no size a fixed limit knows; the ask is part of the task's id, so a daemon whose ask changed stops each program filed under the old one and files it again. The runtime restarts a program whose process ends, with its back-off;
   the controller files what a factory declares and stops what it no longer does (`programsDue`, proved by
   `contracts/programs-due.contract.ts`), so a factory taken away stops its programs.
 - **A program is a kind with a status**, served in its factory's namespace (`GET /api/namespaces/<factory>/programs`, `programList`,

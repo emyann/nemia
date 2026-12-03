@@ -11,6 +11,7 @@ import { Effect, Schema } from 'effect';
 import type { Served } from '../command/entry.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { listedAt } from '../factory/door/factories.store.ts';
+import type { FactoryListing } from '../factory/factory.ts';
 import { declaredPrograms } from '../program/program.verb.ts';
 import { Conflict, Forbidden, Invalid, Missing } from '../refusal/refusal.ts';
 import { stepChecks } from '../step/step.ts';
@@ -34,15 +35,24 @@ const ConditionCaller = Schema.Union([
 ]);
 
 /**
+ * The conditions the program `agent` of the factory `factory` declares it writes (`writes:`): none where the factory does not declare it.
+ * @param listing The store's factories, as the Factory door lists them.
+ * @param factory The factory the program is of, null where its token names none.
+ * @param agent The program's name, as its token names it.
+ * @public
+ */
+export const declaredWrites = (listing: readonly FactoryListing[], factory: string | null, agent: string) => [
+  ...(declaredPrograms(listing.filter((l) => l.name === factory)).find((d) => d.name === agent)?.program.writes ?? []),
+];
+
+/**
  * The conditions the program `caller` is writes, as its factory declares it: none where it is no longer declared; null where the caller is
  * no program (a person, a step's session, a standing token), whose write no `writes:` bounds.
  * @param caller Who writes.
  */
 const programWrites = Effect.fnUntraced(function* (caller: ConditionInput['caller']) {
   if (caller.kind !== 'agent' || caller.holds !== 'program') return null;
-  const listing = (yield* listedAt(yield* StoreRoot)).filter((l) => l.name === caller.factory);
-  const declared = declaredPrograms(listing).find((d) => d.name === caller.agent);
-  return [...(declared?.program.writes ?? [])];
+  return declaredWrites(yield* listedAt(yield* StoreRoot), caller.factory, caller.agent);
 });
 
 /**

@@ -294,7 +294,7 @@ const grantJudged = (group: string, name: string, args: ReadonlyArray<unknown>, 
       if (Cause.hasInterrupts(answer.cause)) return undefined;
       yield* Effect.logWarning(`the call to ${group}.${name} was not judged against the roles: ${Cause.pretty(answer.cause)}`);
       const read = yield* modesRead(asked);
-      const refusing = Exit.isFailure(read) || read.value.request === 'refuse' || read.value.caller === 'refuse';
+      const refusing = held || Exit.isFailure(read) || read.value.request === 'refuse' || read.value.caller === 'refuse';
       return refusing ? unjudged('the roles bound to the caller could not be read') : undefined;
     }
     return answer.value.decision === 'granted' ? undefined : yield* ungrantedDecided(asked, answer.value, route, held);
@@ -340,8 +340,8 @@ const floorHandled = <Args extends ReadonlyArray<unknown>, A, E, R>(
   ) => Effect.Effect<A | HttpServerResponse.HttpServerResponse, E | ApiError, R | ServedNow | HttpServerRequest.HttpServerRequest>;
 
 /**
- * `handlers`, the handlers of the group `group`, with each endpoint's handler judged first by the floor of an agent's standing token
- * (`floorHandled`), and each GET endpoint's given through `readHandled` as it is registered: every other key as it is.
+ * `handlers`, the handlers of the group `group`, with each endpoint's handler judged first by its roles and the floor of an agent's
+ * call (`floorHandled`), and each GET endpoint's given through `readHandled` as it is registered: every other key as it is.
  */
 const boundedHandlers = <H>(group: string, handlers: H) => {
   const target = handlers as H & Handling;
@@ -359,7 +359,7 @@ const boundedHandlers = <H>(group: string, handlers: H) => {
 };
 
 /**
- * `HttpApiBuilder.group`, every endpoint's handler of the group judged first by the floor of an agent's standing token (`floorHandled`)
+ * `HttpApiBuilder.group`, every endpoint's handler of the group judged first by its roles and the floor of an agent's call (`floorHandled`)
  * and every GET endpoint's given through `readHandled`, so no read the group serves answers past the app's bound: what every group of the
  * `Api` is built with (serve.ts' groups; `test/bounded.test.ts` names any read that answers past it).
  * @param api The Api the group is of.

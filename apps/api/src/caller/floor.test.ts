@@ -19,7 +19,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
-import { requestClassOf, RoleDoor, StoreRoot, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
+import { Api } from 'objects';
+import { heldBy, requestClassOf, RoleDoor, StoreRoot, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { app } from '../app.ts';
 import { floorEntryOf } from './floor.ts';
 import { approvalKey, plantRecord, recordText, runKey, markerText } from 'agent-orchestrator/testing';
@@ -378,4 +379,100 @@ describe('floorEntryOf: GET /api/daemon is judged by the parts it asks, as the r
     test(`include=${include ?? '(none)'} is ${cls}`, () => {
       assert.equal(floorEntryOf('server.daemon', { method: 'GET', query: include === undefined ? {} : { include } }).class, cls);
     });
+});
+
+describe('the endpoints a session is refused unless a role grants them: every non-GET endpoint classed ask or none, pinned so a newly held one shows in review', () => {
+  test('the held set', () => {
+    const groups = Api.groups as Readonly<Record<string, { readonly endpoints: Readonly<Record<string, { readonly method: string }>> }>>;
+    const held = Object.entries(groups)
+      .flatMap(([group, { endpoints }]) =>
+        Object.entries(endpoints).flatMap(([name, { method }]) => {
+          const request = { method, query: {} };
+          return method !== 'GET' && heldBy(requestClassOf(floorEntryOf(`${group}.${name}`, request), request))
+            ? [`${method} ${group}.${name}`]
+            : [];
+        }),
+      )
+      .sort();
+    assert.deepEqual(held, [
+      'DELETE agents.delete',
+      'DELETE agents.deleteLibrary',
+      'DELETE cards.delete',
+      'DELETE clusterrolebindings.delete',
+      'DELETE clusterroles.delete',
+      'DELETE factories.delete',
+      'DELETE hires.delete',
+      'DELETE libraryadds.delete',
+      'DELETE mcpservers.delete',
+      'DELETE mcpservers.deleteLibrary',
+      'DELETE mcpservers.signOut',
+      'DELETE nemia.dropRule',
+      'DELETE rolebindings.delete',
+      'DELETE roles.delete',
+      'DELETE runs.delete',
+      'DELETE schedules.delete',
+      'DELETE session.signOut',
+      'DELETE skills.deleteLibrary',
+      'DELETE tokens.retire',
+      'DELETE triggers.delete',
+      'DELETE volumes.delete',
+      'DELETE workflows.delete',
+      'DELETE workflows.deleteLibrary',
+      'POST agents.create',
+      'POST agents.read',
+      'POST factories.adopt',
+      'POST factories.create',
+      'POST factories.import',
+      'POST factories.resolve',
+      'POST factories.trust',
+      'POST factories.upgrade',
+      'POST files.upload',
+      'POST folders.make',
+      'POST folders.repository',
+      'POST links.claim',
+      'POST links.mint',
+      'POST mcpservers.signIn',
+      'POST mcpservers.signInCallback',
+      'POST nemia.chatAnswer',
+      'POST nemia.chatRead',
+      'POST nemia.chatStop',
+      'POST pairings.approve',
+      'POST pairings.ask',
+      'POST pairings.claim',
+      'POST proposals.approve',
+      'POST proposals.decline',
+      'POST readiness.fix',
+      'POST readiness.turn',
+      'POST runs.cancel',
+      'POST runs.prune',
+      'POST session.signIn',
+      'POST skills.create',
+      'POST skills.read',
+      'POST tokens.mint',
+      'POST upgrades.start',
+      'POST workflows.create',
+      'POST workflows.read',
+      'PUT agents.putInstructions',
+      'PUT agents.replace',
+      'PUT clusterrolebindings.put',
+      'PUT clusterroles.put',
+      'PUT factories.put',
+      'PUT factories.putWords',
+      'PUT factories.setAccess',
+      'PUT hires.put',
+      'PUT libraryadds.put',
+      'PUT mcpservers.put',
+      'PUT mcpservers.putLibrary',
+      'PUT nemia.confirmRule',
+      'PUT nemia.setLevel',
+      'PUT rolebindings.put',
+      'PUT roles.put',
+      'PUT schedules.put',
+      'PUT server.setPauseTimeout',
+      'PUT skills.replace',
+      'PUT triggers.put',
+      'PUT volumes.put',
+      'PUT workflows.replace',
+    ]);
+  });
 });

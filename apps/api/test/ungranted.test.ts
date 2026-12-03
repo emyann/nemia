@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { keysUnder, plantRecord, runKey, testPlace } from 'agent-orchestrator/testing';
+import { keysUnder, plantKey, plantRecord, recordText, runKey, testPlace } from 'agent-orchestrator/testing';
 import { RoleDoor, StoreRoot, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { appOver, beforeEachTest, eachTest, engineFor } from './placed.ts';
 
@@ -130,4 +130,11 @@ describe('a session’s call that no role grants is answered as today and record
     assert.equal(res.status, 200);
     assert.equal(recorded(), 3);
   });
+});
+
+test('a held call is refused where the roles cannot be read, at record: the person keeps it, so nothing lets it through unjudged', async () => {
+  plantKey(root, '/registry/clusterrolebindings/unreadable', 'not a binding');
+  const res = await request(`/api/namespaces/default/runs/${R}`, AS_SESSION, { method: 'DELETE' });
+  assert.equal(res.status, 500, await res.clone().text());
+  assert.equal(recordText(root, runKey(R)) !== undefined, true, 'the run is still there');
 });

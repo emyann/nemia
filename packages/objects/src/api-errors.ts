@@ -64,7 +64,7 @@ export class Invalid extends Schema.Class<Invalid>('Invalid')(
 /**
  * A caller the api knows, refused what it asks: an approval its standing does not reach, a proposal in another factory, a write only the
  * person makes — a 403, with its reason (`PROPOSAL_REFUSALS`); or a write the api's guard refuses before its body is read, addressed to
- * another host or made by a page on another site (`GUARD_REFUSALS`); or what an agent's standing token asks past its floor
+ * another host or made by a page on another site (`GUARD_REFUSALS`); or what an agent asks past its floor
  * (`FLOOR_REFUSALS`).
  */
 export class Forbidden extends Schema.Class<Forbidden>('Forbidden')(
@@ -73,7 +73,7 @@ export class Forbidden extends Schema.Class<Forbidden>('Forbidden')(
     reason: Schema.optionalKey(
       Schema.Literals([...PROPOSAL_REFUSALS, ...GUARD_REFUSALS, ...FLOOR_REFUSALS, ...CONDITION_FORBIDDEN, ...ACCESS_REFUSALS]).annotate({
         description:
-          "Why, as a code: a proposal's refusal, the api's guard refusing a write from another host or site, a standing token asking past its floor, a step's own session writing a condition its step waits on, or a call no role grants made where a factory is at refuse (ungranted).",
+          "Why, as a code: a proposal's refusal, the api's guard refusing a write from another host or site, an agent asking past its floor (a token's narrowing, a factory's level, the gate rule), a step's own session writing a condition its step waits on, a program writing one its writes: does not name (unwritten), or a call no role grants: made where a factory is at refuse, or one the person keeps (ungranted).",
       }),
     ),
   },

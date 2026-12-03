@@ -44,7 +44,7 @@ export const kindRouteOf: KindRouteOf = (routes, ask) => {
 
 /**
  * Every endpoint of `routes` that a call of one of `verbs` can be resolved to, whatever its kind and scope: what a general verb reaches,
- * so what admits it (the floor of an agent's standing token) can judge each as that verb.
+ * so what admits it (the floor of an agent's call) can judge each as that verb.
  * @param routes Every route of the Api as discovery reads it, each beside its endpoint, in order.
  * @param verbs The verbs a general verb asks.
  */

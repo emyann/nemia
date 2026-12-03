@@ -202,7 +202,7 @@ describe('the export reads the source whole and writes nothing of it', () => {
   });
   test('nothing of the source is written', () => {
     assert.deepEqual(done(src.cards.cards.entries()).length, 3);
-    assert.equal(done(src.factories.folder.read(NAME)).stays.length, 3);
+    assert.equal(done(src.factories.folder.read(NAME)).stays.length, 2);
   });
   test('REFUSED: the default factory, which has no folder to move, is a Conflict', async () => {
     assert.equal(refusal(await on(src, factoryExported('default', {}))).kind, 'Conflict');

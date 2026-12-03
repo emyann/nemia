@@ -755,7 +755,7 @@ test('a Role and a RoleBinding are proposed, and only the person approves them: 
     ],
   );
   assert.equal((await refusalOf(roleGet('access', 'reader')))._tag, 'Missing', 'nothing is written while it waits');
-  await bound('access', 'reviewer', ['roles', 'rolebindings'], ['create']);
+  await bound('access', 'reviewer', ['roles', 'rolebindings'], ['update']);
   const refused = await refusalOf(approveProgram(agentOf('reviewer', 'access'), 'access', filed.metadata.name, PLACE));
   assert.deepEqual([refused._tag, refused.reason], ['Forbidden', 'person-only']);
   const applied = await run(approveProgram(PERSON, 'access', filed.metadata.name, PLACE));

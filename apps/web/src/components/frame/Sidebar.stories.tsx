@@ -16,28 +16,13 @@ import { Sidebar } from './Sidebar';
 import { nemiaLevel } from '../../../.storybook/fixtures/agents';
 import { quietChat } from '../../../.storybook/fixtures/frame';
 import { factoryView, openRuns, seeded } from '../../../.storybook/fixtures/proposals';
-import { listed, summary, waitingRun } from '../../../test/run.fixture';
+import { DRAWN_RUNS, waits } from '../../../.storybook/fixtures/sidebar';
 
 /** What a story of the sidebar draws: the page at `path`, the factories filed, the runs open, and whether the person keeps it open. */
 type Args = { path: string; factories: readonly string[]; open: OpenRuns; keptOpen: boolean };
 
 /** The four factories of the owner's drawing. */
-const DRAWN = ['nemia', 'tsverify', 'pipao', 'design-system'];
-
-/** A run of `factory` that waits on the person at its gate. */
-const waits = (id: string, factory: string | null) =>
-  waitingRun(summary([['plan', 'awaiting approval']], { id, factory, moving: false, waitingOnYou: ['plan'] }));
-
-/** A run of `factory` a session of which is at work. */
-const works = (id: string, factory: string | null) => listed(summary([['build', 'running (working)']], { id, factory }));
-
-/** The drawing's runs: three wait in nemia and one in pipao, a session is at work in nemia and in tsverify. */
-const OPEN: OpenRuns = {
-  ...openRuns(4),
-  counts: { waiting: 4, inFlight: 2, finished: 0 },
-  waiting: [waits('a-1', 'nemia'), waits('a-2', 'nemia'), waits('a-3', 'nemia'), waits('b-1', 'pipao')],
-  inFlight: [works('c-1', 'nemia'), works('d-1', 'tsverify')],
-};
+const DRAWN = ['nemia', 'tsverify', 'harbour', 'design-system'];
 
 /** The sidebar at `path` under the frame's own state, its reads seeded under the keys it asks them by, her chat at rest. */
 const drawn = ({ path, factories, open, keptOpen }: Args) => {
@@ -87,7 +72,7 @@ const drawn = ({ path, factories, open, keptOpen }: Args) => {
 const meta: Meta<Args> = {
   tags: ['network'],
   title: 'Frame/Sidebar',
-  args: { path: `/factories/${DRAWN[0]}/runs`, factories: DRAWN, open: OPEN, keptOpen: true },
+  args: { path: `/factories/${DRAWN[0]}/runs`, factories: DRAWN, open: DRAWN_RUNS, keptOpen: true },
   parameters: {
     msw: quietChat,
     a11y: { config: { rules: [{ id: 'label-content-name-mismatch', enabled: false }] } },
@@ -98,13 +83,13 @@ export default meta;
 
 type Story = StoryObj<Args>;
 
-/** On nemia's Runs: nemia open under its name with its places on a hairline, Runs lit, its three waiting and its cards not started. */
+/** On the first factory's Runs: open under its name with its places on a hairline, Runs lit, its three waiting, its cards not started. */
 export const FactoryRuns: Story = {
   parameters: { at: '/factories/nemia/runs' },
   play: async ({ canvasElement }) => {
     const bar = within(canvasElement);
     await waitFor(() => expect(bar.getByRole('link', { name: /^The factory tsverify/ })).toBeVisible());
-    await expect(bar.getByRole('link', { name: /^The factory pipao, 1 waiting on you/ })).toBeVisible();
+    await expect(bar.getByRole('link', { name: /^The factory harbour, 1 waiting on you/ })).toBeVisible();
     await expect(canvasElement.querySelector('[data-sidebar-place="runs"]')).toHaveAttribute('aria-current', 'page');
     await expect(canvasElement.querySelector('[data-sidebar-place="runs"] [data-slot="badge"]')).toHaveTextContent('3');
     await expect(canvasElement.querySelector('[data-sidebar-place="inbox"]')).toHaveTextContent('68');
@@ -157,7 +142,7 @@ export const Folded: Story = {
   args: { keptOpen: false },
   parameters: { at: '/factories/nemia/runs' },
   play: async ({ canvasElement }) => {
-    await within(canvasElement).findByRole('link', { name: /^The factory pipao/ });
+    await within(canvasElement).findByRole('link', { name: /^The factory harbour/ });
     await expect(canvasElement.querySelector('aside[data-sidebar]')).toHaveAttribute('data-sidebar-form', 'folded');
     await expect(canvasElement.querySelectorAll('[data-sidebar-place]')).toHaveLength(0);
   },
@@ -165,7 +150,7 @@ export const Folded: Story = {
 
 /** Twelve factories in a window too short for them: the list scrolls, and the lines above and below it stay. */
 export const ManyFactories: Story = {
-  args: { factories: [...DRAWN, 'quay', 'mill', 'forge', 'harbour', 'lathe', 'kiln', 'anvil', 'press'] },
+  args: { factories: [...DRAWN, 'quay', 'mill', 'forge', 'wharf', 'lathe', 'kiln', 'anvil', 'press'] },
   parameters: { at: '/factories/nemia/runs' },
   render: (args) => <div style={{ height: 640 }}>{drawn(args)}</div>,
   play: async ({ canvasElement }) => {

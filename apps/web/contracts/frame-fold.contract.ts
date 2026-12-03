@@ -1,6 +1,6 @@
 /**
  * How the frame stands around its one sidebar and its one side sheet (`frameFold`, src/lib/frameFold.ts), from what holds now: how wide
- * the window is, whether the person keeps the sidebar open (the `sidebar_state` cookie's fold, as the frame's `SidebarProvider` holds
+ * the window is, whether the person keeps the sidebar open (the `sidebar_state` cookie's fold, as the frame's `FrameSidebarProvider` holds
  * it), whether the address's `?bar=` names a thing, whether they opened her sheet, and whether the page is her chat's own (`/chat`). The
  * sidebar is the same on every page: docked at the window's left, folded to its narrow rail of marks, or on a narrow screen the modal
  * drawer the menu button opens. One sheet at a time: what the bar names takes the sheet, and naming one closes her chat

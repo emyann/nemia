@@ -14,10 +14,10 @@ import { NEIGHBOUR } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 import { OUT } from '../world.ts';
 
-/** The window the strip is read in: 1440 pixels wide, the rail open. */
-const WIDE = { width: 1440, height: 1000 };
+/** The window the strip is read in: 1632 pixels wide, the sidebar open, which leaves the page the 1360 the three frames hold one row in. */
+const WIDE = { width: 1632, height: 1000 };
 
-/** A window between the two, the rail open, where the frames do not all fit one row and wrap by their own widths. */
+/** A window between the two, the sidebar open, where the frames do not all fit one row and wrap by their own widths. */
 const MIDDLE = { width: 1024, height: 900 };
 
 /** A phone's window, under the width the strip holds one row from. */
@@ -101,7 +101,7 @@ async function expectOneRow(strip: Locator) {
     .locator('[data-strip-frame]')
     .evaluateAll((frames) => frames.map((f) => Math.round(f.getBoundingClientRect().top)));
   if (tops.length !== 3 || new Set(tops).size !== 1)
-    throw new Refused(`the three frames stand in one row at 1440 pixels, rail open — their tops ${tops.join(', ')}`);
+    throw new Refused(`the three frames stand in one row at 1632 pixels, sidebar open — their tops ${tops.join(', ')}`);
   const stickers = await strip
     .locator('[data-sticker]')
     .evaluateAll((all) =>
@@ -157,7 +157,7 @@ async function expectSpentPreview(page: Page, strip: Locator, want: Strip) {
 
 export default {
   /**
-   * The Overview's strip at `/`, at 1440 pixels with the rail open: its three cut frames on one row, the six stickers on one line. Each
+   * The Overview's strip at `/`, at 1632 pixels with the sidebar open: its three cut frames on one row, the six stickers on one line. Each
    * number is the board's rule (`stripOf`) of the api's own answer, from the browser's midnight; Succeeded and Failed are the finished
    * page's today too, the api's own words for how a run ended. The readout reads the caps, the daemon's tag says what the api judged
    * of it (none ticks the e2e's store), each agent's row says the agent, its step and the run's title, cut short, never wrapped, and the
@@ -197,12 +197,12 @@ export default {
       await expectTexts(strip.locator('[data-quota-past]'), ['Past 80%'], 'at the mark the api gives');
       await expectCount(strip.getByRole('meter'), 2, 'a meter for each window');
       await expectOneRow(strip);
-      await expectStripWhole(page, 'at 1440, rail open, on one row');
+      await expectStripWhole(page, 'at 1632, sidebar open, on one row');
       await expectSpentPreview(page, strip, want);
       await settled(page);
       await photograph(page, path.join(OUT, `overview-strip-day-${await themeOf(page)}.png`));
       await page.setViewportSize(MIDDLE);
-      await expectStripWhole(page, 'at 1024, rail open, the frames wrapped by their own widths');
+      await expectStripWhole(page, 'at 1024, sidebar open, the frames wrapped by their own widths');
       await settled(page);
       await photograph(page, path.join(OUT, `overview-strip-middle-${await themeOf(page)}.png`));
       await page.setViewportSize(PHONE);

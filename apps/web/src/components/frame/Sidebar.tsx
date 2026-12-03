@@ -315,7 +315,7 @@ function SidebarBody({
       <div className="flex items-center gap-2.5 px-1 pb-2">
         <HerFace path={path} />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="font-brand text-title-medium leading-none tracking-widest">NEMIA</span>
+          <span className="font-brand text-title-medium leading-none">NEMIA</span>
           {level !== undefined && (
             <span data-sidebar-level className="truncate font-mono text-body-medium leading-none text-on-surface-variant uppercase">
               {herLine(level, presence)}
@@ -327,9 +327,7 @@ function SidebarBody({
       {STORE_LINES.top.map((line) => (
         <StoreLine key={line.id} line={line} lit={lit === line.id} count={line.id === 'waiting' ? waiting : undefined} where={where} />
       ))}
-      <span className="mt-3 flex h-8 items-center px-2.5 font-label text-label-large tracking-widest text-on-surface-variant uppercase">
-        Factories
-      </span>
+      <span className="mt-3 flex h-8 items-center px-2.5 font-label text-label-large text-on-surface-variant uppercase">Factories</span>
       <div data-sidebar-factories className="flex min-h-[72px] flex-1 flex-col gap-0.5 overflow-y-auto">
         {lines.map((line) => {
           const isOpen = line.factory.name === open;

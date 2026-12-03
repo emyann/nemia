@@ -19,7 +19,7 @@ const drawnOf = (page: Page) => page.locator('main[data-frame-page]').innerText(
 export default {
   /**
    * An address no route has: the frame stands around it with its destinations, none of them lit, and the top bar names no page; with a
-   * `?factory=` it draws the same, word for word, the redirect leaving it where it is, and no factory pane stands beside it.
+   * `?factory=` it draws the same, word for word, the redirect leaving it where it is, and no factory's places stand beside it.
    */
   name: 'unknown-address',
   route: NOWHERE,

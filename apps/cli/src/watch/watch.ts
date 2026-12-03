@@ -340,8 +340,9 @@ export const SIGNALS = (['SIGINT', 'SIGTERM', 'SIGHUP'] as const).map((s) => [s,
  * Runs `program`, which never ends of itself, until a signal interrupts it; resolves 128 and the signal's number once its finalizers
  * ran, as the orchestrator's `runMain` exits, and leaves the exit to the bin, which waits for what was printed to drain; rejects with
  * its failure.
+ * @param program The effect to run, which ends only by failing or being interrupted.
  */
-function runMain<E>(program: Effect.Effect<never, E>) {
+export function runMain<E>(program: Effect.Effect<never, E>) {
   return new Promise<number>((resolve, reject) => {
     let stoppedWith: number | undefined;
     const fiber = Effect.runFork(program);

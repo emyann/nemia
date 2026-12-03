@@ -1,0 +1,80 @@
+/**
+ * `nemia get <resource> -w` against a served store (`served.ts`): a change is printed as its frame arrives, in each output; a stream
+ * that ends exits 3 naming the command to type again, a signal 128 and its number, and a watch that cannot be followed is refused,
+ * exit 2. Each test waits on the child's output and its exit, never on a length of time.
+ */
+import { afterAll, test } from 'vitest';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { servedStore, write } from './served.ts';
+
+const store = await servedStore('nemia-cli-get-watch-', (root) => {
+  write(path.join(root, 'inbox', 'cache-the-views.md'), '---\nlabels:\n  team: core\n---\nCache the views.\n');
+  write(path.join(root, 'inbox', 'tidy-the-docs.md'), '---\nlabels:\n  team: docs\n---\nTidy the docs.\n');
+});
+afterAll(() => store.stop());
+
+const relabel = async (team: string) => {
+  const labelled = await store.nemia(['label', 'cards', 'tidy-the-docs', `team=${team}`, '--overwrite']);
+  assert.equal(labelled.code, 0, labelled.err);
+};
+
+test('-o name prints the first listing, then a change as it is written', async () => {
+  const watch = store.following(['get', 'cards', '-w', '-o', 'name']);
+  await watch.seen(/cards\/cache-the-views/);
+  await watch.seen(/cards\/tidy-the-docs/);
+  await relabel('web');
+  await watch.seen(/cards\/tidy-the-docs/, 2);
+  watch.stop('SIGTERM');
+  assert.equal((await watch.ended).code, 143);
+});
+
+test('-o json prints the changed object, and with --output-watch-events its type beside it', async () => {
+  const plain = store.following(['get', 'cards', '-w', '-o', 'json']);
+  const events = store.following(['get', 'cards', '-w', '-o', 'json', '--output-watch-events']);
+  await plain.seen(/"kind": "Card"/);
+  await events.seen(/"type": "ADDED"/, 2);
+  await relabel('ops');
+  await events.seen(/"type": "MODIFIED"/);
+  await events.seen(/"team": "ops"/);
+  events.stop('SIGTERM');
+  plain.stop('SIGTERM');
+  const [done, other] = await Promise.all([events.ended, plain.ended]);
+  assert.equal(done.code, 143);
+  assert.equal(other.code, 143);
+  assert.match(done.out, /"type": "MODIFIED"/);
+});
+
+test('the table prints its header once, a row each, and a changed card as one more line', async () => {
+  const watch = store.following(['get', 'cards', '-w']);
+  await watch.seen(/^tidy-the-docs /m);
+  await relabel('docs');
+  await watch.seen(/^tidy-the-docs /m, 2);
+  watch.stop('SIGTERM');
+  const done = await watch.ended;
+  assert.equal(done.out.match(/^NAME /gm)?.length, 1);
+});
+
+test('a refused watch exits 2 and names a command', async () => {
+  for (const argv of [
+    ['get', 'cards', 'tidy-the-docs', '-w'],
+    ['get', 'cards', '--output-watch-events'],
+    ['get', 'cards', '-w', '--limit', '5'],
+    ['get', 'cards', '-w', '-l', 'bad selector!!'],
+  ]) {
+    const refused = await store.nemia(argv);
+    assert.equal(refused.code, 2, `${argv.join(' ')}: ${refused.err}`);
+    if (!argv.includes('bad selector!!')) assert.match(refused.err, /nemia /);
+  }
+});
+
+test('a stream that ends exits 3, naming the command to type again', async () => {
+  const mine = await servedStore('nemia-cli-get-watch-end-', () => undefined);
+  const watch = mine.following(['get', 'cards', '-w', '-o', 'name']);
+  await mine.nemia(['inbox', 'add', 'Sweep the quay']);
+  await watch.seen(/cards\//);
+  await mine.stop();
+  const done = await watch.ended;
+  assert.equal(done.code, 3);
+  assert.match(done.err, /nemia get cards -w -o name/);
+});

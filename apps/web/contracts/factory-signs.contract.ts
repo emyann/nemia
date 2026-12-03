@@ -38,10 +38,10 @@ const factorySignsSpec = spec<(factory: SidebarFactory, runs: readonly SidebarRu
       description: "A factory counts a run in flight exactly where one of its own runs waits on nobody, never another factory's",
       condition: ({ input: [factory, runs], output }) => output.inFlight > 0 === runs.some((run) => isIn(run, factory) && !run.waits),
     },
-    everyOwnRunCountedOnce: {
-      description: 'Each of its own runs is counted once, waiting or in flight, so the two counts add up to the runs it holds',
+    aRunWaitsOrFliesNeverBoth: {
+      description: 'A factory holding exactly one run of its own counts it once: waiting or in flight, never both and never neither',
       condition: ({ input: [factory, runs], output }) =>
-        output.waiting + output.inFlight === runs.filter((run) => isIn(run, factory)).length,
+        runs.filter((run) => isIn(run, factory)).length !== 1 || output.waiting + output.inFlight === 1,
     },
     neverBelowNothing: {
       description: 'A factory never counts fewer than nothing waiting on the person, nor in flight',

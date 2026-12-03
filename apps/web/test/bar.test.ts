@@ -201,7 +201,7 @@ describe('escapeDoes and focusGoesBack: how the bar closes, and where the focus 
 describe("BAR_NAMES: the sheet's name for each kind of bar", () => {
   test('each kind of bar names its modal sheet, each by a name of its own', () => {
     const names = Object.values(BAR_NAMES);
-    assert.equal(names.length, 7, 'start, factory, run, step, spec, gauges and waiting');
+    assert.equal(names.length, 6, 'start, run, step, spec, gauges and waiting');
     assert.ok(
       names.every((name) => name.trim() !== ''),
       'no kind is named by nothing',

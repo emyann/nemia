@@ -1,0 +1,193 @@
+/**
+ * Roles and their bindings, Kubernetes' RBAC as Nemia serves it before anything judges a request: a `Role` and a `RoleBinding` in a
+ * factory's namespace, a `ClusterRole` and a `ClusterRoleBinding` store-wide, four kinds because a Kubernetes object is either namespaced
+ * or not, and discovery says each kind's scope. A role is rules, which only add: there is no deny. A binding names a role (`roleRef`) and
+ * its subjects, each an agent, one step of a workflow, or a program. Written by the person alone; Nemia ships three ClusterRoles, `view`,
+ * `edit` and `admin`, served read-only.
+ *
+ * Beside each, its list and the body a write is sent. Plain Schemas of JSON, as every object of this package is.
+ */
+import { Schema } from 'effect';
+import { API_VERSION, ObjectMeta, listOf } from './meta.ts';
+import { RULE_VOCABULARY } from './request-attributes.ts';
+import { RESOURCE_VERBS, ROLE_ORIGINS, ROLE_REF_KINDS } from './words.ts';
+
+/** The resources a rule may name, each with its verbs. */
+const RESOURCES = new Map(RULE_VOCABULARY.map((entry) => [entry.resource, entry.verbs]));
+
+/** Why a rule is refused, or true where it is whole: a resource the api does not serve, a verb none of its resources take, `ownRun` off a run. */
+const ruleRefusal = (rule: { readonly resources: readonly string[]; readonly verbs: readonly string[]; readonly ownRun?: boolean }) => {
+  const unknown = rule.resources.filter((resource) => !RESOURCES.has(resource));
+  if (unknown.length > 0)
+    return `a rule names only the resources the api serves, each written as \`<resource>\` or \`<resource>/<sub-resource>\` (\`runs/retry\`); ${unknown.join(', ')} is none of them: read GET /api for the resources, and name them.`;
+  const idle = rule.verbs.filter((verb) => !rule.resources.some((resource) => RESOURCES.get(resource)?.some((v) => v === verb)));
+  if (idle.length > 0)
+    return `the verb ${idle.join(', ')} is none that any resource of the rule takes, so it would grant nothing: name a verb its resources take.`;
+  if (rule.ownRun === true && !rule.resources.every((resource) => resource === 'runs' || resource.startsWith('runs/')))
+    return 'ownRun limits a rule to the caller\'s own run, so it names runs and their sub-resources alone: take ownRun out, or name only runs.';
+  return true;
+};
+
+/**
+ * One grant: the resources (`runs`, `runs/retry`, …), the names among them (every name where empty), and the verbs, Kubernetes' PolicyRule.
+ * Where it departs from Kubernetes: no `*`, each resource is named and the object refuses one the api does not serve, or a verb none of its
+ * resources take, when it is written; an action is a sub-resource, written as Kubernetes writes one (`create` on `runs/retry`); and
+ * `ownRun`, which Kubernetes has no equivalent of, limits the rule to the run the caller is a step of.
+ */
+export const RoleRule = Schema.Struct({
+  resources: Schema.Array(Schema.String).annotate({
+    description: 'The resources the rule covers, each named as the api names it: runs, or runs/retry for an action of a run.',
+  }),
+  resourceNames: Schema.Array(Schema.String).annotate({ description: 'The names among the resources it covers; every name where empty.' }),
+  verbs: Schema.Array(Schema.Literals(RESOURCE_VERBS)).annotate({ description: "The verbs it grants, Kubernetes' get, list, watch, create, update, patch and delete." }),
+  ownRun: Schema.optionalKey(
+    Schema.Boolean.annotate({
+      description:
+        "Limits the rule to the caller's own run, for the resources of runs. Kubernetes has no such limit; it is Nemia's, since a step acts on the run it is part of.",
+    }),
+  ),
+})
+  .annotate({ description: 'One grant of a role: the resources, the names among them, the verbs, and whether it is limited to the own run.' })
+  .check(Schema.makeFilter((rule) => ruleRefusal(rule)));
+export type RoleRule = typeof RoleRule.Type;
+
+/** What a role grants: its rules. Rules only add; there is no deny rule. */
+export const RoleSpec = Schema.Struct({
+  rules: Schema.Array(RoleRule).annotate({ description: 'Its rules, each a grant; they only add, and none denies.' }),
+}).annotate({ description: 'What a role grants: its rules, which only add.' });
+export type RoleSpec = typeof RoleSpec.Type;
+
+/** A role in a factory's namespace. */
+export const Role = Schema.Struct({
+  apiVersion: Schema.Literal(API_VERSION).annotate({ description: 'The version the object is served under, nemia/v1.' }),
+  kind: Schema.Literal('Role').annotate({ description: "What the object is: a Role, rules granted within one factory's namespace." }),
+  metadata: ObjectMeta,
+  spec: RoleSpec,
+});
+export type Role = typeof Role.Type;
+
+/** A page of a factory's roles. */
+export const RoleList = listOf('Role', Role);
+export type RoleList = typeof RoleList.Type;
+
+/** A role written whole. */
+export const RoleWrite = RoleSpec;
+export type RoleWrite = typeof RoleWrite.Type;
+
+/** Where a ClusterRole comes from: `builtin`, one of Nemia's, read-only, or `user`, written by the person. */
+export const ClusterRoleStatus = Schema.Struct({
+  origin: Schema.Literals(ROLE_ORIGINS).annotate({
+    description: "Where the role comes from: builtin, one of Nemia's own (view, edit, admin), served read-only; or user, written by the person.",
+  }),
+}).annotate({ description: 'Where a ClusterRole comes from.' });
+export type ClusterRoleStatus = typeof ClusterRoleStatus.Type;
+
+/** A role store-wide, not held by a namespace. */
+export const ClusterRole = Schema.Struct({
+  apiVersion: Schema.Literal(API_VERSION).annotate({ description: 'The version the object is served under, nemia/v1.' }),
+  kind: Schema.Literal('ClusterRole').annotate({ description: 'What the object is: a ClusterRole, rules granted store-wide.' }),
+  metadata: ObjectMeta,
+  spec: RoleSpec,
+  status: ClusterRoleStatus,
+});
+export type ClusterRole = typeof ClusterRole.Type;
+
+/** A page of the store-wide roles. */
+export const ClusterRoleList = listOf('ClusterRole', ClusterRole);
+export type ClusterRoleList = typeof ClusterRoleList.Type;
+
+/** A ClusterRole written whole. */
+export const ClusterRoleWrite = RoleSpec;
+export type ClusterRoleWrite = typeof ClusterRoleWrite.Type;
+
+const SubjectNamespace = Schema.optionalKey(
+  Schema.String.annotate({
+    description:
+      'The factory the subject is in; absent in a ClusterRoleBinding, it means that subject in every factory, and in a RoleBinding the binding\'s own.',
+  }),
+);
+
+/**
+ * Who a binding grants to: an agent, one step of a workflow, or a program. Where it departs from Kubernetes' subjects (User, Group,
+ * ServiceAccount): Nemia has none of those, and a subject names no namespace where the binding's scope says it.
+ */
+export const RoleSubject = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal('Agent').annotate({ description: 'An agent.' }),
+    name: Schema.String.annotate({ description: "The agent's name." }),
+    namespace: SubjectNamespace,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('Step').annotate({ description: 'One step of a workflow.' }),
+    workflow: Schema.String.annotate({ description: "The step's workflow." }),
+    name: Schema.String.annotate({ description: "The step's name in the workflow." }),
+    namespace: SubjectNamespace,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('Program').annotate({ description: 'A program of a factory.' }),
+    name: Schema.String.annotate({ description: "The program's name." }),
+    namespace: SubjectNamespace,
+  }),
+]).annotate({ description: 'Who a binding grants to: an agent, one step of a workflow, or a program.' });
+export type RoleSubject = typeof RoleSubject.Type;
+
+const roleRefOf = <const Kinds extends readonly ['Role', 'ClusterRole'] | readonly ['ClusterRole']>(kinds: Kinds) =>
+  Schema.Struct({
+    kind: Schema.Literals(kinds).annotate({ description: 'What it names: a Role of the binding\'s namespace, or a ClusterRole.' }),
+    name: Schema.String.annotate({ description: "The role's name." }),
+  }).annotate({
+    description:
+      "The role a binding grants. Where it departs from Kubernetes: the person may change it on a write, since only the person writes a binding.",
+  });
+
+/** The role a RoleBinding grants: a Role of its namespace, or a ClusterRole bound within it. */
+export const RoleRef = roleRefOf(ROLE_REF_KINDS);
+export type RoleRef = typeof RoleRef.Type;
+
+/** What a RoleBinding says: the role it grants and to whom. */
+export const RoleBindingSpec = Schema.Struct({
+  roleRef: RoleRef,
+  subjects: Schema.Array(RoleSubject).annotate({ description: 'Who the role is granted to.' }),
+}).annotate({ description: 'What a binding says: the role it grants and to whom.' });
+export type RoleBindingSpec = typeof RoleBindingSpec.Type;
+
+/** What a ClusterRoleBinding says: a ClusterRole, granted store-wide. */
+export const ClusterRoleBindingSpec = Schema.Struct({
+  roleRef: roleRefOf(['ClusterRole'] as const),
+  subjects: Schema.Array(RoleSubject).annotate({ description: 'Who the ClusterRole is granted to, in every factory a subject names none.' }),
+}).annotate({ description: 'What a ClusterRoleBinding says: the ClusterRole it grants store-wide and to whom.' });
+export type ClusterRoleBindingSpec = typeof ClusterRoleBindingSpec.Type;
+
+/** A RoleBinding in a factory's namespace. */
+export const RoleBinding = Schema.Struct({
+  apiVersion: Schema.Literal(API_VERSION).annotate({ description: 'The version the object is served under, nemia/v1.' }),
+  kind: Schema.Literal('RoleBinding').annotate({ description: 'What the object is: a RoleBinding, a role granted within one factory.' }),
+  metadata: ObjectMeta,
+  spec: RoleBindingSpec,
+});
+export type RoleBinding = typeof RoleBinding.Type;
+
+/** A page of a factory's role bindings. */
+export const RoleBindingList = listOf('RoleBinding', RoleBinding);
+export type RoleBindingList = typeof RoleBindingList.Type;
+
+/** A RoleBinding written whole. */
+export const RoleBindingWrite = RoleBindingSpec;
+export type RoleBindingWrite = typeof RoleBindingWrite.Type;
+
+/** A ClusterRoleBinding, store-wide. */
+export const ClusterRoleBinding = Schema.Struct({
+  apiVersion: Schema.Literal(API_VERSION).annotate({ description: 'The version the object is served under, nemia/v1.' }),
+  kind: Schema.Literal('ClusterRoleBinding').annotate({ description: 'What the object is: a ClusterRoleBinding, a ClusterRole granted store-wide.' }),
+  metadata: ObjectMeta,
+  spec: ClusterRoleBindingSpec,
+});
+export type ClusterRoleBinding = typeof ClusterRoleBinding.Type;
+
+/** A page of the ClusterRoleBindings. */
+export const ClusterRoleBindingList = listOf('ClusterRoleBinding', ClusterRoleBinding);
+export type ClusterRoleBindingList = typeof ClusterRoleBindingList.Type;
+
+/** A ClusterRoleBinding written whole. */
+export const ClusterRoleBindingWrite = ClusterRoleBindingSpec;
+export type ClusterRoleBindingWrite = typeof ClusterRoleBindingWrite.Type;

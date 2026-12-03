@@ -5,7 +5,7 @@
  *
  * Its groups each live in the file of their concept: `runs` (`run-api.ts`), `steps` (`step-api.ts`), `cards` (`card-api.ts`), the
  * factory and its parts (`factory-api.ts`), the definitions (`definition-api.ts`), `proposals` and `delegations`
- * (`proposal-api.ts`), and the machine's (`server-api.ts`, `nemia-api.ts`, `readiness.ts`, `upgrade.ts`, `pairing.ts`, `token.ts`).
+ * (`proposal-api.ts`), the roles and their bindings (`role-api.ts`), and the machine's (`server-api.ts`, `nemia-api.ts`, `readiness.ts`, `upgrade.ts`, `pairing.ts`, `token.ts`).
  * Every refusal is an object with one key, `error`, the sentence that says what to do next; a Conflict carries the `users` that hold
  * the thing too.
  *
@@ -36,6 +36,7 @@ import {
 } from './api-errors.ts';
 import { namespaceParams, cardParams, templateParams, documentParams, subscriptionParams, eventNameParams } from './api-params.ts';
 import { DelegationsGroup, ProposalsGroup } from './proposal-api.ts';
+import { ClusterRoleBindingsGroup, ClusterRolesGroup, RoleBindingsGroup, RolesGroup } from './role-api.ts';
 import { RunsGroup } from './run-api.ts';
 import { FilesGroup } from './file-api.ts';
 import { StepsGroup } from './step-api.ts';
@@ -265,6 +266,10 @@ export const RESOURCE_PLURALS = {
   Event: EventsGroup.identifier,
   Proposal: ProposalsGroup.identifier,
   Delegation: DelegationsGroup.identifier,
+  Role: RolesGroup.identifier,
+  ClusterRole: ClusterRolesGroup.identifier,
+  RoleBinding: RoleBindingsGroup.identifier,
+  ClusterRoleBinding: ClusterRoleBindingsGroup.identifier,
 } as const satisfies { readonly [K in Kind]: string };
 
 /** Everything the api serves as objects. */
@@ -289,6 +294,10 @@ export const Api = HttpApi.make('nemia')
   .add(EventsGroup)
   .add(ProposalsGroup)
   .add(DelegationsGroup)
+  .add(RolesGroup)
+  .add(ClusterRolesGroup)
+  .add(RoleBindingsGroup)
+  .add(ClusterRoleBindingsGroup)
   .add(DiscoveryGroup)
   .add(ServerGroup)
   .add(NemiaGroup)

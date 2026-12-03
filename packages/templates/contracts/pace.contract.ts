@@ -54,10 +54,7 @@ const floorAt = (c: PassClock) => c.passAt + c.floor;
 
 const nextPassSpec = spec<(clock: PassClock) => NextPass>({
   requires: ({ input: [c] }) =>
-    Number.isFinite(c.fullAt) &&
-    Number.isFinite(c.passAt) &&
-    Number.isFinite(c.backstop) &&
-    Number.isFinite(c.floor) &&
+    [c.fullAt, c.passAt, c.backstop, c.floor].every((ms) => Number.isInteger(ms) && Math.abs(ms) <= 2 ** 50) &&
     c.backstop >= 0 &&
     c.floor >= 0 &&
     c.fullAt <= c.passAt,

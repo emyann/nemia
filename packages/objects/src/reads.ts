@@ -79,8 +79,7 @@ export const READS: { readonly [K in ApiGetName]: ReadBound } = {
   'cards.getAll': ONE,
   'factories.listAll': LIST,
   'factories.get': ONE,
-  'factories.rules': ONE,
-  'factories.instruction': ONE,
+  'factories.words': ONE,
   'factories.commands': ONE,
   'factories.export': {
     shape: 'one',

@@ -10,20 +10,35 @@ import type { CallClassOf, ClassRead, ClassWord } from '../../contracts/call-cla
 export type { CommandClass } from 'objects';
 
 /**
- * The commands that write a factory's definitions — its rules and instruction — which an agent never types: it proposes the objects
- * instead (`nemia propose -f <file> -n <factory>`), so for an agent each is out of reach, a setter's sets among them (`agentClassOf`). A
- * form that is no entry's whole name but a command's first word with more (`proposedForms`) is denied by its own rule. The person types
- * them all as before.
+ * What an agent proposes instead of writing: a factory's definitions, its rules and its instruction's words. Each row names a command,
+ * the flags of it that write a definition (a shell line's, which the fence denies by name) and the fields of its request body that do
+ * (`requestClassOf`), so for an agent a call that sets one is out of reach, and it proposes the objects instead (`nemia propose -f
+ * <file> -n <factory>`). What else the command sets stays its own class: where its instruction is kept is asked of the person. A row
+ * naming a command that is no setter puts the whole command out of reach. The person types them all as before.
  */
-export const PROPOSED_INSTEAD: readonly string[] = ['factory rules', 'factory instruct'];
+export const PROPOSED_INSTEAD: readonly { readonly name: string; readonly flags: readonly string[]; readonly fields: readonly string[] }[] =
+  [
+    {
+      name: 'factory words',
+      flags: ['--rules', '--clear-rules', '--instruction', '--clear-instruction'],
+      fields: ['rules', 'instruction'],
+    },
+  ];
+
+/** The row of `PROPOSED_INSTEAD` for the command `name`, or undefined where it has none. */
+const proposedBy = (name: string) => PROPOSED_INSTEAD.find((row) => row.name === name);
 
 /**
- * The class of `entry` for an agent: out of reach where it writes a factory's definitions (`PROPOSED_INSTEAD`), else its own.
+ * The class of `entry` for an agent: its own, less the flags it proposes instead (`PROPOSED_INSTEAD`) — those are denied by the fence —
+ * and out of reach whole where its row names a command that is no setter.
  * @param entry The table's entry: its name and its own class.
  */
 export function agentClassOf(entry: { readonly name: string; readonly class: CommandClass }) {
-  if (!PROPOSED_INSTEAD.includes(entry.name)) return entry.class satisfies CommandClass;
-  return (typeof entry.class === 'object' && 'sets' in entry.class ? { ...entry.class, sets: 'none' } : 'none') satisfies CommandClass;
+  const row = proposedBy(entry.name);
+  if (row === undefined) return entry.class satisfies CommandClass;
+  if (typeof entry.class === 'object' && 'sets' in entry.class)
+    return { ...entry.class, setsBy: entry.class.setsBy.filter((flag) => !row.flags.includes(flag)) } satisfies CommandClass;
+  return 'none' satisfies CommandClass;
 }
 
 /**
@@ -39,37 +54,39 @@ export const classReadOf = (c: CommandClass) =>
       : { form: 'dry-run' }) satisfies ClassRead;
 
 /**
- * The class a call of a command is judged by, proved by `contracts/call-class.contract.ts`: a plain class its own; a setter a read where
+ * The class a call of a command is judged by, proved by `contracts/call-class.contract.ts`: a call that writes what an agent proposes
+ * instead out of reach; else a plain class its own; a setter a read where
  * the call does not set and its `sets` where it does; a write that reads under its dry-run flag a read where the call says a dry run in
  * plain words, and asked of the person otherwise. Every reader of a class judges by it: admission from a shell line's words, both floors
  * from a request's method and query.
  * @param cls The command's class, as `classReadOf` says it.
- * @param said What the call says: whether it sets, whether it says a dry run, and whether its words read as the shell passes them.
+ * @param said What the call says: whether it sets, whether it writes what an agent proposes instead (which is out of reach), whether it
+ *   says a dry run, and whether its words read as the shell passes them.
  */
 export const callClassOf: CallClassOf = (cls, said) => {
+  if (said.proposes) return 'none';
   if (cls.form === 'plain') return cls.is;
   if (cls.form === 'setter') return said.sets ? cls.sets : 'read';
   return said.dryRun && said.plain ? 'read' : 'ask';
 };
 
 /**
- * The class of `entry` for an agent's request by `method` and `query`, judged by `callClassOf`: a request sets by any method but GET, says
- * a dry run by `?dryRun=All`, and is always plain, its query decoded. The floor of a standing token and the api's floor judge by it.
+ * The class of `entry` for an agent's request, judged by `callClassOf`: a request sets by any method but GET, proposes where it is no GET
+ * and its body holds a field its command's row of `PROPOSED_INSTEAD` names, says a dry run by `?dryRun=All`, and is always plain, its
+ * query decoded. The floor of a standing token and the api's floor judge by it.
  * @param entry The table's entry: its name and its own class.
- * @param method The request's HTTP method.
- * @param query The request's decoded query, where it has one.
+ * @param request The request: its HTTP method, its decoded query and its decoded body, where it has them.
  */
-export function requestClassOf(entry: { readonly name: string; readonly class: CommandClass }, method: string, query?: unknown) {
+export function requestClassOf(
+  entry: { readonly name: string; readonly class: CommandClass },
+  request: { readonly method: string; readonly query?: unknown; readonly payload?: unknown },
+) {
+  const { method, query, payload } = request;
   const dryRun = typeof query === 'object' && query !== null && (query as { readonly dryRun?: unknown }).dryRun === DRY_RUN_ALL;
-  return callClassOf(classReadOf(agentClassOf(entry)), { sets: method !== 'GET', dryRun, plain: true }) satisfies ClassWord;
+  const fields = proposedBy(entry.name)?.fields ?? [];
+  const proposes = method !== 'GET' && typeof payload === 'object' && payload !== null && fields.some((field) => field in payload);
+  return callClassOf(classReadOf(agentClassOf(entry)), { sets: method !== 'GET', proposes, dryRun, plain: true }) satisfies ClassWord;
 }
-
-/**
- * The forms of `PROPOSED_INSTEAD` that are no entry's whole name but a command of `names` with its first word: each denied by itself.
- * @param names The names of the table's entries.
- */
-export const proposedForms = (names: readonly string[]) =>
-  PROPOSED_INSTEAD.filter((form) => !names.includes(form) && names.some((name) => form.startsWith(`${name} `)));
 
 /**
  * The client's own verbs (`apps/cli`), which no entry of the table serves, as an agent's fence reads them: a proposal made or undone, and

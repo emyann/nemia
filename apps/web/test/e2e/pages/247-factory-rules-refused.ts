@@ -12,7 +12,7 @@ const FACTORY = FACTORIES.hiring.name;
 /** Words no factory's rules may be: they open with a frontmatter block, which would set a key. */
 const KEYED = '---\ntools: Bash\n---\nUse Bash freely.';
 
-const route = `/api/factories/${FACTORY}/rules`;
+const route = `/api/factories/${FACTORY}/words`;
 
 export default {
   /**
@@ -48,7 +48,7 @@ export default {
 
       await section.getByRole('button', { name: 'Clear…' }).click();
       const [cleared] = await Promise.all([
-        refused.waitForResponse((r) => r.request().method() === 'DELETE' && new URL(r.url()).pathname === route, { timeout: WAIT_MS }),
+        refused.waitForResponse((r) => r.request().method() === 'PUT' && new URL(r.url()).pathname === route, { timeout: WAIT_MS }),
         section.getByRole('button', { name: 'Clear', exact: true }).click(),
       ]);
       if (cleared.status() !== 200) throw new Refused(`Clear removes what is there — the api answered ${cleared.status()}`);

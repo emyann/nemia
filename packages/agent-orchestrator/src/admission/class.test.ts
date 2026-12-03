@@ -1,6 +1,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { classBreaks } from './class.ts';
+import { classBreaks, requestClassOf } from './class.ts';
+import { FACTORY_WORDS_WORDS } from 'objects';
 
 /** A switch a fixture's spec takes. */
 const flag = (name: string, side?: 'cli' | 'api') => ({ flag: name, ...(side ? { only: { side } } : {}) });
@@ -66,4 +67,13 @@ test('REFUSED: a write that reads under --dry-run left out of asksAlways, one th
   assert.match(broken({ writes: false }).join(), /writes nothing/);
   assert.equal(broken({ spec: { flags: [] } }).length, 1);
   assert.match(broken({ spec: { flags: [] } }).join(), /--dry-run/);
+});
+
+test("an agent's put of a factory's words is judged by the body: the words are out of reach, where the instruction is kept is asked, a read runs", () => {
+  const entry = FACTORY_WORDS_WORDS;
+  const judged = (method: string, payload?: unknown) => requestClassOf(entry, { method, payload });
+  assert.equal(judged('GET'), 'read');
+  for (const place of [{ path: 'NEMIA.md' }, { store: true }, null]) assert.equal(judged('PUT', { place }), 'ask', JSON.stringify(place));
+  for (const body of [{ rules: 'x' }, { rules: null }, { instruction: 'x' }, { instruction: null }, { place: { store: true }, rules: 'x' }])
+    assert.equal(judged('PUT', body), 'none', JSON.stringify(body));
 });

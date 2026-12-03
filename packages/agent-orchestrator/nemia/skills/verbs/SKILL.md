@@ -44,24 +44,21 @@ token of the next. A refusal says what to do next.
 They write nothing: run them unasked, as often as you need. One that sets with some words prompts the person given them.
 
 ```text
-  nemia factory rules <name> [--file <path>|- | --clear]
-                               a factory's rules and policies: words told to every agent hired into
-                               it, after its custom instructions and before the step's own note,
-                               kept by the store with the factory. Bare, prints them; --file writes
-                               them (- for stdin); --clear removes them. Words only: a frontmatter
-                               block is refused. A run keeps the rules it was started with
-                               reads bare; prompts the person given --file, --clear
-                               each tool's words: tools.md#factory_rules, tools.md#factory_rules_put, tools.md#factory_rules_delete
-                               on the port: factory_rules, factory_rules_put, factory_rules_delete
-  nemia factory instruction <name> [--path <path> | --store | --clear]
-                               where a factory's instruction is kept, what Nemia is to know of the
-                               factory (its agents are told its rules: nemia factory rules): bare,
-                               prints it; --path reads it from a file in the factory's first folder,
-                               --store keeps it in the store, --clear reads NEMIA.md in the first
-                               folder again
-                               reads bare; prompts the person given --path, --store, --clear
-                               each tool's words: tools.md#factory_instruction, tools.md#factory_instruction_put, tools.md#factory_instruction_delete
-                               on the port: factory_instruction, factory_instruction_put, factory_instruction_delete
+  nemia factory words <name> [--rules <path>|- | --clear-rules | --instruction <path>|- | --clear-instruction | --path <path> | --store | --clear-place]
+                               a factory's rules and instruction. Bare, prints both. The rules are
+                               words told to every agent hired into the factory, after its custom
+                               instructions and before the step's own note: --rules writes them (- for
+                               stdin), --clear-rules removes them; words only, a frontmatter block is
+                               refused, and a run keeps the rules it was started with. The instruction
+                               is what Nemia is to know of the factory and no step is told:
+                               --instruction writes the text the store keeps for it (- for stdin),
+                               --clear-instruction removes that text; --path reads it from a file in
+                               the factory's first folder, --store keeps it in the store,
+                               --clear-place reads NEMIA.md in the first folder again. One part a call
+                               reads bare; prompts the person given --path, --store, --clear-place
+                               never type --rules, --clear-rules, --instruction, --clear-instruction: propose the factory's rules or instruction instead (nemia propose)
+                               each tool's words: tools.md#factory_words, tools.md#factory_words_put
+                               on the port: factory_words, factory_words_put
   nemia template lint <folder|archive>
                                check a template's folder or archive: every problem at once, each at its
                                file and line
@@ -379,7 +376,7 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                on the port: condition
   nemia refresh <runId> [<step>] [--base [--off]]
                                take the new revisions: a run keeps the workflow, agents, skills and
-                               factory rules it resolved when it started, and this pins it to the
+                               factory's rules it resolved when it started, and this pins it to the
                                ones they hold now, so every filing after it — a new step, a retry,
                                a round — is filed on them. What has already been filed is not re-run,
                                and the steps the run has are neither added to nor removed. Refused of
@@ -547,11 +544,6 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                a choice; the daemon merges once each has one and each proposal applied
                                each tool's words: tools.md#factory_resolve
                                on the port: factory_resolve
-  nemia factory instruct <name> --file <path>|- | --clear
-                               write the instruction the store keeps for a factory (- for stdin), what
-                               Nemia is to know of it and no step is told, or remove it with --clear
-                               each tool's words: tools.md#factory_instruct, tools.md#factory_instruct_delete
-                               on the port: factory_instruct, factory_instruct_delete
   nemia factory trust <name>
                                trust a factory's places for the harnesses its steps run on, so each
                                place's own settings apply to them

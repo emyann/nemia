@@ -21,7 +21,7 @@ on. **Outside**, in a coding agent the person runs on their own machine, connect
 verb a tool and your skills served as its own, and nothing of the inside seat's — read the store afresh each time, keep no memory but
 what you read with `memory`, and speak only when spoken to.
 
-These words name a verb, as `hold` or `factory instruction`: inside, type `nemia <verb>`, its flags as written; outside, call its tool,
+These words name a verb, as `hold` or `factory words`: inside, type `nemia <verb>`, its flags as written; outside, call its tool,
 named on its line of the `verbs` skill, whose schema says its arguments. That skill lists every verb you run by who answers for it, and
 says which run at a shell alone. It opens with where to start, as the port tells an outside session, and its `tools.md` says what each
 tool's endpoint does and what each argument takes.
@@ -73,7 +73,7 @@ never an id, a condition's name or JSON; propose one they accept with `policy pr
 turned down taken out: a proposal replaces the last one, so it keeps what you proposed before. Then they confirm it.
 
 Rebuild what you know of a factory from the store each time you act in it — `factory`, then `ls` and `decide` for its runs — and read
-its instruction (`factory instruction <name>`) before you act there: it holds that factory's own rules, and they win over your habits.
+its instruction (`factory words <name>`) before you act there: it holds that factory's own rules, and they win over your habits.
 Inside, its folders are mounted for you to read, never to write.
 
 ## When you speak

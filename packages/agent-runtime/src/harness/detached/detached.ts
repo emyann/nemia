@@ -111,14 +111,15 @@ export type HarnessSpec = {
    * and may read the disk to find it, as `prepare` does; `events` is pure, given the line parsed, the
    * byte offset it starts at, and the file, for a refusal to name. Absent, the runner has no `transcript`, and `logs` is what it gives.
    * `records`, optional, finds the record of many sessions in one pass, each id's paths, where `file` asked once an id would
-   * list the harness's folders once an id.
+   * list the harness's folders once an id. `file` and `records` are given the harness folders the runs' tasks ran under
+   * (`RunFile.harnessFolder`), where their records are looked for beside the harness's own.
    * `spent`, optional, is what the session at work has spent so far by its record `file`, as the harness wrote it there at or after
    * `since`, the run's start in ms (`Sighting.spent`); a throw is a line of it that does not decode.
    */
   transcript?: {
-    file: (nativeId: string) => string | undefined;
+    file: (nativeId: string, harnessFolder?: string) => string | undefined;
     events: (entry: unknown, offset: number, file: string) => TranscriptEvent[];
-    records?: (nativeIds: readonly string[]) => Map<string, string[]>;
+    records?: (nativeIds: readonly string[], harnessFolders?: readonly string[]) => Map<string, string[]>;
     spent?: (file: string, since: number) => SpentSoFar | undefined;
   };
   /**
@@ -272,7 +273,7 @@ const sightingOf = (
  */
 const spentOf = (spec: HarnessSpec, run: RunFile) => {
   const read = spec.transcript?.spent;
-  const file = read && run.nativeId && run.capUsd !== undefined ? spec.transcript?.file(run.nativeId) : undefined;
+  const file = read && run.nativeId && run.capUsd !== undefined ? spec.transcript?.file(run.nativeId, run.harnessFolder) : undefined;
   if (!read || file === undefined) return undefined;
   try {
     const spent = read(file, startOf(run));
@@ -294,6 +295,9 @@ const withSpent = (spec: HarnessSpec, run: RunFile, sighting: Sighting, warning?
 
 /** The spend cap a request asked for, as its run file keeps it (`RunFile.capUsd`): none where it asked none. */
 const capOf = (r: SpawnRequest) => (r.config?.budgetUsd !== undefined ? { capUsd: r.config.budgetUsd } : {});
+
+/** The harness folder a request ran its session under, as its run file keeps it (`RunFile.harnessFolder`): none where it asked none. */
+const folderOf = (r: SpawnRequest) => (r.config?.harnessFolder !== undefined ? { harnessFolder: r.config.harnessFolder } : {});
 
 /** The file a command's worker reads once at its exit, for a spec that runs a task's command and a task that names one. */
 const terminationOf = (spec: HarnessSpec, r: SpawnRequest) =>
@@ -547,6 +551,13 @@ const outputOps = (spec: HarnessSpec, dir: string) =>
       }
     : {}) satisfies Pick<RunnerOps, 'output'>;
 
+/** The harness folders the sessions ran under, each once, as their run files keep them: a session with no run file names none. */
+const foldersOf = (spec: HarnessSpec, root: string, sessions: readonly { name: string }[]) => [
+  ...new Set(
+    sessions.flatMap((s) => (fs.existsSync(runFileOf(spec, root, s.name)) ? (runNamed(spec, root, s.name)?.run.harnessFolder ?? []) : [])),
+  ),
+];
+
 /**
  * What a detached runner keeps of a session, off one listing of its run folder: `files`, the session's run file and every file
  * beside it, each named by the run's name and an end after a dot, a name with no dot being no session's; and `records`, by
@@ -568,7 +579,12 @@ const sessionFilesOf = (spec: HarnessSpec, root: string) => {
       const reader = spec.transcript;
       const ids = sessions.flatMap((s) => (s.nativeId ? [s.nativeId] : []));
       if (!reader || !ids.length) return new Map<string, string[]>();
-      const found = reader.records?.(ids);
+      const folders = foldersOf(
+        spec,
+        root,
+        sessions.filter((s) => s.nativeId),
+      );
+      const found = reader.records?.(ids, folders);
       const of = (id: string) => {
         if (found) return found.get(id) ?? [];
         const file = reader.file(id);
@@ -621,7 +637,7 @@ const transcriptOf = (spec: HarnessSpec, root: string, reader: NonNullable<Harne
       try: async () => {
         const hit = runNamed(spec, root, sessionId);
         const nativeId = hit ? hit.run.nativeId : sessionId;
-        return readTranscript(nativeId ? reader.file(nativeId) : undefined, after, reader.events);
+        return readTranscript(nativeId ? reader.file(nativeId, hit?.run.harnessFolder) : undefined, after, reader.events);
       },
       catch: (cause) =>
         new RunnerError({ verb: 'transcript', message: `${spec.name}: ${cause instanceof Error ? cause.message : String(cause)}` }),
@@ -640,6 +656,7 @@ const followOps = (spec: HarnessSpec, root: string, dir: string) => {
     return {
       state: stateOfWord(wordOf(spec, root, name, at.run, instantNow())),
       ...(at.run.nativeId ? { nativeId: at.run.nativeId } : {}),
+      ...(at.run.harnessFolder ? { harnessFolder: at.run.harnessFolder } : {}),
     };
   };
   return {
@@ -883,6 +900,13 @@ const LEFT_RUNNING = (name: string, { group, scope }: Left) => {
   );
 };
 
+/** What a request's run file keeps of what it asked: its termination message, its spend cap and its harness folder. */
+const askedOf = (spec: HarnessSpec, r: SpawnRequest) => ({ ...terminationOf(spec, r), ...capOf(r), ...folderOf(r) });
+
+/** The run a request resumes and the cost it carries, where the harness carries one across a resume. */
+const resumedOf = <C>(spec: HarnessSpec, r: SpawnRequest, carried: (resumeFrom: string) => C) =>
+  spec.resumeCostCarried && r.resumeFrom ? { resumeFrom: r.resumeFrom, carried: carried(r.resumeFrom) } : {};
+
 /** What a look at a run finds: its sighting, a warning, or both. */
 type Looked = { sighting?: Sighting; warning?: string };
 
@@ -979,13 +1003,10 @@ const runnerOf = (spec: HarnessSpec, root: string, bounds: ReturnType<typeof wor
             ...(spec.streams ? { streams } : {}),
             stopFile: stopFile(r.name),
             ...(spec.start ? { start: spec.start } : {}),
-            ...(spec.resumeCostCarried && r.resumeFrom
-              ? { resumeFrom: r.resumeFrom, carried: carriedBy(readAll(), r.resumeFrom, Date.now(), r.name) }
-              : {}),
+            ...resumedOf(spec, r, (from) => carriedBy(readAll(), from, Date.now(), r.name)),
             ...(input ? { input } : {}),
           };
-          fs.writeFileSync(runFile(r.name), firstRunFile({ ...plan, ...terminationOf(spec, r), ...capOf(r), ...bounds, ...limit, ranIn }));
-
+          fs.writeFileSync(runFile(r.name), firstRunFile({ ...plan, ...askedOf(spec, r), ...bounds, ...limit, ranIn }));
           const pid = startWorker(runFile(r.name), r.cwd, argv, { log: logFile(r.name), bareIfRefused: limit.memoryLimit === undefined });
           if (pid !== undefined) writeLaunched(launchedFile(r.name), pid);
         },

@@ -372,7 +372,8 @@ export type StepAgent = {
    */
   customInstructions?: string;
   /**
-   * The rules of the factory the run was started in (`nemia factory rules`), as `nemia start` read them and froze them with the step: told
+   * The rules of the factory the run was started in (`nemia factory words --rules`), as `nemia start` read them and froze them with the
+   * step: told
    * after the custom instructions and before the step's own note, so a later edit reaches no run already started. Absent in a factory
    * that keeps none, and on a step on a remote agent, which is not told them. Written by `parseWorkflow` alone.
    */

@@ -3,7 +3,7 @@
  * unless the request says `noTrust`: git is its whole subject, so its places are real repositories, and the trust writes the harness's
  * scratch `.claude.json`, never the person's.
  */
-import { config } from '../../../test/harness.ts';
+import { root } from '../../../test/harness.ts';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -36,9 +36,9 @@ const gitRepo = (prefix: string) => {
   return repo;
 };
 
-/** The folders Claude Code trusts in the harness's scratch `.claude.json`. */
+/** The folders Claude Code trusts in the factory `forge`'s own `.claude.json`. */
 const trusted = () => {
-  const file = path.join(config, '.claude.json');
+  const file = path.join(root, 'factories', 'forge', 'harness', 'claude', '.claude.json');
   if (!fs.existsSync(file)) return [];
   const projects = (JSON.parse(fs.readFileSync(file, 'utf8')) as { projects?: Record<string, { hasTrustDialogAccepted?: boolean }> })
     .projects;

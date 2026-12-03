@@ -113,6 +113,18 @@ const RunFileSchema = Schema.StructWithRest(
 /** An attached session's run file, as its holder wrote it. */
 export type AttachedRun = typeof RunFileSchema.Type;
 
+const RequestFolder = Schema.Struct({ config: Schema.Struct({ harnessFolder: Schema.String }) });
+
+/**
+ * The harness folder a session's task ran under (`config.harnessFolder`), read off the spawn its run file keeps; undefined where the
+ * task had none, and for a run file written before the folders.
+ * @param run The session's run file.
+ */
+export const harnessFolderOfRun = (run: AttachedRun | undefined) => {
+  const request = run?.request;
+  return request !== undefined && Schema.is(RequestFolder)(request) ? request.config.harnessFolder : undefined;
+};
+
 /** The folder of an engine's attached sessions: the store's drains' folder too (`drainFolder`), where they are kept beside them. */
 const attachedDir = (root: string) => drainFolder(root);
 

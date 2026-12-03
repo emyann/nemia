@@ -24,13 +24,12 @@ const SRC = path.join(import.meta.dirname, '..', 'src');
 const AE_ROOT_READER = 'cli/main.ts';
 
 /**
- * The modules that may read `os.homedir()`, each with what home it reads: the CLI's entry, for the engine's store, and the five that
- * find a harness's own configuration, which lives in the person's home whatever the engine's root is. Five in all, and the sweep
+ * The modules that may read `os.homedir()`, each with what home it reads: the CLI's entry, for the engine's store, and the three that
+ * find a harness's own configuration, which lives in the person's home whatever the engine's root is. Four in all, and the sweep
  * refuses a stale entry, so the count here and the record cannot drift apart unnoticed.
  */
 const HOMEDIR_ALLOWED: Readonly<Record<string, string>> = {
   'cli/main.ts': "the engine's store, AE_ROOT's default",
-  'harness/claude/transcript.ts': "Claude Code's own transcripts, under CLAUDE_CONFIG_DIR or ~/.claude",
   'harness/claude/trust.ts': "Claude Code's own ~/.claude.json, and the home it never keeps a trust for",
   'harness/codex/codex.ts': "Codex's own configuration, under CODEX_HOME or ~/.codex",
   'harness/codex/transcript.ts': "Codex's own sessions, under CODEX_HOME or ~/.codex",
@@ -99,8 +98,8 @@ test("src/cli/main.ts is the one module that reads AE_ROOT or names the engine's
 test("os.homedir() is read in the CLI's entry and the harnesses' own homes, and nowhere else", () => {
   assert.equal(
     Object.keys(HOMEDIR_ALLOWED).length,
-    5,
-    "this file's own words say five: a file taken out of the allow-list is said there too",
+    4,
+    "this file's own words say four: a file taken out of the allow-list is said there too",
   );
   const refused = sources()
     .filter((f) => !(f in HOMEDIR_ALLOWED))

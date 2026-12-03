@@ -56,8 +56,8 @@ describe("a takeover's plan, row by row", () => {
   });
   test("the store's rules are said unread, with the line that writes them into the tree", () => {
     const lines = adoptLines(adoptPlan(made, adoption(), [], '/s/factories/f/RULES.md'), 'sha256:d', 'adopt');
-    assert.ok(lines.some((l) => l.includes('nemia factory rules f --file /s/factories/f/RULES.md')));
-    assert.ok(!adoptLines(adoptPlan(made, adoption(), [], null), 'sha256:d', 'adopt').some((l) => l.includes('nemia factory rules')));
+    assert.ok(lines.some((l) => l.includes('nemia factory words f --rules /s/factories/f/RULES.md')));
+    assert.ok(!adoptLines(adoptPlan(made, adoption(), [], null), 'sha256:d', 'adopt').some((l) => l.includes('nemia factory words')));
   });
   test('the runs waiting or in flight are counted under the policy after', () => {
     const plan = adoptPlan(made, adoption({ wiring: { workflows: ['a'], hires: {}, revisions: 'follow' } }), ['r2', 'r1'], null);

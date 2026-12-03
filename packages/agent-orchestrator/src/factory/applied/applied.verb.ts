@@ -756,5 +756,5 @@ const applied = Effect.fn('applied')(function* (args: Args, given: string) {
  */
 export const filedFromTemplate = Effect.fn('filedFromTemplate')(function* (args: Args, given: string) {
   const filed = yield* applied(args, given);
-  return { ...filed, trusts: yield* volumesTrusted(filed.volumes, args.noTrust === true) };
+  return { ...filed, trusts: yield* volumesTrusted(filed.volumes, args.noTrust === true, filed.name) };
 });

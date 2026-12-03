@@ -325,3 +325,41 @@ test('a write that lands between the read and the removal is not lost', () => {
   assert.deepEqual(held(file).projects, { '/srv/session': { lastCost: 2 } });
   assert.deepEqual(beside(file), ['.claude.json']);
 });
+
+describe("a harness folder: the trust of a factory's sessions is kept in the folder's own `.claude.json`", () => {
+  test("trustFolder writes the record into the folder and leaves the engine's own file as it was; trustedFolder and untrustFolder read and take it back there", () => {
+    const engine = scratch('ae-trust-engine-');
+    const folder = scratch('ae-trust-folder-');
+    const dir = scratch('ae-trust-dir-');
+    const own = path.join(engine, '.claude.json');
+    fs.writeFileSync(own, JSON.stringify({ projects: {} }));
+    inConfigDir(engine, () => {
+      assert.equal(trustedFolder('claude', dir, undefined, undefined, folder), false);
+      const given = trustFolder('claude', dir, undefined, undefined, folder);
+      assert.equal(given?.wrote, true);
+      assert.equal(given?.file, path.join(folder, '.claude.json'));
+      assert.equal(trustedFolder('claude', dir, undefined, undefined, folder), true);
+      assert.equal(trustedFolder('claude', dir), false, "the engine's own file does not hold it");
+      assert.deepEqual(JSON.parse(fs.readFileSync(own, 'utf8')), { projects: {} });
+      assert.deepEqual(untrustFolder('claude', dir, undefined, folder)?.took, [path.resolve(dir)]);
+      assert.equal(trustedFolder('claude', dir, undefined, undefined, folder), false);
+    });
+  });
+  test("a folder's first file starts with the folders the engine's own file trusts, so the trust a factory had survives its folder", () => {
+    const engine = scratch('ae-trust-engine-');
+    const folder = scratch('ae-trust-folder-');
+    fs.writeFileSync(
+      path.join(engine, '.claude.json'),
+      JSON.stringify({
+        oauthAccount: { secret: 1 },
+        projects: { '/srv/a': { hasTrustDialogAccepted: true }, '/srv/b': { hasTrustDialogAccepted: false } },
+      }),
+    );
+    inConfigDir(engine, () => {
+      assert.equal(trustFolder('claude', '/srv/new', undefined, undefined, folder)?.wrote, true);
+      const made = JSON.parse(fs.readFileSync(path.join(folder, '.claude.json'), 'utf8'));
+      assert.deepEqual(Object.keys(made), ['projects'], "only the trust is carried over, nothing else of the engine's file");
+      assert.deepEqual(Object.keys(made.projects).sort(), ['/srv/a', '/srv/new']);
+    });
+  });
+});

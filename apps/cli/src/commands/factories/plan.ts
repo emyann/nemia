@@ -114,7 +114,7 @@ export function adoptLines({ plan, digest, line }: FactoryAdoptPlan) {
     ...(rules === null
       ? []
       : [
-          `rules: ${rules} will no longer be read; the tree's are. To keep them, write them into the tree once it is taken over: nemia factory rules ${factory} --file ${rules}`,
+          `rules: ${rules} will no longer be read; the tree's are. To keep them, write them into the tree once it is taken over: nemia factory words ${factory} --rules ${rules}`,
         ]),
     runsLine(plan.runs),
     ...stranded.cards.map((c) => `stranded: the card ${c.name}, filed for ${c.workflow ?? ''}, which the template does not offer`),

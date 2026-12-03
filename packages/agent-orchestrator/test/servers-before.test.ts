@@ -19,6 +19,8 @@ import { engineOf, runWith } from '../src/runtime-client.ts';
 import { serversBefore } from '../src/factory/servers/servers.verb.ts';
 import { plantKey, writeFactoryServers } from '../testing.ts';
 import { serversKey } from '../src/factory/door/index.ts';
+import { harnessFolderOf } from '../src/factory/harness-folder/harness-folder.ts';
+import { DEFAULT_NAMESPACE } from '../src/factory/factory.ts';
 
 const ROOT = scratch('wf-servers-before-');
 
@@ -114,4 +116,12 @@ test('a record that does not read refuses every step that names a server, naming
   assert.ok(read.refuses('claude', ['github']), 'a step that names a server is not filed');
   assert.equal(read.refuses('claude', undefined), null, 'a step that names none never reads the record');
   assert.deepEqual(engine().mcpReads, [], 'and nothing was asked of the engine: there was no record to read states of');
+});
+
+test("a named factory's servers are read under its own harness folder, and the default factory's under the harness's own", async () => {
+  writeFactoryServers(ROOT, factory(), { github: GITHUB });
+  writeFactoryServers(ROOT, DEFAULT_NAMESPACE, { github: GITHUB });
+  await before();
+  await runWith(engineOf(engine().layer), serversBefore(DEFAULT_NAMESPACE, ROOT));
+  assert.deepEqual(engine().mcpFolders, [harnessFolderOf(ROOT, factory(), 'claude'), undefined]);
 });

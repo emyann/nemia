@@ -1,6 +1,6 @@
 /**
  * Nemia's group (`NemiaGroup`), added to the one `Api` (`api.ts`) beside the others: where she is and her level set, the facts she keeps,
- * an agent's rules for auto, her chat and its stream, and her custom instructions. She is no object of a namespace — the orchestrator's
+ * an agent's rules for auto, her chat and its stream. She is no object of a namespace — the orchestrator's
  * own agent, one per store — so her routes sit at the cluster's paths, as they always did. What each takes and answers is in nemia.ts.
  */
 import { Schema } from 'effect';
@@ -19,9 +19,6 @@ import {
   ChatStreamEvent,
   ChatStreamHeaders,
   ChatStreamQuery,
-  NemiaInstructions,
-  NemiaInstructionsCleared,
-  NemiaInstructionsWrite,
   NemiaLevel,
   NemiaLevelSet,
   NemiaMemory,
@@ -44,7 +41,6 @@ const NemiaMemoryObject = NemiaMemory.annotate({ identifier: 'NemiaMemory' });
 const PolicyListObject = PolicyList.annotate({ identifier: 'PolicyList' });
 const PolicyReachObject = PolicyReach.annotate({ identifier: 'PolicyReach' });
 const ChatHistoryObject = ChatHistory.annotate({ identifier: 'ChatHistory' });
-const NemiaInstructionsObject = NemiaInstructions.annotate({ identifier: 'NemiaInstructions' });
 
 /**
  * Nemia's routes.
@@ -70,8 +66,6 @@ const NemiaInstructionsObject = NemiaInstructions.annotate({ identifier: 'NemiaI
  *   `POST /api/nemia/chat/answer` — an ask of hers answered: 404 for one her chat does
  *   not hold, 409 for one answered already, 422 for picks that do not answer it. `POST /api/nemia/chat/read` — the read mark moved: 404 for
  *   an event her chat does not hold. `POST /api/nemia/chat/stop` — the turn she is answering stopped: 409 where she is not answering.
- * - `GET|PUT|DELETE /api/nemia/instructions` — her custom instructions, read (a file there that does not read answered in `error`),
- *   written (`{ words }`: 422 for blank words or a frontmatter block) and cleared; her open session is told at her keeper's next beat.
  */
 export class NemiaGroup extends HttpApiGroup.make('nemia').add(
   HttpApiEndpoint.get('level', '/api/level', { success: NemiaLevelObject, error: [Invalid] }).annotate(
@@ -175,23 +169,4 @@ export class NemiaGroup extends HttpApiGroup.make('nemia').add(
     success: ChatReadMark,
     error: [Missing, Failed],
   }).annotate(OpenApi.Description, "Moves the person's read mark in Nemia's chat to the event the body names. Answers ChatReadMark."),
-  HttpApiEndpoint.get('instructions', '/api/nemia/instructions', { success: NemiaInstructionsObject, error: [Missing, Invalid] }).annotate(
-    OpenApi.Description,
-    "Reads Nemia's custom instructions: the file they are kept in, their words, and why the file does not read where it does not. Answers NemiaInstructions.",
-  ),
-  HttpApiEndpoint.put('writeInstructions', '/api/nemia/instructions', {
-    payload: NemiaInstructionsWrite,
-    success: NemiaInstructionsObject,
-    error: [Missing, Invalid, Failed],
-  }).annotate(
-    OpenApi.Description,
-    "Writes Nemia's custom instructions, the words she is told after her own. Answers NemiaInstructions as they are now.",
-  ),
-  HttpApiEndpoint.delete('clearInstructions', '/api/nemia/instructions', {
-    success: NemiaInstructionsCleared,
-    error: [Missing, Invalid, Failed],
-  }).annotate(
-    OpenApi.Description,
-    "Clears Nemia's custom instructions. Answers NemiaInstructionsCleared, with whether there were words to remove.",
-  ),
 ) {}

@@ -173,9 +173,21 @@ describe("nemia agents' handlers: both places read with what each agent can do, 
       assert.equal(fs.readFileSync(file, 'utf8'), 'Write it down in French.\n');
       assert.deepEqual(await asked('agents', 'custom', 'scribe', '--repo', repo), written);
       assert.equal(one(await handled(AGENTS, { repo }, { e: noEngine(), env: ENV }), 'scribe')?.custom, file);
-      assert.deepEqual(await asked('agents', 'custom', 'scribe', '--clear', '--repo', repo), { name: 'scribe', file, removed: true });
+      assert.deepEqual(await asked('agents', 'custom', 'scribe', '--clear', '--repo', repo), {
+        name: 'scribe',
+        file,
+        words: null,
+        error: null,
+        removed: true,
+      });
       assert.equal(fs.existsSync(file), false);
-      assert.deepEqual(await asked('agents', 'custom', 'scribe', '--clear', '--repo', repo), { name: 'scribe', file, removed: false });
+      assert.deepEqual(await asked('agents', 'custom', 'scribe', '--clear', '--repo', repo), {
+        name: 'scribe',
+        file,
+        words: null,
+        error: null,
+        removed: false,
+      });
       assert.equal(one(await handled(AGENTS, { repo }, { e: noEngine(), env: ENV }), 'scribe')?.custom, null);
     },
   );
@@ -222,7 +234,13 @@ describe("nemia agents' handlers: both places read with what each agent can do, 
     const nemia = path.join(CUSTOM, 'nemia.md');
     assert.equal((await custom({ name: 'nemia', repo, words: 'Answer in French.\n' })).file, nemia);
     assert.equal(fs.readFileSync(nemia, 'utf8'), 'Answer in French.\n');
-    assert.deepEqual(await custom({ name: 'nemia', repo, clear: true }), { name: 'nemia', file: nemia, removed: true });
+    assert.deepEqual(await custom({ name: 'nemia', repo, clear: true }), {
+      name: 'nemia',
+      file: nemia,
+      words: null,
+      error: null,
+      removed: true,
+    });
     assert.equal(fs.existsSync(nemia), false);
   });
   s.test('the words of nemia agents run say the dollars a try is capped at, the budget a try is started with', () => {

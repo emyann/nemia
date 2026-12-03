@@ -11,10 +11,10 @@
  * Beside the objects, each through its entry of the package's, called by type: where agent files are looked for (`sources`, `nemia agents
  * sources`), in no namespace; one copied into yours (`copy`, `nemia copy agents/<name> --file <file>`), in `default` alone;
  * and a person's custom instructions
- * for an agent (`instructions`, `nemia agents custom`), one record per agent's name, told to whichever agent of that name a run finds:
- * read in any namespace — a file there that does not read answered with why, beside no words — and written and cleared in `default`
- * alone. A run reads them once, at its start, so a write or a clear reaches only the runs started after it. A name in a path is refused
- * (400) before a file is read, so none reaches outside the folder; a name no place has is a 404.
+ * for an agent (`instructions`, `nemia agents custom`), Nemia's among them, one record per agent's name, told to whichever agent of that
+ * name a run finds: read — a file there that does not read answered with why, beside no words — and written, or cleared by null words,
+ * at the library's one route. A run reads them once, at its start, so a write or a clear reaches only the runs started after it. A
+ * name in a path is refused (400) before a file is read, so none reaches outside the folder; a name no place has is a 404.
  */
 import path from 'node:path';
 import { Effect } from 'effect';
@@ -40,23 +40,12 @@ import {
   type AgentReading,
 } from 'agent-orchestrator';
 import { AGENTS_FOLDER, agentDraftOf as agentFileDraft, agentNameRefusal, WorkflowError } from 'agent-orchestrator/workflow';
-import {
-  type Agent,
-  type AgentInstructions,
-  type AgentInstructionsCleared,
-  type AgentSpec,
-  Api,
-  API_VERSION,
-  BadRequest,
-  type DefinitionFiles,
-  Invalid,
-  type AgentWrite,
-} from 'objects';
+import { type Agent, type AgentSpec, Api, API_VERSION, BadRequest, type DefinitionFiles, Invalid, type AgentWrite } from 'objects';
 import type { Served } from '../layer.ts';
 import { repoLayer } from '../factory/place.ts';
 import { agentDraftOf, listingOf, saved, type LibraryAgent } from './agents.ts';
 import { queryOf } from '../factory/parts/index.ts';
-import { answered, answeredIn, answeredWriteIn } from '../objects/refused.ts';
+import { answered, answeredWriteIn } from '../objects/refused.ts';
 import { wantsTable } from '../objects/table.ts';
 import { markdownNamesIn } from '../workflows/builder.ts';
 import {
@@ -243,9 +232,6 @@ const versioned = (route: string, version: string | undefined) => {
   return version;
 };
 
-/** Where an agent's custom instructions are, as a refusal names it. */
-const instructionsPath = (namespace: string, name: string) => `/api/namespaces/${namespace}/agents/${name}/instructions`;
-
 /** `name` as an agent's, or a 400 (`BadRequest`) in the package's words, before any file is read. */
 const agentNamed = (route: string, name: string) => {
   const wrong = agentNameRefusal(name);
@@ -253,26 +239,14 @@ const agentNamed = (route: string, name: string) => {
   return name;
 };
 
-/** What `nemia agents custom` answers when it is asked for words: the words read or written, never a clear's. */
-const wordsOf = (answer: AgentInstructions | AgentInstructionsCleared) => {
-  if ('removed' in answer) throw new Error(`nemia agents custom answered a clear of ${answer.name} where its words were asked.`);
-  return answer;
-};
-
-/** What `nemia agents custom` answers when it is asked to clear: the clear, never words. */
-const clearedOf = (answer: AgentInstructions | AgentInstructionsCleared) => {
-  if (!('removed' in answer)) throw new Error(`nemia agents custom answered the words of ${answer.name} where a clear was asked.`);
-  return answer;
-};
-
 /**
  * The custom instructions for the agent `name`, read through `nemia agents custom`'s entry on the request's repository: a file there the
  * package refuses — a link, a frontmatter block, not a file — answered with its words in `error`, beside no words, since it stops every
  * run naming the agent until it is cleared or written again; a name no place has is the package's `Missing`.
  */
-async function instructionsRead(s: Served, name: string) {
+async function instructionsRead(s: Served, name: string, repo: string | undefined) {
   try {
-    return wordsOf(await s.inRequest(AGENTS_CUSTOM.handler({ name, repo: s.repo })));
+    return await s.inRequest(AGENTS_CUSTOM.handler({ name, repo }));
   } catch (err) {
     if (!(err instanceof WorkflowError)) throw err;
     return { name, file: customInstructionsFile(s.home, name), words: null, error: err.message };
@@ -427,19 +401,15 @@ export const agentsHandlers = readsBounded(Api, 'agents', (handlers) =>
     .handle('card', ({ params: { namespace, name }, query }) => answeredWriteIn(namespace, (s) => cardIn(s, namespace, name, query.origin)))
     .handle('read', ({ payload }) => answered(async () => agentReadOf(payload)))
     .handle('sources', ({ query }) => answered((s) => s.inRequest(AGENTS_SOURCES.handler(query))))
-    .handle('instructions', ({ params: { namespace, name } }) =>
-      answeredIn(namespace, (s) => instructionsRead(s, agentNamed(`GET ${instructionsPath(namespace, name)}`, name))),
+    .handle('instructions', ({ params: { name }, query }) =>
+      answered((s) => instructionsRead(s, agentNamed(`GET /api/agents/${name}/instructions`, name), query.repo)),
     )
     .handle('putInstructions', ({ params: { name }, query, payload: { words } }) =>
       answered(async (s) => {
         const agent = agentNamed(`PUT /api/agents/${name}/instructions`, name);
-        return wordsOf(await s.inRequest(AGENTS_CUSTOM.handler({ name: agent, repo: query.repo, words })));
-      }),
-    )
-    .handle('deleteInstructions', ({ params: { name }, query }) =>
-      answered(async (s) => {
-        const agent = agentNamed(`DELETE /api/agents/${name}/instructions`, name);
-        return clearedOf(await s.inRequest(AGENTS_CUSTOM.handler({ name: agent, repo: query.repo, clear: true })));
+        return await s.inRequest(
+          AGENTS_CUSTOM.handler(words === null ? { name: agent, repo: query.repo, clear: true } : { name: agent, repo: query.repo, words }),
+        );
       }),
     ),
 );

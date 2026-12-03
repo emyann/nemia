@@ -37,9 +37,8 @@ test('each endpoint a moved verb names a repository on declares `repo` in its qu
     ['/api/namespaces/{namespace}/agents', 'get'],
     ['/api/namespaces/{namespace}/agents/{name}/card', 'get'],
     ['/api/agents/{name}', 'delete'],
-    ['/api/namespaces/{namespace}/agents/{name}/instructions', 'get'],
+    ['/api/agents/{name}/instructions', 'get'],
     ['/api/agents/{name}/instructions', 'put'],
-    ['/api/agents/{name}/instructions', 'delete'],
     ['/api/workflows/{name}', 'delete'],
   ] as const)
     assert.ok(declared(route, method).includes('repo'), `${method.toUpperCase()} ${route} declares ?repo=`);

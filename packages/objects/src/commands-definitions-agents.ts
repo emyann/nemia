@@ -142,14 +142,7 @@ const CUSTOM_SPEC: Spec = {
 /** `nemia agents custom`: a person's custom instructions for one agent, read bare, written from `--file`, removed with `--clear`. */
 export const AGENTS_CUSTOM_WORDS = {
   name: 'agents custom',
-  served: [
-    { endpoint: 'agents.instructions' },
-    { endpoint: 'agents.putInstructions', as: 'agents_custom_put' },
-    { endpoint: 'agents.deleteInstructions', as: 'agents_custom_delete' },
-    { endpoint: 'nemia.instructions', as: 'nemia_instructions' },
-    { endpoint: 'nemia.writeInstructions', as: 'nemia_instructions_put' },
-    { endpoint: 'nemia.clearInstructions', as: 'nemia_instructions_delete' },
-  ],
+  served: [{ endpoint: 'agents.instructions' }, { endpoint: 'agents.putInstructions', as: 'agents_custom_put' }],
   usage: '<name> [--file <path>|-] [--clear] [--repo .]',
   help: [
     'your custom instructions for that agent: words you add to it without',
@@ -168,7 +161,7 @@ export const AGENTS_CUSTOM_WORDS = {
   class: { bare: 'read', sets: 'ask', setsBy: ['--file', '--clear'], readsBy: ['--repo'] },
   only: {
     side: 'cli',
-    why: "the api serves it as the Agent's `instructions`, `putInstructions` and `deleteInstructions` verbs of `objects`' Api (read at `/api/namespaces/:namespace/agents/:name/instructions`, written at the library's `/api/agents/:name/instructions`) and Nemia's at `/api/nemia/instructions`, each calling this entry's handler: no route of its own",
+    why: "the api serves it as the Agent's `instructions` and `putInstructions` verbs of `objects`' Api, read and written (null clears) at `/api/agents/:name/instructions`, Nemia's too, since hers is the agent `nemia`'s, each calling this entry's handler: no route of its own",
   },
 } as const satisfies CommandWords;
 

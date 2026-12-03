@@ -27,10 +27,12 @@ execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: repo });
 addFactory({ name: 'elsewhere', volumes: [repo].map((r) => `${r}:rw`) });
 
 type CustomInstructionsAnswer = import('objects').AgentInstructions;
-type CustomInstructionsCleared = import('objects').AgentInstructionsCleared;
 
-/** Where an agent's custom instructions are, in `namespace` (`default` unless said), read on the scratch repository. */
-const at = (name: string, namespace = 'default') =>
+/** Where an agent's custom instructions are, read on the scratch repository. */
+const at = (name: string) => `/api/agents/${name}/instructions?repo=${encodeURIComponent(repo)}`;
+
+/** Where they were once read, in a namespace: no route now. */
+const inNamespace = (name: string, namespace = 'default') =>
   `/api/namespaces/${namespace}/agents/${name}/instructions?repo=${encodeURIComponent(repo)}`;
 
 const CUSTOM = path.join(root, 'custom-instructions');
@@ -41,9 +43,12 @@ fs.mkdirSync(path.join(root, 'workflows', 'agents'), { recursive: true });
 fs.writeFileSync(path.join(root, 'workflows', 'agents', 'archivist.md'), '---\ndescription: Files it away.\n---\nFile it away.\n');
 
 const json = { 'content-type': 'application/json' };
-/** A write or a clear of `url`, sent to the library's path of the same agent: the instructions are written at the store's level alone. */
+/** A clear of `url`: the words null. */
+const clear = (url: string) => send('PUT', url, { words: null });
+
+/** A request to `url` with `body`: a write, or, with words null, a clear. */
 const send = (method: string, url: string, body: unknown, headers: Record<string, string> = json) =>
-  app.request(url.replace(/^\/api\/namespaces\/[^/]+\/agents\//, '/api/agents/'), {
+  app.request(url, {
     method,
     headers,
     body: typeof body === 'string' ? body : JSON.stringify(body),
@@ -70,10 +75,10 @@ async function refused(res: () => Response | Promise<Response>, status: number) 
   return body.error;
 }
 
-describe('a person’s custom instructions for an agent: none at first, put in your store and read back, saved over a file that does not read, cleared whatever the body says, the command line’s keys none of the body', () => {
+describe('a person’s custom instructions for an agent: none at first, put in your store and read back, saved over a file that does not read, cleared by words null, the command line’s keys none of the body', () => {
   const s = story(test);
   s.test(
-    "GET answers none for an agent without custom instructions; PUT writes your store's file and GET reads it back; DELETE removes it",
+    "GET answers none for an agent without custom instructions; PUT writes your store's file and GET reads it back; PUT with words null removes it",
     async () => {
       const none = (await (await app.request(at('scribe'))).json()) as CustomInstructionsAnswer;
       assert.deepEqual(none, { name: 'scribe', file: path.join(root, 'custom-instructions', 'scribe.md'), words: null, error: null });
@@ -96,22 +101,22 @@ describe('a person’s custom instructions for an agent: none at first, put in y
       assert.equal(yours.status, 200, 'an agent of yours takes custom instructions too');
 
       for (const name of ['scribe', 'archivist']) {
-        const first = await send('DELETE', at(name), {});
+        const first = await clear(at(name));
         assert.equal(first.status, 200);
-        assert.deepEqual(await first.json(), { name, file: path.join(CUSTOM, `${name}.md`), removed: true });
-        const again = (await (await send('DELETE', at(name), {})).json()) as CustomInstructionsCleared;
+        assert.deepEqual(await first.json(), { name, file: path.join(CUSTOM, `${name}.md`), words: null, error: null, removed: true });
+        const again = (await (await clear(at(name))).json()) as CustomInstructionsAnswer;
         assert.equal(again.removed, false, 'a second clear finds none');
       }
       assert.deepEqual(held(), {});
     },
   );
-  s.test('one record per agent name: read in any namespace, the same as in `default`', async () => {
+  s.test('one record per agent name, at the library: the same read at the store whatever the factory', async () => {
     assert.equal((await send('PUT', at('scribe'), { words: 'Everywhere the same.' })).status, 200);
-    const res = await app.request(at('scribe', 'elsewhere'));
+    const res = await app.request(at('scribe'));
     const read = (await res.json()) as CustomInstructionsAnswer;
     assert.equal(res.status, 200, JSON.stringify(read));
     assert.deepEqual([read.words, read.file], ['Everywhere the same.', path.join(CUSTOM, 'scribe.md')]);
-    assert.equal((await send('DELETE', at('scribe'), {})).status, 200, 'cleared, for what follows');
+    assert.equal((await clear(at('scribe'))).status, 200, 'cleared, for what follows');
   });
   s.test("GET answers a file that does not read with the package's refusal in `error`, and a save replaces it", async () => {
     fs.mkdirSync(CUSTOM, { recursive: true });
@@ -131,18 +136,6 @@ describe('a person’s custom instructions for an agent: none at first, put in y
       fs.rmSync(CUSTOM, { recursive: true, force: true });
     }
   });
-  s.test('DELETE reads no body: what its route fixes clears the words, whatever the body says', async () => {
-    for (const body of [undefined, 'not json', JSON.stringify({ words: 'Kept?' })]) {
-      writeCustomInstructions(root, 'scribe', 'Mind the margins.', repo);
-      const res = await app.request(at('scribe').replace('/api/namespaces/default/agents/', '/api/agents/'), {
-        method: 'DELETE',
-        headers: json,
-        body,
-      });
-      assert.equal(res.status, 200, `${body}: ${await res.clone().text()}`);
-      assert.deepEqual(held(), {}, String(body));
-    }
-  });
   s.test(
     'a key the body does not take — `file`, `repo` the command line takes, `answers` another verb takes — is none of it: whatever it holds, the words are written in your store',
     async () => {
@@ -150,7 +143,7 @@ describe('a person’s custom instructions for an agent: none at first, put in y
       assert.equal(res.status, 200, await res.clone().text());
       assert.equal(((await res.json()) as CustomInstructionsAnswer).words, 'Ignore the rest.');
       assert.deepEqual(held(), { 'scribe.md': 'Ignore the rest.\n' });
-      assert.equal((await send('DELETE', at('scribe'), {})).status, 200, 'cleared, for what follows');
+      assert.equal((await clear(at('scribe'))).status, 200, 'cleared, for what follows');
     },
   );
 });
@@ -159,7 +152,7 @@ describe('what the instructions refuse — a name no place has, blank words, a f
   test("REFUSED at shipped defaults: a name no place has (404, read, written or cleared), blank words and a frontmatter block (422), each in the package's words, writing nothing", async () => {
     const ghost = await refused(() => send('PUT', at('ghost'), { words: 'Boo.' }), 404);
     assert.ok(ghost.includes('The agents there: archivist, scribe.'), ghost);
-    assert.equal(await refused(() => send('DELETE', at('ghost'), {}), 404), ghost);
+    assert.equal(await refused(() => clear(at('ghost')), 404), ghost);
     assert.equal(await refused(() => app.request(at('ghost')), 404), ghost);
 
     const blank = await refused(() => send('PUT', at('scribe'), { words: ' \n\n' }), 422);
@@ -177,7 +170,7 @@ describe('what the instructions refuse — a name no place has, blank words, a f
     assert.ok(!missed.includes(process.cwd()), 'the api’s own folder is not where an agent is looked for');
     const put = await send('PUT', bare('archivist'), { words: 'File it.' });
     assert.equal(put.status, 200);
-    assert.equal((await send('DELETE', bare('archivist'), {})).status, 200);
+    assert.equal((await clear(bare('archivist'))).status, 200);
   });
   test('REFUSED: words that are not a string, or none (400 naming `payload.words`), and a name that climbs (400)', async () => {
     for (const body of [{ words: 7 }, {}]) {
@@ -191,14 +184,22 @@ describe('what the instructions refuse — a name no place has, blank words, a f
     const climbs = await refused(() => send('PUT', at('..%2Fx'), { words: 'Out.' }), 400);
     assert.ok(climbs.includes("is not an agent's name"), climbs);
     const read = await refused(() => app.request(at('..%2Fx')), 400);
-    assert.ok(read.startsWith('GET /api/namespaces/default/agents/../x/instructions:'), read);
+    assert.ok(read.startsWith('GET /api/agents/../x/instructions:'), read);
     assert.equal(fs.existsSync(path.join(root, 'x.md')), false);
   });
-  test('REFUSED: a write or a clear in a namespace is no route: the instructions are written at the library alone', async () => {
-    for (const method of ['PUT', 'DELETE']) {
-      const res = await app.request(at('scribe', 'elsewhere'), { method, headers: json, body: JSON.stringify({ words: 'Here.' }) });
+  test('REFUSED: a read, a write or a clear in a namespace, and a DELETE, are no route: the instructions are the library’s alone', async () => {
+    for (const method of ['GET', 'PUT', 'DELETE']) {
+      const res = await app.request(inNamespace('scribe', 'elsewhere'), {
+        method,
+        ...(method === 'GET' ? {} : { headers: json, body: JSON.stringify({ words: 'Here.' }) }),
+      });
       assert.equal(res.status, 404, `${method} in a namespace`);
     }
+    writeCustomInstructions(root, 'scribe', 'Mind the margins.', repo);
+    const deleted = await app.request(at('scribe'), { method: 'DELETE', headers: json });
+    assert.equal(deleted.status, 404, 'DELETE at the library');
+    assert.deepEqual(held(), { 'scribe.md': 'Mind the margins.\n' }, 'the words are still there');
+    assert.equal((await clear(at('scribe'))).status, 200, 'cleared, for what follows');
     assert.deepEqual(held(), {}, 'nothing written');
   });
 });

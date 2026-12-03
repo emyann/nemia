@@ -1,10 +1,10 @@
 /**
  * `nemia agents custom <name> [--file <path>|-] [--clear] [--repo .]`: a person's custom instructions for one agent — read bare, written
- * from the words `--file` holds (read here, sent as words), removed with `--clear` — asked of the Agent group's `…/instructions` in
- * `default` on the repository `--repo` names, or, for `nemia`, the store's own agent, of hers at `/api/nemia/instructions`; and the lines
- * each prints. A file there that does not read is the api's answer in `error`, refused here, exit 2, in its words.
+ * from the words `--file` holds (read here, sent as words), removed with `--clear` (null words) — asked of the Agent group's
+ * `/api/agents/:name/instructions` on the repository `--repo` names, `nemia`'s the same; and the lines each prints. A file there that
+ * does not read is the api's answer in `error`, refused here, exit 2, in its words.
  */
-import { AGENTS_CUSTOM_WORDS, DEFAULT_NAMESPACE, type AgentInstructions, type AgentInstructionsCleared, type Args } from 'objects';
+import { AGENTS_CUSTOM_WORDS, type AgentInstructions, type Args } from 'objects';
 import { Refused } from '../../refused.ts';
 import { asked } from '../../objects.ts';
 import { said, switchArg, textArg } from '../requests.ts';
@@ -12,7 +12,7 @@ import { onRepo, wordsRead } from './sent.ts';
 
 const COMMAND = AGENTS_CUSTOM_WORDS.name;
 
-/** The store's own agent, whose custom instructions the api serves at `/api/nemia/instructions`. */
+/** The store's own agent, whose open session is told of a write or a clear, where a run keeps the words it started with. */
 const STORE_AGENT = 'nemia';
 
 /** What a write or a clear says of a run already started. */
@@ -22,8 +22,8 @@ const KEPT = 'a run already started keeps the words it was started with';
 const TOLD = "her open session is told at the keeper's next beat";
 
 /** What a clear prints. */
-const clearedLines = ({ name, file, removed }: AgentInstructionsCleared) => [
-  removed
+const clearedLines = ({ name, file, removed }: AgentInstructions) => [
+  removed === true
     ? `${name}: custom instructions removed, ${file} — ${name === STORE_AGENT ? TOLD : KEPT}`
     : `${name} has no custom instructions to remove`,
 ];
@@ -50,37 +50,20 @@ function readLines({ name, file, words, error }: AgentInstructions) {
 export async function agentsCustom(args: Args) {
   const name = textArg(args, 'name') ?? '';
   const file = textArg(args, 'file');
-  const hers = name === STORE_AGENT;
   const params = { name };
   if (switchArg(args, 'clear')) {
     said(
       clearedLines(
-        await asked(COMMAND, (c) =>
-          hers ? c.nemia.clearInstructions() : onRepo(args, (query) => c.agents.deleteInstructions({ params, query })),
-        ),
+        await asked(COMMAND, (c) => onRepo(args, (query) => c.agents.putInstructions({ params, query, payload: { words: null } }))),
       ),
     );
     return 0;
   }
   if (file !== undefined) {
     const payload = { words: wordsRead(file, COMMAND) };
-    said(
-      writtenLines(
-        await asked(COMMAND, (c) =>
-          hers ? c.nemia.writeInstructions({ payload }) : onRepo(args, (query) => c.agents.putInstructions({ params, query, payload })),
-        ),
-      ),
-    );
+    said(writtenLines(await asked(COMMAND, (c) => onRepo(args, (query) => c.agents.putInstructions({ params, query, payload })))));
     return 0;
   }
-  said(
-    readLines(
-      await asked(COMMAND, (c) =>
-        hers
-          ? c.nemia.instructions()
-          : onRepo(args, (query) => c.agents.instructions({ params: { namespace: DEFAULT_NAMESPACE, name }, query })),
-      ),
-    ),
-  );
+  said(readLines(await asked(COMMAND, (c) => onRepo(args, (query) => c.agents.instructions({ params, query })))));
   return 0;
 }

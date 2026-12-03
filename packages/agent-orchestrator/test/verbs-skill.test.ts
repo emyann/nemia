@@ -237,7 +237,7 @@ const PORT_TOOLS: readonly PortToolOf[] = toolWordsOf<PortToolOf['verb'] & Pick<
 );
 
 test('every tool the port lists has a section in tools.md that says each line of its description', () => {
-  assert.ok(PORT_TOOLS.length > 80, `${PORT_TOOLS.length} tools read off the tables`);
+  assert.ok(PORT_TOOLS.length > 70, `${PORT_TOOLS.length} tools read off the tables`);
   assert.deepEqual(unsaid(fs.readFileSync(TOOLS_MD, 'utf8'), PORT_TOOLS), []);
 });
 

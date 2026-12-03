@@ -6,7 +6,6 @@ import { queryOptions } from '@tanstack/react-query';
 import { Option, Schema } from 'effect';
 import {
   AgentInstructions as AgentInstructionsAnswer,
-  AgentInstructionsCleared as AgentInstructionsClearedAnswer,
   DEFAULT_NAMESPACE,
   type Agent,
   type AgentInstructions,
@@ -293,27 +292,17 @@ export const tryAgent = async (name: string, brief: string) => ({
 /** A person's custom instructions for an agent: the file they are kept in, their words (null for none), and why they do not read. */
 export type CustomInstructions = AgentInstructions;
 
-/** Nemia's own name: her custom instructions are hers (`/api/nemia/instructions`), every other agent's its name's. */
-const NEMIA = 'nemia';
-
 /**
- * A person's custom instructions for the agent `name`, read from the store on each request: Nemia's (`GET /api/nemia/instructions`), or
- * the record of an agent's name, read in `default` (`GET /api/namespaces/default/agents/:name/instructions`), the name looked for in yours
- * and, given `repo`, in that repository, which a factory works on (`?repo=`): the default namespace reads none of its own.
- * @param name The agent's name; `nemia` reads Nemia's own.
+ * A person's custom instructions for the agent `name`, Nemia's too, read from the store on each request
+ * (`GET /api/agents/:name/instructions`): the name looked for in yours and, given `repo`, in that
+ * repository, which a factory works on (`?repo=`).
+ * @param name The agent's name.
  * @param repo The repository its name is looked for in besides yours; undefined for yours alone.
  */
 export const customInstructionsQuery = (name: string, repo?: string) =>
   queryOptions({
     queryKey: repo === undefined ? ['custom-instructions', name] : ['custom-instructions', name, repo],
-    queryFn: () =>
-      call(
-        (c) =>
-          name === NEMIA
-            ? c.nemia.instructions()
-            : c.agents.instructions({ params: { namespace: DEFAULT_NAMESPACE, name }, query: repoQuery(repo) }),
-        read(AgentInstructionsAnswer),
-      ),
+    queryFn: () => call((c) => c.agents.instructions({ params: { name }, query: repoQuery(repo) }), read(AgentInstructionsAnswer)),
   });
 
 /** The repository an agent of a repository's name is looked for in, sent as `?repo=`; none for an agent of yours. */
@@ -325,27 +314,24 @@ const CUSTOM_WRITTEN = "The words may be written: read the agent's page again be
 /**
  * Write `words` as the custom instructions for the agent `name`: the words as they now read. Rejects with a `WriteRefusal` in the
  * package's words: a name no place has (404), blank words or a frontmatter block (422). `repo`, as the read's.
- * @param name The agent's name; `nemia` writes Nemia's own.
+ * @param name The agent's name.
  * @param words The custom instructions to write.
  * @param repo The repository its name is looked for in besides yours; undefined for yours alone.
  */
 export const writeCustomInstructions = (name: string, words: string, repo?: string) =>
   call(
-    (c) =>
-      name === NEMIA
-        ? c.nemia.writeInstructions({ payload: { words } })
-        : c.agents.putInstructions({ params: { name }, query: repoQuery(repo), payload: { words } }),
+    (c) => c.agents.putInstructions({ params: { name }, query: repoQuery(repo), payload: { words } }),
     write(AgentInstructionsAnswer, CUSTOM_WRITTEN),
   );
 
 /**
  * Remove the custom instructions for the agent `name`: whether there were any. Rejects with a `WriteRefusal` for a name no place has.
  * `repo`, as the read's.
- * @param name The agent's name; `nemia` clears Nemia's own.
+ * @param name The agent's name.
  * @param repo The repository its name is looked for in besides yours; undefined for yours alone.
  */
 export const clearCustomInstructions = (name: string, repo?: string) =>
   call(
-    (c) => (name === NEMIA ? c.nemia.clearInstructions() : c.agents.deleteInstructions({ params: { name }, query: repoQuery(repo) })),
-    write(AgentInstructionsClearedAnswer, CUSTOM_WRITTEN),
+    (c) => c.agents.putInstructions({ params: { name }, query: repoQuery(repo), payload: { words: null } }),
+    write(AgentInstructionsAnswer, CUSTOM_WRITTEN),
   );

@@ -3,7 +3,7 @@
  * factory's (`NemiaLevelSet`); the facts she keeps (`NemiaMemory`); an agent's rules for auto (`PolicyList`), a rule confirmed as the
  * person read it (`PolicyRuleConfirm`), the agent's proposal (`PolicyProposal`) and what its rules reach (`PolicyReach`); her chat — a
  * page of it (`ChatHistory`), each event (`ChatEvent`), what is sent, answered, read and stopped, the stream's frames
- * (`ChatStreamEvent`); and her custom instructions (`NemiaInstructions`).
+ * (`ChatStreamEvent`).
  *
  * The orchestrator's verbs answer these shapes, its types assignable to each: a key the verb answers and the Schema does not say would be
  * dropped from the wire, so each says every key.
@@ -585,28 +585,3 @@ export const ChatStreamHeaders = {
     Schema.String.annotate({ description: 'The id of the last event an EventSource was sent, which it resumes from.' }),
   ),
 };
-
-/**
- * Nemia's custom instructions: the file they are kept in, the words (null for none), and `error`, the refusal of a file there that does
- * not read, null where it reads.
- */
-export const NemiaInstructions = Schema.Struct({
-  name: Schema.String.annotate({ description: 'The agent the instructions are for: Nemia herself.' }),
-  file: Schema.String.annotate({ description: 'The file they are kept in.' }),
-  words: Schema.NullOr(Schema.String).annotate({
-    description: 'The words she is told after her own instructions; null where none are written.',
-  }),
-  error: Schema.NullOr(Schema.String).annotate({ description: 'Why the file there does not read, and what to do; null where it reads.' }),
-});
-
-/** Nemia's custom instructions written: the words she is told after her instructions. */
-export const NemiaInstructionsWrite = Schema.Struct({
-  words: Schema.String.annotate({ description: 'The words she is told after her own instructions.' }),
-});
-
-/** Nemia's custom instructions cleared: the file looked at, and whether there were words to remove. */
-export const NemiaInstructionsCleared = Schema.Struct({
-  name: Schema.String.annotate({ description: 'The agent whose instructions were cleared: Nemia herself.' }),
-  file: Schema.String.annotate({ description: 'The file looked at.' }),
-  removed: Schema.Boolean.annotate({ description: 'Whether there were words to remove.' }),
-});

@@ -182,12 +182,18 @@ test('REFUSED 403 ungranted: a command out of an agent’s reach (a token’s mi
   assert.deepEqual(await refusalOf(res), [403, 'ungranted']);
 });
 
-test('the roles read a dry run: an upgrade or an adopt with ?dryRun=All is not held, and without it the person keeps it', async () => {
+test('the roles read a dry run: an upgrade or an adopt with ?dryRun=All is not held by a session, and without it the person keeps it', async () => {
+  const session = sessionToken('t-floor-dry', false);
   for (const verb of ['upgrade', 'adopt']) {
     const url = `/api/factories/a/${verb}`;
-    assert.deepEqual(await refusalOf(await post(url, {}, STORE_WIDE)), [403, 'ungranted'], verb);
-    assert.notEqual((await post(`${url}?dryRun=All`, {}, STORE_WIDE)).status, 403, `${verb} as a dry run`);
+    assert.deepEqual(await refusalOf(await post(url, {}, session)), [403, 'ungranted'], verb);
+    assert.notEqual((await post(`${url}?dryRun=All`, {}, session)).status, 403, `${verb} as a dry run`);
   }
+});
+
+test('a token holding edit is granted an upgrade by its roles, held or not: only a role it lacks refuses it', async () => {
+  assert.notEqual((await post('/api/factories/a/upgrade', {}, STORE_WIDE)).status, 403);
+  assert.deepEqual(await refusalOf(await post('/api/factories/a/upgrade', {}, VIEWER)), [403, 'ungranted']);
 });
 
 test('a read is answered to an agent’s token', async () => {

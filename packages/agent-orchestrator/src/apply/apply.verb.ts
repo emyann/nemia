@@ -14,7 +14,7 @@ import { proposalApply, proposingRunOf, type RunState } from './apply.ts';
 import { currentOf, readFresh, type ProposalPlace } from '../propose/current.verb.ts';
 import { verbOf } from '../propose/propose.verb.ts';
 import { factsOf, standingOf } from '../approval/standing.verb.ts';
-import { personTokens, holderOf } from '../token/token.store.ts';
+import { holderOf, TokenDoor } from '../token/token.store.ts';
 import { objectWritten } from './write.verb.ts';
 import { ProposalDoor } from '../proposal/proposal.store.ts';
 import { readResolutions } from '../factory/applied/applied.store.ts';
@@ -44,7 +44,8 @@ const stillApproved = (place: ProposalPlace, factory: string, proposal: Proposal
     const by = proposal.status.approvedBy;
     if (by === undefined || by.by === 'person' || by.agent === undefined) return true;
     const facts = factsOf(proposal, true);
-    const token = by.token === undefined ? undefined : personTokens(place.home).find((record) => record.name === by.token);
+    const kept = by.token === undefined ? [] : yield* (yield* TokenDoor).persons.list().pipe(Effect.provideService(StoreRoot, place.home));
+    const token = kept.find((record) => record.name === by.token);
     const holder = token === undefined ? undefined : holderOf(token);
     if (by.token !== undefined && (holder === undefined || holder.kind !== 'agent' || holder.agent !== by.agent)) return false;
     const standing = yield* standingOf(

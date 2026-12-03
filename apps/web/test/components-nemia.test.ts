@@ -57,13 +57,9 @@ async function nemiaWith(level: Record<string, unknown>, facts: string[] = [], f
   client.setQueryData(['nemia', 'memory'], { dir: '/store/nemia/memory', facts, fact: null });
   for (const name of facts)
     client.setQueryData(['nemia', 'memory', name], { dir: '/store/nemia/memory', facts, fact: { name, text: `What ${name} says.` } });
-  return renderToStaticMarkup(
-    createElement(
-      QueryClientProvider,
-      { client },
-      factory === undefined ? createElement(NemiaPage) : createElement(NemiaFactoryLevel, { name: factory }),
-    ),
-  );
+  return factory === undefined
+    ? renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(NemiaPage)))
+    : routedWith(createElement(QueryClientProvider, { client }, createElement(NemiaFactoryLevel, { name: factory })));
 }
 
 /** The level the Select pressed at `mark` shows in `html`, or undefined where there is none. */
@@ -161,7 +157,10 @@ test('Nemia up: her level picked at Semi-auto, her task and phase, the attach li
   assert.match(html, /data-state="up"/);
   assert.match(html, /data-nemia-task[^>]*>nemia-1</);
   assert.match(html, /data-nemia-phase[^>]*>running</);
-  assert.match(html, /data-nemia-attach[^>]*>attach 01234567<\/code><span title="Copy the command"[^>]*><button[^>]*data-copy/);
+  assert.match(
+    html,
+    /data-nemia-attach[^>]*>attach 01234567<\/code>(?:<\/span>)?<span title="Copy the command"[^>]*><button[^>]*data-copy/,
+  );
   assert.match(html, /<a href="https:\/\/example\.test\/code\/session_0123" target="_blank" rel="noreferrer"[^>]*data-nemia-bridge="true"/);
   assert.equal(
     html.split('https://example.test/code/session_0123</').length,
@@ -187,7 +186,7 @@ test('Nemia asked bridged and not up: why, in place of her link; not asked: her 
   assert.match(down, /data-bridge-why[^>]*class="[^"]*\bwrap-anywhere\b/, 'a word it quotes breaks where it must, on a phone too');
   assert.match(
     down,
-    /data-nemia-attach[^>]*>attach 01234567<\/code><span title="Copy the command"[^>]*><button[^>]*data-copy/,
+    /data-nemia-attach[^>]*>attach 01234567<\/code>(?:<\/span>)?<span title="Copy the command"[^>]*><button[^>]*data-copy/,
     'the attach line still to copy',
   );
 
@@ -201,7 +200,7 @@ const trustAt = (html: string) => {
   const at = html.indexOf('data-nemia-trust');
   if (at < 0) return 'none' as const satisfies 'level' | 'elsewhere' | 'none';
   return (
-    at > html.indexOf('data-nemia-pick') && at < html.indexOf('>Factories</h3>') ? ('level' as const) : ('elsewhere' as const)
+    at > html.indexOf('data-nemia-pick') && at < html.indexOf('data-auto-rules') ? ('level' as const) : ('elsewhere' as const)
   ) satisfies 'level' | 'elsewhere' | 'none';
 };
 

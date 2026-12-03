@@ -46,7 +46,7 @@ const commandsOf = (follows: boolean) => ({
   unschedule: {},
   volumeRm: {},
   ...(follows
-    ? { follow: { host: 'github.com', parameter: 'github', line: `nemia factory diff ${ACME} --to 4.9.0 --set github=true` } }
+    ? { follow: { host: 'github.com', parameter: 'github', line: `nemia factory upgrade ${ACME} --to 4.9.0 --set github=true --dry-run` } }
     : {}),
 });
 

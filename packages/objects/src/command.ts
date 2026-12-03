@@ -38,7 +38,9 @@ export function dollarsOf(written: string) {
  *   the person of where the run's state says it waits on them;
  * - `none`: refused, out of the agent's reach;
  * - a command that reads bare and sets with some words: a read, but a write that asks given one of `setsBy` — a flag (`--clear`) or a
- *   positional word (`manual`) — or, `sets: 'none'`, one out of reach; `readsBy`, the flags it takes that only read.
+ *   positional word (`manual`) — or, `sets: 'none'`, one out of reach; `readsBy`, the flags it takes that only read;
+ * - a write that is a read under its dry-run flag (`readsUnder: '--dry-run'`, `?dryRun=All` on the api): asked of the person bare, and a
+ *   read where the call says a dry run in words that read as the shell passes them (`callClassOf`, the orchestrator's).
  */
 export type CommandClass =
   | 'read'
@@ -46,7 +48,8 @@ export type CommandClass =
   | 'ask'
   | 'answer'
   | 'none'
-  | { readonly bare: 'read'; readonly sets: 'ask' | 'none'; readonly setsBy: readonly string[]; readonly readsBy?: readonly string[] };
+  | { readonly bare: 'read'; readonly sets: 'ask' | 'none'; readonly setsBy: readonly string[]; readonly readsBy?: readonly string[] }
+  | { readonly bare: 'ask'; readonly readsUnder: '--dry-run' };
 
 /**
  * What a command is handed: each argument by its key — text, dollars for an amount, true for a switch that has a key, every value in order

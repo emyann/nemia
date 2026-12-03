@@ -1,5 +1,6 @@
 /**
- * An upgrade of sdlc that changes implement's check, merged into a factory's tree by `nemia factory diff` on a scratch store, as an
+ * An upgrade of sdlc that changes implement's check, merged into a factory's tree by `nemia factory upgrade --dry-run` on a scratch
+ * store, as an
  * operator previews it, run on its entry's handler. The template's next version adds a check after `parts` to the checks of `build` and
  * of `quick` and names it in the sentence of build's implement note that lists the check's scripts. A factory that spliced a check of its
  * own into those checks and that sentence, by hand, conflicts on both; a factory that set its own check by the `implementCheck` parameter,
@@ -9,7 +10,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { FACTORY_PLAN } from 'agent-orchestrator';
+import { FACTORY_UPGRADE } from 'agent-orchestrator';
 import { copyOf, handled, rendered, SDLC, storeEnv } from './template.ts';
 
 /** The template the factories are applied from, which the test then moves to its next version in place. */
@@ -80,11 +81,15 @@ const NEXT = (() => {
   return next;
 })();
 
-/** What `nemia factory diff <name> --to` the next version previews, run on its entry's handler: each conflict's place, and what merged. */
+/**
+ * What `nemia factory upgrade --dry-run <name> --to` the next version previews, run on its entry's handler: each conflict's place, and
+ * what merged.
+ */
 async function diffOf(name: string) {
   const { env } = factory(name);
-  const plan = await handled(env, FACTORY_PLAN, [name, '--to', NEXT]);
-  if (plan.kind !== 'upgrade') return assert.fail(`nemia factory diff ${name} previews no upgrade: ${JSON.stringify(plan)}`);
+  const plan = await handled(env, FACTORY_UPGRADE, [name, '--to', NEXT, '--dry-run']);
+  if (!('kind' in plan) || plan.kind !== 'upgrade')
+    return assert.fail(`nemia factory upgrade --dry-run ${name} previews no upgrade: ${JSON.stringify(plan)}`);
   const { merge } = plan;
   return {
     at: merge.conflicts.map((c) => c.at),

@@ -14,7 +14,7 @@ export type Renamed = { readonly to: string; readonly flag?: string };
  * with the flag that says it — `nemia round` is `nemia retry --round`, `nemia merge` is `nemia refresh --base`, `nemia accept` is `nemia
  * approve` (decision 7). Decision 8 gives a list, a read of one thing and a removal one spelling each, the rows of two words below: a
  * one-off of an agent `agents run` (kubectl's run), a template's judgement `template lint` (so a check stays a step's),
- * an upgrade's preview `factory diff`, and a folder of cards `start <folder>`. A command line that opens with a former name
+ * and a folder of cards `start <folder>`. A command line that opens with a former name
  * is still run, as the name it became, and admission reads it as that name too, so the old spelling reaches no rule the new one would not;
  * and no entry of the orchestrator's table is named by a former name (`commandBreaks`), which no line would ever reach.
  */
@@ -27,7 +27,6 @@ export const RENAMED: ReadonlyMap<string, Renamed> = new Map([
   ['agents try', { to: 'agents run' }],
   ['policy drop', { to: 'policy rm' }],
   ['template check', { to: 'template lint' }],
-  ['factory plan', { to: 'factory diff' }],
 ]);
 
 /** What an agent types in place of a list of names it may speak under: a token of its own, which says who it is. */

@@ -9,7 +9,7 @@ import { OUT, storeStatus, dropStoredFactory, store, storeFactory } from '../wor
 
 /** The factory the page files, made from a template, and takes back at its end. */
 const SHAPED = 'shaped';
-/** The template it is made from, as `nemia factory apply` writes it into its file. */
+/** The template it is made from, as `nemia factory add --template` writes it into its file. */
 const TEMPLATE = { source: '/drafts/team', version: '0.1.0', params: { reviewers: 2, gated: true, branch: 'main' } };
 /** ConflictsPending as the daemon writes it while no upgrade is under way (`NO_CONFLICTS`). */
 const NO_UPGRADE = {

@@ -108,7 +108,7 @@ describe("a factory's upgrade conflicts said on the feed: one line when they tur
     exportTemplate({ dir, from: repo });
     fs.writeFileSync(path.join(dir, RULES), 'Never push on a Friday.\n\nWrite the tests first.\n');
     for (const name of ['acme', 'quiet']) {
-      await handedTo('factory', 'apply', name, '--template', dir, '--volume', `${repo}:rw`);
+      await handedTo('factory', 'add', name, '--template', dir, '--volume', `${repo}:rw`);
       await reconciled(factory(name));
     }
     await pass();

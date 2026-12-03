@@ -4,15 +4,15 @@
  * store works on, where they all work on one. The default factory reads none, so the api's own repository is never a candidate. Nothing
  * here reads a repository or starts anything.
  */
-import { commandLine, FACTORY_ADD, FACTORY_APPLY, workedOn, type FactoryListing } from 'agent-orchestrator';
+import { commandLine, FACTORY_ADD, workedOn, type FactoryListing } from 'agent-orchestrator';
 import { CLAUDE_RULES } from 'agent-orchestrator/workflow';
 import type { CapabilitiesUnread, CapabilitiesWithSteps } from 'objects';
 import type { Place } from '../factory/place.ts';
 
-/** The lines that file a factory, which a page with no factory to read names: the add, and the apply from a template. */
+/** The lines that file a factory, which a page with no factory to read names: the add, and the add from a template. */
 export const FILE_FACTORY: readonly string[] = [
   commandLine(FACTORY_ADD, {}, { volumes: '<path|url>:rw' }),
-  commandLine(FACTORY_APPLY, {}, { template: '<name>', volumes: '<path|url>:rw' }),
+  commandLine(FACTORY_ADD, {}, { template: '<name>', volumes: '<path|url>:rw' }),
 ];
 
 /** A factory the page may read with none named: its name and its repositories, each as `path.resolve` spells it. */

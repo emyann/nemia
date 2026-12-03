@@ -1,7 +1,7 @@
 # templates — the factory templates Nemia ships
 
 Each folder here but `test/` and `contracts/` is a template in the template layout (`nemia.yaml`, `RULES.md`, `agents/<a>/`, `workflows/<w>/`,
-`skills/<s>/`, `carried/`, and a file a `{ path }` item names), which `nemia template lint <folder>` reads and `nemia factory apply <name> --template <folder>` renders. Only what the
+`skills/<s>/`, `carried/`, and a file a `{ path }` item names), which `nemia template lint <folder>` reads and `nemia factory add <name> --template <folder>` renders. Only what the
 layout gives a place sits inside a template's folder: the workspace's own files (this one, `package.json`, `tsconfig.json`,
 `released.json`, `released.ts`, `contracts/`, `test/`) sit beside it, since a render would carry anything inside.
 

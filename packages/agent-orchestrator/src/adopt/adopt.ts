@@ -173,7 +173,8 @@ const hireLine = (h: HireChange) =>
       : `  ~ ${h.step}: ${h.was ?? ''} → ${h.now ?? ''}`;
 
 /**
- * `plan` as `nemia factory diff` prints it for a hand-made factory: what stays, what the template rewires, the rules no longer read and
+ * `plan` as `nemia factory upgrade --dry-run` prints it for a hand-made factory: what stays, what the template rewires, the rules no
+ * longer read and
  * the line that writes them into the tree, the runs waiting or in flight and the policy they follow after, what it would strand, and
  * the line to type, `adopt`, which carries the plan's `digest`. Nothing is written.
  * @param plan What the takeover will change.

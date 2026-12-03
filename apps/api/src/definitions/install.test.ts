@@ -40,7 +40,8 @@ write(
 write(path.join(builtins, 'mill', 'workflows', 'press', 'draft.md'), 'Draft the page.\n');
 
 /**
- * The factory `pmill` filed by hand in the store `home`, as `nemia factory apply` files one: on a folder of its own, its tree one workflow
+ * The factory `pmill` filed by hand in the store `home`, as `nemia factory add --template` files one: on a folder of its own, its tree
+ * one workflow
  * `dev` with a step `plan`, attached.
  */
 function pmillIn(home: string) {

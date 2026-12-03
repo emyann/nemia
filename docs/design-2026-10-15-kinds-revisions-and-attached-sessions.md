@@ -111,7 +111,7 @@ keep, and what a closeout is.
   resolved; the merged closeout schema is derived from those revisions, so the same revisions give the same `StructuredOutput` tool;
   the board shows drift ("implement: rev 3, the workflow is at rev 4"); a run has an update strategy; the closeout carries an
   `apiVersion`, so an old run's closeout stays readable after the shape changes. Factories are the one kind that already applies and
-  upgrades (`nemia factory apply`, `upgrade`, `plan`, `resolve`).
+  upgrades (`nemia factory add --template`, `upgrade`, `plan`, `resolve`).
 
 ## 5. Choices, decided by the owner on the morning of 2026-10-15
 

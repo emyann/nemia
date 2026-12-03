@@ -10,48 +10,65 @@ import { FACTORY_MANUAL } from './commands-factories-manual.ts';
 import { FACTORY_MOVE_WORDS } from './commands-factories-move.ts';
 import { FACTORY_SERVER_SIGN_IN_WORDS } from './commands-factories-parts.ts';
 import {
-  APPLY_USAGE,
   FACTORY_ADOPT_WORDS,
-  FACTORY_APPLY_WORDS,
-  FACTORY_DIFF_WORDS,
   FACTORY_RESOLVE_WORDS,
   FACTORY_UPGRADE_WORDS,
   NO_TRUST,
   retiredRepo,
+  SET,
   VOLUMES,
 } from './commands-factories-templated.ts';
 import { FACTORY_INSTRUCT_WORDS, FACTORY_INSTRUCTION_WORDS, FACTORY_RULES_WORDS } from './commands-factories-words.ts';
 
-/** `nemia factory add`'s spec: the factory's name, then `--volume` once per volume, none or several, and `--no-trust`. */
+/**
+ * `nemia factory add`'s spec: the factory's name, `--template`, then `--volume` once per volume, none or several, a `--set` per
+ * parameter and `--no-trust`.
+ */
 const ADD_SPEC: Spec = {
   positionals: [{ key: 'name', takes: 'required', kind: 'name' }],
-  flags: [VOLUMES, NO_TRUST],
+  flags: [
+    {
+      flag: '--template',
+      kind: 'text',
+      key: 'template',
+      takes:
+        "--template takes the name of a builtin template, a template's folder, the one that holds its nemia.yaml, or an archive nemia template pack wrote: nemia factory add <name> --template <name|folder|archive>",
+      twice: 'nemia factory add takes --template once: a factory is made from one template.',
+    },
+    VOLUMES,
+    SET,
+    NO_TRUST,
+  ],
   unknown: (arg) =>
-    retiredRepo('add', arg) ??
-    (arg === '--template' || arg.startsWith('--template=')
-      ? `nemia factory add files a factory by hand and does not take --template: a factory made from a template is filed by nemia factory apply ${APPLY_USAGE}.`
-      : arg.startsWith('-')
-        ? `nemia factory add does not take ${arg}. It takes the factory's name, then --volume <path|url>:ro|:rw, once per volume, and --no-trust.`
-        : `nemia factory add files one factory, and ${arg} is a second: nemia factory add <name> [--volume <path|url>:ro|:rw ...], once per factory.`),
+    retiredRepo(arg) ??
+    (arg.startsWith('-')
+      ? `nemia factory add does not take ${arg}. It takes the factory's name, --template <name|folder|archive>, --volume <path|url>:ro|:rw once per volume, --set <key>=<value> once per parameter, and --no-trust.`
+      : `nemia factory add files one factory, and ${arg} is a second: nemia factory add <name> [--template <name|folder|archive>] [--volume <path|url>:ro|:rw ...], once per factory.`),
   apart: () => VOLUMES.takes,
   missing:
-    "nemia factory add takes the factory's name, first: nemia factory add <name> [--volume <path|url>:ro|:rw ...]. Nothing was filed.",
+    "nemia factory add takes the factory's name, first: nemia factory add <name> [--template <name|folder|archive>] [--volume <path|url>:ro|:rw ...]. Nothing was filed.",
 };
 
-/** `nemia factory add`: one factory filed; then, unless `--no-trust`, each of its places trusted for the harnesses that keep a trust. */
+/**
+ * `nemia factory add`: one factory filed, from a template where `--template` names one; then, unless `--no-trust`, each of its places
+ * trusted for the harnesses that keep a trust. Asked of the person every time: a templated make is as strict as the apply it replaced.
+ */
 export const FACTORY_ADD_WORDS = {
   name: 'factory add',
   served: [{ endpoint: 'factories.create' }],
-  usage: '<name> [--volume <path|url>:ro|:rw ...] [--no-trust]',
+  usage: '<name> [--template <name|folder|archive>] [--volume <path|url>:ro|:rw ...] [--set <key>=<value> ...] [--no-trust]',
   help: [
     'file a factory: a lowercase slug, with none or several volumes, each a folder or',
-    'a git URL, cloned; each writable one trusted for its steps unless --no-trust',
+    'a git URL, cloned; each writable one trusted for its steps unless --no-trust;',
+    'with --template, made from a template that passes its check, its parameters',
+    'given with --set; the daemon renders its tree',
   ],
   spec: ADD_SPEC,
   check: (args) => leftOut(ADD_SPEC, args),
   manual: FACTORY_MANUAL,
   writes: true,
   class: 'ask',
+  asksAlways: true,
   only: {
     side: 'cli',
     why: "the api serves it as the Factory's `create` of `objects`' Api, calling this handler: its places are directories of the machine the store runs on, which it names and checks, or git URLs that machine clones",
@@ -92,9 +109,7 @@ export const FACTORY_COMMANDS_WORDS = {
 /** The group's words, in the order the help lists them. */
 export const FACTORY_WORDS = [
   FACTORY_ADD_WORDS,
-  FACTORY_APPLY_WORDS,
   FACTORY_ADOPT_WORDS,
-  FACTORY_DIFF_WORDS,
   FACTORY_UPGRADE_WORDS,
   FACTORY_RESOLVE_WORDS,
   FACTORY_SERVER_SIGN_IN_WORDS,

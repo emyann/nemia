@@ -10,16 +10,14 @@ import type { Runner } from '../runner.ts';
 import { factoryHome } from './home.ts';
 import { factoryMove } from './move.ts';
 import { factoryCommands, factoryServerSignIn } from './reads.ts';
-import { factoryAdopt, factoryApply, factoryDiff, factoryResolve, factoryUpgrade } from './templated.ts';
+import { factoryAdopt, factoryResolve, factoryUpgrade } from './templated.ts';
 import { factoryInstruct, factoryInstruction, factoryRules } from './words.ts';
 import { factoryAdd, factoryTrust } from './writes.ts';
 
 /** Each of the group's commands' runner. */
 export const FACTORY_RUNNERS: Readonly<Record<FactoryCommand, Runner>> = {
   'factory add': factoryAdd,
-  'factory apply': factoryApply,
   'factory adopt': factoryAdopt,
-  'factory diff': factoryDiff,
   'factory upgrade': factoryUpgrade,
   'factory resolve': factoryResolve,
   'factory server sign-in': factoryServerSignIn,

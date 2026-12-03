@@ -1,17 +1,17 @@
 /**
- * What the floor of an agent's standing token judges a request of the `Api` as: the command entry its endpoint serves, read off the
- * table's `served` links (the package's `TABLE` and `CLI_VERBS`), the strictest for an agent where several link one endpoint, and, where
- * none does, a read for a GET and out of reach otherwise (`floorEntryOf`), a write that reads under its dry-run flag a read where the
- * request's query says a dry run (`requestClassOf`, the package's one judgement of a class, which the token's floor reads alike); and
- * the words of a refusal of the floor, each naming what the
- * person types or clicks instead (`floorWords`). The judgement is the package's (`tokenFloor`), run for every endpoint by the wrapper
- * every group is built with (`readsBounded`, objects/answer-bound.ts).
+ * What the floor of an agent's call judges a request of the `Api` as: the command entry its endpoint serves, read off the table's
+ * `served` links (the package's `TABLE` and `CLI_VERBS`), the strictest for an agent where several link one endpoint, and, where none
+ * does, a read for a GET and out of reach otherwise (`floorEntryOf`), a write that reads under its dry-run flag a read where the
+ * request's query says a dry run (`requestClassOf`, the package's one judgement of a class, which the floor and the roles' held mark
+ * read alike); and the words of a refusal of the floor, each naming what the person types or clicks instead (`floorWords`). The
+ * judgement is the package's (`agentFloor`), run for every endpoint by the wrapper every group is built with (`readsBounded`,
+ * objects/answer-bound.ts).
  */
 import {
   CLI_VERBS,
+  FLOOR_LEAST,
   requestClassOf,
   TABLE,
-  TOKEN_LEAST,
   type AdmissionEntry,
   type FloorRefusal,
   type ProposalCaller,
@@ -119,12 +119,11 @@ const raiseWords = (factory: string | undefined, least: string) =>
   factory === undefined || factory === DEFAULT_NAMESPACE ? `nemia level ${least}` : `nemia level ${least} --factory ${factory}`;
 
 /**
- * The words of the floor's refusal of `route` (`<METHOD> <path>`), served as `entry`, under the agent's standing token `caller`, for
- * `reason`: what reached past the floor, and what the person types or clicks instead. `factory` is the factory the request names, where
- * it names one.
+ * The words of the floor's refusal of `route` (`<METHOD> <path>`), served as `entry`, of the agent `caller`, for `reason`: what reached
+ * past the floor, and what the person types or clicks instead. `factory` is the factory the request names, where it names one.
  * @param route The request's method and path.
  * @param entry The command entry the endpoint serves (floorEntryOf).
- * @param caller The agent whose standing token the request carries.
+ * @param caller The agent that called, by a session's token or a standing one.
  * @param reason Why the floor refused it.
  * @param factory The factory the request names, or undefined where it names none.
  */
@@ -135,22 +134,16 @@ export function floorWords(
   reason: FloorRefusal,
   factory: string | undefined,
 ) {
-  const held = `the token ${caller.token ?? ''} that ${caller.agent} holds`;
+  const held = caller.token ? `the token ${caller.token} that ${caller.agent} holds` : `the session of ${caller.agent}`;
   const command = ![...TABLED].includes(entry)
     ? `the board, or their own nemia`
     : `\`nemia ${entry.name}\` with their own nemia, or the board`;
   const mint = `\`nemia token add <name> --agent ${caller.agent}${factory === undefined ? '' : ` --factory ${factory}`}\``;
   switch (reason) {
-    case 'out-of-reach':
-      return `${route} is out of an agent's reach, and this request carries ${held}: the person does it through ${command}.`;
-    case 'asks-the-person':
-      return `${route} is asked of the person every time, and the api has no prompt to ask it at: the person does it through ${command}.`;
     case 'narrowed':
       return `${route} reaches past ${held}, narrowed to ${caller.narrowed ?? 'less'} when it was minted: the person does it through ${command}, or mints a token that reaches it, ${mint}.`;
-    case 'other-factory':
-      return `${route} acts in a factory other than ${caller.factory ?? 'its own'}, the one ${held} is bound to: the person does it through ${command}, or mints a token for this factory, ${mint}.`;
     case 'below-level':
-      return `${route} acts in the factory ${factory ?? DEFAULT_NAMESPACE}, below ${TOKEN_LEAST}, which an agent's call leaves alone: raising it is the person's, \`${raiseWords(factory, TOKEN_LEAST)}\`, or the person does it through ${command}.`;
+      return `${route} acts in the factory ${factory ?? DEFAULT_NAMESPACE}, below ${FLOOR_LEAST}, which ${held} leaves alone: raising it is the person's, \`${raiseWords(factory, FLOOR_LEAST)}\`, or the person does it through ${command}.`;
     case 'waits-on-person':
       return `${route} answers what waits on the person, and no rule they confirmed for ${caller.agent} lets it through: the person answers it through ${command}, or confirms a rule for it (\`nemia policy ${caller.agent}\`).`;
   }

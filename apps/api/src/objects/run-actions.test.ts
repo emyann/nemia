@@ -300,7 +300,7 @@ const sessionToken = (id: string, step: string, task: string) =>
       return yield* (yield* TokenDoor).tokens.mint({
         agent: 'reviewer',
         holds: 'agent',
-        factory: null,
+        factory: 'default',
         run: id,
         workflow: null,
         step,

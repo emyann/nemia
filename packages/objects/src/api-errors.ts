@@ -12,17 +12,13 @@ import {
   PROPOSAL_REFUSALS,
   TOKEN_REFUSALS,
   WRITE_WAYS,
-  type FloorRefusalWord,
-  type ProposalRefusal,
 } from './words.ts';
 
-/** The floor's refusals a proposal's do not already say (`other-factory` is both's, said once). */
-const FLOOR_ONLY = FLOOR_REFUSALS.filter(
-  (r): r is Exclude<FloorRefusalWord, ProposalRefusal> => !(PROPOSAL_REFUSALS as readonly string[]).includes(r),
-);
-
-/** The condition write's refusals that are a 403: a step's own session writing for its step (`own-step`). */
-const CONDITION_FORBIDDEN = CONDITION_WRITE_REFUSALS.filter((r) => r === 'own-step');
+/**
+ * The condition write's refusals that are a 403: a step's own session writing for its step (`own-step`), a program writing what it does
+ * not name (`unwritten`).
+ */
+const CONDITION_FORBIDDEN = CONDITION_WRITE_REFUSALS.filter((r) => r === 'own-step' || r === 'unwritten');
 
 /** The sentence every refusal carries under `error`. */
 const ErrorSentence = Schema.String.annotate({
@@ -75,7 +71,7 @@ export class Forbidden extends Schema.Class<Forbidden>('Forbidden')(
   {
     error: ErrorSentence,
     reason: Schema.optionalKey(
-      Schema.Literals([...PROPOSAL_REFUSALS, ...GUARD_REFUSALS, ...FLOOR_ONLY, ...CONDITION_FORBIDDEN, ...ACCESS_REFUSALS]).annotate({
+      Schema.Literals([...PROPOSAL_REFUSALS, ...GUARD_REFUSALS, ...FLOOR_REFUSALS, ...CONDITION_FORBIDDEN, ...ACCESS_REFUSALS]).annotate({
         description:
           "Why, as a code: a proposal's refusal, the api's guard refusing a write from another host or site, a standing token asking past its floor, a step's own session writing a condition its step waits on, or a call no role grants made where a factory is at refuse (ungranted).",
       }),

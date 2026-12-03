@@ -674,7 +674,7 @@
     },
     {
       "term": "Token floor",
-      "meaning": "what a request under an agent's standing token reaches (`floorOf`, `packages/agent-orchestrator/src/admission/floor.ts`, proved by `packages/agent-orchestrator/contracts/token-floor.contract.ts`): judged by the same command classes, factory levels and confirmed list as an agent's session, at `auto`, and what admission would ask the person of refused, since the api has no prompt; then no higher than the token's narrowing and in no factory but the one it is bound to. Read afresh on each request (`tokenFloor`, `packages/agent-orchestrator/src/admission/floor.verb.ts`); a refusal is a 403 `Forbidden` with its reason (`FLOOR_REFUSALS`).",
+      "meaning": "what a request of any agent (a session, a command node, a program or a standing token) meets after its roles let it through (`floorOf`, `packages/agent-orchestrator/src/admission/floor.ts`, proved by `packages/agent-orchestrator/contracts/token-floor.contract.ts`): no higher than a standing token's narrowing, a write only in a factory at the level the call needs (a session's call into its own factory needs none), and an answer to what waits on the person only where a rule the person confirmed lets it through at `auto`, unless the caller's own harness asks the person. A command the person keeps is refused by the roles at every access mode unless one grants it. Read afresh on each request (`agentFloor`, `packages/agent-orchestrator/src/admission/floor.verb.ts`); a refusal is a 403 `Forbidden` with its reason (`FLOOR_REFUSALS`).",
       "type": "FloorAnswer"
     },
     {

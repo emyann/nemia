@@ -1,8 +1,8 @@
 /**
  * Calls no role grants, judged where every endpoint passes (`readsBounded`): a live session's call that no role grants is answered
- * exactly as a person's would be and recorded once; a repeat records nothing; a call a bound role grants, a person's call, and a call
- * the standing-token floor refuses record nothing. A POST’s answer names who said it, so it is checked by its status; a GET’s, by its
- * bytes.
+ * exactly as a person's would be and recorded once; a repeat records nothing; a call a bound role grants and a person's call record
+ * nothing; a call the floor refuses after the roles is recorded, as any call no role grants. A POST’s answer names who said it, so it
+ * is checked by its status; a GET’s, by its bytes.
  *
  * On the stand-ins: the runtime's test engine, its task `t-implement` at work so the session's token is live, and the test place, under
  * the run record this file seeds.
@@ -96,7 +96,7 @@ describe('a session’s call that no role grants is answered as today and record
     await request('/api/namespaces/default/runs', BOARD);
     assert.equal(recorded(), 2);
   });
-  s.test('a standing agent token’s call past its floor is answered 403 as today and records none', async () => {
+  s.test('a standing agent token’s call past its floor is answered 403 as today, after the roles recorded it', async () => {
     const minted = await request('/api/tokens', BOARD, {
       method: 'POST',
       body: JSON.stringify({ name: 'ungranted-ops', agent: 'operator' }),
@@ -112,7 +112,7 @@ describe('a session’s call that no role grants is answered as today and record
       },
     );
     assert.equal(res.status, 403, await res.clone().text());
-    assert.equal(recorded(), 2);
+    assert.equal(recorded(), 3);
   });
   s.test('once a role binds the agent to the call, a call it covers records none', async () => {
     Effect.runSync(
@@ -128,6 +128,6 @@ describe('a session’s call that no role grants is answered as today and record
     );
     const res = await request('/api/namespaces/default/runs', AS_SESSION);
     assert.equal(res.status, 200);
-    assert.equal(recorded(), 2);
+    assert.equal(recorded(), 3);
   });
 });

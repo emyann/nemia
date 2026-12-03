@@ -1,8 +1,10 @@
 /**
- * The floor of an agent's standing token, on the api's own routes (`floorHandled`, objects/answer-bound.ts): a token the person minted for
- * the agent `operator` reaches a read, and is refused 403 with the floor's reason whatever reaches past it — an approval at a gate no rule
- * the person confirmed lets through (the step still waits), a command out of an agent's reach, a write above the token's narrowing, a
- * request in a factory other than the one the token is bound to — while a rule the person confirmed lets the approval through. Statuses
+ * The judgement of an agent's call, on the api's own routes (`floorHandled`, objects/answer-bound.ts): the roles first, where a command
+ * the person keeps (asked of them first, or out of an agent's reach) is refused 403 `ungranted` unless a role grants it, at every access
+ * mode; then the floor. A token the person minted for the agent `operator` reaches a read, and is refused 403 with the floor's reason
+ * whatever reaches past it — an approval at a gate no rule the person confirmed lets through (the step still waits), a write above the
+ * token's narrowing, a write in a factory below the level a call needs — while a rule the person confirmed lets the approval through. A
+ * session's call into its own factory needs no level, and a session whose harness asks the person (`asks`) is left the gate rule. Statuses
  * and reasons are asserted, never a sentence.
  *
  * A tool call on the MCP port reaches the same endpoint through the app's `fetch`, and is refused the same way.
@@ -17,7 +19,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
-import { requestClassOf, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
+import { requestClassOf, RoleDoor, StoreRoot, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { app } from '../app.ts';
 import { floorEntryOf } from './floor.ts';
 import { approvalKey, plantRecord, recordText, runKey, markerText } from 'agent-orchestrator/testing';
@@ -39,7 +41,51 @@ const agentToken = (name: string, factory: string | null, narrowed: 'read' | 'ac
 
 const STORE_WIDE = agentToken('floor-ops', null, null);
 const READ_ONLY = agentToken('floor-reader', null, 'read');
-const BOUND_TO_A = agentToken('floor-in-a', 'a', null);
+
+/**
+ * A live session of `implementer` in the factory `default`, as the store mints one for a try: its task planted filed and unsettled, so its
+ * token reads live. `asks` says its harness asks the person before each call.
+ */
+const sessionToken = (task: string, asks: boolean) => {
+  write(
+    path.join(root, 'engine', 'tasks', `${task}.jsonl`),
+    [
+      { kind: 'filed', at: at(0), brief: 'Do it.', cwd: '/code/app', maxAttempts: 1, harness: 'codex' },
+      { kind: 'starting', at: at(1), attempt: 1 },
+      { kind: 'spawned', at: at(1), attempt: 1 },
+    ]
+      .map((line) => `${JSON.stringify(line)}\n`)
+      .join(''),
+  );
+  return Effect.runSync(
+    Effect.gen(function* () {
+      return yield* (yield* TokenDoor).tokens.mint({
+        agent: 'implementer',
+        holds: 'agent',
+        asks,
+        factory: 'default',
+        run: null,
+        workflow: null,
+        step: null,
+        attempt: 1,
+        task,
+      });
+    }).pipe(Effect.provide(tokenDoorAt(root))),
+  );
+};
+
+/** The agent `implementer` bound to the built-in ClusterRole `edit`, as the person's binding writes it. */
+const bindImplementerToEdit = () =>
+  Effect.runSync(
+    Effect.gen(function* () {
+      yield* (yield* RoleDoor).clusterBindings.write({
+        namespace: null,
+        name: 'implementer-edits',
+        since: at(0),
+        spec: { roleRef: { kind: 'ClusterRole', name: 'edit' }, subjects: [{ kind: 'Agent', name: 'implementer' }] },
+      });
+    }).pipe(Effect.provideService(StoreRoot, root)),
+  );
 
 /** A run of `plan → implement`, started `--gate plan`, whose plan signed off: it waits at its gate. */
 const gatedRun = (id: string) => {
@@ -125,9 +171,9 @@ test('a rule the person confirmed for the agent lets the same approval through, 
   assert.equal(recordText(root, approvalKey('r-floor-ruled', 'plan', 1)) !== undefined, true);
 });
 
-test('REFUSED 403 out-of-reach: a command out of an agent’s reach (a token’s mint), before the route’s own refusal', async () => {
+test('REFUSED 403 ungranted: a command out of an agent’s reach (a token’s mint) is held, and no role grants it', async () => {
   const res = await post('/api/tokens', { name: 'minted-by-an-agent' }, STORE_WIDE);
-  assert.deepEqual(await refusalOf(res), [403, 'out-of-reach']);
+  assert.deepEqual(await refusalOf(res), [403, 'ungranted']);
 });
 
 test('REFUSED 403 narrowed: a token narrowed to read, asking a retry', async () => {
@@ -137,25 +183,18 @@ test('REFUSED 403 narrowed: a token narrowed to read, asking a retry', async () 
   assert.deepEqual(await refusalOf(res), [403, 'narrowed']);
 });
 
-test('REFUSED 403 other-factory: a token bound to the factory a, acting in b', async () => {
-  const res = await post('/api/namespaces/b/runs/r-floor-elsewhere/steps/plan/retry', { mode: 'continue' }, BOUND_TO_A);
-  assert.deepEqual(await refusalOf(res), [403, 'other-factory']);
-});
-
 test('REFUSED 403 narrowed: the daemon part of GET /api/daemon, by default or asked; its quota, ceilings and passes parts are reads', async () => {
   const get = (url: string, token: string) => app.request(url, { headers: { authorization: `Bearer ${token}` } });
   for (const url of ['/api/daemon', '/api/daemon?include=daemon', '/api/daemon?include=,', '/api/daemon?include=%20daemon'])
     assert.deepEqual(await refusalOf(await get(url, READ_ONLY)), [403, 'narrowed'], url);
   for (const url of ['/api/daemon?include=quota', '/api/daemon?include=passes', '/api/daemon?include=quota,ceilings,passes'])
     assert.notEqual((await get(url, READ_ONLY)).status, 403, url);
-  for (const url of ['/api/daemon', '/api/daemon?include=,', '/api/daemon?include=%20daemon'])
-    assert.deepEqual(await refusalOf(await get(url, BOUND_TO_A)), [403, 'other-factory'], url);
 });
 
-test('the floor reads a dry run: an upgrade or an adopt with ?dryRun=All is no refusal of the floor, and without it asks the person', async () => {
+test('the roles read a dry run: an upgrade or an adopt with ?dryRun=All is not held, and without it the person keeps it', async () => {
   for (const verb of ['upgrade', 'adopt']) {
     const url = `/api/factories/a/${verb}`;
-    assert.deepEqual(await refusalOf(await post(url, {}, STORE_WIDE)), [403, 'asks-the-person'], verb);
+    assert.deepEqual(await refusalOf(await post(url, {}, STORE_WIDE)), [403, 'ungranted'], verb);
     assert.notEqual((await post(`${url}?dryRun=All`, {}, STORE_WIDE)).status, 403, `${verb} as a dry run`);
   }
 });
@@ -167,19 +206,51 @@ test('a read is answered to an agent’s token, narrowed or not', async () => {
   }
 });
 
-test('REFUSED 403 other-factory on the MCP port: a tool call reaches its endpoint through the app, so the floor refuses it the same way', async () => {
+test('REFUSED 403 narrowed on the MCP port: a tool call reaches its endpoint through the app, so the floor refuses it the same way', async () => {
   const client = new Client({ name: 'floor-test', version: '0.0.0' });
   await client.connect(
     new StreamableHTTPClientTransport(new URL('http://127.0.0.1:8787/mcp'), {
       fetch: async (url: string | URL, init?: RequestInit) => app.request(url, init),
-      requestInit: { headers: { authorization: `Bearer ${BOUND_TO_A}` } },
+      requestInit: { headers: { authorization: `Bearer ${READ_ONLY}` } },
     }),
   );
-  const result = await client.callTool({ name: 'hold', arguments: { namespace: 'b', name: 'r-floor-port', why: 'by the port' } });
+  const result = await client.callTool({ name: 'hold', arguments: { namespace: 'default', name: 'r-floor-port', why: 'by the port' } });
   assert.equal(result.isError, true);
-  assert.equal((result.structuredContent as { reason?: string } | undefined)?.reason, 'other-factory');
+  assert.equal((result.structuredContent as { reason?: string } | undefined)?.reason, 'narrowed');
   assert.equal(markerText(root, 'r-floor-port', 'hold') !== undefined, false, 'nothing is held');
   await client.close();
+});
+
+describe('a session is judged as every agent is: roles first, then the floor', () => {
+  test('a held call (a run deleted) is refused 403 ungranted without a role, and a binding to edit lets it through the roles', async () => {
+    gatedRun('r-floor-held');
+    const session = sessionToken('t-floor-held', false);
+    const url = '/api/namespaces/default/runs/r-floor-held';
+    const asked = () => app.request(url, { method: 'DELETE', headers: headersOf(session) });
+    assert.deepEqual(await refusalOf(await asked()), [403, 'ungranted']);
+    assert.equal(recordText(root, runKey('r-floor-held')) !== undefined, true, 'the run is still there');
+    bindImplementerToEdit();
+    assert.notDeepEqual(await refusalOf(await asked()), [403, 'ungranted']);
+  });
+
+  test('a session’s write into its own factory meets no level, where a store-wide token’s is refused below-level', async () => {
+    write(path.join(root, 'nemia', 'level.json'), JSON.stringify({ level: 'manual', since: at(0) }));
+    gatedRun('r-floor-level');
+    const url = '/api/namespaces/default/runs/r-floor-level/steps/plan/retry';
+    assert.deepEqual(await refusalOf(await post(url, { mode: 'continue' }, STORE_WIDE)), [403, 'below-level']);
+    const [status, reason] = await refusalOf(await post(url, { mode: 'continue' }, sessionToken('t-floor-level', false)));
+    assert.notEqual(reason, 'below-level', String(status));
+  });
+
+  test('the gate rule holds for a session, and is left to a harness that asks the person', async () => {
+    storeAtAuto();
+    confirmed([]);
+    gatedRun('r-floor-gate');
+    const url = '/api/namespaces/default/runs/r-floor-gate/steps/plan/approve';
+    assert.deepEqual(await refusalOf(await post(url, { message: 'Go.' }, sessionToken('t-floor-gate', false))), [403, 'waits-on-person']);
+    const asks = await refusalOf(await post(url, { message: 'Go.' }, sessionToken('t-floor-asks', true)));
+    assert.notEqual(asks[1], 'waits-on-person');
+  });
 });
 
 describe('floorEntryOf: an endpoint is the entry that links it; one no entry links is a read for a GET, an act for a chat send, and out of reach otherwise', () => {
@@ -187,6 +258,7 @@ describe('floorEntryOf: an endpoint is the entry that links it; one no entry lin
     ['runs.approve', 'POST', 'approve', 'answer'],
     ['tokens.mint', 'POST', 'token add', 'none'],
     ['runs.record', 'GET', 'record', 'read'],
+    ['runs.condition', 'PUT', 'condition', 'act'],
     ['steps.step', 'GET', 'step', 'read'],
     ['steps.file', 'GET', 'step file', 'read'],
     ['server.server', 'GET', 'server', 'read'],

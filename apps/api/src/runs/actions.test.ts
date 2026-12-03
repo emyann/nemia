@@ -501,7 +501,7 @@ const sessionOf = (run: string, step: string) => ({
       return yield* (yield* TokenDoor).tokens.mint({
         agent: 'implementer',
         holds: 'agent',
-        factory: null,
+        factory: 'default',
         run,
         workflow: null,
         step,
@@ -538,7 +538,7 @@ describe('PUT …/conditions/:condition judged by the session that presents it: 
         return yield* (yield* TokenDoor).tokens.mint({
           agent: 'ci-writer',
           holds: 'agent',
-          factory: 'mill',
+          factory: 'default',
           run: null,
           workflow: null,
           step: null,
@@ -550,6 +550,39 @@ describe('PUT …/conditions/:condition judged by the session that presents it: 
     const res = await app.request(url('r-cond-program'), { method: 'PUT', headers: { ...BOARD, authorization: `Bearer ${token}` }, body });
     assert.equal(res.status, 200, await res.clone().text());
     assert.equal(asked('r-cond-program').length, 1);
+  });
+  test('REFUSED: a program the factory no longer declares writes no condition, a 403 unwritten, nothing written', async () => {
+    sessionsRun('r-cond-unwritten');
+    write(
+      path.join(root, 'engine', 'tasks', 'program-mill-gone.jsonl'),
+      jsonl([
+        { kind: 'filed', at: at(0), brief: 'program', cwd: '/code/app', maxAttempts: 1, harness: 'command' },
+        { kind: 'starting', at: at(1), attempt: 1 },
+        { kind: 'spawned', at: at(1), attempt: 1 },
+      ]),
+    );
+    const token = Effect.runSync(
+      Effect.gen(function* () {
+        return yield* (yield* TokenDoor).tokens.mint({
+          agent: 'gone',
+          holds: 'program',
+          factory: 'default',
+          run: null,
+          workflow: null,
+          step: null,
+          attempt: 1,
+          task: 'program-mill-gone',
+        });
+      }).pipe(Effect.provide(tokenDoorAt(root))),
+    );
+    const res = await app.request(url('r-cond-unwritten'), {
+      method: 'PUT',
+      headers: { ...BOARD, authorization: `Bearer ${token}` },
+      body,
+    });
+    assert.equal(res.status, 403);
+    assert.equal(((await res.json()) as { reason?: string }).reason, 'unwritten');
+    assert.deepEqual(asked('r-cond-unwritten'), []);
   });
   test('another step’s session writes it', async () => {
     sessionsRun('r-cond-other');

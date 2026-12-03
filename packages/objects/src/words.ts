@@ -310,9 +310,9 @@ export const WRITTEN_CONDITION_STATUSES = [...FACTORY_CONDITION_STATUSES, 'Unkno
 /**
  * Why a condition's write is refused: the writer is a session of the step it writes for (`own-step`, a 403: a step never vouches for its
  * own work), the step waits on no condition of that name (`undeclared`, a 422), or the write speaks of a try the step is not on
- * (`other-try`, a 409).
+ * (`other-try`, a 409), or the writer is a program whose `writes:` does not name the condition (`unwritten`, a 403).
  */
-export const CONDITION_WRITE_REFUSALS = ['own-step', 'undeclared', 'other-try'] as const;
+export const CONDITION_WRITE_REFUSALS = ['own-step', 'unwritten', 'undeclared', 'other-try'] as const;
 
 /** What an MCP server's header value is served as: never a value a header is sent with. Sent back, it keeps the stored value. */
 export const HEADER_MASK = '********';
@@ -671,11 +671,11 @@ export const FLOOR_NARROWINGS = ['read', 'act'] as const;
 export type FloorNarrowingWord = (typeof FLOOR_NARROWINGS)[number];
 
 /**
- * Why the api refuses what an agent's standing token asks (a 403, `Forbidden`'s `reason`): a command out of an agent's reach, one that asks
- * the person every time, one above the token's narrowing, one in another factory than the token's, one in a factory below the level an
- * agent's call needs, and an answer to what waits on the person that no rule of theirs lets through.
+ * Why the api refuses what an agent asks after its roles let it through (a 403, `Forbidden`'s `reason`): a command above its standing
+ * token's narrowing, a write in a factory below the level the call needs, and an answer to what waits on the person that no rule of
+ * theirs lets through.
  */
-export const FLOOR_REFUSALS = ['out-of-reach', 'asks-the-person', 'narrowed', 'other-factory', 'below-level', 'waits-on-person'] as const;
+export const FLOOR_REFUSALS = ['narrowed', 'below-level', 'waits-on-person'] as const;
 
 /** One of `FLOOR_REFUSALS`. */
 export type FloorRefusalWord = (typeof FLOOR_REFUSALS)[number];

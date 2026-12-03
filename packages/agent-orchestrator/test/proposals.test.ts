@@ -120,6 +120,7 @@ const agentOf = (agent: string, factoryName: string, runId?: string) => {
     step: runId === undefined ? null : 'design',
     token: null,
     narrowed: null,
+    asks: false,
   };
   return answered satisfies Caller;
 };

@@ -1,13 +1,14 @@
 /**
- * The floor every agent's call of the api is held to after its roles (agent-orchestrator, src/admission/floor.ts, `floorOf`): a session's,
- * a command node's, a program's and an agent's standing token's alike. The roles decide what a call may reach (`grantOf`, `callVerdictOf`);
- * the floor keeps the two rules no role lifts. A write in a factory below the level the call needs is left alone (`below-level`), and an
- * answer to what waits on the person is refused unless a rule the person confirmed lets it through at `auto` (`waits-on-person`, admission's
- * `askedOf` and `policyAllows`). The gate rule is not the api's to hold for a caller whose own harness asks the person before each call
- * (`asks`): its admission holds the same rule, with the prompt. A token the person narrowed when minting it reaches no class above its
- * narrowing (`narrowed`) until tokens carry roles in its place. What the floor no longer judges: a command out of an agent's reach and one
- * asked of the person first, which the roles grant or the verdict refuses at every access mode, and a factory other than a token's own,
- * which its bindings decide. Pure: the verb reads the levels, the wait and the list (`floor.verb.ts`) afresh on each request.
+ * The floor every agent's call of the api is held to after its roles (agent-orchestrator, src/admission/floor.ts, `floorOf`): a
+ * session's, a command node's, a program's and an agent's standing token's alike. The roles decide what a call may reach (`grantOf`,
+ * `callVerdictOf`); the floor keeps the two rules no role lifts. A write in a factory below the level the call needs is left alone
+ * (`below-level`), and an answer to what waits on the person is refused unless a rule the person confirmed lets it through at `auto`
+ * (`waits-on-person`, admission's `askedOf` and `policyAllows`). The gate rule is not the api's to hold for a caller whose own
+ * harness asks the person before each call (`asks`): its admission holds the same rule, with the prompt. A token the person narrowed
+ * when minting it reaches no class above its narrowing (`narrowed`) until tokens carry roles in its place. What the floor no longer
+ * judges: a command out of an agent's reach and one asked of the person first, which the roles grant or the verdict refuses at every
+ * access mode, and a factory other than a token's own, which its bindings decide. Pure: the verb reads the levels, the wait and the
+ * list (`floor.verb.ts`) afresh on each request.
  */
 import { assume, type Implementation, spec } from '@emyann/tsverify';
 import type { CommandClass } from 'objects';
@@ -56,8 +57,7 @@ const aboveNarrowing = (c: FloorCall['class'], n: FloorNarrowing | null) => n !=
 const belowLevel = (call: FloorCall) => call.class !== 'read' && call.level !== null && !atLeast(call.level, call.least);
 
 /** Whether `call` answers what waits on the person, no confirmed rule lets it through, and no prompt of the caller's asks the person. */
-const waitsOnThePerson = (call: FloorCall, holder: FloorHolder) =>
-  call.class === 'answer' && call.waits && !call.ruled && !holder.asks;
+const waitsOnThePerson = (call: FloorCall, holder: FloorHolder) => call.class === 'answer' && call.waits && !call.ruled && !holder.asks;
 
 const floorOfSpec = spec<(call: FloorCall, holder: FloorHolder) => FloorAnswer>({
   ensures: {
@@ -87,10 +87,7 @@ const floorOfSpec = spec<(call: FloorCall, holder: FloorHolder) => FloorAnswer>(
       description:
         'Every other call is allowed by the floor, a command out of reach or asked of the person first among them: the roles and the access modes decide it',
       condition: ({ input: [call, holder], output }) =>
-        aboveNarrowing(call.class, holder.narrowed) ||
-        belowLevel(call) ||
-        waitsOnThePerson(call, holder) ||
-        output.decision === 'allow',
+        aboveNarrowing(call.class, holder.narrowed) || belowLevel(call) || waitsOnThePerson(call, holder) || output.decision === 'allow',
     },
   },
 });

@@ -86,7 +86,7 @@ describe('a factory at refuse answers 403 to what no role grants', () => {
   s.test('a session never writes the mode', async () => {
     const res = await put(AS_SESSION, 'refuse');
     assert.equal(res.status, 403);
-    assert.equal(await reasonOf(res), 'person-only');
+    assert.equal(await reasonOf(res), 'ungranted');
   });
   s.test('the person’s dry run lists what would be refused and writes nothing', async () => {
     const res = await put(BOARD, 'refuse', '?dryRun=All');

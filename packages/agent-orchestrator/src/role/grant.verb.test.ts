@@ -12,9 +12,9 @@ import { roleDoorMemory } from './memory.store.ts';
 const SINCE = '2026-12-03T00:00:00.000Z';
 const READ_RUNS: RoleRule = { resources: ['runs'], resourceNames: [], verbs: ['get'] };
 
-/** The bindings handed for `factory`, but Nemia's built-in one, which every request is handed (`system:discovery`). */
+/** The bindings handed for `factory`, but Nemia's built-in ones, which every request is handed (`system:discovery`, `system:nemia`). */
 const writtenGrantsFor = (factory: string | null) =>
-  Effect.map(boundGrantsFor(factory), (grants) => grants.filter((grant) => grant.binding.name !== 'system:discovery'));
+  Effect.map(boundGrantsFor(factory), (grants) => grants.filter((grant) => !grant.binding.name.startsWith('system:')));
 
 /** `program` run over a fresh Role door in memory. */
 const on = <A>(program: Effect.Effect<A, unknown>) => Effect.runPromise(Effect.provide(program, roleDoorMemory()));
@@ -97,6 +97,19 @@ test('every request is handed the built-in binding that grants discovery and hea
         assert.deepEqual(builtin[0]?.subjects, [{ kind: 'Group', name: 'system:authenticated' }]);
         assert.deepEqual(builtin[0]?.rules, [{ resources: ['discovery', 'health'], resourceNames: [], verbs: ['get'] }]);
         assert.equal(builtin[0]?.binding.namespace, null);
+      }
+    }),
+  ));
+
+test('every request is handed the built-in binding of edit to the agent nemia, whose chat the person answers', () =>
+  on(
+    Effect.gen(function* () {
+      for (const factory of [null, 'acme']) {
+        const builtin = (yield* boundGrantsFor(factory)).filter((grant) => grant.binding.name === 'system:nemia');
+        assert.equal(builtin.length, 1);
+        assert.deepEqual(builtin[0]?.subjects, [{ kind: 'Agent', name: 'nemia' }]);
+        assert.deepEqual(builtin[0]?.role, { kind: 'ClusterRole', name: 'edit' });
+        assert.ok((builtin[0]?.rules.length ?? 0) > 0);
       }
     }),
   ));

@@ -43,7 +43,8 @@ const callVerdictSpec = spec<(answer: GrantAnswer, caller: GrantCaller, modes: C
   requires: ({ input: [answer, caller] }) => caller.kind !== 'person' || answer.decision === 'granted',
   ensures: {
     aHeldCallNoRoleGrantsIsRefusedAtEveryMode: {
-      description: 'A call the person keeps that no role grants is refused, at record as at refuse, and the refusal says the person keeps it',
+      description:
+        'A call the person keeps that no role grants is refused, at record as at refuse, and the refusal says the person keeps it',
       condition: ({ input: [answer, , , held], output }) =>
         answer.decision !== 'ungranted' || !held || (output.kind === 'refused' && output.by === 'person'),
     },

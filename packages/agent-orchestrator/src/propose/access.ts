@@ -143,7 +143,7 @@ export function accessOf(kind: string, name: string, spec: unknown) {
       return {
         allows: (Array.isArray(s.subjects) ? s.subjects.map(recordOf) : []).map(
           (subject) =>
-            `bind ${String(ref.kind)}/${String(ref.name)} ${String(subject.kind)}/${String(subject.namespace ?? '*')}/${String(subject.name)}`,
+            `bind ${String(ref.kind)}/${String(ref.name)} ${String(subject.kind)}/${typeof subject.namespace === 'string' ? subject.namespace : '*'}/${String(subject.name)}`,
         ),
         denies: [],
         mode: 0,

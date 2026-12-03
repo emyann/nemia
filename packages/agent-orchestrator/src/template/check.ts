@@ -208,13 +208,13 @@ function programRefusals(held: Held) {
   });
 }
 
-/** The Role documents' names the folder ships, from its `roles/<name>/role.yaml` files. */
+/** The Role documents' names the folder carries, from its `roles/<name>/role.yaml` files. */
 const rolesShipped = (folder: ReadFolder) => new Set(foldersOf(folder.files, 'roles'));
 
 /**
  * What a document of access (`roles/`, `rolebindings/`, `clusterrolebindings/`) breaks beyond its envelope and its spec's shape (the
  * store's, `accessSpecRefusals`): a subject that names a namespace, which a template's cannot (its subjects are its factory's), and a
- * RoleBinding's Role the template does not ship.
+ * RoleBinding's Role the template does not carry.
  */
 function accessRefusals(folder: ReadFolder) {
   const roles = rolesShipped(folder);

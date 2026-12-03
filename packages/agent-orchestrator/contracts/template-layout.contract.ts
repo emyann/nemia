@@ -4,7 +4,7 @@
  * `programs/`, a
  * template holds one folder of carried files its workflows share, `carried/`, any file at any depth in it: the render copies it byte for
  * byte into the factory's tree and a run freezes it beside its workflow's folder; and the factory's home, `home/`, any file at any depth
- * in it, copied byte for byte into the tree's `home/`, where a run's sessions start. The access a template ships to its factory, one
+ * in it, copied byte for byte into the tree's `home/`, where a run's sessions start. The access a template carries to its factory, one
  * document per folder as a program is: `roles/<name>/role.yaml` (a Role), `rolebindings/<name>/rolebinding.yaml` (a RoleBinding) and
  * `clusterrolebindings/<name>/clusterrolebinding.yaml` (a ClusterRoleBinding), Kubernetes' plurals. A file a `{ path }` names is in the
  * layout wherever it is; a file at the root that is no root file, and a file under a holder the layout does not know, is not.

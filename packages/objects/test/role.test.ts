@@ -61,7 +61,7 @@ describe('a binding', () => {
 describe('a status of access', () => {
   const metadata = { name: 'x', creationTimestamp: '2026-01-01T00:00:00.000Z', resourceVersion: '1' };
   const head = (kind: string) => ({ apiVersion: 'nemia/v1', kind, metadata });
-  const subjects = [{ kind: 'Agent', name: 'seldon' }];
+  const subjects = [{ kind: 'Agent', name: 'implementer' }];
 
   test('each of the three kinds decodes with the origin user or template', () => {
     for (const origin of ['user', 'template']) {

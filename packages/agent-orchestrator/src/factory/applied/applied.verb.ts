@@ -490,7 +490,7 @@ function stamped(status: Status, last: Status | undefined, at: string, factory: 
 
 /**
  * `status` with the `AccessApplied` condition `access` says, stamped as the others are against the one `last` held: the access the tree
- * ships, kept after the tree is settled.
+ * carries, kept after the tree is settled.
  */
 function withAccess(status: Status, access: Condition, last: Status | undefined, at: string) {
   const before = last?.conditions.find((was) => was.type === access.type);

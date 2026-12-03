@@ -1,6 +1,6 @@
 /**
  * The pass that keeps a templated factory's access records equal to its tree (`accessKept`): the Roles, RoleBindings and
- * ClusterRoleBindings its template ships, `roles/<name>/role.yaml`, `rolebindings/<name>/rolebinding.yaml` and
+ * ClusterRoleBindings its template carries, `roles/<name>/role.yaml`, `rolebindings/<name>/rolebinding.yaml` and
  * `clusterrolebindings/<name>/clusterrolebinding.yaml`, written into the Role door as the template's, as `kubectl apply` keeps a
  * namespace's objects to its manifests. Level-triggered: it reads the tree and the door and carries nothing between passes.
  */
@@ -32,7 +32,7 @@ const collectionsOf = (door: RoleDoorShape, factory: string) =>
     ClusterRoleBinding: { collection: door.clusterBindings as unknown as Collection, namespace: null },
   }) satisfies Record<AccessKind, { collection: Collection; namespace: string | null }>;
 
-/** The records of the door a pass compares: the factory's own of each kind, and any record that holds a name the tree ships. */
+/** The records of the door a pass compares: the factory's own of each kind, and any record that holds a name the tree carries. */
 const heldOf = Effect.fn('heldOf')(function* (
   collections: ReturnType<typeof collectionsOf>,
   factory: string,
@@ -55,27 +55,27 @@ const heldOf = Effect.fn('heldOf')(function* (
   return held;
 });
 
-/** What a pass says once it has applied: taken, kept, or nothing where the tree ships none and nothing of the template's was held. */
-function conditionOf(shipped: number, removed: number, taken: readonly { kind: AccessKind; name: string }[]) {
+/** What a pass says once it has applied: taken, kept, or nothing where the tree carries none and nothing of the template's was held. */
+function conditionOf(carried: number, removed: number, taken: readonly { kind: AccessKind; name: string }[]) {
   if (taken.length > 0) {
     const names = taken.map((t) => `${t.kind} ${t.name}`).join(', ');
     return said(
       false,
       'AccessTaken',
-      `${names} ${taken.length === 1 ? 'is' : 'are'} written by a person, and the tree ships the same name: remove the person's with a DELETE of its path in the api, or give the tree's file another name, and the next pass applies it.`,
+      `${names} ${taken.length === 1 ? 'is' : 'are'} written by a person, and the tree carries the same name: remove the person's with a DELETE of its path in the api, or give the tree's file another name, and the next pass applies it.`,
     );
   }
-  if (shipped === 0 && removed === 0) return undefined;
-  return said(true, 'AccessKept', `The access the tree ships is held: ${shipped} object${shipped === 1 ? '' : 's'}.`);
+  if (carried === 0 && removed === 0) return undefined;
+  return said(true, 'AccessKept', `The access the tree carries is held: ${carried} object${carried === 1 ? '' : 's'}.`);
 }
 
 /**
- * The access `factory`'s tree ships, applied through the Role door: each shipped object the store lacks or holds as another spec written
+ * The access `factory`'s tree carries, applied through the Role door: each carried object the store lacks or holds as another spec written
  * as the template's (a ClusterRoleBinding as `<factory>-<name>`, its subjects pinned to the factory, and the factory remembered), each
- * record the template wrote that the tree ships no more removed, and a record the person wrote left as it is. Its condition,
+ * record the template wrote that the tree carries no more removed, and a record the person wrote left as it is. Its condition,
  * `AccessApplied`: `True` and `AccessKept`; `False` and `AccessTaken` naming each object a person's record holds and the fix; or
  * `False` and `AccessUnread` naming the file of the tree that does not read, where nothing is written or removed this pass. None where the
- * tree ships none and nothing of the template's is held.
+ * tree carries none and nothing of the template's is held.
  * @param factory The factory's name.
  * @param read The access documents of the factory's tree, or the file that does not read (`accessIn`).
  */
@@ -86,11 +86,11 @@ export const accessKept = Effect.fn('accessKept')(function* (factory: string, re
       'AccessUnread',
       `${read.unread} does not read (${read.why}): fix the file in the tree, and the next pass applies the access. Nothing of the access was written or removed.`,
     );
-  const shipped = shippedOf(factory, read.documents);
+  const carried = shippedOf(factory, read.documents);
   const specs = new Map(read.documents.map((doc) => [`${doc.kind}/${storedName(doc.kind, factory, doc.name)}`, pinnedSpec(factory, doc)]));
   const collections = collectionsOf(yield* RoleDoor, factory);
   const held = yield* heldOf(collections, factory, new Set(specs.keys()));
-  const plan = accessApplied(shipped, held);
+  const plan = accessApplied(carried, held);
   for (const object of plan.write) {
     const { collection, namespace } = collections[object.kind];
     yield* collection.write({
@@ -103,5 +103,5 @@ export const accessKept = Effect.fn('accessKept')(function* (factory: string, re
     });
   }
   for (const ref of plan.remove) yield* collections[ref.kind].collection.remove(collections[ref.kind].namespace, ref.name, 'template');
-  return conditionOf(shipped.length, plan.remove.length, plan.taken);
+  return conditionOf(carried.length, plan.remove.length, plan.taken);
 });

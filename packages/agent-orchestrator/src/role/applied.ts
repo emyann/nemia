@@ -1,7 +1,7 @@
 /**
- * What a pass applies of the access a templated factory's tree ships (`accessApplied`, held by `contracts/access-applied.contract.ts`), and
- * the tree's documents as the objects it compares (`shippedOf`). Pure: `applied.store.ts` reads the tree and the Role door and writes
- * what comes back.
+ * What a pass applies of the access a templated factory's tree carries (`accessApplied`, held by
+ * `contracts/access-applied.contract.ts`), and the tree's documents as the objects it compares (`shippedOf`). Pure: `applied.store.ts`
+ * reads the tree and the Role door and writes what comes back.
  */
 import type { AccessApplied, AccessKind, AccessRef, HeldAccess, ShippedAccess } from '../../contracts/access-applied.contract.ts';
 
@@ -15,23 +15,23 @@ const recordOf = (held: readonly HeldAccess[], ref: AccessRef) => held.find((h) 
 /** Whether a person's record holds `ref`'s kind and name. */
 const personHolds = (held: readonly HeldAccess[], ref: AccessRef) => recordOf(held, ref)?.origin === 'user';
 
-/** Whether the store holds `shipped` already as the template's, with its spec. */
-const inPlace = (held: readonly HeldAccess[], shipped: ShippedAccess) => {
-  const record = recordOf(held, shipped);
-  return record !== undefined && record.origin === 'template' && record.spec === shipped.spec;
+/** Whether the store holds `carried` already as the template's, with its spec. */
+const inPlace = (held: readonly HeldAccess[], carried: ShippedAccess) => {
+  const record = recordOf(held, carried);
+  return record !== undefined && record.origin === 'template' && record.spec === carried.spec;
 };
 
 /**
- * Each shipped object the store lacks or holds as another spec, and no person's record holds; each record the template wrote that the tree
- * ships no more; and each shipped object a person's record holds, said taken.
- * @param shipped The objects the tree ships, each by its kind, stored name and canonical spec.
+ * Each carried object the store lacks or holds as another spec, and no person's record holds; each record the template wrote that the tree
+ * carries no more; and each carried object a person's record holds, said taken.
+ * @param carried The objects the tree carries, each by its kind, stored name and canonical spec.
  * @param held The records the store holds of those kinds and names and of the template's, each with its origin.
  * @public
  */
-export const accessApplied: AccessApplied = (shipped, held) => ({
-  write: shipped.filter((s) => !personHolds(held, s) && !inPlace(held, s)),
-  remove: held.filter((h) => h.origin === 'template' && !shipped.some((s) => same(s, h))).map((h) => ({ kind: h.kind, name: h.name })),
-  taken: shipped.filter((s) => personHolds(held, s)).map((s) => ({ kind: s.kind, name: s.name })),
+export const accessApplied: AccessApplied = (carried, held) => ({
+  write: carried.filter((s) => !personHolds(held, s) && !inPlace(held, s)),
+  remove: held.filter((h) => h.origin === 'template' && !carried.some((s) => same(s, h))).map((h) => ({ kind: h.kind, name: h.name })),
+  taken: carried.filter((s) => personHolds(held, s)).map((s) => ({ kind: s.kind, name: s.name })),
 });
 
 /**
@@ -73,7 +73,7 @@ export const pinnedSpec = (factory: string, doc: AccessDocument) =>
     : doc.spec;
 
 /**
- * The tree's documents as shipped objects: each under the name it is stored by (`storedName`), a ClusterRoleBinding's every subject pinned
+ * The tree's documents as carried objects: each under the name it is stored by (`storedName`), a ClusterRoleBinding's every subject pinned
  * to `factory`, and each spec as canonical JSON.
  * @param factory The factory the template is applied to.
  * @param documents The tree's documents of access.

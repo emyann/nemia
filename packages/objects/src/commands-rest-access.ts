@@ -44,7 +44,7 @@ export const ACCESS_WORDS = {
     side: 'cli',
     why: "the api serves its endpoint with a handler of its own, which takes a token the person holds alone; a mode written decides what no role grants, never a tool's",
   },
-  served: [{ endpoint: 'factories.setAccess' }],
+  served: [{ endpoint: 'factories.setAccess', tool: false }],
 } as const satisfies CommandWords;
 
 /** The access words, in the order the help lists them. */

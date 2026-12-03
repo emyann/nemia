@@ -14,62 +14,13 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import './tsx.ts';
-import { filed, inboxCard, LISTED, nemiaUp, pagedWith, routedWith, STORE_ANSWER, UNTRUSTED, trustLineOf } from './markup.fixture.ts';
+import { filed, inboxCard, LISTED, pagedWith, routedWith, STORE_ANSWER } from './markup.fixture.ts';
 
 const { createElement } = await import('react');
 const { renderToStaticMarkup } = await import('react-dom/server');
-const { ReactFlowProvider } = await import('@xyflow/react');
 const { TemplateCard } = await import('../src/components/factory/TemplateCard.tsx');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-const { FactoryBlockNode } = await import('../src/components/factory/FactoryBlock.tsx');
 const { UnassignedStart } = await import('../src/components/factory/FactoryCardStart.tsx');
-
-/** A factory's block on the Factories canvas, rendered to markup, `inspected` or not. */
-function factoryBlockMarkup(inspected: boolean) {
-  const block = {
-    name: 'hiring',
-    default: false,
-    repos: ['checkout'],
-    runs: 1,
-    inFlight: 0,
-    waitsOnYou: 0,
-    access: 'record' as const,
-    workflows: 1,
-    hires: 1,
-    error: null,
-    inspected,
-  };
-  const props = {
-    id: block.name,
-    type: 'factory' as const,
-    data: block,
-    selected: false,
-    dragging: false,
-    zIndex: 0,
-    isConnectable: false,
-    positionAbsoluteX: 0,
-    positionAbsoluteY: 0,
-    selectable: false,
-    deletable: false,
-    draggable: false,
-  };
-  return renderToStaticMarkup(createElement(ReactFlowProvider, null, createElement(FactoryBlockNode, props)));
-}
-
-test("a factory's block is no link, so a press inspects it, and is marked as inspected only while the bar shows it", () => {
-  const shown = factoryBlockMarkup(true);
-  const hidden = factoryBlockMarkup(false);
-  for (const html of [shown, hidden]) {
-    assert.doesNotMatch(html, /<a[\s>]/, `the block holds no link: ${html}`);
-    assert.doesNotMatch(html, /href=/, `and no address: ${html}`);
-    assert.match(html, /data-factory="hiring"/);
-    assert.match(html, /0 in flight · 1 run/);
-    assert.match(html, /1 workflow · 1 hire/);
-  }
-  assert.match(shown, /data-inspected/, 'the block the bar shows is marked');
-  assert.match(shown, /ring-2 ring-ring/, 'and ringed');
-  assert.doesNotMatch(hidden, /data-inspected/, 'a block the bar does not show is not marked');
-});
 
 test('REFUSED: the start in no factory yet offers each factory a run starts in, the default left out, one that cannot start saying why', async () => {
   const { FactoryChoice } = await import('../src/components/factory/FactoryStart.tsx');
@@ -141,66 +92,6 @@ test("a factory's rules that cannot be told say why and what they stop, and what
   assert.match(keyed, /data-rules-error="true"[^]*RULES\.md opens with a frontmatter block\./);
   assert.match(keyed, /<textarea[^>]*>---\ntools: Bash\n---\nUse Bash\.<\/textarea>/, 'the words are given beside it, to mend');
   assert.match(keyed, />Clear…</);
-});
-
-/** The Factories with no factory, drawn over a cache holding the store's lines and Nemia's `level`, or none read yet. */
-async function noFactoryWith(level: Record<string, unknown> | null) {
-  const { FactoriesCanvas } = await import('../src/components/factory/FactoriesCanvas.tsx');
-  const client = new QueryClient();
-  client.setQueryData(['store'], {
-    workflows: '/store/workflows',
-    agents: '/store/agents',
-    skills: '/store/skills',
-    fileFactory: 'nemia factory new <name>',
-    turnOnNemia: 'nemia level semi-auto',
-  });
-  if (level !== null)
-    client.setQueryData(['nemia', 'level'], {
-      level: 'manual',
-      since: null,
-      task: null,
-      phase: null,
-      sessionId: null,
-      reach: [],
-      bridge: null,
-      stopped: false,
-      spend: null,
-      allows: [],
-      factories: [],
-      untrusted: null,
-      ...level,
-    });
-  return renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(FactoriesCanvas, { blocks: [] })));
-}
-
-test('no factory and Nemia off: Turn Nemia on, beside the line that does it from the command line; on: her session in words', async () => {
-  const off = await noFactoryWith({});
-  assert.match(off, /No factory yet[\s\S]*<code>nemia factory new &lt;name&gt;<\/code>/);
-  assert.match(
-    off,
-    /data-nemia-off[\s\S]*<button[^>]*data-nemia-turn-on[^>]*>[\s\S]*?>Turn Nemia on<\/span>[\s\S]*<code[^>]*>nemia level semi-auto<\/code>/,
-  );
-  assert.doesNotMatch(off, /data-nemia-on=/);
-
-  const raised = await noFactoryWith({ factories: [{ factory: 'mill', level: 'semi-auto', default: 'manual', own: null, raise: null }] });
-  assert.doesNotMatch(raised, /data-nemia-turn-on/, 'a factory above Manual keeps her: she is on');
-
-  const waiting = await noFactoryWith({ level: 'semi-auto', task: 'nemia-1', untrusted: UNTRUSTED });
-  assert.doesNotMatch(waiting, /data-nemia-turn-on/);
-  assert.match(waiting, /data-nemia-on="true" data-state="untrusted"[\s\S]*Nemia is on\. Not filed:/);
-  assert.match(
-    waiting,
-    /data-nemia-trust[\s\S]*\/home\/me\/\.claude\.json did not take the trust/,
-    "the refusal's words, which name the fix",
-  );
-  assert.doesNotMatch(trustLineOf(waiting), /<code|data-copy/, 'no command to run by hand');
-  assert.equal(waiting.split('data-nemia-trust').length, 2, 'said once');
-
-  const up = await noFactoryWith({ ...nemiaUp });
-  assert.match(up, /data-nemia-on="true" data-state="up"[\s\S]*Nemia is on\. Up: her session runs\./);
-  assert.doesNotMatch(up, /data-nemia-trust/);
-
-  assert.doesNotMatch(await noFactoryWith(null), /data-nemia-o(n|ff)=/, 'nothing offered while her level is not read');
 });
 
 /** A factory's template as the api answers it: applied at `applied`, with `conditions`. */

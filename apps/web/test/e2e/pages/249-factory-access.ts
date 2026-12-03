@@ -18,7 +18,7 @@ export default {
   /**
    * A factory's access mode on its Settings, wired to the api: the person mints an agent a token, and the agent lists the factory's
    * runs (the call is recorded, no role grants it). The section reads record. Switching to refuse opens the dialog, which lists that
-   * call with its offer to add a rule; confirming reads refuse, the Factories page marks the factory's block refuse, and the agent's
+   * call with its offer to add a rule; confirming reads refuse, Home marks the factory's line refuse, and the agent's
    * same call is answered 403. Switching back to record answers it again. It takes back its writes — the token, the records of the
    * call, the mode's record and the factory's file, whose generation each switch counts — so each page after it reads the store as seeded.
    */
@@ -59,8 +59,8 @@ export default {
       if (reason !== 'ungranted') throw new Refused(`the refusal's reason is ungranted — it said ${String(reason)}`);
       await page.goto(api('/'), { waitUntil: 'load' });
       await expectVisible(
-        page.locator(`[data-factory="${FACTORY}"] [data-factory-access="refuse"]`),
-        "the Factories page marks the factory's block refuse",
+        page.locator(`[data-home-factory="${FACTORY}"] [data-factory-access="refuse"]`),
+        "Home marks the factory's line refuse",
       );
       await page.goto(api(`/factories/${FACTORY}/settings`), { waitUntil: 'load' });
       await page.locator(`[data-factory-access-section="${FACTORY}"]`).getByRole('button', { name: 'Switch to record' }).click();

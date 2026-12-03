@@ -39,7 +39,7 @@ function judge(reader: string, heard: readonly Heard[], wanted: readonly string[
 
 export default {
   /**
-   * Every reader that once asked for every run asks for the light reads alone: the Overview and its strip, the start form's Wait for and
+   * Every reader that once asked for every run asks for the light reads alone: Home, the start form's Wait for and
    * Reads pickers, a run's Hold popover, and an agent's Try panel. Each asks for the runs not
    * finished (`status.state!=finished`), and those finished (`status.state=finished`) where it shows the finished, and no list of the runs
    * without a `fieldSelector`. The checkout's `dev` is made able to start in `hiring` (`hiringStarts`) for the start form, and
@@ -61,9 +61,9 @@ export default {
     };
     page.on('request', hear);
     try {
-      await reading('the Overview', [OPEN_SELECTOR, FINISHED_SELECTOR], async () => {
+      await reading('Home', [OPEN_SELECTOR], async () => {
         await visit(page, '/');
-        await expectVisible(page.locator(`[data-factory="${FACTORY}"]`).first(), `the Overview draws ${FACTORY}'s block`);
+        await expectVisible(page.locator(`li[data-home-factory="${FACTORY}"]`), `Home lists ${FACTORY}`);
       });
 
       const starts = hiringStarts(store!);

@@ -89,7 +89,7 @@ for what a page or a part draws while its first read is out, the kit's `Skeleton
 lines of text; `Pending` for a wait still out drawn small, the kit's circular `ProgressIndicator` in the ink of what holds it: a kit
 `Button`'s `icon` while its press is out (`CutPress` takes `pending`), or a tag's glyph while a fix or an upgrade is at work;
 `ScanLines` for the ground of a page; `Pager`, `TextLink` and `CopyId`; `HeldTooltip` in place of the kit's `Tooltip` inside a
-`TooltipTrigger` whose trigger is no kit control, drawn only where its trigger stands and, with `repeats`, only while the text it says again is cut; `RadioTileGroup` and `RadioTile` for one choice among a few, each a tile with its title and its line (the kit's `radio-tile-block`, copied in); `CheckTileGroup` and `CheckTile` for several choices among a few, their twin on the kit's checkbox; `Glyph` for one of the navigation's glyphs by its `GlyphName`, `FactoryMark` for a factory's mark (its letters from `markLetters`, `lib/factoryMark.ts`, proved by `contracts/factory-mark.contract.ts`) and `AtWorkSign` for the square that says a session is at work; `Trace` for
+`TooltipTrigger` whose trigger is no kit control, drawn only where its trigger stands and, with `repeats`, only while the text it says again is cut; `RadioTileGroup` and `RadioTile` for one choice among a few, each a tile with its title and its line (the kit's `radio-tile-block`, copied in); `CheckTileGroup` and `CheckTile` for several choices among a few, their twin on the kit's checkbox; `Glyph` for one of the navigation's glyphs by its `GlyphName`, `FactoryMark` for a factory's mark, 24 pixels in the sidebar, 36 in a row of Home, 56 on the identity sheet (its letters from `markLetters`, `lib/factoryMark.ts`, proved by `contracts/factory-mark.contract.ts`) and `AtWorkSign` for the square that says a session is at work; `Trace` for
 what an agent did, a line a step (`TraceLine`, with `TraceIcon`, `TraceTitle` and `TraceDescription`; `TraceCollapsible`, its
 `TraceCollapsibleTrigger` and `TraceCollapsibleContent`, for a step that opens), and `Marker` for a quiet line across a conversation. Each is shown in its stories beside it
 (`<Part>.stories.tsx`): `npm run storybook`, from `apps/web`, serves them to a person on port 6007, and a step looks at them
@@ -304,11 +304,11 @@ here.
   (`routes/__root.tsx`), narrower than the window beside her docked sheet. A page's or a part's layout variant is `@<size>/page:` by the
   window's step less the docked sidebar (`sm`→`@md`, `md`→`@lg`, `lg`→`@3xl`, `xl`→`@5xl`), a `max-` one written as its complement (Tailwind
   writes no named `@max-`); a window breakpoint stays only where `KEPT` says why (the bar, a portaled sheet), held by
-  `test/page-room.test.ts`. The Overview's strip wraps by its frames' own widths (`components/frame/OverviewStrip.tsx`).
+  `test/page-room.test.ts`.
 - An approval is `useApprove` (`lib/useApprove.ts`) wherever a person approves, the card's and the gate's confirm alike. A run's wait on runs, or its hold, is drawn by `components/run/RunWait.tsx`, a proposal's
   phase tag and Widens mark by `components/gate/ProposalTags.tsx`, and a graph's edges from `StepGraphFacts` (`stepEdges`).
-- The steps at work by an agent in the runs not finished have one writer, `stepsAtWorkOf` (`lib/atWork.ts`), which the Overview's strip and a
-  factory agent's page both read; what that page says an agent is doing is `activityOf`, proved by `contracts/agent-activity.contract.ts`, which
+- The steps at work by an agent in the runs not finished have one writer, `stepsAtWorkOf` (`lib/atWork.ts`), which a
+  factory agent's page reads; what that page says an agent is doing is `activityOf`, proved by `contracts/agent-activity.contract.ts`, which
   assumes the sort (`lib/longestFirst.ts`) that tsverify does not read, held on real rows by `test/agent-page.test.ts`. The kit dialog's cut-frame
   shell is `CUT_MODAL` (`lib/classes.ts`).
 - A class string two features share is `lib/classes.ts`'s, never a feature component's export. Its control strings (the buttons,
@@ -338,7 +338,7 @@ here.
   beside it (`<Part>.stories.tsx`), one a state. A breakdown is drawn once, by `look/Breakdown.tsx`: `BreakdownRows` for its rows and
   its foot, `BreakdownPreview` for the kit's rich tooltip over a focusable trigger the caller gives — the look's `StatTile` hangs its
   sticker there and both runs tables their Clock (`RunClock`) and their Cost (`RunCost`, the run's tokens by kind,
-  `tokensBreakdown`), both of `look/RunFigures.tsx`, and the Overview's Spent tile today's tokens, so the card and the rows say one thing.
+  `tokensBreakdown`), both of `look/RunFigures.tsx`, so the card and the rows say one thing.
 - A run is drawn by one part, `Run` (`look/Run.tsx`, its recipe `look/run.recipe.ts`), at five sizes: `xs` its mark in a sentence, `sm`
   a line, `md` the runs table's row (`layout="row"`) or a card, `lg` the waiting card, `xl` the opened panel with its
   graph's steps named and its facts. What each size says is `says` (`lib/runSays.ts`, proved by `contracts/run-says.contract.ts`), each
@@ -405,7 +405,7 @@ here.
   rejects with `ReadRefusal`, `WriteRefusal` or `UnreadAnswer` (`lib/api/read.ts`). The inbox's entry is made of a `Card` in one place (`entryOf`,
 - `lib/api/inbox.ts`), and the pages' view of a factory of a `Factory` and its `FactoryCommands` in one place (`factoryViewOf`,
   `lib/api/factories.ts`), which `factoriesQuery` reads together; a factory's schedules are read on its Settings alone
-  (`factorySchedulesQuery`), and the sidebar asks the open factory's cards in play of the api (`factoryInboxQuery`), never every card; a factory's
+  (`factorySchedulesQuery`), its MCP servers on its MCP place alone, `/factories/<name>/mcp`, once per visit (`OPENED`, `routes/factories.$factory_.mcp.tsx`; `factoryServersQuery`), and the sidebar asks the open factory's cards in play of the api (`factoryInboxQuery`), never every card; a factory's
   Inbox asks one page of its own namespace's cards (`inboxPageQuery` with its factory, paged and counted by the api), and the reads that take every page are the Inbox's chains (`chainsQuery`), the sidebar's cards in play (`factoryInboxQuery`) and a label's cards in play
   (`inboxSelectedQuery`), each over cards still in play alone.
   A hire is written to its `Hire`, named
@@ -478,7 +478,7 @@ e2e page*.
 - A named container variant (`@lg/page:`) matches nothing outside its container: a part drawn in her sheet, or in a sheet the kit
   portals over the window, takes its narrow layout, and a sheet's own width stays the window's (`sm:`, kept in `page-room.test.ts`).
 - A flex item whose basis is `auto` asks for its whole max-content width, its longest unwrapped line included: give a line that is cut
-  or wraps by design `contain-inline-size`, so the item asks only for what must read whole (the strip's frames, `OverviewStrip.tsx`).
+  or wraps by design `contain-inline-size`, so the item asks only for what must read whole.
 - Adding a component of `apps/web/src/components/ui` or `apps/web/src/components/ai-elements` again overwrites the edits that put it on
   React Aria (the sidebar's `ul` menu, `showCloseButton={false}`, shiki's fine-grained build), and brings back comments the guards refuse.
 - The kit has no adapter for TanStack Router: an `href` on one of its buttons, chips or menu items loads the page whole.
@@ -518,11 +518,11 @@ e2e page*.
 - Drag with `page.mouse` (down, `move(…, { steps: 12 })`, up), never `dragTo`: React Flow moves a node from the second pointer move, and
   a handle has `pointer-events: none` until a drag starts (`drawEdge` in `canvas.ts`). In the browser tools, synthesize mouse events a few
   milliseconds apart from `browser_evaluate`.
-- Press a node the canvas clips at a point the canvas shows (`pressBlock` in `apps/web/test/e2e/pages/006-factories-bar.ts`), never at its
+- Press a node the canvas clips at a point the canvas shows, never at its
   own middle: Playwright scrolls a middle out of view into it through React Flow's wrapper, which React Flow scrolls back on its `scroll`
   event, and a press that straddles the two lands on another node or on none.
 - React Flow sets `pointer-events: none` on a node neither draggable nor selectable, and a click on it lands on the pane: a node that is
-  pressed gives them back in its `style` (`nodesOf` in `FactoriesCanvas.tsx`).
+  pressed gives them back in its `style`.
 - React Flow's `nodeTypes` and `edgeTypes` are module constants, and each `ReactFlow` has an `id` of its own, which scopes its marker
   ids; `defaultMarkerColor={null}` lets the stylesheet colour a marker.
 - Chromium writes a console error, `Failed to load resource`, for every 4xx: a page expecting one refusal allows that line too.
@@ -530,8 +530,8 @@ e2e page*.
 - `hasText` reads `textContent`, which puts no space between elements: put `{' '}` between a label and what follows it.
 - A React Aria switch, checkbox or radio is clicked through its `<label>`; a sheet is closed with its
   Close button, not Escape.
-- A full-page screenshot can lay the page out a pixel wide for a moment, and a canvas's frame then measures 0 tall: aim no view at a
-  frame without room (`revealView` in `apps/web/src/lib/frame.ts`) and watch its size on both axes (`useFrameSize`).
+- A full-page screenshot can lay the page out a pixel wide for a moment, and a canvas's frame then measures 0 tall: watch a
+  frame's size on both axes (`useFrameSize`) before aiming a view at it.
 - A line that `truncate`s in a node holds about thirty characters: say the short form there, the whole sentence in its `title`, and prove
   it is read whole with `expectUncut`.
 - A box the browser lays between two pixels is drawn from the next whole one, and `boundingBox` carries float noise: a test that reads a

@@ -320,7 +320,7 @@ export const serversBefore = Effect.fn('serversBefore')(function* (factory: stri
         return status !== undefined && awaitsSignIn(status, record[name]?.oauth !== undefined) ? [{ name, status }] : [];
       });
       if (!waiting.length) return null;
-      return `its \`mcp: ${named.join(', ')}\` names ${waiting.map((w) => `\`${w.name}\` (${w.status})`).join(', ')}, which ${factory} records and which ${waiting.length > 1 ? 'are' : 'is'} not signed in: a session of it would reach no tool of ${waiting.length > 1 ? 'those servers' : 'that server'}. Sign ${waiting.length > 1 ? 'them' : 'it'} in on the factory's settings page, then the next pass files the step`;
+      return `its \`mcp: ${named.join(', ')}\` names ${waiting.map((w) => `\`${w.name}\` (${w.status})`).join(', ')}, which ${factory} records and which ${waiting.length > 1 ? 'are' : 'is'} not signed in: a session of it would reach no tool of ${waiting.length > 1 ? 'those servers' : 'that server'}. Sign ${waiting.length > 1 ? 'them' : 'it'} in on the factory's MCP page, then the next pass files the step`;
     },
   } satisfies ServersBefore;
 });

@@ -72,7 +72,7 @@ export function versionWords(version: Version) {
 export type DaemonTone = 'ok' | 'warn' | 'down' | 'reading';
 
 /** The daemon's dot: what it stands for (`kind`, `error` for a read that failed), its tone, its word, and its whole sentence. */
-export type DaemonDot = { kind: Daemon['kind'] | 'error' | 'reading'; tone: DaemonTone; word: string; title: string };
+type DaemonDot = { kind: Daemon['kind'] | 'error' | 'reading'; tone: DaemonTone; word: string; title: string };
 
 /** Each standing's tone: one alive but silent, or a file that does not read, is taken over by the next daemon, so it warns. */
 const TONES: Record<Daemon['kind'], DaemonTone> = {

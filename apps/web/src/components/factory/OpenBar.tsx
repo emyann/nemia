@@ -5,7 +5,6 @@
 import { barValue } from '@/lib/bar';
 import type { FeedStatus } from '@/lib/feed';
 import { useBar } from '@/lib/useBar';
-import { FactoryBar } from './FactoryBar';
 import { GaugesBar } from '../frame/GaugesBar';
 import { StartBar } from './FactoryStart';
 import { RunBar } from '../run/RunBar';
@@ -24,8 +23,6 @@ export function OpenBar({ feed }: { feed: FeedStatus }) {
   switch (open.kind) {
     case 'start':
       return <StartBar key={barValue(open)} factory={open.factory} />;
-    case 'factory':
-      return <FactoryBar key={barValue(open)} factory={open.factory} />;
     case 'step':
       return <StepBar key={`step:${open.run}`} run={open.run} step={open.step} />;
     case 'run':

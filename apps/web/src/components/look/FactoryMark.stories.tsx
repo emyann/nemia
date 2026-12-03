@@ -26,12 +26,17 @@ export const Open: Story = { args: { name: 'orchard', among: AMONG, open: true }
 /** A session at work: the sign on its top left corner. */
 export const AtWork: Story = { args: { name: 'quarry', among: AMONG, alive: true }, render };
 
-/** One thing waits on you: the count past its foot, drawn on the large mark alone. */
-export const Waiting: Story = {
-  args: { name: 'pipeline', among: AMONG, waiting: 1 },
+/** One thing waits on you: the count past its foot, at the identity sheet's size and at the folded sidebar's. */
+export const Waiting: Story = { args: { name: 'pipeline', among: AMONG, waiting: 1 }, render };
+
+/** The mark at 36 pixels, a factory's row on Home. */
+export const Size36: Story = {
+  args: { name: 'lathe', among: AMONG },
   render: (args) => (
-    <div style={{ display: 'flex', alignItems: 'center', padding: 12 }} className="text-on-surface">
-      <FactoryMark {...args} size={56} />
+    <div style={{ display: 'flex', alignItems: 'center', gap: 28, padding: 12 }} className="text-on-surface">
+      <FactoryMark {...args} size={36} />
+      <FactoryMark {...args} name="orchard" open size={36} />
+      <FactoryMark {...args} name="orchard" among={['orchard', 'oven']} size={36} />
     </div>
   ),
 };

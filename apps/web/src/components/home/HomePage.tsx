@@ -1,0 +1,167 @@
+/**
+ * Home, the board's first page: what waits on the person across every factory in a yellow cut frame, then each factory the sidebar lists
+ * with how many of its runs are in flight and links to its Inbox and its Runs. It reads what the sidebar reads, the one store-wide list
+ * of the runs not finished (`useFactoryLines`), and asks nothing of its own.
+ */
+import { useQuery } from '@tanstack/react-query';
+import { AtWorkSign, CutFrame, FactoryMark, MeaningTag, SectionHead, TextLink } from '@/components/look';
+import { Body, Label, Tag, Title } from '@/components/ui/ds';
+import { factoriesQuery, type Factory } from '@/lib/api/factories';
+import { openRunsQuery } from '@/lib/api/runs';
+import { storeQuery } from '@/lib/api/store';
+import { bellHash, bellRows, type BellRow } from '@/lib/bell';
+import { repoName } from '@/lib/factory';
+import { useFactoryLines } from '@/lib/useFactoryLines';
+
+/** The hairline between a frame's rows. */
+const ROW = 'flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-outline-variant px-4 py-3 last:border-b-0';
+
+/** One run waiting on you: its factory's mark, its title as a link to its run at its gate, its factory and what it waits for. */
+function WaitingRow({ row, names }: { row: BellRow; names: readonly string[] }) {
+  return (
+    <li data-home-waiting={row.run} className={ROW}>
+      <FactoryMark name={row.factory} among={names} />
+      <Body size="large" component="span" className="min-w-0 flex-1">
+        <TextLink to="/runs/$runId" params={{ runId: row.run }} search={{}} hash={bellHash(row)} title={row.title}>
+          {row.title}
+        </TextLink>
+      </Body>
+      <Body size="medium" component="span" colorRole="on-surface-variant" className="font-mono">
+        {row.factory}
+      </Body>
+      {row.waitsFor.map((word) => (
+        <MeaningTag key={word} hue="yours">
+          {word}
+        </MeaningTag>
+      ))}
+    </li>
+  );
+}
+
+/** The runs that wait on you, oldest first, in a yellow frame; a line saying nothing waits where none does. */
+function WaitingFrame({ names }: { names: readonly string[] }) {
+  const runs = useQuery(openRunsQuery());
+  const rows = runs.data ? bellRows(runs.data.waiting) : [];
+  return (
+    <section aria-label="Waiting on you" className="flex flex-col gap-3">
+      <SectionHead count={rows.length} word="Waiting on you" tone="yours" />
+      {rows.length ? (
+        <CutFrame hue="yours">
+          <ul data-home-waiting-list className="m-0 list-none p-0">
+            {rows.map((row) => (
+              <WaitingRow key={row.run} row={row} names={names} />
+            ))}
+          </ul>
+        </CutFrame>
+      ) : (
+        <Body size="medium" component="p" colorRole="on-surface-variant">
+          Nothing waits on you.
+        </Body>
+      )}
+    </section>
+  );
+}
+
+/** What a factory says under its name: its repositories and template, or that its file does not read, its whole error in a title. */
+function FactoryLine({ factory }: { factory: Pick<Factory, 'error' | 'worksOn' | 'template'> }) {
+  if (factory.error !== null)
+    return (
+      <Body size="medium" component="span" className="font-mono text-error" title={factory.error}>
+        Its file does not read
+      </Body>
+    );
+  const parts = [...factory.worksOn.map(repoName), ...(factory.template ? [`${factory.template.source} ${factory.template.version}`] : [])];
+  return (
+    <Body size="medium" component="span" colorRole="on-surface-variant" className="font-mono uppercase">
+      {parts.join(' · ')}
+    </Body>
+  );
+}
+
+/** Each factory the sidebar lists, in the api's order: its mark, its name, what it holds, its runs in flight, and its two places. */
+function FactoriesFrame() {
+  const { lines } = useFactoryLines(undefined);
+  const factories = useQuery(factoriesQuery).data ?? [];
+  return (
+    <section aria-label="Factories" className="flex flex-col gap-3">
+      <SectionHead count={lines.length} word="Factories" tone="rest" />
+      <CutFrame>
+        <ul data-home-factories className="m-0 list-none p-0">
+          {lines.map(({ factory, signs, names }) => {
+            const own = factories.find((f) => f.name === factory.name);
+            return (
+              <li key={factory.name} data-home-factory={factory.name} className={ROW}>
+                <FactoryMark name={factory.name} among={names} size={36} />
+                <span className="flex min-w-40 flex-1 flex-col gap-1">
+                  <Body size="large" component="span" className="font-medium">
+                    <TextLink to="/factories/$factory/runs" params={{ factory: factory.name }}>
+                      {factory.name}
+                    </TextLink>
+                  </Body>
+                  {own && <FactoryLine factory={own} />}
+                </span>
+                <span className="flex items-center gap-2">
+                  {own && <Tag data-factory-access={own.access}>Access: {own.access}</Tag>}
+                  {signs.alive && <AtWorkSign />}
+                  <Body size="medium" component="span" colorRole="on-surface-variant">
+                    {signs.inFlight > 0 ? `${signs.inFlight} in flight` : 'at rest'}
+                  </Body>
+                </span>
+                <span className="flex items-center gap-4">
+                  <Label size="large" component="span" className="uppercase">
+                    <TextLink to="/factories/$factory/inbox" params={{ factory: factory.name }}>
+                      Inbox
+                    </TextLink>
+                  </Label>
+                  <Label size="large" component="span" className="uppercase">
+                    <TextLink to="/factories/$factory/runs" params={{ factory: factory.name }}>
+                      Runs
+                    </TextLink>
+                  </Label>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </CutFrame>
+    </section>
+  );
+}
+
+/** The empty store: no factory to list, and how to make one from the command line, with the line the api answers (`fileFactory`). */
+function NoFactory() {
+  const { data: store } = useQuery(storeQuery);
+  return (
+    <section aria-label="No factory yet" className="flex flex-col gap-2">
+      <Title size="medium" component="h2">
+        No factory yet
+      </Title>
+      <Body size="medium" component="p" colorRole="on-surface-variant">
+        Make one from the command line
+        {store ? (
+          <>
+            {' '}
+            with <code>{store.fileFactory}</code>
+          </>
+        ) : null}
+        . A run started in none is the default factory&apos;s, which shows here while it holds one and no factory is made.
+      </Body>
+    </section>
+  );
+}
+
+/**
+ * Home: what waits on you across every factory, then each factory the sidebar lists (`useFactoryLines`); with no factory to list, how to
+ * make one. The factories are read before the page is drawn (the route's loader), so `No factory yet` is never said before its answer.
+ */
+export function HomePage() {
+  const { lines } = useFactoryLines(undefined);
+  const names = lines[0]?.names ?? [];
+  if (!lines.length) return <NoFactory />;
+  return (
+    <div className="flex flex-col gap-8 pt-5">
+      <WaitingFrame names={names} />
+      <FactoriesFrame />
+    </div>
+  );
+}

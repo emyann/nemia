@@ -1,48 +1,18 @@
 /**
- * The machine split by factory, without React Flow: a block for each factory, with what it holds; the runs and the queued cards of one
- * factory; where a factory starts a run; and, for the pages that list the whole machine, the factory each run or card is tagged
- * with, the place of a run that a harness does not trust (`untrustedFor`), what the factory picked keeps, the factories a workflow listed
- * with no factory is in, and where the address's place reads a list of
+ * The machine split by factory: which factories it shows; where a factory starts a run; and, for the pages that list the whole
+ * machine, the factory each run or card is tagged with, the place of a run that a harness does not trust (`untrustedFor`), what the
+ * factory picked keeps, the factories a workflow listed with no factory is in, and where the address's place reads a list of
  * workflows. A run or a card belongs to the factory it names, and one naming none to the default factory. Pure.
  */
 import { DEFAULT_NAMESPACE } from 'objects';
 import { namespaceOf } from './api/namespace.ts';
 import type { Factory, FactoryCondition, FactoryUntrusted } from './api/factories.ts';
-import { type OpenRuns } from './api/runs.ts';
-import { judged, type UnjudgedRun } from './api/judged.ts';
-import type { RunView } from './api/judged.ts';
 import type { PagePlace, Place, WorkflowListing } from './api/workflows.ts';
 import type { WorkflowPageAddress } from './api/address.ts';
-import { inFlight, repoName, waitsOnYou } from './factory.ts';
+import { repoName } from './factory.ts';
 
-/**
- * What the blocks read of a run: the factory it names, and what `inFlight` and `waitsOnYou` read; or a run the list could not judge, in
- * flight as the tick counts it, and waiting on nobody.
- */
-export type FactoryRun =
-  | Pick<RunView, 'factory' | 'status' | 'moving' | 'waitingOnYou' | 'cancelledAt' | 'waiting' | 'holding'>
-  | UnjudgedRun;
-
-/** A factory as a block reads it: its name, and whether it is the default factory, which holds whatever names none. */
+/** A factory as the lists read it: its name, and whether it is the default factory, which holds whatever names none. */
 type FactoryPlace = Pick<Factory, 'name' | 'default'>;
-
-/**
- * A factory as its block shows it: its name, its repositories by their folders' names, how many runs it holds, how many are in flight as
- * the Runs count them (`inFlight`) and how many wait on you (`waitsOnYou`), how many workflows it offers — null for the default
- * factory, which offers every one — and how many steps it hires into. `error` says why its file does not read; null for every other.
- */
-export type FactoryBlock = {
-  name: string;
-  default: boolean;
-  repos: string[];
-  runs: number;
-  inFlight: number;
-  waitsOnYou: number;
-  workflows: number | null;
-  hires: number;
-  error: string | null;
-  access: Factory['access'];
-};
 
 /** A place a run works on that a harness does not trust: the place as the api said it, its factory, and the line that trusts it. */
 export type UntrustedPlace = { factory: string; trust: string; place: FactoryUntrusted };
@@ -71,79 +41,6 @@ export function untrustedFor(factories: readonly Pick<Factory, 'name' | 'untrust
 export const conditionAmiss = (condition: Pick<FactoryCondition, 'type' | 'status'>) =>
   (condition.type === 'Applied') === (condition.status === 'False');
 
-/** Whether `item` is in `factory`: it names it, or it names none and `factory` is the default. */
-const isIn = (item: { factory: string | null }, factory: FactoryPlace) =>
-  factory.default ? item.factory === null : item.factory === factory.name;
-
-/**
- * The runs in `factory`, in their order.
- * @param runs The runs to keep from, each by the factory it names (null for none).
- * @param factory The factory, by its name and whether it is the default.
- */
-export const runsIn = <T extends { factory: string | null }>(runs: readonly T[], factory: FactoryPlace) =>
-  runs.filter((run) => isIn(run, factory));
-
-/**
- * `factory` as its block and its bar show it, holding those of `runs` that are in it.
- * @param factory The factory as the api answers it.
- * @param runs The runs of the machine, every factory's; those in `factory` are counted.
- */
-export const blockOf = (factory: Factory, runs: readonly FactoryRun[]) => {
-  const mine = runsIn(runs, factory);
-  return {
-    name: factory.name,
-    default: factory.default,
-    repos: factory.worksOn.map(repoName),
-    runs: mine.length,
-    inFlight: mine.filter((run) => !judged(run) || inFlight(run)).length,
-    waitsOnYou: mine.filter((run) => judged(run) && waitsOnYou(run)).length,
-    workflows: factory.workflows === null ? null : factory.workflows.length,
-    hires: Object.keys(factory.hires).length,
-    error: factory.error,
-    access: factory.access,
-  };
-};
-
-/** What a factory's block reads of its light answer: the three counts. */
-type OpenBlock = Pick<OpenRuns, 'counts'>;
-
-/**
- * `factory` as its bar shows it, from `open`, the light answer asked for that factory alone: the runs it holds are the three counts
- * together, and those that wait on you and those in flight the api's own counts, a run at its gate that still moves among the waiting
- * alone.
- * @param factory The factory as the api answers it.
- * @param open The light answer asked for that factory alone, by its three counts.
- */
-export const openBlockOf = (factory: Factory, open: OpenBlock) => ({
-  ...blockOf(factory, []),
-  runs: open.counts.waiting + open.counts.inFlight + open.counts.finished,
-  inFlight: open.counts.inFlight,
-  waitsOnYou: open.counts.waiting,
-});
-
-/** `n` of `one`, in words: `1 run`, `3 runs`. */
-const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
-
-/**
- * What a block offers, in words: the default factory every workflow and no hire; another its workflows and its hires.
- * @param block The factory's block.
- */
-export const offerOf = (block: FactoryBlock) =>
-  block.workflows === null
-    ? 'every workflow · no hires'
-    : `${count(block.workflows, 'workflow')} · ${block.hires === 0 ? 'no hires' : count(block.hires, 'hire')}`;
-
-/**
- * What a block's runs are doing, in words: how many are in flight and wait on you, how many it holds, or that it holds none.
- * @param block The factory's block.
- */
-export const runsOf = (block: FactoryBlock) =>
-  block.runs === 0
-    ? 'No runs yet'
-    : [`${block.inFlight} in flight`, block.waitsOnYou > 0 && `${block.waitsOnYou} waiting on you`, count(block.runs, 'run')]
-        .filter(Boolean)
-        .join(' · ');
-
 /**
  * The factories the machine shows, in the order the api lists them, one whose file does not read among them. The default factory is one
  * only while no factory is filed and it holds a run (`held`): an empty default says nothing a person must act on, and once a factory
@@ -159,19 +56,6 @@ export const factoriesShown = <T extends FactoryPlace>(factories: readonly T[], 
 /** Whether a factory holds a run, by the counts of its light answer: the default factory is shown only while it does (`factoriesShown`). */
 export const holdsRuns = ({ counts }: { counts: { waiting: number; inFlight: number; finished: number } }) =>
   counts.waiting + counts.inFlight + counts.finished > 0;
-
-/**
- * The blocks of the machine, one for each factory shown (`factoriesShown`), the default one while `held` (its light answer counts a run),
- * each counted off its own light answer (`openBlockOf`) in `opens`, by its name. A factory whose answer is not in `opens` has no block yet.
- * @param factories The factories, in the order the api lists them.
- * @param opens Each factory's light answer, by its name.
- * @param held Whether the default factory's light answer counts a run.
- */
-export const openBlocks = (factories: readonly Factory[], opens: ReadonlyMap<string, OpenBlock>, held: boolean) =>
-  factoriesShown(factories, held).flatMap((f) => {
-    const open = opens.get(f.name);
-    return open ? [openBlockOf(f, open)] : [];
-  });
 
 /** Why a factory gives a workflow no repository, closed: none to work on, several and none named, a name none has, a name two share. */
 type WorkflowRepoRefusal = 'none' | 'unwired' | 'unknown' | 'shared';

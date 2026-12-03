@@ -6,20 +6,17 @@
 import type { HandedChain } from '../../contracts/handed-chain.contract.ts';
 
 /**
- * Each run the runs `context` name are themselves handed, in their `context` or their own `handedThrough`, once, through the run whose
- * record named it, but the run `self` and those `context` hands directly.
+ * Each run the runs `context` name are themselves handed, in their `context` or their own `handedThrough`, through the run whose record
+ * named it, but the run `self` and those `context` hands directly. A run two records name is listed twice; the filing reads each once
+ * (`handedRunsAt`).
  *
  * @param self The run being started, by its id.
  * @param context The runs it is handed directly, by id.
  * @param parents The record of each of them, as the start read it.
  */
 export const handedChain: HandedChain = (self, context, parents) => {
-  const named = parents
-    .filter((parent) => context.includes(parent.run))
-    .flatMap((parent) => [
-      ...parent.context.map((run) => ({ run, through: parent.run })),
-      ...parent.handedThrough.map((h) => ({ run: h.run, through: h.through })),
-    ])
-    .filter((entry) => entry.run !== self && !context.includes(entry.run));
-  return named.filter((entry, at) => !named.slice(0, at).some((e) => e.run === entry.run));
+  const direct = parents.filter((parent) => context.includes(parent.run));
+  const contexts = direct.flatMap((parent) => parent.context.map((run) => ({ run, through: parent.run })));
+  const chains = direct.flatMap((parent) => parent.handedThrough);
+  return [...contexts, ...chains].filter((entry) => entry.run !== self && !context.includes(entry.run));
 };

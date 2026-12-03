@@ -13,8 +13,9 @@
  * (`Effect.provideContext`), so its lines go through the same logger every request's does, its spans and its series are exported to the
  * collector `OTEL_EXPORTER_OTLP_ENDPOINT` names, its own series a collector reads by their increase (`STEP_FOLLOWS`) born at zero with
  * the daemon's (`up`'s `series`), each harness's quota asked through the asker the boards read (`daemonQuota`, `QuotaAsker`), so a
- * board open beside it adds no ask, and the hub its layer built (`FeedHub`), which the app's streams of the feed read, and the place
- * its programs ask (`PlaceService`) come with it. The runtime is disposed as the pass ends, however it ends, so the exporters post what
+ * board open beside it adds no ask, and the hub its layer built (`FeedHub`), which the app's streams of the feed read, the hub of the
+ * store's writes (`StoreWrites`), through which a write a handler makes wakes the daemon's loops, and the place its programs ask
+ * (`PlaceService`) come with it. The runtime is disposed as the pass ends, however it ends, so the exporters post what
  * they hold once more before the process goes. With `--no-tick` it serves alone, holding nothing. It prints the port the server got:
  * the one asked for, or a free one for `PORT=0`. It keeps an idle connection past the longest its clients pool one (`SERVER_TIMEOUTS`,
  * port.ts), so a client's first call after a pause is answered rather than reset. Refused first (`Conflict`), binding nothing: a

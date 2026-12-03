@@ -8,8 +8,9 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { Cause, Effect, Exit, type Duration } from 'effect';
+import { Cause, Clock, Duration, Effect, Exit, PubSub } from 'effect';
 import { setting } from '../../config/config.store.ts';
+import { StoreWrites } from '../../pace/pace.store.ts';
 import { firstPiece } from '../../piece/piece.ts';
 import { dropEmpty, freedByRepo, judging, resolved, sized, type Judged, type Sized } from './prune.verb.ts';
 import {
@@ -191,45 +192,105 @@ export const freeOnce = Effect.fn('freeOnce')(function* (
   return { freed, said } satisfies Freed;
 });
 
-/**
- * A daemon's sweep for as long as it runs: `once()`, then a rest of `every`, for ever, which no caller shortens. A sweep that ends hands
- * what it answered to `done`; one that fails calls `failed`, and is a warning — `words`, then its reason (`whyOf`) — said once while its
- * reason stands; the next is tried a rest later. What free, the retention and the disk measure each run.
- * @param once The sweep, run anew each time round.
- * @param every The rest between the end of one sweep and the start of the next.
- * @param words The warning's words a failed sweep says before its reason.
- */
-export const sweepLoop = <A, E, R>(
-  once: () => Effect.Effect<A, E, R>,
-  every: Duration.Input,
-  words: string,
-  { done, failed: onFailed }: { done?: (answered: A) => void; failed?: () => void } = {},
-) => {
-  let failed: string | undefined;
-  const sweep = Effect.suspend(once).pipe(
-    Effect.andThen((answered) =>
-      Effect.sync(() => {
-        failed = undefined;
-        done?.(answered);
-      }),
-    ),
-    Effect.catchCause((cause) => {
-      onFailed?.();
-      const why = whyOf(cause);
-      if (why === failed) return Effect.void;
-      failed = why;
-      return Effect.logWarning(`${words}: ${why}`);
-    }),
-  );
-  return Effect.forever(sweep.pipe(Effect.andThen(Effect.sleep(every))));
-};
+/** The floor between the end of one pass and the start of the next, where a loop names none. */
+export const PACE_FLOOR: Duration.Input = '1 second';
 
 /**
- * The retention, for as long as the daemon runs: a sweep (`freeOnce`) over what `answers` gives then — the latest pass's runs — and a
- * rest of `FREE_EVERY` (`sweepLoop`).
- * @param answers What the latest pass answered, read again at each sweep.
+ * What wakes a loop: a name under one of `under` and under none of `except`, published to `hub`, which is the process's `StoreWrites`
+ * where it is not given.
  */
-export const free = (answers: () => readonly Answered[]) => {
+export type Wakes = { readonly under: readonly string[]; readonly except?: readonly string[]; readonly hub?: PubSub.PubSub<string> };
+
+/**
+ * A loop's pace: its backstop (`every`) and the floor between two passes (`floor`, `PACE_FLOOR` where not given); what wakes it
+ * (`wakes`, nothing where not given: the backstop alone); whether the pass that answered `answered` is followed at once, after the
+ * floor (`again`); what each good pass is handed to (`done`) and each failed one (`failed`); and its words (`words`), which make a
+ * failed pass a warning said once while its reason stands, the loop going on: without them a failure ends the loop.
+ */
+export type Pace<A> = {
+  readonly every: Duration.Input;
+  readonly floor?: Duration.Input;
+  readonly wakes?: Wakes;
+  readonly again?: (answered: A) => boolean;
+  readonly words?: string;
+  readonly done?: (answered: A) => void;
+  readonly failed?: () => void;
+};
+
+/** Most names one drain takes: more than any hub holds. */
+const DRAINED = 1_000_000;
+
+/**
+ * A loop for as long as it runs: `once()` is a pass; then it waits for the first of a name under `pace.wakes` and its backstop
+ * (`pace.every`), and passes again. It subscribes before its first pass, so a name written during a pass is not lost: it wakes the next
+ * wait at once. A wake rests whatever is left of the floor since the pass ended; a burst of names is one pass, since each one queued is
+ * taken before the pass starts; and a pass that `pace.again` says moved something is followed after the floor, with no name. A name's
+ * content is never read but to match its prefix, and a pass reads the store afresh: the event decides when, the level what.
+ * @param once The pass, run anew each time round.
+ * @param pace The backstop, the floor, what wakes it and what is done with each pass (`Pace`).
+ */
+export const paced = <A, E, R>(once: () => Effect.Effect<A, E, R>, pace: Pace<A>) =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const floor = Duration.fromInputUnsafe(pace.floor ?? PACE_FLOOR);
+      const wakes = pace.wakes;
+      const hub = wakes === undefined ? undefined : (wakes.hub ?? (yield* StoreWrites));
+      const queue = hub === undefined ? undefined : yield* PubSub.subscribe(hub);
+      const matches = (name: string) =>
+        wakes !== undefined && wakes.under.some((p) => name.startsWith(p)) && !(wakes.except ?? []).some((p) => name.startsWith(p));
+      const woken =
+        queue === undefined
+          ? Effect.never
+          : Effect.gen(function* () {
+              for (;;) if (matches(yield* PubSub.take(queue))) return 'wake' as const;
+            });
+      let said: string | undefined;
+      const pass = Effect.suspend(once).pipe(
+        Effect.map((answered) => {
+          said = undefined;
+          pace.done?.(answered);
+          return pace.again?.(answered) ?? false;
+        }),
+      );
+      const guarded =
+        pace.words === undefined
+          ? pass
+          : pass.pipe(
+              Effect.catchCause((cause) => {
+                pace.failed?.();
+                const why = whyOf(cause);
+                if (why === said) return Effect.succeed(false);
+                said = why;
+                return Effect.as(Effect.logWarning(`${pace.words}: ${why}`), false);
+              }),
+            );
+      return yield* Effect.forever(
+        Effect.gen(function* () {
+          if (queue !== undefined) yield* PubSub.takeBetween(queue, 0, DRAINED);
+          const moved = yield* guarded;
+          const ended = yield* Clock.currentTimeMillis;
+          if (moved) return yield* Effect.sleep(floor);
+          const first = yield* Effect.raceFirst(Effect.as(Effect.sleep(pace.every), 'timer' as const), woken);
+          if (first === 'timer') return;
+          const left = Duration.toMillis(floor) - ((yield* Clock.currentTimeMillis) - ended);
+          if (left > 0) yield* Effect.sleep(left);
+        }),
+      );
+    }),
+  );
+
+/**
+ * The retention, for as long as the daemon runs: a sweep (`freeOnce`) over what `answers` gives then — the latest pass's runs — woken
+ * after each run pass (`passes`, which the daemon publishes to as the pass ends) and again after `FREE_EVERY` (`paced`), whichever
+ * comes first. A run finished is read off the pass that found it at rest, so no write of the store wakes it.
+ * @param answers What the latest pass answered, read again at each sweep.
+ * @param passes Where the daemon says a run pass ended; none where the sweep runs on its timer alone.
+ */
+export const free = (answers: () => readonly Answered[], passes?: PubSub.PubSub<string>) => {
   const memory = freshFreeMemory();
-  return sweepLoop(() => freeOnce(answers(), memory), FREE_EVERY, 'The worktrees of finished runs could not be freed this sweep');
+  return paced(() => freeOnce(answers(), memory), {
+    every: FREE_EVERY,
+    words: 'The worktrees of finished runs could not be freed this sweep',
+    ...(passes ? { wakes: { hub: passes, under: [''] } } : {}),
+  });
 };

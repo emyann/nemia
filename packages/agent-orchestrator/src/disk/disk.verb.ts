@@ -4,7 +4,7 @@
  * read, what is free, and the runs that hold the most; `disk` is the loop the daemon forks. A verb: it reads the disk and the
  * engine on every sweep and decides on nothing it remembers.
  */
-import { sweepLoop } from '../forget/prune/free.verb.ts';
+import { paced } from '../forget/prune/free.verb.ts';
 import { runNamespace } from '../run-list/index.ts';
 import { Effect, Metric, type Duration } from 'effect';
 import { rootSpan } from '../meter/meter.verb.ts';
@@ -190,13 +190,16 @@ export const diskOnce = Effect.fn('diskOnce')(function* (answers: readonly Answe
 
 /**
  * The measure, for as long as the daemon runs: a sweep (`diskOnce`) over what `answers` gives then, its reading handed to `keep`, and a
- * rest of `DISK_EVERY` (`sweepLoop`). A sweep that fails hands `keep` no reading, so nothing stale is said for the store.
+ * rest of `DISK_EVERY` (`paced`). It wakes on no write: the disk changes under files the store keeps, whatever process writes them, so
+ * only its timer reads it. A sweep that fails hands `keep` no reading, so nothing stale is said for the store.
  * @param answers Gives the runs the latest pass answered, read at each sweep.
  * @param keep Takes each sweep's reading, or undefined where the sweep failed.
  */
 export const disk = (answers: () => readonly Answered[], keep: (reading: DiskReading | undefined) => void) => {
   const memory = freshDiskMemory();
-  return sweepLoop(() => diskOnce(answers(), memory), DISK_EVERY, 'What the store takes on the disk could not be measured this sweep', {
+  return paced(() => diskOnce(answers(), memory), {
+    every: DISK_EVERY,
+    words: 'What the store takes on the disk could not be measured this sweep',
     done: ({ reading }) => keep(reading),
     failed: () => keep(undefined),
   });

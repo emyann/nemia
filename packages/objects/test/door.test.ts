@@ -73,14 +73,8 @@ test("the library's MCP servers are a McpServerList, at the store's level", () =
 test("a factory's sub-resources are served under its path: rules, instruction, its words, its commands, and the writes that name a template", () => {
   for (const [method, path] of [
     ['GET', '/api/factories'],
-    ['GET', '/api/factories/:name/rules'],
-    ['PUT', '/api/factories/:name/rules'],
-    ['DELETE', '/api/factories/:name/rules'],
-    ['GET', '/api/factories/:name/instruction'],
-    ['PUT', '/api/factories/:name/instruction'],
-    ['DELETE', '/api/factories/:name/instruction'],
-    ['PUT', '/api/factories/:name/instruction/words'],
-    ['DELETE', '/api/factories/:name/instruction/words'],
+    ['GET', '/api/factories/:name/words'],
+    ['PUT', '/api/factories/:name/words'],
     ['GET', '/api/factories/:name/commands'],
     ['POST', '/api/factories'],
     ['POST', '/api/factories/:factory/adopt'],

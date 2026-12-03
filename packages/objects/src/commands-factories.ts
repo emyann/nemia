@@ -18,7 +18,7 @@ import {
   SET,
   VOLUMES,
 } from './commands-factories-templated.ts';
-import { FACTORY_INSTRUCT_WORDS, FACTORY_INSTRUCTION_WORDS, FACTORY_RULES_WORDS } from './commands-factories-words.ts';
+import { FACTORY_WORDS_WORDS } from './commands-factories-words.ts';
 
 /**
  * `nemia factory add`'s spec: the factory's name, `--template`, then `--volume` once per volume, none or several, a `--set` per
@@ -113,10 +113,8 @@ export const FACTORY_WORDS = [
   FACTORY_UPGRADE_WORDS,
   FACTORY_RESOLVE_WORDS,
   FACTORY_SERVER_SIGN_IN_WORDS,
-  FACTORY_RULES_WORDS,
+  FACTORY_WORDS_WORDS,
   FACTORY_COMMANDS_WORDS,
-  FACTORY_INSTRUCTION_WORDS,
-  FACTORY_INSTRUCT_WORDS,
   FACTORY_TRUST_WORDS,
   FACTORY_MOVE_WORDS,
   FACTORY_HOME_WORDS,

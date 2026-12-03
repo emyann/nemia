@@ -1,8 +1,8 @@
 /**
  * The factories group's handlers (`objects`' `Api`): the factories as objects, cluster-scoped — a page of them (`factoryList`), the
  * default first, on no repository, and one (`factoryObject`) — and a factory's sub-resources over the package's entries the
- * command line runs, each entry called by its `input` through `inRequest`: its rules (`nemia factory rules`), read, written and cleared;
- * its instruction, where it is kept (`nemia factory instruction`) and the words the store keeps (`nemia factory instruct`); its command
+ * command line runs, each entry called by its `input` through `inRequest`: its rules and its instruction (`nemia factory words`),
+ * read, and written or cleared one part at a time; its command
  * lines (`factoryCommandsOf`), built off the command table; its cost line per workflow, set and taken back (`nemia factory
  * cost-line`), its revisions policy (`nemia edit factories/<factory>`), a workflow attached and detached (`nemia edit
  * factories/<factory>`, `detach`) and
@@ -33,12 +33,10 @@ import {
   factoryHomeOf,
   factoryList,
   factoryObject,
-  FACTORY_INSTRUCT,
-  FACTORY_INSTRUCTION,
   FACTORY_PUT,
   FACTORY_RM,
-  FACTORY_RULES,
   FACTORY_TRUST,
+  FACTORY_WORDS,
   FACTORY_ADD,
   FACTORY_ADOPT,
   FACTORY_RESOLVE,
@@ -57,6 +55,7 @@ import {
   type FactoryImportWrite,
   type MoveCards,
   type FactoryUpgradePlan,
+  type FactoryWordsWrite,
   type FactoryWritten,
   type FactoryResolveWrite,
   type FactoryUpgradeWrite,
@@ -68,25 +67,24 @@ import { answered, answeredWrite } from '../objects/refused.ts';
 import { wantsTable } from '../objects/table.ts';
 import { readsBounded } from '../objects/answer-bound.ts';
 
-/** The rules of the factory `name`, read, written (`words`) or cleared, as `nemia factory rules` does it. */
-const rules = (method: string, name: string, args: { words?: string; clear?: boolean }) =>
-  answered(async (s: Served) => {
-    factoryNamed(`${method} /api/factories/${name}/rules`, name);
-    return s.inRequest(FACTORY_RULES.handler({ factory: name, ...args }));
-  });
+/**
+ * A body's part as the flag `nemia factory words` says it by: the words, or null a clear; where the instruction is kept, a path, the
+ * store or null.
+ */
+const flagsOf = ({ rules, instruction, place }: FactoryWordsWrite) => ({
+  ...(typeof rules === 'string' ? { rules } : {}),
+  ...(rules === null ? { clearRules: true } : {}),
+  ...(typeof instruction === 'string' ? { instruction } : {}),
+  ...(instruction === null ? { clearInstruction: true } : {}),
+  ...(place === null ? { clearPlace: true } : {}),
+  ...(place !== null && place !== undefined ? ('path' in place ? { path: place.path } : { store: true }) : {}),
+});
 
-/** The instruction of the factory `name`, read or placed (`path`, `store`, `clear`), as `nemia factory instruction` does it. */
-const instruction = (method: string, name: string, args: { path?: string; store?: boolean; clear?: boolean }) =>
+/** The words of the factory `name`, read, or one part written (`write`, the body of a put) or cleared, as `nemia factory words` does it. */
+const words = (method: string, name: string, write?: FactoryWordsWrite) =>
   answered(async (s: Served) => {
-    factoryNamed(`${method} /api/factories/${name}/instruction`, name);
-    return s.inRequest(FACTORY_INSTRUCTION.handler({ factory: name, ...args }));
-  });
-
-/** The words the store keeps as the factory `name`'s instruction, written or cleared, as `nemia factory instruct` does it. */
-const instruct = (method: string, name: string, args: { words?: string; clear?: boolean }) =>
-  answered(async (s: Served) => {
-    factoryNamed(`${method} /api/factories/${name}/instruction/words`, name);
-    return s.inRequest(FACTORY_INSTRUCT.handler({ factory: name, ...args }));
+    factoryNamed(`${method} /api/factories/${name}/words`, name);
+    return s.inRequest(FACTORY_WORDS.handler({ factory: name, ...(write === undefined ? {} : { ...flagsOf(write), put: true }) }));
   });
 
 /**
@@ -264,16 +262,8 @@ export const factoriesHandlers = readsBounded(Api, 'factories', (handlers) =>
         return { file, was };
       }),
     )
-    .handle('rules', ({ params: { name } }) => rules('GET', name, {}))
-    .handle('putRules', ({ params: { name }, payload }) => rules('PUT', name, { words: payload.words, clear: false }))
-    .handle('deleteRules', ({ params: { name } }) => rules('DELETE', name, { clear: true }))
-    .handle('instruction', ({ params: { name } }) => instruction('GET', name, {}))
-    .handle('putInstruction', ({ params: { name }, payload }) =>
-      instruction('PUT', name, 'path' in payload ? { path: payload.path, clear: false } : { store: true, clear: false }),
-    )
-    .handle('deleteInstruction', ({ params: { name } }) => instruction('DELETE', name, { clear: true }))
-    .handle('putInstructionWords', ({ params: { name }, payload }) => instruct('PUT', name, { words: payload.words, clear: false }))
-    .handle('deleteInstructionWords', ({ params: { name } }) => instruct('DELETE', name, { clear: true }))
+    .handle('words', ({ params: { name } }) => words('GET', name))
+    .handle('putWords', ({ params: { name }, payload }) => words('PUT', name, payload))
     .handle('delete', ({ params: { name } }) =>
       answeredWrite(async (s: Served) => {
         factoryNamed(`DELETE /api/factories/${name}`, name);

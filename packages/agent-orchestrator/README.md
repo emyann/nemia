@@ -703,8 +703,8 @@ an agent is given; what follows is where each lives in this package.
 - **The folder's files** (today `CLAUDE.md`, `AGENTS.md`) Nemia composes nothing of: the harness reads them as it would for a person.
 - **The factory's rules** are one file a factory, `$WF_ROOT/factories/<name>/RULES.md`, kept in the store and never in a repository (a
   factory made from a template keeps it in its tree, `$WF_ROOT/factories/<name>/tree/RULES.md`, where a template carries it and an
-  upgrade merges it as text). `nemia factory rules <name> --file <path>` writes them (`--file -` reads stdin), `nemia factory rules
-  <name>` prints them, and `--clear` removes them; the factory's Settings on the board reads, writes and clears them through the same
+  upgrade merges it as text). `nemia factory words <name> --rules <path>` writes them (`--rules -` reads stdin), `nemia factory words
+  <name>` prints them (and the instruction), and `--clear-rules` removes them; the factory's Settings on the board reads, writes and clears them through the same
   command. A frontmatter block written by hand, a link or a folder in the file's place stops a start in the factory, naming the file.
   `nemia start` freezes them with every step of the run (`StepAgent.factoryRules`). `NEMIA.md` is another file, Nemia's: no step is
   told it (*A factory's instruction*, below).
@@ -3721,10 +3721,10 @@ reads: inbox, costs   # what of the store this step reads and never writes, from
 A step without the line reads none of it. Refused at load: a name off `STORE_READS`, one given twice, none, and the key on a remote
 agent.
 
-### A factory's instruction: `wf factory instruction` and `wf factory instruct`
+### A factory's instruction: `nemia factory words`
 
 A factory has one instruction: what Nemia is to know about it, in markdown. It is hers: no step of a run is told it. What every agent
-hired into the factory is told is another file, the factory's rules (`nemia factory rules`, *Five layers*, above). Where the instruction
+hired into the factory is told is another file, the factory's rules (`nemia factory words --rules`, *Five layers*, above). Where the instruction
 is kept is a key of the factory's file:
 
 - **By default, `NEMIA.md` in its first repository** — the file is the checkout's, edited with the code it speaks of, and read as it is
@@ -3735,16 +3735,16 @@ is kept is a key of the factory's file:
 - **`"instruction": { "store": true }`** — `$WF_ROOT/factories/<name>/NEMIA.md`, beside the factory's file, for a factory whose
   repository a person would rather not write into.
 
-**`wf factory instruction <name>`** says where it is kept and reads it; `--path <path>` points it at a file of the folder, `--store`
-keeps it in the store, and `--clear` drops the key, back to `NEMIA.md`. Each writes the whole file through a hidden file renamed onto
+**`nemia factory words <name>`** says where the instruction is kept and reads it (with the rules); `--path <path>` points it at a file of the folder, `--store`
+keeps it in the store, and `--clear-place` drops the key, back to `NEMIA.md`. Each writes the whole file through a hidden file renamed onto
 it, keeping every other key, and never moves the words: the store's text stays, unread, while a folder's file is read.
-**`wf factory instruct <name> --file <path>`** (`--file -` for stdin) writes the words the store keeps, replacing a link there rather
-than writing through it, and `--clear` removes them; both are refused while the instruction is read from the factory's folder
+**`nemia factory words <name> --instruction <path>`** (`--instruction -` for stdin) writes the words the store keeps, replacing a link there rather
+than writing through it, and `--clear-instruction` removes them; both are refused while the instruction is read from the factory's folder
 (`Conflict`, naming the file to edit instead), and blank words are refused (`Invalid`). **`nemia delete factories/<name>`** removes the store's folder
-for the factory after its file, its rules with it. The default factory has no file, so it keeps no instruction and no rules: the three
-verbs refuse it.
+for the factory after its file, its rules with it. The default factory has no file, so it keeps no instruction and no rules: the
+command refuses it.
 
-The api serves both (`GET`, `PUT` and `DELETE` on `/api/factories/<name>/instruction`, and on `…/instruction/words`), and the board
+The api serves both, with the rules (`GET` and `PUT` on `/api/factories/<name>/words`, a put writing one part: `rules`, `instruction` or `place`, each null to clear it), and the board
 shows it on the factory's settings page, linked from its floor: the words of a store's instruction edited there, a folder's file shown as
 it reads.
 
@@ -4818,7 +4818,8 @@ holding a concurrency slot forever.
 | `src/inbox/inbox.store.ts` | the inbox's cards read, filed, queued, dropped (`readInbox`, `addToInbox`, `queueInInbox`, `dropFromInbox`) through the Card door (`CardDoor`, `src/cards/cards.store.ts`), and a path named as a card (`inboxNameAt(home, path)`) |
 | `src/factory/factory.store.ts` | the factories on disk (`factoriesDirAt`): read, a file that does not decode listed with why (`readFactoriesAt`), one read for a start (`readFactoryAt`), filed through a hidden file linked onto its name (`addFactoryAt`), given workflows and relieved of them, hired into and fired from, the file rewritten whole (`attachWorkflowAt`, `hireAgentAt`, `fireAgentAt`), removed (`removeFactoryAt`), each taking the store's root first, called by the Factory door alone |
 | `src/factory/harness-folder/harness-folder.ts` | where a harness keeps what it writes for a named factory (`harnessFolderOf`, `<store>/factories/<factory>/harness/<harness>`), the folder its sessions, server-state reads and sign-ins run under (`harnessFolderFor`: none for the default factory or a harness that declares no folder), pure |
-| `src/factory/rules/rules.ts`, `rules.store.ts`, `rules.verb.ts` | a factory's rules — the file's name and where it is kept (`FACTORY_RULES_FILE`, `rulesFile`) and what it may not open with (`factoryRulesRefusal`), pure; read without throwing, written whole and removed (`readRules`, `writeRules`, `clearRules`), store; and `nemia factory rules` (`FACTORY_RULES`, `factoryRules`), verb |
+| `src/factory/rules/rules.ts`, `rules.store.ts` | a factory's rules — the file's name and where it is kept (`FACTORY_RULES_FILE`, `rulesFile`) and what it may not open with (`factoryRulesRefusal`), pure; read without throwing, written whole and removed (`readRules`, `writeRules`, `clearRules`), store |
+| `src/factory/words.verb.ts` | `nemia factory words` (`FACTORY_WORDS`), the one command that reads a factory's rules and instruction and writes one part of them a call, and the reads and writes of each part it calls (`factoryRules`, `ruled`, `factoryInstruction`, `instructed`, `placed`) |
 | `src/runtime-client.ts` | the runtime client, the one file that imports agent-runtime: the engine (`engine`, over the runtime's `Engine` service as a layer; `engineOf` over any such layer, as `testEngine` of `agent-runtime/testing` gives one to a test), which files every task `queued` and is built with no ceiling, the harnesses it runs (`HARNESSES`), `nameFor`, the lifecycle as data the board draws (`lifecycleGraph`), and the runtime's types, passed through |
 | `src/views/views.verb.ts` | the programs `taskPhasesRead`, `checkReportsRead`, `refusalRead`, `parentRead` and `parentsRead`; what the engine's views of a run's tasks say: whether its closeout was asked and signed (`closeoutAsked`), its check's exit (`exitVerdicts`), what it consumed (`consumption`), its closeout (`closeoutOf`), and a parent run (`parentRead`) — what a consumer that words a step as `wf get runs` does uses off the views it already has, with no `logs` call |
 | `src/views/views-words.ts` | a step's phase off its view (`phaseOfView`), and the words `wf get runs` and `wf decide` say of how its session ended (`endWords`, `wordOfView`) — pure |

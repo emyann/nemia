@@ -14,9 +14,7 @@ nemia factory resolve <name> <conflict> --ours|--theirs|--file <path>
 nemia get mcpservers -n <factory>
 nemia get factories <name> -o yaml            (a factory, whole; change it with nemia apply -f, take it back with nemia delete factories/<name>)
 nemia get volumes|hires|schedules|triggers|mcpservers -n <factory>   (its parts; write each with nemia apply -f, take it back with nemia delete)
-nemia factory rules <name> [--file <path>|- | --clear]
-nemia factory instruction <name> [--path <path> | --store | --clear]
-nemia factory instruct <name> --file <path>|- | --clear
+nemia factory words <name> [--rules <path>|- | --clear-rules | --instruction <path>|- | --clear-instruction | --path <path> | --store | --clear-place]
 nemia factory trust <name>
 
 A factory is a named grouping in the store: \${WF_ROOT:-~/.agent-workflows}/factories/, one <name>.json per
@@ -63,21 +61,19 @@ on — the workflows it offers and the agents it hires into their steps:
                  folder is resolved by a proposal of that workflow: once each of its conflicts has a choice, the
                  folder they compose is proposed, and the daemon merges it once you approve it
                  (nemia proposals approve <p> -n <name>); decline it to choose again.
-  nemia factory rules prints the factory's rules and policies, writes them (--file <path>, - for stdin) or
-                 removes them (--clear): words told to every agent hired into it, after its custom
+  nemia factory words prints the factory's rules and its instruction, and writes one part a call. The rules:
+                 --rules <path> (- for stdin) writes them, --clear-rules removes them: words told to every agent hired into it, after its custom
                  instructions and before the step's own note, kept by the store in factories/<name>/RULES.md
                  beside its file (in its tree, for a factory made from a template), never in a repository.
                  Words only: a frontmatter block is refused. Read once at nemia start and frozen with the
                  run's steps, so a run in flight keeps the rules it was started with. A step on a remote
                  agent is not told them.
-  nemia factory instruction says where the factory's instruction is kept, and prints it: what Nemia, who operates
-                 the factory, is to know of it, read by her and told to no step. NEMIA.md in its first
-                 folder — its first writable volume — unless its record names another path there
-                 (--path <path>, relative, never climbing out), or the store (--store), in
-                 factories/<name>/NEMIA.md beside its folder. --clear goes back to NEMIA.md.
-  nemia factory instruct writes the instruction the store keeps (--file <path>, - for stdin), or removes it
-                 (--clear): only while the factory keeps its instruction in the store. A file in a
-                 folder is edited there.
+                 The instruction is what Nemia, who operates the factory, is to know of it, read by her and told to no
+                 step. It is NEMIA.md in its first folder — its first writable volume — unless its record names
+                 another path there (--path <path>, relative, never climbing out), or the store (--store), in
+                 factories/<name>/NEMIA.md beside its folder; --clear-place goes back to NEMIA.md. The text the
+                 store keeps is written with --instruction <path> (- for stdin) or removed with --clear-instruction:
+                 only while the factory keeps its instruction in the store. A file in a folder is edited there.
   nemia factory trust trusts a factory's places again, as nemia factory add does: for a factory filed before
                  places were trusted, one filed with --no-trust, or a trust taken back since.
 

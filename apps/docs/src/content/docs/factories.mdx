@@ -158,8 +158,8 @@ A factory has its own rules: its rules and policies, in Markdown, given to every
 store with the factory and never in a repository: `~/.agent-workflows/factories/<name>/RULES.md` (`WF_ROOT`). A factory created from
 a template keeps the file in its tree, where a template can ship it and an upgrade merges it as text.
 
-- `nemia factory rules <name> --file <path>` writes them, `nemia factory rules <name>` prints them, and `--clear` removes them. The
-  factory's settings page on the board also reads, writes, and clears them.
+- `nemia factory words <name> --rules <path>` writes them, `nemia factory words <name>` prints them (with the instruction), and
+  `--clear-rules` removes them. The factory's settings page on the board also reads, writes, and clears them.
 - Every step of every run started in the factory receives them, after the agent's custom instructions and before the step's own
   policy. They are the fourth of an agent's [instruction layers](/agents/#what-an-agent-is-told-five-layers), and the step's own
   policy outranks them. A step on a remote agent receives none.

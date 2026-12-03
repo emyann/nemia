@@ -194,7 +194,7 @@ export function adoptLines(plan: AdoptPlan, digest: string, adopt: string) {
     ...(rules === null
       ? []
       : [
-          `rules: ${rules} will no longer be read; the tree's are. To keep them, write them into the tree once it is taken over: nemia factory rules ${factory} --file ${rules}`,
+          `rules: ${rules} will no longer be read; the tree's are. To keep them, write them into the tree once it is taken over: nemia factory words ${factory} --rules ${rules}`,
         ]),
     runs.ids.length
       ? `runs waiting or in flight: ${runs.ids.join(', ')} — each keeps the workflow frozen on its record; ${runs.policy === 'follow' ? "under follow, each takes the tree's hires and rules at its next step" : 'under pinned, each keeps what it resolved'}`

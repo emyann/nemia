@@ -140,7 +140,7 @@ export function factoryDoorOver(layer: FactoryLayer) {
  */
 export const folderKeptRefusal = (name: string, file: string) =>
   new Conflict({
-    message: `${name}'s instruction is read from ${file}, in the factory's first folder, and the store writes no file there: edit it in the folder, or keep it in the store first — nemia factory instruction ${name} --store. Nothing was written.`,
+    message: `${name}'s instruction is read from ${file}, in the factory's first folder, and the store writes no file there: edit it in the folder, or keep it in the store first — nemia factory words ${name} --store. Nothing was written.`,
   });
 
 /**

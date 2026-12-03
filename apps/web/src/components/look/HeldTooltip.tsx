@@ -83,8 +83,9 @@ const watch = (triggerRef: RefObject<Element | null>, trigger: Element, at: DOMR
  * The kit's `Tooltip`, held to its trigger, inside the kit's `TooltipTrigger` in its place: it is drawn only once its trigger was found
  * on the page as it opened and has then stood still for two frames, and it closes when the trigger leaves the page or moves after, or
  * moves in those frames other than by a scroll. A trigger the focus reaches out of view, which its box scrolls to just after (a runs
- * table's Clock reached by the arrows at a phone's width), opens a tooltip that stays: drawn at once, the scroll would close it. React Aria places a tooltip whose trigger it cannot
- * measure, one drawn nowhere or off the page as it opens, at the window's top-left corner; this one never draws there. A tooltip closed
+ * table's Clock reached by the arrows at a phone's width), opens a tooltip that stays: drawn at once, the scroll would close it. React
+ * Aria places a tooltip whose trigger it cannot measure, one drawn nowhere or off the page as it opens, at the window's top-left corner;
+ * this one never draws there. A tooltip closed
  * at once, as React Aria closes one when the pointer reaches the next trigger, is taken off the page with its state: React Aria keeps it
  * waiting on the exit it skipped, and would draw it again, unplaced, at that corner when it next ends one. With `repeats`, for a tooltip
  * that only says again the text its trigger shows, it opens only while that text is cut, measured as it opens. It takes the kit

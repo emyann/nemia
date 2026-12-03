@@ -22,7 +22,7 @@ import { originSetsAt } from './declared.verb.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { FactoryName } from '../factory.model.ts';
 import type { Factory, FactoryConditionReason, FactoryConditionType, FactoryTemplate, Volume } from '../factory.ts';
-import { openedTree, packageSkillNames, problemLine, type OpenTemplate } from '../../template/template.store.ts';
+import { accessIn, openedTree, packageSkillNames, problemLine, type OpenTemplate } from '../../template/template.store.ts';
 import { TemplateSource } from '../../template/door/templates.model.ts';
 import { BuiltinTemplates, TemplateDoor, templatePlace } from '../../template/door/templates.store.ts';
 import { builtinPlace, nameOfSource, sourceGiven } from '../../template/door/templates.ts';
@@ -71,6 +71,7 @@ import {
 import type { ProposalPhase } from 'objects';
 import { ProposalDoor } from '../../proposal/proposal.store.ts';
 import { addTemplateBuiltins } from '../../library/library.verb.ts';
+import { accessKept, accessSwept } from '../../role/applied.store.ts';
 
 /**
  * A template rendered with a factory's parameters: its name (its tree's, which the lint holds equal to its manifest's), its version, the
@@ -487,6 +488,17 @@ function stamped(status: Status, last: Status | undefined, at: string, factory: 
   return { ...status, conditions, observedGeneration: generationOf(factory) };
 }
 
+/**
+ * `status` with the `AccessApplied` condition `access` says, stamped as the others are against the one `last` held: the access the tree
+ * carries, kept after the tree is settled.
+ */
+function withAccess(status: Status, access: Condition, last: Status | undefined, at: string) {
+  const before = last?.conditions.find((was) => was.type === access.type);
+  const held = before === undefined ? null : { status: before.status, lastTransitionTime: before.lastTransitionTime ?? null };
+  const stamp = { ...access, lastTransitionTime: transitionedAt(held, access.status, at) };
+  return { ...status, conditions: [...status.conditions.filter((c) => c.type !== access.type), stamp] } satisfies Status;
+}
+
 /** The `Applied` condition of a pass that merges nothing: the render's problem, else a version no status names, else `appliedOf`'s. */
 function observedOf(
   factory: Factory & { template: FactoryTemplate },
@@ -521,7 +533,9 @@ export const reconcileFactory = Effect.fn('reconcileFactory')(function* (factory
   const recorded = yield* recordedOf(factory, now, last);
   const phases = yield* phasesNamed(factory.name, readResolutions(home, factory.name)?.proposals ?? {});
   const at = new Date(yield* Clock.currentTimeMillis).toISOString();
-  const status = reconciledWith(home, factory, now, named, at, recorded, phases, last);
+  const settled = reconciledWith(home, factory, now, named, at, recorded, phases, last);
+  const access = factory.tree === undefined ? undefined : yield* accessKept(factory.name, accessIn(factory.tree));
+  const status = access === undefined ? settled : withAccess(settled, access, last, at);
   if (status !== last) yield* door.status.write(name, status);
   if (factory.tree !== undefined) addTemplateBuiltins(home, factory.name, factory.tree);
   return status;
@@ -688,7 +702,8 @@ function observed(
 /** One pass: every factory of the store made from a template, reconciled (`reconcileFactory`). The factories reconciled, by name. */
 export const reconcileOnce = Effect.fn('reconcileOnce')(function* () {
   const done: string[] = [];
-  for (const factory of yield* (yield* FactoryDoor).factories.listed()) {
+  const filed = yield* (yield* FactoryDoor).factories.listed();
+  for (const factory of filed) {
     if ('error' in factory || factory.template === undefined) continue;
     const templated = factory as Factory & { template: FactoryTemplate };
     yield* reconcileFactory(templated).pipe(
@@ -696,6 +711,10 @@ export const reconcileOnce = Effect.fn('reconcileOnce')(function* () {
     );
     done.push(factory.name);
   }
+  const live = filed.flatMap((f) => ('error' in f || (f.template !== undefined && f.tree !== undefined) ? [f.name] : []));
+  yield* accessSwept(live).pipe(
+    Effect.catchCause((cause) => Effect.logWarning(`The access of removed factories could not be swept: ${Cause.pretty(cause)}`)),
+  );
   return done;
 });
 

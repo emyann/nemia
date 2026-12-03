@@ -1,0 +1,10 @@
+apiVersion: nemia.dev/v1alpha1
+kind: Role
+metadata:
+  name: inbox-keeper
+  description: "File, change and remove cards, as the janitor's file-cards and clean-inbox nodes do."
+spec:
+  rules:
+    - resources: [cards]
+      resourceNames: []
+      verbs: [create, update, delete]

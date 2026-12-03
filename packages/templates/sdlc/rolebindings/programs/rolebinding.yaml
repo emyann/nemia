@@ -1,0 +1,14 @@
+apiVersion: nemia.dev/v1alpha1
+kind: RoleBinding
+metadata:
+  name: programs
+  description: "The landing and ci-watch programs, which write the conditions a step waits on."
+spec:
+  roleRef:
+    kind: Role
+    name: condition-writer
+  subjects:
+    - kind: Program
+      name: land
+    - kind: Program
+      name: ci-watch

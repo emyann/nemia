@@ -34,6 +34,7 @@ export const roleOf = (name: string, rules: Rule[], namespace = FACTORY) =>
     kind: 'Role',
     metadata: meta(name, namespace),
     spec: { rules },
+    status: { origin: 'user' },
   }) satisfies Role;
 
 /** A ClusterRole holding `rules`, built in or the person's. */
@@ -59,6 +60,7 @@ export const bindingOf = (
     kind: 'RoleBinding',
     metadata: meta(name, namespace),
     spec: { roleRef: { kind, name: role }, subjects },
+    status: { origin: 'user' },
   }) satisfies RoleBinding;
 
 /** A ClusterRoleBinding that grants the ClusterRole `role` to `subjects`. */
@@ -68,6 +70,7 @@ export const clusterBindingOf = (name: string, role: string, subjects: ClusterRo
     kind: 'ClusterRoleBinding',
     metadata: meta(name),
     spec: { roleRef: { kind: 'ClusterRole', name: role }, subjects },
+    status: { origin: 'user' },
   }) satisfies ClusterRoleBinding;
 
 /** The three built-in ClusterRoles, short of the rules the api holds in them. */

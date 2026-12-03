@@ -1,0 +1,10 @@
+apiVersion: nemia.dev/v1alpha1
+kind: Role
+metadata:
+  name: proposer
+  description: "File proposals, as the read-only agents are told to do with `nemia propose`."
+spec:
+  rules:
+    - resources: [proposals]
+      resourceNames: []
+      verbs: [create]

@@ -64,12 +64,32 @@ export const RoleSpec = Schema.Struct({
 }).annotate({ description: 'What a role grants: its rules, which only add.' });
 export type RoleSpec = typeof RoleSpec.Type;
 
+/**
+ * Who wrote a Role, a RoleBinding or a ClusterRoleBinding: `user`, the person, by a write or an approved proposal; or `template`, the
+ * factory's template, kept from the factory's tree and changed only there. A ClusterRoleBinding of a template also names its factory.
+ */
+export const RoleStatus = Schema.Struct({
+  origin: Schema.Literals(['user', 'template'] as const).annotate({
+    description:
+      "Who wrote the object: user, the person, who changes it by a write or an approved proposal; or template, the factory's template, which keeps it from the factory's tree, where it is changed.",
+  }),
+  factory: Schema.optionalKey(
+    Schema.String.annotate({
+      description: 'On a ClusterRoleBinding of a template: the factory whose tree ships it and whose subjects it grants.',
+    }),
+  ),
+}).annotate({
+  description: 'Who wrote a Role, a RoleBinding or a ClusterRoleBinding, and for a template ClusterRoleBinding which factory keeps it.',
+});
+export type RoleStatus = typeof RoleStatus.Type;
+
 /** A role in a factory's namespace. */
 export const Role = Schema.Struct({
   apiVersion: Schema.Literal(API_VERSION).annotate({ description: 'The version the object is served under, nemia/v1.' }),
   kind: Schema.Literal('Role').annotate({ description: "What the object is: a Role, rules granted within one factory's namespace." }),
   metadata: ObjectMeta,
   spec: RoleSpec,
+  status: RoleStatus,
 });
 export type Role = typeof Role.Type;
 
@@ -77,11 +97,14 @@ export type Role = typeof Role.Type;
 export const RoleList = listOf('Role', Role);
 export type RoleList = typeof RoleList.Type;
 
-/** Where a ClusterRole comes from: `builtin`, one of Nemia's, read-only, or `user`, written by the person. */
+/**
+ * Where a ClusterRole comes from: `builtin`, one of Nemia's, read-only; `user`, written by the person; or `template`, shipped by the
+ * template of a factory. Nemia's three are the only ones a template cannot ship, so it is `builtin` or `user` in practice.
+ */
 export const ClusterRoleStatus = Schema.Struct({
   origin: Schema.Literals(ROLE_ORIGINS).annotate({
     description:
-      "Where the role comes from: builtin, one of Nemia's own (view, edit, admin), served read-only; or user, written by the person.",
+      "Where the role comes from: builtin, one of Nemia's own (view, edit, admin), served read-only; user, written by the person; or template, shipped by a factory's template.",
   }),
 }).annotate({ description: 'Where a ClusterRole comes from.' });
 export type ClusterRoleStatus = typeof ClusterRoleStatus.Type;
@@ -166,6 +189,7 @@ export const RoleBinding = Schema.Struct({
   kind: Schema.Literal('RoleBinding').annotate({ description: 'What the object is: a RoleBinding, a role granted within one factory.' }),
   metadata: ObjectMeta,
   spec: RoleBindingSpec,
+  status: RoleStatus,
 });
 export type RoleBinding = typeof RoleBinding.Type;
 
@@ -181,6 +205,7 @@ export const ClusterRoleBinding = Schema.Struct({
   }),
   metadata: ObjectMeta,
   spec: ClusterRoleBindingSpec,
+  status: RoleStatus,
 });
 export type ClusterRoleBinding = typeof ClusterRoleBinding.Type;
 

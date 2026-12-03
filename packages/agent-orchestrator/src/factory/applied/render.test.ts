@@ -62,6 +62,23 @@ function edit(dir: string, file: string, change: (spec: Record<string, any>) => 
 }
 
 describe("what a render writes into a factory's tree, read back as today's folder reads it", () => {
+  test("a template's access is copied to the same paths at the tree's root, byte for byte, and is no file the render writes", () => {
+    const { dir } = exported();
+    const files = {
+      'roles/reader/role.yaml': 'kind: Role # kept as written\n',
+      'rolebindings/readers/rolebinding.yaml': 'kind: RoleBinding\n',
+      'clusterrolebindings/viewers/clusterrolebinding.yaml': 'kind: ClusterRoleBinding\n',
+    };
+    for (const [file, text] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+      fs.writeFileSync(path.join(dir, file), text);
+    }
+    const { tree, out } = rendered(dir);
+    for (const [file, text] of Object.entries(files)) {
+      assert.ok(out.copies.some((copy) => copy.path === file && copy.from === file));
+      assert.equal(fs.readFileSync(path.join(tree, file), 'utf8'), text);
+    }
+  });
   test("the tests' team, exported and rendered, loads as the team loads, its hires filling the steps and its skills carried", () => {
     const { repo, dir } = exported();
     const { tree, out } = rendered(dir);

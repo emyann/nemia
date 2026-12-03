@@ -7,6 +7,10 @@
   ],
   "terms": [
     {
+      "term": "A template's access",
+      "meaning": "the Roles, RoleBindings and ClusterRoleBindings a template ships, one document per folder (`roles/<name>/role.yaml`, `rolebindings/<name>/rolebinding.yaml`, `clusterrolebindings/<name>/clusterrolebinding.yaml`), copied to the factory's tree and kept in the Role door by the factory controller each pass, its records of origin `template` (`inLayout`, `packages/agent-orchestrator/src/template/layout.ts`)."
+    },
+    {
       "term": "Approve",
       "meaning": "a person's yes at a step's gate, or, with `--message`, to a loop out of rounds, which ends it as it stands, its findings open: `nemia approve`, one of the two verbs that answer a waiting step.",
       "type": "AskKind",

@@ -2362,6 +2362,23 @@ spec:
   condition says in its note which program writes it and where that task stands (`writerOfIn`, `conditionWaitWords`), and that no
   program does where none does; the daemon's log says a settled task too.
 
+### A template's access: `roles/`, `rolebindings/` and `clusterrolebindings/`
+
+A template ships the access its own steps, command nodes and programs need as one document per folder, Kubernetes' plurals:
+`roles/<name>/role.yaml` (a Role), `rolebindings/<name>/rolebinding.yaml` (a RoleBinding) and
+`clusterrolebindings/<name>/clusterrolebinding.yaml` (a ClusterRoleBinding). It ships no ClusterRole: a binding may name Nemia's built-in
+`view`, `edit` or `admin`, or a Role of its own. A document's `spec` is the one the api serves, so `nemia template lint` and
+`nemia factory add --template` refuse a rule that names a resource or verb the api does not serve, a subject that names a namespace
+(a template's subjects are its factory's), and a RoleBinding that names a Role the template does not ship.
+
+The render copies these files to the same paths in the factory's tree, so an upgrade merges them as it merges a workflow. The factory
+controller then keeps the Role door's records equal to the tree on each pass: it writes each object the tree ships as origin `template`
+(a ClusterRoleBinding as `<factory>-<name>`, each subject pinned to the factory), writes nothing where the store already holds it, and
+removes a record the tree ships no more. A record a person wrote under a shipped name stands, and the factory's `AccessApplied`
+condition says so (`AccessTaken`); a file of the tree that does not read, or that the Role door refuses (a folder named with a leading dot, say), leaves the pass's
+records as they are (`AccessUnread`, naming the file). A factory removed, or filed again with no template, loses the records its template
+wrote on the next pass. A person's write or approved proposal over a template's record is refused: change its file in the tree instead.
+
 ## A command node: `run:`
 
 A node with `run:` and no session runs its shell line as a workload of its own on the `command` harness, in its first parent's

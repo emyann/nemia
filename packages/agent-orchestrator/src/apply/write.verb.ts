@@ -245,9 +245,9 @@ const accessWritten = (factory: string, object: ProposedObject) =>
   Effect.gen(function* () {
     const door = yield* RoleDoor;
     const collection = object.kind === 'Role' ? door.roles : door.bindings;
-    if (verbOf(object) === 'delete') yield* collection.remove(factory, object.metadata.name);
+    if (verbOf(object) === 'delete') yield* collection.remove(factory, object.metadata.name, 'user');
     else {
-      const record = { namespace: factory, name: object.metadata.name, since: new Date().toISOString() };
+      const record = { namespace: factory, name: object.metadata.name, since: new Date().toISOString(), origin: 'user' } as const;
       if (object.kind === 'Role') yield* door.roles.write({ ...record, spec: object.spec as RoleSpec });
       else yield* door.bindings.write({ ...record, spec: object.spec as RoleBindingSpec });
     }

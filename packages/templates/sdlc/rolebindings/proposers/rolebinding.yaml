@@ -1,0 +1,18 @@
+apiVersion: nemia.dev/v1alpha1
+kind: RoleBinding
+metadata:
+  name: proposers
+  description: "The four agents whose fence allows `nemia propose`."
+spec:
+  roleRef:
+    kind: Role
+    name: proposer
+  subjects:
+    - kind: Agent
+      name: seldon
+    - kind: Agent
+      name: agora
+    - kind: Agent
+      name: iris
+    - kind: Agent
+      name: argus

@@ -208,6 +208,42 @@ function programRefusals(held: Held) {
   });
 }
 
+/** The Role documents' names the folder carries, from its `roles/<name>/role.yaml` files. */
+const rolesShipped = (folder: ReadFolder) => new Set(foldersOf(folder.files, 'roles'));
+
+/**
+ * What a document of access (`roles/`, `rolebindings/`, `clusterrolebindings/`) breaks beyond its envelope and its spec's shape (the
+ * store's, `accessSpecRefusals`): a subject that names a namespace, which a template's cannot (its subjects are its factory's), and a
+ * RoleBinding's Role the template does not carry.
+ */
+function accessRefusals(folder: ReadFolder) {
+  const roles = rolesShipped(folder);
+  return [...folder.documents].flatMap(([file, doc]) => {
+    const kind = documentFile(file, folder.name)?.kind;
+    if (kind !== 'Role' && kind !== 'RoleBinding' && kind !== 'ClusterRoleBinding') return [];
+    const spec = isMap(doc) ? doc.spec : undefined;
+    if (!isMap(spec)) return [];
+    const refusals: Refusal[] = [];
+    const subjects = Array.isArray(spec.subjects) ? spec.subjects : [];
+    subjects.forEach((subject, i) => {
+      if (isMap(subject) && 'namespace' in subject)
+        refusals.push({
+          file,
+          at: ['spec', 'subjects', i, 'namespace'],
+          message: `spec.subjects[${i}] names a namespace, and a template's subjects are its factory's: write none, and the factory's own are bound.`,
+        });
+    });
+    const ref = isMap(spec.roleRef) ? spec.roleRef : {};
+    if (kind === 'RoleBinding' && ref.kind === 'Role' && typeof ref.name === 'string' && !roles.has(ref.name))
+      refusals.push({
+        file,
+        at: ['spec', 'roleRef', 'name'],
+        message: `spec.roleRef.name is ${ref.name}, no role of roles/: carry roles/${ref.name}/role.yaml, or bind a ClusterRole there is.`,
+      });
+    return refusals;
+  });
+}
+
 /**
  * The manifest's `firstWorkflow` written whole that names no workflow of workflows/. One a parameter writes is read once rendered.
  */
@@ -674,6 +710,7 @@ export function checkTemplate(
     ...triggerRefusals(held),
     ...labelValuesRefusals(held),
     ...programRefusals(held),
+    ...accessRefusals(folder),
     ...firstWorkflowRefusals(held),
     ...originRefusals(held),
     ...agentRefusals(held),

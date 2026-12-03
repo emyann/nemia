@@ -277,7 +277,7 @@ export function instructionPathRefusal(p: string) {
 export type FactoryListing = (Factory & { file: string; status?: TemplateStatus }) | { name: string; file: string; error: string };
 
 /** The conditions the controller says of a templated factory: whether its base holds the template, and whether an upgrade waits. */
-export const FACTORY_CONDITION_TYPES = ['Applied', 'ConflictsPending'] as const satisfies readonly FactoryConditionType[];
+export const FACTORY_CONDITION_TYPES = ['Applied', 'ConflictsPending', 'AccessApplied'] as const satisfies readonly FactoryConditionType[];
 
 /** Which condition a factory's is (`FACTORY_CONDITION_TYPES`). */
 export type { FactoryConditionType };
@@ -295,6 +295,9 @@ export const FACTORY_CONDITION_REASONS = [
   'Merged',
   'UpgradePending',
   'Conflicts',
+  'AccessKept',
+  'AccessTaken',
+  'AccessUnread',
 ] as const satisfies readonly FactoryConditionReason[];
 
 /** Why a factory's condition holds or not (`FACTORY_CONDITION_REASONS`); the sentence a person reads is its `message`. */

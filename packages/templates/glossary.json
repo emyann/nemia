@@ -31,6 +31,11 @@
       "type": "SkillCardRefusal"
     },
     {
+      "term": "woken pass",
+      "meaning": "a pass of sdlc's land or ci-watch program begun by a line of the factory's runs' watch, which reads GitHub or git only for what the store moved; a full pass is the backstop's, every 30 s at the latest, and reads every due condition (`packages/templates/sdlc/carried/follow.ts`).",
+      "type": "PassKind"
+    },
+    {
       "term": "worked out",
       "meaning": "what a session had to work out that is written nowhere, signed off as `workedOut` under a topic named as a skill covering it would be; the stats count each topic and the runs it came back in (`packages/templates/sdlc/RULES.md`)."
     }

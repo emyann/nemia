@@ -18,7 +18,12 @@
  *   back and False written. The message: the subject is the first line of the run's brief, the body one line per commit of the result.
  * - **`ci`** and `base-ci` are `ci-watch.ts`'s.
  *
- * **Level-triggered**: each pass reads the api, GitHub and git afresh and carries nothing between passes. Who holds the slot is read from
+ * The passes follow the factory's runs (`follow.ts`): one on each line of `nemia get runs --watch`, and one every 30 s at the latest
+ * (`WF_LAND_SECONDS`). A woken pass reads GitHub and git only for what the store moved (`pace.ts`): a condition nothing is written for
+ * yet, or a `turn` the store freed; a full pass reads every due condition.
+ *
+ * **Level-triggered**: each pass reads the api, GitHub and git afresh and carries nothing between passes but its clock. Who holds the
+ * slot is read from
  * the conditions the api serves, a merge from GitHub or git, a landing a stopped program left staged from the checkout's `MERGE_HEAD`: a
  * pull request already merged, by this program before a restart or by a person, reads as landed, and nothing lands twice. A condition
  * written True or False for the try is never written again, so a person can write one by hand (`nemia condition`). A read that fails for
@@ -30,7 +35,9 @@ import fs from 'node:fs';
 import { parseArgs } from 'node:util';
 import { type Branch, type Pr, MERGEABLE, gh, greenAt, leftOut, origin, ownWhy, parsed, standing, tips, withCommits } from './landing.ts';
 import { conditionDue } from './ci-write.ts';
-import { Refusal, base, git, run, seconds, sleep } from './exec.ts';
+import { Refusal, base, git, run, seconds } from './exec.ts';
+import { followRuns, runsScope } from './follow.ts';
+import { type PassKind, readsNow } from './pace.ts';
 import { type Checkout, type Pull, landWrite, localWrite, turnWrite } from './land-write.ts';
 import { lacksBase, refresh, refreshes } from './refresh.ts';
 
@@ -65,8 +72,8 @@ type Written = { status: 'True' | 'False' | 'Unknown'; message: string };
 /** What the program was started with. */
 type Given = { github: boolean; check: string; refresh: string; derives: string; install: string; localCheck: string };
 
-/** How many seconds between two passes; `WF_LAND_SECONDS` sets it. */
-const PASS_SECONDS = 30;
+/** The most seconds between two full passes; `WF_LAND_SECONDS` sets it. */
+const BACKSTOP_SECONDS = 30;
 
 /** How many seconds the local check may run on a merged tree; `WF_LAND_CHECK_SECONDS` sets it. */
 const CHECK_SECONDS = 1800;
@@ -527,16 +534,22 @@ function settle(served: ServedRun, step: ServedStep, name: 'turn' | 'landed', gi
 }
 
 /** One run's land step: each due condition read and written. */
-function passOver(served: ServedRun, given: Given, holders: Set<string>) {
+function passOver(served: ServedRun, given: Given, holders: Set<string>, kind: PassKind) {
   for (const step of served.status.steps)
-    for (const name of given.github ? (['turn', 'landed'] as const) : (['landed'] as const))
-      if (undecided(step, name)) settle(served, step, name, given, holders);
+    for (const name of given.github ? (['turn', 'landed'] as const) : (['landed'] as const)) {
+      if (!undecided(step, name)) continue;
+      const asked = {
+        woken: kind === 'woken',
+        written: waitOn(step, name)?.condition?.status === 'Unknown',
+        freed: name === 'turn' && [...holders].every((it) => it === served.metadata.name),
+      };
+      if (readsNow(asked)) settle(served, step, name, given, holders);
+    }
 }
 
 /** The runs of the factory that are not finished, as the api serves them, the oldest first. */
 function unfinished() {
-  const factory = process.env.WF_FACTORY;
-  const args = ['get', 'runs', ...(factory ? ['-n', factory] : ['-A']), '--field-selector', 'status.state!=finished', '-o', 'json'];
+  const args = ['get', 'runs', ...runsScope(), '--field-selector', 'status.state!=finished', '-o', 'json'];
   const ran = run('nemia', args);
   if (ran.status !== 0) throw new Unread(`\`nemia ${args.join(' ')}\` failed: ${ran.err}`);
   const items = parsed<{ items?: ServedRun[] }>("the factory's runs", ran.out).items ?? [];
@@ -577,18 +590,18 @@ function givenOf(argv: readonly string[]) {
 }
 
 /** One pass over every unfinished run, the oldest first; the pass's folder is the program's own, which no run's worktree outlives. */
-function passes(given: Given) {
+function passes(given: Given, kind: PassKind) {
   process.chdir(HOME);
   const runs = unfinished();
   const holders = new Set(runs.filter(holds).map((r) => r.metadata.name));
   for (const served of runs) {
     process.chdir(HOME);
-    passOver(served, given, holders);
+    passOver(served, given, holders, kind);
   }
 }
 
 /** The whole run: the passes, until stopped, or one where `--once` says so. */
-function main() {
+async function main() {
   let started: ReturnType<typeof givenOf>;
   try {
     started = givenOf(process.argv.slice(2));
@@ -597,16 +610,20 @@ function main() {
     process.stderr.write(`nemia land: ${err.message}\n`);
     return 1;
   }
-  for (;;) {
+  const pass = (kind: PassKind) => {
     try {
-      passes(started.given);
+      passes(started.given, kind);
     } catch (err) {
       if (!(err instanceof Refusal)) throw err;
       process.stderr.write(`nemia land: ${err.message}\n`);
     }
-    if (started.once) return 0;
-    sleep(seconds('WF_LAND_SECONDS', PASS_SECONDS));
+  };
+  if (started.once) {
+    pass('full');
+    return 0;
   }
+  await followRuns('nemia land', seconds('WF_LAND_SECONDS', BACKSTOP_SECONDS), pass);
+  return 0;
 }
 
-process.exitCode = main();
+process.exitCode = await main();

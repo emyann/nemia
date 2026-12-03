@@ -71,9 +71,37 @@ export async function servedStore(prefix: string, seed: (root: string) => void, 
       run.on('close', (code) => resolve({ code, out, err }));
     }) satisfies Promise<Said>;
   };
+  const following = (argv: readonly string[]) => {
+    const run = spawn(process.execPath, [CLI, ...argv], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '';
+    let err = '';
+    const waiting: { pattern: RegExp; times: number; resolve: () => void }[] = [];
+    const looked = () => {
+      const due = waiting.filter((one) => {
+        const flags = one.pattern.flags.includes('g') ? one.pattern.flags : `g${one.pattern.flags}`;
+        return (out.match(new RegExp(one.pattern.source, flags)) ?? []).length >= one.times;
+      });
+      for (const one of due) {
+        waiting.splice(waiting.indexOf(one), 1);
+        one.resolve();
+      }
+    };
+    run.stdout.on('data', (chunk) => ((out += chunk), looked()));
+    run.stderr.on('data', (chunk) => (err += chunk));
+    const ended = new Promise<Said>((resolve, reject) => {
+      run.on('error', reject);
+      run.on('close', (code) => resolve({ code, out, err }));
+    });
+    const seen = (pattern: RegExp, times = 1) =>
+      new Promise<void>((resolve) => {
+        waiting.push({ pattern, times, resolve });
+        looked();
+      });
+    return { seen, ended, stop: (signal: NodeJS.Signals) => run.kill(signal) };
+  };
   const stop = async () => {
     child.kill();
     await ended;
   };
-  return { root, home, env, url, nemia, stop, said: () => said };
+  return { root, home, env, url, nemia, following, stop, said: () => said };
 }

@@ -30,6 +30,7 @@ import { served } from '../daemon.ts';
 import { Refused } from '../refused.ts';
 import { servedAt } from '../where.ts';
 import { downNotice, gapAtLoss, gapOf, upNotice, zoneOf, type Gap, type HeldLine } from './channel-liveness.ts';
+import { framesOf } from './list.ts';
 import { kept, RECONNECT_EVERY, savedIn, SIGNALS } from './watch.ts';
 
 /** The most lines of a backlog a resumed channel sends; past it, one notice says how many it skipped and where to read them. */
@@ -267,17 +268,6 @@ async function nowAt(f: Following, signal: AbortSignal) {
 /** The watch of the list from `cursor`, with the selectors. */
 const watchUrl = (f: Following, cursor: string) =>
   urlOf(f.base, listPath(f.asked), { watch: 'true', resourceVersion: cursor, labelSelector: f.asked.selectors });
-
-/** The `data` of each whole server-sent block of `text`, and what is left after them. */
-function framesOf(text: string) {
-  const blocks = text.split('\n\n');
-  const rest = blocks.pop() ?? '';
-  const data = blocks.flatMap((block) => {
-    const lines = block.split('\n').filter((line) => line.startsWith('data:'));
-    return lines.length === 0 ? [] : [lines.map((line) => line.slice(5).replace(/^ /, '')).join('\n')];
-  });
-  return { data, rest };
-}
 
 const decodeWatched = Schema.decodeUnknownSync(Schema.fromJsonString(watchEventOf(Event)));
 

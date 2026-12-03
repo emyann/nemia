@@ -1,6 +1,6 @@
 /**
  * `nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [--field-selector <term>] [-o json|yaml|name|wide]
- * [--show-labels] [-L <key>]...`, as `kubectl get` reads it: the
+ * [--show-labels] [-L <key>]... [-w [--output-watch-events]]`, as `kubectl get` reads it: the
  * word resolved among the resources discovery lists (`resourceFor`), then the kind called through its table (`KIND_CALLS`). A list is in
  * the namespace `-n` names, else across all where the api lists the kind across all (the Run, the Card, the Event: `-A` adds the
  * NAMESPACE column), else in `default`; a kind no namespace holds is listed whole. One object by its name is read in the namespace `-n`
@@ -21,6 +21,7 @@ import { asked, discovered, resourceFor } from '../objects.ts';
 import { Refused } from '../refused.ts';
 import { AS_TABLE, tableOf as askedTable } from '../reads/table.ts';
 import { cardsPrinted } from './get-cards.ts';
+import { watched } from './get-watch.ts';
 import { oneRun, runsPrinted } from './get-runs.ts';
 import { type Call, KIND_CALLS, type Served } from './kinds.ts';
 
@@ -39,16 +40,22 @@ type GetAsked = {
   wide: boolean;
   showLabels: boolean;
   columns: string[];
+  watch: boolean;
+  events: boolean;
+  argv: readonly string[];
   cardsOnly: Record<'all' | 'search' | 'phase' | 'sort' | 'limit' | 'continue', string | undefined>;
 };
 
-const GET_HELP = `nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [--field-selector <term>] [-o json|yaml|name|wide] [--show-labels] [-L <key>]...
+const GET_HELP = `nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [--field-selector <term>] [-o json|yaml|name|wide] [--show-labels] [-L <key>]... [-w [--output-watch-events]]
 
 Read the objects of a resource the api serves, or one by its name. The resources are those \`nemia explain\` names.
 
   -n, --namespace <namespace>  the namespace (a factory) to read in; default where none is typed
   -A, --all-namespaces         list across every namespace, where the api lists the kind across all; for skills, agents,
                                mcpservers and workflows, the store's library, in no namespace
+  -w, --watch                  after the list, follow the api's watch of it and print each change as it comes, until the stream
+                               ends (exit 3, a code of its own, where kubectl exits 0) or a signal stops it (128 and its number)
+      --output-watch-events    with -w and -o json or yaml, print each change as {type, object}, which tells a removal from a change
   -l, --selector <selector>    a label selector (team=core), given again for another, of which one must take an object
       --field-selector <term>  runs only: the runs in one state or outcome (status.state!=finished)
   -o, --output <format>        json, yaml (each read back by nemia apply -f), name or wide (every column); a table where none is typed
@@ -111,6 +118,8 @@ function optionsOf(args: readonly string[], out: GetAsked) {
     if (arg === '-A' || arg === '--all-namespaces') out.all = true;
     else if (arg === '--all') out.cardsOnly.all = 'true';
     else if (arg === '--show-labels') out.showLabels = true;
+    else if (arg === '-w' || arg === '--watch') out.watch = true;
+    else if (arg === '--output-watch-events') out.events = true;
     else if (!arg.startsWith('-')) words.push(arg);
     else valueOption(arg, valueOf(args, at++, arg), out);
   }
@@ -130,6 +139,9 @@ function parsed(args: readonly string[]) {
     wide: false,
     showLabels: false,
     columns: [],
+    watch: false,
+    events: false,
+    argv: args,
     cardsOnly: { all: undefined, search: undefined, phase: undefined, sort: undefined, limit: undefined, continue: undefined },
   };
   const [first, second, ...more] = optionsOf(args, out);
@@ -139,6 +151,12 @@ function parsed(args: readonly string[]) {
     throw new Refused('nemia get: one resource and one name at most, `nemia get <resource> <name>`');
   if (out.all && out.namespace !== undefined)
     throw new Refused('nemia get: -A reads every namespace and -n one: type one of them, `nemia get <resource> -A`');
+  if (out.events && !out.watch)
+    throw new Refused(
+      'nemia get: --output-watch-events prints the changes of a watch: type `nemia get <resource> -w --output-watch-events`',
+    );
+  if (out.watch && (slashed ?? second) !== undefined)
+    throw new Refused('nemia get: -w follows a list, not one object: type `nemia get <resource> -w`, and -l to narrow it');
   return { ...out, word, name: slashed ?? second };
 }
 
@@ -243,6 +261,10 @@ const refuseFlags = (resource: APIResource, typed: GetAsked) => {
   refuseFieldSelector(resource, typed);
   const flag = Object.entries(typed.cardsOnly).find(([, value]) => value !== undefined)?.[0];
   if (flag === undefined) return;
+  if (typed.watch)
+    throw new Refused(
+      `nemia get: --${flag} pages the cards and a watch has no pages: type \`nemia get cards -w\` alone, and -l to narrow it`,
+    );
   if (resource.kind !== 'Card') throw new Refused(`nemia get: --${flag} is read of cards only: \`nemia get cards --${flag}\``);
   if (typed.output !== 'table') throw new Refused(`nemia get: --${flag} narrows the cards' table: leave \`-o ${typed.output}\` out`);
 };
@@ -293,12 +315,47 @@ async function listPrinted(
   return 0;
 }
 
+/** The list's Table as a watch prints it: asked as `get` asks it, with NAMESPACE where the list is across all. */
+const tableAsked =
+  (call: Call<Table | { readonly items: readonly Served[] }>, resource: APIResource, typed: GetAsked, inLibrary: boolean) => async () => {
+    const answered = askedTable('get', await asked('get', call, process.env, READ_BOUND_MS, AS_TABLE));
+    return typed.all && resource.namespaced && !inLibrary ? withNamespace(answered) : answered;
+  };
+
+/** `word` as a shell reads it back whole: in single quotes where it holds a character the shell reads. */
+const quoted = (word: string) => (/^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`);
+
+/** The list of `resource` followed (`nemia get -w`), by the same scope `list` is read in. */
+function watchList(resource: APIResource, typed: GetAsked, wholeStore: boolean, inLibrary: boolean) {
+  const calls = KIND_CALLS[resource.kind];
+  const namespace = typed.namespace ?? DEFAULT_NAMESPACE;
+  const [url, call] = inLibrary
+    ? [calls.watch.library?.(typed.selector), calls.list.library?.(typed.selector)]
+    : !resource.namespaced || wholeStore
+      ? [calls.watch.all?.(typed.selector, typed.fieldSelector), calls.list.all?.(typed.selector, typed.fieldSelector)]
+      : [calls.watch.in?.(namespace, typed.selector, typed.fieldSelector), calls.list.in?.(namespace, typed.selector, typed.fieldSelector)];
+  if (url === undefined || call === undefined)
+    throw new Refused(
+      `nemia get: the api lists ${resource.name} in one namespace at a time: \`nemia get ${resource.name} -w -n <namespace>\``,
+    );
+  return watched({
+    plural: resource.name,
+    output: typed.output,
+    events: typed.events,
+    how: askedOf(typed),
+    url,
+    table: tableAsked(call, resource, typed, inLibrary),
+    again: `nemia get ${typed.argv.map(quoted).join(' ')}`,
+  });
+}
+
 /** The objects of `resource`, in a namespace or across all, printed as `typed` asks. */
 async function getList(resource: APIResource, typed: GetAsked) {
   refuseFlags(resource, typed);
   const calls = KIND_CALLS[resource.kind];
   const inLibrary = typed.all && calls.list.library !== undefined;
   const wholeStore = typed.all || (typed.namespace === undefined && calls.list.all !== undefined);
+  if (typed.watch) return watchList(resource, typed, wholeStore, inLibrary);
   if (resource.kind === 'Card' && typed.output === 'table') return cardsList(typed, wholeStore);
   const call = inLibrary
     ? calls.list.library?.(typed.selector)

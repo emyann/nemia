@@ -57,8 +57,16 @@
       ]
     },
     {
+      "term": "-w",
+      "meaning": "`nemia get <resource> -w` (`--watch`): after the list, follows the api's watch of it (`?watch=true`) and prints each change in the output asked, as its frame arrives, until a signal (128 and its number) or the end of the stream (exit 3, a code of its own where kubectl exits 0; `apps/cli/src/objects/get-watch.ts`). It takes no name and none of the cards' page flags."
+    },
+    {
+      "term": "--output-watch-events",
+      "meaning": "`nemia get <resource> -w --output-watch-events`: with `-o json` or `-o yaml`, prints each change as `{type, object}`, which tells a removal from a change, as kubectl does."
+    },
+    {
       "term": "get",
-      "meaning": "`nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [-o json|yaml|name|wide] [--show-labels] [-L <key>]...` (`apps/cli/src/objects/get.ts`): a resource's objects as the api's table of its kind (NAMESPACE with `-A`), or one by its name, in the namespace `-n` names, else across all where the api lists the kind across all; with `-A`, a skill, an agent, an MCP server or a workflow is read in the store's library, in no namespace, with the factories that use each (`library` in `KIND_CALLS`, `apps/cli/src/objects/kinds.ts`); a factory's library adds are `nemia get libraryadds -n <factory>` and the factories `nemia get factories`; `-o yaml` is what `nemia apply -f` reads back. `nemia get runs` prints the pause, the runs with their steps and what waits on you, the schedules and the daemon's line (`apps/cli/src/objects/get-runs.ts`), and `nemia get cards` the cards in play and how to start one (`apps/cli/src/objects/get-cards.ts`).",
+      "meaning": "`nemia get <resource>[/<name>] [<name>] [-n <namespace> | -A] [-l <selector>]... [-o json|yaml|name|wide] [--show-labels] [-L <key>]... [-w [--output-watch-events]]` (`apps/cli/src/objects/get.ts`): a resource's objects as the api's table of its kind (NAMESPACE with `-A`), or one by its name, in the namespace `-n` names, else across all where the api lists the kind across all; with `-A`, a skill, an agent, an MCP server or a workflow is read in the store's library, in no namespace, with the factories that use each (`library` in `KIND_CALLS`, `apps/cli/src/objects/kinds.ts`); a factory's library adds are `nemia get libraryadds -n <factory>` and the factories `nemia get factories`; `-o yaml` is what `nemia apply -f` reads back. `nemia get runs` prints the pause, the runs with their steps and what waits on you, the schedules and the daemon's line (`apps/cli/src/objects/get-runs.ts`), and `nemia get cards` the cards in play and how to start one (`apps/cli/src/objects/get-cards.ts`).",
       "retired": [
         {
           "spelling": "nemia ls",

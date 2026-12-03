@@ -48,9 +48,9 @@ const FILLED: Partial<Record<GlyphName, string>> = { runs: 'M10 10h4v4h-4z' };
  * One of the navigation's glyphs, drawn as the owner drew them: a grid of 24, a stroke of 1.5, square ends and mitred joins, in the
  * ink of the line it stands in. It says nothing aloud: the word beside it does.
  *
- * @param name which glyph
- * @param size its side in pixels
- * @param className what the caller adds to the svg
+ * @param props.name which glyph
+ * @param props.size its side in pixels
+ * @param props.className what the caller adds to the svg
  */
 export function Glyph({ name, size = 20, className }: { name: GlyphName; size?: number; className?: string }) {
   const filled = FILLED[name];

@@ -13,7 +13,7 @@ const SIZES = {
  * The sign that a session is at work: a square of 6 pixels in the colour of what is alive, standing still. A square, since only a
  * sticker is rounded (DESIGN.md, *Glyphs and marks*).
  *
- * @param className what the caller adds, to place it
+ * @param props.className what the caller adds, to place it
  */
 export function AtWorkSign({ className }: { className?: string }) {
   return <span aria-hidden="true" data-at-work className={cn('block size-1.5 bg-alive', className)} />;
@@ -24,12 +24,12 @@ export function AtWorkSign({ className }: { className?: string }) {
  * With `alive` the at-work sign sits on its top left corner, and with `waiting` its count of what waits on you hangs off its foot:
  * for a mark that stands alone, a sidebar line carries them at its end. It says nothing aloud, the factory's name beside it does.
  *
- * @param name the factory's name
- * @param among the names of the factories shown beside it, which decide whether one letter or two mark it
- * @param open whether the factory is open, its tile turned over
- * @param alive whether a session of the factory is at work
- * @param waiting how many things wait on you in the factory; none draws no count
- * @param size the tile's side in pixels
+ * @param props.name the factory's name
+ * @param props.among the names of the factories shown beside it, which decide whether one letter or two mark it
+ * @param props.open whether the factory is open, its tile turned over
+ * @param props.alive whether a session of the factory is at work
+ * @param props.waiting how many things wait on you in the factory; none draws no count
+ * @param props.size the tile's side in pixels
  */
 export function FactoryMark({
   name,

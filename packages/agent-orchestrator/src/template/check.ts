@@ -6,8 +6,6 @@
  * that harness (`HARNESS_KNOBS`). Pure: every problem comes back at once, the texts read through the function the store hands in.
  */
 import { HARNESS_KNOBS, passRefusal } from 'agent-runtime/vocabulary';
-import { Result, Schema } from 'effect';
-import { ClusterRoleBindingSpec, refusedIn, RoleBindingSpec, RoleSpec } from 'objects';
 import { DEFAULT_HARNESS, fenceKeyOf, isRemoteHarness, REMOTE_PREFIX } from '../harness/harness.ts';
 import { NEMIA_OPTIONS, NEMIA_VARIABLE_PREFIXES } from '../former/former.ts';
 import { givenSkillOf, PLACES, STORE_READS } from '../keys/index.ts';
@@ -210,16 +208,13 @@ function programRefusals(held: Held) {
   });
 }
 
-/** The Schema of the spec each kind of access document holds: objects' own, which the Role door decodes a write by. */
-const ACCESS_SPECS = { Role: RoleSpec, RoleBinding: RoleBindingSpec, ClusterRoleBinding: ClusterRoleBindingSpec } as const;
-
 /** The Role documents' names the folder ships, from its `roles/<name>/role.yaml` files. */
 const rolesShipped = (folder: ReadFolder) => new Set(foldersOf(folder.files, 'roles'));
 
 /**
- * What a document of access (`roles/`, `rolebindings/`, `clusterrolebindings/`) breaks beyond its envelope: a spec objects' Schema for
- * its kind refuses (a rule naming a resource or verb the api does not serve, a role reference of the wrong kind), a subject that names a
- * namespace, which a template's cannot (its subjects are its factory's), and a RoleBinding's Role the template does not ship.
+ * What a document of access (`roles/`, `rolebindings/`, `clusterrolebindings/`) breaks beyond its envelope and its spec's shape (the
+ * store's, `accessSpecRefusals`): a subject that names a namespace, which a template's cannot (its subjects are its factory's), and a
+ * RoleBinding's Role the template does not ship.
  */
 function accessRefusals(folder: ReadFolder) {
   const roles = rolesShipped(folder);
@@ -229,18 +224,6 @@ function accessRefusals(folder: ReadFolder) {
     const spec = isMap(doc) ? doc.spec : undefined;
     if (!isMap(spec)) return [];
     const refusals: Refusal[] = [];
-    const decoded = Schema.decodeUnknownResult(ACCESS_SPECS[kind] as Schema.ConstraintDecoder<unknown>)(spec, { reportInput: true });
-    if (Result.isFailure(decoded)) {
-      const place = refusedIn(decoded.failure.issue)[0];
-      const at: Array<string | number> = ['spec', ...(place?.path ?? []).map((part) => (typeof part === 'number' ? part : String(part)))];
-      const words =
-        place === undefined
-          ? 'is not what a ' + kind + ' holds'
-          : place._tag === 'MissingKey'
-            ? 'is missing'
-            : `is ${JSON.stringify(place.input) ?? 'undefined'}, where ${place.message ?? `a ${kind} holds ${place.expected}`}`;
-      refusals.push({ file, at, message: `${spelled(at)} ${words}` });
-    }
     const subjects = Array.isArray(spec.subjects) ? spec.subjects : [];
     subjects.forEach((subject, i) => {
       if (isMap(subject) && 'namespace' in subject)

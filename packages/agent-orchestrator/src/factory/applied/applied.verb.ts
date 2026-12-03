@@ -22,7 +22,7 @@ import { originSetsAt } from './declared.verb.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { FactoryName } from '../factory.model.ts';
 import type { Factory, FactoryConditionReason, FactoryConditionType, FactoryTemplate, Volume } from '../factory.ts';
-import { openedTree, packageSkillNames, problemLine, type OpenTemplate } from '../../template/template.store.ts';
+import { accessIn, openedTree, packageSkillNames, problemLine, type OpenTemplate } from '../../template/template.store.ts';
 import { TemplateSource } from '../../template/door/templates.model.ts';
 import { BuiltinTemplates, TemplateDoor, templatePlace } from '../../template/door/templates.store.ts';
 import { builtinPlace, nameOfSource, sourceGiven } from '../../template/door/templates.ts';
@@ -71,7 +71,7 @@ import {
 import type { ProposalPhase } from 'objects';
 import { ProposalDoor } from '../../proposal/proposal.store.ts';
 import { addTemplateBuiltins } from '../../library/library.verb.ts';
-import { accessKept } from '../../role/applied.verb.ts';
+import { accessKept } from '../../role/applied.store.ts';
 
 /**
  * A template rendered with a factory's parameters: its name (its tree's, which the lint holds equal to its manifest's), its version, the
@@ -534,7 +534,7 @@ export const reconcileFactory = Effect.fn('reconcileFactory')(function* (factory
   const phases = yield* phasesNamed(factory.name, readResolutions(home, factory.name)?.proposals ?? {});
   const at = new Date(yield* Clock.currentTimeMillis).toISOString();
   const settled = reconciledWith(home, factory, now, named, at, recorded, phases, last);
-  const access = factory.tree === undefined ? undefined : yield* accessKept(factory.name, factory.tree);
+  const access = factory.tree === undefined ? undefined : yield* accessKept(factory.name, accessIn(factory.tree));
   const status = access === undefined ? settled : withAccess(settled, access, last, at);
   if (status !== last) yield* door.status.write(name, status);
   if (factory.tree !== undefined) addTemplateBuiltins(home, factory.name, factory.tree);

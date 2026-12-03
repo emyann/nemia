@@ -4,49 +4,14 @@
  * `clusterrolebindings/<name>/clusterrolebinding.yaml`, written into the Role door as the template's, as `kubectl apply` keeps a
  * namespace's objects to its manifests. Level-triggered: it reads the tree and the door and carries nothing between passes.
  */
-import fs from 'node:fs';
-import path from 'node:path';
-import { Effect, Result, Schema } from 'effect';
-import { parse } from 'yaml';
-import { ClusterRoleBindingSpec, RoleBindingSpec, RoleSpec } from 'objects';
+import { Effect } from 'effect';
 import type { AccessKind, HeldAccess } from '../../contracts/access-applied.contract.ts';
 import type { Condition } from '../factory/applied/applied.store.ts';
 import { accessApplied, canonical, pinnedSpec, shippedOf, storedName, type AccessDocument } from './applied.ts';
 import { RoleDoor, type RoleDoorShape, type RoleRecord } from './role.store.ts';
 
-/** Where each kind of access sits in a tree, and the Schema of its spec. */
-const KINDS = [
-  { kind: 'Role', holder: 'roles', leaf: 'role.yaml', schema: RoleSpec },
-  { kind: 'RoleBinding', holder: 'rolebindings', leaf: 'rolebinding.yaml', schema: RoleBindingSpec },
-  { kind: 'ClusterRoleBinding', holder: 'clusterrolebindings', leaf: 'clusterrolebinding.yaml', schema: ClusterRoleBindingSpec },
-] as const;
-
-/** The document of `kind` in `file` of `tree`, or why it does not read. */
-function readDocument(tree: string, file: string, kind: AccessKind, schema: Schema.Codec<unknown>) {
-  try {
-    const doc = parse(fs.readFileSync(path.join(tree, file), 'utf8')) as { spec?: unknown } | null;
-    const decoded = Schema.decodeUnknownResult(schema)(doc?.spec);
-    return Result.isFailure(decoded) ? { why: `its spec is not what a ${kind} holds` } : { spec: decoded.success };
-  } catch (err) {
-    return { why: err instanceof Error ? err.message : String(err) };
-  }
-}
-
-/** The documents of access `tree` holds, or the first file that does not read as its kind's: its path and why. */
-function readTree(tree: string) {
-  const documents: AccessDocument[] = [];
-  for (const { kind, holder, leaf, schema } of KINDS) {
-    const dir = path.join(tree, holder);
-    const names = fs.existsSync(dir) ? fs.readdirSync(dir).sort() : [];
-    for (const name of names.filter((n) => fs.existsSync(path.join(dir, n, leaf)))) {
-      const file = `${holder}/${name}/${leaf}`;
-      const read = readDocument(tree, file, kind, schema as Schema.Codec<unknown>);
-      if ('why' in read) return { unread: file, why: read.why };
-      documents.push({ kind, name, spec: read.spec });
-    }
-  }
-  return { documents };
-}
+/** The access documents of a factory's tree as read (`accessIn`), or the first file that does not read and why. */
+export type AccessRead = { readonly documents: readonly AccessDocument[] } | { readonly unread: string; readonly why: string };
 
 /** The condition `AccessApplied` of a pass. */
 const said = (status: boolean, reason: Condition['reason'], message: string) =>
@@ -112,10 +77,9 @@ function conditionOf(shipped: number, removed: number, taken: readonly { kind: A
  * `False` and `AccessUnread` naming the file of the tree that does not read, where nothing is written or removed this pass. None where the
  * tree ships none and nothing of the template's is held.
  * @param factory The factory's name.
- * @param tree The factory's tree folder.
+ * @param read The access documents of the factory's tree, or the file that does not read (`accessIn`).
  */
-export const accessKept = Effect.fn('accessKept')(function* (factory: string, tree: string) {
-  const read = readTree(tree);
+export const accessKept = Effect.fn('accessKept')(function* (factory: string, read: AccessRead) {
   if ('unread' in read)
     return said(
       false,

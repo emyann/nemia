@@ -1,6 +1,6 @@
 /**
  * What a pass applies of the access a templated factory's tree ships (`accessApplied`, held by `contracts/access-applied.contract.ts`), and
- * the tree's documents as the objects it compares (`shippedOf`). Pure: `applied.verb.ts` reads the tree and the Role door and writes
+ * the tree's documents as the objects it compares (`shippedOf`). Pure: `applied.store.ts` reads the tree and the Role door and writes
  * what comes back.
  */
 import type { AccessApplied, AccessKind, AccessRef, HeldAccess, ShippedAccess } from '../../contracts/access-applied.contract.ts';

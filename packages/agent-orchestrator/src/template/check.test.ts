@@ -712,12 +712,8 @@ describe('the check of a template folder: the whole folder passes, and each rule
     for (const stray of ['roles//role.yaml', 'rolebindings//rolebinding.yaml', 'clusterrolebindings//clusterrolebinding.yaml'])
       assert.ok(refusalsOf(withAccess, (others) => [...others, stray]).some((r) => r.file.startsWith(stray.split('/')[0] ?? '')));
   });
-  test('a role naming a resource the api does not serve is refused at its rule, a subject that names a namespace and an unshipped Role are refused', () => {
+  test('a subject that names a namespace and a RoleBinding of a Role the template does not ship are refused', () => {
     const rule = { resources: ['runs'], resourceNames: [], verbs: ['get'] };
-    const broken = refusalsOf((docs) => {
-      docs['roles/reader/role.yaml'] = doc('Role', 'reader', { rules: [{ ...rule, resources: ['nosuch'] }] });
-    });
-    assert.ok(broken.some((r) => r.file === 'roles/reader/role.yaml' && r.at[0] === 'spec' && r.at[1] === 'rules' && r.at[2] === 0));
     const bound = refusalsOf((docs) => {
       docs['roles/reader/role.yaml'] = doc('Role', 'reader', { rules: [rule] });
       docs['rolebindings/readers/rolebinding.yaml'] = doc('RoleBinding', 'readers', {

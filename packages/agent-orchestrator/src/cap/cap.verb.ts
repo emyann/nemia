@@ -1,6 +1,6 @@
 /**
  * The cap on runs in flight as it holds between passes (`slotsOf`, `runSlots`): every run read as a pass reads it, for `nemia get runs`,
- * `nemia decide`, the repository's checkout and the board's ceilings. A controller, reaching the runtime through the client
+ * `nemia decide`, the repository's checkout and the board's ceilings. A verb, reaching the runtime through the client
  * (`runtime-client.ts`).
  */
 import { Cause, Deferred, Effect, Exit, Result } from 'effect';

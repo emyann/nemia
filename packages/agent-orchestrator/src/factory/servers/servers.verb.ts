@@ -7,7 +7,7 @@
  * `disabled`. A factory's whole record is read in one ask of the engine, never one ask per server; a read that failed says the state is
  * unread rather than absent, and never `needs-auth`.
  *
- * The default factory is given a record here, in the controller, while `factories/default.json` stays refused in the store — as
+ * The default factory is given a record here, in the verb, while `factories/default.json` stays refused in the store — as
  * `levels.verb.ts` has the default factory's special case.
  */
 import { Effect, Schema } from 'effect';

@@ -2,7 +2,7 @@
  * The run store under `$WF_ROOT`: a run's id and its record, the files a person owns beside it — its cancellation, its pruning, each ask,
  * approval and acceptance — and the directories a step's check stderr, artifacts and inputs are kept in, outside every workspace.
  *
- * Beneath the controllers, as `retry/retry-ask.ts` is beneath `retry/retry.ts`: this file imports neither the engine nor a controller,
+ * Beneath the verbs, as `retry/retry-ask.ts` is beneath `retry/retry.ts`: this file imports neither the engine nor a verb,
  * `runner.ts` re-exports what the package exports of it, and no pure file imports it (`test/boundary.test.ts`). Every path here is
  * under the store's root its caller hands it (`home`): a program reads it from `StoreRoot`, and no module reads one as it loads.
  */

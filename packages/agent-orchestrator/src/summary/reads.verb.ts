@@ -1,6 +1,6 @@
 /**
  * The store as the board's reading of a run stands on it: the engine's views of a run's tasks, read once for a request, the workflow a run
- * is judged by and the steps it shows, and whether a run is an agent's try. A controller: it reads the engine through the client
+ * is judged by and the steps it shows, and whether a run is an agent's try. A verb: it reads the engine through the client
  * (`runtime-client.ts`), the runs through the Run door, and a workflow folder off disk, and writes nothing.
  */
 import fs from 'node:fs';

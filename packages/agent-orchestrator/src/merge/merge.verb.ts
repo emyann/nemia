@@ -1,6 +1,6 @@
 /**
  * `nemia refresh --base`: send a loop's work back to merge its base branch, on the round it is on. It refuses before anything is written,
- * and writes a person's own file — never the run's record, which the tick owns. A controller, reaching the runtime through the client
+ * and writes a person's own file — never the run's record, which the tick owns. A verb, reaching the runtime through the client
  * (`runtime-client.ts`): an Effect program that requires the engine as a service (`mergeRun`, over `EngineService`), run by a caller with
  * `runWith`, which the command table's `nemia refresh` calls given `--base`; what `nemia decide` offers (`mergeOffers`); and how the review
  * after a merge reads its own closeout (`closeoutsAfterMerge`).

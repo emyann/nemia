@@ -12,7 +12,7 @@
  * when a method runs, and is refused where none was given, so a door never reads a root of its own module's.
  *
  * A store file by its name, as the kinds go (`test/boundary.test.ts`): it touches no disk, and a pure file loads no Effect but
- * `effect/Data`. The client builds `tried` on `fromThrow`, so a controller's read and a door's act fail and die alike.
+ * `effect/Data`. The client builds `tried` on `fromThrow`, so a verb's read and a door's act fail and die alike.
  */
 import { Effect, Option, Result, Schema } from 'effect';
 import { refusedIn, type RefusedPlace } from 'objects';

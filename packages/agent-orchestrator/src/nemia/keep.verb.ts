@@ -12,16 +12,16 @@
  * carried (`answersDue`). A task that ended with no rest of the keeper's is marked so, and filed again only on a word of the person's after
  * the mark. Level-triggered: it carries nothing between beats, so a restart owes what the files and the engine say.
  *
- * A controller: it reaches the runtime through the client (`EngineService`), run by `up` (`daemon/up.verb.ts`) beside the deliverer, and
- * her subscription through the Subscription door (`SubscriptionDoor`) and the person's custom words for her through the Agent door
- * (`AgentDoor`), each at the store root `up` is given.
+ * A verb: it reaches the runtime through the client (`EngineService`), run by the Nemia controller (`controller/nemia.verb.ts`, which
+ * `up` starts), and her subscription through the Subscription door (`SubscriptionDoor`) and the person's custom words for her through
+ * the Agent door (`AgentDoor`), each at the store root `up` is given.
  */
 import { listedAt } from '../factory/door/factories.store.ts';
 import type { FactoryListing } from '../factory/factory.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Cause, Duration, Effect, Metric } from 'effect';
+import { Duration, Effect, Metric } from 'effect';
 import { DEFAULT_HARNESS } from '../harness/harness.ts';
 import { ownOf } from '../tick/told.verb.ts';
 import { factoryMounts } from '../factory/factory.ts';
@@ -94,7 +94,7 @@ const NEMIA_ACTS = Metric.counter('nemia.acts', {
 export type KeepOptions = { every: Duration.Input; restAfter: Duration.Input };
 
 /** The keeper's pace and her rest when it is given none. */
-const KEEP_DEFAULTS: KeepOptions = { every: '5 seconds', restAfter: NEMIA_REST_AFTER };
+export const KEEP_DEFAULTS: KeepOptions = { every: '5 seconds', restAfter: NEMIA_REST_AFTER };
 
 /**
  * Her priority among the tasks waiting for a slot: above every step and above a person's turn (`ASKED_PRIORITY`), so the person's agent
@@ -450,16 +450,3 @@ export const keepOnce = Effect.fn('keepOnce')(function* (
   if (refused !== undefined) return yield* Effect.fail(refused);
   return done;
 });
-
-/**
- * The keeper, for as long as it runs: a beat each `every`; a beat that fails is a warning, and the next is tried a beat later.
- * @param options The keeper's pace, each one left out taken from `KEEP_DEFAULTS`.
- */
-export const keep = (options: Partial<KeepOptions> = {}) => {
-  const o = { ...KEEP_DEFAULTS, ...options };
-  const restAfterMs = Duration.toMillis(Duration.fromInputUnsafe(o.restAfter));
-  const beat = Effect.suspend(() => keepOnce(restAfterMs)).pipe(
-    Effect.catchCause((cause) => Effect.logWarning(`Nemia could not be kept this beat: ${Cause.pretty(cause)}`)),
-  );
-  return Effect.forever(beat.pipe(Effect.andThen(Effect.sleep(o.every))));
-};

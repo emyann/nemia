@@ -4,7 +4,7 @@
  * skill's folder, which every reader asks (`skillFiles`): a skill of a checkout's own skills (`REPOSITORY_HOLDER`) is read through a
  * link that stays inside the checkout's folder, by real path, and any other link, there or in any other folder of skills, is refused by
  * name (`skillLinkRefusal`), never opened; a skill is copied as its files, never a link (`copySkillFiles`). A store file at the bottom
- * of the tree beneath the controllers: it imports no other (`test/boundary.test.ts`), so the agents read (`agents/read.store.ts`), the
+ * of the tree beneath the verbs: it imports no other (`test/boundary.test.ts`), so the agents read (`agents/read.store.ts`), the
  * workflow folder read (`folder/folder.store.ts`) and the place (`place/place.store.ts`) all read through it.
  */
 import { createHash } from 'node:crypto';

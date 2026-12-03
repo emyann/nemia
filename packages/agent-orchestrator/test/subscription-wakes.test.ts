@@ -1,9 +1,10 @@
 /**
- * A subscription waking a long-lived task, told as a person's stories on the stage (`story.ts`): the deliverer (`deliver`) runs on the
- * stage's clock, which no real time moves, at its shipped pace — the subscriptions read again every five seconds, each feed followed on
- * a beat of one second, a digest asked after every thirty, a failed `say` said again after a backoff from one second doubling to five
- * minutes — each written below as a literal, and moved a millisecond short, then the millisecond. Its task is one the engine's stand-in
- * holds, long-lived and at work, and what it is told is what the stand-in's `say` was asked.
+ * A subscription waking a long-lived task, told as a person's stories on the stage (`story.ts`): the deliverer
+ * (`subscriptionController`) runs on the stage's clock, which no real time moves, at its shipped pace — the subscriptions read again
+ * every five seconds, each feed followed on a beat of one second, a digest asked after every thirty, a failed `say` said again after a
+ * backoff from one second doubling to five minutes — each written below as a literal, and moved a millisecond short, then the
+ * millisecond. Its task is one the engine's stand-in holds, long-lived and at work, and what it is told is what the stand-in's `say`
+ * was asked.
  *
  * One say per read, the digest riding a wake, a gate's lines and several gates in one message, routine lines that wait for their
  * digest, a restart that neither drops nor repeats a line, one between a say and its cursor that says it again, an unsubscribe and a name
@@ -40,7 +41,8 @@ import type { KeptDelivery, Subscription } from '../src/subscription/subscriptio
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
 import { names } from './assessed.ts';
-import { SUBSCRIPTION_DIGEST_CHECKS, deliver } from '../src/subscription/deliver.verb.ts';
+import { SUBSCRIPTION_DIGEST_CHECKS } from '../src/subscription/deliver.verb.ts';
+import { subscriptionController } from '../src/controller/subscription.verb.ts';
 import { SubscriptionDoor, subscriptionDoorAt, readDelivery as deliveryAtRoot } from '../src/subscription/subscription.store.ts';
 import { subscriptionDoorMemory } from '../src/subscription/memory.store.ts';
 import { SUBSCRIBE, UNSUBSCRIBE } from '../src/subscription/subscription.verb.ts';
@@ -243,7 +245,7 @@ const delivering = (
   let fiber: Fiber.Fiber<never> | undefined;
   let stopped = 0;
   const start = () => {
-    const program = over(e)(deliver()).pipe(
+    const program = over(e)(subscriptionController()).pipe(
       Effect.provide(clock.layer),
       Effect.provide(Logger.layer([])),
       Effect.provide(runs),

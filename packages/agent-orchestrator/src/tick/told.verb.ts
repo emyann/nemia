@@ -4,7 +4,7 @@
  * are there (`foldersTold`); and what a pass named, found or thrown as its fault (`found`, `recordNamed`). And what one pass reads of a
  * run before it adopts or files anything (`readRun`): the engine's views of its tasks, the readers made of them, and the asks beside
  * it, through the Run door — the asks waiting, and every answer a person gave, waiting or consumed, which the steps after each are told.
- * A controller: it reads the run's rendered agent folder, the skills where a start of the run's folder finds them, and the run's place.
+ * A verb: it reads the run's rendered agent folder, the skills where a start of the run's folder finds them, and the run's place.
  */
 import path from 'node:path';
 import { Effect, Result } from 'effect';

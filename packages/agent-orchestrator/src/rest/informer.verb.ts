@@ -17,7 +17,7 @@
  * the workflow folder says now — are read on every request instead (`diskPartsOf`, object/run.verb.ts).
  *
  * `WF_VERIFY_REST=1` judges each run the informer answers afresh too, and a read whose answer differs is refused (`answered`): a change
- * it missed is a bug in what it watches. Such a read hands the store nothing from memory (`given`). A controller: it reads the feed
+ * it missed is a bug in what it watches. Such a read hands the store nothing from memory (`given`). A verb: it reads the feed
  * through the client, the store's stamps and the tips its reader gives, and writes nothing.
  */
 import path from 'node:path';

@@ -1,6 +1,6 @@
 /**
  * `nemia assign`: put a run in someone's hand (`assign`) and give it back (`unassign`), each writing the person's own file, refused before
- * anything is written. A controller, reaching the runtime through the client (`runtime-client.ts`): each verb is a program that fails with
+ * anything is written. A verb, reaching the runtime through the client (`runtime-client.ts`): each verb is a program that fails with
  * its refusal (`Invalid`, `Missing`, `Conflict`) and dies of anything else the store or the engine throws.
  */
 import { Effect } from 'effect';

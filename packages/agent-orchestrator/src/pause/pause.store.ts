@@ -12,7 +12,7 @@
  * (`modeAt`), the event the caller brings, and the move or the refusal the machine answers. A write keeps its own guard against
  * another hand — the exclusive create of a put, the text compared before a lapse lifts — since two callers can read one mode.
  *
- * Beneath the controllers, beside `files.store.ts`, which imports it: it imports no store of runs.
+ * Beneath the verbs, beside `files.store.ts`, which imports it: it imports no store of runs.
  */
 import fs from 'node:fs';
 import os from 'node:os';

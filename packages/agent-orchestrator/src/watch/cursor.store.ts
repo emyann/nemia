@@ -5,7 +5,7 @@
  * and a newline. It is written to a temp name beside it and renamed, so a reader that opens it between two writes never reads half a
  * number. A feed cut under the watch rewrites it to 0 (`cutCursorFile`), the start of the feed there is now.
  *
- * Beneath the controllers, beside `feed.store.ts`: `runner.ts` re-exports it, and the CLI's watch is its one caller.
+ * Beneath the verbs, beside `feed.store.ts`: `runner.ts` re-exports it, and the CLI's watch is its one caller.
  */
 import fs from 'node:fs';
 import path from 'node:path';

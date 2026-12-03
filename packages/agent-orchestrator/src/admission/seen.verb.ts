@@ -1,7 +1,7 @@
 /**
  * What `nemia admit` reads of a run for an answer a rule may give unasked (`seenOf`), the facts it is judged on at `auto` (`factsOf`): the
  * step's closeout and questions, its check's verdict, the looping steps' word, each step's cap, the run's cost line, the run's cost, and
- * what else waits on the person, read as `nemia retry` reads them at the moment of the call. A controller over `EngineService`.
+ * what else waits on the person, read as `nemia retry` reads them at the moment of the call. A verb over `EngineService`.
  */
 import { Effect } from 'effect';
 import { stepsOf } from '../steps/steps.verb.ts';

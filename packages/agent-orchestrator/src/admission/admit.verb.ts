@@ -2,7 +2,7 @@
  * `nemia admit`: a call's admission, served to the hook a local session runs before each of its shell calls — the call read on stdin, the
  * runs it tries read as `nemia retry` reads them, given the level to be at least at (`--at-least`) the factory of each run it names and
  * each factory's level, given an agent (`--auto`) its rules in force and, for each answer a rule may give, the run's level and facts
- * (`seenOf`), and the answer (`admissionOf`) printed as JSON, or nothing for none. A controller over `EngineService`, run by the command
+ * (`seenOf`), and the answer (`admissionOf`) printed as JSON, or nothing for none. A verb over `EngineService`, run by the command
  * line's runner with the table it decides by.
  */
 import { Effect, Option, Result, Schema } from 'effect';

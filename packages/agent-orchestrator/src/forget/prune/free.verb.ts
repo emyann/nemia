@@ -3,7 +3,7 @@
  * (`freeOnce`, one sweep; `free`, the loop the daemon forks). It is `nemia prune <id> --yes` with no flag, asked of each finished run:
  * the same judgement (`judging`), sizing (`sized`) and removal (`freeing`), so what a person's prune keeps is kept and what it refuses
  * is refused. Each sweep first ends what a finished run's sessions left running (`endLeftBehind`), the backstop behind the runtime, and
- * leaves a worktree another process works in. A controller: it reads the runs a pass answered, this user's processes and the disk on
+ * leaves a worktree another process works in. A verb: it reads the runs a pass answered, this user's processes and the disk on
  * every sweep, and carries nothing a restart must not lose.
  */
 import fs from 'node:fs';

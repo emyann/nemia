@@ -2,7 +2,7 @@
  * `nemia prune`: remove a run's worktrees alone (`prune`), reading the run as `cancel` does and refusing by name before anything is
  * touched (`judging`), and removing through the place it is given (`freeing`); many runs at once, judged side by side
  * (`judgingMany`) and removed a few runs a turn with one removal a repository (`freeingMany`, `freedByRepo`); and what `nemia delete runs`
- * shares with it — a path as git names a worktree (`resolved`). A controller, reaching
+ * shares with it — a path as git names a worktree (`resolved`). A verb, reaching
  * the runtime through the client (`runtime-client.ts`); it never stops anything.
  */
 import { RunId } from '../../record/record.model.ts';

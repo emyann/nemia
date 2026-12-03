@@ -2,7 +2,7 @@
  * The store's pause that parks every session at its tool call's end (`pauseParked`), and the pause at once (`nemia pause --now`): what it
  * would cut, read off one view of every run's current tasks and never stored (`nowRead`), and the verb that puts the pause, or keeps the
  * one that stands, cuts its timeout to 0 so every session's call is cut and the session parked, then writes for each check at work the ask
- * that runs it again on the resume and asks the engine to stop it (`pauseNow`). A controller: it reaches the engine through the client,
+ * that runs it again on the resume and asks the engine to stop it (`pauseNow`). A verb: it reaches the engine through the client,
  * and writes a person's files — the pause through `putPause` and `cutPause`, each ask through the Run door's `asks.write` — never a run's
  * record.
  */

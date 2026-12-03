@@ -22,7 +22,7 @@
     },
     {
       "term": "Keeper",
-      "meaning": "the daemon's part that files Nemia's session while any factory is above `manual` or a message of the person's waits in her chat, keeps it operating while a factory's level asks it, and at `manual` puts her to rest once the conversation is quiet.",
+      "meaning": "the Nemia controller (`packages/agent-orchestrator/src/controller/nemia.verb.ts`), the daemon's part that files Nemia's session while any factory is above `manual` or a message of the person's waits in her chat, keeps it operating while a factory's level asks it, and at `manual` puts her to rest once the conversation is quiet.",
       "see": {
         "label": "The keeper",
         "href": "/nemia/#the-keeper"

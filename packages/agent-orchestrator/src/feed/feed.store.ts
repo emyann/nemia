@@ -19,7 +19,7 @@
  * called, for the synchronous callers left (`test/feed-door.baseline.ts`). Following the file as it grows (`watchFeed`) is the files'
  * alone.
  *
- * Beneath the controllers, beside `record.store.ts`: it imports neither the engine nor a controller, and `runner.ts` re-exports it.
+ * Beneath the verbs, beside `record.store.ts`: it imports neither the engine nor a verb, and `runner.ts` re-exports it.
  */
 import fs from 'node:fs';
 import path from 'node:path';

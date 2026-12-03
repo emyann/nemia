@@ -5,9 +5,9 @@
  * file, read and written here (`readServersAt`, `writeServersAt`).
  *
  * The default factory's servers are a record too, so a server may be added to it, while the default factory has no record of its own:
- * the special case for it is the controller's (`servers.verb.ts`), never this store's.
+ * the special case for it is the verb's (`servers.verb.ts`), never this store's.
  *
- * Beneath the controllers, beside `record.store.ts`, the one store file it imports — for `firstRefusal` alone.
+ * Beneath the verbs, beside `record.store.ts`, the one store file it imports — for `firstRefusal` alone.
  */
 import fs from 'node:fs';
 import path from 'node:path';

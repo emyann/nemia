@@ -6,7 +6,7 @@
  *
  * The face is a part's `index.ts`, or its one pure file when it has no `index.ts`; a file outside the concept imports the part's pure
  * code through the face alone, and a store, a verb or a model by its own path; a file anywhere in the concept imports any file of it
- * by path. The CLI's folder, `src/cli/`, is controllers and has no face. The kinds themselves are held by `boundary.test.ts`.
+ * by path. The CLI's folder, `src/cli/`, is verbs and has no face. The kinds themselves are held by `boundary.test.ts`.
  *
  * Each rule is made to refuse a planted source first: a rule that reads nothing passes too.
  */
@@ -32,7 +32,7 @@ const read = (file: string) => fs.readFileSync(path.join(PKG, file), 'utf8');
 
 /**
  * A part's pure code, read from outside its concept through the part's face: every file that is not a store, a verb, a model or a test,
- * outside the CLI's folder, which is controllers. A model is imported by its own path, as a store or a verb is.
+ * outside the CLI's folder, which is verbs. A model is imported by its own path, as a store or a verb is.
  */
 const isFolderPure = (file: string) => !/\.(store|verb|model|test)\.ts$/.test(file) && !file.startsWith('src/cli/');
 

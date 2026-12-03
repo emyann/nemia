@@ -1,16 +1,16 @@
 /**
  * The runtime client: the one file of the package that imports `agent-runtime`, a type included (`test/boundary.test.ts`), as a Go agent
  * SDK reaches its sandbox runtime through one file of its own. It creates the runtime — the harnesses and `engine()` — and names the
- * runtime's types the controllers use (`Engine`, `TaskView`, `TranscriptEvent`, `Usage`, `Denial`, `RefusedMove`, `HarnessQuota`,
+ * runtime's types the verbs use (`Engine`, `TaskView`, `TranscriptEvent`, `Usage`, `Denial`, `RefusedMove`, `HarnessQuota`,
  * `HeardQuota`, `QuotaLimit`, `nameFor`, `denialText`, `refusedText` and `lifecycleGraph`), which they import from here and never from
  * the runtime.
  *
  * It builds the runtime's `Engine` service (`agent-runtime`) once, changed in one verb: `file`, so that every task the orchestrator
- * files is `queued` and starts only once the runtime admits it under the ceiling `engine()` gives it. What the controllers do with the
+ * files is `queued` and starts only once the runtime admits it under the ceiling `engine()` gives it. What the verbs do with the
  * runtime — file a task, view one, tick, admit, stop one, read its logs, say something to it, read the feed — are the verbs of that
- * service, each an Effect, which every controller takes as it is and every test hands one of (`engineOf` over a layer of its own). A
+ * service, each an Effect, which every verb takes as it is and every test hands one of (`engineOf` over a layer of its own). A
  * wrapper would be a second surface to keep in step with the first, and a place for behaviour to grow; this file holds none but that one.
- * A controller is an Effect program that requires the engine as a service (`EngineService`), run by its caller with `runWith`; it reads
+ * A verb is an Effect program that requires the engine as a service (`EngineService`), run by its caller with `runWith`; it reads
  * the engine with `asked`, and lifts every other read with `tried` or `awaited`: a refusal is the program's failure, anything else a
  * defect it dies of.
  */
@@ -100,7 +100,7 @@ export const attemptMemoryHeld: Same<AttemptMemory, NonNullable<TaskView['state'
  */
 export const heldBackHeld: Same<HeldBack, AdmissionWait> = true;
 
-/** The runtime's engine, built: each verb an Effect whose refusal is a tagged error, which a controller reads with `asked`. */
+/** The runtime's engine, built: each verb an Effect whose refusal is a tagged error, which a verb reads with `asked`. */
 export type Engine = EngineShape;
 export type {
   ClaudeFlags,
@@ -225,7 +225,7 @@ export const quotaHarnesses = () => Object.keys(HARNESSES).filter((name) => decl
 export const modelsHarnesses = () => Object.keys(HARNESSES).filter((name) => declarationOf(name)?.can.includes('models') === true);
 
 /**
- * The engine the controllers use. Every filing goes out `queued`, and the runtime admits it per pool under the ceiling handed to it here,
+ * The engine the verbs use. Every filing goes out `queued`, and the runtime admits it per pool under the ceiling handed to it here,
  * `maxConcurrent` from `WF_MAX_CONCURRENT` (`maxConcurrent` in `config.store.ts`), the filed `priority` first. A value the variable
  * refuses gives the engine no ceiling, so nothing is admitted: the tick refuses its pass on the same read (`ceilings`), so the daemon
  * says why, and every other command works on. While the store is paused the engine is `unschedulable`, asked on every pass, so no
@@ -304,7 +304,7 @@ const cardOnStore = (root: string, harness: string) => {
 };
 
 /**
- * The engine the controllers use over `layer`'s `Engine` service, built once at the call and kept for the process, with every filing
+ * The engine the verbs use over `layer`'s `Engine` service, built once at the call and kept for the process, with every filing
  * `queued`: `engine()` over the store's runtime, a test over the runtime's stand-in (`testEngine`, from `agent-runtime/testing`).
  * Refused — throws an `Error` whose `exitCode` is 2, led by `engine` (`refusalWords`) — when the layer fails with the runtime's
  * `EngineRefused`; any other failure to build it is thrown as it is.
@@ -323,24 +323,24 @@ export const engineOf = <E>(layer: Layer.Layer<RuntimeEngine, E>) => {
 };
 
 /**
- * The engine a controller's program requires: the `Engine` `engine()` builds, or a test's (`engineOf`), as a service. `layer(e)` provides
+ * The engine a verb's program requires: the `Engine` `engine()` builds, or a test's (`engineOf`), as a service. `layer(e)` provides
  * the one engine it is given.
  */
 export class EngineService extends Context.Service<EngineService, Engine>()('agent-orchestrator/Engine') {
   static readonly layer = (e: Engine) => Layer.succeed(EngineService)(e) satisfies Layer.Layer<EngineService>;
 }
 
-/** What a read threw or rejected with, in a controller's program: a refusal (`isRefusal`) as its failure, anything else as a defect. */
+/** What a read threw or rejected with, in a verb's program: a refusal (`isRefusal`) as its failure, anything else as a defect. */
 const orRefusal = (err: unknown) => (isRefusal(err) ? Effect.fail(err) : Effect.die(err));
 
 /**
- * A synchronous read of the store or of git, in a controller's program: what `read` returns, or the refusal it threw as the program's
+ * A synchronous read of the store or of git, in a verb's program: what `read` returns, or the refusal it threw as the program's
  * failure (`orRefusal`); anything else it threw, the program dies of.
  */
 export const tried: <A>(read: () => A) => Effect.Effect<A, Refusal> = fromThrow;
 
 /**
- * The engine's verb `verb`, `effect`, in a controller's program: what it succeeds with; a refusal of the runtime it dies of in the
+ * The engine's verb `verb`, `effect`, in a verb's program: what it succeeds with; a refusal of the runtime it dies of in the
  * runtime's words (`refusalWords`: an `Error` led by the verb whose `exitCode` is 2), as anything else it failed with.
  * @param verb The engine's verb, which leads a refusal's words.
  * @param effect What the verb returns, run in the program.
@@ -349,12 +349,12 @@ export const asked = <A, E>(verb: string, effect: Effect.Effect<A, E>) =>
   effect.pipe(Effect.mapError(refusalWords(verb)), Effect.orDie) satisfies Effect.Effect<A>;
 
 /**
- * `program` over the engine `e`, run to a Promise: what the CLI, the api and the tests run a controller with. Rejects with the refusal
+ * `program` over the engine `e`, run to a Promise: what the CLI, the api and the tests run a verb with. Rejects with the refusal
  * the program failed with, or with whatever else it died of, as it was thrown. It logs at Warn and above unless the program sets its
  * own level: a command run once says what it did in its own lines, so the feed's Info lines a tick writes (`emitFeed`) are said by a
  * process that lives (`nemia up`, the api) alone, and a warning or an error is said wherever it comes from.
  * @param e The engine the program runs over.
- * @param program The controller's program, which asks the engine.
+ * @param program The verb's program, which asks the engine.
  */
 export const runWith = <A, E>(e: Engine, program: Effect.Effect<A, E, EngineService>) =>
   Effect.runPromise(
@@ -372,7 +372,7 @@ export const over =
     Effect.provideService(program, EngineService, e);
 
 /**
- * A read that is not the engine's, in a controller's program: what `read` resolves, or the refusal it rejected with as the program's
+ * A read that is not the engine's, in a verb's program: what `read` resolves, or the refusal it rejected with as the program's
  * failure (`orRefusal`); anything else it rejected with, the program dies of.
  * @param read The read, a function that returns its Promise.
  */

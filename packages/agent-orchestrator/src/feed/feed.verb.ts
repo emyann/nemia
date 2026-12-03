@@ -5,7 +5,7 @@
  * reader that comes late, and drops what a slow reader has not taken, so a reader reads the file for every line no item of the hub
  * brought it.
  *
- * A controller: it reaches the feed through its door (`FeedDoor`), and is run by the tick, `up` and the api's stream, each given the
+ * A verb: it reaches the feed through its door (`FeedDoor`), and is run by the tick, `up` and the api's stream, each given the
  * store's root. The fold of the feed this process has read (`feedMemo`) is kept here, never in the door's layer, which carries nothing
  * between passes.
  */

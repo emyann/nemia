@@ -6,7 +6,7 @@
  * what it allocates, and Nemia's folder where the keeper could not trust it), the places' needs, every factory's
  * workflows' needs, the places' repository needs in each factory's repository, a factory at all, and a newer release — and whether a
  * run was ever started here (`ran`). Composed
- * from facts the package already holds; the machine's are read through `ReadinessFacts`, which a test hands its own. A controller: it
+ * from facts the package already holds; the machine's are read through `ReadinessFacts`, which a test hands its own. A verb: it
  * reads the store, this process's needs' readings (`NeedsMemory`), or the checks run now where it keeps none.
  */
 import { workedOn } from '../factory/factory.ts';

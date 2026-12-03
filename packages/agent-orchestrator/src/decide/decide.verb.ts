@@ -1,6 +1,6 @@
 /**
  * `nemia decide` (`decideRun`): what a person needs to decide the run, built off its one reading (`stepsReading`, `decidedOf`) — the
- * judgement the run object, the runs list and the tick's informer read too — so none of them says a run differently. A controller,
+ * judgement the run object, the runs list and the tick's informer read too — so none of them says a run differently. A verb,
  * reaching the runtime through the client (`runtime-client.ts`): an Effect program that requires the engine as a service
  * (`EngineService`), run with `runWith`.
  */

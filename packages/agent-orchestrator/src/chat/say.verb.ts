@@ -11,7 +11,7 @@
  * of it is waiting any more, then marked. Level-triggered the same way: each beat reads the files and the task's record, and the marks
  * are what make a cut delivery finish rather than repeat.
  *
- * A controller: it reaches the runtime through the client, and is the one writer of the delivered marks (`appendDelivered`) and of the
+ * A verb: it reaches the runtime through the client, and is the one writer of the delivered marks (`appendDelivered`) and of the
  * answers' (`appendAnswerDone`), the one that copies an ask into the chat (`appendAsk`), and the one that marks what became of an
  * ask's call (`appendAskClosed`).
  */

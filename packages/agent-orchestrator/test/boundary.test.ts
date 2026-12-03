@@ -3,16 +3,16 @@
  *
  * **Every file is of one of five kinds, named below.** `PURE` files hold the judgement — `assess` in `tick/assess.ts`, the verdict in
  * `check.ts`, the format in `workflow.ts` and the folders it re-exports — and import no runtime, read no disk and spawn nothing, which is
- * what lets them be tested as data. `STORE` files are the I/O beneath the controllers: they import no runtime, never a controller and never
- * the client, and load as a tree with no cycle; only the client and the controllers beneath the CLI import them. `CONTROLLER` files use the
+ * what lets them be tested as data. `STORE` files are the I/O beneath the verbs: they import no runtime, never a verb and never
+ * the client, and load as a tree with no cycle; only the client and the verbs beneath the CLI import them. `VERB` files use the
  * runtime through the client: `runner.ts`, the package's root, the verbs it re-exports, one feature each, and the CLI above them, which
  * parses, calls and prints, and so reaches the package through `runner.ts` and the format through `workflow.ts` alone — as each bin
- * reaches it through the CLI. The client and the controllers import one another with no cycle. `MODEL` files are a layer's declaration
+ * reaches it through the CLI. The client and the verbs import one another with no cycle. `MODEL` files are a layer's declaration
  * of its entities as Effect Schemas, beside each context's glossary (`modelBreaks`): they import Effect, the objects' entry (`OBJECTS`),
  * other model files and pure files alone, and no pure file imports one but for its types alone (`TYPES_OF`), so the pure entries load
  * none. A file in `src/` or `bin/` that no kind names fails the suite: a new file is sorted when it is written.
  *
- * **A file in a feature folder takes its kind from its name** (`kindOf`): `<name>.store.ts` is a store, `<name>.verb.ts` a controller,
+ * **A file in a feature folder takes its kind from its name** (`kindOf`): `<name>.store.ts` is a store, `<name>.verb.ts` a verb,
  * `<name>.model.ts` a model, any other `<name>.ts` pure, and every file under `src/cli/` is the CLI. A file at the root of `src` or in
  * `bin` is named in a list below. Tests beside the code (`*.test.ts`) are of no kind and are not read.
  *
@@ -24,7 +24,7 @@
  * of `src` and `bin`, one file alone imports a place's code, `PLACE_DOOR`, so every other file asks the place it is given.
  *
  * **The runtime is reached through one client**, `CLIENT`, `runtime-client.ts`: of the package's files, it alone imports agent-runtime,
- * a type included; every controller beneath the CLI imports it, or imports a controller that reaches it, and it imports no controller.
+ * a type included; every verb beneath the CLI imports it, or imports a verb that reaches it, and it imports no verb.
  * The runtime's vocabulary, `agent-runtime/vocabulary` (`VOCABULARY`), pure, is the one entry any file imports, a pure one included.
  *
  * Each rule is a pure function over a map of each file's imports, run first on planted sources it must refuse (`REFUSED`), so that none
@@ -44,21 +44,21 @@ const PKG = path.join(import.meta.dirname, '..');
 const PURE = ['run', 'workflow'].map((f) => `src/${f}.ts`);
 
 /**
- * The I/O beneath the controllers at the root of `src`: none, as every store sits in a feature folder under a `.store.ts` name. A store
- * imports no runtime, never a controller or the client, and loads as a tree (`STORE_BOTTOM`, `STORE_SHARED`).
+ * The I/O beneath the verbs at the root of `src`: none, as every store sits in a feature folder under a `.store.ts` name. A store
+ * imports no runtime, never a verb or the client, and loads as a tree (`STORE_BOTTOM`, `STORE_SHARED`).
  */
 const STORE: readonly string[] = [];
 
 /**
- * What uses the runtime at the root of `src` and in `bin`, through the client: the root, the controllers it re-exports, and the CLI
+ * What uses the runtime at the root of `src` and in `bin`, through the client: the root, the verbs it re-exports, and the CLI
  * above them.
  */
-const CONTROLLER = ['src/runner.ts', 'bin/nemia.ts', 'bin/wf.ts'];
+const VERB = ['src/runner.ts', 'bin/nemia.ts', 'bin/wf.ts'];
 
 /** The package's bins: `nemia`, and `nemia`, its alias. */
 const BINS = ['bin/nemia.ts', 'bin/wf.ts'];
 
-/** The CLI's folder: every file in it is a controller, and the CLI. */
+/** The CLI's folder: every file in it is a verb, and the CLI. */
 const CLI_FOLDER = 'src/cli/';
 
 /** The CLI's files, which reach the package through the root (`CLI_REACHES`, `BIN_REACHES`), never the client or the store. */
@@ -67,25 +67,25 @@ const isCli = (file: string) => BINS.includes(file) || file.startsWith(CLI_FOLDE
 /** The one file that imports agent-runtime. */
 const CLIENT = 'src/runtime-client.ts';
 
-type Kind = 'PURE' | 'STORE' | 'CONTROLLER' | 'CLIENT' | 'MODEL';
+type Kind = 'PURE' | 'STORE' | 'VERB' | 'CLIENT' | 'MODEL';
 
 /** The folder of the printer and the whole diagram: every file in it is a model file. */
 const MODEL_FOLDER = 'src/model/';
 
 /** The kinds a file is named in: a root file by the lists above, a file in a folder by its name, and a test beside the code by none. */
 function kindsOf(file: string) {
-  const listed = Object.entries({ PURE, STORE, CONTROLLER, CLIENT: [CLIENT] })
+  const listed = Object.entries({ PURE, STORE, VERB, CLIENT: [CLIENT] })
     .filter(([, files]) => files.includes(file))
     .map(([kind]) => kind as Kind);
   if (listed.length || !/^src\/.+\/[^/]+\.ts$/.test(file) || file.endsWith('.test.ts')) return listed satisfies Kind[];
-  if (file.startsWith(CLI_FOLDER) || file.endsWith('.verb.ts')) return ['CONTROLLER'] satisfies Kind[];
+  if (file.startsWith(CLI_FOLDER) || file.endsWith('.verb.ts')) return ['VERB'] satisfies Kind[];
   if (file.endsWith('.model.ts')) return ['MODEL'] satisfies Kind[];
   return (file.endsWith('.store.ts') ? ['STORE'] : ['PURE']) satisfies Kind[];
 }
 
 /** The files of each kind among `sources`, each file of one kind. */
 function kinds(sources: Sources) {
-  const out: Record<Kind, string[]> = { PURE: [], STORE: [], CONTROLLER: [], CLIENT: [], MODEL: [] };
+  const out: Record<Kind, string[]> = { PURE: [], STORE: [], VERB: [], CLIENT: [], MODEL: [] };
   for (const file of Object.keys(sources).sort()) {
     const of = kindsOf(file);
     if (of.length === 1) out[of[0]].push(file);
@@ -93,8 +93,8 @@ function kinds(sources: Sources) {
   return out satisfies Record<Kind, string[]>;
 }
 
-/** The controllers beneath the CLI: each reaches the client, and they and the client alone import the store. */
-const beneathCli = (sources: Sources) => kinds(sources).CONTROLLER.filter((f) => !isCli(f)) satisfies string[];
+/** The verbs beneath the CLI: each reaches the client, and they and the client alone import the store. */
+const beneathCli = (sources: Sources) => kinds(sources).VERB.filter((f) => !isCli(f)) satisfies string[];
 
 /**
  * The bottom of the store's tree: they import no store file. Among them the two mechanics every store may use, a file written whole
@@ -132,7 +132,7 @@ const STORE_BOTTOM = [
  * the feed's file on the run store and the tally (`feed.store.ts`), whose one schema for a
  * line of it the deliverer's file decodes a kept digest with, so the two cannot drift; and the releases' folders, on no store file
  * (`release.store.ts`), which an archive's download and the store's floor are kept beside (`archive.store.ts`). No other store file is
- * imported by another, so the tree has no cycle; outside the store, the client and the controllers beneath the CLI alone import them.
+ * imported by another, so the tree has no cycle; outside the store, the client and the verbs beneath the CLI alone import them.
  */
 const STORE_SHARED: Record<string, readonly string[]> = {
   'src/record/places.store.ts': [],
@@ -440,18 +440,18 @@ function unsorted(sources: Sources) {
     const of = kindsOf(file);
     if (!of.length)
       out.push(
-        `${file} is of no kind: put it in a feature folder under a name that says its kind, or name it in PURE, STORE, CONTROLLER or CLIENT in test/boundary.test.ts`,
+        `${file} is of no kind: put it in a feature folder under a name that says its kind, or name it in PURE, STORE, VERB or CLIENT in test/boundary.test.ts`,
       );
     if (of.length > 1) out.push(`${file} is named in ${of.join(' and ')}: a file is of one kind`);
   }
-  for (const [kind, files] of Object.entries({ PURE, STORE, CONTROLLER, CLIENT: [CLIENT] }))
+  for (const [kind, files] of Object.entries({ PURE, STORE, VERB, CLIENT: [CLIENT] }))
     for (const file of files) if (!(file in sources)) out.push(`${kind} names ${file}, which is not there`);
   return out satisfies string[];
 }
 
 /**
  * A pure file imports no runtime, no disk, no process, no network, nothing of the machine, no Effect but the modules `PURE_EFFECT`
- * names, and no store, controller, client or model file, and reads neither the environment nor `fetch`.
+ * names, and no store, verb, client or model file, and reads neither the environment nor `fetch`.
  */
 function impurities(sources: Sources) {
   const of = kinds(sources);
@@ -464,7 +464,7 @@ function impurities(sources: Sources) {
           IMPURE.includes(m) ||
           IMPURE_GLOBALS.includes(m) ||
           of.STORE.includes(m) ||
-          of.CONTROLLER.includes(m) ||
+          of.VERB.includes(m) ||
           of.MODEL.includes(m) ||
           m === CLIENT,
       )
@@ -480,7 +480,7 @@ const OBJECTS = 'objects';
 
 /**
  * A model file imports Effect (any of its modules), the objects' entry (`OBJECTS`), other model files and pure files, and nothing
- * else — no store, controller or client file, no runtime, no node module, no global of the process — so a model is a declaration a
+ * else — no store, verb or client file, no runtime, no node module, no global of the process — so a model is a declaration a
  * door adopts, never a door itself; and `src/model/` holds model files alone.
  */
 function modelBreaks(sources: Sources) {
@@ -499,8 +499,8 @@ function modelBreaks(sources: Sources) {
 }
 
 /**
- * A store file imports no runtime, no controller and not the client, and store files import each other only as the tree has it; outside
- * the store, only the client and the controllers beneath the CLI import a store file — never a bin or a file of `src/cli/`, which
+ * A store file imports no runtime, no verb and not the client, and store files import each other only as the tree has it; outside
+ * the store, only the client and the verbs beneath the CLI import a store file — never a bin or a file of `src/cli/`, which
  * reach the package through the root — and some one of them imports each, or a door does: a store a door is over is its files layer's,
  * read and written through it alone (a door's store file being one that imports `DOOR`).
  */
@@ -508,14 +508,14 @@ function modelBreaks(sources: Sources) {
 const DOOR = 'src/door/door.store.ts';
 
 function treeBreaks(sources: Sources) {
-  const { STORE: stores, CONTROLLER: controllers } = kinds(sources);
+  const { STORE: stores, VERB: verbs } = kinds(sources);
   const beneath = beneathCli(sources);
   const out: string[] = [];
   for (const file of stores) {
     for (const m of sources[file] ?? []) {
       if (isRuntime(m)) out.push(`${file} is a store file and imports ${m}`);
-      if (controllers.includes(m) || m === CLIENT)
-        out.push(`${file} is a store file and imports ${m}, ${m === CLIENT ? 'the client' : 'a controller'}: a cycle`);
+      if (verbs.includes(m) || m === CLIENT)
+        out.push(`${file} is a store file and imports ${m}, ${m === CLIENT ? 'the client' : 'a verb'}: a cycle`);
       if (!stores.includes(m)) continue;
       const allowed = STORE_SHARED[file] ?? Object.keys(STORE_SHARED);
       if (!allowed.includes(m))
@@ -531,13 +531,13 @@ function treeBreaks(sources: Sources) {
     }
     const doors = stores.filter((door) => door !== file && (sources[door] ?? []).includes(DOOR));
     if (![CLIENT, ...beneath, ...doors].some((user) => (sources[user] ?? []).includes(file)))
-      out.push(`${file} is imported by no controller, no door and not by the client: a store file is the controllers' I/O`);
+      out.push(`${file} is imported by no verb, no door and not by the client: a store file is the verbs' I/O`);
   }
   for (const [file, imports] of Object.entries(sources)) {
     if (stores.includes(file) || file === CLIENT || beneath.includes(file)) continue;
     for (const m of imports)
       if (stores.includes(m))
-        out.push(`${file} imports ${m}, a store file: only the client and the controllers beneath the CLI import the store`);
+        out.push(`${file} imports ${m}, a store file: only the client and the verbs beneath the CLI import the store`);
   }
   return out satisfies string[];
 }
@@ -561,7 +561,7 @@ function cliBreaks(sources: Sources) {
 }
 
 /**
- * The controllers that reach the store through doors alone and the runtime not at all, so they have no use for the client: the feed's
+ * The verbs that reach the store through doors alone and the runtime not at all, so they have no use for the client: the feed's
  * verb, whose every read and append is the Feed door's (`src/feed/feed.store.ts`), the delegations' verb, whose every read and write
  * is the Delegation door's (`src/delegation/delegation.store.ts`), the Event objects' verb, on the Feed door, and the Subscription objects'
  * verb, on the Subscription door (`src/subscription/subscription.store.ts`); the wait (`src/await/await.verb.ts`), which follows the feed
@@ -570,7 +570,7 @@ function cliBreaks(sources: Sources) {
  * needs read (`src/needs/needs.verb.ts`), which runs each declared check as a short shell command of its own,
  * beside the engine and never on it, and reads the factories and folders; and the revisions of a kind's objects
  * (`src/list-watch/kind-revisions.verb.ts`), read off the keyspace and the definition index alone. Named one by one, so any
- * other controller that stops reaching the client is still refused.
+ * other verb that stops reaching the client is still refused.
  */
 const DOORED_ONLY: readonly string[] = [
   'src/feed/feed.verb.ts',
@@ -584,11 +584,11 @@ const DOORED_ONLY: readonly string[] = [
 ];
 
 /**
- * Only the client imports agent-runtime, a type included — and it does; every controller beneath the CLI imports the client or a
- * controller that reaches it, followed through controller imports, but those of `DOORED_ONLY`; and the client imports no controller.
+ * Only the client imports agent-runtime, a type included — and it does; every verb beneath the CLI imports the client or a
+ * verb that reaches it, followed through verb imports, but those of `DOORED_ONLY`; and the client imports no verb.
  */
 function clientBreaks(sources: Sources) {
-  const controllers = kinds(sources).CONTROLLER;
+  const verbs = kinds(sources).VERB;
   const out = Object.entries(sources)
     .filter(([file, imports]) => file !== CLIENT && imports.some(isRuntime))
     .map(([file]) => `${file} imports agent-runtime, and only ${CLIENT} may`);
@@ -598,24 +598,22 @@ function clientBreaks(sources: Sources) {
     const imports = sources[file] ?? [];
     if (imports.includes(CLIENT)) return true;
     seen.add(file);
-    return imports.some((m) => controllers.includes(m) && !seen.has(m) && reaches(m, seen));
+    return imports.some((m) => verbs.includes(m) && !seen.has(m) && reaches(m, seen));
   };
   for (const file of beneathCli(sources))
     if (!DOORED_ONLY.includes(file) && !reaches(file, new Set()))
-      out.push(
-        `${file} is a controller and reaches ${CLIENT} through none of its imports: the controllers reach the runtime through the client`,
-      );
+      out.push(`${file} is a verb and reaches ${CLIENT} through none of its imports: the verbs reach the runtime through the client`);
   for (const m of sources[CLIENT] ?? [])
-    if (controllers.includes(m)) out.push(`${CLIENT} imports ${m}, a controller: the client is beneath every controller`);
+    if (verbs.includes(m)) out.push(`${CLIENT} imports ${m}, a verb: the client is beneath every verb`);
   return out satisfies string[];
 }
 
 /**
- * The cycles among the client and the controllers, each its files sorted: an ES module read in a cycle can be read before it has run,
+ * The cycles among the client and the verbs, each its files sorted: an ES module read in a cycle can be read before it has run,
  * and a name it exports is then not yet there.
  */
-function controllerCycles(sources: Sources) {
-  const nodes = new Set([CLIENT, ...kinds(sources).CONTROLLER]);
+function verbCycles(sources: Sources) {
+  const nodes = new Set([CLIENT, ...kinds(sources).VERB]);
   return cycles(new Map([...nodes].map((file) => [file, (sources[file] ?? []).filter((m) => nodes.has(m))]))) satisfies string[][];
 }
 
@@ -674,6 +672,29 @@ function placeBreaks(sources: Sources, packageFiles: Sources = {}) {
           .map((m) => `${file} imports ${m}: ${PLACE_DOOR} alone imports a place's code, and every other file asks the place it is given`),
   );
   return [...inPlace, ...throughDoor] satisfies string[];
+}
+
+/** The controllers' folder: the control loops, one verb per kind they own. */
+const CONTROLLER_FOLDER = 'src/controller/';
+/** The one file that starts the controllers. */
+const CONTROLLER_STARTER = 'src/daemon/up.verb.ts';
+
+/**
+ * The controllers' folder holds verbs alone, and no file of `src` or `bin` but the daemon's `up` imports one: no feature leans on a loop.
+ * @param sources Each file of `src` and `bin` with the files it imports.
+ */
+function controllerFolderBreaks(sources: Sources) {
+  const named = Object.keys(sources)
+    .filter((f) => f.startsWith(CONTROLLER_FOLDER) && !f.endsWith('.verb.ts'))
+    .map((f) => `${f} is in ${CONTROLLER_FOLDER} and is no verb: the folder holds the control loops, each a \`.verb.ts\``);
+  const imported = Object.entries(sources).flatMap(([file, imports]) =>
+    file === CONTROLLER_STARTER
+      ? []
+      : imports
+          .filter((m) => m.startsWith(CONTROLLER_FOLDER))
+          .map((m) => `${file} imports ${m}, a control loop: ${CONTROLLER_STARTER} alone starts the controllers`),
+  );
+  return [...named, ...imported] satisfies string[];
 }
 
 /** The package's sources with `file`'s imports changed by `change`: a copy, so each plant breaks one thing. */
@@ -751,13 +772,13 @@ test('every file in src and bin is of one kind, and every file a kind names is t
 
 test('REFUSED: a file of no kind, a file of two, and a kind naming a file that is gone', () => {
   assert.deepEqual(unsorted({ ...packageSources(), 'src/x.ts': [] }), [
-    'src/x.ts is of no kind: put it in a feature folder under a name that says its kind, or name it in PURE, STORE, CONTROLLER or CLIENT in test/boundary.test.ts',
+    'src/x.ts is of no kind: put it in a feature folder under a name that says its kind, or name it in PURE, STORE, VERB or CLIENT in test/boundary.test.ts',
   ]);
   const { 'src/run.ts': _, ...gone } = packageSources();
   assert.deepEqual(unsorted(gone), ['PURE names src/run.ts, which is not there']);
   const { [CLIENT]: __, ...clientGone } = packageSources();
   assert.deepEqual(unsorted(clientGone), ['CLIENT names src/runtime-client.ts, which is not there']);
-  const named = [...PURE, ...STORE, ...CONTROLLER, CLIENT];
+  const named = [...PURE, ...STORE, ...VERB, CLIENT];
   assert.equal(named.length, new Set(named).size, 'and no file is in two kinds today');
   assert.deepEqual(
     named.filter((f) => !/^(src|bin)\/[^/]+\.ts$/.test(f)),
@@ -770,10 +791,10 @@ test('a file in a folder takes its kind from its name, and a test beside the cod
   assert.deepEqual(kindsOf('src/retry/retry.ts'), ['PURE']);
   assert.deepEqual(kindsOf('src/retry/index.ts'), ['PURE']);
   assert.deepEqual(kindsOf('src/record/record.store.ts'), ['STORE']);
-  assert.deepEqual(kindsOf('src/retry/retry.verb.ts'), ['CONTROLLER']);
+  assert.deepEqual(kindsOf('src/retry/retry.verb.ts'), ['VERB']);
   assert.deepEqual(kindsOf('src/record/record.model.ts'), ['MODEL']);
   assert.deepEqual(kindsOf('src/model/er.model.ts'), ['MODEL']);
-  assert.deepEqual(kindsOf('src/cli/flags.ts'), ['CONTROLLER']);
+  assert.deepEqual(kindsOf('src/cli/flags.ts'), ['VERB']);
   assert.deepEqual(kindsOf('src/retry/retry.test.ts'), []);
   assert.deepEqual(kindsOf('src/x.ts'), [], 'a root file is sorted by the lists alone');
   assert.deepEqual(kindsOf('bin/x.store.ts'), [], 'and so is a file in bin');
@@ -787,7 +808,7 @@ test('REFUSED: a pure file in a folder that reads the disk, a store in a folder 
   const store = { ...adding('src/tick/tick.verb.ts', 'src/x/x.store.ts'), 'src/x/x.store.ts': ['agent-runtime'] };
   assert.deepEqual(treeBreaks(store), ['src/x/x.store.ts is a store file and imports agent-runtime']);
   assert.deepEqual(clientBreaks({ ...packageSources(), 'src/x/x.verb.ts': ['src/x/x.store.ts'] }), [
-    'src/x/x.verb.ts is a controller and reaches src/runtime-client.ts through none of its imports: the controllers reach the runtime through the client',
+    'src/x/x.verb.ts is a verb and reaches src/runtime-client.ts through none of its imports: the verbs reach the runtime through the client',
   ]);
 });
 
@@ -852,11 +873,11 @@ test('REFUSED: a pure file that imports a model file, and a model file that impo
     assert.deepEqual(modelBreaks(adding('src/record/record.model.ts', m)), [], `${m} is let through`);
 });
 
-test('pure files import no runtime, read no disk, spawn nothing, load no Effect but effect/Data and effect/Predicate, and reach for no store or controller file', () => {
+test('pure files import no runtime, read no disk, spawn nothing, load no Effect but effect/Data and effect/Predicate, and reach for no store or verb file', () => {
   assert.deepEqual(impurities(packageSources()), []);
 });
 
-test('REFUSED: a pure file that reads the disk, spawns, imports the runtime or Effect other than effect/Data and effect/Predicate, or reaches for a store or a controller file', () => {
+test('REFUSED: a pure file that reads the disk, spawns, imports the runtime or Effect other than effect/Data and effect/Predicate, or reaches for a store or a verb file', () => {
   assert.deepEqual(impurities(adding('src/run.ts', 'effect')), ['src/run.ts is pure and imports effect']);
   assert.deepEqual(impurities(adding('src/daemon/daemon.ts', 'effect/Schema')), ['src/daemon/daemon.ts is pure and imports effect/Schema']);
   assert.deepEqual(impurities(adding('src/run.ts', 'effect/DataX')), ['src/run.ts is pure and imports effect/DataX']);
@@ -947,7 +968,7 @@ test('REFUSED: a pure file that reaches the network or the machine, reads the en
   ]);
   const said = sourcesOf({ 'src/x/x.ts': '/** Reads no `process.env` and calls no `fetch(url)`. */\nexport const x = 1;' });
   assert.deepEqual(impurities({ ...packageSources(), ...said }), [], 'a JSDoc that names them is let through');
-  assert.deepEqual(impurities(adding('src/wait/wait.verb.ts', 'global:process.env')), [], 'a controller reads the environment');
+  assert.deepEqual(impurities(adding('src/wait/wait.verb.ts', 'global:process.env')), [], 'a verb reads the environment');
 });
 
 test("a place's code imports node built-ins, effect, its own files and what a place is alone, and one file of src imports it", () => {
@@ -1013,17 +1034,17 @@ test('REFUSED: the door importing the test place, or any place but git — the s
   );
 });
 
-test('store files import no runtime, no controller and not the client, load as a tree beneath the controllers, and only the client and the controllers beneath the CLI import them', () => {
+test('store files import no runtime, no verb and not the client, load as a tree beneath the verbs, and only the client and the verbs beneath the CLI import them', () => {
   assert.deepEqual(treeBreaks(packageSources()), []);
 });
 
-test('REFUSED: a store file that imports the runtime, a controller or the client, a store import off the tree, one no controller imports, and one the CLI imports', () => {
+test('REFUSED: a store file that imports the runtime, a verb or the client, a store import off the tree, one no verb imports, and one the CLI imports', () => {
   assert.deepEqual(treeBreaks(adding('src/record/record.store.ts', 'agent-runtime')), [
     'src/record/record.store.ts is a store file and imports agent-runtime',
   ]);
   assert.ok('src/branches/branches.store.ts' in packageSources());
   assert.deepEqual(treeBreaks(adding('src/branches/branches.store.ts', 'src/runner.ts')), [
-    'src/branches/branches.store.ts is a store file and imports src/runner.ts, a controller: a cycle',
+    'src/branches/branches.store.ts is a store file and imports src/runner.ts, a verb: a cycle',
   ]);
   assert.deepEqual(treeBreaks(adding('src/folder/folder.store.ts', 'src/record/record.store.ts')), [
     'src/folder/folder.store.ts imports src/record/record.store.ts, which the tree does not let it: of the store it imports src/agents/read.store.ts, src/skills/read.store.ts',
@@ -1080,43 +1101,43 @@ test('REFUSED: a store file that imports the runtime, a controller or the client
     'src/branches/branches.store.ts imports src/place/place.store.ts, which the tree does not let it: of the store it imports src/meter/tally.store.ts, src/record/files.store.ts, src/record/record.store.ts, src/workspace/worktree.store.ts',
   ]);
   assert.deepEqual(treeBreaks(adding('src/inbox/inbox.store.ts', 'src/decide/decide.verb.ts')), [
-    'src/inbox/inbox.store.ts is a store file and imports src/decide/decide.verb.ts, a controller: a cycle',
+    'src/inbox/inbox.store.ts is a store file and imports src/decide/decide.verb.ts, a verb: a cycle',
   ]);
   assert.deepEqual(treeBreaks(adding('src/record/record.store.ts', CLIENT)), [
     'src/record/record.store.ts is a store file and imports src/runtime-client.ts, the client: a cycle',
   ]);
   assert.deepEqual(treeBreaks(adding('src/agents/agents.store.ts', 'src/tick/tick.verb.ts')), [
-    'src/agents/agents.store.ts is a store file and imports src/tick/tick.verb.ts, a controller: a cycle',
+    'src/agents/agents.store.ts is a store file and imports src/tick/tick.verb.ts, a verb: a cycle',
   ]);
   assert.deepEqual(treeBreaks(adding('src/agents/agents.store.ts', 'src/inbox/inbox.store.ts')), [
     'src/agents/agents.store.ts imports src/inbox/inbox.store.ts, which the tree does not let it: of the store it imports src/record/places.store.ts, src/skills/read.store.ts, src/meter/tally.store.ts, src/config/config.store.ts, src/whole-file/whole-file.store.ts, src/process/alive.store.ts, src/keyspace/keyspace.store.ts, src/config/root.store.ts, src/agents/read.store.ts, src/folder/folder.store.ts, src/record/record.store.ts, src/pause/pause.store.ts, src/factory/schedule/schedule.store.ts, src/factory/applied/applied.store.ts, src/factory/wiring/own-agent.store.ts, src/factory/factory.store.ts, src/record/files.store.ts, src/place/place.store.ts, src/workspace/worktree.store.ts, src/folder/write.store.ts, src/folder/lookup.store.ts, src/branches/branches.store.ts, src/branches/changes.store.ts, src/feed/feed.store.ts, src/standing/standing.store.ts, src/door/door.store.ts, src/keyspace/import.store.ts, src/runs/marks.store.ts, src/runs/records.store.ts, src/runs/runs.store.ts, src/level/level.store.ts, src/factory/rules/rules.store.ts, src/factory/servers/servers.store.ts, src/factory/door/factories.store.ts, src/factory/door/layer.store.ts, src/factory/instruction.store.ts, src/factory/door/folder.store.ts, src/folder/known.store.ts, src/factory/door/records.store.ts, src/cards/cards.store.ts, src/folder/version.store.ts, src/workflows/workflows.store.ts, src/template/door/templates.store.ts, src/subscription/subscription.store.ts, src/skills/skills.store.ts, src/skills/skill-door.store.ts, src/agents/agent-door.store.ts, src/agents/agent-memory.store.ts, src/script/script.store.ts, src/proposal/proposal.store.ts, src/start/files.store.ts, src/delegation/delegation.store.ts, src/release/release.store.ts, src/harness/models.store.ts',
   ]);
   assert.deepEqual(treeBreaks(unimported('src/agents/agents.store.ts')), [
-    "src/agents/agents.store.ts is imported by no controller, no door and not by the client: a store file is the controllers' I/O",
+    "src/agents/agents.store.ts is imported by no verb, no door and not by the client: a store file is the verbs' I/O",
   ]);
   assert.deepEqual(treeBreaks(unimported('src/skills/read.store.ts')), [
-    "src/skills/read.store.ts is imported by no controller, no door and not by the client: a store file is the controllers' I/O",
+    "src/skills/read.store.ts is imported by no verb, no door and not by the client: a store file is the verbs' I/O",
   ]);
   assert.deepEqual(treeBreaks(unimported('src/agents/read.store.ts')), [
-    "src/agents/read.store.ts is imported by no controller, no door and not by the client: a store file is the controllers' I/O",
+    "src/agents/read.store.ts is imported by no verb, no door and not by the client: a store file is the verbs' I/O",
   ]);
   assert.deepEqual(treeBreaks(unimported('src/level/level.store.ts')), [
-    "src/level/level.store.ts is imported by no controller, no door and not by the client: a store file is the controllers' I/O",
+    "src/level/level.store.ts is imported by no verb, no door and not by the client: a store file is the verbs' I/O",
   ]);
   assert.deepEqual(treeBreaks(unimported('src/daemon/daemon.store.ts')), [
-    "src/daemon/daemon.store.ts is imported by no controller, no door and not by the client: a store file is the controllers' I/O",
+    "src/daemon/daemon.store.ts is imported by no verb, no door and not by the client: a store file is the verbs' I/O",
   ]);
   assert.deepEqual(treeBreaks(adding('bin/wf.ts', 'src/branches/branches.store.ts')), [
-    'bin/wf.ts imports src/branches/branches.store.ts, a store file: only the client and the controllers beneath the CLI import the store',
+    'bin/wf.ts imports src/branches/branches.store.ts, a store file: only the client and the verbs beneath the CLI import the store',
   ]);
   assert.deepEqual(treeBreaks(adding('bin/nemia.ts', 'src/branches/branches.store.ts')), [
-    'bin/nemia.ts imports src/branches/branches.store.ts, a store file: only the client and the controllers beneath the CLI import the store',
+    'bin/nemia.ts imports src/branches/branches.store.ts, a store file: only the client and the verbs beneath the CLI import the store',
   ]);
   assert.deepEqual(treeBreaks(adding('src/cli/main.ts', 'src/record/record.store.ts')), [
-    'src/cli/main.ts imports src/record/record.store.ts, a store file: only the client and the controllers beneath the CLI import the store',
+    'src/cli/main.ts imports src/record/record.store.ts, a store file: only the client and the verbs beneath the CLI import the store',
   ]);
   assert.deepEqual(treeBreaks(adding('src/cli/runs.ts', 'src/record/record.store.ts')), [
-    'src/cli/runs.ts imports src/record/record.store.ts, a store file: only the client and the controllers beneath the CLI import the store',
+    'src/cli/runs.ts imports src/record/record.store.ts, a store file: only the client and the verbs beneath the CLI import the store',
   ]);
 });
 
@@ -1148,7 +1169,7 @@ test('the CLI reaches the package only through runner.ts, workflow.ts and its ow
   assert.deepEqual(
     cliBreaks(adding('src/cli/main.ts', 'src/tick/tick.verb.ts')),
     ['src/cli/main.ts imports src/tick/tick.verb.ts: it reaches the package through src/runner.ts and src/workflow.ts'],
-    'REFUSED: the CLI reaching a controller beneath the root',
+    'REFUSED: the CLI reaching a verb beneath the root',
   );
   assert.deepEqual(
     cliBreaks(adding('src/cli/main.ts', 'src/agents/agents.ts')),
@@ -1182,14 +1203,14 @@ test('the CLI reaches the package only through runner.ts, workflow.ts and its ow
   );
 });
 
-test(`the runtime is reached through one client: only ${CLIENT} imports agent-runtime — not even for a type — and every controller beneath the CLI imports it`, () => {
+test(`the runtime is reached through one client: only ${CLIENT} imports agent-runtime — not even for a type — and every verb beneath the CLI imports it`, () => {
   assert.deepEqual(clientBreaks(packageSources()), []);
 });
 
-/** The engine's verbs, a controller the views and the meter both read, which reaches the client itself. */
+/** The engine's verbs, a verb the views and the meter both read, which reaches the client itself. */
 const ENGINE_VERBS_FILE = 'src/engine-verbs/engine-verbs.verb.ts';
 
-test('REFUSED: a type imported from the runtime by a controller, a store file, a pure file or the CLI, a client that imports none, a controller that goes round it, and a client above a controller', () => {
+test('REFUSED: a type imported from the runtime by a verb, a store file, a pure file or the CLI, a client that imports none, a verb that goes round it, and a client above a verb', () => {
   assert.deepEqual(clientBreaks(adding('src/tick/tick.verb.ts', 'agent-runtime')), [
     'src/tick/tick.verb.ts imports agent-runtime, and only src/runtime-client.ts may',
   ]);
@@ -1231,36 +1252,36 @@ test('REFUSED: a type imported from the runtime by a controller, a store file, a
       ),
     ),
     [
-      'src/views/views.verb.ts is a controller and reaches src/runtime-client.ts through none of its imports: the controllers reach the runtime through the client',
+      'src/views/views.verb.ts is a verb and reaches src/runtime-client.ts through none of its imports: the verbs reach the runtime through the client',
     ],
   );
   assert.deepEqual(
     clientBreaks(planted('src/meter/meter.verb.ts', (imports) => imports.filter((m) => m !== CLIENT && m !== ENGINE_VERBS_FILE))),
     [
-      'src/meter/meter.verb.ts is a controller and reaches src/runtime-client.ts through none of its imports: the controllers reach the runtime through the client',
+      'src/meter/meter.verb.ts is a verb and reaches src/runtime-client.ts through none of its imports: the verbs reach the runtime through the client',
     ],
   );
   assert.deepEqual(clientBreaks(adding(CLIENT, 'src/tick/tick.verb.ts')), [
-    'src/runtime-client.ts imports src/tick/tick.verb.ts, a controller: the client is beneath every controller',
+    'src/runtime-client.ts imports src/tick/tick.verb.ts, a verb: the client is beneath every verb',
   ]);
 });
 
-test('REFUSED: a verb that reaches the client only through a controller that no longer does; the link through a controller is let through', () => {
+test('REFUSED: a verb that reaches the client only through a verb that no longer does; the link through a verb is let through', () => {
   const linked = { ...packageSources(), 'src/plan/plan.verb.ts': ['src/start/start.verb.ts'], 'src/start/start.verb.ts': [CLIENT] };
   assert.deepEqual(clientBreaks(linked), [], 'plan.verb.ts reaches the client through start.verb.ts');
   assert.deepEqual(clientBreaks({ ...linked, 'src/plan/plan.verb.ts': [] }), [
-    'src/plan/plan.verb.ts is a controller and reaches src/runtime-client.ts through none of its imports: the controllers reach the runtime through the client',
+    'src/plan/plan.verb.ts is a verb and reaches src/runtime-client.ts through none of its imports: the verbs reach the runtime through the client',
   ]);
   assert.deepEqual(clientBreaks({ ...linked, 'src/start/start.verb.ts': ['src/plan/plan.verb.ts'] }), [
-    'src/plan/plan.verb.ts is a controller and reaches src/runtime-client.ts through none of its imports: the controllers reach the runtime through the client',
-    'src/start/start.verb.ts is a controller and reaches src/runtime-client.ts through none of its imports: the controllers reach the runtime through the client',
+    'src/plan/plan.verb.ts is a verb and reaches src/runtime-client.ts through none of its imports: the verbs reach the runtime through the client',
+    'src/start/start.verb.ts is a verb and reaches src/runtime-client.ts through none of its imports: the verbs reach the runtime through the client',
   ]);
   assert.deepEqual(
     clientBreaks({ ...linked, 'src/plan/plan.verb.ts': ['src/start/start.store.ts'], 'src/start/start.store.ts': [CLIENT] }),
     [
-      'src/plan/plan.verb.ts is a controller and reaches src/runtime-client.ts through none of its imports: the controllers reach the runtime through the client',
+      'src/plan/plan.verb.ts is a verb and reaches src/runtime-client.ts through none of its imports: the verbs reach the runtime through the client',
     ],
-    'through a controller, never a store',
+    'through a verb, never a store',
   );
   const throughNone = (imports: readonly string[]) =>
     imports.filter(
@@ -1275,21 +1296,33 @@ test('REFUSED: a verb that reaches the client only through a controller that no 
         ].includes(m),
     );
   assert.deepEqual(clientBreaks(planted('src/inbox/inbox.verb.ts', throughNone)), [
-    'src/inbox/inbox.verb.ts is a controller and reaches src/runtime-client.ts through none of its imports: the controllers reach the runtime through the client',
+    'src/inbox/inbox.verb.ts is a verb and reaches src/runtime-client.ts through none of its imports: the verbs reach the runtime through the client',
   ]);
 });
 
-test('the client and the controllers import one another with no cycle', () => {
-  assert.deepEqual(controllerCycles(packageSources()), []);
+test('the controllers folder holds verbs alone, and only the daemon imports them', () => {
+  assert.ok(Object.keys(packageSources()).some((f) => f.startsWith(CONTROLLER_FOLDER)));
+  assert.deepEqual(controllerFolderBreaks(packageSources()), []);
 });
 
-test('REFUSED: a cycle between two controllers, a longer one, and one through the client', () => {
+test('REFUSED: a feature that imports a controller, and a file in the controllers folder that is no verb', () => {
+  assert.equal(controllerFolderBreaks(adding('src/tick/tick.verb.ts', `${CONTROLLER_FOLDER}factory.verb.ts`)).length, 1);
+  const loose = controllerFolderBreaks(planted(`${CONTROLLER_FOLDER}loop.ts`, () => []));
+  assert.equal(loose.length, 1);
+  assert.ok(loose[0]?.startsWith(`${CONTROLLER_FOLDER}loop.ts`));
+});
+
+test('the client and the verbs import one another with no cycle', () => {
+  assert.deepEqual(verbCycles(packageSources()), []);
+});
+
+test('REFUSED: a cycle between two verbs, a longer one, and one through the client', () => {
   for (const [file, mod] of [
     ['src/meter/meter.verb.ts', 'src/tick/tick.verb.ts'],
     ['src/start/start.verb.ts', 'src/tick/tick.verb.ts'],
     [CLIENT, 'src/views/views.verb.ts'],
   ]) {
-    const found = controllerCycles(adding(file, mod));
+    const found = verbCycles(adding(file, mod));
     assert.equal(found.length, 1, `${file} → ${mod}: ${JSON.stringify(found)}`);
     assert.ok(found[0]?.includes(file) && found[0].includes(mod), `${file} → ${mod}: ${JSON.stringify(found)}`);
   }

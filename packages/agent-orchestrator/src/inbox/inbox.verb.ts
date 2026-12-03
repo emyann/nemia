@@ -1,7 +1,7 @@
 /**
  * Starting an inbox card (`startFromInbox`) and the queue's next card (`startQueued`, which the tick calls), each through `startRun`, then
  * taking the card out of the inbox; and the inbox listed with each card's state (`inboxJudged`), which reads each started card's run's
- * phase. A controller: Effect programs, which reach the runtime through `start/start.verb.ts` and the judged list.
+ * phase. A verb: Effect programs, which reach the runtime through `start/start.verb.ts` and the judged list.
  */
 import { modelsText, type RunModels } from '../start/index.ts';
 import { setting } from '../config/config.store.ts';

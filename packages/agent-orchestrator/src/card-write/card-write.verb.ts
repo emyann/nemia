@@ -1,7 +1,7 @@
 /**
  * A card written whole (the Card's update, `PUT /api/namespaces/<factory>/cards/<name>`, which `nemia apply` sends), through the Card
  * door (`replaceCard`), refused as `cardWriteRefusal` says.
- * A controller: Effect programs over the Card and Run doors.
+ * A verb: Effect programs over the Card and Run doors.
  */
 import { modelsText } from '../start/index.ts';
 import { Effect } from 'effect';

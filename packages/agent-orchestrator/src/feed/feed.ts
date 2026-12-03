@@ -24,7 +24,7 @@
  * of a line, or is past the end, is refused by name (`feedCursorRefusal`): read on from there and every line after it would be misread.
  *
  * Pure: the line, the fold, what a pass owes and what it judged of a run in the feed's words (`feedWords`). The file — read, appended to
- * and followed — is `feed.store.ts`'s, and the controllers hand the rest of the package what it needs.
+ * and followed — is `feed.store.ts`'s, and the verbs hand the rest of the package what it needs.
  */
 import { onYouWords, shownStatus, type ListedPhase, type Listing } from '../list/list.ts';
 import type { EnginePhase } from '../views/views-words.ts';

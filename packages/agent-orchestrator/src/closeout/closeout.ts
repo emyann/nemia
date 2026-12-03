@@ -3,7 +3,7 @@
  * declared and owes, and what every step is told about finishing.
  *
  * Pure, as `tick/assess.ts` is, and beneath it: the run's judgement imports what it needs from here, and nothing here imports it.
- * `advance.verb.ts` files each step with `closeoutSchemaOf`, and the controllers read the engine's record with `parseCloseout`; nothing
+ * `advance.verb.ts` files each step with `closeoutSchemaOf`, and the verbs read the engine's record with `parseCloseout`; nothing
  * here reads a disk or calls the engine.
  */
 import { JUDGE_ROUTE, LOOP_REPLIES, outputFields, type StepSpec } from '../step/step.ts';

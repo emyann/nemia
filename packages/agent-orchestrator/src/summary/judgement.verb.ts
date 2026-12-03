@@ -3,7 +3,7 @@
  * branches git was asked about for it — the one reading the runs list's row (`summaryOf`), the run's object and its sub-resources
  * (`stepsReading`) are each built from, so the list and the object say a run alike (Q18). Judged for many runs off one listing of their
  * tasks (`judgementsOf`), and read through the informer (`informedJudgements` in rest/informer.verb.ts) where a process keeps one, so the
- * tick's pass judges a run once and the requests answer from that. A controller: it reads the engine's journals through the client, the
+ * tick's pass judges a run once and the requests answer from that. A verb: it reads the engine's journals through the client, the
  * store's workflow folders and where branches stand as its `git` gives them.
  */
 import { isDeepStrictEqual } from 'node:util';

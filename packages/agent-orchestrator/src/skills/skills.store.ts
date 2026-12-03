@@ -4,7 +4,7 @@
  * (`skillDirIn`), a SKILL.md's text (`skillText`), the other text files of its folder (`skillOthers`); a skill copied whole from another
  * folder of skills (`copySkill`), and a skill made or changed (`writeSkill`), each write refused as `Missing`, `Conflict` or `Invalid`.
  *
- * Beneath the controllers, beside `record.store.ts`: it imports neither the engine nor a controller, and `runner.ts` re-exports it. A run
+ * Beneath the verbs, beside `record.store.ts`: it imports neither the engine nor a verb, and `runner.ts` re-exports it. A run
  * is changed by none of it: it froze its folder, and its agents' skills, at `nemia start`.
  */
 import fs from 'node:fs';

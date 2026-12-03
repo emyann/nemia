@@ -3,7 +3,7 @@
  * `adoptRounds`, `unrecordedSteps`), and the one read every caller adopts through (`readAndAdopt`): the tick's pass, `nemia cancel`,
  * `nemia delete runs` and `nemia prune` read a run as the pass does and adopt what it filed, so each judges the same run. They
  * write the record by
- * the tick's own judgement: only `advance` writes the json, and the verbs keep what is adopted in memory. A controller.
+ * the tick's own judgement: only `advance` writes the json, and the verbs keep what is adopted in memory. A verb.
  */
 import { Effect } from 'effect';
 import { asked as engineAsked, type Engine } from '../runtime-client.ts';

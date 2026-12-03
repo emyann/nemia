@@ -34,6 +34,7 @@ of its kind, never from an older file that looks alike:
 
 ## Folders
 
+- **A control loop is a controller, in `src/controller/<kind>.verb.ts`**: the loop and its pace alone, its pass in its kind's folder, started by `up`; any other loop is a sweep on `sweepLoop` in its feature's folder (`docs/architecture.md`, *The controllers*). `test/boundary.test.ts` holds the folder: every file a verb, and only `up` imports one.
 - **The source (`src`, `bin`, `place`) is under `noUncheckedIndexedAccess`, and lint refuses a `!`** there (`.oxlintrc.json`, held by
   `packages/agent-orchestrator/test/index-reads.test.ts`): say what an absence means (the refusal or the miss the code already gives),
   never a cast or a default the contract does not give. A dictionary read stays a plain read, its `undefined` handled, with no
@@ -237,7 +238,7 @@ of its kind, never from an older file that looks alike:
 - **A command that lives as long as its process is an Effect run by `runMain`** (`src/daemon/up.verb.ts`, run by `wf up` and the api's
   `src/main.ts`): what it holds is taken with `acquireRelease` in its scope, never let go in a signal handler, and a signal exits 128 +
   its number once the scope is closed.
-- **A controller is a program over `EngineService`**, run by its caller with `runWith` (`runtime-client.ts`), and reads the engine with
+- **A verb is a program over `EngineService`**, run by its caller with `runWith` (`runtime-client.ts`), and reads the engine with
   `asked`. `await e.view(id)` compiles and answers the Effect itself, unrun: only `typescript/await-thenable` in `npm run lint`
   refuses it.
 - **Admission is the runtime's**: the orchestrator files a task `queued` with its `priority` (`stepMomentum`, `MOMENTUM`), and `engine(env)`
@@ -277,7 +278,7 @@ of its kind, never from an older file that looks alike:
   (`engine().keeps`).
 - **A duration a program decides on is never on `Date`**: the daemon's silence is `elapsedMs` over `instantNow()`, a place verb's grace
   on `performance.now()`.
-- **A controller's rest or deadline is steered with `steeredClock()` (`test/steered.ts`), at its shipped duration written as a literal**:
+- **A verb's rest or deadline is steered with `steeredClock()` (`test/steered.ts`), at its shipped duration written as a literal**:
   wait for the rest asked (`asked`, on `bell`) before `adjust`, a millisecond short, then the millisecond. A wall decision keeps its
   `now` on `Date`.
 - **A pass on a copy of the store acts on the real repositories** its records name: measure with a fixture store of scratch repositories,

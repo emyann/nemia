@@ -3,7 +3,7 @@
  * the ready steps (`fileReady`), in the order `advanceRun` calls them, each under the id the run derives and asking the store first
  * whether it may file (`mayFileOf`), a continue answering a task held open through `answerHeld` (`held.verb.ts`); the fields of a filing
  * that only a local harness reads (`localFields`), the step as it is told (`toldOf`, told.verb.ts); what its roots are handed of other runs
- * is `handedOf`'s (`handed.verb.ts`). A controller, reaching the runtime through the client (`runtime-client.ts`).
+ * is `handedOf`'s (`handed.verb.ts`). A verb, reaching the runtime through the client (`runtime-client.ts`).
  */
 import type { Refusal } from '../refusal/refusal.ts';
 import fs from 'node:fs';

@@ -2,7 +2,7 @@
  * The agents read from disk, and a person's custom instructions for them: every agent a workflow's steps may name (`agentsFor`), the
  * agents of one folder (`loadAgents`), an agent's version, where the file of a person's custom instructions is in their store, with
  * its words or the refusal of them, and the record of an agent copied into their library (`readCopyRecord`) with where its source's
- * skills are found (`sourceSkills`). A store file one level above the bottom of the tree beneath the controllers: of the store it imports
+ * skills are found (`sourceSkills`). A store file one level above the bottom of the tree beneath the verbs: of the store it imports
  * only the skill reads (`skills/read.store.ts`, `test/boundary.test.ts`), so the workflow folder read (`folder/folder.store.ts`) and the
  * one writer of custom instructions (`src/custom/custom.store.ts`) both read through it.
  */

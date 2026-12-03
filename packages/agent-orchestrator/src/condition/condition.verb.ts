@@ -1,6 +1,6 @@
 /**
  * `nemia condition`, an entry of the command table: a condition a check of a step waits on, written for the try the step is on, by a
- * person or by a program of the template (`conditionStanding` reads it on every pass). A controller, served on both sides: the api's
+ * person or by a program of the template (`conditionStanding` reads it on every pass). A verb, served on both sides: the api's
  * Run `condition` (`PUT /api/namespaces/:namespace/runs/:name/steps/:step/conditions/:condition`) calls it with its typed input.
  * Refused before anything is written, each refusal naming the fix: a run or step not there (`Missing`), a condition the step waits on
  * no check of (`Invalid`), a try the step is not on (`Conflict`), and a session of the step itself (`Forbidden`, `own-step`).

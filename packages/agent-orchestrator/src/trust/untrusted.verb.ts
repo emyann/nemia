@@ -1,6 +1,6 @@
 /**
  * Which places of a factory a harness does not trust now (`untrustedPlaces`), read fresh off the place and the harness's own file, apart
- * from the trust's verbs (`trust.verb.ts`) so a controller that only reads it — the needs' sweep, a fix — imports no command.
+ * from the trust's verbs (`trust.verb.ts`) so a verb that only reads it — the needs' sweep, a fix — imports no command.
  */
 import { workedOn } from '../factory/factory.ts';
 import { Effect } from 'effect';

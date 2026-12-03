@@ -3,7 +3,7 @@
  * first parent's workspace, told what a check is told (`CheckEnv`), its first parent's closeout (`WF_CLOSEOUT`) and files folder
  * (`WF_PARENT_ARTIFACTS`), the file it answers in (`WF_ANSWER`, read by the runtime once at exit) and a token minted for its task under
  * the agent it names (`WF_SESSION_TOKEN`), so the `nemia` it calls acts as that agent while it runs. What it said is read off its
- * attempt on every pass (`commandCloseout`). A controller, reaching the runtime through the client (`runtime-client.ts`).
+ * attempt on every pass (`commandCloseout`). A verb, reaching the runtime through the client (`runtime-client.ts`).
  */
 import type { Refusal } from '../refusal/refusal.ts';
 import fs from 'node:fs';

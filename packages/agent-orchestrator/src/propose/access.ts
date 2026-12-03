@@ -100,8 +100,9 @@ const joined = (all: readonly Access[]) => ({
 
 /**
  * The access of an object of `kind` whose spec is `spec`, as `accessChange` compares it: an Agent's keys; a Workflow's steps' keys, each
- * rule led by its step; a Hire's agent in its step; an McpServer's address; a Factory's attached workflows. A Skill lets nothing through
- * of its own. A spec absent (an object not there) is `NO_ACCESS`. Pure.
+ * rule led by its step; a Hire's agent in its step; an McpServer's address; a Factory's attached workflows; a Role's rules, each verb on
+ * each resource; a RoleBinding's subjects. A Skill lets nothing through of its own. A spec absent (an object not there) is
+ * `NO_ACCESS`. Pure.
  * @param kind The object's kind: Agent, Workflow, Hire, McpServer, Factory or Skill; any other lets nothing through.
  * @param name The object's name, which an McpServer's rule carries.
  * @param spec The object's spec; undefined or null where the object is not there.
@@ -124,6 +125,30 @@ export function accessOf(kind: string, name: string, spec: unknown) {
       };
     case 'McpServer':
       return { allows: [`server ${name} ${String(s.type)} ${String(s.url)}`], denies: [], mode: 0 };
+    case 'Role':
+      return {
+        allows: (Array.isArray(s.rules) ? s.rules.map(recordOf) : []).flatMap((rule) =>
+          rulesIn(rule.resources).flatMap((resource) =>
+            rulesIn(rule.verbs).map(
+              (verb) =>
+                `role ${resource} ${verb}${rulesIn(rule.resourceNames).length > 0 ? ` of ${rulesIn(rule.resourceNames).join('|')}` : ''}${rule.ownRun === true ? ' own-run' : ''}`,
+            ),
+          ),
+        ),
+        denies: [],
+        mode: 0,
+      };
+    case 'RoleBinding': {
+      const ref = recordOf(s.roleRef);
+      return {
+        allows: (Array.isArray(s.subjects) ? s.subjects.map(recordOf) : []).map(
+          (subject) =>
+            `bind ${String(ref.kind)}/${String(ref.name)} ${String(subject.kind)}/${String(subject.namespace ?? '*')}/${String(subject.name)}`,
+        ),
+        denies: [],
+        mode: 0,
+      };
+    }
     case 'Factory':
       return { allows: rulesIn(s.workflows).map((w) => `workflow ${w}`), denies: [], mode: 0 };
     default:

@@ -404,6 +404,48 @@ test("a delegation is the person's: written, read, listed and removed by them, a
   assert.equal((await ask(`${ns}/delegations/implementer`, 'DELETE', {})).status, 404, 'none is there to remove');
 });
 
+test("roles and their bindings are the person's: written, read, listed and removed by them, refused a session's token 403, and Nemia's built-in roles read-only", async () => {
+  sessionRunning();
+  const role = { rules: [{ resources: ['runs'], resourceNames: [], verbs: ['get', 'list'], ownRun: true }] };
+  const refused = await ask(`${ns}/roles/reader`, 'PUT', role, token);
+  assert.equal(refused.status, 403);
+  assert.equal(((await refused.json()) as { reason?: string }).reason, 'person-only');
+  assert.equal((await app().request(`${ns}/roles/reader`)).status, 404, 'nothing was written');
+  const broken = await ask(`${ns}/roles/reader`, 'PUT', { rules: [{ resources: ['runs/frobnicate'], resourceNames: [], verbs: ['get'] }] });
+  assert.ok(broken.status >= 400 && broken.status < 500, 'a rule naming no served resource is refused');
+  assert.equal((await ask(`${ns}/roles/reader`, 'PUT', role)).status, 200);
+  const list = (await (await app().request(`${ns}/roles`)).json()) as { kind: string; items: { metadata: { name: string } }[] };
+  assert.equal(list.kind, 'RoleList');
+  assert.deepEqual(
+    list.items.map((r) => r.metadata.name),
+    ['reader'],
+  );
+  const binding = { roleRef: { kind: 'Role', name: 'reader' }, subjects: [{ kind: 'Agent', name: 'implementer' }] };
+  assert.equal((await ask(`${ns}/rolebindings/readers`, 'PUT', binding)).status, 200);
+  assert.equal((await ask(`${ns}/rolebindings/readers`, 'PUT', binding, token)).status, 403);
+  const clusters = (await (await app().request('/api/clusterroles')).json()) as {
+    items: { metadata: { name: string }; status: { origin: string } }[];
+  };
+  assert.deepEqual(
+    clusters.items.map((r) => [r.metadata.name, r.status.origin]),
+    [
+      ['admin', 'builtin'],
+      ['edit', 'builtin'],
+      ['view', 'builtin'],
+    ],
+  );
+  assert.equal((await ask('/api/clusterroles/view', 'PUT', role)).status, 422, 'a built-in role is read-only');
+  assert.equal((await ask('/api/clusterroles/view', 'DELETE', {})).status, 422);
+  const everywhere = { roleRef: { kind: 'ClusterRole', name: 'view' }, subjects: [{ kind: 'Program', name: 'land' }] };
+  assert.equal((await ask('/api/clusterrolebindings/landers', 'PUT', everywhere)).status, 200);
+  assert.equal((await ask('/api/clusterrolebindings/landers', 'DELETE', {}, token)).status, 403);
+  assert.equal((await ask('/api/clusterrolebindings/landers', 'DELETE', {})).status, 200);
+  assert.equal((await ask(`${ns}/rolebindings/readers`, 'DELETE', {})).status, 200);
+  const removed = await ask(`${ns}/roles/reader`, 'DELETE', {});
+  assert.equal(removed.status, 200);
+  assert.equal(((await removed.json()) as { metadata: { name: string } }).metadata.name, 'reader', 'the removal answers what it removed');
+});
+
 describe('the proposals asked as a Table: a row per proposal, none of its objects, answered where the list of objects passes the bound', () => {
   const names: string[] = [];
   beforeAll(async () => {

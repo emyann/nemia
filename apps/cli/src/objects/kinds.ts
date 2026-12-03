@@ -9,7 +9,8 @@
  * What apply can write: a Workflow, an Agent and a Skill are made and written whole; a McpServer, a Schedule, a Hire, a Volume and a
  * Subscription are written by a PUT that makes one where none is (`upsert`); a Factory is written whole and never made here, `nemia factory
  * add` making it; a Card is written whole and never made here, the api naming a filed card from its idea
- * (`nemia inbox add`); a Delegation is written by a PUT that makes one where none is, as a McpServer; a Proposal is read here and made
+ * (`nemia inbox add`); a Delegation, a Role, a ClusterRole, a RoleBinding and a ClusterRoleBinding are written by a PUT that makes one
+ * where none is, as a McpServer; a Proposal is read here and made
  * by `nemia propose` alone, which reads the objects as they are served and asks the api to judge them. The Run,
  * the Template and the Event take no write.
  */
@@ -17,6 +18,7 @@ import { Effect, Schema } from 'effect';
 import {
   AgentSpec,
   CardSpec,
+  ClusterRoleBindingSpec,
   DelegationSpec,
   FactorySpec,
   HireSpec,
@@ -25,6 +27,8 @@ import {
   type Labelled,
   LibraryAddSpec,
   McpServerSpec,
+  RoleBindingSpec,
+  RoleSpec,
   DEFAULT_NAMESPACE,
   Missing,
   type ObjectMeta,
@@ -490,6 +494,46 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     writes: writable(Schema.decodeUnknownSync(DelegationSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
       update: (a) => (c) => c.delegations.put({ ...params(a), payload: spec }),
     })),
+  },
+  Role: {
+    list: { in: (namespace, s) => (c) => everyPage((page) => c.roles.list({ params: { namespace }, query: query(s, page) })) },
+    watch: { in: (namespace, s) => (u) => u.roles.list({ params: { namespace }, query: watching(s) }) },
+    get: { in: (namespace, name) => (c) => c.roles.get({ params: { namespace, name } }) },
+    delete: { in: (namespace, name) => (c) => c.roles.delete({ params: { namespace, name } }) },
+    writes: writable(Schema.decodeUnknownSync(RoleSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
+      update: (a) => (c) => c.roles.put({ ...params(a), payload: spec }),
+    })),
+  },
+  ClusterRole: {
+    list: { all: (s) => (c) => everyPage((page) => c.clusterroles.listAll({ query: query(s, page) })) },
+    watch: { all: (s) => (u) => u.clusterroles.listAll({ query: watching(s) }) },
+    get: { all: (name) => (c) => c.clusterroles.get({ params: { name } }) },
+    delete: { all: (name) => (c) => c.clusterroles.delete({ params: { name } }) },
+    writes: writable(Schema.decodeUnknownSync(RoleSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
+      update: (a) => (c) => c.clusterroles.put({ params: { name: a.name }, payload: spec }),
+    })),
+  },
+  RoleBinding: {
+    list: { in: (namespace, s) => (c) => everyPage((page) => c.rolebindings.list({ params: { namespace }, query: query(s, page) })) },
+    watch: { in: (namespace, s) => (u) => u.rolebindings.list({ params: { namespace }, query: watching(s) }) },
+    get: { in: (namespace, name) => (c) => c.rolebindings.get({ params: { namespace, name } }) },
+    delete: { in: (namespace, name) => (c) => c.rolebindings.delete({ params: { namespace, name } }) },
+    writes: writable(Schema.decodeUnknownSync(RoleBindingSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
+      update: (a) => (c) => c.rolebindings.put({ ...params(a), payload: spec }),
+    })),
+  },
+  ClusterRoleBinding: {
+    list: { all: (s) => (c) => everyPage((page) => c.clusterrolebindings.listAll({ query: query(s, page) })) },
+    watch: { all: (s) => (u) => u.clusterrolebindings.listAll({ query: watching(s) }) },
+    get: { all: (name) => (c) => c.clusterrolebindings.get({ params: { name } }) },
+    delete: { all: (name) => (c) => c.clusterrolebindings.delete({ params: { name } }) },
+    writes: writable(
+      Schema.decodeUnknownSync(ClusterRoleBindingSpec),
+      { create: false, update: true, upsert: true, labels: false },
+      (spec) => ({
+        update: (a) => (c) => c.clusterrolebindings.put({ params: { name: a.name }, payload: spec }),
+      }),
+    ),
   },
   Event: {
     list: {

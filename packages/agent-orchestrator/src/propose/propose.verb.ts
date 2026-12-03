@@ -14,6 +14,8 @@ import {
   API_VERSION,
   HireSpec,
   LibraryAddSpec,
+  RoleBindingSpec,
+  RoleSpec,
   McpServerSpec,
   ProposalSpec,
   RESOURCE_PLURALS,
@@ -52,6 +54,8 @@ const SPECS = {
   McpServer: McpServerSpec,
   Factory: FactoryProposed,
   LibraryAdd: LibraryAddSpec,
+  Role: RoleSpec,
+  RoleBinding: RoleBindingSpec,
 } as const;
 
 /** The person's own settings of a Factory, each with what the person types to change it: no proposal carries one. */

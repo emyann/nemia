@@ -671,7 +671,17 @@ export const APPROVED_BY = ['person', 'rule'] as const;
 export type ApprovedBy = (typeof APPROVED_BY)[number];
 
 /** The kinds a proposal carries: a factory's definitions and wiring, never the person's settings. */
-export const PROPOSABLE_KINDS = ['Workflow', 'Agent', 'Skill', 'Hire', 'McpServer', 'Factory', 'LibraryAdd', 'Role', 'RoleBinding'] as const;
+export const PROPOSABLE_KINDS = [
+  'Workflow',
+  'Agent',
+  'Skill',
+  'Hire',
+  'McpServer',
+  'Factory',
+  'LibraryAdd',
+  'Role',
+  'RoleBinding',
+] as const;
 
 /** What a subject of a role binding is: an agent, one step of a workflow, or a program. */
 export const ROLE_SUBJECT_KINDS = ['Agent', 'Step', 'Program'] as const;

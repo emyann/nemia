@@ -1,0 +1,195 @@
+/**
+ * The programs over access control a caller asks of the api: list and read the four kinds as objects' `Role`, `ClusterRole`,
+ * `RoleBinding` and `ClusterRoleBinding`; write one whole and remove one, the person's alone (`Forbidden`, `person-only`, for an agent's
+ * session). A Role and a RoleBinding are in a factory's namespace; the other two are store-wide, the ClusterRole list starting with
+ * Nemia's built-in `view`, `edit` and `admin` (`builtin.ts`), which are read-only: writing or removing one is `Invalid`.
+ */
+import { Effect } from 'effect';
+import {
+  API_VERSION,
+  type ClusterRole,
+  type ClusterRoleBinding,
+  type ClusterRoleBindingSpec,
+  type Role,
+  type RoleBinding,
+  type RoleBindingSpec,
+  type RoleSpec,
+} from 'objects';
+import { Forbidden, Invalid, Missing } from '../refusal/refusal.ts';
+import type { ProposalCaller } from '../caller/index.ts';
+import { StoreRoot } from '../config/root.store.ts';
+import { atRevisions, type AtRevisions } from '../object/listed.verb.ts';
+import type { WatchedKind } from '../list-watch/index.ts';
+import { BUILTIN_ROLE_NAMES, builtinClusterRoles } from './builtin.ts';
+import { RoleDoor, type RoleCollection, type RoleDoorShape, type RoleRecord } from './role.store.ts';
+
+/** The refusal of an agent's session writing access control. */
+const personOnly = (what: string, name: string) =>
+  new Forbidden({
+    reason: 'person-only',
+    message: `the person writes access, never an agent: ask them to write the ${what} ${name}.`,
+  });
+
+/** When Nemia's built-in roles are said to have been made: the epoch, since they are code and no record. */
+const BUILTIN_SINCE = new Date(0).toISOString();
+
+/** What one kind needs to be served: where its records are, how one reads as an object, and what it is called. */
+type Serving<Spec, Obj> = {
+  readonly kind: WatchedKind;
+  readonly what: string;
+  readonly namespaced: boolean;
+  readonly collection: (door: RoleDoorShape) => RoleCollection<Spec>;
+  readonly object: (record: RoleRecord<Spec>, at: AtRevisions) => Obj;
+  readonly builtins?: (at: AtRevisions) => readonly Obj[];
+};
+
+/** The four verbs of one kind. */
+function verbsOf<Spec, Obj extends { readonly metadata: { readonly name: string } }>(serving: Serving<Spec, Obj>) {
+  const where = (namespace: string | null, name: string) =>
+    serving.namespaced
+      ? `/api/namespaces/${namespace}/${serving.kind.toLowerCase()}s/${name}`
+      : `/api/${serving.kind.toLowerCase()}s/${name}`;
+  const at = Effect.flatMap(StoreRoot, (home) => atRevisions(serving.kind, home));
+  const builtinNamed = (name: string) => serving.builtins !== undefined && BUILTIN_ROLE_NAMES.some((n) => n === name);
+  return {
+    list: (namespace: string | null) =>
+      Effect.gen(function* () {
+        const revisions = yield* at;
+        const records = yield* serving.collection(yield* RoleDoor).list(namespace);
+        return [...(serving.builtins?.(revisions) ?? []), ...records.map((record) => serving.object(record, revisions))];
+      }),
+    get: (namespace: string | null, name: string) =>
+      Effect.gen(function* () {
+        const revisions = yield* at;
+        const builtin = serving.builtins?.(revisions).find((object) => object.metadata.name === name);
+        if (builtin !== undefined) return builtin;
+        const record = yield* serving.collection(yield* RoleDoor).read(namespace, name);
+        if (record === undefined)
+          return yield* Effect.fail(
+            new Missing({
+              message: `there is no ${serving.what} ${name}${serving.namespaced ? ` in ${namespace}` : ''}: write one with a PUT of ${where(namespace, name)}.`,
+            }),
+          );
+        return serving.object(record, revisions);
+      }),
+    put: (caller: ProposalCaller, namespace: string | null, name: string, spec: Spec) =>
+      Effect.gen(function* () {
+        if (caller.kind !== 'person') return yield* Effect.fail(personOnly(serving.what, name));
+        if (builtinNamed(name))
+          return yield* Effect.fail(
+            new Invalid({
+              message: `${name} is one of Nemia's built-in roles, served read-only: write a ${serving.what} of another name and bind that. Nothing was written.`,
+            }),
+          );
+        const written = yield* serving.collection(yield* RoleDoor).write({ namespace, name, since: new Date().toISOString(), spec });
+        return serving.object(written, yield* at);
+      }),
+    remove: (caller: ProposalCaller, namespace: string | null, name: string) =>
+      Effect.gen(function* () {
+        if (caller.kind !== 'person') return yield* Effect.fail(personOnly(serving.what, name));
+        if (builtinNamed(name))
+          return yield* Effect.fail(
+            new Invalid({
+              message: `${name} is one of Nemia's built-in roles and cannot be removed: bind another ${serving.what} instead.`,
+            }),
+          );
+        const door = serving.collection(yield* RoleDoor);
+        const record = yield* door.read(namespace, name);
+        if (record === undefined)
+          return yield* Effect.fail(
+            new Missing({ message: `there is no ${serving.what} ${name}${serving.namespaced ? ` in ${namespace}` : ''} to remove.` }),
+          );
+        const revisions = yield* at;
+        yield* door.remove(namespace, name);
+        return serving.object(record, revisions);
+      }),
+  };
+}
+
+const meta = (record: { readonly namespace: string | null; readonly name: string; readonly since: string }, at: AtRevisions) => ({
+  name: record.name,
+  ...(record.namespace === null ? {} : { namespace: record.namespace }),
+  creationTimestamp: record.since,
+  resourceVersion: at.stamp(record.namespace ?? undefined, record.name),
+});
+
+const roles = verbsOf<RoleSpec, Role>({
+  kind: 'Role',
+  what: 'role',
+  namespaced: true,
+  collection: (door) => door.roles,
+  object: (record, at) => ({ apiVersion: API_VERSION, kind: 'Role', metadata: meta(record, at), spec: record.spec }),
+});
+
+const clusterRoles = verbsOf<RoleSpec, ClusterRole>({
+  kind: 'ClusterRole',
+  what: 'cluster role',
+  namespaced: false,
+  collection: (door) => door.clusterRoles,
+  object: (record, at) => ({
+    apiVersion: API_VERSION,
+    kind: 'ClusterRole',
+    metadata: meta(record, at),
+    spec: record.spec,
+    status: { origin: 'user' },
+  }),
+  builtins: (at) =>
+    builtinClusterRoles(BUILTIN_SINCE).map((role) => ({
+      ...role,
+      metadata: { ...role.metadata, resourceVersion: at.stamp(undefined, role.metadata.name) },
+    })),
+});
+
+const bindings = verbsOf<RoleBindingSpec, RoleBinding>({
+  kind: 'RoleBinding',
+  what: 'role binding',
+  namespaced: true,
+  collection: (door) => door.bindings,
+  object: (record, at) => ({ apiVersion: API_VERSION, kind: 'RoleBinding', metadata: meta(record, at), spec: record.spec }),
+});
+
+const clusterBindings = verbsOf<ClusterRoleBindingSpec, ClusterRoleBinding>({
+  kind: 'ClusterRoleBinding',
+  what: 'cluster role binding',
+  namespaced: false,
+  collection: (door) => door.clusterBindings,
+  object: (record, at) => ({ apiVersion: API_VERSION, kind: 'ClusterRoleBinding', metadata: meta(record, at), spec: record.spec }),
+});
+
+/** The roles of `factory`. */
+export const rolesList = (factory: string) => roles.list(factory);
+/** `name`'s role in `factory`; `Missing` where the person wrote none. */
+export const roleGet = (factory: string, name: string) => roles.get(factory, name);
+/** The role `name` of `factory` written whole by `caller`, the person: the object written. */
+export const rolePut = (caller: ProposalCaller, factory: string, name: string, spec: RoleSpec) => roles.put(caller, factory, name, spec);
+/** The role `name` of `factory` removed by `caller`, the person: the object removed. */
+export const roleRemove = (caller: ProposalCaller, factory: string, name: string) => roles.remove(caller, factory, name);
+
+/** The store-wide roles, Nemia's built-in view, edit and admin first. */
+export const clusterRolesList = clusterRoles.list(null);
+/** The store-wide role `name`, built in or written. */
+export const clusterRoleGet = (name: string) => clusterRoles.get(null, name);
+/** The store-wide role `name` written whole by `caller`, the person; a built-in name is refused. */
+export const clusterRolePut = (caller: ProposalCaller, name: string, spec: RoleSpec) => clusterRoles.put(caller, null, name, spec);
+/** The store-wide role `name` removed by `caller`, the person; a built-in name is refused. */
+export const clusterRoleRemove = (caller: ProposalCaller, name: string) => clusterRoles.remove(caller, null, name);
+
+/** The role bindings of `factory`. */
+export const roleBindingsList = (factory: string) => bindings.list(factory);
+/** `name`'s role binding in `factory`; `Missing` where the person wrote none. */
+export const roleBindingGet = (factory: string, name: string) => bindings.get(factory, name);
+/** The role binding `name` of `factory` written whole by `caller`, the person. */
+export const roleBindingPut = (caller: ProposalCaller, factory: string, name: string, spec: RoleBindingSpec) =>
+  bindings.put(caller, factory, name, spec);
+/** The role binding `name` of `factory` removed by `caller`, the person. */
+export const roleBindingRemove = (caller: ProposalCaller, factory: string, name: string) => bindings.remove(caller, factory, name);
+
+/** The store-wide role bindings. */
+export const clusterRoleBindingsList = clusterBindings.list(null);
+/** The store-wide role binding `name`. */
+export const clusterRoleBindingGet = (name: string) => clusterBindings.get(null, name);
+/** The store-wide role binding `name` written whole by `caller`, the person. */
+export const clusterRoleBindingPut = (caller: ProposalCaller, name: string, spec: ClusterRoleBindingSpec) =>
+  clusterBindings.put(caller, null, name, spec);
+/** The store-wide role binding `name` removed by `caller`, the person. */
+export const clusterRoleBindingRemove = (caller: ProposalCaller, name: string) => clusterBindings.remove(caller, null, name);

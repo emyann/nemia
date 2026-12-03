@@ -5,7 +5,8 @@
  *
  * Its groups each live in the file of their concept: `runs` (`run-api.ts`), `steps` (`step-api.ts`), `cards` (`card-api.ts`), the
  * factory and its parts (`factory-api.ts`), the definitions (`definition-api.ts`), `proposals` and `delegations`
- * (`proposal-api.ts`), the roles and their bindings (`role-api.ts`), and the machine's (`server-api.ts`, `nemia-api.ts`, `readiness.ts`, `upgrade.ts`, `pairing.ts`, `token.ts`).
+ * (`proposal-api.ts`), the roles and their bindings (`role-api.ts`), and the machine's (`server-api.ts`, `nemia-api.ts`, `readiness.ts`,
+ * `upgrade.ts`, `pairing.ts`, `token.ts`).
  * Every refusal is an object with one key, `error`, the sentence that says what to do next; a Conflict carries the `users` that hold
  * the thing too.
  *

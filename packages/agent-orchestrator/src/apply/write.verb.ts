@@ -16,6 +16,8 @@ import {
   type LibraryAddSpec,
   type McpServerSpec,
   type ProposedObject,
+  type RoleBindingSpec,
+  type RoleSpec,
   type SkillSpec,
   type WorkflowSpec,
 } from 'objects';
@@ -36,6 +38,7 @@ import { FactoryName } from '../factory/factory.model.ts';
 import { ownAgentRefusal } from '../factory/wiring/own-agent.store.ts';
 import { wire } from '../factory/wiring/wire.verb.ts';
 import { withoutEntry } from '../factory/wiring/index.ts';
+import { RoleDoor } from '../role/role.store.ts';
 import { contentNow, treeDir, type ProposalPlace } from '../propose/current.verb.ts';
 import { AGENTS_FOLDER } from '../step/step.ts';
 import { treeWiringOf, type Entry } from '../factory/applied/applied.store.ts';
@@ -237,6 +240,20 @@ const libraryAddWritten = (factory: string, object: ProposedObject) =>
     return uncounted(object);
   });
 
+/** A Role or a RoleBinding of the factory written or removed through the Role door: the approval already judged who may. */
+const accessWritten = (factory: string, object: ProposedObject) =>
+  Effect.gen(function* () {
+    const door = yield* RoleDoor;
+    const collection = object.kind === 'Role' ? door.roles : door.bindings;
+    if (verbOf(object) === 'delete') yield* collection.remove(factory, object.metadata.name);
+    else {
+      const record = { namespace: factory, name: object.metadata.name, since: new Date().toISOString() };
+      if (object.kind === 'Role') yield* door.roles.write({ ...record, spec: object.spec as RoleSpec });
+      else yield* door.bindings.write({ ...record, spec: object.spec as RoleBindingSpec });
+    }
+    return uncounted(object);
+  });
+
 /** The Factory's attached workflows, rules and instruction, each the proposal names, written through the Factory door. */
 const factoryWritten = (factory: string, object: ProposedObject) =>
   Effect.gen(function* () {
@@ -277,6 +294,9 @@ export const objectWritten = (place: ProposalPlace, factory: string, object: Pro
         return factoryWritten(factory, object);
       case 'LibraryAdd':
         return libraryAddWritten(factory, object);
+      case 'Role':
+      case 'RoleBinding':
+        return accessWritten(factory, object);
     }
   })();
   return Effect.provideService(written, StoreRoot, place.home);

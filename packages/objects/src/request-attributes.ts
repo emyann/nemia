@@ -1,7 +1,8 @@
 /**
  * What each endpoint of the `Api` is, as a request to it is judged in Kubernetes' RBAC: its verb (one of `RESOURCE_VERBS`), its resource
- * (the first word of its path, the plural of a kind where it has one), its sub-resource (what follows, `retry` of `runs/retry`, null for the
- * resource itself), and the command word that reaches it (a verb's `served` link, or a general verb: `get`, `apply`, `delete`, `label`,
+ * (the first word of its path, the plural of a kind where it has one), its sub-resource (what follows, `retry` of `runs/retry`, null
+ * for the resource itself), and the command word that reaches it (a verb's `served` link, or a general verb: `get`, `apply`,
+ * `delete`, `label`,
  * `copy`), null where no verb does. The one table of this vocabulary: a rule of a Role names its resources and verbs from it
  * (`RULE_VOCABULARY`), the built-in roles are computed over it, and a request is looked up in it by the endpoint's name.
  * Typed over every endpoint name, so an endpoint the `Api` gains with no entry does not compile, and `attributesUnread` holds it to the
@@ -310,7 +311,16 @@ export const ACCESS_RESOURCES: readonly string[] = [
 
 /** The verb a kind route does, as discovery reads it. */
 const verbOfRoute = (route: NonNullable<ReturnType<typeof routeOf>>) => {
-  const byMethod = route.method === 'GET' ? 'get' : route.method === 'POST' ? 'create' : route.method === 'PUT' ? 'update' : route.method === 'PATCH' ? 'patch' : 'delete';
+  const byMethod =
+    route.method === 'GET'
+      ? 'get'
+      : route.method === 'POST'
+        ? 'create'
+        : route.method === 'PUT'
+          ? 'update'
+          : route.method === 'PATCH'
+            ? 'patch'
+            : 'delete';
   if (route.sub !== null) return byMethod;
   if (!route.item) return route.method === 'GET' ? 'list' : 'create';
   return byMethod;
@@ -359,7 +369,9 @@ export const attributesUnread = (
     const sub = route.sub?.startsWith('steps/') ? route.sub.slice('steps/'.length) : route.sub;
     return entry.resource === route.plural && entry.subresource === sub && entry.verb === verbOfRoute(route)
       ? []
-      : [`${e.name} reads as ${verbOfRoute(route)} on ${route.plural}${sub === null ? '' : `/${sub}`} by its path, and its entry in REQUEST_ATTRIBUTES says otherwise: correct the entry.`];
+      : [
+          `${e.name} reads as ${verbOfRoute(route)} on ${route.plural}${sub === null ? '' : `/${sub}`} by its path, and its entry in REQUEST_ATTRIBUTES says otherwise: correct the entry.`,
+        ];
   });
   return [...missing, ...extra, ...disagree];
 };
@@ -400,7 +412,8 @@ export const commandsUnlinked = (
     const route = routeOf(e.method, e.path);
     const kindRoute = route !== null && plurals.includes(route.plural) ? route : null;
     const linkedBy = entries.filter((x) => (x.served ?? []).some((link) => link.endpoint === e.name)).map((x) => x.name);
-    const general = kindRoute === null ? [] : entries.filter((x) => x.general !== undefined && generalFits(x.general, kindRoute)).map((x) => x.name);
+    const general =
+      kindRoute === null ? [] : entries.filter((x) => x.general !== undefined && generalFits(x.general, kindRoute)).map((x) => x.name);
     if (entry.command === null)
       return linkedBy.length === 0 ? [] : [`${e.name} has no command word in REQUEST_ATTRIBUTES and ${linkedBy[0]} links it: name it.`];
     return [...linkedBy, ...general].includes(entry.command)

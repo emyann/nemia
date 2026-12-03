@@ -15,7 +15,10 @@ import { RESOURCE_VERBS, ROLE_ORIGINS, ROLE_REF_KINDS } from './words.ts';
 /** The resources a rule may name, each with its verbs. */
 const RESOURCES = new Map(RULE_VOCABULARY.map((entry) => [entry.resource, entry.verbs]));
 
-/** Why a rule is refused, or true where it is whole: a resource the api does not serve, a verb none of its resources take, `ownRun` off a run. */
+/**
+ * Why a rule is refused, or true where it is whole: a resource the api does not serve, a verb none of its resources take, `ownRun` off
+ * a run.
+ */
 const ruleRefusal = (rule: { readonly resources: readonly string[]; readonly verbs: readonly string[]; readonly ownRun?: boolean }) => {
   const unknown = rule.resources.filter((resource) => !RESOURCES.has(resource));
   if (unknown.length > 0)
@@ -24,7 +27,7 @@ const ruleRefusal = (rule: { readonly resources: readonly string[]; readonly ver
   if (idle.length > 0)
     return `the verb ${idle.join(', ')} is none that any resource of the rule takes, so it would grant nothing: name a verb its resources take.`;
   if (rule.ownRun === true && !rule.resources.every((resource) => resource === 'runs' || resource.startsWith('runs/')))
-    return 'ownRun limits a rule to the caller\'s own run, so it names runs and their sub-resources alone: take ownRun out, or name only runs.';
+    return "ownRun limits a rule to the caller's own run, so it names runs and their sub-resources alone: take ownRun out, or name only runs.";
   return true;
 };
 
@@ -39,7 +42,9 @@ export const RoleRule = Schema.Struct({
     description: 'The resources the rule covers, each named as the api names it: runs, or runs/retry for an action of a run.',
   }),
   resourceNames: Schema.Array(Schema.String).annotate({ description: 'The names among the resources it covers; every name where empty.' }),
-  verbs: Schema.Array(Schema.Literals(RESOURCE_VERBS)).annotate({ description: "The verbs it grants, Kubernetes' get, list, watch, create, update, patch and delete." }),
+  verbs: Schema.Array(Schema.Literals(RESOURCE_VERBS)).annotate({
+    description: "The verbs it grants, Kubernetes' get, list, watch, create, update, patch and delete.",
+  }),
   ownRun: Schema.optionalKey(
     Schema.Boolean.annotate({
       description:
@@ -47,7 +52,9 @@ export const RoleRule = Schema.Struct({
     }),
   ),
 })
-  .annotate({ description: 'One grant of a role: the resources, the names among them, the verbs, and whether it is limited to the own run.' })
+  .annotate({
+    description: 'One grant of a role: the resources, the names among them, the verbs, and whether it is limited to the own run.',
+  })
   .check(Schema.makeFilter((rule) => ruleRefusal(rule)));
 export type RoleRule = typeof RoleRule.Type;
 
@@ -77,7 +84,8 @@ export type RoleWrite = typeof RoleWrite.Type;
 /** Where a ClusterRole comes from: `builtin`, one of Nemia's, read-only, or `user`, written by the person. */
 export const ClusterRoleStatus = Schema.Struct({
   origin: Schema.Literals(ROLE_ORIGINS).annotate({
-    description: "Where the role comes from: builtin, one of Nemia's own (view, edit, admin), served read-only; or user, written by the person.",
+    description:
+      "Where the role comes from: builtin, one of Nemia's own (view, edit, admin), served read-only; or user, written by the person.",
   }),
 }).annotate({ description: 'Where a ClusterRole comes from.' });
 export type ClusterRoleStatus = typeof ClusterRoleStatus.Type;
@@ -103,7 +111,7 @@ export type ClusterRoleWrite = typeof ClusterRoleWrite.Type;
 const SubjectNamespace = Schema.optionalKey(
   Schema.String.annotate({
     description:
-      'The factory the subject is in; absent in a ClusterRoleBinding, it means that subject in every factory, and in a RoleBinding the binding\'s own.',
+      "The factory the subject is in; absent in a ClusterRoleBinding, it means that subject in every factory, and in a RoleBinding the binding's own.",
   }),
 );
 
@@ -133,11 +141,11 @@ export type RoleSubject = typeof RoleSubject.Type;
 
 const roleRefOf = <const Kinds extends readonly ['Role', 'ClusterRole'] | readonly ['ClusterRole']>(kinds: Kinds) =>
   Schema.Struct({
-    kind: Schema.Literals(kinds).annotate({ description: 'What it names: a Role of the binding\'s namespace, or a ClusterRole.' }),
+    kind: Schema.Literals(kinds).annotate({ description: "What it names: a Role of the binding's namespace, or a ClusterRole." }),
     name: Schema.String.annotate({ description: "The role's name." }),
   }).annotate({
     description:
-      "The role a binding grants. Where it departs from Kubernetes: the person may change it on a write, since only the person writes a binding.",
+      'The role a binding grants. Where it departs from Kubernetes: the person may change it on a write, since only the person writes a binding.',
   });
 
 /** The role a RoleBinding grants: a Role of its namespace, or a ClusterRole bound within it. */
@@ -154,7 +162,9 @@ export type RoleBindingSpec = typeof RoleBindingSpec.Type;
 /** What a ClusterRoleBinding says: a ClusterRole, granted store-wide. */
 export const ClusterRoleBindingSpec = Schema.Struct({
   roleRef: roleRefOf(['ClusterRole'] as const),
-  subjects: Schema.Array(RoleSubject).annotate({ description: 'Who the ClusterRole is granted to, in every factory a subject names none.' }),
+  subjects: Schema.Array(RoleSubject).annotate({
+    description: 'Who the ClusterRole is granted to, in every factory a subject names none.',
+  }),
 }).annotate({ description: 'What a ClusterRoleBinding says: the ClusterRole it grants store-wide and to whom.' });
 export type ClusterRoleBindingSpec = typeof ClusterRoleBindingSpec.Type;
 
@@ -178,7 +188,9 @@ export type RoleBindingWrite = typeof RoleBindingWrite.Type;
 /** A ClusterRoleBinding, store-wide. */
 export const ClusterRoleBinding = Schema.Struct({
   apiVersion: Schema.Literal(API_VERSION).annotate({ description: 'The version the object is served under, nemia/v1.' }),
-  kind: Schema.Literal('ClusterRoleBinding').annotate({ description: 'What the object is: a ClusterRoleBinding, a ClusterRole granted store-wide.' }),
+  kind: Schema.Literal('ClusterRoleBinding').annotate({
+    description: 'What the object is: a ClusterRoleBinding, a ClusterRole granted store-wide.',
+  }),
   metadata: ObjectMeta,
   spec: ClusterRoleBindingSpec,
 });

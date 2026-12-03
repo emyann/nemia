@@ -6,7 +6,8 @@
  * are answered; only under one of its confirmed rules that covers every change, and that says outright it takes a widening where the
  * proposal widens access; never a proposal its own agent made, from any session of it; and never one that changes a role or a role
  * binding, which grant access: those the person alone approves, whatever an agent's delegation, rules or level. The person approves any
- * proposal still waiting. Each fact read here is the machinery's — the changes, `widens` (`accessChange`), the proposer, the level — never an agent's
+ * proposal still waiting. Each fact read here is the machinery's — the changes, `widens` (`accessChange`), the proposer, the level —
+ * never an agent's
  * claim. Called at approval, and again at apply on an agent's approval (`proposalApply`). Its reason is the api's answer; its words are
  * nobody's law. Pure.
  */

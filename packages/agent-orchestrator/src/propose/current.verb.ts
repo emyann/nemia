@@ -14,6 +14,7 @@ import { tried } from '../runtime-client.ts';
 import { Invalid, type Refusal } from '../refusal/refusal.ts';
 import { factoryAdds, libraryAddObject, refOf } from '../library/library.verb.ts';
 import { sameAdd } from '../library/library.ts';
+import { roleBindingGet, roleGet } from '../role/role.verb.ts';
 import { WorkflowDoor } from '../workflows/workflows.store.ts';
 import { factoryWriteOf } from '../workflows/workflows.verb.ts';
 import { AgentDoor } from '../agents/agent-door.store.ts';
@@ -240,6 +241,10 @@ export const contentNow = (place: ProposalPlace, factory: string, kind: Proposab
           ? NONE
           : servedNow(yield* libraryAddObject(place.home, factory, ref, recorded));
       });
+    case 'Role':
+      return orNone(Effect.provideService(roleGet(factory, name), StoreRoot, place.home), servedNow);
+    case 'RoleBinding':
+      return orNone(Effect.provideService(roleBindingGet(factory, name), StoreRoot, place.home), servedNow);
     case 'Factory':
       return name === factory
         ? factoryNow(place, factory)

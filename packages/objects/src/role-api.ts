@@ -49,10 +49,11 @@ export class RolesGroup extends HttpApiGroup.make('roles').add(
     OpenApi.Description,
     "Lists a factory's roles in its namespace, a page at a time, read by anyone. Answers a RoleList, or the same page as a Table where the request asks for one.",
   ),
-  HttpApiEndpoint.get('get', '/api/namespaces/:namespace/roles/:name', { params: cardParams, success: RoleObject, error: roleErrors }).annotate(
-    OpenApi.Description,
-    "Reads one of a factory's roles by its name: the rules it grants. Answers the Role.",
-  ),
+  HttpApiEndpoint.get('get', '/api/namespaces/:namespace/roles/:name', {
+    params: cardParams,
+    success: RoleObject,
+    error: roleErrors,
+  }).annotate(OpenApi.Description, "Reads one of a factory's roles by its name: the rules it grants. Answers the Role."),
   HttpApiEndpoint.put('put', '/api/namespaces/:namespace/roles/:name', {
     params: cardParams,
     payload: RoleWrite,

@@ -42,6 +42,7 @@ import { agentsHandlers } from '../agents/index.ts';
 import { skillsHandlers } from '../skills/index.ts';
 import { workflowsHandlers } from '../workflows/index.ts';
 import { delegationsHandlers, proposalsHandlers } from '../proposals/index.ts';
+import { clusterRoleBindingsHandlers, clusterRolesHandlers, roleBindingsHandlers, rolesHandlers } from '../roles/index.ts';
 import { AnswerPastBound } from './answer-bound.ts';
 import { endpointOf } from './endpoints.ts';
 import { revisioned } from './revisioned.ts';
@@ -202,6 +203,10 @@ const objectsHandler = (runtime: ApiRuntime) =>
         skillsHandlers,
         proposalsHandlers,
         delegationsHandlers,
+        rolesHandlers,
+        clusterRolesHandlers,
+        roleBindingsHandlers,
+        clusterRoleBindingsHandlers,
         templatesHandlers,
         subscriptionsHandlers,
         eventsHandlers,

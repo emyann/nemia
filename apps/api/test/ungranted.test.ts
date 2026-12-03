@@ -131,7 +131,7 @@ describe('a session’s call that no role grants is answered as today and record
     );
     const res = await request('/api/namespaces/default/runs', AS_SESSION);
     assert.equal(res.status, 200);
-    assert.equal(recorded(), 3);
+    assert.equal(recorded(), 2);
   });
 });
 

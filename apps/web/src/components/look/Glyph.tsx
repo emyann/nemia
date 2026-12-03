@@ -1,0 +1,75 @@
+import { cn } from '@/components/ui/ds/utils';
+
+/** The navigation's glyphs, in the owner's drawing's order. */
+export const GLYPH_NAMES = [
+  'home',
+  'waiting',
+  'jump-to',
+  'factory',
+  'runs',
+  'inbox',
+  'mcp',
+  'proposals',
+  'workflows',
+  'agents',
+  'skills',
+  'library',
+  'stats',
+  'settings',
+  'tokens',
+] as const;
+
+/** The name of one of the navigation's glyphs. */
+export type GlyphName = (typeof GLYPH_NAMES)[number];
+
+/** Each glyph's lines, on a grid of 24; Runs adds a filled box in the middle. */
+const LINES: Record<GlyphName, string> = {
+  home: 'M4 4h11l5 5v11H4z M4 12h16 M12 4v16',
+  waiting: 'M6 4h12 M6 20h12 M7.5 4v3.5L12 12l4.5-4.5V4 M7.5 20v-3.5L12 12l4.5 4.5V20',
+  'jump-to': 'M5 5h10v10H5z M15 15l5 5',
+  factory: 'M4 20V11l5 3v-3l5 3V5h6v15z',
+  runs: 'M3 10h4v4H3z M17 10h4v4h-4z M7 12h3 M14 12h3',
+  inbox: 'M4 13l3-8h10l3 8v6H4z M4 13h5v3h6v-3h5',
+  mcp: 'M9 3v5 M15 3v5 M6 8h12v4l-3 4v5H9v-5l-3-4z',
+  proposals: 'M6 3h8l4 4v14H6z M12 10v6 M9 13h6',
+  workflows: 'M4 4h5v5H4z M4 15h5v5H4z M15 9.5h5v5h-5z M9 6.5h3v11H9 M12 12h3',
+  agents: 'M5 7h10l4 4v9H5z M12 7V3 M9.5 12.5v2 M14.5 12.5v2',
+  skills: 'M7 7h10v10H7z M10 3v4 M14 3v4 M10 17v4 M14 17v4 M3 10h4 M3 14h4 M17 10h4 M17 14h4',
+  library: 'M4 4h16v16H4z M4 12h16 M8 7v5 M11.5 7v5 M12.5 15v5 M16 15v5',
+  stats: 'M4 20h16 M7 20v-7 M12 20V6 M17 20V10',
+  settings: 'M4 7h8 M16 7h4 M4 17h4 M12 17h8 M12 5h4v4h-4z M8 15h4v4H8z',
+  tokens: 'M4 9h6v6H4z M10 12h10 M17 12v3 M20 12v3',
+};
+
+/** The glyph that is filled where the others are lines: Runs' middle box. */
+const FILLED: Partial<Record<GlyphName, string>> = { runs: 'M10 10h4v4h-4z' };
+
+/**
+ * One of the navigation's glyphs, drawn as the owner drew them: a grid of 24, a stroke of 1.5, square ends and mitred joins, in the
+ * ink of the line it stands in. It says nothing aloud: the word beside it does.
+ *
+ * @param props.name which glyph
+ * @param props.size its side in pixels
+ * @param props.className what the caller adds to the svg
+ */
+export function Glyph({ name, size = 20, className }: { name: GlyphName; size?: number; className?: string }) {
+  const filled = FILLED[name];
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="square"
+      strokeLinejoin="miter"
+      data-glyph={name}
+      className={cn('shrink-0', className)}
+    >
+      <path d={LINES[name]} />
+      {filled && <path d={filled} fill="currentColor" />}
+    </svg>
+  );
+}

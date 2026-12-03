@@ -169,8 +169,8 @@ follows the spec.
 - **IconButton, selected standard:** `--md-comp-icon-button-standard-selected-icon-color`
   is `on-surface`, where Material has `primary`.
 - **What the board adds beside the kit,** none of it Material's: the four
-  meanings, the cut corner, the sticker, the grain, the scan lines and the
-  scroll bar.
+  meanings, the cut corner, the sticker, the grain, the scan lines, the
+  scroll bar, the navigation's glyphs, the factory mark and the at-work sign.
 
 ## Colors
 
@@ -419,6 +419,22 @@ right corner, on a button, a frame and a tag alike:
 A view of square controls alone reads as a form, not as Nemia: the cut on
 its one action and on its frames is what carries the look once colour is
 spent sparingly.
+
+## Glyphs and marks
+
+The navigation's glyphs, a factory's mark and the sign of a session at work are the board's own, drawn beside the kit, which holds
+lucide's icons and none of them.
+
+- **Glyphs** sit on a grid of 24 with a stroke of 1.5, square ends and mitred joins, where lucide's have round ends and round
+  corners: a board where every corner is square or cut. They take the ink of the line they stand in, and are never a colour.
+- **The mark** is a factory's initial in Michroma, in capitals, on a tile whose top right corner is cut. At rest the tile is the
+  Control rung; open it is turned over, as the kit's selected parts are, `on-surface` under `background`. Two factories shown
+  together with one initial take their first two letters. Its letters, 11 and 9 px on the small tile, are under the 13 px floor of
+  *Sizes*: it is decoration, never read alone, as the factory's name always stands beside it or in its link's label.
+- **The at-work sign** is a square of 6 px in `alive`, the size of the kit's small badge, and does not move. It is square since only
+  a sticker is rounded. The round dots elsewhere on the board are older and left to a later change.
+- **In light** nothing is drawn again: every colour of the glyphs and the mark is a role that turns with the scheme, and the story
+  of the mark in each state is held in both.
 
 ## What the kit owes this look
 

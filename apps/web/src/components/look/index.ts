@@ -18,6 +18,8 @@ export { CutTextField } from './CutTextField';
 export { CutIconPress } from './CutIconPress';
 export { CutFrame, FRAMED_BOX, FRAMED_ROW, FRAMED_TABLE, TableAtCut, type FrameHue } from './CutFrame';
 export { CutTag } from './CutTag';
+export { AtWorkSign, FactoryMark } from './FactoryMark';
+export { Glyph, type GlyphName } from './Glyph';
 export { HeldTooltip } from './HeldTooltip';
 export { Marker } from './Marker';
 export { MeaningTag } from './MeaningTag';

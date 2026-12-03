@@ -32,13 +32,7 @@ const SETTLED = 2;
  * @param settled What draws the tooltip.
  * @param lost What closes the tooltip.
  */
-const watch = (
-  triggerRef: RefObject<Element | null>,
-  trigger: Element,
-  at: DOMRect,
-  settled: () => void,
-  lost: () => void,
-) => {
+const watch = (triggerRef: RefObject<Element | null>, trigger: Element, at: DOMRect, settled: () => void, lost: () => void) => {
   let frame = 0;
   let last = at;
   let still = 0;

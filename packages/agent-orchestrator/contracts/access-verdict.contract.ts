@@ -6,7 +6,9 @@
  * mode of the caller's own factory, each `record` where there is no such factory or its record names no mode. A factory at `refuse`
  * refuses what no role grants of the calls its own team makes and of the calls made into it, as Kubernetes' Pod Security admission
  * enforces a namespace's level on what is admitted there; at `record`, which every factory starts at, a call no role grants is answered as
- * it always was and only recorded. The person is granted everything, so is never recorded nor refused. Pure.
+ * it always was and only recorded. A caller that presents a standing token the person minted for it (`token`) is held to the roles the
+ * token holds whatever the modes: a call they do not grant is refused at `record` too, by the token, and kept nowhere, since no binding a
+ * factory's ungranted calls offer would grant it. The person is granted everything, so is never recorded nor refused. Pure.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { AccessMode } from 'objects';
@@ -25,20 +27,30 @@ export type CallMode = AccessMode;
 export type CallModes = { readonly request: CallMode; readonly caller: CallMode };
 
 /**
- * What a judged call becomes: `granted`; `recorded`; or `refused`, by the mode that refuses it (`request`, the factory the request
- * acts in, where it refuses; else `caller`, the caller's own factory), which the refusal's words name.
+ * What a judged call becomes: `granted`; `recorded`; or `refused`, by what refuses it (`token`, the standing token the caller presented,
+ * held to its roles at every mode; else `request`, the factory the request acts in, where it refuses; else `caller`, the caller's own
+ * factory), which the refusal's words name.
  */
 export type CallVerdict =
   | { readonly kind: 'granted' }
   | { readonly kind: 'recorded' }
-  | { readonly kind: 'refused'; readonly by: 'request' | 'caller' };
+  | { readonly kind: 'refused'; readonly by: 'token' | 'request' | 'caller' };
 
 /** Whether one of the modes in force refuses. */
 const refusing = (modes: CallModes) => modes.request === 'refuse' || modes.caller === 'refuse';
 
-const callVerdictSpec = spec<(answer: GrantAnswer, caller: GrantCaller, modes: CallModes) => CallVerdict>({
-  requires: ({ input: [answer, caller] }) => caller.kind !== 'person' || answer.decision === 'granted',
+const callVerdictSpec = spec<(answer: GrantAnswer, caller: GrantCaller, modes: CallModes, token: string | null) => CallVerdict>({
+  requires: ({ input: [answer, caller, , token] }) => caller.kind !== 'person' || (answer.decision === 'granted' && token === null),
   ensures: {
+    aStandingTokenIsHeldToItsRoles: {
+      description: 'A call under a standing token that its roles do not grant is refused by the token, whatever the modes',
+      condition: ({ input: [answer, , , token], output }) =>
+        answer.decision !== 'ungranted' || token === null || (output.kind === 'refused' && output.by === 'token'),
+    },
+    onlyAStandingTokenRefusesByTheToken: {
+      description: 'A refusal names the token only for a call that presented one',
+      condition: ({ input: [, , , token], output }) => output.kind !== 'refused' || output.by !== 'token' || token !== null,
+    },
     aGrantedCallIsAnswered: {
       description: 'A call the roles grant is answered as it is, whatever the modes',
       condition: ({ input: [answer], output }) => answer.decision !== 'granted' || output.kind === 'granted',
@@ -56,18 +68,21 @@ const callVerdictSpec = spec<(answer: GrantAnswer, caller: GrantCaller, modes: C
       condition: ({ input: [answer, , modes], output }) => answer.decision !== 'ungranted' || !refusing(modes) || output.kind === 'refused',
     },
     anUngrantedCallIsOnlyRecordedAtRecord: {
-      description: 'A call no role grants is answered and recorded, as today, where every mode in force is record',
-      condition: ({ input: [answer, , modes], output }) => answer.decision !== 'ungranted' || refusing(modes) || output.kind === 'recorded',
+      description:
+        'A call no role grants, under no standing token, is answered and recorded, as today, where every mode in force is record',
+      condition: ({ input: [answer, , modes, token], output }) =>
+        answer.decision !== 'ungranted' || token !== null || refusing(modes) || output.kind === 'recorded',
     },
-    onlyAFactoryAtRefuseRefuses: {
-      description: 'A call is refused only where a mode in force is refuse',
-      condition: ({ input: [, , modes], output }) => output.kind !== 'refused' || refusing(modes),
+    onlyAFactoryAtRefuseOrATokenRefuses: {
+      description: 'A call is refused only under a standing token, or where a mode in force is refuse',
+      condition: ({ input: [, , modes, token], output }) => output.kind !== 'refused' || token !== null || refusing(modes),
     },
     theRefusalNamesTheFactoryThatRefuses: {
       description:
-        'A refusal names the factory the request acts in where it refuses, and the caller’s own only where that one is at record',
+        'A refusal not by a token names the factory the request acts in where it refuses, and the caller’s own only where that one is at record',
       condition: ({ input: [, , modes], output }) =>
         output.kind !== 'refused' ||
+        output.by === 'token' ||
         (output.by === 'request' ? modes.request === 'refuse' : modes.request === 'record' && modes.caller === 'refuse'),
     },
   },

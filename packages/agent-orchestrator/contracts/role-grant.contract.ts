@@ -47,9 +47,12 @@ export type GrantCaller =
       readonly workflow: string | null;
     };
 
-/** A binding by its kind, name and namespace (null: a ClusterRoleBinding, store-wide). */
+/**
+ * A binding by its kind, name and namespace (null: store-wide): a RoleBinding, a ClusterRoleBinding, or a standing token, by its name,
+ * which binds the roles it holds to the agent it was minted for, in the factory it is bound to (`token-grants.contract.ts`).
+ */
 export type GrantBinding = {
-  readonly kind: 'RoleBinding' | 'ClusterRoleBinding';
+  readonly kind: 'RoleBinding' | 'ClusterRoleBinding' | 'Token';
   readonly name: string;
   readonly namespace: string | null;
 };

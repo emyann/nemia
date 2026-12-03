@@ -3,9 +3,9 @@
  * a token the person minted for an agent reaches what it asks, judged as an agent's session is judged by admission (`admissionOf`), by
  * the same command classes, the same factory levels and the same confirmed list at `auto`, with the one difference that the api has no
  * prompt: what admission would ask the person of (`ask`, an `answer` that waits on the person and no rule lets through) is refused here,
- * and so is what is out of an agent's reach (`none`). The person may narrow a token when minting it (`narrowed`: `read`, or `act`, the
- * highest class it reaches), never widen it. A token bound to one factory reaches no other; a store-wide one (`factory: null`) reaches
- * each factory as that factory's level grants, as Nemia's session does. A session's token and the person's are never judged here: a
+ * and so is what is out of an agent's reach (`none`). What a token reaches below that is its roles' (`role-grant.contract.ts`), judged
+ * after the floor. A token bound to one factory reaches no other; a store-wide one (`factory: null`) reaches each factory as that
+ * factory's level grants, as Nemia's session does. A session's token and the person's are never judged here: a
  * session is judged at its harness, where the person can answer an ask, and the person is the floor's owner. Pure: the verb reads the
  * levels, the wait and the list (`floor.verb.ts`), afresh on each request.
  */
@@ -19,11 +19,8 @@ import { atLeast, type Level } from '../src/level/level.ts';
  */
 export const levelsOrder = assume(atLeast, { pure: true });
 
-/** The highest class a narrowed token reaches: `read` (reads alone), or `act` (reads and writes that run unasked). */
-export type FloorNarrowing = 'read' | 'act';
-
-/** An agent's standing token as the floor reads it: the factory it is bound to (null: store-wide) and its narrowing, if any. */
-export type FloorHolder = { readonly factory: string | null; readonly narrowed: FloorNarrowing | null };
+/** An agent's standing token as the floor reads it: the factory it is bound to (null: store-wide). */
+export type FloorHolder = { readonly factory: string | null };
 
 /**
  * A request as the floor reads it: the class of the command its endpoint serves for an agent (`agentClassOf`, a bare read's setting
@@ -41,16 +38,13 @@ export type FloorCall = {
 };
 
 /** Why the floor refuses a request (a 403, `Forbidden`'s `reason`): each names what the person types or clicks instead. */
-export type FloorRefusal = 'out-of-reach' | 'asks-the-person' | 'narrowed' | 'other-factory' | 'below-level' | 'waits-on-person';
+export type FloorRefusal = 'out-of-reach' | 'asks-the-person' | 'other-factory' | 'below-level' | 'waits-on-person';
 
 /** The floor's answer: the request reaches what it asks, or is refused for a reason. */
 export type FloorAnswer = { readonly decision: 'allow' } | { readonly decision: 'deny'; readonly reason: FloorRefusal };
 
 /** Whether `answer` refuses for `reason`. */
 const deniedFor = (answer: FloorAnswer, reason: FloorRefusal) => answer.decision === 'deny' && answer.reason === reason;
-
-/** Whether `c`, a class, is above the narrowing `n`: anything but a read above `read`, an answer or an ask above `act`. */
-const aboveNarrowing = (c: FloorCall['class'], n: FloorNarrowing | null) => n !== null && c !== 'read' && (n === 'read' || c !== 'act');
 
 const floorOfSpec = spec<(call: FloorCall, holder: FloorHolder) => FloorAnswer>({
   ensures: {
@@ -61,11 +55,6 @@ const floorOfSpec = spec<(call: FloorCall, holder: FloorHolder) => FloorAnswer>(
     anAskIsRefused: {
       description: 'A command that asks the person every time is refused: the api has no prompt to ask it at',
       condition: ({ input: [call], output }) => call.class !== 'ask' || deniedFor(output, 'asks-the-person'),
-    },
-    aNarrowedTokenReachesNoHigher: {
-      description: 'A token the person narrowed reaches no class above its narrowing',
-      condition: ({ input: [call, holder], output }) =>
-        call.class === 'none' || call.class === 'ask' || !aboveNarrowing(call.class, holder.narrowed) || deniedFor(output, 'narrowed'),
     },
     aBoundTokenStaysInItsFactory: {
       description: 'A token bound to one factory is refused a request that acts in another',
@@ -94,19 +83,17 @@ const floorOfSpec = spec<(call: FloorCall, holder: FloorHolder) => FloorAnswer>(
         output.decision === 'allow',
     },
     anActInReachIsAllowed: {
-      description: 'A write that runs unasked, in reach, at the level it needs and within the narrowing, is allowed',
+      description: 'A write that runs unasked, in reach and at the level it needs, is allowed',
       condition: ({ input: [call, holder], output }) =>
         call.class !== 'act' ||
-        holder.narrowed === 'read' ||
         !(holder.factory === null || call.factory === holder.factory) ||
         !(call.level === null || atLeast(call.level, call.least)) ||
         output.decision === 'allow',
     },
     anAnswerNoOneWaitsOnOrARuleTakesIsAllowed: {
-      description: 'An answer in reach, unnarrowed, at the level it needs, that waits on no one or that a rule lets through, is allowed',
+      description: 'An answer in reach, at the level it needs, that waits on no one or that a rule lets through, is allowed',
       condition: ({ input: [call, holder], output }) =>
         call.class !== 'answer' ||
-        holder.narrowed !== null ||
         !(holder.factory === null || call.factory === holder.factory) ||
         !(call.level === null || atLeast(call.level, call.least)) ||
         (call.waits && !call.ruled) ||

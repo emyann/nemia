@@ -41,14 +41,14 @@ async function expectWordsSent(sent: unknown, rule: Locator, what: string) {
 
 export default {
   /**
-   * Her rules at Auto on the store's Settings, beside the custom instruction they come from: the default in force, marked Default, since
+   * Her rules at Auto on her own page, beside the custom instruction they come from: the default in force, marked Default, since
    * nothing is confirmed; what she proposed, a Confirm on it, and the words kept as guidance. A confirm puts the rule in force beside the
    * default and marks it so among what she proposed, sending the words the person read; a drop of the default leaves the rule alone in
    * force and offers the default back, which puts the builtin rule back. The instruction, the proposal and the person's list are written by
    * the page and taken back after.
    */
   name: 'auto-rules',
-  route: '/settings',
+  route: '/nemia',
   expect: async (page) => {
     const instruction = path.join(store!, 'custom-instructions', 'nemia.md');
     const auto = path.join(store!, 'auto');
@@ -59,7 +59,7 @@ export default {
       fs.writeFileSync(path.join(auto, 'nemia.proposed.json'), JSON.stringify(PROPOSAL));
       await page.reload({ waitUntil: 'load' });
       await idle(page);
-      const part = page.locator('[data-nemia-section] [data-auto-rules]');
+      const part = page.locator('[data-nemia-page] [data-auto-rules]');
       const words = part.locator('[data-custom-instructions] textarea');
       await expectVisible(words, 'her rules sit beside your instruction, written there');
       if ((await words.inputValue()) !== INSTRUCTION)

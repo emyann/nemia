@@ -15,7 +15,7 @@ const SHEET = {
   gap: 10,
 };
 
-/** Her session stopped: why, and the kit's two buttons that lead to her settings. */
+/** Her session stopped: why, and the kit's two buttons that lead to her page. */
 export const Stopped: StoryObj<typeof ChatStoppedBand> = {
   args: { words: 'Her session was stopped from outside.' },
   render: (args) => (

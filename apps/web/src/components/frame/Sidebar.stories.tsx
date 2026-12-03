@@ -99,6 +99,22 @@ export const FactoryRuns: Story = {
     await expect(bar.getByRole('link', { name: 'Settings of the factory nemia' })).toBeVisible();
     await expect(bar.getByRole('link', { name: /^Waiting, 4 wait on you/ })).toBeVisible();
     await waitFor(() => expect(canvasElement.querySelector('[data-sidebar-level]')).toHaveTextContent('Semi-auto · up'));
+    const her = bar.getByRole('link', { name: /^Nemia's page: / });
+    await expect(her).toHaveAttribute('href', '/nemia');
+    await expect(her).not.toHaveAttribute('aria-current');
+  },
+};
+
+/** On her page: her level line is a link to it and lit; no store line and not the account block is. */
+export const NemiaPage: Story = {
+  args: { path: '/nemia' },
+  parameters: { at: '/nemia' },
+  play: async ({ canvasElement }) => {
+    const her = await within(canvasElement).findByRole('link', { name: /^Nemia's page: / });
+    await expect(her).toHaveAttribute('href', '/nemia');
+    await expect(her).toHaveAttribute('aria-current', 'page');
+    await expect(canvasElement.querySelectorAll('[data-sidebar-line][aria-current]')).toHaveLength(0);
+    await expect(within(canvasElement).getByRole('button', { name: 'Account' })).not.toHaveAttribute('data-sidebar-account', 'lit');
   },
 };
 

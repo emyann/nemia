@@ -30,9 +30,9 @@ export const OnSettings: Story = {
   play: async ({ canvasElement }) => {
     const strip = within(canvasElement).getByRole('tablist', { name: 'Settings' });
     const tabs = within(strip).getAllByRole('tab');
-    await expect(tabs.map((tab) => tab.textContent)).toEqual(['Settings', 'Capabilities', 'Setup', 'Tokens', 'Roles']);
+    await expect(tabs.map((tab) => tab.textContent)).toEqual(['Server', 'Capabilities', 'Setup', 'Tokens', 'Roles']);
     await expect(tabs.map((tab) => tab.getAttribute('href'))).toEqual(['/settings', '/capabilities', '/setup', '/tokens', '/roles']);
-    await expect(within(strip).getByRole('tab', { selected: true })).toHaveTextContent('Settings');
+    await expect(within(strip).getByRole('tab', { selected: true })).toHaveTextContent('Server');
     await expect(within(canvasElement).getByRole('tabpanel')).toHaveTextContent('The page at /settings.');
   },
 };

@@ -2,7 +2,8 @@
  * The programs over access control a caller asks of the api: list and read the four kinds as objects' `Role`, `ClusterRole`,
  * `RoleBinding` and `ClusterRoleBinding`; write one whole and remove one, the person's alone (`Forbidden`, `person-only`, for an agent's
  * session). A Role and a RoleBinding are in a factory's namespace; the other two are store-wide, the ClusterRole list starting with
- * Nemia's built-in `view`, `edit`, `admin` and `system:discovery` (`builtin.ts`), which are read-only: writing or removing one is `Invalid`.
+ * Nemia's built-in `view`, `edit`, `admin` and `system:discovery` (`builtin.ts`), which are read-only: writing or removing one is
+ * `Invalid`.
  */
 import { Effect } from 'effect';
 import {

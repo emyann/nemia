@@ -238,6 +238,42 @@ export const FACTORY_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: { moved: { moved: [], left: [] }, volumes: [{ path: '/repo', readOnly: false }] },
     },
   ],
+  'access.read': [
+    {
+      name: 'record where none was written, for a factory and for the default one',
+      walk: ({ door }) => [done(door.access.read(nameOf('acme'))), done(door.access.read(nameOf('default')))],
+      says: ['record', 'record'],
+    },
+  ],
+  'access.write': [
+    {
+      name: 'read back as written, and record once written record again; the default factory has a mode too',
+      walk: ({ door }) => {
+        done(door.access.write(nameOf('acme'), 'refuse'));
+        done(door.access.write(nameOf('default'), 'refuse'));
+        const written = [done(door.access.read(nameOf('acme'))), done(door.access.read(nameOf('default')))];
+        done(door.access.write(nameOf('acme'), 'record'));
+        return { written, after: done(door.access.read(nameOf('acme'))) };
+      },
+      says: { written: ['refuse', 'refuse'], after: 'record' },
+    },
+    {
+      name: "a mode that changes counts one change more of the factory's generation; written again the same, it counts none",
+      walk: ({ door }) => {
+        filed(door, 'acme');
+        done(door.access.write(nameOf('acme'), 'refuse'));
+        const changed = readFiled(door, 'acme').generation;
+        done(door.access.write(nameOf('acme'), 'refuse'));
+        return { changed, same: readFiled(door, 'acme').generation };
+      },
+      says: { changed: 2, same: 2 },
+    },
+    {
+      name: 'REFUSED: a name that is no slug is Invalid',
+      walk: ({ door }) => act(door.access.write(nameOf('Bad Name'), 'refuse')),
+      says: { refused: 'Invalid' },
+    },
+  ],
   'level.read': [
     { name: 'none where none was written', walk: ({ door }) => done(door.level.read(nameOf('acme'))) ?? 'none', says: 'none' },
     {

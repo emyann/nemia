@@ -71,9 +71,6 @@ const AS_SESSION = { ...BOARD, authorization: `Bearer ${session}` };
 const request = (url: string, headers: Record<string, string>, init: RequestInit = {}) => app().request(url, { headers, ...init });
 const recorded = () => keysUnder(root, '/registry/ungranted/').length;
 
-/** The status and body of an answer, whole. */
-const whole = async (res: Response) => ({ status: res.status, body: await res.text() });
-
 const ACCESS = '/api/factories/default/access';
 const put = (headers: Record<string, string>, mode: string, query = '') =>
   request(`${ACCESS}${query}`, headers, { method: 'PUT', body: JSON.stringify({ mode }) });
@@ -94,7 +91,11 @@ describe('a factory at refuse answers 403 to what no role grants', () => {
   s.test('the person’s dry run lists what would be refused and writes nothing', async () => {
     const res = await put(BOARD, 'refuse', '?dryRun=All');
     assert.equal(res.status, 200, await res.clone().text());
-    const answer = (await res.json()) as { dryRun: boolean; mode: string; refused: { subject: { name: string }; request: { verb: string; resource: string } }[] };
+    const answer = (await res.json()) as {
+      dryRun: boolean;
+      mode: string;
+      refused: { subject: { name: string }; request: { verb: string; resource: string } }[];
+    };
     assert.equal(answer.dryRun, true);
     assert.deepEqual(
       answer.refused.map((row) => [row.subject.name, row.request.verb, row.request.resource, row.request.subresource]),

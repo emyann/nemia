@@ -66,12 +66,12 @@ export type RoleSpec = typeof RoleSpec.Type;
 
 /**
  * Who wrote a Role, a RoleBinding or a ClusterRoleBinding: `user`, the person, by a write or an approved proposal; `template`, the
- * factory's template, kept from the factory's tree and changed only there; or `builtin`, a binding of Nemia's own (`system:discovery`). A ClusterRoleBinding of a template also names its factory.
+ * factory's template, kept from the factory's tree and changed only there. A ClusterRoleBinding of a template also names its factory.
  */
 export const RoleStatus = Schema.Struct({
-  origin: Schema.Literals(ROLE_ORIGINS).annotate({
+  origin: Schema.Literals(['user', 'template'] as const).annotate({
     description:
-      "Who wrote the object: user, the person, who changes it by a write or an approved proposal; template, the factory's template, which keeps it from the factory's tree, where it is changed; or builtin, one of Nemia's own bindings, served read-only.",
+      "Who wrote the object: user, the person, who changes it by a write or an approved proposal; or template, the factory's template, which keeps it from the factory's tree, where it is changed.",
   }),
   factory: Schema.optionalKey(
     Schema.String.annotate({
@@ -82,6 +82,23 @@ export const RoleStatus = Schema.Struct({
   description: 'Who wrote a Role, a RoleBinding or a ClusterRoleBinding, and for a template ClusterRoleBinding which factory keeps it.',
 });
 export type RoleStatus = typeof RoleStatus.Type;
+
+/**
+ * Where a ClusterRoleBinding comes from: a RoleStatus's `user` or `template`, or `builtin`, one of Nemia's own (`system:discovery`),
+ * served read-only.
+ */
+export const ClusterRoleBindingStatus = Schema.Struct({
+  origin: Schema.Literals(ROLE_ORIGINS).annotate({
+    description:
+      "Who wrote the object: user, the person; template, the factory's template, which keeps it from the factory's tree; or builtin, one of Nemia's own bindings, served read-only.",
+  }),
+  factory: Schema.optionalKey(
+    Schema.String.annotate({
+      description: 'On a ClusterRoleBinding of a template: the factory whose tree ships it and whose subjects it grants.',
+    }),
+  ),
+}).annotate({ description: 'Who wrote a ClusterRoleBinding, and for a template one which factory keeps it.' });
+export type ClusterRoleBindingStatus = typeof ClusterRoleBindingStatus.Type;
 
 /** A role in a factory's namespace. */
 export const Role = Schema.Struct({
@@ -212,7 +229,7 @@ export const ClusterRoleBinding = Schema.Struct({
   }),
   metadata: ObjectMeta,
   spec: ClusterRoleBindingSpec,
-  status: RoleStatus,
+  status: ClusterRoleBindingStatus,
 });
 export type ClusterRoleBinding = typeof ClusterRoleBinding.Type;
 

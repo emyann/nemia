@@ -286,8 +286,8 @@ export const RULE_VOCABULARY = ruleVocabularyOf();
 
 /**
  * What grants or reveals access, each a plural, which covers its sub-resources too: the roles and their bindings, the delegations, the
- * tokens, the pairings and links, the session, the policy, the level (Nemia's autonomy, which is what she may do unasked) and a factory's access mode (`factories/access`). Only the
- * built-in `admin` role reaches them.
+ * tokens, the pairings and links, the session, the policy, the level (Nemia's autonomy, which is what she may do unasked) and a
+ * factory's access mode (`factories/access`). Only the built-in `admin` role reaches them.
  */
 export const ACCESS_RESOURCES: readonly string[] = [
   'roles',

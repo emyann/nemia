@@ -3,14 +3,7 @@
  * (`builtinGrants`, proved by `contracts/builtin-roles.contract.ts`) and the ClusterRoles it makes of them, computed over objects' rule
  * vocabulary so an endpoint the api gains is covered the day it is served. Served read-only.
  */
-import {
-  ACCESS_RESOURCES,
-  RULE_VOCABULARY,
-  type ClusterRole,
-  type ClusterRoleBinding,
-  API_VERSION,
-  type RoleRule,
-} from 'objects';
+import { ACCESS_RESOURCES, RULE_VOCABULARY, type ClusterRole, type ClusterRoleBinding, API_VERSION, type RoleRule } from 'objects';
 import type { BuiltinGrants, BuiltinRoleName } from '../../contracts/builtin-roles.contract.ts';
 
 /** The built-in roles' names, in the order they are served. */
@@ -39,7 +32,7 @@ const rulesOf = (role: BuiltinRoleName) =>
     return verbs.length === 0 ? [] : [{ resources: [entry.resource], resourceNames: [], verbs } satisfies RoleRule];
   });
 
-/** The name of Nemia's built-in ClusterRole and ClusterRoleBinding that grant discovery and health to every caller, Kubernetes' `system:discovery`. */
+/** The name of Nemia's built-in ClusterRole and ClusterRoleBinding that grant discovery and health to every caller (`system:discovery`). */
 export const DISCOVERY_NAME = 'system:discovery';
 
 /** What `system:discovery` grants: reading the api's discovery and its health, which every caller may. */
@@ -50,10 +43,7 @@ const DISCOVERY_RULES = [{ resources: ['discovery', 'health'], resourceNames: []
  * @param at The time they are said to have been made: the one the caller fixes, so the objects do not change between reads.
  */
 export const builtinClusterRoles = (at: string) =>
-  [
-    ...BUILTIN_ROLE_NAMES.map((name) => ({ name, rules: rulesOf(name) })),
-    { name: DISCOVERY_NAME, rules: [...DISCOVERY_RULES] },
-  ].map(
+  [...BUILTIN_ROLE_NAMES.map((name) => ({ name, rules: rulesOf(name) })), { name: DISCOVERY_NAME, rules: [...DISCOVERY_RULES] }].map(
     ({ name, rules }) =>
       ({
         apiVersion: API_VERSION,

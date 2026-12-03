@@ -52,15 +52,12 @@ const callVerdictSpec = spec<(answer: GrantAnswer, caller: GrantCaller, modes: C
       condition: ({ input: [, caller], output }) => caller.kind !== 'person' || output.kind === 'granted',
     },
     anUngrantedCallIsRefusedWhereAFactoryRefuses: {
-      description:
-        'A call no role grants is refused where the factory it acts in, or the caller’s own, is at refuse',
-      condition: ({ input: [answer, , modes], output }) =>
-        answer.decision !== 'ungranted' || !refusing(modes) || output.kind === 'refused',
+      description: 'A call no role grants is refused where the factory it acts in, or the caller’s own, is at refuse',
+      condition: ({ input: [answer, , modes], output }) => answer.decision !== 'ungranted' || !refusing(modes) || output.kind === 'refused',
     },
     anUngrantedCallIsOnlyRecordedAtRecord: {
       description: 'A call no role grants is answered and recorded, as today, where every mode in force is record',
-      condition: ({ input: [answer, , modes], output }) =>
-        answer.decision !== 'ungranted' || refusing(modes) || output.kind === 'recorded',
+      condition: ({ input: [answer, , modes], output }) => answer.decision !== 'ungranted' || refusing(modes) || output.kind === 'recorded',
     },
     onlyAFactoryAtRefuseRefuses: {
       description: 'A call is refused only where a mode in force is refuse',

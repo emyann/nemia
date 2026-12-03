@@ -10,7 +10,9 @@ import { Invalid } from '../../refusal/refusal.ts';
 import { accessKey } from './factory-keys.ts';
 
 /** A factory's access record: the mode it names; a key it does not name is read past. */
-const AccessSchema = Schema.StructWithRest(Schema.Struct({ mode: Schema.Literals(ACCESS_MODES) }), [Schema.Record(Schema.String, Schema.Unknown)]);
+const AccessSchema = Schema.StructWithRest(Schema.Struct({ mode: Schema.Literals(ACCESS_MODES) }), [
+  Schema.Record(Schema.String, Schema.Unknown),
+]);
 
 /**
  * The mode a factory's record `text` holds: `record` where there is none. Refused (`Invalid`), naming the record, its first wrong field and
@@ -18,8 +20,8 @@ const AccessSchema = Schema.StructWithRest(Schema.Struct({ mode: Schema.Literals
  * @param text What the factory's access record holds, or undefined where there is none.
  * @param name The factory's name.
  */
-export function accessOf(text: string | undefined, name: string): AccessMode {
-  if (text === undefined) return 'record';
+export function accessOf(text: string | undefined, name: string) {
+  if (text === undefined) return 'record' satisfies AccessMode;
   const where = accessKey(name);
   const fix = `set its mode again with nemia access ${name} record`;
   const json = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(text);

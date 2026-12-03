@@ -33,7 +33,12 @@ const switching = (refused: unknown[]) =>
     const body = (await request.json()) as { mode: string };
     const dryRun = new URL(request.url).searchParams.get('dryRun');
     taken.push({ dryRun, body });
-    return HttpResponse.json({ factory: String(params.name), mode: body.mode, dryRun: dryRun !== null, refused: dryRun === null ? [] : refused });
+    return HttpResponse.json({
+      factory: String(params.name),
+      mode: body.mode,
+      dryRun: dryRun !== null,
+      refused: dryRun === null ? [] : refused,
+    });
   });
 
 /** At record, which every factory starts at: it says so, and offers the switch to refuse. */

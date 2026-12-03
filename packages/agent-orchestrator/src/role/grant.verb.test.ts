@@ -12,6 +12,10 @@ import { roleDoorMemory } from './memory.store.ts';
 const SINCE = '2026-12-03T00:00:00.000Z';
 const READ_RUNS: RoleRule = { resources: ['runs'], resourceNames: [], verbs: ['get'] };
 
+/** The bindings handed for `factory`, but Nemia's built-in one, which every request is handed (`system:discovery`). */
+const writtenGrantsFor = (factory: string | null) =>
+  Effect.map(boundGrantsFor(factory), (grants) => grants.filter((grant) => grant.binding.name !== 'system:discovery'));
+
 /** `program` run over a fresh Role door in memory. */
 const on = <A>(program: Effect.Effect<A, unknown>) => Effect.runPromise(Effect.provide(program, roleDoorMemory()));
 
@@ -26,7 +30,7 @@ test('a RoleBinding that names a ClusterRole carries the ClusterRole’s rules',
         since: SINCE,
         spec: { roleRef: { kind: 'ClusterRole', name: 'reader' }, subjects: [{ kind: 'Agent', name: 'implement' }] },
       });
-      const grants = yield* boundGrantsFor('acme');
+      const grants = yield* writtenGrantsFor('acme');
       assert.deepEqual(
         grants.map((g) => [g.binding, g.role, g.rules]),
         [[{ kind: 'RoleBinding', name: 'readers', namespace: 'acme' }, { kind: 'ClusterRole', name: 'reader' }, [READ_RUNS]]],
@@ -44,7 +48,7 @@ test('a binding whose role is gone carries no rules', () =>
         since: SINCE,
         spec: { roleRef: { kind: 'Role', name: 'gone' }, subjects: [{ kind: 'Agent', name: 'implement' }] },
       });
-      const grants = yield* boundGrantsFor('acme');
+      const grants = yield* writtenGrantsFor('acme');
       assert.deepEqual(
         grants.map((g) => g.rules),
         [[]],
@@ -62,8 +66,8 @@ test('a RoleBinding of another factory is not handed, and none is where the requ
         since: SINCE,
         spec: { roleRef: { kind: 'ClusterRole', name: 'view' }, subjects: [{ kind: 'Agent', name: 'implement' }] },
       });
-      assert.deepEqual(yield* boundGrantsFor('acme'), []);
-      assert.deepEqual(yield* boundGrantsFor(null), []);
+      assert.deepEqual(yield* writtenGrantsFor('acme'), []);
+      assert.deepEqual(yield* writtenGrantsFor(null), []);
     }),
   ));
 
@@ -77,9 +81,22 @@ test('the built-in view is reachable by a ClusterRoleBinding, whose scope is eve
         since: SINCE,
         spec: { roleRef: { kind: 'ClusterRole', name: 'view' }, subjects: [{ kind: 'Agent', name: 'implement' }] },
       });
-      const [grant, ...rest] = yield* boundGrantsFor(null);
+      const [grant, ...rest] = yield* writtenGrantsFor(null);
       assert.equal(rest.length, 0);
       assert.deepEqual(grant?.binding, { kind: 'ClusterRoleBinding', name: 'everyone-reads', namespace: null });
       assert.ok((grant?.rules.length ?? 0) > 0);
+    }),
+  ));
+
+test('every request is handed the built-in binding that grants discovery and health to the group of every caller', () =>
+  on(
+    Effect.gen(function* () {
+      for (const factory of [null, 'acme']) {
+        const builtin = (yield* boundGrantsFor(factory)).filter((grant) => grant.binding.name === 'system:discovery');
+        assert.equal(builtin.length, 1);
+        assert.deepEqual(builtin[0]?.subjects, [{ kind: 'Group', name: 'system:authenticated' }]);
+        assert.deepEqual(builtin[0]?.rules, [{ resources: ['discovery', 'health'], resourceNames: [], verbs: ['get'] }]);
+        assert.equal(builtin[0]?.binding.namespace, null);
+      }
     }),
   ));

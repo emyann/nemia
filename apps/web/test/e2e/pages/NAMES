@@ -77,6 +77,7 @@ nemia-untrusted
 nemia-turn-on
 nemia
 factory-levels
+factory-access
 factory-agent
 factory-servers
 bridge

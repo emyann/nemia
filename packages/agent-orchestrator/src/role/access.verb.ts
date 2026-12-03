@@ -86,7 +86,9 @@ export const accessSet = (factory: string, mode: AccessMode, dryRun: boolean) =>
   Effect.gen(function* () {
     const door = yield* FactoryDoor;
     if (!(yield* door.factories.list()).includes(factory))
-      return yield* new Missing({ message: `no factory ${factory}: list them with nemia get factories, then nemia access <factory> ${mode}.` });
+      return yield* new Missing({
+        message: `no factory ${factory}: list them with nemia get factories, then nemia access <factory> ${mode}.`,
+      });
     const refused = mode === 'refuse' ? yield* refusedBy(factory) : [];
     if (!dryRun) yield* door.access.write(FactoryName.read(factory), mode);
     return { factory, mode, dryRun, refused } satisfies FactoryAccess;

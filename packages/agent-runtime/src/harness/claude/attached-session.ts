@@ -21,6 +21,7 @@ import {
   type SpawnOptions,
 } from '@anthropic-ai/claude-agent-sdk';
 import { attachedOptions } from './session-options.ts';
+import { claudeFolderOf, forgetHeldNeedsAuth } from './folder.ts';
 import { alive } from '../../process/alive.ts';
 import {
   appendAsk,
@@ -723,6 +724,7 @@ export const startSession = (
   }
   writeRun(root, run);
   live.unanswered.add(live.input.push(opening));
+  forgetHeldNeedsAuth(claudeFolderOf(r.config?.harnessFolder), Object.keys(r.mcpTokenFiles ?? {}));
   const q = query({
     prompt: live.input,
     options: {

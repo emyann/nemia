@@ -427,8 +427,10 @@ export type EngineShape = {
    * Refused — `McpStateRefused`, and nothing opened — in this order: a record that is not a map of servers by name; an empty record;
    * an entry with no `url`, a server the harness starts having no connection to report; and an engine with no Claude Code harness,
    * naming the harnesses it has.
+   * `harnessFolder` is the harness folder of the factory the server is recorded in (`HarnessArgs.harnessFolder`): the harness runs under it, so its
+   * per-server memory of a sign-in is the factory's alone and two factories' same-named servers never share one; absent, the engine's own.
    */
-  readonly mcpState: (servers: Record<string, RemoteMcpServer>) => Effect.Effect<McpServersRead, McpStateRefused>;
+  readonly mcpState: (servers: Record<string, RemoteMcpServer>, harnessFolder?: string) => Effect.Effect<McpServersRead, McpStateRefused>;
   /**
    * A sign-in to `name`, a remote server with an OAuth client, started (`service/mcp-sign-in.ts`). The road is chosen from what its
    * provider advertises (`routeOf`): by a code (`route: 'device'`), answered at once with the code to type, the provider's page to
@@ -441,28 +443,32 @@ export type EngineShape = {
    * Refused — `McpSignInRefused` — for a server with no OAuth client (or, by the browser, no callback port), an engine with no Claude
    * Code harness, a provider that could not be asked or gave no code, and (`held: true`) a sign-in to the server that still waits, or a
    * callback port another browser sign-in still waits on.
+   * `harnessFolder` is the harness folder of the factory the server is recorded in (`HarnessArgs.harnessFolder`): the harness runs under it, so its
+   * per-server memory of a sign-in is the factory's alone and two factories' same-named servers never share one; absent, the engine's own.
    */
-  readonly mcpSignIn: (name: string, server: RemoteMcpServer) => Effect.Effect<McpSignInStarted, McpSignInRefused>;
+  readonly mcpSignIn: (name: string, server: RemoteMcpServer, harnessFolder?: string) => Effect.Effect<McpSignInStarted, McpSignInRefused>;
   /**
    * The state of `name`'s last sign-in asked of this engine, from memory, spawning nothing: `none` where none was asked, or where this
    * engine restarted since. While one waits it carries what the sign-in answered (`started`), so a page opened later draws it again.
+   * A sign-in is kept by the server's name and its `harnessFolder`, as `mcpSignIn` is asked.
    */
-  readonly mcpSignInState: (name: string) => Effect.Effect<McpSignInState>;
+  readonly mcpSignInState: (name: string, harnessFolder?: string) => Effect.Effect<McpSignInState>;
   /**
    * The address a person's browser was sent back to once they approved `name`'s sign-in by the browser, pasted where the browser runs
    * on another machine than this engine, handed to the waiting sign-in's session (`mcpSubmitOAuthCallbackUrl`); the sign-in then
    * settles as it would have had the browser reached the callback port, and its state is answered as it stands. The address is put in
    * no refusal and no log. Refused — `McpSignInRefused`, its `callback` saying why — where no sign-in to `name` waits (`none-waiting`),
    * and where the address is not that sign-in's redirect with a code and a state (`callbackRefusal`), nothing handed on.
+   * The sign-in is the one kept for `name` and `harnessFolder`.
    */
-  readonly mcpSignInCallback: (name: string, url: string) => Effect.Effect<McpSignInState, McpSignInRefused>;
+  readonly mcpSignInCallback: (name: string, url: string, harnessFolder?: string) => Effect.Effect<McpSignInState, McpSignInRefused>;
   /**
    * `name`'s sign-in ended: a waiting one, by a code or by the browser, is cancelled (`ended: 'cancelled'`) and its state reads `none`;
    * otherwise the token this engine holds is removed, or Claude Code's sign-in cleared from its store (`claude mcp remove --scope
    * local`, in the folder its sign-in added it in), so a session handed the same bytes reads `needs-auth` (`ended: 'signed-out'`).
-   * Refused as `mcpSignIn` is.
+   * Refused as `mcpSignIn` is, and kept by `harnessFolder` as it is.
    */
-  readonly mcpSignOut: (name: string, server: RemoteMcpServer) => Effect.Effect<McpSignedOut, McpSignInRefused>;
+  readonly mcpSignOut: (name: string, server: RemoteMcpServer, harnessFolder?: string) => Effect.Effect<McpSignedOut, McpSignInRefused>;
   /**
    * Answer a task held open (`holdOpen`) that waits for one — phase `input-required`. Journalled as an `input` entry — `at`,
    * `text`, and `config` if given — which is returned, and which `view` carries as `state.inputs`. The next tick starts

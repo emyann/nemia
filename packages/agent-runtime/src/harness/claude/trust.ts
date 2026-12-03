@@ -14,9 +14,15 @@ import { replaceFile } from '../../core/replace.ts';
 /** Claude Code's config folder when `CLAUDE_CONFIG_DIR` moves it nowhere: `.claude` in the home, read at call time. */
 export const claudeHome = () => path.join(os.homedir(), '.claude');
 
-/** Claude Code's own `.claude.json`: in `CLAUDE_CONFIG_DIR` when it is set, else beside `~/.claude`, read at call time. */
-export const claudeConfigFile = () =>
-  process.env.CLAUDE_CONFIG_DIR ? path.join(process.env.CLAUDE_CONFIG_DIR, '.claude.json') : path.join(os.homedir(), '.claude.json');
+/**
+ * Claude Code's own `.claude.json`: in the harness folder `folder` where one is given, else in `CLAUDE_CONFIG_DIR` when it is set,
+ * else beside `~/.claude`, read at call time.
+ * @param folder The harness folder the sessions run under, or undefined for the engine's own.
+ */
+export const claudeConfigFile = (folder?: string) => {
+  const dir = folder ?? process.env.CLAUDE_CONFIG_DIR;
+  return dir ? path.join(dir, '.claude.json') : path.join(os.homedir(), '.claude.json');
+};
 
 /**
  * The path Claude Code keeps its trust of the folder `dir` under: the root of the repository's main checkout where `repository` names

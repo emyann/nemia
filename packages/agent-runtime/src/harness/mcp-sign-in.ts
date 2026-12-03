@@ -23,6 +23,7 @@ import { mcpServerOf } from './mcp.ts';
 import type { RemoteMcpServer } from './seam.ts';
 import { programIn, programOnPath } from './harness-bin.ts';
 import { withoutTelemetry } from './telemetry.ts';
+import { claudeFolderEnv } from './claude/folder.ts';
 
 /** How long a sign-in waits for the person to approve in their browser before its session is ended and the sign-in is `expired`. */
 export const SIGN_IN_MS = 300_000;
@@ -121,9 +122,10 @@ export const mcpAddArgs = (name: string, server: RemoteMcpServer) => {
  * @param name The name the server was added under.
  * @param server The remote server, added again first so that the remove finds its key.
  * @param cwd The folder the sign-in added it in, whose local scope it is cleared from.
+ * @param folder The harness folder the sign-in ran under, whose own `.claude.json` holds the local scope; undefined for the engine's own.
  */
-export const clearSignIn = async (cli: McpCli, name: string, server: RemoteMcpServer, cwd: string) => {
-  const env = withoutTelemetry(process.env);
+export const clearSignIn = async (cli: McpCli, name: string, server: RemoteMcpServer, cwd: string, folder?: string) => {
+  const env = { ...withoutTelemetry(process.env), ...claudeFolderEnv(folder) };
   await cli(mcpAddArgs(name, server), { cwd, env });
   const removed = await cli(['mcp', 'remove', '--scope', 'local', name], { cwd, env });
   if (removed.code === 0) return undefined;
@@ -155,7 +157,7 @@ export type McpSignInSession = {
 export type McpSignInAsk = (
   name: string,
   server: RemoteMcpServer,
-  how: { readonly cwd: string; readonly executable: string | undefined; readonly redirectUri: string },
+  how: { readonly cwd: string; readonly executable: string | undefined; readonly redirectUri: string; readonly folder?: string },
 ) => Promise<McpSignInSession>;
 
 /**
@@ -176,8 +178,9 @@ type Authenticating = {
  * until the server reads `connected` or `failed`, or the session is ended. The Claude Code child listens on the callback port itself.
  * @param name The name the server is handed under.
  * @param server The remote server to sign in to.
+ * @param how Where it runs: its folder, the program, the redirect address, and the harness folder it runs under (`claudeFolderEnv`).
  */
-export const claudeMcpSignIn: McpSignInAsk = async (name, server, { cwd, executable, redirectUri }) => {
+export const claudeMcpSignIn: McpSignInAsk = async (name, server, { cwd, executable, redirectUri, folder }) => {
   const abort = new AbortController();
   let close = () => {};
   const held: AsyncIterable<never> = {
@@ -196,7 +199,7 @@ export const claudeMcpSignIn: McpSignInAsk = async (name, server, { cwd, executa
     settingSources: [],
     strictMcpConfig: true,
     mcpServers: { [name]: mcpServerOf(server) },
-    env: withoutTelemetry(process.env),
+    env: { ...withoutTelemetry(process.env), ...claudeFolderEnv(folder) },
     ...(executable === undefined ? {} : { pathToClaudeCodeExecutable: executable }),
   };
   const end = () => {

@@ -66,6 +66,14 @@ export type HarnessArgs = {
    */
   projectMcpFrom?: string;
   /**
+   * The harness's own config folder for this task's sessions, absolute: where it keeps what it writes about a session — its own
+   * settings, trust records, transcripts and server-state caches — as a Pod's volume gives a container a folder of its own. Read by a
+   * harness that declares `harnessFolder` (Claude Code, which runs under it as `CLAUDE_CONFIG_DIR`, its credentials staying in the
+   * engine's own store); refused on any other, and beside an `env` that sets the variables it sets. Absent: the engine's own folder.
+   * Journalled with the task, and kept by every attempt of it. Refused unless an absolute path with no NUL in it.
+   */
+  harnessFolder?: string;
+  /**
    * The context window the session is given, in tokens — `200000`. Given to Claude Code as `--autocompact`: past about it
    * the session compacts its conversation, a summary in place of what it read, and carries on, a job and a long-lived session
    * alike. Every attempt gets the same window, a continuation included. Absent: the harness's own, which is the
@@ -200,6 +208,7 @@ const KEYS: Record<keyof HarnessArgs, true> = {
   mcp: true,
   projectMcp: true,
   projectMcpFrom: true,
+  harnessFolder: true,
   contextTokens: true,
   worktree: true,
   budgetUsd: true,
@@ -385,6 +394,7 @@ const ownArgsRefusalOf = (config: HarnessArgs) =>
   codexArgsRefusalOf(config.codex) ??
   commandArgsRefusalOf(config) ??
   projectMcpRefusalOf(config) ??
+  harnessFolderRefusalOf(config) ??
   mountsRefusalOf(config.mounts) ??
   admissionRefusalOf(config.callAdmission) ??
   mayAskRefusalOf(config) ??
@@ -447,6 +457,22 @@ const projectMcpRefusalOf = ({ projectMcp, projectMcpFrom, mcp }: HarnessArgs) =
   const both = projectMcp.find((n) => typeof mcp === 'object' && mcp !== null && Object.hasOwn(mcp, n));
   if (both !== undefined) {
     return `\`projectMcp\` names \`${both}\`, and \`mcp.${both}\` gives a server of that name too: one would hide the other. Give the task's server another name, or take the name off \`projectMcp\`.`;
+  }
+  return undefined;
+};
+
+/** The variables a harness folder sets on a session, which a task's own `env` may not set beside it. */
+const FOLDER_VARIABLES = ['CLAUDE_CONFIG_DIR', 'CLAUDE_SECURESTORAGE_CONFIG_DIR'];
+
+/** Why a task's `harnessFolder` cannot be the folder its sessions run under — or `undefined`: no absolute folder, or an `env` that sets what it sets. */
+const harnessFolderRefusalOf = ({ harnessFolder, env }: HarnessArgs) => {
+  if (harnessFolder === undefined) return undefined;
+  if (!(isArg(harnessFolder) && path.isAbsolute(harnessFolder))) {
+    return `\`harnessFolder: ${JSON.stringify(harnessFolder)}\` is not an absolute folder. Name the harness's config folder by its absolute path, or leave it out for the engine's own.`;
+  }
+  const set = FOLDER_VARIABLES.find((name) => typeof env === 'object' && env !== null && Object.hasOwn(env, name));
+  if (set !== undefined) {
+    return `\`harnessFolder\` runs the session's harness under that folder and sets \`${set}\` itself, and \`env.${set}\` sets it too: one would hide the other. Take ${set} off \`env\`, or leave \`harnessFolder\` out.`;
   }
   return undefined;
 };

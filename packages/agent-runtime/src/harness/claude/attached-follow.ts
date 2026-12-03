@@ -24,7 +24,7 @@ import type { Followed, TranscriptCursor, TranscriptEvent } from '../seam.ts';
 import { readTranscript } from '../transcript.ts';
 import { marked, type PartialAt } from '../detached/follow.ts';
 import { partialMarksOf } from './stream.ts';
-import { attachedStateOf, filesOf, heldHere, isOpen, readRun, type AttachedRun } from './attached-file.ts';
+import { attachedStateOf, filesOf, harnessFolderOfRun, heldHere, isOpen, readRun, type AttachedRun } from './attached-file.ts';
 import { claudeTranscriptEvents, claudeTranscriptFile } from './transcript.ts';
 
 /** One follower of a session: what wakes it, and the moments pushed for it since its last wake, in the order they were said. */
@@ -61,7 +61,7 @@ const over = (source: PushSource, name: string, run: AttachedRun | undefined) =>
 /** The transcript of the session `name`'s Claude Code, read from `cursor`: the file `opsOf.transcript` reads, and its cursor. */
 const events = (name: string, run: AttachedRun, cursor: TranscriptCursor | undefined) =>
   Effect.tryPromise({
-    try: () => readTranscript(run.sessionId ? claudeTranscriptFile(run.sessionId) : undefined, cursor, claudeTranscriptEvents),
+    try: () => readTranscript(run.sessionId ? claudeTranscriptFile(run.sessionId, harnessFolderOfRun(run)) : undefined, cursor, claudeTranscriptEvents),
     catch: (e) => refusal(`\`${name}\`'s transcript cannot be read: ${e instanceof Error ? e.message : String(e)}`),
   });
 

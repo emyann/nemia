@@ -19,6 +19,7 @@ import type { SpawnRequest } from '../seam.ts';
 import { withoutTelemetry } from '../telemetry.ts';
 import { quote, WORDS_QUOTE } from '../../core/quote.ts';
 import { claudeExecutableOf } from '../mcp-sign-in.ts';
+import { claudeFolderEnv } from './folder.ts';
 import { CLAUDE_SIGN_IN } from './vocabulary.ts';
 import type { ClaudeSignInAsk } from '../../../contracts/claude-sign-in.contract.ts';
 
@@ -89,10 +90,10 @@ const askedIn = (executable: string, cwd: string | undefined, env: NodeJS.Proces
 
 /**
  * Asks `<executable> auth status` in the session's working root and environment — the engine's, less its telemetry, under the task's
- * own `config.env`, where a token given to the session is — as the user the engine runs as, bounded by `ms`.
+ * harness folder (`claudeFolderEnv`) and its own `config.env`, where a token given to the session is — as the user the engine runs as, bounded by `ms`.
  */
 const askClaudeSignIn = (executable: string, r: SpawnRequest, ms: number) =>
-  askedIn(executable, r.cwd, { ...withoutTelemetry(process.env), ...r.config?.env }, ms) satisfies Asked;
+  askedIn(executable, r.cwd, { ...withoutTelemetry(process.env), ...claudeFolderEnv(r.config?.harnessFolder), ...r.config?.env }, ms) satisfies Asked;
 
 /**
  * Whether Claude Code is signed in on this machine under `env` (less its telemetry), by `auth status` as a job's spawn asks it: the

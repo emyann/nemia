@@ -367,7 +367,7 @@ export function heapFindings(graph: Graph, options: FindOptions = {}) {
     edges: graph.firstEdge[graph.count],
     holders,
     unnamed: unnamedOf(graph, chains, dom, top),
-    closures: closuresOf(graph, chains, dom, 30),
+    closures: closuresOf(graph, chains, dom, 60),
     texts: groups
       .map(groupOf)
       .sort((a, b) => b.mb - a.mb)

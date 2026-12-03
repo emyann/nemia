@@ -2,7 +2,7 @@
  * A heap of known content, for the heap measure's snapshot reader: `node --expose-gc heap-planted.ts <file>` plants a registry of named
  * holders, then writes the snapshot to `<file>`. Under `planted`, four briefs of 8192 characters: three of one text, each built apart so no
  * two share a string, and one that agrees with it to its 5000th character; a body of 6000; a text too short to be grouped. Under
- * `closure`, a function whose Map holds a text of 300 KB; under `weak`, a WeakMap whose value only its key, held elsewhere, keeps alive.
+ * `closure`, a function whose Map holds a text of 300 KB; under `strong`, an object (in a holder of its own) that a `WeakRef` under `weakly` also points at.
  */
 import v8 from 'node:v8';
 import { exactStrings, REGISTRY } from '../../../store-measure/snapshot.ts';
@@ -14,7 +14,10 @@ const text = (head: string, length: number, odd = -1) =>
 
 const kept = new Map<string, string>([['k', text('closure-text-', 300_000)]]);
 const holdKept = () => kept.size;
-const key = {};
+const weakened = () => {
+  const held = { brief: text('strong-', 5000) };
+  return { strong: { inner: held }, weakly: new WeakRef(held) };
+};
 
 const registry = {
   planted: {
@@ -28,10 +31,10 @@ const registry = {
     small: { brief: text('small-', 100) },
   },
   closure: holdKept,
-  weak: new WeakMap<object, { brief: string }>([[key, { brief: text('weak-', 5000) }]]),
+  ...weakened(),
 };
 const world = globalThis as Record<string, unknown>;
 world[REGISTRY] = registry;
-world.plantedKey = key;
+await new Promise((resolve) => setImmediate(resolve));
 global.gc?.();
 v8.writeHeapSnapshot(process.argv[2]);

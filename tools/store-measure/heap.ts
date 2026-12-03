@@ -75,7 +75,7 @@ export type HeapMeasure = {
   date: string;
   from: string;
   engine: string;
-  counts: { runs: number; finishedRuns: number; openRuns: number };
+  counts: { runs: number; finishedRuns: number; openRuns: number; tasks: number };
   passes: number;
   heapLimitMb: number;
   heapMb: { built: number; afterOne: number; afterEach: number[]; afterN: number };
@@ -161,17 +161,37 @@ type Item = {
   status: { status: string };
 };
 
-/** The run list at the largest page the api answers (it refuses an answer past its bound), from 500 down. */
+/** One page of the run list: its items, and the word that asks for the next, absent on the last. */
+type Page = { items: Item[]; metadata?: { continue?: string } };
+
+/**
+ * Every run of the store, a page at a time: the largest page the api answers (it refuses an answer past its bound), from 500 down, then
+ * each page after it by the word the one before gave.
+ */
 async function listedWithin(s: Served) {
   for (const listLimit of [500, 200, 100, 50, 20, 5]) {
     try {
-      return { listed: (await getJson(s.built.app, `/api/runs?limit=${listLimit}`, s.token)) as { items: Item[] }, listLimit };
+      const items: Item[] = [];
+      let page = (await getJson(s.built.app, `/api/runs?limit=${listLimit}`, s.token)) as Page;
+      items.push(...page.items);
+      while (page.metadata?.continue) {
+        const next = `/api/runs?limit=${listLimit}&continue=${encodeURIComponent(page.metadata.continue)}`;
+        page = (await getJson(s.built.app, next, s.token)) as Page;
+        items.push(...page.items);
+      }
+      return { listed: { items }, listLimit };
     } catch (err) {
       if (listLimit === 5) throw err;
     }
   }
   throw new Error('no page of the run list was asked');
 }
+
+/** How many tasks the engine's store holds: the folders of its `tasks`, none where it has none. */
+const tasksIn = (root: string) => {
+  const dir = path.join(root, 'ae', 'tasks');
+  return fs.existsSync(dir) ? fs.readdirSync(dir).length : 0;
+};
 
 /** What the reads ask of, chosen on an app of its own so the measured app starts with empty memos. */
 async function chosen(root: string, fence: Fence) {
@@ -204,6 +224,7 @@ async function chosen(root: string, fence: Fence) {
         runs: runs.length,
         finishedRuns: runs.filter((r) => FINISHED.has(r.status)).length,
         openRuns: runs.filter((r) => !FINISHED.has(r.status)).length,
+        tasks: tasksIn(root),
       },
     };
   } finally {
@@ -211,7 +232,10 @@ async function chosen(root: string, fence: Fence) {
   }
 }
 
-/** The url each read asks, null where the copy has no run, step or factory to ask it of. */
+/**
+ * The url each read asks, null where the copy has no run, step or factory to ask it of.
+ * @param asked The run, step and factory the reads ask of, and the page the run list is asked in.
+ */
 export function readsAsked(asked: HeapAsked) {
   const run = (id: string | null) => (id === null ? null : `/api/runs/${encodeURIComponent(id)}`);
   const finished = run(asked.finishedRun);

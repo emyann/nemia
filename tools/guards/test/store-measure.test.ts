@@ -330,16 +330,18 @@ test("on an empty store the loop's measure times the passes, the loop's delay an
 
 test('the heap measure refuses what it cannot be called with, exit 2, and a snapshot inside the checkout or a store', () => {
   const from = scratch('store-measure-heap-from-');
+  const stores = ['--from', from, '--engine', from];
   for (const args of [
     ['--bogus'],
     ['stray'],
     ['--passes'],
-    ['--passes', '1'],
-    ['--passes', 'x'],
+    [...stores, '--passes', '1'],
+    [...stores, '--passes', 'x'],
     ['--json'],
     ['--from', path.join(from, 'not-there')],
   ])
     assert.equal(typeof heapArgsOf(args, {}), 'string', `refused: ${args.join(' ')}`);
+  assert.equal(typeof heapArgsOf([...stores, '--passes', '2'], {}), 'object', 'the same stores with a good count are taken');
   assert.deepEqual(heapArgsOf(['--from', from, '--engine', from, '--passes', '3', '--json', 'out.json'], {}), {
     from,
     engine: from,
@@ -381,6 +383,7 @@ test('on an empty store the heap measure reports every read, names each memo, an
   assert.equal(ran.status, 0, ran.stderr);
   const written = JSON.parse(fs.readFileSync(json, 'utf8')) as HeapMeasure;
   assert.equal(written.counts.runs, 0);
+  assert.equal(written.counts.tasks, 0);
   for (const key of ['built', 'afterOne', 'afterN'] as const) assert.ok(Number.isFinite(written.heapMb[key]), key);
   assert.equal(written.heapMb.afterEach.length, 1);
   assert.deepEqual(Object.keys(written.reads), [...HEAP_READS]);
@@ -421,5 +424,5 @@ test('the snapshot reader names the planted holders, their texts by field, and t
   );
   const holder = (name: string) => found.holders.find((h) => h.name === name);
   assert.ok((holder('planted')?.retainedMb ?? 0) * 1e6 >= 4 * 8192);
-  assert.ok((holder('weak')?.retainedMb ?? 1) * 1e6 < 5000, 'a WeakMap value is retained by its key, not by the map');
+  assert.ok((holder('strong')?.retainedMb ?? 0) * 1e6 >= 5000, 'an object a WeakRef also points at is retained by its strong holder alone');
 });

@@ -22,7 +22,7 @@ import { repoName } from '@/lib/factory';
 import { container, hairline } from '@/lib/meaning';
 import { libraryCount, libraryQuery } from '@/lib/api/storeLibrary';
 import { Reading, ReadingLines } from '@/components/look';
-import { Skeleton } from '@/components/ui/ds';
+import { Body, Skeleton } from '@/components/ui/ds';
 
 /**
  * How many items the store's library holds, besides what this repository offers, and a link to the Library, where a factory's adds are
@@ -190,12 +190,10 @@ function FactoryLinks() {
     <ul className="flex flex-col gap-1">
       {sidebarFactories(factories, undefined, undefined).map((factory) => (
         <li key={factory.name}>
-          <Link
-            {...skillsLink({ factory: factory.name })}
-            data-pick-factory={factory.name}
-            className={`font-mono text-body-medium ${LINK}`}
-          >
-            {factory.name}
+          <Link {...skillsLink({ factory: factory.name })} data-pick-factory={factory.name} className={LINK}>
+            <Body component="span" size="medium" className="font-mono">
+              {factory.name}
+            </Body>
           </Link>
         </li>
       ))}

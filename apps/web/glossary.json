@@ -251,7 +251,7 @@
     },
     {
       "term": "Seat",
-      "meaning": "where a page sits in the frame, read from its path alone by `seatOf` (`apps/web/src/components/nav/nav.ts`): at the store's level under a line of the sidebar, or at a factory's under a place of it; it says what the rail and the pane light, and the page's name (`pageNameOf`).",
+      "meaning": "where a page sits in the frame, read from its path alone by `seatOf` (`apps/web/src/components/nav/nav.ts`): at the store's level under a line of the sidebar, or at a factory's under a place of it; it says what the sidebar lights, and the page's name (`pageNameOf`).",
       "type": "Seat"
     },
     {

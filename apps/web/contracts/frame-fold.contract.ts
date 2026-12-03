@@ -16,7 +16,7 @@ export type FrameWidth = 'narrow' | 'medium' | 'wide';
 /** What the frame's fold is decided from. */
 export type FrameAt = {
   readonly width: FrameWidth;
-  /** The sidebar as the person last left it (`useSidebar().open`): open, or folded by them with the menu button or Ctrl+B. */
+  /** The sidebar as the person last left it (`useFrameSidebar().open`): open, or folded by them with the menu button or Ctrl+B. */
   readonly sidebarOpen: boolean;
   /** The address's `?bar=` names a thing to show (`useBar().open`), on any page, hers included. */
   readonly barOpen: boolean;

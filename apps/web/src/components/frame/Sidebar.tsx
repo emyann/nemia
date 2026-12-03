@@ -303,7 +303,7 @@ function AccountMenu({ lit, folded }: { lit: boolean; folded: boolean }) {
         >
           <Avatar fallback="Y" size={32} className="bg-surface-container-highest text-on-surface" />
           {!folded && (
-            <Label component="span" size="large">
+            <Label component="span" size="large" className="ml-3">
               Account
             </Label>
           )}
@@ -352,7 +352,7 @@ function SidebarBody({
               size="medium"
               colorRole="on-surface-variant"
               data-sidebar-level
-              className="truncate font-mono leading-none uppercase"
+              className="font-mono leading-tight break-words uppercase"
             >
               {herLine(level, presence)}
             </Body>

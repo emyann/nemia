@@ -14,7 +14,7 @@ import { frameRunsQuery } from '../nav/nav';
 import { FrameSidebarProvider, HerSheetProvider } from './HerSheet';
 import { Sidebar } from './Sidebar';
 import { nemiaLevel } from '../../../.storybook/fixtures/agents';
-import { quietChat } from '../../../.storybook/fixtures/frame';
+import { quietChat, restingChat } from '../../../.storybook/fixtures/frame';
 import { factoryView, openRuns, seeded } from '../../../.storybook/fixtures/proposals';
 import { DRAWN_RUNS, waits } from '../../../.storybook/fixtures/sidebar';
 
@@ -123,6 +123,16 @@ export const AccountMenu: Story = {
     await userEvent.click(account);
     await waitFor(() => expect(screen.getAllByRole('menuitem')).toHaveLength(5));
     await expect(screen.getByRole('menuitem', { name: 'Tokens' })).toHaveAttribute('href', '/tokens');
+  },
+};
+
+/** Her longest line, `Semi-auto · resting`: it wraps under her name and is read whole. */
+export const HerLineResting: Story = {
+  parameters: { at: '/factories/nemia/runs', msw: restingChat },
+  play: async ({ canvasElement }) => {
+    const line = canvasElement.querySelector<HTMLElement>('[data-sidebar-level]')!;
+    await waitFor(() => expect(line).toHaveTextContent('Semi-auto · resting'));
+    await expect(line.scrollWidth).toBeLessThanOrEqual(line.clientWidth);
   },
 };
 

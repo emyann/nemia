@@ -16,14 +16,20 @@ const QUIET_CHAT: ChatHistory = {
   presence: { up: true, answering: false, waitsOnYou: 0, unread: 0, wakes: true },
 };
 
-/** Her chat's read answered empty, and its stream held open with no event, as a live stream at rest. */
-export const quietChat = [
-  http.get('/api/nemia/chat', () => HttpResponse.json(QUIET_CHAT)),
+/** Her chat's read answered empty with `chat`'s presence, and its stream held open with no event, as a live stream at rest. */
+const chatAt = (chat: ChatHistory) => [
+  http.get('/api/nemia/chat', () => HttpResponse.json(chat)),
   http.get(
     '/api/nemia/chat/stream',
     () => new HttpResponse(new ReadableStream({ start: () => undefined }), { headers: { 'content-type': 'text/event-stream' } }),
   ),
 ];
+
+/** Her chat read empty, her session up. */
+export const quietChat = chatAt(QUIET_CHAT);
+
+/** Her chat read empty, her session not up but a message would start it: she reads as resting. */
+export const restingChat = chatAt({ ...QUIET_CHAT, presence: { ...QUIET_CHAT.presence, up: false } });
 
 /** The instant the pause stories' pause was put at. */
 const PAUSED_AT = '2026-11-16T14:05:00.000Z';

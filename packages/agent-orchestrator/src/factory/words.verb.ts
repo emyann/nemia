@@ -42,7 +42,7 @@ export const factoryRules = (home: string, name: string) =>
  * @param name The factory's name.
  * @param words The words to write, null to remove the rules, undefined to read them.
  */
-export const ruled = (name: string, words: string | null | undefined) =>
+const ruled = (name: string, words: string | null | undefined) =>
   Effect.gen(function* () {
     const door = yield* FactoryDoor;
     const factory = FactoryName.read(name);
@@ -103,7 +103,7 @@ export const instructionPlaced = (name: string, at: InstructionAt | undefined) =
  * @param name The factory's name.
  * @param at Where to keep the instruction, null to clear the key, undefined to read.
  */
-export const placed = (name: string, at: InstructionAt | null | undefined) =>
+const placed = (name: string, at: InstructionAt | null | undefined) =>
   Effect.gen(function* () {
     if (at !== undefined) yield* instructionPlaced(name, at ?? undefined);
     return yield* instructionNow(name);
@@ -119,7 +119,7 @@ type Instructed = FactoryInstruction & { removed?: boolean };
  * @param name The factory's name.
  * @param words The text to keep, or null to remove it.
  */
-export const instructed = (name: string, words: string | null) =>
+const instructed = (name: string, words: string | null) =>
   Effect.gen(function* () {
     const door = (yield* FactoryDoor).instruction;
     const factory = FactoryName.read(name);

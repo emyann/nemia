@@ -12,7 +12,7 @@ import { scratch } from 'test-kit/scratch';
 import { type Called, type Gh, type Rule, bareOrigin, ghIn, gitIn } from './origin.ts';
 
 /** The program. */
-export const SCRIPT = path.join(import.meta.dirname, '..', 'sdlc', 'carried', 'land.ts');
+const SCRIPT = path.join(import.meta.dirname, '..', 'sdlc', 'carried', 'land.ts');
 
 /** The stub `nemia`: `get` answers the fixture of runs, any other call is recorded. */
 const NEMIA = `#!${process.execPath}

@@ -32,7 +32,7 @@ export const checksDue: ChecksDueOf = (checks) => {
  * @param phase The phase the check's task stands in.
  * @param exited Whether its last attempt exited with a code (`attemptVerdict` a number).
  */
-export const standingOf = (phase: TaskPhase, exited: boolean) => {
+const standingOf = (phase: TaskPhase, exited: boolean) => {
   const standing: CheckStanding =
     phase === 'unknown'
       ? 'waiting'

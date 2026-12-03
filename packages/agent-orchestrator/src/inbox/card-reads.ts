@@ -18,6 +18,7 @@ export type CardReads = { readonly kept: Map<string, KeptCardRead>; parsed: numb
  * @param kept What was kept for the file, none where nothing was.
  * @param file The card's file name.
  * @param text The card's text as read now.
+ * @public
  */
 export const cardReadServed: CardReadServed = (kept, file, text) => kept !== undefined && kept.file === file && kept.text === text;
 

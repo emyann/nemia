@@ -10,7 +10,7 @@ import v8 from 'node:v8';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 
 /** How often the heap is sampled while a pass or a read runs, in ms. */
-export const SAMPLE_EVERY_MS = 5;
+const SAMPLE_EVERY_MS = 5;
 
 /** What one pass or read cost: its time, the heap before it and at its peak, how blind the sample was, and the process's mark. */
 export type Sampled = {

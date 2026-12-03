@@ -58,7 +58,7 @@ const daemonLines = (answer: Daemon, json: boolean) =>
  * @param read The api's answer of `GET /api/daemon`.
  * @param json Whether `--json` was typed.
  */
-export const daemonRead = (read: DaemonRead, json: boolean) => {
+const daemonRead = (read: DaemonRead, json: boolean) => {
   const { daemon: lease, quota, ceilings, passes } = read;
   if (json && (quota !== undefined || ceilings !== undefined || passes !== undefined)) return [JSON.stringify(read, null, 2)];
   return [

@@ -418,14 +418,8 @@ export type SignInStateWord = (typeof SIGN_IN_STATES)[number];
 /** The road a sign-in takes: a code typed at the provider's page (`device`), or an address the person's browser opens (`browser`). */
 export const SIGN_IN_ROUTES = ['device', 'browser'] as const;
 
-/** One of `SIGN_IN_ROUTES`. */
-export type SignInRoute = (typeof SIGN_IN_ROUTES)[number];
-
 /** How a sign-out ended: a waiting sign-in was cancelled, or the sign-in a server held was removed. */
 export const SIGN_IN_ENDINGS = ['cancelled', 'signed-out'] as const;
-
-/** One of `SIGN_IN_ENDINGS`. */
-export type SignInEnding = (typeof SIGN_IN_ENDINGS)[number];
 
 /**
  * Where a definition — a Workflow, an Agent, a Skill — is read from, in the order a factory looks a name up: the factory's own tree
@@ -1081,6 +1075,3 @@ export const READ_SHAPES = ['page', 'cursor', 'part', 'one', 'stream', 'bytes'] 
  * it).
  */
 export const PROGRAM_PHASES = ['Pending', 'Running', 'Down'] as const;
-
-/** One of `PROGRAM_PHASES`. */
-export type ProgramPhase = (typeof PROGRAM_PHASES)[number];

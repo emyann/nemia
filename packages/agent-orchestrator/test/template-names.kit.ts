@@ -17,7 +17,7 @@ export const ROOT = path.join(import.meta.dirname, '..', '..', '..');
 const SOURCE_DIRS = ['src', 'bin', 'place'];
 
 /** The core's folders: each package's and each app's source, but the templates package and the documentation site. */
-export const CORE_DIRS = [
+const CORE_DIRS = [
   ...fs
     .readdirSync(path.join(ROOT, 'packages'))
     .filter((p) => p !== 'templates')

@@ -29,7 +29,7 @@ const UNJUDGED = { inFlight: true, wants: false } as const;
  * The cap on runs in flight as it holds now (`slotsOf`): `cap`, 0 for none; `inFlight`, the runs that count against it in the order a
  * pass admits them (`admissionOrder`), null with no cap; and `held`, the runs it holds, each with the count it is held at (`heldRuns`).
  */
-export type Slots = { cap: number; inFlight: string[] | null; held: Map<string, RunSlot> };
+type Slots = { cap: number; inFlight: string[] | null; held: Map<string, RunSlot> };
 
 /** `e`, its `view` of a task answered from `listed`, the one look a read took, and of a task filed since by the engine itself. */
 const seenIn = (e: Engine, listed: ReadonlyMap<string, TaskView>) => ({

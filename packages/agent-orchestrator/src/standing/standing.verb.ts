@@ -223,12 +223,6 @@ export const passStanding = Effect.fn('passStanding')(function* (runs: readonly 
 /** Where the branches stand where nothing was read: what a reader asks nothing through, all of it unread. */
 export const NOTHING_READ: PassStanding = { read: new Map() };
 
-/**
- * Every branch of a run's repository and its commit as `git` read them: none where nothing of the repository was read.
- * @param git The reader whose heads of a repository are taken.
- */
-export const headsOver = (git: BranchReader) => (run: RepositoryRun) => Object.fromEntries(git.heads(run.repo));
-
 /** What a read off the tick says of a question no pass asked, with no `standing.json`: no pass has read it yet. */
 const NO_SNAPSHOT = 'no pass has read where it stands yet: nemia up reads it';
 

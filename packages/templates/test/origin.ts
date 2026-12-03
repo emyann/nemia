@@ -120,7 +120,7 @@ export const rollup = (rest: Record<string, unknown>, ...others: Record<string, 
   });
 
 /** A `ci` that passed. */
-export const GREEN = rollup({ status: 'COMPLETED', conclusion: 'SUCCESS' });
+const GREEN = rollup({ status: 'COMPLETED', conclusion: 'SUCCESS' });
 
 /** The rules under which every verb of the script passes in `repo`: one open pull request at its HEAD, and a green `ci`. */
 export const passing = (repo: string) =>

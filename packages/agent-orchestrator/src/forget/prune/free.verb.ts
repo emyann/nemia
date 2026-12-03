@@ -193,13 +193,13 @@ export const freeOnce = Effect.fn('freeOnce')(function* (
 });
 
 /** The floor between the end of one pass and the start of the next, where a loop names none. */
-export const PACE_FLOOR: Duration.Input = '1 second';
+const PACE_FLOOR: Duration.Input = '1 second';
 
 /**
  * What wakes a loop: a name under one of `under` and under none of `except`, published to `hub`, which is the process's `StoreWrites`
  * where it is not given.
  */
-export type Wakes = { readonly under: readonly string[]; readonly except?: readonly string[]; readonly hub?: PubSub.PubSub<string> };
+type Wakes = { readonly under: readonly string[]; readonly except?: readonly string[]; readonly hub?: PubSub.PubSub<string> };
 
 /**
  * A loop's pace: its backstop (`every`) and the floor between two passes (`floor`, `PACE_FLOOR` where not given); what wakes it

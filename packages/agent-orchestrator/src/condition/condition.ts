@@ -174,7 +174,7 @@ export const conditionWaitWords = (
     .join(' · ');
 
 /** How long a condition may stay written Unknown before the step says it waits on a person: an hour, in milliseconds. */
-export const CONDITION_PATIENCE = 3_600_000;
+const CONDITION_PATIENCE = 3_600_000;
 
 /**
  * Whether a check has waited too long on a condition written Unknown: written Unknown for the try the step is on, and Unknown since at
@@ -184,6 +184,7 @@ export const CONDITION_PATIENCE = 3_600_000;
  * @param current The try the step is on, from 1.
  * @param now The pass's clock, in milliseconds since the epoch.
  * @param patience How long Unknown may stand, in milliseconds.
+ * @public
  */
 export const conditionOverdue: ConditionOverdue = (written, current, now, patience) =>
   written !== null && written.try === current && written.status === 'Unknown' && now - written.since >= patience;

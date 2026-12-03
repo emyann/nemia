@@ -293,7 +293,7 @@ function dominatorsOf(order: Uint32Array, place: Uint32Array, rows: ReturnType<t
 }
 
 /** What the dominator tree says of a graph: each node's immediate dominator (NONE for the root, or unreached) and retained bytes. */
-export type Retained = { idom: Uint32Array; retained: Float64Array };
+type Retained = { idom: Uint32Array; retained: Float64Array };
 
 /**
  * Each node's immediate dominator and retained size: its own size and that of every node only it holds alive.

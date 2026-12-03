@@ -118,7 +118,7 @@ export type TryFact = RunKeys & {
  * One skill a try was offered: its name as the step writes it, and, off its frozen copy, the tokens of its listing and of each
  * turn, null where its copy was not read.
  */
-export type OfferedSkill = { skill: string; listed: number | null; perTurn: number | null };
+type OfferedSkill = { skill: string; listed: number | null; perTurn: number | null };
 
 /** One check of a try (`TryFact.checks`): its name (`check` for a step's `check: <line>`), the ms it ran, and its verdict. */
 export type CheckFact = { name: string; ms: number | null; verdict: CheckVerdict | null };

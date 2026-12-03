@@ -2,9 +2,8 @@
  * The programs' controller over the engine's stand-in and a token store of its own (`programsBeat`): one task filed for a declared program
  * — the command harness, long-lived, in the factory's tree, with a session token whose record is no run's —, none filed again by a second
  * beat or once the runtime settled it, a stop asked for the one whose factory went, and the old id stopped and the new one filed where
- * what a program runs changed. The record of the ids it filed is the store's `programs.json`. A program's task asks the memory a program
- * uses (`PROGRAM_RESOURCES`), counted at that by the store's own admission over the runtime itself, where a session keeps the store's
- * default ask; and a program an older daemon filed with no ask of its own is stopped and filed again with it.
+ * what a program runs changed. The record of the ids it filed is the store's `programs.json`. A program an older daemon filed with no memory
+ * of its own is stopped and filed again with it (`PROGRAM_RESOURCES`); how admission counts that ask is `program.verb.boundary.test.ts`.
  */
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -12,13 +11,10 @@ import path from 'node:path';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect } from 'effect';
-import { Engine as RuntimeEngine, type Sighting } from 'agent-runtime';
 import { testEngine } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
 import { StoreRoot } from '../config/root.store.ts';
-import { engineOf, EngineService, storeAdmission, storeLimits, type Engine } from '../runtime-client.ts';
-import { settingsOf, type Env } from '../config/config.store.ts';
-import { asyncOps, type AsyncRunner } from '../../test/promised.ts';
+import { engineOf, EngineService } from '../runtime-client.ts';
 import { PROGRAM_RESOURCES } from './program.ts';
 import { SESSION_TOKEN } from '../filed/filed.ts';
 import { TokenDoor, tokenDoorAt } from '../token/token.store.ts';
@@ -37,14 +33,11 @@ const listed = (run: string, name = 'mill') =>
     programs: { 'ci-writer': { run, writes: ['ci'] } },
   }) as FactoryListing;
 
-/**
- * A store of its own, an engine's stand-in (or the engine `over` builds at the store's root), and a beat over the programs the given
- * factories declare.
- */
-const world = (over?: (root: string) => Engine) => {
+/** A store of its own, an engine's stand-in, and a beat over the programs the given factories declare. */
+const world = () => {
   const root = scratch('wf-programs-');
   const stand = testEngine();
-  const layers = [EngineService.layer(over?.(root) ?? engineOf(stand.layer)), tokenDoorAt(root), StoreRoot.layer(root)] as const;
+  const layers = [EngineService.layer(engineOf(stand.layer)), tokenDoorAt(root), StoreRoot.layer(root)] as const;
   const beat = (...factories: FactoryListing[]) =>
     Effect.runPromise(
       programsBeat(declaredPrograms(factories)).pipe(Effect.provide(layers[0]), Effect.provide(layers[1]), Effect.provide(layers[2])),
@@ -94,65 +87,6 @@ test('does not file again a program whose task the runtime settled, and forgets 
   assert.deepEqual(record(), [id]);
   await beat();
   assert.deepEqual(record(), [], 'the record forgets a settled task no factory declares');
-});
-
-const GI = 2 ** 30;
-const MI = 2 ** 20;
-
-/** A hand harness whose sessions work until the test ends. */
-const working = () => {
-  const sessions = new Map<string, Sighting>();
-  return {
-    async spawn(r) {
-      sessions.set(r.name, { sessionId: `s-${sessions.size}`, nativeId: `n-${sessions.size}`, state: 'working', busy: true });
-    },
-    async observe() {
-      return new Map(sessions);
-    },
-    async stop() {},
-    async logs() {
-      return '';
-    },
-  } satisfies AsyncRunner;
-};
-
-test('a program’s task asks 256Mi and is limited to 1Gi, and the store’s admission counts it at that, where a session keeps the store’s default ask', async () => {
-  let built: Engine | undefined;
-  const { beat } = world((root) => {
-    const env: Env = {
-      ...process.env,
-      WF_ROOT: root,
-      WF_MAX_CONCURRENT: '50',
-      WF_MEMORY_LIMIT: '8Gi',
-      WF_MEMORY_REQUEST: '2048Mi',
-      WF_MEMORY_RESERVED: '3072Mi',
-      WF_KEPT_TURNS: '0',
-    };
-    const runner = asyncOps(working());
-    built = engineOf(
-      RuntimeEngine.layer({
-        root: path.join(root, 'engine'),
-        harnesses: { command: runner, claude: runner },
-        defaultHarness: 'claude',
-        ...storeAdmission(root, settingsOf(env), () => 4 * GI),
-        ...storeLimits(settingsOf(env)),
-        machine: () => ({ totalBytes: 4 * GI, availableBytes: 4 * GI }),
-      }),
-    );
-    return built;
-  });
-  await beat(listed('node writer.ts'), listed('node writer.ts', 'forge'));
-  const e = built;
-  assert.ok(e);
-  const session = await Effect.runPromise(e.file({ brief: 'a session', cwd: '/r', harness: 'claude' }));
-  const pass = await Effect.runPromise(e.tick());
-  const programs = pass.views.filter((v) => v.id.startsWith('program-'));
-  assert.equal(programs.length, 2);
-  for (const v of programs) {
-    assert.deepEqual(v.state.resources, PROGRAM_RESOURCES);
-    assert.equal(v.admission, 'admitted', 'two programs at 256Mi fit the 1Gi above the floor, where two at 2048Mi would not');
-  }
-  assert.deepEqual(pass.views.find((v) => v.id === session)?.waits, { for: 'memory', needBytes: 2048 * MI, roomBytes: 512 * MI });
 });
 
 test('a program an older daemon filed with no memory of its own is stopped, and filed again under a new id with it', async () => {

@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { expect, waitFor, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { DEFAULT_NAMESPACE } from 'objects';
 import { factoriesQuery } from '@/lib/api/factories';
 import { FACTORY, factoryView, seeded } from '../../../.storybook/fixtures/proposals';
@@ -29,12 +29,40 @@ export default meta;
 
 type Story = StoryObj<Args>;
 
-/** A page of the store's: its name, and no menu button, the sidebar holding it. */
+/** A page of the store's: its name alone, no factory before it, and no menu button, the sidebar holding it. */
 export const NamesThePage: Story = {
   play: async ({ canvasElement }) => {
     const head = within(canvasElement);
-    await expect(head.getByText('Runs')).toBeVisible();
+    await expect(head.getByRole('heading', { level: 1, name: 'Runs' })).toBeVisible();
     await expect(head.queryByRole('button')).toBeNull();
+    await expect(head.queryByRole('link')).toBeNull();
+    await expect(canvasElement.querySelector('[data-factory-mark]')).toBeNull();
+  },
+};
+
+/** A factory's page: the factory's mark and name, a slash, then the page's name; the factory's name leads to its Runs. */
+export const NamesTheFactory: Story = {
+  args: { path: `/factories/${FACTORY}/proposals` },
+  render: (args) => (
+    <QueryClientProvider client={seeded([[factoriesQuery.queryKey, [factoryView(DEFAULT_NAMESPACE, true), factoryView(FACTORY)]]])}>
+      {drawn(args)}
+    </QueryClientProvider>
+  ),
+  play: async ({ canvasElement }) => {
+    const head = within(canvasElement);
+    const factory = head.getByRole('link', { name: FACTORY });
+    await expect(factory).toBeVisible();
+    await expect(factory.querySelector('[data-factory-mark]')).not.toBeNull();
+    const name = head.getByRole('heading', { level: 1, name: 'Proposals' });
+    await expect(name).toBeVisible();
+    await expect(head.getByText('/', { exact: true })).toBeVisible();
+    await expect(factory.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await userEvent.click(factory);
+    await waitFor(() =>
+      expect(canvasElement.querySelector('[data-story-ground]')?.getAttribute('data-at')).toBe(`/factories/${FACTORY}/runs`),
+    );
+    await userEvent.unhover(factory);
+    factory.blur();
   },
 };
 

@@ -86,6 +86,29 @@ async function oldLinks(page: Page) {
   }
 }
 
+/**
+ * The head of every page under the factory's path reads the factory first, its mark and its name, which leads to its Runs; a store
+ * page's head names no factory.
+ */
+async function headNamesFactory(page: Page) {
+  const head = page.locator('header[data-frame-header]');
+  for (const one of PAGES) {
+    await visit(page, one);
+    const factory = head.getByRole('link', { name: FACTORY, exact: true });
+    await expectVisible(factory, `the head of ${one} names the factory ${FACTORY}`);
+    await expectVisible(factory.locator('[data-factory-mark]'), `and draws its mark`);
+    await expectVisible(head.locator('[data-page-name]'), `and then the page's name`);
+    const href = await factory.getAttribute('href');
+    if (href !== BEFORE) throw new Refused(`the factory in the head of ${one} leads to ${BEFORE} — it leads to ${href}`);
+  }
+  await head.getByRole('link', { name: FACTORY, exact: true }).click();
+  await page.waitForURL(() => here(page) === BEFORE, { timeout: WAIT_MS }).catch(() => undefined);
+  if (here(page) !== BEFORE) throw new Refused(`a press on the factory in the head opens ${BEFORE} — it is at ${here(page)}`);
+  await visit(page, '/runs');
+  await expectVisible(head.locator('[data-page-name]'), "a store page's head names its page");
+  await expectCount(head.locator('[data-head-factory]'), 0, 'and no factory');
+}
+
 /** At 768 wide, no page under the factory's path lays out past its column beside the rail and the pane, nor moves the window sideways. */
 async function inColumn(page: Page) {
   const size = page.viewportSize();
@@ -125,7 +148,8 @@ export default {
    * page's address, reaches its page under
    * `/factories/<name>/`, its other keys kept, with the pane drawn and its place lit, and Back returns past it; a card of the factory
    * opened at the store's `/inbox/<name>` reaches its page under the path; and at 768 wide no page under the path lays out past its
-   * column. The checkout's `dev` is offered in the factory for the page's length, and taken back after.
+   * column. Each page's head names the factory first, its name leading to its Runs, and a store page's head none. The checkout's
+   * `dev` is offered in the factory for the page's length, and taken back after.
    */
   name: 'factory-paths',
   route: BEFORE,
@@ -133,6 +157,7 @@ export default {
     const takeBack = checkoutIn(store!, [WORKFLOW]);
     try {
       await oldLinks(page);
+      await headNamesFactory(page);
       await inColumn(page);
     } finally {
       takeBack();

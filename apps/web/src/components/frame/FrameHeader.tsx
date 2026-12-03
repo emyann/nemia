@@ -1,26 +1,58 @@
-import { PageName } from '@/components/look';
+import { FactoryMark, PageName } from '@/components/look';
+import { Body, Link } from '@/components/ui/ds';
+import { useListedFactories } from '@/lib/useFactoryLines';
 import { HerFace, MenuButton } from './Sidebar';
 import { useFrameSidebar } from './HerSheet';
-import { inboxListOf, pageNameOf, runsListOf } from '../nav/nav';
+import { inboxListOf, pageNameOf, placeHref, runsListOf, seatFactory, seatOf } from '../nav/nav';
 import { RunsStart } from '../factory/FactoryStart';
 import { NewCard } from '../inbox/NewCardSheet';
 
 /**
- * The page's head, across the top of the page's column, one line as tall as `--frame-top`: the page's name (`PageName`, `pageNameOf`),
- * none on an address no route has, and at its right the one filled press of a list page: New card on an Inbox's list (`inboxListOf`),
- * Start a run on a factory's Runs (`runsListOf`). On a narrow screen the menu button that opens the drawer comes first, and Nemia's
- * face beside it (`HerFace`), the sidebar that holds it elsewhere being a drawer there. The machine's gauges and the pause stand in the
- * machine bar at the window's foot (`MachineBar`).
+ * The factory a page of the head sits in, before the page's name: its mark and its name, a link to its Runs, then a slash. As tall as the
+ * page's name with its rule beneath (`pb-4.5`, `PageName`), so the name and the factory's line stand centred on one line of text.
+ */
+function FactoryCrumb({ factory }: { factory: string }) {
+  const among = useListedFactories(factory).map((one) => one.name);
+  return (
+    <span className="flex min-w-0 shrink items-center gap-2.5 pb-4.5">
+      <Link
+        href={placeHref('runs', factory)}
+        color="inherit"
+        underline="hover"
+        data-head-factory={factory}
+        className="flex min-w-0 items-center gap-2 text-on-surface-variant"
+      >
+        <FactoryMark name={factory} among={among.length > 0 ? among : [factory]} />
+        <Body component="span" size="medium" className="truncate">
+          {factory}
+        </Body>
+      </Link>
+      <Body component="span" size="medium" aria-hidden="true" className="text-outline">
+        /
+      </Body>
+    </span>
+  );
+}
+
+/**
+ * The page's head, across the top of the page's column, one line as tall as `--frame-top`: on a factory's page the factory first, its
+ * mark and name leading to its Runs, and a slash (`FactoryCrumb`); then the page's name (`PageName`, `pageNameOf`), none on an address
+ * no route has; and at its right the one filled press of a list page: New card on an Inbox's list (`inboxListOf`), Start a run on a
+ * factory's Runs (`runsListOf`). On a narrow screen the menu button that opens the drawer comes first, and Nemia's face beside it
+ * (`HerFace`), the sidebar that holds it elsewhere being a drawer there. The machine's gauges and the pause stand in the machine bar at
+ * the window's foot (`MachineBar`).
  */
 export function FrameHeader({ path }: { path: string }) {
   const { narrow } = useFrameSidebar();
   const name = pageNameOf(path);
+  const factory = seatFactory(seatOf(path));
   const inbox = inboxListOf(path);
   const runs = runsListOf(path);
   return (
     <header data-frame-header className="z-20 flex h-(--frame-top) shrink-0 items-center gap-3 bg-background px-6 max-md:px-3">
       {narrow && <MenuButton />}
       {narrow && <HerFace path={path} />}
+      {name && factory !== undefined && <FactoryCrumb factory={factory} />}
       {name && <PageName>{name}</PageName>}
       {inbox && (
         <span className="ml-auto self-end">

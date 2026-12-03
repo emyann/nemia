@@ -84,7 +84,8 @@ export const judgedUnlessUnreadable = Effect.fnUntraced(function* <T, E, R>(
 });
 
 /**
- * The views a request judges `runs` by, and the engine it hands `parentRead` for the runs they wait on: the tasks of those runs and of the
+ * The views a request judges `runs` by, the tasks of each run it read (`tasksOf`, by run id), and the engine it hands `parentRead` for
+ * the runs they wait on: the tasks of those runs and of the
  * runs they wait on or are held until, found among `store`, over one look at the harnesses (`list(taskIds)`), which reads their journals
  * and no other and observes the harness of each in flight among them — once, however many. A task of a
  * run waited on that the views do not hold, filed since, is viewed (`seenBy`).
@@ -101,9 +102,10 @@ export const viewsFor = Effect.fn('viewsFor')(function* (e: Engine, runs: readon
   const read = parents.size ? [...runs, ...store.filter((run) => parents.has(run.id))] : runs;
   const listed = yield* asked('list', e.list(read.flatMap(runTasks)));
   const views: Views = new Map(listed.views.map((view) => [view.id, view]));
+  const tasksOf = new Map(read.map((run) => [run.id, runTasks(run)] as const)) satisfies ReadonlyMap<string, readonly string[]>;
   return {
     views,
-    reader: seenBy(e, views),
+    tasksOf,
     unreadable: new Map(listed.unreadable.map(({ taskId, why }) => [taskId, why])) satisfies Unreadable,
   };
 });

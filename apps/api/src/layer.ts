@@ -54,7 +54,8 @@ export class ApiConfig extends Context.Service<ApiConfig, { readonly env: NodeJS
  * in `liveOf`): the stats' memo of each run's facts (`stats`, the package's `StatsMemo`), where each blocked session's conversation was
  * last read (`said`), the series' days read (`series`, the package's `SeriesMemo`), and `records`, one memo per read that wants a little
  * of every run (the package's `RecordMemo`, keyed by the run's stamp alone): the factories' schedules, the pause's current tasks and a
- * step's recent runs. One for an app, built with its runtime (`live`), so an app over another engine starts with none. A cache: nothing
+ * step's recent runs (a summary of each run, not the run). One for an app, built with its runtime (`live`), so an app over another engine
+ * starts with none. A cache: nothing
  * is decided by it.
  */
 export class ReadMemo extends Context.Service<

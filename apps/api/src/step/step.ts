@@ -79,22 +79,34 @@ export function workflowPageOf(
   ) satisfies WorkflowPageAddress | null;
 }
 
-/** What a step's page reads of a run: its folder and factory, the steps it has, and what its row says. */
-export type StepRun = Pick<Run, 'id' | 'brief' | 'createdAt' | 'workflowDir' | 'workflow' | 'factory' | 'steps'>;
+/**
+ * What a step's page reads of a run: its folder and factory, its brief, the names of the steps it has (`steps`, the run's own and its
+ * frozen workflow's) and the names among them that have a task (`filed`). No frozen body and no step's tries are kept.
+ */
+export type StepRun = {
+  readonly id: string;
+  readonly brief: string;
+  readonly createdAt: string;
+  readonly workflowDir: string;
+  readonly factory?: string | null;
+  readonly steps: readonly string[];
+  readonly filed: readonly string[];
+};
 
 /**
  * A run as a step's page reads it (`StepRun`): the fields `recentRunsOf` reads, and no part of a frozen step's body.
  * @param run The run, as its record reads.
  */
-const stepRun = (run: Run) => ({
-  id: run.id,
-  brief: run.brief,
-  createdAt: run.createdAt,
-  workflowDir: run.workflowDir,
-  steps: run.steps,
-  ...(run.workflow === undefined ? {} : { workflow: run.workflow }),
-  ...(run.factory === undefined ? {} : { factory: run.factory }),
-});
+export const stepRun = (run: Run) =>
+  ({
+    id: run.id,
+    brief: run.brief,
+    createdAt: run.createdAt,
+    workflowDir: run.workflowDir,
+    steps: [...new Set([...Object.keys(run.steps), ...(run.workflow ?? []).map((s) => s.name)])],
+    filed: Object.entries(run.steps).flatMap(([name, s]) => ((s?.taskId ?? null) !== null ? [name] : [])),
+    ...(run.factory === undefined ? {} : { factory: run.factory }),
+  }) satisfies StepRun;
 
 /**
  * The newest runs of the workflow folder `dir` that hold the step `step`, at most `RECENT_RUNS`, newest first: of every factory, or only
@@ -108,7 +120,7 @@ export function recentRunsOf(runs: readonly StepRun[], dir: string, step: string
   const folder = path.resolve(dir);
   return runs
     .filter((run) => path.resolve(run.workflowDir) === folder)
-    .filter((run) => step in run.steps || (run.workflow ?? []).some((s) => s.name === step))
+    .filter((run) => run.steps.includes(step))
     .filter((run) => factory === null || factoryNamed(run.factory) === factory)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, RECENT_RUNS)
@@ -117,7 +129,7 @@ export function recentRunsOf(runs: readonly StepRun[], dir: string, step: string
       brief: run.brief,
       createdAt: run.createdAt,
       factory: factoryNamed(run.factory),
-      filed: (run.steps[step]?.taskId ?? null) !== null,
+      filed: run.filed.includes(step),
     }));
 }
 

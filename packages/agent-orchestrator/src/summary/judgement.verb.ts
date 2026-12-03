@@ -19,6 +19,7 @@ import {
   judgedUnlessUnreadable,
   seenBy,
   stepNames,
+  type TaskView,
   type Unreadable,
   type Views,
   viewsFor,
@@ -28,12 +29,39 @@ import {
 import { type GitAsked, judge, standingsOf } from './judged.verb.ts';
 import { unjudgedWord } from '../views/views.verb.ts';
 
+/**
+ * What stands in place of a task's brief in the views a run is judged on. Every reader of a judgement tells only whether a task was filed
+ * by its brief; the one that prints it (`stepTold`) reads the task from the engine. A judgement view's brief is never text.
+ */
+export const BRIEF_LEFT_OUT = '(brief left out of the judgement: read the task from the engine)';
+
+/**
+ * The views `run` is judged on: those of its own tasks and of the tasks of the runs it waits on or is held until, each with its brief
+ * left out (`BRIEF_LEFT_OUT`), so a kept judgement holds none of the listing's other views nor any brief.
+ * @param run The run judged.
+ * @param tasksOf The tasks of each run the listing read, by run id.
+ * @param views The listing's views of every task it read.
+ */
+const judgedViews = (run: Run, tasksOf: ReadonlyMap<string, readonly string[]>, views: Views) => {
+  const ids = [
+    ...runTasks(run),
+    ...[...(run.after ?? []), ...(run.hold && !run.cancelledAt ? run.hold.until : [])].flatMap((id) => tasksOf.get(id) ?? []),
+  ];
+  const out = new Map<string, TaskView>();
+  for (const id of ids) {
+    const view = views.get(id);
+    if (view) out.set(id, view.state.brief ? { ...view, state: { ...view.state, brief: BRIEF_LEFT_OUT } } : view);
+  }
+  return out satisfies Views;
+};
+
 /** What the run is judged as (`judge`), when it is. */
 type JudgedRun = Extract<Effect.Success<ReturnType<typeof judge>>, object>;
 
 /**
  * A run judged: the run as it was read, its steps by name in the order the run started with them (`stepNames`), the steps it is judged by
- * (`judgedSteps`), the views of its tasks — and of the runs it waits on — it was judged off, the judgement, and the branches git was asked
+ * (`judgedSteps`), the views of its tasks — and of the runs it waits on, and of no other run's — it was judged off, each with its brief
+ * left out (`BRIEF_LEFT_OUT`), the judgement, and the branches git was asked
  * about for it (`GitAsked`), which the informer keeps it against.
  */
 export type Judgement = {
@@ -77,7 +105,7 @@ export const judgementsOf = Effect.fn('judgementsOf')(function* (
   git: BranchReader,
   store?: () => readonly Run[],
 ) {
-  const { views, reader, unreadable } = yield* viewsFor(e, runs, store);
+  const { views: listed, tasksOf, unreadable } = yield* viewsFor(e, runs, store);
   const out = new Map<string, JudgedOrWhy>();
   let programs: ReadonlyMap<string, readonly ProgramStanding[]> | undefined;
   for (const run of runs) {
@@ -87,6 +115,8 @@ export const judgementsOf = Effect.fn('judgementsOf')(function* (
     if (waits && programs === undefined) programs = yield* programsStanding(e, home);
     const writerOf = waits ? writerOfIn(programs?.get(run.factory ?? 'default') ?? []) : undefined;
     const asked: GitAsked = { branches: [], failed: false };
+    const views = judgedViews(run, tasksOf, listed);
+    const reader = seenBy(e, views);
     const one = yield* judgedUnlessUnreadable(run, unreadable, () =>
       judge(run, names, folder, views, {
         reader,
@@ -104,7 +134,7 @@ export const judgementsOf = Effect.fn('judgementsOf')(function* (
     );
     yield* Effect.yieldNow;
   }
-  return { runs: out, views, unreadable } satisfies Judgements;
+  return { runs: out, views: listed, unreadable } satisfies Judgements;
 });
 
 /**

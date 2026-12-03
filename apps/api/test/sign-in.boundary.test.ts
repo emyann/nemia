@@ -27,6 +27,7 @@ const GITHUB = JSON.parse(fs.readFileSync(path.join(BUILTIN_SERVERS, 'github.jso
 
 const BOARD = { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' };
 const URL = '/api/namespaces/signmill/mcpservers';
+const SIGNMILL = path.join(root, 'factories', 'signmill', 'harness', 'claude');
 
 /** The same client, signing in by the browser: its app is registered on a callback port. */
 const BROWSER = { ...GITHUB, oauth: { clientId: 'Iv23liQBfm9prqhvXkuY', callbackPort: 8791 } };
@@ -97,14 +98,14 @@ test('a sign-in answers a code to type, a later read answers it again, and a sig
   assert.equal(answer.route, 'device');
   assert.match(answer.userCode, /^[A-Z0-9-]+$/);
   assert.match(answer.verificationUri, /^https:\/\/github\.com\/login\/device/);
-  assert.deepEqual(stand.signIns, [{ name: 'github', route: 'device' }]);
+  assert.deepEqual(stand.signIns, [{ name: 'github', route: 'device', folder: SIGNMILL }]);
   const waiting = await asked(app, 'GET', `${URL}/github/sign-in`);
   assert.deepEqual(JSON.parse(waiting.text), { state: 'waiting', until: answer.until, started: answer }, 'a reload draws the code again');
   const cancelled = await asked(app, 'DELETE', `${URL}/github/sign-in`);
   assert.deepEqual([cancelled.status, JSON.parse(cancelled.text)], [200, { ended: 'cancelled' }]);
   assert.deepEqual(JSON.parse((await asked(app, 'GET', `${URL}/github/sign-in`)).text), { state: 'none' });
   assert.equal((await asked(app, 'POST', `${URL}/github/sign-in`)).status, 200, 'and the person may start again');
-  stand.settleSignIn('github', { state: 'connected' });
+  stand.settleSignIn('github', { state: 'connected' }, SIGNMILL);
   const connected = await asked(app, 'GET', `${URL}/github/sign-in`);
   assert.deepEqual(JSON.parse(connected.text), { state: 'connected' });
   const out = await asked(app, 'DELETE', `${URL}/github/sign-in`);
@@ -177,7 +178,7 @@ describe('a pasted callback completes a waiting sign-in: answered its state, ref
     assert.equal((JSON.parse(handed.text) as { state: string }).state, 'waiting');
     assert.equal(handed.text.includes('a-code-of-the-sign-in'), false, 'the answer carries no part of the address');
     assert.deepEqual(stand.callbacks, [{ name: 'github', url: PASTED }]);
-    stand.settleSignIn('github', { state: 'connected' });
+    stand.settleSignIn('github', { state: 'connected' }, SIGNMILL);
     assert.deepEqual(JSON.parse((await asked(app, 'GET', `${URL}/github/sign-in`)).text), { state: 'connected' });
   });
 });

@@ -15,6 +15,8 @@ import { EngineService, signsInMcp, tried, type McpServerState, type McpServersR
 import type { Args } from '../../command/command.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { FactoryName, isDefaultFactory } from '../factory.model.ts';
+import { harnessFolderFor } from '../harness-folder/harness-folder.ts';
+import { DEFAULT_HARNESS } from '../../harness/harness.ts';
 import { doorAt, FactoryDoor } from '../door/factories.store.ts';
 import { type Handled } from '../../command/entry.verb.ts';
 import { noFactoryLine } from '../factory.ts';
@@ -25,6 +27,13 @@ import { factoryServerRefusal, headerWritten, maskedHeaders, serverNameRefusal, 
 
 /** The text under `key`, as the spec read it. */
 const textOf = (args: Args, key: string) => (typeof args[key] === 'string' ? args[key] : '');
+
+/**
+ * The harness folder a factory's servers are read and signed in under (`harnessFolderFor`, on the harness that signs in to them).
+ * @param home The store's root.
+ * @param factory The factory the servers are recorded in.
+ */
+export const mcpFolderOf = (home: string, factory: string) => harnessFolderFor(home, factory, DEFAULT_HARNESS);
 
 /** One server of a factory's record as a listing gives it: its facts, and the harness's word for its state, or `null` where unread. */
 export type ServerListed = {
@@ -51,11 +60,11 @@ export type ServersListing = {
  * The state of each server of `record`, read in one ask of the engine (`mcpState`), as a map by name — and `undefined`, with why, where
  * the look failed. A record with no server asks nothing: there is nothing to read, and an empty ask is refused.
  */
-const statesOf = Effect.fn('statesOf')(function* (record: FactoryServers) {
+const statesOf = Effect.fn('statesOf')(function* (record: FactoryServers, folder: string | undefined) {
   if (!Object.keys(record).length) return { by: new Map<string, McpServerState>(), unread: null };
   const e = yield* EngineService;
   const read: McpServersRead | { readonly refused: string } = yield* e
-    .mcpState(record)
+    .mcpState(record, folder)
     .pipe(Effect.catch((err) => Effect.succeed({ refused: err.message })));
   if ('refused' in read) return { by: new Map<string, McpServerState>(), unread: read.refused };
   if (!read.read) return { by: new Map<string, McpServerState>(), unread: read.why };
@@ -89,7 +98,7 @@ const serversListed = Effect.fn('serversListed')(function* (factory: string, hom
   const record = yield* doorAt(home, (door) =>
     Effect.andThen(factoryThere(factory, 'listed'), door.servers.read(FactoryName.read(factory))),
   );
-  const { by, unread } = yield* statesOf(record);
+  const { by, unread } = yield* statesOf(record, mcpFolderOf(home, factory));
   return {
     factory,
     servers: Object.entries(record).map(([name, server]) => listedOf(name, server, by.get(name))),
@@ -299,7 +308,7 @@ export const serversBefore = Effect.fn('serversBefore')(function* (factory: stri
   }
   const record = read.record;
   if (!Object.keys(record).length) return NOTHING;
-  const { by, unread } = yield* statesOf(record);
+  const { by, unread } = yield* statesOf(record, mcpFolderOf(home, factory));
   const notes = unread === null ? [] : [`the state of ${factory}'s MCP servers is unread: ${unread}`];
   return {
     refusal: null,

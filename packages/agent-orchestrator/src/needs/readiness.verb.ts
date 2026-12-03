@@ -868,7 +868,7 @@ export const readinessOf = Effect.fn('readinessOf')(function* (facts: ReadinessF
   if (kept === undefined || (memo.version === 0 && memo.readings.size === 0)) yield* needsOnce(memo);
   const factories = yield* listedAt(home);
   const workflows = factoryWorkflows(factories);
-  const trusted = new Set((yield* trustedOf(factories)).map((f) => f.name));
+  const trusted = new Set((yield* trustedOf(factories, home)).map((f) => f.name));
   const untrusted = new Set(factories.map((f) => f.name).filter((name) => !trusted.has(name)));
   const pieces: ReadinessPiece[] = [
     ...harnessPieces(home, memo, facts, harnessesWanted(memo, yield* harnessesNamed(home, factories))),

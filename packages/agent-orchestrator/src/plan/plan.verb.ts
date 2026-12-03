@@ -60,7 +60,7 @@ export const startPlan = Effect.fn('startPlan')(function* (opts: { dir: string; 
         [],
         undefined,
         false,
-        yield* lifted(() => repoAllows(opts.repo, opts.factory)),
+        yield* lifted(() => repoAllows(opts.repo, opts.factory, home)),
       );
       return { folder, steps };
     }).pipe(

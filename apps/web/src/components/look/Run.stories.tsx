@@ -546,7 +546,8 @@ export const TitleTips: Story = {
     await userEvent.hover(moved);
     await waitFor(() => expect(moved).toHaveAttribute('aria-describedby'));
     move('moved');
-    await waitFor(() => expect(document.querySelectorAll('[role="tooltip"]'), 'the moved title’s tooltip closes').toHaveLength(0));
+    await waitFor(() => expect(moved, 'the moved title’s tooltip closes').not.toHaveAttribute('aria-describedby'));
+    await waitFor(() => expect(document.querySelectorAll('[role="tooltip"]'), 'and its exit ends with none drawn').toHaveLength(0));
     await expect(tips.drawn.filter(atCorner), 'no tooltip at the window’s corner').toHaveLength(0);
     tips.stop();
     await userEvent.unhover(moved);

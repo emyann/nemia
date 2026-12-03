@@ -72,6 +72,40 @@ function Case({
   );
 }
 
+/**
+ * A box that scrolls sideways, narrower than what it holds, and at its far end, out of view, a focusable mark whose held tooltip says
+ * `SAID`, showing `children`: the focus scrolls the box to it.
+ */
+function Beyond({ children }: { children: ReactNode }) {
+  return (
+    <div data-case="beyond" style={{ width: 200 }}>
+      <Label size="small" component="span" colorRole="on-surface-variant" className="uppercase">
+        beyond its box
+      </Label>
+      <div data-box className="overflow-x-auto">
+        <div className="flex w-[600px] justify-end">
+          <TooltipTrigger>
+            <Focusable>
+              <Body
+                size="medium"
+                component="span"
+                role="img"
+                aria-label={SAID}
+                // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the keyboard opens the tooltip by focusing it
+                tabIndex={0}
+                className={cn('block w-fit text-on-surface', focusRing())}
+              >
+                {children}
+              </Body>
+            </Focusable>
+            <HeldTooltip>{SAID}</HeldTooltip>
+          </TooltipTrigger>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** The kit's tooltip held to its trigger: drawn only where its trigger stands, and, where it repeats its trigger's text, only where cut. */
 const meta: Meta<{ short: string }> = { title: 'Look/HeldTooltip' };
 export default meta;
@@ -119,5 +153,33 @@ export const Held: StoryObj<{ short: string }> = {
     window.dispatchEvent(new CustomEvent(LEAVE, { detail: 'leaves while open' }));
     await waitFor(() => expect(document.querySelectorAll('[role="tooltip"]'), 'the tooltip closes with its trigger gone').toHaveLength(0));
     await userEvent.unhover(canvasElement);
+  },
+};
+
+/** Answers once the browser has drawn `count` frames. */
+const frames = async (count: number) => {
+  for (let i = 0; i < count; i += 1) await new Promise((drawn) => requestAnimationFrame(drawn));
+};
+
+/**
+ * A mark out of view in a box that scrolls sideways, reached by the keyboard: the focus scrolls the box to it, and its tooltip, which
+ * React Aria closes on any scroll around its trigger, is drawn once the mark stands still and stays open, as a runs table's Clock reached
+ * by its arrows at a phone's width does.
+ */
+export const ScrolledToByTheFocus: StoryObj<{ short: string }> = {
+  args: { short: 'every record' },
+  render: ({ short }) => (
+    <div style={BOARD}>
+      <Beyond>{short}</Beyond>
+    </div>
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    const mark = triggerOf(canvasElement, 'beyond');
+    const box = canvasElement.querySelector<HTMLElement>('[data-case="beyond"] [data-box]')!;
+    await tipOf(userEvent, mark);
+    await expect(box.scrollLeft, 'the focus scrolled the box to its mark').toBeGreaterThan(0);
+    await frames(3);
+    await expect(mark, 'the scroll closed nothing: the tooltip still describes the mark').toHaveAttribute('aria-describedby');
+    await expect(document.getElementById(mark.getAttribute('aria-describedby') ?? ''), 'and it says the whole').toHaveTextContent(SAID);
   },
 };

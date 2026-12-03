@@ -4,8 +4,7 @@ import {
   expectInstant,
   expectRendered,
   expectSource,
-  sidebar,
-  railPlace,
+  storeLineOf,
   litOf,
   trailLevel,
   scrollFrame,
@@ -25,8 +24,7 @@ export default {
   name: 'card',
   route: `/inbox/${CARDS.rich.name}`,
   expect: async (page) => {
-    await sidebar(page);
-    await expectVisible(railPlace(page, 'Waiting').and(litOf(page)), "the rail lights Waiting on a card's page of the store");
+    await expectVisible(storeLineOf(page, 'Waiting').and(litOf(page)), "the sidebar lights Waiting on a card's page of the store");
     const { rich } = CARDS;
     const before = storedCard(rich.name);
     await expectVisible(page.locator('h1', { hasText: rich.name }), `the page names the card (${rich.name})`);

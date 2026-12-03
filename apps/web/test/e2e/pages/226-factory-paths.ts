@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { photograph, placeLitOf, placeOf, themeOf, type PANE_PLACES } from '../board.ts';
+import { photograph, sidebarPlaceLitOf, sidebarPlaceOf, themeOf } from '../board.ts';
 import { expectCount, expectNone, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { checkoutIn, FACTORIES, QUEUE, WORKFLOWS } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -19,10 +19,10 @@ const AT = `/factories/${FACTORY}`;
 const BEFORE = `${AT}/runs`;
 
 /**
- * Each old address, as a link of before the factory's paths wrote it, beside the path and search it reaches and the pane's place lit
+ * Each old address, as a link of before the factory's paths wrote it, beside the path and search it reaches and the sidebar's place lit
  * there.
  */
-const OLD: ReadonlyArray<[string, string, (typeof PANE_PLACES)[number]]> = [
+const OLD: ReadonlyArray<[string, string, 'Runs' | 'Inbox' | 'Workflows' | 'Agents' | 'Skills']> = [
   [`/?factory=${FACTORY}`, `${AT}/runs`, 'Runs'],
   [AT, `${AT}/runs`, 'Runs'],
   [`/runs?factory=${FACTORY}&l=a%3Db`, `${AT}/runs?l=a%3Db`, 'Runs'],
@@ -36,7 +36,7 @@ const OLD: ReadonlyArray<[string, string, (typeof PANE_PLACES)[number]]> = [
   [`/agents/repo/${AGENT.name}?factory=${FACTORY}`, `${AT}/agents/${AGENT.name}?from=repo`, 'Agents'],
 ];
 
-/** Every page under the factory's path, each place of its pane and the pages beneath them. */
+/** Every page under the factory's path, each place of the factory and the pages beneath them. */
 const PAGES: readonly string[] = [
   `${AT}/runs`,
   `${AT}/inbox`,
@@ -63,7 +63,8 @@ const here = (page: Page) => {
 };
 
 /**
- * Each old address reaches its page under the factory's path, its other keys kept, with the pane drawn and its place lit; the old address
+ * Each old address reaches its page under the factory's path, its other keys kept, with the factory open in the sidebar and its
+ * place lit; the old address
  * is replaced in the history, so Back from where it led returns to the page before it, never to it.
  */
 async function oldLinks(page: Page) {
@@ -72,8 +73,11 @@ async function oldLinks(page: Page) {
     await visit(page, from);
     await page.waitForURL(() => here(page) === to, { timeout: WAIT_MS }).catch(() => undefined);
     if (here(page) !== to) throw new Refused(`${from} reaches ${to} — it is at ${here(page)}`);
-    await expectVisible(placeOf(page, lit).and(placeLitOf(page)), `${from} reaches its page with the pane drawn and ${lit} lit`);
-    await expectCount(placeLitOf(page), 1, `and ${lit} alone lit`);
+    await expectVisible(
+      sidebarPlaceOf(page, lit).and(sidebarPlaceLitOf(page)),
+      `${from} reaches its page with the factory open and ${lit} lit`,
+    );
+    await expectCount(sidebarPlaceLitOf(page), 1, `and ${lit} alone lit`);
     await page.goBack({ waitUntil: 'load' });
     await page.waitForURL(() => here(page) === BEFORE, { timeout: WAIT_MS }).catch(() => undefined);
     if (here(page) !== BEFORE)

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Locator, Page, Request } from 'playwright';
-import { herChat, openChat, photograph, placeLitOf, placeOf, themeOf, trailLevel } from '../board.ts';
+import { herChat, openChat, photograph, sidebarPlaceLitOf, sidebarPlaceOf, themeOf, trailLevel } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { WAITING_SELECTOR } from '../../../src/lib/api/proposals.ts';
 import { AGENTS, WORKFLOWS, worked } from '../seed.ts';
@@ -132,8 +132,8 @@ async function runsReads(page: Page, name: string) {
     const heard = await heardDuring(page, async () => {
       await goto(page, `/factories/${FACTORY}/runs`);
       await expectVisible(
-        placeOf(page, 'Proposals').getByText('1 wait on you'),
-        'the pane counts the proposal that waits, and not the one applied beside it',
+        sidebarPlaceOf(page, 'Proposals').locator('[data-slot="badge"]', { hasText: /^1$/ }),
+        'the sidebar counts the proposal that waits, and not the one applied beside it',
       );
     });
     const every = heard.filter((r) => pathOf(r) === '/api/cards');
@@ -235,14 +235,14 @@ async function approvedInChat(page: Page, name: string) {
   await photograph(panel, path.join(OUT, `proposal-chat-applied-${await themeOf(page)}.png`));
 }
 
-/** The pane's Proposals, lit on the page at hand, and alone lit. */
+/** The sidebar's Proposals, lit on the page at hand, and alone lit. */
 async function proposalsLit(page: Page, where: string) {
-  await expectVisible(placeOf(page, 'Proposals').and(placeLitOf(page)), `${where}: the pane's Proposals is lit`);
-  await expectCount(placeLitOf(page), 1, `${where}: and it alone`);
+  await expectVisible(sidebarPlaceOf(page, 'Proposals').and(sidebarPlaceLitOf(page)), `${where}: the sidebar's Proposals is lit`);
+  await expectCount(sidebarPlaceLitOf(page), 1, `${where}: and it alone`);
 }
 
 /**
- * Waiting, the proposal is listed on the factory's proposals page, and the pane's Proposals counts it as one that waits on you;
+ * Waiting, the proposal is listed on the factory's proposals page, and the sidebar's Proposals counts it as one that waits on you;
  * the factory's Runs
  * draw no proposal and no template, and ask its cards once and no whole list of proposals (`runsReads`).
  */
@@ -255,7 +255,10 @@ async function listedWaiting(page: Page, name: string) {
     page.locator(`[data-factory-proposal="${name}"][data-proposal-phase="waiting"]`),
     'the proposals page lists it, waiting',
   );
-  await expectVisible(placeOf(page, 'Proposals').getByText('1 wait on you'), "the pane's Proposals counts it as waiting on you");
+  await expectVisible(
+    sidebarPlaceOf(page, 'Proposals').locator('[data-slot="badge"]', { hasText: /^1$/ }),
+    "the sidebar's Proposals counts it as waiting on you",
+  );
   await proposalsLit(page, 'on the proposals page');
   await settled(page);
   await photograph(page, path.join(OUT, `proposal-list-${await themeOf(page)}.png`));
@@ -263,14 +266,18 @@ async function listedWaiting(page: Page, name: string) {
 }
 
 /**
- * Applied, the proposals page lists it so and the pane's Proposals says none waits; its link opens the proposal page with the same part,
+ * Applied, the proposals page lists it so and the sidebar's Proposals shows no count; its link opens the proposal page with the same part,
  * Proposals still lit, whose way back leads to the proposals page.
  */
 async function listedOnPage(page: Page, name: string) {
   await goto(page, `/factories/${FACTORY}/proposals`);
   const row = page.locator(`[data-factory-proposal="${name}"][data-proposal-phase="applied"]`);
   await expectVisible(row, 'the proposals page lists the proposal, applied');
-  await expectVisible(placeOf(page, 'Proposals').getByText('none waiting'), "the pane's Proposals says none waits on you now");
+  await expectCount(
+    sidebarPlaceOf(page, 'Proposals').locator('[data-slot="badge"]'),
+    0,
+    "the sidebar's Proposals shows no count: none waits on you now",
+  );
   await row.getByRole('link', { name }).click();
   await page.waitForURL((url) => url.pathname === `/factories/${FACTORY}/proposals/${name}`, { timeout: WAIT_MS });
   await expectVisible(page.locator(`[data-proposal-page] [data-proposal="${name}"][data-proposal-phase="applied"]`), 'its page draws it');

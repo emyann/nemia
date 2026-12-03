@@ -1,24 +1,23 @@
 /**
  * Nemia's side sheet and the frame's own state around it: whether her face opened it (`HerSheetProvider`, `useHerSheet`), whether the
- * person keeps the factory pane open and the narrow screen's drawer is open (`FramePaneProvider`, `useFramePane`), how the frame stands
- * around that sheet (`useFrameFold`, which reads `frameFold` off the window's width, whether the page sits in a factory's pane and the
- * person keeps it open, the address's `?bar=`, her sheet and the page), and her chat's panel as the sheet holds it (`HerPanel`), with its
- * own header. The sheet itself is the frame's (`FrameSheet`), which shows what the address's `?bar=` names or her chat, one at a time.
+ * person keeps the sidebar open and the narrow screen's drawer is open (`FrameSidebarProvider`, `useFrameSidebar`), how the frame stands
+ * around that sheet (`useFrameFold`, which reads `frameFold` off the window's width, whether the person keeps the sidebar open, the
+ * address's `?bar=`, her sheet and the page), and her chat's panel as the sheet holds it (`HerPanel`), with its own header. The sheet
+ * itself is the frame's (`FrameSheet`), which shows what the address's `?bar=` names or her chat, one at a time.
  *
- * The pane covered by the sheet under 1600 is read, never written: no `sidebar_state` cookie is written for it, and the pane comes back as
- * it was the moment the sheet closes. Her sheet stays open across pages, as the frame does.
+ * The fold the sheet makes under 1600 is read, never written: no `sidebar_state` cookie is written for it, and the sidebar comes back as
+ * the person keeps it the moment the sheet closes. Her sheet stays open across pages, as the frame does.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useMatches } from '@tanstack/react-router';
 import { ChatPanel } from '@/components/nemia/chat/ChatPanel';
 import { useNemiaPresence } from '@/components/nemia/useNemiaPresence';
-import { useSeat } from '@/components/nav/useSeat';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { levelQuery } from '@/lib/api/nemia';
 import { openRunsQuery } from '@/lib/api/runs';
 import { atWork } from '@/lib/footer';
-import { frameFold, paneCookie, paneOpenOf } from '@/lib/frameFold';
+import { frameFold, sidebarCookie, sidebarOpenOf } from '@/lib/frameFold';
 import { useMedia } from '@/lib/useMedia';
 import { useBar } from '@/lib/useBar';
 import { useNemiaChat } from '@/lib/useNemiaChat';
@@ -80,29 +79,29 @@ export function useOwnsChat() {
   return useMatches({ select: (matches) => matches.some((match) => match.staticData?.ownsChat) });
 }
 
-/** The factory pane and the narrow screen's drawer as the frame holds them, and the presses that change them. */
-type FramePaneState = {
-  /** The window is narrower than a tablet, where the rail and the pane are a modal drawer. */
+/** The sidebar and the narrow screen's drawer as the frame holds them, and the presses that change them. */
+type FrameSidebarState = {
+  /** The window is narrower than a tablet, where the sidebar is a modal drawer. */
   narrow: boolean;
-  /** The person keeps the factory pane open: unfolded by them, or never folded. */
+  /** The person keeps the sidebar open: unfolded by them, or never folded. */
   open: boolean;
   /** The narrow screen's drawer is open. */
   drawerOpen: boolean;
   setDrawerOpen: (open: boolean) => void;
-  /** The menu button's press, and Ctrl+B's: opens or closes the drawer on a narrow screen, else folds or unfolds the pane. */
+  /** The menu button's press, and Ctrl+B's: opens or closes the drawer on a narrow screen, else folds or unfolds the sidebar. */
   toggle: () => void;
 };
 
-const FramePaneContext = createContext<FramePaneState | null>(null);
+const FrameSidebarContext = createContext<FrameSidebarState | null>(null);
 
 /**
- * Holds the factory pane's fold and the narrow screen's drawer for the whole frame. The fold opens as this browser's `sidebar_state`
- * cookie last kept it (`paneOpenOf`), and a fold or an unfold by the person writes it again (`paneCookie`); the drawer is kept for the
- * visit alone. Ctrl+B, or Cmd+B, toggles them where `shortcut` holds, the page sitting in a factory's pane.
+ * Holds the sidebar's fold and the narrow screen's drawer for the whole frame. The fold opens as this browser's `sidebar_state` cookie
+ * last kept it (`sidebarOpenOf`), and a fold or an unfold by the person writes it again (`sidebarCookie`); the drawer is kept for the
+ * visit alone. Ctrl+B, or Cmd+B, toggles them on every page.
  */
-export function FramePaneProvider({ shortcut, children }: { shortcut: boolean; children?: ReactNode }) {
+export function FrameSidebarProvider({ children }: { children?: ReactNode }) {
   const narrow = useIsMobile();
-  const [open, setOpen] = useState(() => typeof document === 'undefined' || paneOpenOf(document.cookie));
+  const [open, setOpen] = useState(() => typeof document === 'undefined' || sidebarOpenOf(document.cookie));
   const [drawerOpen, setDrawerOpen] = useState(false);
   const toggle = useCallback(() => {
     if (narrow) {
@@ -111,10 +110,9 @@ export function FramePaneProvider({ shortcut, children }: { shortcut: boolean; c
     }
     const next = !open;
     setOpen(next);
-    document.cookie = paneCookie(next);
+    document.cookie = sidebarCookie(next);
   }, [narrow, open]);
   useEffect(() => {
-    if (!shortcut) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'b' || !(event.metaKey || event.ctrlKey)) return;
       event.preventDefault();
@@ -122,30 +120,29 @@ export function FramePaneProvider({ shortcut, children }: { shortcut: boolean; c
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [shortcut, toggle]);
+  }, [toggle]);
   const value = useMemo(() => ({ narrow, open, drawerOpen, setDrawerOpen, toggle }), [narrow, open, drawerOpen, toggle]);
-  return <FramePaneContext.Provider value={value}>{children}</FramePaneContext.Provider>;
+  return <FrameSidebarContext.Provider value={value}>{children}</FrameSidebarContext.Provider>;
 }
 
-/** The factory pane and the drawer as the frame holds them, under `FramePaneProvider`. */
-export function useFramePane() {
-  const held = useContext(FramePaneContext);
-  if (held === null) throw new Error('useFramePane must be used within a FramePaneProvider: wrap the frame in it, as __root.tsx does.');
+/** The sidebar and the drawer as the frame holds them, under `FrameSidebarProvider`. */
+export function useFrameSidebar() {
+  const held = useContext(FrameSidebarContext);
+  if (held === null)
+    throw new Error('useFrameSidebar must be used within a FrameSidebarProvider: wrap the frame in it, as __root.tsx does.');
   return held;
 }
 
-/** How the frame stands now (`frameFold`), under `HerSheetProvider` and `FramePaneProvider`. */
+/** How the frame stands now (`frameFold`), under `HerSheetProvider` and `FrameSidebarProvider`. */
 export function useFrameFold() {
   const sheet = useHerSheet();
-  const { open: paneOpen, narrow } = useFramePane();
-  const hasPane = useSeat()?.level === 'factory';
+  const { open: sidebarOpen, narrow } = useFrameSidebar();
   const wide = useMedia('(min-width: 1600px)', true);
   const ownsChat = useOwnsChat();
   const barOpen = useBar().open !== undefined;
   return frameFold({
     width: narrow ? 'narrow' : wide ? 'wide' : 'medium',
-    hasPane,
-    paneOpen,
+    sidebarOpen,
     barOpen,
     sheetOpen: sheet.open,
     ownsChat,

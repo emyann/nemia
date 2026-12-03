@@ -512,6 +512,18 @@ lucide's icons and none of them.
 - **In light** nothing is drawn again: every colour of the glyphs and the mark is a role that turns with the scheme, and the story
   of the mark in each state is held in both.
 
+## The sidebar
+
+One sidebar, 272 px docked and a rail of marks 64 px folded, on every page (`components/frame/Sidebar.tsx`). It is built of the kit's
+parts: `ListItem` for a line, `Menu` for the account, `NavigationDrawer` for the drawer on a narrow screen, `Badge` for a count.
+
+- **Lines are 36 px tall, 32 px for a place of the open factory, and 48 px in the drawer.** The kit's list item is 56 px, which
+  holds six factories on a window; the sidebar holds a dozen. It is a departure from the design system, taken for the density of
+  a list a person scans, and the drawer keeps a finger's 48 px.
+- **Ink on neutral.** A line rests on the surface, and the open one is turned over as the kit's selected parts are. The only colour is
+  a count in the kit's primary, the yellow of what asks something of the person, and the at-work sign.
+- **Text is 13 px or more**, the floor of *Sizes*; the level line under her name is drawn, never a link.
+
 ## What the kit owes this look
 
 One thing the theme cannot say today, asked of the kit (the design system

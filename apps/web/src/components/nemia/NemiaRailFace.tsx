@@ -1,10 +1,10 @@
 /**
- * Nemia's face as the first thing of the frame's rail (`FrameRail`), or of the top bar on a narrow screen (`FrameHeader`): the button that
+ * Nemia's face as the first thing of the sidebar's head (`Sidebar`), or of the top bar on a narrow screen (`FrameHeader`): the button that
  * opens and closes her side sheet (`HerSheet`), saying whether it is open (`aria-expanded`), named for what a press does and the first fact
  * that holds of her (`dockWords`), ringed while her sheet is open. On her own page (`/chat`) it is a link to that page, lit as the page's
  * (`aria-current`), ringed, opening nothing. Her expression follows her presence (`NemiaFace`); a dot at its corner takes the hue of the
  * first cue that holds — alive where none does — and every cue (`cuesOf`) is said in the kit's rich tooltip on hover or focus, as the
- * look's `CutCue`, since a cue's words do not fit the narrow rail; `data-nemia-cues` counts them. The tooltip is always there, off while
+ * look's `CutCue`, since a cue's words do not fit the folded rail; `data-nemia-cues` counts them. The tooltip is always there, off while
  * no cue holds, so a cue that comes while the pointer rests on her face does not take the face out from under it.
  */
 import { CutCue } from '@/components/look';
@@ -16,7 +16,7 @@ import { NemiaFace } from './NemiaFace';
 
 const RouterLink = routeLink(Link);
 
-/** How wide her face is drawn in the rail, in pixels (B3). */
+/** How wide her face is drawn in the sidebar, in pixels (B3). */
 const FACE = 44;
 
 /** The dot's ground for the first cue's hue: none is rest's outline. */

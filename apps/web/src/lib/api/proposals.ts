@@ -92,7 +92,7 @@ export const proposalsQuery = (factory: string) =>
 
 /**
  * The proposals of the factory `factory` that wait on an approval (`WAITING_SELECTOR`), asked of the api by phase, as rows of the list's
- * `Table`, so a reader that counts them never reads a proposal's objects: the factory pane's line. Polled as the whole list is.
+ * `Table`, so a reader that counts them never reads a proposal's objects: the sidebar's line. Polled as the whole list is.
  * @param factory The factory's name.
  */
 export const waitingProposalsQuery = (factory: string) =>

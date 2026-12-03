@@ -1,4 +1,4 @@
-import { openFold, partOf, sidebar, stepBar } from '../board.ts';
+import { openFold, partOf, stepBar } from '../board.ts';
 import { expectBeneath, expectCount, expectInside, expectVisible, settled } from '../checks.ts';
 import { LOOPING } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -15,7 +15,6 @@ export default {
   name: 'loop',
   route: `/runs/${LOOPING.id}`,
   expect: async (page) => {
-    await sidebar(page);
     await expectCount(
       page.getByText(/no longer reads as a workflow|has changed since this run started/),
       0,

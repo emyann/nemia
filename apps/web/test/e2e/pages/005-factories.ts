@@ -1,25 +1,20 @@
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { litOf, photograph, pickerOf, railPlace, sidebar, startOf, themeOf } from '../board.ts';
+import { litOf, photograph, sidebarOf, sidebarPlaceLitOf, sidebarPlaceOf, startOf, storeLineOf, themeOf } from '../board.ts';
 import { expectCount, expectTexts, expectTwoDeep, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { FACTORIES, WORKFLOWS } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 import { OUT } from '../world.ts';
 
-/** The factories the open picker lists, by name, in its order. */
-const pickedFrom = (page: Page) =>
-  page
-    .getByRole('listbox')
-    .locator('[data-factory]')
-    .evaluateAll((items) => items.map((item) => item.getAttribute('data-factory')));
+/** The factories the sidebar lists, by name, in its order. */
+const listedIn = (page: Page) =>
+  sidebarOf(page)
+    .locator('[data-sidebar-factory]')
+    .evaluateAll((lines) => lines.map((line) => line.getAttribute('data-sidebar-factory')));
 
-/** Opens the pane's switcher, and refuses unless it lists `names`, in their order, then a new factory to come, which it does not offer. */
-async function pickerLists(page: Page, names: readonly string[], assertion: string) {
-  await pickerOf(page).locator('button').first().click();
-  const last = page.getByRole('option').last();
-  await expectVisible(last.getByText('New factory · to come', { exact: true }), `${assertion}: a new factory to come last`);
-  if ((await last.getAttribute('aria-disabled')) !== 'true') throw new Refused(`${assertion}: the new factory is not offered yet`);
-  const listed = await pickedFrom(page);
+/** Refuses unless the sidebar lists `names`, in their order. */
+async function sidebarLists(page: Page, names: readonly string[], assertion: string) {
+  const listed = await listedIn(page);
   if (listed.join() !== names.join()) throw new Refused(`${assertion}: ${names.join(', ')} — it lists ${listed.join(', ')}`);
 }
 
@@ -29,19 +24,17 @@ const LISTED = [FACTORIES.broken, ...FACTORIES.others.slice(0, 2), FACTORIES.hir
 export default {
   /**
    * The Factories at `/`: every factory a block on a canvas, and a file that does not read a block that says why; the default factory is
-   * none, in the canvas or the switcher, once a factory is filed, though it holds runs. On a factory's Runs the pane's switcher
-   * lists every factory,
-   * each with its runs in flight, or that its file does not read, then a new factory to come. A block double-clicked opens its factory's
-   * Runs, at `/factories/<name>/runs`, its name in the switcher, Factories lit, and a Start a run at the head of the page. A name no
-   * factory has says so, answered with no 4xx, and leads back. The default factory's address opens its Runs, the switcher listing it
-   * after the others, its start asking which factory; Factories in the rail leads back.
+   * none, in the canvas or the sidebar, once a factory is filed, though it holds runs. The sidebar lists every factory, in the api's
+   * order. A block double-clicked opens its factory's Runs, at `/factories/<name>/runs`, its line open in the sidebar, and a Start a
+   * run at the head of the page. A name no factory has says so, answered with no 4xx, and leads back. The default factory's address
+   * opens its Runs, the sidebar listing it after the others, its start asking which factory; Home in the sidebar leads back.
    */
   name: 'factories',
   route: '/',
   expect: async (page) => {
-    await sidebar(page);
-    await expectVisible(railPlace(page, 'Factories').and(litOf(page)), 'the rail lights Factories at /');
-    await expectCount(page.locator('[data-factory-pane]'), 0, 'and no factory pane, the page being the store’s');
+    await expectVisible(storeLineOf(page, 'Home').and(litOf(page)), 'the sidebar lights Home at /');
+    await expectCount(sidebarOf(page).locator('[data-sidebar-place]'), 0, 'and no factory is open, the page being the store’s');
+    await sidebarLists(page, LISTED, 'the sidebar lists every factory, the default none');
     const blocks = page.locator('.react-flow__node [data-factory]');
     await expectCount(blocks, LISTED.length, 'a block for each factory filed');
     await expectTwoDeep(page, 'the page is two boxes deep at most: a third box is a rule or a gap');
@@ -86,28 +79,13 @@ export default {
     await hiring.dblclick();
     await page.waitForURL((url) => url.pathname === `/factories/${FACTORIES.hiring.name}/runs`, { timeout: WAIT_MS });
     await idle(page);
-    await sidebar(page);
     await expectVisible(
-      railPlace(page, 'Factories').and(litOf(page)),
-      `the block opens ${FACTORIES.hiring.name}'s Runs, named in the switcher, Factories lit`,
+      sidebarPlaceOf(page, 'Runs').and(sidebarPlaceLitOf(page)),
+      `the block opens ${FACTORIES.hiring.name}'s Runs, its line open in the sidebar, Runs lit`,
     );
-    await pickerLists(page, LISTED, 'the picker lists every factory, the default none');
-    const brokenItem = page.getByRole('listbox').locator(`[data-factory="${FACTORIES.broken}"]`);
-    await expectVisible(
-      brokenItem.getByText('its file does not read', { exact: true }),
-      `${FACTORIES.broken}'s item says its file does not read`,
-    );
-    await expectVisible(
-      page
-        .getByRole('listbox')
-        .locator(`[data-factory="${FACTORIES.hiring.name}"]`)
-        .getByText(/^(none|\d+) in flight$/),
-      `${FACTORIES.hiring.name}'s item says its runs in flight`,
-    );
+    await sidebarLists(page, LISTED, 'the sidebar lists every factory, the default none');
     await settled(page);
-    await photograph(page, path.join(OUT, `factories-picker-${await themeOf(page)}.png`));
-    await page.keyboard.press('Escape');
-    await expectCount(page.getByRole('listbox'), 0, 'Escape closes the picker');
+    await photograph(page, path.join(OUT, `factories-sidebar-${await themeOf(page)}.png`));
 
     await expectVisible(startOf(page), `and the head offers a start in ${FACTORIES.hiring.name}`);
     await settled(page);
@@ -116,17 +94,15 @@ export default {
     await page.goto(new URL('/factories/default', page.url()).href, { waitUntil: 'load' });
     await page.waitForURL((url) => url.pathname === '/factories/default/runs', { timeout: WAIT_MS });
     await idle(page);
-    await sidebar(page);
     await startOf(page).click();
     await expectVisible(
       page.getByRole('complementary', { name: 'Start a run', exact: true }),
       "the head's start asks which factory: the default factory starts no run",
     );
     await page.getByRole('complementary').getByRole('button', { name: 'Close' }).click();
-    await pickerLists(page, [...LISTED, 'default'], 'on its Runs, the picker lists the default factory after the others');
-    await page.keyboard.press('Escape');
-    await railPlace(page, 'Factories').click();
+    await sidebarLists(page, [...LISTED, 'default'], 'on its Runs, the sidebar lists the default factory after the others');
+    await storeLineOf(page, 'Home').click();
     await page.waitForURL((url) => url.pathname === '/', { timeout: WAIT_MS });
-    await expectCount(blocks, LISTED.length, 'and Factories in the rail leads back to every factory');
+    await expectCount(blocks, LISTED.length, 'and Home in the sidebar leads back to every factory');
   },
 } satisfies PageSpec;

@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { fed, openFold, partOf, photograph, sidebar, themeOf, railPlace, runPath } from '../board.ts';
+import { fed, openFold, partOf, photograph, themeOf, storeLineOf, runPath } from '../board.ts';
 import { expectCount, expectVisible, FEED_STREAM, feedAnswered, idle, Refused, settled } from '../checks.ts';
 import { GATED } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -22,7 +22,6 @@ export default {
   name: 'live',
   route: `/runs/${GATED.id}`,
   expect: async (page) => {
-    await sidebar(page);
     const { id, gated } = GATED;
     if (Object.keys(storedAsks(id)).length > 0)
       throw new Refused(
@@ -41,7 +40,7 @@ export default {
       if (pathname === `/api/runs/${id}`) reads += 1;
     });
 
-    await railPlace(page, 'Waiting').click();
+    await storeLineOf(page, 'Waiting').click();
     await page.waitForURL(/\/runs$/);
     await page.locator(`a[href="/runs/${id}"]`).first().click();
     await page.waitForURL(new RegExp(`/runs/${id}$`));

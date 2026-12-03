@@ -1,4 +1,4 @@
-import { nextVisit, sidebar, railPlace, litOf } from '../board.ts';
+import { nextVisit, storeLineOf, litOf } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, WAIT_MS } from '../checks.ts';
 import { checkoutIn, FACTORIES, WORKFLOWS } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -17,8 +17,7 @@ export default {
   name: 'workflows',
   route: '/workflows',
   expect: async (page) => {
-    await sidebar(page);
-    await expectVisible(railPlace(page, 'Library').and(litOf(page)), 'the rail lights Library on the store’s Workflows');
+    await expectVisible(storeLineOf(page, 'Library').and(litOf(page)), 'the sidebar lights Library on the store’s Workflows');
     const { good, broken, yours } = WORKFLOWS;
     const card = (name: string) => page.locator(`section[aria-label="Workflow ${name}"]`);
     await expectCount(page.locator('section[aria-label^="Workflow "]'), 1, 'with no factory, a card for yours alone');

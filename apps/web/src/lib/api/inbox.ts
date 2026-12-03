@@ -163,7 +163,7 @@ const INBOX_FRESH_MS = 10_000;
  * of the whole inbox. Never every card of every factory: a factory's page draws only its own. It changes when a
  * person files, drops or starts a card, here or at the command line. Read again on each visit once `INBOX_FRESH_MS` has passed since the
  * last read, and on a run's event on the workflow feed, which a queued card started is, and a run ending too. One key for every reader
- * of a factory's page (the factory pane's line, the Inbox's list), so the page asks it once, and the readers that mount find it.
+ * of a factory's page (the sidebar's line, the Inbox's list), so the page asks it once, and the readers that mount find it.
  * Keyed by an object under `['inbox']`, which no card's name can be (`cardQuery`).
  * @param factory The factory whose cards are read, by its name; the default factory's are its namespace's (`namespaceOf`).
  */

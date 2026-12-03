@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
-import { expectAlive, photograph, sidebar, themeOf } from '../board.ts';
+import { expectAlive, photograph, themeOf } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, WAIT_MS } from '../checks.ts';
 import { AGENTS, checkoutIn, FACTORIES, WORKFLOWS } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -125,7 +125,6 @@ export default {
   name: 'faces',
   route: '/agents',
   expect: async (page) => {
-    await sidebar(page);
     const { good } = WORKFLOWS;
     const people = [[AGENTS.seeded.name, 'Scribe']] as const;
     await expectCount(page.locator('section[data-agent] svg[data-agent-face]'), people.length, 'every face on the list is a drawing');

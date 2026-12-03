@@ -1,4 +1,4 @@
-import { cancelledAt, openFold, sidebar } from '../board.ts';
+import { cancelledAt, openFold } from '../board.ts';
 import { expectCount, expectVisible, settled } from '../checks.ts';
 import { DIAMOND } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -8,7 +8,6 @@ export default {
   name: 'waits',
   route: `/runs/${DIAMOND.orphan.id}`,
   expect: async (page) => {
-    await sidebar(page);
     const { cancelled, orphan } = DIAMOND;
     const banner = page.locator('section[aria-label="Waiting on runs"][data-on-you="true"]');
     await expectVisible(

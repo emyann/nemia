@@ -13,9 +13,8 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { listed, summary } from './run.fixture.ts';
 import './tsx.ts';
-import { at, filed, inboxCard, LISTED, nemiaUp, pagedWith, routedWith, STORE_ANSWER, UNTRUSTED, trustLineOf } from './markup.fixture.ts';
+import { filed, inboxCard, LISTED, nemiaUp, pagedWith, routedWith, STORE_ANSWER, UNTRUSTED, trustLineOf } from './markup.fixture.ts';
 
 const { createElement } = await import('react');
 const { renderToStaticMarkup } = await import('react-dom/server');
@@ -69,74 +68,6 @@ test("a factory's block is no link, so a press inspects it, and is marked as ins
   assert.match(shown, /data-inspected/, 'the block the bar shows is marked');
   assert.match(shown, /ring-2 ring-ring/, 'and ringed');
   assert.doesNotMatch(hidden, /data-inspected/, 'a block the bar does not show is not marked');
-});
-
-test("the picker offers the factories Home lists, then the address's own when they leave it out, never twice", async () => {
-  const { pickerFactories } = await import('../src/components/factory/FactoryPicker.tsx');
-  const factories = [filed('default', { default: true, workflows: null }), filed('nemia'), filed('quay')];
-  const names = (picked: string | undefined) => pickerFactories(factories, false, picked).map((item) => item.name);
-  assert.deepEqual(names(undefined), ['nemia', 'quay']);
-  assert.deepEqual(names('quay'), ['nemia', 'quay']);
-  assert.deepEqual(names('default'), ['nemia', 'quay', 'default']);
-  assert.deepEqual(names('gone'), ['nemia', 'quay', 'gone']);
-  assert.equal(pickerFactories(factories, false, 'gone').at(-1)?.factory, undefined);
-  assert.deepEqual(
-    pickerFactories(factories, true, undefined).map((item) => item.name),
-    ['nemia', 'quay'],
-    'a default factory that holds a run is not offered once a factory is named',
-  );
-  const alone = [filed('default', { default: true, workflows: null })];
-  assert.deepEqual(
-    pickerFactories(alone, true, undefined).map((item) => item.name),
-    ['default'],
-    'with no factory named, the default one is offered while it holds a run',
-  );
-  assert.equal(pickerFactories(alone, false, undefined).length, 0, 'and not while it holds none');
-});
-
-test("REFUSED: the picker offers only All factories until the default's light answer arrives, though the address picks the default", async () => {
-  const { pickerOffer } = await import('../src/components/factory/FactoryPicker.tsx');
-  const alone = [filed('default', { default: true, workflows: null })];
-  const counts = (finished: number) => ({ counts: { waiting: 0, inFlight: 0, finished } });
-  assert.deepEqual(pickerOffer(alone, undefined, 'default'), [], 'the light answer unread: nothing is offered');
-  assert.deepEqual(pickerOffer(undefined, counts(1), 'default'), [], 'the factories unread: nothing is offered');
-  assert.deepEqual(
-    pickerOffer(alone, counts(1), 'default').map((item) => item.name),
-    ['default'],
-    'read, and holding a run: the default is offered',
-  );
-  assert.equal(pickerOffer(alone, counts(1), 'default')[0].factory, alone[0], 'as the factory the api lists, not a bare name');
-  const named = [...alone, filed('nemia')];
-  assert.deepEqual(
-    pickerOffer(named, undefined, undefined).map((item) => item.name),
-    ['nemia'],
-    'once a factory is named, no light answer is waited for',
-  );
-});
-
-test("a factory in the switcher says its runs in flight, every factory's said as runs; a name no factory has, or a file that does not read, says so", async () => {
-  const { inFlightWords, supportOf } = await import('../src/components/factory/FactoryPicker.tsx');
-  assert.equal(inFlightWords(0, true), 'none in flight');
-  assert.equal(inFlightWords(1, true), '1 run in flight');
-  assert.equal(inFlightWords(5, true), '5 runs in flight');
-  assert.equal(inFlightWords(4, false), '4 in flight');
-  const moving = (id: string, factory: string | null) => listed(summary([['build', 'checking']], { id, factory }));
-  const open = {
-    asOf: at,
-    counts: { waiting: 0, inFlight: 3, finished: 0 },
-    waiting: [],
-    inFlight: [moving('a', 'nemia'), moving('b', 'nemia'), moving('c', null)],
-  };
-  assert.equal(supportOf({ name: 'nemia', factory: filed('nemia') }, open), '2 in flight');
-  assert.equal(
-    supportOf({ name: 'default', factory: filed('default', { default: true }) }, open),
-    '1 in flight',
-    "a run naming none is the default's",
-  );
-  assert.equal(supportOf({ name: 'quay', factory: filed('quay') }, open), 'none in flight');
-  assert.equal(supportOf({ name: 'quay', factory: filed('quay') }, undefined), undefined, 'nothing before the light answer is read');
-  assert.equal(supportOf({ name: 'gone' }, open), 'no such factory');
-  assert.equal(supportOf({ name: 'quay', factory: filed('quay', { error: 'not JSON' }) }, open), 'its file does not read');
 });
 
 test('REFUSED: the start in no factory yet offers each factory a run starts in, the default left out, one that cannot start saying why', async () => {
@@ -439,15 +370,6 @@ test('REFUSED: the start of a card that names no factory draws no start form bef
   const none = await start([LISTED[0]]);
   assert.match(none, /data-no-factory="true"[^>]*>A card starts in a factory, and the store has none yet: file one with /);
   assert.doesNotMatch(none, /<select|<form/);
-});
-
-test("switcherLine: the switcher says its factory's repository, its template and version, and whether the store ticks, each where known", async () => {
-  const { switcherLine } = await import('../src/components/factory/FactoryPicker.tsx');
-  const template = { source: 'github:acme/templates/sdlc', version: '3.11.0', params: {}, applied: null, conditions: [] };
-  assert.equal(switcherLine(filed('kit', { worksOn: ['/code/app'], template }), 'ticking'), 'app · sdlc@3.11.0 · ticking');
-  assert.equal(switcherLine(filed('kit', { worksOn: ['/code/a', '/code/b'] }), 'paused'), 'a +1 · paused');
-  assert.equal(switcherLine(filed('kit', { worksOn: [] }), undefined), 'no volume to work on', 'nothing said of what is not read');
-  assert.equal(switcherLine(undefined, 'not ticking'), 'no volume to work on · not ticking');
 });
 
 test("a factory's Proposals page lists its rows, what waits first; a read that fails says what to do by its kind, never a dev command", async () => {

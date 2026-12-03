@@ -47,6 +47,7 @@ export const ROOTS = [
   'apps/web/src/lib/runSays.ts',
   'apps/web/src/lib/searchBar.ts',
   'apps/web/src/lib/setup.ts',
+  'apps/web/src/lib/sidebar.ts',
   'apps/web/src/lib/startInputs.ts',
   'apps/web/src/lib/factoryMark.ts',
   'apps/web/src/lib/stepMark.ts',

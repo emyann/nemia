@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import type { CapabilitiesUnread } from 'objects';
 import { when } from '../step/Facts';
-import { FactoryPicker } from '../factory/FactoryPicker';
 import { ServerState } from '../factory/FactoryServers';
 import { AllowedReach, ASKS, CHIP, PLAIN, Reach, STRUCK } from '../step/Reach';
 import {
@@ -16,12 +15,14 @@ import {
 } from '@/lib/api/capabilities';
 import type { PagePlace } from '@/lib/api/workflows';
 import { skillsLink } from '@/lib/factoryAddress';
+import { factoriesQuery } from '@/lib/api/factories';
+import { sidebarFactories } from '@/lib/sidebar';
 import { Link } from '@tanstack/react-router';
 import { repoName } from '@/lib/factory';
 import { container, hairline } from '@/lib/meaning';
 import { libraryCount, libraryQuery } from '@/lib/api/storeLibrary';
 import { Reading, ReadingLines } from '@/components/look';
-import { Skeleton } from '@/components/ui/ds';
+import { Body, Skeleton } from '@/components/ui/ds';
 
 /**
  * How many items the store's library holds, besides what this repository offers, and a link to the Library, where a factory's adds are
@@ -75,7 +76,7 @@ export function CapabilitiesReading() {
 export function CapabilitiesPage({ place: search }: { place: PagePlace }) {
   const { data } = useSuspenseQuery(capabilitiesQuery(search));
   const { repo, unread, skills, agents, mcp, denied, asked, warnings, measured, readOnly, steps } = data;
-  if (unread !== undefined || repo === undefined) return <Unread unread={unread} search={search} />;
+  if (unread !== undefined || repo === undefined) return <Unread unread={unread} />;
 
   return (
     <article className="space-y-8">
@@ -182,16 +183,34 @@ export function CapabilitiesPage({ place: search }: { place: PagePlace }) {
 
 const LINK = 'underline underline-offset-2';
 
+/** Each factory the sidebar lists, a link to its Skills, which read this page's capabilities in that factory. */
+function FactoryLinks() {
+  const factories = useQuery(factoriesQuery).data;
+  return (
+    <ul className="flex flex-col gap-1">
+      {sidebarFactories(factories, undefined, undefined).map((factory) => (
+        <li key={factory.name}>
+          <Link {...skillsLink({ factory: factory.name })} data-pick-factory={factory.name} className={LINK}>
+            <Body component="span" size="medium" className="font-mono">
+              {factory.name}
+            </Body>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
- * Why the page reads no repository, and what to do, as the api says it (`CapabilitiesUnread`): for several factories, the factory picker
- * beside the sentence, a pick reading this page in the factory picked; for a factory on several repositories, each a link to this page on
+ * Why the page reads no repository, and what to do, as the api says it (`CapabilitiesUnread`): for several factories, each a link to its
+ * Skills, which read the page in that factory; for a factory on several repositories, each a link to this page on
  * it (`?repo=`); for no factory, the lines that file one. An answer with neither a repository nor a reason says only that it read none.
  */
-function Unread({ unread, search }: { unread: CapabilitiesUnread | undefined; search: PagePlace }) {
+function Unread({ unread }: { unread: CapabilitiesUnread | undefined }) {
   return (
     <article data-unread={unread?.reason ?? 'none'} className="flex flex-col gap-4">
       <p className="text-body-medium text-on-surface-variant">{unread?.message ?? 'The api read no repository for this page.'}</p>
-      {unread?.reason === 'several-factories' && <FactoryPicker path="/capabilities" search={search} picked={undefined} />}
+      {unread?.reason === 'several-factories' && <FactoryLinks />}
       {unread?.reason === 'several-repositories' && unread.factory !== null && (
         <ul className="flex flex-col gap-1">
           {unread.repos.map((repo) => (

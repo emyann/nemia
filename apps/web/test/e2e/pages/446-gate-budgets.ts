@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
-import { fed, openFold, partOf, photograph, sidebar, themeOf, isRunAction } from '../board.ts';
+import { fed, openFold, partOf, photograph, themeOf, isRunAction } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { budgetWord, dollars } from '../../../src/lib/money.ts';
 import { BUDGETING, writeBudgeting } from '../seed.ts';
@@ -60,7 +60,6 @@ export default {
   name: 'gate-budgets',
   route: '/runs',
   expect: async (page) => {
-    await sidebar(page);
     const written = [
       ...writeBudgeting(store!, { costLine: BUDGETING.line.past }),
       ...writeBudgeting(store!, { id: BUDGETING.underId, costLine: BUDGETING.line.under }),

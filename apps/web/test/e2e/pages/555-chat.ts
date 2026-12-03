@@ -13,12 +13,10 @@ import {
   herChat,
   herFaceOf,
   herSheetOf,
-  litOf,
   openAnswered,
   openChat,
   photograph,
-  railColumnOf,
-  railPlace,
+  storeLineOf,
   themeOf,
 } from '../board.ts';
 import { expectCount, expectNone, expectTexts, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
@@ -30,16 +28,17 @@ import { cuesOf, dockWords, faceOf, type Presence } from '../../../src/lib/prese
 const STARTERS = ['What is waiting on me?', 'What is at work?', 'What did today cost?', 'Start a run'];
 
 /**
- * Her face first in the rail and her chat closed: her expression and every cue said at her face are the ones her presence picks
- * (`faceOf`, `cuesOf`) from what the api answers of her and from the run list's runs that wait on the person — the count the rail's Runs
+ * Her face first in the sidebar and her chat closed: her expression and every cue said at her face are the ones her presence picks
+ * (`faceOf`, `cuesOf`) from what the api answers of her and from the run list's runs that wait on the person — the count the
+ * sidebar's Waiting
  * badge says below it, never her presence's own `waitsOnYou` — her face says what pressing it does (`dockWords`) and that her chat is
- * closed (`aria-expanded`), the first Tab from the page's top reaches it before any of the rail's destinations, and no panel is drawn
+ * closed (`aria-expanded`), the first Tab from the page's top reaches it before any of the sidebar's links, and no panel is drawn
  * until it is pressed. Read against the api rather than against a presence written here: the seed's own waiting runs are hers to show,
  * and their count moves with the seed. Her chat here holds no ask, so none is said.
  */
 async function expectClosed(page: Page) {
   const face = herFaceOf(page);
-  await expectVisible(face, 'her face is in the rail');
+  await expectVisible(face, 'her face is in the sidebar');
   const read = (await page.request.get(new URL('/api/nemia/chat', page.url()).href).then((r) => r.json())) as {
     presence: { up: boolean; answering: boolean; waitsOnYou: number; unread: number };
   };
@@ -57,9 +56,9 @@ async function expectClosed(page: Page) {
     unread: api.unread,
   };
   await expectTexts(
-    railPlace(page, 'Waiting').locator('[data-slot="badge"]'),
+    storeLineOf(page, 'Waiting').locator('[data-slot="badge"]'),
     [String(waiting)],
-    'the rail counts the runs that wait on you as her cue does',
+    'the sidebar counts the runs that wait on you as her cue does',
   );
   const wearing = await face.locator('[data-nemia-face]').getAttribute('data-nemia-face');
   if (wearing !== faceOf(presence))
@@ -75,42 +74,21 @@ async function expectClosed(page: Page) {
   if (label !== dockWords(presence, 'closed')) throw new Refused(`her face says what pressing it does — it says ${label}`);
   if ((await face.getAttribute('aria-expanded')) !== 'false') throw new Refused('her face says her chat is closed');
   await expectCount(chatPanelOf(page), 0, 'no panel is drawn until it is opened');
-  await expectRail(page, 'the rail stands at the left, 80 wide');
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press('Tab');
   const first = await page.evaluate(() => document.activeElement?.hasAttribute('data-nemia-face-button') ?? false);
-  if (!first) throw new Refused("the first Tab from the page's top reaches her face, before the rail's destinations");
+  if (!first) throw new Refused("the first Tab from the page's top reaches her face, before the sidebar's links");
 }
 
-/** This browser's `sidebar_state` pair, as the person's fold of the rail is kept: none where it was never written. */
-const railCookie = (page: Page) =>
-  page.evaluate(() =>
-    document.cookie
-      .split(';')
-      .map((pair) => pair.trim())
-      .find((pair) => pair.startsWith('sidebar_state=')),
-  ) satisfies Promise<string | undefined>;
-
-/** What the rail shows of the page whatever its width: the destination lit, and the Waiting badge's count. */
-const railSays = async (page: Page) =>
-  `${await litOf(page).getAttribute('href')} · ${(await railPlace(page, 'Waiting').locator('[data-slot="badge"]').allTextContents()).join()}`;
-
-/** The store's rail stands at the window's left, 80 wide, whatever her sheet does: it folds for nothing. */
-const expectRail = (page: Page, assertion: string) =>
-  expectNone(async () => {
-    const box = await railColumnOf(page).boundingBox();
-    return box && Math.abs(box.x) <= 1 && Math.abs(box.width - 80) <= 1 ? null : `it stands at ${box?.x}, ${box?.width} wide`;
-  }, assertion);
-
 /**
- * The machine bar holds whole under her sheet, across the window's foot: its gauges and its pause, and the account at the rail's foot,
- * stand in the window with nothing over them, her sheet included.
+ * The machine bar holds whole under her sheet, across the window's foot: its gauges and its pause, and the account at the sidebar's
+ * foot, stand in the window with nothing over them, her sheet included.
  */
 async function expectBarWhole(page: Page, assertion: string) {
   for (const [part, name] of [
     ['footer[data-machine-bar] button[data-pause]', 'the pause'],
     ['footer[data-machine-bar] [data-gauges-button]', 'the gauges'],
-    ['[data-frame-rail] [data-account-to-come]', 'the account'],
+    ['aside[data-sidebar] [data-sidebar-account]', 'the account'],
   ] as const)
     await expectUncovered(page.locator(part).first(), `${assertion}: ${name} is uncovered`);
 }
@@ -164,11 +142,12 @@ async function edgeOf(page: Page) {
 
 export default {
   /**
-   * Her face first in the rail, her chat closed, on a page of the board (state 1); pressed, her side sheet docked beside the page at 1280,
-   * the store's rail standing as it stood, writing no fold, the machine bar and the Overview's strip whole in the narrower column
+   * Her face first in the sidebar, her chat closed, on a page of the board (state 1); pressed, her side sheet docked beside the
+   * page at 1280,
+   * writing no fold, the machine bar and the Overview's strip whole in the narrower column
    * (`expectStripWhole`), and the panel in it with nothing said yet (state 2) — her greeting, her level, what is at work and the four chips
    * — a draft written in it (state 3), where Shift+Enter makes a new line and Enter sends, the words then drawn as the person's own bubble.
-   * Then its Close and her face closing it; at 1600 the sheet beside the rail; on a narrow screen the kit's modal sheet from her face in
+   * Then its Close and her face closing it; at 1600 the sheet beside the sidebar; on a narrow screen the kit's modal sheet from her face in
    * the top bar; and the same panel opened as a page of its own at `/chat`, where her face says the page is hers. Her level, her task and
    * her chat are written by the page and taken back after.
    */
@@ -184,19 +163,13 @@ export default {
       await settled(page);
       await photograph(page, path.join(OUT, `chat-closed-${await themeOf(page)}.png`), { fullPage: true });
 
-      const cookie = await railCookie(page);
-      const rail = await railSays(page);
       const panel = await openChat(page);
       const face = herFaceOf(page);
       if ((await face.getAttribute('aria-expanded')) !== 'true') throw new Refused('her face says her chat is open');
       if ((await face.evaluate((own) => getComputedStyle(own).boxShadow)) === 'none') throw new Refused('open, her face is ringed');
       await expectDocked(page);
-      await expectRail(page, 'at 1280 the rail stands beside her sheet, unfolded');
       await expectBarWhole(page, 'beside her sheet at 1280 the machine bar holds whole');
       await expectStripWhole(page, "beside her sheet at 1280, the Overview's strip reads whole");
-      if ((await railSays(page)) !== rail)
-        throw new Refused(`the rail keeps the page lit and its badge — ${rail} became ${await railSays(page)}`);
-      if ((await railCookie(page)) !== cookie) throw new Refused('her sheet writes no sidebar_state: the person folded nothing');
       await expectVisible(panel.getByRole('heading', { name: 'Nemia' }), 'her name in the header');
       await expectVisible(panel.locator('[data-chat-where]', { hasText: 'Up: her session runs' }), 'where she is');
       await expectCount(
@@ -253,8 +226,6 @@ export default {
 
       await panel.getByRole('button', { name: 'Close' }).click();
       await expectCount(chatPanelOf(page), 0, 'its Close closes her sheet');
-      await expectRail(page, 'and the rail stands as it stood');
-      if ((await railCookie(page)) !== cookie) throw new Refused('closing her sheet writes no sidebar_state');
       await face.click();
       await expectVisible(chatPanelOf(page), 'her face opens her sheet again');
       await face.click();
@@ -265,7 +236,6 @@ export default {
       await photograph(page, path.join(OUT, `chat-wide-closed-${await themeOf(page)}.png`), { fullPage: true });
       await openChat(page);
       await expectDocked(page);
-      await expectRail(page, 'at 1600 the rail stands beside her sheet');
       await settled(page);
       await photograph(page, path.join(OUT, `chat-wide-${await themeOf(page)}.png`), { fullPage: true });
       await chatPanelOf(page).getByRole('button', { name: 'Close' }).click();
@@ -273,7 +243,7 @@ export default {
 
       await page.setViewportSize({ width: 390, height: 844 });
       const top = page.locator('[data-frame-header]').locator('[data-nemia-face-button]');
-      await expectVisible(top, 'on a narrow screen her face is in the top bar, the rail being a drawer');
+      await expectVisible(top, 'on a narrow screen her face is in the top bar, the sidebar being a drawer');
       await top.click();
       await expectVisible(page.locator('[data-slot="side-sheet-overlay"]'), 'and opens the kit’s modal sheet over the page');
       await expectVisible(page.getByRole('dialog', { name: "Nemia's chat" }), 'a dialog named for her chat');
@@ -290,7 +260,7 @@ export default {
       await page.waitForURL((url) => url.pathname === '/chat', { timeout: WAIT_MS });
       await idle(page);
       await expectVisible(page.locator('[data-chat-page] [data-chat-panel="page"]'), 'the same panel, as a page of its own');
-      await expectVisible(face.and(page.locator('[aria-current="page"]')), 'her face in the rail says the page is hers');
+      await expectVisible(face.and(page.locator('[aria-current="page"]')), 'her face in the sidebar says the page is hers');
       await expectSheetShows(page, 'none', 'and draws no sheet beside it: the page is the panel');
       const gauges = await gaugesOf(page);
       await expectSheetShows(page, 'bar', 'on her own page a bar still opens in the sheet');
@@ -300,7 +270,7 @@ export default {
       await expectCount(page.locator('[data-chat-panel] button[aria-label="Close"]'), 0, 'a page closes on nothing, being a page');
       await settled(page);
       await photograph(page, path.join(OUT, `chat-page-${await themeOf(page)}.png`), { fullPage: true });
-      await railPlace(page, 'Waiting').click();
+      await storeLineOf(page, 'Waiting').click();
       await page.waitForURL((url) => url.pathname !== '/chat', { timeout: WAIT_MS });
       await idle(page);
       await expectCount(chatPanelOf(page), 0, 'left for another page, her sheet is closed: Open as a page closed it');

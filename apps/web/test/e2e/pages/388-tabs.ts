@@ -1,11 +1,11 @@
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { frameTabsOf, nextVisit, photograph, themeOf, railPlace, litOf } from '../board.ts';
+import { accountLitOf, frameTabsOf, litOf, nextVisit, photograph, storeLineOf, themeOf } from '../board.ts';
 import { expectCount, expectTexts, expectUncut, expectVisible, idle, Refused, settled } from '../checks.ts';
 import type { PageSpec } from '../visit.ts';
 import { OUT } from '../world.ts';
 
-/** The destination whose tabs the strip holds, as the rail and the top bar name it. */
+/** The destination whose tabs the strip holds, as the sidebar and the top bar name it. */
 const PLACE = 'Settings';
 
 /** The strip's tab named `name`. */
@@ -18,10 +18,18 @@ function expectAt(page: Page, pathname: string, assertion: string) {
     throw new Refused(`${assertion}: the address is ${pathname} — it is ${page.url()}`);
 }
 
-/** Refuses unless the strip selects `name` alone, and the rail lights the place alone. */
+/**
+ * Refuses unless the strip selects `name` alone, and the sidebar lights the place alone: the account block for Settings' tabs,
+ * else its line.
+ */
 async function expectTab(page: Page, name: string, assertion: string, place = PLACE) {
   await expectTexts(frameTabsOf(page, place).locator('[aria-selected="true"]'), [name], assertion);
-  await expectVisible(railPlace(page, place).and(litOf(page)), `${assertion}: the rail lights ${place}`);
+  if (place === 'Settings') {
+    await expectVisible(accountLitOf(page), `${assertion}: the sidebar lights the account`);
+    await expectCount(litOf(page), 0, `${assertion}: and no line of the store`);
+    return;
+  }
+  await expectVisible(storeLineOf(page, place).and(litOf(page)), `${assertion}: the sidebar lights ${place}`);
   await expectCount(litOf(page), 1, `${assertion}: and no other place`);
 }
 

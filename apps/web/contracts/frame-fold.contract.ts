@@ -1,12 +1,12 @@
 /**
- * How the frame stands around its one side sheet and its factory pane (`frameFold`, src/lib/frameFold.ts), from what holds now: how wide
- * the window is, whether the page sits in a factory's pane (`seatOf`, src/components/nav/nav.ts), whether the person keeps that pane open
- * (the `sidebar_state` cookie's fold, as the frame's `FramePaneProvider` holds it), whether the address's `?bar=` names a thing, whether
- * they opened her sheet, and whether the page is her chat's own (`/chat`). The rail is the store's and never folds: it is the collapsed
- * rail at the window's left, or on a narrow screen the modal drawer. One sheet at a time: what the bar names takes the sheet, and naming
- * one closes her chat (`HerSheetProvider`). At 1600 and wider the sheet is the third pane, beside the factory pane; narrower it opens over
- * the factory pane, which comes back the moment it closes. Level-triggered: the pane covered by the sheet is never written as the person's
- * fold.
+ * How the frame stands around its one sidebar and its one side sheet (`frameFold`, src/lib/frameFold.ts), from what holds now: how wide
+ * the window is, whether the person keeps the sidebar open (the `sidebar_state` cookie's fold, as the frame's `FrameSidebarProvider` holds
+ * it), whether the address's `?bar=` names a thing, whether they opened her sheet, and whether the page is her chat's own (`/chat`). The
+ * sidebar is the same on every page: docked at the window's left, folded to its narrow rail of marks, or on a narrow screen the modal
+ * drawer the menu button opens. One sheet at a time: what the bar names takes the sheet, and naming one closes her chat
+ * (`HerSheetProvider`). At 1600 and wider the sheet stands beside the docked sidebar; narrower the sidebar folds to its rail while the
+ * sheet is open, and stands as the person keeps it the moment the sheet closes. Level-triggered: the fold the sheet makes is never
+ * written as the person's.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
@@ -16,10 +16,8 @@ export type FrameWidth = 'narrow' | 'medium' | 'wide';
 /** What the frame's fold is decided from. */
 export type FrameAt = {
   readonly width: FrameWidth;
-  /** The page sits in one factory's pane (`seatOf` answers the factory level), so the frame draws that pane. */
-  readonly hasPane: boolean;
-  /** The factory pane as the person last left it (`useFramePane().open`): open, or folded by them with the menu button or Ctrl+B. */
-  readonly paneOpen: boolean;
+  /** The sidebar as the person last left it (`useFrameSidebar().open`): open, or folded by them with the menu button or Ctrl+B. */
+  readonly sidebarOpen: boolean;
   /** The address's `?bar=` names a thing to show (`useBar().open`), on any page, hers included. */
   readonly barOpen: boolean;
   /** Her sheet was opened by her face and not closed since. */
@@ -28,14 +26,11 @@ export type FrameAt = {
   readonly ownsChat: boolean;
 };
 
-/** The store's rail: docked at the window's left, collapsed, or, on a narrow screen, the modal drawer the menu button opens. */
-export type RailForm = 'docked' | 'drawer';
-
 /**
- * The factory pane: not drawn, the page sitting in no factory; docked, the list pane left of the page; folded by the person; covered by
- * the docked sheet under 1600; or, on a narrow screen, a section of the modal drawer under the rail's groups.
+ * The sidebar: docked at the window's left, whole; folded to its narrow rail of marks, by the person or by the docked sheet under 1600;
+ * or, on a narrow screen, the modal drawer the menu button opens.
  */
-export type PaneForm = 'none' | 'docked' | 'folded' | 'covered' | 'drawer';
+export type SidebarForm = 'docked' | 'folded' | 'drawer';
 
 /** The sheet: not drawn, docked in the frame's layout beside the page, or the kit's modal sheet over the page. */
 export type SheetForm = 'none' | 'docked' | 'modal';
@@ -43,10 +38,9 @@ export type SheetForm = 'none' | 'docked' | 'modal';
 /** What the one sheet shows: nothing, what the address's `?bar=` names, or her chat. */
 export type SheetShows = 'none' | 'bar' | 'her';
 
-/** How the frame stands: its rail, its factory pane, its sheet and what the sheet shows. */
+/** How the frame stands: its sidebar, its sheet and what the sheet shows. */
 export type FrameFold = {
-  readonly rail: RailForm;
-  readonly pane: PaneForm;
+  readonly sidebar: SidebarForm;
   readonly sheet: SheetForm;
   readonly shows: SheetShows;
 };
@@ -57,11 +51,8 @@ const herShown = (at: FrameAt) => at.sheetOpen && !at.ownsChat && !at.barOpen;
 /** The sheet is wanted: the address names a bar's thing, or her chat is wanted in it. */
 const sheetWanted = (at: FrameAt) => at.barOpen || herShown(at);
 
-/** The factory pane is drawn beside the page as the person keeps it: the page sits in one, the screen is not narrow, and it is open. */
-const paneKept = (at: FrameAt) => at.hasPane && at.width !== 'narrow' && at.paneOpen;
-
-/** The docked sheet takes the factory pane's room: under 1600, wider than narrow, while the sheet is wanted. */
-const sheetTakesThePane = (at: FrameAt) => at.width === 'medium' && sheetWanted(at);
+/** The docked sheet takes the sidebar's room: under 1600, wider than narrow, while the sheet is wanted. */
+const sheetTakesTheRoom = (at: FrameAt) => at.width === 'medium' && sheetWanted(at);
 
 const frameFoldSpec = spec<(at: FrameAt) => FrameFold>({
   ensures: {
@@ -85,30 +76,25 @@ const frameFoldSpec = spec<(at: FrameAt) => FrameFold>({
       description: 'The sheet floats modal over the page exactly on a narrow screen; wider, it is docked beside the page',
       condition: ({ input: [at], output }) => (output.sheet === 'modal') === (sheetWanted(at) && at.width === 'narrow'),
     },
-    theRailIsADrawerOnlyOnANarrowScreen: {
-      description: "The store's rail is the modal drawer exactly on a narrow screen, and docked at the window's left on every other",
-      condition: ({ input: [at], output }) => (output.rail === 'drawer') === (at.width === 'narrow'),
-    },
-    noPaneOffAFactory: {
-      description: 'The factory pane is drawn in no form exactly where the page sits in no factory',
-      condition: ({ input: [at], output }) => (output.pane === 'none') === !at.hasPane,
-    },
-    thePaneJoinsTheDrawerOnANarrowScreen: {
-      description: "On a narrow screen a page's factory pane is a section of the modal drawer, and nowhere else is it one",
-      condition: ({ input: [at], output }) => (output.pane === 'drawer') === (at.hasPane && at.width === 'narrow'),
-    },
-    aFoldedPaneStaysFolded: {
-      description: 'A factory pane the person folded stays folded, whether the sheet is open or not, wider than a narrow screen',
-      condition: ({ input: [at], output }) => (output.pane === 'folded') === (at.hasPane && at.width !== 'narrow' && !at.paneOpen),
-    },
-    theSheetCoversThePaneUnderWide: {
-      description: 'Under 1600 the docked sheet opens over an open factory pane, whatever it shows, and the pane is back once it closes',
-      condition: ({ input: [at], output }) => (output.pane === 'covered') === (paneKept(at) && sheetTakesThePane(at)),
-    },
-    thePaneIsDockedOtherwise: {
+    theSidebarIsADrawerOnlyOnANarrowScreen: {
       description:
-        'An open factory pane is docked left of the page at 1600 and wider, the sheet its third pane, and narrower with no sheet',
-      condition: ({ input: [at], output }) => (output.pane === 'docked') === (paneKept(at) && !sheetTakesThePane(at)),
+        "The sidebar is the modal drawer exactly on a narrow screen, on every page, and stands at the window's left on every other",
+      condition: ({ input: [at], output }) => (output.sidebar === 'drawer') === (at.width === 'narrow'),
+    },
+    aFoldedSidebarStaysFolded: {
+      description: 'A sidebar the person folded stays folded, whether the sheet is open or not, wider than a narrow screen',
+      condition: ({ input: [at], output }) => (at.width !== 'narrow' && !at.sidebarOpen ? output.sidebar === 'folded' : true),
+    },
+    theSheetFoldsTheSidebarUnderWide: {
+      description:
+        'Under 1600 the docked sheet folds the sidebar to its rail, whatever it shows, and the fold the person keeps is back once it closes',
+      condition: ({ input: [at], output }) => (sheetTakesTheRoom(at) ? output.sidebar === 'folded' : true),
+    },
+    theSidebarIsDockedOtherwise: {
+      description:
+        'The sidebar is docked whole exactly where the person keeps it open, wider than a narrow screen, and no sheet under 1600 takes its room',
+      condition: ({ input: [at], output }) =>
+        (output.sidebar === 'docked') === (at.width !== 'narrow' && at.sidebarOpen && !sheetTakesTheRoom(at)),
     },
   },
 });

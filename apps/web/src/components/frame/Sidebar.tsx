@@ -451,8 +451,8 @@ function RailMark({
 
 /**
  * The folded sidebar: a narrow rail of marks, 64 wide — her face and the fold button; Home and Waiting; each factory's mark, the open
- * one turned over, the at-work sign on its corner and what waits on you said in its name; Library and Stats; the account. The open
- * factory's places are not drawn there.
+ * one turned over, the at-work sign on its corner and the count of what waits on you at its foot, said in its name too; Library and
+ * Stats; the account. The open factory's places are not drawn there.
  */
 function FoldedBody({ path }: { path: string }) {
   const seat = seatOf(path);
@@ -492,7 +492,7 @@ function FoldedBody({ path }: { path: string }) {
             factory={factory.name}
             name={factoryWords(factory.name, signs.waiting)}
           >
-            <FactoryMark name={factory.name} among={names} open={factory.name === open} alive={signs.alive} />
+            <FactoryMark name={factory.name} among={names} open={factory.name === open} alive={signs.alive} waiting={signs.waiting} />
           </RailMark>
         ))}
       </div>

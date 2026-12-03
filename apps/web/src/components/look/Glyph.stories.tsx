@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { Body } from '@/components/ui/ds';
 import { Glyph, type GlyphName } from './Glyph';
 
 /** The navigation's glyphs: a grid of 24, a stroke of 1.5, square ends and mitred joins. */
@@ -35,9 +36,9 @@ export const EveryGlyph: StoryObj<typeof Glyph> = {
           className="bg-surface-container-low text-on-surface"
         >
           <Glyph name={name} size={size} />
-          <span className="text-on-surface-variant" style={{ fontSize: 13 }}>
+          <Body size="small" component="span" className="text-on-surface-variant">
             {name}
-          </span>
+          </Body>
         </div>
       ))}
     </div>

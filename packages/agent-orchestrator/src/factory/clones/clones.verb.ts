@@ -8,7 +8,7 @@ import { Effect, type Duration } from 'effect';
 import { FactoryDoor } from '../door/factories.store.ts';
 import { PlaceService } from '../../place/place.store.ts';
 import { Invalid } from '../../refusal/refusal.ts';
-import { sweepLoop } from '../../forget/prune/free.verb.ts';
+import { paced } from '../../forget/prune/free.verb.ts';
 
 /** Why the clone of `url` into `into` was not made, in the place's words, or none where it is there now. */
 const cloneRefusal = Effect.fn('cloneRefusal')(function* (url: string, into: string) {
@@ -72,8 +72,11 @@ export const clonesOnce = Effect.fn('clonesOnce')(function* (memory: CloneMemory
 /** The sweep's pace: a clone gone is made again within half a minute. */
 const CLONE_EVERY: Duration.Input = '30 seconds';
 
-/** The clones' keeper, for as long as the daemon runs: a sweep (`clonesOnce`) each `CLONE_EVERY` (`sweepLoop`). */
+/**
+ * The clones' keeper, for as long as the daemon runs: a sweep (`clonesOnce`) each `CLONE_EVERY` (`paced`). It wakes on no write: a clone
+ * is a folder on disk, which a person or another process removes, so only its timer sees it gone.
+ */
 export const clones = () => {
   const memory = freshCloneMemory();
-  return sweepLoop(() => clonesOnce(memory), CLONE_EVERY, 'The clones of the factories could not be kept this sweep');
+  return paced(() => clonesOnce(memory), { every: CLONE_EVERY, words: 'The clones of the factories could not be kept this sweep' });
 };

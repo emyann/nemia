@@ -586,6 +586,7 @@ const PINNED: Record<string, string[]> = {
     'StoreRoot',
     'storeRefusal',
     'storeRootLayer',
+    'storeWritesLayer',
     'subscriptionNameRefusal',
     'sumUsage',
     'summaryDue',

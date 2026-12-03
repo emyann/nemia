@@ -43,8 +43,6 @@ test('each resource says its scope and the verbs its routes serve, sub-resources
   assert.equal(resource(list, 'proposals')?.namespaced, true);
   assert.deepEqual(verbs('proposals/approve'), ['create']);
   assert.deepEqual(verbs('proposals/decline'), ['create']);
-  assert.deepEqual(verbs('delegations'), ['delete', 'get', 'list', 'update', 'watch']);
-  assert.equal(resource(list, 'delegations')?.namespaced, true);
   assert.equal(
     list.resources.some((r) => r.name.startsWith('builtin')),
     false,

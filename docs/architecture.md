@@ -309,17 +309,16 @@ client (`apps/cli/src/commands/`) reads a person's file or draft folder, the api
 and words the board's answer (`test/writers-cli.test.ts`, `apps/api/src/agents/writers.test.ts`, `apps/cli/test/writers.test.ts`).
 
 **A proposal is how a factory's definitions change by an agent's hand**, and each layer owns one part of it. The kinds are
-`objects`'s (`Proposal` and `Delegation`, `packages/objects/src/proposal.ts` and `delegation.ts`, their words closed in `words.ts`:
+`objects`'s (`Proposal`, `packages/objects/src/proposal.ts`, its words closed in `words.ts`:
 `PROPOSAL_PHASES`, `APPLY_AT`, `CHANGE_VERBS`, `PROPOSABLE_KINDS`, `PROPOSAL_REFUSALS`, `TOKEN_REFUSALS`, `ROLE_REF_KINDS`, `ROLE_ORIGINS`, `PERSON_APPROVED_RESOURCES`), and so are the routes that
-serve them (`ProposalsGroup` and `DelegationsGroup`, `packages/objects/src/proposal-api.ts`) and the two refusals by who calls, `Forbidden`
+serve them (`ProposalsGroup`, `packages/objects/src/proposal-api.ts`) and the two refusals by who calls, `Forbidden`
 (403, with its `reason`) and `Unauthorized` (401). The judgement is the orchestrator's, pure and proved, each typed by its contract under
 `packages/agent-orchestrator/contracts/`: who may propose (`mayPropose`: any agent, in its own factory) and who may approve
-(`proposalApproval`: the person, or at `auto` alone an agent within the Delegation the person wrote it and under a rule for auto the
+(`proposalApproval`: the person, or at `auto` alone an agent whose roles grant it the approval (`create` on `proposals/approve`) and every change, as Kubernetes holds that no one grants what they do not hold, and under a rule for auto the
 person confirmed, never its own agent's proposal), in `src/approval/approval.ts`; whether an approved proposal applies now, waits, is
 stale, lapses or is dropped (`proposalApply`, `src/apply/apply.ts`); whether a change widens an agent's access (`accessChange`,
-`src/propose/access.ts`); and what a rule for auto reaches past its agent's delegation (`proposalRuleReach`, `src/approval/rule.ts`),
-which `nemia policy confirm` refuses. Its programs (`proposeProgram`, `undoProgram`, `approveProgram`, `declineProgram`, and the
-delegations' `delegationPut` and `delegationRemove`, the person's alone) each take their caller explicitly, and are named by the root
+`src/propose/access.ts`); and what a rule for auto reaches past its agent's roles (`proposalRuleReach`, `src/approval/rule.ts`),
+which `nemia policy confirm` refuses. Its programs (`proposeProgram`, `undoProgram`, `approveProgram`, `declineProgram`) each take their caller explicitly, and are named by the root
 entry, `src/runner.ts`, each by name; the tick's proposals pass (`proposalsPass`, `src/apply/pass.verb.ts`, yielded by the tick
 after it judged the runs) acts on every approved proposal each pass, level-triggered, its run's state as that pass judged it: a run that
 succeeded applies a run-end proposal, one called off drops it, and one that failed, which can be retried, leaves it approved. A write
@@ -702,7 +701,7 @@ refused 410 below the compacted revision and 400 above the head. A definition st
 moved (`recordDue`, `contracts/observed.contract.ts`). Compaction keeps the last 5 minutes at least: each sweep's head and time are rows
 of `kine_sweeps` (migration `0003_sweeps`), and a compaction reaches the head of the latest sweep at least 5 minutes old (`compactTo`).
 
-The other kinds of record followed it into the keyspace: delegations (`/registry/delegations/`), subscriptions and their deliveries,
+The other kinds of record followed it into the keyspace: subscriptions and their deliveries,
 session and standing tokens (`/registry/tokens/`, `/registry/persontokens/`, a standing token's name checked and
 taken in the transaction that writes it) and the inbox's cards and the tick's tries. Each kind's door is one real engine over the
 keyspace (`<kind>Records`), its memory stand-in the same code over a keyspace in memory (`STAND_INS`). A kind's files of before are

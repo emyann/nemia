@@ -41,7 +41,6 @@ type Source = {
 /** The kinds a list serves that are watched from a revision. */
 export const WATCHED_KIND_NAMES = [
   'Card',
-  'Delegation',
   'Role',
   'ClusterRole',
   'RoleBinding',
@@ -116,7 +115,6 @@ export const WATCHED_KINDS = {
     { prefix: '/registry/cardtries/', own: false, target: byName },
     { prefix: '/registry/claims/', own: false, target: byName },
   ],
-  Delegation: [{ prefix: '/registry/delegations/', own: true, target: inNamespace }],
   Role: [{ prefix: '/registry/roles/', own: true, target: inNamespace }],
   ClusterRole: [{ prefix: '/registry/clusterroles/', own: true, target: byName }],
   RoleBinding: [{ prefix: '/registry/rolebindings/', own: true, target: inNamespace }],

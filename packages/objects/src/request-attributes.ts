@@ -183,10 +183,6 @@ export const REQUEST_ATTRIBUTES: { readonly [K in ApiEndpointName]: RequestAttri
   'proposals.create': at('create', 'proposals', null, 'propose'),
   'proposals.approve': at('create', 'proposals', 'approve', null),
   'proposals.decline': at('create', 'proposals', 'decline', null),
-  'delegations.list': at('list', 'delegations', null, 'get'),
-  'delegations.get': at('get', 'delegations', null, 'get'),
-  'delegations.put': at('update', 'delegations', null, 'apply'),
-  'delegations.delete': at('delete', 'delegations', null, 'delete'),
   'discovery.resources': at('get', 'discovery', null, 'explain'),
   'server.health': at('get', 'health', null, null),
   'server.capabilities': at('get', 'capabilities', null, 'capabilities'),
@@ -285,16 +281,15 @@ export const ruleVocabularyOf = (table: Readonly<Record<string, RequestAttribute
 export const RULE_VOCABULARY = ruleVocabularyOf();
 
 /**
- * What grants or reveals access, each a plural, which covers its sub-resources too: the roles and their bindings, the delegations, the
- * tokens, the pairings and links, the session, the policy, the level (Nemia's autonomy, which is what she may do unasked) and a
- * factory's access mode (`factories/access`). Only the built-in `admin` role reaches them.
+ * What grants or reveals access, each a plural, which covers its sub-resources too: the roles and their bindings, the tokens, the
+ * pairings and links, the session, the policy, the level (Nemia's autonomy, which is what she may do unasked) and a factory's access
+ * mode (`factories/access`). Only the built-in `admin` role reaches them.
  */
 export const ACCESS_RESOURCES: readonly string[] = [
   'roles',
   'clusterroles',
   'rolebindings',
   'clusterrolebindings',
-  'delegations',
   'tokens',
   'pairings',
   'links',

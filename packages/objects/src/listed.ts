@@ -35,7 +35,6 @@ export const LISTED_WITHOUT: { readonly [K in Kind]: readonly string[] } = {
   Subscription: [],
   Event: [],
   Proposal: ['spec.objects[].spec', 'status.before[].spec'],
-  Delegation: [],
   Role: [],
   ClusterRole: [],
   RoleBinding: [],

@@ -1,7 +1,7 @@
 /**
- * A factory's Proposals and Delegations served (src/proposals/), and who calls (src/caller/caller.ts): a forged bearer, or a header that is
+ * A factory's Proposals served (src/proposals/), and who calls (src/caller/caller.ts): a forged bearer, or a header that is
  * not one, refused 401 on any route; a live session's token naming its agent, run and step in the proposal it files; the person's approval
- * applying the proposal into the factory's tree; a delegation written by the person and refused an agent's session (403); the list asked
+ * applying the proposal into the factory's tree; the list asked
  * as a Table answers a row per proposal and none of its objects, so it opens where proposals too large for the answer's bound refuse
  * the list of objects. The guard before
  * every write is `test/guarded.test.ts`'s. Kinds, statuses and reasons are asserted, never a sentence.
@@ -19,7 +19,7 @@ import { Effect, Layer } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
 import { definitionsIndexed, plantRecord, runKey, testPlace } from 'agent-orchestrator/testing';
 import { TokenDoor, tokenDoorAt } from 'agent-orchestrator';
-import { LISTED_WITHOUT, TABLE_ACCEPT, filesHeld, type Delegation, type Proposal, type Table } from 'objects';
+import { LISTED_WITHOUT, TABLE_ACCEPT, filesHeld, type Proposal, type Table } from 'objects';
 import { AnswerBound } from '../layer.ts';
 import { appOver, eachTest, engineFor } from '../../test/placed.ts';
 
@@ -380,30 +380,6 @@ test('REFUSED stale: a Workflow proposed at a version read before its files move
   } finally {
     fs.writeFileSync(plan, was);
   }
-});
-
-test("a delegation is the person's: written, read, listed and removed by them, and refused a live session's token 403", async () => {
-  sessionRunning();
-  const spec = { rules: [{ resources: ['workflows'], resourceNames: [], verbs: ['update'] }] };
-  const refused = await ask(`${ns}/delegations/implementer`, 'PUT', spec, token);
-  assert.equal(refused.status, 403);
-  assert.equal(((await refused.json()) as { reason?: string }).reason, 'person-only');
-  assert.equal((await app().request(`${ns}/delegations/implementer`)).status, 404, 'nothing was written');
-  const put = await ask(`${ns}/delegations/implementer`, 'PUT', spec);
-  assert.equal(put.status, 200);
-  assert.equal(((await put.json()) as Delegation).metadata.name, 'implementer');
-  const list = (await (await app().request(`${ns}/delegations`)).json()) as { kind: string; items: Delegation[] };
-  assert.equal(list.kind, 'DelegationList');
-  assert.deepEqual(
-    list.items.map((d) => d.metadata.name),
-    ['implementer'],
-  );
-  const removedByToken = await ask(`${ns}/delegations/implementer`, 'DELETE', {}, token);
-  assert.equal(removedByToken.status, 403, "a session's removal is refused");
-  const removed = await ask(`${ns}/delegations/implementer`, 'DELETE', {});
-  assert.equal(removed.status, 200);
-  assert.equal(((await removed.json()) as Delegation).metadata.name, 'implementer', 'the removal answers what it removed');
-  assert.equal((await ask(`${ns}/delegations/implementer`, 'DELETE', {})).status, 404, 'none is there to remove');
 });
 
 test("roles and their bindings are the person's: written, read, listed and removed by them, refused a session's token 403, and Nemia's built-in roles read-only", async () => {

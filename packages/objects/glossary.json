@@ -354,18 +354,23 @@
     },
     {
       "term": "Proposal",
-      "meaning": "a change of a factory's definitions and wiring, said as the objects apply takes, each at the `resourceVersion` it was read at, served in the factory's namespace: any agent of the factory makes one, the person approves it (or an agent at auto within its Delegation, under a rule the person confirmed), and it applies as a new revision (`Proposal`, `packages/objects/src/proposal.ts`).",
+      "meaning": "a change of a factory's definitions and wiring, said as the objects apply takes, each at the `resourceVersion` it was read at, served in the factory's namespace: any agent of the factory makes one, the person approves it (or an agent at auto whose roles grant it the approval and every change, under a rule the person confirmed), and it applies as a new revision (`Proposal`, `packages/objects/src/proposal.ts`).",
       "type": "Proposal"
-    },
-    {
-      "term": "Delegation",
-      "meaning": "what the person lets one agent approve in a factory unasked at auto, named by the agent: Kubernetes' Role and RoleBinding in one object, its rules the resources, the names among them and the verbs; none by default (`Delegation`, `packages/objects/src/delegation.ts`).",
-      "type": "Delegation"
     },
     {
       "term": "Role",
       "meaning": "rules granted within one factory's namespace, Kubernetes' Role; rules only add, none denies; written by the person alone (`Role`, `packages/objects/src/role.ts`).",
-      "type": "Role"
+      "type": "Role",
+      "retired": [
+        {
+          "spelling": "Delegation",
+          "card": "api: approving a proposal is granted by roles"
+        },
+        {
+          "spelling": "delegations",
+          "card": "api: approving a proposal is granted by roles"
+        }
+      ]
     },
     {
       "term": "ClusterRole",

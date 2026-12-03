@@ -91,7 +91,7 @@ function templateFolder() {
 
 /**
  * The source's factory `shop`: made from a template kept at a folder of the source's machine, on one repository it cloned from its origin
- * (a repository of the test place), its folder with its tree, its base, a proposal and a delegation, its level, and three cards: one to
+ * (a repository of the test place), its folder with its tree, its base, a proposal, its level, and three cards: one to
  * follow, one a run was started from, one of another factory.
  */
 function planted(src: Side, template = templateFolder()) {
@@ -116,7 +116,6 @@ function planted(src: Side, template = templateFolder()) {
       fileOf('tree/workflows/press/implement.md', '---\n---\nBuild it, edited.\n'),
       fileOf('applied/factory.json', '{"workflows":["press"],"hires":{}}\n'),
       fileOf('proposals/p-1.json', '{}\n'),
-      fileOf('delegations/d-1.json', '{}\n'),
       fileOf('harness/claude/.claude.json', '{}\n'),
     ]),
   );
@@ -173,8 +172,8 @@ describe('the export reads the source whole and writes nothing of it', () => {
     );
     assert.equal(exp.left[0]?.why.includes('run-a1b2'), true);
   });
-  test('its folder is packed but its proposals, delegations and harness state, which are named as staying', () => {
-    assert.deepEqual(exp.stays, ['proposals', 'delegations', 'harness']);
+  test('its folder is packed but its proposals and harness state, which are named as staying', () => {
+    assert.deepEqual(exp.stays, ['proposals', 'harness']);
     assert.deepEqual(
       unpackArchive(Buffer.from(exp.folder.archive, 'base64')).files.map((f) => f.path),
       ['applied/factory.json', 'level.json', 'servers.json', 'tree/factory.json', 'tree/workflows/press/implement.md'],
@@ -203,7 +202,7 @@ describe('the export reads the source whole and writes nothing of it', () => {
   });
   test('nothing of the source is written', () => {
     assert.deepEqual(done(src.cards.cards.entries()).length, 3);
-    assert.equal(done(src.factories.folder.read(NAME)).stays.length, 3);
+    assert.equal(done(src.factories.folder.read(NAME)).stays.length, 2);
   });
   test('REFUSED: the default factory, which has no folder to move, is a Conflict', async () => {
     assert.equal(refusal(await on(src, factoryExported('default', {}))).kind, 'Conflict');

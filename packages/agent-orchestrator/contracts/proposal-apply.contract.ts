@@ -2,7 +2,7 @@
  * What becomes of an approved proposal on a pass (agent-orchestrator, src/apply/apply.ts, `proposalApply`), read again each time and
  * carrying nothing between passes: it applies at approval, or at the proposing run's successful end where it says so, and is dropped where
  * that run is called off or gone (a failed run may be tried again, so it still goes); it is checked again as it applies — an object no
- * longer at the revision the proposal read makes it stale, never applied, and an agent's approval that no longer holds (its delegation
+ * longer at the revision the proposal read makes it stale, never applied, and an agent's approval that no longer holds (its roles
  * taken back, its rule dropped, the factory off auto: `proposalApproval` asked again) sends it back to the person. What was applied
  * stands, and is undone by applying an earlier revision as a new one. Pure.
  */

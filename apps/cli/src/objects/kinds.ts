@@ -9,7 +9,7 @@
  * What apply can write: a Workflow, an Agent and a Skill are made and written whole; a McpServer, a Schedule, a Hire, a Volume and a
  * Subscription are written by a PUT that makes one where none is (`upsert`); a Factory is written whole and never made here, `nemia factory
  * add` making it; a Card is written whole and never made here, the api naming a filed card from its idea
- * (`nemia inbox add`); a Delegation, a Role, a ClusterRole, a RoleBinding and a ClusterRoleBinding are written by a PUT that makes one
+ * (`nemia inbox add`); a Role, a ClusterRole, a RoleBinding and a ClusterRoleBinding are written by a PUT that makes one
  * where none is, as a McpServer; a Proposal is read here and made
  * by `nemia propose` alone, which reads the objects as they are served and asks the api to judge them. The Run,
  * the Template and the Event take no write.
@@ -19,7 +19,6 @@ import {
   AgentSpec,
   CardSpec,
   ClusterRoleBindingSpec,
-  DelegationSpec,
   FactorySpec,
   HireSpec,
   type Kind,
@@ -485,15 +484,6 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
       { create: false, update: false, upsert: false, labels: false, madeBy: 'nemia propose -f <file>' },
       () => ({}),
     ),
-  },
-  Delegation: {
-    list: { in: (namespace, s) => (c) => everyPage((page) => c.delegations.list({ params: { namespace }, query: query(s, page) })) },
-    watch: { in: (namespace, s) => (u) => u.delegations.list({ params: { namespace }, query: watching(s) }) },
-    get: { in: (namespace, name) => (c) => c.delegations.get({ params: { namespace, name } }) },
-    delete: { in: (namespace, name) => (c) => c.delegations.delete({ params: { namespace, name } }) },
-    writes: writable(Schema.decodeUnknownSync(DelegationSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
-      update: (a) => (c) => c.delegations.put({ ...params(a), payload: spec }),
-    })),
   },
   Role: {
     list: { in: (namespace, s) => (c) => everyPage((page) => c.roles.list({ params: { namespace }, query: query(s, page) })) },

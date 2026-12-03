@@ -1,7 +1,8 @@
 /**
  * The Proposal: a change of a factory's definitions and wiring, said as the very objects apply takes, each at the `resourceVersion` it was
  * read at, served in the factory's namespace. Any agent of a factory proposes in its own; the person approves, or an agent at `auto`
- * within a Delegation and under a rule the person confirmed. Its `spec` is the objects, when it applies (`applyAt`) and why; its `status`
+ * where its roles grant it the approval and every change, and under a rule the person confirmed. Its `spec` is the objects, when it
+ * applies (`applyAt`) and why; its `status`
  * is the machinery's: the phase, who proposed and who approved, each change with what it does to access, whether the whole widens
  * access, the objects as they stood before it applied (undo proposes them back), the revisions it made, and a sentence.
  *

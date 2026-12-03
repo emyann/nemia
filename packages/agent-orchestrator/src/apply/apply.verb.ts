@@ -39,8 +39,9 @@ const stillApproved = (place: ProposalPlace, factory: string, proposal: Proposal
   Effect.gen(function* () {
     const by = proposal.status.approvedBy;
     if (by === undefined || by.by === 'person' || by.agent === undefined) return true;
-    const standing = yield* standingOf(place.home, by.agent, factory);
-    return proposalApproval({ kind: 'agent', agent: by.agent, factory }, factsOf(proposal, true), standing).kind === 'approved';
+    const facts = factsOf(proposal, true);
+    const standing = yield* standingOf(place.home, by.agent, facts);
+    return proposalApproval({ kind: 'agent', agent: by.agent, factory }, facts, standing).kind === 'approved';
   });
 
 /** `proposal` with its status changed by `status`. */
@@ -115,7 +116,7 @@ const moved = (
     status: {
       ...status,
       phase: 'waiting',
-      message: 'the approval it had no longer holds (its delegation, its rule or the level changed): it waits on the person again.',
+      message: 'the approval it had no longer holds (its roles, its rule or the level changed): it waits on the person again.',
     },
   } satisfies Proposal;
 };

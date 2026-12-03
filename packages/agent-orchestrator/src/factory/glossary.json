@@ -317,7 +317,7 @@
     },
     {
       "term": "Factory move",
-      "meaning": "a factory read whole from one store and filed on another, under two client contexts (`nemia factory move <name> --to <context>`): its file, its folder but what stays with the source's store (`FOLDER_STAYS`: its proposals and delegations), its template and the cards no run was started from; runs never move, and the source is never written. Before the target writes anything, each repository is given as `nemia factory add --repo` would be given it, what was typed for it (`--repo <source>=<url|path>`) over the URL the source recorded as its origin, a folder with neither refused (`RepoOnTarget`); and each volume is mounted at the path typed for it (`--volume <name>=<path>`) or its own, judged as `nemia apply -f volume.yaml -n <factory>` judges one, a path the target refuses refused (`VolumeOnTarget`); both proved by `packages/agent-orchestrator/contracts/factory-move.contract.ts`, in `packages/agent-orchestrator/src/factory/move/move.ts`. The target trusts none of its places: the person trusts them, and removes the source.",
+      "meaning": "a factory read whole from one store and filed on another, under two client contexts (`nemia factory move <name> --to <context>`): its file, its folder but what stays with the source's store (`FOLDER_STAYS`: its proposals and harness state), its template and the cards no run was started from; runs never move, and the source is never written. Before the target writes anything, each repository is given as `nemia factory add --repo` would be given it, what was typed for it (`--repo <source>=<url|path>`) over the URL the source recorded as its origin, a folder with neither refused (`RepoOnTarget`); and each volume is mounted at the path typed for it (`--volume <name>=<path>`) or its own, judged as `nemia apply -f volume.yaml -n <factory>` judges one, a path the target refuses refused (`VolumeOnTarget`); both proved by `packages/agent-orchestrator/contracts/factory-move.contract.ts`, in `packages/agent-orchestrator/src/factory/move/move.ts`. The target trusts none of its places: the person trusts them, and removes the source.",
       "type": "RepoOnTarget",
       "see": {
         "label": "Factories",
@@ -326,7 +326,7 @@
     },
     {
       "term": "Factory export",
-      "meaning": "one factory as its store holds it, for another store to file (`factoryExported`, `packages/agent-orchestrator/src/factory/move/move.verb.ts`): its file's text, its folder packed but its proposals and delegations, its template as a request sends one, its instruction's words where a folder of the source's machine keeps them, its cards in play no run was started from, and those a run keeps, each with why. A read: nothing of the source is written."
+      "meaning": "one factory as its store holds it, for another store to file (`factoryExported`, `packages/agent-orchestrator/src/factory/move/move.verb.ts`): its file's text, its folder packed but its proposals and harness state, its template as a request sends one, its instruction's words where a folder of the source's machine keeps them, its cards in play no run was started from, and those a run keeps, each with why. A read: nothing of the source is written."
     },
     {
       "term": "Factory import",

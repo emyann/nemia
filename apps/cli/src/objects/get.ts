@@ -322,6 +322,9 @@ const tableAsked =
     return typed.all && resource.namespaced && !inLibrary ? withNamespace(answered) : answered;
   };
 
+/** `word` as a shell reads it back whole: in single quotes where it holds a character the shell reads. */
+const quoted = (word: string) => (/^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`);
+
 /** The list of `resource` followed (`nemia get -w`), by the same scope `list` is read in. */
 function watchList(resource: APIResource, typed: GetAsked, wholeStore: boolean, inLibrary: boolean) {
   const calls = KIND_CALLS[resource.kind];
@@ -342,7 +345,7 @@ function watchList(resource: APIResource, typed: GetAsked, wholeStore: boolean, 
     how: askedOf(typed),
     url,
     table: tableAsked(call, resource, typed, inLibrary),
-    again: `nemia get ${typed.argv.join(' ')}`,
+    again: `nemia get ${typed.argv.map(quoted).join(' ')}`,
   });
 }
 

@@ -77,11 +77,14 @@ export async function servedStore(prefix: string, seed: (root: string) => void, 
     let err = '';
     const waiting: { pattern: RegExp; times: number; resolve: () => void }[] = [];
     const looked = () => {
-      for (const [at, one] of waiting.entries())
-        if ((out.match(new RegExp(one.pattern.source, `g${one.pattern.flags}`)) ?? []).length >= one.times) {
-          waiting.splice(at, 1);
-          one.resolve();
-        }
+      const due = waiting.filter((one) => {
+        const flags = one.pattern.flags.includes('g') ? one.pattern.flags : `g${one.pattern.flags}`;
+        return (out.match(new RegExp(one.pattern.source, flags)) ?? []).length >= one.times;
+      });
+      for (const one of due) {
+        waiting.splice(waiting.indexOf(one), 1);
+        one.resolve();
+      }
     };
     run.stdout.on('data', (chunk) => ((out += chunk), looked()));
     run.stderr.on('data', (chunk) => (err += chunk));
@@ -94,7 +97,7 @@ export async function servedStore(prefix: string, seed: (root: string) => void, 
         waiting.push({ pattern, times, resolve });
         looked();
       });
-    return { seen, ended, stop: (signal: NodeJS.Signals) => run.kill(signal), out: () => out };
+    return { seen, ended, stop: (signal: NodeJS.Signals) => run.kill(signal) };
   };
   const stop = async () => {
     child.kill();

@@ -64,9 +64,17 @@ export async function followList(url: string, onBurst: (events: readonly Watchin
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let text = '';
+  const readOne = async () => {
+    try {
+      return await reader.read();
+    } catch (err) {
+      if (signal.aborted) throw err;
+      return { done: true, value: undefined } as const;
+    }
+  };
   try {
     for (;;) {
-      const { done, value } = await reader.read();
+      const { done, value } = await readOne();
       if (done) return { kind: 'ended' } satisfies Followed as Followed;
       const { data, rest } = framesOf(text + decoder.decode(value, { stream: true }));
       text = rest;
@@ -78,9 +86,6 @@ export async function followList(url: string, onBurst: (events: readonly Watchin
       });
       if (events.length) await onBurst(events);
     }
-  } catch (err) {
-    if (signal.aborted) throw err;
-    return { kind: 'ended' } satisfies Followed as Followed;
   } finally {
     await reader.cancel().catch(() => undefined);
   }

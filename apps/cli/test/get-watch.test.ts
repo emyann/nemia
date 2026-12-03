@@ -37,18 +37,21 @@ test('-o json prints the changed object, and with --output-watch-events its type
   await relabel('ops');
   await events.seen(/"type": "MODIFIED"/);
   await events.seen(/"team": "ops"/);
+  await plain.seen(/"team": "ops"/);
   events.stop('SIGTERM');
   plain.stop('SIGTERM');
   const [done, other] = await Promise.all([events.ended, plain.ended]);
   assert.equal(done.code, 143);
   assert.equal(other.code, 143);
   assert.match(done.out, /"type": "MODIFIED"/);
+  assert.doesNotMatch(other.out, /"type": "MODIFIED"/);
+  assert.match(other.out, /^\{\n  "apiVersion"/m);
 });
 
 test('the table prints its header once, a row each, and a changed card as one more line', async () => {
   const watch = store.following(['get', 'cards', '-w']);
   await watch.seen(/^tidy-the-docs /m);
-  await relabel('docs');
+  await relabel('table');
   await watch.seen(/^tidy-the-docs /m, 2);
   watch.stop('SIGTERM');
   const done = await watch.ended;

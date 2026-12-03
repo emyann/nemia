@@ -59,8 +59,7 @@ const accessAppliedSpec = spec<(shipped: readonly ShippedAccess[], held: readonl
   requires: ({ input: [shipped, held] }) => unique(shipped) && unique(held),
   ensures: {
     writesWhatIsMissingOrChanged: {
-      description:
-        'Each shipped object no person holds is written where the store lacks it or holds another spec of it as the template’s',
+      description: 'Each shipped object no person holds is written where the store lacks it or holds another spec of it as the template’s',
       condition: ({ input: [shipped, held], output }) =>
         shipped.every((s) => personHolds(held, s) || inPlace(held, s) || output.write.some((w) => same(w, s) && w.spec === s.spec)),
     },

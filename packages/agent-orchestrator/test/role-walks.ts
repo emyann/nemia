@@ -19,7 +19,8 @@ const aRole = (name: string, namespace: string | null = 'acme', spec: RoleSpec =
   ({ namespace, name, since: '2026-11-01T00:00:00.000Z', spec, origin: 'user' }) satisfies RoleRecord<RoleSpec>;
 
 /** A role the template keeps, as the factory's pass writes it. */
-const aTemplateRole = (name: string, spec: RoleSpec = RULES) => ({ ...aRole(name, 'acme', spec), origin: 'template' }) satisfies RoleRecord<RoleSpec>;
+const aTemplateRole = (name: string, spec: RoleSpec = RULES) =>
+  ({ ...aRole(name, 'acme', spec), origin: 'template' }) satisfies RoleRecord<RoleSpec>;
 
 export const ROLE_WALKS: Readonly<Record<string, readonly Walk[]>> = {
   'roles.list': [

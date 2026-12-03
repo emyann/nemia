@@ -16,17 +16,7 @@ const ROOT_FILES = ['nemia.yaml', 'NEMIA.md', 'RULES.md', 'nemia.lock.yaml'];
  * Each holder the layout knows, by the prefix a path under it opens with: a path's holder is the part before its first `/`, and no
  * holder's name holds one.
  */
-const HOLDERS = [
-  'workflows/',
-  'agents/',
-  'skills/',
-  'programs/',
-  'carried/',
-  'home/',
-  'roles/',
-  'rolebindings/',
-  'clusterrolebindings/',
-];
+const HOLDERS = ['workflows/', 'agents/', 'skills/', 'programs/', 'carried/', 'home/', 'roles/', 'rolebindings/', 'clusterrolebindings/'];
 
 /** Whether `file` has no part `..`, said without splitting it, which the verifier does not model. */
 const noParentPart = (file: string) => file !== '..' && !file.startsWith('../') && !file.endsWith('/..') && !file.includes('/../');

@@ -3,7 +3,23 @@
  * the tree's documents as the objects it compares (`shippedOf`). Pure: `applied.verb.ts` reads the tree and the Role door and writes
  * what comes back.
  */
-import type { AccessApplied, AccessKind, ShippedAccess } from '../../contracts/access-applied.contract.ts';
+import type { AccessApplied, AccessKind, AccessRef, HeldAccess, ShippedAccess } from '../../contracts/access-applied.contract.ts';
+
+/** Whether `a` and `b` name one object: the same kind and name. */
+const same = (a: AccessRef, b: AccessRef) => a.kind === b.kind && a.name === b.name;
+
+/** Whether a person's record holds `ref`'s kind and name. */
+/** The record `held` holds of `ref`'s kind and name, or none. */
+const recordOf = (held: readonly HeldAccess[], ref: AccessRef) => held.find((h) => same(h, ref));
+
+/** Whether a person's record holds `ref`'s kind and name. */
+const personHolds = (held: readonly HeldAccess[], ref: AccessRef) => recordOf(held, ref)?.origin === 'user';
+
+/** Whether the store holds `shipped` already as the template's, with its spec. */
+const inPlace = (held: readonly HeldAccess[], shipped: ShippedAccess) => {
+  const record = recordOf(held, shipped);
+  return record !== undefined && record.origin === 'template' && record.spec === shipped.spec;
+};
 
 /**
  * Each shipped object the store lacks or holds as another spec, and no person's record holds; each record the template wrote that the tree
@@ -12,24 +28,17 @@ import type { AccessApplied, AccessKind, ShippedAccess } from '../../contracts/a
  * @param held The records the store holds of those kinds and names and of the template's, each with its origin.
  * @public
  */
-export const accessApplied: AccessApplied = (shipped, held) => {
-  const person = (kind: AccessKind, name: string) => held.some((h) => h.kind === kind && h.name === name && h.origin === 'user');
-  const there = (kind: AccessKind, name: string) => shipped.some((s) => s.kind === kind && s.name === name);
-  return {
-    write: shipped.filter(
-      (s) =>
-        !person(s.kind, s.name) &&
-        !held.some((h) => h.kind === s.kind && h.name === s.name && h.origin === 'template' && h.spec === s.spec),
-    ),
-    remove: held.filter((h) => h.origin === 'template' && !there(h.kind, h.name)).map((h) => ({ kind: h.kind, name: h.name })),
-    taken: shipped.filter((s) => person(s.kind, s.name)).map((s) => ({ kind: s.kind, name: s.name })),
-  };
-};
+export const accessApplied: AccessApplied = (shipped, held) => ({
+  write: shipped.filter((s) => !personHolds(held, s) && !inPlace(held, s)),
+  remove: held.filter((h) => h.origin === 'template' && !shipped.some((s) => same(s, h))).map((h) => ({ kind: h.kind, name: h.name })),
+  taken: shipped.filter((s) => personHolds(held, s)).map((s) => ({ kind: s.kind, name: s.name })),
+});
 
 /**
  * `value` as JSON with its keys in order, so two specs of one meaning are one text.
  * @param value The data to write: maps, lists and plain values.
  */
+// oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
 export function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
   if (typeof value !== 'object' || value === null) return JSON.stringify(value) ?? 'null';
@@ -50,7 +59,18 @@ export type AccessDocument = { readonly kind: AccessKind; readonly name: string;
  * @param factory The factory the template is applied to.
  * @param name The name in the tree.
  */
-export const storedName = (kind: AccessKind, factory: string, name: string) => (kind === 'ClusterRoleBinding' ? `${factory}-${name}` : name);
+export const storedName = (kind: AccessKind, factory: string, name: string) =>
+  kind === 'ClusterRoleBinding' ? `${factory}-${name}` : name;
+
+/**
+ * The spec `doc` is stored with in `factory`: a ClusterRoleBinding's every subject pinned to the factory, any other as it is.
+ * @param factory The factory the template is applied to.
+ * @param doc The tree's document of access.
+ */
+export const pinnedSpec = (factory: string, doc: AccessDocument) =>
+  doc.kind === 'ClusterRoleBinding' && typeof doc.spec === 'object' && doc.spec !== null && 'subjects' in doc.spec
+    ? { ...doc.spec, subjects: (doc.spec.subjects as readonly object[]).map((subject) => ({ ...subject, namespace: factory })) }
+    : doc.spec;
 
 /**
  * The tree's documents as shipped objects: each under the name it is stored by (`storedName`), a ClusterRoleBinding's every subject pinned
@@ -59,10 +79,11 @@ export const storedName = (kind: AccessKind, factory: string, name: string) => (
  * @param documents The tree's documents of access.
  */
 export const shippedOf = (factory: string, documents: readonly AccessDocument[]) =>
-  documents.map((doc) => {
-    const spec =
-      doc.kind === 'ClusterRoleBinding' && typeof doc.spec === 'object' && doc.spec !== null && 'subjects' in doc.spec
-        ? { ...doc.spec, subjects: (doc.spec.subjects as readonly object[]).map((subject) => ({ ...subject, namespace: factory })) }
-        : doc.spec;
-    return { kind: doc.kind, name: storedName(doc.kind, factory, doc.name), spec: canonical(spec) } satisfies ShippedAccess;
-  });
+  documents.map(
+    (doc) =>
+      ({
+        kind: doc.kind,
+        name: storedName(doc.kind, factory, doc.name),
+        spec: canonical(pinnedSpec(factory, doc)),
+      }) satisfies ShippedAccess,
+  );

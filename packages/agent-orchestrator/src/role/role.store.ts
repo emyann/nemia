@@ -19,8 +19,8 @@ import { Conflict, Invalid, type Refusal } from '../refusal/refusal.ts';
 
 /**
  * One object of access control as the store keeps it: its namespace (null where store-wide), its name, when it was written, its spec,
- * who wrote it (`user`, the person, where absent; or `template`, kept from a factory's tree), and for a template's ClusterRoleBinding the factory that
- * keeps it.
+ * who wrote it (`user`, the person, where absent; or `template`, kept from a factory's tree), and for a template's ClusterRoleBinding
+ * the factory that keeps it.
  */
 export type RoleRecord<Spec> = {
   readonly namespace: string | null;

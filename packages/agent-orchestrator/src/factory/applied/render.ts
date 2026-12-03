@@ -176,6 +176,15 @@ const WORKFLOWS = 'workflows';
 /** The holders of a template's access, each file of them copied byte for byte to the same path at the tree's root. */
 const ACCESS_FOLDERS: readonly string[] = ['roles', 'rolebindings', 'clusterrolebindings'];
 
+/** The copies a file of the template makes into the tree, none for one the render writes in its own way: where it goes, and where from. */
+function copiesOf(file: string) {
+  const [holder, , leaf] = file.split('/');
+  const isSkillDocument = leaf === 'skill.yaml' && file.split('/').length === 3;
+  if ((holder === SKILLS_FOLDER && !isSkillDocument) || holder === CARRIED_FOLDER) return [{ path: `${WORKFLOWS}/${file}`, from: file }];
+  if (holder === HOME_FOLDER || ACCESS_FOLDERS.includes(holder ?? '')) return [{ path: file, from: file }];
+  return [];
+}
+
 /** The keys of a harness's block that today's format writes as they are. */
 const BLOCK_WORDS = ['model', 'effort', 'context', 'codeMode', 'tracing'] as const;
 
@@ -545,14 +554,7 @@ export function renderFactory(read: TemplateRead, params: Params) {
     );
   for (const workflow of workflows) renderWorkflow(workflow, substituted, params, agents, hires, out);
   for (const [name, spec] of agents) renderAgentOf(name, spec, read, params, out);
-  for (const file of read.folder.files) {
-    const [holder, , leaf] = file.split('/');
-    if (holder === SKILLS_FOLDER && !(leaf === 'skill.yaml' && file.split('/').length === 3))
-      out.copies.push({ path: `${WORKFLOWS}/${file}`, from: file });
-    if (holder === CARRIED_FOLDER) out.copies.push({ path: `${WORKFLOWS}/${file}`, from: file });
-    if (holder === HOME_FOLDER) out.copies.push({ path: file, from: file });
-    if (ACCESS_FOLDERS.includes(holder ?? '')) out.copies.push({ path: file, from: file });
-  }
+  for (const file of read.folder.files) out.copies.push(...copiesOf(file));
   const instruction = textOr(manifest.instruction, 'NEMIA.md', read, params);
   if (instruction !== undefined) out.files.push({ path: 'NEMIA.md', text: `${instruction.trim()}\n` });
   renderRules(textOr(manifest.rules, FACTORY_RULES_FILE, read, params), out);

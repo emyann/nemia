@@ -11,8 +11,8 @@ import { parse } from 'yaml';
 import { ClusterRoleBindingSpec, RoleBindingSpec, RoleSpec } from 'objects';
 import type { AccessKind, HeldAccess } from '../../contracts/access-applied.contract.ts';
 import type { Condition } from '../factory/applied/applied.store.ts';
-import { accessApplied, canonical, shippedOf, type AccessDocument } from './applied.ts';
-import { RoleDoor, type RoleRecord } from './role.store.ts';
+import { accessApplied, canonical, pinnedSpec, shippedOf, storedName, type AccessDocument } from './applied.ts';
+import { RoleDoor, type RoleDoorShape, type RoleRecord } from './role.store.ts';
 
 /** Where each kind of access sits in a tree, and the Schema of its spec. */
 const KINDS = [
@@ -21,24 +21,28 @@ const KINDS = [
   { kind: 'ClusterRoleBinding', holder: 'clusterrolebindings', leaf: 'clusterrolebinding.yaml', schema: ClusterRoleBindingSpec },
 ] as const;
 
+/** The document of `kind` in `file` of `tree`, or why it does not read. */
+function readDocument(tree: string, file: string, kind: AccessKind, schema: Schema.Codec<unknown>) {
+  try {
+    const doc = parse(fs.readFileSync(path.join(tree, file), 'utf8')) as { spec?: unknown } | null;
+    const decoded = Schema.decodeUnknownResult(schema)(doc?.spec);
+    return Result.isFailure(decoded) ? { why: `its spec is not what a ${kind} holds` } : { spec: decoded.success };
+  } catch (err) {
+    return { why: err instanceof Error ? err.message : String(err) };
+  }
+}
+
 /** The documents of access `tree` holds, or the first file that does not read as its kind's: its path and why. */
 function readTree(tree: string) {
   const documents: AccessDocument[] = [];
   for (const { kind, holder, leaf, schema } of KINDS) {
     const dir = path.join(tree, holder);
-    if (!fs.existsSync(dir)) continue;
-    for (const name of fs.readdirSync(dir).sort()) {
+    const names = fs.existsSync(dir) ? fs.readdirSync(dir).sort() : [];
+    for (const name of names.filter((n) => fs.existsSync(path.join(dir, n, leaf)))) {
       const file = `${holder}/${name}/${leaf}`;
-      const full = path.join(tree, file);
-      if (!fs.existsSync(full)) continue;
-      try {
-        const doc = parse(fs.readFileSync(full, 'utf8')) as { spec?: unknown } | null;
-        const decoded = Schema.decodeUnknownResult(schema as Schema.Codec<unknown>)(doc?.spec);
-        if (Result.isFailure(decoded)) return { unread: file, why: 'its spec is not what a ' + kind + ' holds' };
-        documents.push({ kind, name, spec: decoded.success });
-      } catch (err) {
-        return { unread: file, why: err instanceof Error ? err.message : String(err) };
-      }
+      const read = readDocument(tree, file, kind, schema as Schema.Codec<unknown>);
+      if ('why' in read) return { unread: file, why: read.why };
+      documents.push({ kind, name, spec: read.spec });
     }
   }
   return { documents };
@@ -48,12 +52,57 @@ function readTree(tree: string) {
 const said = (status: boolean, reason: Condition['reason'], message: string) =>
   ({ type: 'AccessApplied', status: status ? 'True' : 'False', reason, message }) satisfies Condition;
 
-/** The shape of one collection of the door, as this pass reads and writes it. */
+/** One collection of the door, as this pass reads and writes it. */
 type Collection = {
   readonly list: (namespace: string | null) => Effect.Effect<readonly RoleRecord<unknown>[], unknown>;
   readonly write: (record: RoleRecord<never>) => Effect.Effect<unknown, unknown>;
   readonly remove: (namespace: string | null, name: string, origin: 'template') => Effect.Effect<boolean, unknown>;
 };
+
+/** Each kind's collection of the door and the namespace its records are in. */
+const collectionsOf = (door: RoleDoorShape, factory: string) =>
+  ({
+    Role: { collection: door.roles as unknown as Collection, namespace: factory },
+    RoleBinding: { collection: door.bindings as unknown as Collection, namespace: factory },
+    ClusterRoleBinding: { collection: door.clusterBindings as unknown as Collection, namespace: null },
+  }) satisfies Record<AccessKind, { collection: Collection; namespace: string | null }>;
+
+/** The records of the door a pass compares: the factory's own of each kind, and any record that holds a name the tree ships. */
+const heldOf = Effect.fn('heldOf')(function* (
+  collections: ReturnType<typeof collectionsOf>,
+  factory: string,
+  shippedNames: ReadonlySet<string>,
+) {
+  const held: HeldAccess[] = [];
+  for (const kind of Object.keys(collections) as AccessKind[]) {
+    const { collection, namespace } = collections[kind];
+    for (const record of yield* collection.list(namespace)) {
+      const mine = kind !== 'ClusterRoleBinding' || record.factory === factory;
+      if (mine || shippedNames.has(`${kind}/${record.name}`))
+        held.push({
+          kind,
+          name: record.name,
+          spec: canonical(record.spec),
+          origin: record.origin === 'template' && mine ? 'template' : 'user',
+        });
+    }
+  }
+  return held;
+});
+
+/** What a pass says once it has applied: taken, kept, or nothing where the tree ships none and nothing of the template's was held. */
+function conditionOf(shipped: number, removed: number, taken: readonly { kind: AccessKind; name: string }[]) {
+  if (taken.length > 0) {
+    const names = taken.map((t) => `${t.kind} ${t.name}`).join(', ');
+    return said(
+      false,
+      'AccessTaken',
+      `${names} ${taken.length === 1 ? 'is' : 'are'} written by a person, and the tree ships the same name: remove the person's with a DELETE of its path in the api, or give the tree's file another name, and the next pass applies it.`,
+    );
+  }
+  if (shipped === 0 && removed === 0) return undefined;
+  return said(true, 'AccessKept', `The access the tree ships is held: ${shipped} object${shipped === 1 ? '' : 's'}.`);
+}
 
 /**
  * The access `factory`'s tree ships, applied through the Role door: each shipped object the store lacks or holds as another spec written
@@ -74,22 +123,9 @@ export const accessKept = Effect.fn('accessKept')(function* (factory: string, tr
       `${read.unread} does not read (${read.why}): fix the file in the tree, and the next pass applies the access. Nothing of the access was written or removed.`,
     );
   const shipped = shippedOf(factory, read.documents);
-  const door = yield* RoleDoor;
-  const collections = {
-    Role: { collection: door.roles as unknown as Collection, namespace: factory },
-    RoleBinding: { collection: door.bindings as unknown as Collection, namespace: factory },
-    ClusterRoleBinding: { collection: door.clusterBindings as unknown as Collection, namespace: null },
-  } satisfies Record<AccessKind, { collection: Collection; namespace: string | null }>;
-  const shippedNames = new Set(shipped.map((s) => `${s.kind}/${s.name}`));
-  const held: HeldAccess[] = [];
-  for (const kind of Object.keys(collections) as AccessKind[]) {
-    const { collection, namespace } = collections[kind];
-    for (const record of yield* collection.list(namespace)) {
-      const mine = kind === 'ClusterRoleBinding' ? record.factory === factory : true;
-      if (mine || shippedNames.has(`${kind}/${record.name}`))
-        held.push({ kind, name: record.name, spec: canonical(record.spec), origin: record.origin === 'template' && mine ? 'template' : 'user' });
-    }
-  }
+  const specs = new Map(read.documents.map((doc) => [`${doc.kind}/${storedName(doc.kind, factory, doc.name)}`, pinnedSpec(factory, doc)]));
+  const collections = collectionsOf(yield* RoleDoor, factory);
+  const held = yield* heldOf(collections, factory, new Set(specs.keys()));
   const plan = accessApplied(shipped, held);
   for (const object of plan.write) {
     const { collection, namespace } = collections[object.kind];
@@ -97,24 +133,11 @@ export const accessKept = Effect.fn('accessKept')(function* (factory: string, tr
       namespace,
       name: object.name,
       since: new Date().toISOString(),
-      spec: JSON.parse(object.spec) as never,
+      spec: specs.get(`${object.kind}/${object.name}`) as never,
       origin: 'template',
       ...(object.kind === 'ClusterRoleBinding' ? { factory } : {}),
     });
   }
-  for (const ref of plan.remove) {
-    const { collection, namespace } = collections[ref.kind];
-    yield* collection.remove(namespace, ref.name, 'template');
-  }
-  if (plan.taken.length > 0) {
-    const names = plan.taken.map((t) => `${t.kind} ${t.name}`).join(', ');
-    return said(
-      false,
-      'AccessTaken',
-      `${names} ${plan.taken.length === 1 ? 'is' : 'are'} written by a person, and the tree ships the same name: remove the person's with a DELETE of its path in the api, or give the tree's file another name, and the next pass applies it.`,
-    );
-  }
-  if (shipped.length === 0 && plan.remove.length === 0) return undefined;
-  return said(true, 'AccessKept', `The access the tree ships is held: ${shipped.length} object${shipped.length === 1 ? '' : 's'}.`);
+  for (const ref of plan.remove) yield* collections[ref.kind].collection.remove(collections[ref.kind].namespace, ref.name, 'template');
+  return conditionOf(shipped.length, plan.remove.length, plan.taken);
 });
-

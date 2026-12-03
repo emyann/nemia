@@ -74,9 +74,13 @@ export const RoleStatus = Schema.Struct({
       "Who wrote the object: user, the person, who changes it by a write or an approved proposal; or template, the factory's template, which keeps it from the factory's tree, where it is changed.",
   }),
   factory: Schema.optionalKey(
-    Schema.String.annotate({ description: 'On a ClusterRoleBinding of a template: the factory whose tree ships it and whose subjects it grants.' }),
+    Schema.String.annotate({
+      description: 'On a ClusterRoleBinding of a template: the factory whose tree ships it and whose subjects it grants.',
+    }),
   ),
-}).annotate({ description: 'Who wrote a Role, a RoleBinding or a ClusterRoleBinding, and for a template ClusterRoleBinding which factory keeps it.' });
+}).annotate({
+  description: 'Who wrote a Role, a RoleBinding or a ClusterRoleBinding, and for a template ClusterRoleBinding which factory keeps it.',
+});
 export type RoleStatus = typeof RoleStatus.Type;
 
 /** A role in a factory's namespace. */

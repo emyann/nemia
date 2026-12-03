@@ -700,7 +700,12 @@ describe('the check of a template folder: the whole folder passes, and each rule
       });
     };
     assert.deepEqual(refusalsOf(withAccess), []);
-    for (const holder of ['roles/reader/notes.md', 'rolebindings/readers/extra.yaml', 'clusterrolebindings/viewers/a/b.yaml', 'roles/a/b/role.yaml']) {
+    for (const holder of [
+      'roles/reader/notes.md',
+      'rolebindings/readers/extra.yaml',
+      'clusterrolebindings/viewers/a/b.yaml',
+      'roles/a/b/role.yaml',
+    ]) {
       const refusals = refusalsOf(withAccess, (others) => [...others, holder]);
       assertRefused(refusals, holder, [], 'outside the template');
     }

@@ -673,7 +673,8 @@ describe("the controller keeps the access a template ships equal to the factory'
     assert.deepEqual([access?.status, access?.reason], ['False', 'AccessTaken']);
     assert.deepEqual((await roleOf('owner', 'own'))?.spec, { rules: [] }, "the person's record stands");
     assert.equal((await roleOf('owner', 'reader'))?.origin, 'template');
-    const refused = await door((d) => (Effect.result(d.roles.write({ namespace: 'owner', name: 'reader', since: 'then', spec: { rules: [] } }))),
+    const refused = await door((d) =>
+      Effect.result(d.roles.write({ namespace: 'owner', name: 'reader', since: 'then', spec: { rules: [] } })),
     );
     assert.equal(refused._tag, 'Failure');
   });

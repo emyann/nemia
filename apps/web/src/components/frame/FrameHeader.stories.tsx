@@ -61,6 +61,8 @@ export const NamesTheFactory: Story = {
     await waitFor(() =>
       expect(canvasElement.querySelector('[data-story-ground]')?.getAttribute('data-at')).toBe(`/factories/${FACTORY}/runs`),
     );
+    await userEvent.unhover(factory);
+    factory.blur();
   },
 };
 

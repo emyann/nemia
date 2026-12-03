@@ -64,7 +64,10 @@ export const filedConfig = <Own extends object>(
     workflowFiles?: string;
     /** The run's copy of its carried files (`carriedFilesDir`), absolute: absent where the record names none. */
     carriedFiles?: string;
-    /** The folders of each run this one is handed, as the pass found them on disk (`filedFoldersAt`): absent for a run handed none. */
+    /**
+     * The folders of each run this one is handed, its `context` then its `handedThrough`, as the pass found them on disk
+     * (`filedFoldersAt`): absent for a run handed none.
+     */
     runs?: readonly HandedRunFolders[];
     own: Own;
     /**

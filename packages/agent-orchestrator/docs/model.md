@@ -58,6 +58,7 @@ erDiagram
     WorkflowDir workflowDir FK
     list after FK "optional"
     list context FK "optional"
+    list handedThrough "optional"
     list inputs "optional"
     list cards "optional"
     string workflowFiles "optional"
@@ -109,6 +110,7 @@ erDiagram
     WorkflowDir workflowDir FK
     list after FK "optional"
     list context FK "optional"
+    list handedThrough "optional"
     list inputs "optional"
     list cards "optional"
     string workflowFiles "optional"

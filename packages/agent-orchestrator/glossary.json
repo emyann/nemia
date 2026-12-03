@@ -254,7 +254,7 @@
     },
     {
       "term": "Handed run",
-      "meaning": "a run another is handed as context (`nemia start --from`, a card's `from:`, the caller a route's card names), frozen on the record as `context`: what it concluded is a `## From run` section on the roots' briefs, and its artifacts and inputs folders, as found on disk at each filing, are mounted read-only on every local step and named on its brief. Never waited on.",
+      "meaning": "a run another is handed as context (`nemia start --from`, a card's `from:`, the caller a route's card names), frozen on the record as `context`: what it concluded is a `## From run` section on the roots' briefs, and its artifacts and inputs folders, as found on disk at each filing, are mounted read-only on every local step. So are those of the runs it was handed (saved as `handedThrough`), back to the first of the chain; their files are named under the brief's files section, and their pictures are shown to the first step. Never waited on.",
       "type": "HandedRunFolders",
       "retired": []
     },

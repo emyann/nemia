@@ -6,6 +6,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import type { HandedRunFolders } from '../filed.ts';
 import type { HandedPicture, PictureHeld, PictureType } from '../../../contracts/pictures-shown.contract.ts';
 import { declarationOf, isRemoteHarness } from '../../harness/harness.ts';
 import { PICTURES } from '../../start/index.ts';
@@ -128,22 +129,34 @@ export type PicturesFiled = {
  * @param resumes Whether its session resumes another, which saw them.
  * @param dir The run's inputs folder.
  * @param names The files handed to the run, by name.
+ * @param runs The runs it is handed and their folders: the pictures among their inputs come after the run's own, each named `<run>/<file>`.
  */
 export function picturesFiled(
   step: { readonly after: readonly string[]; readonly harness?: string | undefined },
   resumes: boolean,
   dir: string,
   names: readonly string[] | undefined,
+  runs: readonly HandedRunFolders[] = [],
 ) {
-  if (step.after.length > 0 || resumes || !names?.length) return undefined;
-  const handed = handedPictures(dir, names);
+  if (step.after.length > 0 || resumes) return undefined;
+  const own = handedPictures(dir, names ?? []).map((p) => ({ ...p, at: path.join(dir, p.name) }));
+  const given = runs.flatMap((r) =>
+    r.inputs === undefined
+      ? []
+      : handedPictures(r.inputs, r.inputFiles ?? []).map((p) => ({
+          ...p,
+          name: `${r.run}/${p.name}`,
+          at: path.join(r.inputs ?? '', p.name),
+        })),
+  );
+  const handed = [...own, ...given];
   if (!handed.length) return undefined;
   const shows = !isRemoteHarness(step.harness) && (declarationOf(step.harness)?.can.includes('pictures') ?? false);
   const { shown, held } = picturesShown(handed, shows, PICTURE_BOUNDS);
   const filed: PicturesFiled = {
     pictures: shown.flatMap((name) => {
-      const type = handed.find((p) => p.name === name)?.type;
-      return type ? [{ path: path.join(dir, name), mediaType: type }] : [];
+      const found = handed.find((p) => p.name === name);
+      return found?.type ? [{ path: found.at, mediaType: found.type }] : [];
     }),
     shown,
     held,
@@ -166,5 +179,5 @@ const HELD_WORDS: Readonly<Record<PictureHeld['reason'], string>> = {
  */
 export const heldLine = (held: readonly PictureHeld[]) =>
   held.length
-    ? `You are shown the pictures given with what was asked for in this first message, but these, which are in the run's inputs with the rest: ${held.map((h) => `\`${h.name}\` (${HELD_WORDS[h.reason]})`).join('; ')}. Open one with Read where you need it.`
+    ? `You are shown the pictures given with what was asked for in this first message, but these, which are in the inputs of this run or of a run it is handed, named by run where it is another's: ${held.map((h) => `\`${h.name}\` (${HELD_WORDS[h.reason]})`).join('; ')}. Open one with Read where you need it.`
     : undefined;

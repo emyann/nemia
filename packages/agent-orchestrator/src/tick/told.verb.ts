@@ -49,7 +49,7 @@ import { placeSay } from '../place/place.store.ts';
 import type { Place } from '../place/place.store.ts';
 import type { PlaceSay } from '../place/place.ts';
 import { composeBrief } from '../brief/index.ts';
-import { artifactsDir, inputsDir, isDirectory } from '../record/record.store.ts';
+import { artifactsDir, filesUnder, foldersIn, inputsDir, isDirectory } from '../record/record.store.ts';
 import { carriedFilesDir, startFoundAt, workflowFilesDir } from '../frozen/frozen.store.ts';
 import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
 import { FactoryDoor } from '../factory/door/factories.store.ts';
@@ -247,29 +247,47 @@ export const inboxViewed = (home: string, run: Pick<Run, 'id'>, step: Pick<StepS
  * @param home The store's root folder.
  * @param run The run, read down to what names its folders.
  */
-const filedFoldersAt = (home: string, run: Pick<Run, 'id' | 'inputs' | 'cards' | 'context' | 'workflowFiles' | 'carriedFiles'>) => ({
+const filedFoldersAt = (
+  home: string,
+  run: Pick<Run, 'id' | 'inputs' | 'cards' | 'context' | 'handedThrough' | 'workflowFiles' | 'carriedFiles'>,
+) => ({
   runArtifacts: path.dirname(artifactsDir(home, run, 'step')),
   inbox: inboxViewOf(home, run),
   ...(run.inputs?.length || run.cards?.length ? { inputs: inputsDir(home, run) } : {}),
-  ...(run.context?.length ? { runs: handedRunsAt(home, run.context) } : {}),
+  ...(run.context?.length ? { runs: handedRunsFor(home, run) } : {}),
   ...(run.workflowFiles === undefined ? {} : { workflowFiles: workflowFilesDir(home, run, run.workflowFiles) }),
   ...(run.carriedFiles === undefined ? {} : { carriedFiles: carriedFilesDir(home, run, run.carriedFiles) }),
 });
 
 /**
- * The folders of each run in `ids` (the runs a run is handed, its `context`) as they are on disk now, read on every filing: its
- * `artifacts/` and its `inputs/` in the store `home`, each only where it is a directory, so a run forgotten since is mounted nothing.
+ * The folders of the runs `run` is handed and is handed through them (`handedRunsAt`): none for a run handed none.
+ * @param home The store's root folder.
+ * @param run The run, read down to its `context` and its `handedThrough`.
  */
-const handedRunsAt = (home: string, ids: readonly string[]) =>
-  [...new Set(ids)].map((id) => {
-    const artifacts = path.dirname(artifactsDir(home, { id }, 'step'));
-    const inputs = inputsDir(home, { id });
-    return {
-      run: id,
-      ...(isDirectory(artifacts) ? { artifacts } : {}),
-      ...(isDirectory(inputs) ? { inputs } : {}),
-    };
-  });
+export const handedRunsFor = (home: string, run: Pick<Run, 'context' | 'handedThrough'>) =>
+  run.context?.length ? handedRunsAt(home, run.context, run.handedThrough ?? []) : [];
+
+/**
+ * The folders of each run a run is handed, as they are on disk now, read on every filing: the runs in `ids` (its `context`), then those it
+ * is handed through them (`through`, its `handedThrough`). For each, its `artifacts/` and its `inputs/` in the store `home`, each only
+ * where it is a directory, so a run forgotten since is mounted nothing, with the files in its `inputs/` and the step folders in its
+ * `artifacts/`.
+ */
+const handedRunsAt = (home: string, ids: readonly string[], through: readonly { run: string; through: string }[]) =>
+  [...[...new Set(ids)].map((id) => ({ id, through: undefined })), ...through.map((h) => ({ id: h.run, through: h.through }))]
+    .filter((e, at, all) => all.findIndex((o) => o.id === e.id) === at)
+    .map((e) => {
+      const artifacts = path.dirname(artifactsDir(home, { id: e.id }, 'step'));
+      const inputs = inputsDir(home, { id: e.id });
+      const hasInputs = isDirectory(inputs);
+      const hasArtifacts = isDirectory(artifacts);
+      return {
+        run: e.id,
+        ...(e.through === undefined ? {} : { through: e.through }),
+        ...(hasArtifacts ? { artifacts, stepFolders: foldersIn(artifacts) } : {}),
+        ...(hasInputs ? { inputs, inputFiles: filesUnder(inputs) } : {}),
+      };
+    });
 
 /**
  * What a step of `run` is filed with (`filedConfig`): its folders, the MCP servers the run's factory records (`servers`, as `toldOf` read
@@ -285,7 +303,20 @@ const handedRunsAt = (home: string, ids: readonly string[]) =>
  * default factory.
  */
 export const filedAt = (
-  run: Pick<Run, 'id' | 'inputs' | 'cards' | 'context' | 'factory' | 'workflowFiles' | 'carriedFiles' | 'homeFiles' | 'mounts' | 'volumes'>,
+  run: Pick<
+    Run,
+    | 'id'
+    | 'inputs'
+    | 'cards'
+    | 'context'
+    | 'handedThrough'
+    | 'factory'
+    | 'workflowFiles'
+    | 'carriedFiles'
+    | 'homeFiles'
+    | 'mounts'
+    | 'volumes'
+  >,
   home: string,
   workspace: string,
   servers: StepTold['servers'],

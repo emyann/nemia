@@ -106,3 +106,23 @@ describe('what a first step is shown of the pictures handed to its run', () => {
     assert.equal(picturesFiled({ after: [] }, true, dir, names), undefined);
   });
 });
+
+describe("a run handed another is shown that run's pictures after its own, and its inputs are named by run", () => {
+  const own = scratch('wf-pictures-own-');
+  const other = scratch('wf-pictures-handed-');
+  fs.writeFileSync(path.join(other, 'drawing.png'), png(640, 480));
+  fs.writeFileSync(path.join(own, 'mine.png'), png(10, 10));
+  const handed = [{ run: 'earlier', inputs: other, inputFiles: ['drawing.png', 'notes.md'] }];
+  test("with none of its own, a first step is shown the handed run's picture, named by run", () => {
+    const filed = picturesFiled({ after: [] }, false, own, undefined, handed);
+    assert.deepEqual(filed?.pictures, [{ path: path.join(other, 'drawing.png'), mediaType: 'image/png' }]);
+    assert.deepEqual(filed?.shown, ['earlier/drawing.png']);
+  });
+  test('with its own, they come first', () => {
+    const filed = picturesFiled({ after: [] }, false, own, ['mine.png'], handed);
+    assert.deepEqual(filed?.shown, ['mine.png', 'earlier/drawing.png']);
+  });
+  test('a step that waits on another is shown none of them', () => {
+    assert.equal(picturesFiled({ after: ['plan'] }, false, own, undefined, handed), undefined);
+  });
+});

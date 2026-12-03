@@ -247,9 +247,8 @@ function namedWords(step: string, files: HandedFiles | undefined) {
  * to write (`stepMounts`), the others to read and never write; then the factory's volumes as the step is filed them (`volumeLines`);
  * then the folders it is filed with beyond them (`folders`, as `filedFolders`
  * in filed.ts files them), to read and never write: its own files directory (`own`), the artifacts folders of the steps before it
- * (`handed`), each with how to list it, the store's folders its `reads:` names (`store`), the folders of each run it is handed
- * (`runsFound`, `handedRunLines`), and the run's copies of its workflow folder (`workflow`) and its carried files (`carried`), each by
- * its path and its variable (`WF_WORKFLOW_FILES`, `WF_CARRIED_FILES`); a blank line
+ * (`handed`), each with how to list it, the store's folders its `reads:` names (`store`), and the run's copies of its workflow folder
+ * (`workflow`) and its carried files (`carried`), each by its path and its variable (`WF_WORKFLOW_FILES`, `WF_CARRIED_FILES`); a blank line
  * before them. Nothing for a run
  * that mounts none and a step given no other folder, and for a step on a remote agent, which is filed none. First, for a session that
  * starts in its factory's home, where it stands and where its workspace is (`homeLines`).
@@ -293,11 +292,7 @@ const folderLines = (
   const volumes = volumeLines(volumeMounts(step, run.volumes));
   const { handed, store } = local ? folders : { handed: [], store: [] };
   const own = (local ? folders.own : undefined) ?? [];
-  const workflow = [
-    ...handedRunLines(local, folders.runsFound),
-    ...workflowLines(local, folders.workflow),
-    ...carriedLines(local, folders.carried),
-  ];
+  const workflow = [...workflowLines(local, folders.workflow), ...carriedLines(local, folders.carried)];
   if (!mounts?.length && !volumes.length && !own.length && !handed.length && !store.length && !workflow.length) return [];
   const writes = (mounts ?? []).filter((m) => !m.readOnly);
   const reads = (mounts ?? []).filter((m) => m.readOnly);
@@ -351,21 +346,38 @@ function volumeLines(volumes: readonly Mount[]) {
 }
 
 /**
- * What a brief says of the folders of each run this one is handed (`found`, as `filedFoldersAt` found them and `handedRunMounts` files
- * them, read-only), for a local step: each run's `artifacts/` and `inputs/` by their paths, to read and never write, with how to search
- * one; and for a run whose folders are gone from the store, that they are. Nothing where none is handed, and for a remote agent.
+ * What a brief says, under `INPUTS_HEADING`, of each run this one is handed (`found`, as `filedFoldersAt` found them and
+ * `handedRunMounts` files them, read-only), for a local step: the run, and the run it came through where it is further up the chain; its
+ * inputs by name with what each is (`inputKind`), in the folder mounted on its own path; its step folders by name, each with a
+ * `closeout.json` whose `artifacts` lists the files that step handed over, with how to search them. A run whose `artifacts/` is gone
+ * is said so, and a run with neither folder is said to be no longer in the store. Nothing for a remote agent.
+ * @param local Whether the step reads the disk through what it is filed: false for a remote agent.
+ * @param found Each run this one is handed, and its folders as the pass found them.
  */
-const handedRunLines = (local: boolean, found: readonly HandedRunFolders[] | undefined) =>
+export const handedFilesLines = (local: boolean, found: readonly HandedRunFolders[] | undefined) =>
   local
     ? (found ?? []).map((f) => {
-        const paths = [
-          ...(f.artifacts === undefined ? [] : [`\`${f.artifacts}\` (its steps' folders, each with its closeout)`]),
-          ...(f.inputs === undefined ? [] : [`\`${f.inputs}\` (the files and cards it was handed)`]),
-        ];
-        const first = f.artifacts ?? f.inputs;
-        if (first === undefined)
-          return `This run is handed run ${f.run}, whose folders are no longer in the store: what it concluded is all that is given of it.`;
-        return `The folders of run ${f.run}, which this run is handed, which you may read and must not write: ${paths.join(', ')}. Each is mounted read-only on its own path, and the store above it is not: search one with Glob or Grep under its own path, as \`${first}/**\`.`;
+        const via = f.through === undefined ? 'which this run is handed' : `which this run is handed through run ${f.through}`;
+        const head = `Files of run ${f.run}, ${via}; you may read them and must not write them.`;
+        if (f.artifacts === undefined && f.inputs === undefined)
+          return `${head} Its folders are no longer in the store: what it concluded is all that is given of it.`;
+        const inputs =
+          f.inputs === undefined || !f.inputFiles?.length
+            ? []
+            : [
+                `It was given these files, in \`${f.inputs}\`: ${f.inputFiles
+                  .map((n) => `\`${n}\`, ${n.startsWith(`${CARDS_FOLDER}/`) ? 'a card' : inputKind(n)}`)
+                  .join('; ')}.`,
+              ];
+        const steps =
+          f.artifacts === undefined
+            ? ["Its steps' folders were pruned, so only its inputs remain."]
+            : f.stepFolders?.length
+              ? [
+                  `Its steps' folders are in \`${f.artifacts}\`: ${f.stepFolders.map((n) => `\`${n}\``).join(', ')}. Each holds a \`closeout.json\` whose \`artifacts\` lists the files that step handed over; search with Glob or Grep under \`${f.artifacts}/**\`.`,
+                ]
+              : [];
+        return [head, ...inputs, ...steps].join(' ');
       })
     : [];
 

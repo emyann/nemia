@@ -32,6 +32,7 @@ import { isRepositoryRun, type Mount, type Run } from '../record/record.ts';
 import { harnessSettingsRefusal, isHarnessSettings, type HarnessSettings } from '../harness-settings/harness-settings.ts';
 import { afterRefusal } from '../wait/wait.ts';
 import { contextRefusal } from './context.ts';
+import { handedChain } from './handed-chain.ts';
 import { cardsRefusal, inputName, inputRefusal, type InputFile } from './inputs.ts';
 import { CardDoor } from '../cards/cards.store.ts';
 import { CardName } from '../inbox/inbox.model.ts';
@@ -864,7 +865,7 @@ export const startRun = Effect.fn('start')(function* (opts: StartOptions) {
   const known = new Set(yield* door.runs.ids());
   const refusedContext = contextRefusal(opts.context ?? [], opts.after ?? [], (runId) => known.has(runId), id);
   if (refusedContext) return yield* Effect.fail(refusedContext);
-  const inherited = yield* inheritedOf(opts, edits);
+  const { inherited, handedThrough } = yield* inheritedOf(id, opts, edits);
   const mounts = mountsAt(factory, folder ? undefined : opts.repo);
   const volumes = volumesAt(factory);
   const unmounted = mountRefusal(home, opts, steps, places, factory, folder ? undefined : opts.repo, mounts, {
@@ -872,7 +873,10 @@ export const startRun = Effect.fn('start')(function* (opts: StartOptions) {
     harnessSettings,
   });
   if (unmounted) return yield* Effect.fail(new Invalid({ message: unmounted }));
-  const told = toldOf(opts, steps, inputs, factory, mounts, volumes, harnessSettings);
+  const told = {
+    ...toldOf(opts, steps, inputs, factory, mounts, volumes, harnessSettings),
+    ...handedSaved(handedThrough),
+  };
   const stepRecords = Object.fromEntries(steps.map((s) => [s.name, { taskId: null }]));
   const run = yield* folder ? folderRun(id, told, stepRecords) : repositoryRun(id, told, stepRecords, opts.repo, isolate);
   const forgotten = <A>(effect: Effect.Effect<A, Refusal>) =>
@@ -935,18 +939,40 @@ const labelEditsOf = Effect.fnUntraced(function* (opts: StartOptions) {
   return parsed.edits;
 });
 
-/** The labels a run of `opts` is created with (`inheritedLabels`): its `after` and `context` runs' read through the Run door. */
-const inheritedOf = Effect.fnUntraced(function* (opts: StartOptions, edits: readonly LabelChange[]) {
+/** What a run's record freezes of the runs it is handed through its `context` (`handedChain`): nothing for a run handed none. */
+const handedSaved = (handedThrough: readonly { run: string; through: string }[]) => (handedThrough.length ? { handedThrough } : {});
+
+/**
+ * The labels a run of `opts` is created with (`inheritedLabels`), and the runs it is handed through its `context` runs (`handedChain`): its
+ * `after` and `context` runs' read through the Run door.
+ */
+const inheritedOf = Effect.fnUntraced(function* (id: string, opts: StartOptions, edits: readonly LabelChange[]) {
   const door = yield* RunDoor;
   const named = [...new Set([...(opts.after ?? []), ...(opts.context ?? [])])];
   const parents = yield* Effect.forEach(named, (parent) =>
     Effect.map(
       door.runs.find(RunId.read(parent), () => {}),
-      (found) => ({ run: parent, labels: found?.labels ?? {} }),
+      (found) => ({
+        run: parent,
+        labels: found?.labels ?? {},
+        context: found?.context ?? [],
+        handedThrough: found?.handedThrough ?? [],
+      }),
     ),
   );
   const card = opts.labels?.card;
-  return inheritedLabels({ parents, ...(card !== undefined ? { card } : {}), edits });
+  return {
+    inherited: inheritedLabels({
+      parents: parents.map(({ run, labels }) => ({ run, labels })),
+      ...(card !== undefined ? { card } : {}),
+      edits,
+    }),
+    handedThrough: handedChain(
+      id,
+      opts.context ?? [],
+      parents.map(({ run, context, handedThrough }) => ({ run, context, handedThrough })),
+    ),
+  };
 });
 
 /** `run`, just created, with its labels written beside it when it has any, and answered with them and what was left out. */

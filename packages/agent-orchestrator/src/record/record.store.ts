@@ -864,6 +864,32 @@ export function statUnder(dir: string, rel: string) {
 export const isDirectory = (at: string) => Boolean(fs.statSync(at, { throwIfNoEntry: false })?.isDirectory());
 
 /**
+ * The files under a folder, each by its path in it, in name order: none where the folder is not there.
+ * @param at The folder.
+ */
+// oxlint-disable-next-line landmines-types/no-explicit-return-types -- a recursive function's type cannot be inferred
+export const filesUnder = (at: string): string[] =>
+  fs.existsSync(at) && isDirectory(at)
+    ? fs
+        .readdirSync(at, { withFileTypes: true })
+        .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+        .flatMap((e) => (e.isDirectory() ? filesUnder(path.join(at, e.name)).map((f) => path.join(e.name, f)) : [e.name]))
+    : [];
+
+/**
+ * The names of the folders directly in a folder, in name order: none where it is not there.
+ * @param at The folder.
+ */
+export const foldersIn = (at: string) =>
+  isDirectory(at)
+    ? fs
+        .readdirSync(at, { withFileTypes: true })
+        .filter((e) => e.isDirectory())
+        .map((e) => e.name)
+        .sort()
+    : [];
+
+/**
  * A run id a person can read.
  *
  * The engine lets the caller choose task ids, and a session's name is built from one — so the id

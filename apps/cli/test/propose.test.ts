@@ -150,10 +150,10 @@ function answer(method: string, url: string, body: unknown, authorization: strin
     if (method === 'PUT') roles.set(name, body);
     const spec = roles.get(name);
     if (spec === undefined) return [404, { error: 'none' }] satisfies [number, unknown];
-    return [200, { apiVersion: 'nemia/v1', kind: 'Role', metadata: meta(name, 'f1', String(took.length)), spec }] satisfies [
-      number,
-      unknown,
-    ];
+    return [
+      200,
+      { apiVersion: 'nemia/v1', kind: 'Role', metadata: meta(name, 'f1', String(took.length)), spec, status: { origin: 'user' } },
+    ] satisfies [number, unknown];
   }
   return [404, {}] satisfies [number, unknown];
 }

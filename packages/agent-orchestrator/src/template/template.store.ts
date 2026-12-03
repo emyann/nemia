@@ -7,7 +7,7 @@
  */
 import { Result, Schema } from 'effect';
 import type { AccessKind } from '../../contracts/access-applied.contract.ts';
-import type { AccessDocument } from '../role/applied.ts';
+import type { AccessDocument } from '../role/index.ts';
 import { ClusterRoleBindingSpec, refusedIn, RoleBindingSpec, RoleSpec } from 'objects';
 import type { ModelLists } from '../workflow/index.ts';
 import { SHIPPED_PLACE_NEEDS } from '../place/place.ts';

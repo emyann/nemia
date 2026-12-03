@@ -23,6 +23,6 @@ export const Off: Story = {
   ),
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByRole('button', { name: 'Turn Nemia on' })).toBeVisible();
-    await expect(within(canvasElement).getByText('nemia level semi-auto')).toBeVisible();
+    await expect(within(canvasElement).getByText(yourStore.turnOnNemia)).toBeVisible();
   },
 };

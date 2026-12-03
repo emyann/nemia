@@ -11,6 +11,7 @@
  * Beneath the verbs, beside `record.store.ts`, the one store file it imports; `runner.ts` re-exports what the package exports of it.
  */
 import { DEFAULT_NAMESPACE } from 'objects';
+import { FACTORIES_FOLDER } from './harness-folder/harness-folder.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Option, Result, Schema } from 'effect';
@@ -51,7 +52,7 @@ import { factoryKey, generationWritten } from './door/index.ts';
  * applied base, its rules and its instruction, where it has them. The default factory has no folder there.
  * @param home The store's root.
  */
-export const factoriesDirAt = (home: string) => path.join(home, 'factories');
+export const factoriesDirAt = (home: string) => path.join(home, FACTORIES_FOLDER);
 
 /** A factory's record as the store holds it: its text, and the revision of the record, which a write back expects. */
 type FactoryText = { readonly text: string; readonly revision: number };

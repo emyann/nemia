@@ -24,13 +24,13 @@ export type PartialMark = { begun: string } | { index: number; text: string } | 
  */
 type FollowSource = {
   harness: string;
-  run: () => { state: SessionState; nativeId?: string } | { unread: string } | undefined;
+  run: () => { state: SessionState; nativeId?: string; harnessFolder?: string } | { unread: string } | undefined;
   stdout: string;
   dir: string;
   prefix: string;
   partials: (output: string, before: number) => { marks: PartialMark[] } | { wrong: string };
   transcript: {
-    file: (nativeId: string) => string | undefined;
+    file: (nativeId: string, harnessFolder?: string) => string | undefined;
     events: (entry: unknown, offset: number, file: string) => TranscriptEvent[];
   };
 };
@@ -115,7 +115,7 @@ const pass = (source: FollowSource, name: string, at: At) =>
       { ...at, bytes: at.bytes + out.bytes, lines: at.lines + (out.text.match(/\n/g)?.length ?? 0) },
       read.marks,
     );
-    const file = run.nativeId ? source.transcript.file(run.nativeId) : undefined;
+    const file = run.nativeId ? source.transcript.file(run.nativeId, run.harnessFolder) : undefined;
     const t = yield* Effect.tryPromise({
       try: () => readTranscript(file, at.cursor, source.transcript.events),
       catch: (e) => refusal(source, `\`${name}\`'s transcript cannot be read: ${e instanceof Error ? e.message : String(e)}`),

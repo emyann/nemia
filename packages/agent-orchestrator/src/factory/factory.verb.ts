@@ -88,7 +88,7 @@ export const FACTORY_ADD: Served<Filed> = {
         const door = yield* FactoryDoor;
         return yield* door.factories.create(factory);
       });
-      const trusts = yield* volumesTrusted(volumes, args.noTrust === true);
+      const trusts = yield* volumesTrusted(volumes, args.noTrust === true, name);
       return { name: factory.name, volumes: factory.volumes, file, trusts };
     }),
 };

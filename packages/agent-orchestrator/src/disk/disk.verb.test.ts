@@ -194,6 +194,21 @@ const filed = async (ids: readonly string[], checks: readonly string[] = []) => 
   }
 };
 
+test("a factory's harness folder is left out of the walk, which the runtime counts as `sessions`, and the rest of its folder is in it", () => {
+  const home = scratch('wf-disk-harness-');
+  fs.mkdirSync(path.join(home, 'factories', 'acme', 'harness', 'claude'), { recursive: true });
+  fs.writeFileSync(path.join(home, 'factories', 'acme', 'harness', 'claude', '.claude.json'), '{}');
+  fs.writeFileSync(path.join(home, 'factories', 'acme', 'level.json'), '{}');
+  fs.writeFileSync(path.join(home, 'factories', 'plain.json'), '{}');
+  const walked = storeRoots(home).map((root) => path.relative(home, root.path));
+  assert.ok(walked.includes(path.join('factories', 'acme', 'level.json')));
+  assert.ok(walked.includes(path.join('factories', 'plain.json')));
+  assert.deepEqual(
+    walked.filter((at) => at.includes('harness')),
+    [],
+  );
+});
+
 describe('a disk sweep: a store of known sizes across factories read by part, kind and factory, then runs and records removed, and what the runtime keeps planted on its stand-in', () => {
   const s = story(test);
   s.test(

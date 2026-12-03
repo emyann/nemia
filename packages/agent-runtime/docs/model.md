@@ -103,6 +103,7 @@ erDiagram
     object mcp "optional"
     list projectMcp "optional"
     string projectMcpFrom "optional"
+    string harnessFolder "optional"
     number contextTokens "optional"
     boolean background "optional"
     number budgetUsd "optional"

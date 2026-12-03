@@ -841,7 +841,7 @@ export const startRun = Effect.fn('start')(function* (opts: StartOptions) {
     opts.gates,
     refused,
     givenAny(opts),
-    yield* tried(() => repoAllows(opts.repo, opts.factory)),
+    yield* tried(() => repoAllows(opts.repo, opts.factory, home)),
     found,
     harnessSettings,
     opts.models,

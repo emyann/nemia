@@ -154,6 +154,10 @@
       }
     },
     {
+      "term": "Factory's harness folder",
+      "meaning": "the harness config folder a named factory's sessions, server-state reads and sign-ins run under, `<store>/factories/<factory>/harness/<harness>` (`harnessFolderOf`), so what a harness remembers by a server's name alone is the factory's and two factories' same-named servers never share it; made by the harness on its first use, and removed with the factory's folder. The default factory has none."
+    },
+    {
       "term": "Factory door",
       "meaning": "the one way a factory is read and written — its file, and the level, rules and servers the store keeps beside it: `FactoryDoor` in `packages/agent-orchestrator/src/factory/door/factories.store.ts`, its files layer at the store's root a program is given and a memory one, each refusing a write that breaks the model's `Factory`.",
       "type": "FactoryDoorShape"

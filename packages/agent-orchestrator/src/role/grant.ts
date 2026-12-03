@@ -22,16 +22,18 @@ const resourceOf = (request: GrantRequest) =>
  * @param subject A subject of the binding.
  * @param binding The binding.
  */
-const namespaceOf = (subject: RoleSubject, binding: GrantBinding) =>
+const namespaceOf = (subject: Exclude<RoleSubject, { readonly kind: 'Group' }>, binding: GrantBinding) =>
   subject.namespace !== undefined ? subject.namespace : binding.namespace;
 
 /**
- * Whether `subject`, a subject of `binding`, is `caller`: its kind is what the caller's token was minted for, its names the caller's.
+ * Whether `subject`, a subject of `binding`, is `caller`: the group of every caller is; else its kind is what the caller's token was
+ * minted for, its names the caller's.
  * @param subject A subject of the binding.
  * @param binding The binding.
  * @param caller The caller.
  */
 const isCaller = (subject: RoleSubject, binding: GrantBinding, caller: Subject) => {
+  if (subject.kind === 'Group') return subject.name === 'system:authenticated';
   const namespace = namespaceOf(subject, binding);
   if (namespace !== null && namespace !== caller.factory) return false;
   if (subject.kind === 'Agent') return caller.holds === 'agent' && subject.name === caller.name;

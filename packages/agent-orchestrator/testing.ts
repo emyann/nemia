@@ -37,8 +37,10 @@ import type { Status } from './src/factory/applied/applied.store.ts';
 import {
   APPLIED_PREFIX,
   FACTORIES_PREFIX,
+  ACCESS_PREFIX,
   LEVELS_PREFIX,
   SERVERS_PREFIX,
+  accessKey,
   appliedKey,
   factoryKey,
   levelKey,
@@ -232,7 +234,7 @@ export const factoryText = (home: string, name: string) => {
  * @param name The factory's name.
  */
 export const dropFactory = (home: string, name: string) => {
-  for (const key of [factoryKey, levelKey, serversKey, appliedKey]) dropRecord(home, key(name));
+  for (const key of [factoryKey, levelKey, serversKey, appliedKey, accessKey]) dropRecord(home, key(name));
   fs.rmSync(path.join(factoriesDirAt(home), `${name}.json`), { force: true });
 };
 
@@ -242,7 +244,7 @@ export const dropFactory = (home: string, name: string) => {
  * @param home The store's root folder.
  */
 export const clearFactories = (home: string) => {
-  for (const prefix of [FACTORIES_PREFIX, LEVELS_PREFIX, SERVERS_PREFIX, APPLIED_PREFIX])
+  for (const prefix of [FACTORIES_PREFIX, LEVELS_PREFIX, SERVERS_PREFIX, APPLIED_PREFIX, ACCESS_PREFIX])
     for (const key of keysUnder(home, prefix)) dropRecord(home, key);
   fs.rmSync(factoriesDirAt(home), { recursive: true, force: true });
 };

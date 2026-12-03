@@ -3,6 +3,7 @@
  * (`factories.store.ts`) or the memory stand-in (`memory.store.ts`). Types only.
  */
 import type { Effect } from 'effect';
+import type { AccessMode } from 'objects';
 import type { Refusal } from '../../refusal/refusal.ts';
 import type { Factory, FactoryListing } from '../factory.ts';
 import type { FactoryName, FactoryRecord } from '../factory.model.ts';
@@ -39,6 +40,10 @@ export type FactoryLayer = {
   readonly level: {
     readonly read: (name: FactoryName) => Effect.Effect<FactoryLevelFile | undefined, Refusal>;
     readonly write: (name: FactoryName, level: FactoryLevelFile) => Effect.Effect<void, Refusal>;
+  };
+  readonly access: {
+    readonly read: (name: FactoryName) => Effect.Effect<AccessMode, Refusal>;
+    readonly write: (name: FactoryName, mode: AccessMode) => Effect.Effect<void, Refusal>;
   };
   readonly rules: {
     readonly read: (name: FactoryName) => Effect.Effect<RulesRead & { readonly file: string }, Refusal>;

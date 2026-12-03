@@ -3,7 +3,14 @@
  * (`builtinGrants`, proved by `contracts/builtin-roles.contract.ts`) and the ClusterRoles it makes of them, computed over objects' rule
  * vocabulary so an endpoint the api gains is covered the day it is served. Served read-only.
  */
-import { ACCESS_RESOURCES, RULE_VOCABULARY, type ClusterRole, API_VERSION, type RoleRule } from 'objects';
+import {
+  ACCESS_RESOURCES,
+  RULE_VOCABULARY,
+  type ClusterRole,
+  type ClusterRoleBinding,
+  API_VERSION,
+  type RoleRule,
+} from 'objects';
 import type { BuiltinGrants, BuiltinRoleName } from '../../contracts/builtin-roles.contract.ts';
 
 /** The built-in roles' names, in the order they are served. */
@@ -32,18 +39,46 @@ const rulesOf = (role: BuiltinRoleName) =>
     return verbs.length === 0 ? [] : [{ resources: [entry.resource], resourceNames: [], verbs } satisfies RoleRule];
   });
 
+/** The name of Nemia's built-in ClusterRole and ClusterRoleBinding that grant discovery and health to every caller, Kubernetes' `system:discovery`. */
+export const DISCOVERY_NAME = 'system:discovery';
+
+/** What `system:discovery` grants: reading the api's discovery and its health, which every caller may. */
+const DISCOVERY_RULES = [{ resources: ['discovery', 'health'], resourceNames: [], verbs: ['get'] }] as const satisfies readonly RoleRule[];
+
 /**
- * The built-in ClusterRoles, `view`, `edit` and `admin`, with origin `builtin`.
+ * The built-in ClusterRoles, `view`, `edit` and `admin`, then `system:discovery`, with origin `builtin`.
  * @param at The time they are said to have been made: the one the caller fixes, so the objects do not change between reads.
  */
 export const builtinClusterRoles = (at: string) =>
-  BUILTIN_ROLE_NAMES.map(
-    (name) =>
+  [
+    ...BUILTIN_ROLE_NAMES.map((name) => ({ name, rules: rulesOf(name) })),
+    { name: DISCOVERY_NAME, rules: [...DISCOVERY_RULES] },
+  ].map(
+    ({ name, rules }) =>
       ({
         apiVersion: API_VERSION,
         kind: 'ClusterRole',
         metadata: { name, creationTimestamp: at, resourceVersion: '0' },
-        spec: { rules: rulesOf(name) },
+        spec: { rules },
         status: { origin: 'builtin' },
       }) satisfies ClusterRole,
   );
+
+/**
+ * The built-in ClusterRoleBindings: `system:discovery`, which grants the role of that name to the group of every caller, as Kubernetes
+ * binds its `system:discovery` to `system:authenticated`.
+ * @param at The time they are said to have been made.
+ */
+export const builtinClusterRoleBindings = (at: string) =>
+  [
+    {
+      apiVersion: API_VERSION,
+      kind: 'ClusterRoleBinding',
+      metadata: { name: DISCOVERY_NAME, creationTimestamp: at, resourceVersion: '0' },
+      spec: {
+        roleRef: { kind: 'ClusterRole', name: DISCOVERY_NAME },
+        subjects: [{ kind: 'Group', name: 'system:authenticated' }],
+      },
+      status: { origin: 'builtin' },
+    },
+  ] as const satisfies readonly ClusterRoleBinding[];

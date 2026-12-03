@@ -10,6 +10,9 @@ export const FACTORIES_PREFIX = '/registry/factories/';
 /** The prefix of every factory's level record: what `<root>/factories/<name>/level.json` held. */
 export const LEVELS_PREFIX = '/registry/levels/';
 
+/** The prefix of every factory's access mode record, which only the person writes. */
+export const ACCESS_PREFIX = '/registry/access/';
+
 /** The prefix of every factory's servers record: what `<root>/factories/<name>/servers.json` held. */
 export const SERVERS_PREFIX = '/registry/servers/';
 
@@ -27,6 +30,12 @@ export const factoryKey = (name: string) => `${FACTORIES_PREFIX}${name}`;
  * @param name The factory's name.
  */
 export const levelKey = (name: string) => `${LEVELS_PREFIX}${name}`;
+
+/**
+ * The key of the factory `name`'s access mode record.
+ * @param name The factory's name.
+ */
+export const accessKey = (name: string) => `${ACCESS_PREFIX}${name}`;
 
 /**
  * The key of the factory `name`'s servers record.

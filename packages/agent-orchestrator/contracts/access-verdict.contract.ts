@@ -9,13 +9,14 @@
  * it always was and only recorded. The person is granted everything, so is never recorded nor refused. Pure.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
+import type { AccessMode } from 'objects';
 import type { GrantAnswer, GrantCaller } from './role-grant.contract.ts';
 
 /**
  * A factory's access mode: `record`, a call no role grants is answered and recorded; `refuse`, it is answered 403 and recorded. The
  * same words as `objects`' `ACCESS_MODES`, which the code hands in.
  */
-export type CallMode = 'record' | 'refuse';
+export type CallMode = AccessMode;
 
 /**
  * The modes in force for one call: `request`, the mode of the factory the request acts in; `caller`, the mode of the caller's own

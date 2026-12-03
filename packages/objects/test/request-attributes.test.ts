@@ -30,9 +30,10 @@ test('REFUSED: an endpoint left out is named, an entry for none is named, and a 
 });
 
 test('the access resources are resources of the table, and the person-approved ones are the four role plurals', () => {
-  const resources = new Set(RULE_VOCABULARY.map((entry) => entry.resource.split('/')[0]));
   assert.deepEqual(
-    ACCESS_RESOURCES.filter((access) => !resources.has(access)),
+    ACCESS_RESOURCES.filter(
+      (access) => !RULE_VOCABULARY.some((entry) => entry.resource === access || entry.resource.split('/')[0] === access),
+    ),
     [],
   );
   assert.deepEqual(

@@ -36,10 +36,12 @@ import {
 } from '../factory.store.ts';
 import { levelDiffers } from './generation.ts';
 import { levelOf, levelText } from '../../level/level.store.ts';
+import { accessOf, accessText } from './access.store.ts';
+import type { AccessMode } from 'objects';
 import { serversOf, serversTextOf } from '../servers/servers.store.ts';
 import { statusOf, statusText } from '../applied/applied.store.ts';
 import type { FactoryLevelFile } from '../../level/level.ts';
-import { APPLIED_PREFIX, FACTORIES_PREFIX, appliedKey, factoryKey, levelKey, serversKey } from './factory-keys.ts';
+import { APPLIED_PREFIX, FACTORIES_PREFIX, accessKey, appliedKey, factoryKey, levelKey, serversKey } from './factory-keys.ts';
 import type { FactoryLayer } from './layer.store.ts';
 import type { TreeFile } from '../../archive/archive.ts';
 
@@ -197,6 +199,48 @@ const levelRecords = ({ home, open, recordOf }: Context) =>
       }),
   }) satisfies FactoryLayer['level'];
 
+/**
+ * The access mode of the door as records: absent reads `record`, a write of `record` holds no record, and a write that changes the mode
+ * counts the generation, in the same transaction, where the factory is filed, as a level's does.
+ */
+const accessRecords = ({ home, open, recordOf }: Context) =>
+  ({
+    read: (name) => Effect.flatMap(recordOf(accessKey(name)), (text) => fromThrow(() => accessOf(text, name))),
+    write: (name, mode: AccessMode) =>
+      Effect.gen(function* () {
+        const keyspace = yield* open;
+        yield* keyspace
+          .within((tx) =>
+            Effect.gen(function* () {
+              const before = (yield* tx.get(accessKey(name)))?.value;
+              const text = accessText(mode);
+              if (text === undefined) yield* dropIn(tx, accessKey(name));
+              else yield* putIn(tx, accessKey(name), text);
+              const was = yield* fromThrow(() => {
+                try {
+                  return accessOf(before, name);
+                } catch {
+                  return undefined;
+                }
+              });
+              const snap = yield* snapshotOf(home, tx.list);
+              const filed = readFactoriesAt(snap).some((f) => f.name === name && !('error' in f));
+              if (was === mode || !filed) return;
+              const { text: counted } = yield* fromThrow(() =>
+                rewriteFactoryAt(snap, readFactoryAt(snap, name), 'Nothing was written.', true),
+              );
+              if (counted !== undefined)
+                yield* tx.write(factoryKey(name), {
+                  verb: 'update',
+                  expected: snap.texts.get(name)?.revision ?? null,
+                  value: counted,
+                });
+            }),
+          )
+          .pipe(racedOn);
+      }),
+  }) satisfies FactoryLayer['access'];
+
 /** The servers of the door as records: a write of none holds no record. */
 const serversRecords = ({ open, recordOf }: Context) =>
   ({
@@ -267,7 +311,12 @@ export function factoryRecords(home: string, open: Open, held: Held = open) {
       return yield* keyspace
         .within((tx) =>
           Effect.gen(function* () {
-            const gone = [yield* dropIn(tx, levelKey(name)), yield* dropIn(tx, serversKey(name)), yield* dropIn(tx, appliedKey(name))];
+            const gone = [
+              yield* dropIn(tx, levelKey(name)),
+              yield* dropIn(tx, serversKey(name)),
+              yield* dropIn(tx, appliedKey(name)),
+              yield* dropIn(tx, accessKey(name)),
+            ];
             return gone.some(Boolean);
           }),
         )
@@ -301,6 +350,7 @@ export function factoryRecords(home: string, open: Open, held: Held = open) {
   return {
     factories: factoryRecordsOf(context),
     level: levelRecords(context),
+    access: accessRecords(context),
     servers: serversRecords(context),
     status: statusRecords(context),
     read,

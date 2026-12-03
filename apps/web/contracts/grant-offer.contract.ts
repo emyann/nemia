@@ -49,14 +49,8 @@ export type Place = {
   readonly namespace: string | null;
 };
 
-/**
- * The group every caller of the api is in, Kubernetes' `system:authenticated`, which the built-in binding `system:discovery` names: it holds
- * every caller, as the api's judgement reads it.
- */
-export type EveryCaller = { readonly kind: 'Group'; readonly name: 'system:authenticated' };
-
-/** A subject of a binding as the board reads it: an agent, a step, a program, or the group of every caller. */
-export type BoundSubject = RoleSubject | EveryCaller;
+/** A subject of a binding as the board reads it: an agent, a step, a program, or the group of every caller (`system:authenticated`). */
+export type BoundSubject = RoleSubject;
 
 /**
  * One binding with the role it names: where the role is and whether it is built in (read-only), its rules, the binding's own namespace

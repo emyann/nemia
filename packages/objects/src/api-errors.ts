@@ -5,6 +5,7 @@
  */
 import { Schema } from 'effect';
 import {
+  ACCESS_REFUSALS,
   CONDITION_WRITE_REFUSALS,
   FLOOR_REFUSALS,
   GUARD_REFUSALS,
@@ -74,9 +75,9 @@ export class Forbidden extends Schema.Class<Forbidden>('Forbidden')(
   {
     error: ErrorSentence,
     reason: Schema.optionalKey(
-      Schema.Literals([...PROPOSAL_REFUSALS, ...GUARD_REFUSALS, ...FLOOR_ONLY, ...CONDITION_FORBIDDEN]).annotate({
+      Schema.Literals([...PROPOSAL_REFUSALS, ...GUARD_REFUSALS, ...FLOOR_ONLY, ...CONDITION_FORBIDDEN, ...ACCESS_REFUSALS]).annotate({
         description:
-          "Why, as a code: a proposal's refusal, the api's guard refusing a write from another host or site, a standing token asking past its floor, or a step's own session writing a condition its step waits on.",
+          "Why, as a code: a proposal's refusal, the api's guard refusing a write from another host or site, a standing token asking past its floor, a step's own session writing a condition its step waits on, or a call no role grants made where a factory is at refuse (ungranted).",
       }),
     ),
   },

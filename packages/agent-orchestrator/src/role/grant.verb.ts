@@ -5,12 +5,12 @@
 import { Effect } from 'effect';
 import type { RoleRule } from 'objects';
 import type { BoundGrant } from '../../contracts/role-grant.contract.ts';
-import { builtinClusterRoles } from './builtin.ts';
+import { builtinClusterRoleBindings, builtinClusterRoles } from './builtin.ts';
 import { RoleDoor } from './role.store.ts';
 
 /**
- * The bindings of the factory `factory` (none where null: a request in no factory) and every ClusterRoleBinding, each with its role's
- * rules: a Role of the binding's namespace, or a ClusterRole written or built in. A role that is gone gives no rules.
+ * The bindings of the factory `factory` (none where null: a request in no factory), every ClusterRoleBinding and Nemia's built-in ones
+ * (`system:discovery`), each with its role's rules: a Role of the binding's namespace, or a ClusterRole written or built in. A role that is gone gives no rules.
  * @param factory The factory the request acts in, or null where it acts in none.
  */
 export const boundGrantsFor = (factory: string | null) =>
@@ -38,6 +38,14 @@ export const boundGrantsFor = (factory: string | null) =>
     for (const binding of yield* door.clusterBindings.list(null)) {
       grants.push({
         binding: { kind: 'ClusterRoleBinding', name: binding.name, namespace: null },
+        subjects: binding.spec.subjects,
+        role: binding.spec.roleRef,
+        rules: yield* clusterRules(binding.spec.roleRef.name),
+      });
+    }
+    for (const binding of builtinClusterRoleBindings(new Date(0).toISOString())) {
+      grants.push({
+        binding: { kind: 'ClusterRoleBinding', name: binding.metadata.name, namespace: null },
         subjects: binding.spec.subjects,
         role: binding.spec.roleRef,
         rules: yield* clusterRules(binding.spec.roleRef.name),

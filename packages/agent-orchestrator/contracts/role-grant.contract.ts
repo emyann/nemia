@@ -58,14 +58,11 @@ export type GrantBinding = {
 export type GrantRole = { readonly kind: 'Role' | 'ClusterRole'; readonly name: string };
 
 /**
- * The group every caller of the api is in, Kubernetes' `system:authenticated`: a binding's subject of it holds every subject caller, in
- * every factory, and the built-in binding `system:discovery` grants health and discovery through it.
+ * A subject of a binding as the judgement reads it: an agent, a step, a program, or the group of every caller (`system:authenticated`,
+ * Kubernetes' group of the same name), which holds every subject caller, in every factory: the built-in binding `system:discovery`
+ * grants health and discovery through it.
  */
-export type EveryCaller = { readonly kind: 'Group'; readonly name: 'system:authenticated' };
-
-/** A subject of a binding as the judgement reads it: an agent, a step, a program, or the group of every caller. */
-export type GrantSubject = RoleSubject | EveryCaller;
-
+export type GrantSubject = RoleSubject;
 /**
  * One binding as the judgement is handed it: the binding, its subjects, the role it names and that role's rules (none where it is gone).
  */
@@ -91,7 +88,7 @@ const resourceOf = (request: GrantRequest) =>
   request.subresource === null ? request.resource : request.resource + '/' + request.subresource;
 
 /** The factory `subject` of `binding` names: its own, else a RoleBinding's; null (none) for a ClusterRoleBinding's with none. */
-const namespaceOf = (subject: RoleSubject, binding: GrantBinding) =>
+const namespaceOf = (subject: Exclude<RoleSubject, { readonly kind: 'Group' }>, binding: GrantBinding) =>
   subject.namespace !== undefined ? subject.namespace : binding.namespace;
 
 /**

@@ -4,8 +4,10 @@
  * propose; approving is scoped as a Kubernetes Role bound to a ServiceAccount is: an agent approves only what its delegation grants, by
  * resource, name and verb, every change of the proposal covered, nothing held by default; only where the factory is at `auto`, as gates
  * are answered; only under one of its confirmed rules that covers every change, and that says outright it takes a widening where the
- * proposal widens access; and never a proposal its own agent made, from any session of it. The person approves any proposal still
- * waiting. Each fact read here is the machinery's — the changes, `widens` (`accessChange`), the proposer, the level — never an agent's
+ * proposal widens access; never a proposal its own agent made, from any session of it; and never one that changes a role or a role
+ * binding, which grant access: those the person alone approves, whatever an agent's delegation, rules or level. The person approves any
+ * proposal still waiting. Each fact read here is the machinery's — the changes, `widens` (`accessChange`), the proposer, the level —
+ * never an agent's
  * claim. Called at approval, and again at apply on an agent's approval (`proposalApply`). Its reason is the api's answer; its words are
  * nobody's law. Pure.
  */
@@ -80,8 +82,11 @@ export type ProposalFacts = {
 /** What the calling agent stands on in the proposal's factory: the level, its delegation's grants, and its confirmed rules. */
 export type Standing = { readonly level: ProposalLevel; readonly grants: readonly Grant[]; readonly rules: readonly ProposalRule[] };
 
-/** Why an approval is refused: every refusal of a proposal but `person-only`, which refuses a write, never an approval. */
-export type ApprovalRefusedReason = Exclude<ProposalRefusal, 'person-only'>;
+/**
+ * Why an approval is refused: any refusal of a proposal, `person-only` among them for an agent's approval of a change of access (a role
+ * or a role binding), which the person alone approves.
+ */
+export type ApprovalRefusedReason = ProposalRefusal;
 
 /** An approval: the person's, an agent's under the rule named, or refused with its reason. */
 export type ApprovalVerdict =
@@ -107,6 +112,15 @@ const ruleTakes = (rule: ProposalRule, p: ProposalFacts) =>
 
 /** Whether some rule of `rules` takes the proposal. */
 const someRuleTakes = (rules: readonly ProposalRule[], p: ProposalFacts) => rules.some((rule) => ruleTakes(rule, p));
+
+/**
+ * The resources whose change grants access, as a proposal's changes name them: a factory's roles and role bindings, and the store-wide
+ * ones beside them, the plurals objects' `RESOURCE_PLURALS` serves the four kinds by.
+ */
+const ROLE_RESOURCES: readonly string[] = ['roles', 'rolebindings', 'clusterroles', 'clusterrolebindings'];
+
+/** Whether the proposal changes access: some change of it is of a role or a role binding. */
+const changesAccess = (p: ProposalFacts) => p.changes.some((change) => ROLE_RESOURCES.includes(change.resource));
 
 const proposalApprovalSpec = spec<(caller: Caller, proposal: ProposalFacts, standing: Standing) => ApprovalVerdict>({
   ensures: {
@@ -149,13 +163,19 @@ const proposalApprovalSpec = spec<(caller: Caller, proposal: ProposalFacts, stan
         output.kind === 'refused' ||
         (output.by === 'rule' && standing.rules.some((rule) => rule.id === output.rule && ruleTakes(rule, p))),
     },
+    neverAccessByAnAgent: {
+      description:
+        'An agent never approves a proposal that changes a role or a role binding, whatever its delegation, its rules or the level: the person alone grants access',
+      condition: ({ input: [caller, p], output }) => caller.kind === 'person' || !changesAccess(p) || output.kind === 'refused',
+    },
     agentApprovesWhenAllHold: {
       description:
-        'An agent of the factory approves a waiting proposal another agent or the person made, at auto, within its delegation, under a rule that takes it',
+        'An agent of the factory approves a waiting proposal another agent or the person made, that changes no role or role binding, at auto, within its delegation, under a rule that takes it',
       condition: ({ input: [caller, p, standing], output }) =>
         !(
           caller.kind === 'agent' &&
           p.waiting &&
+          !changesAccess(p) &&
           actsIn(caller, p.factory) &&
           p.proposedBy !== caller.agent &&
           standing.level === 'auto' &&

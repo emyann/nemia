@@ -91,6 +91,9 @@ const APPLIED = proposal(
 /** The delegations written, by agent. */
 const delegations = new Map<string, unknown>();
 
+/** The roles written, by name. */
+const roles = new Map<string, unknown>();
+
 const resource = (name: string, singularName: string, kind: string, namespaced = true) => ({
   name,
   singularName,
@@ -108,6 +111,7 @@ const DISCOVERY = {
     resource('cards', 'card', 'Card'),
     resource('proposals', 'proposal', 'Proposal'),
     resource('delegations', 'delegation', 'Delegation'),
+    resource('roles', 'role', 'Role'),
   ],
 };
 
@@ -136,6 +140,17 @@ function answer(method: string, url: string, body: unknown, authorization: strin
     const spec = delegations.get(agent);
     if (spec === undefined) return [404, { error: 'none' }] satisfies [number, unknown];
     return [200, { apiVersion: 'nemia/v1', kind: 'Delegation', metadata: meta(agent, 'f1', String(took.length)), spec }] satisfies [
+      number,
+      unknown,
+    ];
+  }
+  const roled = /^\/api\/namespaces\/f1\/roles\/([^/]+)$/.exec(url);
+  if (roled) {
+    const name = roled[1] ?? '';
+    if (method === 'PUT') roles.set(name, body);
+    const spec = roles.get(name);
+    if (spec === undefined) return [404, { error: 'none' }] satisfies [number, unknown];
+    return [200, { apiVersion: 'nemia/v1', kind: 'Role', metadata: meta(name, 'f1', String(took.length)), spec }] satisfies [
       number,
       unknown,
     ];
@@ -345,6 +360,19 @@ test('apply of a Delegation: created by its PUT where none is, then configured',
   assert.equal(changed.out, 'delegations/reviewer configured\n');
   const again = await nemia(['apply', '-f', '-'], { stdin: delegation('create, update') });
   assert.equal(again.out, 'delegations/reviewer unchanged\n');
+});
+
+test('apply of a Role: created by its PUT where none is, then configured, and unchanged when it says the same', async () => {
+  const role = (verbs: string) =>
+    `apiVersion: nemia/v1\nkind: Role\nmetadata:\n  name: reader\n  namespace: f1\nspec:\n  rules:\n    - resources: [runs]\n      resourceNames: []\n      verbs: [${verbs}]\n`;
+  const made = await sent(() => nemia(['apply', '-f', '-'], { stdin: role('get') }));
+  assert.equal(made.said.code, 0, made.said.err);
+  assert.equal(made.said.out, 'roles/reader created\n');
+  assert.ok(made.requests.some((r) => r.method === 'PUT' && r.path === '/api/namespaces/f1/roles/reader'));
+  const changed = await nemia(['apply', '-f', '-'], { stdin: role('get, list') });
+  assert.equal(changed.out, 'roles/reader configured\n');
+  const again = await nemia(['apply', '-f', '-'], { stdin: role('get, list') });
+  assert.equal(again.out, 'roles/reader unchanged\n');
 });
 
 test('REFUSED: apply of a Proposal exits 2 naming `nemia propose`, and writes nothing', async () => {

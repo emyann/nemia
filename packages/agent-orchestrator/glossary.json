@@ -906,6 +906,16 @@
       "type": "ProposalEdge"
     },
     {
+      "term": "Role door",
+      "meaning": "the one way a program reads and writes access control: the records of roles and role bindings in the keyspace, a factory's under `/registry/roles/<factory>/<name>` and `/registry/rolebindings/<factory>/<name>`, the store-wide ones under `/registry/clusterroles/<name>` and `/registry/clusterrolebindings/<name>`, each write checked by objects' Schemas (`packages/agent-orchestrator/src/role/role.store.ts`).",
+      "type": "RoleDoorShape"
+    },
+    {
+      "term": "Built-in role",
+      "meaning": "one of the three ClusterRoles Nemia ships, view, edit and admin, computed over the api's rule vocabulary and served read-only: admin everything, edit all but what grants or reveals access, view the reads of the rest (`builtinGrants`, `packages/agent-orchestrator/src/role/builtin.ts`).",
+      "type": "BuiltinGrants"
+    },
+    {
       "term": "Delegation",
       "meaning": "what the person lets one agent approve in one factory unasked at `auto`, by resource, name and verb, as a Kubernetes Role bound to one ServiceAccount: a file per agent in the factory's delegations folder (`packages/agent-orchestrator/src/delegation/delegation.store.ts`), written and removed by the person alone; none by default, so an agent with none approves nothing. Taken back, an approval it carried goes back to the person on the next pass.",
       "type": "DelegationRecord"

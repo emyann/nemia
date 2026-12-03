@@ -3,7 +3,7 @@
  * the factory page lists them in (`proposalBefore`, `proposalsInOrder`), both proved by `contracts/proposal.contract.ts`; and the
  * resources a delegation may grant (`DELEGABLE`). Pure.
  */
-import { PROPOSABLE_KINDS, RESOURCE_PLURALS, type ProposalPhase } from 'objects';
+import { PERSON_APPROVED_RESOURCES, PROPOSABLE_KINDS, RESOURCE_PLURALS, type ProposalPhase } from 'objects';
 import type { ProposalBefore, ProposalOffersOf, ProposalOrderFacts } from '../../contracts/proposal.contract.ts';
 
 export type { ProposalOffers } from '../../contracts/proposal.contract.ts';
@@ -40,8 +40,13 @@ const orderFactsOf = (proposal: Ordered) => {
 export const proposalsInOrder = <P extends Ordered>(list: readonly P[]) =>
   [...list].sort((a, b) => proposalBefore(orderFactsOf(a), orderFactsOf(b)));
 
-/** The resources a delegation may grant: each kind a proposal may change, by its plural, as the orchestrator computes them. */
-export const DELEGABLE: readonly string[] = PROPOSABLE_KINDS.map((kind) => RESOURCE_PLURALS[kind]);
+/**
+ * The resources a delegation may grant: each kind a proposal may change, by its plural, but the roles and role bindings, which only the
+ * person approves, as the orchestrator computes them.
+ */
+export const DELEGABLE: readonly string[] = PROPOSABLE_KINDS.map((kind) => RESOURCE_PLURALS[kind]).filter(
+  (resource) => !PERSON_APPROVED_RESOURCES.some((person) => person === resource),
+);
 
 /**
  * The hue a proposal's *Widens access* mark and its widening changes are drawn in: `yours` while it waits on the person, who judges it,

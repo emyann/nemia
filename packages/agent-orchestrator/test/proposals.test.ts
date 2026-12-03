@@ -26,6 +26,7 @@ import { proposalsPass } from '../src/apply/pass.verb.ts';
 import { currentOf } from '../src/propose/current.verb.ts';
 import { PERSON } from '../src/caller/caller.ts';
 import { delegationPut, delegationRemove } from '../src/delegation/delegation.verb.ts';
+import { roleBindingGet, roleGet } from '../src/role/role.verb.ts';
 import { plantFactory, writeFactoryLevel, writeStatus } from '../testing.ts';
 import { confirmedFile, writeProposed } from '../src/auto/auto.store.ts';
 import { POLICY_CONFIRM, policyListOf } from '../src/auto/auto.verb.ts';
@@ -674,4 +675,35 @@ test("REFUSED at propose: another factory's session (Forbidden), the person's se
     undefined,
     'no proposal: none acted on',
   );
+});
+
+test('a Role and a RoleBinding are proposed, and only the person approves them: an agent at auto is refused person-only, a delegation of roles is Invalid, the person applies both and each is then read', async () => {
+  factory('access', 'auto');
+  const role: ProposedObject = {
+    kind: 'Role',
+    metadata: { name: 'reader' },
+    spec: { rules: [{ resources: ['runs'], resourceNames: [], verbs: ['get', 'list'] }] },
+  };
+  const binding: ProposedObject = {
+    kind: 'RoleBinding',
+    metadata: { name: 'readers' },
+    spec: { roleRef: { kind: 'Role', name: 'reader' }, subjects: [{ kind: 'Agent', name: 'reviewer' }] },
+  };
+  const filed = await run(proposeProgram(agentOf('implementer', 'access'), 'access', { objects: [role, binding] }, PLACE));
+  assert.deepEqual(
+    filed.status.changes.map(({ resource, name, verb }) => [resource, name, verb]),
+    [
+      ['roles', 'reader', 'create'],
+      ['rolebindings', 'readers', 'create'],
+    ],
+  );
+  assert.equal((await refusalOf(roleGet('access', 'reader')))._tag, 'Missing', 'nothing is written while it waits');
+  const refused = await refusalOf(approveProgram(agentOf('reviewer', 'access'), 'access', filed.metadata.name, PLACE));
+  assert.deepEqual([refused._tag, refused.reason], ['Forbidden', 'person-only']);
+  const grant = { resources: ['roles'], resourceNames: [], verbs: ['create' as const] };
+  assert.equal((await refusalOf(delegationPut(PERSON, 'access', 'reviewer', { rules: [grant] })))._tag, 'Invalid');
+  const applied = await run(approveProgram(PERSON, 'access', filed.metadata.name, PLACE));
+  assert.equal(applied.status.phase, 'applied', applied.status.message);
+  assert.deepEqual((await run(roleGet('access', 'reader'))).spec, role.spec);
+  assert.deepEqual((await run(roleBindingGet('access', 'readers'))).spec, binding.spec);
 });

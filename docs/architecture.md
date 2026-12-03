@@ -310,7 +310,7 @@ and words the board's answer (`test/writers-cli.test.ts`, `apps/api/src/agents/w
 
 **A proposal is how a factory's definitions change by an agent's hand**, and each layer owns one part of it. The kinds are
 `objects`'s (`Proposal` and `Delegation`, `packages/objects/src/proposal.ts` and `delegation.ts`, their words closed in `words.ts`:
-`PROPOSAL_PHASES`, `APPLY_AT`, `CHANGE_VERBS`, `PROPOSABLE_KINDS`, `PROPOSAL_REFUSALS`, `TOKEN_REFUSALS`), and so are the routes that
+`PROPOSAL_PHASES`, `APPLY_AT`, `CHANGE_VERBS`, `PROPOSABLE_KINDS`, `PROPOSAL_REFUSALS`, `TOKEN_REFUSALS`, `ROLE_REF_KINDS`, `ROLE_ORIGINS`, `PERSON_APPROVED_RESOURCES`), and so are the routes that
 serve them (`ProposalsGroup` and `DelegationsGroup`, `packages/objects/src/proposal-api.ts`) and the two refusals by who calls, `Forbidden`
 (403, with its `reason`) and `Unauthorized` (401). The judgement is the orchestrator's, pure and proved, each typed by its contract under
 `packages/agent-orchestrator/contracts/`: who may propose (`mayPropose`: any agent, in its own factory) and who may approve

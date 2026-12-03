@@ -1,8 +1,10 @@
 /**
  * Whether a caller may propose in a factory, and whether its approval of a proposal goes on (`contracts/proposal-approval.contract.ts`):
  * the person approves anything still waiting; an agent only at auto, within its delegation, under a confirmed rule that takes the
- * proposal, and never its own agent's. Pure.
+ * proposal, never its own agent's, and never one that changes a role or a role binding, which grant access and which the person alone
+ * approves. Pure.
  */
+import { PERSON_APPROVED_RESOURCES } from 'objects';
 import type {
   Caller,
   Change,
@@ -39,10 +41,14 @@ const ruleTakes = (rule: ProposalRule, p: ProposalFacts) =>
   (rule.proposedBy.length === 0 || (p.proposedBy !== null && rule.proposedBy.includes(p.proposedBy))) &&
   (!p.widens || rule.widens);
 
+/** Whether the proposal changes access: some change of it is of a role or a role binding. */
+const changesAccess = (p: ProposalFacts) =>
+  p.changes.some((change) => PERSON_APPROVED_RESOURCES.some((resource) => resource === change.resource));
+
 /**
  * Whether `caller`'s approval of the proposal `p` goes on, and by whom, or why it is refused: the person approves anything still
- * waiting; an agent only in its own factory, never its own agent's proposal, at auto, within its delegation's grants, and under a
- * confirmed rule that takes the proposal.
+ * waiting; an agent only in its own factory, never its own agent's proposal, at auto, never one that changes a role or a role binding
+ * (`person-only`), within its delegation's grants, and under a confirmed rule that takes the proposal.
  * @param caller Who approves: the person, or an agent with the factory it works in.
  * @param p The proposal as approval reads it: whether it waits, its factory, its proposer, its changes and whether it widens.
  * @param standing What the calling agent stands on in the proposal's factory: the level, its grants and its confirmed rules.
@@ -53,6 +59,7 @@ export const proposalApproval: ProposalApproval = (caller, p, standing) => {
   if (!actsIn(caller, p.factory)) return { kind: 'refused', reason: 'other-factory' };
   if (p.proposedBy === caller.agent) return { kind: 'refused', reason: 'own-agent' };
   if (standing.level !== 'auto') return { kind: 'refused', reason: 'not-auto' };
+  if (changesAccess(p)) return { kind: 'refused', reason: 'person-only' };
   if (!p.changes.every((change) => standing.grants.some((grant) => covers(grant, change))))
     return { kind: 'refused', reason: 'not-delegated' };
   const rule = standing.rules.find((r) => ruleTakes(r, p));

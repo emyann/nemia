@@ -4,7 +4,7 @@
  * factory's namespace; none is written by default, so an agent with none approves nothing.
  */
 import { Effect } from 'effect';
-import { API_VERSION, PROPOSABLE_KINDS, RESOURCE_PLURALS, type Delegation, type DelegationWrite } from 'objects';
+import { API_VERSION, PERSON_APPROVED_RESOURCES, PROPOSABLE_KINDS, RESOURCE_PLURALS, type Delegation, type DelegationWrite } from 'objects';
 import { Forbidden, Invalid, Missing } from '../refusal/refusal.ts';
 import type { ProposalCaller } from '../caller/index.ts';
 import { StoreRoot } from '../config/root.store.ts';
@@ -54,9 +54,13 @@ export const delegationGet = Effect.fn('delegationGet')(function* (factory: stri
   return delegationObject(record, yield* atRevisions('Delegation', yield* StoreRoot));
 });
 
-/** `agent`'s delegation in `factory` written whole by `caller`, the person: the object written. */
-/** The resources a delegation may grant: the plural of each kind a proposal carries (`workflows`, `agents`, …). */
-const DELEGABLE: readonly string[] = PROPOSABLE_KINDS.map((kind) => RESOURCE_PLURALS[kind]);
+/**
+ * The resources a delegation may grant: the plural of each kind a proposal carries (`workflows`, `agents`, …), but the roles and role
+ * bindings, which grant access and which only the person approves, so a delegation of them would grant nothing.
+ */
+const DELEGABLE: readonly string[] = PROPOSABLE_KINDS.map((kind) => RESOURCE_PLURALS[kind]).filter(
+  (resource) => !PERSON_APPROVED_RESOURCES.some((person) => person === resource),
+);
 
 /**
  * The resources of `spec` no proposal changes, refused where the delegation is written. Kubernetes' PolicyRule reads `*` as every
@@ -65,6 +69,7 @@ const DELEGABLE: readonly string[] = PROPOSABLE_KINDS.map((kind) => RESOURCE_PLU
 const undelegable = (spec: DelegationWrite) =>
   [...new Set(spec.rules.flatMap((rule) => rule.resources))].filter((resource) => !DELEGABLE.includes(resource));
 
+/** `agent`'s delegation in `factory` written whole by `caller`, the person: the object written. */
 export const delegationPut = Effect.fn('delegationPut')(function* (
   caller: ProposalCaller,
   factory: string,
@@ -76,7 +81,7 @@ export const delegationPut = Effect.fn('delegationPut')(function* (
   if (unknown.length > 0)
     return yield* Effect.fail(
       new Invalid({
-        message: `a delegation grants only what a proposal changes, ${DELEGABLE.join(', ')}, each by name; ${unknown.join(', ')} is none of them: name the resources it grants, and write it again. Nothing was written.`,
+        message: `a delegation grants only what an agent may approve of a proposal, ${DELEGABLE.join(', ')}, each by name (roles and role bindings are approved by the person alone); ${unknown.join(', ')} is none of them: name the resources it grants, and write it again. Nothing was written.`,
       }),
     );
   const record = { factory, agent, since: new Date().toISOString(), spec };

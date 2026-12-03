@@ -41,6 +41,10 @@ type Source = {
 export const WATCHED_KIND_NAMES = [
   'Card',
   'Delegation',
+  'Role',
+  'ClusterRole',
+  'RoleBinding',
+  'ClusterRoleBinding',
   'Proposal',
   'Subscription',
   'Factory',
@@ -112,6 +116,10 @@ export const WATCHED_KINDS = {
     { prefix: '/registry/claims/', own: false, target: byName },
   ],
   Delegation: [{ prefix: '/registry/delegations/', own: true, target: inNamespace }],
+  Role: [{ prefix: '/registry/roles/', own: true, target: inNamespace }],
+  ClusterRole: [{ prefix: '/registry/clusterroles/', own: true, target: byName }],
+  RoleBinding: [{ prefix: '/registry/rolebindings/', own: true, target: inNamespace }],
+  ClusterRoleBinding: [{ prefix: '/registry/clusterrolebindings/', own: true, target: byName }],
   Proposal: [{ prefix: '/registry/proposals/', own: true, target: inNamespace }],
   Subscription: [
     { prefix: '/registry/subscriptions/', own: true, target: byName },

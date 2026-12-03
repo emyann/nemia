@@ -671,14 +671,37 @@ export const APPROVED_BY = ['person', 'rule'] as const;
 export type ApprovedBy = (typeof APPROVED_BY)[number];
 
 /** The kinds a proposal carries: a factory's definitions and wiring, never the person's settings. */
-export const PROPOSABLE_KINDS = ['Workflow', 'Agent', 'Skill', 'Hire', 'McpServer', 'Factory', 'LibraryAdd'] as const;
+export const PROPOSABLE_KINDS = [
+  'Workflow',
+  'Agent',
+  'Skill',
+  'Hire',
+  'McpServer',
+  'Factory',
+  'LibraryAdd',
+  'Role',
+  'RoleBinding',
+] as const;
+
+/** What a binding's `roleRef` names: a factory's Role, or a store-wide ClusterRole. */
+export const ROLE_REF_KINDS = ['Role', 'ClusterRole'] as const;
+
+/** Where a ClusterRole comes from: Nemia's own (`builtin`, served read-only) or written by the person (`user`). */
+export const ROLE_ORIGINS = ['builtin', 'user'] as const;
+
+/**
+ * The resources whose change grants access, as a proposal's changes name them: the plural of each role kind. Only the person approves a
+ * proposal that changes one, never an agent, whatever its delegation.
+ */
+export const PERSON_APPROVED_RESOURCES = ['roles', 'rolebindings', 'clusterroles', 'clusterrolebindings'] as const;
 
 /** One of `PROPOSABLE_KINDS`. */
 export type ProposableKind = (typeof PROPOSABLE_KINDS)[number];
 
 /**
  * Why a call on a proposal is refused where the caller may not make it (a 403): an approval refused (`proposalApproval`), a proposal in
- * another factory than the caller's (`mayPropose`), or a write only the person makes (a delegation, a decline).
+ * another factory than the caller's (`mayPropose`), or a write only the person makes (a delegation, a decline, a role or its binding,
+ * which an agent never approves either).
  */
 export const PROPOSAL_REFUSALS = [
   'not-waiting',
@@ -741,6 +764,10 @@ export const KINDS = [
   'Event',
   'Proposal',
   'Delegation',
+  'Role',
+  'ClusterRole',
+  'RoleBinding',
+  'ClusterRoleBinding',
 ] as const;
 export type Kind = (typeof KINDS)[number];
 

@@ -330,6 +330,38 @@ export {
   ProposedObject,
 } from './proposal.ts';
 export { Delegation, DelegationList, DelegationRule, DelegationSpec, DelegationWrite } from './delegation.ts';
+export {
+  ClusterRole,
+  ClusterRoleBinding,
+  ClusterRoleBindingList,
+  ClusterRoleBindingSpec,
+  ClusterRoleBindingWrite,
+  ClusterRoleList,
+  ClusterRoleStatus,
+  ClusterRoleWrite,
+  Role,
+  RoleBinding,
+  RoleBindingList,
+  RoleBindingSpec,
+  RoleBindingWrite,
+  RoleList,
+  RoleRef,
+  RoleRule,
+  RoleSpec,
+  RoleSubject,
+  RoleWrite,
+} from './role.ts';
+export {
+  ACCESS_RESOURCES,
+  REQUEST_ATTRIBUTES,
+  RULE_VOCABULARY,
+  attributesUnread,
+  commandsUnlinked,
+  ruleResourceOf,
+  ruleVocabularyOf,
+  type RequestAttributes,
+} from './request-attributes.ts';
+export { PERSON_APPROVED_RESOURCES, ROLE_ORIGINS, ROLE_REF_KINDS } from './words.ts';
 export { Table, TABLE_ACCEPT, TableColumnDefinition, TableRow, tableLines, type TableAsked, pagesWithoutTable } from './table.ts';
 export { Concluded, RECORD_PARTS, RunLines, RunRecord, RunRecordRead, StepCommands, WorkflowPageAddress } from './run-reads.ts';
 export { Gone, ReadFailed, TooLarge, UnsupportedMediaType } from './api-errors.ts';

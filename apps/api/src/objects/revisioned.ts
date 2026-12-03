@@ -18,13 +18,25 @@ const watchedListOf = (kind: string | undefined) => {
 };
 
 /** The kinds the api stamps itself: those no verb of the orchestrator stamps. */
-const API_STAMPED = new Set<string>(['Card', 'Proposal', 'Delegation', 'Run', 'Agent', 'Skill', 'Workflow']);
+const API_STAMPED = new Set<string>([
+  'Card',
+  'Proposal',
+  'Delegation',
+  'Role',
+  'ClusterRole',
+  'RoleBinding',
+  'ClusterRoleBinding',
+  'Run',
+  'Agent',
+  'Skill',
+  'Workflow',
+]);
 
 /**
  * The kinds stamped in a list only: a Delegation read alone the orchestrator stamps, and a Run read alone is built per request from parts
  * no revision covers.
  */
-const LISTED_ONLY = new Set<string>(['Run', 'Delegation']);
+const LISTED_ONLY = new Set<string>(['Run', 'Delegation', 'Role', 'ClusterRole', 'RoleBinding', 'ClusterRoleBinding']);
 
 /** The template a request names (`/api/templates/<name>/…`), whose documents are served at the template's own revision. */
 const TEMPLATE_PATH = /^\/api\/templates\/([^/]+)\//;

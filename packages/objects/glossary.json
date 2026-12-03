@@ -355,6 +355,41 @@
       "type": "Delegation"
     },
     {
+      "term": "Role",
+      "meaning": "rules granted within one factory's namespace, Kubernetes' Role; rules only add, none denies; written by the person alone (`Role`, `packages/objects/src/role.ts`).",
+      "type": "Role"
+    },
+    {
+      "term": "ClusterRole",
+      "meaning": "rules granted store-wide, Kubernetes' ClusterRole; Nemia ships view, edit and admin, served read-only, and the person writes the others (`ClusterRole`, `packages/objects/src/role.ts`).",
+      "type": "ClusterRole"
+    },
+    {
+      "term": "RoleBinding",
+      "meaning": "a role granted to subjects within one factory: it names a Role of the factory or a ClusterRole, Kubernetes' RoleBinding (`RoleBinding`, `packages/objects/src/role.ts`).",
+      "type": "RoleBinding"
+    },
+    {
+      "term": "ClusterRoleBinding",
+      "meaning": "a ClusterRole granted to subjects store-wide, Kubernetes' ClusterRoleBinding (`ClusterRoleBinding`, `packages/objects/src/role.ts`).",
+      "type": "ClusterRoleBinding"
+    },
+    {
+      "term": "Role rule",
+      "meaning": "one grant of a role: resources, names among them and Kubernetes' seven verbs, an action a sub-resource (the verb create on the sub-resource retry of runs), and `ownRun`, which limits it to the caller's own run (`RoleRule`, `packages/objects/src/role.ts`).",
+      "type": "RoleRule"
+    },
+    {
+      "term": "Role subject",
+      "meaning": "who a binding grants to: an agent, one step of a workflow, or a program (`RoleSubject`, `packages/objects/src/role.ts`).",
+      "type": "RoleSubject"
+    },
+    {
+      "term": "Request attributes",
+      "meaning": "what an endpoint is as a request, Kubernetes' verb, resource and sub-resource, with the command word that links it; one table for every endpoint (`RequestAttributes`, `packages/objects/src/request-attributes.ts`).",
+      "type": "RequestAttributes"
+    },
+    {
       "term": "applyAt",
       "meaning": "when an approved proposal applies: at approval, or at the successful end of the run that proposed it (`APPLY_AT`, `packages/objects/src/words.ts`).",
       "type": "ApplyAt"

@@ -5,7 +5,7 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { PROPOSABLE_KINDS, PROPOSAL_PHASES, RESOURCE_PLURALS, type ProposalPhase } from 'objects';
+import { PERSON_APPROVED_RESOURCES, PROPOSABLE_KINDS, PROPOSAL_PHASES, RESOURCE_PLURALS, type ProposalPhase } from 'objects';
 import type { ProposalRow } from '../src/lib/api/proposals.ts';
 import { proposalLinkOf } from '../src/lib/proposalLink.ts';
 import { DELEGABLE, proposalsInOrder, widensHue } from '../src/lib/proposals.ts';
@@ -45,11 +45,12 @@ test('the factory lists what waits first, the newer of each kind first', () => {
   );
 });
 
-test('a delegation may grant every kind a proposal changes, by its plural', () => {
+test('a delegation may grant every kind a proposal changes but the roles and bindings, which only the person approves, by its plural', () => {
   assert.deepEqual(
     DELEGABLE,
-    PROPOSABLE_KINDS.map((kind) => RESOURCE_PLURALS[kind]),
+    PROPOSABLE_KINDS.map((kind) => RESOURCE_PLURALS[kind]).filter((resource) => !PERSON_APPROVED_RESOURCES.some((p) => p === resource)),
   );
+  assert.ok(!DELEGABLE.includes('roles'));
   assert.ok(DELEGABLE.includes('hires'));
 });
 

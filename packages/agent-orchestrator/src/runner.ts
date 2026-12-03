@@ -436,6 +436,8 @@ export {
   mcpServerTable,
   programTable,
   proposalTable,
+  roleBindingTable,
+  roleTable,
   scheduleTable,
   skillTable,
   subscriptionTable,
@@ -621,6 +623,25 @@ export { approveProgram, declineProgram, proposalGet, proposalsList, proposalsLi
 export { ProposalDoor, type ProposalDoorShape } from './proposal/proposal.store.ts';
 export { delegationGet, delegationPut, delegationRemove, delegationsList } from './delegation/delegation.verb.ts';
 export { DelegationDoor, type DelegationDoorShape } from './delegation/delegation.store.ts';
+export {
+  clusterRoleBindingGet,
+  clusterRoleBindingPut,
+  clusterRoleBindingRemove,
+  clusterRoleBindingsList,
+  clusterRoleGet,
+  clusterRolePut,
+  clusterRoleRemove,
+  clusterRolesList,
+  roleBindingGet,
+  roleBindingPut,
+  roleBindingRemove,
+  roleBindingsList,
+  roleGet,
+  rolePut,
+  roleRemove,
+  rolesList,
+} from './role/role.verb.ts';
+export { RoleDoor, type RoleDoorShape } from './role/role.store.ts';
 export { decisionRead, diffFiles, DIFF_LINES, runDecision, type DecisionRead } from './decide/decision.verb.ts';
 export { slotsRead } from './cap/slots-read.verb.ts';
 export { PAUSE, pauseNowOf, PAUSED, RESUME } from './pause/commands.verb.ts';

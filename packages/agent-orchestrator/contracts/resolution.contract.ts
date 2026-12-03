@@ -14,9 +14,10 @@ import { type Implementation, spec } from '@emyann/tsverify';
 import type { ProposalPhase, ProposableKind } from 'objects';
 
 /**
- * The kinds whose proposal resolves an upgrade's conflict: every kind a proposal carries but an McpServer, which the tree holds none of.
+ * The kinds whose proposal resolves an upgrade's conflict: every kind a proposal carries but an McpServer, a Role and a RoleBinding, which
+ * the tree holds none of.
  */
-export type ResolutionKind = Exclude<ProposableKind, 'McpServer'>;
+export type ResolutionKind = Exclude<ProposableKind, 'McpServer' | 'Role' | 'RoleBinding'>;
 
 /** The object whose proposal resolves a conflict: its kind and its name in the factory. */
 export type ResolutionOwner = { readonly kind: ResolutionKind; readonly name: string };

@@ -6,7 +6,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { CLI_VERBS, TABLE, commandBreaks } from '../src/runner.ts';
 import { classBreaks } from '../src/admission/index.ts';
-import { Api, COMMAND_WORDS, UNLINKED_READS, unlinkedReadsOf } from 'objects';
+import { Api, COMMAND_WORDS, RESOURCE_PLURALS, UNLINKED_READS, commandsUnlinked, unlinkedReadsOf } from 'objects';
 import { RUNS } from '../src/cli/main.ts';
 import { HELD, KEPT } from './held-commands.baseline.ts';
 
@@ -36,6 +36,17 @@ test('REFUSED: a read whose verb is taken out is named unlinked, and a reason fo
   assert.deepEqual(namedReads(unlinkedReadsOf(Api, entries, { ...UNLINKED_READS, 'server.feed': 'x' })), ['server.feed']);
   assert.deepEqual(namedReads(unlinkedReadsOf(Api, entries, { ...UNLINKED_READS, 'server.gone': 'x' })), ['server.gone']);
   assert.deepEqual(namedReads(unlinkedReadsOf(Api, entries, { ...UNLINKED_READS, 'readiness.fixOf': '' })), ['readiness.fixOf']);
+});
+
+test("every endpoint's command word in the request attributes links it: a verb's served link, or a general verb that reaches its route", () => {
+  assert.deepEqual(commandsUnlinked(Api, [...TABLE, ...CLI_VERBS], undefined, Object.values(RESOURCE_PLURALS)), []);
+});
+
+test('REFUSED: a command taken out of the table leaves the endpoints that name it unlinked', () => {
+  const without = [...TABLE, ...CLI_VERBS].filter((e) => e.name !== 'cancel');
+  const broken = commandsUnlinked(Api, without, undefined, Object.values(RESOURCE_PLURALS));
+  assert.equal(broken.length, 1);
+  assert.ok(broken[0]?.startsWith('runs.cancel '));
 });
 
 test('the store verbs this CLI still serves only shrink: each one held is an entry it serves whose words the client does not hold yet', () => {

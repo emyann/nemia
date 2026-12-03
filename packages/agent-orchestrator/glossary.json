@@ -1067,7 +1067,25 @@
     },
     {
       "term": "Sweep loop",
-      "meaning": "a daemon's sweep for as long as it runs (`sweepLoop`, `packages/agent-orchestrator/src/forget/prune/free.verb.ts`): one sweep, then a rest, for ever; a sweep that fails is a warning said once while its reason stands. What frees finished runs' worktrees, the clones' keeper, the retention and the disk measure each run on it. A sweep owns no kind's status: a loop that does is a controller."
+      "meaning": "a daemon's sweep for as long as it runs, on the pace helper (`paced`, `packages/agent-orchestrator/src/forget/prune/free.verb.ts`): one sweep, then a wait for a wake or its backstop, for ever; a sweep that fails is a warning said once while its reason stands. What frees finished runs' worktrees, the clones' keeper, the retention and the disk measure each run on it; all but `free`, which wakes after each run pass, on the timer alone. A sweep owns no kind's status: a loop that does is a controller.",
+      "retired": [
+        {
+          "spelling": "sweepLoop",
+          "card": "run-core: Wake the daemon's loops on the store's writes"
+        }
+      ]
+    },
+    {
+      "term": "Pace",
+      "meaning": "when a loop's next pass runs (`paced`, `packages/agent-orchestrator/src/forget/prune/free.verb.ts`): it waits for the first of a name under its wakes and its backstop, rests the floor between two passes, passes once for a burst of names, and passes again at once where its last pass moved something. A name decides when, never what: the pass reads the store afresh."
+    },
+    {
+      "term": "Store's writes",
+      "meaning": "the process-wide signal of the keys the store wrote (`StoreWrites`, `packages/agent-orchestrator/src/pace/pace.store.ts`), a hub the api's app and `nemia up` provide: the keyspace publishes each key a committed write touched, and the chat the person's words and answers. A process that provides none publishes nothing, and its loops run on their backstop."
+    },
+    {
+      "term": "Backstop",
+      "meaning": "the timer a loop keeps beside its wakes (`every` of `Pace`, `packages/agent-orchestrator/src/forget/prune/free.verb.ts`): it passes whatever came, so a write no wake reaches — another process's, a file edited by hand, a task the runtime settled — is read by the next."
     },
     {
       "term": "Store config",

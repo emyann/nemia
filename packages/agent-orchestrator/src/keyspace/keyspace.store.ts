@@ -27,6 +27,7 @@ import { SqliteClient, SqliteMigrator } from '@effect/sql-sqlite-node';
 import { Context, Data, Duration, Effect, Layer, Scope, Semaphore } from 'effect';
 import { SqlClient, SqlError } from 'effect/sql';
 import { Invalid } from '../refusal/refusal.ts';
+import { writesPublished } from '../pace/pace.store.ts';
 import {
   compactTo,
   keyspaceWrite,
@@ -362,10 +363,32 @@ const loader = Effect.gen(function* () {
   return yield* SqliteMigrator.fromRecord(KEYSPACE_MIGRATIONS);
 });
 
+/** An effect whose `SqlError` is a defect: what a write may fail with is its refusal alone. */
+const refusing = <A>(effect: Effect.Effect<A, KeyRefused | SqlError.SqlError>) =>
+  Effect.catchTag(effect, 'SqlError', (err) => Effect.die(err));
+
+/**
+ * The reads and writes of one transaction body (`Keyspace.within`) over `client`, each key a write of it made noted in `wrote`.
+ * @param client The opened client the body's reads and writes run on.
+ * @param wrote Where each key the body wrote is noted, once its write succeeded.
+ */
+const txnOf = (client: Context.Context<SqlClient.SqlClient>, wrote: string[]) =>
+  ({
+    get: (key) =>
+      Effect.orDie(Effect.map(latestRow(key), (row) => (row === undefined || row.deleted !== 0 ? undefined : recordOf(row)))).pipe(
+        Effect.provide(client),
+      ),
+    list: (prefix) => Effect.orDie(Effect.provide(liveUnder(prefix), client)),
+    write: (key, write) =>
+      refusing(Effect.provide(writeOne(key, write), client).pipe(Effect.tap(() => Effect.sync(() => void wrote.push(key))))),
+  }) satisfies KeyTxn;
+
 /**
  * The keyspace over a client already opened and migrated. A read makes no span, as a file read made none: a list that reads a record per
  * run keeps its trace bounded whatever the number of runs; a write is traced. A write reads the head once it has committed, so the WAL's
  * read mark stands at its commit and a read after it, in any process, leaves the store's files as they were: a preview writes nothing.
+ * Once a write has committed, the keys it wrote are published to the process's hub (`StoreWrites`, `pace/pace.store.ts`), which wakes the
+ * daemon's loops: a write, a transaction and a body each publish the keys they wrote, and one that is refused or rolled back none.
  */
 function keyspaceOver(client: Context.Context<SqlClient.SqlClient>) {
   const inTxn = <A, E>(effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
@@ -375,9 +398,8 @@ function keyspaceOver(client: Context.Context<SqlClient.SqlClient>) {
     );
   const read = <A>(effect: Effect.Effect<A, SqlError.SqlError, SqlClient.SqlClient>) =>
     Effect.withTracerEnabled(Effect.orDie(Effect.provide(effect, client)), false);
-  const refusing = <A>(effect: Effect.Effect<A, KeyRefused | SqlError.SqlError>) =>
-    Effect.catchTag(effect, 'SqlError', (err) => Effect.die(err));
-  const committed = <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.tap(effect, () => read(headNow));
+  const committed = <A, E, R>(effect: Effect.Effect<A, E, R>, wrote: (answered: A) => readonly string[]) =>
+    Effect.tap(effect, (answered) => Effect.andThen(read(headNow), writesPublished(wrote(answered))));
   return {
     head: read(headNow),
     get: (key) => read(Effect.map(latestRow(key), (row) => (row === undefined || row.deleted !== 0 ? undefined : recordOf(row)))),
@@ -385,25 +407,20 @@ function keyspaceOver(client: Context.Context<SqlClient.SqlClient>) {
     keys: (prefix) => read(keysUnder(prefix)),
     revisions: (prefix) => read(revisionsUnder(prefix)),
     touched: (prefix) => read(revisionsUnder(prefix, true)),
-    write: (key, write) => refusing(committed(inTxn(writeOne(key, write)))),
-    txn: (writes) => refusing(committed(inTxn(Effect.forEach(writes, ([key, write]) => writeOne(key, write))))),
-    within: (body) =>
-      Effect.flatMap(SqlClient.SqlClient, (sql) =>
-        sql.withTransaction(
-          body({
-            get: (key) =>
-              Effect.orDie(Effect.map(latestRow(key), (row) => (row === undefined || row.deleted !== 0 ? undefined : recordOf(row)))).pipe(
-                Effect.provide(client),
-              ),
-            list: (prefix) => Effect.orDie(Effect.provide(liveUnder(prefix), client)),
-            write: (key, write) => refusing(Effect.provide(writeOne(key, write), client)),
-          }),
-        ),
-      ).pipe(
-        Effect.provide(client),
-        committed,
-        Effect.catchTag('SqlError', (err) => Effect.die(err)),
+    write: (key, write) => refusing(committed(inTxn(writeOne(key, write)), (record) => [record.key])),
+    txn: (writes) =>
+      refusing(
+        committed(inTxn(Effect.forEach(writes, ([key, write]) => writeOne(key, write))), (records) => records.map((record) => record.key)),
       ),
+    within: (body) =>
+      Effect.suspend(() => {
+        const wrote: string[] = [];
+        return Effect.flatMap(SqlClient.SqlClient, (sql) => sql.withTransaction(body(txnOf(client, wrote)))).pipe(
+          Effect.provide(client),
+          (committing) => committed(committing, () => wrote),
+          Effect.catchTag('SqlError', (err) => Effect.die(err)),
+        );
+      }),
     since: (revision, prefix) =>
       Effect.orDie(
         inTxn(

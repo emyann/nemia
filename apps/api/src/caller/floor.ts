@@ -98,16 +98,17 @@ const asksKeptPart = (endpoint: string, query: unknown) => {
  * for an agent of the entries that link it; where none does, one named for the endpoint, of its class in `UNLINKED`, else a read for a
  * GET and out of reach otherwise; a read where the request asks none of the part that keeps the entry's class (`KEPT_PART`).
  * @param endpoint The endpoint, its group and name joined by a dot.
- * @param method The request's HTTP method: a GET no entry links is a read.
- * @param query The request's query, whose `include` names the parts it asks of an endpoint that serves several.
+ * @param request The request: its HTTP method (a GET no entry links is a read), its query, whose `include` names the parts it asks of an
+ *   endpoint that serves several, and its body, whose fields tell a write an agent proposes instead from one it asks.
  */
-export function floorEntryOf(endpoint: string, method: string, query?: unknown) {
+export function floorEntryOf(endpoint: string, request: { readonly method: string; readonly query?: unknown; readonly payload?: unknown }) {
+  const { method, query } = request;
   if (method === 'GET' && !asksKeptPart(endpoint, query)) return { name: endpoint, class: 'read' as Resolved };
   const linked = LINKED.get(endpoint) ?? [];
   const [first, ...rest] = linked;
   if (first === undefined) return { name: endpoint, class: method === 'GET' ? 'read' : (UNLINKED[endpoint] ?? 'none') };
   const strictest = rest.reduce(
-    (held, entry) => (STRICTNESS[requestClassOf(entry, method, query)] > STRICTNESS[requestClassOf(held, method, query)] ? entry : held),
+    (held, entry) => (STRICTNESS[requestClassOf(entry, request)] > STRICTNESS[requestClassOf(held, request)] ? entry : held),
     first,
   );
   return strictest;

@@ -134,11 +134,11 @@ describe("under a remote context, a template folder is packed here and kept by t
     assert.ok(source.startsWith(path.join(exposed.root, 'templates-sent')), source);
     assert.match(await out(['get', 'factories'], laptop), /^away +/m);
   });
-  s.test("`factory add` by a repository's whole path files it there; `rules --file` sends the file's words", async () => {
+  s.test("`factory add` by a repository's whole path files it there; `words --rules` sends the file's words", async () => {
     assert.match(await out(['factory', 'add', 'far', '--volume', `${repo}:rw`, '--no-trust'], laptop), new RegExp(`^far  ${repo}$`, 'm'));
     write(path.join(here, 'RULES.md'), 'Short.\n');
-    await out(['factory', 'rules', 'far', '--file', 'RULES.md'], laptop);
-    assert.match(await out(['factory', 'rules', 'far'], laptop), /^Short\.$/m);
+    await out(['factory', 'words', 'far', '--rules', 'RULES.md'], laptop);
+    assert.match(await out(['factory', 'words', 'far'], laptop), /^Short\.$/m);
     assert.equal(fs.readFileSync(path.join(exposed.root, 'factories', 'far', 'RULES.md'), 'utf8'), 'Short.\n');
   });
   s.test("REFUSED: a repository typed relative names the daemon's machine, and its api refuses it; nothing is read here", async () => {

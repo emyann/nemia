@@ -6,11 +6,11 @@ import type { PageSpec } from '../visit.ts';
 /** A name no factory has. */
 const UNKNOWN = 'no-such-factory';
 
-/** The requests `page` sends to a factory's instruction, from now on. */
-function instructionReads(page: Page) {
+/** The requests `page` sends to a factory's words (its rules and instruction), from now on. */
+function wordsReads(page: Page) {
   const seen: string[] = [];
   page.on('request', (request) => {
-    if (/^\/api\/factories\/[^/]+\/instruction(\/|$)/.test(new URL(request.url()).pathname)) seen.push(request.url());
+    if (/^\/api\/factories\/[^/]+\/words(\/|$)/.test(new URL(request.url()).pathname)) seen.push(request.url());
   });
   return (() => [...seen]) satisfies () => string[];
 }
@@ -23,7 +23,7 @@ export default {
   name: 'factory-settings-none',
   route: '/',
   expect: async (page) => {
-    const asked = instructionReads(page);
+    const asked = wordsReads(page);
     await page.goto(new URL('/factories/default/settings', page.url()).href, { waitUntil: 'load' });
     await idle(page);
     await expectVisible(page.locator('[data-default-factory]'), 'the default factory says it keeps no settings');
@@ -32,7 +32,7 @@ export default {
     await idle(page);
     await expectVisible(page.locator(`[data-no-factory="${UNKNOWN}"]`), 'a name no factory has says no factory is named so');
     await expectCount(page.locator('section[data-factory-instruction]'), 0, 'neither draws an instruction');
-    if (asked().length) throw new Refused(`neither asks the api for an instruction — asked ${asked().join(', ')}`);
+    if (asked().length) throw new Refused(`neither asks the api for a factory's words — asked ${asked().join(', ')}`);
     await page.goto(new URL('/factories/default/settings', page.url()).href, { waitUntil: 'load' });
     await idle(page);
   },

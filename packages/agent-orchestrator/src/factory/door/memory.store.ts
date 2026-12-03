@@ -44,7 +44,7 @@ function rulesIn(rules: Map<string, string>, read: FactoryRead) {
         const file = factoriesAt(name, FACTORY_RULES_FILE);
         if (!words.trim())
           return yield* new Invalid({
-            message: `the rules of ${name} are blank. Write the words every agent hired into it is to be told, or clear them: nemia factory rules ${name} --clear. Nothing was written.`,
+            message: `the rules of ${name} are blank. Write the words every agent hired into it is to be told, or clear them: nemia factory words ${name} --clear-rules. Nothing was written.`,
           });
         const refused = factoryRulesRefusal(file, words);
         if (refused !== undefined) return yield* new Invalid({ message: `${refused} Nothing was written.` });
@@ -82,7 +82,7 @@ function instructionsIn(instructions: Map<string, string>, read: FactoryRead) {
         const { file } = yield* storeKept(name, 'Nothing was written.');
         if (!words.trim())
           return yield* new Invalid({
-            message: `the instruction of ${name} is blank. Write the words Nemia is to know of the factory, or clear it: nemia factory instruct ${name} --clear. Nothing was written.`,
+            message: `the instruction of ${name} is blank. Write the words Nemia is to know of the factory, or clear it: nemia factory words ${name} --clear-instruction. Nothing was written.`,
           });
         instructions.set(name, `${words.trim()}\n`);
         return file;

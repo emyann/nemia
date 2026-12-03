@@ -289,12 +289,6 @@ export const FactoryRules = Schema.Struct({
 });
 export type FactoryRules = typeof FactoryRules.Type;
 
-/** A factory's rules written (`PUT …/rules`): what every agent hired into it is told. */
-export const FactoryRulesWrite = Schema.Struct({
-  words: Schema.String.annotate({ description: 'What every agent hired into the factory is told.' }),
-});
-export type FactoryRulesWrite = typeof FactoryRulesWrite.Type;
-
 /**
  * What was asked for one place of a factory as its trust was asked again: the harness by the name a person reads, the folder the harness
  * keeps its trust under, what the trust grants, how to take it back, whether it was written now and why it could not be (null where it
@@ -361,20 +355,44 @@ export const FactoryInstruction = Schema.Struct({
 });
 export type FactoryInstruction = typeof FactoryInstruction.Type;
 
-/** Where a factory's instruction is kept (`PUT …/instruction`): a file in its first folder, by its path, or the store. */
-export const FactoryInstructionWrite = Schema.Union([
+/** Where a factory's instruction is kept (`place` of `PUT …/words`): a file in its first folder, by its path, or the store. */
+export const FactoryInstructionPlace = Schema.Union([
   Schema.Struct({
     path: Schema.String.annotate({ description: "The path of a file in the factory's first folder that holds the instruction." }),
   }),
   Schema.Struct({ store: Schema.Literal(true).annotate({ description: 'True: the store keeps the instruction.' }) }),
 ]);
-export type FactoryInstructionWrite = typeof FactoryInstructionWrite.Type;
+export type FactoryInstructionPlace = typeof FactoryInstructionPlace.Type;
 
-/** The text the store keeps for a factory's instruction (`PUT …/instruction/words`). */
-export const FactoryInstructionWords = Schema.Struct({
-  words: Schema.String.annotate({ description: "The text the store keeps for the factory's instruction." }),
+/** A factory's words, rules and instruction, read together (`GET …/words`), and the part a write changed (`PUT …/words`). */
+export const FactoryWords = Schema.Struct({
+  name: Schema.String.annotate({ description: 'The factory.' }),
+  rules: FactoryRules.annotate({ description: "The factory's rules, as they read now; `removed` is on them where a write cleared them." }),
+  instruction: FactoryInstruction.annotate({
+    description: "The factory's instruction, as it reads now; `removed` is on it where a write cleared the text the store keeps.",
+  }),
 });
-export type FactoryInstructionWords = typeof FactoryInstructionWords.Type;
+export type FactoryWords = typeof FactoryWords.Type;
+
+/**
+ * One part of a factory's words written (`PUT …/words`): exactly one of its keys. Null clears the part: the rules, the text the store
+ * keeps for the instruction, or where the instruction is kept (it then reads NEMIA.md in the first folder again).
+ */
+export const FactoryWordsWrite = Schema.Struct({
+  rules: Schema.optionalKey(
+    Schema.NullOr(Schema.String).annotate({ description: 'The rules every agent hired into the factory is told; null removes them.' }),
+  ),
+  instruction: Schema.optionalKey(
+    Schema.NullOr(Schema.String).annotate({ description: "The text the store keeps for the factory's instruction; null removes it." }),
+  ),
+  place: Schema.optionalKey(
+    Schema.NullOr(FactoryInstructionPlace).annotate({
+      description:
+        "Where the factory's instruction is kept: { path } a file in its first folder, { store: true } the store, or null for NEMIA.md again.",
+    }),
+  ),
+});
+export type FactoryWordsWrite = typeof FactoryWordsWrite.Type;
 
 /**
  * The lines a person types for a factory: a workflow attached, its file removed and filed again, a workflow scheduled, its places

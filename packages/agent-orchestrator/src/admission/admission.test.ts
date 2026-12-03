@@ -184,8 +184,8 @@ describe('`admissionOf` under her floor and at auto: below the floor denied, unr
     'nemia apply -f factory.yaml --namespace=acme',
     'nemia start ./brief.md --factory pipao',
     'nemia level semi-auto --factory pipao --for 2h',
-    'nemia factory instruct pipao --clear',
-    'nemia factory instruction pipao --store',
+    'nemia factory words pipao --clear-instruction',
+    'nemia factory words pipao --store',
     'nemia record t && nemia hold s',
     'nemia record r 2>/dev/null',
     'nemia policy reach nemia --factory acme',
@@ -284,4 +284,29 @@ test('REFUSED to name a factory unscoped: every factory verb but the two that fi
     .filter((e) => (e.spec?.positionals.length ?? 0) > 0 && e.spec?.positionals[0].key !== 'factory')
     .map((e) => e.name);
   assert.deepEqual(unscoped, []);
+});
+
+describe("an agent's `factory words` line is read only where the shell leaves its words alone: a flag that writes a definition cannot hide in a brace, glob, quote or escape", () => {
+  for (const line of [
+    'nemia factory words acme --{rules,store}',
+    'nemia factory words acme --r[u]les r.md',
+    'nemia factory words acme --rule? r.md',
+    'nemia factory words acme "--rules" r.md',
+    "nemia factory words acme '--clear-rules'",
+    'nemia factory words acme --ru\\les r.md',
+    'nemia factory words acme --${X}rules r.md',
+    'nemia factory words acme --path p; echo',
+    'nemia factory words acme --store > out',
+    'nemia "factory" words acme',
+  ])
+    test(`REFUSED: ${line}`, () => {
+      assert.equal(decided(line), 'deny', line);
+    });
+  for (const line of ['nemia factory words acme', 'nemia factory words acme --store', 'nemia factory words acme --rules r.md'])
+    test(`a plain line is left to the fence: ${line}`, () => {
+      assert.equal(decided(line), undefined, line);
+    });
+  test('a line of another command is none of its business', () => {
+    assert.equal(decided('nemia get factories "acme" | head'), undefined);
+  });
 });

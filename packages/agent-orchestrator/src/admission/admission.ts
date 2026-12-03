@@ -9,7 +9,7 @@ import type { AdmissionAnswer, AdmissionCall } from 'agent-runtime/vocabulary';
 import { parseArgv, renamedIn, type Spec } from '../command/command.ts';
 import { atLeast, type Level } from '../level/level.ts';
 import { allowedBy, RULE_ANSWERS, NO_FACTS, type PolicyRule, type Facts } from '../auto/index.ts';
-import { callClassOf, classReadOf, type CommandClass } from './class.ts';
+import { callClassOf, classReadOf, PROPOSED_INSTEAD, type CommandClass } from './class.ts';
 import type { ApproveForm } from '../gate/gate.ts';
 
 /**
@@ -310,7 +310,8 @@ function saysDryRun(entry: Entry, typed: Typed) {
  */
 const askedEvery = (entry: Entry, typed: Typed, line: string) =>
   entry.asksAlways === true &&
-  callClassOf(classReadOf(entry.class), { sets: true, dryRun: saysDryRun(entry, typed), plain: PLAIN_LINE.test(line) }) !== 'read';
+  callClassOf(classReadOf(entry.class), { sets: true, proposes: false, dryRun: saysDryRun(entry, typed), plain: PLAIN_LINE.test(line) }) !==
+    'read';
 
 /** The ask of a command of `table` the person is asked every time (`asksAlways`) typed on the shell line `line`, or undefined for none. */
 function alwaysAsked(line: string, table: readonly Entry[]) {
@@ -326,7 +327,28 @@ function alwaysAsked(line: string, table: readonly Entry[]) {
 }
 
 /**
- * Admission's answer for a call: where `scope` is given, `deny` for a shell line acting on a run or a factory below its floor, and `ask`
+ * The refusal of a shell line that types a command with a row of `PROPOSED_INSTEAD` in words the shell may rewrite, or undefined for
+ * none. The fence denies each flag that writes a definition as it is spelled on the line, and a harness matches a rule before the shell
+ * expands the line, so `--{rules,store}` or `--r[u]les` would pass the deny and reach the command as the flag it spells. A line of
+ * such a command is therefore read only where every character of it is one the shell leaves alone (`PLAIN_LINE`): there each flag is
+ * the word the fence reads.
+ * @param line The shell line the agent is about to run.
+ * @param table The command table.
+ */
+function proposedUnread(line: string, table: readonly Entry[]) {
+  if (PLAIN_LINE.test(line)) return undefined;
+  const typed = typedIn(line, table).find((t) => PROPOSED_INSTEAD.some((row) => row.name === t.name));
+  if (typed === undefined) return undefined;
+  return {
+    decision: 'deny',
+    message: `nemia ${typed.name} is typed here in words the shell may expand (a quote, a brace, a glob, a separator or a redirection), so it cannot be told from a write of a factory's rules or instruction, which you propose instead: nemia propose -f <file> -n <factory>. Type the command alone, with each flag spelled out.`,
+  } satisfies AdmissionAnswer | undefined;
+}
+
+/**
+ * Admission's answer for a call: `deny` for a shell line that types a command whose definitions an agent proposes instead in words the
+ * shell may rewrite (`proposedUnread`); where `scope` is given, `deny` for a shell line acting on a run or a factory below its floor,
+ * and `ask`
  * for one whose runs it cannot read (`scopeOf`); then `ask` where the line types a command asked every time (`asksAlways`), whatever the
  * session was allowed; then `ask`, saying why in the person's words, where the call is a shell line that types an `answer` command of
  * `table` that waits on the person (`askedOf`) and no rule of `auto` lets through (`policyAllows`); else none, and the call meets the
@@ -347,6 +369,8 @@ export function admissionOf(
 ) {
   const line = call.input.command;
   if (call.tool !== 'Bash' || typeof line !== 'string') return undefined;
+  const unread = proposedUnread(line, table);
+  if (unread !== undefined) return unread satisfies AdmissionAnswer | undefined;
   const inScope = scope === undefined ? undefined : scopeOf(line, table, scope);
   if (inScope !== undefined) return inScope satisfies AdmissionAnswer | undefined;
   const always = alwaysAsked(line, table);

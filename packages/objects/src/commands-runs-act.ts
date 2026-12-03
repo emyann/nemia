@@ -210,7 +210,7 @@ export const REFRESH_WORDS = {
   usage: '<runId> [<step>] [--base [--off]]',
   help: [
     'take the new revisions: a run keeps the workflow, agents, skills and',
-    'factory rules it resolved when it started, and this pins it to the',
+    "factory's rules it resolved when it started, and this pins it to the",
     'ones they hold now, so every filing after it — a new step, a retry,',
     'a round — is filed on them. What has already been filed is not re-run,',
     'and the steps the run has are neither added to nor removed. Refused of',

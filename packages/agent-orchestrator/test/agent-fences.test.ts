@@ -1462,7 +1462,7 @@ test('her fence asks every write that prompts and every write form of a command 
     ['nemia get cards -l area=board --phase done', 'allow'],
     ['nemia record r-1', 'allow'],
     ['nemia level', 'allow'],
-    ['nemia factory instruction f', 'allow'],
+    ['nemia factory words f', 'allow'],
     ['nemia agents custom ada --repo /code/app', 'allow'],
     ['nemia start build --message m', 'allow'],
     ['nemia hold r-1', 'allow'],
@@ -1471,9 +1471,13 @@ test('her fence asks every write that prompts and every write form of a command 
     ['nemia level manual', 'ask'],
     ['nemia cancel r-1', 'ask'],
     ['nemia delete runs/r-1', 'ask'],
-    ['nemia factory instruct f --text t', 'deny'],
-    ['nemia factory instruction f --path NEMIA.md', 'ask'],
-    ['nemia factory instruction --store f', 'ask'],
+    ['nemia factory words f --rules r.md', 'deny'],
+    ['nemia factory words f --clear-rules', 'deny'],
+    ['nemia factory words f --instruction i.md', 'deny'],
+    ['nemia factory words --clear-instruction f', 'deny'],
+    ['nemia factory words f --path NEMIA.md', 'ask'],
+    ['nemia factory words --store f', 'ask'],
+    ['nemia factory words f --clear-place', 'ask'],
     ['nemia agents custom --clear ada', 'ask'],
     ['nemia agents custom ada --file -', 'ask'],
     ['nemia apply -f agent.yaml', 'ask'],
@@ -1550,8 +1554,8 @@ test('REFUSED: a command of the fence reclassed, an ask rule of the fence taken 
   const rules = herRules(herStore());
   const reclassed = TABLE.map((entry) => (entry.name === 'cancel' ? { ...entry, class: 'act' as const } : entry));
   assert.deepEqual(misjudged(rules, reclassed), ['nemia cancel: ask', 'nemia cancel r-1: ask']);
-  const store = { ...rules, ask: rules.ask.filter((rule) => rule !== 'Bash(nemia factory instruction *--store*)') };
-  assert.deepEqual(misjudged(store), ['nemia factory instruction r-1 --store v: allow', 'nemia factory instruction --store v r-1: allow']);
+  const store = { ...rules, ask: rules.ask.filter((rule) => rule !== 'Bash(nemia factory words *--store*)') };
+  assert.deepEqual(misjudged(store), ['nemia factory words r-1 --store v: allow', 'nemia factory words --store v r-1: allow']);
   const open = { ...rules, deny: rules.deny.filter((rule) => rule !== 'Bash(nemia tick:*)') };
   assert.deepEqual(misjudged(open), ['nemia tick: unmatched', 'nemia tick r-1: unmatched']);
 });

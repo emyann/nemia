@@ -3,7 +3,7 @@
  * it wrote, whether it changed nothing, and what it replaced — the lines `nemia edit factories/<factory>`, `revisions`,
  * `setting`, `cost-line`,
  * `hire`, `fire`, `schedule`, `unschedule` and `server add|rm` print, which the client words from the answer; and whether `nemia factory
- * instruct --clear` took off an instruction. A story in a scratch store
+ * words --clear-instruction` took off an instruction. A story in a scratch store
  * whose factory is filed with the package's own verb; a read answers no `written`.
  */
 import '../../test/harness.ts';
@@ -67,10 +67,12 @@ describe('each write of a factory and its parts says the file it wrote and what 
     assert.deepEqual((await answered<McpServer>(send('DELETE', route))).written, { file: servers });
   });
   s.test("the store's instruction taken off says whether there was one to take off", async () => {
-    await answered<FactoryInstruction>(send('PUT', '/api/factories/wrote/instruction', { store: true }));
-    const route = '/api/factories/wrote/instruction/words';
-    await answered<FactoryInstruction>(send('PUT', route, { words: 'Know this.' }));
-    assert.equal((await answered<FactoryInstruction>(send('DELETE', route))).removed, true);
-    assert.equal((await answered<FactoryInstruction>(send('DELETE', route))).removed, false);
+    const route = '/api/factories/wrote/words';
+    const instruction = async (body: unknown) =>
+      (await answered<{ instruction: FactoryInstruction }>(send('PUT', route, body))).instruction;
+    await instruction({ place: { store: true } });
+    await instruction({ instruction: 'Know this.' });
+    assert.equal((await instruction({ instruction: null })).removed, true);
+    assert.equal((await instruction({ instruction: null })).removed, false);
   });
 });

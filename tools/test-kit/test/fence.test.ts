@@ -41,10 +41,10 @@ test('the matcher reads the rule shapes the fences use, and throws on a wildcard
   assert.equal(reaches('Edit(**)', push), false);
   assert.equal(reaches('Bash(git * main)', push), true, 'a * inside a rule is any run of characters');
   assert.equal(reaches('Bash(git * main)', { tool: 'Bash', command: 'git push origin main2' }), false, 'up to the end of the command');
-  const store = 'Bash(nemia factory instruction *--store*)';
-  assert.equal(reaches(store, { tool: 'Bash', command: 'nemia factory instruction f --store' }), true);
-  assert.equal(reaches(store, { tool: 'Bash', command: 'nemia factory instruction --store f' }), true, 'and none');
-  assert.equal(reaches(store, { tool: 'Bash', command: 'nemia factory instruction f' }), false);
+  const store = 'Bash(nemia factory words *--store*)';
+  assert.equal(reaches(store, { tool: 'Bash', command: 'nemia factory words f --store' }), true);
+  assert.equal(reaches(store, { tool: 'Bash', command: 'nemia factory words --store f' }), true, 'and none');
+  assert.equal(reaches(store, { tool: 'Bash', command: 'nemia factory words f' }), false);
   assert.equal(reaches('Bash(git (x) *.md)', { tool: 'Bash', command: 'git (x) a.md' }), true, "a rule's other characters are its own");
   assert.equal(reaches('Bash(git (x) *.md)', { tool: 'Bash', command: 'git (x) a_md' }), false);
   const fetch = { tool: 'WebFetch', domain: 'code.claude.com' } as const;

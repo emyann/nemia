@@ -1,8 +1,8 @@
 /**
  * `nemia factory <verb>`, each of its forms an entry of the command table, its words `objects`' (`FACTORY_WORDS`), which the client
  * (`apps/cli`)
- * parses, words and prints: a factory filed, which the api serves as the Factory's `create`; and its instruction's two verbs
- * (instruction.verb.ts), which the api serves.
+ * parses, words and prints: a factory filed, which the api serves as the Factory's `create`; and its rules and instruction
+ * (words.verb.ts), which the api serves.
  * Beside them the handlers the api calls where no command's words say them (`Handled`): a factory written whole (`FACTORY_PUT`, the
  * Factory's `put`), removed (`FACTORY_RM`), and hired into and fired from (a Hire's writes,
  * `/api/namespaces/:namespace/hires/<workflow>.<step>`).
@@ -24,8 +24,7 @@ import { FactoryName } from './factory.model.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { wire } from './wiring/wire.verb.ts';
 import { removeInstructionFolder } from './instruction.store.ts';
-import { FACTORY_INSTRUCT, FACTORY_INSTRUCTION } from './instruction.verb.ts';
-import { FACTORY_RULES } from './rules/rules.verb.ts';
+import { FACTORY_WORDS } from './words.verb.ts';
 import { TEMPLATED_FACTORY_VERBS } from '../adopt/templated.verb.ts';
 import type { PlaceTrust } from '../trust/trust.ts';
 import { FACTORY_TRUST } from '../trust/trust.verb.ts';
@@ -154,8 +153,6 @@ export const FACTORY_RM: Handled<{ file: string; instruction: string | null }, F
 export const FACTORIES: readonly Served[] = [
   tableEntry(FACTORY_ADD),
   ...TEMPLATED_FACTORY_VERBS,
-  tableEntry(FACTORY_RULES),
-  tableEntry(FACTORY_INSTRUCTION),
-  tableEntry(FACTORY_INSTRUCT),
+  tableEntry(FACTORY_WORDS),
   tableEntry(FACTORY_TRUST),
 ];

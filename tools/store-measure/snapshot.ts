@@ -383,13 +383,21 @@ export function heapFindings(graph: Graph, options: FindOptions = {}) {
 /**
  * The findings as markdown tables.
  * @param findings What `heapFindings` said.
+ * @param before The findings of an earlier snapshot: each size is then written `before → now`, `—` where the earlier had none.
  */
-export function findingsRendered(findings: Pick<Findings, 'holders' | 'unnamed' | 'closures' | 'texts'>) {
+export function findingsRendered(
+  findings: Pick<Findings, 'holders' | 'unnamed' | 'closures' | 'texts'>,
+  before?: Pick<Findings, 'holders' | 'closures' | 'texts'>,
+) {
+  const beside = (earlier: number | undefined, now: number) => (before === undefined ? String(now) : `${earlier ?? '—'} → ${now}`);
   const rows = (head: string, lines: string[][]) => (lines.length ? [head, ...lines.map((l) => `| ${l.join(' | ')} |`)].join('\n') : '');
   return [
     rows(
       '| holder | retained MB | reachable MB | entries |\n|---|---|---|---|',
-      findings.holders.map((h) => [h.name, String(h.retainedMb), String(h.reachableMb), String(h.entries ?? '—')]),
+      findings.holders.map((h) => {
+        const was = before?.holders.find((x) => x.name === h.name);
+        return [h.name, beside(was?.retainedMb, h.retainedMb), beside(was?.reachableMb, h.reachableMb), String(h.entries ?? '—')];
+      }),
     ),
     rows(
       '| unnamed object | retained MB | holder | chain |\n|---|---|---|---|',
@@ -397,20 +405,28 @@ export function findingsRendered(findings: Pick<Findings, 'holders' | 'unnamed' 
     ),
     rows(
       '| closure variable | retained MB | values |\n|---|---|---|',
-      findings.closures.map((c) => [c.holder, String(c.retainedMb), String(c.instances)]),
+      findings.closures.map((c) => [
+        c.holder,
+        beside(before?.closures.find((x) => x.holder === c.holder)?.retainedMb, c.retainedMb),
+        String(c.instances),
+      ]),
     ),
     rows(
       '| holder | field | strings | MB | distinct | copies | copied MB | most copied |\n|---|---|---|---|---|---|---|---|',
-      findings.texts.map((t) => [
-        t.holder,
-        t.field,
-        String(t.strings),
-        String(t.mb),
-        String(t.distinct),
-        String(t.copies),
-        String(t.copiedMb),
-        t.top[0] ? `${t.top[0].head} (${t.top[0].copies})` : '—',
-      ]),
+      findings.texts.map((t) => {
+        const was = before?.texts.find((x) => x.holder === t.holder && x.field === t.field);
+        const head = t.top[0] ? `${t.top[0].head} (${t.top[0].copies})` : '—';
+        return [
+          t.holder,
+          t.field,
+          String(t.strings),
+          beside(was?.mb, t.mb),
+          String(t.distinct),
+          String(t.copies),
+          beside(was?.copiedMb, t.copiedMb),
+          head,
+        ];
+      }),
     ),
   ]
     .filter(Boolean)

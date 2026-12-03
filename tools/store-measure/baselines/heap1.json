@@ -1,0 +1,1824 @@
+{
+  "machine": {
+    "cpu": "AMD EPYC-Genoa Processor",
+    "cores": 8,
+    "memoryBytes": 16366510080,
+    "node": "v24.16.0",
+    "platform": "linux",
+    "load": 5.86
+  },
+  "commit": "6499db70b51ea6ac49051c9c9b4197ac38f64e57",
+  "date": "2026-12-03T06:55:31.965Z",
+  "from": "~/.agent-workflows",
+  "engine": "~/.agent-workflows/engine",
+  "passes": 6,
+  "asked": {
+    "listLimit": 200,
+    "finishedRun": "board-mcp-servers-as-a-place-g0wt",
+    "openRun": "api-the-api-s-read-memos-kee-h679",
+    "factory": "nemia",
+    "workflow": "build",
+    "step": "design"
+  },
+  "counts": {
+    "runs": 200,
+    "finishedRuns": 192,
+    "openRuns": 8
+  },
+  "reads": {
+    "pass": {
+      "ms": {
+        "p50": 1921.0031949999975,
+        "p99": 40182.42225599999,
+        "max": 40182.42225599999,
+        "count": 6
+      },
+      "heapPeakMb": 1139.62248,
+      "heapGrowthMb": 822.903368,
+      "blindMs": 742.916095,
+      "maxRssMb": 1952.83984375,
+      "raisedMaxRss": true
+    },
+    "runList": {
+      "ms": {
+        "p50": 258.957202999969,
+        "p99": 268.8271979999845,
+        "max": 268.8271979999845,
+        "count": 5
+      },
+      "heapPeakMb": 1179.0792,
+      "heapGrowthMb": 82.33047199999987,
+      "blindMs": 0,
+      "maxRssMb": 1952.83984375,
+      "raisedMaxRss": true
+    },
+    "runFrame": {
+      "ms": {
+        "p50": 98.02300699998159,
+        "p99": 100.88618899998255,
+        "max": 100.88618899998255,
+        "count": 5
+      },
+      "heapPeakMb": 1213.836104,
+      "heapGrowthMb": 39.475392000000056,
+      "blindMs": 0,
+      "maxRssMb": 1952.83984375,
+      "raisedMaxRss": true
+    },
+    "runObjectFinished": {
+      "ms": {
+        "p50": 38.44322299998021,
+        "p99": 44.143987000046764,
+        "max": 44.143987000046764,
+        "count": 5
+      },
+      "heapPeakMb": 1213.83932,
+      "heapGrowthMb": 0,
+      "blindMs": 0,
+      "maxRssMb": 1952.83984375,
+      "raisedMaxRss": true
+    },
+    "runObjectOpen": {
+      "ms": {
+        "p50": 25.850667999999132,
+        "p99": 28.508952000003774,
+        "max": 28.508952000003774,
+        "count": 5
+      },
+      "heapPeakMb": 1222.91848,
+      "heapGrowthMb": 16.292199999999866,
+      "blindMs": 0,
+      "maxRssMb": 1952.83984375,
+      "raisedMaxRss": true
+    },
+    "stepRead": {
+      "ms": {
+        "p50": 24.915876999963075,
+        "p99": 32.170520000043325,
+        "max": 32.170520000043325,
+        "count": 5
+      },
+      "heapPeakMb": 1238.780208,
+      "heapGrowthMb": 16.006376000000046,
+      "blindMs": 0,
+      "maxRssMb": 1952.83984375,
+      "raisedMaxRss": true
+    },
+    "recordLines": {
+      "ms": {
+        "p50": 4.636941000004299,
+        "p99": 5.620646000024863,
+        "max": 5.620646000024863,
+        "count": 5
+      },
+      "heapPeakMb": 1240.37912,
+      "heapGrowthMb": 1.7659360000000106,
+      "blindMs": 0,
+      "maxRssMb": 1952.83984375,
+      "raisedMaxRss": true
+    },
+    "stepRecentRuns": {
+      "ms": {
+        "p50": 72.13687700004084,
+        "p99": 550.153702999989,
+        "max": 550.153702999989,
+        "count": 5
+      },
+      "heapPeakMb": 1359.801096,
+      "heapGrowthMb": 277.315744,
+      "blindMs": 112.918527,
+      "maxRssMb": 1952.83984375,
+      "raisedMaxRss": true
+    },
+    "stats": {
+      "ms": {
+        "p50": 4478.956378000032,
+        "p99": 83622.648851,
+        "max": 83622.648851,
+        "count": 5
+      },
+      "heapPeakMb": 1767.247936,
+      "heapGrowthMb": 407.44517599999995,
+      "blindMs": 1043.333119,
+      "maxRssMb": 1952.83984375,
+      "raisedMaxRss": true
+    }
+  },
+  "unanswered": [],
+  "heapMb": {
+    "built": 116.424808,
+    "afterOne": 699.24812,
+    "afterEach": [
+      868.456016,
+      869.070216,
+      868.605144,
+      867.828816,
+      867.844776
+    ],
+    "afterN": 867.844776
+  },
+  "heapLimitMb": 5570.035712,
+  "snapshot": {
+    "mb": 619.656862,
+    "nodes": 4639929,
+    "edges": 21519368,
+    "ms": 11580.591711000015,
+    "kept": null
+  },
+  "holders": [
+    {
+      "name": "informer",
+      "retainedMb": 2.687,
+      "reachableMb": 797.578
+    },
+    {
+      "name": "informer.runs",
+      "retainedMb": 129.816,
+      "reachableMb": 797.578,
+      "entries": 462
+    },
+    {
+      "name": "readMemo.stats.runs",
+      "retainedMb": 8.077,
+      "reachableMb": 8.196,
+      "entries": 422
+    },
+    {
+      "name": "readMemo.records.step.runs",
+      "retainedMb": 132.306,
+      "reachableMb": 132.307,
+      "entries": 462
+    },
+    {
+      "name": "readMemo.records.factories.runs",
+      "retainedMb": 0,
+      "reachableMb": 0,
+      "entries": 0
+    },
+    {
+      "name": "readMemo.records.pause.runs",
+      "retainedMb": 0,
+      "reachableMb": 0,
+      "entries": 0
+    },
+    {
+      "name": "readMemo.said",
+      "retainedMb": 0,
+      "reachableMb": 0,
+      "entries": 0
+    },
+    {
+      "name": "engine",
+      "retainedMb": 0,
+      "reachableMb": 797.578
+    }
+  ],
+  "unnamed": [
+    {
+      "name": "Object",
+      "type": "object",
+      "retainedMb": 63.11,
+      "holder": "journal in engine.ts",
+      "chain": "engine › admit › context › journal"
+    },
+    {
+      "name": "system / Context",
+      "type": "object",
+      "retainedMb": 63.109,
+      "holder": "journal in engine.ts",
+      "chain": "engine › admit › context › journal › build › context"
+    },
+    {
+      "name": "Object",
+      "type": "object",
+      "retainedMb": 63.109,
+      "holder": "value in Function.js",
+      "chain": "engine › admit › context › journal › build › context › value › ~effect/Effect/args"
+    },
+    {
+      "name": "Object",
+      "type": "object",
+      "retainedMb": 63.109,
+      "holder": "value in Function.js",
+      "chain": "… › admit › context › journal › build › context › value › ~effect/Effect/args › base › table › 6"
+    },
+    {
+      "name": "Object",
+      "type": "object",
+      "retainedMb": 63.108,
+      "holder": "bodies in journal.ts",
+      "chain": "… › build › context › value › ~effect/Effect/args › base › table › 6 › read › context › bodies"
+    },
+    {
+      "name": "Map",
+      "type": "object",
+      "retainedMb": 62.975,
+      "holder": "texts in bodies.ts",
+      "chain": "… › ~effect/Effect/args › base › table › 6 › read › context › bodies › needed › context › texts"
+    },
+    {
+      "name": "Object",
+      "type": "object",
+      "retainedMb": 17.166,
+      "holder": "(none)",
+      "chain": "1 › 19 › 42 › orch › 0 › 0 › 2780 › value › ~effect/Context/defaultValue"
+    },
+    {
+      "name": "Invalid",
+      "type": "object",
+      "retainedMb": 17.156,
+      "holder": "unrooted in door.store.ts",
+      "chain": "… › 0 › 2780 › value › ~effect/Context/defaultValue › runs › read › context › previous › previous › unrooted"
+    },
+    {
+      "name": "system / Context",
+      "type": "object",
+      "retainedMb": 17.096,
+      "holder": "subscribe in watch.ts",
+      "chain": "engine › watch › context › subscribe › context"
+    },
+    {
+      "name": "system / Context",
+      "type": "object",
+      "retainedMb": 17.096,
+      "holder": "journals in journal.ts",
+      "chain": "engine › watch › context › subscribe › context › journals › context"
+    },
+    {
+      "name": "FiberImpl",
+      "type": "object",
+      "retainedMb": 16.024,
+      "holder": "unrooted in door.store.ts",
+      "chain": "… › ~effect/Context/defaultValue › runs › read › context › previous › previous › unrooted › <symbol> › 6 › 1"
+    },
+    {
+      "name": "Object",
+      "type": "object",
+      "retainedMb": 16.024,
+      "holder": "unrooted in door.store.ts",
+      "chain": "… › read › context › previous › previous › unrooted › <symbol> › 6 › 1 › _exit › ~effect/Effect/args"
+    },
+    {
+      "name": "Object",
+      "type": "object",
+      "retainedMb": 11.033,
+      "holder": "(none)",
+      "chain": "1 › 19 › 42 › memo"
+    },
+    {
+      "name": "Array",
+      "type": "object",
+      "retainedMb": 9.312,
+      "holder": "unrooted in door.store.ts",
+      "chain": "… › context › previous › previous › unrooted › <symbol> › 6 › 1 › _exit › ~effect/Effect/args › runs"
+    },
+    {
+      "name": "Object",
+      "type": "object",
+      "retainedMb": 5.374,
+      "holder": "import_wasm in index",
+      "chain": "… › hasUncaughtExceptionCaptureCallback › context › stripTypeScriptModuleTypes › context › loadTypeScriptParser › context › value › context › import_wasm › default"
+    },
+    {
+      "name": "ModuleLoader",
+      "type": "object",
+      "retainedMb": 4.196,
+      "holder": "loader in initialize_import_meta",
+      "chain": "1 › 19 › 30 › extension › 8 › resolve › context › loader"
+    },
+    {
+      "name": "ResolveCache",
+      "type": "object",
+      "retainedMb": 3.647,
+      "holder": "loader in initialize_import_meta",
+      "chain": "1 › 19 › 30 › extension › 8 › resolve › context › loader › #resolveCache"
+    },
+    {
+      "name": "system / Context",
+      "type": "object",
+      "retainedMb": 1.131,
+      "holder": "unrooted in door.store.ts",
+      "chain": "… › runs › read › context › previous › previous › unrooted › <symbol> › 8 › 2 › context"
+    },
+    {
+      "name": "Object",
+      "type": "object",
+      "retainedMb": 1.104,
+      "holder": "context in effect.js",
+      "chain": "… › context › previous › previous › unrooted › <symbol> › 8 › 2 › context › context › overlay"
+    },
+    {
+      "name": "Object",
+      "type": "object",
+      "retainedMb": 1.103,
+      "holder": "context in effect.js",
+      "chain": "… › previous › unrooted › <symbol> › 8 › 2 › context › context › overlay › parent › parent"
+    },
+    {
+      "name": "Map",
+      "type": "object",
+      "retainedMb": 1.103,
+      "holder": "context in effect.js",
+      "chain": "… › <symbol> › 8 › 2 › context › context › overlay › parent › parent › value › map"
+    },
+    {
+      "name": "system / Context",
+      "type": "object",
+      "retainedMb": 1.103,
+      "holder": "(none)",
+      "chain": "6 › principal_realm › base_object_list › 135 › native_to_javascript › 2 › 4 › context"
+    },
+    {
+      "name": "system / Context",
+      "type": "object",
+      "retainedMb": 1.05,
+      "holder": "(none)",
+      "chain": "6 › principal_realm › base_object_list › 143 › native_to_javascript › 2 › 4 › context"
+    },
+    {
+      "name": "Generator",
+      "type": "object",
+      "retainedMb": 1.034,
+      "holder": "(none)",
+      "chain": "6 › principal_realm › base_object_list › 609 › native_to_javascript › 2 › 4"
+    },
+    {
+      "name": "system / Context",
+      "type": "object",
+      "retainedMb": 0.904,
+      "holder": "(none)",
+      "chain": "6 › principal_realm › base_object_list › 1116 › native_to_javascript › 2 › 4 › context"
+    }
+  ],
+  "closures": [
+    {
+      "holder": "journal in engine.ts",
+      "retainedMb": 63.11,
+      "instances": 2
+    },
+    {
+      "holder": "value in Function.js",
+      "retainedMb": 63.109,
+      "instances": 53
+    },
+    {
+      "holder": "bodies in journal.ts",
+      "retainedMb": 63.108,
+      "instances": 2
+    },
+    {
+      "holder": "texts in bodies.ts",
+      "retainedMb": 62.975,
+      "instances": 2
+    },
+    {
+      "holder": "unrooted in door.store.ts",
+      "retainedMb": 17.156,
+      "instances": 9
+    },
+    {
+      "holder": "journals in journal.ts",
+      "retainedMb": 17.096,
+      "instances": 2
+    },
+    {
+      "holder": "kept in journal.ts",
+      "retainedMb": 17.096,
+      "instances": 2
+    },
+    {
+      "holder": "loader in initialize_import_meta",
+      "retainedMb": 4.196,
+      "instances": 1
+    },
+    {
+      "holder": "context in effect.js",
+      "retainedMb": 1.131,
+      "instances": 5
+    },
+    {
+      "holder": "cache in ?",
+      "retainedMb": 1.049,
+      "instances": 2
+    },
+    {
+      "holder": "bodyOwners in ?",
+      "retainedMb": 1.049,
+      "instances": 1
+    },
+    {
+      "holder": "feedMemo in ?",
+      "retainedMb": 0.903,
+      "instances": 1
+    },
+    {
+      "holder": "realpathCache in resolve",
+      "retainedMb": 0.595,
+      "instances": 1
+    },
+    {
+      "holder": "router in HttpRouter.js",
+      "retainedMb": 0.381,
+      "instances": 3
+    },
+    {
+      "holder": "cache in Function.js",
+      "retainedMb": 0.262,
+      "instances": 39
+    },
+    {
+      "holder": "BuiltinModule in realm",
+      "retainedMb": 0.219,
+      "instances": 1
+    },
+    {
+      "holder": "tools in port.ts",
+      "retainedMb": 0.204,
+      "instances": 2
+    },
+    {
+      "holder": "f in Function.js",
+      "retainedMb": 0.132,
+      "instances": 38
+    },
+    {
+      "holder": "f in SchemaAST.js",
+      "retainedMb": 0.131,
+      "instances": 23
+    },
+    {
+      "holder": "deriveBody in toCodec.js",
+      "retainedMb": 0.131,
+      "instances": 2
+    },
+    {
+      "holder": "done in bodies.ts",
+      "retainedMb": 0.131,
+      "instances": 2
+    },
+    {
+      "holder": "ng in sdk.mjs",
+      "retainedMb": 0.095,
+      "instances": 1
+    },
+    {
+      "holder": "onTheBase in ?",
+      "retainedMb": 0.092,
+      "instances": 1
+    },
+    {
+      "holder": "invalidSegmentRegEx in resolve",
+      "retainedMb": 0.088,
+      "instances": 1
+    },
+    {
+      "holder": "codes in errors",
+      "retainedMb": 0.077,
+      "instances": 1
+    },
+    {
+      "holder": "git in list.verb.ts",
+      "retainedMb": 0.071,
+      "instances": 2
+    },
+    {
+      "holder": "standing in standing.verb.ts",
+      "retainedMb": 0.07,
+      "instances": 2
+    },
+    {
+      "holder": "tree in undici",
+      "retainedMb": 0.061,
+      "instances": 1
+    },
+    {
+      "holder": "OPENED in ?",
+      "retainedMb": 0.055,
+      "instances": 1
+    },
+    {
+      "holder": "RepresentationUnion in ?",
+      "retainedMb": 0.055,
+      "instances": 1
+    }
+  ],
+  "texts": [
+    {
+      "holder": "informer.runs",
+      "field": "brief",
+      "strings": 2527,
+      "mb": 142.06,
+      "distinct": 2527,
+      "copies": 0,
+      "copiedMb": 0,
+      "top": [
+        {
+          "head": "Of what you are told, yo",
+          "bytes": 244576,
+          "copies": 0
+        },
+        {
+          "head": "Of what you are told, yo",
+          "bytes": 241976,
+          "copies": 0
+        },
+        {
+          "head": "## Try 7 After the last",
+          "bytes": 207976,
+          "copies": 0
+        },
+        {
+          "head": "## Try 6 After the last",
+          "bytes": 207888,
+          "copies": 0
+        },
+        {
+          "head": "Of what you are told, yo",
+          "bytes": 205384,
+          "copies": 0
+        }
+      ]
+    },
+    {
+      "holder": "informer.runs",
+      "field": "body",
+      "strings": 3596,
+      "mb": 82.076,
+      "distinct": 1031,
+      "copies": 2565,
+      "copiedMb": 68.823,
+      "top": [
+        {
+          "head": "Does this factory judge ",
+          "bytes": 9408,
+          "copies": 199
+        },
+        {
+          "head": "## 1. Instructions — you",
+          "bytes": 18400,
+          "copies": 110
+        },
+        {
+          "head": "Your brief says what rec",
+          "bytes": 10776,
+          "copies": 78
+        },
+        {
+          "head": "Judge what was asked and",
+          "bytes": 23320,
+          "copies": 61
+        },
+        {
+          "head": "## 1. Instructions — you",
+          "bytes": 15224,
+          "copies": 60
+        }
+      ]
+    },
+    {
+      "holder": "readMemo.records.step.runs",
+      "field": "body",
+      "strings": 2817,
+      "mb": 76.726,
+      "distinct": 252,
+      "copies": 2565,
+      "copiedMb": 68.823,
+      "top": [
+        {
+          "head": "Does this factory judge ",
+          "bytes": 9408,
+          "copies": 199
+        },
+        {
+          "head": "## 1. Instructions — you",
+          "bytes": 18400,
+          "copies": 110
+        },
+        {
+          "head": "Your brief says what rec",
+          "bytes": 10776,
+          "copies": 78
+        },
+        {
+          "head": "Judge what was asked and",
+          "bytes": 23320,
+          "copies": 61
+        },
+        {
+          "head": "## 1. Instructions — you",
+          "bytes": 15224,
+          "copies": 60
+        }
+      ]
+    },
+    {
+      "holder": "texts in bodies.ts",
+      "field": "texts",
+      "strings": 2222,
+      "mb": 54.53,
+      "distinct": 2222,
+      "copies": 0,
+      "copiedMb": 0,
+      "top": [
+        {
+          "head": "## What the check said ",
+          "bytes": 194008,
+          "copies": 0
+        },
+        {
+          "head": "## What the check said ",
+          "bytes": 192456,
+          "copies": 0
+        },
+        {
+          "head": "## What the check said ",
+          "bytes": 181528,
+          "copies": 0
+        },
+        {
+          "head": "## What the check said ",
+          "bytes": 179120,
+          "copies": 0
+        },
+        {
+          "head": "## What the check said ",
+          "bytes": 176312,
+          "copies": 0
+        }
+      ]
+    },
+    {
+      "holder": "informer.runs",
+      "field": "factoryRules",
+      "strings": 1433,
+      "mb": 15.544,
+      "distinct": 12,
+      "copies": 1421,
+      "copiedMb": 15.403,
+      "top": [
+        {
+          "head": "- **Nemia is generic.** ",
+          "bytes": 6528,
+          "copies": 424
+        },
+        {
+          "head": "- **Nemia is generic.** ",
+          "bytes": 5632,
+          "copies": 219
+        },
+        {
+          "head": "- **Nemia is generic.** ",
+          "bytes": 10824,
+          "copies": 155
+        },
+        {
+          "head": "- **Nemia is generic.** ",
+          "bytes": 13992,
+          "copies": 144
+        },
+        {
+          "head": "- **Sign off with what y",
+          "bytes": 18200,
+          "copies": 141
+        }
+      ]
+    },
+    {
+      "holder": "readMemo.records.step.runs",
+      "field": "factoryRules",
+      "strings": 1433,
+      "mb": 15.544,
+      "distinct": 12,
+      "copies": 1421,
+      "copiedMb": 15.403,
+      "top": [
+        {
+          "head": "- **Nemia is generic.** ",
+          "bytes": 6528,
+          "copies": 424
+        },
+        {
+          "head": "- **Nemia is generic.** ",
+          "bytes": 5632,
+          "copies": 219
+        },
+        {
+          "head": "- **Nemia is generic.** ",
+          "bytes": 10824,
+          "copies": 155
+        },
+        {
+          "head": "- **Nemia is generic.** ",
+          "bytes": 13992,
+          "copies": 144
+        },
+        {
+          "head": "- **Sign off with what y",
+          "bytes": 18200,
+          "copies": 141
+        }
+      ]
+    },
+    {
+      "holder": "informer.runs",
+      "field": "run",
+      "strings": 29,
+      "mb": 11.021,
+      "distinct": 29,
+      "copies": 0,
+      "copiedMb": 0,
+      "top": [
+        {
+          "head": "{\"id\":\"board-look-the-te",
+          "bytes": 426760,
+          "copies": 0
+        },
+        {
+          "head": "{\"id\":\"run-core-wake-the",
+          "bytes": 415104,
+          "copies": 0
+        },
+        {
+          "head": "{\"id\":\"board-opening-a-f",
+          "bytes": 407280,
+          "copies": 0
+        },
+        {
+          "head": "{\"id\":\"board-a-factory-s",
+          "bytes": 403224,
+          "copies": 0
+        },
+        {
+          "head": "{\"id\":\"board-a-factory-o",
+          "bytes": 401856,
+          "copies": 0
+        }
+      ]
+    },
+    {
+      "holder": "unrooted in door.store.ts",
+      "field": "body",
+      "strings": 151,
+      "mb": 4.944,
+      "distinct": 37,
+      "copies": 114,
+      "copiedMb": 3.832,
+      "top": [
+        {
+          "head": "## 1. Instructions — you",
+          "bytes": 51624,
+          "copies": 19
+        },
+        {
+          "head": "## 1. Instructions — you",
+          "bytes": 48080,
+          "copies": 19
+        },
+        {
+          "head": "## 1. Instructions — you",
+          "bytes": 37976,
+          "copies": 19
+        },
+        {
+          "head": "Does this factory judge ",
+          "bytes": 29656,
+          "copies": 18
+        },
+        {
+          "head": "Judge what was asked and",
+          "bytes": 23320,
+          "copies": 18
+        }
+      ]
+    },
+    {
+      "holder": "informer.runs",
+      "field": "instructions",
+      "strings": 761,
+      "mb": 4.839,
+      "distinct": 10,
+      "copies": 751,
+      "copiedMb": 4.771,
+      "top": [
+        {
+          "head": "You are Agora, a code re",
+          "bytes": 6256,
+          "copies": 245
+        },
+        {
+          "head": "You are Seldon, a softwa",
+          "bytes": 6704,
+          "copies": 178
+        },
+        {
+          "head": "You are Grace, a lead so",
+          "bytes": 5272,
+          "copies": 75
+        },
+        {
+          "head": "You are Agora, a code re",
+          "bytes": 5904,
+          "copies": 60
+        },
+        {
+          "head": "You are Agora, a code re",
+          "bytes": 5800,
+          "copies": 55
+        }
+      ]
+    },
+    {
+      "holder": "readMemo.records.step.runs",
+      "field": "instructions",
+      "strings": 761,
+      "mb": 4.839,
+      "distinct": 10,
+      "copies": 751,
+      "copiedMb": 4.771,
+      "top": [
+        {
+          "head": "You are Agora, a code re",
+          "bytes": 6256,
+          "copies": 245
+        },
+        {
+          "head": "You are Seldon, a softwa",
+          "bytes": 6704,
+          "copies": 178
+        },
+        {
+          "head": "You are Grace, a lead so",
+          "bytes": 5272,
+          "copies": 75
+        },
+        {
+          "head": "You are Agora, a code re",
+          "bytes": 5904,
+          "copies": 60
+        },
+        {
+          "head": "You are Agora, a code re",
+          "bytes": 5800,
+          "copies": 55
+        }
+      ]
+    },
+    {
+      "holder": "(none)",
+      "field": "(none)",
+      "strings": 136,
+      "mb": 3.193,
+      "distinct": 136,
+      "copies": 0,
+      "copiedMb": 0,
+      "top": [
+        {
+          "head": "/** * The run as one ob",
+          "bytes": 99360,
+          "copies": 0
+        },
+        {
+          "head": "/** * The step's shape:",
+          "bytes": 98424,
+          "copies": 0
+        },
+        {
+          "head": "/** * The names a key h",
+          "bytes": 94536,
+          "copies": 0
+        },
+        {
+          "head": "/** * The run's named a",
+          "bytes": 93536,
+          "copies": 0
+        },
+        {
+          "head": "/** * The closed words ",
+          "bytes": 87576,
+          "copies": 0
+        }
+      ]
+    },
+    {
+      "holder": "informer.runs",
+      "field": "allowedTools",
+      "strings": 408,
+      "mb": 1.796,
+      "distinct": 7,
+      "copies": 401,
+      "copiedMb": 1.765,
+      "top": [
+        {
+          "head": "WebSearch, WebFetch(doma",
+          "bytes": 4400,
+          "copies": 156
+        },
+        {
+          "head": "WebSearch, WebFetch(doma",
+          "bytes": 4432,
+          "copies": 80
+        },
+        {
+          "head": "WebSearch, WebFetch(doma",
+          "bytes": 4384,
+          "copies": 55
+        },
+        {
+          "head": "WebSearch, WebFetch(doma",
+          "bytes": 4512,
+          "copies": 53
+        },
+        {
+          "head": "WebSearch, WebFetch, Age",
+          "bytes": 4144,
+          "copies": 46
+        }
+      ]
+    },
+    {
+      "holder": "readMemo.records.step.runs",
+      "field": "allowedTools",
+      "strings": 408,
+      "mb": 1.796,
+      "distinct": 7,
+      "copies": 401,
+      "copiedMb": 1.765,
+      "top": [
+        {
+          "head": "WebSearch, WebFetch(doma",
+          "bytes": 4400,
+          "copies": 156
+        },
+        {
+          "head": "WebSearch, WebFetch(doma",
+          "bytes": 4432,
+          "copies": 80
+        },
+        {
+          "head": "WebSearch, WebFetch(doma",
+          "bytes": 4384,
+          "copies": 55
+        },
+        {
+          "head": "WebSearch, WebFetch(doma",
+          "bytes": 4512,
+          "copies": 53
+        },
+        {
+          "head": "WebSearch, WebFetch, Age",
+          "bytes": 4144,
+          "copies": 46
+        }
+      ]
+    },
+    {
+      "holder": "informer",
+      "field": "text",
+      "strings": 234,
+      "mb": 1.795,
+      "distinct": 234,
+      "copies": 0,
+      "copiedMb": 0,
+      "top": [
+        {
+          "head": "--- workflow: intake fac",
+          "bytes": 45728,
+          "copies": 0
+        },
+        {
+          "head": "--- workflow: intake fac",
+          "bytes": 23936,
+          "copies": 0
+        },
+        {
+          "head": "--- workflow: intake fac",
+          "bytes": 19712,
+          "copies": 0
+        },
+        {
+          "head": "--- workflow: intake fac",
+          "bytes": 18304,
+          "copies": 0
+        },
+        {
+          "head": "--- workflow: intake fac",
+          "bytes": 17040,
+          "copies": 0
+        }
+      ]
+    },
+    {
+      "holder": "informer.runs",
+      "field": "nudge",
+      "strings": 132,
+      "mb": 1.597,
+      "distinct": 132,
+      "copies": 0,
+      "copiedMb": 0,
+      "top": [
+        {
+          "head": "## Try 3 The last try s",
+          "bytes": 24472,
+          "copies": 0
+        },
+        {
+          "head": "## Try 2 The last try s",
+          "bytes": 23856,
+          "copies": 0
+        },
+        {
+          "head": "## Try 2 The last try s",
+          "bytes": 21656,
+          "copies": 0
+        },
+        {
+          "head": "## Try 2 The last try s",
+          "bytes": 20640,
+          "copies": 0
+        },
+        {
+          "head": "## Try 2 The last try s",
+          "bytes": 19072,
+          "copies": 0
+        }
+      ]
+    },
+    {
+      "holder": "unrooted in door.store.ts",
+      "field": "brief",
+      "strings": 212,
+      "mb": 1.533,
+      "distinct": 208,
+      "copies": 4,
+      "copiedMb": 0.029,
+      "top": [
+        {
+          "head": "factory: A server's sign",
+          "bytes": 13216,
+          "copies": 1
+        },
+        {
+          "head": "# runtime: a process the",
+          "bytes": 6248,
+          "copies": 1
+        },
+        {
+          "head": "board: opening a factory",
+          "bytes": 5144,
+          "copies": 1
+        },
+        {
+          "head": "board: One sidebar with ",
+          "bytes": 4184,
+          "copies": 1
+        },
+        {
+          "head": "# board: a design and UX",
+          "bytes": 19552,
+          "copies": 0
+        }
+      ]
+    },
+    {
+      "holder": "readMemo.records.step.runs",
+      "field": "brief",
+      "strings": 208,
+      "mb": 1.504,
+      "distinct": 208,
+      "copies": 0,
+      "copiedMb": 0,
+      "top": [
+        {
+          "head": "# board: a design and UX",
+          "bytes": 19552,
+          "copies": 0
+        },
+        {
+          "head": "# tests: landmines' lint",
+          "bytes": 16408,
+          "copies": 0
+        },
+        {
+          "head": "# board: the runs page s",
+          "bytes": 16016,
+          "copies": 0
+        },
+        {
+          "head": "docs: the README is a pr",
+          "bytes": 15232,
+          "copies": 0
+        },
+        {
+          "head": "# board: a run is one co",
+          "bytes": 15216,
+          "copies": 0
+        }
+      ]
+    },
+    {
+      "holder": "unrooted in door.store.ts",
+      "field": "factoryRules",
+      "strings": 75,
+      "mb": 1.268,
+      "distinct": 6,
+      "copies": 69,
+      "copiedMb": 1.185,
+      "top": [
+        {
+          "head": "- **Sign off with what y",
+          "bytes": 18200,
+          "copies": 58
+        },
+        {
+          "head": "- **Nemia is generic.** ",
+          "bytes": 15616,
+          "copies": 3
+        },
+        {
+          "head": "- **Nemia is generic.** ",
+          "bytes": 13992,
+          "copies": 3
+        },
+        {
+          "head": "- **Nemia is generic.** ",
+          "bytes": 6528,
+          "copies": 3
+        },
+        {
+          "head": "- **Nemia is generic.** ",
+          "bytes": 10424,
+          "copies": 2
+        }
+      ]
+    },
+    {
+      "holder": "informer.runs",
+      "field": "message",
+      "strings": 87,
+      "mb": 1.134,
+      "distinct": 79,
+      "copies": 8,
+      "copiedMb": 0.554,
+      "top": [
+        {
+          "head": "--- needs: - name: gh ",
+          "bytes": 69208,
+          "copies": 8
+        },
+        {
+          "head": "From the operator. Two t",
+          "bytes": 20960,
+          "copies": 0
+        },
+        {
+          "head": "From the operator, carry",
+          "bytes": 13264,
+          "copies": 0
+        },
+        {
+          "head": "Answers to your question",
+          "bytes": 13264,
+          "copies": 0
+        },
+        {
+          "head": "Answers to your question",
+          "bytes": 13240,
+          "copies": 0
+        }
+      ]
+    },
+    {
+      "holder": "(none)",
+      "field": "orch",
+      "strings": 26,
+      "mb": 0.89,
+      "distinct": 26,
+      "copies": 0,
+      "copiedMb": 0,
+      "top": [
+        {
+          "head": "/** * A run's record, a",
+          "bytes": 96584,
+          "copies": 0
+        },
+        {
+          "head": "/** * The package's roo",
+          "bytes": 66872,
+          "copies": 0
+        },
+        {
+          "head": "/** * What a tool of th",
+          "bytes": 55752,
+          "copies": 0
+        },
+        {
+          "head": "/** * `check` — the exi",
+          "bytes": 55560,
+          "copies": 0
+        },
+        {
+          "head": "/** * A question a step",
+          "bytes": 49584,
+          "copies": 0
+        }
+      ]
+    },
+    {
+      "holder": "engine",
+      "field": "tallied",
+      "strings": 19,
+      "mb": 0.604,
+      "distinct": 19,
+      "copies": 0,
+      "copiedMb": 0,
+      "top": [
+        {
+          "head": "/** * The control loop.",
+          "bytes": 117120,
+          "copies": 0
+        },
+        {
+          "head": "/** * The compute seam ",
+          "bytes": 78640,
+          "copies": 0
+        },
+        {
+          "head": "/** * A task's harness ",
+          "bytes": 71240,
+          "copies": 0
+        },
+        {
+          "head": " ",
+          "bytes": 61040,
+          "copies": 0
+        },
+        {
+          "head": "/** * Filing a task and",
+          "bytes": 50872,
+          "copies": 0
+        }
+      ]
+    },
+    {
+      "holder": "informer.runs",
+      "field": "text",
+      "strings": 49,
+      "mb": 0.594,
+      "distinct": 49,
+      "copies": 0,
+      "copiedMb": 0,
+      "top": [
+        {
+          "head": "## Try 2 The last try s",
+          "bytes": 25424,
+          "copies": 0
+        },
+        {
+          "head": "## Try 2 The last try s",
+          "bytes": 25304,
+          "copies": 0
+        },
+        {
+          "head": "From the operator: the s",
+          "bytes": 22200,
+          "copies": 0
+        },
+        {
+          "head": "## Try 3 The last try s",
+          "bytes": 21864,
+          "copies": 0
+        },
+        {
+          "head": "## Try 9 The last try s",
+          "bytes": 17992,
+          "copies": 0
+        }
+      ]
+    },
+    {
+      "holder": "engine",
+      "field": "file",
+      "strings": 11,
+      "mb": 0.447,
+      "distinct": 11,
+      "copies": 0,
+      "copiedMb": 0,
+      "top": [
+        {
+          "head": "/** * Where one step of",
+          "bytes": 95192,
+          "copies": 0
+        },
+        {
+          "head": "/** * A task's lifecycl",
+          "bytes": 67040,
+          "copies": 0
+        },
+        {
+          "head": "/** * The runtime clien",
+          "bytes": 64320,
+          "copies": 0
+        },
+        {
+          "head": "/** * The store's files",
+          "bytes": 58864,
+          "copies": 0
+        },
+        {
+          "head": "/** * The `WF_` environ",
+          "bytes": 53912,
+          "copies": 0
+        }
+      ]
+    },
+    {
+      "holder": "informer.runs",
+      "field": "approach",
+      "strings": 69,
+      "mb": 0.423,
+      "distinct": 67,
+      "copies": 2,
+      "copiedMb": 0.01,
+      "top": [
+        {
+          "head": "The offered list already",
+          "bytes": 5328,
+          "copies": 1
+        },
+        {
+          "head": "Extend the `workflow:` n",
+          "bytes": 4680,
+          "copies": 1
+        },
+        {
+          "head": "**1. The keyspace runs s",
+          "bytes": 15640,
+          "copies": 0
+        },
+        {
+          "head": "**1. The keyspace gains ",
+          "bytes": 14344,
+          "copies": 0
+        },
+        {
+          "head": "**One source in `objects",
+          "bytes": 12544,
+          "copies": 0
+        }
+      ]
+    },
+    {
+      "holder": "memos in ?",
+      "field": "body",
+      "strings": 59,
+      "mb": 0.398,
+      "distinct": 59,
+      "copies": 0,
+      "copiedMb": 0,
+      "top": [
+        {
+          "head": "Spec: 15 colour tokens n",
+          "bytes": 12888,
+          "copies": 0
+        },
+        {
+          "head": "Spec: destination map, p",
+          "bytes": 12192,
+          "copies": 0
+        },
+        {
+          "head": "landing: a check may say",
+          "bytes": 10104,
+          "copies": 0
+        },
+        {
+          "head": "Intent agreed: a run say",
+          "bytes": 9704,
+          "copies": 0
+        },
+        {
+          "head": "The stories baseline is ",
+          "bytes": 9232,
+          "copies": 0
+        }
+      ]
+    },
+    {
+      "holder": "unrooted in door.store.ts",
+      "field": "instructions",
+      "strings": 47,
+      "mb": 0.313,
+      "distinct": 5,
+      "copies": 42,
+      "copiedMb": 0.281,
+      "top": [
+        {
+          "head": "You are Agora, a code re",
+          "bytes": 6288,
+          "copies": 19
+        },
+        {
+          "head": "You are Seldon, a softwa",
+          "bytes": 7184,
+          "copies": 18
+        },
+        {
+          "head": "You are Agora, a code re",
+          "bytes": 6256,
+          "copies": 3
+        },
+        {
+          "head": "You are Seldon, a softwa",
+          "bytes": 6704,
+          "copies": 2
+        },
+        {
+          "head": "You are Grace, a lead so",
+          "bytes": 5272,
+          "copies": 0
+        }
+      ]
+    },
+    {
+      "holder": "unrooted in door.store.ts",
+      "field": "allowedTools",
+      "strings": 45,
+      "mb": 0.281,
+      "distinct": 6,
+      "copies": 39,
+      "copiedMb": 0.247,
+      "top": [
+        {
+          "head": "WebSearch, WebFetch(doma",
+          "bytes": 4512,
+          "copies": 10
+        },
+        {
+          "head": "WebSearch, WebFetch(doma",
+          "bytes": 9000,
+          "copies": 9
+        },
+        {
+          "head": "WebSearch, WebFetch, Age",
+          "bytes": 8264,
+          "copies": 9
+        },
+        {
+          "head": "WebSearch, WebFetch, Age",
+          "bytes": 4144,
+          "copies": 9
+        },
+        {
+          "head": "WebSearch, WebFetch(doma",
+          "bytes": 4432,
+          "copies": 1
+        }
+      ]
+    },
+    {
+      "holder": "skills in app.ts",
+      "field": "description",
+      "strings": 4,
+      "mb": 0.168,
+      "distinct": 4,
+      "copies": 0,
+      "copiedMb": 0,
+      "top": [
+        {
+          "head": "--- name: verbs descript",
+          "bytes": 127800,
+          "copies": 0
+        },
+        {
+          "head": "--- name: operate descri",
+          "bytes": 25392,
+          "copies": 0
+        },
+        {
+          "head": "--- name: write-a-card d",
+          "bytes": 9776,
+          "copies": 0
+        },
+        {
+          "head": "--- name: recap descript",
+          "bytes": 4928,
+          "copies": 0
+        }
+      ]
+    },
+    {
+      "holder": "engine",
+      "field": "admit",
+      "strings": 1,
+      "mb": 0.136,
+      "distinct": 1,
+      "copies": 0,
+      "copiedMb": 0,
+      "top": [
+        {
+          "head": "/** * The engine as an ",
+          "bytes": 136088,
+          "copies": 0
+        }
+      ]
+    },
+    {
+      "holder": "(none)",
+      "field": "<symbol node:module_source>",
+      "strings": 2,
+      "mb": 0.096,
+      "distinct": 2,
+      "copies": 0,
+      "copiedMb": 0,
+      "top": [
+        {
+          "head": "'use strict'; Object.de",
+          "bytes": 57304,
+          "copies": 0
+        },
+        {
+          "head": "'use strict'; Object.de",
+          "bytes": 38520,
+          "copies": 0
+        }
+      ]
+    },
+    {
+      "holder": "unrooted in door.store.ts",
+      "field": "skills",
+      "strings": 3,
+      "mb": 0.083,
+      "distinct": 3,
+      "copies": 0,
+      "copiedMb": 0,
+      "top": [
+        {
+          "head": "--- after: next input: d",
+          "bytes": 35896,
+          "copies": 0
+        },
+        {
+          "head": "--- after: implement inp",
+          "bytes": 29464,
+          "copies": 0
+        },
+        {
+          "head": "--- place: git reads: co",
+          "bytes": 17632,
+          "copies": 0
+        }
+      ]
+    },
+    {
+      "holder": "subscribe in watch.ts",
+      "field": "subscribe",
+      "strings": 1,
+      "mb": 0.079,
+      "distinct": 1,
+      "copies": 0,
+      "copiedMb": 0,
+      "top": [
+        {
+          "head": "/** * The journal: appe",
+          "bytes": 79240,
+          "copies": 0
+        }
+      ]
+    },
+    {
+      "holder": "fallen in engine.ts",
+      "field": "refuses",
+      "strings": 1,
+      "mb": 0.064,
+      "distinct": 1,
+      "copies": 0,
+      "copiedMb": 0,
+      "top": [
+        {
+          "head": "/** * Claude Code's voc",
+          "bytes": 63712,
+          "copies": 0
+        }
+      ]
+    },
+    {
+      "holder": "skills in app.ts",
+      "field": "name",
+      "strings": 4,
+      "mb": 0.062,
+      "distinct": 4,
+      "copies": 0,
+      "copiedMb": 0,
+      "top": [
+        {
+          "head": "--- name: bring-what-wai",
+          "bytes": 31136,
+          "copies": 0
+        },
+        {
+          "head": "--- name: create-a-facto",
+          "bytes": 18648,
+          "copies": 0
+        },
+        {
+          "head": "--- name: recruit-or-cre",
+          "bytes": 7648,
+          "copies": 0
+        },
+        {
+          "head": "--- name: first-meeting ",
+          "bytes": 4488,
+          "copies": 0
+        }
+      ]
+    },
+    {
+      "holder": "unrooted in door.store.ts",
+      "field": "message",
+      "strings": 9,
+      "mb": 0.058,
+      "distinct": 9,
+      "copies": 0,
+      "copiedMb": 0,
+      "top": [
+        {
+          "head": "From the operator, carry",
+          "bytes": 13264,
+          "copies": 0
+        },
+        {
+          "head": "The person's answers to ",
+          "bytes": 11328,
+          "copies": 0
+        },
+        {
+          "head": "The person's answers to ",
+          "bytes": 5576,
+          "copies": 0
+        },
+        {
+          "head": "The person's answers to ",
+          "bytes": 5096,
+          "copies": 0
+        },
+        {
+          "head": "The person's answers to ",
+          "bytes": 5056,
+          "copies": 0
+        }
+      ]
+    },
+    {
+      "holder": "memos in ?",
+      "field": "tip",
+      "strings": 1,
+      "mb": 0.053,
+      "distinct": 1,
+      "copies": 0,
+      "copiedMb": 0,
+      "top": [
+        {
+          "head": "dfe931601de9c691f8644799",
+          "bytes": 52880,
+          "copies": 0
+        }
+      ]
+    },
+    {
+      "holder": "tools in port.ts",
+      "field": "description",
+      "strings": 8,
+      "mb": 0.044,
+      "distinct": 4,
+      "copies": 4,
+      "copiedMb": 0.022,
+      "top": [
+        {
+          "head": "try a step waiting on yo",
+          "bytes": 6960,
+          "copies": 1
+        },
+        {
+          "head": "let a step waiting at it",
+          "bytes": 5856,
+          "copies": 1
+        },
+        {
+          "head": "start a run of a workflo",
+          "bytes": 4544,
+          "copies": 1
+        },
+        {
+          "head": "start a run of a workflo",
+          "bytes": 4464,
+          "copies": 1
+        }
+      ]
+    },
+    {
+      "holder": "unrooted in door.store.ts",
+      "field": "model",
+      "strings": 2,
+      "mb": 0.036,
+      "distinct": 2,
+      "copies": 0,
+      "copiedMb": 0,
+      "top": [
+        {
+          "head": "--- role: Software archi",
+          "bytes": 18352,
+          "copies": 0
+        },
+        {
+          "head": "--- role: Code reviewer ",
+          "bytes": 18032,
+          "copies": 0
+        }
+      ]
+    },
+    {
+      "holder": "informer.runs",
+      "field": "report",
+      "strings": 3,
+      "mb": 0.027,
+      "distinct": 3,
+      "copies": 0,
+      "copiedMb": 0,
+      "top": [
+        {
+          "head": "## Janitor report, 2026-",
+          "bytes": 13656,
+          "copies": 0
+        },
+        {
+          "head": "## Factory stats, 2026-1",
+          "bytes": 7024,
+          "copies": 0
+        },
+        {
+          "head": "## Factory stats, 2026-1",
+          "bytes": 6808,
+          "copies": 0
+        }
+      ]
+    },
+    {
+      "holder": "unrooted in door.store.ts",
+      "field": "text",
+      "strings": 1,
+      "mb": 0.022,
+      "distinct": 1,
+      "copies": 0,
+      "copiedMb": 0,
+      "top": [
+        {
+          "head": "From the operator: the s",
+          "bytes": 22200,
+          "copies": 0
+        }
+      ]
+    }
+  ],
+  "consStrings": 28961,
+  "refusals": []
+}

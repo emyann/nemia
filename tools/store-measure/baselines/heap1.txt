@@ -1,0 +1,134 @@
+| heap | now |
+|---|---|
+| runs (finished, open) | 200 (192, 8) |
+| built, MB | 116.4 |
+| after one pass, MB | 699.2 |
+| after N passes, MB | 867.8 (N 6) |
+| snapshot, MB | 619.7 |
+
+| read: heap peak, growth (MB); blind ms; maxRSS MB | now |
+|---|---|
+| pass | 1139.6, +822.9; 742.9; 1952.8 ↑ (p50 1921.0 ms) |
+| runList | 1179.1, +82.3; 0.0; 1952.8 ↑ (p50 259.0 ms) |
+| runFrame | 1213.8, +39.5; 0.0; 1952.8 ↑ (p50 98.0 ms) |
+| runObjectFinished | 1213.8, +0.0; 0.0; 1952.8 ↑ (p50 38.4 ms) |
+| runObjectOpen | 1222.9, +16.3; 0.0; 1952.8 ↑ (p50 25.9 ms) |
+| stepRead | 1238.8, +16.0; 0.0; 1952.8 ↑ (p50 24.9 ms) |
+| recordLines | 1240.4, +1.8; 0.0; 1952.8 ↑ (p50 4.6 ms) |
+| stepRecentRuns | 1359.8, +277.3; 112.9; 1952.8 ↑ (p50 72.1 ms) |
+| stats | 1767.2, +407.4; 1043.3; 1952.8 ↑ (p50 4479.0 ms) |
+
+| holder | retained MB | reachable MB | entries |
+|---|---|---|---|
+| informer | 2.687 | 797.578 | — |
+| informer.runs | 129.816 | 797.578 | 462 |
+| readMemo.stats.runs | 8.077 | 8.196 | 422 |
+| readMemo.records.step.runs | 132.306 | 132.307 | 462 |
+| readMemo.records.factories.runs | 0 | 0 | 0 |
+| readMemo.records.pause.runs | 0 | 0 | 0 |
+| readMemo.said | 0 | 0 | 0 |
+| engine | 0 | 797.578 | — |
+
+| unnamed object | retained MB | holder | chain |
+|---|---|---|---|
+| Object | 63.11 | journal in engine.ts | engine › admit › context › journal |
+| system / Context | 63.109 | journal in engine.ts | engine › admit › context › journal › build › context |
+| Object | 63.109 | value in Function.js | engine › admit › context › journal › build › context › value › ~effect/Effect/args |
+| Object | 63.109 | value in Function.js | … › admit › context › journal › build › context › value › ~effect/Effect/args › base › table › 6 |
+| Object | 63.108 | bodies in journal.ts | … › build › context › value › ~effect/Effect/args › base › table › 6 › read › context › bodies |
+| Map | 62.975 | texts in bodies.ts | … › ~effect/Effect/args › base › table › 6 › read › context › bodies › needed › context › texts |
+| Object | 17.166 | (none) | 1 › 19 › 42 › orch › 0 › 0 › 2780 › value › ~effect/Context/defaultValue |
+| Invalid | 17.156 | unrooted in door.store.ts | … › 0 › 2780 › value › ~effect/Context/defaultValue › runs › read › context › previous › previous › unrooted |
+| system / Context | 17.096 | subscribe in watch.ts | engine › watch › context › subscribe › context |
+| system / Context | 17.096 | journals in journal.ts | engine › watch › context › subscribe › context › journals › context |
+| FiberImpl | 16.024 | unrooted in door.store.ts | … › ~effect/Context/defaultValue › runs › read › context › previous › previous › unrooted › <symbol> › 6 › 1 |
+| Object | 16.024 | unrooted in door.store.ts | … › read › context › previous › previous › unrooted › <symbol> › 6 › 1 › _exit › ~effect/Effect/args |
+| Object | 11.033 | (none) | 1 › 19 › 42 › memo |
+| Array | 9.312 | unrooted in door.store.ts | … › context › previous › previous › unrooted › <symbol> › 6 › 1 › _exit › ~effect/Effect/args › runs |
+| Object | 5.374 | import_wasm in index | … › hasUncaughtExceptionCaptureCallback › context › stripTypeScriptModuleTypes › context › loadTypeScriptParser › context › value › context › import_wasm › default |
+| ModuleLoader | 4.196 | loader in initialize_import_meta | 1 › 19 › 30 › extension › 8 › resolve › context › loader |
+| ResolveCache | 3.647 | loader in initialize_import_meta | 1 › 19 › 30 › extension › 8 › resolve › context › loader › #resolveCache |
+| system / Context | 1.131 | unrooted in door.store.ts | … › runs › read › context › previous › previous › unrooted › <symbol> › 8 › 2 › context |
+| Object | 1.104 | context in effect.js | … › context › previous › previous › unrooted › <symbol> › 8 › 2 › context › context › overlay |
+| Object | 1.103 | context in effect.js | … › previous › unrooted › <symbol> › 8 › 2 › context › context › overlay › parent › parent |
+| Map | 1.103 | context in effect.js | … › <symbol> › 8 › 2 › context › context › overlay › parent › parent › value › map |
+| system / Context | 1.103 | (none) | 6 › principal_realm › base_object_list › 135 › native_to_javascript › 2 › 4 › context |
+| system / Context | 1.05 | (none) | 6 › principal_realm › base_object_list › 143 › native_to_javascript › 2 › 4 › context |
+| Generator | 1.034 | (none) | 6 › principal_realm › base_object_list › 609 › native_to_javascript › 2 › 4 |
+| system / Context | 0.904 | (none) | 6 › principal_realm › base_object_list › 1116 › native_to_javascript › 2 › 4 › context |
+
+| closure variable | retained MB | values |
+|---|---|---|
+| journal in engine.ts | 63.11 | 2 |
+| value in Function.js | 63.109 | 53 |
+| bodies in journal.ts | 63.108 | 2 |
+| texts in bodies.ts | 62.975 | 2 |
+| unrooted in door.store.ts | 17.156 | 9 |
+| journals in journal.ts | 17.096 | 2 |
+| kept in journal.ts | 17.096 | 2 |
+| loader in initialize_import_meta | 4.196 | 1 |
+| context in effect.js | 1.131 | 5 |
+| cache in ? | 1.049 | 2 |
+| bodyOwners in ? | 1.049 | 1 |
+| feedMemo in ? | 0.903 | 1 |
+| realpathCache in resolve | 0.595 | 1 |
+| router in HttpRouter.js | 0.381 | 3 |
+| cache in Function.js | 0.262 | 39 |
+| BuiltinModule in realm | 0.219 | 1 |
+| tools in port.ts | 0.204 | 2 |
+| f in Function.js | 0.132 | 38 |
+| f in SchemaAST.js | 0.131 | 23 |
+| deriveBody in toCodec.js | 0.131 | 2 |
+| done in bodies.ts | 0.131 | 2 |
+| ng in sdk.mjs | 0.095 | 1 |
+| onTheBase in ? | 0.092 | 1 |
+| invalidSegmentRegEx in resolve | 0.088 | 1 |
+| codes in errors | 0.077 | 1 |
+| git in list.verb.ts | 0.071 | 2 |
+| standing in standing.verb.ts | 0.07 | 2 |
+| tree in undici | 0.061 | 1 |
+| OPENED in ? | 0.055 | 1 |
+| RepresentationUnion in ? | 0.055 | 1 |
+
+| holder | field | strings | MB | distinct | copies | copied MB | most copied |
+|---|---|---|---|---|---|---|---|
+| informer.runs | brief | 2527 | 142.06 | 2527 | 0 | 0 | Of what you are told, yo (0) |
+| informer.runs | body | 3596 | 82.076 | 1031 | 2565 | 68.823 | Does this factory judge  (199) |
+| readMemo.records.step.runs | body | 2817 | 76.726 | 252 | 2565 | 68.823 | Does this factory judge  (199) |
+| texts in bodies.ts | texts | 2222 | 54.53 | 2222 | 0 | 0 | ## What the check said  (0) |
+| informer.runs | factoryRules | 1433 | 15.544 | 12 | 1421 | 15.403 | - **Nemia is generic.**  (424) |
+| readMemo.records.step.runs | factoryRules | 1433 | 15.544 | 12 | 1421 | 15.403 | - **Nemia is generic.**  (424) |
+| informer.runs | run | 29 | 11.021 | 29 | 0 | 0 | {"id":"board-look-the-te (0) |
+| unrooted in door.store.ts | body | 151 | 4.944 | 37 | 114 | 3.832 | ## 1. Instructions — you (19) |
+| informer.runs | instructions | 761 | 4.839 | 10 | 751 | 4.771 | You are Agora, a code re (245) |
+| readMemo.records.step.runs | instructions | 761 | 4.839 | 10 | 751 | 4.771 | You are Agora, a code re (245) |
+| (none) | (none) | 136 | 3.193 | 136 | 0 | 0 | /** * The run as one ob (0) |
+| informer.runs | allowedTools | 408 | 1.796 | 7 | 401 | 1.765 | WebSearch, WebFetch(doma (156) |
+| readMemo.records.step.runs | allowedTools | 408 | 1.796 | 7 | 401 | 1.765 | WebSearch, WebFetch(doma (156) |
+| informer | text | 234 | 1.795 | 234 | 0 | 0 | --- workflow: intake fac (0) |
+| informer.runs | nudge | 132 | 1.597 | 132 | 0 | 0 | ## Try 3 The last try s (0) |
+| unrooted in door.store.ts | brief | 212 | 1.533 | 208 | 4 | 0.029 | factory: A server's sign (1) |
+| readMemo.records.step.runs | brief | 208 | 1.504 | 208 | 0 | 0 | # board: a design and UX (0) |
+| unrooted in door.store.ts | factoryRules | 75 | 1.268 | 6 | 69 | 1.185 | - **Sign off with what y (58) |
+| informer.runs | message | 87 | 1.134 | 79 | 8 | 0.554 | --- needs: - name: gh  (8) |
+| (none) | orch | 26 | 0.89 | 26 | 0 | 0 | /** * A run's record, a (0) |
+| engine | tallied | 19 | 0.604 | 19 | 0 | 0 | /** * The control loop. (0) |
+| informer.runs | text | 49 | 0.594 | 49 | 0 | 0 | ## Try 2 The last try s (0) |
+| engine | file | 11 | 0.447 | 11 | 0 | 0 | /** * Where one step of (0) |
+| informer.runs | approach | 69 | 0.423 | 67 | 2 | 0.01 | The offered list already (1) |
+| memos in ? | body | 59 | 0.398 | 59 | 0 | 0 | Spec: 15 colour tokens n (0) |
+| unrooted in door.store.ts | instructions | 47 | 0.313 | 5 | 42 | 0.281 | You are Agora, a code re (19) |
+| unrooted in door.store.ts | allowedTools | 45 | 0.281 | 6 | 39 | 0.247 | WebSearch, WebFetch(doma (10) |
+| skills in app.ts | description | 4 | 0.168 | 4 | 0 | 0 | --- name: verbs descript (0) |
+| engine | admit | 1 | 0.136 | 1 | 0 | 0 | /** * The engine as an  (0) |
+| (none) | <symbol node:module_source> | 2 | 0.096 | 2 | 0 | 0 | 'use strict'; Object.de (0) |
+| unrooted in door.store.ts | skills | 3 | 0.083 | 3 | 0 | 0 | --- after: next input: d (0) |
+| subscribe in watch.ts | subscribe | 1 | 0.079 | 1 | 0 | 0 | /** * The journal: appe (0) |
+| fallen in engine.ts | refuses | 1 | 0.064 | 1 | 0 | 0 | /** * Claude Code's voc (0) |
+| skills in app.ts | name | 4 | 0.062 | 4 | 0 | 0 | --- name: bring-what-wai (0) |
+| unrooted in door.store.ts | message | 9 | 0.058 | 9 | 0 | 0 | From the operator, carry (0) |
+| memos in ? | tip | 1 | 0.053 | 1 | 0 | 0 | dfe931601de9c691f8644799 (0) |
+| tools in port.ts | description | 8 | 0.044 | 4 | 4 | 0.022 | try a step waiting on yo (1) |
+| unrooted in door.store.ts | model | 2 | 0.036 | 2 | 0 | 0 | --- role: Software archi (0) |
+| informer.runs | report | 3 | 0.027 | 3 | 0 | 0 | ## Janitor report, 2026- (0) |
+| unrooted in door.store.ts | text | 1 | 0.022 | 1 | 0 | 0 | From the operator: the s (0) |

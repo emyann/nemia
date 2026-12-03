@@ -409,7 +409,7 @@ export function heapRendered(report: HeapMeasure, before?: HeapMeasure) {
       },
     ]),
   );
-  return [heap, reads, findingsRendered(report)].join('\n\n');
+  return [heap, reads, findingsRendered(report, before)].join('\n\n');
 }
 
 /**

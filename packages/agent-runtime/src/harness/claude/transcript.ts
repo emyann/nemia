@@ -41,6 +41,32 @@ const transcriptFile = (sessionId: string, folder?: string) => {
   return undefined;
 };
 
+/**
+ * Carries a session started before its task had a harness folder into that folder, so that Claude Code, which looks for a session it
+ * resumes under the config folder it runs in, finds it: the session's transcript and the folder beside it, copied from the engine's own
+ * projects to the same project folder of `folder` where it has none there. Never throws.
+ * @param folder The task's harness folder, or undefined for the engine's own, which needs nothing carried.
+ * @param sessionId The Claude Code session to resume.
+ */
+export const claudeTranscriptCarried = (folder: string | undefined, sessionId: string) => {
+  if (folder === undefined) return;
+  const [own, engines] = [path.join(claudeFolderOf(folder), 'projects'), path.join(claudeFolderOf(undefined), 'projects')];
+  if (own === engines) return;
+  for (const d of listed(engines)) {
+    for (const name of [`${sessionId}.jsonl`, sessionId]) {
+      const from = path.join(engines, d, name);
+      const to = path.join(own, d, name);
+      if (!fs.existsSync(from) || fs.existsSync(to)) continue;
+      try {
+        fs.mkdirSync(path.dirname(to), { recursive: true });
+        fs.cpSync(from, to, { recursive: true, force: false });
+      } catch {
+        continue;
+      }
+    }
+  }
+};
+
 /** The names in `dir`, none where it cannot be listed. */
 const listed = (dir: string) => {
   try {

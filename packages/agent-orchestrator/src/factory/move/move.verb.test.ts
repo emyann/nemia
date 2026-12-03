@@ -117,6 +117,7 @@ function planted(src: Side, template = templateFolder()) {
       fileOf('applied/factory.json', '{"workflows":["press"],"hires":{}}\n'),
       fileOf('proposals/p-1.json', '{}\n'),
       fileOf('delegations/d-1.json', '{}\n'),
+      fileOf('harness/claude/.claude.json', '{}\n'),
     ]),
   );
   done(src.factories.level.write(NAME, { level: 'auto', since: SINCE }));
@@ -172,8 +173,8 @@ describe('the export reads the source whole and writes nothing of it', () => {
     );
     assert.equal(exp.left[0]?.why.includes('run-a1b2'), true);
   });
-  test('its folder is packed but its proposals and delegations, which are named as staying', () => {
-    assert.deepEqual(exp.stays, ['proposals', 'delegations']);
+  test('its folder is packed but its proposals, delegations and harness state, which are named as staying', () => {
+    assert.deepEqual(exp.stays, ['proposals', 'delegations', 'harness']);
     assert.deepEqual(
       unpackArchive(Buffer.from(exp.folder.archive, 'base64')).files.map((f) => f.path),
       ['applied/factory.json', 'level.json', 'servers.json', 'tree/factory.json', 'tree/workflows/press/implement.md'],
@@ -202,7 +203,7 @@ describe('the export reads the source whole and writes nothing of it', () => {
   });
   test('nothing of the source is written', () => {
     assert.deepEqual(done(src.cards.cards.entries()).length, 3);
-    assert.equal(done(src.factories.folder.read(NAME)).stays.length, 2);
+    assert.equal(done(src.factories.folder.read(NAME)).stays.length, 3);
   });
   test('REFUSED: the default factory, which has no folder to move, is a Conflict', async () => {
     assert.equal(refusal(await on(src, factoryExported('default', {}))).kind, 'Conflict');

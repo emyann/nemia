@@ -54,10 +54,9 @@ export function trustRunHome(home: string, run: Pick<Run, 'id' | 'homeFiles' | '
 }
 
 /**
- * The harness folders of each factory in the store `home` for `harness` that are there now: where a run's trust may be kept besides
+ * The harness folders of `harness` that are there, one for each named factory that has one: where a run's trust may be kept besides
  * the harness's own file.
  */
-/** The harness folders of `harness` that are there, one for each named factory that has one. */
 const harnessFoldersAt = (home: string, harness: string) => {
   try {
     return fs

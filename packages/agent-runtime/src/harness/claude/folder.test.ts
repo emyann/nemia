@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
+import { claudeTranscriptCarried } from './transcript.ts';
 import { claudeCredentialsHome, claudeFolderEnv, claudeFolderOf, forgetHeldNeedsAuth } from './folder.ts';
 
 const KEYS = ['CLAUDE_CONFIG_DIR', 'CLAUDE_SECURESTORAGE_CONFIG_DIR'] as const;
@@ -84,5 +85,41 @@ describe('forgetHeldNeedsAuth: the entries of servers whose token is held, and n
   });
   test('no name given reads nothing', () => {
     forgetHeldNeedsAuth('/no/such/folder', []);
+  });
+});
+
+describe('claudeTranscriptCarried: a session started before its task had a folder is found there, the folder it resumes under', () => {
+  const carried = (body: (engine: string, folder: string) => void) => {
+    const engine = scratch('ae-carried-engine-');
+    const folder = scratch('ae-carried-folder-');
+    withEnv({ CLAUDE_CONFIG_DIR: engine }, () => body(engine, folder));
+  };
+  const plant = (file: string, text: string) => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+  };
+  test('its transcript and the folder beside it are copied to the same project of the task folder, once', () => {
+    carried((engine, folder) => {
+      plant(path.join(engine, 'projects', '-r', 'sess-1.jsonl'), 'engine words\n');
+      plant(path.join(engine, 'projects', '-r', 'sess-1', 'subagents', 'a.jsonl'), 'beside\n');
+      claudeTranscriptCarried(folder, 'sess-1');
+      assert.equal(fs.readFileSync(path.join(folder, 'projects', '-r', 'sess-1.jsonl'), 'utf8'), 'engine words\n');
+      assert.equal(fs.readFileSync(path.join(folder, 'projects', '-r', 'sess-1', 'subagents', 'a.jsonl'), 'utf8'), 'beside\n');
+      plant(path.join(folder, 'projects', '-r', 'sess-1.jsonl'), 'task words\n');
+      claudeTranscriptCarried(folder, 'sess-1');
+      assert.equal(
+        fs.readFileSync(path.join(folder, 'projects', '-r', 'sess-1.jsonl'), 'utf8'),
+        'task words\n',
+        'one already there is kept',
+      );
+    });
+  });
+  test('a task with no folder, and a session the engine does not hold, copy nothing', () => {
+    carried((engine, folder) => {
+      plant(path.join(engine, 'projects', '-r', 'sess-2.jsonl'), 'x\n');
+      claudeTranscriptCarried(undefined, 'sess-2');
+      claudeTranscriptCarried(folder, 'sess-3');
+      assert.equal(fs.existsSync(path.join(folder, 'projects')), false);
+    });
   });
 });

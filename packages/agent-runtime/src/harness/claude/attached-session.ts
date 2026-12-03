@@ -22,6 +22,7 @@ import {
 } from '@anthropic-ai/claude-agent-sdk';
 import { attachedOptions } from './session-options.ts';
 import { claudeFolderPrepared } from './folder.ts';
+import { claudeTranscriptCarried } from './transcript.ts';
 import { alive } from '../../process/alive.ts';
 import {
   appendAsk,
@@ -725,6 +726,7 @@ export const startSession = (
   writeRun(root, run);
   live.unanswered.add(live.input.push(opening));
   claudeFolderPrepared(r.config?.harnessFolder, Object.keys(r.mcpTokenFiles ?? {}));
+  if (r.resumeFrom) claudeTranscriptCarried(r.config?.harnessFolder, r.resumeFrom);
   const q = query({
     prompt: live.input,
     options: {

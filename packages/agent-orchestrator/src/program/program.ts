@@ -11,18 +11,12 @@ import type { Program } from '../factory/factory.ts';
 
 /**
  * What every program's task asks of the machine's memory, a container's `resources`: a request near what a program's node process holds
- * (about 90 MB), so admission counts it at that and not at a session's default ask (`WF_MEMORY_REQUEST`), and a limit that leaves it
- * room. Sessions and checks keep the engine's defaults.
+ * at rest (about 90 MB), so admission counts it at that and not at a session's default ask (`WF_MEMORY_REQUEST`), and no limit of its
+ * own, so it runs under the engine's default limit (`WF_MEMORY_LIMIT`, `runsUnder`) as a LimitRange's default lands, or bare on a
+ * host with none: a program's peak is what it runs (a factory's install of its dependencies, say), which no fixed limit here knows.
+ * Sessions and checks keep the engine's defaults.
  */
-export const PROGRAM_RESOURCES = { requests: { memory: '256Mi' }, limits: { memory: '1Gi' } } as const;
-
-/**
- * What a program's task is filed with: `PROGRAM_RESOURCES` where the host holds a memory limit, and its request alone where it does not,
- * since the runtime refuses the start of a limited task on a host that makes no scope, where a task with no limit runs bare.
- * @param holdsLimit Whether the host holds a memory limit: the runtime's probe (`scopeRefusal`) passes.
- */
-export const programResources = (holdsLimit: boolean) =>
-  holdsLimit ? PROGRAM_RESOURCES : ({ requests: PROGRAM_RESOURCES.requests } satisfies Partial<typeof PROGRAM_RESOURCES>);
+export const PROGRAM_RESOURCES = { requests: { memory: '256Mi' } } as const;
 
 /** The id every program's task begins with, which the record of the controller and a person's `nemia get runs` tell it by. */
 const PROGRAM_PREFIX = 'program-';

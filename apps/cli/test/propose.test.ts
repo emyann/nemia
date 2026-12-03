@@ -1,9 +1,9 @@
 /**
  * `nemia propose`, `nemia proposals approve|decline` and the session's token, against a stand-in api that answers the proposals' and the
- * delegations' endpoints as `objects`' `Api` says and records every request: the token sent as `Authorization: Bearer` where
+ * roles' endpoints as `objects`' `Api` says and records every request: the token sent as `Authorization: Bearer` where
  * `WF_SESSION_TOKEN` holds one and no header otherwise; each object stamped with the version served now, absent where none is served;
  * an undo built from the proposal's `status.before` and the objects it made; approve and decline on their endpoints; a 403 and a 401
- * refused with the exit code of every refusal; and `nemia apply` of a Delegation (created, then configured) and of a Proposal (refused,
+ * refused with the exit code of every refusal; and `nemia apply` of a Role (created, then configured) and of a Proposal (refused,
  * naming `nemia propose`). The codes and the requests are asserted, never a sentence.
  */
 import { afterAll, test } from 'vitest';
@@ -88,9 +88,6 @@ const APPLIED = proposal(
   },
 );
 
-/** The delegations written, by agent. */
-const delegations = new Map<string, unknown>();
-
 /** The roles written, by name. */
 const roles = new Map<string, unknown>();
 
@@ -110,7 +107,6 @@ const DISCOVERY = {
     resource('hires', 'hire', 'Hire'),
     resource('cards', 'card', 'Card'),
     resource('proposals', 'proposal', 'Proposal'),
-    resource('delegations', 'delegation', 'Delegation'),
     resource('roles', 'role', 'Role'),
   ],
 };
@@ -132,17 +128,6 @@ function answer(method: string, url: string, body: unknown, authorization: strin
   if (method === 'POST' && judged) {
     if (judged[1] === 'implementer-nope1') return [403, { error: 'refused', reason: 'person-only' }] satisfies [number, unknown];
     return [200, proposal(judged[1] ?? '', judged[2] === 'approve' ? 'applied' : 'declined', { objects: [] })] satisfies [number, unknown];
-  }
-  const delegated = /^\/api\/namespaces\/f1\/delegations\/([^/]+)$/.exec(url);
-  if (delegated) {
-    const agent = delegated[1] ?? '';
-    if (method === 'PUT') delegations.set(agent, body);
-    const spec = delegations.get(agent);
-    if (spec === undefined) return [404, { error: 'none' }] satisfies [number, unknown];
-    return [200, { apiVersion: 'nemia/v1', kind: 'Delegation', metadata: meta(agent, 'f1', String(took.length)), spec }] satisfies [
-      number,
-      unknown,
-    ];
   }
   const roled = /^\/api\/namespaces\/f1\/roles\/([^/]+)$/.exec(url);
   if (roled) {
@@ -346,20 +331,6 @@ test('REFUSED: propose of a kind no proposal changes (a Card) exits 2 naming `ne
   const none = await nemia(['propose', '-n', 'f1']);
   assert.equal(none.code, 2, none.err);
   assert.match(none.err, /nemia propose -f/);
-});
-
-test('apply of a Delegation: created by its PUT where none is, then configured', async () => {
-  const delegation = (verbs: string) =>
-    `apiVersion: nemia/v1\nkind: Delegation\nmetadata:\n  name: reviewer\n  namespace: f1\nspec:\n  rules:\n    - resources: [workflows]\n      resourceNames: []\n      verbs: [${verbs}]\n`;
-  const made = await sent(() => nemia(['apply', '-f', '-'], { stdin: delegation('update') }));
-  assert.equal(made.said.code, 0, made.said.err);
-  assert.equal(made.said.out, 'delegations/reviewer created\n');
-  assert.ok(made.requests.some((r) => r.method === 'PUT' && r.path === '/api/namespaces/f1/delegations/reviewer'));
-  const changed = await nemia(['apply', '-f', '-'], { stdin: delegation('create, update') });
-  assert.equal(changed.code, 0, changed.err);
-  assert.equal(changed.out, 'delegations/reviewer configured\n');
-  const again = await nemia(['apply', '-f', '-'], { stdin: delegation('create, update') });
-  assert.equal(again.out, 'delegations/reviewer unchanged\n');
 });
 
 test('apply of a Role: created by its PUT where none is, then configured, and unchanged when it says the same', async () => {

@@ -1,7 +1,7 @@
 /**
  * The Factory door's folder as a whole (`FactoryDoor.folder`, `src/factory/door/factories.store.ts`), as walks (`door-walks.ts`), spread
  * into the door's table (`factory-walks.ts`) and so run on the files and on the memory stand-in alike: every file under a factory's folder
- * read but those that stay with the store (`proposals/`, `delegations/`), which it names; placed only where no folder is, and never a path
+ * read but those that stay with the store (`proposals/`), which it names; placed only where no folder is, and never a path
  * that climbs out of it; removed whole; and the default factory, which has no folder to move, refused each.
  */
 import type { DoorWalk } from './door-walks.ts';
@@ -21,7 +21,7 @@ const aFile = (path: string, text: string) => ({ path, mode: 0o644, bytes: new T
 
 /**
  * A factory's folder as a store keeps one: its tree and its base, its level, servers and rules, and what stays with the store — a
- * proposal and a delegation.
+ * proposal.
  */
 const AFOLDER: readonly TreeFile[] = [
   aFile('tree/factory.json', '{"workflows":[],"hires":{}}\n'),
@@ -30,7 +30,6 @@ const AFOLDER: readonly TreeFile[] = [
   aFile('servers.json', `${JSON.stringify({ servers: { docs: { type: 'http', url: 'https://docs.example/mcp' } } })}\n`),
   aFile('RULES.md', 'Say what you changed.\n'),
   aFile('proposals/p-1.json', '{}\n'),
-  aFile('delegations/d-1.json', '{}\n'),
 ];
 
 /** The paths of a folder read, sorted. */
@@ -51,7 +50,7 @@ export const FOLDER_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: { files: [], stays: [] },
     },
     {
-      name: 'every file placed, its tree, its base, its level, servers and rules, and nothing under proposals/ or delegations/, which it names as staying',
+      name: 'every file placed, its tree, its base, its level, servers and rules, and nothing under proposals/, which it names as staying',
       walk: ({ door }) => {
         done(door.folder.place(nameOf('acme'), AFOLDER));
         const { files, stays } = done(door.folder.read(nameOf('acme')));
@@ -59,7 +58,7 @@ export const FOLDER_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       },
       says: {
         paths: ['RULES.md', 'applied/factory.json', 'level.json', 'servers.json', 'tree/factory.json'],
-        stays: ['proposals', 'delegations'],
+        stays: ['proposals'],
         tree: '{"workflows":[],"hires":{}}\n',
         level: { level: 'auto', since },
       },

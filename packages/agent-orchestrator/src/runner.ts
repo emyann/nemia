@@ -428,7 +428,6 @@ export {
   MCP_SERVER_COLUMNS,
   SKILL_COLUMNS,
   agentTable,
-  delegationTable,
   eventTable,
   factoryTable,
   hireTable,
@@ -621,8 +620,6 @@ export { workflowSpecAt, type ProposalPlace } from './propose/current.verb.ts';
 export { workflowSpecOf, type WorkflowSpecRead } from './propose/index.ts';
 export { approveProgram, declineProgram, proposalGet, proposalsList, proposalsListed } from './approval/approve.verb.ts';
 export { ProposalDoor, type ProposalDoorShape } from './proposal/proposal.store.ts';
-export { delegationGet, delegationPut, delegationRemove, delegationsList } from './delegation/delegation.verb.ts';
-export { DelegationDoor, type DelegationDoorShape } from './delegation/delegation.store.ts';
 export {
   clusterRoleBindingGet,
   clusterRoleBindingPut,

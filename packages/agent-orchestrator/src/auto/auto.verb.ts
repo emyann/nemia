@@ -24,7 +24,7 @@ import {
   type ProposalPolicyRule,
 } from './auto.ts';
 import { confirmedFile, confirmRule, digestOf, dropRule, proposedFile, readConfirmed, readProposed, writeProposed } from './auto.store.ts';
-import { DelegationDoor } from '../delegation/delegation.store.ts';
+import { boundGrantsFor } from '../role/grant.verb.ts';
 import { proposalRuleReach } from '../approval/index.ts';
 
 /** A rule with its words, as the person reads it. */
@@ -204,19 +204,19 @@ export const POLICY_PROPOSE: Served<PolicyList, ProposeInput> = {
 };
 
 /**
- * A proposal rule `agent` proposed under `id` refused (`Invalid`) where it reaches past the agent's delegation in its factory
- * (`proposalRuleReach`), naming each pair of resource and verb and the delegation to write; any other rule, and one within it, goes on.
+ * A proposal rule `agent` proposed under `id` refused (`Invalid`) where it reaches past the agent's roles in its factory
+ * (`proposalRuleReach`), naming each pair of resource and verb and the role to bind; any other rule, and one within it, goes on.
  */
-const withinDelegation = Effect.fnUntraced(function* (home: string, agent: string, id: string) {
+const withinRoles = Effect.fnUntraced(function* (home: string, agent: string, id: string) {
   const rule = (yield* tried(() => readProposed(home, agent)))?.rules.find((r) => r.id === id);
   if (rule === undefined || !isProposalRule(rule)) return;
-  const delegation = yield* (yield* DelegationDoor).delegations.read(rule.factory, agent);
-  const past = proposalRuleReach(rule, delegation?.spec.rules ?? []);
+  const bound = yield* boundGrantsFor(rule.factory);
+  const past = proposalRuleReach(rule, { agent, factory: rule.factory }, bound);
   if (past.length === 0) return;
   const pairs = past.map((p) => `${p.verb} ${p.resource}`).join(', ');
   return yield* Effect.fail(
     new Invalid({
-      message: `${agent}'s rule ${id} reaches past what its delegation in ${rule.factory} grants (${pairs}), and is not confirmed: write the delegation first, a PUT of /api/namespaces/${rule.factory}/delegations/${agent} granting them, or ask ${agent} to propose a narrower rule.`,
+      message: `${agent}'s rule ${id} reaches past what its roles in ${rule.factory} grant (${pairs}), and is not confirmed: bind ${agent} a Role in ${rule.factory} that grants them, written with nemia apply -f or on the board's Roles page, or ask ${agent} to propose a narrower rule.`,
     }),
   );
 });
@@ -238,7 +238,7 @@ export const POLICY_CONFIRM: Served<PolicyList, ConfirmInput> = {
         agentNamed(name),
         Effect.gen(function* () {
           if (!words.trim()) return yield* Effect.fail(new Invalid({ message: confirmWordless(name) }));
-          yield* withinDelegation(home, name, id);
+          yield* withinRoles(home, name, id);
           yield* tried(() => confirmRule(home, name, id, words, new Date()));
           return yield* listed(home, name);
         }),

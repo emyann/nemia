@@ -122,9 +122,9 @@ const STORE_BOTTOM = [
  * factory's level, rules and servers, each on the run store, and its folder whole (`folder.store.ts`, on no store file), the Workflow door
  * on the folders, their versions (`version.store.ts`, on the skills read and the Agent and Skill doors it reads a folder's agents and
  * skills through), the folder written and the Agent and Skill doors it finds a workflow's agents and skills through, and the Template door
- * on the pattern alone, a template being a folder outside the store, the Card door and the Delegation door on the pattern,
- * the keyspace and its import of a kind's files (`import.store.ts`, on the pattern and the keyspace), the Delegation door on the run store
- * besides, the Feed door on the pattern beside the feed's own two, and the Subscription door on the pattern, the feed's file, the run
+ * on the pattern alone, a template being a folder outside the store, the Card door on the pattern,
+ * the keyspace and its import of a kind's files (`import.store.ts`, on the pattern and the keyspace), the Feed door on the pattern
+ * beside the feed's own two, and the Subscription door on the pattern, the feed's file, the run
  * store, the tally, the keyspace and its import — what a place is and how its processes are stopped, on no store file (`place.store.ts`),
  * then a step's workspace, cut by the place, a workflow folder written on the run store, the two reads, the folders and the factories, and
  * where a run looks and a place's workflow folders (`lookup.store.ts`) on the run store and the skills read; what a branch changed, as the
@@ -301,12 +301,6 @@ const STORE_SHARED: Record<string, readonly string[]> = {
   'src/script/script.store.ts': [],
   'src/proposal/proposal.store.ts': ['src/door/door.store.ts', 'src/record/record.store.ts', 'src/keyspace/keyspace.store.ts'],
   'src/start/files.store.ts': ['src/door/door.store.ts', 'src/keyspace/keyspace.store.ts'],
-  'src/delegation/delegation.store.ts': [
-    'src/door/door.store.ts',
-    'src/keyspace/import.store.ts',
-    'src/keyspace/keyspace.store.ts',
-    'src/record/record.store.ts',
-  ],
   'src/role/role.store.ts': ['src/door/door.store.ts', 'src/record/record.store.ts', 'src/keyspace/keyspace.store.ts'],
   'src/role/ungranted.store.ts': ['src/door/door.store.ts', 'src/keyspace/keyspace.store.ts', 'src/role/role.store.ts'],
   'src/release/release.store.ts': [],
@@ -329,7 +323,6 @@ const STAND_INS: readonly string[] = [
   'src/agents/agent-memory.store.ts',
   'src/proposal/memory.store.ts',
   'src/start/memory.store.ts',
-  'src/delegation/memory.store.ts',
   'src/role/memory.store.ts',
 ];
 
@@ -567,8 +560,8 @@ function cliBreaks(sources: Sources) {
 
 /**
  * The verbs that reach the store through doors alone and the runtime not at all, so they have no use for the client: the feed's
- * verb, whose every read and append is the Feed door's (`src/feed/feed.store.ts`), the delegations' verb, whose every read and write
- * is the Delegation door's (`src/delegation/delegation.store.ts`), the Event objects' verb, on the Feed door, and the Subscription objects'
+ * verb, whose every read and append is the Feed door's (`src/feed/feed.store.ts`), the Event objects' verb, on the Feed door, and the
+ * Subscription objects'
  * verb, on the Subscription door (`src/subscription/subscription.store.ts`); the wait (`src/await/await.verb.ts`), which follows the feed
  * through the Feed door and its hub alone; and the listing of objects (`src/object/listed.verb.ts`),
  * which reads no store and no runtime, only a page of the objects its caller read and the time a file was made; and the machine's
@@ -580,7 +573,6 @@ function cliBreaks(sources: Sources) {
  */
 const DOORED_ONLY: readonly string[] = [
   'src/feed/feed.verb.ts',
-  'src/delegation/delegation.verb.ts',
   'src/role/role.verb.ts',
   'src/role/grant.verb.ts',
   'src/role/ungranted.verb.ts',
@@ -1119,7 +1111,7 @@ test('REFUSED: a store file that imports the runtime, a verb or the client, a st
     'src/agents/agents.store.ts is a store file and imports src/tick/tick.verb.ts, a verb: a cycle',
   ]);
   assert.deepEqual(treeBreaks(adding('src/agents/agents.store.ts', 'src/inbox/inbox.store.ts')), [
-    'src/agents/agents.store.ts imports src/inbox/inbox.store.ts, which the tree does not let it: of the store it imports src/record/places.store.ts, src/skills/read.store.ts, src/meter/tally.store.ts, src/config/config.store.ts, src/whole-file/whole-file.store.ts, src/process/alive.store.ts, src/pace/pace.store.ts, src/keyspace/keyspace.store.ts, src/config/root.store.ts, src/agents/read.store.ts, src/folder/folder.store.ts, src/record/record.store.ts, src/pause/pause.store.ts, src/factory/schedule/schedule.store.ts, src/factory/applied/applied.store.ts, src/factory/wiring/own-agent.store.ts, src/factory/factory.store.ts, src/record/files.store.ts, src/place/place.store.ts, src/workspace/worktree.store.ts, src/folder/write.store.ts, src/folder/lookup.store.ts, src/branches/branches.store.ts, src/branches/changes.store.ts, src/feed/feed.store.ts, src/standing/standing.store.ts, src/door/door.store.ts, src/keyspace/import.store.ts, src/runs/marks.store.ts, src/runs/records.store.ts, src/runs/runs.store.ts, src/level/level.store.ts, src/factory/rules/rules.store.ts, src/factory/servers/servers.store.ts, src/factory/door/factories.store.ts, src/factory/door/layer.store.ts, src/factory/instruction.store.ts, src/factory/door/folder.store.ts, src/folder/known.store.ts, src/factory/door/records.store.ts, src/cards/cards.store.ts, src/folder/version.store.ts, src/workflows/workflows.store.ts, src/template/door/templates.store.ts, src/subscription/subscription.store.ts, src/skills/skills.store.ts, src/skills/skill-door.store.ts, src/agents/agent-door.store.ts, src/agents/agent-memory.store.ts, src/script/script.store.ts, src/proposal/proposal.store.ts, src/start/files.store.ts, src/delegation/delegation.store.ts, src/role/role.store.ts, src/role/ungranted.store.ts, src/release/release.store.ts, src/harness/models.store.ts',
+    'src/agents/agents.store.ts imports src/inbox/inbox.store.ts, which the tree does not let it: of the store it imports src/record/places.store.ts, src/skills/read.store.ts, src/meter/tally.store.ts, src/config/config.store.ts, src/whole-file/whole-file.store.ts, src/process/alive.store.ts, src/pace/pace.store.ts, src/keyspace/keyspace.store.ts, src/config/root.store.ts, src/agents/read.store.ts, src/folder/folder.store.ts, src/record/record.store.ts, src/pause/pause.store.ts, src/factory/schedule/schedule.store.ts, src/factory/applied/applied.store.ts, src/factory/wiring/own-agent.store.ts, src/factory/factory.store.ts, src/record/files.store.ts, src/place/place.store.ts, src/workspace/worktree.store.ts, src/folder/write.store.ts, src/folder/lookup.store.ts, src/branches/branches.store.ts, src/branches/changes.store.ts, src/feed/feed.store.ts, src/standing/standing.store.ts, src/door/door.store.ts, src/keyspace/import.store.ts, src/runs/marks.store.ts, src/runs/records.store.ts, src/runs/runs.store.ts, src/level/level.store.ts, src/factory/rules/rules.store.ts, src/factory/servers/servers.store.ts, src/factory/door/factories.store.ts, src/factory/door/layer.store.ts, src/factory/instruction.store.ts, src/factory/door/folder.store.ts, src/folder/known.store.ts, src/factory/door/records.store.ts, src/cards/cards.store.ts, src/folder/version.store.ts, src/workflows/workflows.store.ts, src/template/door/templates.store.ts, src/subscription/subscription.store.ts, src/skills/skills.store.ts, src/skills/skill-door.store.ts, src/agents/agent-door.store.ts, src/agents/agent-memory.store.ts, src/script/script.store.ts, src/proposal/proposal.store.ts, src/start/files.store.ts, src/role/role.store.ts, src/role/ungranted.store.ts, src/release/release.store.ts, src/harness/models.store.ts',
   ]);
   assert.deepEqual(treeBreaks(unimported('src/agents/agents.store.ts')), [
     "src/agents/agents.store.ts is imported by no verb, no door and not by the client: a store file is the verbs' I/O",

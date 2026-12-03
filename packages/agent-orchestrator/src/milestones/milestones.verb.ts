@@ -67,7 +67,7 @@ export const milestonesNow = Effect.fn('milestonesNow')(function* () {
       .filter((v) => !v.readOnly && volumeRefusal(f, v, home, isDirectory) === undefined)
       .map((v) => ({ factory: f.name, at: path.resolve(v.path) })),
   );
-  const untrusted = writable.length === 0 ? [] : yield* untrustedPlaces(filed);
+  const untrusted = writable.length === 0 ? [] : yield* untrustedPlaces(filed, home);
   const trusted = (w: { factory: string; at: string }) => !untrusted.some((u) => u.factory === w.factory && path.resolve(u.place) === w.at);
   const volume = writable.some(trusted);
   const waiting = writable.find((w) => !trusted(w));

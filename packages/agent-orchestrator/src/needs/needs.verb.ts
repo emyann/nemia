@@ -273,8 +273,8 @@ export const factoryWorkflows = (factories: readonly FactoryListing[]) =>
  * The factories of `factories` whose places a harness trusts now (`untrustedPlaces`): a factory's workflow's checks run on the daemon
  * only where they would run in its session, as its fixes do (`fixRefusal`). A factory that does not read has no place, and stays.
  */
-export const trustedOf = Effect.fnUntraced(function* (factories: readonly FactoryListing[]) {
-  const untrusted = new Set((yield* untrustedPlaces(factories)).map((u) => u.factory));
+export const trustedOf = Effect.fnUntraced(function* (factories: readonly FactoryListing[], home: string) {
+  const untrusted = new Set((yield* untrustedPlaces(factories, home)).map((u) => u.factory));
   return factories.filter((f) => !untrusted.has(f.name));
 });
 
@@ -337,7 +337,7 @@ export const noRepositoryMessage = (need: Need) =>
 export const needsOnce = Effect.fn('needsOnce')(function* (memo: NeedsMemo, options: { shell?: string } = {}) {
   const home = memo.home;
   const listed = yield* listedAt(home);
-  const trusted = yield* trustedOf(listed);
+  const trusted = yield* trustedOf(listed, home);
   const workflows = factoryWorkflows(trusted);
   const targets = new Map<string, CheckAt>();
   for (const at of placeChecks(memo)) targets.set(checkKey(at), at);

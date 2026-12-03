@@ -37,8 +37,9 @@ export const DISK_EVERY: Duration.Input = '10 minutes';
  * The metrics of the store's disk, in the registry of whoever runs the sweep: the bytes a kind of a part holds (`disk.bytes`, by `part`
  * and `kind`, `DISK_KINDS`, and by `factory` where the part is kept by run or by task: `worktrees`, `runs`, `engine` and `sessions`),
  * the names that did not read and are in no byte (`disk.unread`, by `part`), and the bytes free on the file system that holds the
- * store and its size (`disk.free`, `disk.size`). `sessions` is kept outside the store, perhaps on another file system than the two
- * describe.
+ * store and its size (`disk.free`, `disk.size`). `sessions` is the harness's own records of the sessions, kept where the harness keeps
+ * them: outside the store, perhaps on another file system than the two describe, or, for a named factory's sessions, in the factory's
+ * harness folder inside it (`factories/<factory>/harness`), which the walk leaves to `sessions` so no byte is counted twice.
  */
 export const DISK_METRICS = {
   bytes: Metric.gauge('disk.bytes', { description: 'the bytes a kind of a part of the store holds on disk, as the last sweep read them' }),

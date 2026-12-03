@@ -69,14 +69,15 @@ const mayAskWords = (spec: Filed, held: boolean) =>
  * 7. a mount in `mounts` on a harness that does not hold its mode: its session would not reach the folder as asked;
  * 8. a `callAdmission` on a harness that runs no command before a call: its session would make every call unadmitted;
  * 9. a `projectMcp`: its session would not leave the checkout's servers out as asked;
- * 10. a long-lived task (`restartPolicy: 'Always'`) on a harness whose session ends with its turn; with no process holding the sessions,
+ * 10. a `harnessFolder`: its session would run under the harness's own folder, whatever the task says;
+ * 11. a long-lived task (`restartPolicy: 'Always'`) on a harness whose session ends with its turn; with no process holding the sessions,
  *     a harness that keeps one open ends its spawn `unstartable` (`LONG_LIVED_UNHELD`), which is not this refusal: whether a holder is
  *     there is the world's, read at the spawn;
- * 11. a `mayAsk` on a harness that holds no call for a person (`mayAskWords`);
- * 12. a list in `enabledSkills` on a harness that cannot close a session's skills, whose session would hold every skill it finds;
+ * 12. a `mayAsk` on a harness that holds no call for a person (`mayAskWords`);
+ * 13. a list in `enabledSkills` on a harness that cannot close a session's skills, whose session would hold every skill it finds;
  *     `'default'` goes anywhere;
- * 13. a `pictures` on a harness that shows a session no picture, whose session would start without them;
- * 14. a memory limit (`resources.limits.memory`) on a remote agent, whose process is the other party's and no cgroup of this host's
+ * 14. a `pictures` on a harness that shows a session no picture, whose session would start without them;
+ * 15. a memory limit (`resources.limits.memory`) on a remote agent, whose process is the other party's and no cgroup of this host's
  *     holds: an engine's `defaultLimits` never lands on such a task (`defaultsOf` in `admissionOf`), so a default makes none
  *     unfileable.
  */
@@ -150,6 +151,14 @@ const ASKED: readonly Asked[] = [
     says: (spec) =>
       `\`projectMcp\` says which servers of the checkout's \`.mcp.json\` the session loads, and the \`${spec.harness}\` harness loads no MCP server it could leave out: it would run as if nothing were asked.`,
     fix: { leave: () => 'leave `projectMcp` off', none: () => 'holds it' },
+  },
+  {
+    words: ['harnessFolder'],
+    asks: (spec) => askedIf(spec.config?.harnessFolder !== undefined, 'harnessFolder'),
+    only: 'local',
+    says: (spec) =>
+      `\`harnessFolder\` gives the session's harness a config folder of its own, and the \`${spec.harness}\` harness keeps none: it would run as if nothing were asked.`,
+    fix: { leave: () => 'leave `harnessFolder` off', none: () => 'runs under a folder of its own' },
   },
   {
     words: ['keepsOpen'],

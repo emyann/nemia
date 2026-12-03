@@ -188,6 +188,12 @@ const RunFileSchema = Schema.StructWithRest(
      * from a run file spawned before it was written, whose record is never read for a spend so far.
      */
     capUsd: Schema.optional(Schema.Finite),
+    /**
+     * The harness folder its request ran its session under (`config.harnessFolder`), written by the spawn: where the harness's own
+     * record of the session is looked for first (`HarnessSpec.transcript`). Absent where it asked none, and from a run file spawned
+     * before it was written, whose record is looked for in the engine's own folder.
+     */
+    harnessFolder: Schema.optional(Schema.String),
     /** For a spec with `input`: what the worker writes on the harness's stdin. Absent, the run takes no words. */
     input: Schema.optional(
       Schema.Struct({

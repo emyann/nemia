@@ -1099,9 +1099,7 @@ function ungrantedLines(fold: FeedFold, at: string, records: readonly UngrantedR
     };
     const base = { at, word: once.word, note: once.note, request: once.request, labels, involved: aboutOf(once) };
     const step = stepOf(r);
-    return [
-      upgraded(step === undefined ? ({ ...base, store: STORE } as StoreLine) : ({ ...base, run: step.run, step: step.step } as RunLine)),
-    ];
+    return [upgraded(step === undefined ? { ...base, store: STORE } : { ...base, run: step.run, step: step.step })];
   });
 }
 

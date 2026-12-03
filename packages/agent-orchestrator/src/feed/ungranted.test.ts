@@ -41,7 +41,7 @@ test('one record is one Ungranted line, Normal and the api’s, about its step, 
   );
   assert.equal(recordFeed(home, new Map(), { memo, at: AT, ungranted: [IN_RUN] }).lines.length, 0);
   assert.equal(recordFeed(home, new Map(), { memo: freshFeedMemo(), at: AT, ungranted: [IN_RUN] }).lines.length, 0);
-  const event = eventOf(readFeed(home, 0).lines[0]!, 0, 1);
+  const event = eventOf(readFeed(home, 0).lines[0], 0, 1);
   assert.equal(event.reason, 'Ungranted');
   assert.deepEqual(event.request, {
     subject: { kind: 'Agent', name: 'implement' },

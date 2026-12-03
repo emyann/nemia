@@ -274,7 +274,7 @@ describe("a templated factory moved to a store of a later install: its lineage, 
       }),
     );
     await answered(send(source, 'PUT', '/api/namespaces/mill/mcpservers/tracker', SERVER));
-    await answered(send(source, 'PUT', '/api/factories/mill/rules', { words: 'Keep drafts short.\n' }));
+    await answered(send(source, 'PUT', '/api/factories/mill/words', { rules: 'Keep drafts short.\n' }));
     sourceTree = path.join(source.home, 'factories', 'mill', 'tree');
     fs.writeFileSync(path.join(sourceTree, DRAFT), 'Draft it our way.\n');
     writeFactoryLevel(source.home, 'mill', { level: 'auto', since: SINCE });
@@ -353,7 +353,7 @@ describe("a templated factory moved to a store of a later install: its lineage, 
     const there = await answered<FactoryObject>(send(target, 'GET', '/api/factories/mill'));
     assert.deepEqual(there.spec.template, here.spec.template);
     assert.equal(there.spec.template?.version, '0.1.0', 'at the version it was applied at, not the one the target ships');
-    const rules = (s: Store) => answered<FactoryRules>(send(s, 'GET', '/api/factories/mill/rules'));
+    const rules = async (s: Store) => (await answered<{ rules: FactoryRules }>(send(s, 'GET', '/api/factories/mill/words'))).rules;
     assert.equal((await rules(target)).words, (await rules(source)).words);
     const instruction = async (s: Store) => {
       const {
@@ -362,7 +362,7 @@ describe("a templated factory moved to a store of a later install: its lineage, 
         store: kept,
         stored,
         error,
-      } = await answered<FactoryInstruction>(send(s, 'GET', '/api/factories/mill/instruction'));
+      } = (await answered<{ instruction: FactoryInstruction }>(send(s, 'GET', '/api/factories/mill/words'))).instruction;
       return { words, at, kept, stored, error };
     };
     assert.deepEqual(await instruction(target), await instruction(source));

@@ -92,7 +92,7 @@ async function typed(env: NodeJS.ProcessEnv, argv: readonly string[], code = 0) 
 const millFiled = await (async () => {
   const env = laptop();
   await typed(env, ['factory', 'add', 'mill', '--volume', `${MILL}:rw`]);
-  await typed(env, ['factory', 'instruction', 'mill', '--store']);
+  await typed(env, ['factory', 'words', 'mill', '--store']);
   return 'mill';
 })();
 
@@ -102,7 +102,7 @@ test("a write changes the daemon's store, its file read on this machine and sent
   await typed(env, ['pause-timeout', '10m']);
   assert.ok(changed(before, filesOf(exposed.root)).length > 0, 'the timeout is written there');
   write(path.join(HERE, 'words.md'), 'Keep it short.\n');
-  await typed(env, ['factory', 'instruct', millFiled, '--file', 'words.md']);
+  await typed(env, ['factory', 'words', millFiled, '--instruction', 'words.md']);
   const after = filesOf(exposed.root);
   assert.ok(
     Object.values(after).some((text) => text.includes('Keep it short.')),
@@ -165,8 +165,8 @@ test("`nemia template export --factory` under a remote context writes the factor
   const env = laptop();
   write(path.join(HERE, 'rules.md'), 'Ship small changes.\n');
   write(path.join(HERE, 'instruction.md'), 'Mill makes the flour.\n');
-  await typed(env, ['factory', 'rules', millFiled, '--file', 'rules.md']);
-  await typed(env, ['factory', 'instruct', millFiled, '--file', 'instruction.md']);
+  await typed(env, ['factory', 'words', millFiled, '--rules', 'rules.md']);
+  await typed(env, ['factory', 'words', millFiled, '--instruction', 'instruction.md']);
   const dir = path.join(scratch('nemia-remote-export-'), 'mill-template');
   const exported = await typed(env, ['template', 'export', dir, '--from', MILL, '--factory', millFiled]);
   assert.match(exported.out, /written: /);

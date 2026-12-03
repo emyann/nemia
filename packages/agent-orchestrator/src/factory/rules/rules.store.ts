@@ -118,7 +118,7 @@ export function rulesWritten(file: string, factory: Pick<Factory, 'name' | 'tree
   const { name } = factory;
   if (!words.trim())
     throw new Invalid({
-      message: `the rules of ${name} are blank. Write the words every agent hired into it is to be told, or clear them: nemia factory rules ${name} --clear. Nothing was written.`,
+      message: `the rules of ${name} are blank. Write the words every agent hired into it is to be told, or clear them: nemia factory words ${name} --clear-rules. Nothing was written.`,
     });
   const refused = factoryRulesRefusal(file, words);
   if (refused !== undefined) throw new Invalid({ message: `${refused} Nothing was written.` });

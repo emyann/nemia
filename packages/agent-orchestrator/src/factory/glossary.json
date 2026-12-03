@@ -256,6 +256,16 @@
       ]
     },
     {
+      "term": "Factory's words",
+      "meaning": "a factory's rules, told to every agent hired into it, and its instruction, what Nemia is to know of it: read together by `nemia factory words <name>` and written one part a call, by a flag each (`--rules`, `--instruction`, and `--path`, `--store` or `--clear-place` for where the instruction is kept; `--clear-rules` and `--clear-instruction` take a part off). An agent never writes the rules or the instruction's words, and proposes them instead (`PROPOSED_INSTEAD`); where the instruction is kept it asks the person to set.",
+      "type": "FactoryWords",
+      "retired": [
+        { "spelling": "factory rules", "card": "tool-reduction: One read and one write for a factory's words" },
+        { "spelling": "factory instruction", "card": "tool-reduction: One read and one write for a factory's words" },
+        { "spelling": "factory instruct", "card": "tool-reduction: One read and one write for a factory's words" }
+      ]
+    },
+    {
       "term": "Adoption",
       "meaning": "a factory made by hand taken over in place by a template: `nemia factory adopt <name> --template … --dry-run` previews it as a plan with its digest, and `nemia factory adopt … --plan <digest>` writes it, the render staged as the factory's base and tree and the template named in its file; its name, repositories, schedules, instruction, cards, runs and stats stay. The plan is `AdoptPlan`, judged by `adoptRefusal` in `packages/agent-orchestrator/src/adopt/adopt.ts`.",
       "type": "AdoptPlan"

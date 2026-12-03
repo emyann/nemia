@@ -7,7 +7,7 @@
  * either drifts.
  */
 import { Api, type DescribedApi, shellGuidance, type Spec, toolLinesOf, toolWordsOf } from 'objects';
-import type { CommandClass } from '../admission/index.ts';
+import { agentClassOf, PROPOSED_INSTEAD, type CommandClass } from '../admission/index.ts';
 import { CLI_VERBS, helpOf, toolsOf, type CommandSpec } from '../command/command.ts';
 import { renderFrontmatter } from '../frontmatter/frontmatter.ts';
 import { TABLE } from '../command/commands.verb.ts';
@@ -74,6 +74,20 @@ function wordsLine(entry: Entry) {
   return tools.length > 0 ? [`each tool's words: ${tools.join(', ')}`] : [];
 }
 
+/** The words of a setter that prompt the person: its `setsBy`, less what an agent proposes instead (`agentClassOf`). */
+const asked = (entry: Entry) => {
+  const own = agentClassOf(entry);
+  return (typeof own === 'object' && 'setsBy' in own ? own.setsBy : []).join(', ');
+};
+
+/** The words of a setter that an agent never types, which it proposes instead (`PROPOSED_INSTEAD`): a line that says so, or none. */
+const proposes = (entry: Entry) => {
+  const row = PROPOSED_INSTEAD.find((r) => r.name === entry.name);
+  return row === undefined
+    ? []
+    : [`never type ${row.flags.join(', ')}: propose the factory's rules or instruction instead (nemia propose)`];
+};
+
 /**
  * An entry's help, for a command that reads bare the words that make it prompt the person, where its tools' words are (`wordsLine`) and
  * where it is served (`servedLine`).
@@ -84,7 +98,7 @@ function helpLines(entry: Entry) {
       ? []
       : 'readsUnder' in entry.class
         ? [`reads with ${entry.class.readsUnder}; asked every time without it`]
-        : [`reads bare; prompts the person given ${entry.class.setsBy.join(', ')}`];
+        : [`reads bare; prompts the person given ${asked(entry)}`, ...proposes(entry)];
   return [...entry.help, ...bare, ...wordsLine(entry), ...servedLine(entry)];
 }
 

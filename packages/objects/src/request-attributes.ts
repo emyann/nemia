@@ -266,7 +266,10 @@ export const REQUEST_ATTRIBUTES: { readonly [K in ApiEndpointName]: RequestAttri
   'clusterrolebindings.delete': at('delete', 'clusterrolebindings', null, 'delete'),
 };
 
-/** The resource of a rule that names the attributes: the resource, and `<resource>/<sub-resource>` where it has one. */
+/**
+ * The resource of a rule that names the attributes: the resource, and `<resource>/<sub-resource>` where it has one.
+ * @param attributes The request's resource and its sub-resource, null for none.
+ */
 export const ruleResourceOf = (attributes: Pick<RequestAttributes, 'resource' | 'subresource'>) =>
   attributes.subresource === null ? attributes.resource : `${attributes.resource}/${attributes.subresource}`;
 

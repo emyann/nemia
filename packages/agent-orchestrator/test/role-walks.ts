@@ -119,7 +119,7 @@ export const ROLE_WALKS: Readonly<Record<string, readonly Walk[]>> = {
     {
       name: 'a binding is written and read, and one whose role reference is no kind is Invalid',
       walk: async ({ door }) => {
-        const spec = { roleRef: { kind: 'Role', name: 'reader' }, subjects: [{ kind: 'Agent', name: 'grace' }] } as const;
+        const spec = { roleRef: { kind: 'Role', name: 'reader' }, subjects: [{ kind: 'Agent', name: 'reviewer' }] } as const;
         await settled(door.bindings.write({ namespace: 'acme', name: 'b', since: 'then', spec }));
         const broken = { roleRef: { kind: 'User', name: 'x' }, subjects: [] } as never;
         return [
@@ -127,7 +127,7 @@ export const ROLE_WALKS: Readonly<Record<string, readonly Walk[]>> = {
           await acted(door.bindings.write({ namespace: 'acme', name: 'c', since: 'then', spec: broken })),
         ];
       },
-      says: [{ roleRef: { kind: 'Role', name: 'reader' }, subjects: [{ kind: 'Agent', name: 'grace' }] }, { refused: 'Invalid' }],
+      says: [{ roleRef: { kind: 'Role', name: 'reader' }, subjects: [{ kind: 'Agent', name: 'reviewer' }] }, { refused: 'Invalid' }],
     },
   ],
   'clusterBindings.write': [

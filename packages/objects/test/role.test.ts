@@ -41,9 +41,9 @@ describe('a binding', () => {
   const roleRef = { kind: 'ClusterRole', name: 'view' };
   test('names a role and subjects of an agent, a step or a program', () => {
     const subjects = [
-      { kind: 'Agent', name: 'grace' },
-      { kind: 'Step', workflow: 'build', name: 'implement', namespace: 'nemia' },
-      { kind: 'Program', name: 'land' },
+      { kind: 'Agent', name: 'reviewer' },
+      { kind: 'Step', workflow: 'tidy', name: 'plan', namespace: 'nemia' },
+      { kind: 'Program', name: 'sweeper' },
     ];
     assert.ok(decodes(RoleBindingSpec, { roleRef: { kind: 'Role', name: 'r' }, subjects }));
     assert.ok(decodes(ClusterRoleBindingSpec, { roleRef, subjects }));

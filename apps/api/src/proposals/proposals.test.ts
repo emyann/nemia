@@ -436,10 +436,10 @@ test("roles and their bindings are the person's: written, read, listed and remov
   );
   assert.equal((await ask('/api/clusterroles/view', 'PUT', role)).status, 422, 'a built-in role is read-only');
   assert.equal((await ask('/api/clusterroles/view', 'DELETE', {})).status, 422);
-  const everywhere = { roleRef: { kind: 'ClusterRole', name: 'view' }, subjects: [{ kind: 'Program', name: 'land' }] };
-  assert.equal((await ask('/api/clusterrolebindings/landers', 'PUT', everywhere)).status, 200);
-  assert.equal((await ask('/api/clusterrolebindings/landers', 'DELETE', {}, token)).status, 403);
-  assert.equal((await ask('/api/clusterrolebindings/landers', 'DELETE', {})).status, 200);
+  const everywhere = { roleRef: { kind: 'ClusterRole', name: 'view' }, subjects: [{ kind: 'Program', name: 'sweeper' }] };
+  assert.equal((await ask('/api/clusterrolebindings/sweepers', 'PUT', everywhere)).status, 200);
+  assert.equal((await ask('/api/clusterrolebindings/sweepers', 'DELETE', {}, token)).status, 403);
+  assert.equal((await ask('/api/clusterrolebindings/sweepers', 'DELETE', {})).status, 200);
   assert.equal((await ask(`${ns}/rolebindings/readers`, 'DELETE', {})).status, 200);
   const removed = await ask(`${ns}/roles/reader`, 'DELETE', {});
   assert.equal(removed.status, 200);

@@ -156,40 +156,112 @@ const clusterBindings = verbsOf<ClusterRoleBindingSpec, ClusterRoleBinding>({
   object: (record, at) => ({ apiVersion: API_VERSION, kind: 'ClusterRoleBinding', metadata: meta(record, at), spec: record.spec }),
 });
 
-/** The roles of `factory`. */
+/**
+ * The roles of `factory`.
+ * @param factory The factory whose namespace holds the object.
+ */
 export const rolesList = (factory: string) => roles.list(factory);
-/** `name`'s role in `factory`; `Missing` where the person wrote none. */
+
+/**
+ * `name`'s role in `factory`; `Missing` where the person wrote none.
+ * @param factory The factory whose namespace holds the object.
+ * @param name The object's name.
+ */
 export const roleGet = (factory: string, name: string) => roles.get(factory, name);
-/** The role `name` of `factory` written whole by `caller`, the person: the object written. */
+
+/**
+ * The role `name` of `factory` written whole by `caller`, the person: the object written.
+ * @param caller Who asks: only the person writes.
+ * @param factory The factory whose namespace holds the object.
+ * @param name The object's name.
+ * @param spec The object's spec, written whole.
+ */
 export const rolePut = (caller: ProposalCaller, factory: string, name: string, spec: RoleSpec) => roles.put(caller, factory, name, spec);
-/** The role `name` of `factory` removed by `caller`, the person: the object removed. */
+
+/**
+ * The role `name` of `factory` removed by `caller`, the person: the object removed.
+ * @param caller Who asks: only the person writes.
+ * @param factory The factory whose namespace holds the object.
+ * @param name The object's name.
+ */
 export const roleRemove = (caller: ProposalCaller, factory: string, name: string) => roles.remove(caller, factory, name);
 
 /** The store-wide roles, Nemia's built-in view, edit and admin first. */
 export const clusterRolesList = clusterRoles.list(null);
-/** The store-wide role `name`, built in or written. */
+
+/**
+ * The store-wide role `name`, built in or written.
+ * @param name The object's name.
+ */
 export const clusterRoleGet = (name: string) => clusterRoles.get(null, name);
-/** The store-wide role `name` written whole by `caller`, the person; a built-in name is refused. */
+
+/**
+ * The store-wide role `name` written whole by `caller`, the person; a built-in name is refused.
+ * @param caller Who asks: only the person writes.
+ * @param name The object's name.
+ * @param spec The object's spec, written whole.
+ */
 export const clusterRolePut = (caller: ProposalCaller, name: string, spec: RoleSpec) => clusterRoles.put(caller, null, name, spec);
-/** The store-wide role `name` removed by `caller`, the person; a built-in name is refused. */
+
+/**
+ * The store-wide role `name` removed by `caller`, the person; a built-in name is refused.
+ * @param caller Who asks: only the person writes.
+ * @param name The object's name.
+ */
 export const clusterRoleRemove = (caller: ProposalCaller, name: string) => clusterRoles.remove(caller, null, name);
 
-/** The role bindings of `factory`. */
+/**
+ * The role bindings of `factory`.
+ * @param factory The factory whose namespace holds the object.
+ */
 export const roleBindingsList = (factory: string) => bindings.list(factory);
-/** `name`'s role binding in `factory`; `Missing` where the person wrote none. */
+
+/**
+ * `name`'s role binding in `factory`; `Missing` where the person wrote none.
+ * @param factory The factory whose namespace holds the object.
+ * @param name The object's name.
+ */
 export const roleBindingGet = (factory: string, name: string) => bindings.get(factory, name);
-/** The role binding `name` of `factory` written whole by `caller`, the person. */
+
+/**
+ * The role binding `name` of `factory` written whole by `caller`, the person.
+ * @param caller Who asks: only the person writes.
+ * @param factory The factory whose namespace holds the object.
+ * @param name The object's name.
+ * @param spec The object's spec, written whole.
+ */
 export const roleBindingPut = (caller: ProposalCaller, factory: string, name: string, spec: RoleBindingSpec) =>
   bindings.put(caller, factory, name, spec);
-/** The role binding `name` of `factory` removed by `caller`, the person. */
+
+/**
+ * The role binding `name` of `factory` removed by `caller`, the person.
+ * @param caller Who asks: only the person writes.
+ * @param factory The factory whose namespace holds the object.
+ * @param name The object's name.
+ */
 export const roleBindingRemove = (caller: ProposalCaller, factory: string, name: string) => bindings.remove(caller, factory, name);
 
 /** The store-wide role bindings. */
 export const clusterRoleBindingsList = clusterBindings.list(null);
-/** The store-wide role binding `name`. */
+
+/**
+ * The store-wide role binding `name`.
+ * @param name The object's name.
+ */
 export const clusterRoleBindingGet = (name: string) => clusterBindings.get(null, name);
-/** The store-wide role binding `name` written whole by `caller`, the person. */
+
+/**
+ * The store-wide role binding `name` written whole by `caller`, the person.
+ * @param caller Who asks: only the person writes.
+ * @param name The object's name.
+ * @param spec The object's spec, written whole.
+ */
 export const clusterRoleBindingPut = (caller: ProposalCaller, name: string, spec: ClusterRoleBindingSpec) =>
   clusterBindings.put(caller, null, name, spec);
-/** The store-wide role binding `name` removed by `caller`, the person. */
+
+/**
+ * The store-wide role binding `name` removed by `caller`, the person.
+ * @param caller Who asks: only the person writes.
+ * @param name The object's name.
+ */
 export const clusterRoleBindingRemove = (caller: ProposalCaller, name: string) => clusterBindings.remove(caller, null, name);

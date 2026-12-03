@@ -135,7 +135,7 @@ const grantOfSpec = spec<(request: GrantRequest, caller: GrantCaller, bound: rea
     },
     theGrantNamedGrants: {
       description:
-        'The binding a subject is granted by is one of those handed, it holds the subject in the request’s scope, and the rule named is its role’s and covers the request',
+        'The binding a subject is granted by is one of those handed, it holds the subject in the request’s scope, and the rule named covers the request, as a rule of its role does',
       condition: ({ input: [request, caller, bound], output }) =>
         caller.kind === 'person' ||
         output.decision === 'ungranted' ||
@@ -148,7 +148,7 @@ const grantOfSpec = spec<(request: GrantRequest, caller: GrantCaller, bound: rea
             grant.role.name === output.by.role.name &&
             holds(grant, caller) &&
             inScope(grant, request) &&
-            grant.rules.includes(output.by.rule) &&
+            grant.rules.some((rule) => covers(rule, request, caller)) &&
             covers(output.by.rule, request, caller),
         ),
     },

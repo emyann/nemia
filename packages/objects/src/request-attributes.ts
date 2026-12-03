@@ -136,7 +136,6 @@ export const REQUEST_ATTRIBUTES: { readonly [K in ApiEndpointName]: RequestAttri
   'agents.tryLibrary': at('create', 'agents', 'try', 'agents run'),
   'agents.copyLibrary': at('create', 'agents', 'copy', 'copy'),
   'agents.putInstructions': at('update', 'agents', 'instructions', 'agents custom'),
-  'agents.deleteInstructions': at('delete', 'agents', 'instructions', 'agents custom'),
   'agents.list': at('list', 'agents', null, 'get'),
   'agents.get': at('get', 'agents', null, 'get'),
   'agents.create': at('create', 'agents', null, null),

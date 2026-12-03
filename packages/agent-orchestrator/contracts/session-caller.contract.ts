@@ -20,14 +20,24 @@ import type { FloorNarrowing } from './token-floor.contract.ts';
 export type TokenNeed = 'none' | 'token' | 'standing';
 
 /**
- * What the store keeps of a session token it minted, found by the token's digest: the session's agent, its factory (null for a session
- * of the store's own, Nemia's, which works in every factory), and the run, step and try it was filed for (null for a session that is no
+ * What a session token was minted for, the subject its roles are bound to: `agent`, a session or a command that runs as an agent (a
+ * step's, or Nemia's); `step`, a command node or a check whose step names no agent, which runs under its step's name; `program`, a
+ * factory's program, under its own name. Kubernetes' subject kinds have none of these: a binding names them (objects' `RoleSubject`).
+ */
+export type TokenSubject = 'agent' | 'step' | 'program';
+
+/**
+ * What the store keeps of a session token it minted, found by the token's digest: the session's agent (a step's name where it runs as
+ * its step, a program's name for a program), what it was minted for (`holds`), its factory (null for a session of the store's own,
+ * Nemia's, which works in every factory), and the run, its workflow, the step and try it was filed for (null for a session that is no
  * run's).
  */
 export type TokenRecord = {
   readonly agent: string;
+  readonly holds: TokenSubject;
   readonly factory: string | null;
   readonly run: string | null;
+  readonly workflow: string | null;
   readonly step: string | null;
   readonly attempt: number;
 };
@@ -47,16 +57,18 @@ export type StandingRecord = { readonly name: string; readonly holder: TokenHold
 
 /**
  * The caller a request is: the person, under the name of the token it presented (null: an in-process program, which presents none); an
- * agent, by a live session (its run and step, `token` null) or by a standing token (its name, run and step null, and its narrowing); or
- * refused with its reason.
+ * agent, by a live session (what it was minted for, its run, workflow and step, `token` null) or by a standing token (an agent's, its
+ * name, run, workflow and step null, and its narrowing); or refused with its reason.
  */
 export type CallerOf =
   | { readonly kind: Extract<CallerKind, 'person'>; readonly token: string | null }
   | {
       readonly kind: Extract<CallerKind, 'agent'>;
       readonly agent: string;
+      readonly holds: TokenSubject;
       readonly factory: string | null;
       readonly run: string | null;
+      readonly workflow: string | null;
       readonly step: string | null;
       readonly token: string | null;
       readonly narrowed: FloorNarrowing | null;
@@ -91,15 +103,17 @@ const callerOfSpec = spec<
     },
     anAgentHeldTokenIsItsAgent: {
       description:
-        'A standing token an agent holds is that agent, in the factory it is bound to, under the token’s name and narrowing, in no run',
+        'A standing token an agent holds is that agent, as an agent, in the factory it is bound to, under the token’s name and narrowing, in no run, workflow or step',
       condition: ({ input: [presented, , standing], output }) =>
         !(presented && standing !== null && standing.holder.kind === 'agent') ||
         (output.kind === 'agent' &&
           output.agent === standing.holder.agent &&
+          output.holds === 'agent' &&
           output.factory === standing.holder.factory &&
           output.narrowed === standing.holder.narrowed &&
           output.token === standing.name &&
           output.run === null &&
+          output.workflow === null &&
           output.step === null),
     },
     aSessionTokenIsNeverThePerson: {
@@ -122,13 +136,16 @@ const callerOfSpec = spec<
         !(sessionSide(presented, standing) && record !== null && need !== 'standing' && !live) || refusedFor(output, 'session-ended'),
     },
     liveIsItsAgent: {
-      description: "A live session's token, where the route takes a session's, is its agent, in its factory, run and step",
+      description:
+        "A live session's token, where the route takes a session's, is its agent, as what it was minted for, in its factory, run, workflow and step",
       condition: ({ input: [presented, need, standing, record, live], output }) =>
         !(sessionSide(presented, standing) && record !== null && need !== 'standing' && live) ||
         (output.kind === 'agent' &&
           output.agent === record.agent &&
+          output.holds === record.holds &&
           output.factory === record.factory &&
           output.run === record.run &&
+          output.workflow === record.workflow &&
           output.step === record.step &&
           output.token === null &&
           output.narrowed === null),

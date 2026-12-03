@@ -62,6 +62,15 @@ const LEVEL_WORDS: Record<Level, string> = { manual: 'Manual', 'semi-auto': 'Sem
 export const levelWord = (level: Level) => LEVEL_WORDS[level];
 
 /**
+ * The line under her name in the sidebar: her level and whether her session is up, down or resting, as `Semi-auto · up`; the sidebar
+ * draws it in capitals.
+ * @param level Her level, the store's.
+ * @param presence Her presence, whose `down` and `resting` say her session.
+ */
+export const herLine = (level: Level, presence: Pick<Presence, 'down' | 'resting'>) =>
+  `${levelWord(level)} · ${presence.down ? 'down' : presence.resting ? 'resting' : 'up'}`;
+
+/**
  * A factory's level in words at `now`, named the store's own when it is the default factory (`byDefault`): a raise with its end, said as
  * `clockWord` says a time, and the default after it; else whose default it is.
  * @param row The factory's row: its own level, its default and its raise, if any.

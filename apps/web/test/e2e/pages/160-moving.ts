@@ -1,4 +1,4 @@
-import { sidebar } from '../board.ts';
+import {} from '../board.ts';
 import { expectCount, settled } from '../checks.ts';
 import { NEIGHBOUR } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -11,7 +11,6 @@ export default {
   name: 'moving',
   route: `/runs/${NEIGHBOUR.id}`,
   expect: async (page) => {
-    await sidebar(page);
     const graph = page.locator(`section[aria-label="The run's steps as a graph"]`);
     await expectCount(
       graph.locator('.react-flow__node'),

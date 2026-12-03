@@ -1,4 +1,4 @@
-import { machineBarOf, partOf, sidebar } from '../board.ts';
+import { machineBarOf, partOf } from '../board.ts';
 import { expectCount, expectInside, expectNone, expectTexts, expectVisible, Refused } from '../checks.ts';
 import { FAKE, SESSION } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -16,7 +16,6 @@ export default {
   name: 'session',
   route: `/runs/${FAKE.id}/steps/${SESSION.step}`,
   expect: async (page) => {
-    await sidebar(page);
     const top = page.locator('header[aria-label="The step"]');
     await expectVisible(top.getByRole('heading', { level: 1, name: SESSION.step, exact: true }), 'the page is headed by the step');
     const part = partOf(page, SESSION.step);

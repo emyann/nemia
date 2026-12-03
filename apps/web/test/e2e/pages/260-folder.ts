@@ -1,4 +1,4 @@
-import { openFold, partOf, sidebar } from '../board.ts';
+import { openFold, partOf } from '../board.ts';
 import { expectCount, expectVisible, Refused, settled, WAIT_MS } from '../checks.ts';
 import { FOLDER } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -17,7 +17,6 @@ export default {
   name: 'folder',
   route: `/runs/${FOLDER.id}`,
   expect: async (page) => {
-    await sidebar(page);
     const article = page.locator('article').first();
 
     const where = await openFold(article.locator('section[aria-label="Receipts"]'), 'where');

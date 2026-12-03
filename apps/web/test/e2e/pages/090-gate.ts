@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
-import { expectRendered, fed, openFold, partOf, photograph, sidebar, themeOf, stepBar, isRunAction } from '../board.ts';
+import { expectRendered, fed, openFold, partOf, photograph, themeOf, stepBar, isRunAction } from '../board.ts';
 import { expectCount, expectInside, expectLeftOf, expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
 import { GATED } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -43,7 +43,6 @@ export default {
   name: 'gate',
   route: `/runs/${GATED.id}`,
   expect: async (page) => {
-    await sidebar(page);
     const { id, gated } = GATED;
     const seededRecord = storedRecordText(id);
     const approved = (r: { request: () => { method: () => string }; url: () => string }) =>

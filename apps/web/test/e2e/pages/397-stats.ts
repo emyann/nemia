@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { litOf, photograph, railPlace, sidebar, themeOf } from '../board.ts';
+import { litOf, photograph, storeLineOf, themeOf } from '../board.ts';
 import { expectCount, expectVisible, settled } from '../checks.ts';
 import type { PageSpec } from '../visit.ts';
 import { OUT } from '../world.ts';
@@ -12,10 +12,9 @@ export default {
   name: 'stats',
   route: '/agents',
   expect: async (page) => {
-    await sidebar(page);
-    await railPlace(page, 'Stats').click();
+    await storeLineOf(page, 'Stats').click();
     await page.waitForURL((url) => url.pathname === '/stats');
-    await expectVisible(railPlace(page, 'Stats').and(litOf(page)), 'the rail lights Stats on its page');
+    await expectVisible(storeLineOf(page, 'Stats').and(litOf(page)), 'the sidebar lights Stats on its page');
     await expectCount(litOf(page), 1, 'and no other destination');
     await expectVisible(
       page.locator('header[data-frame-header] [data-page-name]').getByText('Stats', { exact: true }),

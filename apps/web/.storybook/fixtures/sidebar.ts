@@ -1,0 +1,19 @@
+/** The runs the sidebar's stories draw: which wait on the person, and in which factory a session is at work. */
+import type { OpenRuns } from '@/lib/api/runs';
+import { listed, summary, waitingRun } from '../../test/run.fixture';
+import { openRuns } from './proposals';
+
+/** A run of `factory` that waits on the person at its gate. */
+export const waits = (id: string, factory: string | null) =>
+  waitingRun(summary([['plan', 'awaiting approval']], { id, factory, moving: false, waitingOnYou: ['plan'] }));
+
+/** A run of `factory` a session of which is at work. */
+const works = (id: string, factory: string | null) => listed(summary([['build', 'running (working)']], { id, factory }));
+
+/** The drawing's runs: three wait in the first factory and one in harbour; a session is at work in the first and in tsverify. */
+export const DRAWN_RUNS: OpenRuns = {
+  ...openRuns(4),
+  counts: { waiting: 4, inFlight: 2, finished: 0 },
+  waiting: [waits('a-1', 'nemia'), waits('a-2', 'nemia'), waits('a-3', 'nemia'), waits('b-1', 'harbour')],
+  inFlight: [works('c-1', 'nemia'), works('d-1', 'tsverify')],
+};

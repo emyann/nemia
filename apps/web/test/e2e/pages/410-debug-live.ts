@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { PATH_POLL_MS } from '../../../src/lib/lifecyclePath.ts';
-import { fed, LEDGER, openDebug, partOf, photograph, sidebar, themeOf, isRunAction } from '../board.ts';
+import { fed, LEDGER, openDebug, partOf, photograph, themeOf, isRunAction } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { FAKE, SESSION } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -25,7 +25,6 @@ export default {
   name: 'debug-live',
   route: `/runs/${FAKE.id}`,
   expect: async (page) => {
-    await sidebar(page);
     const { id } = FAKE;
     const step = SESSION.step;
     const first = `${id}-${step}`;

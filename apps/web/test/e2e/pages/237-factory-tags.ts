@@ -66,7 +66,7 @@ export default {
     await expectCount(
       page.getByRole('link', { name: "Show every factory's" }),
       0,
-      "with no link of its own back: the sidebar's picker does that",
+      "with no link of its own back: the sidebar's factory lines do that",
     );
 
     const { good, yours } = WORKFLOWS;

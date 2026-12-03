@@ -4,7 +4,7 @@ import { FINISHED_SELECTOR, OPEN_SELECTOR, type OpenRuns } from '../../../src/li
 import { barValue } from '../../../src/lib/bar.ts';
 import { openBlockOf, runsOf } from '../../../src/lib/factories.ts';
 import { atWork, atWorkWords } from '../../../src/lib/footer.ts';
-import { factoriesAnswered, gaugesOf, openAnswered, railPlace } from '../board.ts';
+import { factoriesAnswered, gaugesOf, openAnswered, storeLineOf } from '../board.ts';
 import { expectNone, expectTexts, idle, Refused } from '../checks.ts';
 import { FACTORIES } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -23,10 +23,10 @@ async function visit(page: Page, to: string) {
   await idle(page);
 }
 
-/** The rail's Waiting badge counts what `open`, the api's light answer across every factory, says waits; none for none. */
+/** The sidebar's Waiting badge counts what `open`, the api's light answer across every factory, says waits; none for none. */
 async function railCounts(page: Page, open: OpenRuns, where: string) {
   await expectTexts(
-    railPlace(page, 'Waiting').locator('[data-slot="badge"]'),
+    storeLineOf(page, 'Waiting').locator('[data-slot="badge"]'),
     open.counts.waiting ? [String(open.counts.waiting)] : [],
     `${where}: the Waiting badge counts what the api says waits`,
   );

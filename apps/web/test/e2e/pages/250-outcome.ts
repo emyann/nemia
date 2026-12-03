@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { fed, openFold, partOf, photograph, sidebar, themeOf, stepBar } from '../board.ts';
+import { fed, openFold, partOf, photograph, themeOf, stepBar } from '../board.ts';
 import { expectCount, expectDrawn, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { png } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -270,7 +270,6 @@ export default {
   name: 'outcome',
   route: '/runs',
   expect: async (page) => {
-    await sidebar(page);
     const written = writeRun(store!);
     try {
       await page.goto(new URL(`/runs/${OUTCOME.id}`, page.url()).href, { waitUntil: 'load' });

@@ -282,12 +282,3 @@
   --frame-measure: 48rem;
   --frame-gutter: 1rem;
 }
-
-/*
- * The rail's count in the board's meanings, never the kit's red, which on the board is failure: Waiting counts what waits on you, in
- * yours. The destination is found by the name the kit gives it, its label then its badge's words.
- */
-[data-frame-rail] [data-slot='navigation-rail-item'][aria-label^='Waiting,'] [data-slot='badge'] {
-  background-color: var(--meaning-yours);
-  color: var(--meaning-on-yours);
-}

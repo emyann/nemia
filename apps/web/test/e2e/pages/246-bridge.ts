@@ -108,11 +108,11 @@ async function expectStep(page: Page) {
     await section.scrollIntoViewIfNeeded();
     await settled(page);
     await photograph(section, path.join(OUT, `bridge-step-${await themeOf(page)}.png`));
-    await page.unroute(isDetail);
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
     const down = await onRun(page, DOWN);
     await expectWhy(page, down.locator('[data-fact="reach"] [data-bridge-why]'), down, `${FAKE.unverified}'s section`, 'step');
   } finally {
-    await page.unroute(isDetail);
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
   }
 }
 
@@ -143,13 +143,13 @@ export default {
       await reach.scrollIntoViewIfNeeded();
       await settled(page);
       await photograph(reach, path.join(OUT, `bridge-nemia-${await themeOf(page)}.png`));
-      await page.unroute(isLevel);
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
       const down = await onSettings(page, DOWN);
       await expectWhy(page, down.locator('[data-bridge-why]'), down, 'her reach', 'nemia');
       const told = await down.getByText('is not up').count();
       if (told !== 1) throw new Refused(`why her link is not up is said once — it is said ${told} times`);
     } finally {
-      await page.unroute(isLevel);
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
     }
     await expectStep(page);
   },

@@ -6,7 +6,7 @@ import { GLYPH_NAMES, Glyph } from './Glyph';
 const meta: Meta<typeof Glyph> = { title: 'Look/Glyph', component: Glyph };
 export default meta;
 
-/** The fifteen glyphs, each over its name. */
+/** Every glyph, each over its name. */
 export const EveryGlyph: StoryObj<typeof Glyph> = {
   args: { name: 'home', size: 44 },
   render: ({ size }) => (

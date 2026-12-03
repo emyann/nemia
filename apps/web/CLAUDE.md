@@ -304,7 +304,8 @@ here.
   (`routes/__root.tsx`), narrower than the window beside her docked sheet. A page's or a part's layout variant is `@<size>/page:` by the
   window's step less the docked sidebar (`sm`→`@md`, `md`→`@lg`, `lg`→`@3xl`, `xl`→`@5xl`), a `max-` one written as its complement (Tailwind
   writes no named `@max-`); a window breakpoint stays only where `KEPT` says why (the bar, a portaled sheet), held by
-  `test/page-room.test.ts`.- An approval is `useApprove` (`lib/useApprove.ts`) wherever a person approves, the card's and the gate's confirm alike. A run's wait on runs, or its hold, is drawn by `components/run/RunWait.tsx`, a proposal's
+  `test/page-room.test.ts`.
+- An approval is `useApprove` (`lib/useApprove.ts`) wherever a person approves, the card's and the gate's confirm alike. A run's wait on runs, or its hold, is drawn by `components/run/RunWait.tsx`, a proposal's
   phase tag and Widens mark by `components/gate/ProposalTags.tsx`, and a graph's edges from `StepGraphFacts` (`stepEdges`).
 - The steps at work by an agent in the runs not finished have one writer, `stepsAtWorkOf` (`lib/atWork.ts`), which a
   factory agent's page reads; what that page says an agent is doing is `activityOf`, proved by `contracts/agent-activity.contract.ts`, which

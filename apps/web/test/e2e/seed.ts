@@ -251,7 +251,7 @@ export const NEIGHBOUR = {
   running: 'plan->draft',
   /** Into ship, which will never be filed behind the failed sketch: to come, and still. */
   still: 'sketch->ship',
-  /** The agent `draft` is given, at work in it: the Overview's strip shows it among the agents at work. */
+  /** The agent `draft` is given, at work in it: the gauges and its agent's page show it at work. */
   agent: 'drafter',
 } as const;
 

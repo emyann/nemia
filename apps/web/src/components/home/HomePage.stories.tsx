@@ -147,8 +147,13 @@ export const FileDoesNotRead: Story = {
 export const Narrow: Story = {
   args: { width: 360 },
   play: async ({ canvasElement }) => {
-    for (const link of canvasElement.querySelectorAll('li[data-home-factory] a')) {
-      await expect((link as HTMLElement).scrollWidth).toBeLessThanOrEqual((link as HTMLElement).clientWidth + 1);
+    for (const row of canvasElement.querySelectorAll('li[data-home-factory]')) {
+      const box = row.getBoundingClientRect();
+      for (const link of row.querySelectorAll('a')) {
+        const at = link.getBoundingClientRect();
+        await expect(at.left).toBeGreaterThanOrEqual(box.left - 1);
+        await expect(at.right).toBeLessThanOrEqual(box.right + 1);
+      }
     }
   },
 };

@@ -1176,9 +1176,21 @@ export async function bannerShown(context: BrowserContext) {
 export async function expectHomeWhole(page: Page, assertion: string) {
   await expectCount(page.locator('main h2'), 2, `${assertion}: Home shows its two section heads`);
   await expectUncut(page.locator('main h2'), `${assertion}: each section head is read whole`);
-  await expectUncut(
-    page.locator('li[data-home-factory] a'),
-    `${assertion}: each factory's name and its Inbox and Runs links are read whole`,
+  await expectNone(
+    () =>
+      page.locator('li[data-home-factory]').evaluateAll(
+        (rows) =>
+          rows
+            .flatMap((row) => {
+              const box = row.getBoundingClientRect();
+              return [...row.querySelectorAll('a')].flatMap((link) => {
+                const at = link.getBoundingClientRect();
+                return at.left < box.left - 1 || at.right > box.right + 1 ? [link.textContent ?? '?'] : [];
+              });
+            })
+            .join(', ') || null,
+      ),
+    `${assertion}: each factory's name and its Inbox and Runs links stand inside its row`,
   );
 }
 

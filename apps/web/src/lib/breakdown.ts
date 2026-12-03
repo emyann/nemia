@@ -113,7 +113,7 @@ export function tokensSaid(count: number) {
 export const TOKENS_REST = 'Counted in no kind';
 
 /**
- * The counts a token breakdown reads: a run's own (`RunTokens`), or a sum of runs' (the Overview's Spent), with how many sessions
+ * The counts a token breakdown reads: a run's own (`RunTokens`), or a sum of runs', with how many sessions
  * measured none, whose tokens are in no count.
  */
 type TokenCounts = Pick<RunTokens, 'total' | 'input' | 'output' | 'cacheRead' | 'cacheWrite' | 'uncached' | 'unmeasured'>;

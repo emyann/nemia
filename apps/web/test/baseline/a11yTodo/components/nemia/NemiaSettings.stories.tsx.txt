@@ -1,2 +1,0 @@
-apps/web/src/components/nemia/NemiaSettings.stories.tsx#SemiAuto
-apps/web/src/components/nemia/NemiaSettings.stories.tsx#Stopped

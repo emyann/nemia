@@ -22,7 +22,7 @@ async function expectDown(page: Parameters<PageSpec['expect']>[0], words: string
   if (!said.includes(words)) throw new Refused(`and why she stopped (${words}) — it says ${JSON.stringify(said)}`);
   const start = panel.getByRole('link', { name: 'Start her session' });
   await expectTexts(start, ['Start her session'], 'and offers to start her session');
-  if ((await start.getAttribute('href')) !== '/settings') throw new Refused('which leads to her settings, where her level is set');
+  if ((await start.getAttribute('href')) !== '/nemia') throw new Refused('which leads to her page, where her level is set');
   const placeholder = await chatFieldOf(page).getAttribute('placeholder');
   if (placeholder !== WAITING) throw new Refused(`the composer takes words for her all the same — it says ${placeholder}`);
 }

@@ -139,7 +139,7 @@
     },
     {
       "term": "Policy rules",
-      "meaning": "an agent's rules at Auto as Nemia's settings show them (`PolicyRules`, `apps/web/src/components/nemia/PolicyRules.tsx`), read and written through `GET /api/policy/:name` and its rules' routes (`apps/web/src/lib/api/policy.ts`); her rules over a factory's proposals (`approve-proposal`) are listed apart, as `proposalRules`.",
+      "meaning": "an agent's rules at Auto as Nemia's own page shows them (`PolicyRules`, `apps/web/src/components/nemia/PolicyRules.tsx`), read and written through `GET /api/policy/:name` and its rules' routes (`apps/web/src/lib/api/policy.ts`); her rules over a factory's proposals (`approve-proposal`) are listed apart, as `proposalRules`.",
       "type": "PolicyRule",
       "retired": [
         {
@@ -223,7 +223,7 @@
     },
     {
       "term": "Sidebar",
-      "meaning": "the one sidebar at the window's left on every page: her face and her level line, Home and Waiting, every factory as a line with its mark, its at-work sign and its count of runs waiting on the person, the open factory's places on a hairline (Inbox, Runs, Proposals, Workflows, Agents, Skills, with Settings at the end of its line), Library and Stats at the foot, and the account block that opens Settings, Capabilities, Setup, Tokens and Roles (`STORE_LINES`, `FACTORY_PLACES`, `apps/web/src/components/nav/nav.ts`; drawn by `apps/web/src/components/frame/Sidebar.tsx`). How it stands — docked, folded to a rail of marks by the menu button or Ctrl+B and kept in the `sidebar_state` cookie, folded while the side sheet is open under 1600 pixels, or the drawer under 768 — is `frameFold`'s `sidebar` (`apps/web/src/lib/frameFold.ts`, proved by `apps/web/contracts/frame-fold.contract.ts`).",
+      "meaning": "the one sidebar at the window's left on every page: her face, which opens her chat, and her level line, which opens her own page (`/nemia`), Home and Waiting, every factory as a line with its mark, its at-work sign and its count of runs waiting on the person, the open factory's places on a hairline (Inbox, Runs, Proposals, Workflows, Agents, Skills, with Settings at the end of its line), Library and Stats at the foot, and the account block that opens Settings (its first tab Server), Capabilities, Setup, Tokens and Roles (`STORE_LINES`, `FACTORY_PLACES`, `apps/web/src/components/nav/nav.ts`; drawn by `apps/web/src/components/frame/Sidebar.tsx`). How it stands — docked, folded to a rail of marks by the menu button or Ctrl+B and kept in the `sidebar_state` cookie, folded while the side sheet is open under 1600 pixels, or the drawer under 768 — is `frameFold`'s `sidebar` (`apps/web/src/lib/frameFold.ts`, proved by `apps/web/contracts/frame-fold.contract.ts`).",
       "type": "SidebarForm",
       "retired": [
         {

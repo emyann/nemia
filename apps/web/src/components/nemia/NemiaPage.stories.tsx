@@ -3,25 +3,25 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { levelQuery, nemiaMemoryQuery, type NemiaLevel } from '@/lib/api/nemia';
 import { policyQuery } from '@/lib/api/policy';
-import { NemiaSettings } from './NemiaSettings';
+import { NemiaPage } from './NemiaPage';
 import { nemiaLevel, nemiaMemory, policyList } from '../../../.storybook/fixtures/agents';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { saysReading, Unread } from '../../../.storybook/unread';
 
 /**
- * Nemia's section of the Settings page, its reads seeded: her level, each factory's, her session, her rules and her memory.
+ * Nemia's own page, its reads seeded: Turn Nemia on while she is off, her level, her session, her rules and her memory.
  *
  * Each warns on axe, its test to come: her rules (`PolicyRules`) draw the custom instruction's `h2` inside their own `h3`, then their
- * `h4`s (`heading-order`), on the Settings page as here; that is the page's outline to mend.
+ * `h4`s (`heading-order`), as on her page; that is the page's outline to mend.
  */
-const meta: Meta<typeof NemiaSettings> = {
-  title: 'Store/NemiaSettings',
-  component: NemiaSettings,
+const meta: Meta<typeof NemiaPage> = {
+  title: 'Pages/Nemia',
+  component: NemiaPage,
   args: {},
 };
 export default meta;
 
-type Story = StoryObj<typeof NemiaSettings>;
+type Story = StoryObj<typeof NemiaPage>;
 
 /** The section over `level`. */
 const at = (level: NemiaLevel) => ({
@@ -33,12 +33,12 @@ const at = (level: NemiaLevel) => ({
         [policyQuery('nemia').queryKey, policyList],
       ])}
     >
-      <NemiaSettings />
+      <NemiaPage />
     </QueryClientProvider>
   ),
 });
 
-/** At Semi-auto, her session up: her level picked, a factory raised, one to raise, her facts folded. */
+/** At Semi-auto, her session up: her level picked, her facts folded. */
 export const SemiAuto: Story = {
   ...at(nemiaLevel('semi-auto')),
   parameters: { a11y: { test: 'todo' } },
@@ -47,8 +47,16 @@ export const SemiAuto: Story = {
     await userEvent.click(section.getByRole('button', { name: /Her level$/ }));
     await waitFor(() => expect(screen.getByRole('option', { name: 'Auto' })).toBeVisible());
     await userEvent.keyboard('{Escape}');
-    await expect(section.getByRole('button', { name: 'End the raise' })).toBeVisible();
     await expect(section.getByRole('button', { name: 'owner.md' })).toHaveAttribute('aria-expanded', 'false');
+  },
+};
+
+/** At Manual and no factory above it: she is off, and Turn Nemia on is offered with the line that does it. */
+export const Off: Story = {
+  parameters: { a11y: { test: 'todo' } },
+  ...at({ ...nemiaLevel('manual'), factories: [], task: null, phase: null, sessionId: null, reach: [] }),
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('button', { name: 'Turn Nemia on' })).toBeVisible();
   },
 };
 
@@ -63,7 +71,7 @@ const unread: Story = {
   render: () => (
     <Unread>
       <div style={{ width: 720 }}>
-        <NemiaSettings />
+        <NemiaPage />
       </div>
     </Unread>
   ),
@@ -80,7 +88,7 @@ export const ReadingAFact: Story = {
   render: () => (
     <QueryClientProvider client={seeded([[nemiaMemoryQuery.queryKey, { dir: '/store/nemia/memory', facts: ['team'], fact: null }]])}>
       <div style={{ width: 720 }}>
-        <NemiaSettings />
+        <NemiaPage />
       </div>
     </QueryClientProvider>
   ),

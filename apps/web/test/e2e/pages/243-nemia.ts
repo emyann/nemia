@@ -47,13 +47,13 @@ async function photographPhone(page: Page) {
 
 export default {
   /**
-   * Nemia's section on the store's Settings, her folder trusted: a pick of Semi-auto writes it, which says it asks what waits on you, and
+   * Nemia's section on her own page, her folder trusted: a pick of Semi-auto writes it, which says it asks what waits on you, and
    * her session reads not filed yet, naming no task, since the e2e's api keeps no keeper; her memory lists the seeded facts and opens one;
    * a pick of Auto keeps her task and says a session kept from before asks every answer until filed again; a pick of Manual then writes
    * it and her session reads off. The trust, the facts and the level are written by the page and taken back after.
    */
   name: 'nemia',
-  route: '/settings',
+  route: '/nemia',
   expect: async (page) => {
     const config = path.join(store!, 'claude', '.claude.json');
     const before = fs.existsSync(config) ? fs.readFileSync(config, 'utf8') : null;
@@ -67,7 +67,7 @@ export default {
       for (const [name, text] of Object.entries(FACTS)) fs.writeFileSync(path.join(dir, 'memory', name), text);
       await page.reload({ waitUntil: 'load' });
       await idle(page);
-      const section = page.locator('[data-nemia-section]');
+      const section = page.locator('[data-nemia-page]');
       await expectVisible(section.locator('[data-nemia-session][data-state="resting"]'), 'her session rests, no level ever set');
       const on = await switched(page, section, 'Semi-auto');
       if (on.level !== 'semi-auto' || on.task !== null)

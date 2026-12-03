@@ -1,6 +1,6 @@
 /**
  * The Agents pages' reads and Nemia's, for their stories (`Store/AgentForm`, `Pages/Agent`, `Pages/Agents`, `Pages/Skill`,
- * `Store/NemiaSettings` and the parts they draw): an agent of yours and the repository's (`scribe`, `critic`), a factory's own two
+ * `Pages/Nemia` and the parts they draw): an agent of yours and the repository's (`scribe`, `critic`), a factory's own two
  * (`millAgents`), the skills an agent can be given by place (`skillPlaces`), a skill's page (`skillDetail`), your store's folders
  * (`yourStore`), Nemia's level (`nemiaLevel`) and her rules for Auto (`policyList`), each typed by the board's own reads of `objects`,
  * so a key the api renames fails the typecheck here first. Each story seeds its own query client with them (`seeded`, `proposals.ts`),

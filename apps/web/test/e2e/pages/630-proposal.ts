@@ -397,8 +397,8 @@ async function ruledOverProposals(page: Page) {
   const delegation = `/api/namespaces/${FACTORY}/delegations/nemia`;
   try {
     await herDelegationWritten(page);
-    await goto(page, '/settings');
-    const part = page.locator('[data-nemia-section] [data-auto-rules]');
+    await goto(page, '/nemia');
+    const part = page.locator('[data-nemia-page] [data-auto-rules]');
     const proposedRule = part.locator(`[data-auto-proposed="true"] [data-auto-proposal-rule="${PROPOSAL_RULE.id}"]`);
     await expectVisible(proposedRule.locator('[data-auto-confirm]'), 'her proposed rule over proposals waits on your Confirm');
     await proposedRule.scrollIntoViewIfNeeded();

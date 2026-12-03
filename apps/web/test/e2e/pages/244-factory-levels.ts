@@ -23,14 +23,15 @@ async function wrote(page: Page, control: Locator, what: string, word?: 'Manual'
 
 export default {
   /**
-   * Each factory's level on the store's Settings, her folder trusted: every factory reads Manual, the default one's picked by the store's
-   * level alone; a factory raised to Semi-auto for the stretch offered first reads raised, with its end, and keeps her session; its raise
+   * Each factory's level on its settings page, her folder trusted: the factory reads Manual, and the default factory's row, on its own
+   * settings, is the store's and offers no pick; a factory raised to Semi-auto for the stretch offered first reads raised, with its end,
+   * and keeps her session; its raise
    * ended, it reads Manual again and her session off; its default picked at Semi-auto offers a raise to Auto alone, which reads Auto until
    * ended; its default picked at Auto offers none, and picked back at Manual. The trust, her folder, the factory's level file and its file,
    * whose generation each level picked counts, are written by the page and taken back after.
    */
   name: 'factory-levels',
-  route: '/settings',
+  route: `/factories/${FACTORIES.bare}/settings`,
   expect: async (page) => {
     const config = path.join(store!, 'claude', '.claude.json');
     const before = fs.existsSync(config) ? fs.readFileSync(config, 'utf8') : null;
@@ -46,25 +47,28 @@ export default {
       fs.writeFileSync(config, JSON.stringify(trusted, null, 2));
       await page.reload({ waitUntil: 'load' });
       await idle(page);
-      const section = page.locator('[data-nemia-section]');
+      const section = page.locator('[data-nemia-factory-level]');
       const row = section.locator(`[data-factory-level="${factory}"]`);
+      const session = async (state: string, what: string) => {
+        await page.goto(new URL('/nemia', page.url()).href, { waitUntil: 'load' });
+        await idle(page);
+        await expectVisible(page.locator(`[data-nemia-page] [data-nemia-session][data-state="${state}"]`), what);
+        await page.goto(new URL(`/factories/${factory}/settings`, page.url()).href, { waitUntil: 'load' });
+        await idle(page);
+      };
       await expectVisible(row.and(page.locator('[data-level="manual"]')), `${factory} reads Manual, no level ever set`);
-      const byDefault = section.locator('[data-factory-level="default"]');
-      await expectVisible(byDefault, 'the default factory has a row');
-      if (await byDefault.locator('[data-factory-default], [data-factory-raise]').count())
-        throw new Refused("the default factory's level is the store's: its row offers no pick and no raise");
       const up = await wrote(page, row.locator('[data-factory-raise]'), `${factory} is raised for a stretch`);
       if (up.factories.find((f) => f.factory === factory)?.level !== 'semi-auto')
         throw new Refused(`the raise puts ${factory} at Semi-auto — ${JSON.stringify(up.factories)}`);
       await expectVisible(row.and(page.locator('[data-level="semi-auto"]')), `${factory} reads Semi-auto`);
       await expectVisible(row.locator('[data-factory-raised]'), 'and raised');
       await expectVisible(row.locator('[data-factory-words]', { hasText: 'Raised until' }), 'naming when the raise ends');
-      await expectVisible(section.locator('[data-nemia-session][data-state="not-filed"]'), 'a factory raised keeps her session');
+      await session('not-filed', 'a factory raised keeps her session');
       await settled(page);
       await photograph(page, path.join(OUT, `factory-levels-raised-${await themeOf(page)}.png`), { fullPage: true });
       await wrote(page, row.locator('[data-factory-end]'), 'the raise is ended');
       await expectVisible(row.and(page.locator('[data-level="manual"]')), `${factory} reads Manual again`);
-      await expectVisible(section.locator('[data-nemia-session][data-state="resting"]'), 'and her session rests, no factory above Manual');
+      await session('resting', 'and her session rests, no factory above Manual');
       await wrote(page, row.locator('[data-factory-default]'), `${factory}'s default is picked at Semi-auto`, 'Semi-auto');
       await expectVisible(row.and(page.locator('[data-level="semi-auto"]')), `${factory} reads Semi-auto by default`);
       if (await row.locator('[data-factory-raise]').count()) throw new Refused('a factory at Semi-auto by default offers no raise to it');
@@ -91,7 +95,13 @@ export default {
       dropStoredKey(`/registry/levels/${factory}`);
       storeFactory(file, fileText);
     }
-    await page.reload({ waitUntil: 'load' });
+    await page.goto(new URL('/factories/default/settings', page.url()).href, { waitUntil: 'load' });
+    await idle(page);
+    const byDefault = page.locator('[data-factory-level="default"]');
+    await expectVisible(byDefault, 'the default factory has a row on its settings');
+    if (await byDefault.locator('[data-factory-default], [data-factory-raise]').count())
+      throw new Refused("the default factory's level is the store's: its row offers no pick and no raise");
+    await page.goto(new URL(`/factories/${factory}/settings`, page.url()).href, { waitUntil: 'load' });
     await idle(page);
     await expectVisible(page.locator(`[data-factory-level="${factory}"][data-level="manual"]`), `taken back, ${factory} reads Manual`);
   },

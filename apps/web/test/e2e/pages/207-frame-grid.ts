@@ -90,18 +90,18 @@ async function frameFits(from: Page) {
     if (wide <= narrow || wide <= 896)
       throw new Refused(`the content is ${narrow} wide at 1280 and ${wide} at 2560: it grows with the window past 896`);
 
-    await page.goto(new URL('/settings', from.url()).href, { waitUntil: 'load' });
+    await page.goto(new URL('/nemia', from.url()).href, { waitUntil: 'load' });
     await idle(page);
     const reading = (await spanOf(page)).width;
     if (reading > 768) throw new Refused(`the reading span is ${reading} wide at 2560, past its 48rem measure`);
     const select = page.locator('[data-nemia-pick] button').first();
     await movesNothing(
       page,
-      "Settings' select",
+      "her level's select",
       () => select.click(),
       () => expectVisible(page.getByRole('listbox'), 'the select opens'),
     );
-    if (photographing) await photograph(page, path.join(OUT, `frame-grid-settings-2560-${await themeOf(page)}.png`));
+    if (photographing) await photograph(page, path.join(OUT, `frame-grid-nemia-2560-${await themeOf(page)}.png`));
   } finally {
     await browser.close();
   }

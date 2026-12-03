@@ -21,15 +21,15 @@ export function AtWorkSign({ className }: { className?: string }) {
 
 /**
  * A factory's mark: its initial in the brand face, in capitals, on a tile whose top right corner is cut. Open, the tile is turned over.
- * With `alive` the at-work sign sits on its top left corner, and with `waiting` its count of what waits on you hangs off its foot:
- * for a mark that stands alone, a sidebar line carries them at its end. It says nothing aloud, the factory's name beside it does.
+ * With `alive` the at-work sign sits on its top left corner, and with `waiting` its count of what waits on you hangs off its foot,
+ * as on the folded sidebar's rail. It says nothing aloud, the factory's name beside it does.
  *
  * @param props.name the factory's name
  * @param props.among the names of the factories shown beside it, which decide whether one letter or two mark it
  * @param props.open whether the factory is open, its tile turned over
  * @param props.alive whether a session of the factory is at work
- * @param props.waiting how many things wait on you in the factory; none draws no count, and only the large mark draws it:
- *   the small one is a sidebar line's, which carries its count at its end
+ * @param props.waiting how many things wait on you in the factory; none draws no count. A docked sidebar line passes none: it
+ *   carries its count at its end
  * @param props.size the tile's side in pixels
  */
 export function FactoryMark({
@@ -62,7 +62,7 @@ export function FactoryMark({
         {letters}
       </span>
       {alive && <AtWorkSign className="absolute -top-[3px] -left-[3px]" />}
-      {waiting > 0 && size === 56 && (
+      {waiting > 0 && (
         <span className="absolute -right-1.5 -bottom-1.5">
           <Badge value={waiting} color="primary" />
         </span>

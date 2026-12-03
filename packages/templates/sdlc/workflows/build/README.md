@@ -52,8 +52,8 @@ then opens or updates the one pull request of the branch through the server (`li
 address on her closeout as an artifact value. Her check pushes again through the same
 script and refuses unless the pull request's head is the commit it judges — GitHub moves that head a moment after the push, so it is
 read again for up to 30 s before the refusal — then runs the round check, then the `local` check (the factory's local check where no CI is declared). Nothing in the check waits on CI: the `ci-watch` program
-(`programs/ci-watch/program.yaml`, one per factory, run from `ci-watch.ts` with `gh`'s sign-in) polls every 30 s (`WF_CI_WATCH_SECONDS`; the server is
-reachable over Tailscale only, so no webhook reaches it) and, for each step of the factory's unfinished runs that is checking and has reached a condition
+(`programs/ci-watch/program.yaml`, one per factory, run from `ci-watch.ts` with `gh`'s sign-in) passes on each change to the factory's runs (it follows `nemia get runs --watch`) and every 30 s at the latest (`WF_CI_WATCH_SECONDS`). A pass woken by a change reads GitHub only for a condition nothing is written for yet; the 30 s pass reads every one, since the server is
+reachable over Tailscale only and no webhook reaches it. For each step of the factory's unfinished runs that is checking and has reached a condition
 (`conditionDue`: every check before it passed on this try, so `push` proved the pull request's head is the step's commit), reads GitHub and writes the
 condition for the try: `True` where the context passed at the head, `False` where it is red and the red is the change's, or the pull request conflicts with
 its base and no refresh can answer it (a merge of the base, named; where the factory names a refresh and the step has a workspace, the program first merges the base,
@@ -103,7 +103,7 @@ request no rule labels would fail a check that reads its labels, and only the me
 Land is a wait node (`waitsFor:`): it runs no session, no command and no check of its own, and has no workspace and no budget. It passes once
 the conditions it names are each True for its try, which the factory's two programs write: `turn`, `ci`, `landed` and `base-ci` where `github`
 is true, and `landed` alone with no remote. The landing program (`land`, `programs/land/program.yaml`, `carried/land.ts`) lands the factory's
-runs one at a time and writes `turn` and `landed`; `ci-watch` writes `ci` and `base-ci`.
+runs one at a time and writes `turn` and `landed`; `ci-watch` writes `ci` and `base-ci`. `land` passes as `ci-watch` does: on each change to the factory's runs and every 30 s at the latest (`WF_LAND_SECONDS`), a woken pass reading GitHub and git only for what the store moved (a condition nothing is written for yet, or a `turn` whose slot was freed). Where the watch ends or the installed `nemia` refuses it, the program starts it again and the passes go on.
 
 - `turn` is the landing's one slot. Only one run at a time holds it True with `landed` undecided, the oldest run first; every other run's
   land step waits, saying which run it is behind. Where the factory names a refresh — `landingRefresh`, a command of its own that derives

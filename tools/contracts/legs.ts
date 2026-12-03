@@ -63,6 +63,7 @@ export const ROOTS = [
   'apps/web/test/stories.ts',
   'packages/templates/released.ts',
   'packages/templates/sdlc/carried/ci-log.ts',
+  'packages/templates/sdlc/carried/pace.ts',
   'tools/design-system/src',
 ];
 

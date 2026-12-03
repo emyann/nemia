@@ -22,7 +22,8 @@
  * (`WF_LAND_SECONDS`). A woken pass reads GitHub and git only for what the store moved (`pace.ts`): a condition nothing is written for
  * yet, or a `turn` the store freed; a full pass reads every due condition.
  *
- * **Level-triggered**: each pass reads the api, GitHub and git afresh and carries nothing between passes but its clock. Who holds the slot is read from
+ * **Level-triggered**: each pass reads the api, GitHub and git afresh and carries nothing between passes but its clock. Who holds the
+ * slot is read from
  * the conditions the api serves, a merge from GitHub or git, a landing a stopped program left staged from the checkout's `MERGE_HEAD`: a
  * pull request already merged, by this program before a restart or by a person, reads as landed, and nothing lands twice. A condition
  * written True or False for the try is never written again, so a person can write one by hand (`nemia condition`). A read that fails for

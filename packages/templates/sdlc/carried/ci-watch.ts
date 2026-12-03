@@ -7,7 +7,8 @@
  *   The round's `ci` (implement) and the land step's, at the head the landing program will merge, refreshed or not.
  * - `base-ci`, CI at the merge commit the run landed as on the base branch, where `--wait-on-ci` is true (`landingWaitsOnCi`).
  *
- * Each pass, woken by a line of the factory's runs' watch (`follow.ts`) or every 30 s at the latest (`WF_CI_WATCH_SECONDS`), it lists the factory's runs not finished (`nemia get runs --field-selector
+ * Each pass, woken by a line of the factory's runs' watch (`follow.ts`) or every 30 s at the latest (`WF_CI_WATCH_SECONDS`), it lists
+ * the factory's runs not finished (`nemia get runs --field-selector
  * status.state!=finished`), and for each step that is checking and waits on one of the conditions it asks `conditionDue` (`ci-write.ts`):
  * the condition is read only once every check before it has passed on this try, so a write never speaks of a head the step's checks have
  * not proved (`push` proves the pull request's head is the step's commit), and never while its session runs. Only then does it read GitHub
@@ -30,7 +31,8 @@
  * address, never the log lines, which the engineer reads through the GitHub server. A repository whose head and base declare no CI
  * workflow is written `True` within one pass, saying the local check judged it.
  *
- * It imports `ci-log.ts`, `ci-write.ts`, `follow.ts`, `pace.ts`, `refresh.ts`, `rerun.ts` and `exec.ts`, beside it: the run freezes the carried folder whole.
+ * It imports `ci-log.ts`, `ci-write.ts`, `follow.ts`, `pace.ts`, `refresh.ts`, `rerun.ts` and `exec.ts`, beside it: the run freezes the
+ * carried folder whole.
  */
 import { parseArgs } from 'node:util';
 import {

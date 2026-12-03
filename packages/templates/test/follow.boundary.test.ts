@@ -22,7 +22,8 @@ const CARRIED = path.join(import.meta.dirname, '..', 'sdlc', 'carried');
 
 /**
  * The stub `nemia`: a `get runs --watch` is logged in `watch.log` and acts as `NEMIA_WATCH` says (`line`: one line, then alive and
- * silent; `quiet`: alive and silent; `refused`: the refusal of an old release, exit 2; `ended`: one line, exit 3); any other `get` is a pass's
+ * silent; `quiet`: alive and silent; `refused`: the refusal of an old release, exit 2; `ended`: one line, exit 3); any other `get` is a
+ * pass's
  * read, logged in `passes.log` and answered with `NEMIA_RUNS`; any other verb is logged in `conditions.log`.
  */
 const NEMIA = `#!${process.execPath}

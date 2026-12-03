@@ -20,7 +20,7 @@ export const runsScope = () => (process.env.WF_FACTORY ? ['-n', process.env.WF_F
  * @param backstopSeconds The most seconds from one full pass's beginning to the next's.
  * @param pass One pass, of the kind that began it; it runs synchronously, and a line that comes while it runs wakes the next.
  */
-export async function followRuns(tag: string, backstopSeconds: number, pass: (kind: PassKind) => void): Promise<never> {
+export async function followRuns(tag: string, backstopSeconds: number, pass: (kind: PassKind) => void) {
   const clock = { fullAt: 0, passAt: 0, lined: false, backstop: Math.round(backstopSeconds * 1000), floor: FLOOR_SECONDS * 1000 };
   let child: ChildProcess | undefined;
   let onLine = () => {};

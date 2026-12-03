@@ -103,7 +103,7 @@ export const FactoryRuns: Story = {
   parameters: { at: '/factories/nemia/runs' },
   play: async ({ canvasElement }) => {
     const bar = within(canvasElement);
-    await expect(await bar.findByRole('link', { name: /^The factory tsverify/ })).toBeVisible();
+    await waitFor(() => expect(bar.getByRole('link', { name: /^The factory tsverify/ })).toBeVisible());
     await expect(bar.getByRole('link', { name: /^The factory pipao, 1 waiting on you/ })).toBeVisible();
     await expect(canvasElement.querySelector('[data-sidebar-place="runs"]')).toHaveAttribute('aria-current', 'page');
     await expect(canvasElement.querySelector('[data-sidebar-place="runs"] [data-slot="badge"]')).toHaveTextContent('3');
@@ -111,7 +111,7 @@ export const FactoryRuns: Story = {
     await expect(canvasElement.querySelectorAll('[data-sidebar-place]')).toHaveLength(6);
     await expect(bar.getByRole('link', { name: 'Settings of the factory nemia' })).toBeVisible();
     await expect(bar.getByRole('link', { name: /^Waiting, 4 wait on you/ })).toBeVisible();
-    await expect(canvasElement.querySelector('[data-sidebar-level]')).toHaveTextContent('Semi-auto · up');
+    await waitFor(() => expect(canvasElement.querySelector('[data-sidebar-level]')).toHaveTextContent('Semi-auto · up'));
   },
 };
 
@@ -121,7 +121,7 @@ export const Home: Story = {
   parameters: { at: '/' },
   play: async ({ canvasElement }) => {
     const bar = within(canvasElement);
-    await expect(await bar.findByRole('link', { name: /^The factory design-system/ })).toBeVisible();
+    await waitFor(() => expect(bar.getByRole('link', { name: /^The factory design-system/ })).toBeVisible());
     await expect(canvasElement.querySelector('[data-sidebar-line="home"]')).toHaveAttribute('aria-current', 'page');
     await expect(canvasElement.querySelectorAll('[data-sidebar-place]')).toHaveLength(0);
     await expect(canvasElement.querySelectorAll('[data-at-work]')).toHaveLength(2);
@@ -184,6 +184,7 @@ export const DefaultFactoryHolding: Story = {
   },
   parameters: { at: '/' },
   play: async ({ canvasElement }) => {
-    await expect(await within(canvasElement).findByRole('link', { name: /^The factory default, 1 waiting on you/ })).toBeVisible();
+    const bar = within(canvasElement);
+    await waitFor(() => expect(bar.getByRole('link', { name: /^The factory default, 1 waiting on you/ })).toBeVisible());
   },
 };

@@ -180,7 +180,12 @@ test('a file of garbage, an empty one, or one holding an agent-held token is rep
     const home = aCredentialStore();
     const value =
       written === 'agent'
-        ? mintPersonToken(home, 'ops', new Date(), { kind: 'agent', agent: 'operator', factory: null, narrowed: null })
+        ? mintPersonToken(home, 'ops', new Date(), {
+            kind: 'agent',
+            agent: 'operator',
+            factory: null,
+            roles: [{ kind: 'ClusterRole', name: 'edit' }],
+          })
         : written;
     fs.writeFileSync(credentialFile(home), value, { mode: 0o644 });
     assert.equal(credentialKeptNow(home).kind, 'minted', `replaced: ${JSON.stringify(written)}`);
@@ -248,4 +253,54 @@ test('a session token filed before tokens said what they were minted for reads a
     attempt: 1,
     task: 't-1',
   });
+});
+
+test('a standing token minted before roles, narrowed to read, to act or not at all, is rewritten once to hold view, edit and edit', () => {
+  const home = aStore();
+  const planted = [
+    ['narrowed-read', 'read'],
+    ['narrowed-null', null],
+    ['narrowed-act', 'act'],
+  ] as const;
+  for (const [name, narrowed] of planted)
+    plantKey(
+      home,
+      `/registry/persontokens/${tokenDigest(name)}`,
+      JSON.stringify({
+        name,
+        createdAt: '2026-11-01T00:00:00.000Z',
+        holder: { kind: 'agent', agent: 'operator', factory: null, narrowed },
+      }),
+    );
+  plantKey(
+    home,
+    `/registry/persontokens/${tokenDigest('laptop')}`,
+    JSON.stringify({ name: 'laptop', createdAt: '2026-11-01T00:00:00.000Z' }),
+  );
+  const held = personTokens(home).map((record) => [record.name, holderOf(record)]);
+  assert.deepEqual(held, [
+    ['laptop', { kind: 'person' }],
+    ...[
+      ['narrowed-act', 'edit'],
+      ['narrowed-null', 'edit'],
+      ['narrowed-read', 'view'],
+    ].map(([name, role]) => [name, { kind: 'agent', agent: 'operator', factory: null, roles: [{ kind: 'ClusterRole', name: role }] }]),
+  ]);
+  const raw = planted.map(([name]) => recordText(home, `/registry/persontokens/${tokenDigest(name)}`) ?? '');
+  assert.ok(
+    raw.every((text) => !text.includes('narrowed')),
+    'the stored values say roles, never narrowed',
+  );
+  personTokens(home);
+  assert.deepEqual(
+    planted.map(([name]) => recordText(home, `/registry/persontokens/${tokenDigest(name)}`)),
+    raw,
+    'a second read rewrites nothing',
+  );
+});
+
+test('a store with no standing token reads none and keeps none', () => {
+  const home = aStore();
+  assert.deepEqual(personTokens(home), []);
+  assert.deepEqual(keysUnder(home, '/registry/persontokens/'), []);
 });

@@ -342,9 +342,11 @@ it was minted for, and that task filed and not settled (Nemia's, while her keepe
 the record `/registry/persontokens/<digest>` of the keyspace), under the name of the device it is for: the board's, paired or linked into its HttpOnly
 cookie; an MCP host's; and the store's own, `local`, which the daemon keeps in `<WF_ROOT>/credential` (0600) at its start
 (`credentialKept`) and the person's `nemia` on that machine presents. A standing token the person mints for an agent (`--agent`, bound
-to a factory or store-wide, maybe narrowed to `read` or `act`) is that agent, held to its floor before any handler runs (`floorOf`,
-`src/admission/floor.ts`, `contracts/token-floor.contract.ts`): the classes, levels and confirmed list admission judges a session by,
-what it would ask the person of refused. A caller the deciders refuse is a 403 with its reason. A session that drops its token is
+to a factory or store-wide, holding the roles named at mint, `--clusterrole` and `--role`) is that agent, held to its floor before any
+handler runs (`floorOf`, `src/admission/floor.ts`, `contracts/token-floor.contract.ts`): the classes, levels and confirmed list admission
+judges a session by, what it would ask the person of refused; and then to its roles alone, whatever its factory's access mode
+(`tokenGrantsOf`, `callVerdictOf`): a call they do not grant is a 403, `ungranted`, and a RoleBinding that names the agent holds its
+sessions, never the token. A caller the deciders refuse is a 403 with its reason. A session that drops its token is
 refused, never the person; and every write the api takes records its caller as an actor (`actorOf`, objects' `Actor`), served beside
 it and on the feed. A program run in-process, which reaches no api, is the person (`PERSON`). Nemia's fence and the four read-only agents of sdlc
 still deny any assignment before `nemia`, `Bash(*=* nemia *)` (`ASSIGNED`, `src/admission/fence.ts`;

@@ -2,9 +2,10 @@
  * The words of the person's standing tokens: `nemia token add`, `nemia token ls` and `nemia token rm`, each served by the `tokens` group
  * of the api (`GET` and `POST /api/tokens`, `DELETE /api/tokens/:name`), whose handlers take the person's token alone. A token is minted
  * for the person, under the name of the device it is for, or for an agent (`--agent`), bound to one factory (`--factory`) or store-wide,
- * and holding the roles named (`--clusterrole`, `--role`, as `kubectl create rolebinding` spells them). The writes are out of an agent's reach (class `none`): a token minted is a credential. Pure.
+ * and holding the roles named (`--clusterrole`, `--role`, as `kubectl create rolebinding` spells them). The writes are out
+ * of an agent's reach (class `none`): a token minted is a credential. Pure.
  */
-import type { Args, CommandWords } from './command.ts';
+import type { CommandWords } from './command.ts';
 
 /** Why a token command is the command line's, beside the endpoint the api serves it on. */
 const CLI_ALONE = {
@@ -13,7 +14,8 @@ const CLI_ALONE = {
 } as const;
 
 /** How `nemia token add` is typed, as its refusals end on it. */
-const ADD_SHAPE = 'nemia token add <name> [--agent <agent> [--factory <factory>] [--clusterrole <names>] [--role <names>]], as nemia token add ci --agent operator --clusterrole view';
+const ADD_SHAPE =
+  'nemia token add <name> [--agent <agent> [--factory <factory>] [--clusterrole <names>] [--role <names>]], as nemia token add ci --agent operator --clusterrole view';
 
 /** `nemia token add <name>`: a standing token minted, printed this once. */
 export const TOKEN_ADD_WORDS = {
@@ -33,8 +35,18 @@ export const TOKEN_ADD_WORDS = {
     flags: [
       { flag: '--agent', kind: 'name', key: 'agent', takes: `--agent takes the agent that holds the token: ${ADD_SHAPE}.` },
       { flag: '--factory', kind: 'name', key: 'factory', takes: `--factory takes the factory the token is bound to: ${ADD_SHAPE}.` },
-      { flag: '--clusterrole', kind: 'text', key: 'clusterroles', takes: `--clusterrole takes the ClusterRoles the token holds, a comma list like view,edit: ${ADD_SHAPE}.` },
-      { flag: '--role', kind: 'text', key: 'roles', takes: `--role takes the Roles of its factory the token holds, a comma list: ${ADD_SHAPE}.` },
+      {
+        flag: '--clusterrole',
+        kind: 'text',
+        key: 'clusterroles',
+        takes: `--clusterrole takes the ClusterRoles the token holds, a comma list like view,edit: ${ADD_SHAPE}.`,
+      },
+      {
+        flag: '--role',
+        kind: 'text',
+        key: 'roles',
+        takes: `--role takes the Roles of its factory the token holds, a comma list: ${ADD_SHAPE}.`,
+      },
     ],
     unknown: (arg) => `nemia token add takes the token's name and its holder's flags, not ${arg}: ${ADD_SHAPE}.`,
     missing: `nemia token add takes the token's name: ${ADD_SHAPE}.`,

@@ -5,7 +5,7 @@
  * `floor.verb.ts` reads the levels, the wait and the list afresh on each request.
  */
 import type { FloorRefusalWord } from 'objects';
-import type { FloorAnswer, FloorCall, FloorOf, FloorRefusal } from '../../contracts/token-floor.contract.ts';
+import type { FloorAnswer, FloorOf, FloorRefusal } from '../../contracts/token-floor.contract.ts';
 import { atLeast } from '../level/level.ts';
 
 export type { FloorAnswer, FloorCall, FloorRefusal } from '../../contracts/token-floor.contract.ts';

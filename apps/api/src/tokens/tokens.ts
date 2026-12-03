@@ -4,8 +4,9 @@
  * one map (`answeredWrite`, objects/refused.ts).
  * - `GET /api/tokens` — the standing tokens the store keeps, by name and holder, never a token or its digest.
  * - `POST /api/tokens` — a token minted under `name`, the person's, or with `agent` the agent's, bound to `factory` (store-wide where
- *   left out) and narrowed by `narrowed`; answered 201 with the token, this once. 409 for a name already kept, 422 for a name that is
- *   none or a factory or narrowing with no agent.
+ *   left out) and holding `roles` (each a ClusterRole or a Role of the factory); answered 201 with the token, this once. 409 for a name
+ *   already kept, 422 for a name that is none, a factory or roles with no agent, an agent with no role, a Role with no factory, or a role
+ *   that is not kept.
  * - `DELETE /api/tokens/:name` — the token named retired: a request presenting it is refused from then on. 404 for none of that name.
  *
  * Each 403 (`Forbidden`, reason `person-only`) unless the caller is the person: a token an agent holds never mints another, lists the
@@ -28,7 +29,19 @@ export const tokensHandlers = readsBounded(Api, 'tokens', (handlers) =>
     .handle('mint', ({ payload }) =>
       answeredWrite((s) => {
         personOnly(s, 'POST /api/tokens', `\`nemia token add ${payload.name}\``);
-        return s.inRequest(TOKEN_ADD.handler({ ...payload }));
+        const { roles, ...rest } = payload;
+        const named = (kind: 'ClusterRole' | 'Role') =>
+          (roles ?? [])
+            .filter((role) => role.kind === kind)
+            .map((role) => role.name)
+            .join(',');
+        return s.inRequest(
+          TOKEN_ADD.handler({
+            ...rest,
+            ...(named('ClusterRole') === '' ? {} : { clusterroles: named('ClusterRole') }),
+            ...(named('Role') === '' ? {} : { roles: named('Role') }),
+          }),
+        );
       }),
     )
     .handle('retire', ({ params }) =>

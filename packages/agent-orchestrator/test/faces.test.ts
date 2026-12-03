@@ -483,7 +483,13 @@ describe("each verb's program, given its services, answers what its plain face a
     b.settle(taskId, 'working');
     const heard = () => b.tasks.get(taskId)!.said.map((s) => s.text);
     const session = { kind: 'agent', agent: 'implement', factory: null } as const;
-    const standing = { kind: 'agent', agent: 'operator', factory: null, token: 'ops', narrowed: null } as const;
+    const standing = {
+      kind: 'agent',
+      agent: 'operator',
+      factory: null,
+      token: 'ops',
+      roles: [{ kind: 'ClusterRole', name: 'edit' }],
+    } as const;
     const operator = { kind: 'agent', name: 'operator' } as const;
 
     const told = await runWith(b.e, sayRun(run.id, 'implement', 'Start with the parser.', { caller: session }));

@@ -1,7 +1,8 @@
 /**
  * Standing tokens and who acts: a token the person mints through the api (`TokensGroup`, `GET` and `POST /api/tokens`, `DELETE
  * /api/tokens/:name`), which says its holder — the person, under the name of the device it is for (`laptop`, `board`), or an agent under
- * its own name, bound to one factory or store-wide and holding the roles named at mint (`RoleRef`); and the actor a write records (`Actor`), the
+ * its own name, bound to one factory or store-wide and holding the roles named at mint (`RoleRef`); and the actor a write
+ * records (`Actor`), the
  * caller it was made by, which the board shows beside it (`actorWords`). Plain Schemas of JSON. Pure.
  */
 import { Schema } from 'effect';
@@ -62,7 +63,8 @@ export const Token = Schema.Struct({
   factory: Schema.optionalKey(Schema.String.annotate({ description: 'The factory it is bound to; absent for a store-wide token.' })),
   roles: Schema.optionalKey(
     Schema.Array(RoleRef).annotate({
-      description: 'The roles an agent\'s token holds, each a ClusterRole or a Role of its factory; the token is held to them at every access mode. Absent for the person\'s.',
+      description:
+        "The roles an agent's token holds, each a ClusterRole or a Role of its factory; the token is held to them at every access mode. Absent for the person's.",
     }),
   ),
   createdAt: Schema.String.annotate({ description: 'When it was minted (nemia token add), as an ISO 8601 time.' }),
@@ -77,7 +79,8 @@ export type TokenList = typeof TokenList.Type;
 
 /**
  * `POST /api/tokens`' body: the token's name, and for an agent's token the agent that holds it (`agent`), the factory it is bound to
- * (`factory`, left out: store-wide) and the roles it holds (`roles`, at least one for an agent's). With no `agent` the token is the person's, and a
+ * (`factory`, left out: store-wide) and the roles it holds (`roles`, at least one for an agent's). With no `agent` the token
+ * is the person's, and a
  * `factory` or `roles` beside it is refused.
  */
 export const TokenMint = Schema.Struct({
@@ -92,7 +95,8 @@ export const TokenMint = Schema.Struct({
   ),
   roles: Schema.optionalKey(
     Schema.Array(RoleRef).annotate({
-      description: "The roles an agent's token holds, each a ClusterRole (built in or written) or a Role of its factory; at least one for an agent's, none for the person's.",
+      description:
+        "The roles an agent's token holds, each a ClusterRole (built in or written) or a Role of its factory; at least one for an agent's, none for the person's.",
     }),
   ),
 }).annotate({ identifier: 'TokenMint' });

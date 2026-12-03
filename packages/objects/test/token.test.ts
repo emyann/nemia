@@ -1,7 +1,8 @@
 /**
  * Standing tokens and actors (`src/token.ts`, `src/commands-rest-tokens.ts`): a token listed decodes with and without an agent's holder,
  * a mint takes roles of the two kinds and no other, an actor written before actors were said (none at all) is still read where it is
- * optional, and `nemia token add` refuses roles with no agent, an agent with no role and `--role` with no factory, before anything is asked.
+ * optional, and `nemia token add` refuses roles with no agent, an agent with no role and `--role` with no factory, before
+ * anything is asked.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -11,7 +12,14 @@ import { Actor, actorWords, Event, Token, TOKEN_ADD_WORDS, TokenMint } from 'obj
 test('a token listed decodes as the person’s or an agent’s, and a mint takes roles of a known kind alone', () => {
   for (const token of [
     { name: 'laptop', holder: 'person', createdAt: '2026-11-13T00:00:00.000Z' },
-    { name: 'ops', holder: 'agent', agent: 'operator', factory: 'a', roles: [{ kind: 'ClusterRole', name: 'edit' }], createdAt: '2026-11-13T00:00:00.000Z' },
+    {
+      name: 'ops',
+      holder: 'agent',
+      agent: 'operator',
+      factory: 'a',
+      roles: [{ kind: 'ClusterRole', name: 'edit' }],
+      createdAt: '2026-11-13T00:00:00.000Z',
+    },
   ])
     assert.deepEqual(Schema.encodeSync(Token)(Schema.decodeUnknownSync(Token)(token)), token);
   assert.ok(Schema.is(TokenMint)({ name: 'ops', agent: 'operator', roles: [{ kind: 'Role', name: 'reader' }] }));

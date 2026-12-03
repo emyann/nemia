@@ -7,11 +7,13 @@
  *
  * And the standing tokens, the person's to mint: named, minted through the api (`persons.mint`, `POST /api/tokens`), answered once and
  * kept as the record its digest names, `/registry/persontokens/<digest>` (`PersonTokenFiled`: its name, when it was minted, and who
- * holds it — the person, or an agent bound to a factory or store-wide holding the roles named at mint; a record that names no holder, minted before
+ * holds it — the person, or an agent bound to a factory or store-wide holding the roles named at mint; a record that names
+ * no holder, minted before
  * holders were said, is the person's); listed by name (`persons.list`) and removed by name (`persons.revoke`), after which it is refused
  * as unknown. A name is checked free and taken in one transaction, so two mints of one name at once make one token and one `Conflict`.
  *
- * A standing token's record of before roles (an agent's holder that says `narrowed`, `read`, `act` or none) is rewritten once, the first time
+ * A standing token's record of before roles (an agent's holder that says `narrowed`, `read`, `act` or none) is rewritten
+ * once, the first time
  * the door opens a store's keyspace in this process (`migrated`), to `view` where it was narrowed to read and `edit` otherwise.
  *
  * The keyspace's folder and file are its owner's alone (`src/keyspace/keyspace.store.ts`), as the token files were. A store's token files
@@ -207,8 +209,10 @@ const migrated = (root: string, keyspace: Keyspace) =>
           Effect.gen(function* () {
             for (const record of yield* tx.list(PERSONS)) {
               const old = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(record.value);
-              const holder = Option.isSome(old) && typeof old.value === 'object' && old.value !== null ? Reflect.get(old.value, 'holder') : undefined;
-              if (typeof holder !== 'object' || holder === null || Reflect.get(holder, 'kind') !== 'agent' || Reflect.has(holder, 'roles')) continue;
+              const holder =
+                Option.isSome(old) && typeof old.value === 'object' && old.value !== null ? Reflect.get(old.value, 'holder') : undefined;
+              if (typeof holder !== 'object' || holder === null || Reflect.get(holder, 'kind') !== 'agent' || Reflect.has(holder, 'roles'))
+                continue;
               const { narrowed, ...rest } = holder as Record<string, unknown>;
               const roles = [{ kind: 'ClusterRole', name: narrowed === 'read' ? 'view' : 'edit' }];
               const value = JSON.stringify({ ...(old as { value: object }).value, holder: { ...rest, roles } });
@@ -351,9 +355,7 @@ export const TOKEN_FILES: ImportKind = {
 const tokensAt = (root: string) =>
   tokenRecords(
     kindKeyspace(root, TOKEN_FILES).pipe(Effect.tap((keyspace) => migrated(root, keyspace))),
-    kindKeyspaceHeld(root, TOKEN_FILES).pipe(
-      Effect.tap((keyspace) => (keyspace === undefined ? Effect.void : migrated(root, keyspace))),
-    ),
+    kindKeyspaceHeld(root, TOKEN_FILES).pipe(Effect.tap((keyspace) => (keyspace === undefined ? Effect.void : migrated(root, keyspace)))),
   );
 
 /**

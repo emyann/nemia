@@ -139,14 +139,12 @@ export function floorWords(
   const command = ![...TABLED].includes(entry)
     ? `the board, or their own nemia`
     : `\`nemia ${entry.name}\` with their own nemia, or the board`;
-  const mint = `\`nemia token add <name> --agent ${caller.agent}${factory === undefined ? '' : ` --factory ${factory}`}\``;
+  const mint = `\`nemia token add <name> --agent ${caller.agent}${factory === undefined ? '' : ` --factory ${factory}`} --clusterrole <role>\``;
   switch (reason) {
     case 'out-of-reach':
       return `${route} is out of an agent's reach, and this request carries ${held}: the person does it through ${command}.`;
     case 'asks-the-person':
       return `${route} is asked of the person every time, and the api has no prompt to ask it at: the person does it through ${command}.`;
-    case 'narrowed':
-      return `${route} reaches past ${held}, narrowed to ${caller.narrowed ?? 'less'} when it was minted: the person does it through ${command}, or mints a token that reaches it, ${mint}.`;
     case 'other-factory':
       return `${route} acts in a factory other than ${caller.factory ?? 'its own'}, the one ${held} is bound to: the person does it through ${command}, or mints a token for this factory, ${mint}.`;
     case 'below-level':

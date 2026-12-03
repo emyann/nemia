@@ -43,7 +43,7 @@ const minted = (name: string, agent?: string) =>
       const door = yield* TokenDoor;
       return yield* agent === undefined
         ? door.persons.mint(name)
-        : door.persons.mint(name, { kind: 'agent', agent, factory: null, narrowed: null });
+        : door.persons.mint(name, { kind: 'agent', agent, factory: null, roles: [{ kind: 'ClusterRole', name: 'edit' }] });
     }).pipe(Effect.provide(tokenDoorAt(root))),
   );
 

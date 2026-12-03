@@ -9,7 +9,7 @@ import { Effect } from 'effect';
 import { TOKEN_ADD_WORDS, TOKEN_LS_WORDS, TOKEN_RM_WORDS, type RoleRef, type Token, type TokenList, type TokenMinted } from 'objects';
 import type { Args } from '../command/command.ts';
 import type { Served } from '../command/entry.verb.ts';
-import { Invalid, type Refusal } from '../refusal/refusal.ts';
+import { Invalid } from '../refusal/refusal.ts';
 import { builtinClusterRoles } from '../role/builtin.ts';
 import { RoleDoor } from '../role/role.store.ts';
 import type { TokenHolder } from './token.ts';
@@ -46,11 +46,12 @@ const namesOf = (text: string | undefined) =>
 
 /**
  * The holder `args` say: an agent's where `--agent` names one, bound to `--factory` (store-wide where left out) and holding the
- * ClusterRoles of `--clusterrole` and the Roles of `--role`; else the person's. Refused `Invalid`: a factory or roles with no agent, an agent
+ * ClusterRoles of `--clusterrole` and the Roles of `--role`; else the person's. Refused `Invalid`: a factory or roles with
+ * no agent, an agent
  * with no role, a `--role` with no factory, and a role that is not kept (a built-in or written ClusterRole, or a Role of the factory).
  * @param args The command's parsed arguments.
  */
-const holderAsked = (args: Args): Effect.Effect<TokenHolder, Refusal> =>
+const holderAsked = (args: Args) =>
   Effect.gen(function* () {
     const agent = textOf(args, 'agent');
     const factory = textOf(args, 'factory');
@@ -63,7 +64,9 @@ const holderAsked = (args: Args): Effect.Effect<TokenHolder, Refusal> =>
       return { kind: 'person' } satisfies TokenHolder;
     }
     if (clusterroles.length === 0 && roles.length === 0)
-      return yield* new Invalid({ message: `an agent's token holds at least one role, and this one names none: add --clusterrole view, or another role: ${shape}.` });
+      return yield* new Invalid({
+        message: `an agent's token holds at least one role, and this one names none: add --clusterrole view, or another role: ${shape}.`,
+      });
     if (roles.length > 0 && factory === undefined)
       return yield* new Invalid({ message: `--role names Roles of one factory, and this one names no --factory: ${shape}.` });
     const door = yield* RoleDoor;
@@ -71,18 +74,26 @@ const holderAsked = (args: Args): Effect.Effect<TokenHolder, Refusal> =>
     const held: RoleRef[] = [];
     for (const name of clusterroles) {
       const kept = builtin.some((role) => role.metadata.name === name) || (yield* door.clusterRoles.read(null, name)) !== undefined;
-      if (!kept) return yield* new Invalid({ message: `no ClusterRole named ${name} is kept: nemia get clusterroles lists the names of those that are.` });
+      if (!kept)
+        return yield* new Invalid({
+          message: `no ClusterRole named ${name} is kept: nemia get clusterroles lists the names of those that are.`,
+        });
       held.push({ kind: 'ClusterRole', name });
     }
     for (const name of roles) {
       if (factory === undefined || (yield* door.roles.read(factory, name)) === undefined)
-        return yield* new Invalid({ message: `no Role named ${name} is kept in ${factory ?? 'no factory'}: nemia get roles -n ${factory ?? '<factory>'} lists the names of those that are.` });
+        return yield* new Invalid({
+          message: `no Role named ${name} is kept in ${factory ?? 'no factory'}: nemia get roles -n ${factory ?? '<factory>'} lists the names of those that are.`,
+        });
       held.push({ kind: 'Role', name });
     }
     return { kind: 'agent', agent, factory: factory ?? null, roles: held } satisfies TokenHolder;
   });
 
-/** `nemia token add <name> [--agent <agent> [--factory <factory>] [--clusterrole <names>] [--role <names>]]`: a standing token minted, answered once. */
+/**
+ * `nemia token add <name> [--agent <agent> [--factory <factory>] [--clusterrole <names>] [--role <names>]]`:
+ * a standing token minted, answered once.
+ */
 export const TOKEN_ADD: Served<TokenMinted> = {
   ...TOKEN_ADD_WORDS,
   handler: (args: Args) =>

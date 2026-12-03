@@ -150,8 +150,13 @@ export const tails = () =>
 /** The name the person's token the seed keeps is kept under: the token each browser context is given (`seated`). */
 export const SEAT_TOKEN = 'e2e-board';
 
-/** Who holds a token minted by hand, as the package's record says it: an agent, bound to a factory or store-wide, maybe narrowed. */
-export type AgentHolder = { kind: 'agent'; agent: string; factory: string | null; narrowed: 'read' | 'act' | null };
+/** Who holds a token minted by hand, as the package's record says it: an agent, bound to a factory or store-wide, holding roles. */
+export type AgentHolder = {
+  kind: 'agent';
+  agent: string;
+  factory: string | null;
+  roles: readonly { kind: 'Role' | 'ClusterRole'; name: string }[];
+};
 
 /**
  * A standing token minted on the store `root` under `name`, its record written by hand as the package's token store writes it

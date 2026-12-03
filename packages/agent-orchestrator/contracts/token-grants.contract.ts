@@ -35,10 +35,15 @@ const sameWords = (a: readonly string[], b: readonly string[]) => a.length === b
 
 /** Whether two rules say the same. */
 const sameRule = (a: RoleRule, b: RoleRule) =>
-  sameWords(a.resources, b.resources) && sameWords(a.resourceNames, b.resourceNames) && sameWords(a.verbs, b.verbs) && a.ownRun === b.ownRun;
+  sameWords(a.resources, b.resources) &&
+  sameWords(a.resourceNames, b.resourceNames) &&
+  sameWords(a.verbs, b.verbs) &&
+  a.ownRun === b.ownRun;
 
 /** Whether two lists of rules say the same, in the same order. */
-const sameRules = (a: BoundGrant['rules'], b: BoundGrant['rules']) => a.length === b.length && a.every((rule, i) => {
+const sameRules = (a: BoundGrant['rules'], b: BoundGrant['rules']) =>
+  a.length === b.length &&
+  a.every((rule, i) => {
     const other = b.at(i);
     return other !== undefined && sameRule(rule, other);
   });
@@ -76,7 +81,9 @@ const tokenGrantsSpec = spec<(token: TokenGrantee, roles: readonly TokenRoleRule
             grant.binding.kind !== 'Token' ||
             (isTokens(grant, token) &&
               toTheAgentAlone(grant, token) &&
-              roles.some((held) => held.role.kind === grant.role.kind && held.role.name === grant.role.name && sameRules(held.rules, grant.rules))),
+              roles.some(
+                (held) => held.role.kind === grant.role.kind && held.role.name === grant.role.name && sameRules(held.rules, grant.rules),
+              )),
         ),
     },
     noBindingOfTheAgentHoldsTheToken: {
@@ -87,8 +94,18 @@ const tokenGrantsSpec = spec<(token: TokenGrantee, roles: readonly TokenRoleRule
     whatHoldsEveryCallerHoldsTheToken: {
       description: 'Every binding of the group of every caller holds the token too, as it holds every caller',
       condition: ({ input: [, , bound], output }) =>
-        bound.every((grant) => grant.binding.kind === 'Token' || !holdsEveryCaller(grant) ||
-        output.some((one) => one.binding.kind === grant.binding.kind && one.binding.name === grant.binding.name && one.binding.namespace === grant.binding.namespace && one.role.name === grant.role.name)),
+        bound.every(
+          (grant) =>
+            grant.binding.kind === 'Token' ||
+            !holdsEveryCaller(grant) ||
+            output.some(
+              (one) =>
+                one.binding.kind === grant.binding.kind &&
+                one.binding.name === grant.binding.name &&
+                one.binding.namespace === grant.binding.namespace &&
+                one.role.name === grant.role.name,
+            ),
+        ),
     },
   },
 });

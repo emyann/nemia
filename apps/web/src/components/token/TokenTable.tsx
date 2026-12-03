@@ -12,7 +12,7 @@ import { holderWord, reachWord } from '@/lib/tokens';
 /** A column's heading, in the look's small caps. */
 const HEAD = 'text-label-small uppercase';
 
-/** One token's row: its name, who holds it, where it reaches, its narrowing, when it was minted, and its Retire. */
+/** One token's row: its name, who holds it, where it reaches, when it was minted, and its Retire. */
 function TokenRow({ token, onRetire, busy }: { token: Token; onRetire: (name: string) => void; busy: boolean }) {
   const Glyph = token.holder === 'agent' ? Bot : UserRound;
   return (
@@ -26,9 +26,6 @@ function TokenRow({ token, onRetire, busy }: { token: Token; onRetire: (name: st
       </Cell>
       <Cell data-token-factory className="text-body-medium">
         {reachWord(token)}
-      </Cell>
-      <Cell data-token-narrowed className="font-mono text-body-small">
-        {token.narrowed ?? '—'}
       </Cell>
       <Cell data-token-minted className="text-body-small">
         <Instant at={token.createdAt} about="Minted" />
@@ -99,9 +96,6 @@ export function TokenTable({ tokens }: { tokens: readonly Token[] }) {
               </Column>
               <Column id="factory" className={cn(HEAD, 'w-32')}>
                 Factory
-              </Column>
-              <Column id="narrowed" className={cn(HEAD, 'w-32')}>
-                Narrowed
               </Column>
               <Column id="minted" className={cn(HEAD, 'w-36')}>
                 Minted

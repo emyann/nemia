@@ -51,10 +51,15 @@ const refusedNow = (record: UngrantedRecord, factory: string, bound: ReadonlyMap
   };
   const request = { ...record.request, factory: record.request.factory, run: record.run };
   const answer = grantOf(request, caller, bound.get(record.request.factory) ?? []);
-  const verdict = callVerdictOf(answer, caller, {
-    request: record.request.factory === factory ? 'refuse' : 'record',
-    caller: record.factory === factory ? 'refuse' : 'record',
-  }, null);
+  const verdict = callVerdictOf(
+    answer,
+    caller,
+    {
+      request: record.request.factory === factory ? 'refuse' : 'record',
+      caller: record.factory === factory ? 'refuse' : 'record',
+    },
+    null,
+  );
   return verdict.kind === 'refused';
 };
 

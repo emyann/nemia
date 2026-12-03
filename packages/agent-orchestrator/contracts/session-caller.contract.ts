@@ -5,7 +5,8 @@
  * the api (`POST /api/tokens`), printed once, kept as its digest alone and retired by its name, which says its holder: the person, under
  * the name of the device it is for (`laptop`, `board`), or an agent, under the agent's own name (`operator`), bound to one factory or
  * store-wide, holding the roles the person named when minting it (`roles`: built-in or written ClusterRoles, or Roles of its factory),
- * which hold it whatever its factory's access mode. A record minted before holders were said reads as the person's. What a route needs (`TokenNeed`):
+ * which hold it whatever its factory's access mode. A record minted before holders were said reads as the person's. What a
+ * route needs (`TokenNeed`):
  * nothing, which the api's routes no longer answer (an in-process program alone asks with none, and is the person); a token, any live
  * one (every route the api answers); or a standing one (the MCP port, always: never a session's). Read afresh on each request and
  * remembered nowhere. Pure.

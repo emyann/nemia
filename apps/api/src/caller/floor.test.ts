@@ -1,7 +1,7 @@
 /**
  * The floor of an agent's standing token, on the api's own routes (`floorHandled`, objects/answer-bound.ts): a token the person minted for
  * the agent `operator` reaches a read, and is refused 403 with the floor's reason whatever reaches past it — an approval at a gate no rule
- * the person confirmed lets through (the step still waits), a command out of an agent's reach, a write above the token's narrowing, a
+ * the person confirmed lets through (the step still waits), a command out of an agent's reach, a
  * request in a factory other than the one the token is bound to — while a rule the person confirmed lets the approval through. Statuses
  * and reasons are asserted, never a sentence.
  *
@@ -29,17 +29,21 @@ const write = (file: string, text: string) => {
   fs.writeFileSync(file, text);
 };
 
-/** A token the person minted for `operator`, bound to `factory` (null: store-wide) and narrowed to `narrowed`, named `name`. */
-const agentToken = (name: string, factory: string | null, narrowed: 'read' | 'act' | null) =>
+/** A token the person minted for `operator`, bound to `factory` (null: store-wide) and holding the ClusterRole `edit`, named `name`. */
+const agentToken = (name: string, factory: string | null) =>
   Effect.runSync(
     Effect.gen(function* () {
-      return yield* (yield* TokenDoor).persons.mint(name, { kind: 'agent', agent: 'operator', factory, narrowed });
+      return yield* (yield* TokenDoor).persons.mint(name, {
+        kind: 'agent',
+        agent: 'operator',
+        factory,
+        roles: [{ kind: 'ClusterRole', name: 'edit' }],
+      });
     }).pipe(Effect.provide(tokenDoorAt(root))),
   );
 
-const STORE_WIDE = agentToken('floor-ops', null, null);
-const READ_ONLY = agentToken('floor-reader', null, 'read');
-const BOUND_TO_A = agentToken('floor-in-a', 'a', null);
+const STORE_WIDE = agentToken('floor-ops', null);
+const BOUND_TO_A = agentToken('floor-in-a', 'a');
 
 /** A run of `plan → implement`, started `--gate plan`, whose plan signed off: it waits at its gate. */
 const gatedRun = (id: string) => {
@@ -130,24 +134,13 @@ test('REFUSED 403 out-of-reach: a command out of an agent’s reach (a token’s
   assert.deepEqual(await refusalOf(res), [403, 'out-of-reach']);
 });
 
-test('REFUSED 403 narrowed: a token narrowed to read, asking a retry', async () => {
-  storeAtAuto();
-  gatedRun('r-floor-narrowed');
-  const res = await post('/api/namespaces/default/runs/r-floor-narrowed/steps/plan/retry', { mode: 'continue' }, READ_ONLY);
-  assert.deepEqual(await refusalOf(res), [403, 'narrowed']);
-});
-
 test('REFUSED 403 other-factory: a token bound to the factory a, acting in b', async () => {
   const res = await post('/api/namespaces/b/runs/r-floor-elsewhere/steps/plan/retry', { mode: 'continue' }, BOUND_TO_A);
   assert.deepEqual(await refusalOf(res), [403, 'other-factory']);
 });
 
-test('REFUSED 403 narrowed: the daemon part of GET /api/daemon, by default or asked; its quota, ceilings and passes parts are reads', async () => {
+test('REFUSED 403 other-factory: the daemon part of GET /api/daemon, by default or asked, to a token bound to a factory', async () => {
   const get = (url: string, token: string) => app.request(url, { headers: { authorization: `Bearer ${token}` } });
-  for (const url of ['/api/daemon', '/api/daemon?include=daemon', '/api/daemon?include=,', '/api/daemon?include=%20daemon'])
-    assert.deepEqual(await refusalOf(await get(url, READ_ONLY)), [403, 'narrowed'], url);
-  for (const url of ['/api/daemon?include=quota', '/api/daemon?include=passes', '/api/daemon?include=quota,ceilings,passes'])
-    assert.notEqual((await get(url, READ_ONLY)).status, 403, url);
   for (const url of ['/api/daemon', '/api/daemon?include=,', '/api/daemon?include=%20daemon'])
     assert.deepEqual(await refusalOf(await get(url, BOUND_TO_A)), [403, 'other-factory'], url);
 });
@@ -160,11 +153,9 @@ test('the floor reads a dry run: an upgrade or an adopt with ?dryRun=All is no r
   }
 });
 
-test('a read is answered to an agent’s token, narrowed or not', async () => {
-  for (const token of [STORE_WIDE, READ_ONLY]) {
-    const res = await app.request('/api/runs', { headers: { authorization: `Bearer ${token}` } });
-    assert.equal(res.status, 200);
-  }
+test('a read is answered to an agent’s token', async () => {
+  const res = await app.request('/api/runs', { headers: { authorization: `Bearer ${STORE_WIDE}` } });
+  assert.equal(res.status, 200);
 });
 
 test('REFUSED 403 other-factory on the MCP port: a tool call reaches its endpoint through the app, so the floor refuses it the same way', async () => {

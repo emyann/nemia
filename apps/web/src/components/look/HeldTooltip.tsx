@@ -17,19 +17,45 @@ const stays = (box: DOMRect, at: DOMRect) =>
   Math.abs(box.left - at.left) <= 1 && Math.abs(box.top - at.top) <= 1 && Math.abs(box.width - at.width) <= 1;
 
 /**
- * Watches the trigger `triggerRef` holds each frame, and calls `lost` once it is no longer `trigger`, has left the page or stands
- * elsewhere than `at`. Answers what stops the watch.
+ * The frames in a row a trigger stands still before its tooltip is drawn. A scroll that follows the focus, as a React Aria grid's that
+ * brings its focused cell into view a frame after the focus, fires its scroll event a frame after it moved the trigger, and React Aria
+ * closes a drawn tooltip on any scroll around its trigger: two still frames let that event pass before the tooltip is drawn.
+ */
+const SETTLED = 2;
+
+/**
+ * Watches the trigger `triggerRef` holds each frame: calls `settled` once it has stood still for `SETTLED` frames, then `lost` once it
+ * moves again; and `lost` at any frame where it is no longer `trigger` or has left the page. Answers what stops the watch.
  * @param triggerRef The ref React Aria keeps of the trigger.
  * @param trigger The trigger as it was when the tooltip opened.
  * @param at Its box then.
+ * @param settled What draws the tooltip.
  * @param lost What closes the tooltip.
  */
-const watch = (triggerRef: RefObject<Element | null>, trigger: Element, at: DOMRect, lost: () => void) => {
+const watch = (
+  triggerRef: RefObject<Element | null>,
+  trigger: Element,
+  at: DOMRect,
+  settled: () => void,
+  lost: () => void,
+) => {
   let frame = 0;
+  let last = at;
+  let still = 0;
   const look = () => {
     const box = standing(triggerRef.current);
-    if (box && triggerRef.current === trigger && stays(box, at)) frame = requestAnimationFrame(look);
-    else lost();
+    const gone = !box || triggerRef.current !== trigger;
+    const moved = gone || !stays(box, last);
+    if (gone || (still >= SETTLED && moved)) {
+      lost();
+      return;
+    }
+    if (still < SETTLED) {
+      still = moved ? 0 : still + 1;
+      last = box;
+      if (still === SETTLED) settled();
+    }
+    frame = requestAnimationFrame(look);
   };
   frame = requestAnimationFrame(look);
   return () => cancelAnimationFrame(frame);
@@ -37,7 +63,9 @@ const watch = (triggerRef: RefObject<Element | null>, trigger: Element, at: DOMR
 
 /**
  * The kit's `Tooltip`, held to its trigger, inside the kit's `TooltipTrigger` in its place: it is drawn only once its trigger was found
- * on the page as it opened, and it closes when the trigger leaves the page or moves. React Aria places a tooltip whose trigger it cannot
+ * on the page as it opened and has then stood still for two frames, and it closes when the trigger leaves the page or moves after.
+ * A trigger the focus reaches out of view, which its box scrolls to just after (a runs table's Clock reached by the arrows at a phone's
+ * width), opens a tooltip that stays: drawn at once, the scroll would close it. React Aria places a tooltip whose trigger it cannot
  * measure, one drawn nowhere or off the page as it opens, at the window's top-left corner; this one never draws there. A tooltip closed
  * at once, as React Aria closes one when the pointer reaches the next trigger, is taken off the page with its state: React Aria keeps it
  * waiting on the exit it skipped, and would draw it again, unplaced, at that corner when it next ends one. With `repeats`, for a tooltip
@@ -58,8 +86,13 @@ export function HeldTooltip({ repeats = false, ...props }: TooltipProps & { repe
       close();
       return;
     }
-    setHeld(true);
-    const stop = watch(triggerRef, trigger, at, () => close());
+    const stop = watch(
+      triggerRef,
+      trigger,
+      at,
+      () => setHeld(true),
+      () => close(),
+    );
     return () => {
       stop();
       setHeld(false);

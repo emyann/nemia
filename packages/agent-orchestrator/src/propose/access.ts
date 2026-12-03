@@ -103,7 +103,7 @@ const joined = (all: readonly Access[]) => ({
  * rule led by its step; a Hire's agent in its step; an McpServer's address; a Factory's attached workflows; a Role's rules, each verb on
  * each resource; a RoleBinding's subjects. A Skill lets nothing through of its own. A spec absent (an object not there) is
  * `NO_ACCESS`. Pure.
- * @param kind The object's kind: Agent, Workflow, Hire, McpServer, Factory or Skill; any other lets nothing through.
+ * @param kind The object's kind: Agent, Workflow, Hire, McpServer, Factory, Role, RoleBinding or Skill; any other lets nothing through.
  * @param name The object's name, which an McpServer's rule carries.
  * @param spec The object's spec; undefined or null where the object is not there.
  */

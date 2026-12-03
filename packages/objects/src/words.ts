@@ -683,23 +683,11 @@ export const PROPOSABLE_KINDS = [
   'RoleBinding',
 ] as const;
 
-/** What a subject of a role binding is: an agent, one step of a workflow, or a program. */
-export const ROLE_SUBJECT_KINDS = ['Agent', 'Step', 'Program'] as const;
-
-/** One of `ROLE_SUBJECT_KINDS`. */
-export type RoleSubjectKind = (typeof ROLE_SUBJECT_KINDS)[number];
-
 /** What a binding's `roleRef` names: a factory's Role, or a store-wide ClusterRole. */
 export const ROLE_REF_KINDS = ['Role', 'ClusterRole'] as const;
 
-/** One of `ROLE_REF_KINDS`. */
-export type RoleRefKind = (typeof ROLE_REF_KINDS)[number];
-
 /** Where a ClusterRole comes from: Nemia's own (`builtin`, served read-only) or written by the person (`user`). */
 export const ROLE_ORIGINS = ['builtin', 'user'] as const;
-
-/** One of `ROLE_ORIGINS`. */
-export type RoleOrigin = (typeof ROLE_ORIGINS)[number];
 
 /**
  * The resources whose change grants access, as a proposal's changes name them: the plural of each role kind. Only the person approves a

@@ -2,10 +2,11 @@
  * Every list of the `Api` answers a page, never the whole store: over a store planted with more of each kind than a page holds, each
  * `page` read of `READS` answers at most `LIST_PAGE.byDefault` objects where no `limit` is asked, with the `continue` of the rest; at most
  * `LIST_PAGE.most` however large a `limit` is asked; and its `continue` followed reaches every planted object once. Each kind is planted
- * as its store keeps it, in files, never through the api's writes but one delegation, cloned. Past the most (`MANY`): the cards, the
- * factories, a factory's MCP servers, proposals and delegations, the subscriptions and the feed's events. Past a default page alone
- * (`SOME`): the runs, the workflows with their hires and schedules, your agents and your skills, whose lists read each object whole on
- * every page. The builtin templates and the library's MCP servers are as many as the package ships, fewer than a page, and the volumes
+ * as its store keeps it, in files or records, never through the api's writes but one delegation, cloned. Past the most (`MANY`): the
+ * cards, the factories, a factory's MCP servers, proposals, delegations, roles and role bindings and the store-wide ones, the
+ * subscriptions and the feed's events. Past a default page alone (`SOME`): the runs, the workflows
+ * with their hires and schedules, your agents and your skills, whose lists read each object whole on every page.
+ * The builtin templates and the library's MCP servers are as many as the package ships, fewer than a page, and the volumes
  * none: their pages are read, and not planted past one.
  */
 import { root } from './harness.ts';
@@ -125,6 +126,23 @@ for (const name of PROPOSALS)
 
 const DELEGATIONS = names('d-paged');
 const SUBSCRIPTIONS = names('s-paged');
+
+/** The roles and their bindings, planted as records of the keyspace, a factory's and the store-wide ones. */
+const ROLES = names('ro-paged');
+const CLUSTER_ROLES = names('cro-paged');
+const BINDINGS = names('rb-paged');
+const CLUSTER_BINDINGS = names('crb-paged');
+{
+  const rules = { rules: [{ resources: ['runs'], resourceNames: [], verbs: ['get'] }] };
+  const subjects = [{ kind: 'Agent', name: 'implementer' }];
+  const held = (spec: unknown) => JSON.stringify({ since: '2026-11-05T10:00:00.000Z', spec });
+  for (const name of ROLES) plantRecord(root, `/registry/roles/${FACTORY}/${name}`, held(rules));
+  for (const name of CLUSTER_ROLES) plantRecord(root, `/registry/clusterroles/${name}`, held(rules));
+  for (const name of BINDINGS)
+    plantRecord(root, `/registry/rolebindings/${FACTORY}/${name}`, held({ roleRef: { kind: 'ClusterRole', name: 'view' }, subjects }));
+  for (const name of CLUSTER_BINDINGS)
+    plantRecord(root, `/registry/clusterrolebindings/${name}`, held({ roleRef: { kind: 'ClusterRole', name: 'view' }, subjects }));
+}
 for (const name of SUBSCRIPTIONS)
   write(
     path.join(root, 'subscriptions', `${name}.json`),
@@ -179,10 +197,10 @@ const PAGES: Readonly<
   'events.list': { url: '/api/namespaces/default/events', planted: EVENTS },
   'proposals.list': { url: `/api/namespaces/${FACTORY}/proposals`, planted: PROPOSALS },
   'delegations.list': { url: `/api/namespaces/${FACTORY}/delegations`, planted: DELEGATIONS },
-  'roles.list': { url: `/api/namespaces/${FACTORY}/roles` },
-  'clusterroles.listAll': { url: '/api/clusterroles' },
-  'rolebindings.list': { url: `/api/namespaces/${FACTORY}/rolebindings` },
-  'clusterrolebindings.listAll': { url: '/api/clusterrolebindings' },
+  'roles.list': { url: `/api/namespaces/${FACTORY}/roles`, planted: ROLES },
+  'clusterroles.listAll': { url: '/api/clusterroles', planted: CLUSTER_ROLES },
+  'rolebindings.list': { url: `/api/namespaces/${FACTORY}/rolebindings`, planted: BINDINGS },
+  'clusterrolebindings.listAll': { url: '/api/clusterrolebindings', planted: CLUSTER_BINDINGS },
   'skills.list': { url: '/api/namespaces/default/skills', planted: SKILLS, before: skillsPlanted, after: skillsGone },
   'agents.list': { url: '/api/namespaces/default/agents', planted: AGENTS, before: agentsPlanted },
 };

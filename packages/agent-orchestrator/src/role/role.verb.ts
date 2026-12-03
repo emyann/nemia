@@ -186,7 +186,7 @@ export const rolePut = (caller: ProposalCaller, factory: string, name: string, s
  */
 export const roleRemove = (caller: ProposalCaller, factory: string, name: string) => roles.remove(caller, factory, name);
 
-/** The store-wide roles, Nemia's built-in view, edit and admin first. */
+/** The store-wide roles, by name, Nemia's built-in view, edit and admin among the rest. */
 export const clusterRolesList = clusterRoles.list(null);
 
 /**

@@ -1,8 +1,8 @@
 /**
  * The roles' and cluster roles' groups' handlers (`objects`' `Api`): a factory's Roles in its namespace, and the store-wide ClusterRoles,
- * Nemia's built-in view, edit and admin first. Listed and read by anyone; written whole and removed by the person alone: the package
- * refuses an agent's session (`Forbidden`, `person-only`), the api's 403, and a built-in name (`Invalid`). A removal answers the object
- * it removed.
+ * Nemia's built-in view, edit and admin among them, by name. Listed and read by anyone; written whole and removed by the person
+ * alone: the package refuses an agent's session (`Forbidden`, `person-only`), the api's 403, and a built-in name (`Invalid`). A removal
+ * answers the object it removed.
  */
 import {
   rolesList,

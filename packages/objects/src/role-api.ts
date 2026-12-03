@@ -81,7 +81,7 @@ export class ClusterRolesGroup extends HttpApiGroup.make('clusterroles').add(
     error: roleErrors,
   }).annotate(
     OpenApi.Description,
-    "Lists the store-wide roles, Nemia's built-in view, edit and admin first, a page at a time, read by anyone. Answers a ClusterRoleList, or the same page as a Table where the request asks for one.",
+    "Lists the store-wide roles, by name with Nemia's built-in view, edit and admin among them, a page at a time, read by anyone. Answers a ClusterRoleList, or the same page as a Table where the request asks for one.",
   ),
   HttpApiEndpoint.get('get', '/api/clusterroles/:name', { params: libraryParams, success: ClusterRoleObject, error: roleErrors }).annotate(
     OpenApi.Description,

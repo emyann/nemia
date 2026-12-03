@@ -13,7 +13,7 @@ import { HomePage } from './HomePage';
 /** What a story of Home draws: the factories the api lists, the runs not finished, and the default factory's own light answer. */
 type Args = { factories: Factory[]; open: OpenRuns; held: OpenRuns; width: number };
 
-/** A factory made from the shipped template, working on a repository of its own name. */
+/** A factory made from the builtin template, working on a repository of its own name. */
 const made = (name: string, extra: Partial<Factory> = {}) =>
   ({
     ...factoryView(name),

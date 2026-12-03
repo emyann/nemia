@@ -67,6 +67,8 @@ export const OUTSIDE: Outside[] = [
   { file: 'src/components/look/Sticker.tsx', size: 'leading-[26px]', why: NUMERAL },
   { file: 'src/components/look/FactoryMark.tsx', size: 'text-[11px]', why: MARK },
   { file: 'src/components/look/FactoryMark.tsx', size: 'text-[9px]', why: MARK },
+  { file: 'src/components/look/FactoryMark.tsx', size: 'text-[15px]', why: MARK },
+  { file: 'src/components/look/FactoryMark.tsx', size: 'text-[12px]', why: MARK },
   { file: 'src/components/look/FactoryMark.tsx', size: 'text-[22px]', why: MARK },
   { file: 'src/components/look/FactoryMark.tsx', size: 'text-[18px]', why: MARK },
   { file: 'src/components/agent/FactoryAgentPage.tsx', size: 'text-[17px]', why: NUMERAL },

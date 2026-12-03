@@ -11,7 +11,7 @@ import { saysReading, Unread } from '../../../.storybook/unread';
  * Nemia's level in one factory, a section of its settings page, her read seeded: a factory at Manual with a raise to offer, one raised,
  * one at Auto by default, the default factory's read-only row, and the read still out.
  */
-const meta: Meta<typeof NemiaFactoryLevel> = { title: 'Factory/NemiaFactoryLevel', component: NemiaFactoryLevel };
+const meta: Meta<typeof NemiaFactoryLevel> = { title: 'Factory/NemiaFactoryLevel', component: NemiaFactoryLevel, args: { name: 'quay' } };
 export default meta;
 
 type Story = StoryObj<typeof NemiaFactoryLevel>;

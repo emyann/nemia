@@ -4,12 +4,7 @@ import { type Level } from '../../lib/api/nemia.ts';
 
 /**
  * A level picked among Manual, Semi-auto and Auto: a pick of another writes it, a pick of the same none.
- *
- * @param label the select's name, said to a screen reader
- * @param level the level it shows
- * @param pending whether a write is out, which disables the pick
- * @param onPick called with the level picked
- * @param marks where it is pressed, as data marks
+ * `label` names it to a screen reader, `pending` disables it while a write is out, and `marks` say where it is pressed.
  */
 export function LevelSelect({
   label,

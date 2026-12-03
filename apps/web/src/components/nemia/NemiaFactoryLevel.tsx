@@ -14,8 +14,7 @@ import { LevelSelect } from './LevelSelect';
  * her rules allow; one at Manual is left alone. It shows its level with its default, picked among the three, a raise for a stretch,
  * which goes back to the default by itself, and the end of a raise in force. The default factory's level is the store's: its row is
  * read-only, with a link to her page. A refusal is shown in the api's words; nothing for a name the read does not list.
- *
- * @param name the factory's name
+ * `name` is the factory's.
  */
 export function NemiaFactoryLevel({ name }: { name: string }) {
   const queryClient = useQueryClient();
@@ -50,7 +49,7 @@ export function NemiaFactoryLevel({ name }: { name: string }) {
         <ReadTrouble what="her level" error={error} className="text-on-surface-variant" />
       ) : (
         <Reading label="Reading her level…">
-          <ReadingLines widths={['w-full', 'w-2/3']} className="text-body-small" />
+          <ReadingLines widths={['w-full', 'w-2/3']} />
         </Reading>
       )}
       {write.error && (

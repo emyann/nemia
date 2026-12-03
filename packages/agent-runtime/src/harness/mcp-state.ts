@@ -205,7 +205,7 @@ const saidOf = (s: McpServerStatus) => ({
  * pass and per page read — which is the thing the bound exists to prevent.
  * @param servers The remote servers to read, by name, in the record's order.
  * @param cwd The folder the reading session runs in.
- * A server with a token held (`how.tokenFiles`, by name) is handed the helper that reads it, laid after `mcpServerOf` as a step's session
+ * A server with a token held (`how.tokenFiles`, by name) is handed the helper that reads it, laid after `mcpServerOf` as a task's session
  * is handed it (`withTokenHelpers`), so a server signed in by a code reads `connected` where a session would.
  * @param how How it is read: `ask`, the read itself (the real one where unset), `executable`, the program it runs, `tokenFiles`, the token
  *   file of each server that has one, `harnessFolder`, the harness folder the session runs under (`claudeFolderEnv`), and `withinMs`, its

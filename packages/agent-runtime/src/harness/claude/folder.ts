@@ -1,9 +1,9 @@
 /**
- * A harness folder as Claude Code reads it: the config folder a factory's sessions, server-state reads and sign-ins run under
+ * A harness folder as Claude Code reads it: the config folder a caller's sessions, server-state reads and sign-ins run under
  * (`CLAUDE_CONFIG_DIR`), and the one place the engine's own login and every MCP credential stay (`CLAUDE_SECURESTORAGE_CONFIG_DIR`).
  *
  * Claude Code keeps the needs-auth cache of its servers in its config folder, keyed by a server's name alone
- * (`mcp-needs-auth-cache.json`), so two factories' same-named servers share one entry unless each runs under a folder of its own. Its
+ * (`mcp-needs-auth-cache.json`), so two callers' same-named servers share one entry unless each runs under a folder of its own. Its
  * credentials stay in the engine's own folder: `.credentials.json` is placed by `CLAUDE_SECURESTORAGE_CONFIG_DIR`, which Claude
  * Code 2.1.333 reads and does not document (`docs/harness.md`, held by `test/claude-folder.boundary.test.ts`). A task with no
  * folder runs on the engine's own, as before.

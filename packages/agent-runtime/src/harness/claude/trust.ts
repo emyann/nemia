@@ -97,7 +97,7 @@ export function claudeTrustText(text: string, key: string) {
 
 /**
  * The `projects` entries of `file` that say their folder's trust dialog was accepted, each entry as it is: what a harness folder is
- * seeded with, so the trust a factory's folders had before it had a config folder of its own is kept. Empty for a file that is not
+ * seeded with, so the trust the engine's folders had before a task had a config folder of its own is kept. Empty for a file that is not
  * there or does not read.
  * @param file The `.claude.json` to read.
  */
@@ -118,7 +118,7 @@ const seedOf = (file: string) => (path.resolve(file) === path.resolve(claudeConf
 
 /**
  * Makes the harness folder's `.claude.json` at `file` where there is none, holding the folders the engine's own file trusts: the trust a
- * factory's folders had before the factory had a config folder of its own. A file that is there is left as it is. Never throws.
+ * the engine's folders had before a task had a config folder of its own. A file that is there is left as it is. Never throws.
  * @param file The harness folder's `.claude.json`.
  */
 export const claudeSeeded = (file: string) => {
@@ -149,7 +149,7 @@ const WRITES = 5;
 function created(file: string, key: string) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   try {
-    fs.writeFileSync(file, `${JSON.stringify({ projects: { ...seedOf(file), [key]: { hasTrustDialogAccepted: true } } }, null, 2)}\n`, {
+    fs.writeFileSync(file, `${JSON.stringify({ projects: { [key]: { hasTrustDialogAccepted: true } } }, null, 2)}\n`, {
       flag: 'wx',
       mode: 0o600,
     });

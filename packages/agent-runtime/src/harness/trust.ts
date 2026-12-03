@@ -9,6 +9,7 @@ import {
   claudeConfigFile,
   claudeHoldsHome,
   claudeNeverKeeps,
+  claudeSeeded,
   claudeTrust,
   claudeTrustKey,
   claudeTrusts,
@@ -78,6 +79,7 @@ export function trustFolder(harness: string, dir: string, file?: string, reposit
   const before = folderTrust(harness, dir, file, repository, harnessFolder);
   if (!before) return undefined;
   if (before.never) return { ...before, wrote: false, refused: before.trusted ? null : before.never };
+  if (harnessFolder !== undefined && file === undefined) claudeSeeded(before.file);
   const { wrote, refused } = claudeTrust(before.folder, before.file);
   return { ...before, trusted: wrote || refused === null, wrote, refused };
 }

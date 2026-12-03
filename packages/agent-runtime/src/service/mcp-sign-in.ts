@@ -169,10 +169,10 @@ type SignInSeams = {
 };
 
 /**
- * The key a server's sign-in is kept under: its name, and the harness folder it runs under where there is one, so two factories'
+ * The key a server's sign-in is kept under: its name, and the harness folder it runs under where there is one, so two callers'
  * same-named servers are two sign-ins. A name holds no `|`, so the key is read back whole.
  * @param name The name the server is recorded under.
- * @param folder The harness folder of the factory the server is recorded in, or undefined for the engine's own.
+ * @param folder The harness folder of the caller the server is recorded for, or undefined for the engine's own.
  */
 export const signInKeyOf = (name: string, folder: string | undefined) => (folder === undefined ? name : `${folder}|${name}`);
 

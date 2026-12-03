@@ -46,7 +46,7 @@ export const noMcpHarness = (declared: readonly HarnessDeclared[]) =>
  * @param ask The harness seam the state is read through, or undefined for the real one.
  * @param harnessBin The folder the harness's program is looked for in first, or undefined for none.
  *
- * The verb it answers takes the servers and `harnessFolder`, the harness folder of the factory they are recorded in, which the read's
+ * The verb it answers takes the servers and `harnessFolder`, the harness folder of the caller they are recorded for, which the read's
  * session runs under (`claudeFolderEnv`), or undefined for the engine's own.
  */
 export const mcpStateVerbOf = (

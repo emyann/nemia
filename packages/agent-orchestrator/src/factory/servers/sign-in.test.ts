@@ -13,7 +13,7 @@ import { testEngine } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
 import { engineOf, runWith } from '../../runtime-client.ts';
 import { serverSignIn, serverSignInCallback, serverSignInState, serverSignOut } from './sign-in.verb.ts';
-import { writeFactoryServers } from '../../../testing.ts';
+import { addFactoryAt, writeFactoryServers } from '../../../testing.ts';
 import { DEFAULT_NAMESPACE } from '../factory.ts';
 import { libraryAddsFile, writeLibraryAdds } from '../../library/library.store.ts';
 import { writeFileSync } from 'node:fs';
@@ -122,6 +122,8 @@ test('a server the factory added from the library is signed in to by its name', 
 
 test("two factories' same-named servers are two sign-ins: each is asked under its own harness folder and waits apart from the other", async () => {
   const engine = testEngine();
+  addFactoryAt(ROOT, { name: 'design', volumes: [] });
+  addFactoryAt(ROOT, { name: 'delivery', volumes: [] });
   writeFactoryServers(ROOT, 'design', { github: { ...GITHUB, oauth: { clientId: NEMIA } } });
   writeFactoryServers(ROOT, 'delivery', { github: { ...GITHUB, oauth: { clientId: NEMIA } } });
   await runWith(engineOf(engine.layer), serverSignIn('design', 'github', ROOT));

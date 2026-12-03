@@ -20,6 +20,7 @@ import { scratch } from 'test-kit/scratch';
 import { heldUnasked } from '../../test/unasked.ts';
 import { story } from '../../test/story.ts';
 import { handled, typed as handlerOf } from '../../test/typed.ts';
+import { harnessFolderOf } from '../factory/factory.store.ts';
 import { untrustedPlaces } from './untrusted.verb.ts';
 import { engineOf } from '../runtime-client.ts';
 import { readFactoriesAt } from '../../testing.ts';
@@ -34,10 +35,13 @@ heldUnasked(engine);
 
 /** The harness's own file, in a folder each checkpoint is given anew. */
 let file = '';
-/** A harness file of its own, not there yet, and a store with no factory. */
+/** The file a factory's sessions keep their trust in: the `.claude.json` of its harness folder. */
+const fileOf = (factory: string) => path.join(harnessFolderOf(ROOT, factory, 'claude'), '.claude.json');
+
+/** The engine's own harness file, not there yet, the factory `one`'s not there either, and a store with no factory. */
 function anew() {
   process.env.CLAUDE_CONFIG_DIR = scratch('wf-trust-harness-');
-  file = path.join(process.env.CLAUDE_CONFIG_DIR, '.claude.json');
+  file = fileOf('one');
   clearFactories(ROOT);
 }
 
@@ -64,10 +68,12 @@ const wrote = (answer: Asked) => answer.trusts.flatMap((one) => ('wrote' in one 
 /** The trusts of `answer` that say anything: one written, one refused, one not asked. */
 const said = (answer: Asked) => answer.trusts.filter((one) => 'unasked' in one || one.wrote || one.refused !== null);
 
-/** The folders the harness's file says are trusted, in order. */
-const trusted = () => {
-  if (!fs.existsSync(file)) return [];
-  const { projects } = JSON.parse(fs.readFileSync(file, 'utf8')) as { projects: Record<string, { hasTrustDialogAccepted?: boolean }> };
+/** The folders the factory's harness file says are trusted, in order. */
+const trusted = (factory = 'one') => {
+  if (!fs.existsSync(fileOf(factory))) return [];
+  const { projects } = JSON.parse(fs.readFileSync(fileOf(factory), 'utf8')) as {
+    projects: Record<string, { hasTrustDialogAccepted?: boolean }>;
+  };
   return Object.keys(projects)
     .filter((key) => projects[key].hasTrustDialogAccepted === true)
     .sort();
@@ -129,7 +135,7 @@ describe("a factory's places trusted: added, left as they are, listed and truste
 
       fs.rmSync(file);
       const inside = await asked(['factory', 'add', 'two', '--volume', `${workspace}:rw`]);
-      assert.deepEqual(trusted(), [repo], 'the key is on the main checkout, and none on the workspace');
+      assert.deepEqual(trusted('two'), [repo], 'the key is on the main checkout, and none on the workspace');
       assert.deepEqual(
         wrote(inside).map((one) => [one.place, one.folder]),
         [[workspace, repo]],
@@ -141,13 +147,13 @@ describe("a factory's places trusted: added, left as they are, listed and truste
     const { repo, plain, notes } = places();
     await typed(['factory', 'add', 'one', '--volume', `${repo}:rw`]);
     const bytes = fs.readFileSync(file);
-    assert.deepEqual(said(await asked(['factory', 'add', 'two', '--volume', `${repo}:rw`])), []);
+    assert.deepEqual(said(await asked(['factory', 'trust', 'one'])), []);
     assert.ok(fs.readFileSync(file).equals(bytes));
 
     assert.deepEqual((await asked(['factory', 'add', 'three', '--volume', `${plain}:rw`, '--no-trust'])).trusts, []);
-    assert.ok(fs.readFileSync(file).equals(bytes));
+    assert.equal(fs.existsSync(fileOf('three')), false);
     assert.deepEqual((await asked(['factory', 'add', 'four', '--volume', `${notes}:ro`])).trusts, [], 'a read-only volume is not trusted');
-    assert.ok(fs.readFileSync(file).equals(bytes));
+    assert.equal(fs.existsSync(fileOf('four')), false);
     assert.deepEqual(trusted(), [repo]);
   });
   s.test(
@@ -226,6 +232,7 @@ describe("a factory's places trusted: added, left as they are, listed and truste
     async () => {
       anew();
       const { repo } = places();
+      fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, '{');
       const added = await asked(['factory', 'add', 'one', '--volume', `${repo}:rw`]);
       assert.equal(fs.readFileSync(file, 'utf8'), '{');

@@ -110,8 +110,7 @@ export function floorEntryOf(endpoint: string, method: string, query?: unknown) 
     (held, entry) => (STRICTNESS[requestClassOf(entry, method, query)] > STRICTNESS[requestClassOf(held, method, query)] ? entry : held),
     first,
   );
-  const dryRun = typeof strictest.class === 'object' && 'readsUnder' in strictest.class;
-  return dryRun && requestClassOf(strictest, method, query) === 'read' ? { name: strictest.name, class: 'read' as Resolved } : strictest;
+  return strictest;
 }
 
 /** How the person raises the factory `factory` to `least`, as admission says it: the store's for the default factory, else its own. */

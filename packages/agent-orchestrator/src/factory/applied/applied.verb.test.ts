@@ -149,6 +149,16 @@ describe('what apply and a start of a templated factory refuse, by kind and exit
     );
     assert.deepEqual(filed(), before);
   });
+  test('REFUSED: add with --set and no --template is Invalid, and files nothing', async () => {
+    vi.spyOn(console, 'log');
+    const { repo } = template();
+    const before = filed();
+    await assert.rejects(
+      main(['factory', 'add', 'handmade', '--set', 'budget=3', '--volume', `${repo}:rw`], noEngine()),
+      refusedNaming('Invalid', '--set', '--template'),
+    );
+    assert.deepEqual(filed(), before);
+  });
   test("REFUSED: apply of a template whose step names its own `output:` as a bare file, not the {path:} from the template's root it takes", async () => {
     const { dir, repo } = template();
     edit(dir, 'workflows/dev/workflow.yaml', (spec) => {

@@ -1,0 +1,94 @@
+import { Cell, Column, Row, Table, TableBody, TableHeader, Tag } from '@/components/ui/ds';
+import { cn } from '@/components/ui/ds/utils';
+import { CutFrame, FRAMED_ROW, FRAMED_TABLE, TableAtCut } from '@/components/look';
+import { Fold } from '@/components/step/part/Fold';
+import { roleKey, ruleCommandsOf, type HeldRole } from '@/lib/roles';
+
+/** A column's heading, in the look's small caps. */
+const HEAD = 'text-label-small uppercase';
+
+/** One rule of a role, as the role holds it. */
+type Rule = HeldRole['rules'][number];
+
+/**
+ * A rule in words, a line for each resource it names: its verbs and the resource, then the command words that serve it after a `·`
+ * (`create runs/retry · retry`), and where it reaches only some names or only the caller's own run, which it says.
+ */
+function RuleLines({ rule }: { rule: Rule }) {
+  return (
+    <li data-rule className="flex flex-col gap-0.5">
+      {rule.resources.map((resource) => {
+        const words = [...new Set(rule.verbs.flatMap((verb) => ruleCommandsOf(resource, verb)))];
+        return (
+          <span key={resource} data-rule-resource={resource} className="text-body-small">
+            <span className="font-mono">
+              {rule.verbs.join(', ')} {resource}
+            </span>
+            {words.length === 0 ? null : (
+              <span data-rule-commands className="font-mono text-on-surface-variant">
+                {' '}
+                · {words.join(', ')}
+              </span>
+            )}
+          </span>
+        );
+      })}
+      <span className="text-label-small text-on-surface-variant">
+        {rule.resourceNames.length === 0 ? 'any name' : `named ${rule.resourceNames.join(', ')}`}
+        {rule.ownRun === true ? ', own run only' : ''}
+      </span>
+    </li>
+  );
+}
+
+/**
+ * The roles in a table framed by the look's cut, one row each: its name, where it is (its factory, or store-wide) and, folded, its rules
+ * (`RuleLines`), drawn only while the fold is open. A role that comes with Nemia says `built-in`: it is read-only.
+ */
+export function RoleRules({ roles }: { roles: readonly HeldRole[] }) {
+  return (
+    <CutFrame size={24}>
+      <TableAtCut data-table-box>
+        <Table aria-label="Roles" density="dense" className={cn('min-w-[720px] table-fixed', FRAMED_TABLE)}>
+          <TableHeader>
+            <Column id="name" isRowHeader className={cn(HEAD, 'w-56')}>
+              Name
+            </Column>
+            <Column id="where" className={cn(HEAD, 'w-32')}>
+              Where
+            </Column>
+            <Column id="rules" className={HEAD}>
+              Rules
+            </Column>
+          </TableHeader>
+          <TableBody>
+            {roles.map((role) => (
+              <Row key={roleKey(role)} id={roleKey(role)} data-role={role.name} className={FRAMED_ROW}>
+                <Cell className="font-mono text-body-medium break-all">
+                  {role.name}{' '}
+                  {role.builtin && (
+                    <Tag variant="outlined" color="neutral" data-role-builtin>
+                      built-in
+                    </Tag>
+                  )}
+                </Cell>
+                <Cell data-role-where className="text-body-medium">
+                  {role.namespace ?? 'store-wide'}
+                </Cell>
+                <Cell>
+                  <Fold name={`role-${role.name}`} title={`${role.rules.length} ${role.rules.length === 1 ? 'rule' : 'rules'}`}>
+                    <ul className="flex flex-col gap-2">
+                      {role.rules.map((rule, at) => (
+                        <RuleLines key={at} rule={rule} />
+                      ))}
+                    </ul>
+                  </Fold>
+                </Cell>
+              </Row>
+            ))}
+          </TableBody>
+        </Table>
+      </TableAtCut>
+    </CutFrame>
+  );
+}

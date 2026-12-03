@@ -1,0 +1,80 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, waitFor } from 'storybook/test';
+import { FACTORY, REFUSED_WORDS, ROWS, reads, refused } from '../../../.storybook/fixtures/roles';
+import { saysReading, Unread } from '../../../.storybook/unread';
+import { RolesPage } from './RolesPage';
+
+/** The roles page's body, its reads answered by MSW from typed fixtures: the store's level, a factory's, and the page while it reads or is refused. */
+const meta: Meta<typeof RolesPage> = {
+  title: 'Pages/RolesPage',
+  component: RolesPage,
+  args: {},
+  render: (args) => (
+    <div style={{ width: 1040 }}>
+      <RolesPage {...args} />
+    </div>
+  ),
+};
+export default meta;
+
+type Story = StoryObj<typeof RolesPage>;
+
+/** The page drawn in `canvas` once its reads are in. */
+const loaded = async (canvas: HTMLElement) => {
+  await waitFor(() => expect(canvas.querySelector('[data-roles-page="loaded"]')).not.toBeNull(), { timeout: 5000 });
+  return canvas.querySelector<HTMLElement>('[data-roles-page="loaded"]')!;
+};
+
+/** The store's page: the ClusterRoles and their bindings, and every call, a call that reached a factory leading to that factory's page. */
+export const Store: Story = {
+  tags: ['network'],
+  parameters: { msw: reads([ROWS.storeWide, ROWS.other]) },
+  play: async ({ canvasElement }) => {
+    const page = await loaded(canvasElement);
+    await expect([...page.querySelectorAll('[data-section="roles"] tr[data-role]')].map((r) => r.getAttribute('data-role'))).toEqual([
+      'view',
+      'edit',
+      'admin',
+      'operator',
+    ]);
+    await expect(page.querySelectorAll('[data-section="bindings"] tr[data-binding]')).toHaveLength(2);
+    await expect(page.querySelector('[data-offer="create"]')).not.toBeNull();
+    await expect(page.querySelector('[data-offer="elsewhere"]')).not.toBeNull();
+  },
+};
+
+/** A factory's page: its Roles beside the ClusterRoles, its RoleBindings, and the calls that reached it, with the trail to its settings. */
+export const Factory: Story = {
+  tags: ['network'],
+  args: { factory: FACTORY },
+  parameters: { msw: reads([ROWS.create, ROWS.granted, ROWS.other]) },
+  play: async ({ canvasElement }) => {
+    const page = await loaded(canvasElement);
+    await expect(page.querySelector('[data-section="roles"] tr[data-role="reviewer"]')).not.toBeNull();
+    await expect(page.querySelectorAll('[data-section="ungranted"] tr[data-ungranted]')).toHaveLength(2);
+    await expect(page.querySelector('[data-offer="granted"]')).toHaveTextContent('Granted by reviewer');
+    await expect(page.querySelector('[data-trail]')).toHaveTextContent('Settings');
+  },
+};
+
+/** The reads still out: each section's shape. */
+export const Reading: Story = {
+  render: () => (
+    <Unread>
+      <div style={{ width: 1040 }}>
+        <RolesPage factory={FACTORY} />
+      </div>
+    </Unread>
+  ),
+  play: saysReading('Reading the roles…'),
+};
+
+/** A read the api refuses: its words, said where the section was. */
+export const Unreadable: Story = {
+  tags: ['network'],
+  parameters: { msw: [...refused, ...reads([])] },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector('[data-roles-page="refused"]')).not.toBeNull(), { timeout: 5000 });
+    await expect(canvasElement.querySelector('[data-read-trouble]')).toHaveTextContent(REFUSED_WORDS);
+  },
+};

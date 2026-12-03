@@ -25,7 +25,7 @@ type Strip = { readonly label: string; readonly tabs: readonly { readonly to: st
 
 /**
  * The strip of Settings, its tabs in their order: what is set for the whole store, what the repository offers a step, what the server
- * needs to run its factories, and the person's tokens, which reach the store.
+ * needs to run its factories, the person's tokens, which reach the store, and the roles that say who may do what in it.
  */
 const SETTINGS: Strip = {
   label: 'Settings',
@@ -34,6 +34,7 @@ const SETTINGS: Strip = {
     { to: '/capabilities', label: 'Capabilities' },
     { to: '/setup', label: 'Setup' },
     { to: '/tokens', label: 'Tokens' },
+    { to: '/roles', label: 'Roles' },
   ],
 };
 
@@ -76,6 +77,7 @@ const PLACE_OF_SEGMENT: Readonly<Record<string, PanePlace>> = {
   proposals: 'proposals',
   settings: 'settings',
   volume: 'settings',
+  roles: 'settings',
 };
 
 /**
@@ -244,7 +246,10 @@ const OBJECT_PLACES: ReadonlySet<string> = new Set(['runs', 'inbox', 'proposals'
 export function pickTo(path: string, search: Record<string, unknown>, factory: string) {
   const seat = seatOf(path);
   if (seat?.level !== 'factory') return placeHref(path === '/capabilities' ? 'skills' : 'runs', factory);
-  if (seat.place === 'settings') return placeHref('settings', factory);
+  if (seat.place === 'settings') {
+    const settings = placeHref('settings', factory);
+    return path.split('/')[3] === 'roles' ? settings.replace(/\/settings$/, '/roles') : settings;
+  }
   const rest = path.split('/').slice(4);
   const { repo: _repo, ...kept } = search;
   if (rest.length > 0 && OBJECT_PLACES.has(seat.place)) return placeHref(seat.place, factory);

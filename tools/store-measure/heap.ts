@@ -59,6 +59,7 @@ export type ReadHeap = {
 
 /** Which run, step and factory the reads asked of: none where the copy has no such run. */
 export type HeapAsked = {
+  listLimit: number;
   finishedRun: string | null;
   openRun: string | null;
   factory: string | null;
@@ -78,6 +79,7 @@ export type HeapMeasure = {
   heapLimitMb: number;
   heapMb: { built: number; afterOne: number; afterEach: number[]; afterN: number };
   reads: Record<HeapRead, ReadHeap | null>;
+  unanswered: { read: HeapRead; message: string }[];
   asked: HeapAsked;
   holders: Findings['holders'];
   unnamed: Findings['unnamed'];
@@ -86,9 +88,6 @@ export type HeapMeasure = {
   snapshot: { mb: number; nodes: number; edges: number; ms: number; kept: string | null };
   refusals: Fence['refusals'];
 };
-
-/** What the command was asked. */
-export type HeapAsked_ = { from: string; engine: string; passes: number; json?: string; compare?: string; snapshot?: string };
 
 const USAGE =
   'usage: node --expose-gc tools/store-measure/heap.ts [--from <wf-root>] [--engine <ae-root>] [--passes N] [--json <file>] [--compare <heap.json>] [--snapshot <file>]';
@@ -161,11 +160,23 @@ type Item = {
   status: { status: string };
 };
 
+/** The run list at the largest page the api answers (it refuses an answer past its bound), from 500 down. */
+async function listedWithin(s: Served) {
+  for (const listLimit of [500, 200, 100, 50, 20, 5]) {
+    try {
+      return { listed: (await getJson(s.built.app, `/api/runs?limit=${listLimit}`, s.token)) as { items: Item[] }, listLimit };
+    } catch (err) {
+      if (listLimit === 5) throw err;
+    }
+  }
+  throw new Error('no page of the run list was asked');
+}
+
 /** What the reads ask of, chosen on an app of its own so the measured app starts with empty memos. */
 async function chosen(root: string, fence: Fence) {
   const s = await serving(root, fence);
   try {
-    const listed = (await getJson(s.built.app, '/api/runs?limit=500', s.token)) as { items: Item[] };
+    const { listed, listLimit } = await listedWithin(s);
     const runs = listed.items.map((r) => ({ id: r.metadata.name, status: r.status.status, createdAt: r.metadata.creationTimestamp }));
     const finishedRun = newestOf(runs, true);
     const openRun = newestOf(runs, false);
@@ -178,7 +189,14 @@ async function chosen(root: string, fence: Fence) {
       };
       step = named.record?.workflow?.[0]?.name ?? null;
     }
-    const asked: HeapAsked = { finishedRun, openRun, factory: of?.metadata.namespace ?? null, workflow: of?.spec?.workflow ?? null, step };
+    const asked: HeapAsked = {
+      listLimit,
+      finishedRun,
+      openRun,
+      factory: of?.metadata.namespace ?? null,
+      workflow: of?.spec?.workflow ?? null,
+      step,
+    };
     return {
       asked,
       counts: {
@@ -203,7 +221,7 @@ export function readsAsked(asked: HeapAsked) {
       : null;
   const any = finished ?? run(asked.openRun);
   return {
-    runList: '/api/runs',
+    runList: `/api/runs?limit=${asked.listLimit}`,
     runFrame: '/api/runs?fieldSelector=status.state!%3Dfinished',
     runObjectFinished: finished,
     runObjectOpen: run(asked.openRun),
@@ -254,7 +272,15 @@ async function rounded(s: Served, fence: Fence, asked: HeapAsked, passes: number
   const pass = passOf(s, fence);
   const urls = readsAsked(asked);
   const seen: Partial<Record<HeapRead, Sampled[]>> = {};
+  const unanswered: { read: HeapRead; message: string }[] = [];
   const watch = async (name: HeapRead, run: () => Promise<unknown>) => (seen[name] ??= []).push(await sampled(run));
+  const tried = async (name: HeapRead, run: () => Promise<unknown>) => {
+    try {
+      await watch(name, run);
+    } catch (err) {
+      if (!unanswered.some((u) => u.read === name)) unanswered.push({ read: name, message: String((err as Error).message).slice(0, 240) });
+    }
+  };
   const built = heapNow();
   await watch('pass', pass);
   const afterOne = heapNow();
@@ -263,12 +289,12 @@ async function rounded(s: Served, fence: Fence, asked: HeapAsked, passes: number
     await watch('pass', pass);
     for (const name of HEAP_READS.slice(1)) {
       const url = urls[name as keyof typeof urls];
-      if (url !== null) await watch(name, () => getJson(s.built.app, url, s.token));
+      if (url !== null) await tried(name, () => getJson(s.built.app, url, s.token));
     }
     afterEach.push(heapNow());
   }
   const reads = Object.fromEntries(HEAP_READS.map((name) => [name, seen[name] ? readHeapOf(seen[name]) : null])) as HeapMeasure['reads'];
-  return { reads, heapMb: { built, afterOne, afterEach, afterN: afterEach.at(-1) ?? afterOne } };
+  return { reads, unanswered, heapMb: { built, afterOne, afterEach, afterN: afterEach.at(-1) ?? afterOne } };
 }
 
 /** Puts the app's holders on the registry under readable names, and says how many entries each Map holds. */

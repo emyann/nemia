@@ -28,8 +28,7 @@ function startIn(factories: readonly Factory[] | undefined, name: string) {
 
 /**
  * The Start a run at the right of a factory's Runs head: the page's one filled press (`CutPress`). A press opens the bar on the start of a
- * run in the factory `name`, or, where it starts none (the default factory), on the question which.
- * @param name The factory whose Runs the page is.
+ * run in the factory `name`, the one whose Runs the page is, or, where it starts none (the default factory), on the question which.
  */
 export function RunsStart({ name }: { name: string }) {
   const factories = useQuery(factoriesQuery);

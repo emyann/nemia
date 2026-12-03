@@ -10,7 +10,7 @@ type Transform = readonly [x: number, y: number, zoom: number];
 export type Size = { width: number; height: number };
 
 /** A card's box on the canvas, in the canvas's units. */
-export type Box = { x: number; y: number; width: number; height: number };
+type Box = { x: number; y: number; width: number; height: number };
 
 /**
  * How big `el` is laid out, in its own pixels: 0 × 0 while it is hidden or off the page.

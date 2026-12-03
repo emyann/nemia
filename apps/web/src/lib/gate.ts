@@ -22,7 +22,7 @@ type DetailStep = StepView;
  * A gate a person answers from the board: the step waiting at it, which has signed off; and the steps a send-back goes to (`back`), the
  * step itself.
  */
-export type GateAsk = { step: string; back: readonly string[]; onto: string | null };
+type GateAsk = { step: string; back: readonly string[]; onto: string | null };
 
 /**
  * The gate the Factory's card answers, off the list alone: the gate the run's to-decide says, or the first step waiting at its gate

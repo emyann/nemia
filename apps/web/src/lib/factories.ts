@@ -24,7 +24,7 @@ export type FactoryRun =
   | UnjudgedRun;
 
 /** A factory as a block reads it: its name, and whether it is the default factory, which holds whatever names none. */
-export type FactoryPlace = Pick<Factory, 'name' | 'default'>;
+type FactoryPlace = Pick<Factory, 'name' | 'default'>;
 
 /**
  * A factory as its block shows it: its name, its repositories by their folders' names, how many runs it holds, how many are in flight as

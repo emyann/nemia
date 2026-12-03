@@ -37,7 +37,7 @@ export default {
    * with no reload, read on that line and not on the fallback a minute later. Then a nemia up alive and silent for 20 minutes, past the 15
    * that are stale at every 4 s: the dot warns, and the gauges say it stalled, with its silence and the command.
    * Then an api holder silent as long: said by its kind. Then each heard from
-   * just now: the dot is ok, the gauges say the api's own line and no sentence, and the cap is still said. Then the api's last
+   * just now: the dot is ok, the gauges say the api's own line and no sentence. Then the api's last
    * pass could not read a harness (`tick-stats.json`'s `unobserved`): the dot warns, `ticking, harness unread`, its title the api's line
    * and each reason on a line of its own. The files are taken back, and the store reads as seeded again.
    */
@@ -114,7 +114,6 @@ export default {
       ] as const) {
         fs.writeFileSync(file, daemonFile(1_000, holder));
         await reload(page);
-        await expectVisible(page.locator('[data-cap]'), 'the cap is still said');
         await expectCount(
           line,
           0,

@@ -1,0 +1,89 @@
+store measure of ~/.agent-workflows (~/.agent-workflows/engine), copied: 944328 files, 18601.3 MB in 234 s, without daemon.json, engine/a2a, worktrees, engine store's a2a
+309 runs (455 finished, 9 open), 6948 tasks, 60.3 MB of journals, 19728 feed lines, 496 cards (420 started); unreadable: 0 runs, 0 pass lines; invariant refusals: 0
+keyspace import: 0 records in 0.1 s; largest run record: none
+AMD EPYC-Genoa Processor, 8 cores, 16366.5 MB, node v24.16.0, load 5.63; commit d74e81318452; 2026-12-03T11:59:05.703Z; median of 5
+runs read: finished objects-drop-the-request-att-5f45, open api-the-api-s-read-memos-kee-h679; feed from byte 10370012, 1000 lines; her chat: task nemia-20261121051038481, 9 events listed, cursor 3.0.6.5.5.0.1.1.0
+
+run records read: the runs/<id>.json files a read opened; the runs are records of the keyspace here, read off it uncounted, so this column counts none of them and its 0 is no gain
+
+| read | cold ms | cold heap MB | warm ms | warm heap MB | run records read, cold / warm | answer KB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| tickPass | 6857.2 | 0.6 | 1106.3 | 0.5 | — | — |
+| tickPassInformed | 9733.1 | 23.9 | 1638.0 | 0.2 | — | — |
+| runList | 831.2 | 0.8 | 846.0 | 0.7 | 0 / 0 | 447.9 |
+| runListHundred | 868.6 | 3.2 | 888.2 | 3.2 | 0 / 0 | 2188.2 |
+| runSummaries | 813.7 | 0.4 | 820.1 | 0.3 | 0 / 0 | 188.0 |
+| stats | 62265.3 | 175.2 | 4404.2 | 1.9 | 0 / 0 | 676.4 |
+| finishedRun | 154.4 | 0.8 | 138.8 | 0.2 | 0 / 0 | 17.4 |
+| openRun | 917.4 | 2.2 | 892.4 | 0.3 | 0 / 0 | 24.3 |
+| stepRead | 42.0 | 0.6 | 31.7 | 0.1 | 0 / 0 | 8.0 |
+| recordLines | 7.1 | -0.0 | 7.0 | 0.0 | 0 / 0 | 0.8 |
+| feedFromCursor | 48.3 | 0.2 | 46.8 | 0.1 | 0 / 0 | — |
+| runListAfterPass | 99.5 | 0.1 | 100.9 | 0.7 | 0 / 0 | 451.8 |
+| openRunAfterPass | 153.8 | -0.3 | 149.3 | 0.2 | 0 / 0 | 24.3 |
+| inbox | 27228.6 | 199.5 | 1162.4 | 0.7 | 0 / 0 | 310.9 |
+| inboxAfterPass | 26309.6 | 5.3 | 152.1 | 0.6 | 0 / 0 | 310.9 |
+| cardPage | 26085.9 | 4.9 | 21.7 | 0.1 | 0 / 0 | 27.9 |
+| cardCounts | 23664.0 | 4.7 | 10.7 | 0.0 | 0 / 0 | 5.7 |
+| chatHistory | 3618.1 | 0.0 | 236.5 | 0.1 | — | — |
+| chatBeatBefore | 3635.0 | 0.1 | 262.9 | 0.0 | — | — |
+| chatFoldStep | 3.5 | -0.1 | 1.9 | 0.0 | — | — |
+| factoryList | 158.0 | -1.1 | 156.7 | 0.1 | 0 / 0 | 13.6 |
+| factoryGet | 73.0 | 0.0 | 80.7 | 0.0 | 0 / 0 | 3.6 |
+| factoryCommands | 31.7 | 0.2 | 29.8 | 0.1 | 0 / 0 | 0.6 |
+| scheduleList | 749.6 | 0.3 | 15.4 | 0.1 | 0 / 0 | 0.1 |
+| hireList | 109.9 | 0.2 | 110.7 | 0.2 | 0 / 0 | 43.2 |
+| volumeList | 769.9 | 0.8 | 799.8 | 0.1 | 0 / 0 | 0.4 |
+| mcpServerList | 2321.5 | 0.1 | 2316.2 | 0.1 | 0 / 0 | 0.5 |
+| libraryAddList | 21.4 | 0.1 | 17.6 | 0.0 | 0 / 0 | 0.4 |
+| proposalList | 8.2 | 0.0 | 6.4 | 0.0 | 0 / 0 | 2.5 |
+| proposalWaiting | 6.7 | 0.0 | 5.9 | 0.0 | 0 / 0 | 0.1 |
+| cardList | 27943.6 | 198.9 | 1154.5 | 0.1 | 0 / 0 | 4.9 |
+| libraryAgents | 128.0 | 0.1 | 126.3 | 0.1 | 0 / 0 | 0.1 |
+| librarySkills | 232.9 | 0.4 | 584.6 | 0.3 | 0 / 0 | 3.2 |
+| ceilings | 830.3 | 0.1 | 742.0 | 0.1 | 0 / 0 | 1.1 |
+| ceilingsAfterPass | 747.8 | -0.5 | 729.1 | 0.1 | 0 / 0 | 1.1 |
+| tokenList | 3.9 | 0.0 | 3.0 | 0.0 | 0 / 0 | 0.4 |
+
+spawned: sh (read) ×900, git read (read) ×138, git read (pass) ×192, claude (read) ×13; place writes refused: none
+
+against a5a3bc407ff8 of 2026-11-27T15:32:28.386Z: 309 runs now, 309 then; 6948 tasks now, 4957 then; 496 cards now, 442 then
+
+| read | cold ms | baseline | ratio | warm ms | baseline | ratio | records read now | baseline | answer KB now | baseline |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| tickPass | 6857.2 | 4202.8 | ×1.63 | 1106.3 | 600.5 | ×1.84 | — | — | — | — |
+| tickPassInformed | 9733.1 | 6706.0 | ×1.45 | 1638.0 | 963.2 | ×1.70 | — | — | — | — |
+| runList | 831.2 | 505.9 | ×1.64 | 846.0 | 472.5 | ×1.79 | 0 / 0 | 0 / 0 | 447.9 | 449.7 |
+| runListHundred | 868.6 | 507.9 | ×1.71 | 888.2 | 513.1 | ×1.73 | 0 / 0 | 0 / 0 | 2188.2 | 2215.3 |
+| runSummaries | 813.7 | 433.5 | ×1.88 | 820.1 | 429.5 | ×1.91 | 0 / 0 | 0 / 0 | 188.0 | 74.1 |
+| stats | 62265.3 | 31727.6 | ×1.96 | 4404.2 | 1732.0 | ×2.54 | 0 / 0 | 0 / 0 | 676.4 | 143.6 |
+| finishedRun | 154.4 | 151.7 | ×1.02 | 138.8 | 143.7 | ×0.97 | 0 / 0 | 0 / 0 | 17.4 | 38.7 |
+| openRun | 917.4 | 141.4 | ×6.49 | 892.4 | 139.3 | ×6.40 | 0 / 0 | 0 / 0 | 24.3 | 16.8 |
+| stepRead | 42.0 | — | — | 31.7 | — | — | 0 / 0 | — | 8.0 | — |
+| recordLines | 7.1 | — | — | 7.0 | — | — | 0 / 0 | — | 0.8 | — |
+| feedFromCursor | 48.3 | 55.2 | ×0.88 | 46.8 | 49.0 | ×0.96 | 0 / 0 | 0 / 0 | — | — |
+| runListAfterPass | 99.5 | 83.0 | ×1.20 | 100.9 | 81.7 | ×1.23 | 0 / 0 | 0 / 0 | 451.8 | 453.7 |
+| openRunAfterPass | 153.8 | 166.4 | ×0.92 | 149.3 | 141.8 | ×1.05 | 0 / 0 | 0 / 0 | 24.3 | 16.8 |
+| inbox | 27228.6 | 2782.7 | ×9.79 | 1162.4 | 235.0 | ×4.95 | 0 / 0 | 0 / 0 | 310.9 | 256.7 |
+| inboxAfterPass | 26309.6 | 222.8 | ×118.08 | 152.1 | 138.1 | ×1.10 | 0 / 0 | 0 / 0 | 310.9 | 256.7 |
+| cardPage | 26085.9 | 95.9 | ×272.05 | 21.7 | 17.7 | ×1.23 | 0 / 0 | 0 / 0 | 27.9 | 18.8 |
+| cardCounts | 23664.0 | 88.5 | ×267.38 | 10.7 | 9.6 | ×1.11 | 0 / 0 | 0 / 0 | 5.7 | 5.4 |
+| chatHistory | 3618.1 | 2618.9 | ×1.38 | 236.5 | 109.1 | ×2.17 | — | — | — | — |
+| chatBeatBefore | 3635.0 | 2653.9 | ×1.37 | 262.9 | 121.3 | ×2.17 | — | — | — | — |
+| chatFoldStep | 3.5 | 2.7 | ×1.29 | 1.9 | 2.3 | ×0.83 | — | — | — | — |
+| factoryList | 158.0 | 198.9 | ×0.79 | 156.7 | 202.6 | ×0.77 | 0 / 0 | 0 / 0 | 13.6 | 11.4 |
+| factoryGet | 73.0 | 86.4 | ×0.84 | 80.7 | 89.2 | ×0.90 | 0 / 0 | 0 / 0 | 3.6 | 2.6 |
+| factoryCommands | 31.7 | 29.1 | ×1.09 | 29.8 | 27.6 | ×1.08 | 0 / 0 | 0 / 0 | 0.6 | 0.8 |
+| scheduleList | 749.6 | 381.6 | ×1.96 | 15.4 | 11.9 | ×1.29 | 0 / 0 | 0 / 0 | 0.1 | 0.1 |
+| hireList | 109.9 | 120.3 | ×0.91 | 110.7 | 108.7 | ×1.02 | 0 / 0 | 0 / 0 | 43.2 | 21.1 |
+| volumeList | 769.9 | 412.6 | ×1.87 | 799.8 | 452.8 | ×1.77 | 0 / 0 | 0 / 0 | 0.4 | 0.4 |
+| mcpServerList | 2321.5 | 6.5 | ×356.06 | 2316.2 | 5.8 | ×399.30 | 0 / 0 | 0 / 0 | 0.5 | 0.1 |
+| libraryAddList | 21.4 | 17.9 | ×1.20 | 17.6 | 17.3 | ×1.02 | 0 / 0 | 0 / 0 | 0.4 | 0.4 |
+| proposalList | 8.2 | 5.3 | ×1.56 | 6.4 | 4.5 | ×1.41 | 0 / 0 | 0 / 0 | 2.5 | 0.1 |
+| proposalWaiting | 6.7 | 5.6 | ×1.21 | 5.9 | 4.9 | ×1.19 | 0 / 0 | 0 / 0 | 0.1 | 0.1 |
+| cardList | 27943.6 | 2616.0 | ×10.68 | 1154.5 | 108.4 | ×10.65 | 0 / 0 | 0 / 0 | 4.9 | 4.9 |
+| libraryAgents | 128.0 | 124.4 | ×1.03 | 126.3 | 128.2 | ×0.99 | 0 / 0 | 0 / 0 | 0.1 | 0.1 |
+| librarySkills | 232.9 | 233.0 | ×1.00 | 584.6 | 223.9 | ×2.61 | 0 / 0 | 0 / 0 | 3.2 | 3.2 |
+| ceilings | 830.3 | 386.4 | ×2.15 | 742.0 | 375.0 | ×1.98 | 0 / 0 | 0 / 0 | 1.1 | 1.1 |
+| ceilingsAfterPass | 747.8 | 382.2 | ×1.96 | 729.1 | 409.3 | ×1.78 | 0 / 0 | 0 / 0 | 1.1 | 1.1 |
+| tokenList | 3.9 | 3.7 | ×1.07 | 3.0 | 2.8 | ×1.06 | 0 / 0 | 0 / 0 | 0.4 | 0.4 |

@@ -96,8 +96,8 @@ const engine = () => {
   return { e, signAll };
 };
 
-/** The heap the memos of a store of `runs` finished runs keep: held, less emptied. */
-const kept = async (runs: number) => {
+/** A store of `runs` finished runs read through the three memos: the engine, the memos, and a pass and the reads that fill them. */
+const built = async (runs: number) => {
   fs.rmSync(runsDir(ROOT), { recursive: true, force: true });
   emptyRuns(ROOT);
   fs.mkdirSync(runsDir(ROOT), { recursive: true });
@@ -111,6 +111,13 @@ const kept = async (runs: number) => {
   for (let k = 0; k < runs; k++) await runPlaced(startRun({ brief: `run ${k}`, repo, workflowDir: dir, isolate: false }));
   const pass = (verifyRest: boolean) =>
     runWith(h.e, tickRun({ repo: ROOT, memo: rest, verifyRest }).pipe(Effect.provideService(Informer, informer)));
+  const read = async () => {
+    await runWith(
+      h.e,
+      runList(h.e, { home: ROOT, memo: informer, verify: true }, { memo: { said: new Map() } }, { fieldSelector: 'status.state=finished' }),
+    );
+    await runWith(h.e, Effect.provideService(statsRun({}, new Date(), { memo: stats, verify: true }), StoreRoot, ROOT));
+  };
   for (let k = 0; k < 30; k++) {
     await pass(false);
     await h.signAll();
@@ -118,14 +125,16 @@ const kept = async (runs: number) => {
     if (done === runs) break;
   }
   await pass(true);
-  await runWith(
-    h.e,
-    runList(h.e, { home: ROOT, memo: informer, verify: true }, { memo: { said: new Map() } }, { fieldSelector: 'status.state=finished' }),
-  );
-  await runWith(h.e, Effect.provideService(statsRun({}, new Date(), { memo: stats, verify: true }), StoreRoot, ROOT));
+  await read();
   assert.equal(rest.runs.size, runs, 'every finished run is in the rest memo');
   assert.equal(informer.runs.size, runs, 'every finished run is in the informer');
   assert.equal(stats.runs.size, runs, 'every finished run is in the stats memo');
+  return { h, rest, informer, stats, pass, read, repo, dir };
+};
+
+/** The heap the memos of a store of `runs` finished runs keep: held, less emptied. */
+const kept = async (runs: number) => {
+  const { rest, informer, stats } = await built(runs);
   const held = collect();
   rest.runs.clear();
   informer.runs.clear();
@@ -144,4 +153,25 @@ test('what the memos keep of finished runs does not grow with the size of their 
     perRun < BOUND,
     `each added finished run was kept as ${Math.round(perRun)} bytes, where its record holds ${3 * BODY.length} of frozen workflow`,
   );
+});
+
+test('the resting heap does not grow with passes: a run at work says a word each pass beside twenty finished runs', async () => {
+  const { h, rest, informer, stats, pass, read, repo, dir } = await built(20);
+  const open = await runPlaced(startRun({ brief: 'at work', repo, workflowDir: dir, isolate: false }));
+  for (let k = 0; k < 3; k++) await pass(false);
+  const said = async () => {
+    const task = listRuns(ROOT).find((r) => r.id === open.id)?.steps.plan?.taskId;
+    if (task) await Effect.runPromise(h.e.say(task, 'Keep going.'));
+  };
+  const round = async () => {
+    await said();
+    await pass(false);
+    await read();
+  };
+  for (let k = 0; k < 2; k++) await round();
+  const early = collect();
+  for (let k = 0; k < 10; k++) await round();
+  const late = collect();
+  assert.ok(rest.runs.size + informer.runs.size + stats.runs.size > 0);
+  assert.ok(late - early < 2 * 1024 * 1024, `ten more passes left ${late - early} bytes more in the heap`);
 });

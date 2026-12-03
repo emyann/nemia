@@ -603,7 +603,17 @@ async function measure(asked: Asked, root: string, fence: Fence) {
   const fresh = () => appOver(api, orch, place, env);
   const { repeat } = asked;
   const first = await fresh();
-  const { runs: listing, unjudged } = listedOf(await get(first.app, '/api/runs?limit=500'));
+  const listing: Listed[] = [];
+  let unjudged = 0;
+  for (let next: string | undefined = ''; next !== undefined;) {
+    const page = (await get(first.app, `/api/runs?limit=100${next && `&continue=${encodeURIComponent(next)}`}`)) as {
+      metadata?: { continue?: string };
+    };
+    const listed = listedOf(page);
+    listing.push(...listed.runs);
+    unjudged += listed.unjudged;
+    next = page.metadata?.continue;
+  }
   const finishedRun = newestOf(listing, true);
   const openRun = newestOf(listing, false);
   const cards = ((await get(first.app, INBOX_URL)) as { items: { status: { runs: readonly string[] } }[] }).items;

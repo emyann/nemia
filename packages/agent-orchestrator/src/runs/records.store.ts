@@ -283,7 +283,10 @@ function givenOf(given: Set<Run>, run: Run | undefined) {
   return run;
 }
 
-/** The Run door's table of long texts its records share (`sharedTexts`): one for the process, holding no run. */
+/**
+ * The Run door's table of long texts its records share (`sharedTexts`): one for the process, holding no run. Content-keyed and bounded, it
+ * answers equal strings whichever door asks, so a table per door would only keep a second copy of each text.
+ */
 const sharedRecordTexts = sharedTexts(SHARED_TEXT_CHARS);
 
 /**

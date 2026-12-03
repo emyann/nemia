@@ -1,0 +1,584 @@
+{
+  "machine": {
+    "cpu": "AMD EPYC-Genoa Processor",
+    "cores": 8,
+    "memoryBytes": 16366510080,
+    "node": "v24.16.0",
+    "platform": "linux",
+    "load": 5.63
+  },
+  "commit": "d74e8131845279b5a512e5a0057d750a0cf8bd1c",
+  "date": "2026-12-03T11:59:05.703Z",
+  "repeat": 5,
+  "from": "~/.agent-workflows",
+  "engine": "~/.agent-workflows/engine",
+  "copy": {
+    "files": 944328,
+    "bytes": 18601295400,
+    "ms": 233827.71619600002,
+    "leftOut": [
+      "daemon.json",
+      "engine/a2a",
+      "worktrees",
+      "engine store's a2a"
+    ]
+  },
+  "keyspace": {
+    "ms": 70.05097000001115,
+    "records": 0,
+    "largest": null
+  },
+  "counts": {
+    "runs": 309,
+    "finishedRuns": 455,
+    "openRuns": 9,
+    "tasks": 6948,
+    "journalBytes": 60306736,
+    "feedLines": 19728,
+    "cards": {
+      "listed": 496,
+      "started": 420
+    },
+    "unreadable": {
+      "runs": 0,
+      "passLines": 0
+    },
+    "invariantRefusals": 0
+  },
+  "asked": {
+    "factory": "design-system",
+    "finishedRun": "objects-drop-the-request-att-5f45",
+    "openRun": "api-the-api-s-read-memos-kee-h679",
+    "feedCursor": 10370012,
+    "feedLinesRead": 1000,
+    "chat": {
+      "task": "nemia-20261121051038481",
+      "events": 9,
+      "cursor": "3.0.6.5.5.0.1.1.0"
+    }
+  },
+  "measures": {
+    "runList": {
+      "cold": {
+        "ms": 831.2149829999544,
+        "heapMb": 0.756688
+      },
+      "warm": {
+        "ms": 846.045632000023,
+        "heapMb": 0.725848
+      },
+      "records": {
+        "cold": 0,
+        "warm": 0
+      },
+      "bytes": 447895
+    },
+    "runListHundred": {
+      "cold": {
+        "ms": 868.6495360000408,
+        "heapMb": 3.227104
+      },
+      "warm": {
+        "ms": 888.1941789999837,
+        "heapMb": 3.246224
+      },
+      "records": {
+        "cold": 0,
+        "warm": 0
+      },
+      "bytes": 2188183
+    },
+    "runSummaries": {
+      "cold": {
+        "ms": 813.6580180000165,
+        "heapMb": 0.37128
+      },
+      "warm": {
+        "ms": 820.1423950000317,
+        "heapMb": 0.34612
+      },
+      "records": {
+        "cold": 0,
+        "warm": 0
+      },
+      "bytes": 188039
+    },
+    "stats": {
+      "cold": {
+        "ms": 62265.303692999936,
+        "heapMb": 175.168992
+      },
+      "warm": {
+        "ms": 4404.201039000065,
+        "heapMb": 1.90204
+      },
+      "records": {
+        "cold": 0,
+        "warm": 0
+      },
+      "bytes": 676381
+    },
+    "finishedRun": {
+      "cold": {
+        "ms": 154.35999100003392,
+        "heapMb": 0.809736
+      },
+      "warm": {
+        "ms": 138.83505900006276,
+        "heapMb": 0.195976
+      },
+      "records": {
+        "cold": 0,
+        "warm": 0
+      },
+      "bytes": 17413
+    },
+    "openRun": {
+      "cold": {
+        "ms": 917.4222859999863,
+        "heapMb": 2.218136
+      },
+      "warm": {
+        "ms": 892.4488579999888,
+        "heapMb": 0.266264
+      },
+      "records": {
+        "cold": 0,
+        "warm": 0
+      },
+      "bytes": 24343
+    },
+    "stepRead": {
+      "cold": {
+        "ms": 41.9667199999094,
+        "heapMb": 0.55652
+      },
+      "warm": {
+        "ms": 31.679215999902226,
+        "heapMb": 0.055016
+      },
+      "records": {
+        "cold": 0,
+        "warm": 0
+      },
+      "bytes": 8038
+    },
+    "recordLines": {
+      "cold": {
+        "ms": 7.1125539999920875,
+        "heapMb": -0.022592
+      },
+      "warm": {
+        "ms": 6.996669000014663,
+        "heapMb": 0.002616
+      },
+      "records": {
+        "cold": 0,
+        "warm": 0
+      },
+      "bytes": 826
+    },
+    "feedFromCursor": {
+      "cold": {
+        "ms": 48.316295000026,
+        "heapMb": 0.152312
+      },
+      "warm": {
+        "ms": 46.834009999991395,
+        "heapMb": 0.115536
+      },
+      "records": {
+        "cold": 0,
+        "warm": 0
+      }
+    },
+    "tickPass": {
+      "cold": {
+        "ms": 6857.208686000202,
+        "heapMb": 0.595304
+      },
+      "warm": {
+        "ms": 1106.3362280000001,
+        "heapMb": 0.545784
+      }
+    },
+    "tickPassInformed": {
+      "cold": {
+        "ms": 9733.057833999861,
+        "heapMb": 23.908352
+      },
+      "warm": {
+        "ms": 1637.980237999931,
+        "heapMb": 0.237712
+      }
+    },
+    "runListAfterPass": {
+      "cold": {
+        "ms": 99.45436400000472,
+        "heapMb": 0.101824
+      },
+      "warm": {
+        "ms": 100.86624400003348,
+        "heapMb": 0.662664
+      },
+      "records": {
+        "cold": 0,
+        "warm": 0
+      },
+      "bytes": 451761
+    },
+    "openRunAfterPass": {
+      "cold": {
+        "ms": 153.79469100001734,
+        "heapMb": -0.313928
+      },
+      "warm": {
+        "ms": 149.2882859999081,
+        "heapMb": 0.170648
+      },
+      "records": {
+        "cold": 0,
+        "warm": 0
+      },
+      "bytes": 24343
+    },
+    "inbox": {
+      "cold": {
+        "ms": 27228.61217700015,
+        "heapMb": 199.534968
+      },
+      "warm": {
+        "ms": 1162.4152679999825,
+        "heapMb": 0.699792
+      },
+      "records": {
+        "cold": 0,
+        "warm": 0
+      },
+      "bytes": 310861
+    },
+    "inboxAfterPass": {
+      "cold": {
+        "ms": 26309.592955,
+        "heapMb": 5.317272
+      },
+      "warm": {
+        "ms": 152.05866400012746,
+        "heapMb": 0.574768
+      },
+      "records": {
+        "cold": 0,
+        "warm": 0
+      },
+      "bytes": 310861
+    },
+    "cardPage": {
+      "cold": {
+        "ms": 26085.89910699986,
+        "heapMb": 4.889544
+      },
+      "warm": {
+        "ms": 21.725505999987945,
+        "heapMb": 0.054304
+      },
+      "records": {
+        "cold": 0,
+        "warm": 0
+      },
+      "bytes": 27928
+    },
+    "cardCounts": {
+      "cold": {
+        "ms": 23664.02218999993,
+        "heapMb": 4.729768
+      },
+      "warm": {
+        "ms": 10.723700999980792,
+        "heapMb": 0.047168
+      },
+      "records": {
+        "cold": 0,
+        "warm": 0
+      },
+      "bytes": 5661
+    },
+    "chatHistory": {
+      "cold": {
+        "ms": 3618.0519159999676,
+        "heapMb": 0.033832
+      },
+      "warm": {
+        "ms": 236.52473399974406,
+        "heapMb": 0.065824
+      }
+    },
+    "chatBeatBefore": {
+      "cold": {
+        "ms": 3634.9962820000947,
+        "heapMb": 0.075792
+      },
+      "warm": {
+        "ms": 262.8860999997705,
+        "heapMb": 0.03772
+      }
+    },
+    "chatFoldStep": {
+      "cold": {
+        "ms": 3.491035000421107,
+        "heapMb": -0.077256
+      },
+      "warm": {
+        "ms": 1.8985369997099042,
+        "heapMb": 0.0076
+      }
+    },
+    "factoryList": {
+      "cold": {
+        "ms": 157.97026199987158,
+        "heapMb": -1.094744
+      },
+      "warm": {
+        "ms": 156.7155700000003,
+        "heapMb": 0.0562
+      },
+      "records": {
+        "cold": 0,
+        "warm": 0
+      },
+      "bytes": 13572
+    },
+    "factoryGet": {
+      "cold": {
+        "ms": 73.0152980000712,
+        "heapMb": 0.048768
+      },
+      "warm": {
+        "ms": 80.68277599988505,
+        "heapMb": 0.036584
+      },
+      "records": {
+        "cold": 0,
+        "warm": 0
+      },
+      "bytes": 3560
+    },
+    "factoryCommands": {
+      "cold": {
+        "ms": 31.728903000010177,
+        "heapMb": 0.15356
+      },
+      "warm": {
+        "ms": 29.799869999988005,
+        "heapMb": 0.121496
+      },
+      "records": {
+        "cold": 0,
+        "warm": 0
+      },
+      "bytes": 646
+    },
+    "scheduleList": {
+      "cold": {
+        "ms": 749.560613000067,
+        "heapMb": 0.28848
+      },
+      "warm": {
+        "ms": 15.420445000054315,
+        "heapMb": 0.085824
+      },
+      "records": {
+        "cold": 0,
+        "warm": 0
+      },
+      "bytes": 121
+    },
+    "hireList": {
+      "cold": {
+        "ms": 109.85532499989495,
+        "heapMb": 0.181008
+      },
+      "warm": {
+        "ms": 110.72295499988832,
+        "heapMb": 0.160904
+      },
+      "records": {
+        "cold": 0,
+        "warm": 0
+      },
+      "bytes": 43230
+    },
+    "volumeList": {
+      "cold": {
+        "ms": 769.8999270000495,
+        "heapMb": 0.7702
+      },
+      "warm": {
+        "ms": 799.7722040000372,
+        "heapMb": 0.073208
+      },
+      "records": {
+        "cold": 0,
+        "warm": 0
+      },
+      "bytes": 448
+    },
+    "mcpServerList": {
+      "cold": {
+        "ms": 2321.4758260000963,
+        "heapMb": 0.05136
+      },
+      "warm": {
+        "ms": 2316.1593249998987,
+        "heapMb": 0.050296
+      },
+      "records": {
+        "cold": 0,
+        "warm": 0
+      },
+      "bytes": 489
+    },
+    "libraryAddList": {
+      "cold": {
+        "ms": 21.37083699996583,
+        "heapMb": 0.075944
+      },
+      "warm": {
+        "ms": 17.610077999997884,
+        "heapMb": 0.038648
+      },
+      "records": {
+        "cold": 0,
+        "warm": 0
+      },
+      "bytes": 414
+    },
+    "proposalList": {
+      "cold": {
+        "ms": 8.176872999873012,
+        "heapMb": 0.031976
+      },
+      "warm": {
+        "ms": 6.388089999789372,
+        "heapMb": 0.00932
+      },
+      "records": {
+        "cold": 0,
+        "warm": 0
+      },
+      "bytes": 2492
+    },
+    "proposalWaiting": {
+      "cold": {
+        "ms": 6.701088999863714,
+        "heapMb": 0.0294
+      },
+      "warm": {
+        "ms": 5.8734979999717325,
+        "heapMb": 0.000008
+      },
+      "records": {
+        "cold": 0,
+        "warm": 0
+      },
+      "bytes": 121
+    },
+    "cardList": {
+      "cold": {
+        "ms": 27943.555395999923,
+        "heapMb": 198.915344
+      },
+      "warm": {
+        "ms": 1154.5250200000592,
+        "heapMb": 0.113992
+      },
+      "records": {
+        "cold": 0,
+        "warm": 0
+      },
+      "bytes": 4882
+    },
+    "libraryAgents": {
+      "cold": {
+        "ms": 128.01136599993333,
+        "heapMb": 0.097512
+      },
+      "warm": {
+        "ms": 126.3454670002684,
+        "heapMb": 0.112376
+      },
+      "records": {
+        "cold": 0,
+        "warm": 0
+      },
+      "bytes": 118
+    },
+    "librarySkills": {
+      "cold": {
+        "ms": 232.91803700011224,
+        "heapMb": 0.405576
+      },
+      "warm": {
+        "ms": 584.5641560000367,
+        "heapMb": 0.343536
+      },
+      "records": {
+        "cold": 0,
+        "warm": 0
+      },
+      "bytes": 3242
+    },
+    "ceilings": {
+      "cold": {
+        "ms": 830.2966330000199,
+        "heapMb": 0.07632
+      },
+      "warm": {
+        "ms": 742.0123579995707,
+        "heapMb": 0.053944
+      },
+      "records": {
+        "cold": 0,
+        "warm": 0
+      },
+      "bytes": 1132
+    },
+    "ceilingsAfterPass": {
+      "cold": {
+        "ms": 747.7869099997915,
+        "heapMb": -0.523352
+      },
+      "warm": {
+        "ms": 729.0987660000101,
+        "heapMb": 0.066104
+      },
+      "records": {
+        "cold": 0,
+        "warm": 0
+      },
+      "bytes": 1132
+    },
+    "tokenList": {
+      "cold": {
+        "ms": 3.922842999920249,
+        "heapMb": 0.021912
+      },
+      "warm": {
+        "ms": 3.0210000001825392,
+        "heapMb": 0.00184
+      },
+      "records": {
+        "cold": 0,
+        "warm": 0
+      },
+      "bytes": 391
+    }
+  },
+  "spawned": {
+    "sh (read)": 900,
+    "git read (read)": 138,
+    "git read (pass)": 192,
+    "claude (read)": 13
+  },
+  "placeRefused": {},
+  "refusals": []
+}

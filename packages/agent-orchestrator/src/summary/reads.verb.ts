@@ -106,7 +106,6 @@ export const viewsFor = Effect.fn('viewsFor')(function* (e: Engine, runs: readon
   return {
     views,
     tasksOf,
-    reader: seenBy(e, views),
     unreadable: new Map(listed.unreadable.map(({ taskId, why }) => [taskId, why])) satisfies Unreadable,
   };
 });

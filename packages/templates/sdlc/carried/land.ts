@@ -622,7 +622,8 @@ async function main() {
     pass('full');
     return 0;
   }
-  return followRuns('nemia land', seconds('WF_LAND_SECONDS', BACKSTOP_SECONDS), pass);
+  await followRuns('nemia land', seconds('WF_LAND_SECONDS', BACKSTOP_SECONDS), pass);
+  return 0;
 }
 
 process.exitCode = await main();

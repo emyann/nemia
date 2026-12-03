@@ -324,7 +324,15 @@ describe("a run started by the node of a run that a node started reads the first
     const t = teardowns();
     const notes = path.join(fs.mkdtempSync(path.join(ROOT, 'given-')), 'notes.md');
     fs.writeFileSync(notes, 'the rows\n');
-    id = await planned('web', { inputs: [notes], deeper: true });
+    const shot = path.join(path.dirname(notes), 'shot.png');
+    const header = Buffer.alloc(33);
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(header, 0);
+    header.writeUInt32BE(13, 8);
+    header.write('IHDR', 12, 'latin1');
+    header.writeUInt32BE(8, 16);
+    header.writeUInt32BE(8, 20);
+    fs.writeFileSync(shot, header);
+    id = await planned('web', { inputs: [notes, shot], deeper: true });
     await pass(id);
     routed = childOf(id).id;
     inputs = inputsDir(ROOT, runRecord(ROOT, id));
@@ -349,6 +357,14 @@ describe("a run started by the node of a run that a node started reads the first
     assert.ok(!writesAt(config, path.join(inputs, 'notes.md')), 'and never written');
     const files = spec.brief.split('## Files given with it')[1]?.split('\n## ')[0] ?? '';
     assert.ok(files.includes(inputs) && files.includes('notes.md'), "the files section names the first run's input");
+  });
+  s.test("its first step is shown the first run's picture", () => {
+    const spec = stage.board().specs.find((x) => x.id === `${grandchild}-check`);
+    const pictures = (spec?.config as { pictures?: readonly { path: string }[] } | undefined)?.pictures ?? [];
+    assert.deepEqual(
+      pictures.map((p) => p.path),
+      [path.join(inputs, 'shot.png')],
+    );
   });
 });
 

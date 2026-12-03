@@ -147,7 +147,8 @@ describe('a run started --from an earlier run reads its artifacts and inputs on 
     const { config, brief } = filedStep(after, 'check');
     const gone = path.join(ROOT, 'runs', id, 'artifacts');
     assert.ok(!mountHolds(config, `${gone}/x`, true), 'no folder that is gone is mounted');
-    assert.ok(brief.includes(id), 'the brief still names the run');
+    const files = brief.split('## Files given with it')[1]?.split('\n## ')[0] ?? '';
+    assert.ok(files.includes(id), 'the files section names the run whose folders are gone');
     assert.ok(!brief.includes(`\`${gone}/**\``), 'and sends the step to no folder that is gone');
     assert.ok(readsAt(config, path.join(inputs, 'rows-C.md')), 'the run it was itself handed is still read: it came through the gone one');
   });
@@ -169,6 +170,7 @@ describe('a run started --from an earlier run reads its artifacts and inputs on 
     assert.ok(readsAt(config, path.join(inputs, 'rows-C.md')), 'the input is read');
     assert.ok(!mountHolds(config, `${artifacts}/x`, true), 'the pruned folder is not mounted');
     assert.ok(!brief.includes(`\`${artifacts}/**\``), 'and the step is sent to none');
-    assert.ok(brief.includes('rows-C.md'), 'the files section still names the input');
+    const files = brief.split('## Files given with it')[1]?.split('\n## ')[0] ?? '';
+    assert.ok(files.includes(earlier) && files.includes('rows-C.md'), 'the files section names the run and its input');
   });
 });

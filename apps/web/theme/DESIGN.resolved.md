@@ -514,7 +514,7 @@ lucide's icons and none of them.
 
 ## The sidebar
 
-One sidebar, 280 px docked and a rail of marks 64 px folded, on every page (`components/frame/Sidebar.tsx`). It is built of the kit's
+One sidebar, 272 px docked and a rail of marks 64 px folded, on every page (`components/frame/Sidebar.tsx`). It is built of the kit's
 parts: `ListItem` for a line, `Menu` for the account, `NavigationDrawer` for the drawer on a narrow screen, `Badge` for a count.
 
 - **Lines are 36 px tall, 32 px for a place of the open factory, and 48 px in the drawer.** The kit's list item is 56 px, which

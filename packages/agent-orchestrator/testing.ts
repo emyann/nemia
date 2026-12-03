@@ -27,7 +27,7 @@ import { workedOnNone } from './src/factory/factory.store.ts';
 import { factoriesDirAt } from './src/factory/factory.store.ts';
 import { wire } from './src/factory/wiring/wire.verb.ts';
 import { ownAgentRefusal } from './src/factory/wiring/own-agent.store.ts';
-import { instructionPlaced } from './src/factory/instruction.verb.ts';
+import { instructionPlaced } from './src/factory/words.verb.ts';
 import { treeDir } from './src/factory/applied/applied.store.ts';
 import { Invalid, Missing } from './src/refusal/refusal.ts';
 import { unhiredFireRefusal, unscheduledRefusal, type Factory, type FactoryTemplate, type InstructionAt } from './src/factory/factory.ts';
@@ -385,7 +385,7 @@ export const attachWorkflowAt = (home: string, opts: { factory: string; workflow
 };
 
 /**
- * `nemia factory instruction` at the store `home`: where the instruction is kept.
+ * `nemia factory words --path` at the store `home`: where the instruction is kept.
  * @param home The store's root folder.
  * @param opts The factory's name, and where its instruction is kept, or undefined to remove the key.
  */

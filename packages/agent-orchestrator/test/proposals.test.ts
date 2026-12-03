@@ -33,7 +33,7 @@ import { ruleWords } from '../src/auto/auto.ts';
 import { RunDoor } from '../src/runs/runs.store.ts';
 import { FactoryDoor } from '../src/factory/door/factories.store.ts';
 import { FactoryName } from '../src/factory/factory.model.ts';
-import { FACTORY_INSTRUCT } from '../src/factory/instruction.verb.ts';
+import { FACTORY_WORDS } from '../src/factory/words.verb.ts';
 import type { Env } from '../src/config/config.store.ts';
 
 const ROOT = scratch('wf-proposals-');
@@ -378,11 +378,11 @@ async function factoryChanged(name: string, spec: { rules?: string; instruction?
   return { kind: 'Factory', metadata: { name, resourceVersion: now.version ?? undefined }, spec } satisfies ProposedObject;
 }
 
-/** The person's rules of the factory `name` written, as `nemia factory rules` writes them. */
+/** The person's rules of the factory `name` written, as `nemia factory words --rules` writes them. */
 const personRules = (name: string, words: string) => run(Effect.flatMap(FactoryDoor, (d) => d.rules.write(FactoryName.read(name), words)));
 
-/** The person's instruction of the factory `name` written, as `nemia factory instruct` writes it. */
-const personInstruction = (name: string, words: string) => run(FACTORY_INSTRUCT.handler({ factory: name, words }));
+/** The person's instruction of the factory `name` written, as `nemia factory words --instruction` writes it. */
+const personInstruction = (name: string, words: string) => run(FACTORY_WORDS.handler({ factory: name, instruction: words }));
 
 /** What the factory `name` keeps of its rules and its instruction, each read off its tree. */
 const factoryParts = (tree: string) => ({

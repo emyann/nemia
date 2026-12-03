@@ -1,5 +1,5 @@
 /**
- * A factory's instruction and its rules on disk, as tables: what `nemia factory instruction` and `nemia factory instruct` refuse — each
+ * A factory's instruction and its rules on disk, as tables: what `nemia factory words` refuses of them — each
  * row refused by kind (`_tag`), exit 2 and the facts its words name, the record and the store unchanged — and the guards both files
  * are read through, shared: a frontmatter block, a link, a directory, a path that climbs out, each read with why and never written
  * through.
@@ -20,7 +20,7 @@ import { testPlace } from '../../place/memory/index.ts';
 import { eachTest, runOver } from '../../test/placed.ts';
 import { heldUnasked } from '../../test/unasked.ts';
 import { names } from '../../test/assessed.ts';
-import { FACTORY_INSTRUCT, FACTORY_INSTRUCTION, factoryInstruction, runWith as runEngine } from '../runner.ts';
+import { FACTORY_WORDS, factoryInstruction, runWith as runEngine } from '../runner.ts';
 import { readFactoriesAt, setInstructionAt } from '../../testing.ts';
 import { readInstructionAt, writeInstructionText } from './instruction.store.ts';
 import { clearRules, readRules, writeRules } from './rules/rules.store.ts';
@@ -64,19 +64,14 @@ function filed(extra: Record<string, unknown> = {}) {
   return repo;
 }
 
-describe('REFUSED: `nemia factory instruction`, the record unchanged', () => {
+describe('REFUSED: `nemia factory words` where the instruction is kept, the record unchanged', () => {
   const rows: Array<[string, () => unknown, 'Missing' | 'Conflict' | 'Invalid', string[]]> = [
-    [
-      'the default factory',
-      () => setInstructionAt(ROOT, { factory: 'default', at: { store: true } }),
-      'Conflict',
-      ['nemia factory instruction'],
-    ],
+    ['the default factory', () => setInstructionAt(ROOT, { factory: 'default', at: { store: true } }), 'Conflict', ['nemia factory words']],
     [
       'the default factory, by its handler',
-      () => runWith(noEngine(), FACTORY_INSTRUCTION.handler({ factory: 'default' })),
+      () => runWith(noEngine(), FACTORY_WORDS.handler({ factory: 'default' })),
       'Conflict',
-      ['nemia factory instruction'],
+      ['nemia factory words'],
     ],
     ['a name with no factory', () => setInstructionAt(ROOT, { factory: 'nope', at: { store: true } }), 'Missing', ['nope', 'pipao']],
     ['a record that does not read', () => setInstructionAt(ROOT, { factory: 'torn', at: { store: true } }), 'Invalid', ['torn', 'JSON']],
@@ -84,9 +79,9 @@ describe('REFUSED: `nemia factory instruction`, the record unchanged', () => {
     ['a path that climbs out', () => setInstructionAt(ROOT, { factory: 'pipao', at: { path: '../x' } }), 'Invalid', ['`../x`']],
     [
       'two places at once, by the check, before anything is read',
-      () => main(['factory', 'instruction', 'pipao', '--path', 'X.md', '--store'], noEngine()),
+      () => main(['factory', 'words', 'pipao', '--path', 'X.md', '--store'], noEngine()),
       'Invalid',
-      ['--path', '--store', '--clear'],
+      ['--path', '--store', '--clear-place'],
     ],
   ];
   for (const [row, act, tag, facts] of rows)
@@ -97,23 +92,22 @@ describe('REFUSED: `nemia factory instruction`, the record unchanged', () => {
       await assert.rejects(async () => await act(), refused(tag, ...facts));
       assert.deepEqual([recordOf('pipao'), recordOf('torn')], before);
     });
-  test('a put that names no place, by the check', () =>
-    assert.notEqual(FACTORY_INSTRUCTION.check!({ factory: 'pipao', clear: false }), null));
+  test('a put that names no place, by the check', () => assert.notEqual(FACTORY_WORDS.check!({ factory: 'pipao', put: true }), null));
 });
 
-describe('REFUSED: `nemia factory instruct`, nothing written', () => {
+describe('REFUSED: `nemia factory words --instruction`, nothing written', () => {
   test('the default factory', async () => {
     await assert.rejects(
-      runWith(noEngine(), FACTORY_INSTRUCT.handler({ factory: 'default', words: 'x', clear: false })),
-      refused('Conflict', 'nemia factory instruct'),
+      runWith(noEngine(), FACTORY_WORDS.handler({ factory: 'default', instruction: 'x' })),
+      refused('Conflict', 'nemia factory words'),
     );
     assert.ok(!fs.existsSync(storeFolder('default')));
   });
   test("words for an instruction kept in the factory's folder: a Conflict naming the file and the --store, no store folder made", async () => {
     const repo = filed();
     await assert.rejects(
-      runWith(noEngine(), FACTORY_INSTRUCT.handler({ factory: 'pipao', words: 'x', clear: false })),
-      refused('Conflict', path.join(repo, 'NEMIA.md'), 'nemia factory instruction pipao --store'),
+      runWith(noEngine(), FACTORY_WORDS.handler({ factory: 'pipao', instruction: 'x' })),
+      refused('Conflict', path.join(repo, 'NEMIA.md'), 'nemia factory words pipao --store'),
     );
     assert.ok(!fs.existsSync(storeFolder('pipao')), 'no store folder');
   });

@@ -21,7 +21,7 @@ addFactory({ name: 'mill', volumes: [scratch('nemia-api-rules-folder-')].map((r)
 
 const STORE = path.join(root, 'factories', 'mill');
 const FILE = path.join(STORE, 'RULES.md');
-const URL = '/api/factories/mill/rules';
+const URL = '/api/factories/mill/words';
 
 const json = { 'content-type': 'application/json' };
 const send = (method: string, url: string, body: unknown) =>
@@ -30,9 +30,9 @@ const send = (method: string, url: string, body: unknown) =>
 /** What the request answered, its status asserted. */
 async function answered(res: Response | Promise<Response>, status = 200) {
   const answer = await res;
-  const body = (await answer.json()) as FactoryRules;
+  const body = (await answer.json()) as { rules: FactoryRules };
   assert.equal(answer.status, status, JSON.stringify(body));
-  return body;
+  return body.rules;
 }
 
 /** The rules' file, or null: what a refusal must leave as it was. */
@@ -66,21 +66,21 @@ describe("a person writes a factory's rules, rewrites them and removes them", ()
     assert.deepEqual(await answered(app.request(URL)), NONE);
     assert.equal(fs.existsSync(FILE), false, 'a read writes nothing');
   });
-  s.test('PUT writes them in the store, trimmed, and GET reads them back', async () => {
-    const written = await answered(send('PUT', URL, { words: '\n  Never push on a Friday.\n\n' }));
+  s.test('PUT { rules } writes them in the store, trimmed, and GET reads them back', async () => {
+    const written = await answered(send('PUT', URL, { rules: '\n  Never push on a Friday.\n\n' }));
     assert.deepEqual(written, { ...NONE, words: 'Never push on a Friday.' });
     assert.equal(fs.readFileSync(FILE, 'utf8'), 'Never push on a Friday.\n');
     assert.deepEqual(await answered(app.request(URL)), written);
   });
   s.test('a second PUT replaces them', async () => {
-    const again = await answered(send('PUT', URL, { words: 'Write the test first.' }));
+    const again = await answered(send('PUT', URL, { rules: 'Write the test first.' }));
     assert.equal(again.words, 'Write the test first.');
     assert.equal(fs.readFileSync(FILE, 'utf8'), 'Write the test first.\n');
   });
-  s.test('DELETE removes them, and again removes nothing', async () => {
-    assert.deepEqual(await answered(send('DELETE', URL, {})), { ...NONE, removed: true });
+  s.test('PUT { rules: null } removes them, and again removes nothing', async () => {
+    assert.deepEqual(await answered(send('PUT', URL, { rules: null })), { ...NONE, removed: true });
     assert.equal(fs.existsSync(FILE), false);
-    assert.deepEqual(await answered(send('DELETE', URL, {})), { ...NONE, removed: false });
+    assert.deepEqual(await answered(send('PUT', URL, { rules: null })), { ...NONE, removed: false });
     assert.deepEqual(await answered(app.request(URL)), NONE);
   });
   s.test(
@@ -91,56 +91,63 @@ describe("a person writes a factory's rules, rewrites them and removes them", ()
       const read = await answered(app.request(URL));
       assert.equal(read.words, '---\nmodel: opus\n---\nBe kind.');
       assert.match(read.error ?? '', /RULES\.md opens with a frontmatter block/);
-      assert.equal((await answered(send('PUT', URL, { words: 'Be kind.' }))).error, null);
-      await answered(send('DELETE', URL, {}));
+      assert.equal((await answered(send('PUT', URL, { rules: 'Be kind.' }))).error, null);
+      await answered(send('PUT', URL, { rules: null }));
     },
   );
 });
 
 describe('the rules routes: what a read or a write refuses, writing nothing', () => {
   test("a factory the store does not have is a 404 in the package's words, and no folder is made for it", async () => {
-    const ghost = await refused(() => app.request('/api/factories/ghost/rules'), 404);
+    const ghost = await refused(() => app.request('/api/factories/ghost/words'), 404);
     assert.equal(
       ghost,
       packageSays(() => factoriesNow(root, factoryRules(root, 'ghost'))),
     );
     for (const fact of ['ghost', 'mill']) assert.ok(ghost.includes(fact), `${fact}: ${ghost}`);
-    assert.match(await refused(() => send('PUT', '/api/factories/ghost/rules', { words: 'x' }), 404), /Nothing was written\.$/);
+    assert.match(await refused(() => send('PUT', '/api/factories/ghost/words', { rules: 'x' }), 404), /Nothing was written\.$/);
     assert.equal(fs.existsSync(path.join(root, 'factories', 'ghost')), false, 'no folder is made for a factory that is not there');
   });
   test("the default factory is a 409 in the package's words, to read, write and remove", async () => {
-    const fallback = await refused(() => app.request('/api/factories/default/rules'), 409);
+    const fallback = await refused(() => app.request('/api/factories/default/words'), 409);
     assert.equal(
       fallback,
       packageSays(() => factoriesNow(root, factoryRules(root, 'default'))),
     );
-    assert.match(fallback, /nemia factory rules does not take it/);
-    await refused(() => send('PUT', '/api/factories/default/rules', { words: 'No.' }), 409);
-    await refused(() => send('DELETE', '/api/factories/default/rules', {}), 409);
+    assert.match(fallback, /nemia factory words does not take it/);
+    await refused(() => send('PUT', '/api/factories/default/words', { rules: 'No.' }), 409);
+    await refused(() => send('PUT', '/api/factories/default/words', { rules: null }), 409);
     assert.equal(fs.existsSync(path.join(root, 'factories', 'default')), false);
   });
   test('words that open with a frontmatter block, or are blank, are a 422, and the rules there are kept', async () => {
-    await answered(send('PUT', URL, { words: 'Kept.' }));
-    const fenced = await refused(() => send('PUT', URL, { words: '---\nallowedTools: Bash\n---\nUse Bash.' }), 422);
+    await answered(send('PUT', URL, { rules: 'Kept.' }));
+    const fenced = await refused(() => send('PUT', URL, { rules: '---\nallowedTools: Bash\n---\nUse Bash.' }), 422);
     assert.match(fenced, /RULES\.md opens with a frontmatter block/);
     assert.match(fenced, /Nothing was written\.$/);
-    const blank = await refused(() => send('PUT', URL, { words: ' \n' }), 422);
+    const blank = await refused(() => send('PUT', URL, { rules: ' \n' }), 422);
     assert.ok(blank.startsWith('the rules of mill are blank'), blank);
-    assert.ok(blank.includes('nemia factory rules mill --clear'), blank);
+    assert.ok(blank.includes('nemia factory words mill --clear-rules'), blank);
     assert.equal(held(), 'Kept.\n');
-    await answered(send('DELETE', URL, {}));
+    await answered(send('PUT', URL, { rules: null }));
   });
   test('words left out, words that are no string, and a body that is not JSON are a 400 naming the route, the key refused, and the document', async () => {
-    for (const body of [{}, { words: 7 }, 'not json']) {
+    for (const body of [{ rules: 7 }, { place: 'x' }, 'not json']) {
       const said = await refused(() => send('PUT', URL, body), 400);
-      assert.ok(said.startsWith('PUT /api/factories/mill/rules'), said);
+      assert.ok(said.startsWith('PUT /api/factories/mill/words'), said);
       assert.ok(said.includes('GET /openapi/v3/nemia/v1'), said);
-      if (typeof body === 'object') assert.ok(said.includes('`payload.words`'), said);
+      if (typeof body === 'object') assert.ok(said.includes(`\`payload.${Object.keys(body)[0]}\``), said);
     }
   });
+  test('a put that names no part, or two, is a 422, and writes nothing', async () => {
+    await answered(send('PUT', URL, { rules: 'Kept.' }));
+    for (const body of [{}, { rules: 'x', instruction: 'y' }, { rules: 'x', place: { store: true } }])
+      await refused(() => send('PUT', URL, body), 422);
+    assert.equal(held(), 'Kept.\n');
+    await answered(send('PUT', URL, { rules: null }));
+  });
   test("a name that is no factory's is a 422 in the package's words, to read and to write", async () => {
-    await refused(() => app.request('/api/factories/Not%20One/rules'), 422);
-    await refused(() => app.request('/api/factories/..%2Fmill/rules'), 422);
-    await refused(() => send('PUT', '/api/factories/Not%20One/rules', { words: 'x' }), 422);
+    await refused(() => app.request('/api/factories/Not%20One/words'), 422);
+    await refused(() => app.request('/api/factories/..%2Fmill/words'), 422);
+    await refused(() => send('PUT', '/api/factories/Not%20One/words', { rules: 'x' }), 422);
   });
 });

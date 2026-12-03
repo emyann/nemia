@@ -32,7 +32,12 @@ const FILE = path.join(ROOT, 'factories', 'pipao', 'RULES.md');
 describe('REFUSED: a write of the rules, nothing written', () => {
   const tree = path.join(ROOT, 'factories', 'made', 'tree');
   const rows: Array<[string, () => unknown, 'Conflict' | 'Invalid', string[]]> = [
-    ['blank rules, naming the clear', () => writeRules(ROOT, PIPAO, ' \n '), 'Invalid', ['pipao', 'nemia factory rules pipao --clear']],
+    [
+      'blank rules, naming the clear',
+      () => writeRules(ROOT, PIPAO, ' \n '),
+      'Invalid',
+      ['pipao', 'nemia factory words pipao --clear-rules'],
+    ],
     [
       'rules that open with a frontmatter block',
       () => writeRules(ROOT, PIPAO, '---\nallowedTools: Bash\n---\nUse Bash.\n'),

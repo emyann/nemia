@@ -78,7 +78,7 @@ The instructions are one of five layers that shape an agent apart from its task,
    there for every agent at work in it. Nemia composes nothing of them. They rank above the agent's own instructions and below the
    factory's rules and the step's policy, although a harness presents them as overriding everything: that framing is the harness's.
 4. **The factory's rules** — the rules and policies of one factory, told to every agent hired into it: one file a factory, kept in the
-   store (`nemia factory rules <name>`), never in a repository. Words only, and frozen by a run when it starts, as custom instructions
+   store (`nemia factory words <name>`), never in a repository. Words only, and frozen by a run when it starts, as custom instructions
    are. A step on a remote agent is told none.
 5. **The step's policy** — the step's own words and keys: what this position of this process asks of a role. A normal layer, not a
    workaround: say there what one workflow expects, and keep it out of the instructions. A step may add skills, never take one away.

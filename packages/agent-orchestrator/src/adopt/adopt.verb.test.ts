@@ -132,7 +132,7 @@ describe('a hand-made factory taken over by a template: previewed, written, its 
       ({ repo, dir } = repoAndTemplate());
       await madeByHand('crew', repo);
       await printedBy('factory', 'schedule', 'crew', 'dev', '--cron', '0 9 * * *', '--brief', 'Look at the views');
-      await printedBy('factory', 'instruction', 'crew', '--store');
+      await printedBy('factory', 'words', 'crew', '--store');
       plantFactory(ROOT, 'crew', `${JSON.stringify({ ...fileOf('crew'), later: { kept: true } }, null, 2)}\n`);
       run = await startedId('Cache the views', '--factory', 'crew', '--workflows', 'dev', '--repo', repo);
       runBefore = JSON.stringify(runRecord(ROOT, run));

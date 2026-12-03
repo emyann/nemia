@@ -90,7 +90,7 @@ export const tokenFloor = Effect.fnUntraced(function* (caller: ProposalCaller, e
   const ran = named.run === undefined ? undefined : yield* Effect.result(runFactory(named.run));
   const factory = ran !== undefined && Result.isSuccess(ran) ? ran.success : (named.factory ?? null);
   const level = factory === null ? null : yield* levelRead(factory);
-  const resolved = requestClassOf(entry, request.method, request.query) satisfies FloorCall['class'];
+  const resolved = requestClassOf(entry, request) satisfies FloorCall['class'];
   const typed: Typed = {
     name: entry.name,
     class: resolved,

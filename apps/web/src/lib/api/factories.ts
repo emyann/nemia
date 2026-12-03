@@ -12,7 +12,7 @@ import {
   type Factory as FactoryObject,
   type FactoryCommands,
   type FactoryCondition,
-  type FactoryInstructionWrite,
+  type FactoryWordsWrite,
   type McpServer,
   type McpServerWrite,
   type McpTransport,
@@ -304,11 +304,11 @@ export const factoryNamesQuery = queryOptions({
 });
 
 /**
- * The rules of the factory `name`, read from its file on each request.
+ * The rules of the factory `name`, read from its file on each request (with its instruction, one read of its words).
  * @param name The factory's name.
  */
 export const factoryRulesQuery = (name: string) =>
-  queryOptions({ queryKey: ['factory-rules', name], queryFn: () => factories.rules(name) });
+  queryOptions({ queryKey: ['factory-rules', name], queryFn: async () => (await factories.words(name)).rules });
 
 /**
  * Write `words` as the rules of the factory `name`: the rules as they then read. Rejects with a `WriteRefusal` in the package's words: no
@@ -316,23 +316,23 @@ export const factoryRulesQuery = (name: string) =>
  * @param name The factory's name.
  * @param words The rules to write.
  */
-export const writeRules = (name: string, words: string) => factories.putRules(name, words);
+export const writeRules = (name: string, words: string) => factories.putWords(name, { rules: words }).then((now) => now.rules);
 
 /**
  * Remove the rules of the factory `name`: the rules as they then read, none.
  * @param name The factory's name.
  */
-export const clearRules = (name: string) => factories.deleteRules(name);
+export const clearRules = (name: string) => factories.putWords(name, { rules: null }).then((now) => now.rules);
 
 /**
- * The instruction of the factory `name`, read where its file says it is kept, on each request.
+ * The instruction of the factory `name`, read where its file says it is kept, on each request (with its rules, one read of its words).
  * @param name The factory's name.
  */
 export const factoryInstructionQuery = (name: string) =>
-  queryOptions({ queryKey: ['factory-instruction', name], queryFn: () => factories.instruction(name) });
+  queryOptions({ queryKey: ['factory-instruction', name], queryFn: async () => (await factories.words(name)).instruction });
 
 /** Where an instruction is to be kept: a file in the factory's first folder, by its path from it, or the store. */
-type InstructionPlace = FactoryInstructionWrite;
+type InstructionPlace = NonNullable<FactoryWordsWrite['place']>;
 
 /**
  * Keep the instruction of the factory `name` at `place`: the instruction as it then reads. Rejects with a `WriteRefusal` in the package's
@@ -340,13 +340,14 @@ type InstructionPlace = FactoryInstructionWrite;
  * @param name The factory's name.
  * @param place Where the instruction is to be kept: a file in its first folder, by its path from it, or the store.
  */
-export const placeInstruction = (name: string, place: InstructionPlace) => factories.putInstruction(name, place);
+export const placeInstruction = (name: string, place: InstructionPlace) =>
+  factories.putWords(name, { place }).then((now) => now.instruction);
 
 /**
  * Read the instruction of the factory `name` from `NEMIA.md` in its first folder again: the instruction as it then reads.
  * @param name The factory's name.
  */
-export const resetInstructionPlace = (name: string) => factories.deleteInstruction(name);
+export const resetInstructionPlace = (name: string) => factories.putWords(name, { place: null }).then((now) => now.instruction);
 
 /**
  * Write `words` as the instruction the store keeps for the factory `name`: the instruction as it then reads. Rejects with a `WriteRefusal`
@@ -354,13 +355,14 @@ export const resetInstructionPlace = (name: string) => factories.deleteInstructi
  * @param name The factory's name.
  * @param words The instruction to keep.
  */
-export const writeInstruction = (name: string, words: string) => factories.putInstructionWords(name, words);
+export const writeInstruction = (name: string, words: string) =>
+  factories.putWords(name, { instruction: words }).then((now) => now.instruction);
 
 /**
  * Remove the instruction the store keeps for the factory `name`: the instruction as it then reads.
  * @param name The factory's name.
  */
-export const clearInstruction = (name: string) => factories.deleteInstructionWords(name);
+export const clearInstruction = (name: string) => factories.putWords(name, { instruction: null }).then((now) => now.instruction);
 
 /**
  * Set the cost line of `workflow` in the factory `name` to `usd` dollars: the factory as it then reads. A run started from then on keeps

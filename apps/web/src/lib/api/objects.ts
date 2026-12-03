@@ -49,11 +49,10 @@ import {
   FactoryCommands,
   type FactoryCreate,
   FactoryCreated,
-  FactoryInstruction,
-  type FactoryInstructionWrite,
   FactoryList,
-  FactoryRules,
   FactoryTrusted,
+  FactoryWords,
+  type FactoryWordsWrite,
   type FactoryWrite,
   Volume,
   type VolumeSpec,
@@ -641,27 +640,11 @@ export const factories = {
   get: (name: string) => call((c) => c.factories.get({ params: { name } }), read(Factory)),
   /** The lines a person types for the factory `name`: attach, rm, add, schedule, trust, volume, and each unschedule and volume rm. */
   commands: (name: string) => call((c) => c.factories.commands({ params: { name } }), read(FactoryCommands)),
-  /** The rules of the factory `name`, what every agent hired into it is told. */
-  rules: (name: string) => call((c) => c.factories.rules({ params: { name } }), read(FactoryRules)),
-  /** `words` written as the rules of the factory `name`: the rules as they then read. */
-  putRules: (name: string, words: string) =>
-    call((c) => c.factories.putRules({ params: { name }, payload: { words } }), write(FactoryRules, SETTINGS_WRITTEN)),
-  /** The rules of the factory `name` removed: the rules as they then read, none. */
-  deleteRules: (name: string) => call((c) => c.factories.deleteRules({ params: { name } }), write(FactoryRules, SETTINGS_WRITTEN)),
-  /** The instruction of the factory `name`, what Nemia is to know about it. */
-  instruction: (name: string) => call((c) => c.factories.instruction({ params: { name } }), read(FactoryInstruction)),
-  /** The instruction of the factory `name` kept at `place`: a file of its first folder, or the store. */
-  putInstruction: (name: string, place: FactoryInstructionWrite) =>
-    call((c) => c.factories.putInstruction({ params: { name }, payload: place }), write(FactoryInstruction, SETTINGS_WRITTEN)),
-  /** The instruction of the factory `name` read from `NEMIA.md` of its first folder again. */
-  deleteInstruction: (name: string) =>
-    call((c) => c.factories.deleteInstruction({ params: { name } }), write(FactoryInstruction, SETTINGS_WRITTEN)),
-  /** `words` written as the instruction the store keeps for the factory `name`. */
-  putInstructionWords: (name: string, words: string) =>
-    call((c) => c.factories.putInstructionWords({ params: { name }, payload: { words } }), write(FactoryInstruction, SETTINGS_WRITTEN)),
-  /** The instruction the store keeps for the factory `name` removed. */
-  deleteInstructionWords: (name: string) =>
-    call((c) => c.factories.deleteInstructionWords({ params: { name } }), write(FactoryInstruction, SETTINGS_WRITTEN)),
+  /** The words of the factory `name`: its rules, what every agent hired into it is told, and its instruction, what Nemia is to know. */
+  words: (name: string) => call((c) => c.factories.words({ params: { name } }), read(FactoryWords)),
+  /** One part of the words of the factory `name` written or cleared (`part`): both parts as they then read. */
+  putWords: (name: string, part: FactoryWordsWrite) =>
+    call((c) => c.factories.putWords({ params: { name }, payload: part }), write(FactoryWords, SETTINGS_WRITTEN)),
   /**
    * The factory `name` written whole: `body`'s spec as it is to be, at the `resourceVersion` it was read at; the factory as it
    * then reads.

@@ -1,20 +1,22 @@
 /**
  * The needs' sweep as the daemon runs it, beside its passes: apart from `needs.verb.ts`, which the pass and the informer read, since the
- * sweep's loop (`sweepLoop`) is a verb's that reaches the pass. And the readiness read swept on the same rest (`readied`), which
+ * sweep's loop (`paced`) is a verb's that reaches the pass. And the readiness read swept on the same rest (`readied`), which
  * the passes hand the feed.
  */
 import { Effect } from 'effect';
 import type { Readiness } from 'objects';
-import { sweepLoop } from '../forget/prune/free.verb.ts';
+import { paced } from '../forget/prune/free.verb.ts';
 import { NEEDS_EVERY, NeedsMemory, needsOnce, type NeedsMemo } from './needs.verb.ts';
 import { liveFacts, readinessOf, type ReadinessFacts } from './readiness.verb.ts';
 
 /**
- * The sweep, for as long as the daemon runs: `needsOnce` over `memo`, then a rest of `NEEDS_EVERY` (`sweepLoop`). A sweep that fails
- * keeps the readings it had: a check that cannot be read holds nothing new.
+ * The sweep, for as long as the daemon runs: `needsOnce` over `memo`, then a rest of `NEEDS_EVERY` (`paced`). It wakes on no write: a need
+ * is met on the machine, by a person or another process, which no key of the store says. A sweep that fails keeps the readings it had: a
+ * check that cannot be read holds nothing new.
  * @param memo The daemon's memory of its needs' readings, which each sweep fills.
  */
-export const needs = (memo: NeedsMemo) => sweepLoop(() => needsOnce(memo), NEEDS_EVERY, "The machine's needs could not be read this sweep");
+export const needs = (memo: NeedsMemo) =>
+  paced(() => needsOnce(memo), { every: NEEDS_EVERY, words: "The machine's needs could not be read this sweep" });
 
 /**
  * The machine's facts as the daemon's sweep reads them: this process's (`liveFacts`), but that a command is never run — `run` answers
@@ -35,9 +37,8 @@ export const sweptFacts = () => ({ ...liveFacts(), run: () => undefined }) satis
  * @param facts What reads the machine's facts each time, `sweptFacts` when absent.
  */
 export const readied = (memo: NeedsMemo, keep: (read: Readiness) => void, facts: () => ReadinessFacts = sweptFacts) =>
-  sweepLoop(
-    () => readinessOf(facts()).pipe(Effect.provideService(NeedsMemory, memo)),
-    NEEDS_EVERY,
-    "The store's readiness could not be read this sweep",
-    { done: keep },
-  );
+  paced(() => readinessOf(facts()).pipe(Effect.provideService(NeedsMemory, memo)), {
+    every: NEEDS_EVERY,
+    words: "The store's readiness could not be read this sweep",
+    done: keep,
+  });

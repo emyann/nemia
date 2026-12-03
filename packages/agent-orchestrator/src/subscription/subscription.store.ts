@@ -148,14 +148,14 @@ export function subscriptionDoorOver(door: SubscriptionDoorShape) {
 const STATE = '.state.json';
 
 /** The keyspace's prefix of every subscription, and of every delivery. */
-const SUBSCRIPTIONS = '/registry/subscriptions/';
+export const SUBSCRIPTIONS_PREFIX = '/registry/subscriptions/';
 const DELIVERIES = '/registry/deliveries/';
 
 /**
  * The key of the subscription `name`'s record.
  * @param name The subscription's name.
  */
-export const subscriptionKey = (name: string) => `${SUBSCRIPTIONS}${name}`;
+export const subscriptionKey = (name: string) => `${SUBSCRIPTIONS_PREFIX}${name}`;
 
 /**
  * The key of the deliverer's record of the subscription `name`.
@@ -272,7 +272,7 @@ const raced = (err: KeyRefused) =>
  * @param left Told the words of a record left out, or read by less than it asked for.
  */
 function listedOf(name: string, value: string, left: (words: string) => void) {
-  const where = `${SUBSCRIPTIONS}${name}`;
+  const where = `${SUBSCRIPTIONS_PREFIX}${name}`;
   const read = decoded(SubscriptionSchema, value);
   if ('error' in read) {
     left(`nemia: the subscription ${where} ${read.error}: it is not delivered (nemia delete subscriptions/${name} removes it).`);
@@ -327,9 +327,9 @@ export function subscriptionRecords(
           const keyspace = yield* held;
           const left: Left[] = [];
           if (keyspace === undefined) return { listed: [], left };
-          const { records } = yield* keyspace.list(SUBSCRIPTIONS);
+          const { records } = yield* keyspace.list(SUBSCRIPTIONS_PREFIX);
           const listed = records.flatMap((record) => {
-            const name = nameOf(record.key, SUBSCRIPTIONS);
+            const name = nameOf(record.key, SUBSCRIPTIONS_PREFIX);
             return listedOf(name, counted(record.value), (words) => left.push({ name, words }));
           });
           return { listed, left };
@@ -339,7 +339,7 @@ export function subscriptionRecords(
           const keyspace = yield* open;
           const value = JSON.stringify({ ...subscription, createdAt: now() });
           yield* keyspace
-            .write(`${SUBSCRIPTIONS}${name}`, { verb: 'create', expected: null, value })
+            .write(`${SUBSCRIPTIONS_PREFIX}${name}`, { verb: 'create', expected: null, value })
             .pipe(Effect.mapError((err) => (err.refusal === 'exists' ? subscriptionTaken(name) : raced(err))));
         }),
       drop: (name) =>
@@ -347,7 +347,7 @@ export function subscriptionRecords(
           const keyspace = yield* held;
           if (keyspace === undefined) return yield* noSubscription(name);
           yield* keyspace
-            .write(`${SUBSCRIPTIONS}${name}`, { verb: 'delete', expected: null, value: '' })
+            .write(`${SUBSCRIPTIONS_PREFIX}${name}`, { verb: 'delete', expected: null, value: '' })
             .pipe(Effect.mapError((err) => (err.refusal === 'missing' ? noSubscription(name) : raced(err))));
         }),
     },
@@ -426,7 +426,7 @@ export const SUBSCRIPTION_FILES: ImportKind = {
         return [
           {
             file,
-            key: `${delivery ? DELIVERIES : SUBSCRIPTIONS}${name}`,
+            key: `${delivery ? DELIVERIES : SUBSCRIPTIONS_PREFIX}${name}`,
             aside: asideOf(home, file),
             read: (text: string) => {
               const json = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)))(text);

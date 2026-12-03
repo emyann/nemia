@@ -20,7 +20,7 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Effect, Fiber, Logger, References } from 'effect';
+import { Effect, Fiber, Logger, PubSub, References } from 'effect';
 import { until, WAITED } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
@@ -639,6 +639,39 @@ test(
     await Promise.race([until(t, () => gone(id), `the loop frees ${id} once its switch reads`, { bell: clock.bell }), ended]);
   },
 );
+
+test('a run pass wakes the sweep at the floor, before its five seconds; with no pass, the timer alone sweeps', WAITED, async (t) => {
+  const passes = Effect.runSync(PubSub.sliding<string>(1));
+  let sweeps = 0;
+  const answers = () => {
+    sweeps++;
+    return [];
+  };
+  const clock = steeredClock();
+  const loop = Effect.runFork(
+    free(answers, passes).pipe(
+      Effect.provide(storeConfigLayer(ENV)),
+      Effect.provide(EngineService.layer(engine())),
+      Effect.provide(stage.place().layer),
+      Effect.provide(Logger.layer([])),
+      Effect.provide(clock.layer),
+    ),
+  );
+  t.onTestFinished(() => Effect.runPromise(Fiber.interrupt(loop)));
+  const rested = (times: number) => until(t, () => clock.asked.length >= times, `the loop has asked ${times} rests`, { bell: clock.bell });
+  await rested(1);
+  Effect.runSync(PubSub.publish(passes, 'pass'));
+  await rested(2);
+  assert.deepEqual([clock.asked, sweeps], [[5_000, 1_000], 1], 'the pass brings the next sweep at the floor');
+  await clock.adjust(1_000);
+  await rested(3);
+  assert.deepEqual([clock.asked.at(-1), sweeps], [5_000, 2], 'swept at one second, before the five');
+  await clock.adjust(4_999);
+  assert.equal(sweeps, 2, 'no pass, no sweep before its timer');
+  await clock.adjust(1);
+  await rested(4);
+  assert.equal(sweeps, 3, 'and the timer alone sweeps at five seconds');
+});
 
 describe('the rule as data: which answers are candidates, which a sweep takes, and what is said of one left', () => {
   const answer = (id: string, status: RunStatusWord, atRest: boolean, repo = true) => ({

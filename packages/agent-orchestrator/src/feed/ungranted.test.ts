@@ -6,7 +6,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { scratch } from 'test-kit/scratch';
 import { eventOf } from '../event-object/event.ts';
-import type { UngrantedRecord } from '../role/ungranted.store.ts';
+import type { UngrantedRecord } from '../role/ungranted.model.ts';
 import { freshFeedMemo, readFeed, recordFeed } from './feed.store.ts';
 
 const IN_RUN: UngrantedRecord = {
@@ -35,7 +35,10 @@ test('one record is one Ungranted line, Normal and the api’s, about its step, 
   const first = recordFeed(home, new Map(), { memo, at: AT, ungranted: [IN_RUN] }).lines;
   assert.equal(first.length, 1);
   const [line] = first;
-  assert.deepEqual([line?.reason, line?.type, line?.source, line?.involved], ['Ungranted', 'Normal', 'api', { kind: 'Step', name: 'r-1/implement' }]);
+  assert.deepEqual(
+    [line?.reason, line?.type, line?.source, line?.involved],
+    ['Ungranted', 'Normal', 'api', { kind: 'Step', name: 'r-1/implement' }],
+  );
   assert.equal(recordFeed(home, new Map(), { memo, at: AT, ungranted: [IN_RUN] }).lines.length, 0);
   assert.equal(recordFeed(home, new Map(), { memo: freshFeedMemo(), at: AT, ungranted: [IN_RUN] }).lines.length, 0);
   const event = eventOf(readFeed(home, 0).lines[0]!, 0, 1);
@@ -55,7 +58,10 @@ test('a record outside a run is about the store, and the same call on another da
   const home = scratch('wf-ungranted-feed-');
   const memo = freshFeedMemo();
   const first = recordFeed(home, new Map(), { memo, at: AT, ungranted: [OUTSIDE] }).lines;
-  assert.deepEqual(first.map((l) => l.involved), [{ kind: 'Store', name: 'store' }]);
+  assert.deepEqual(
+    first.map((l) => l.involved),
+    [{ kind: 'Store', name: 'store' }],
+  );
   const nextDay = { ...OUTSIDE, at: '2026-12-04T10:00:00.000Z' };
   assert.equal(recordFeed(home, new Map(), { memo, at: AT, ungranted: [OUTSIDE, nextDay] }).lines.length, 1);
 });

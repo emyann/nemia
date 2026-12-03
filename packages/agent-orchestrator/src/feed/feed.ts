@@ -55,7 +55,7 @@ import {
 import { currentOf } from '../former-reason/former-reason.ts';
 import type { FactoryLevel } from '../level/level.ts';
 import type { Actor, EventRequest, EventWaits, Readiness } from 'objects';
-import type { UngrantedRecord } from '../role/ungranted.store.ts';
+import type { UngrantedRecord } from '../role/ungranted.model.ts';
 import type { ConflictsDue } from '../../contracts/conflicts-said.contract.ts';
 import type { AddsMissingDue } from '../../contracts/adds-missing-said.contract.ts';
 
@@ -1023,7 +1023,10 @@ function onceLines(fold: FeedFold, at: string, run: string, words: FeedWords) {
 }
 
 /** The words of a record's subject kind, as an Event's request names it. */
-const SUBJECT_KINDS = { agent: 'Agent', step: 'Step', program: 'Program' } as const satisfies Record<UngrantedRecord['subject']['holds'], string>;
+const SUBJECT_KINDS = { agent: 'Agent', step: 'Step', program: 'Program' } as const satisfies Record<
+  UngrantedRecord['subject']['holds'],
+  string
+>;
 
 /**
  * A call no role granted, as the request an Event carries.
@@ -1041,8 +1044,8 @@ const requestOf = (r: UngrantedRecord) =>
   }) satisfies EventRequest;
 
 /**
- * What a person reads of a call no role granted: who made it, what it asked and where; a call outside a run carries its day, which tells one
- * day's record from the next's.
+ * What a person reads of a call no role granted: who made it, what it asked and where; a call outside a run carries its day, which tells
+ * one day's record from the next's.
  * @param r The record of the call.
  */
 const callWords = (r: UngrantedRecord) => {
@@ -1066,14 +1069,25 @@ function ungrantedLines(fold: FeedFold, at: string, records: readonly UngrantedR
   const stepOf = (r: UngrantedRecord) => (r.run !== null && r.step !== null ? { run: r.run, step: r.step } : undefined);
   const offers = records.map((r) => ({
     r,
-    once: { word: LINE_WORDS.Ungranted, note: callWords(r), request: requestOf(r), ...(r.step !== null ? { step: r.step } : {}) } satisfies Once,
+    once: {
+      word: LINE_WORDS.Ungranted,
+      note: callWords(r),
+      request: requestOf(r),
+      ...(r.step !== null ? { step: r.step } : {}),
+    } satisfies Once,
   }));
   const aboutOf = (o: Once) => {
     const r = offers.find((offer) => offer.once === o)?.r;
     const at_ = r === undefined ? undefined : stepOf(r);
     return at_ === undefined ? STORE_INVOLVED : onceInvolved(at_.run, at_.step);
   };
-  const owed = new Set(oncePast(fold, aboutOf, offers.map((o) => o.once)));
+  const owed = new Set(
+    oncePast(
+      fold,
+      aboutOf,
+      offers.map((o) => o.once),
+    ),
+  );
   return offers.flatMap(({ r, once }) => {
     if (!owed.has(once)) return [];
     const labels: FeedLabels = {
@@ -1085,7 +1099,9 @@ function ungrantedLines(fold: FeedFold, at: string, records: readonly UngrantedR
     };
     const base = { at, word: once.word, note: once.note, request: once.request, labels, involved: aboutOf(once) };
     const step = stepOf(r);
-    return [upgraded(step === undefined ? ({ ...base, store: STORE } as StoreLine) : ({ ...base, run: step.run, step: step.step } as RunLine))];
+    return [
+      upgraded(step === undefined ? ({ ...base, store: STORE } as StoreLine) : ({ ...base, run: step.run, step: step.step } as RunLine)),
+    ];
   });
 }
 

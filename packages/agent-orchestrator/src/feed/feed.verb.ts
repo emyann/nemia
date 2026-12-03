@@ -37,7 +37,7 @@ import {
   type StoreLine,
 } from './feed.ts';
 import { FeedDoor, feedPass } from './feed.store.ts';
-import type { UngrantedRecord } from '../role/ungranted.store.ts';
+import type { UngrantedRecord } from '../role/ungranted.model.ts';
 
 /**
  * This process's fold of the feed, as far as it has read it (`feedPass`): a restarted daemon starts from none, and reads the feed once.

@@ -570,7 +570,10 @@ export const EVENT_TYPES = ['Normal', 'Warning'] as const;
 /** One of `EVENT_TYPES`. */
 export type EventType = (typeof EVENT_TYPES)[number];
 
-/** Whose deed an Event is: the tick's judgement, the runtime's journal, a person's verb, a daemon that took the store, or the api's judgement of a call. */
+/**
+ * Whose deed an Event is: the tick's judgement, the runtime's journal, a person's verb, a daemon that took the store, or the api's
+ * judgement of a call.
+ */
 export const EVENT_SOURCES = ['tick', 'runtime', 'person', 'daemon', 'api'] as const;
 
 /** One of `EVENT_SOURCES`. */

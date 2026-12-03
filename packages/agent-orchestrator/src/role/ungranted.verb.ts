@@ -1,12 +1,14 @@
 /**
- * The programs over the calls no role granted: a call recorded once (`ungrantedRecorded`), the old days' records swept (`ungrantedSwept`)
- * and every record read (`ungrantedOf`, for the feed and the stats). The api records; the tick reads and sweeps.
+ * The programs over the Ungranted door: a call no role granted recorded once (`ungrantedRecorded`), the old days' records swept
+ * (`ungrantedSwept`) and every record read (`ungrantedOf`, for the feed and the stats). The api records; the tick reads and sweeps. A verb
+ * of the door alone: it reads the store through it and the runtime not at all.
  */
 import crypto from 'node:crypto';
 import { Effect } from 'effect';
 import type { GrantRequest } from '../../contracts/role-grant.contract.ts';
 import type { TokenSubject } from '../../contracts/session-caller.contract.ts';
-import { UngrantedDoor, type UngrantedRecord } from './ungranted.store.ts';
+import { UngrantedDoor } from './ungranted.store.ts';
+import type { UngrantedRecord } from './ungranted.model.ts';
 
 /** How many days the records outside a run are kept. */
 export const UNGRANTED_KEPT_DAYS = 30;
@@ -82,7 +84,9 @@ export const ungrantedRecorded = (caller: UngrantedCaller, request: GrantRequest
  * @param now The pass's clock.
  */
 export const ungrantedSwept = (now: Date) =>
-  Effect.flatMap(UngrantedDoor, (door) => door.calls.removeDaysBefore(new Date(now.getTime() - UNGRANTED_KEPT_DAYS * DAY_MS).toISOString().slice(0, 10)));
+  Effect.flatMap(UngrantedDoor, (door) =>
+    door.calls.removeDaysBefore(new Date(now.getTime() - UNGRANTED_KEPT_DAYS * DAY_MS).toISOString().slice(0, 10)),
+  );
 
 /** Every record kept, by the key it is kept under. */
 export const ungrantedOf = Effect.flatMap(UngrantedDoor, (door) => door.calls.list());

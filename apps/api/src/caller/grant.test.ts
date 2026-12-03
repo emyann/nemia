@@ -2,6 +2,7 @@
  * What the roles' judgement reads of a request (`grantRequestOf`): the table's verb, resource and sub-resource, the name and factory
  * the path names, and the run it reaches.
  */
+import '../../test/harness.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { ProposalCaller } from 'agent-orchestrator';

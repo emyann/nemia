@@ -39,7 +39,7 @@ import { type Settings, setting, StoreConfig } from '../config/config.store.ts';
 import { feedFile } from '../feed/feed.store.ts';
 import type { FeedClashes, FeedConflicts, FeedMissing, FeedReadiness, FeedWaits } from '../feed/index.ts';
 import { emitFeed } from '../feed/feed.verb.ts';
-import type { UngrantedRecord } from '../role/ungranted.store.ts';
+import type { UngrantedRecord } from '../role/ungranted.model.ts';
 import { ungrantedOf, ungrantedSwept } from '../role/ungranted.verb.ts';
 import { levelsNow } from '../level/levels.verb.ts';
 import { conflictsNow } from '../factory/applied/applied.verb.ts';

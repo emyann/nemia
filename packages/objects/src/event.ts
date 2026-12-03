@@ -37,7 +37,9 @@ export type EventInvolved = typeof EventInvolved.Type;
 /** The call an Ungranted Event is of: who made it and the request the api answered, in Kubernetes' request attributes. */
 export const EventRequest = Schema.Struct({
   subject: Schema.Struct({
-    kind: Schema.Literals(['Agent', 'Step', 'Program']).annotate({ description: 'What the caller was minted for: an agent, a step or a program.' }),
+    kind: Schema.Literals(['Agent', 'Step', 'Program']).annotate({
+      description: 'What the caller was minted for: an agent, a step or a program.',
+    }),
     name: Schema.String.annotate({ description: "The caller's name: an agent's, a step's or a program's." }),
   }).annotate({ description: 'Who made the call.' }),
   verb: Schema.Literals(RESOURCE_VERBS).annotate({ description: 'The verb the request asked.' }),
@@ -45,7 +47,9 @@ export const EventRequest = Schema.Struct({
   subresource: Schema.NullOr(Schema.String).annotate({ description: 'The sub-resource it reached; null where none.' }),
   name: Schema.NullOr(Schema.String).annotate({ description: 'The name it reached; null where a list or a create.' }),
   factory: Schema.NullOr(Schema.String).annotate({ description: 'The factory it acted in; null where none.' }),
-  command: Schema.NullOr(Schema.String).annotate({ description: "The command the endpoint serves, in the person's words; null where none." }),
+  command: Schema.NullOr(Schema.String).annotate({
+    description: "The command the endpoint serves, in the person's words; null where none.",
+  }),
 }).annotate({ description: 'The call no role granted, on an Ungranted line.' });
 export type EventRequest = typeof EventRequest.Type;
 

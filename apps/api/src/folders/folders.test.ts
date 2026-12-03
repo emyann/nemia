@@ -67,7 +67,16 @@ test("REFUSED: a session's token is refused 403 person-only on all three routes,
   const task = 't-folders-session';
   const token = Effect.runSync(
     Effect.gen(function* () {
-      return yield* (yield* TokenDoor).tokens.mint({ agent: 'nemia', factory: null, run: null, step: null, attempt: 1, task });
+      return yield* (yield* TokenDoor).tokens.mint({
+        agent: 'nemia',
+        holds: 'agent',
+        factory: null,
+        run: null,
+        workflow: null,
+        step: null,
+        attempt: 1,
+        task,
+      });
     }).pipe(Effect.provide(tokenDoorAt(root))),
   );
   Effect.runSync(engineFor(engine()).file({ id: task, brief: 'Be on.', cwd: root, harness: 'claude' }));

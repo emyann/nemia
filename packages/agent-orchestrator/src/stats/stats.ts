@@ -41,7 +41,7 @@ import {
   type SkillRow,
 } from './discipline.ts';
 import type { SkillRule } from '../skills/skills.ts';
-import type { UngrantedRecord } from '../role/ungranted.store.ts';
+import type { UngrantedRecord } from '../role/ungranted.model.ts';
 import { tallyValuesIn, tallyRowsOf, type TallyFact, type TallyRow } from '../tally/tally.ts';
 
 /** What a breakdown or a filter goes by: the step's agent, the step, the run's factory, its workflow's folder and its repository. */
@@ -528,8 +528,8 @@ type Group = {
 };
 
 /**
- * One kind of call no role granted, counted (`Stats.ungranted`): who made it (what its token was minted for and its name), where (its factory,
- * and the workflow and step of its run, null outside a run), the call in words, and how many distinct calls of it were recorded.
+ * One kind of call no role granted, counted (`Stats.ungranted`): who made it (what its token was minted for and its name), where (its
+ * factory, and the workflow and step of its run, null outside a run), the call in words, and how many distinct calls of it were recorded.
  */
 export type UngrantedRow = {
   subject: { kind: 'Agent' | 'Step' | 'Program'; name: string };

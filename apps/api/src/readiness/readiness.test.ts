@@ -114,7 +114,16 @@ test("a session's token starts no fix: 403, and nothing is filed", async () => {
   const task = 't-readiness-session';
   const token = Effect.runSync(
     Effect.gen(function* () {
-      return yield* (yield* TokenDoor).tokens.mint({ agent: 'nemia', factory: null, run: null, step: null, attempt: 1, task });
+      return yield* (yield* TokenDoor).tokens.mint({
+        agent: 'nemia',
+        holds: 'agent',
+        factory: null,
+        run: null,
+        workflow: null,
+        step: null,
+        attempt: 1,
+        task,
+      });
     }).pipe(Effect.provide(tokenDoorAt(root))),
   );
   Effect.runSync(engineFor(engine()).file({ id: task, brief: 'Be on.', cwd: root, harness: 'claude' }));
@@ -148,7 +157,16 @@ test("a check turn: a session's token starts none (403), a harness that runs non
   const task = 't-readiness-turn-session';
   const token = Effect.runSync(
     Effect.gen(function* () {
-      return yield* (yield* TokenDoor).tokens.mint({ agent: 'nemia', factory: null, run: null, step: null, attempt: 1, task });
+      return yield* (yield* TokenDoor).tokens.mint({
+        agent: 'nemia',
+        holds: 'agent',
+        factory: null,
+        run: null,
+        workflow: null,
+        step: null,
+        attempt: 1,
+        task,
+      });
     }).pipe(Effect.provide(tokenDoorAt(root))),
   );
   Effect.runSync(engineFor(engine()).file({ id: task, brief: 'Be on.', cwd: root, harness: 'claude' }));

@@ -380,6 +380,11 @@
       "type": "RoleRule"
     },
     {
+      "term": "Event request",
+      "meaning": "the call an Ungranted Event is of: who made it, its verb, resource, sub-resource, name, factory and command word (`EventRequest`, `packages/objects/src/event.ts`).",
+      "type": "EventRequest"
+    },
+    {
       "term": "Role subject",
       "meaning": "who a binding grants to: an agent, one step of a workflow, or a program (`RoleSubject`, `packages/objects/src/role.ts`).",
       "type": "RoleSubject"

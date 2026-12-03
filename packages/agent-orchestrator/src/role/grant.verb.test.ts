@@ -13,7 +13,7 @@ const SINCE = '2026-12-03T00:00:00.000Z';
 const READ_RUNS: RoleRule = { resources: ['runs'], resourceNames: [], verbs: ['get'] };
 
 /** `program` run over a fresh Role door in memory. */
-const on = <A>(program: Effect.Effect<A, unknown, RoleDoor>) => Effect.runPromise(Effect.provide(program, roleDoorMemory()));
+const on = <A>(program: Effect.Effect<A, unknown>) => Effect.runPromise(Effect.provide(program, roleDoorMemory()));
 
 test('a RoleBinding that names a ClusterRole carries the ClusterRole’s rules', () =>
   on(

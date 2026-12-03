@@ -204,7 +204,7 @@ const sessionTokens = (open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effe
           ? null
           : Option.match(Schema.decodeUnknownOption(Schema.fromJsonString(TokenFiledSchema))(record.value), {
               onNone: () => null,
-              onSome: (filed): TokenFiled => ({ ...filed, holds: filed.holds ?? 'agent', workflow: filed.workflow ?? null }),
+              onSome: (filed) => ({ ...filed, holds: filed.holds ?? 'agent', workflow: filed.workflow ?? null }) satisfies TokenFiled,
             });
       }),
   }) satisfies TokenDoorShape['tokens'];

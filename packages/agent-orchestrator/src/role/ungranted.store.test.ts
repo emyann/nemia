@@ -15,7 +15,7 @@ const GET_RUN: GrantRequest = { verb: 'get', resource: 'runs', subresource: null
 const NOW = new Date('2026-12-03T10:00:00.000Z');
 
 /** `program` run over a fresh Ungranted door in memory. */
-const on = <A>(program: Effect.Effect<A, unknown, UngrantedDoor>) => Effect.runPromise(Effect.provide(program, ungrantedDoorMemory()));
+const on = <A>(program: Effect.Effect<A, unknown>) => Effect.runPromise(Effect.provide(program, ungrantedDoorMemory()));
 
 const keysOf = Effect.map(ungrantedOf, (kept) => kept.map((one) => one.key));
 

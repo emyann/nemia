@@ -14,14 +14,16 @@ type Subject = Extract<GrantCaller, { readonly kind: 'subject' }>;
  * The resource a rule names for `request`: its resource, and `<resource>/<sub-resource>` where it has one.
  * @param request The request.
  */
-const resourceOf = (request: GrantRequest) => (request.subresource === null ? request.resource : request.resource + '/' + request.subresource);
+const resourceOf = (request: GrantRequest) =>
+  request.subresource === null ? request.resource : request.resource + '/' + request.subresource;
 
 /**
  * The factory `subject` of `binding` names: its own, else a RoleBinding's; null (none) for a ClusterRoleBinding's with none.
  * @param subject A subject of the binding.
  * @param binding The binding.
  */
-const namespaceOf = (subject: RoleSubject, binding: GrantBinding) => (subject.namespace !== undefined ? subject.namespace : binding.namespace);
+const namespaceOf = (subject: RoleSubject, binding: GrantBinding) =>
+  subject.namespace !== undefined ? subject.namespace : binding.namespace;
 
 /**
  * Whether `subject`, a subject of `binding`, is `caller`: its kind is what the caller's token was minted for, its names the caller's.
@@ -49,7 +51,8 @@ const holds = (grant: BoundGrant, caller: Subject) => grant.subjects.some((subje
  * @param grant One binding with its rules.
  * @param request The request.
  */
-const inScope = (grant: BoundGrant, request: GrantRequest) => grant.binding.namespace === null || grant.binding.namespace === request.factory;
+const inScope = (grant: BoundGrant, request: GrantRequest) =>
+  grant.binding.namespace === null || grant.binding.namespace === request.factory;
 
 /**
  * Whether `rule` covers `request` of `caller`: its resource, its verb, its name where the rule names any, and its own run where limited.

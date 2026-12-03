@@ -3,7 +3,7 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import type { UngrantedRecord } from '../role/ungranted.store.ts';
+import type { UngrantedRecord } from '../role/ungranted.model.ts';
 import { ungrantedRowsOf } from './stats.ts';
 
 const call = (name: string, over: Partial<UngrantedRecord> = {}) =>
@@ -20,11 +20,7 @@ const call = (name: string, over: Partial<UngrantedRecord> = {}) =>
 
 test('two calls of one step on two runs are one row counting two, and a program’s call outside a run is a row of its own', () => {
   const rows = ungrantedRowsOf(
-    [
-      call('r-1'),
-      call('r-2'),
-      call('r-3', { subject: { holds: 'program', name: 'land' }, run: null, workflow: null, step: null }),
-    ],
+    [call('r-1'), call('r-2'), call('r-3', { subject: { holds: 'program', name: 'land' }, run: null, workflow: null, step: null })],
     null,
     '2026-12-03',
     () => true,

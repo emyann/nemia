@@ -235,7 +235,9 @@ test('a session token filed before tokens said what they were minted for reads a
     `/registry/tokens/${tokenDigest(token)}`,
     JSON.stringify({ agent: 'implement', factory: 'acme', run: 'r-1', step: 'implement', attempt: 1, task: 't-1' }),
   );
-  const read = await Effect.runPromise(Effect.flatMap(TokenDoor, (door) => door.tokens.read(token)).pipe(Effect.provide(tokenDoorAt(home))));
+  const read = await Effect.runPromise(
+    Effect.flatMap(TokenDoor, (door) => door.tokens.read(token)).pipe(Effect.provide(tokenDoorAt(home))),
+  );
   assert.deepEqual(read, {
     agent: 'implement',
     holds: 'agent',

@@ -4,35 +4,14 @@
  * `/registry/ungranted/runs/<run>/<digest>`, any other at `/registry/ungranted/days/<YYYY-MM-DD>/<digest>`. A record is written by
  * `create`, so a key that exists means the call was recorded already and writes nothing. An Effect service, `UngrantedDoor`, its default
  * rooted (`rootedDoor`); a test gives it `ungrantedDoorMemory()` (`memory.store.ts`), the same code over a keyspace in memory. No record
- * predates the door, so there is nothing to import.
+ * predates the door, so there is nothing to import. The programs over it are `ungranted.verb.ts`'s.
  */
 import { Context, Effect, Result, Schema } from 'effect';
-import { RESOURCE_VERBS } from 'objects';
 import { rootedDoor } from '../door/door.store.ts';
 import type { Keyspace } from '../keyspace/keyspace.store.ts';
 import type { Refusal } from '../refusal/refusal.ts';
 import { rootedKeyspace } from './role.store.ts';
-
-/** What a call is, as it is recorded: the subject that made it, where it ran, and the request the api answered. */
-export const UngrantedRecordSchema = Schema.Struct({
-  subject: Schema.Struct({ holds: Schema.Literals(['agent', 'step', 'program']), name: Schema.String }),
-  factory: Schema.NullOr(Schema.String),
-  run: Schema.NullOr(Schema.String),
-  workflow: Schema.NullOr(Schema.String),
-  step: Schema.NullOr(Schema.String),
-  request: Schema.Struct({
-    verb: Schema.Literals(RESOURCE_VERBS),
-    resource: Schema.String,
-    subresource: Schema.NullOr(Schema.String),
-    name: Schema.NullOr(Schema.String),
-    factory: Schema.NullOr(Schema.String),
-    command: Schema.NullOr(Schema.String),
-  }),
-  at: Schema.String,
-});
-
-/** One call no role granted, as the door keeps it. */
-export type UngrantedRecord = typeof UngrantedRecordSchema.Type;
+import { UngrantedRecordSchema, type UngrantedRecord } from './ungranted.model.ts';
 
 /** A record with the key it is kept under. */
 export type UngrantedKept = { readonly key: string; readonly record: UngrantedRecord };
@@ -74,9 +53,9 @@ export function ungrantedRecords(open: Effect.Effect<Keyspace, Refusal>, held: E
       if (keyspace === undefined) return 0;
       const keys = (yield* keyspace.keys(prefix)).filter((key) => !keep(key));
       if (keys.length === 0) return 0;
-      yield* keyspace.within((tx) => Effect.forEach(keys, (key) => tx.write(key, { verb: 'delete', expected: null, value: '' }), { discard: true })).pipe(
-        Effect.catchTag('KeyRefused', () => Effect.void),
-      );
+      yield* keyspace
+        .within((tx) => Effect.forEach(keys, (key) => tx.write(key, { verb: 'delete', expected: null, value: '' }), { discard: true }))
+        .pipe(Effect.catchTag('KeyRefused', () => Effect.void));
       return keys.length;
     });
   const calls = {

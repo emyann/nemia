@@ -41,7 +41,8 @@ export type LineType = EventType;
 
 /**
  * Who a line is the deed of: the tick's own judgement, the runtime's journal read through the client, a person's verb, a daemon that
- * took the store, or the api's judgement of a call. A property of the reason (`sourceOf`), since a machine selects on it — and so the table's, not a branch in the stamp.
+ * took the store, or the api's judgement of a call. A property of the reason (`sourceOf`), since a machine selects on it — and so the
+ * table's, not a branch in the stamp.
  * `objects`' `EVENT_SOURCES` word for word (`packages/objects/src/words.ts`), held equal by `wordsHeld` (`object/run.model.ts`).
  */
 export const LINE_SOURCES = ['tick', 'runtime', 'person', 'daemon', 'api'] as const satisfies readonly EventSource[];

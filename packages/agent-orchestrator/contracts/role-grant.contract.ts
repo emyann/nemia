@@ -4,13 +4,13 @@
  * the run it reaches), the caller, and every binding that could hold it, each with the rules of the role it names. Rules only add, so a
  * request is granted exactly where one rule of one binding that holds the caller covers it, and the answer names that binding, its role and
  * the rule. The person is granted everything, as the built-in `admin` holds them, with no binding object: Kubernetes' `system:masters`,
- * bound to `cluster-admin` by the server itself. A caller's subjects, by what its token was minted for (`TokenSubject`): a session that runs
- * as an agent is its agent, and its step where it is a run's; a command node or a check with no agent its step alone; a program itself. A
- * subject's namespace, or else a RoleBinding's own, must be the caller's factory; a ClusterRoleBinding's subject with none holds the caller
- * in every factory. A RoleBinding covers the requests in its factory; a ClusterRoleBinding every one. A rule covers a request where it
- * names its resource (`runs`, or `runs/retry` for a sub-resource) and its verb, names no names or the request's, and, where it is limited to
- * the caller's own run (`ownRun`), the request reaches that run. Judging grants or refuses nothing: the api records an ungranted call and
- * answers it as it does today. Pure.
+ * bound to `cluster-admin` by the server itself. A caller's subjects, by what its token was minted for (`TokenSubject`): a session
+ * that runs as an agent is its agent, and its step where it is a run's; a command node or a check with no agent its step alone; a
+ * program itself. A subject's namespace, or else a RoleBinding's own, must be the caller's factory; a ClusterRoleBinding's subject with
+ * none holds the caller in every factory. A RoleBinding covers the requests in its factory; a ClusterRoleBinding every one. A rule covers a
+ * request where it names its resource (`runs`, or `runs/retry` for a sub-resource) and its verb, names no names or the request's, and,
+ * where it is limited to the caller's own run (`ownRun`), the request reaches that run. Judging grants or refuses nothing: the api
+ * records an ungranted call and answers it as it does today. Pure.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { ResourceVerb, RoleRule, RoleSubject } from 'objects';
@@ -56,7 +56,9 @@ export type GrantBinding = {
 /** A role by its kind and name. */
 export type GrantRole = { readonly kind: 'Role' | 'ClusterRole'; readonly name: string };
 
-/** One binding as the judgement is handed it: the binding, its subjects, the role it names and that role's rules (none where it is gone). */
+/**
+ * One binding as the judgement is handed it: the binding, its subjects, the role it names and that role's rules (none where it is gone).
+ */
 export type BoundGrant = {
   readonly binding: GrantBinding;
   readonly subjects: readonly RoleSubject[];
@@ -95,9 +97,12 @@ const isCaller = (subject: RoleSubject, binding: GrantBinding, caller: Subject) 
 const holds = (grant: BoundGrant, caller: Subject) => grant.subjects.some((subject) => isCaller(subject, grant.binding, caller));
 
 /** Whether `grant`'s binding covers `request`'s factory: a ClusterRoleBinding every one, a RoleBinding its own. */
-const inScope = (grant: BoundGrant, request: GrantRequest) => grant.binding.namespace === null || grant.binding.namespace === request.factory;
+const inScope = (grant: BoundGrant, request: GrantRequest) =>
+  grant.binding.namespace === null || grant.binding.namespace === request.factory;
 
-/** Whether `rule` covers `request` of `caller`: its resource, its verb, its name where the rule names any, and its own run where limited. */
+/**
+ * Whether `rule` covers `request` of `caller`: its resource, its verb, its name where the rule names any, and its own run where limited.
+ */
 const covers = (rule: RoleRule, request: GrantRequest, caller: Subject) =>
   rule.resources.includes(resourceOf(request)) &&
   rule.verbs.includes(request.verb) &&

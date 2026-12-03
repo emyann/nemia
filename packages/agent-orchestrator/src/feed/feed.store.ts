@@ -48,7 +48,7 @@ import {
 } from './feed.ts';
 import { FeedCursor, FeedLine as FeedLineModel } from './feed.model.ts';
 import { Invalid, type Refusal } from '../refusal/refusal.ts';
-import type { UngrantedRecord } from '../role/ungranted.store.ts';
+import type { UngrantedRecord } from '../role/ungranted.model.ts';
 
 /**
  * The feed of the store `root`: beside `runs/`, one for the store.
@@ -342,7 +342,21 @@ export const feedPass = (
     foldFeed(memo.fold, read.lines);
     memo.cursor = read.cursor;
     memo.generation = end?.generation;
-    const lines = feedChanges(memo.fold, now, at, unjudged, pause, levels, conflicts, readiness, resumed, missing, clashes, waits, ungranted);
+    const lines = feedChanges(
+      memo.fold,
+      now,
+      at,
+      unjudged,
+      pause,
+      levels,
+      conflicts,
+      readiness,
+      resumed,
+      missing,
+      clashes,
+      waits,
+      ungranted,
+    );
     const size = end?.cursor ?? 0;
     if (!lines.length) return { lines, before: size, after: size, leading: '' };
     const appended = yield* door.lines.append(lines);

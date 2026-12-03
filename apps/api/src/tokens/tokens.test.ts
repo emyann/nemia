@@ -40,7 +40,16 @@ const TASK = 't-tokens-session';
 /** A session's token, of no run, live while `TASK` is filed and unsettled. */
 const sessionToken = Effect.runSync(
   Effect.gen(function* () {
-    return yield* (yield* TokenDoor).tokens.mint({ agent: 'nemia', factory: null, run: null, step: null, attempt: 1, task: TASK });
+    return yield* (yield* TokenDoor).tokens.mint({
+      agent: 'nemia',
+      holds: 'agent',
+      factory: null,
+      run: null,
+      workflow: null,
+      step: null,
+      attempt: 1,
+      task: TASK,
+    });
   }).pipe(Effect.provide(tokenDoorAt(root))),
 );
 
@@ -74,12 +83,20 @@ test("a person's token mints a token of the person's, and one for an agent bound
   const theirs = await send('POST', '/api/tokens', personToken, {
     name: 'tokens-mill-review',
     agent: 'review',
+    holds: 'agent',
     factory: 'mill',
     narrowed: 'read',
   });
   assert.equal(theirs.status, 201);
   const { token, createdAt, ...held } = (await theirs.json()) as TokenMinted;
-  assert.deepEqual(held, { name: 'tokens-mill-review', holder: 'agent', agent: 'review', factory: 'mill', narrowed: 'read' });
+  assert.deepEqual(held, {
+    name: 'tokens-mill-review',
+    holder: 'agent',
+    agent: 'review',
+    holds: 'agent',
+    factory: 'mill',
+    narrowed: 'read',
+  });
   assert.equal(typeof token, 'string');
   assert.equal(typeof createdAt, 'string');
 });

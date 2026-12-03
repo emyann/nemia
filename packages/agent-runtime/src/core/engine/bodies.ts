@@ -223,21 +223,62 @@ const unresolved = (entry: StoredEvent) =>
   (entry.kind === 'input' && entry.text === undefined);
 
 /**
+ * How many bytes of UTF-8 the resolver keeps of the texts it reads back, least-recently-used: 32 MiB, a few times the briefs of
+ * the tasks open at once.
+ */
+export const BODY_CACHE_BYTES = 32 * 1024 * 1024;
+
+/**
+ * A cache of values by key, bounded by the bytes it is told each holds, the least recently used going first. It is not Effect's
+ * `Cache`, which bounds by entry count: a count says no bound in bytes when one brief is 1 KB and the next 1 MB.
+ * @param bound The most bytes it keeps; a value over it is not kept at all.
+ */
+const keptTexts = (bound: number) => {
+  const held = new Map<string, { value: unknown; bytes: number }>();
+  let total = 0;
+  return {
+    get: (key: string) => {
+      const entry = held.get(key);
+      if (!entry) return undefined;
+      held.delete(key);
+      held.set(key, entry);
+      return entry.value;
+    },
+    keep: (key: string, value: unknown, bytes: number) => {
+      const size = bytes + key.length;
+      const before = held.get(key);
+      if (before) total -= before.bytes;
+      held.delete(key);
+      if (size > bound) return;
+      held.set(key, { value, bytes: size });
+      total += size;
+      for (const [oldest, entry] of held) {
+        if (total <= bound) break;
+        held.delete(oldest);
+        total -= entry.bytes;
+      }
+    },
+  };
+};
+
+/**
  * A reader of stored entries through `bodies`, or through none for a store that keeps none: each entry naming a body comes back with
- * the text in the field's place, its other keys in their order; any other entry comes back as it is. A body read is kept by its
- * reference, and each entry read back by the entry, for the reader's life, so a reread reads nothing.
+ * the text in the field's place, its other keys in their order; any other entry comes back as it is. What it keeps are texts, a
+ * brief joined from its parts and a decoded schema, by the sha256 of the bodies that make them, never an entry or a task, within
+ * `cacheBytes`, least-recently-used: a value read back is shared by every entry that names the same content and must not be mutated,
+ * and a read after an eviction reads the body again.
  *
  * Refuses, with a `BodyError` saying what to do, a body missing or whose text is not the one its reference names, a reference read
  * from a store that keeps no bodies, and a `filed` event with no brief or an `input` with no text.
  * @param bodies Where the store keeps its bodies, or undefined for a store that keeps none.
+ * @param cacheBytes The most bytes of text it keeps, `BODY_CACHE_BYTES` where none is given.
  */
-export const resolver = (bodies: BodyOps | undefined) => {
-  const texts = new Map<BodyRef, string>();
-  const done = new WeakMap<object, Resolved>();
+export const resolver = (bodies: BodyOps | undefined, cacheBytes: number = BODY_CACHE_BYTES) => {
+  const cache = keptTexts(cacheBytes);
   const where = (ref: BodyRef) => `body ${ref}${bodies?.located ? ` (${bodies.located(ref)})` : ''}`;
   const text = (ref: BodyRef) => {
-    const known = texts.get(ref);
-    if (known !== undefined) return Effect.succeed(known);
+    const known = cache.get(`body:${ref}`);
+    if (typeof known === 'string') return Effect.succeed(known);
     if (!bodies)
       return Effect.fail(
         new BodyError({ message: `names ${where(ref)}, and this store keeps no bodies: read it with the store that wrote it.` }),
@@ -252,30 +293,43 @@ export const resolver = (bodies: BodyOps | undefined) => {
           }),
         );
       }
-      texts.set(ref, got);
+      cache.keep(`body:${ref}`, got, Buffer.byteLength(got));
       return Effect.succeed(got);
     });
   };
-  const field = (key: keyof typeof STANDS_FOR, value: unknown) => {
-    if (key !== 'briefParts')
-      return key === 'closeoutSchemaBody'
-        ? Effect.flatMap(text(value as BodyRef), (json) =>
-            Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))(json).pipe(
-              Effect.mapError(
-                () =>
-                  new BodyError({
-                    message: `names ${where(value as BodyRef)}, whose text is no JSON, where the schema of a session's final answer is: restore it from a backup of the store.`,
-                  }),
-              ),
-            ),
-          )
-        : text(value as BodyRef);
-    return Effect.map(
-      Effect.forEach(value as (string | { body: BodyRef })[], (part) =>
-        typeof part === 'string' ? Effect.succeed(part) : text(part.body),
+  const schema = (ref: BodyRef) => {
+    const known = cache.get(`schema:${ref}`);
+    if (known !== undefined) return Effect.succeed(known);
+    return Effect.flatMap(text(ref), (json) =>
+      Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))(json).pipe(
+        Effect.mapError(
+          () =>
+            new BodyError({
+              message: `names ${where(ref)}, whose text is no JSON, where the schema of a session's final answer is: restore it from a backup of the store.`,
+            }),
+        ),
+        Effect.tap((decoded) => Effect.sync(() => cache.keep(`schema:${ref}`, decoded, Buffer.byteLength(json)))),
       ),
-      (texts) => texts.join(''),
     );
+  };
+  const brief = (parts: (string | { body: BodyRef })[]) => {
+    const [only] = parts;
+    if (parts.length === 1 && only !== undefined && typeof only !== 'string') return text(only.body);
+    const key = `brief:${parts.map((part) => (typeof part === 'string' ? refOf(part) : part.body)).join('+')}`;
+    const known = cache.get(key);
+    if (typeof known === 'string') return Effect.succeed(known);
+    return Effect.map(
+      Effect.forEach(parts, (part) => (typeof part === 'string' ? Effect.succeed(part) : text(part.body))),
+      (texts) => {
+        const joined = texts.join('');
+        cache.keep(key, joined, Buffer.byteLength(joined));
+        return joined;
+      },
+    );
+  };
+  const field = (key: keyof typeof STANDS_FOR, value: unknown) => {
+    if (key === 'briefParts') return brief(value as (string | { body: BodyRef })[]);
+    return key === 'closeoutSchemaBody' ? schema(value as BodyRef) : text(value as BodyRef);
   };
   const read = Effect.fn('resolve')(function* (entry: StoredEvent) {
     const out: Record<string, unknown> = {};
@@ -288,9 +342,7 @@ export const resolver = (bodies: BodyOps | undefined) => {
       return yield* Effect.fail(new BodyError({ message: 'is a `filed` event with no `brief` and no `briefParts`: take it out.' }));
     if (out.kind === 'input' && typeof out.text !== 'string')
       return yield* Effect.fail(new BodyError({ message: 'is an `input` with no `text` and no `textBody`: take it out.' }));
-    const resolved = out as Resolved;
-    done.set(entry, resolved);
-    return resolved;
+    return out as Resolved;
   });
   return {
     /** Whether any of `entries` must be read back before it is an event. */
@@ -298,8 +350,7 @@ export const resolver = (bodies: BodyOps | undefined) => {
     /** `entry` read back, its bodies' texts in their fields' places. */
     resolve: (entry: StoredEvent) => {
       if (!unresolved(entry)) return Effect.succeed(entry as Resolved);
-      const known = done.get(entry);
-      return known ? Effect.succeed(known) : read(entry);
+      return read(entry);
     },
   };
 };

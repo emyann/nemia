@@ -28,7 +28,8 @@ export function AtWorkSign({ className }: { className?: string }) {
  * @param props.among the names of the factories shown beside it, which decide whether one letter or two mark it
  * @param props.open whether the factory is open, its tile turned over
  * @param props.alive whether a session of the factory is at work
- * @param props.waiting how many things wait on you in the factory; none draws no count
+ * @param props.waiting how many things wait on you in the factory; none draws no count, and only the large mark draws it:
+ *   the small one is a sidebar line's, which carries its count at its end
  * @param props.size the tile's side in pixels
  */
 export function FactoryMark({
@@ -61,7 +62,7 @@ export function FactoryMark({
         {letters}
       </span>
       {alive && <AtWorkSign className="absolute -top-[3px] -left-[3px]" />}
-      {waiting > 0 && (
+      {waiting > 0 && size === 56 && (
         <span className="absolute -right-1.5 -bottom-1.5">
           <Badge value={waiting} color="primary" />
         </span>

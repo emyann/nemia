@@ -26,8 +26,15 @@ export const Open: Story = { args: { name: 'orchard', among: AMONG, open: true }
 /** A session at work: the sign on its top left corner. */
 export const AtWork: Story = { args: { name: 'quarry', among: AMONG, alive: true }, render };
 
-/** One thing waits on you: the count past its foot. */
-export const Waiting: Story = { args: { name: 'pipeline', among: AMONG, waiting: 1 }, render };
+/** One thing waits on you: the count past its foot, drawn on the large mark alone. */
+export const Waiting: Story = {
+  args: { name: 'pipeline', among: AMONG, waiting: 1 },
+  render: (args) => (
+    <div style={{ display: 'flex', alignItems: 'center', padding: 12 }} className="text-on-surface">
+      <FactoryMark {...args} size={56} />
+    </div>
+  ),
+};
 
 /** Two factories with one initial take their first two letters. */
 export const TwoLetters: Story = {

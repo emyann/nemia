@@ -1,7 +1,7 @@
 import { cn } from '@/components/ui/ds/utils';
 
 /** The navigation's glyphs, in the owner's drawing's order. */
-const GLYPH_NAMES = [
+export const GLYPH_NAMES = [
   'home',
   'waiting',
   'jump-to',

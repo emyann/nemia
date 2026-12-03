@@ -95,8 +95,11 @@ describe('a step is filed a session token, which names its agent while its try i
     const files = tokenFiles();
     const mine = files.filter((f) => f.name === tokenDigest(token));
     assert.equal(mine.length, 1);
-    assert.deepEqual(JSON.parse(mine[0].text), {
+    const { workflow, ...kept } = JSON.parse(mine[0].text) as { workflow: string };
+    assert.match(workflow, /^wf-/);
+    assert.deepEqual(kept, {
       agent: 'implement',
+      holds: 'step',
       factory: 'default',
       run: id,
       step: 'implement',
@@ -109,11 +112,16 @@ describe('a step is filed a session token, which names its agent while its try i
     );
   });
   s.test('a request presenting it is the agent of its step, in its factory and run', async () => {
-    assert.deepEqual(await callerBy(token), {
+    const caller = await callerBy(token);
+    assert.ok(caller.kind === 'agent');
+    assert.match(caller.workflow ?? '', /^wf-/);
+    assert.deepEqual(caller, {
       kind: 'agent',
       agent: 'implement',
+      holds: 'step',
       factory: 'default',
       run: id,
+      workflow: caller.workflow,
       step: 'implement',
       token: null,
       narrowed: null,
@@ -256,7 +264,7 @@ describe('a standing token is its holder whatever the route needs, until retired
     for (const need of ['token', 'standing'] as const)
       assert.deepEqual(
         await callerBy(token, need),
-        { kind: 'agent', agent: 'operator', factory: 'a', run: null, step: null, token: 'ops', narrowed: 'act' },
+        { kind: 'agent', agent: 'operator', holds: 'agent', factory: 'a', run: null, workflow: null, step: null, token: 'ops', narrowed: 'act' },
         need,
       );
   });

@@ -74,8 +74,28 @@ const factory = {
   source: 'tick',
 } as const;
 
+const ungranted = {
+  apiVersion: API_VERSION,
+  kind: 'Event',
+  metadata: meta('500', 'default'),
+  involved: { kind: 'Step', name: 'r1/implement' },
+  reason: 'Ungranted',
+  type: 'Normal',
+  message: 'ungranted · agent implement: get runs r1',
+  source: 'api',
+  request: {
+    subject: { kind: 'Agent', name: 'implement' },
+    verb: 'get',
+    resource: 'runs',
+    subresource: null,
+    name: 'r1',
+    factory: null,
+    command: 'get',
+  },
+} as const;
+
 test("the Api's get answers a run's, a step's, a daemon's, the store's and a factory's event, its list a page of them; another kind refused", () => {
-  for (const event of [run, step, daemon, store, factory]) assert.deepEqual(answered('events', 'getAll', event), event);
+  for (const event of [run, step, daemon, store, factory, ungranted]) assert.deepEqual(answered('events', 'getAll', event), event);
   const page = { apiVersion: API_VERSION, kind: 'EventList', metadata: { continue: 'x', remainingItemCount: 2 }, items: [run, daemon] };
   assert.deepEqual(answered('events', 'listAll', page), page);
   assert.equal(answered('events', 'getAll', { ...run, kind: 'Run' }), undefined);
@@ -88,4 +108,5 @@ test('REFUSED: a reason, an involved kind, a type or a source out of its words',
   assert.throws(() => decode({ ...run, involved: { kind: 'Card', name: 'c' } }));
   assert.throws(() => decode({ ...run, type: 'Error' }));
   assert.throws(() => decode({ ...run, source: 'cron' }));
+  assert.throws(() => decode({ ...ungranted, request: { ...ungranted.request, verb: 'poke' } }));
 });

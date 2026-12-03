@@ -185,6 +185,12 @@ const STORE_LINES: readonly Case[] = [
   },
 ];
 
+/** The word a call no role granted says, on a step it was made in and on the store where it was made in no run: the api's deed. */
+const UNGRANTED_LINES: readonly Case[] = [
+  { kind: 'Step', word: 'ungranted', note: 'agent implement: get runs r-1', reason: 'Ungranted' },
+  { kind: 'Store', word: 'ungranted', note: 'program land: list runs · 2026-12-03', reason: 'Ungranted' },
+];
+
 /**
  * The eight words a factory's lines say, spelled by hand as the owner named them: its conflicts', each with its `ConflictsPending`
  * condition's message, its library adds', a card's clash, begun and ended, and a card's stalled wait, begun and ended.
@@ -220,6 +226,7 @@ const CASES: readonly Case[] = [
   ...ONE_SHOTS,
   ...ACT_WORDS,
   ...ASSIGNEE_LINES,
+  ...UNGRANTED_LINES,
   ...STORE_LINES,
   ...FACTORY_LINES,
 ];
@@ -283,10 +290,10 @@ describe('reasonOf names a reason for every word the package writes, only of a k
     const entries = REASON_CODES.flatMap((reason) => kindsOf(reason).map((kind) => `${reason}/${kind}`));
     assert.equal(
       entries.length,
-      63,
-      "the table the owner named has 63 entries: a run's assignee adds three (AssigneePut, AssigneeGivenBack, AssigneeLapsed), a factory's library adds two of them, a card its triggers clash on two more (TriggersClash, ClashSettled), and a card's stalled wait two more (CardWaitStalled, CardWaitFreed)",
+      65,
+      "the table the owner named has 65 entries: a run's assignee adds three (AssigneePut, AssigneeGivenBack, AssigneeLapsed), a factory's library adds two of them, a card its triggers clash on two more (TriggersClash, ClashSettled), and a card's stalled wait two more (CardWaitStalled, CardWaitFreed), and a call no role granted two (Ungranted, of a step and of the store)",
     );
-    assert.equal(REASON_CODES.length, 51, 'of 51 distinct codes');
+    assert.equal(REASON_CODES.length, 52, 'of 52 distinct codes');
     assert.deepEqual(
       entries.filter((entry) => !reached.has(entry)),
       [],

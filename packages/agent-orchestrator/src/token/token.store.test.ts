@@ -17,7 +17,7 @@ import { Effect } from 'effect';
 import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
 import { keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { acted } from '../../test/door-walks.ts';
-import { keysUnder, recordText } from '../../testing.ts';
+import { keysUnder, plantKey, recordText } from '../../testing.ts';
 import {
   credentialFile,
   credentialKeptNow,
@@ -225,4 +225,25 @@ test('REFUSED: a file of src that uses one again', () => {
     'src/token/caller.verb.ts': `${sources['src/token/caller.verb.ts']}\nconst x = personTokens('/s');\n`,
   };
   assert.equal(seamRefusals(again).length, 1);
+});
+
+test('a session token filed before tokens said what they were minted for reads as an agent’s, in no workflow, so a live session survives a restart', async () => {
+  const home = aStore();
+  const token = 'a-session-token-filed-before-holds';
+  plantKey(
+    home,
+    `/registry/tokens/${tokenDigest(token)}`,
+    JSON.stringify({ agent: 'implement', factory: 'acme', run: 'r-1', step: 'implement', attempt: 1, task: 't-1' }),
+  );
+  const read = await Effect.runPromise(Effect.flatMap(TokenDoor, (door) => door.tokens.read(token)).pipe(Effect.provide(tokenDoorAt(home))));
+  assert.deepEqual(read, {
+    agent: 'implement',
+    holds: 'agent',
+    factory: 'acme',
+    run: 'r-1',
+    workflow: null,
+    step: 'implement',
+    attempt: 1,
+    task: 't-1',
+  });
 });

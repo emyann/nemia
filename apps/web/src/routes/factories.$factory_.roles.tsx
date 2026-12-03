@@ -36,7 +36,7 @@ function FactoryRoles() {
   if (factory === undefined)
     return (
       <Body size="medium" data-no-factory={name} colorRole="on-surface-variant">
-        No factory is named {name}: the factories are listed on the Factories page.
+        No factory is named {name}: every factory is listed on Home.
       </Body>
     );
   if (factory.default)

@@ -23,7 +23,6 @@ const OTHER: Bar = { kind: 'start', factory: 'other' };
 const RUN: Bar = { kind: 'run', run: 'abc' };
 const REVIEW: Bar = { kind: 'step', run: 'abc', step: 'review' };
 const SHIP: Bar = { kind: 'step', run: 'abc', step: 'ship' };
-const FACTORY: Bar = { kind: 'factory', factory: 'hiring' };
 const SPEC: Bar = { kind: 'spec', from: 'repo', workflow: 'dev', step: 'review' };
 
 describe("barOf, barValue and barSearch: a bar's address, read and written", () => {
@@ -75,11 +74,8 @@ describe("barOf, barValue and barSearch: a bar's address, read and written", () 
     for (const value of ['run:', 'run:a/b', 'step:abc', 'step:/x', 'step:abc/', 'step:', 'inspect:abc'])
       assert.equal(barOf(value), undefined, `${value} opens no bar`);
   });
-  test("a factory's address names the factory whole, a slash or a colon in its name kept, and none without a name", () => {
-    assert.deepEqual(barOf('factory:hiring'), FACTORY);
-    assert.deepEqual(barOf('factory:a/b'), { kind: 'factory', factory: 'a/b' });
-    assert.deepEqual(barOf('factory:a:b'), { kind: 'factory', factory: 'a:b' });
-    assert.equal(barOf('factory:'), undefined, 'factory: opens no bar');
+  test("a factory's address opens no bar: the factory's side sheet is retired with the Factories canvas that pressed it", () => {
+    for (const value of ['factory:hiring', 'factory:a/b', 'factory:']) assert.equal(barOf(value), undefined, `${value} opens no bar`);
   });
   test("a workflow's step's address names where the workflow is read from, the workflow up to the next slash and the step after it", () => {
     assert.deepEqual(barOf('spec:repo/dev/review'), SPEC);
@@ -108,9 +104,6 @@ describe("barOf, barValue and barSearch: a bar's address, read and written", () 
     for (const value of [
       'start:hiring',
       'start:a:b',
-      'factory:hiring',
-      'factory:a/b',
-      'factory:a:b',
       'run:abc',
       'step:abc/review',
       'step:abc/a/b',
@@ -137,9 +130,6 @@ describe('barOpens: what Open visits', () => {
     assert.deepEqual(barOpens(SPEC), { ...page, search: {} }, 'with no place, none rides along');
     assert.deepEqual(barOpens(RUN, { factory: 'pipao' }), { to: '/runs/$runId', params: { runId: 'abc' } }, "a run's page reads no place");
   });
-  test("Open visits a factory's Runs for a factory", () => {
-    assert.deepEqual(barOpens(FACTORY), { to: '/factories/$factory', params: { factory: 'hiring' } });
-  });
   test("Open visits a run's page for a run, the step's session for a step, and nothing for the start of a run", () => {
     assert.deepEqual(barOpens(RUN), { to: '/runs/$runId', params: { runId: 'abc' } });
     assert.deepEqual(barOpens(REVIEW), { to: '/runs/$runId/steps/$step', params: { runId: 'abc', step: 'review' } });
@@ -162,12 +152,6 @@ describe('nextBar, specStep and inspects: what a press shows or closes', () => {
     assert.deepEqual(nextBar(REVIEW, RUN), RUN);
     assert.deepEqual(nextBar({ kind: 'start', factory: 'abc' }, RUN), RUN, 'another kind of the same name');
   });
-  test('pressing the factory the bar shows closes it, and another factory or the start of a run in it switches it', () => {
-    assert.equal(nextBar(FACTORY, { ...FACTORY }), undefined);
-    assert.deepEqual(nextBar(FACTORY, { kind: 'factory', factory: 'other' }), { kind: 'factory', factory: 'other' });
-    assert.deepEqual(nextBar(FACTORY, HIRING), HIRING, 'the start of a run in the same factory is another bar');
-    assert.deepEqual(nextBar(HIRING, FACTORY), FACTORY);
-  });
   test("pressing the workflow's step the bar shows closes it, and another step, the same step of another workflow or a run's step switches it", () => {
     assert.equal(nextBar(SPEC, { ...SPEC }), undefined);
     const implement: Bar = { ...SPEC, step: 'implement' };
@@ -189,7 +173,6 @@ describe('nextBar, specStep and inspects: what a press shows or closes', () => {
   test('a press on the empty canvas closes only what a canvas inspects: never the start of a run, whose brief it would lose', () => {
     assert.equal(inspects(RUN), true);
     assert.equal(inspects(REVIEW), true);
-    assert.equal(inspects(FACTORY), true);
     assert.equal(inspects(SPEC), true);
     assert.equal(inspects(HIRING), false);
     assert.equal(inspects(undefined), false);
@@ -217,7 +200,7 @@ describe('escapeDoes and focusGoesBack: how the bar closes, and where the focus 
 describe("BAR_NAMES: the sheet's name for each kind of bar", () => {
   test('each kind of bar names its modal sheet, each by a name of its own', () => {
     const names = Object.values(BAR_NAMES);
-    assert.equal(names.length, 7, 'start, factory, run, step, spec, gauges and waiting');
+    assert.equal(names.length, 6, 'start, run, step, spec, gauges and waiting');
     assert.ok(
       names.every((name) => name.trim() !== ''),
       'no kind is named by nothing',

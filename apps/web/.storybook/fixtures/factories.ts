@@ -1,8 +1,8 @@
 /**
- * What the factory's own parts read, typed by the board's views of `objects`: a factory's block on the Factories canvas (`block`), a
- * workflow it offers on its repository (`listing`), the template it is made from (`template`), its volumes (`volumes`), the line that
- * opens its home (`homeLine`), the line that writes a card trigger (`triggerLine`), the one that schedules a workflow (`scheduleLine`)
- * and its instruction (`instruction`). Each story seeds its query client with them (`seeded`, beside the proposals' fixtures).
+ * What the factory's own parts read, typed by the board's views of `objects`: a workflow it offers on its repository (`listing`), the
+ * template it is made from (`template`), its volumes (`volumes`), the line that opens its home (`homeLine`), the line that writes a card
+ * trigger (`triggerLine`), the one that schedules a workflow (`scheduleLine`) and its instruction (`instruction`).
+ * Each story seeds its query client with them (`seeded`, beside the proposals' fixtures).
  */
 import type { FactoryTemplate, FactoryVolume } from '../../src/lib/api/factories';
 import type { WorkflowListing } from '../../src/lib/api/workflows';
@@ -19,24 +19,6 @@ export const unscheduleLine = (workflow: string) => `nemia delete schedules/${wo
 
 /** The line that writes a card trigger of the factory, as the api answers it on `FactoryCommands.trigger`. */
 export const triggerLine = `nemia apply -f trigger.yaml -n ${FACTORY}`;
-
-/**
- * The block of the factory `name` on the Factories canvas: on one repository, two runs in flight, one waiting on the person; or, given
- * `error`, a factory whose file does not read.
- * @param name The factory's name.
- * @param error Why its file does not read; null where it does.
- */
-export const block = (name: string, error: string | null = null) => ({
-  name,
-  default: false,
-  repos: ['nemia'],
-  runs: 3,
-  inFlight: 2,
-  waitsOnYou: 1,
-  workflows: 2,
-  hires: 4,
-  error,
-});
 
 /** The factory the start's stories start in, offering `build` and `quick`: on one repository, or on two where `repos` says so. */
 export const offering = (repos: readonly string[] = ['/work/nemia']) => ({

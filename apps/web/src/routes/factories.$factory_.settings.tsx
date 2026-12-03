@@ -70,7 +70,7 @@ function SettingsPage() {
       </header>
       {factory === undefined ? (
         <p data-no-factory={name} className="text-body-medium text-on-surface-variant">
-          No factory is named {name}: the factories are listed on the Factories page.
+          No factory is named {name}: every factory is listed on Home.
         </p>
       ) : factory.default ? (
         <>

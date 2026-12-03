@@ -4,7 +4,7 @@ import type { Locator, Page, Request } from 'playwright';
 import {
   chatPanelOf,
   expectSheetShows,
-  expectStripWhole,
+  expectHomeWhole,
   frameSheetOf,
   gaugesButtonOf,
   herFaceOf,
@@ -317,7 +317,7 @@ async function onPhone(page: Page) {
 type Room = { at: string; main: number; tables: { scroll: number; client: number; lastRight: number; mainRight: number }[] };
 
 /**
- * Beside a run's sheet at 1280 and 1600 the Runs page and the Overview's strip are still read: each table's last column
+ * Beside a run's sheet at 1280 and 1600 the Runs page and Home are still read: each table's last column
  * is in the page or reached by its own scroll. What each gives up is written to
  * `bar-sheet-room.json` beside the pictures, which are taken of each.
  */
@@ -351,9 +351,9 @@ async function pagesBeside(page: Page) {
     await photograph(page, path.join(OUT, `bar-sheet-runs-${size.width}-${await themeOf(page)}.png`));
 
     await visit(page, `/?bar=${run}`);
-    await expectVisible(page.locator(`aside[data-bar="${run}"]`), `at ${size.width} the run's bar opens beside the Overview`);
-    await expectStripWhole(page, `beside a run's sheet at ${size.width}, the Overview's strip, laid out by its page column, reads whole`);
-    await photograph(page, path.join(OUT, `bar-sheet-overview-${size.width}-${await themeOf(page)}.png`));
+    await expectVisible(page.locator(`aside[data-bar="${run}"]`), `at ${size.width} the run's bar opens beside Home`);
+    await expectHomeWhole(page, `beside a run's sheet at ${size.width}, Home, laid out by its page column, reads whole`);
+    await photograph(page, path.join(OUT, `bar-sheet-home-${size.width}-${await themeOf(page)}.png`));
   }
   fs.mkdirSync(OUT, { recursive: true });
   fs.writeFileSync(path.join(OUT, 'bar-sheet-room.json'), `${JSON.stringify(rooms, null, 2)}\n`);

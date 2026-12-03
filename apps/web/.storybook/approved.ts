@@ -28,6 +28,7 @@ export const LIGHT_CANARIES: readonly string[] = [
   'look-stattile--with-a-breakdown',
   'pages-runs--every-state',
   'pages-agent--yours',
+  'pages-home--busy',
 ];
 
 /**

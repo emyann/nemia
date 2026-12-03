@@ -9,7 +9,7 @@ import {
   expectSheetIn,
   expectSheetShows,
   gaugesOf,
-  expectStripWhole,
+  expectHomeWhole,
   herChat,
   herFaceOf,
   herSheetOf,
@@ -144,8 +144,8 @@ export default {
   /**
    * Her face first in the sidebar, her chat closed, on a page of the board (state 1); pressed, her side sheet docked beside the
    * page at 1280,
-   * writing no fold, the machine bar and the Overview's strip whole in the narrower column
-   * (`expectStripWhole`), and the panel in it with nothing said yet (state 2) — her greeting, her level, what is at work and the four chips
+   * writing no fold, the machine bar and Home whole in the narrower column
+   * (`expectHomeWhole`), and the panel in it with nothing said yet (state 2) — her greeting, her level, what is at work and the four chips
    * — a draft written in it (state 3), where Shift+Enter makes a new line and Enter sends, the words then drawn as the person's own bubble.
    * Then its Close and her face closing it; at 1600 the sheet beside the sidebar; on a narrow screen the kit's modal sheet from her face in
    * the top bar; and the same panel opened as a page of its own at `/chat`, where her face says the page is hers. Her level, her task and
@@ -169,7 +169,7 @@ export default {
       if ((await face.evaluate((own) => getComputedStyle(own).boxShadow)) === 'none') throw new Refused('open, her face is ringed');
       await expectDocked(page);
       await expectBarWhole(page, 'beside her sheet at 1280 the machine bar holds whole');
-      await expectStripWhole(page, "beside her sheet at 1280, the Overview's strip reads whole");
+      await expectHomeWhole(page, 'beside her sheet at 1280, Home reads whole');
       await expectVisible(panel.getByRole('heading', { name: 'Nemia' }), 'her name in the header');
       await expectVisible(panel.locator('[data-chat-where]', { hasText: 'Up: her session runs' }), 'where she is');
       await expectCount(

@@ -26,12 +26,6 @@ import { measure } from './contrast.ts';
 import { seated } from './served.ts';
 import { API, measuring, photographing, store, storedMarker } from './world.ts';
 
-/** The factory a page sits in, read from its path as the board reads it (`seatOf`, src/components/nav/nav.ts): none for the store's. */
-export const pickedIn = (url: URL) => {
-  const name = /^\/factories\/([^/]+)/.exec(url.pathname)?.[1];
-  return (name === undefined ? null : decodeURIComponent(name)) satisfies string | null;
-};
-
 /** The sidebar: docked or folded at the left of a window not narrow, or the narrow screen's drawer. */
 export const sidebarOf = (page: Page) => page.locator('aside[data-sidebar], [aria-label="Places"]') satisfies Locator;
 
@@ -1176,35 +1170,27 @@ export async function bannerShown(context: BrowserContext) {
 }
 
 /**
- * The Overview's strip reads whole in the room its page column gives it: its three headings, the readout and the agents' count are cut
- * by nothing, and each agent's row shows at least the agent's name, the words before its first ` · `, whole inside its row (the rest of
- * the row may be cut short). The intent's 'A.', 'Q.' and 'd…' at 1280 beside her sheet are what this refuses.
+ * Home reads whole in the room its page column gives it: its two section heads, each factory's name and its Inbox and Runs links are cut
+ * by nothing. The intent's 'A.', 'Q.' and 'd…' at 1280 beside her sheet are what this refuses.
  */
-export async function expectStripWhole(page: Page, assertion: string) {
-  const strip = page.locator('[data-overview-strip]');
-  await expectCount(strip.locator('[data-strip-heading]'), 3, `${assertion}: the strip shows its three headings`);
-  await expectUncut(strip.locator('[data-strip-heading]'), `${assertion}: each heading is read whole`);
-  await expectUncut(
-    strip.locator('[data-strip-readout], [data-strip-agents]'),
-    `${assertion}: the readout and the agents' count are whole`,
-  );
+export async function expectHomeWhole(page: Page, assertion: string) {
+  await expectCount(page.locator('main h2'), 2, `${assertion}: Home shows its two section heads`);
+  await expectUncut(page.locator('main h2'), `${assertion}: each section head is read whole`);
   await expectNone(
     () =>
-      strip.locator('[data-agent-words]').evaluateAll((all) => {
-        const cut = all.flatMap((words) => {
-          const text = document.createTreeWalker(words, NodeFilter.SHOW_TEXT).nextNode();
-          const said = text?.textContent ?? '';
-          const name = said.split(' · ')[0] ?? '';
-          if (!text || !name) return [`a row with no name (${said})`];
-          const range = document.createRange();
-          range.setStart(text, 0);
-          range.setEnd(text, name.length);
-          const right = range.getBoundingClientRect().right;
-          return right > words.getBoundingClientRect().right + 1 ? [name] : [];
-        });
-        return cut.length ? `the agent's name is cut in its row: ${cut.join(', ')}` : null;
-      }),
-    `${assertion}: each agent's row shows the agent's name whole`,
+      page.locator('li[data-home-factory]').evaluateAll(
+        (rows) =>
+          rows
+            .flatMap((row) => {
+              const box = row.getBoundingClientRect();
+              return [...row.querySelectorAll('a')].flatMap((link) => {
+                const at = link.getBoundingClientRect();
+                return at.left < box.left - 1 || at.right > box.right + 1 ? [link.textContent ?? '?'] : [];
+              });
+            })
+            .join(', ') || null,
+      ),
+    `${assertion}: each factory's name and its Inbox and Runs links stand inside its row`,
   );
 }
 

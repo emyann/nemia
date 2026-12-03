@@ -1,6 +1,6 @@
 /**
- * What the sidebar lists and counts: which factories it lists (`sidebarFactories`), and from the one store-wide read of the runs not
- * finished what each says of itself (`factorySigns`, proved by `contracts/factory-signs.contract.ts`; `sidebarRunsOf`). Pure.
+ * What the sidebar and Home list and count: which factories they list (`sidebarFactories`), and from the one store-wide read of the runs
+ * not finished what each says of itself (`factorySigns`, proved by `contracts/factory-signs.contract.ts`; `sidebarRunsOf`). Pure.
  */
 import type { FactorySignsOf, SidebarFactory, SidebarRun } from '../../contracts/factory-signs.contract.ts';
 import { judged } from './api/judged.ts';
@@ -10,13 +10,17 @@ import { working } from './atWork.ts';
 import { factoriesShown, holdsRuns } from './factories.ts';
 
 /**
- * What a factory's line says: how many of its runs wait on the person, and whether a session of it is at work.
+ * What a factory's line says: how many of its runs wait on the person, how many are in flight, and whether a session of it is at work.
  * @param factory The factory, by its name and whether it is the default.
  * @param runs The runs of the store-wide read, each by the factory it names.
  */
 export const factorySigns: FactorySignsOf = (factory, runs) => {
   const own = runs.filter((run) => (factory.default ? run.factory === null : run.factory === factory.name));
-  return { waiting: own.filter((run) => run.waits).length, alive: own.some((run) => run.working) };
+  return {
+    waiting: own.filter((run) => run.waits).length,
+    inFlight: own.filter((run) => !run.waits).length,
+    alive: own.some((run) => run.working),
+  };
 };
 
 /**

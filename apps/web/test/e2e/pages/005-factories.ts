@@ -39,7 +39,7 @@ export default {
     await expectCount(blocks, LISTED.length, 'a block for each factory filed');
     await expectTwoDeep(page, 'the page is two boxes deep at most: a third box is a rule or a gap');
     await expectTexts(
-      page.locator('.react-flow__node [data-factory] > span:first-child'),
+      page.locator('.react-flow__node [data-factory] > span:first-child > span[title]'),
       LISTED,
       'the blocks in the order the api lists them, by name',
     );

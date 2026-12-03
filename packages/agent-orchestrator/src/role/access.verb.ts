@@ -4,11 +4,13 @@
  * and the Ungranted door alone.
  */
 import { Effect } from 'effect';
-import type { AccessMode, FactoryAccess } from 'objects';
+import { ACCESS_WORDS, type AccessMode, type FactoryAccess } from 'objects';
+import type { Args } from '../command/command.ts';
+import type { Served } from '../command/entry.verb.ts';
 import { FactoryDoor } from '../factory/door/factories.store.ts';
 import { FactoryName } from '../factory/factory.model.ts';
 import { Missing } from '../refusal/refusal.ts';
-import { ungrantedRowsOf } from '../stats/stats.ts';
+import { ungrantedRowsOf } from '../stats/index.ts';
 import type { BoundGrant, GrantCaller } from './grant.ts';
 import { grantOf } from './grant.ts';
 import { boundGrantsFor } from './grant.verb.ts';
@@ -93,3 +95,12 @@ export const accessSet = (factory: string, mode: AccessMode, dryRun: boolean) =>
     if (!dryRun) yield* door.access.write(FactoryName.read(factory), mode);
     return { factory, mode, dryRun, refused } satisfies FactoryAccess;
   });
+
+/**
+ * `nemia access <factory> record|refuse [--dry-run]`, an entry of the command table: a factory's access mode switched, or previewed.
+ * Served by the api's `factories.setAccess`, whose handler takes the person's token alone (`personOnly`) before it calls `accessSet`.
+ */
+export const ACCESS: Served<FactoryAccess> = {
+  ...ACCESS_WORDS,
+  handler: (args: Args) => accessSet(String(args.factory ?? ''), args.mode === 'refuse' ? 'refuse' : 'record', args.dryRun !== undefined),
+};

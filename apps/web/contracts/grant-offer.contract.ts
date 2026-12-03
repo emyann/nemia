@@ -49,8 +49,11 @@ export type Place = {
   readonly namespace: string | null;
 };
 
-/** A subject of a binding as the board reads it: an agent, a step, a program, or the group of every caller (`system:authenticated`). */
-export type BoundSubject = RoleSubject;
+/**
+ * A subject of a binding the offer reads: an agent, a step or a program. The group of every caller (`system:authenticated`) is left out:
+ * only Nemia's built-in binding names it, which no offer adds to.
+ */
+export type BoundSubject = Exclude<RoleSubject, { readonly kind: 'Group' }>;
 
 /**
  * One binding with the role it names: where the role is and whether it is built in (read-only), its rules, the binding's own namespace
@@ -68,15 +71,11 @@ export type BoundGrant = {
 export type GrantOffer =
   | { readonly kind: 'granted'; readonly role: RoleAt }
   | { readonly kind: 'add'; readonly roles: readonly RoleAt[] }
-  | { readonly kind: 'create'; readonly role: RoleAt; readonly binding: string; readonly subject: RoleSubject }
+  | { readonly kind: 'create'; readonly role: RoleAt; readonly binding: string; readonly subject: BoundSubject }
   | { readonly kind: 'taken'; readonly name: string };
 
-/**
- * Whether `subject`, a subject of a binding in `namespace`, is the caller of `call`: as the api's `isCaller` judges it, the group of every
- * caller holding every one.
- */
+/** Whether `subject`, a subject of a binding in `namespace`, is the caller of `call`: as the api's `isCaller` judges it. */
 const holdsCaller = (subject: BoundSubject, namespace: string | null, call: UngrantedCall) => {
-  if (subject.kind === 'Group') return subject.name === 'system:authenticated';
   const where = subject.namespace !== undefined ? subject.namespace : namespace;
   if (where !== null && where !== call.factory) return false;
   if (subject.kind === 'Agent') return call.subject.kind === 'Agent' && subject.name === call.subject.name;

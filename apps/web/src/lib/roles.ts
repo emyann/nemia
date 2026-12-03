@@ -5,7 +5,7 @@
  */
 import { REQUEST_ATTRIBUTES, ruleResourceOf } from 'objects';
 import type { ClusterRole, ClusterRoleBinding, ResourceVerb, Role, RoleBinding, RoleSubject, Stats } from 'objects';
-import type { BoundGrant, GrantOfferOf, Place, RoleAt, UngrantedCall } from '../../contracts/grant-offer.contract.ts';
+import type { BoundGrant, BoundSubject, GrantOfferOf, Place, RoleAt, UngrantedCall } from '../../contracts/grant-offer.contract.ts';
 
 export type { BoundGrant, GrantOffer, Place, RoleAt, UngrantedCall } from '../../contracts/grant-offer.contract.ts';
 
@@ -13,8 +13,7 @@ export type { BoundGrant, GrantOffer, Place, RoleAt, UngrantedCall } from '../..
 type UngrantedRow = Stats['ungranted'][number];
 
 /** Whether `subject`, a subject of a binding in `namespace`, is the caller of `call`: as the api's `isCaller` judges it. */
-const holdsCaller = (subject: RoleSubject, namespace: string | null, call: UngrantedCall) => {
-  if (subject.kind === 'Group') return subject.name === 'system:authenticated';
+const holdsCaller = (subject: BoundSubject, namespace: string | null, call: UngrantedCall) => {
   const where = subject.namespace !== undefined ? subject.namespace : namespace;
   if (where !== null && where !== call.factory) return false;
   if (subject.kind === 'Agent') return call.subject.kind === 'Agent' && subject.name === call.subject.name;
@@ -156,7 +155,7 @@ export const grantsOf = (roles: readonly HeldRole[], bindings: readonly HeldBind
             builtin: role.builtin,
             rules: role.rules,
             namespace: binding.namespace,
-            subjects: binding.subjects,
+            subjects: binding.subjects.filter((subject): subject is BoundSubject => subject.kind !== 'Group'),
           }) satisfies BoundGrant,
       ),
   );

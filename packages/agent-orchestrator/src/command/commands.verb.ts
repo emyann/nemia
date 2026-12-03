@@ -30,6 +30,7 @@ import { INBOXES } from '../inbox/commands.verb.ts';
 import { START } from '../start/commands.verb.ts';
 import { PAUSE_ENTRIES } from '../pause/pause-timeout.verb.ts';
 import { LEVEL } from '../nemia/level.verb.ts';
+import { ACCESS } from '../role/access.verb.ts';
 import { MEMORY } from '../nemia/memory.verb.ts';
 import { SERVICE_COMMANDS } from '../service/restart.verb.ts';
 import { TOKEN_COMMANDS } from '../token/commands.verb.ts';
@@ -77,6 +78,7 @@ export const COMMANDS: readonly (Command | Served)[] = [
   PRUNE,
   ...PAUSE_ENTRIES,
   LEVEL,
+  ACCESS,
   MEMORY,
   ...POLICY_ENTRIES,
   POLICY_REACH,

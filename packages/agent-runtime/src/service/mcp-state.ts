@@ -4,7 +4,7 @@
  */
 import { Effect, Schema } from 'effect';
 import { claudeExecutableOf } from '../harness/mcp-sign-in.ts';
-import { tokenFilesOf, withTokenHelpers } from '../harness/mcp-token.ts';
+import { tokenFilesOf } from '../harness/mcp-token.ts';
 import { mcpServersRead, type McpServersRead, type McpStatusAsk } from '../harness/mcp-state.ts';
 import type { RemoteMcpServer } from '../harness/seam.ts';
 import { verbHarnessOf, type HarnessDeclared } from '../harness/declaration.ts';
@@ -33,8 +33,8 @@ export const noMcpHarness = (declared: readonly HarnessDeclared[]) =>
  *
  * Traced where it opens a session, as `Engine.mcpState` with how many servers were asked: a refusal opens nothing and makes no span.
  *
- * A server signed in to by a code is read with the helper that reads its held token (`withTokenHelpers`), as a session is handed it, so
- * it reads `connected` where a session would.
+ * A server signed in to by a code is read with the helper that reads its held token (`tokenFilesOf` under `cwd`, laid by
+ * `mcpServersRead`), as a session is handed it, so it reads `connected` where a session would.
  *
  * `cwd` is the engine's own `root` (`engine.ts`), which is required and defaults to nothing: the probe lists the servers of the folder
  * it is opened in, so a cwd read off the process instead would list another checkout's. `ask` is the harness seam, the real one by
@@ -45,6 +45,9 @@ export const noMcpHarness = (declared: readonly HarnessDeclared[]) =>
  * @param executable The harness program the probe opens, or undefined to look for one.
  * @param ask The harness seam the state is read through, or undefined for the real one.
  * @param harnessBin The folder the harness's program is looked for in first, or undefined for none.
+ *
+ * The verb it answers takes the servers and `harnessFolder`, the harness folder of the caller they are recorded for, which the read's
+ * session runs under (`claudeFolderEnv`), or undefined for the engine's own.
  */
 export const mcpStateVerbOf = (
   harnesses: Record<string, HarnessConfig>,
@@ -53,7 +56,7 @@ export const mcpStateVerbOf = (
   ask?: McpStatusAsk,
   harnessBin?: string,
 ) =>
-  Effect.fnUntraced(function* (servers: Record<string, RemoteMcpServer>) {
+  Effect.fnUntraced(function* (servers: Record<string, RemoteMcpServer>, harnessFolder?: string) {
     const refuse = (message: string) => Effect.fail(new McpStateRefused({ message }));
     const refused = mcpStateRefusal(servers);
     if (refused) return yield* refuse(refused);
@@ -61,9 +64,11 @@ export const mcpStateVerbOf = (
     if (verbHarnessOf('mcp', undefined, declared).kind === 'refused') return yield* refuse(noMcpHarness(declared));
     const found = claudeExecutableOf(executable, harnessBin);
     return yield* Effect.promise(async () => {
-      return mcpServersRead(withTokenHelpers(servers, tokenFilesOf(cwd, servers)), cwd, {
+      return mcpServersRead(servers, cwd, {
+        tokenFiles: tokenFilesOf(cwd, servers),
+        ...(harnessFolder === undefined ? {} : { harnessFolder }),
         ...(found === undefined ? {} : { executable: found }),
         ...(ask === undefined ? {} : { ask }),
       });
     }).pipe(Effect.withSpan('Engine.mcpState', { attributes: { servers: Object.keys(servers).length } }));
-  }) satisfies (servers: Record<string, RemoteMcpServer>) => Effect.Effect<McpServersRead, McpStateRefused>;
+  }) satisfies (servers: Record<string, RemoteMcpServer>, harnessFolder?: string) => Effect.Effect<McpServersRead, McpStateRefused>;

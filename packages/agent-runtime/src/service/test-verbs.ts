@@ -86,13 +86,13 @@ export const declaredVerbsOf = (
         return Effect.fail(new QuotaRefused({ message: quotaRefusalOf(taken.reason, harness ?? fallback, declared) }));
       return unkept('quota')();
     },
-    mcpState: (servers) =>
+    mcpState: (servers, folder) =>
       mcpStateRefusal(servers) === undefined && !mcp
         ? Effect.fail(new McpStateRefused({ message: noMcpHarness(declared) }))
-        : kept.mcpState(servers),
-    mcpSignIn: (name, server) => signIn(() => kept.mcpSignIn(name, server), mcpStateRefusal({ [name]: server })),
+        : kept.mcpState(servers, folder),
+    mcpSignIn: (name, server, folder) => signIn(() => kept.mcpSignIn(name, server, folder), mcpStateRefusal({ [name]: server })),
     mcpSignInState: kept.mcpSignInState,
     mcpSignInCallback: kept.mcpSignInCallback,
-    mcpSignOut: (name, server) => signIn(() => kept.mcpSignOut(name, server), mcpStateRefusal({ [name]: server })),
+    mcpSignOut: (name, server, folder) => signIn(() => kept.mcpSignOut(name, server, folder), mcpStateRefusal({ [name]: server })),
   } satisfies Pick<EngineShape, 'quota' | 'mcpState' | 'mcpSignIn' | 'mcpSignInState' | 'mcpSignInCallback' | 'mcpSignOut'>;
 };

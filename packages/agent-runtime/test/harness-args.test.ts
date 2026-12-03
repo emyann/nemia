@@ -27,8 +27,8 @@ const refusedBy = (ops: RunnerOps, t: Asked) =>
     }).pipe(Effect.provide(Runner.layer(ops))),
   );
 
-describe('argsRefusalOf: where a key is and whether it is one — the twenty-three arguments, each beside `config` refused naming where it goes, a `config` that is no object, a key that is no argument — said before what a value is', () => {
-  test("HARNESS_ARGS is the twenty-three arguments a harness takes — the spend cap, the pictures, the mounts, a call's admission, whether a person can be asked, Claude Code's own flags, Codex's and a command's among them, and remoteControl not: it is one of those flags", () => {
+describe('argsRefusalOf: where a key is and whether it is one — the twenty-four arguments, each beside `config` refused naming where it goes, a `config` that is no object, a key that is no argument — said before what a value is', () => {
+  test("HARNESS_ARGS is the twenty-four arguments a harness takes — the spend cap, the pictures, the mounts, a call's admission, whether a person can be asked, Claude Code's own flags, Codex's and a command's among them, and remoteControl not: it is one of those flags", () => {
     assert.deepEqual([...HARNESS_ARGS].sort(), [
       'allowedTools',
       'budgetUsd',
@@ -41,6 +41,7 @@ describe('argsRefusalOf: where a key is and whether it is one — the twenty-thr
       'effort',
       'enabledSkills',
       'env',
+      'harnessFolder',
       'mayAsk',
       'mcp',
       'model',
@@ -102,6 +103,17 @@ describe('argsRefusalOf: where a key is and whether it is one — the twenty-thr
     }
     assert.equal(argsRefusalOf({ ...task, config: { projectMcpFrom: '/repo' } }), undefined);
   });
+  test('harnessFolder: a relative folder, and one beside an env that sets the variables it sets, are refused; an absolute one is taken', () => {
+    for (const folder of ['harness/claude', 7]) {
+      assert.match(argsRefusalOf({ ...task, config: { harnessFolder: folder } } as never) ?? '', /^`harnessFolder: /, String(folder));
+    }
+    for (const name of ['CLAUDE_CONFIG_DIR', 'CLAUDE_SECURESTORAGE_CONFIG_DIR']) {
+      const says = argsRefusalOf({ ...task, config: { harnessFolder: '/store/harness/claude', env: { [name]: '/x' } } }) ?? '';
+      assert.ok(says.startsWith('`harnessFolder`') && says.includes(name), says);
+    }
+    assert.equal(argsRefusalOf({ ...task, config: { harnessFolder: '/store/harness/claude', env: { CI: '1' } } }), undefined);
+    assert.equal(argsRefusalOf({ ...task, config: { harnessFolder: '/store/harness/claude' } }), undefined);
+  });
   test('a harness argument filed beside config is refused, naming where it goes — each of the twenty — and the same value under config is taken', () => {
     const value: Record<keyof HarnessArgs, unknown> = {
       model: 'opus',
@@ -113,6 +125,7 @@ describe('argsRefusalOf: where a key is and whether it is one — the twenty-thr
       mcp: {},
       projectMcp: ['playwright'],
       projectMcpFrom: '/repo',
+      harnessFolder: '/store/harness/claude',
       contextTokens: 200000,
       worktree: true,
       budgetUsd: 5,

@@ -111,6 +111,12 @@ export type Pass = {
    */
   unobserved?: string[];
   /**
+   * What the runtime's pass moved, read off its report (`TickReport`): the actions it took that did something (`actions`) and the tasks it
+   * reported admitted and not yet started, less those whose move it refused (`admitted`). Absent when both are none. The run controller
+   * reads it to pass again at once (`passMoved`).
+   */
+  runtime?: { actions: number; admitted: number };
+  /**
    * What the pass forgot of the tasks of runs `nemia delete runs` removed while one waited, or what refused it
    * (`finishForgetting`): a line a run.
    * Absent when there was nothing to say. `nemia up` says each once while it lasts.
@@ -613,6 +619,8 @@ const passOf = (
 ) => {
   const refused = report.refused ?? [];
   const unobserved = report.unobserved ?? [];
+  const stalled = new Set(refused.map((m) => m.taskId));
+  const admitted = report.views.filter((v) => v.admission === 'admitted' && !stalled.has(v.id)).length;
   const causes = new Set([...judging.unjudged.values()].filter((u) => u.by === 'journal').map((u) => u.why));
   const unreadable = [
     ...(report.unreadable ?? []).filter((why) => !causes.has(why)),
@@ -629,6 +637,7 @@ const passOf = (
     ...(refused.length ? { refused } : {}),
     ...(unreadable.length ? { unreadable } : {}),
     ...(unobserved.length ? { unobserved } : {}),
+    ...(report.actions > 0 || admitted > 0 ? { runtime: { actions: report.actions, admitted } } : {}),
   };
 };
 

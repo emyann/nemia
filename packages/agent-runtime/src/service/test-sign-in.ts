@@ -2,7 +2,7 @@
 import { Effect } from 'effect';
 import type { RemoteMcpServer } from '../harness/seam.ts';
 import type { EngineShape } from './engine.ts';
-import { callbackRefused, McpSignInRefused, type McpSignInStarted, type McpSignInState } from './mcp-sign-in.ts';
+import { callbackRefused, McpSignInRefused, signInKeyOf, type McpSignInStarted, type McpSignInState } from './mcp-sign-in.ts';
 import { mcpStateRefusal } from './options.ts';
 
 /**
@@ -17,7 +17,7 @@ import { mcpStateRefusal } from './options.ts';
 export const signInHeld = () => {
   const states = new Map<string, McpSignInState>();
   const byPort = new Map<number, string>();
-  const signIns: Array<{ readonly name: string; readonly route: McpSignInStarted['route'] }> = [];
+  const signIns: Array<{ readonly name: string; readonly route: McpSignInStarted['route']; readonly folder?: string }> = [];
   const signOuts: string[] = [];
   const callbacks: Array<{ readonly name: string; readonly url: string }> = [];
   const refuse = (message: string, held = false) => Effect.fail(new McpSignInRefused({ message, held }));
@@ -26,47 +26,52 @@ export const signInHeld = () => {
     if (refused) return refused;
     return server.oauth === undefined ? `\`${name}\` names no OAuth client, and a sign-in is made through one.` : undefined;
   };
-  const waiting = (name: string) => states.get(name)?.state === 'waiting';
+  const waiting = (key: string) => states.get(key)?.state === 'waiting';
   const verbs: Pick<EngineShape, 'mcpSignIn' | 'mcpSignInState' | 'mcpSignInCallback' | 'mcpSignOut'> = {
-    mcpSignIn: (name, server) => {
+    mcpSignIn: (name, server, folder) => {
+      const key = signInKeyOf(name, folder);
       const refused = noClient(name, server);
       const oauth = server.oauth;
       if (refused || oauth === undefined) return refuse(refused ?? `\`${name}\` names no OAuth client.`);
-      if (waiting(name)) return refuse(`a sign-in to \`${name}\` already waits.`, true);
+      if (waiting(key)) return refuse(`a sign-in to \`${name}\` already waits.`, true);
       const port = oauth.callbackPort;
       const other = port === undefined ? undefined : byPort.get(port);
-      if (port !== undefined && other !== undefined) return refuse(`a sign-in to \`${other}\` already waits on port ${port}.`, true);
+      if (port !== undefined && other !== undefined)
+        return refuse(`a sign-in to \`${other.slice(other.indexOf('|') + 1)}\` already waits on port ${port}.`, true);
       const until = new Date(Date.UTC(2026, 9, 22, 12, 5)).toISOString();
       const started: McpSignInStarted =
         port === undefined
           ? { route: 'device', userCode: 'WDJB-MJHT', verificationUri: 'https://github.com/login/device', until }
           : { route: 'browser', authUrl: `https://github.com/login/oauth/authorize?client_id=${oauth.clientId}&state=stand-in`, until };
-      signIns.push({ name, route: started.route });
-      if (port !== undefined) byPort.set(port, name);
-      states.set(name, { state: 'waiting', until, started });
+      signIns.push({ name, route: started.route, ...(folder === undefined ? {} : { folder }) });
+      if (port !== undefined) byPort.set(port, key);
+      states.set(key, { state: 'waiting', until, started });
       return Effect.succeed(started);
     },
-    mcpSignInState: (name) => Effect.sync(() => states.get(name) ?? { state: 'none' as const }),
-    mcpSignInCallback: (name, url) => {
-      const port = [...byPort.entries()].find(([, held]) => held === name)?.[0];
+    mcpSignInState: (name, folder) => Effect.sync(() => states.get(signInKeyOf(name, folder)) ?? { state: 'none' as const }),
+    mcpSignInCallback: (name, url, folder) => {
+      const key = signInKeyOf(name, folder);
+      const port = [...byPort.entries()].find(([, held]) => held === key)?.[0];
       const refused = callbackRefused(name, port, url);
       if (refused !== undefined) return Effect.fail(refused);
       callbacks.push({ name, url });
-      return Effect.sync(() => states.get(name) ?? { state: 'none' as const });
+      return Effect.sync(() => states.get(key) ?? { state: 'none' as const });
     },
-    mcpSignOut: (name, server) => {
+    mcpSignOut: (name, server, folder) => {
+      const key = signInKeyOf(name, folder);
       const refused = noClient(name, server);
       if (refused) return refuse(refused);
       signOuts.push(name);
-      const cancelled = waiting(name);
-      for (const [port, held] of byPort) if (held === name) byPort.delete(port);
-      states.delete(name);
+      const cancelled = waiting(key);
+      for (const [port, held] of byPort) if (held === key) byPort.delete(port);
+      states.delete(key);
       return Effect.succeed({ ended: cancelled ? ('cancelled' as const) : ('signed-out' as const) });
     },
   };
-  const settleSignIn = (name: string, state: McpSignInState) => {
-    for (const [port, held] of byPort) if (held === name) byPort.delete(port);
-    states.set(name, state);
+  const settleSignIn = (name: string, state: McpSignInState, folder?: string) => {
+    const key = signInKeyOf(name, folder);
+    for (const [port, held] of byPort) if (held === key) byPort.delete(port);
+    states.set(key, state);
   };
   return { verbs, read: { signIns, signOuts, callbacks, settleSignIn } };
 };

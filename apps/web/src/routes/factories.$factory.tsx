@@ -40,7 +40,7 @@ function FactoryPage() {
   const { data: factories } = useSuspenseQuery(factoryPlacesQuery);
   const { data: open } = useSuspenseQuery(openRunsQuery(name));
   const factory = factories.find((f) => f.name === name);
-  if (!factory) return <NoSuchFactory name={name} />;
+  if (!factory) return <NoSuchFactory name="" />;
   return <FactoryCanvas open={open} factory={factory} />;
 }
 

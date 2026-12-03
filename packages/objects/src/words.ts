@@ -536,7 +536,6 @@ export const EVENT_REASONS = [
   'SessionLost',
   'ClosedOut',
   'RevisionsBehind',
-  'Ungranted',
   'Unknown',
   'DaemonStarted',
   'StorePaused',
@@ -553,6 +552,7 @@ export const EVENT_REASONS = [
   'CardWaitStalled',
   'CardWaitFreed',
   'LeftEnded',
+  'Ungranted',
 ] as const;
 
 /** One of `EVENT_REASONS`. */

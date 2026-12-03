@@ -310,7 +310,8 @@ export const StatsQuery = {
 
 /**
  * `GET /api/stats`: the flow numbers of every run in the store, as `nemia stats --json` prints them — the range, what the rows go by,
- * the filters, every run's group and each group's, the runs that did not read, and the system's health over the range. A group is read
+ * the filters, every run's group and each group's, the runs that did not read, the system's health over the range, and the calls no role
+ * granted. A group is read
  * by the board's own reader.
  */
 export const Stats = Schema.Struct({
@@ -326,6 +327,9 @@ export const Stats = Schema.Struct({
   }),
   unreadable: Schema.Array(Schema.String).annotate({ description: 'The ids of the runs that did not read.' }),
   health: Json("The system's health over the range: a pass's time, the store, the queue, the load and the quota windows."),
+  ungranted: Json(
+    'The calls no role granted over the range, counted: each row names the subject that called, where, and the call, with how many times.',
+  ),
 });
 export type Stats = typeof Stats.Type;
 

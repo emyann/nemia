@@ -551,6 +551,13 @@ const outputOps = (spec: HarnessSpec, dir: string) =>
       }
     : {}) satisfies Pick<RunnerOps, 'output'>;
 
+/** The harness folders the sessions ran under, each once, as their run files keep them: a session with no run file names none. */
+const foldersOf = (spec: HarnessSpec, root: string, sessions: readonly { name: string }[]) => [
+  ...new Set(
+    sessions.flatMap((s) => (fs.existsSync(runFileOf(spec, root, s.name)) ? (runNamed(spec, root, s.name)?.run.harnessFolder ?? []) : [])),
+  ),
+];
+
 /**
  * What a detached runner keeps of a session, off one listing of its run folder: `files`, the session's run file and every file
  * beside it, each named by the run's name and an end after a dot, a name with no dot being no session's; and `records`, by
@@ -572,7 +579,11 @@ const sessionFilesOf = (spec: HarnessSpec, root: string) => {
       const reader = spec.transcript;
       const ids = sessions.flatMap((s) => (s.nativeId ? [s.nativeId] : []));
       if (!reader || !ids.length) return new Map<string, string[]>();
-      const folders = [...new Set(sessions.flatMap((s) => runNamed(spec, root, s.name)?.run.harnessFolder ?? []))];
+      const folders = foldersOf(
+        spec,
+        root,
+        sessions.filter((s) => s.nativeId),
+      );
       const found = reader.records?.(ids, folders);
       const of = (id: string) => {
         if (found) return found.get(id) ?? [];

@@ -178,7 +178,6 @@ type Authenticating = {
  * until the server reads `connected` or `failed`, or the session is ended. The Claude Code child listens on the callback port itself.
  * @param name The name the server is handed under.
  * @param server The remote server to sign in to.
- * @param how Where it runs: its folder, the program, the redirect address, and the harness folder it runs under (`claudeFolderEnv`).
  */
 export const claudeMcpSignIn: McpSignInAsk = async (name, server, { cwd, executable, redirectUri, folder }) => {
   const abort = new AbortController();

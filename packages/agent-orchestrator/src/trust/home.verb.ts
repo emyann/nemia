@@ -68,14 +68,7 @@ const harnessFoldersIn = (home: string, harness: string) => {
   }
 };
 
-/**
- * Takes back every record each harness keeps at or under the run's `home/`, its own trust of each copy and what the harness kept of
- * each folder a session started in, by the path as written and as its links resolve: in the harness's own file and in the folder of
- * each factory (`harnessFolderOf`), the run's factory being no longer known. Answers why some stayed, or undefined where none
- * is left.
- * @param home The store's root.
- * @param id The run's id.
- */
+/** What taking back the trust of `folder` for `harness` left, or undefined where nothing stayed; `kept` is the harness folder asked. */
 const untrustedIn = (harness: string, folder: string, kept: string | undefined) => {
   try {
     const taken = untrustFolder(harness, folder, undefined, kept);
@@ -85,6 +78,14 @@ const untrustedIn = (harness: string, folder: string, kept: string | undefined) 
   }
 };
 
+/**
+ * Takes back every record each harness keeps at or under the run's `home/`, its own trust of each copy and what the harness kept of
+ * each folder a session started in, by the path as written and as its links resolve: in the harness's own file and in the folder of
+ * each factory (`harnessFolderOf`), the run's factory being no longer known. Answers why some stayed, or undefined where none
+ * is left.
+ * @param home The store's root.
+ * @param id The run's id.
+ */
 export function untrustRunHome(home: string, id: string) {
   const dir = homeFilesDir(home, { id });
   const folders = [...new Set([dir, realOf(dir)])];

@@ -32,7 +32,7 @@ nemia propose --objects '<json>' [-n <factory>] [--at approval|run-end] [--why <
 nemia propose --undo <proposal> [-n <factory>] [--why <text>]
 
 Propose a change of a factory's definitions — workflows, agents, skills, hires, MCP servers, the factory — for the person (or an agent
-the person delegated to) to approve. The file is read as nemia apply -f reads it; each object is sent at the resourceVersion served
+whose roles let it) to approve. The file is read as nemia apply -f reads it; each object is sent at the resourceVersion served
 now where the file says none, and made where none is served. With --undo, propose the objects back as they stood before the proposal
 named applied, and the removal of each it made. Prints the proposal's name, its phase, whether it widens access, and the line that approves it.
 

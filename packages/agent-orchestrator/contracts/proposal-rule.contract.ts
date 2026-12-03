@@ -8,10 +8,15 @@
  * rule of every name grants). A rule within them goes on. A role taken back later leaves the rule confirmed but reaching nothing:
  * `proposalApproval` judges the roles at every approval. Pure.
  *
- * Two laws are narrowed (tsverify card p25m): in full, "a rule every pair of which the roles grant reaches past nothing" and "a rule
- * any pair of which the roles do not grant reaches past it" were answered `bounded` together at the default budget when they read a
- * delegation's grants. `noneWhereGranted` is said of a rule of one verb, `someWhereUngranted` of the rule's first pair;
- * `src/approval/rule.test.ts` holds both full laws.
+ * The proof is of the two judgements the answer is made of, each by `grantOf`: whether the rule reaches past the roles at one verb on
+ * one resource at one
+ * name (`reachesPast`), and whether the approval of proposals is ungranted (`approvalUngranted`). The answer lists the rule's pairs for
+ * which the
+ * first holds, and the approval where the second does: that listing is a map over the rule's resources, verbs and names, which the
+ * verifier does
+ * not answer in the work it is given with a `grantOf` call in every pair (tsverify card p25m, as it was for the rule's grants before), so
+ * `src/approval/rule.test.ts` holds its laws in full: each pair named is one the rule covers or the approval, each pair that reaches
+ * past at some name is named, and the approval is named exactly where it is ungranted.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import { grantOf } from '../src/role/grant.ts';
@@ -24,29 +29,21 @@ export type Past = { readonly resource: string; readonly verb: ChangeVerb };
 /** Whose rule it is and where it applies: the agent it is confirmed for, and the factory whose proposals it takes. */
 export type RuleSite = { readonly agent: string; readonly factory: string };
 
-/** The resource the approval of a proposal is, as a role's rule names it. */
-const APPROVAL = 'proposals/approve';
-
 /** The agent of `site` as the roles judge it: its Agent subject, in the rule's factory, with no run or step. */
-const subjectOf = (site: RuleSite): GrantCaller => ({
-  kind: 'subject',
-  holds: 'agent',
-  name: site.agent,
-  factory: site.factory,
-  run: null,
-  step: null,
-  workflow: null,
-});
+const subjectOf = (site: RuleSite) =>
+  ({
+    kind: 'subject',
+    holds: 'agent',
+    name: site.agent,
+    factory: site.factory,
+    run: null,
+    step: null,
+    workflow: null,
+  }) satisfies GrantCaller;
 
 /** Whether the roles bound in `bound` grant the agent of `site` `verb` on `resource` at `name` (null: none named), in the factory. */
 const grantedAt = (bound: readonly BoundGrant[], site: RuleSite, resource: string, verb: ChangeVerb, name: string | null) =>
   grantOf({ verb, resource, subresource: null, name, factory: site.factory, run: null }, subjectOf(site), bound).decision === 'granted';
-
-/** Whether the roles grant the agent of `site` `verb` on `resource` at every name `rule` names, or at none where it names none. */
-const grantedFor = (bound: readonly BoundGrant[], site: RuleSite, rule: ProposalRule, resource: string, verb: ChangeVerb) =>
-  rule.resourceNames.length === 0
-    ? grantedAt(bound, site, resource, verb, null)
-    : rule.resourceNames.every((name) => grantedAt(bound, site, resource, verb, name));
 
 /** Whether the roles grant the agent of `site` the approval of proposals in the factory, of any proposal. */
 const approvalGranted = (bound: readonly BoundGrant[], site: RuleSite) =>
@@ -56,55 +53,33 @@ const approvalGranted = (bound: readonly BoundGrant[], site: RuleSite) =>
     bound,
   ).decision === 'granted';
 
-/** Whether `past` is the approval of proposals. */
-const isApproval = (past: Past) => past.resource === APPROVAL && past.verb === 'create';
-
-/** Whether `rule` covers `resource` with `verb`. */
-const ruleNames = (rule: ProposalRule, resource: string, verb: ChangeVerb) =>
-  rule.resources.includes(resource) && rule.verbs.includes(verb);
-
-const proposalRuleReachSpec = spec<(rule: ProposalRule, site: RuleSite, bound: readonly BoundGrant[]) => readonly Past[]>({
+const reachesPastSpec = spec<
+  (resource: string, verb: ChangeVerb, name: string | null, site: RuleSite, bound: readonly BoundGrant[]) => boolean
+>({
   ensures: {
-    eachPastIsTheRulesOrTheApproval: {
-      description: 'Each pair named past the roles is one the rule covers, or the approval of proposals',
-      condition: ({ input: [rule], output }) => output.every((p) => isApproval(p) || ruleNames(rule, p.resource, p.verb)),
-    },
-    eachPastIsUngranted: {
+    pastWhereUngranted: {
       description:
-        "Each of the rule's pairs named past the roles is one they do not grant the agent at every name the rule covers, and the approval is named only where they do not grant it",
-      condition: ({ input: [rule, site, bound], output }) =>
-        output.every((p) =>
-          isApproval(p) ? !approvalGranted(bound, site) : !grantedFor(bound, site, rule, p.resource, p.verb),
-        ),
-    },
-    theApprovalWhereUngranted: {
-      description: "A rule of an agent whose roles do not grant it the approval of proposals in the rule's factory reaches past it",
-      condition: ({ input: [, site, bound], output }) => approvalGranted(bound, site) || output.some((p) => isApproval(p)),
-    },
-    noneWhereGranted: {
-      description:
-        'A rule of one verb every pair of which the roles grant, of an agent they grant the approval of proposals, reaches past nothing',
-      condition: ({ input: [rule, site, bound], output }) =>
-        rule.verbs.length !== 1 ||
-        !approvalGranted(bound, site) ||
-        !rule.resources.every((r) => rule.verbs.every((v) => grantedFor(bound, site, rule, r, v))) ||
-        output.length === 0,
-    },
-    someWhereUngranted: {
-      description: 'A rule whose first pair of resource and verb the roles do not grant reaches past it',
-      condition: ({ input: [rule, site, bound], output }) => {
-        const resource = rule.resources.at(0);
-        const verb = rule.verbs.at(0);
-        return (
-          resource === undefined ||
-          verb === undefined ||
-          grantedFor(bound, site, rule, resource, verb) ||
-          output.some((p) => p.resource === resource && p.verb === verb)
-        );
-      },
+        'A rule reaches past the roles at a verb on a resource, at one name (null: a request naming none), exactly where they do not grant the agent it',
+      condition: ({ input: [resource, verb, name, site, bound], output }) => output === !grantedAt(bound, site, resource, verb, name),
     },
   },
 });
 
-/** `proposalRuleReach`'s type, which `src/approval/rule.ts` takes. */
-export type ProposalRuleReach = Implementation<typeof proposalRuleReachSpec>;
+/** `reachesPast`'s type, which `src/approval/rule.ts` takes: whether the roles leave one verb on one resource at one name ungranted. */
+export type ReachesPast = Implementation<typeof reachesPastSpec>;
+
+const approvalUngrantedSpec = spec<(site: RuleSite, bound: readonly BoundGrant[]) => boolean>({
+  ensures: {
+    ungrantedWhereTheRolesDoNotGrantIt: {
+      description:
+        "The approval of proposals is named past the roles exactly where they do not grant the agent create on proposals/approve in the rule's factory",
+      condition: ({ input: [site, bound], output }) => output === !approvalGranted(bound, site),
+    },
+  },
+});
+
+/** `approvalUngranted`'s type, which `src/approval/rule.ts` takes: whether the agent's roles leave the approval of proposals ungranted. */
+export type ApprovalUngranted = Implementation<typeof approvalUngrantedSpec>;
+
+/** `proposalRuleReach`'s type, which `src/approval/rule.ts` takes: the pairs a rule reaches past its agent's roles, and the approval. */
+export type ProposalRuleReach = (rule: ProposalRule, site: RuleSite, bound: readonly BoundGrant[]) => readonly Past[];

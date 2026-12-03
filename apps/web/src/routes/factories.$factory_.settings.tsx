@@ -1,7 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { FactoryCostLines } from '@/components/factory/FactoryCostLines';
-import { FactoryDelegations } from '@/components/factory/FactoryDelegations';
 import { FactoryHome } from '@/components/factory/FactoryHome';
 import { FactoryInstruction } from '@/components/factory/FactoryInstruction';
 import { FactoryRules } from '@/components/factory/FactoryRules';
@@ -14,7 +13,6 @@ import { FactoryVolumes } from '@/components/factory/FactoryVolumes';
 import { LibraryAdds } from '@/components/library/LibraryAdds';
 import { TextLink } from '@/components/look';
 import { factoryLevel, Trail } from '@/components/nav/Trail';
-import { delegationsQuery } from '@/lib/api/proposals';
 import {
   factoriesQuery,
   factoryInstructionQuery,
@@ -26,7 +24,7 @@ import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /**
  * A factory's settings, at /factories/$factory/settings: `$factory_` draws it on its own, not inside the factory's route,
- * which has no outlet for it. It waits for the factories, then prefetches the rules, the instruction, the delegations, the
+ * which has no outlet for it. It waits for the factories, then prefetches the rules, the instruction, the
  * schedules and the MCP servers of a factory a person made, each of which says why it does not read in its own section; the
  * default factory and a name no factory has ask for none. The servers are prefetched because something that mounts beside the
  * page after its first render narrows a canvas already fitted — and because that read spawns a harness session, which the
@@ -43,7 +41,6 @@ export const Route = createFileRoute('/factories/$factory_/settings')({
       await Promise.all([
         context.queryClient.prefetchQuery(factoryRulesQuery(params.factory)),
         context.queryClient.prefetchQuery(factoryInstructionQuery(params.factory)),
-        context.queryClient.prefetchQuery(delegationsQuery(params.factory)),
         context.queryClient.prefetchQuery(factorySchedulesQuery(params.factory)),
         cause === 'preload'
           ? undefined
@@ -66,7 +63,7 @@ const OPENED = { enter: 0, stay: Infinity } as const;
  * (`FactoryTrust`); the folders its runs reach beside its repositories, each with its two switches and the line that takes it back
  * (`FactoryVolumes`); the programs its template keeps running, a row each with its phase (`FactoryPrograms`, none drawn where it has
  * none); the cost line it sets per workflow it offers, which a gate whose caps pass it says (`FactoryCostLines`); its rules,
- * what every agent hired into it is told (`FactoryRules`); the agents it lets approve its proposals (`FactoryDelegations`); its
+ * what every agent hired into it is told (`FactoryRules`); its
  * instruction, what Nemia is to know about it (`FactoryInstruction`); then its triggers, its schedules among them, read for this factory
  * alone (`FactoryTriggers`). The default factory, and a name no factory has, have no settings to keep, and say so: neither the rules
  * nor the instruction is read for them. Its head says where it is: the factory, leading to its Runs, then Settings.
@@ -106,7 +103,6 @@ function SettingsPage() {
           <FactoryPrograms name={name} />
           <FactoryCostLines factory={factory} />
           <FactoryRules name={name} />
-          <FactoryDelegations name={name} />
           <p data-roles-link className="-mt-4 text-body-medium">
             <TextLink to="/factories/$factory/roles" params={{ factory: name }}>
               Roles, and the calls no role granted

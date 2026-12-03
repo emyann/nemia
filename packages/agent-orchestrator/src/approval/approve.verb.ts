@@ -1,7 +1,8 @@
 /**
  * The programs over a factory's proposals a caller asks of the api: list and read them; approve one (`approveProgram`), the caller's
- * standing read afresh and judged by `proposalApproval` — the person's approval of anything waiting, an agent's at auto within its
- * delegation and under a confirmed rule, never its own agent's — then applied at once where it is due (`applyProgram`); decline one, the
+ * standing read afresh and judged by `proposalApproval` — the person's approval of anything waiting, an agent's at auto where its
+ * roles grant it and every change, and under a confirmed rule, never its own agent's — then applied at once where it is due
+ * (`applyProgram`); decline one, the
  * person's alone (`declineProgram`). Each takes its caller explicitly and the store's place; a refusal by who calls is `Forbidden`.
  */
 import { Effect } from 'effect';
@@ -96,14 +97,20 @@ export const approveProgram = Effect.fn('approveProgram')(function* (
   place: ProposalPlace,
 ) {
   const proposal = yield* proposalAt(factory, name);
+  const facts = factsOf(proposal, proposal.status.phase === 'waiting');
   const standing =
-    caller.kind === 'person' ? { level: 'manual' as const, grants: [], rules: [] } : yield* standingOf(place.home, caller.agent, factory);
-  const verdict = proposalApproval(caller, factsOf(proposal, proposal.status.phase === 'waiting'), standing);
+    caller.kind === 'person'
+      ? { level: 'manual' as const, rules: [], roles: { approval: false, changes: false } }
+      : yield* standingOf(place.home, caller.agent, facts);
+  const verdict = proposalApproval(caller, facts, standing);
   if (verdict.kind === 'refused')
     return yield* Effect.fail(
       new Forbidden({
         reason: verdict.reason,
-        message: `${name} is not approved by this caller (${verdict.reason}): the person approves it, nemia proposals approve ${name} -n ${factory}, or the board.`,
+        message:
+          verdict.reason === 'ungranted'
+            ? `${name} is not approved by this caller (ungranted): its roles must grant create on proposals/approve and each change the proposal makes. Bind it a role that does, written with nemia apply -f or on the board's Roles page, or the person approves it: nemia proposals approve ${name} -n ${factory}.`
+            : `${name} is not approved by this caller (${verdict.reason}): the person approves it, nemia proposals approve ${name} -n ${factory}, or the board.`,
       }),
     );
   const at = new Date().toISOString();

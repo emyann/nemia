@@ -5,17 +5,8 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import type { Delegation, Event, Hire, LibraryAdd, Schedule, Subscription, Table, Trigger, Volume } from 'objects';
-import {
-  delegationTable,
-  eventTable,
-  hireTable,
-  libraryAddTable,
-  scheduleTable,
-  subscriptionTable,
-  triggerTable,
-  volumeTable,
-} from './wiring-table.ts';
+import type { Event, Hire, LibraryAdd, Schedule, Subscription, Table, Trigger, Volume } from 'objects';
+import { eventTable, hireTable, libraryAddTable, scheduleTable, subscriptionTable, triggerTable, volumeTable } from './wiring-table.ts';
 
 const meta = (name: string) => ({ name, namespace: 'mill', creationTimestamp: '2026-11-01T00:00:00Z', resourceVersion: '1' });
 
@@ -141,22 +132,7 @@ test('a hire prints the agent that fills its step and its model; a library add i
   assert.deepEqual(volumes.rows[0]?.cells, ['repo', '/repo', true, false, 'It is gone.', 2]);
 });
 
-test("a delegation prints its rules' verbs and resources once each; a subscription its task and pending lines; an event its line", () => {
-  const delegation = {
-    apiVersion: 'nemia/v1',
-    kind: 'Delegation',
-    metadata: meta('shipper'),
-    spec: {
-      rules: [
-        { resources: ['workflows'], resourceNames: [], verbs: ['update'] },
-        { resources: ['agents', 'workflows'], resourceNames: [], verbs: ['update', 'create'] },
-      ],
-    },
-  } satisfies Delegation;
-  const delegations = delegationTable(page('DelegationList', [delegation]));
-  wellFormed(delegations, ['shipper']);
-  assert.deepEqual(delegations.rows[0]?.cells, ['shipper', 2, 'update, create', 'workflows, agents']);
-
+test('a subscription prints its task and pending lines; an event its line', () => {
   const subscription = {
     apiVersion: 'nemia/v1',
     kind: 'Subscription',

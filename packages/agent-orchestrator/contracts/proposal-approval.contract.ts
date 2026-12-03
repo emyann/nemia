@@ -8,7 +8,8 @@
  * and that says outright it takes a widening where the proposal widens access; never a proposal its own agent made, from any session of
  * it; and never one that changes a role or a role binding, which grant access: those the person alone approves, whatever an agent's
  * roles, rules or level. The approver is judged as its agent, the subject its rules are confirmed for, in the proposal's factory: never
- * by the step or run of the session that asks, which an approval's record does not keep. The person approves any proposal still waiting. Each
+ * by the step or run of the session that asks, which an approval's record does not keep. The person approves any proposal still
+ * waiting. Each
  * fact read here is the machinery's — the changes, `widens` (`accessChange`), the proposer, the level, the bindings — never an agent's
  * claim. Called at approval, and again at apply on an agent's approval (`proposalApply`). Its reason is the api's answer; its words are
  * nobody's law. Pure.
@@ -53,7 +54,8 @@ export type Caller =
       readonly token?: string | null;
     };
 
-type AgentCaller = Extract<Caller, { readonly kind: 'agent' }>;
+/** A caller that is an agent. */
+export type AgentCaller = Extract<Caller, { readonly kind: 'agent' }>;
 
 /** Whether `caller` acts in `factory`: the person anywhere, a factory's session in its own, a store-wide session in any. */
 const actsIn = (caller: Caller, factory: string) => caller.kind === 'person' || caller.factory === null || caller.factory === factory;
@@ -87,13 +89,21 @@ export type ProposalFacts = {
 };
 
 /**
- * What the calling agent stands on in the proposal's factory: the level, its confirmed rules, and every binding that could hold it there
- * (the factory's RoleBindings and every ClusterRoleBinding, each with its role's rules), as the roles' judgement is handed them.
+ * What the roles bound to the calling agent grant of one proposal, as `approvalGranted` and `changesGranted` judge them: whether they
+ * grant the approval (`create`
+ * on `proposals/approve`, by the proposal's name) and whether they grant every change it makes (each as the write it would be).
+ */
+export type RolesGrant = { readonly approval: boolean; readonly changes: boolean };
+
+/**
+ * What the calling agent stands on in the proposal's factory: the level, its confirmed rules, and what its roles grant of this proposal
+ * (`approvalGranted` and `changesGranted`, read from every binding that could hold it there: the factory's RoleBindings and every
+ * ClusterRoleBinding).
  */
 export type Standing = {
   readonly level: ProposalLevel;
   readonly rules: readonly ProposalRule[];
-  readonly bound: readonly BoundGrant[];
+  readonly roles: RolesGrant;
 };
 
 /**
@@ -113,43 +123,45 @@ export type ApprovalVerdict =
  * `ownFactoryAlone` asks, or any for a store-wide session), with no run or step — as the approval is judged again at apply, and its rule at
  * confirm, which know the agent and the factory alone.
  */
-const approverOf = (caller: AgentCaller, p: ProposalFacts): GrantCaller => ({
-  kind: 'subject',
-  holds: 'agent',
-  name: caller.agent,
-  factory: p.factory,
-  run: null,
-  step: null,
-  workflow: null,
-});
+const approverOf = (caller: AgentCaller, p: ProposalFacts) =>
+  ({
+    kind: 'subject',
+    holds: 'agent',
+    name: caller.agent,
+    factory: p.factory,
+    run: null,
+    step: null,
+    workflow: null,
+  }) satisfies GrantCaller;
 
 /** The request an approval of `p` is: `create` on `proposals/approve`, the proposal by its name, in its factory. */
-const approvalOf = (p: ProposalFacts): GrantRequest => ({
-  verb: 'create',
-  resource: 'proposals',
-  subresource: 'approve',
-  name: p.name,
-  factory: p.factory,
-  run: null,
-});
+const approvalOf = (p: ProposalFacts) =>
+  ({
+    verb: 'create',
+    resource: 'proposals',
+    subresource: 'approve',
+    name: p.name,
+    factory: p.factory,
+    run: null,
+  }) satisfies GrantRequest;
 
 /** The request `change` of `p` is, as a write of the api would be judged: its verb on its resource and name, in the factory. */
-const writeOf = (change: Change, p: ProposalFacts): GrantRequest => ({
-  verb: change.verb,
-  resource: change.resource,
-  subresource: null,
-  name: change.name,
-  factory: p.factory,
-  run: null,
-});
+const writeOf = (change: Change, p: ProposalFacts) =>
+  ({
+    verb: change.verb,
+    resource: change.resource,
+    subresource: null,
+    name: change.name,
+    factory: p.factory,
+    run: null,
+  }) satisfies GrantRequest;
 
 /** Whether the roles bound in `bound` grant `request` to the agent `caller` approving `p`. */
 const granted = (request: GrantRequest, caller: AgentCaller, p: ProposalFacts, bound: readonly BoundGrant[]) =>
   grantOf(request, approverOf(caller, p), bound).decision === 'granted';
 
 /** Whether the agent's roles grant it the approval of `p`. */
-const approvalGranted = (caller: AgentCaller, p: ProposalFacts, bound: readonly BoundGrant[]) =>
-  granted(approvalOf(p), caller, p, bound);
+const approvalGranted = (caller: AgentCaller, p: ProposalFacts, bound: readonly BoundGrant[]) => granted(approvalOf(p), caller, p, bound);
 
 /** Whether the agent's roles grant it every change of `p`: no one grants by an approval what it does not hold. */
 const everyChangeGranted = (caller: AgentCaller, p: ProposalFacts, bound: readonly BoundGrant[]) =>
@@ -178,6 +190,32 @@ const ROLE_RESOURCES: readonly string[] = ['roles', 'rolebindings', 'clusterrole
 
 /** Whether the proposal changes access: some change of it is of a role or a role binding. */
 const changesAccess = (p: ProposalFacts) => p.changes.some((change) => ROLE_RESOURCES.includes(change.resource));
+
+const approvalGrantedSpec = spec<(caller: AgentCaller, proposal: ProposalFacts, bound: readonly BoundGrant[]) => boolean>({
+  ensures: {
+    grantedWhereTheRolesGrantIt: {
+      description:
+        "The approval is granted exactly where the roles grant the agent create on proposals/approve, by the proposal's name, in its factory",
+      condition: ({ input: [caller, p, bound], output }) => output === approvalGranted(caller, p, bound),
+    },
+  },
+});
+
+/** `approvalGranted`'s type, which `src/approval/approval.ts` takes: whether the agent's roles grant the approval of a proposal. */
+export type ApprovalGranted = Implementation<typeof approvalGrantedSpec>;
+
+const changesGrantedSpec = spec<(caller: AgentCaller, proposal: ProposalFacts, bound: readonly BoundGrant[]) => boolean>({
+  ensures: {
+    grantedWhereEveryOneIs: {
+      description:
+        'The changes are granted exactly where the roles grant the agent every change as the write it would be: its verb on its resource and name',
+      condition: ({ input: [caller, p, bound], output }) => output === everyChangeGranted(caller, p, bound),
+    },
+  },
+});
+
+/** `changesGranted`'s type, which `src/approval/approval.ts` takes: whether the agent's roles grant every change of a proposal. */
+export type ChangesGranted = Implementation<typeof changesGrantedSpec>;
 
 const proposalApprovalSpec = spec<(caller: Caller, proposal: ProposalFacts, standing: Standing) => ApprovalVerdict>({
   ensures: {
@@ -208,15 +246,16 @@ const proposalApprovalSpec = spec<(caller: Caller, proposal: ProposalFacts, stan
         caller.kind === 'person' || standing.level === 'auto' || output.kind === 'refused',
     },
     grantedTheApproval: {
-      description: "An agent approves only where its roles grant it the approval of proposals, create on proposals/approve, in the proposal's factory",
-      condition: ({ input: [caller, p, standing], output }) =>
-        caller.kind === 'person' || approvalGranted(caller, p, standing.bound) || output.kind === 'refused',
+      description:
+        "An agent approves only where its roles grant it the approval of proposals, create on proposals/approve, in the proposal's factory",
+      condition: ({ input: [caller, , standing], output }) =>
+        caller.kind === 'person' || standing.roles.approval || output.kind === 'refused',
     },
     grantedEveryChange: {
       description:
         'An agent approves only where its roles grant it every change the proposal makes, its verb on its resource and name: no one grants what they do not hold',
-      condition: ({ input: [caller, p, standing], output }) =>
-        caller.kind === 'person' || everyChangeGranted(caller, p, standing.bound) || output.kind === 'refused',
+      condition: ({ input: [caller, , standing], output }) =>
+        caller.kind === 'person' || standing.roles.changes || output.kind === 'refused',
     },
     underARuleThatTakesIt: {
       description:
@@ -242,8 +281,8 @@ const proposalApprovalSpec = spec<(caller: Caller, proposal: ProposalFacts, stan
           actsIn(caller, p.factory) &&
           p.proposedBy !== caller.agent &&
           standing.level === 'auto' &&
-          approvalGranted(caller, p, standing.bound) &&
-          everyChangeGranted(caller, p, standing.bound) &&
+          standing.roles.approval &&
+          standing.roles.changes &&
           someRuleTakes(standing.rules, p)
         ) || output.kind === 'approved',
     },

@@ -2,8 +2,8 @@
  * Every list of the `Api` answers a page, never the whole store: over a store planted with more of each kind than a page holds, each
  * `page` read of `READS` answers at most `LIST_PAGE.byDefault` objects where no `limit` is asked, with the `continue` of the rest; at most
  * `LIST_PAGE.most` however large a `limit` is asked; and its `continue` followed reaches every planted object once. Each kind is planted
- * as its store keeps it, in files or records, never through the api's writes but one delegation, cloned. Past the most (`MANY`): the
- * cards, the factories, a factory's MCP servers, proposals, delegations, roles and role bindings and the store-wide ones, the
+ * as its store keeps it, in files or records, never through the api's writes. Past the most (`MANY`): the
+ * cards, the factories, a factory's MCP servers, proposals, roles and role bindings and the store-wide ones, the
  * subscriptions and the feed's events. Past a default page alone (`SOME`): the runs, the workflows
  * with their hires and schedules, your agents and your skills, whose lists read each object whole on every page.
  * The builtin templates and the library's MCP servers are as many as the package ships, fewer than a page, and the volumes
@@ -124,7 +124,6 @@ for (const name of PROPOSALS)
     }),
   );
 
-const DELEGATIONS = names('d-paged');
 const SUBSCRIPTIONS = names('s-paged');
 
 /** The roles and their bindings, planted as records of the keyspace, a factory's and the store-wide ones. */
@@ -154,17 +153,6 @@ write(
   path.join(root, 'feed.jsonl'),
   EVENTS.map((run) => `${JSON.stringify({ at: '2026-11-05T10:00:00.000Z', run, word: 'running' })}\n`).join(''),
 );
-
-/**
- * The delegations, each planted as a file of before the keyspace, which the Delegation door imports as its record at the next read.
- */
-function delegationsPlanted() {
-  const dir = path.join(root, 'factories', FACTORY, 'delegations');
-  fs.mkdirSync(dir, { recursive: true });
-  const spec = { rules: [{ resources: ['workflows'], resourceNames: [], verbs: ['update'] }] };
-  for (const name of DELEGATIONS)
-    fs.writeFileSync(path.join(dir, `${name}.json`), JSON.stringify({ since: '2026-11-05T10:00:00.000Z', spec }));
-}
 
 /** Each `page` read of `READS` with the URL it is read at and the names planted for it; none where it is not planted past a page. */
 const PAGES: Readonly<
@@ -196,7 +184,6 @@ const PAGES: Readonly<
   'events.listAll': { url: '/api/events', planted: EVENTS },
   'events.list': { url: '/api/namespaces/default/events', planted: EVENTS },
   'proposals.list': { url: `/api/namespaces/${FACTORY}/proposals`, planted: PROPOSALS },
-  'delegations.list': { url: `/api/namespaces/${FACTORY}/delegations`, planted: DELEGATIONS },
   'roles.list': { url: `/api/namespaces/${FACTORY}/roles`, planted: ROLES },
   'clusterroles.listAll': { url: '/api/clusterroles', planted: CLUSTER_ROLES },
   'rolebindings.list': { url: `/api/namespaces/${FACTORY}/rolebindings`, planted: BINDINGS },
@@ -229,7 +216,6 @@ test('every page read of READS is read here', () => {
 });
 
 test('every list answers a page of its default, at most its most however much is asked, and its continue reaches every object once', async () => {
-  delegationsPlanted();
   const wrong: string[] = [];
   for (const [read, { url, planted, before, after }] of Object.entries(PAGES)) {
     before?.();

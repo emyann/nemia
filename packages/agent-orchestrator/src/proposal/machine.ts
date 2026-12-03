@@ -1,6 +1,6 @@
 /**
  * A proposal's phases as a state machine (`PROPOSAL_EDGES`), the drawing of the moves the programs make: proposed, it waits; the person,
- * or an agent within its delegation, approves it or the person declines it; approved, a pass applies it, leaves it waiting on its run,
+ * or an agent whose roles let it, approves it or the person declines it; approved, a pass applies it, leaves it waiting on its run,
  * marks it stale, sends it back to the person or drops it (`proposalApply`), and a write refused midway leaves it failed. `proposalDiagram`
  * prints it for the package's README, between `diagram:proposal` markers. Pure.
  */
@@ -28,7 +28,7 @@ export const PROPOSAL_INITIAL: ProposalPhase = 'waiting';
 
 /** Every move a proposal makes, by the fact that makes it. */
 export const PROPOSAL_EDGES: readonly ProposalEdge[] = [
-  { from: 'waiting', to: 'approved', event: 'approved, by the person or under a rule within a delegation' },
+  { from: 'waiting', to: 'approved', event: 'approved, by the person, or by an agent its roles let, under a rule' },
   { from: 'waiting', to: 'declined', event: 'declined by the person' },
   { from: 'approved', to: 'declined', event: 'declined by the person' },
   { from: 'approved', to: 'applied', event: 'applied, every object written' },

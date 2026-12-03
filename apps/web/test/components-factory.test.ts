@@ -441,24 +441,6 @@ test('REFUSED: the start of a card that names no factory draws no start form bef
   assert.doesNotMatch(none, /<select|<form/);
 });
 
-test("a factory's delegations list each agent's grants in words with a Remove, beside the form that writes one", async () => {
-  const { FactoryDelegations } = await import('../src/components/factory/FactoryDelegations.tsx');
-  const delegation = {
-    apiVersion: 'nemia/v1' as const,
-    kind: 'Delegation' as const,
-    metadata: { name: 'planner', namespace: 'acme', resourceVersion: '1', creationTimestamp: '2026-11-06T10:00:00Z' },
-    spec: { rules: [{ resources: ['hires'], resourceNames: [], verbs: ['update' as const] }] },
-  };
-  const html = await routedWith(createElement(FactoryDelegations, { name: 'acme' }), [
-    [['delegations', 'acme'], [delegation]],
-    [['delegable-agents', 'acme'], [{ name: 'planner', role: 'plans the work' }]],
-  ]);
-  assert.match(html, /data-delegation="planner"[^]*data-delegation-grant[^>]*>update hires, any name<[^]*data-delegation-remove/);
-  assert.match(html, /data-delegation-form[^]*data-delegation-resource="hires"[^]*data-delegation-verb="update"/);
-  const none = await routedWith(createElement(FactoryDelegations, { name: 'acme' }), [[['delegations', 'acme'], []]]);
-  assert.match(none, /data-no-delegation/);
-});
-
 test("switcherLine: the switcher says its factory's repository, its template and version, and whether the store ticks, each where known", async () => {
   const { switcherLine } = await import('../src/components/factory/FactoryPicker.tsx');
   const template = { source: 'github:acme/templates/sdlc', version: '3.11.0', params: {}, applied: null, conditions: [] };

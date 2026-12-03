@@ -120,7 +120,6 @@ test('the document is the one Effect writes of the Api, and holds, for each of K
     Subscription: '/api/subscriptions/{name}',
     Event: '/api/events/{name}',
     Proposal: '/api/namespaces/{namespace}/proposals/{name}',
-    Delegation: '/api/namespaces/{namespace}/delegations/{name}',
     Role: '/api/namespaces/{namespace}/roles/{name}',
     ClusterRole: '/api/clusterroles/{name}',
     RoleBinding: '/api/namespaces/{namespace}/rolebindings/{name}',
@@ -136,7 +135,7 @@ test('the document is the one Effect writes of the Api, and holds, for each of K
   assert.ok(doc.paths['/api/namespaces/{namespace}/cards/{name}']?.put, 'a card is written whole');
   assert.ok(doc.paths['/api/cards/{name}']?.get, 'and read by its name in any namespace');
   assert.ok(doc.components.schemas['CardList'], 'CardList is a component');
-  for (const kind of ['Factory', 'McpServer', 'Schedule', 'Hire', 'Volume', 'Workflow', 'Agent', 'Skill', 'Proposal', 'Delegation'])
+  for (const kind of ['Factory', 'McpServer', 'Schedule', 'Hire', 'Volume', 'Workflow', 'Agent', 'Skill', 'Proposal'])
     assert.ok(doc.components.schemas[`${kind}List`], `${kind}List is a component`);
   assert.ok(doc.paths['/api/factories']?.get, 'the factories are listed, cluster-scoped');
   for (const plural of [
@@ -150,7 +149,6 @@ test('the document is the one Effect writes of the Api, and holds, for each of K
     'agents',
     'skills',
     'proposals',
-    'delegations',
   ])
     assert.ok(doc.paths[`/api/namespaces/{namespace}/${plural}`]?.get, `the ${plural} are listed in a factory's namespace`);
   for (const plural of ['mcpservers', 'workflows', 'agents', 'skills'])
@@ -162,7 +160,6 @@ test('the document is the one Effect writes of the Api, and holds, for each of K
   assert.ok(doc.paths['/api/namespaces/{namespace}/proposals']?.post, 'a proposal is filed');
   assert.ok(doc.paths['/api/namespaces/{namespace}/proposals/{name}/approve']?.post, 'and approved');
   assert.ok(doc.paths['/api/namespaces/{namespace}/proposals/{name}/decline']?.post, 'or declined');
-  assert.ok(doc.paths['/api/namespaces/{namespace}/delegations/{name}']?.put, 'a delegation is written whole');
   assert.ok(doc.paths['/api/namespaces/{namespace}/skills/{name}/files']?.get, "and a skill's files listed");
   assert.ok(doc.paths['/api/factories/{name}/commands']?.get, "a factory's command lines are got");
   assert.ok(doc.components.schemas['FactoryCommands'], 'FactoryCommands is a component');

@@ -5,7 +5,7 @@
  * and taken back. And the write check: a new factory under a name that is no slug, under the default factory's, or at a name taken, and a
  * factory written that breaks an invariant of the model's `Factory` — no repository, a hire into a workflow it does not offer — is refused
  * and nothing is written. And the folder as a whole, which a move reads and places: every file under it but those that stay with the
- * store (`proposals/`, `delegations/`), placed only where no folder is, and removed whole.
+ * store (`proposals/`), placed only where no folder is, and removed whole.
  *
  * Each walk is on a side of its own: a fresh store, or a fresh stand-in.
  */

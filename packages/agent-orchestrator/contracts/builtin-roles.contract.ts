@@ -2,7 +2,7 @@
  * What each of Nemia's three built-in store-wide roles grants (agent-orchestrator, src/role/builtin.ts, `builtinGrants`), Kubernetes'
  * user-facing ClusterRoles `view`, `edit` and `admin`: whether the role grants one verb on one resource of the api's vocabulary (a
  * resource as a rule writes it, a plural or `<plural>/<sub-resource>`, and one of `RESOURCE_VERBS`). `admin` grants every pair; `edit`
- * every pair but those on what grants or reveals access (`access`: the role kinds, delegations, tokens and the like, each a plural, which
+ * every pair but those on what grants or reveals access (`access`: the role kinds, tokens and the like, each a plural, which
  * covers its sub-resources too); `view` the reads (get, list, watch) of the rest. As in Kubernetes, only `admin` reaches roles and
  * bindings, and `view` reads no secret. Each built-in ClusterRole's rules are this answered over every pair of the vocabulary. Pure.
  */

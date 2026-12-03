@@ -196,7 +196,7 @@ of its kind, never from an older file that looks alike:
   `memory.store.ts` beside its store). A synchronous caller still on the synchronous spellings (`listSubscriptions`, `readFeed`, …)
   reads the keyspace or the feed at the root it hands them whatever door was given, the feed's counted in `test/feed-door.baseline.ts`;
   none is left on the subscriptions' (`src/subscription/subscription.store.test.ts` refuses one). The feed's fold memo is `emitFeed`'s, never the layer's.
-- **Delegations, subscriptions and deliveries, tokens, and cards and their tries are records of the keyspace**, each kind's
+- **Subscriptions and deliveries, tokens, and cards and their tries are records of the keyspace**, each kind's
   door one engine over it (`<kind>Records`) and its stand-in the same code over a keyspace in memory. A kind's files of before are
   imported by its `ImportKind` (`src/keyspace/import.store.ts`) the first time a process opens the keyspace, and moved under
   `<root>/imported/`: a test that plants a file of before reads it back only after the import (`kindsTakenUp`, the testing entry), and

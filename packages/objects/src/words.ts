@@ -695,7 +695,7 @@ export const ROLE_ORIGINS = ['builtin', 'user', 'template'] as const;
 
 /**
  * The resources whose change grants access, as a proposal's changes name them: the plural of each role kind. Only the person approves a
- * proposal that changes one, never an agent, whatever its delegation.
+ * proposal that changes one, never an agent, whatever its roles.
  */
 export const PERSON_APPROVED_RESOURCES = ['roles', 'rolebindings', 'clusterroles', 'clusterrolebindings'] as const;
 
@@ -704,18 +704,11 @@ export type ProposableKind = (typeof PROPOSABLE_KINDS)[number];
 
 /**
  * Why a call on a proposal is refused where the caller may not make it (a 403): an approval refused (`proposalApproval`), a proposal in
- * another factory than the caller's (`mayPropose`), or a write only the person makes (a delegation, a decline, a role or its binding,
+ * another factory than the caller's (`mayPropose`), or an approval the agent's roles do not grant (`ungranted`), or a write only the
+ * person makes (a decline, a role or its binding,
  * which an agent never approves either).
  */
-export const PROPOSAL_REFUSALS = [
-  'not-waiting',
-  'other-factory',
-  'own-agent',
-  'not-auto',
-  'not-delegated',
-  'no-rule',
-  'person-only',
-] as const;
+export const PROPOSAL_REFUSALS = ['not-waiting', 'other-factory', 'own-agent', 'not-auto', 'ungranted', 'no-rule', 'person-only'] as const;
 
 /** One of `PROPOSAL_REFUSALS`. */
 export type ProposalRefusal = (typeof PROPOSAL_REFUSALS)[number];
@@ -767,7 +760,6 @@ export const KINDS = [
   'Subscription',
   'Event',
   'Proposal',
-  'Delegation',
   'Role',
   'ClusterRole',
   'RoleBinding',

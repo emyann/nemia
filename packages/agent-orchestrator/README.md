@@ -3774,8 +3774,8 @@ A factory's definitions and wiring — its tree's Workflows, Agents and Skills, 
 workflows, rules and instruction — change through a Proposal (its store and machine `src/proposal/`, made in `src/propose/`,
 approved in `src/approval/` and applied in `src/apply/`, its caller `src/caller/`): the very objects apply takes, each at the
 `resourceVersion` it was read at, never the person's settings. Any agent of a factory proposes in its own (`mayPropose`); the person
-approves, or, at `auto` alone, an agent within the Delegation the person wrote it (`src/delegation/`, none by default) and under a rule
-for auto the person confirmed (`approve-proposal`, `nemia policy confirm`, refused where it reaches past the delegation:
+approves, or, at `auto` alone, an agent whose roles grant it the approval (`create` on `proposals/approve`) and every change the proposal makes, as Kubernetes holds
+that no one grants what they do not hold, and under a rule for auto the person confirmed (`approve-proposal`, `nemia policy confirm`, refused where it reaches past the agent's roles:
 `proposalRuleReach`), never its own agent's proposal (`proposalApproval`). An approved proposal applies at approval, or at its run's
 successful end (`applyAt: run-end`), checked again as it applies (`proposalApply`): an object moved makes it stale, a lapsed approval sends
 it back to the person, a run called off drops it, and a failed run, which can be retried, leaves it approved. The tick's proposals pass
@@ -3785,7 +3785,7 @@ acts on each approved proposal every pass (`src/apply/pass.verb.ts`). Undo is pr
 ```mermaid
 stateDiagram-v2
   [*] --> waiting: proposed
-  waiting --> approved: approved, by the person or under a rule within a delegation
+  waiting --> approved: approved, by the person, or by an agent its roles let, under a rule
   waiting --> declined: declined by the person
   approved --> declined: declined by the person
   approved --> applied: applied, every object written

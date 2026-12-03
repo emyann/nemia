@@ -329,7 +329,6 @@ export {
   ProposedBy,
   ProposedObject,
 } from './proposal.ts';
-export { Delegation, DelegationList, DelegationRule, DelegationSpec, DelegationWrite } from './delegation.ts';
 export {
   ClusterRole,
   ClusterRoleBinding,

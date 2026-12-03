@@ -1,7 +1,7 @@
 /**
  * The one recipe of a digest `resourceVersion` (`versionDigest`, digest.ts): sixteen hex characters of a text's sha256, the same for the
  * same text and another for another; a value's the digest of its JSON (`valueVersion`); and the files' versions take it here. A card's, a
- * proposal's and a delegation's version is a revision of the keyspace, no digest.
+ * proposal's version is a revision of the keyspace, no digest.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';

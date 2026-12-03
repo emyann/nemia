@@ -3,8 +3,9 @@
  * version it read, the person approves, and it is applied into the tree with what it held before; an undo applies that back as a new
  * revision; a Workflow's proposal carries its folder's scripts, written whole and put back by its undo; an Agent's carries its result
  * schema, written beside it; a Skill's carries its folder's other text files, written whole, a picture left. Then one fixture per rule:
- * stale, a run-end proposal and its run, a delegation taken back, an agent's own proposal, a level short of auto, a widening, a confirm
- * past the delegation, a Factory read before its rules, its instruction or its status moved, and the Proposal door's own refusals. Kinds
+ * stale, a run-end proposal and its run, a role binding taken back, an agent's own proposal, a level short of auto, a widening, a confirm
+ * past the agent's roles, an approval that reaches past them, a Factory read before its rules, its instruction or its status moved, and
+ * the Proposal door's own refusals. Kinds
  * and `_tag`s are asserted, never a sentence. The store is the file's own, at `ROOT`, given as `ENV`.
  */
 import { beforeAll, describe, test } from 'vitest';
@@ -25,8 +26,7 @@ import { applyProgram } from '../src/apply/apply.verb.ts';
 import { proposalsPass } from '../src/apply/pass.verb.ts';
 import { currentOf } from '../src/propose/current.verb.ts';
 import { PERSON } from '../src/caller/caller.ts';
-import { delegationPut, delegationRemove } from '../src/delegation/delegation.verb.ts';
-import { roleBindingGet, roleGet } from '../src/role/role.verb.ts';
+import { roleBindingGet, roleBindingPut, roleBindingRemove, roleGet, rolePut } from '../src/role/role.verb.ts';
 import { plantFactory, writeFactoryLevel, writeStatus } from '../testing.ts';
 import { confirmedFile, writeProposed } from '../src/auto/auto.store.ts';
 import { POLICY_CONFIRM, policyListOf } from '../src/auto/auto.verb.ts';
@@ -135,9 +135,23 @@ async function devChanged(factoryName: string, body: string) {
   } satisfies ProposedObject;
 }
 
-/** `agent`'s delegation in `factory` granting `resources` with `verbs`, written by the person. */
-const delegated = (factoryName: string, agent: string, resources: string[], verbs: ('create' | 'update' | 'delete')[]) =>
-  run(delegationPut(PERSON, factoryName, agent, { rules: [{ resources, resourceNames: [], verbs }] }));
+/** A Role of `factory` for `agent`, written by the person and bound to it: the approval of proposals, and `resources` with `verbs`. */
+const bound = async (factoryName: string, agent: string, resources: string[], verbs: ('create' | 'update' | 'delete')[]) => {
+  await run(
+    rolePut(PERSON, factoryName, `${agent}-approves`, {
+      rules: [
+        { resources: ['proposals/approve'], resourceNames: [], verbs: ['create'] },
+        { resources, resourceNames: [], verbs },
+      ],
+    }),
+  );
+  await run(
+    roleBindingPut(PERSON, factoryName, `${agent}-approves`, {
+      roleRef: { kind: 'Role', name: `${agent}-approves` },
+      subjects: [{ kind: 'Agent', name: agent }],
+    }),
+  );
+};
 
 /** `agent`'s proposal rule over `factory`, proposed and confirmed as the person reads it. */
 async function ruleConfirmed(agent: string, rule: Omit<Rule, 'answer' | 'id'>) {
@@ -485,10 +499,10 @@ test('a run-end proposal stays approved while its run goes or sits failed, appli
   assert.doesNotMatch(planIn(tree), /Never/);
 });
 
-test('an agent approves at auto within its delegation under a confirmed rule; its delegation taken back sends the proposal back to the person', async () => {
+test('an agent approves at auto where its roles grant the approval and the change, under a confirmed rule; its binding taken back sends the proposal back to the person', async () => {
   const tree = factory('deleg', 'auto');
   await plantRun('r2', 'deleg');
-  await delegated('deleg', 'reviewer', ['workflows'], ['update']);
+  await bound('deleg', 'reviewer', ['workflows'], ['update']);
   await ruleConfirmed('reviewer', {
     factory: 'deleg',
     resources: ['workflows'],
@@ -510,18 +524,55 @@ test('an agent approves at auto within its delegation under a confirmed rule; it
   const approved = await run(approveProgram(agentOf('reviewer', 'deleg'), 'deleg', p.metadata.name, PLACE));
   assert.equal(approved.status.phase, 'approved');
   assert.deepEqual([approved.status.approvedBy?.by, approved.status.approvedBy?.agent], ['rule', 'reviewer']);
-  await run(delegationRemove(PERSON, 'deleg', 'reviewer'));
+  await run(roleBindingRemove(PERSON, 'deleg', 'reviewer-approves'));
   await run(proposalsPass(PLACE, () => 'succeeded'));
   const back = await run(proposalGet('deleg', p.metadata.name));
   assert.equal(back.status.phase, 'waiting');
   assert.equal(back.status.approvedBy, undefined);
   assert.doesNotMatch(planIn(tree), /Approved by reviewer/);
-  assert.equal((await refusalOf(approveProgram(agentOf('reviewer', 'deleg'), 'deleg', p.metadata.name, PLACE))).reason, 'not-delegated');
+  assert.equal((await refusalOf(approveProgram(agentOf('reviewer', 'deleg'), 'deleg', p.metadata.name, PLACE))).reason, 'ungranted');
 });
 
-test("REFUSED own-agent: a session of an agent approving its own agent's proposal, even with a delegation and a rule that cover it", async () => {
+test('REFUSED ungranted: an agent whose roles grant the approval and workflows alone is refused a proposal that also updates agents, and one with no approval grant is refused too', async () => {
+  const tree = factory('reach', 'auto');
+  await bound('reach', 'reviewer', ['workflows'], ['update']);
+  await ruleConfirmed('reviewer', {
+    factory: 'reach',
+    resources: ['workflows'],
+    resourceNames: [],
+    verbs: ['update'],
+    widens: false,
+    proposedBy: [],
+  });
+  const now = await run(currentOf(PLACE, 'reach', 'Agent', 'implementer'));
+  const agent: ProposedObject = {
+    kind: 'Agent',
+    metadata: { name: 'implementer', resourceVersion: now.version ?? undefined },
+    spec: { ...(now.spec as object), instructions: 'Reach.\n' },
+  };
+  const both = await run(
+    proposeProgram(agentOf('shipper', 'reach'), 'reach', { objects: [await devChanged('reach', 'Reach.\n'), agent] }, PLACE),
+  );
+  const refused = await refusalOf(approveProgram(agentOf('reviewer', 'reach'), 'reach', both.metadata.name, PLACE));
+  assert.deepEqual([refused._tag, refused.reason], ['Forbidden', 'ungranted']);
+  assert.equal((await run(proposalGet('reach', both.metadata.name))).status.phase, 'waiting');
+  assert.doesNotMatch(planIn(tree), /Reach/);
+
+  await run(rolePut(PERSON, 'reach', 'updates-only', { rules: [{ resources: ['workflows'], resourceNames: [], verbs: ['update'] }] }));
+  await run(
+    roleBindingPut(PERSON, 'reach', 'updates-only', {
+      roleRef: { kind: 'Role', name: 'updates-only' },
+      subjects: [{ kind: 'Agent', name: 'closer' }],
+    }),
+  );
+  const one = await run(proposeProgram(agentOf('shipper', 'reach'), 'reach', { objects: [await devChanged('reach', 'One.\n')] }, PLACE));
+  const noApproval = await refusalOf(approveProgram(agentOf('closer', 'reach'), 'reach', one.metadata.name, PLACE));
+  assert.deepEqual([noApproval._tag, noApproval.reason], ['Forbidden', 'ungranted']);
+});
+
+test("REFUSED own-agent: a session of an agent approving its own agent's proposal, even with roles and a rule that cover it", async () => {
   factory('own', 'auto');
-  await delegated('own', 'implementer', ['workflows'], ['update']);
+  await bound('own', 'implementer', ['workflows'], ['update']);
   await ruleConfirmed('implementer', {
     factory: 'own',
     resources: ['workflows'],
@@ -536,9 +587,9 @@ test("REFUSED own-agent: a session of an agent approving its own agent's proposa
   assert.equal((await run(proposalGet('own', p.metadata.name))).status.phase, 'waiting');
 });
 
-test('REFUSED not-auto: an agent at semi-auto, with a delegation and a rule that cover the proposal', async () => {
+test('REFUSED not-auto: an agent at semi-auto, with roles and a rule that cover the proposal', async () => {
   factory('semi', 'semi-auto');
-  await delegated('semi', 'reviewer', ['workflows'], ['update']);
+  await bound('semi', 'reviewer', ['workflows'], ['update']);
   await ruleConfirmed('reviewer', {
     factory: 'semi',
     resources: ['workflows'],
@@ -554,7 +605,7 @@ test('REFUSED not-auto: an agent at semi-auto, with a delegation and a rule that
 
 test('widening: an Agent proposal adding an allowedTools rule widens, a rule that takes no widening does not approve it, and the person still does', async () => {
   const tree = factory('widen', 'auto');
-  await delegated('widen', 'reviewer', ['agents'], ['update']);
+  await bound('widen', 'reviewer', ['agents'], ['update']);
   await ruleConfirmed('reviewer', {
     factory: 'widen',
     resources: ['agents'],
@@ -592,9 +643,9 @@ test('widening: an Agent proposal adding an allowedTools rule widens, a rule tha
   assert.equal((await run(approveProgram(agentOf('reviewer', 'widen'), 'widen', q.metadata.name, PLACE))).status.phase, 'applied');
 });
 
-test("REFUSED at confirm: a proposal rule past the agent's delegation (Invalid), and one within it goes on", async () => {
+test("REFUSED at confirm: a proposal rule past the agent's roles (Invalid), one of an agent with no approval granted (Invalid), and one within them goes on", async () => {
   factory('confirm', 'auto');
-  await delegated('confirm', 'shipper', ['workflows'], ['update']);
+  await bound('confirm', 'shipper', ['workflows'], ['update']);
   const past: Rule = {
     id: 'too-far',
     answer: 'approve-proposal',
@@ -609,6 +660,18 @@ test("REFUSED at confirm: a proposal rule past the agent's delegation (Invalid),
   const refused = await refusalOf(POLICY_CONFIRM.handler({ name: 'shipper', id: 'too-far', words: ruleWords(past) }));
   assert.deepEqual([refused._tag, refused.exitCode], ['Invalid', 2]);
   assert.equal(fs.existsSync(confirmedFile(ROOT, 'shipper')), false, 'nothing is confirmed');
+  await run(rolePut(PERSON, 'confirm', 'updates-only', { rules: [{ resources: ['workflows'], resourceNames: [], verbs: ['update'] }] }));
+  await run(
+    roleBindingPut(PERSON, 'confirm', 'drifter-updates', {
+      roleRef: { kind: 'Role', name: 'updates-only' },
+      subjects: [{ kind: 'Agent', name: 'drifter' }],
+    }),
+  );
+  const noApproval = { ...past, id: 'no-approval', resources: ['workflows'] };
+  writeProposed(ROOT, 'drifter', { at: new Date().toISOString(), rules: [noApproval], guidance: [], digest: null });
+  const ungranted = await refusalOf(POLICY_CONFIRM.handler({ name: 'drifter', id: 'no-approval', words: ruleWords(noApproval) }));
+  assert.equal(ungranted._tag, 'Invalid');
+  assert.match(String(ungranted.message), /proposals\/approve/);
   const within = { ...past, id: 'workflows-only', resources: ['workflows'] };
   writeProposed(ROOT, 'shipper', { at: new Date().toISOString(), rules: [within], guidance: [], digest: null });
   await run(POLICY_CONFIRM.handler({ name: 'shipper', id: 'workflows-only', words: ruleWords(within) }));
@@ -625,7 +688,7 @@ test("REFUSED at confirm: a proposal rule past the agent's delegation (Invalid),
   );
 });
 
-test("REFUSED at propose: another factory's session (Forbidden), the person's settings, a spec its kind does not read, a stale read, a decline or a delegation by an agent", async () => {
+test("REFUSED at propose: another factory's session (Forbidden), the person's settings, a spec its kind does not read, a stale read, or a decline by an agent", async () => {
   factory('refuse');
   factory('other');
   const object = await devChanged('refuse', 'x\n');
@@ -658,14 +721,6 @@ test("REFUSED at propose: another factory's session (Forbidden), the person's se
   const p = await run(proposeProgram(agentOf('implementer', 'refuse'), 'refuse', { objects: [object] }, PLACE));
   const decline = await refusalOf(declineProgram(agentOf('reviewer', 'refuse'), 'refuse', p.metadata.name));
   assert.deepEqual([decline._tag, decline.reason], ['Forbidden', 'person-only']);
-  const put = await refusalOf(delegationPut(agentOf('reviewer', 'refuse'), 'refuse', 'reviewer', { rules: [] }));
-  assert.deepEqual([put._tag, put.reason], ['Forbidden', 'person-only']);
-  const every = { resources: ['*'], resourceNames: [], verbs: ['update' as const] };
-  assert.equal(
-    (await refusalOf(delegationPut(PERSON, 'refuse', 'reviewer', { rules: [every] })))._tag,
-    'Invalid',
-    'a resource no proposal changes',
-  );
   plantFactory(ROOT, 'plain', JSON.stringify({ volumes: [{ path: scratch('wf-proposals-plain-'), readOnly: false }] }));
   const untemplated = await refusalOf(
     proposeProgram(PERSON, 'plain', { objects: [{ ...object, metadata: { name: 'dev' }, verb: 'create' }] }, PLACE),
@@ -679,7 +734,7 @@ test("REFUSED at propose: another factory's session (Forbidden), the person's se
   );
 });
 
-test('a Role and a RoleBinding are proposed, and only the person approves them: an agent at auto is refused person-only, a delegation of roles is Invalid, the person applies both and each is then read', async () => {
+test('a Role and a RoleBinding are proposed, and only the person approves them: an agent at auto is refused person-only even with roles that grant them, the person applies both and each is then read', async () => {
   factory('access', 'auto');
   const role: ProposedObject = {
     kind: 'Role',
@@ -700,10 +755,9 @@ test('a Role and a RoleBinding are proposed, and only the person approves them: 
     ],
   );
   assert.equal((await refusalOf(roleGet('access', 'reader')))._tag, 'Missing', 'nothing is written while it waits');
+  await bound('access', 'reviewer', ['roles', 'rolebindings'], ['create']);
   const refused = await refusalOf(approveProgram(agentOf('reviewer', 'access'), 'access', filed.metadata.name, PLACE));
   assert.deepEqual([refused._tag, refused.reason], ['Forbidden', 'person-only']);
-  const grant = { resources: ['roles'], resourceNames: [], verbs: ['create' as const] };
-  assert.equal((await refusalOf(delegationPut(PERSON, 'access', 'reviewer', { rules: [grant] })))._tag, 'Invalid');
   const applied = await run(approveProgram(PERSON, 'access', filed.metadata.name, PLACE));
   assert.equal(applied.status.phase, 'applied', applied.status.message);
   assert.deepEqual((await run(roleGet('access', 'reader'))).spec, role.spec);

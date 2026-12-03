@@ -1,6 +1,6 @@
 ---
 title: Proposals
-description: How an agent changes a factory's definitions - the agent proposes, you approve (or, at auto, an agent you delegated to does), and Nemia applies the change when it is due.
+description: How an agent changes a factory's definitions - the agent proposes, you approve (or, at auto, an agent whose roles allow it does), and Nemia applies the change when it is due.
 ---
 
 A proposal is a change to a factory's definitions, made all at once. It carries the same objects `nemia apply -f` takes, each read at
@@ -36,7 +36,7 @@ conflict in a factory upgrade produces this kind of proposal, for the object tha
 
 For each object, Nemia works out whether the change widens access: whether the agent it changes would allow a rule it didn't
 before, stop refusing one it refused, or run in a permission mode that reaches further. A proposal that widens access says so when it
-is listed, and an auto rule has to accept that explicitly (see [below](#delegations-and-rules-at-auto)).
+is listed, and an auto rule has to accept that explicitly (see [below](#roles-and-rules-at-auto)).
 
 ## Who proposes, and who approves
 
@@ -44,7 +44,7 @@ Any agent working in a factory can propose a change to that factory, and so can 
 which agent, run, and step is asking from the session's own token (see below), never from what the proposal claims.
 
 You approve or decline. Nothing an agent proposes is applied until someone approves it, and only you can decline. An agent can
-approve only at `auto`, within what you delegated to it, and never its own proposal.
+approve only at `auto`, where its roles grant it the approval and every change, and never its own proposal.
 
 ```bash
 nemia propose -f change.yaml -n pipao               # propose the objects of a file in the factory pipao
@@ -72,7 +72,7 @@ When it applies, it is checked again:
 - A Factory's version covers its rules and its instruction file as well as its spec, so a Factory proposal becomes stale if either
   is edited after it was read. It doesn't cover the Factory's status, just as Kubernetes' `metadata.generation` counts changes to what
   an object should be and never a status write. So a controller's pass leaves a Factory proposal fresh.
-- If an agent approved it and that approval no longer holds (its delegation revoked, its rule dropped, or the factory no longer at
+- If an agent approved it and that approval no longer holds (its roles taken back, its rule dropped, or the factory no longer at
   `auto`), it goes back to `waiting`, for you.
 - Otherwise, every object is written, and the proposal is `applied`. If a write is refused midway, it is `failed`, with a list of
   what was written.
@@ -95,8 +95,8 @@ nemia propose --undo ada-k3x9q -n pipao
 
 ## Roles are approved by you alone
 
-A proposal that changes a Role or a RoleBinding grants access, so only you approve it. An agent never does, whatever its delegation, its
-rules or the factory's level, and a delegation cannot grant `roles` or `rolebindings`.
+A proposal that changes a Role or a RoleBinding grants access, so only you approve it. An agent never does, whatever its roles, its
+rules or the factory's level.
 
 ## Calls no role grants are recorded
 
@@ -109,36 +109,56 @@ The page also lists the roles and their bindings, with the command word each rul
 role you wrote that is already bound to the caller, or as a new role and binding for it. One press writes it. A call made by an agent that acts
 in no factory is granted in every factory, which the row says before you press.
 
-## Delegations and rules at auto
+## Roles and rules at auto
 
-By default, no agent approves anything. To let one, you write it a Delegation: what it may approve in one factory, in the shape of a
-Kubernetes PolicyRule. It lists the `resources` (`workflows`, `agents`, `skills`, `hires`, `mcpservers`, `factories`), their names
-(all names if none are given), and the `verbs` (`create`, `update`, `delete`). A delegation is named after its agent, lives in the
-factory's namespace, and only you can write or revoke it.
+By default, no agent approves anything. An agent approves a proposal only where the roles bound to it grant two things: the approval
+itself (`create` on `proposals/approve`), and every change the proposal makes (its verb on its resource and name). This is Kubernetes'
+escalation rule: no one grants by an approval what they don't hold. You write the role and bind it, as you write any role. The rule below
+lets `ada` approve updates to workflows in `pipao`.
 
 ```yaml
 apiVersion: nemia/v1
-kind: Delegation
+kind: Role
 metadata:
-  name: ada
+  name: ada-approves
   namespace: pipao
 spec:
   rules:
-    - resources: [skills]
+    - resources: [proposals/approve]
       resourceNames: []
-      verbs: [create, update]
+      verbs: [create]
+    - resources: [workflows]
+      resourceNames: []
+      verbs: [update]
+---
+apiVersion: nemia/v1
+kind: RoleBinding
+metadata:
+  name: ada-approves
+  namespace: pipao
+spec:
+  roleRef:
+    kind: Role
+    name: ada-approves
+  subjects:
+    - kind: Agent
+      name: ada
 ```
 
 ```bash
-nemia apply -f delegation.yaml
+nemia apply -f ada-approves.yaml
 ```
 
-A delegation alone approves nothing. At `auto`, the agent approves a proposal only under a rule you confirmed for it, among the rules
-of its policy. That rule's answer is `approve-proposal`. It names the factory, the resources, names, and verbs it covers, whether it
-accepts a proposal that widens access (`widens`), and whose proposals it accepts (`proposedBy`, all agents if empty). You propose and
-confirm it like any policy rule, with `nemia policy propose` and `nemia policy confirm`. The confirm is rejected if the rule reaches
-beyond the agent's delegation. So an agent approves a proposal only when all of these hold: the factory is at `auto`, the change is
-within its delegation, a confirmed rule covers it, and the agent didn't propose it.
+A role alone approves nothing more than it says. The built-in `edit` role grants `proposals/approve` and every write but those on access,
+so an agent bound to it can approve, at `auto` and under a confirmed rule, any proposal that doesn't change a Role or a RoleBinding.
+Only you change roles and bindings, whatever a role says.
+
+At `auto`, the agent approves a proposal only under a rule you confirmed for it, among the rules of its policy. That rule's answer is
+`approve-proposal`. It names the factory, the resources, names, and verbs it covers, whether it accepts a proposal that widens access
+(`widens`), and whose proposals it accepts (`proposedBy`, all agents if empty). You propose and confirm it like any policy rule, with
+`nemia policy propose` and `nemia policy confirm`. The confirm is rejected if the rule reaches beyond the agent's roles, or if they don't
+grant it the approval. So an agent approves a proposal only when all of these hold: the factory is at `auto`, its roles grant the approval
+and the change, a confirmed rule covers it, and the agent didn't propose it.
 
 ## The session token
 
@@ -153,7 +173,7 @@ don't have a credential of your own yet.
 ## Sources
 
 This page is based on `packages/agent-orchestrator/README.md` (_Proposals: a factory's definitions changed by one action_), and on
-`packages/objects/src/proposal.ts`, `packages/objects/src/delegation.ts`, `packages/objects/src/proposal-api.ts`,
+`packages/objects/src/proposal.ts`, `packages/objects/src/proposal-api.ts`,
 `packages/agent-orchestrator/src/proposal/`, `packages/agent-orchestrator/src/propose/`, `packages/agent-orchestrator/src/approval/`,
-`packages/agent-orchestrator/src/apply/`, `packages/agent-orchestrator/src/caller/`, `packages/agent-orchestrator/src/delegation/`,
+`packages/agent-orchestrator/src/apply/`, `packages/agent-orchestrator/src/caller/`,
 `packages/agent-orchestrator/src/token/`, `packages/agent-orchestrator/src/auto/auto.ts`, and `apps/cli/src/objects/propose.ts`.

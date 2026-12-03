@@ -1,14 +1,14 @@
 /**
  * What the board reads and decides of a factory's proposals, pure: a proposal's board address read back (`proposalLinkOf`), the order the
- * factory page lists them in (`proposalsInOrder`), the resources a delegation may grant (`DELEGABLE`) and a word for every phase
+ * factory page lists them in (`proposalsInOrder`) and a word for every phase
  * (`PROPOSAL_WORDS`).
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { PERSON_APPROVED_RESOURCES, PROPOSABLE_KINDS, PROPOSAL_PHASES, RESOURCE_PLURALS, type ProposalPhase } from 'objects';
+import { PROPOSAL_PHASES, type ProposalPhase } from 'objects';
 import type { ProposalRow } from '../src/lib/api/proposals.ts';
 import { proposalLinkOf } from '../src/lib/proposalLink.ts';
-import { DELEGABLE, proposalsInOrder, widensHue } from '../src/lib/proposals.ts';
+import { proposalsInOrder, widensHue } from '../src/lib/proposals.ts';
 import { PROPOSAL_WORDS } from '../src/lib/words.ts';
 
 /** A proposal's row named `name` in `phase`, made at `at`. */
@@ -43,15 +43,6 @@ test('the factory lists what waits first, the newer of each kind first', () => {
     proposalsInOrder(list).map((p) => p.name),
     ['new-waiting', 'old-waiting', 'new-applied', 'old-applied'],
   );
-});
-
-test('a delegation may grant every kind a proposal changes but the roles and bindings, which only the person approves, by its plural', () => {
-  assert.deepEqual(
-    DELEGABLE,
-    PROPOSABLE_KINDS.map((kind) => RESOURCE_PLURALS[kind]).filter((resource) => !PERSON_APPROVED_RESOURCES.some((p) => p === resource)),
-  );
-  assert.ok(!DELEGABLE.includes('roles'));
-  assert.ok(DELEGABLE.includes('hires'));
 });
 
 test('every phase of a proposal has its word', () => {

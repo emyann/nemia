@@ -23,6 +23,7 @@ import { engineOf } from '../src/runtime-client.ts';
 import { proposeProgram, undoProgram } from '../src/propose/propose.verb.ts';
 import { approveProgram, declineProgram, proposalGet } from '../src/approval/approve.verb.ts';
 import { applyProgram } from '../src/apply/apply.verb.ts';
+import { mintPersonToken, revokePersonToken } from '../src/token/token.store.ts';
 import { proposalsPass } from '../src/apply/pass.verb.ts';
 import { currentOf } from '../src/propose/current.verb.ts';
 import { PERSON } from '../src/caller/caller.ts';
@@ -120,6 +121,7 @@ const agentOf = (agent: string, factoryName: string, runId?: string) => {
     step: runId === undefined ? null : 'design',
     token: null,
     roles: null,
+    asks: false,
   };
   return answered satisfies Caller;
 };
@@ -531,6 +533,78 @@ test('an agent approves at auto where its roles grant the approval and the chang
   assert.equal(back.status.approvedBy, undefined);
   assert.doesNotMatch(planIn(tree), /Approved by reviewer/);
   assert.equal((await refusalOf(approveProgram(agentOf('reviewer', 'deleg'), 'deleg', p.metadata.name, PLACE))).reason, 'ungranted');
+});
+
+test("an agent approving under a standing token is judged by the token's roles alone, and the approval holds only while the token does", async () => {
+  const tree = factory('tokapp', 'auto');
+  await plantRun('r6', 'tokapp');
+  await bound('tokapp', 'reviewer', ['workflows'], ['update']);
+  await ruleConfirmed('reviewer', {
+    factory: 'tokapp',
+    resources: ['workflows'],
+    resourceNames: [],
+    verbs: ['update'],
+    widens: false,
+    proposedBy: [],
+  });
+  await run(
+    rolePut(PERSON, 'tokapp', 'approver', {
+      rules: [
+        { resources: ['proposals/approve'], resourceNames: [], verbs: ['create'] },
+        { resources: ['workflows'], resourceNames: [], verbs: ['update'] },
+      ],
+    }),
+  );
+  const holding = (token: string, roles: Caller['roles']) => ({ ...agentOf('reviewer', 'tokapp'), token, roles }) satisfies Caller;
+  mintPersonToken(ROOT, 'reviewer-view', new Date(), {
+    kind: 'agent',
+    agent: 'reviewer',
+    factory: 'tokapp',
+    roles: [{ kind: 'ClusterRole', name: 'view' }],
+  });
+  mintPersonToken(ROOT, 'reviewer-ops', new Date(), {
+    kind: 'agent',
+    agent: 'reviewer',
+    factory: 'tokapp',
+    roles: [{ kind: 'Role', name: 'approver' }],
+  });
+  const p = await run(
+    proposeProgram(
+      agentOf('implementer', 'tokapp', 'r6'),
+      'tokapp',
+      { objects: [await devChanged('tokapp', 'Approved by a token.\n')], applyAt: 'run-end' },
+      PLACE,
+    ),
+  );
+  const view = holding('reviewer-view', [{ kind: 'ClusterRole', name: 'view' }]);
+  assert.equal(
+    (await refusalOf(approveProgram(view, 'tokapp', p.metadata.name, PLACE))).reason,
+    'ungranted',
+    'the agent’s binding is not the token’s',
+  );
+  const ops = holding('reviewer-ops', [{ kind: 'Role', name: 'approver' }]);
+  const approved = await run(approveProgram(ops, 'tokapp', p.metadata.name, PLACE));
+  assert.deepEqual(
+    [approved.status.phase, approved.status.approvedBy?.agent, approved.status.approvedBy?.token],
+    ['approved', 'reviewer', 'reviewer-ops'],
+  );
+  await run(proposalsPass(PLACE, () => 'succeeded'));
+  assert.equal((await run(proposalGet('tokapp', p.metadata.name))).status.phase, 'applied', 'the token still holds');
+  assert.match(planIn(tree), /Approved by a token/);
+  const q = await run(
+    proposeProgram(
+      agentOf('implementer', 'tokapp', 'r6'),
+      'tokapp',
+      { objects: [await devChanged('tokapp', 'Second.\n')], applyAt: 'run-end' },
+      PLACE,
+    ),
+  );
+  await run(approveProgram(ops, 'tokapp', q.metadata.name, PLACE));
+  revokePersonToken(ROOT, 'reviewer-ops');
+  await run(proposalsPass(PLACE, () => 'succeeded'));
+  const back = await run(proposalGet('tokapp', q.metadata.name));
+  assert.equal(back.status.phase, 'waiting', 'the token retired, the approval goes back to the person');
+  assert.doesNotMatch(planIn(tree), /Second/);
 });
 
 test('REFUSED ungranted: an agent whose roles grant the approval and workflows alone is refused a proposal that also updates agents, and one with no approval grant is refused too', async () => {

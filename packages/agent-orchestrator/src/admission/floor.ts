@@ -1,8 +1,8 @@
 /**
- * The floor of an agent's standing token (`floorOf`, proved by `contracts/token-floor.contract.ts`): whether a request the api takes under
- * a token the person minted for an agent reaches what it asks, judged by the same command classes, factory levels and confirmed list at
- * `auto` that admission judges an agent's session by, what admission would ask the person of refused, since the api has no prompt. Pure:
- * `floor.verb.ts` reads the levels, the wait and the list afresh on each request.
+ * The floor of an agent's call of the api (`floorOf`, proved by `contracts/token-floor.contract.ts`), after its roles: the level of
+ * the factory the call acts in, and the gate rule (an answer to what waits on the person needs a rule the person confirmed at
+ * `auto`, unless the caller's own harness asks the person). Pure: `floor.verb.ts` reads the levels, the wait and the list afresh on
+ * each request.
  */
 import type { FloorRefusalWord } from 'objects';
 import type { FloorAnswer, FloorOf, FloorRefusal } from '../../contracts/token-floor.contract.ts';
@@ -21,20 +21,14 @@ void [REFUSALS_AGREE];
 const denied = (reason: FloorRefusal) => ({ decision: 'deny', reason }) satisfies FloorAnswer;
 
 /**
- * The floor's answer for `call` under a token held as `holder`: refused out of reach (`none`), asked every time (`ask`), in a
- * factory other than the one it is bound to or, for a write, in no factory (the library's among them), a write in a
- * factory below the level an agent's call needs, or an answer to what waits on the person that no confirmed rule lets through; else
- * allowed.
- * @param call The request as the floor reads it: its command's class, its factory and that factory's level, the level it needs,
+ * The floor's answer for `call` held as `holder`: refused a write in a factory below the level the call needs, or an answer to what
+ * waits on the person that no confirmed rule lets through and no prompt of the caller's asks; else allowed.
+ * @param call The request as the floor reads it: its command's class, the level of the factory it acts in and the level it needs,
  *   whether it waits on the person and whether a confirmed rule lets it through.
- * @param holder The token the request is taken under: the factory it is bound to, null where it is bound to none.
+ * @param holder The caller: whether its harness asks the person before each call.
  */
 export const floorOf: FloorOf = (call, holder) => {
-  if (call.class === 'none') return denied('out-of-reach');
-  if (call.class === 'ask') return denied('asks-the-person');
-  if (holder.factory !== null && call.factory !== null && call.factory !== holder.factory) return denied('other-factory');
-  if (holder.factory !== null && call.factory === null && call.class !== 'read') return denied('other-factory');
   if (call.class !== 'read' && call.level !== null && !atLeast(call.level, call.least)) return denied('below-level');
-  if (call.class === 'answer' && call.waits && !call.ruled) return denied('waits-on-person');
+  if (call.class === 'answer' && call.waits && !call.ruled && !holder.asks) return denied('waits-on-person');
   return { decision: 'allow' };
 };

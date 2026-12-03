@@ -89,6 +89,13 @@ export function requestClassOf(
 }
 
 /**
+ * Whether the person keeps a call of this class: asked of them first (`ask`), or out of an agent's reach (`none`). The api refuses it
+ * unless a role grants it, at every access mode.
+ * @param c The class of the call, as `requestClassOf` says it.
+ */
+export const heldBy = (c: ClassWord) => c === 'ask' || c === 'none';
+
+/**
  * The client's own verbs (`apps/cli`), which no entry of the table serves, as an agent's fence reads them: a proposal made or undone, and
  * a proposal approved or declined — each an act, which the api judges by who calls (`proposalApproval`; a decline is the person's); the
  * server's upgrade (`server upgrade`), asked of the person, which the allow of `nemia server`, a read, would reach unasked without its

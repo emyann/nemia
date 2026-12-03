@@ -30,12 +30,14 @@ export type TokenSubject = 'agent' | 'step' | 'program';
 /**
  * What the store keeps of a session token it minted, found by the token's digest: the session's agent (a step's name where it runs as
  * its step, a program's name for a program), what it was minted for (`holds`), its factory (null for a session of the store's own,
- * Nemia's, which works in every factory), and the run, its workflow, the step and try it was filed for (null for a session that is no
- * run's).
+ * Nemia's, which works in every factory), the run, its workflow, the step and try it was filed for (null for a session that is no
+ * run's), and whether the session's harness asks the person before each of its calls (`asks`: it was filed with a call admission, which
+ * holds the gate rule with a prompt; false where the record names none).
  */
 export type TokenRecord = {
   readonly agent: string;
   readonly holds: TokenSubject;
+  readonly asks: boolean;
   readonly factory: string | null;
   readonly run: string | null;
   readonly workflow: string | null;
@@ -77,6 +79,7 @@ export type CallerOf =
       readonly step: string | null;
       readonly token: string | null;
       readonly roles: readonly RoleRef[] | null;
+      readonly asks: boolean;
     }
   | { readonly kind: 'refused'; readonly reason: TokenRefusal };
 
@@ -126,6 +129,7 @@ const callerOfSpec = spec<
           output.factory === standing.holder.factory &&
           sameRoles(output.roles, standing.holder.roles) &&
           output.token === standing.name &&
+          !output.asks &&
           output.run === null &&
           output.workflow === null &&
           output.step === null),
@@ -162,7 +166,8 @@ const callerOfSpec = spec<
           output.workflow === record.workflow &&
           output.step === record.step &&
           output.token === null &&
-          output.roles === null),
+          output.roles === null &&
+          output.asks === record.asks),
     },
   },
 });

@@ -1,9 +1,9 @@
 /**
- * The reads beside the floor of an agent's standing token (`floorOf`, floor.ts), as `admit.verb.ts` reads them beside admission: for a
- * request the api takes under a token the person minted for an agent, the class of the command its endpoint serves for an agent
- * (`agentClassOf`), the factory it acts in and that factory's level, whether it answers what waits on the person (admission's `askedOf`)
- * and whether a rule the person confirmed for the agent lets it through at `auto` (admission's `policyAllows`), each read afresh on each
- * request; then the floor's answer (`tokenFloor`). The person's tokens and a session's are never judged here.
+ * The reads beside the floor of an agent's call (`floorOf`, floor.ts), as `admit.verb.ts` reads them beside admission: for a request the
+ * api takes from an agent (a session's, a command node's, a program's or a standing token's), the class of the command its endpoint
+ * serves for an agent (`requestClassOf`), the factory it acts in and that factory's level, whether it answers what waits on the person
+ * (admission's `askedOf`) and whether a rule the person confirmed for the agent lets it through at `auto` (admission's `policyAllows`),
+ * each read afresh on each request; then the floor's answer (`agentFloor`). The person's own calls are never judged here.
  */
 import { Effect, Result } from 'effect';
 import type { ProposalCaller } from '../caller/index.ts';
@@ -29,10 +29,11 @@ export type FloorRequest = {
 };
 
 /**
- * The level an agent's call through a standing token must find the factory it acts in at, as Nemia's own session, which acts store-wide,
- * is admitted at (`NEMIA_FLOOR`, its hook's `--at-least`): a factory below it is left alone.
+ * The level an agent's call must find the factory it acts in at, as Nemia's own session, which acts store-wide, is admitted at
+ * (`NEMIA_FLOOR`, its hook's `--at-least`): a factory below it is left alone. A session's call into its own factory needs none: its own
+ * team works at every level.
  */
-export const TOKEN_LEAST = NEMIA_FLOOR;
+export const FLOOR_LEAST = NEMIA_FLOOR;
 
 /** `value` as a record of its keys, or an empty one where it is none. */
 const keysOf = (value: unknown) =>
@@ -79,13 +80,13 @@ const levelRead = (factory: string) =>
 
 /**
  * The floor's answer for `request`, served as the command `entry` (the strictest of the table's entries that link its endpoint, or one
- * classed by its method where none does), under `caller`'s token: `undefined` for a caller that is no agent presenting a standing token —
- * the person, or a session, judged elsewhere. The factory it acts in is its run's where it names one that reads, else the one it names;
- * a store-wide token takes every factory at the level Nemia's session does (`TOKEN_LEAST`). An answer naming no run and step waits on the
- * person, as admission asks of one; every read is made on this request, none kept.
+ * classed by its method where none does), for `caller`: `undefined` for the person, whose calls no floor judges. The factory it acts in is
+ * its run's where it names one that reads, else the one it names; a call needs the level Nemia's session does (`FLOOR_LEAST`), but for a
+ * session's call into its own factory, which needs `manual`. An answer naming no run and step waits on the person, as admission asks of
+ * one; every read is made on this request, none kept.
  */
-export const tokenFloor = Effect.fnUntraced(function* (caller: ProposalCaller, entry: AdmissionEntry, request: FloorRequest) {
-  if (caller.kind !== 'agent' || !caller.token) return undefined;
+export const agentFloor = Effect.fnUntraced(function* (caller: ProposalCaller, entry: AdmissionEntry, request: FloorRequest) {
+  if (caller.kind !== 'agent') return undefined;
   const named = namedBy(request);
   const ran = named.run === undefined ? undefined : yield* Effect.result(runFactory(named.run));
   const factory = ran !== undefined && Result.isSuccess(ran) ? ran.success : (named.factory ?? null);
@@ -104,6 +105,7 @@ export const tokenFloor = Effect.fnUntraced(function* (caller: ProposalCaller, e
     waits = askedOf(typed, waitOf) !== undefined;
     ruled = waits && policyAllows(typed, [entry], yield* policyReadOf([typed], [entry], caller.agent, yield* StoreRoot));
   }
-  const call: FloorCall = { class: resolved, factory, level, least: TOKEN_LEAST, waits, ruled };
-  return floorOf(call, { factory: caller.factory }) satisfies FloorAnswer;
+  const own = !caller.token && caller.factory !== null && factory === caller.factory;
+  const call: FloorCall = { class: resolved, level, least: own ? 'manual' : FLOOR_LEAST, waits, ruled };
+  return floorOf(call, { asks: caller.asks ?? false }) satisfies FloorAnswer;
 });

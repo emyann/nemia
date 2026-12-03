@@ -134,11 +134,11 @@ test('a token retired is refused by the gate from then on, and gone from the lis
   assert.equal((await send('DELETE', '/api/tokens/tokens-never-kept', personToken)).status, 404);
 });
 
-test("REFUSED 403: an agent's standing token held at its floor on a write (class none: out of reach) and person-only on the list, a read; a session's person-only, on each route of the group, nothing minted or retired", async () => {
+test("REFUSED 403: an agent's standing token refused a write no role grants (class none: the person keeps it) and person-only on the list, a read; a session's the same, on each route of the group, nothing minted or retired", async () => {
   sessionRunning();
   for (const [bearer, whose, writes] of [
-    [agentToken, "an agent's standing token", 'out-of-reach'],
-    [sessionToken, "a session's token", 'person-only'],
+    [agentToken, "an agent's standing token", 'ungranted'],
+    [sessionToken, "a session's token", 'ungranted'],
   ] as const) {
     for (const [method, url, body, reason] of [
       ['GET', '/api/tokens', undefined, 'person-only'],

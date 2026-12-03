@@ -101,7 +101,12 @@ export const approveProgram = Effect.fn('approveProgram')(function* (
   const standing =
     caller.kind === 'person'
       ? { level: 'manual' as const, rules: [], roles: { approval: false, changes: false } }
-      : yield* standingOf(place.home, caller.agent, facts);
+      : yield* standingOf(
+          place.home,
+          caller.agent,
+          facts,
+          caller.token && caller.roles ? { name: caller.token, factory: caller.factory ?? null, roles: caller.roles } : undefined,
+        );
   const verdict = proposalApproval(caller, facts, standing);
   if (verdict.kind === 'refused')
     return yield* Effect.fail(
@@ -117,7 +122,13 @@ export const approveProgram = Effect.fn('approveProgram')(function* (
   const approvedBy =
     verdict.by === 'person'
       ? { by: 'person' as const, at }
-      : { by: 'rule' as const, agent: caller.kind === 'agent' ? caller.agent : '', rule: verdict.rule, at };
+      : {
+          by: 'rule' as const,
+          agent: caller.kind === 'agent' ? caller.agent : '',
+          rule: verdict.rule,
+          ...(caller.token ? { token: caller.token } : {}),
+          at,
+        };
   const { message: _was, ...status } = proposal.status;
   yield* (yield* ProposalDoor).proposals.write({ ...proposal, status: { ...status, phase: 'approved', approvedBy } });
   return (yield* applyProgram(factory, name, place, recordedRunState)) ?? (yield* proposalAt(factory, name));

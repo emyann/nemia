@@ -125,6 +125,7 @@ describe('a step is filed a session token, which names its agent while its try i
       step: 'implement',
       token: null,
       roles: null,
+      asks: false,
     });
   });
   s.test('a program presenting none, to what needs none, is the person under no token', async () => {
@@ -241,6 +242,7 @@ describe("a session that is no run's is live while its task has not settled, in 
       step: null,
       token: null,
       roles: null,
+      asks: false,
     });
     stage.board().settle(task, 'succeeded', undefined);
     assert.deepEqual(await callerBy(token), { kind: 'refused', reason: 'session-ended' });
@@ -288,6 +290,7 @@ describe('a standing token is its holder whatever the route needs, until retired
           step: null,
           token: 'ops',
           roles: [{ kind: 'ClusterRole', name: 'edit' }],
+          asks: false,
         },
         need,
       );

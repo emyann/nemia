@@ -343,6 +343,7 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
       assert.deepEqual(readToken(ROOT, token), {
         agent: 'nemia',
         holds: 'agent',
+        asks: true,
         factory: null,
         run: null,
         workflow: null,

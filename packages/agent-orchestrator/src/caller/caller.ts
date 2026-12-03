@@ -10,8 +10,9 @@ import type { TokenSubject } from '../../contracts/session-caller.contract.ts';
 export type { Caller } from '../../contracts/proposal-approval.contract.ts';
 
 /**
- * A caller, with the run and the step of its session where it is a run's, and the roles of the standing token it presented where an
- * agent presented one (null: a session's, whose roles are those bound to it).
+ * A caller, with the run and the step of its session where it is a run's, the roles of the standing token it presented where an
+ * agent presented one (null: a session's, whose roles are those bound to it), and whether its harness asks the person before each call
+ * (`asks`).
  */
 export type ProposalCaller = Caller & {
   readonly run?: string | null;
@@ -19,6 +20,7 @@ export type ProposalCaller = Caller & {
   readonly holds?: TokenSubject;
   readonly workflow?: string | null;
   readonly roles?: readonly RoleRef[] | null;
+  readonly asks?: boolean;
 };
 
 /** The person, as an in-process program calls: no token presented, so under no token's name. */

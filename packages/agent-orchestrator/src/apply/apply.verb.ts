@@ -14,6 +14,7 @@ import { proposalApply, proposingRunOf, type RunState } from './apply.ts';
 import { currentOf, readFresh, type ProposalPlace } from '../propose/current.verb.ts';
 import { verbOf } from '../propose/propose.verb.ts';
 import { factsOf, standingOf } from '../approval/standing.verb.ts';
+import { personTokens, holderOf } from '../token/token.store.ts';
 import { objectWritten } from './write.verb.ts';
 import { ProposalDoor } from '../proposal/proposal.store.ts';
 import { readResolutions } from '../factory/applied/applied.store.ts';
@@ -34,13 +35,26 @@ const nowOf = (place: ProposalPlace, factory: string, objects: readonly Proposed
     })),
   );
 
-/** Whether an agent's approval of `proposal` still holds, `proposalApproval` asked again as if it waited; the person's always does. */
+/**
+ * Whether an agent's approval of `proposal` still holds, `proposalApproval` asked again as if it waited; the person's always does. An
+ * approval made under a standing token is judged by that token's own roles, read again, and no longer holds where the token is retired.
+ */
 const stillApproved = (place: ProposalPlace, factory: string, proposal: Proposal) =>
   Effect.gen(function* () {
     const by = proposal.status.approvedBy;
     if (by === undefined || by.by === 'person' || by.agent === undefined) return true;
     const facts = factsOf(proposal, true);
-    const standing = yield* standingOf(place.home, by.agent, facts);
+    const token = by.token === undefined ? undefined : personTokens(place.home).find((record) => record.name === by.token);
+    const holder = token === undefined ? undefined : holderOf(token);
+    if (by.token !== undefined && (holder === undefined || holder.kind !== 'agent' || holder.agent !== by.agent)) return false;
+    const standing = yield* standingOf(
+      place.home,
+      by.agent,
+      facts,
+      by.token === undefined || holder === undefined || holder.kind !== 'agent'
+        ? undefined
+        : { name: by.token, factory: holder.factory, roles: holder.roles },
+    );
     return proposalApproval({ kind: 'agent', agent: by.agent, factory }, facts, standing).kind === 'approved';
   });
 

@@ -168,6 +168,7 @@ test("an agent's standing token is that agent under the token's name, store-wide
     step: null,
     token: 'caller-ops',
     roles: [{ kind: 'ClusterRole', name: 'edit' }],
+    asks: false,
   });
 });
 

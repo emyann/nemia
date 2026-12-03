@@ -27,14 +27,17 @@ export const conditionStanding: ConditionStanding = (written, current) => {
 };
 
 /**
- * Why a caller may not write a step's condition, or null where it may: a session of the step itself never does (`own-step`), the step
- * must wait on the condition (`undeclared`), and the write must speak of the try the step is on (`other-try`).
- * @param writer The run and step the caller's token was minted for, each null for a caller that is no step's session.
+ * Why a caller may not write a step's condition, or null where it may: a session of the step itself never does (`own-step`), a program
+ * writes only the conditions its `writes:` names (`unwritten`), the step must wait on the condition (`undeclared`), and the write must
+ * speak of the try the step is on (`other-try`).
+ * @param writer The run and step the caller's token was minted for, each null for a caller that is no step's session, and the conditions
+ *   its `writes:` names where it is a program, null where it is none.
  * @param target The run, the step, the condition and the try written for.
  * @param step The conditions the step waits on, and the try it is on.
  */
 export const conditionWriteRefusal: ConditionWriteRefusalOf = (writer, target, step) => {
   if (writer.run === target.run && writer.step === target.step) return 'own-step';
+  if (writer.writes !== null && !writer.writes.some((name) => name === target.condition)) return 'unwritten';
   if (!step.waitsOn.some((name) => name === target.condition)) return 'undeclared';
   if (target.try !== step.currentTry) return 'other-try';
   return null;

@@ -37,6 +37,7 @@ export const callerOf: CallerOfToken = (presented, need, standing, record, live)
       step: null,
       token: standing.name,
       roles: holder.roles,
+      asks: false,
     };
   }
   if (record === null) return { kind: 'refused', reason: 'unknown-token' };
@@ -52,5 +53,6 @@ export const callerOf: CallerOfToken = (presented, need, standing, record, live)
     step: record.step,
     token: null,
     roles: null,
+    asks: record.asks,
   };
 };

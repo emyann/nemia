@@ -107,6 +107,11 @@ function SettingsPage() {
           <FactoryCostLines factory={factory} />
           <FactoryRules name={name} />
           <FactoryDelegations name={name} />
+          <p data-roles-link className="-mt-4 text-body-medium">
+            <TextLink to="/factories/$factory/roles" params={{ factory: name }}>
+              Roles, and the calls no role granted
+            </TextLink>
+          </p>
           <FactoryInstruction name={name} />
           <FactoryServers name={name} />
           <LibraryAdds name={name} />

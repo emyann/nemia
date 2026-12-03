@@ -60,6 +60,7 @@ describe('seatOf: each page of the seat table at its level, under its destinatio
       ['/settings', 'settings'],
       ['/setup', 'settings'],
       ['/tokens', 'settings'],
+      ['/roles', 'settings'],
       ['/library', 'library'],
       ['/library/x', 'library'],
       ['/stats', 'stats'],
@@ -71,6 +72,7 @@ describe('seatOf: each page of the seat table at its level, under its destinatio
     const rows: [string, string][] = [
       ['/factories/kit', 'runs'],
       ['/factories/kit/settings', 'settings'],
+      ['/factories/kit/roles', 'settings'],
       ['/factories/kit/proposals', 'proposals'],
       ['/factories/kit/proposals/p', 'proposals'],
       ['/factories/kit/runs', 'runs'],
@@ -156,11 +158,11 @@ test("pageNameOf: a page's head names its factory's place, a factory agent's pag
 });
 
 test("tabsOf: a tab's page has the strip of its place, in its order, and any other page none", () => {
-  for (const path of ['/settings', '/setup', '/capabilities', '/tokens']) {
+  for (const path of ['/settings', '/setup', '/capabilities', '/tokens', '/roles']) {
     assert.equal(tabsOf(path)?.label, 'Settings', path);
     assert.deepEqual(
       tabsOf(path)?.tabs.map((tab) => tab.label),
-      ['Settings', 'Capabilities', 'Setup', 'Tokens'],
+      ['Settings', 'Capabilities', 'Setup', 'Tokens', 'Roles'],
       path,
     );
   }
@@ -212,6 +214,7 @@ describe('pickTo: where picking another factory takes a page', () => {
   test('the settings go to the picked factory’s settings, and a factory’s bare address to its Runs', () => {
     assert.equal(pickTo('/factories/a', {}, 'b'), '/factories/b/runs');
     assert.equal(pickTo('/factories/a/settings', {}, 'b'), '/factories/b/settings');
+    assert.equal(pickTo('/factories/a/roles', {}, 'b'), '/factories/b/roles');
   });
   test('the proposals and a proposal’s page go to the picked factory’s proposals, the proposal being the factory left’s', () => {
     assert.equal(pickTo('/factories/a/proposals', {}, 'b'), '/factories/b/proposals');

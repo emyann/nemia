@@ -25,13 +25,13 @@ export default meta;
 
 type Story = StoryObj<Args>;
 
-/** On Settings: the four tabs, Settings selected, each a link to its own address, and its page in the panel. */
+/** On Settings: the five tabs, Settings selected, each a link to its own address, and its page in the panel. */
 export const OnSettings: Story = {
   play: async ({ canvasElement }) => {
     const strip = within(canvasElement).getByRole('tablist', { name: 'Settings' });
     const tabs = within(strip).getAllByRole('tab');
-    await expect(tabs.map((tab) => tab.textContent)).toEqual(['Settings', 'Capabilities', 'Setup', 'Tokens']);
-    await expect(tabs.map((tab) => tab.getAttribute('href'))).toEqual(['/settings', '/capabilities', '/setup', '/tokens']);
+    await expect(tabs.map((tab) => tab.textContent)).toEqual(['Settings', 'Capabilities', 'Setup', 'Tokens', 'Roles']);
+    await expect(tabs.map((tab) => tab.getAttribute('href'))).toEqual(['/settings', '/capabilities', '/setup', '/tokens', '/roles']);
     await expect(within(strip).getByRole('tab', { selected: true })).toHaveTextContent('Settings');
     await expect(within(canvasElement).getByRole('tabpanel')).toHaveTextContent('The page at /settings.');
   },

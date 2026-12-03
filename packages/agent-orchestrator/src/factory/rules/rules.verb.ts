@@ -1,13 +1,10 @@
 /**
- * `nemia factory rules`, an entry of the command table: a factory's rules, the words told to every agent hired into it — read bare,
- * written from `--file`, removed with `--clear`. The api's Factory `rules`, `putRules` and `deleteRules` (`objects`' Api) call its handler
- * by its `input`. Both through the Factory door (`FactoryDoor`); `factoryRules(home, name)` reads the files
- * at the root it is handed, for the package's callers not yet on it.
+ * A factory's rules, the words told to every agent hired into it: read, written or removed through the Factory door (`FactoryDoor`)
+ * for `nemia factory words` (`words.verb.ts`); `factoryRules(home, name)` reads the files at the root it is handed, for the package's
+ * callers not yet on it.
  */
 import { doorAt, FactoryDoor } from '../door/factories.store.ts';
-import type { Served } from '../../command/entry.verb.ts';
-import { Effect, Schema } from 'effect';
-import { FACTORY_RULES_WORDS, FactoryRulesWrite } from 'objects';
+import { Effect } from 'effect';
 import { FactoryName } from '../factory.model.ts';
 
 /**
@@ -30,40 +27,20 @@ export const factoryRules = (home: string, name: string) =>
   );
 
 /**
- * What `nemia factory rules` takes: the factory, and the words to write (`objects`' `FactoryRulesWrite`, read by the command line's runner
- * from `--file`) or `clear`; neither, a read.
+ * The rules of the factory `name`, after they are written from `words`, removed where `words` is null, or only read where it is
+ * undefined. Refused, writing nothing: the default factory (`Conflict`); a factory that is not there (`Missing`) or does not read; blank
+ * words and a frontmatter block (`Invalid`); and a templated factory whose tree is not rendered yet (`Conflict`).
+ * @param name The factory's name.
+ * @param words The words to write, null to remove the rules, undefined to read them.
  */
-export const RulesInput = Schema.Struct({
-  factory: Schema.String,
-  words: Schema.optionalKey(FactoryRulesWrite.fields.words),
-  clear: Schema.optionalKey(Schema.Boolean),
-});
-export type RulesInput = typeof RulesInput.Type;
-
-/**
- * The rules of the factory `name`, after they are written from `words` or removed with `clear`, where they ask either. Refused, writing
- * nothing: as `FACTORY_RULES` says.
- */
-function ruled({ factory: name, words, clear }: RulesInput) {
-  return Effect.gen(function* () {
+export const ruled = (name: string, words: string | null | undefined) =>
+  Effect.gen(function* () {
     const door = yield* FactoryDoor;
     const factory = FactoryName.read(name);
-    if (clear === true) {
+    if (words === null) {
       const removed = yield* door.rules.clear(factory);
       return { name, ...(yield* door.rules.read(factory)), removed };
     }
     if (words !== undefined) yield* door.rules.write(factory, words);
     return { name, ...(yield* door.rules.read(factory)) };
   });
-}
-
-/**
- * `nemia factory rules`: the rules of the factory `name` — read bare, written from `words`, removed with `clear` — and the rules read
- * after. Refused, writing nothing: the default factory (`Conflict`); a factory that is not there (`Missing`) or does not read; `--file`
- * with `--clear`; blank words and a frontmatter block (`Invalid`); and a templated factory whose tree is not rendered yet (`Conflict`).
- */
-export const FACTORY_RULES: Served<FactoryRules, RulesInput> = {
-  ...FACTORY_RULES_WORDS,
-  input: RulesInput,
-  handler: (args) => ruled(args),
-};

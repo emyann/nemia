@@ -74,18 +74,23 @@ test("the Api's get answers a factory and its list a page of them, every key kep
 
 test("the factory's sub-resources as the Api's endpoints answer them and take them, one's answer not another's", () => {
   const rules = { name: 'mill', file: '/store/factories/mill/rules.md', words: 'Be brief.', error: null, revision: 'r3' };
-  assert.deepEqual(answered('factories', 'rules', rules), rules);
   const removed = { name: 'mill', file: '/store/factories/mill/rules.md', words: null, error: null, removed: true };
-  assert.deepEqual(answered('factories', 'rules', removed), removed);
   const instruction = { name: 'mill', path: null, store: true, file: '/store/mill.md', words: 'Hi', error: null, stored: true };
-  assert.deepEqual(answered('factories', 'instruction', instruction), instruction);
-  assert.deepEqual(taken('factories', 'putRules', { words: 'Be brief.' }), { words: 'Be brief.' });
-  assert.deepEqual(taken('factories', 'putInstruction', { path: 'NEMIA.md' }), { path: 'NEMIA.md' });
-  assert.deepEqual(taken('factories', 'putInstruction', { store: true }), { store: true });
-  assert.deepEqual(taken('factories', 'putInstructionWords', { words: 'Hi' }), { words: 'Hi' });
-  assert.notDeepEqual(answered('factories', 'rules', instruction), instruction, "the rules keep none of the instruction's own keys");
-  assert.equal(answered('factories', 'instruction', rules), undefined);
-  assert.equal(taken('factories', 'putRules', {}), undefined);
+  const both = { name: 'mill', rules, instruction };
+  assert.deepEqual(answered('factories', 'words', both), both);
+  assert.deepEqual(answered('factories', 'words', { ...both, rules: removed }), { ...both, rules: removed });
+  assert.equal(answered('factories', 'words', { name: 'mill', rules: instruction, instruction: rules }), undefined);
+  for (const write of [
+    { rules: 'Be brief.' },
+    { rules: null },
+    { instruction: 'Hi' },
+    { instruction: null },
+    { place: { path: 'NEMIA.md' } },
+    { place: { store: true } },
+    { place: null },
+  ])
+    assert.deepEqual(taken('factories', 'putWords', write), write);
+  assert.equal(taken('factories', 'putWords', { place: { path: 3 } }), undefined);
 });
 
 test("the Api's commands answer the old route's lines, with unschedule by workflow and volume rm by volume name", () => {

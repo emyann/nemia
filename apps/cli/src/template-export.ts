@@ -1,7 +1,7 @@
 /**
  * `nemia template export <folder> --from <repo> --factory <name>`: a verb about this machine — it writes a folder here from a repository
  * here — that holds a factory's parts, which only the store has. The client reads them through the api of the context in use (the factory,
- * its rules and its instruction: `factories.get`, `factories.rules`, `factories.instruction`) and hands them to the orchestrator's
+ * its rules and its instruction: `factories.get`, `factories.words`) and hands them to the orchestrator's
  * `template export` on stdin (`--factory-parts -`), which reads no store; the same under this machine's context and a remote one.
  */
 import { Effect } from 'effect';
@@ -69,19 +69,15 @@ const partsOf = (factory: Factory, rules: FactoryRules, instruction: FactoryInst
  */
 export async function templateExported(words: readonly string[], entry: Entry, env: NodeJS.ProcessEnv = process.env) {
   const name = factoryNamed(words) ?? '';
-  const { factory, rules, instruction } = await asked(
+  const { factory, said } = await asked(
     VERB,
     (c) =>
       Effect.all(
-        {
-          factory: c.factories.get({ params: { name } }),
-          rules: c.factories.rules({ params: { name } }),
-          instruction: c.factories.instruction({ params: { name } }),
-        },
+        { factory: c.factories.get({ params: { name } }), said: c.factories.words({ params: { name } }) },
         { concurrency: 'unbounded' },
       ),
     env,
   );
-  const parts = partsOf(factory, rules, instruction, keptAt(name, env));
+  const parts = partsOf(factory, said.rules, said.instruction, keptAt(name, env));
   return piped([...words, '--factory-parts', '-'], JSON.stringify(parts), entry, env);
 }

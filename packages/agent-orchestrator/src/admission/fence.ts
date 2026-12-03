@@ -3,7 +3,7 @@
  * out of her reach (`nemiaFence`), and the prompts the person widened (`widened`). Pure: her task is filed with it (`nemiaSpec`), beside
  * the store's denies and her admission.
  */
-import { agentClassOf, CLIENT_CLASSES, proposedForms, type CommandClass } from './class.ts';
+import { agentClassOf, CLIENT_CLASSES, PROPOSED_INSTEAD, type CommandClass } from './class.ts';
 
 /** An entry of the table as her fence reads it: its name and its class. */
 type Entry = { readonly name: string; readonly class: CommandClass };
@@ -29,8 +29,8 @@ const any = (name: string) => `Bash(nemia ${name}:*)`;
  *   `classBreaks`
  *   requires). Her task is always filed with her admission (`nemiaSpec`); a fence used without it would run these unasked;
  * - a command that reads bare runs unasked, and asks with each word or flag that sets: a word right after its name, a flag anywhere;
- * - a command out of her reach is denied, a factory's definition written by hand among them (`agentClassOf`, and the `factory` form of a
- *   definition's write by itself, `proposedForms`), which she proposes;
+ * - a command out of her reach is denied, and so is each flag that writes a factory's definition by hand (`PROPOSED_INSTEAD`, a deny
+ *   on the flag anywhere on the line), which she proposes;
  * - the client's own verbs (`CLIENT_CLASSES`), `nemia propose` and `nemia proposals approve|decline`, run unasked, and the library's
  *   writes, `nemia library add|rm`, ask;
  * - and any assignment before `nemia` is denied (`ASSIGNED`).
@@ -57,7 +57,7 @@ export function nemiaFence(table: readonly Entry[]) {
       (c.sets === 'none' ? fence.deny : fence.ask).push(...setting);
     } else fence.allow.push(...unasked(name));
   }
-  fence.deny.push(...proposedForms(table.map((entry) => entry.name)).map(any));
+  for (const row of PROPOSED_INSTEAD) fence.deny.push(...row.flags.map((flag) => `Bash(nemia ${row.name} *${flag}*)`));
   fence.deny.push(ASSIGNED);
   return fence;
 }

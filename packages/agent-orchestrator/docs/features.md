@@ -2495,7 +2495,7 @@ and every write she proposes is asked of the person at a prompt, over Remote Con
   list: push, a forced branch delete, a merge, a kill by name, a pull request or release by `gh`, `browser_run_code_unsafe`), and her
   skills: at 5b `recap`, bring-a-gate, `grant-access` and `commission-a-workflow`; card B's (below) are today's. A factory's instruction (`NEMIA.md`) is what she reads
   before acting there, and no step is told it; this repository's is `NEMIA.md` at its root. What every agent hired into a factory is
-  told is the factory's rules, written with `nemia factory rules`.
+  told is the factory's rules, written with `nemia factory words --rules`.
 
 Her machine, drawn by its code:
 

@@ -1,9 +1,10 @@
 /**
  * The class a call of a command is judged by (agent-orchestrator, src/admission/class.ts, `callClassOf`), from the command's class for an
  * agent (`agentClassOf`) and what the call says: a call that writes what an agent proposes instead (a factory's rules or its
- * instruction's words, `PROPOSED_INSTEAD`) is out of reach whatever its class; else a plain class is its own; a command that reads bare and sets with
- * some words (a setter) is a read where the call does not set and its `sets` where it does; and a write that is a read under its dry-run
- * flag (`--dry-run`, `?dryRun=All`) is a read exactly where the call says a dry run in words that read as the shell passes them, and is
+ * instruction's words, `PROPOSED_INSTEAD`) is out of reach whatever its class; else a plain class is its own; a command that reads bare
+ * and sets with some words (a setter) is a read where the call does not set and its `sets` where it does; and a write that is a read
+ * under its dry-run flag (`--dry-run`, `?dryRun=All`) is a read exactly where the call says a dry run in words that read as the shell
+ * passes them, and is
  * asked of the person otherwise. Every reader of a class judges by it alike: the admit hook from a shell line's words, the floor of an
  * agent's standing token and the api's floor from a request's method and query. The fence cannot say a dry run (a harness checks deny,
  * then ask, then allow, and a hook's allow skips no ask rule), so it allows the dry-run form whole and the admit hook asks each call of it
@@ -61,8 +62,7 @@ const callClassSpec = spec<(cls: ClassRead, said: CallSaid) => ClassWord>({
     },
     dryRunIsARead: {
       description: 'A write that reads under its dry-run flag is a read where the call says a dry run in plain words',
-      condition: ({ input: [cls, said], output }) =>
-        cls.form !== 'dry-run' || !trustedDryRun(said) || said.proposes || output === 'read',
+      condition: ({ input: [cls, said], output }) => cls.form !== 'dry-run' || !trustedDryRun(said) || said.proposes || output === 'read',
     },
     noDryRunAsks: {
       description: 'A write that reads under its dry-run flag is asked of the person where the call says no dry run',

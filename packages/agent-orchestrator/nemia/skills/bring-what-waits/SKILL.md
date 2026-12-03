@@ -28,7 +28,7 @@ one more try or, with `--round`, one more round. `nemia refresh <run> --base` br
 Everything else is yours, and is not brought here: a check that did not finish you run again (`nemia retry <run> <step> --recheck`), a
 check that refused the work you report with its exit code, a hold or a merge you do and say. The `verbs` skill classes every verb.
 
-Before any of them, read the factory's instruction (`nemia factory instruction <name>`): a rule there may decide what you recommend.
+Before any of them, read the factory's instruction (`nemia factory words <name>`): a rule there may decide what you recommend.
 
 ## A step at its gate
 
@@ -177,7 +177,7 @@ Bring it:
 - **What stays**: the factory, its repositories, its schedules and its instruction.
 - **What is rewired**: the workflows added and dropped, each hire added, dropped or changed, and the revisions policy before and after.
 - **The rules no longer read**: where the factory keeps rules of its own, the plan says they stop being told once the tree's are, and
-  prints the `nemia factory rules <factory> --file <path>` line that writes them into the tree after the takeover; ask whether they want it.
+  prints the `nemia factory words <factory> --rules <path>` line that writes them into the tree after the takeover; ask whether they want it.
 - **The runs waiting or in flight**, as the board's list counts them, one that finished left off: each keeps the workflow frozen on its
   record; under `follow` they take the tree's hires and rules at their next step.
 - **What it would strand**: a card filed and not started, or a schedule, whose workflow the template does not offer. The takeover is

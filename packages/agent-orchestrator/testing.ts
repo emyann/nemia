@@ -385,7 +385,7 @@ export const attachWorkflowAt = (home: string, opts: { factory: string; workflow
 };
 
 /**
- * `nemia factory instruction` at the store `home`: where the instruction is kept.
+ * `nemia factory words --path` at the store `home`: where the instruction is kept.
  * @param home The store's root folder.
  * @param opts The factory's name, and where its instruction is kept, or undefined to remove the key.
  */

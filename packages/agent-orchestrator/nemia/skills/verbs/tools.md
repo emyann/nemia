@@ -376,155 +376,56 @@ Its arguments:
 - theirs (--theirs at a shell): Whether to take the template's side.
 - text: The words the conflict becomes: the text of a file, never its path.
 
-## factory_rules
+## factory_words
 
 ```text
-  nemia factory rules <name> [--file <path>|- | --clear]
-    a factory's rules and policies: words told to every agent hired into
-    it, after its custom instructions and before the step's own note,
-    kept by the store with the factory. Bare, prints them; --file writes
-    them (- for stdin); --clear removes them. Words only: a frontmatter
-    block is refused. A run keeps the rules it was started with
+  nemia factory words <name> [--rules <path>|- | --clear-rules | --instruction <path>|- | --clear-instruction | --path <path> | --store | --clear-place]
+    a factory's rules and instruction. Bare, prints both. The rules are
+    words told to every agent hired into the factory, after its custom
+    instructions and before the step's own note: --rules writes them (- for
+    stdin), --clear-rules removes them; words only, a frontmatter block is
+    refused, and a run keeps the rules it was started with. The instruction
+    is what Nemia is to know of the factory and no step is told:
+    --instruction writes the text the store keeps for it (- for stdin),
+    --clear-instruction removes that text; --path reads it from a file in
+    the factory's first folder, --store keeps it in the store,
+    --clear-place reads NEMIA.md in the first folder again. One part a call
 ```
 
-Reads a factory's rules: the file they are kept in, their words, and why that file does not read where it does not. Answers FactoryRules.
+Reads a factory's words: its rules (the file they are kept in, their words, and why that file does not read) and its instruction (where it is kept, its words, why the file there does not read, and whether the store keeps text for it). Answers FactoryWords.
 
-Calls `GET /api/factories/:name/rules`.
+Calls `GET /api/factories/:name/words`.
 
 Its arguments:
 
 - name: The factory's name.
 
-## factory_rules_put
+## factory_words_put
 
 ```text
-  nemia factory rules <name> [--file <path>|- | --clear]
-    a factory's rules and policies: words told to every agent hired into
-    it, after its custom instructions and before the step's own note,
-    kept by the store with the factory. Bare, prints them; --file writes
-    them (- for stdin); --clear removes them. Words only: a frontmatter
-    block is refused. A run keeps the rules it was started with
+  nemia factory words <name> [--rules <path>|- | --clear-rules | --instruction <path>|- | --clear-instruction | --path <path> | --store | --clear-place]
+    a factory's rules and instruction. Bare, prints both. The rules are
+    words told to every agent hired into the factory, after its custom
+    instructions and before the step's own note: --rules writes them (- for
+    stdin), --clear-rules removes them; words only, a frontmatter block is
+    refused, and a run keeps the rules it was started with. The instruction
+    is what Nemia is to know of the factory and no step is told:
+    --instruction writes the text the store keeps for it (- for stdin),
+    --clear-instruction removes that text; --path reads it from a file in
+    the factory's first folder, --store keeps it in the store,
+    --clear-place reads NEMIA.md in the first folder again. One part a call
 ```
 
-Writes a factory's rules from the words the body sends. Answers FactoryRules as they are now.
+Writes one part of a factory's words, the one the body names: its rules, the text the store keeps for its instruction, or where its instruction is kept (place); null clears it. A body naming none or more than one part is refused (Invalid), and writes nothing. Answers FactoryWords as they read now, with removed on the part a clear took off.
 
-Calls `PUT /api/factories/:name/rules`.
+Calls `PUT /api/factories/:name/words`.
 
 Its arguments:
 
 - name: The factory's name.
-- words: What every agent hired into the factory is told.
-
-## factory_rules_delete
-
-```text
-  nemia factory rules <name> [--file <path>|- | --clear]
-    a factory's rules and policies: words told to every agent hired into
-    it, after its custom instructions and before the step's own note,
-    kept by the store with the factory. Bare, prints them; --file writes
-    them (- for stdin); --clear removes them. Words only: a frontmatter
-    block is refused. A run keeps the rules it was started with
-```
-
-Clears a factory's rules. Answers FactoryRules, with whether there were any to remove.
-
-Calls `DELETE /api/factories/:name/rules`.
-
-Its arguments:
-
-- name: The factory's name.
-
-## factory_instruction
-
-```text
-  nemia factory instruction <name> [--path <path> | --store | --clear]
-    where a factory's instruction is kept, what Nemia is to know of the
-    factory (its agents are told its rules: nemia factory rules): bare,
-    prints it; --path reads it from a file in the factory's first folder,
-    --store keeps it in the store, --clear reads NEMIA.md in the first
-    folder again
-```
-
-Reads a factory's instruction: where it is kept, its words, why the file there does not read, and whether the store keeps text for it. Answers FactoryInstruction.
-
-Calls `GET /api/factories/:name/instruction`.
-
-Its arguments:
-
-- name: The factory's name.
-
-## factory_instruction_put
-
-```text
-  nemia factory instruction <name> [--path <path> | --store | --clear]
-    where a factory's instruction is kept, what Nemia is to know of the
-    factory (its agents are told its rules: nemia factory rules): bare,
-    prints it; --path reads it from a file in the factory's first folder,
-    --store keeps it in the store, --clear reads NEMIA.md in the first
-    folder again
-```
-
-Places a factory's instruction: at the path the body names, or in the store's own keeping. Answers FactoryInstruction as it is now.
-
-Calls `PUT /api/factories/:name/instruction`.
-
-Its arguments:
-
-- name: The factory's name.
-- path (--path at a shell): The path of a file in the factory's first folder that holds the instruction.
-- store (--store at a shell): True: the store keeps the instruction.
-
-## factory_instruction_delete
-
-```text
-  nemia factory instruction <name> [--path <path> | --store | --clear]
-    where a factory's instruction is kept, what Nemia is to know of the
-    factory (its agents are told its rules: nemia factory rules): bare,
-    prints it; --path reads it from a file in the factory's first folder,
-    --store keeps it in the store, --clear reads NEMIA.md in the first
-    folder again
-```
-
-Clears where a factory's instruction is kept. Answers FactoryInstruction as it is now.
-
-Calls `DELETE /api/factories/:name/instruction`.
-
-Its arguments:
-
-- name: The factory's name.
-
-## factory_instruct
-
-```text
-  nemia factory instruct <name> --file <path>|- | --clear
-    write the instruction the store keeps for a factory (- for stdin), what
-    Nemia is to know of it and no step is told, or remove it with --clear
-```
-
-Writes the words the store keeps as a factory's instruction. Answers FactoryInstruction as it is now.
-
-Calls `PUT /api/factories/:name/instruction/words`.
-
-Its arguments:
-
-- name: The factory's name.
-- words: The text the store keeps for the factory's instruction.
-
-## factory_instruct_delete
-
-```text
-  nemia factory instruct <name> --file <path>|- | --clear
-    write the instruction the store keeps for a factory (- for stdin), what
-    Nemia is to know of it and no step is told, or remove it with --clear
-```
-
-Takes off the words the store keeps as a factory's instruction, leaving where it is placed. Answers FactoryInstruction, with whether there was any text to remove.
-
-Calls `DELETE /api/factories/:name/instruction/words`.
-
-Its arguments:
-
-- name: The factory's name.
+- rules: The rules every agent hired into the factory is told; null removes them.
+- instruction: The text the store keeps for the factory's instruction; null removes it.
+- place: Where the factory's instruction is kept: { path } a file in its first folder, { store: true } the store, or null for NEMIA.md again.
 
 ## factory_trust
 
@@ -692,7 +593,7 @@ Its arguments:
 ```text
   nemia refresh <runId> [<step>] [--base [--off]]
     take the new revisions: a run keeps the workflow, agents, skills and
-    factory rules it resolved when it started, and this pins it to the
+    factory's rules it resolved when it started, and this pins it to the
     ones they hold now, so every filing after it — a new step, a retry,
     a round — is filed on them. What has already been filed is not re-run,
     and the steps the run has are neither added to nor removed. Refused of

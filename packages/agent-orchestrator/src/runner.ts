@@ -482,8 +482,9 @@ export {
   type FilePointed,
 } from './start/files.store.ts';
 export { INBOX_ADD, INBOX_ATTACH, INBOX_DETACH, INBOX_QUEUE, INBOX_RESEND, INBOX_RM, RESEND } from './inbox/commands.verb.ts';
-export { FACTORY_INSTRUCT, FACTORY_INSTRUCTION, factoryInstruction, type FactoryInstruction } from './factory/instruction.verb.ts';
-export { FACTORY_RULES, factoryRules, type FactoryRules } from './factory/rules/rules.verb.ts';
+export { factoryInstruction, type FactoryInstruction } from './factory/instruction.verb.ts';
+export { factoryRules, type FactoryRules } from './factory/rules/rules.verb.ts';
+export { FACTORY_WORDS } from './factory/words.verb.ts';
 /**
  * A factory's own MCP servers: the entries that list its record with each server's state, record one and take one off, and the name
  * rule the board shares.

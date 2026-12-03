@@ -1,13 +1,10 @@
 /**
- * A factory's instruction, what Nemia is to know of the factory and no step is told (its agents are told its rules, `nemia factory rules`),
- * its two verbs each an entry of the command table, each through the Factory door: `nemia factory instruction`, where it is kept — read
- * bare, and set or cleared in the factory's spec — and `nemia factory instruct`, the text the store keeps, written or cleared. The api's
- * Factory `instruction` and `…InstructionWords` verbs (`objects`' Api) call their handlers by their `input`.
+ * A factory's instruction, what Nemia is to know of the factory and no step is told (its agents are told its rules, `nemia factory
+ * words <name> --rules`): where it is kept, set or cleared in the factory's spec, and the text the store keeps, written or cleared,
+ * each through the Factory door, for `nemia factory words` (`words.verb.ts`).
  */
 import path from 'node:path';
-import { Effect, Schema } from 'effect';
-import { FACTORY_INSTRUCT_WORDS, FACTORY_INSTRUCTION_WORDS, FactoryInstructionWords } from 'objects';
-import type { Served } from '../command/entry.verb.ts';
+import { Effect } from 'effect';
 import { defaultFactoryRefusal, DEFAULT_INSTRUCTION, instructionPathRefusal, type InstructionAt } from './factory.ts';
 import type { FactoryInstruction } from './instruction.store.ts';
 import { doorAt, FactoryDoor, filedFactory } from './door/factories.store.ts';
@@ -35,36 +32,6 @@ const instructionNow = (name: string) =>
   });
 
 /**
- * What `nemia factory instruction` takes: the factory, and where to keep its instruction — a path in its first folder, the store, or
- * `clear` — or none of them, a read.
- */
-export const InstructionInput = Schema.Struct({
-  factory: Schema.String,
-  path: Schema.optionalKey(Schema.String),
-  store: Schema.optionalKey(Schema.Boolean),
-  clear: Schema.optionalKey(Schema.Boolean),
-});
-export type InstructionInput = typeof InstructionInput.Type;
-
-/**
- * What `nemia factory instruct` takes: the factory, and the words the store keeps (`objects`' `FactoryInstructionWords`, read by the
- * command line's runner from `--file`) or `clear`.
- */
-export const InstructInput = Schema.Struct({
-  factory: Schema.String,
-  words: Schema.optionalKey(FactoryInstructionWords.fields.words),
-  clear: Schema.optionalKey(Schema.Boolean),
-});
-export type InstructInput = typeof InstructInput.Type;
-
-/** Where `asked` says to keep the instruction: a path, the store, or none, the key cleared; nothing where it says none of them. */
-function placeAsked({ clear, store, path }: InstructionInput) {
-  if (clear === true) return { at: undefined } satisfies { at: InstructionAt | undefined } | undefined;
-  if (store === true) return { at: { store: true } } satisfies { at: InstructionAt | undefined } | undefined;
-  return (path === undefined ? undefined : { at: { path } }) satisfies { at: InstructionAt | undefined } | undefined;
-}
-
-/**
  * The factory `name`'s spec with its instruction kept at `at`, a path kept as `path.normalize` spells it, or, `at` undefined, the key
  * removed, so it reads `NEMIA.md` in its first folder again; written back through the door. Refused before anything is written: a path
  * that is not one (`instructionPathRefusal`, `Invalid`), the factory (`filedFactory`), and one made from a template, whose instruction
@@ -82,7 +49,7 @@ export const instructionPlaced = (name: string, at: InstructionAt | undefined) =
     if (factory.tree !== undefined)
       return yield* Effect.fail(
         new Invalid({
-          message: `${name} is made from a template, and its instruction is its tree's NEMIA.md, at ${path.join(factory.tree, DEFAULT_INSTRUCTION)}: write it with nemia factory instruct ${name} --file <path>. Nothing was changed.`,
+          message: `${name} is made from a template, and its instruction is its tree's NEMIA.md, at ${path.join(factory.tree, DEFAULT_INSTRUCTION)}: write it with nemia factory words ${name} --instruction <path>. Nothing was changed.`,
         }),
       );
     const { instruction: _was, ...rest } = factory;
@@ -91,55 +58,35 @@ export const instructionPlaced = (name: string, at: InstructionAt | undefined) =
   });
 
 /**
- * The instruction of the factory `args` name, after its place is set as they ask (`placeAsked`), if they ask one, in its spec
- * (`instructionPlaced`). Refused, writing nothing: as `FACTORY_INSTRUCTION` says.
+ * The instruction of the factory `name`, after its place is set at `at` in its spec (`instructionPlaced`): a path, the store, or null
+ * for the key cleared; only read where `at` is undefined. Refused, writing nothing: as `instructionPlaced` says.
+ * @param name The factory's name.
+ * @param at Where to keep the instruction, null to clear the key, undefined to read.
  */
-const placed = (args: InstructionInput) =>
+export const placed = (name: string, at: InstructionAt | null | undefined) =>
   Effect.gen(function* () {
-    const name = args.factory;
-    const asked = placeAsked(args);
-    if (asked !== undefined) yield* instructionPlaced(name, asked.at);
+    if (at !== undefined) yield* instructionPlaced(name, at ?? undefined);
     return yield* instructionNow(name);
   });
-
-/**
- * `nemia factory instruction`: where the instruction of the factory `name` is kept — read bare; set to a path in its first folder
- * (`--path`) or to the store (`--store`), or cleared back to `NEMIA.md` in its first folder (`--clear`), in its file (`setInstruction`) —
- * and the instruction read there after. Refused, writing nothing: the default factory, two places at once, a path that is not one, and a
- * factory that is not there or does not read.
- */
-export const FACTORY_INSTRUCTION: Served<FactoryInstruction, InstructionInput> = {
-  ...FACTORY_INSTRUCTION_WORDS,
-  input: InstructionInput,
-  handler: (args) => placed(args),
-};
 
 /** A factory's instruction once written or cleared, and, cleared, whether there was text to remove. */
 type Instructed = FactoryInstruction & { removed?: boolean };
 
 /**
- * `nemia factory instruct`: the instruction the store keeps for the factory `name`, written from `words` or removed with `clear`, and the
- * instruction read after. Refused, writing nothing: the default factory and the factory as `factoryInstruction` refuses it; an instruction
- * its file keeps in its first folder (`Conflict`, naming the file and the move to the store), and blank words (`Invalid`).
+ * The instruction of the factory `name`, after its text in the store is written from `words` or removed where `words` is null, through
+ * the Factory door. Refused, writing nothing: the default factory and the factory as `factoryInstruction` refuses it; an instruction its
+ * file keeps in its first folder (`Conflict`, naming the file and the move to the store), and blank words (`Invalid`).
+ * @param name The factory's name.
+ * @param words The text to keep, or null to remove it.
  */
-export const FACTORY_INSTRUCT: Served<Instructed, InstructInput> = {
-  ...FACTORY_INSTRUCT_WORDS,
-  input: InstructInput,
-  handler: (args) => instructed(args),
-};
-
-/**
- * The instruction of the factory `args` name, after its text in the store is written from their words or removed with `clear`, through
- * the Factory door. Refused, writing nothing: as `FACTORY_INSTRUCT` says.
- */
-const instructed = ({ factory: name, words, clear }: InstructInput) =>
+export const instructed = (name: string, words: string | null) =>
   Effect.gen(function* () {
     const door = (yield* FactoryDoor).instruction;
     const factory = FactoryName.read(name);
-    if (clear === true) {
+    if (words === null) {
       const removed = yield* door.clear(factory);
-      return { ...(yield* door.read(factory)), removed };
+      return { ...(yield* door.read(factory)), removed } satisfies Instructed;
     }
-    yield* door.write(factory, words ?? '');
+    yield* door.write(factory, words);
     return yield* door.read(factory);
   });

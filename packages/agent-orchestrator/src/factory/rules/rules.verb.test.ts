@@ -1,7 +1,7 @@
 /**
- * `nemia factory rules` (`FACTORY_RULES`), what it refuses, as one table: each row refused by kind (`_tag`), exit 2 and the facts its
- * words name, writing nothing — the default factory, a name no factory has, a frontmatter block, blank words — and `--file` with
- * `--clear` refused by its check before anything is read.
+ * `nemia factory words` (`FACTORY_WORDS`) on the rules, what it refuses, as one table: each row refused by kind (`_tag`), exit 2 and the
+ * facts its words name, writing nothing — the default factory, a name no factory has, a frontmatter block, blank words — and more than
+ * one part, or a put naming none, refused by its check before anything is read.
  *
  * Rules read, written, printed and cleared through the command are a person's story in `test/factory-rules.test.ts`. The factory is
  * planted through the Factory door's memory layer (`factoryDoorMemory`), which the command is given: nothing here reads the disk.
@@ -9,7 +9,7 @@
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect } from 'effect';
-import type { RulesInput } from './rules.verb.ts';
+import type { WordsInput } from '../words.verb.ts';
 import { scratch } from 'test-kit/scratch';
 import { done, doorFrom } from '../../../test/door-walks.ts';
 import { aFactory } from '../../../test/factory-walks.ts';
@@ -17,7 +17,7 @@ import { testEngine } from 'agent-runtime/testing';
 import { testPlace } from '../../../place/memory/index.ts';
 import { eachTest, runOver } from '../../../test/placed.ts';
 import { names } from '../../../test/assessed.ts';
-import { FACTORY_RULES } from './rules.verb.ts';
+import { FACTORY_WORDS } from '../words.verb.ts';
 import { FactoryDoor } from '../door/factories.store.ts';
 import { FactoryName } from '../factory.model.ts';
 import { factoryDoorMemory } from '../door/memory.store.ts';
@@ -36,21 +36,21 @@ const door = doorFrom(FactoryDoor, memory);
 done(door.factories.create(aFactory('acme')));
 
 /** The command run with `args`, as the CLI and the api run it, over the memory door. */
-const run = (args: RulesInput) => runWith(engineOf(engine().layer), Effect.provide(FACTORY_RULES.handler(args), memory));
+const run = (args: WordsInput) => runWith(engineOf(engine().layer), Effect.provide(FACTORY_WORDS.handler(args), memory));
 
-describe('REFUSED: `nemia factory rules`, nothing written', () => {
-  const rows: Array<[string, RulesInput, 'Conflict' | 'Missing' | 'Invalid', string[]]> = [
-    ['the default factory, read', { factory: 'default' }, 'Conflict', ['`default`', 'nemia factory rules']],
-    ['the default factory, written', { factory: 'default', words: 'Be kind.' }, 'Conflict', ['`default`', 'nemia factory rules']],
-    ['the default factory, cleared', { factory: 'default', clear: true }, 'Conflict', ['`default`', 'nemia factory rules']],
-    ['a name no factory has', { factory: 'nobody', words: 'Be kind.' }, 'Missing', ['nobody']],
+describe('REFUSED: `nemia factory words` on the rules, nothing written', () => {
+  const rows: Array<[string, WordsInput, 'Conflict' | 'Missing' | 'Invalid', string[]]> = [
+    ['the default factory, read', { factory: 'default' }, 'Conflict', ['`default`', 'nemia factory words']],
+    ['the default factory, written', { factory: 'default', rules: 'Be kind.' }, 'Conflict', ['`default`', 'nemia factory words']],
+    ['the default factory, cleared', { factory: 'default', clearRules: true }, 'Conflict', ['`default`', 'nemia factory words']],
+    ['a name no factory has', { factory: 'nobody', rules: 'Be kind.' }, 'Missing', ['nobody']],
     [
       'rules that open with a frontmatter block',
-      { factory: 'acme', words: '---\nmodel: opus\n---\nBe kind.\n' },
+      { factory: 'acme', rules: '---\nmodel: opus\n---\nBe kind.\n' },
       'Invalid',
       ['RULES.md', 'frontmatter', '`---`'],
     ],
-    ['blank rules', { factory: 'acme', words: '   ' }, 'Invalid', ['acme']],
+    ['blank rules', { factory: 'acme', rules: '   ' }, 'Invalid', ['acme']],
   ];
   for (const [row, args, tag, facts] of rows)
     test(row, async () => {
@@ -62,10 +62,31 @@ describe('REFUSED: `nemia factory rules`, nothing written', () => {
       assert.deepEqual(done(door.factories.list()), ['default', 'acme']);
       assert.equal(done(door.rules.read(FactoryName.read('acme'))).words, null);
     });
-  test('--file with --clear, by the check, before anything is read', () =>
-    names(FACTORY_RULES.check?.({ factory: 'acme', file: 'rules.md', clear: true }), 'nemia factory rules', '--file', '--clear'));
-  test('taken by the check: --file alone, or nothing', () => {
-    assert.equal(FACTORY_RULES.check?.({ factory: 'acme', file: 'rules.md' }), null);
-    assert.equal(FACTORY_RULES.check?.({ factory: 'acme' }), null);
+  test('two parts at once, by the check, before anything is read', () => {
+    for (const args of [
+      { factory: 'acme', rules: 'x', instruction: 'y' },
+      { factory: 'acme', rules: 'x', clearInstruction: true },
+      { factory: 'acme', clearRules: true, store: true },
+      { factory: 'acme', path: 'a.md', store: true },
+    ])
+      names(FACTORY_WORDS.check?.(args), 'nemia factory words', 'one part at a time');
+  });
+  test('two parts at once through the handler (an api body) are refused, writing nothing', async () => {
+    for (const args of [
+      { factory: 'acme', rules: 'x', instruction: 'y' },
+      { factory: 'acme', rules: 'x', store: true },
+    ] as const)
+      await assert.rejects(
+        run(args),
+        (err: Error & { exitCode?: number; _tag?: string }) => [err._tag, err.exitCode].join() === 'Invalid,2',
+      );
+    assert.equal(done(door.rules.read(FactoryName.read('acme'))).words, null);
+  });
+  test('a put naming no part, by the check, by the check', () => {
+    assert.notEqual(FACTORY_WORDS.check?.({ factory: 'acme', put: true }), null);
+  });
+  test('taken by the check: one part, or a read', () => {
+    assert.equal(FACTORY_WORDS.check?.({ factory: 'acme', rules: 'x', put: true }), null);
+    assert.equal(FACTORY_WORDS.check?.({ factory: 'acme' }), null);
   });
 });

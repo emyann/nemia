@@ -221,6 +221,7 @@ const millView: Factory = {
   ],
   costLines: {},
   workflowRepos: {},
+  access: 'record' as const,
   firstWorkflow: null,
 };
 

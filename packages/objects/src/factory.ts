@@ -24,6 +24,7 @@ import { Schema } from 'effect';
 import { API_VERSION, ObjectMeta, describedNumber, listOf } from './meta.ts';
 import { FactoryWritten } from './written.ts';
 import {
+  ACCESS_MODES,
   FACTORY_CONDITION_REASONS,
   FACTORY_CONDITION_STATUSES,
   FACTORY_CONDITION_TYPES,
@@ -109,6 +110,11 @@ export const FactorySpec = Schema.Struct({
     FactoryTemplate.annotate({ description: 'The template it was applied from; absent on a hand-made factory.' }),
   ),
   level: Schema.optionalKey(Schema.Literals(LEVELS).annotate({ description: "Its own level; absent where it follows the store's." })),
+  access: Schema.optionalKey(
+    Schema.Literals(ACCESS_MODES).annotate({
+      description: 'What it does with a call no role grants: record it, or refuse it; absent where it records, as every factory starts.',
+    }),
+  ),
   costLines: Schema.optionalKey(
     Schema.Record(Schema.String, Schema.Finite).annotate({
       description:
@@ -255,7 +261,7 @@ export type Factory = typeof Factory.Type;
 /**
  * A factory written whole (`PUT /api/factories/<name>`, what `nemia apply` sends): its spec as it is to be, and the `resourceVersion` it
  * was read at, which makes the write refused where the factory has changed since (absent: the last writer wins). A write makes no
- * factory, and changes none of its hires, volumes, template or level: each has its own object or verb.
+ * factory, and changes none of its hires, volumes, template, level or access mode: each has its own object or verb.
  */
 export const FactoryWrite = Schema.Struct({
   metadata: Schema.Struct({

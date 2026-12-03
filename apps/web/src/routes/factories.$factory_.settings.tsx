@@ -1,5 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
+import { FactoryAccess } from '@/components/factory/FactoryAccess';
 import { FactoryCostLines } from '@/components/factory/FactoryCostLines';
 import { FactoryHome } from '@/components/factory/FactoryHome';
 import { FactoryInstruction } from '@/components/factory/FactoryInstruction';
@@ -47,10 +48,10 @@ export const Route = createFileRoute('/factories/$factory_/settings')({
  * none); the cost line it sets per workflow it offers, which a gate whose caps pass it says (`FactoryCostLines`); its rules,
  * what every agent hired into it is told (`FactoryRules`); its
  * instruction, what Nemia is to know about it (`FactoryInstruction`); then its triggers, its schedules among them, read for this factory
- * alone (`FactoryTriggers`). The default factory, and a name no factory has, have no settings to keep, and say so: neither the rules
- * nor the instruction is read for them.
- * Right after its head, Nemia's level in the factory (`NemiaFactoryLevel`), a section of its own.
- * Its head says where it is: the factory, leading to its Runs, then Settings.
+ * alone (`FactoryTriggers`); and, after its rules, its access mode (`FactoryAccess`), which the default factory has too. The
+ * default factory, and a name no factory has, have no other settings to keep, and say so: neither the rules nor the instruction is read
+ * for them. Right after its head, Nemia's level in the factory (`NemiaFactoryLevel`), a section of its own. Its head says where it is: the
+ * factory, leading to its Runs, then Settings.
  */
 function SettingsPage() {
   const { factory: name } = Route.useParams();
@@ -73,8 +74,9 @@ function SettingsPage() {
         <>
           <NemiaFactoryLevel name={name} />
           <p data-default-factory className="text-body-medium text-on-surface-variant">
-            The default factory has no file, so it keeps no settings: they are kept by the factories a person makes.
+            The default factory has no file, so it keeps no settings but its access mode: the rest are kept by the factories a person makes.
           </p>
+          <FactoryAccess factory={factory} />
         </>
       ) : (
         <>
@@ -91,6 +93,7 @@ function SettingsPage() {
           <FactoryPrograms name={name} />
           <FactoryCostLines factory={factory} />
           <FactoryRules name={name} />
+          <FactoryAccess factory={factory} />
           <p data-roles-link className="-mt-4 text-body-medium">
             <TextLink to="/factories/$factory/roles" params={{ factory: name }}>
               Roles, and the calls no role granted

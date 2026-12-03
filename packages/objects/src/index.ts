@@ -73,6 +73,10 @@ export {
   type HandedHow,
   INVOLVED_KINDS,
   LEVELS,
+  ACCESS_MODES,
+  ACCESS_REFUSALS,
+  type AccessMode,
+  type AccessRefusal,
   NODE_KINDS,
   MCP_STATES,
   MCP_TRANSPORTS,
@@ -733,6 +737,8 @@ export type { UnlinkedBreak, UnlinkedBreakReason } from './read-verbs.ts';
 export { LEVEL_FORM, LEVEL_WORDS, levelWritten } from './commands-rest-nemia.ts';
 export { OPEN_WORDS, PAIRINGS_APPROVE_WORDS, PAIRINGS_LS_WORDS } from './commands-rest-pairing.ts';
 export { TOKEN_ADD_WORDS, TOKEN_LS_WORDS, TOKEN_RM_WORDS } from './commands-rest-tokens.ts';
+export { ACCESS_WORDS } from './commands-rest-access.ts';
+export { FactoryAccess, FactoryAccessSet } from './factory-api.ts';
 export { Actor, actorWords, Token, TokenList, TokenMint, TokenMinted, TokensGroup } from './token.ts';
 export { STATS_KEYS, STATS_MANUAL, STATS_WORDS, statsRefusal } from './commands-rest-stats.ts';
 export { STATS_MARK_KINDS, StatsGroup, StatsHeadline, StatsHealth, StatsKeyedGroup, StatsStepRow, memoryBytesWord } from './stats-read.ts';

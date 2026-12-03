@@ -65,7 +65,7 @@ export const RoleSpec = Schema.Struct({
 export type RoleSpec = typeof RoleSpec.Type;
 
 /**
- * Who wrote a Role, a RoleBinding or a ClusterRoleBinding: `user`, the person, by a write or an approved proposal; or `template`, the
+ * Who wrote a Role, a RoleBinding or a ClusterRoleBinding: `user`, the person, by a write or an approved proposal; `template`, the
  * factory's template, kept from the factory's tree and changed only there. A ClusterRoleBinding of a template also names its factory.
  */
 export const RoleStatus = Schema.Struct({
@@ -82,6 +82,23 @@ export const RoleStatus = Schema.Struct({
   description: 'Who wrote a Role, a RoleBinding or a ClusterRoleBinding, and for a template ClusterRoleBinding which factory keeps it.',
 });
 export type RoleStatus = typeof RoleStatus.Type;
+
+/**
+ * Where a ClusterRoleBinding comes from: a RoleStatus's `user` or `template`, or `builtin`, one of Nemia's own (`system:discovery`),
+ * served read-only.
+ */
+export const ClusterRoleBindingStatus = Schema.Struct({
+  origin: Schema.Literals(ROLE_ORIGINS).annotate({
+    description:
+      "Who wrote the object: user, the person; template, the factory's template, which keeps it from the factory's tree; or builtin, one of Nemia's own bindings, served read-only.",
+  }),
+  factory: Schema.optionalKey(
+    Schema.String.annotate({
+      description: 'On a ClusterRoleBinding of a template: the factory whose tree ships it and whose subjects it grants.',
+    }),
+  ),
+}).annotate({ description: 'Who wrote a ClusterRoleBinding, and for a template one which factory keeps it.' });
+export type ClusterRoleBindingStatus = typeof ClusterRoleBindingStatus.Type;
 
 /** A role in a factory's namespace. */
 export const Role = Schema.Struct({
@@ -131,8 +148,9 @@ const SubjectNamespace = Schema.optionalKey(
 );
 
 /**
- * Who a binding grants to: an agent, one step of a workflow, or a program. Where it departs from Kubernetes' subjects (User, Group,
- * ServiceAccount): Nemia has none of those, and a subject names no namespace where the binding's scope says it.
+ * Who a binding grants to: an agent, one step of a workflow, a program, or the group of every caller (`system:authenticated`, which
+ * Kubernetes' `system:discovery` is bound to). Where it departs from Kubernetes' subjects (User, Group, ServiceAccount): Nemia has no
+ * User or ServiceAccount, its one Group is that of every caller, and a subject names no namespace where the binding's scope says it.
  */
 export const RoleSubject = Schema.Union([
   Schema.Struct({
@@ -151,7 +169,13 @@ export const RoleSubject = Schema.Union([
     name: Schema.String.annotate({ description: "The program's name." }),
     namespace: SubjectNamespace,
   }),
-]).annotate({ description: 'Who a binding grants to: an agent, one step of a workflow, or a program.' });
+  Schema.Struct({
+    kind: Schema.Literal('Group').annotate({ description: 'A group of callers.' }),
+    name: Schema.Literal('system:authenticated').annotate({
+      description: 'The group of every caller of the api, as Kubernetes names its group of every authenticated user.',
+    }),
+  }),
+]).annotate({ description: 'Who a binding grants to: an agent, one step of a workflow, a program, or the group of every caller.' });
 export type RoleSubject = typeof RoleSubject.Type;
 
 const roleRefOf = <const Kinds extends readonly ['Role', 'ClusterRole'] | readonly ['ClusterRole']>(kinds: Kinds) =>
@@ -205,7 +229,7 @@ export const ClusterRoleBinding = Schema.Struct({
   }),
   metadata: ObjectMeta,
   spec: ClusterRoleBindingSpec,
-  status: RoleStatus,
+  status: ClusterRoleBindingStatus,
 });
 export type ClusterRoleBinding = typeof ClusterRoleBinding.Type;
 

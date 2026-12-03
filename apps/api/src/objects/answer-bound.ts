@@ -13,9 +13,9 @@
 import { Cause, Effect, Exit, Schema } from 'effect';
 import { HttpServerRequest, HttpServerResponse } from 'effect/http';
 import { HttpApiBuilder } from 'effect/http-api';
-import { boundGrantsFor, grantOf, tokenFloor, ungrantedRecorded } from 'agent-orchestrator';
-import { Api, type ApiGetName, Forbidden, READS } from 'objects';
-import { floorEntryOf, floorWords, grantCallerOf, grantRequestOf } from '../caller/index.ts';
+import { accessModeOf, boundGrantsFor, callVerdictOf, grantOf, tokenFloor, ungrantedRecorded, type GrantAnswer } from 'agent-orchestrator';
+import { Api, type ApiGetName, Failed, Forbidden, READS } from 'objects';
+import { floorEntryOf, floorWords, grantCallerOf, grantRequestOf, ungrantedWords } from '../caller/index.ts';
 import { answered, type ApiError, bodyOf, ServedNow, statusOf } from './refused.ts';
 
 /** The JSON length of `text` as a JSON string: its quotes, and each character as `JSON.stringify` escapes it. */
@@ -193,45 +193,106 @@ const isRead = (group: string, name: string) => methodOf(group, name) === 'GET';
 /** `value` as a record of its keys, or none where it is no object. */
 const partsOf = (value: unknown) => (typeof value === 'object' && value !== null ? (value as Readonly<Record<string, unknown>>) : {});
 
+/** The answer of a call let through no judgement a factory at refuse could have refused: `Failed`, naming what did not read. */
+const unjudged = (what: string) =>
+  new Failed({
+    error: `${what}, and a factory at refuse lets no call through unjudged: ask again, and if it fails again read the daemon's log (nemia logs).`,
+  });
+
+/** What `judged` is asked of: the roles' answer's inputs, the caller, and the served request that reads the store. */
+type Asked = {
+  readonly s: Effect.Success<typeof ServedNow>;
+  readonly judged: NonNullable<ReturnType<typeof grantRequestOf>>;
+  readonly who: Extract<ReturnType<typeof grantCallerOf>, { kind: 'subject' }>;
+};
+
+/** The access modes of the factory the request acts in and of the caller's own, read together, as an exit. */
+const modesRead = ({ s, judged, who }: Asked) =>
+  Effect.tryPromise(() =>
+    s.inRequest(
+      Effect.all({
+        request: accessModeOf(judged.request.factory),
+        caller: judged.request.factory === who.factory ? Effect.succeed(undefined) : accessModeOf(who.factory),
+      }),
+    ),
+  ).pipe(Effect.exit);
+
+/**
+ * What a call the roles did not grant becomes: the modes read, the verdict worked out (`callVerdictOf`), the call recorded, and a refusal
+ * answered where a mode refuses. Failed where a mode does not read, or where a call to be refused cannot be recorded.
+ * @param asked The call's request, caller and served request.
+ * @param answer The roles' judgement of it.
+ * @param route The method and path of the request, which a refusal names.
+ */
+const ungrantedDecided = (asked: Asked, answer: GrantAnswer, route: Effect.Effect<string>) =>
+  Effect.gen(function* () {
+    const { s, judged, who } = asked;
+    const modes = yield* modesRead(asked);
+    if (Exit.isFailure(modes)) {
+      if (Cause.hasInterrupts(modes.cause)) return undefined;
+      yield* Effect.logWarning(
+        `the call to ${judged.command} was not judged against the factories' access modes: ${Cause.pretty(modes.cause)}`,
+      );
+      return unjudged("a factory's access mode could not be read");
+    }
+    const decided = callVerdictOf(answer, who, { request: modes.value.request, caller: modes.value.caller ?? modes.value.request });
+    const recorded = yield* Effect.tryPromise(() => s.inRequest(ungrantedRecorded(who, judged.request, judged.command))).pipe(Effect.exit);
+    if (Exit.isFailure(recorded)) {
+      if (Cause.hasInterrupts(recorded.cause)) return undefined;
+      yield* Effect.logWarning(`the call to ${judged.command} was not recorded as ungranted: ${Cause.pretty(recorded.cause)}`);
+      return decided.kind === 'refused' ? unjudged('the call could not be recorded') : undefined;
+    }
+    if (decided.kind !== 'refused') return undefined;
+    const at = decided.by === 'request' ? judged.request.factory : who.factory;
+    return new Forbidden({ reason: 'ungranted', error: ungrantedWords(yield* route, judged.request, judged.command, who, at ?? '') });
+  });
+
 /**
  * The judgement of the roles bound to the caller, for the endpoint `name` of the group `group` called with `args`: where the caller is an
- * agent, its request (`grantRequestOf`) read against the bindings that could hold it (`boundGrantsFor`, `grantOf`), and a call no role
- * grants recorded once (`ungrantedRecorded`). The person's calls read nothing. Judging refuses nothing and changes no answer: whatever
- * fails here is logged and the handler runs as it would have.
+ * agent, its request (`grantRequestOf`) read against the bindings that could hold it (`boundGrantsFor`, `grantOf`), what the call becomes
+ * by the access modes of the factory the request acts in and of the caller's own (`accessModeOf`, `callVerdictOf`), and a call no role
+ * grants recorded once (`ungrantedRecorded`). The roles are judged first and the modes read only for a call they do not grant, so a
+ * granted call reads no mode. The person's calls read nothing. A call refused answers `Forbidden`, reason `ungranted`, naming the
+ * factory that refuses and how to add the rule. Where a mode cannot be read, or the roles cannot be read while a factory is at refuse,
+ * the call is answered `Failed`, never let through unjudged; at record whatever else fails here is logged and the handler runs as it
+ * would have.
  * @param group The endpoint's group.
  * @param name The endpoint's name in its group.
  * @param args The handler's arguments: its path, query and payload.
+ * @param route The method and path of the request, which a refusal names.
+ * @returns The refusal to answer, or undefined where the handler runs.
  */
-const grantJudged = (group: string, name: string, args: ReadonlyArray<unknown>) =>
+const grantJudged = (group: string, name: string, args: ReadonlyArray<unknown>, route: Effect.Effect<string>) =>
   Effect.gen(function* () {
     const s = yield* ServedNow;
     const { caller } = s;
-    if (caller.kind !== 'agent') return;
+    if (caller.kind !== 'agent') return undefined;
     const parts = partsOf(args[0]);
     const judged = grantRequestOf(`${group}.${name}`, parts.params, parts.query, caller);
-    if (judged === undefined) return;
+    if (judged === undefined) return undefined;
     const who = grantCallerOf(caller);
-    if (who.kind !== 'subject') return;
+    if (who.kind !== 'subject') return undefined;
+    const asked = { s, judged, who } satisfies Asked;
     const answer = yield* Effect.tryPromise(() =>
       s.inRequest(Effect.map(boundGrantsFor(judged.request.factory), (bound) => grantOf(judged.request, who, bound))),
-    );
-    if (answer.decision === 'granted') return;
-    yield* Effect.tryPromise(() => s.inRequest(ungrantedRecorded(who, judged.request, judged.command)));
-  }).pipe(
-    Effect.exit,
-    Effect.flatMap((exit) =>
-      Exit.isFailure(exit) && !Cause.hasInterrupts(exit.cause)
-        ? Effect.logWarning(`the call to ${group}.${name} was not judged against the roles: ${Cause.pretty(exit.cause)}`)
-        : Effect.void,
-    ),
-  );
+    ).pipe(Effect.exit);
+    if (Exit.isFailure(answer)) {
+      if (Cause.hasInterrupts(answer.cause)) return undefined;
+      yield* Effect.logWarning(`the call to ${group}.${name} was not judged against the roles: ${Cause.pretty(answer.cause)}`);
+      const read = yield* modesRead(asked);
+      const refusing = Exit.isFailure(read) || read.value.request === 'refuse' || read.value.caller === 'refuse';
+      return refusing ? unjudged('the roles bound to the caller could not be read') : undefined;
+    }
+    return answer.value.decision === 'granted' ? undefined : yield* ungrantedDecided(asked, answer.value, route);
+  });
 
 /**
  * `handler`, the handler of the endpoint `name` of the group `group`, judged first by the floor of an agent's standing token for a caller
  * that is an agent presenting one (`tokenFloor`, the package's), the command its endpoint serves read off the table (`floorEntryOf`): a
  * request past the floor answered 403, `Forbidden` with the floor's reason and words that name what the person does instead
  * (`floorWords`), and the handler never run. The person's tokens and a session's are never judged by the floor: the handler runs as it
- * is, once the roles bound to an agent's caller have judged the call (`grantJudged`), which records and never refuses.
+ * is, once the roles bound to an agent's caller have judged the call (`grantJudged`), which records, and refuses where a factory's
+ * access mode says so.
  * @param group The endpoint's group.
  * @param name The endpoint's name in its group.
  * @param handler The endpoint's handler.
@@ -245,22 +306,24 @@ const floorHandled = <Args extends ReadonlyArray<unknown>, A, E, R>(
     Effect.gen(function* () {
       const { caller } = yield* ServedNow;
       if (caller.kind !== 'agent') return yield* handler(...args);
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      const method = methodOf(group, name) ?? 'POST';
+      const route = `${method} ${new URL(request.url, 'http://api').pathname}`;
       if (!caller.token) {
-        yield* grantJudged(group, name, args);
+        const refused = yield* grantJudged(group, name, args, Effect.succeed(route));
+        if (refused !== undefined) return HttpServerResponse.jsonUnsafe(bodyOf(refused), { status: statusOf(refused) });
         return yield* handler(...args);
       }
-      const method = methodOf(group, name) ?? 'POST';
       const parts = partsOf(args[0]);
       const entry = floorEntryOf(`${group}.${name}`, { method, query: parts.query, payload: parts.payload });
       const answer = yield* answered((s) =>
         s.inRequest(tokenFloor(caller, entry, { method, group, params: parts.params, query: parts.query, payload: parts.payload })),
       );
       if (answer === undefined || answer.decision === 'allow') {
-        yield* grantJudged(group, name, args);
+        const refused = yield* grantJudged(group, name, args, Effect.succeed(route));
+        if (refused !== undefined) return HttpServerResponse.jsonUnsafe(bodyOf(refused), { status: statusOf(refused) });
         return yield* handler(...args);
       }
-      const request = yield* HttpServerRequest.HttpServerRequest;
-      const route = `${method} ${new URL(request.url, 'http://api').pathname}`;
       const namespace = partsOf(parts.params).namespace;
       const factory = typeof namespace === 'string' ? namespace : undefined;
       const refused = new Forbidden({ reason: answer.reason, error: floorWords(route, entry, caller, answer.reason, factory) });

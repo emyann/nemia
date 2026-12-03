@@ -5,4 +5,4 @@
  */
 export { answered, callerGate, onPort, personOnly, Unauthorized } from './caller.ts';
 export { floorEntryOf, floorWords } from './floor.ts';
-export { grantCallerOf, grantRequestOf } from './grant.ts';
+export { grantCallerOf, grantRequestOf, ungrantedWords } from './grant.ts';

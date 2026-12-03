@@ -58,3 +58,26 @@ export const grantCallerOf = (caller: ProposalCaller) =>
         step: caller.step ?? null,
         workflow: caller.workflow ?? null,
       }) satisfies GrantCaller;
+
+/**
+ * The words of a call refused because a factory is at refuse and no role grants it (`Forbidden`, reason `ungranted`): the route, who
+ * called and what the request asked (its verb, resource and sub-resource, the name, the command word), the factory that refuses, and how
+ * to add the rule: a Role and a RoleBinding for the caller, proposed with `nemia propose`, or offered on the factory's Roles page from
+ * its ungranted calls.
+ * @param route The method and path of the request.
+ * @param request What the request asks, in the words a role rule names it.
+ * @param command The command word that reaches its endpoint, or null where none does.
+ * @param who The subject that called.
+ * @param factory The factory at refuse that refused it.
+ */
+export const ungrantedWords = (
+  route: string,
+  request: GrantRequest,
+  command: string | null,
+  who: Extract<GrantCaller, { readonly kind: 'subject' }>,
+  factory: string,
+) => {
+  const resource = request.subresource === null ? request.resource : `${request.resource}/${request.subresource}`;
+  const asked = `${request.verb} ${resource}${request.name === null ? '' : ` ${request.name}`}${command === null ? '' : ` (nemia ${command})`}`;
+  return `${route} asks to ${asked}, and no role grants it to the ${who.holds} ${who.name}: the factory ${factory} refuses what no role grants. Add the rule: write a Role with the rule (verbs ${request.verb}, resources ${resource}) and a RoleBinding to ${who.name} in a file, and send it with \`nemia propose -f <file> -n ${factory}\`, or add it from the Roles page of the factory, /factories/${factory}/roles, which offers it from the ungranted calls. To record such calls instead of refusing them, the person runs \`nemia access ${factory} record\`.`;
+};

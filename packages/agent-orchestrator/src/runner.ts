@@ -639,7 +639,17 @@ export {
   rolesList,
 } from './role/role.verb.ts';
 export { RoleDoor, type RoleDoorShape } from './role/role.store.ts';
-export { grantOf, type GrantAnswer, type GrantCaller, type GrantRequest } from './role/index.ts';
+export { accessModeOf, accessSet } from './role/access.verb.ts';
+export {
+  callVerdictOf,
+  grantOf,
+  type CallMode,
+  type CallModes,
+  type CallVerdict,
+  type GrantAnswer,
+  type GrantCaller,
+  type GrantRequest,
+} from './role/index.ts';
 export { boundGrantsFor } from './role/grant.verb.ts';
 export { ungrantedRecorded } from './role/ungranted.verb.ts';
 export type { TokenSubject } from './token/token.ts';

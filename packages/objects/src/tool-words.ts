@@ -119,16 +119,19 @@ export type LinkedTool = {
 
 /**
  * The tools of `entry`'s links (`served`), in order: the first named by the verb, each space `_` (`inbox add` is the tool
- * inbox_add), every other by its `as`; a later link with no `as` gives no tool, which the orchestrator's `commandBreaks` refuses.
+ * inbox_add), every other by its `as`; a later link with no `as` gives no tool, which the orchestrator's `commandBreaks` refuses. A link
+ * that says `tool: false` gives none, and the first of the others takes the verb's name.
  * @param entry The entry: its name and its links.
  */
 export const toolsOf = (entry: Pick<CommandWords, 'name' | 'served'>) =>
-  (entry.served ?? []).flatMap((link, i) => {
-    const tool = i === 0 ? entry.name.replaceAll(' ', '_') : link.as;
-    return tool === undefined
-      ? []
-      : [{ endpoint: link.endpoint, tool, entry: entry.name, query: link.query ?? {}, task: link.task ?? null } satisfies LinkedTool];
-  });
+  (entry.served ?? [])
+    .filter((link) => link.tool !== false)
+    .flatMap((link, i) => {
+      const tool = i === 0 ? entry.name.replaceAll(' ', '_') : link.as;
+      return tool === undefined
+        ? []
+        : [{ endpoint: link.endpoint, tool, entry: entry.name, query: link.query ?? {}, task: link.task ?? null } satisfies LinkedTool];
+    });
 
 /** The methods a tool calls by. */
 const METHODS: readonly ToolMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];

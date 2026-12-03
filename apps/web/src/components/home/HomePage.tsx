@@ -5,7 +5,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { AtWorkSign, CutFrame, FactoryMark, MeaningTag, SectionHead, TextLink } from '@/components/look';
-import { Body, Label, Title } from '@/components/ui/ds';
+import { Body, Label, Tag, Title } from '@/components/ui/ds';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
 import { openRunsQuery } from '@/lib/api/runs';
 import { storeQuery } from '@/lib/api/store';
@@ -101,6 +101,7 @@ function FactoriesFrame() {
                   {own && <FactoryLine factory={own} />}
                 </span>
                 <span className="flex items-center gap-2">
+                  {own && <Tag data-factory-access={own.access}>Access: {own.access}</Tag>}
                   {signs.alive && <AtWorkSign />}
                   <Body size="medium" component="span" colorRole="on-surface-variant">
                     {signs.inFlight > 0 ? `${signs.inFlight} in flight` : 'at rest'}

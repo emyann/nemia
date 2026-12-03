@@ -398,8 +398,13 @@
       "type": "EventRequest"
     },
     {
+      "term": "Access mode",
+      "meaning": "what a factory does with a call no role grants: `record` answers it and keeps it among the ungranted calls, `refuse` answers it 403 and keeps it; absent means `record`, and only the person writes it (`AccessMode`, `packages/objects/src/words.ts`).",
+      "type": "AccessMode"
+    },
+    {
       "term": "Role subject",
-      "meaning": "who a binding grants to: an agent, one step of a workflow, or a program (`RoleSubject`, `packages/objects/src/role.ts`).",
+      "meaning": "who a binding grants to: an agent, one step of a workflow, a program, or the group of every caller, `system:authenticated` (`RoleSubject`, `packages/objects/src/role.ts`).",
       "type": "RoleSubject"
     },
     {

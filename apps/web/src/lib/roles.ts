@@ -5,15 +5,23 @@
  */
 import { REQUEST_ATTRIBUTES, ruleResourceOf } from 'objects';
 import type { ClusterRole, ClusterRoleBinding, ResourceVerb, Role, RoleBinding, RoleSubject, Stats } from 'objects';
-import type { BoundGrant, GrantOfferOf, Place, RoleAt, UngrantedCall } from '../../contracts/grant-offer.contract.ts';
+import type {
+  BoundGrant,
+  BoundSubject,
+  GrantOffer,
+  GrantOfferOf,
+  Place,
+  RoleAt,
+  UngrantedCall,
+} from '../../contracts/grant-offer.contract.ts';
 
-export type { BoundGrant, GrantOffer, Place, RoleAt, UngrantedCall } from '../../contracts/grant-offer.contract.ts';
+export type { GrantOffer, Place, RoleAt, UngrantedCall } from '../../contracts/grant-offer.contract.ts';
 
 /** One row of `Stats.ungranted`. */
 type UngrantedRow = Stats['ungranted'][number];
 
 /** Whether `subject`, a subject of a binding in `namespace`, is the caller of `call`: as the api's `isCaller` judges it. */
-const holdsCaller = (subject: RoleSubject, namespace: string | null, call: UngrantedCall) => {
+const holdsCaller = (subject: BoundSubject, namespace: string | null, call: UngrantedCall) => {
   const where = subject.namespace !== undefined ? subject.namespace : namespace;
   if (where !== null && where !== call.factory) return false;
   if (subject.kind === 'Agent') return call.subject.kind === 'Agent' && subject.name === call.subject.name;
@@ -133,6 +141,22 @@ export const heldBindingOf = (binding: RoleBinding | ClusterRoleBinding) =>
     subjects: binding.spec.subjects,
   }) satisfies HeldBinding;
 
+/** A binding with its role as the board holds it: what the contract reads, and whether its subjects include the group of every caller. */
+export type HeldGrant = BoundGrant & { readonly everyCaller: boolean };
+
+/**
+ * What the call offers, as the person sees it: granted where a binding to the group of every caller (`system:authenticated`, Nemia's
+ * built-in `system:discovery`) holds a rule that covers it, else what the proved `grantOfferOf` answers of the bindings that name the
+ * caller. The group is kept out of the proved judgement, whose subjects are an agent, a step or a program, so its laws stay proved.
+ * @param call The call no role granted, as the stats count it.
+ * @param grants Each binding with the role it names (`grantsOf`).
+ * @param places Every role and binding of the scopes read (`placesOf`).
+ */
+export const grantOfferFor = (call: UngrantedCall, grants: readonly HeldGrant[], places: readonly Place[]) => {
+  const everyone = grants.find((grant) => grant.everyCaller && inScope(grant, call) && grant.rules.some((rule) => covers(rule, call)));
+  return everyone === undefined ? grantOfferOf(call, grants, places) : ({ kind: 'granted', role: everyone.role } satisfies GrantOffer);
+};
+
 /**
  * Each binding with the role it names, as the contract reads them: a RoleBinding names a Role of its own namespace or a ClusterRole; a
  * binding whose role is not among `roles` is left out.
@@ -155,8 +179,9 @@ export const grantsOf = (roles: readonly HeldRole[], bindings: readonly HeldBind
             builtin: role.builtin,
             rules: role.rules,
             namespace: binding.namespace,
-            subjects: binding.subjects,
-          }) satisfies BoundGrant,
+            subjects: binding.subjects.filter((subject): subject is BoundSubject => subject.kind !== 'Group'),
+            everyCaller: binding.subjects.some((subject) => subject.kind === 'Group' && subject.name === 'system:authenticated'),
+          }) satisfies HeldGrant,
       ),
   );
 

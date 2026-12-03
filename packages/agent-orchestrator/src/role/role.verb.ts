@@ -2,7 +2,8 @@
  * The programs over access control a caller asks of the api: list and read the four kinds as objects' `Role`, `ClusterRole`,
  * `RoleBinding` and `ClusterRoleBinding`; write one whole and remove one, the person's alone (`Forbidden`, `person-only`, for an agent's
  * session). A Role and a RoleBinding are in a factory's namespace; the other two are store-wide, the ClusterRole list starting with
- * Nemia's built-in `view`, `edit` and `admin` (`builtin.ts`), which are read-only: writing or removing one is `Invalid`.
+ * Nemia's built-in `view`, `edit`, `admin` and `system:discovery` (`builtin.ts`), which are read-only: writing or removing one is
+ * `Invalid`.
  */
 import { Effect } from 'effect';
 import {
@@ -21,7 +22,7 @@ import type { ProposalCaller } from '../caller/index.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { atRevisions, type AtRevisions } from '../object/listed.verb.ts';
 import type { WatchedKind } from '../list-watch/index.ts';
-import { BUILTIN_ROLE_NAMES, builtinClusterRoles } from './builtin.ts';
+import { BUILTIN_ROLE_NAMES, DISCOVERY_NAME, builtinClusterRoleBindings, builtinClusterRoles } from './builtin.ts';
 import { RoleDoor, type RoleCollection, type RoleDoorShape, type RoleRecord } from './role.store.ts';
 
 /** The refusal of an agent's session writing access control. */
@@ -42,6 +43,7 @@ type Serving<Spec, Obj> = {
   readonly collection: (door: RoleDoorShape) => RoleCollection<Spec>;
   readonly object: (record: RoleRecord<Spec>, at: AtRevisions) => Obj;
   readonly builtins?: (at: AtRevisions) => readonly Obj[];
+  readonly builtinNames?: readonly string[];
 };
 
 /** The four verbs of one kind. */
@@ -51,7 +53,7 @@ function verbsOf<Spec, Obj extends { readonly metadata: { readonly name: string 
       ? `/api/namespaces/${namespace}/${serving.kind.toLowerCase()}s/${name}`
       : `/api/${serving.kind.toLowerCase()}s/${name}`;
   const at = Effect.flatMap(StoreRoot, (home) => atRevisions(serving.kind, home));
-  const builtinNamed = (name: string) => serving.builtins !== undefined && BUILTIN_ROLE_NAMES.some((n) => n === name);
+  const builtinNamed = (name: string) => serving.builtinNames?.includes(name) === true;
   return {
     list: (namespace: string | null) =>
       Effect.gen(function* () {
@@ -143,6 +145,7 @@ const clusterRoles = verbsOf<RoleSpec, ClusterRole>({
   what: 'cluster role',
   namespaced: false,
   collection: (door) => door.clusterRoles,
+  builtinNames: [...BUILTIN_ROLE_NAMES, DISCOVERY_NAME],
   object: (record, at) => ({
     apiVersion: API_VERSION,
     kind: 'ClusterRole',
@@ -176,6 +179,7 @@ const clusterBindings = verbsOf<ClusterRoleBindingSpec, ClusterRoleBinding>({
   what: 'cluster role binding',
   namespaced: false,
   collection: (door) => door.clusterBindings,
+  builtinNames: [DISCOVERY_NAME],
   object: (record, at) => ({
     apiVersion: API_VERSION,
     kind: 'ClusterRoleBinding',
@@ -183,6 +187,12 @@ const clusterBindings = verbsOf<ClusterRoleBindingSpec, ClusterRoleBinding>({
     spec: record.spec,
     status: statusOf(record),
   }),
+  builtins: (at) =>
+    builtinClusterRoleBindings(BUILTIN_SINCE).map((binding) => ({
+      ...binding,
+      spec: { roleRef: { ...binding.spec.roleRef }, subjects: binding.spec.subjects.map((s) => ({ ...s })) },
+      metadata: { ...binding.metadata, resourceVersion: at.stamp(undefined, binding.metadata.name) },
+    })),
 });
 
 /**

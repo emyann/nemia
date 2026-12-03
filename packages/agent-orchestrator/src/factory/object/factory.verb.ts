@@ -92,6 +92,16 @@ const objectOf = (at: AtRevisions, meta: Omit<ObjectMeta, 'resourceVersion'>, sp
   }) satisfies FactoryObject;
 
 /**
+ * The factory `name`'s access mode as the spec says it: `refuse` where its record says so, none where it is at record. A record that
+ * does not read says `refuse`, as the api judges a call under it (it fails closed).
+ */
+const ownAccess = (home: string, name: string) =>
+  doorAt(home, (door) => door.access.read(FactoryName.read(name))).pipe(
+    Effect.map((mode) => (mode === 'refuse' ? { access: mode } : {})),
+    Effect.catch(() => Effect.succeed({ access: 'refuse' as const })),
+  );
+
+/**
  * The factory `name`'s own default level, from its level record: none where it follows the store's, an error where the record does not
  * read.
  */
@@ -182,6 +192,7 @@ const filedOf = Effect.fn('filedOf')(function* (listing: FactoryListing, home: s
       ? {}
       : { template: { source: listing.template.source, version: listing.template.version, params: { ...listing.template.params } } }),
     ...('level' in level ? { level: level.level } : {}),
+    ...(yield* ownAccess(home, listing.name)),
   };
   return { metadata: { ...meta, generation: generationOf(listing) }, spec };
 });
@@ -193,13 +204,14 @@ const filedOf = Effect.fn('filedOf')(function* (listing: FactoryListing, home: s
  * @param home The store's root, whose time of birth is the default factory's.
  * @param at The revisions of the Factory kind.
  */
-const defaultFactoryObject = (home: string, at: AtRevisions) =>
-  objectOf(
+const defaultFactoryObject = Effect.fn('defaultFactoryObject')(function* (home: string, at: AtRevisions) {
+  return objectOf(
     at,
     { name: DEFAULT_NAMESPACE, creationTimestamp: bornAt(home) },
-    { hires: {}, volumes: [] },
+    { hires: {}, volumes: [], ...(yield* ownAccess(home, DEFAULT_NAMESPACE)) },
     { conditions: [], untrusted: [] },
   ) satisfies FactoryObject;
+});
 
 /**
  * Every factory's object: the default, then each of `listed`, read at `home`.
@@ -208,7 +220,7 @@ const defaultFactoryObject = (home: string, at: AtRevisions) =>
  * @param at The revisions of the Factory kind.
  */
 export const factoryObjectsOf = Effect.fn('factoryObjectsOf')(function* (listed: FactoryListed, home: string, at: AtRevisions) {
-  const objects: FactoryObject[] = [defaultFactoryObject(home, at)];
+  const objects: FactoryObject[] = [yield* defaultFactoryObject(home, at)];
   for (const l of listed.factories) objects.push(yield* factoryObjectOf(l, listed, home, at));
   return objects;
 });
@@ -258,7 +270,7 @@ export const factoryFiled = Effect.fn('factoryFiled')(function* (home: string, n
     return filed;
   }
   yield* unlisted(home, name);
-  const filed: Filed = { factory: defaultFactoryObject(home, yield* atRevisions('Factory', home)), listing: undefined };
+  const filed: Filed = { factory: yield* defaultFactoryObject(home, yield* atRevisions('Factory', home)), listing: undefined };
   return filed;
 });
 
@@ -277,7 +289,7 @@ export const factoryObject = Effect.fn('factoryObject')(function* (home: string,
   const listing = listed.factories.find((l) => l.name === name);
   if (listing !== undefined) return yield* factoryObjectOf(listing, listed, home, at);
   yield* unlisted(home, name);
-  return defaultFactoryObject(home, at);
+  return yield* defaultFactoryObject(home, at);
 });
 
 /** The entry of the command table named `name`. */

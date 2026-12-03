@@ -35,13 +35,40 @@ import { Trigger, TriggerList, TriggerWrite } from './trigger.ts';
 import { Program, ProgramList } from './program.ts';
 import { Volume, VolumeApply, VolumeList } from './volume.ts';
 import { cardParams, namespaceParams, factoryParams, factoryOwnParams, libraryParams, libraryAddParams } from './api-params.ts';
-import { listQuery, objectErrors } from './api-errors.ts';
+import { Forbidden, listQuery, objectErrors } from './api-errors.ts';
 import { DRY_RUN_ALL } from './commands-flags.ts';
+import { UngrantedRow } from './server-api.ts';
+import { ACCESS_MODES } from './words.ts';
 
 /** `?dryRun=All`: the request previews itself, every stage run but the write (Kubernetes' `dryRun`). */
 const dryRunQuery = Schema.optionalKey(
   Schema.Literal(DRY_RUN_ALL).annotate({ description: 'All previews the call: nothing is written, and the answer is the plan.' }),
 );
+
+/** The body of `PUT /api/factories/:name/access`: the mode the factory is to be at. */
+export const FactoryAccessSet = Schema.Struct({
+  mode: Schema.Literals(ACCESS_MODES).annotate({
+    description: 'What the factory is to do with a call no role grants: record it, or refuse it.',
+  }),
+}).annotate({ description: 'The access mode a factory is to be switched to.' });
+export type FactoryAccessSet = typeof FactoryAccessSet.Type;
+
+/**
+ * What a switch of a factory's access mode answers: the mode it stands at after, whether the request only previewed, and, from the
+ * Ungranted records, each kind of call that would now be refused, counted, by who made it.
+ */
+export const FactoryAccess = Schema.Struct({
+  factory: Schema.String.annotate({ description: 'The factory whose mode it is.' }),
+  mode: Schema.Literals(ACCESS_MODES).annotate({
+    description: 'The mode the factory stands at after the request; on a dry run, the mode it would stand at, the stored one unchanged.',
+  }),
+  dryRun: Schema.Boolean.annotate({ description: 'Whether the request only previewed the switch: nothing was written.' }),
+  refused: Schema.Array(UngrantedRow).annotate({
+    description:
+      'Each distinct call, from the Ungranted records, that no role grants now and that the factory would refuse at refuse, by who made it; empty at record.',
+  }),
+}).annotate({ description: "A factory's access mode and the calls it refuses." });
+export type FactoryAccess = typeof FactoryAccess.Type;
 
 /** The factory's kinds and a page of each, named so that the document holds each as a component. */
 const FactoryObject = Factory.annotate({ identifier: 'Factory' });
@@ -86,6 +113,16 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
   }).annotate(
     OpenApi.Description,
     "Writes a factory's spec whole, at the resourceVersion it was read at: the workflows it offers and the repository each works on, its harness settings, revisions policy, cost lines, label values, radius and first workflow. It makes no factory (Missing, naming nemia factory add) and changes none of its hires, volumes, template or level (Invalid, naming each: a Hire or a Volume is written by its own PUT, the template by nemia factory upgrade, the level by nemia level). Answers the Factory as it reads after, with the file written.",
+  ),
+  HttpApiEndpoint.put('setAccess', '/api/factories/:name/access', {
+    params: factoryParams,
+    query: { dryRun: dryRunQuery },
+    payload: FactoryAccessSet,
+    success: FactoryAccess,
+    error: [...objectErrors, Forbidden],
+  }).annotate(
+    OpenApi.Description,
+    "Switches a factory's access mode, record or refuse, which only the person writes. At refuse a call from a session, a command node or a program that no role grants is answered 403 (Forbidden, reason ungranted) and kept in the Ungranted records; at record it is answered as it always was and kept. Answers FactoryAccess: the mode and, from the Ungranted records, each kind of call that would now be refused, by agent, step or program. With ?dryRun=All nothing is written. The switch warns and never blocks. A factory the store does not list is Missing, naming nemia get factories.",
   ),
   HttpApiEndpoint.get('words', '/api/factories/:name/words', {
     params: factoryParams,

@@ -3,10 +3,12 @@
  * files of the folder (`factories.store.ts`, `records.store.ts`) are the door's own, and are not on it.
  */
 export {
+  ACCESS_PREFIX,
   APPLIED_PREFIX,
   FACTORIES_PREFIX,
   LEVELS_PREFIX,
   SERVERS_PREFIX,
+  accessKey,
   appliedKey,
   factoryKey,
   levelKey,

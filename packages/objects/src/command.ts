@@ -123,10 +123,12 @@ export type Spec = {
  * or the read the client's verb prints — and the tool it is on the MCP port: the command's name, its spaces as `_`, for the first link of
  * an entry; `as` for every other. `query`, the values of the endpoint's query keys its tool sends where a call gives none (a call that
  * gives one, an empty one included, sends its own). `task`, how its tool answers as an MCP task where a caller declares the tasks
- * extension (`LinkTask`); a link with none always answers its result.
+ * extension (`LinkTask`); a link with none always answers its result. `tool: false` says the endpoint is the person's alone and the
+ * port lists no tool for it: a verb nothing an agent may call needs.
  */
 export type CommandLink = {
   readonly endpoint: ApiEndpointName;
+  readonly tool?: false;
   readonly as?: string;
   readonly query?: Readonly<Record<string, string>>;
   readonly task?: LinkTask;

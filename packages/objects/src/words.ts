@@ -336,6 +336,21 @@ export const LEVELS = ['manual', 'semi-auto', 'auto'] as const;
 export type Level = (typeof LEVELS)[number];
 
 /**
+ * What a factory does with a call no role grants: `record` answers it as it always was and keeps it in the Ungranted records; `refuse`
+ * answers it 403 and keeps it. A factory with no mode written is at `record`.
+ */
+export const ACCESS_MODES = ['record', 'refuse'] as const;
+
+/** One of `ACCESS_MODES`. */
+export type AccessMode = (typeof ACCESS_MODES)[number];
+
+/** Why the api refuses a call no role grants, at a factory at `refuse` (a 403, `Forbidden`'s `reason`). */
+export const ACCESS_REFUSALS = ['ungranted'] as const;
+
+/** One of `ACCESS_REFUSALS`. */
+export type AccessRefusal = (typeof ACCESS_REFUSALS)[number];
+
+/**
  * The runtime's task phases, as Nemia's level says her session's (`NemiaLevel.phase`): the closed set a task's view stands in, held
  * equal to the runtime's `TaskPhase` by the orchestrator's typecheck (`runtime-client.ts`).
  */

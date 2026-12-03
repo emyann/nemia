@@ -5,7 +5,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { ACCESS_RESOURCES, RULE_VOCABULARY } from 'objects';
-import { BUILTIN_ROLE_NAMES, builtinClusterRoles, builtinGrants } from '../src/role/builtin.ts';
+import { BUILTIN_ROLE_NAMES, DISCOVERY_NAME, builtinClusterRoles, builtinGrants } from '../src/role/builtin.ts';
 
 const pairsOf = (rules: readonly { readonly resources: readonly string[]; readonly verbs: readonly string[] }[]) =>
   rules.flatMap((rule) => rule.resources.flatMap((resource) => rule.verbs.map((verb) => `${resource} ${verb}`))).sort();
@@ -14,9 +14,9 @@ test('each built-in role grants exactly the pairs of the vocabulary builtinGrant
   const roles = builtinClusterRoles('2026-01-01T00:00:00.000Z');
   assert.deepEqual(
     roles.map((role) => role.metadata.name),
-    [...BUILTIN_ROLE_NAMES],
+    [...BUILTIN_ROLE_NAMES, DISCOVERY_NAME],
   );
-  for (const role of roles) {
+  for (const role of roles.filter((one) => one.metadata.name !== DISCOVERY_NAME)) {
     const expected = RULE_VOCABULARY.flatMap((entry) =>
       entry.verbs
         .filter((verb) => builtinGrants(role.metadata.name as 'view', entry.resource, verb, ACCESS_RESOURCES))
@@ -25,6 +25,12 @@ test('each built-in role grants exactly the pairs of the vocabulary builtinGrant
     assert.deepEqual(pairsOf(role.spec.rules), expected, role.metadata.name);
     assert.equal(role.status.origin, 'builtin');
   }
+});
+
+test('the discovery role grants a get of discovery and of health, and nothing else', () => {
+  const role = builtinClusterRoles('2026-01-01T00:00:00.000Z').find((one) => one.metadata.name === DISCOVERY_NAME);
+  assert.deepEqual(pairsOf(role?.spec.rules ?? []), ['discovery get', 'health get']);
+  assert.equal(role?.status.origin, 'builtin');
 });
 
 test('only admin reaches the roles and bindings', () => {

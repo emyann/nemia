@@ -258,7 +258,7 @@ function linkBreaks(c: Entry) {
     breaks.push(
       `${c.name} is a command the client holds and links no endpoint, so the MCP port has no tool for it: give it served, the endpoint its runner in apps/cli calls`,
     );
-  for (const link of (c.served ?? []).slice(1))
+  for (const link of (c.served ?? []).filter((one) => one.tool !== false).slice(1))
     if (link.as === undefined)
       breaks.push(
         `${c.name}'s link to ${link.endpoint} names no tool: give it as, the tool's name on the port, as only the first link takes the verb's`,

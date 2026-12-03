@@ -309,7 +309,7 @@ export const StatsQuery = {
 };
 
 /** One kind of call no role granted, counted: who made it, where, and what it asked, with how many times (`Stats.ungranted`). */
-const UngrantedRow = Schema.Struct({
+export const UngrantedRow = Schema.Struct({
   subject: Schema.Struct({
     kind: Schema.Literals(['Agent', 'Step', 'Program']).annotate({ description: "What the caller's token was minted for." }),
     name: Schema.String.annotate({ description: 'The name of the agent, step or program.' }),

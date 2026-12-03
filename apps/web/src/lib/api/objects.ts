@@ -27,6 +27,7 @@
 import { Cause, Effect, Exit, Option, Schema } from 'effect';
 import { FetchHttpClient } from 'effect/http';
 import {
+  type AccessMode,
   apiClient,
   Agent,
   AgentCopied,
@@ -51,6 +52,7 @@ import {
   type FactoryCreate,
   FactoryCreated,
   FactoryList,
+  FactoryAccess,
   FactoryTrusted,
   FactoryWords,
   type FactoryWordsWrite,
@@ -659,6 +661,15 @@ export const factories = {
    */
   put: (name: string, body: FactoryWrite) =>
     call((c) => c.factories.put({ params: { name }, payload: body }), write(Factory, SETTINGS_WRITTEN)),
+  /**
+   * The access mode of the factory `name` switched to `mode`, which only the person writes; with `dryRun` nothing is written and the answer
+   * lists, from the Ungranted records, each call that would now be refused.
+   */
+  setAccess: (name: string, mode: AccessMode, dryRun: boolean) =>
+    call(
+      (c) => c.factories.setAccess({ params: { name }, payload: { mode }, query: dryRun ? { dryRun: 'All' } : {} }),
+      write(FactoryAccess, SETTINGS_WRITTEN),
+    ),
   /** The places of the factory `name` trusted, asking each harness that keeps a trust: what was asked for each place. */
   trust: (name: string) => call((c) => c.factories.trust({ params: { name } }), write(FactoryTrusted, SETTINGS_WRITTEN)),
 };

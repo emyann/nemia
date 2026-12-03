@@ -109,6 +109,10 @@ export function factoryDoorOver(layer: FactoryLayer) {
       write: (name, level) =>
         notDefault(name, defaultWriteRefusal('level'), Effect.andThen(nameChecked(name), layer.level.write(name, level))),
     },
+    access: {
+      read: layer.access.read,
+      write: (name, mode) => Effect.andThen(nameChecked(name), layer.access.write(name, mode)),
+    },
     rules: {
       read: (name) => notDefaultBy(name, 'rules', layer.rules.read(name)),
       write: (name, words) => notDefaultBy(name, 'rules', Effect.andThen(nameChecked(name), layer.rules.write(name, words))),
@@ -227,6 +231,7 @@ export const factoryLayerOf = (records: ReturnType<typeof factoryRecords>, files
   ({
     factories: records.factories,
     level: records.level,
+    access: records.access,
     servers: records.servers,
     status: records.status,
     rules: files.rules,

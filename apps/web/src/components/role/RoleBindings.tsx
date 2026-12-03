@@ -12,7 +12,9 @@ const HEAD = 'uppercase';
  * @param subject The binding's subject.
  */
 export const subjectWords = (subject: RoleSubject) =>
-  `${subject.kind === 'Step' ? `step ${subject.workflow}.${subject.name}` : `${subject.kind.toLowerCase()} ${subject.name}`}${subject.namespace === undefined ? '' : ` in ${subject.namespace}`}`;
+  subject.kind === 'Group'
+    ? 'every caller'
+    : `${subject.kind === 'Step' ? `step ${subject.workflow}.${subject.name}` : `${subject.kind.toLowerCase()} ${subject.name}`}${subject.namespace === undefined ? '' : ` in ${subject.namespace}`}`;
 
 /** Where a binding reaches: its factory, or every one. */
 const whereOf = (binding: HeldBinding) => binding.namespace ?? 'store-wide';

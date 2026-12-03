@@ -35,6 +35,7 @@ const factory = (name: string, extra: Partial<Factory> = {}) =>
     workflows: ['build'],
     hires: { 'build/implement': 'implementer' },
     error: null,
+    access: 'record' as const,
     commands: {
       attach: `nemia edit factories/${name}`,
       rm: `nemia delete factories/${name}`,

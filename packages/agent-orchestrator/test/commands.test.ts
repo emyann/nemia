@@ -142,6 +142,7 @@ test("each command is served on the CLI alone, on the api alone, or on both and 
       ['resume', 'typed'],
       ['paused', 'api'],
       ['level', 'cli'],
+      ['access', 'cli'],
       ['memory', 'cli'],
       ['policy', 'cli'],
       ['policy propose', 'typed'],

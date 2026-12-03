@@ -264,8 +264,18 @@
       "type": "RunSize"
     },
     {
+      "term": "Home",
+      "meaning": "the board's first page, `/`: what waits on the person across every factory in a yellow cut frame, then each factory the sidebar lists with how many of its runs are in flight and links to its Inbox and its Runs; with no factory, how to make one from the command line (`HomePage`, `apps/web/src/components/home/HomePage.tsx`). It reads the sidebar's one store-wide read of the runs not finished (`useFactoryLines`, `apps/web/src/lib/useFactoryLines.ts`).",
+      "retired": [
+        {
+          "spelling": "Factories page",
+          "card": "board: Home replaces the Factories page"
+        }
+      ]
+    },
+    {
       "term": "Welcome",
-      "meaning": "the page a fresh store opens on, `/welcome`, in place of the empty Factories page: a store with no harness activated and no factory filed, whose person has not skipped the harness in this browser (`welcomeAsked`, `apps/web/src/lib/welcome.ts`); it activates a harness and shows its two checks (`WelcomePage`, `apps/web/src/components/welcome/WelcomePage.tsx`)."
+      "meaning": "the page a fresh store opens on, `/welcome`, in place of an empty Home: a store with no harness activated and no factory filed, whose person has not skipped the harness in this browser (`welcomeAsked`, `apps/web/src/lib/welcome.ts`); it activates a harness and shows its two checks (`WelcomePage`, `apps/web/src/components/welcome/WelcomePage.tsx`)."
     },
     {
       "term": "Factory step",

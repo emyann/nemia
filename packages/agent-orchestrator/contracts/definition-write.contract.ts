@@ -6,7 +6,7 @@
  * alone, at the library's level alone, never a checkout nor what Nemia builds in: a builtin is never changed in place, and a replace of
  * one is written as the person's copy that shadows it. A library definition a factory uses is never removed: the refusal names each.
  * A factory's own definitions — its tree, origin `factory` — change the factory's way, never through this path: a proposal, `nemia
- * propose -f <file> -n <factory>`, which the person approves, or an agent within its delegation at auto; and a library definition is
+ * propose -f <file> -n <factory>`, which the person approves, or an agent its roles let, at auto; and a library definition is
  * written at the library, never in a namespace. So a refusal in a namespace says which way the definition changes (`way`): the library's,
  * or the factory's. Its kind is the api's answer (its `refusedAs`); its words are nobody's law. A version's judgement stays
  * `definitionVersionRefusal`'s and `workflowVersionRefusal`'s, after this one lets a write through.

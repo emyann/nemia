@@ -24,7 +24,7 @@ export const Route = createFileRoute('/factories/$factory')({
 });
 
 /**
- * A name the api lists no factory by says so, how to make it, and leads back to the Factories: no route of the api is asked about it.
+ * A name the api lists no factory by says so, how to make it, and leads back to Home: no route of the api is asked about it.
  * A listed name never draws: its loader redirects to its Runs.
  */
 function FactoryPage() {
@@ -36,7 +36,7 @@ function FactoryPage() {
 /** A button to a route, as the router draws its links (`routeLink`). */
 const RouterLinkButton = routeLink(Button);
 
-/** A name no factory has: say so, how to make it (`fileFactory`, as the api answers it), and lead back to the Factories. */
+/** A name no factory has: say so, how to make it (`fileFactory`, as the api answers it), and lead back to Home. */
 function NoSuchFactory({ name }: { name: string }) {
   const { data: store } = useQuery(storeQuery);
   return (
@@ -50,7 +50,7 @@ function NoSuchFactory({ name }: { name: string }) {
           }
           supportingText={
             <>
-              The factories are listed on the Factories page. Make one named {name} from the command line
+              Every factory is listed on Home. Make one named {name} from the command line
               {store ? (
                 <>
                   {' '}
@@ -62,7 +62,7 @@ function NoSuchFactory({ name }: { name: string }) {
           }
           actions={
             <RouterLinkButton to="/" variant="outlined" size="xsmall">
-              Go to Factories
+              Go to Home
             </RouterLinkButton>
           }
           classNames={{ header: 'mb-0', actions: 'mt-0 justify-start' }}

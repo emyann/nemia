@@ -7,14 +7,13 @@ import { DEFINITION_ORIGINS, type DefinitionOrigin } from 'objects';
 import type { PagePlace } from './api/workflows.ts';
 
 /**
- * What the bar shows: the start of a run in a factory, or in none yet (`null`), which asks which first; a factory, a run, a step of a run,
+ * What the bar shows: the start of a run in a factory, or in none yet (`null`), which asks which first; a run, a step of a run,
  * a step of a workflow (`spec`), read from its origin (`from`: the factory's own tree, the repository's or the user library), the machine's
  * gauges the top bar opens: the daemon, the feed, what is at work, the quota and the version, whole, or the runs waiting on you across
  * every factory, which the Runs page opens under what waits on you.
  */
 export type Bar =
   | { kind: 'start'; factory: string | null }
-  | { kind: 'factory'; factory: string }
   | { kind: 'run'; run: string }
   | { kind: 'step'; run: string; step: string }
   | { kind: 'spec'; from: DefinitionOrigin; workflow: string; step: string }
@@ -24,7 +23,6 @@ export type Bar =
 /** The name of the modal sheet that shows each kind of bar, on a narrow screen: the sheet is a dialog, read by this name. */
 export const BAR_NAMES: Record<Bar['kind'], string> = {
   start: 'Start a run',
-  factory: 'Factory',
   run: 'Run',
   step: 'Step',
   spec: "Workflow's step",
@@ -66,7 +64,6 @@ const WAITING = 'waiting';
 /** Each kind of bar the address names, by its word, read from the non-empty name after its `:`; none for a name the kind refuses. */
 const PARSERS: Record<string, (name: string) => Bar | undefined> = {
   start: (name) => ({ kind: 'start', factory: name }),
-  factory: (name) => ({ kind: 'factory', factory: name }),
   run: (name) => (name.includes('/') ? undefined : { kind: 'run', run: name }),
   step: stepOf,
   spec: specOf,
@@ -74,7 +71,7 @@ const PARSERS: Record<string, (name: string) => Bar | undefined> = {
 
 /**
  * The bar `value` names in the address — `start`, the bare word, for a start that asks its factory first, `gauges`, the bare word, for the
- * machine's gauges, `waiting`, the bare word, for the runs waiting on you, `start:<factory>`, `factory:<factory>`, `run:<run>`,
+ * machine's gauges, `waiting`, the bare word, for the runs waiting on you, `start:<factory>`, `run:<run>`,
  * `step:<run>/<step>` or `spec:<from>/<workflow>/<step>` — or none for anything else: another kind bare or with
  * an empty name, a run with a `/` in its id, a `from` that is no origin, not a string. A factory keeps its whole name. A run id
  * is a file name in the store and a workflow's name its folder's, so a step's address splits at its first `/`, a workflow's step's at its
@@ -100,8 +97,6 @@ export function barValue(bar: Bar) {
   switch (bar.kind) {
     case 'start':
       return bar.factory === null ? ASKING : `start:${bar.factory}`;
-    case 'factory':
-      return `factory:${bar.factory}`;
     case 'run':
       return `run:${bar.run}`;
     case 'step':
@@ -133,11 +128,10 @@ const sameBar = (one: Bar, other: Bar) => barValue(one) === barValue(other);
 export const nextBar = (open: Bar | undefined, pressed: Bar) => (open && sameBar(open, pressed) ? undefined : pressed);
 
 /**
- * The page Open visits from the bar: a factory's Runs, a run's page, a step's session, a workflow's step's page, or none for what is no
+ * The page Open visits from the bar: a run's page, a step's session, a workflow's step's page, or none for what is no
  * page, the start of a run, the gauges and the runs waiting on you.
  */
 type BarPage =
-  | { to: '/factories/$factory'; params: { factory: string } }
   | { to: '/runs/$runId'; params: { runId: string } }
   | { to: '/runs/$runId/steps/$step'; params: { runId: string; step: string } }
   | { to: '/workflows/$from/$workflow/$step'; params: { from: string; workflow: string; step: string }; search: PagePlace };
@@ -156,7 +150,7 @@ export const stepPage = (bar: Extract<Bar, { kind: 'spec' }>, place: PagePlace =
   }) satisfies Extract<BarPage, { search: PagePlace }> as Extract<BarPage, { search: PagePlace }>;
 
 /**
- * The page the bar's Open visits for `bar`: a factory's Runs for a factory, a run's page for a run, the step's session for a step, the
+ * The page the bar's Open visits for `bar`: a run's page for a run, the step's session for a step, the
  * step's page for a workflow's step, read in `place`, the place the page under the bar is read in, and none for the start of a run, the
  * gauges or the runs waiting on you, which have no page of their own: each row of those opens its run's.
  * @param bar What the bar shows.
@@ -164,11 +158,6 @@ export const stepPage = (bar: Extract<Bar, { kind: 'spec' }>, place: PagePlace =
  */
 export function barOpens(bar: Bar, place: PagePlace = {}) {
   switch (bar.kind) {
-    case 'factory':
-      return {
-        to: '/factories/$factory',
-        params: { factory: bar.factory },
-      } satisfies BarPage | null as BarPage | null;
     case 'run':
       return {
         to: '/runs/$runId',

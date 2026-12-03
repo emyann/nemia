@@ -1,6 +1,6 @@
 /**
  * What the api stamps with a revision of the keyspace: the objects it serves that no verb of the orchestrator stamps (`atRevisions`) — a
- * Card, a Proposal, a Delegation and a Run's list, which the api pages itself, and an Agent, a Skill and a Workflow, which the api
+ * Card, a Proposal and a Run's list, which the api pages itself, and an Agent, a Skill and a Workflow, which the api
  * builds from the doors' listings. Each leaves with `metadata.resourceVersion` the keyspace revision of its last change, the highest
  * among the records it is made of, and every list of one with the keyspace head read before its items were, so a watch from it loses no
  * change between the two. A GET writes nothing here, in any process, and nothing is kept between two requests: the definition index is
@@ -21,7 +21,6 @@ const watchedListOf = (kind: string | undefined) => {
 const API_STAMPED = new Set<string>([
   'Card',
   'Proposal',
-  'Delegation',
   'Role',
   'ClusterRole',
   'RoleBinding',
@@ -33,10 +32,10 @@ const API_STAMPED = new Set<string>([
 ]);
 
 /**
- * The kinds stamped in a list only: a Delegation read alone the orchestrator stamps, and a Run read alone is built per request from parts
+ * The kinds stamped in a list only: a Run read alone is built per request from parts
  * no revision covers.
  */
-const LISTED_ONLY = new Set<string>(['Run', 'Delegation', 'Role', 'ClusterRole', 'RoleBinding', 'ClusterRoleBinding']);
+const LISTED_ONLY = new Set<string>(['Run', 'Role', 'ClusterRole', 'RoleBinding', 'ClusterRoleBinding']);
 
 /** The template a request names (`/api/templates/<name>/…`), whose documents are served at the template's own revision. */
 const TEMPLATE_PATH = /^\/api\/templates\/([^/]+)\//;

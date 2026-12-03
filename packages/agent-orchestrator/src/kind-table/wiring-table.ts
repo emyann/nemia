@@ -1,13 +1,12 @@
 /**
  * A page of a factory's wiring, or of the feed, as a table (`scheduleTable`, `triggerTable`, `hireTable`, `libraryAddTable`,
- * `volumeTable`, `delegationTable`, `subscriptionTable`, `eventTable`), Kubernetes' server-side printing of a list (`objects`' `Table`),
+ * `volumeTable`, `subscriptionTable`, `eventTable`), Kubernetes' server-side printing of a list (`objects`' `Table`),
  * as `kind-table.ts` gives the definitions': the columns `nemia get <resource>` prints of each kind, priority 0 by default and 1 when
  * asked wide, a row per item of the page in its order, and the item's metadata beside its cells (`PartialObjectMetadata`). Every cell is
  * one line of text read off the served object, a text of several lines cut at its first break; a `boolean` or `integer` column's cells
  * are a boolean or a number. Pure.
  */
 import type {
-  DelegationList,
   Event,
   EventList,
   Hire,
@@ -181,29 +180,6 @@ const volumeCells = ({ metadata, spec, status }: Volume) => [
  * @param list The page of volumes, as the list answers it.
  */
 export const volumeTable = (list: VolumeList) => tableOf(list, VOLUME_COLUMNS, volumeCells) satisfies Table;
-
-/** The columns of a delegation's row, in the order its cells are. */
-const DELEGATION_COLUMNS: readonly TableColumnDefinition[] = [
-  column('Name', "The delegation's name: the agent it lets approve.", 0),
-  column('Rules', 'How many rules it holds.', 0, 'integer'),
-  column('Verbs', 'The verbs its rules let the agent approve.', 0),
-  column('Resources', 'The resources its rules cover.', 1),
-];
-
-/** The words of `lists`, each once, in the order first met, comma-joined. */
-const unionOf = (lists: readonly (readonly string[])[]) => [...new Set(lists.flat())].join(', ');
-
-/**
- * `list` as a table: `DELEGATION_COLUMNS`, and a row per delegation of the page.
- * @param list The page of delegations, as the list answers it.
- */
-export const delegationTable = (list: DelegationList) =>
-  tableOf(list, DELEGATION_COLUMNS, ({ metadata, spec }) => [
-    metadata.name,
-    spec.rules.length,
-    unionOf(spec.rules.map((rule) => rule.verbs)),
-    unionOf(spec.rules.map((rule) => rule.resources)),
-  ]) satisfies Table;
 
 /** The columns of a subscription's row, in the order its cells are. */
 const SUBSCRIPTION_COLUMNS: readonly TableColumnDefinition[] = [

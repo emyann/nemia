@@ -60,7 +60,6 @@ import type { Actor } from 'objects';
 import { FORGETTING_PREFIX, RUNMARKS_PREFIX, runMarkKey, runMarksPrefix, type RunMarker } from './src/runs/run-keys.ts';
 import { RUN_MARK_FILES } from './src/runs/marks.store.ts';
 import { CARD_FILES, CardDoor, cardDoorAt, cardKey, cardTryKey } from './src/cards/cards.store.ts';
-import { DELEGATION_FILES } from './src/delegation/delegation.store.ts';
 import { kindKeyspaceHeld } from './src/keyspace/import.store.ts';
 import { SUBSCRIPTION_FILES } from './src/subscription/subscription.store.ts';
 import { TOKEN_FILES } from './src/token/token.store.ts';
@@ -846,12 +845,12 @@ export const emptyCards = (root: string) => {
 };
 
 /**
- * Every kind's files of before the keyspace the store `root` holds taken up into its records and moved aside — delegations,
- * subscriptions, tokens, cards and tries — as each door's first read takes them up: what a test that prints a store
+ * Every kind's files of before the keyspace the store `root` holds taken up into its records and moved aside — subscriptions, tokens,
+ * cards and tries — as each door's first read takes them up: what a test that prints a store
  * before its first read runs first, so the store it prints is the one its reads leave.
  * @param root The store's root folder.
  */
 export const kindsTakenUp = (root: string) => {
-  for (const kind of [DELEGATION_FILES, SUBSCRIPTION_FILES, TOKEN_FILES, CARD_FILES, RUN_MARK_FILES, FACTORY_FILES])
+  for (const kind of [SUBSCRIPTION_FILES, TOKEN_FILES, CARD_FILES, RUN_MARK_FILES, FACTORY_FILES])
     void Effect.runSync(kindKeyspaceHeld(root, kind));
 };

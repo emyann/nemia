@@ -149,7 +149,7 @@ const gateRuleFields = {
 export const PolicyRule = Schema.Struct(gateRuleFields);
 
 /**
- * A rule under which the agent approves a proposal of one factory unasked, with its words: what it covers, as a delegation's grant does,
+ * A rule under which the agent approves a proposal of one factory unasked, with its words: what it covers, as a role's rule names them,
  * whether it takes a proposal that widens access, and the agents whose proposals it takes (every agent where empty).
  */
 const proposalRuleBareFields = {
@@ -157,10 +157,10 @@ const proposalRuleBareFields = {
   answer: Schema.Literal('approve-proposal').annotate({ description: 'The answer the rule gives: approve a proposal unasked.' }),
   factory: Schema.String.annotate({ description: 'The factory whose proposals the rule approves.' }),
   resources: Schema.Array(Schema.String).annotate({
-    description: 'The kinds of resource the rule covers, as a delegation grant names them.',
+    description: 'The kinds of resource the rule covers, as the rule of a role names them.',
   }),
   resourceNames: Schema.Array(Schema.String).annotate({
-    description: 'The names of the resources the rule covers, as a delegation grant names them.',
+    description: 'The names of the resources the rule covers, as the rule of a role names them.',
   }),
   verbs: Schema.Array(Schema.Literals(CHANGE_VERBS)).annotate({ description: 'The verbs of a proposal the rule covers.' }),
   widens: Schema.Boolean.annotate({ description: 'Whether the rule takes a proposal that widens access.' }),

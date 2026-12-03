@@ -3,9 +3,10 @@ import { cn } from '@/components/ui/ds/utils';
 import { markLetters } from '@/lib/factoryMark';
 import { cutShape } from './cut';
 
-/** What each of the mark's two sizes draws: its cut, and the size of its letter for one letter and for two. */
+/** What each of the mark's three sizes draws: its cut, and the size of its letter for one letter and for two. */
 const SIZES = {
   24: { cut: 7, one: 'text-[11px]', two: 'text-[9px]' },
+  36: { cut: 10, one: 'text-[15px]', two: 'text-[12px]' },
   56: { cut: 15, one: 'text-[22px]', two: 'text-[18px]' },
 } as const;
 
@@ -30,7 +31,7 @@ export function AtWorkSign({ className }: { className?: string }) {
  * @param props.alive whether a session of the factory is at work
  * @param props.waiting how many things wait on you in the factory; none draws no count. A docked sidebar line passes none: it
  *   carries its count at its end
- * @param props.size the tile's side in pixels
+ * @param props.size the tile's side in pixels: 24 for a sidebar line, 36 for a factory's row on Home, 56 for the identity sheet
  */
 export function FactoryMark({
   name,
@@ -45,7 +46,7 @@ export function FactoryMark({
   open?: boolean;
   alive?: boolean;
   waiting?: number;
-  size?: 24 | 56;
+  size?: 24 | 36 | 56;
 }) {
   const letters = markLetters(name, among);
   const { cut, one, two } = SIZES[size];

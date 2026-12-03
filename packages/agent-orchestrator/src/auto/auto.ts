@@ -46,10 +46,11 @@ export const PROPOSAL_VERBS = CHANGE_VERBS;
 type ProposalVerb = ChangeVerb;
 
 /**
- * A rule under which the agent approves a proposal of one factory unasked at auto: the `factory`; what it covers, as a delegation's grant
- * does (`resources`, `resourceNames` — every name where empty — and `verbs`); whether it takes a proposal that widens access (`widens`,
+ * A rule under which the agent approves a proposal of one factory unasked at auto: the `factory`; what it covers, as a role's rule
+ * names them (`resources`, `resourceNames` — every name where empty — and `verbs`); whether it takes a proposal that widens access
+ * (`widens`,
  * said outright); and the agents whose proposals it takes (`proposedBy`, every agent where empty). It reaches no further than the agent's
- * delegation: `nemia policy confirm` refuses one that does (`proposalRuleReach`).
+ * roles: `nemia policy confirm` refuses one that does (`proposalRuleReach`).
  */
 export type ProposalPolicyRule = {
   id: string;

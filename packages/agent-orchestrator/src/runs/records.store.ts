@@ -71,6 +71,7 @@ import {
   When,
   type AskEntry,
 } from '../record/record.store.ts';
+import { SHARED_TEXT_CHARS, sharedTexts } from '../record/shared-text.ts';
 import type { AskKey, AskWritten, PersonRequest, Run, RunStore } from '../record/record.ts';
 import type { AskHeld } from '../../contracts/ask-take-back.contract.ts';
 import type { RunId } from '../record/record.model.ts';
@@ -282,6 +283,9 @@ function givenOf(given: Set<Run>, run: Run | undefined) {
   return run;
 }
 
+/** The Run door's table of long texts its records share (`sharedTexts`): one for the process, holding no run. */
+const sharedRecordTexts = sharedTexts(SHARED_TEXT_CHARS);
+
 /**
  * The run at `record` with its asks, composed with its markers and the pause: undefined where its record cannot be read, which `said`
  * says.
@@ -297,7 +301,7 @@ const composedOf = (
   Effect.gen(function* () {
     const id = record.key.slice(RUNS_PREFIX.length);
     const run = yield* Effect.result(
-      fromThrow(() => composedRun(recordIn(id, record.value, record.key), waitingOf(id, asks), marksFrom(id, marks))),
+      fromThrow(() => composedRun(recordIn(id, record.value, record.key, sharedRecordTexts), waitingOf(id, asks), marksFrom(id, marks))),
     );
     if (run._tag === 'Success') return yield* fromThrow(() => paused(home, run.success, pause));
     if (!(run.failure instanceof UnreadableRecord)) return yield* Effect.fail(run.failure);
@@ -381,7 +385,9 @@ function runReads(home: string, held: Held) {
         const record = yield* recordOf(id);
         if (record === undefined) return yield* new Missing({ message: `no such run: ${id}  (try 'nemia get runs')` });
         const [asks, marks] = [yield* asksOf(id), yield* marksOf(id)];
-        const run = yield* fromThrow(() => composedRun(recordIn(id, record.value, record.key), waitingOf(id, asks), marksFrom(id, marks)));
+        const run = yield* fromThrow(() =>
+          composedRun(recordIn(id, record.value, record.key, sharedRecordTexts), waitingOf(id, asks), marksFrom(id, marks)),
+        );
         return yield* fromThrow(() => paused(home, run));
       }),
     find: (id, said = sayOnce) =>

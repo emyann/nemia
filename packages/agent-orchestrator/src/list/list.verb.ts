@@ -109,7 +109,9 @@ export type ListReading = Listing & {
  */
 export const listReading = Effect.fnUntraced(function* (e: Engine, run: Run, how: ListReadingHow) {
   const { git } = how;
-  const given = { ...(how.steps ? { steps: [...how.steps] } : {}), ...(how.views ? { views: new Map(how.views) } : {}) };
+  const tasks = new Set(runTasks(run));
+  const own = how.views ? new Map([...how.views].filter(([id]) => tasks.has(id))) : undefined;
+  const given = { ...(how.steps ? { steps: [...how.steps] } : {}), ...(own ? { views: own } : {}) };
   const { read: base } = yield* readRun(e, run, given);
   const { steps, views, phaseOf, answers, spendOf } = base;
   const repo = isRepositoryRun(run) ? run.repo : undefined;

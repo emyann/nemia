@@ -10,6 +10,7 @@ import { valueVersion } from '../digest/digest.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
+import { asked, EngineService, type TaskView } from '../runtime-client.ts';
 import { PlaceService } from '../place/place.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
@@ -534,9 +535,16 @@ export const stepTry = Effect.fn('stepTry')(function* (runId: string, step: stri
 export const stepTold = Effect.fn('stepTold')(function* (runId: string, step: string) {
   const at = yield* stepRead(runId, step);
   const place = yield* PlaceService;
+  const e = yield* EngineService;
+  const taskId = at.run.steps[step]?.taskId;
+  const views = new Map<string, TaskView>();
+  if (taskId) {
+    const view = yield* Effect.result(asked('view', e.view(taskId)));
+    if (view._tag === 'Success') views.set(taskId, view.success);
+  }
   const told: StepTold = {
     body: at.source?.find((s) => s.name === step)?.body ?? null,
-    ...toldOf(at.run, step, at.source, at.views, place),
+    ...toldOf(at.run, step, at.source, views, place),
   };
   return told;
 });

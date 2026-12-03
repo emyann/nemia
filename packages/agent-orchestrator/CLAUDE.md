@@ -248,7 +248,10 @@ of its kind, never from an older file that looks alike:
   into the informer's read of it, `informerRead` in `src/rest/informer.verb.ts`, whose `informedOf` decides): what the stamps miss is
   missed for good. The informer beside it (`src/rest/`) holds every
   run's judgement for a daemon, filled by the pass and read by the api's run object, list and sub-resources, checked against the same
-  inputs before it is served and rebuilt on a restart: a new input of a run's judgement goes into what it checks too. Beside a run's
+  inputs before it is served and rebuilt on a restart: a new input of a run's judgement goes into what it checks too. A judgement's
+  views are those of its own run's tasks and its parents', each task's brief left out (`BRIEF_LEFT_OUT`, `src/summary/judgement.verb.ts`):
+  read a task's brief through the engine (`stepTold`), never off a judgement. The Run door shares long texts across the records it reads
+  (`src/record/shared-text.ts`). Beside a run's
   judgement it keeps the RunList's object built on it (`keepObject`), served exactly while that judgement is (`keptObject`); the
   object's parts no stamp watches — `onDisk`, a folder run's step files, the workflow folder's `warning` — are read on every pass
   (`diskPartsOf`, `src/object/run.verb.ts`), each step's artifacts folder by the run's own read alone: a listed object reads none.

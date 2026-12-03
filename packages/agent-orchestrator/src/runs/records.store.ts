@@ -71,7 +71,7 @@ import {
   When,
   type AskEntry,
 } from '../record/record.store.ts';
-import { SHARED_TEXT_CHARS, sharedTexts } from '../record/shared-text.ts';
+import { SHARED_TEXT_CHARS, sharedTexts } from '../shared-text/shared-text.ts';
 import type { AskKey, AskWritten, PersonRequest, Run, RunStore } from '../record/record.ts';
 import type { AskHeld } from '../../contracts/ask-take-back.contract.ts';
 import type { RunId } from '../record/record.model.ts';

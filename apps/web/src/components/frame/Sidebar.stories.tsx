@@ -18,7 +18,7 @@ import { quietChat } from '../../../.storybook/fixtures/frame';
 import { factoryView, openRuns, seeded } from '../../../.storybook/fixtures/proposals';
 import { listed, summary, waitingRun } from '../../../test/run.fixture';
 
-/** What a story of the sidebar draws: the page at `path`, the factories filed, the runs not finished, and whether the person keeps it open. */
+/** What a story of the sidebar draws: the page at `path`, the factories filed, the runs open, and whether the person keeps it open. */
 type Args = { path: string; factories: readonly string[]; open: OpenRuns; keptOpen: boolean };
 
 /** The four factories of the owner's drawing. */
@@ -48,7 +48,10 @@ const drawn = ({ path, factories, open, keptOpen }: Args) => {
       client={seeded([
         [factoriesQuery.queryKey, [factoryView(DEFAULT_NAMESPACE, true), ...factories.map((name) => factoryView(name))]],
         [openRunsQuery().queryKey, open],
-        [frameRunsQuery(path).queryKey, factory === undefined ? open : openRuns(open.waiting.filter((run) => run.factory === factory).length)],
+        [
+          frameRunsQuery(path).queryKey,
+          factory === undefined ? open : openRuns(open.waiting.filter((run) => run.factory === factory).length),
+        ],
         [openRunsQuery(DEFAULT_NAMESPACE).queryKey, openRuns(open.waiting.filter((run) => run.factory === null).length)],
         [levelQuery.queryKey, nemiaLevel('semi-auto')],
         ...(factory === undefined

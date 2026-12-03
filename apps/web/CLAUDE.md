@@ -302,7 +302,7 @@ here.
   read; a frame's size is `useFrameSize`, never a ResizeObserver by hand.
 - A page lays out by its column, never by the window: the frame's `<main data-frame-page>` is the named container `@container/page`
   (`routes/__root.tsx`), narrower than the window beside her docked sheet. A page's or a part's layout variant is `@<size>/page:` by the
-  window's step less the open rail (`sm`→`@md`, `md`→`@lg`, `lg`→`@3xl`, `xl`→`@5xl`), a `max-` one written as its complement (Tailwind
+  window's step less the docked sidebar (`sm`→`@md`, `md`→`@lg`, `lg`→`@3xl`, `xl`→`@5xl`), a `max-` one written as its complement (Tailwind
   writes no named `@max-`); a window breakpoint stays only where `KEPT` says why (the bar, a portaled sheet), held by
   `test/page-room.test.ts`. The Overview's strip wraps by its frames' own widths (`components/frame/OverviewStrip.tsx`).
 - An approval is `useApprove` (`lib/useApprove.ts`) wherever a person approves, the card's and the gate's confirm alike. A run's wait on runs, or its hold, is drawn by `components/run/RunWait.tsx`, a proposal's
@@ -360,21 +360,21 @@ here.
   conversation's alone stays in that conversation's folder: hers is `components/nemia/chat/` (her kept message, her asks), a step's session's
   is `components/step/session/` (its brief, its told turns, its closeout, its bands, its composer).
 - The frame is a row over the machine bar (`components/frame/MachineBar.tsx`, `--frame-foot` tall: the gauges, the version, the
-  pause): the store's rail (`components/frame/FrameRail.tsx`), a factory's pane on a page under its path
-  (`components/frame/FactoryPane.tsx`), the page's column, then the one side sheet; the shell is as tall as the window (`h-svh`) and the
+  pause): the one sidebar (`components/frame/Sidebar.tsx`: her face, Home and Waiting, every factory, the open
+  factory's places, Library and Stats, the account), the page's column, then the one side sheet; the shell is as tall as the window (`h-svh`) and the
   page's column (`main[data-frame-page]`) is its one scroller, between a head and the bar that never scroll, so the window has no scroll
   lane for a menu's lock to take and nothing moves when one opens; a full-window height subtracts `--frame-top` and `--frame-foot`
   (`staleFrameHeights`, `lib/footer.ts`). A page takes the grid (`FrameGrid`, `--frame-gutter`, `--frame-measure`, edges `FRAME_EDGE`) by
-  its route's `staticData.frame` (`wide`, `reading`, `bleed`); none writes a centred `mx-auto max-w-*` of its own (`test/page-room.test.ts`). Where a page sits — the store's level under a destination of the rail, or a
-  factory's under a place of its pane — is `seatOf` (`components/nav/nav.ts`), read from the path alone, through `useSeat`; a page's
+  its route's `staticData.frame` (`wide`, `reading`, `bleed`); none writes a centred `mx-auto max-w-*` of its own (`test/page-room.test.ts`). Where a page sits — the store's level under a line of the sidebar, or a
+  factory's under a place of it — is `seatOf` (`components/nav/nav.ts`), read from the path alone, through `useSeat`; a page's
   factory is a segment of its path, never `?factory=`, which `factoryRedirect` (`lib/factoryAddress.ts`, in the root's `beforeLoad`)
   sends to its path, and `test/factory-address.test.ts` refuses in any other file. A page both levels draw is one body under
   `components/<noun>/` (`RunsPage`, `InboxPage`, `WorkflowPage`, `AgentPage`, …), its two route files thin. A factory's bare address,
   `/factories/<name>`, has no page: its loader sends it to that factory's Runs (`routes/factories.$factory.tsx`), keeping the search; a name no
   factory has draws `NoSuchFactory`. A factory's Runs list is headed by one filled press, Start a run (`RunsStart`, in `FrameHeader`), which opens
   the start in the side sheet (`?bar=start:<name>`).
-- How the frame stands around its one side sheet — what it shows (what the address's `?bar=` names, else Nemia's chat), the pane
-  covered by it under 1600, folded by the menu button or Ctrl+B, docked, in a drawer or modal — is `frameFold` (`lib/frameFold.ts`,
+- How the frame stands around its one side sheet — what it shows (what the address's `?bar=` names, else Nemia's chat), the sidebar
+  folded to its rail by the sheet under 1600, folded by the menu button or Ctrl+B, docked, or the drawer on a narrow screen — is `frameFold` (`lib/frameFold.ts`,
   proved by `contracts/frame-fold.contract.ts`), read through `useFrameFold`; only the person's fold is written to the `sidebar_state`
   cookie; the sheet is `components/frame/FrameSheet.tsx`, a bar's panel in it
   `components/frame/BarPanel.tsx`, her face `components/nemia/NemiaRailFace.tsx`, her sheet's state and panel
@@ -405,7 +405,7 @@ here.
   rejects with `ReadRefusal`, `WriteRefusal` or `UnreadAnswer` (`lib/api/read.ts`). The inbox's entry is made of a `Card` in one place (`entryOf`,
 - `lib/api/inbox.ts`), and the pages' view of a factory of a `Factory` and its `FactoryCommands` in one place (`factoryViewOf`,
   `lib/api/factories.ts`), which `factoriesQuery` reads together; a factory's schedules are read on its Settings alone
-  (`factorySchedulesQuery`), and a factory's pane asks its factory's cards in play of the api (`factoryInboxQuery`), never every card; a factory's
+  (`factorySchedulesQuery`), and the sidebar asks the open factory's cards in play of the api (`factoryInboxQuery`), never every card; a factory's
   Inbox asks one page of its own namespace's cards (`inboxPageQuery` with its factory, paged and counted by the api), and the reads that take every page are the Inbox's chains (`chainsQuery`), a pane's cards in play (`factoryInboxQuery`) and a label's cards in play
   (`inboxSelectedQuery`), each over cards still in play alone.
   A hire is written to its `Hire`, named

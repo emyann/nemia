@@ -222,18 +222,17 @@
       "type": "Viewer"
     },
     {
-      "term": "Store rail",
-      "meaning": "the frame's rail, 80 wide at the window's left on every page: her face, then the destinations that span the store in three groups — Across factories (Factories, Waiting), Yours (Agents, Skills), You (Stats, Settings) — then the account, to come (`RAIL_GROUPS`, `apps/web/src/components/nav/nav.ts`; drawn by `apps/web/src/components/frame/FrameRail.tsx`). Waiting carries the count of the runs that wait on the person in every factory. Under 768 pixels it is a drawer the menu button opens.",
-      "type": "RailGroup"
-    },
-    {
-      "term": "Factory pane",
-      "meaning": "one factory's pane, 360 wide beside the rail on a page under its path: the switcher at its head, then its places, Runs, Inbox, Workflows, Agents, Skills, Proposals and Settings (`PANE_PLACES`, `apps/web/src/components/frame/FactoryPane.tsx`). How it stands — docked, folded by the menu button or Ctrl+B and kept in the `sidebar_state` cookie, covered by the side sheet under 1600 pixels, or in the drawer under 768 — is `frameFold`'s `pane` (`apps/web/src/lib/frameFold.ts`, proved by `apps/web/contracts/frame-fold.contract.ts`).",
-      "type": "PaneForm"
+      "term": "Sidebar",
+      "meaning": "the one sidebar at the window's left on every page: her face and her level line, Home and Waiting, every factory as a line with its mark, its at-work sign and its count of runs waiting on the person, the open factory's places on a hairline (Inbox, Runs, Proposals, Workflows, Agents, Skills, with Settings at the end of its line), Library and Stats at the foot, and the account block that opens Settings, Capabilities, Setup and Tokens (`STORE_LINES`, `FACTORY_PLACES`, `apps/web/src/components/nav/nav.ts`; drawn by `apps/web/src/components/frame/Sidebar.tsx`). How it stands — docked, folded to a rail of marks by the menu button or Ctrl+B and kept in the `sidebar_state` cookie, folded while the side sheet is open under 1600 pixels, or the drawer under 768 — is `frameFold`'s `sidebar` (`apps/web/src/lib/frameFold.ts`, proved by `apps/web/contracts/frame-fold.contract.ts`).",
+      "type": "SidebarForm",
+      "retired": [
+        "Store rail",
+        "Factory pane"
+      ]
     },
     {
       "term": "Machine bar",
-      "meaning": "the frame's foot, across the window's whole width under the rail, the pane, the page's column and the sheet, which alone scrolls: the machine's gauges button (the daemon, the runs and sessions, the feed, Nemia's presence and the quota in short), the version, then the pause (`apps/web/src/components/frame/MachineBar.tsx`). It holds what the top bar held; the page's head holds the page's name alone."
+      "meaning": "the frame's foot, across the window's whole width under the sidebar, the page's column and the sheet, which alone scrolls: the machine's gauges button (the daemon, the runs and sessions, the feed, Nemia's presence and the quota in short), the version, then the pause (`apps/web/src/components/frame/MachineBar.tsx`). It holds what the top bar held; the page's head holds the page's name alone."
     },
     {
       "term": "Frame grid",
@@ -246,7 +245,7 @@
     },
     {
       "term": "Seat",
-      "meaning": "where a page sits in the frame, read from its path alone by `seatOf` (`apps/web/src/components/nav/nav.ts`): at the store's level under a destination of the rail, or at a factory's under a place of its pane; it says what the rail and the pane light, and the page's name (`pageNameOf`).",
+      "meaning": "where a page sits in the frame, read from its path alone by `seatOf` (`apps/web/src/components/nav/nav.ts`): at the store's level under a line of the sidebar, or at a factory's under a place of it; it says what the rail and the pane light, and the page's name (`pageNameOf`).",
       "type": "Seat"
     },
     {

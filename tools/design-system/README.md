@@ -114,7 +114,7 @@ modal) and `SCREEN` (the height of a story that fills the window). A pick the re
 ## What it does not show
 
 A story file whose meta names MSW handlers is tagged `network` whole, and has no card: twelve cards of the 2026-11-21 build have
-none (AddressPick, ContextPicker, FolderPick, FolderTree, ForgetToken, FrameRail, PairBrowser, Raise, ResendCard, ScratchForm,
+none (AddressPick, ContextPicker, FolderPick, FolderTree, ForgetToken, PairBrowser, Raise, ResendCard, ScratchForm,
 StartRun, TemplateForm), nor has FinishedTable, added since; most of their stories name the handlers only for what a press asks. Such
 a file gains a card when its handlers move from its meta onto the stories that read the api at rest, the rest left untagged.
 

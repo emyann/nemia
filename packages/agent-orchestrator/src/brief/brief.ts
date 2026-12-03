@@ -31,7 +31,7 @@ import { artifactsContract } from '../artifacts/artifacts.ts';
 import { briefBody, rendersAgent, skillLayers } from '../agents/agents.ts';
 import { ownNote } from '../ending/ending.ts';
 import { FENCE_KEYS, headedLayers, ownDenies, type ComposedLayer } from '../workflow/index.ts';
-import { INPUTS_HEADING, inputsLine, mountsLine, namedInText } from '../start/index.ts';
+import { handedFilesLines, INPUTS_HEADING, inputsLine, mountsLine, namedInText } from '../start/index.ts';
 import { costsSection, type WorkflowCosts } from '../costs/index.ts';
 import { sayFilled, skillSaid, type PlaceSay } from '../place/place.ts';
 import { judgeSection } from '../route/index.ts';
@@ -137,6 +137,14 @@ function inputsSaid(run: Run, inputsDir: string | undefined, folders: Parameters
   const copied = inputsGiven(run);
   const inFolder = placeOf(run) === 'folder';
   return inputsLine(inputsDir, run.inputs, copied ? { at: copied, inFolder } : null, folders, run.cards, inputsNamed(run));
+}
+
+/** What a step's brief says under `INPUTS_HEADING`: the run's own files, then those of each run it is handed; undefined where none. */
+function filesSaid(step: Pick<StepSpec, 'harness'>, run: Run, inputsDir: string | undefined, folders: FiledFolders | undefined) {
+  const said = [inputsSaid(run, inputsDir, folders), ...handedFilesLines(!isRemoteHarness(step.harness), folders?.runsFound)].filter(
+    (x) => x !== undefined,
+  );
+  return said.length ? said.join('\n\n') : undefined;
 }
 
 /**
@@ -254,8 +262,8 @@ export function composeBrief(
     ? step.after
     : steps.filter((s) => s.name !== step.name && run.steps[s.name]?.taskId).map((s) => s.name);
 
-  const inputs = inputsSaid(run, inputsDir, folders);
-  const request = [run.brief, ...mountsLine(step, run, folders, place.workspace), ...(inputs ? ['', INPUTS_HEADING, '', inputs] : [])];
+  const files = filesSaid(step, run, inputsDir, folders);
+  const request = [run.brief, ...mountsLine(step, run, folders, place.workspace), ...(files ? ['', INPUTS_HEADING, '', files] : [])];
   const opening = [opened(step), ''];
   const parts = [...opening, headingOf('What was asked for'), '', ...request, ...saidBefore, ...handed.parents, ...handed.decided];
 

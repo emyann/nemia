@@ -3019,12 +3019,15 @@ the runs it waited on. A source that had succeeded when the roots were filed is 
 once, then, and labelled *not succeeded, not judged*: what it had concluded so far, its change not in this workspace and its account
 judged by nobody. `wf start` says so on a `reads:` line for each.
 
-**Every step of a run handed another reads that run's folders.** Its `runs/<id>/artifacts/` (each step's folder, its
-`closeout.json` and the files it named) and its `runs/<id>/inputs/` are filed read-only on every local step of this run, its roots
-and every step after them, from the record's `context` alone, found on disk at each filing (`handedRunMounts`, `filedFoldersAt`), and
-each brief names both paths with how to search them (`Glob` under the folder's own path). A run whose folders are gone since — forgotten
-— is mounted nothing, and the brief says so. A run a route files is one of these: its card's `from:` names the caller, so the routed
-run reads the caller's inputs and artifacts from its first step. A remote agent is filed none.
+**Every step of a run handed another reads that run's folders, and those of the runs it was handed.** The start works out the runs
+this one is handed through the runs it is handed (`handedChain`), back to the first of the chain, and saves them on the record as
+`handedThrough`, each with the run whose record named it; a run started by a workflow node, or by a route, is handed its caller, so its
+grandchild reads the first run's files too. Each run's `runs/<id>/artifacts/` (each step's folder, its `closeout.json` and the files it
+named) and `runs/<id>/inputs/` are filed read-only on every local step of this run, its roots and every step after them, found on disk
+at each filing (`handedRunMounts`, `filedFoldersAt`). The brief names them under `## Files given with it`, beside the run's own files:
+each run's inputs by name, and its step folders, with how to search them (`Glob` under the folder's own path). The first step is shown
+their pictures after its own. A run whose steps' folders were pruned is said so, and so is one whose folders are gone since — forgotten
+— which is mounted nothing. A remote agent is filed none.
 
 `wf concluded <runId>` prints the section exactly as a root would be handed it now, and the board's start form previews it. A
 card's `from:` (`nemia apply`, below) and the api's start body key `context` are the same list. `wf start` refuses, by name: a

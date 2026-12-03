@@ -89,7 +89,7 @@ import {
   type StepTold,
   type Told,
 } from './told.verb.ts';
-import { found, inboxViewed, recordNamed, stepNamed, taskToStop, tryTold } from './told.verb.ts';
+import { found, handedRunsFor, inboxViewed, recordNamed, stepNamed, taskToStop, tryTold } from './told.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
 
 /** A task as the engine is asked to file it (`e.file`). */
@@ -843,7 +843,13 @@ export const fileReady = Effect.fn('fileReady')(function* (f: Filing, due: Due, 
  * resumes a session, which saw them.
  */
 const picturesFor = (home: string, f: Filing, step: StepSpec) =>
-  picturesFiled(step, step.resume !== undefined && sessionOf(f, step.resume) !== undefined, inputsDir(home, f.run), f.run.inputs);
+  picturesFiled(
+    step,
+    step.resume !== undefined && sessionOf(f, step.resume) !== undefined,
+    inputsDir(home, f.run),
+    f.run.inputs,
+    handedRunsFor(home, f.run),
+  );
 
 /** What a step's record keeps of the pictures it was shown and held back, where it was handed any. */
 const picturesRecorded = (pictured: ReturnType<typeof picturesFor>) =>
@@ -854,7 +860,7 @@ const picturesRecorded = (pictured: ReturnType<typeof picturesFor>) =>
  * first try was: none for a session that continues or resumes one, which saw them.
  */
 const picturesAgain = (home: string, f: Filing, step: StepSpec, resumeFrom: string | undefined) =>
-  resumeFrom === undefined ? picturesFiled(step, false, inputsDir(home, f.run), f.run.inputs) : undefined;
+  resumeFrom === undefined ? picturesFiled(step, false, inputsDir(home, f.run), f.run.inputs, handedRunsFor(home, f.run)) : undefined;
 
 /** What a brief says, after all else, of the pictures held back from its session, where there are any. */
 const heldSaid = (pictured: PicturesFiled | undefined) => {

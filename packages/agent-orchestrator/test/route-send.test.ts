@@ -68,13 +68,19 @@ const folder = () => {
   return dir;
 };
 
-const started = async (inputs: readonly string[] = []) => {
+const started = async (inputs: readonly string[] = [], deeper = false) => {
   const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
   stage.place().world.repository(repo, { 'a.txt': 'one\n' });
   const deliver = path.join(repo, 'workflows', 'deliver');
   fs.mkdirSync(deliver, { recursive: true });
   fs.writeFileSync(path.join(deliver, 'implement.md'), '---\nplace: git\n---\nbuild it\n');
   fs.writeFileSync(path.join(deliver, 'review.md'), '---\nplace: git\nafter: implement\n---\nreview it\n');
+  if (deeper) {
+    fs.writeFileSync(path.join(deliver, 'hand.md'), '---\nplace: git\nafter: implement\nworkflow: finish\n---\nhand it on\n');
+    const finish = path.join(repo, 'workflows', 'finish');
+    fs.mkdirSync(finish, { recursive: true });
+    fs.writeFileSync(path.join(finish, 'check.md'), '---\nplace: git\n---\ncheck it\n');
+  }
   return stage.runPlaced(startRun({ brief: 'add a flag', repo, workflowDir: folder(), inputs }));
 };
 
@@ -87,8 +93,11 @@ const cards = () => cardNames(ROOT).map((name) => `${name}.md`) satisfies string
  * A run whose plan has signed off on `surface`, which triage's table routes by, and on the routed card's `title`, null when none is
  * given; labelled with `labels` when given.
  */
-const planned = async (surface: string, given: { title?: string; labels?: Record<string, string>; inputs?: readonly string[] } = {}) => {
-  const run = await started(given.inputs);
+const planned = async (
+  surface: string,
+  given: { title?: string; labels?: Record<string, string>; inputs?: readonly string[]; deeper?: boolean } = {},
+) => {
+  const run = await started(given.inputs, given.deeper);
   if (given.labels) files.labels.put(run.id, given.labels);
   assert.deepEqual((await pass(run.id)).filed, ['plan']);
   stage.board().settle(`${run.id}-plan`, 'succeeded', {
@@ -291,8 +300,8 @@ describe("the run a node starts mounts the caller's artifacts and inputs read-on
     assert.ok(readsAt(config, path.join(inputs, 'notes.md')), "the caller's input is read");
     assert.ok(readsAt(config, path.join(artifacts, 'plan', 'closeout.json')), "the caller's plan folder is read");
     assert.ok(!writesAt(config, path.join(inputs, 'notes.md')), "the caller's input is never written");
-    const named = spec.brief.split('## What was asked for')[1]?.split('\n## ')[0] ?? '';
-    assert.ok(named.includes(artifacts) && named.includes(inputs), 'the mount line under what was asked for names both folders');
+    const named = spec.brief.split('## Files given with it')[1]?.split('\n## ')[0] ?? '';
+    assert.ok(named.includes(artifacts) && named.includes(inputs), "the files section names both of the caller's folders");
   };
   s.test('the pass files the started run its root with the caller folders mounted read-only', async () => {
     assert.deepEqual(runRecord(ROOT, routed).context, [id], 'handed the caller as context');
@@ -303,6 +312,43 @@ describe("the run a node starts mounts the caller's artifacts and inputs read-on
     stage.board().settle(`${routed}-implement`, 'succeeded', { outcome: 'done', summary: 'built', artifacts: [], needs: null });
     await pass(routed);
     handedTo('review');
+  });
+});
+
+describe("a run started by the node of a run that a node started reads the first run's inputs, by the path its brief names", () => {
+  let id!: string;
+  let routed!: string;
+  let grandchild!: string;
+  let inputs!: string;
+  beforeAll(async () => {
+    const t = teardowns();
+    const notes = path.join(fs.mkdtempSync(path.join(ROOT, 'given-')), 'notes.md');
+    fs.writeFileSync(notes, 'the rows\n');
+    id = await planned('web', { inputs: [notes], deeper: true });
+    await pass(id);
+    routed = childOf(id).id;
+    inputs = inputsDir(ROOT, runRecord(ROOT, id));
+    await pass(routed);
+    stage.board().settle(`${routed}-implement`, 'succeeded', { outcome: 'done', summary: 'built', artifacts: [], needs: null });
+    await pass(routed);
+    const [started] = startedBy(routed, 'hand');
+    assert.ok(started, 'the second node started a run');
+    grandchild = started.id;
+    return t.end;
+  });
+  const s = story(test);
+  s.test('the record names the first run, through the run that handed it on', () => {
+    assert.deepEqual(runRecord(ROOT, grandchild).handedThrough, [{ run: id, through: routed }]);
+  });
+  s.test("its step reads the first run's input and writes none, and its brief names the file", async () => {
+    await pass(grandchild);
+    const spec = stage.board().specs.find((x) => x.id === `${grandchild}-check`);
+    assert.ok(spec, 'check is filed');
+    const config = spec.config as Filed;
+    assert.ok(readsAt(config, path.join(inputs, 'notes.md')), "the first run's input is read");
+    assert.ok(!writesAt(config, path.join(inputs, 'notes.md')), 'and never written');
+    const files = spec.brief.split('## Files given with it')[1]?.split('\n## ')[0] ?? '';
+    assert.ok(files.includes(inputs) && files.includes('notes.md'), "the files section names the first run's input");
   });
 });
 

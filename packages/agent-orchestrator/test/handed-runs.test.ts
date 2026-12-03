@@ -147,7 +147,28 @@ describe('a run started --from an earlier run reads its artifacts and inputs on 
     const { config, brief } = filedStep(after, 'check');
     const gone = path.join(ROOT, 'runs', id, 'artifacts');
     assert.ok(!mountHolds(config, `${gone}/x`, true), 'no folder that is gone is mounted');
-    assert.ok(brief.includes(`handed run ${id}, whose folders are no longer in the store`), 'the brief says they are gone');
+    assert.ok(brief.includes(id), 'the brief still names the run');
     assert.ok(!brief.includes(`\`${gone}/**\``), 'and sends the step to no folder that is gone');
+    assert.ok(readsAt(config, path.join(inputs, 'rows-C.md')), 'the run it was itself handed is still read: it came through the gone one');
+  });
+  s.test("a run handed one whose artifacts were pruned still reads its inputs, and its steps' folders are named to nobody", async () => {
+    fs.rmSync(artifacts, { recursive: true, force: true });
+    const pruned = await startedBy([
+      'start',
+      'again',
+      '--workflows',
+      folderOf({ check: '' }),
+      '--repo',
+      repo,
+      '--no-worktree',
+      '--from',
+      earlier,
+    ]);
+    assert.deepEqual((await pass(pruned)).filed, ['check']);
+    const { config, brief } = filedStep(pruned, 'check');
+    assert.ok(readsAt(config, path.join(inputs, 'rows-C.md')), 'the input is read');
+    assert.ok(!mountHolds(config, `${artifacts}/x`, true), 'the pruned folder is not mounted');
+    assert.ok(!brief.includes(`\`${artifacts}/**\``), 'and the step is sent to none');
+    assert.ok(brief.includes('rows-C.md'), 'the files section still names the input');
   });
 });

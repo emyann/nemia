@@ -11,7 +11,7 @@ import { headingOf, TASK_HEADINGS, type TaskHeading } from './brief-sections.ts'
 
 /**
  * A terminal step of a run another waited on: its step and how it signed off — or its name, and why that cannot be given. Its folders,
- * for a run this one is handed, are mounted on every step (`handedRunMounts`, filed.ts), not named here.
+ * for a run this one is handed, are mounted on every step (`handedRunMounts`, filed.ts) and named under `## Files given with it`, not here.
  */
 export type ParentStep = { step: StepSpec; said: Closeout } | { name: string; unreadable: string };
 

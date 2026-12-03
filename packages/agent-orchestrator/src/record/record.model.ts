@@ -310,6 +310,12 @@ const runFields = {
    */
   context: Schema.optional(Schema.Array(RunId.OnRead)),
   /**
+   * The runs this one is handed through the runs it is handed (`handedChain`), each with the run whose record named it: worked out and
+   * saved at start, read at every filing, so a step reads the folders of every run back to the first of the chain. Absent on a run
+   * handed none.
+   */
+  handedThrough: Schema.optional(Schema.Array(Schema.Struct({ run: RunId.OnRead, through: RunId.OnRead }))),
+  /**
    * The files `nemia start --input` copied into the run's own `inputs/` directory (`inputsDir` in record.store.ts), by name, in the order
    * given. Named on every step's brief that carries what was asked for (`inputsLine`), and under the run's line in `nemia decide`. Absent
    * on a run given none.

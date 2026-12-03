@@ -33,9 +33,7 @@ const leftOut = (self: string, context: readonly string[], run: string) => run =
 /** Whether `run` is listed in `chain`. */
 const listed = (chain: readonly HandedThrough[], run: string) => chain.some((e) => e.run === run);
 
-const handedChainSpec = spec<
-  (self: string, context: readonly string[], parents: readonly HandedParent[]) => HandedThrough[]
->({
+const handedChainSpec = spec<(self: string, context: readonly string[], parents: readonly HandedParent[]) => HandedThrough[]>({
   ensures: {
     neverItself: {
       description: 'A run is never handed itself through another',
@@ -47,7 +45,7 @@ const handedChainSpec = spec<
     },
     onceEach: {
       description: 'Each run is listed once, through one run, however many runs of the chain name it',
-      condition: ({ output }) => output.every((e, at) => output.findIndex((o) => o.run === e.run) === at),
+      condition: ({ output }) => output.every((e, at) => !output.slice(0, at).some((o) => o.run === e.run)),
     },
     namedByAParent: {
       description:
@@ -57,14 +55,12 @@ const handedChainSpec = spec<
     },
     everyRunOfTheChain: {
       description:
-        "Every run that the record of a run handed directly names, in its context or in its own chain, is listed, back to the first of the chain, but the run itself and those handed directly",
+        'Every run that the record of a run handed directly names, in its context or in its own chain, is listed, back to the first of the chain, but the run itself and those handed directly',
       condition: ({ input: [self, context, parents], output }) =>
-        parents.every(
-          (p) =>
-            !handedDirectly(context, p) ||
-            (p.context.every((r) => leftOut(self, context, r) || listed(output, r)) &&
-              p.handedThrough.every((h) => leftOut(self, context, h.run) || listed(output, h.run))),
-        ),
+        parents
+          .filter((p) => handedDirectly(context, p))
+          .flatMap((p) => [...p.context, ...p.handedThrough.map((h) => h.run)])
+          .every((r) => leftOut(self, context, r) || listed(output, r)),
     },
   },
 });

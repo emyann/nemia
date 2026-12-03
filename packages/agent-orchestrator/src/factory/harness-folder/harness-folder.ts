@@ -1,13 +1,14 @@
 /**
  * Where a harness keeps what it writes for a named factory: `harnessFolderOf` the folder in the store, `harnessFolderFor` the one a
- * session, a server-state read or a sign-in of that factory runs under, and `harnessFoldersAt` every one that is there. It reads no factory
- * record, only the store's layout, so the files that need a folder need not reach the factories' store.
+ * session, a server-state read or a sign-in of that factory runs under. Pure: it reads no factory record and no disk, only the
+ * store's layout, so the files that need a folder need not reach the factories' store.
  */
-import fs from 'node:fs';
 import path from 'node:path';
 import { DEFAULT_NAMESPACE } from 'objects';
-import { declarationOf } from '../harness/harness.ts';
-import { factoriesDirAt } from './door/factories.store.ts';
+import { declarationOf } from '../../harness/harness.ts';
+
+/** The folder of the store the factories' own folders are in, beside `runs/` and `inbox/`. */
+export const FACTORIES_FOLDER = 'factories';
 
 /**
  * Where a harness keeps what it writes for a named factory's sessions, server-state reads and sign-ins:
@@ -19,7 +20,7 @@ import { factoriesDirAt } from './door/factories.store.ts';
  * @param harness The harness's name.
  */
 export const harnessFolderOf = (home: string, factory: string, harness: string) =>
-  path.join(factoriesDirAt(home), factory, 'harness', harness);
+  path.join(home, FACTORIES_FOLDER, factory, 'harness', harness);
 
 /**
  * The harness folder the sessions of `factory` on `harness` run under (`harnessFolderOf`), or undefined where there is none: the
@@ -32,20 +33,3 @@ export const harnessFolderFor = (home: string, factory: string | undefined, harn
   factory === undefined || factory === DEFAULT_NAMESPACE || declarationOf(harness)?.can.includes('harnessFolder') !== true
     ? undefined
     : harnessFolderOf(home, factory, harness);
-
-/**
- * The harness folders of `harness` that are there, one for each named factory that has one.
- * @param home The store's root.
- * @param harness The harness's name.
- */
-export const harnessFoldersAt = (home: string, harness: string) => {
-  try {
-    return fs
-      .readdirSync(factoriesDirAt(home), { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => harnessFolderOf(home, entry.name, harness))
-      .filter((folder) => fs.existsSync(folder));
-  } catch {
-    return [];
-  }
-};

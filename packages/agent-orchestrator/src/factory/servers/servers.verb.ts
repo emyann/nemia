@@ -15,7 +15,7 @@ import { EngineService, signsInMcp, tried, type McpServerState, type McpServersR
 import type { Args } from '../../command/command.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { FactoryName, isDefaultFactory } from '../factory.model.ts';
-import { harnessFolderFor } from '../harness-folder.ts';
+import { harnessFolderFor } from '../harness-folder/harness-folder.ts';
 import { DEFAULT_HARNESS } from '../../harness/harness.ts';
 import { doorAt, FactoryDoor } from '../door/factories.store.ts';
 import { type Handled } from '../../command/entry.verb.ts';

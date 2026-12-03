@@ -19,7 +19,7 @@ import { engineOf, runWith } from '../src/runtime-client.ts';
 import { serversBefore } from '../src/factory/servers/servers.verb.ts';
 import { plantKey, writeFactoryServers } from '../testing.ts';
 import { serversKey } from '../src/factory/door/index.ts';
-import { harnessFolderOf } from '../src/factory/harness-folder.ts';
+import { harnessFolderOf } from '../src/factory/harness-folder/harness-folder.ts';
 import { DEFAULT_NAMESPACE } from '../src/factory/factory.ts';
 
 const ROOT = scratch('wf-servers-before-');

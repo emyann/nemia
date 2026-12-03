@@ -4,7 +4,7 @@
  * its shipped five seconds; what it says of a template or parameters moved since the render; and the factory's verbs reading and
  * writing its tree, and the places apply trusts. Its store is at `ROOT`, given as `ENV`.
  */
-import { harnessFolderOf } from '../harness-folder.ts';
+import { harnessFolderOf } from '../harness-folder/harness-folder.ts';
 import { configGiven } from '../../../test/config-given.ts';
 import { beforeAll, describe, test, vi } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';

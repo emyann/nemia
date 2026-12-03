@@ -18,7 +18,7 @@ import type { FactoryServers } from '../factory/servers/servers.ts';
 import { configRefusal } from '../runtime-client.ts';
 import { filedRefusal, lineOf, type FiledFlags, type FiledStep } from '../keys/index.ts';
 import { names } from '../../test/assessed.ts';
-import { harnessFolderFor } from '../factory/harness-folder.ts';
+import { harnessFolderFor } from '../factory/harness-folder/harness-folder.ts';
 
 const stepOf = (lines = '') => parseWorkflow('look', `---\nplace: git\n${lines}---\nLook.\n`);
 const filed = (step: StepSpec, servers?: FactoryServers, labels?: Run['labels']) =>

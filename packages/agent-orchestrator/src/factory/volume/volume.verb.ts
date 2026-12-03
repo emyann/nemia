@@ -22,7 +22,7 @@ import { cloned } from '../clones/clones.verb.ts';
 import { PlaceService } from '../../place/place.store.ts';
 import { rootOf } from '../../trust/untrusted.verb.ts';
 import { trustPlaces } from '../../trust/trust.verb.ts';
-import { harnessFolderFor } from '../harness-folder.ts';
+import { harnessFolderFor } from '../harness-folder/harness-folder.ts';
 import { EngineService } from '../../runtime-client.ts';
 import { howOf } from '../../summary/how.verb.ts';
 import { runsWorkingOn } from '../../summary/summary.verb.ts';

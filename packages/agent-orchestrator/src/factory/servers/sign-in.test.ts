@@ -17,7 +17,7 @@ import { addFactoryAt, writeFactoryServers } from '../../../testing.ts';
 import { DEFAULT_NAMESPACE } from '../factory.ts';
 import { libraryAddsFile, writeLibraryAdds } from '../../library/library.store.ts';
 import { writeFileSync } from 'node:fs';
-import { harnessFolderOf } from '../harness-folder.ts';
+import { harnessFolderOf } from '../harness-folder/harness-folder.ts';
 
 const ROOT = scratch('wf-sign-in-');
 

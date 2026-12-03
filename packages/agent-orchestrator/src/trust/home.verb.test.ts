@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import { scratch } from 'test-kit/scratch';
 import { parseWorkflow } from '../workflow.ts';
 import { homeFilesDir } from '../frozen/frozen.store.ts';
-import { harnessFolderOf } from '../factory/harness-folder.ts';
+import { harnessFolderOf } from '../factory/harness-folder/harness-folder.ts';
 import { trustedFolder } from '../runtime-client.ts';
 import { trustRunHome, untrustRunHome } from './home.verb.ts';
 

@@ -4,7 +4,7 @@
  *
  * It copies both stores as `report.ts` does (`copyStore`, fenced by `installFence`, read through `readOnlyPlace`) and builds the api's
  * serving layer as the daemon does (`liveOf`: one app, with its engine, its tick memo, `ReadMemo` and the informer), and runs its passes
- * on that app's own engine with the app's context given (`up(e, …)` in the api's `main.ts`), not on an engine of its own. One pass
+ * on that app's own engine with the app's context given (`up(e, …)` in the api's `main.ts`), not on an engine of its own, fenced as its reads are. One pass
  * first, then `--passes` − 1 rounds of a pass and the board's reads (`HEAP_READS`: the run list, a run's page, a step's recent runs, the
  * stats), with a gc between rounds. While each pass and read runs, the heap is sampled (`sample.ts`: `heapPeakMb` is a lower bound
  * where `blindMs` is large; `maxRssMb` is the whole process's exact mark). After the last round it puts the app's holders on
@@ -238,21 +238,18 @@ const heapNow = () => {
   return v8.getHeapStatistics().used_heap_size / 1e6;
 };
 
-/** The pass the daemon runs, once, on the app's own engine, the app's context given. */
+/**
+ * The pass the daemon runs, once, on the app's own engine, the app's context given, under the fence armed `read`, not `pass`: the pass
+ * of the daemon runs each factory's machine checks (`checkRan`, as the api's own reads do), which a fence armed `pass` refuses as any
+ * child but git, and `passEngine` already refuses each verb that would start, answer or stop a session.
+ */
 function passOf(s: Served, fence: Fence) {
   const { orch } = s;
   const pe = passEngine(s.engine, fence);
   const program = orch
     .withProposalsPass(orch.tickRun({ repo: s.wf, verifyRest: false }))
     .pipe(Effect.provide(Layer.merge(orch.PlaceService.layer(s.place), orch.storeConfigLayer(s.env))), Effect.provideContext(s.context));
-  return async () => {
-    fence.arm('pass');
-    try {
-      await orch.runWith(pe as never, program as never);
-    } finally {
-      fence.arm('read');
-    }
-  };
+  return () => orch.runWith(pe as never, program as never);
 }
 
 /** What each pass and read did over the rounds, folded: the spread of its times, its highest peak and its largest growth. */

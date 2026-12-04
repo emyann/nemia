@@ -8,7 +8,7 @@
  */
 import type { Said } from './api/asks.ts';
 import type { RunDetail, StepView } from './runView.ts';
-import { stepState } from './status.ts';
+import { STEP_FACTS, stepState } from './status.ts';
 
 /** Whether the composer may send to a step's session — or why not, and where to go instead. */
 export type Sayable = { open: true } | { open: false; why: string };
@@ -17,7 +17,8 @@ export type Sayable = { open: true } | { open: false; why: string };
  * Open while the step's current try has a session in flight, as the run's page words the step: at work, quiet, starting, or blocked by its
  * harness — a session waiting on a person is running, and the engine hands it the words. Closed, with the reason, for a run called off, a
  * step not filed, a task the engine has no record of, one filed and not started, and a session that has ended — signed off, checked, failed
- * or stopped — which is the run page's to answer or try again. A held run stays open: a hold stops what is filed next and the answers to a
+ * or stopped — which is the run page's to answer or try again, and for a step the store's pause parked, which says it is paused and
+ * where to resume. A held run stays open: a hold stops what is filed next and the answers to a
  * gate, never a session at work, and the CLI's `say` is not refused on it. What the page cannot see coming, the api refuses in the
  * package's words or the engine's, and the composer shows that refusal as it is.
  * @param run The run: when it was called off, null where it was not.
@@ -35,14 +36,19 @@ export function sayable(run: Pick<RunDetail, 'cancelledAt'>, step: Pick<StepView
       open: false,
       why: `${step.name} is not filed yet, so it has no session to say anything to. Say it here once it runs.`,
     } satisfies Sayable;
-  const state = stepState(step, false, false);
-  if (state === 'working' || state === 'asks-in-session') return { open: true } satisfies Sayable;
-  if (state === 'unknown')
+  const say = STEP_FACTS[stepState(step, false, false)].say;
+  if (say === 'open') return { open: true } satisfies Sayable;
+  if (say === 'paused')
+    return {
+      open: false,
+      why: `${step.name} is paused: the pause parked its session between two tool calls, and it goes on as the same try once the factories resume. Resume from the pause button at the foot of the page, then say it here.`,
+    } satisfies Sayable;
+  if (say === 'unknown')
     return {
       open: false,
       why: `The engine has no record of ${step.name}'s task, so there is no session to say anything to.`,
     } satisfies Sayable;
-  if (state === 'waiting') {
+  if (say === 'unstarted') {
     return {
       open: false,
       why: `${step.name} is filed and its session has not started, so there is nobody to say anything to yet. Say it here once it runs.`,

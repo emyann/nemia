@@ -16,7 +16,7 @@ const STANDS: Record<StepState, NowStands> = {
   working: 'atWork',
   checking: 'atWork',
   failed: 'failed',
-  'failed-check': 'failed',
+  'failed-check': 'toCome',
   unreadable: 'failed',
   held: 'held',
   waiting: 'toCome',

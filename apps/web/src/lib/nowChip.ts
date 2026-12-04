@@ -6,7 +6,7 @@
 import type { WaitOn } from 'objects';
 import type { ChipTone, ChipToneOf, NowCase, NowStands } from '../../contracts/now-chip.contract.ts';
 import type { RunView } from './api/judged.ts';
-import { type StepState, waitsOnPerson } from './status.ts';
+import { STEP_FACTS, type StepState, waitsOnPerson } from './status.ts';
 
 export type { ChipTone } from '../../contracts/now-chip.contract.ts';
 
@@ -27,7 +27,9 @@ export const chipTone: ChipToneOf = (now: NowCase) => {
 const AT_WORK: ReadonlySet<StepState> = new Set(['working', 'checking']);
 
 /** The states of a step that failed. */
-const FAILED: ReadonlySet<StepState> = new Set(['failed', 'failed-check', 'unreadable']);
+const FAILED: ReadonlySet<StepState> = new Set(
+  (Object.keys(STEP_FACTS) as StepState[]).filter((state) => STEP_FACTS[state].stands === 'failed'),
+);
 
 /** The states at rest: parked by the pause, called off, passed by, unknown, sent on, or done. */
 const AT_REST: ReadonlySet<StepState> = new Set(['paused', 'cancelled', 'skipped', 'unknown', 'sent', 'verified', 'unverified']);

@@ -141,9 +141,10 @@ export const PERSON: Record<StepState, PersonWords> = {
   },
   failed: { rail: 'failed', meaning: 'Its session failed.', ...NONE },
   'failed-check': {
-    rail: 'failed',
-    meaning: 'The command the run judges it by did not exit 0.',
-    tag: () => 'failed',
+    rail: 'retry',
+    meaning:
+      'Its check failed: the command the run judges it by did not exit 0. Nothing after it starts until you try it again or run its check again.',
+    tag: () => 'check failed',
     sentence: (wait) => `${named(wait.step)} failed its check. Try it again or call the run off.`,
     open: () => 'Read the check',
   },

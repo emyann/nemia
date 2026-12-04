@@ -46,6 +46,11 @@ describe('sayable: the box is open while a session is in flight, and closed, say
       why(live, step('pending')),
       'implement is filed and its session has not started, so there is nobody to say anything to yet. Say it here once it runs.',
     );
+    const parked = sayable(live, { name: 'theme', taskId: 't-1', phase: 'running', reason: 'Paused', on: null, via: null });
+    if (parked.open) assert.fail('the box is open for a parked session');
+    assert.match(parked.why, /paused/);
+    assert.match(parked.why, /resume/i);
+    assert.doesNotMatch(parked.why, /ended/);
     const ended =
       "implement's session has ended, so there is nobody to say anything to. To tell the step something, answer it or try it again from the run page, and the next try is told what you write.";
     for (const status of [

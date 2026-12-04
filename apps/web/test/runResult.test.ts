@@ -21,22 +21,27 @@ test('resultStepsOf: final where no after or route edge leaves the step, a loop 
     steps: [step(), step({ name: 'review', ...coded('awaiting approval'), closeout: null })],
   });
   assert.deepEqual(resultStepsOf(view), [
-    { name: 'implement', final: false, stands: 'failed', gave: true },
+    { name: 'implement', final: false, stands: 'yours', gave: true },
     { name: 'review', final: true, stands: 'yours', gave: false },
   ]);
-  assert.deepEqual(resultOf(resultStepsOf(view)), { kind: 'stands', why: 'yours', step: 'review' });
+  assert.deepEqual(resultOf(resultStepsOf(view)), { kind: 'stands', why: 'yours', step: 'implement' });
 });
 
-test('standsOf: done, skipped, waiting on you, failed, at work, else to come', () => {
-  assert.deepEqual((['verified', 'skipped', 'awaiting-approval', 'failed', 'working', 'checking', 'waiting'] as const).map(standsOf), [
-    'done',
-    'skipped',
-    'yours',
-    'failed',
-    'working',
-    'working',
-    'toCome',
-  ]);
+test('standsOf: done, skipped, waiting on you, failed, at work, paused, else to come', () => {
+  assert.deepEqual(
+    (['verified', 'skipped', 'awaiting-approval', 'failed', 'working', 'checking', 'paused', 'failed-check', 'waiting'] as const).map(
+      standsOf,
+    ),
+    ['done', 'skipped', 'yours', 'failed', 'working', 'working', 'paused', 'yours', 'toCome'],
+  );
+});
+
+test('a run whose only unsettled step is parked by the pause reads as paused, linked to it', () => {
+  const steps = [
+    { name: 'implement', final: false, stands: 'done', gave: true },
+    { name: 'theme', final: true, stands: 'paused', gave: false },
+  ] as const;
+  assert.deepEqual(resultOf(steps), { kind: 'stands', why: 'paused', step: 'theme' });
 });
 
 test('what the box draws as given is exactly the final steps the run will run, in its order, past four steps', () => {

@@ -319,7 +319,15 @@ test('nemia token add mints a token for a holder, answered once; ls lists it by 
   assert.match(added.token, /^[A-Za-z0-9_-]{43}$/);
   assert.deepEqual(
     { ...added, token: '', createdAt: '' },
-    { name: 'cli-ops', holder: 'agent', agent: 'operator', roles: [{ kind: 'ClusterRole', name: 'view' }], token: '', createdAt: '' },
+    {
+      name: 'cli-ops',
+      holder: 'agent',
+      agent: 'operator',
+      roles: [{ kind: 'ClusterRole', name: 'view' }],
+      token: '',
+      createdAt: '',
+      expired: false,
+    },
   );
   assert.equal((await callerBy(added.token, 'standing')).kind, 'agent');
 
@@ -331,6 +339,7 @@ test('nemia token add mints a token for a holder, answered once; ls lists it by 
     agent: 'operator',
     roles: [{ kind: 'ClusterRole', name: 'view' }],
     createdAt: '',
+    expired: false,
   });
   const text = JSON.stringify(listed);
   assert.ok(!text.includes(added.token) && !text.includes(tokenDigest(added.token)), 'neither the token nor its digest is listed');

@@ -125,16 +125,16 @@ export function decoded<T>(route: string, schema: Schema.Decoder<T>, value: unkn
 
 /**
  * Why the api asks this browser for a token: it sent none (`token-required`, on every store, loopback included), or the one its cookie
- * carries is no token the store keeps (`unknown-token`, one removed since). The two of `objects`' `TOKEN_REFUSALS` a person answers by
- * pasting a token: the other two are a session's and the MCP port's, which a browser never is.
+ * carries is no token the store keeps (`unknown-token`, one removed since). The three of `objects`' `TOKEN_REFUSALS` a person answers by
+ * pasting a token (`token-expired`, one past its expiry): the other two are a session's and the MCP port's, which a browser never is.
  */
-export type TokenAsk = Extract<TokenRefusal, 'token-required' | 'unknown-token'>;
+export type TokenAsk = Extract<TokenRefusal, 'token-required' | 'unknown-token' | 'token-expired'>;
 
 /** The api's ask for a token: its reason, its words, which say where a token is minted, and whether the store is marked exposed. */
 export type TokenAsked = { readonly reason: TokenAsk; readonly message: string; readonly exposed: boolean };
 
 /** The refusals the token page answers, by their words. */
-const TOKEN_ASKS: ReadonlySet<string> = new Set<TokenAsk>(['token-required', 'unknown-token']);
+const TOKEN_ASKS: ReadonlySet<string> = new Set<TokenAsk>(['token-required', 'unknown-token', 'token-expired']);
 
 /** The string `answer` carries at `key`, where it is an object that carries one. */
 const stringAt = (answer: unknown, key: string) => {

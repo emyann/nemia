@@ -36,10 +36,10 @@ const app = eachTest(() => appOver(standIn(), stand()));
 const exposed = eachTest(() => appOver(standIn(), stand(), storeConfigLayer({ ...process.env, WF_ROOT: root, WF_EXPOSED: '1' })));
 
 /** A token minted through the token door over the harness's store, under `name`, held by `holder` (the person where left out). */
-const minted = (name: string, holder?: TokenHolder) =>
+const minted = (name: string, holder?: TokenHolder, expiresAt?: string) =>
   Effect.runSync(
     Effect.gen(function* () {
-      return yield* (yield* TokenDoor).persons.mint(name, holder);
+      return yield* (yield* TokenDoor).persons.mint(name, holder, undefined, expiresAt);
     }).pipe(Effect.provide(tokenDoorAt(root))),
   );
 
@@ -150,6 +150,23 @@ test("a store not marked exposed: a token of the person's is the person under th
   assert.equal((await get(app, '/api/runs', personToken)).status, 200);
   assert.deepEqual(await whoIs({ authorization: `Bearer ${personToken}` }), { kind: 'person', token: 'caller-laptop' });
   assert.deepEqual(await whoIs({ cookie: `${TOKEN_COOKIE}=${personToken}` }), { kind: 'person', token: 'caller-laptop' });
+});
+
+test("REFUSED 401 token-expired: a standing token past its expiry, the person's or an agent's, on any route; one not yet at it is answered", async () => {
+  const past = '2020-01-01T00:00:00.000Z';
+  const lapsedPerson = minted('caller-lapsed', undefined, past);
+  const lapsedAgent = minted(
+    'caller-lapsed-ops',
+    { kind: 'agent', agent: 'operator', factory: null, roles: [{ kind: 'ClusterRole', name: 'view' }] },
+    past,
+  );
+  const later = minted('caller-later', undefined, '2099-01-01T00:00:00.000Z');
+  for (const token of [lapsedPerson, lapsedAgent]) {
+    const res = await get(app, '/api/runs', token);
+    assert.equal(res.status, 401);
+    assert.deepEqual(await refusalOf(res), { reason: 'token-expired', exposed: false });
+  }
+  assert.equal((await get(app, '/api/runs', later)).status, 200);
 });
 
 test('a standing token minted before tokens said their holder, its record naming none, is the person under its name', async () => {

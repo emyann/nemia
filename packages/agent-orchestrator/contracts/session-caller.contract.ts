@@ -3,13 +3,14 @@
  * needs of one. Two kinds of token: a session's, minted as the session is filed and handed to it in its environment, bound to its run,
  * step and try as a Kubernetes bound ServiceAccount token is bound to its Pod; and a standing one, named, minted by the person through
  * the api (`POST /api/tokens`), printed once, kept as its digest alone and retired by its name, which says its holder: the person, under
- * the name of the device it is for (`laptop`, `board`), or an agent, under the agent's own name (`operator`), bound to one factory or
- * store-wide, holding the roles the person named when minting it (`roles`: built-in or written ClusterRoles, or Roles of its factory),
- * which hold it whatever its factory's access mode. A record minted before holders were said reads as the person's. What a
- * route needs (`TokenNeed`):
- * nothing, which the api's routes no longer answer (an in-process program alone asks with none, and is the person); a token, any live
- * one (every route the api answers); or a standing one (the MCP port, always: never a session's). Read afresh on each request and
- * remembered nowhere. Pure.
+ * the name of the device it is for (`laptop`, `board`), or an agent, under the agent's own name (`operator`, or the token's own name where
+ * the person named no agent), bound to one factory or store-wide, holding the roles the person named when minting it (`roles`: built-in
+ * or written ClusterRoles, or Roles of its factory), which hold it whatever its factory's access mode. A standing token may expire
+ * (`expiresAt`): from that moment on it is refused `token-expired`, judged against the clock on each request (`now`), as a Kubernetes
+ * bound token is refused past its `exp`; one with no expiry, every token minted before expiries were said among them, never expires
+ * (`tokenExpired`). A record minted before holders were said reads as the person's. What a route needs (`TokenNeed`): nothing, which the
+ * api's routes no longer answer (an in-process program alone asks with none, and is the person); a token, any live one (every route the
+ * api answers); or a standing one (the MCP port, always: never a session's). Read afresh on each request and remembered nowhere. Pure.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { CallerKind, RoleRef, TokenRefusal } from 'objects';
@@ -58,8 +59,11 @@ export type TokenHolder =
       readonly roles: readonly RoleRef[];
     };
 
-/** What the store keeps of a standing token, found by its digest: its name and its holder. */
-export type StandingRecord = { readonly name: string; readonly holder: TokenHolder };
+/**
+ * What the store keeps of a standing token, found by its digest: its name, its holder, and when it expires (`expiresAt`, in milliseconds
+ * since 1970, as `Date.parse` reads the record's ISO 8601 time; null where it never does; NaN, a time that does not read, is expired).
+ */
+export type StandingRecord = { readonly name: string; readonly holder: TokenHolder; readonly expiresAt: number | null };
 
 /**
  * The caller a request is: the person, under the name of the token it presented (null: an in-process program, which presents none); an
@@ -83,11 +87,40 @@ export type CallerOf =
     }
   | { readonly kind: 'refused'; readonly reason: TokenRefusal };
 
+/**
+ * Whether a standing token whose expiry is `expiresAt` has expired at `now`: it has an expiry, and that moment is not after now. Written
+ * as "not honoured" so a time that does not read (NaN), compared false with every number, is expired, never honoured for ever.
+ */
+const lapsed = (expiresAt: number | null, now: number) => !(expiresAt === null || expiresAt > now);
+
+const tokenExpiredSpec = spec<(expiresAt: number | null, now: number) => boolean>({
+  ensures: {
+    noExpiryNeverExpires: {
+      description: 'A standing token with no expiry has not expired, whatever the time',
+      condition: ({ input: [expiresAt], output }) => expiresAt !== null || !output,
+    },
+    expiredExactlyFromItsExpiry: {
+      description: 'A standing token with an expiry has expired exactly when that moment is not after now; one that does not read has',
+      condition: ({ input: [expiresAt, now], output }) => expiresAt === null || output === lapsed(expiresAt, now),
+    },
+  },
+});
+
+/**
+ * `tokenExpired`'s type, which `src/token/token.ts` takes: whether a standing token has expired, the one judge both of `callerOf`'s
+ * refusal and of the list's `expired` (`nemia token ls`, `GET /api/tokens`).
+ */
+export type TokenExpired = Implementation<typeof tokenExpiredSpec>;
+
 /** Whether `output` is a refusal for `reason`. */
 const refusedFor = (output: CallerOf, reason: TokenRefusal) => output.kind === 'refused' && output.reason === reason;
 
 /** A token presented that is no standing one: a session's, or one the store never minted. */
 const sessionSide = (presented: boolean, standing: StandingRecord | null) => presented && standing === null;
+
+/** A standing token presented that has not expired at `now`. */
+const honoured = (presented: boolean, standing: StandingRecord | null, now: number): standing is StandingRecord =>
+  presented && standing !== null && !lapsed(standing.expiresAt, now);
 
 /** Whether the caller's roles are the holder's, by kind and name, in order. */
 const sameRoles = (a: readonly RoleRef[] | null, b: readonly RoleRef[]) =>
@@ -99,7 +132,7 @@ const sameRoles = (a: readonly RoleRef[] | null, b: readonly RoleRef[]) =>
   });
 
 const callerOfSpec = spec<
-  (presented: boolean, need: TokenNeed, standing: StandingRecord | null, record: TokenRecord | null, live: boolean) => CallerOf
+  (presented: boolean, need: TokenNeed, standing: StandingRecord | null, record: TokenRecord | null, live: boolean, now: number) => CallerOf
 >({
   requires: ({ input: [presented, , standing] }) => presented || standing === null,
   ensures: {
@@ -112,17 +145,28 @@ const callerOfSpec = spec<
       description: 'A request that presents no token, to a route that needs one, is refused for it',
       condition: ({ input: [presented, need], output }) => presented || need === 'none' || refusedFor(output, 'token-required'),
     },
+    anExpiredStandingTokenIsRefused: {
+      description: 'A standing token that has expired is refused as expired, whoever holds it and whatever the route needs',
+      condition: ({ input: [presented, , standing, , , now], output }) =>
+        !(presented && standing !== null && lapsed(standing.expiresAt, now)) || refusedFor(output, 'token-expired'),
+    },
+    onlyAnExpiredStandingTokenIsRefusedAsExpired: {
+      description: 'No request is refused as expired but one that presents a standing token that has expired',
+      condition: ({ input: [presented, , standing, , , now], output }) =>
+        !refusedFor(output, 'token-expired') || (presented && standing !== null && lapsed(standing.expiresAt, now)),
+    },
     aPersonHeldTokenIsThePersonUnderItsName: {
-      description: 'A standing token the person holds is the person, under the token’s name, whatever the route needs',
-      condition: ({ input: [presented, , standing], output }) =>
-        !(presented && standing !== null && standing.holder.kind === 'person') ||
+      description:
+        'A standing token the person holds and that has not expired is the person, under the token’s name, whatever the route needs',
+      condition: ({ input: [presented, , standing, , , now], output }) =>
+        !(honoured(presented, standing, now) && standing.holder.kind === 'person') ||
         (output.kind === 'person' && output.token === standing.name),
     },
     anAgentHeldTokenIsItsAgent: {
       description:
-        'A standing token an agent holds is that agent, as an agent, in the factory it is bound to, under the token’s name and holding its roles, in no run, workflow or step',
-      condition: ({ input: [presented, , standing], output }) =>
-        !(presented && standing !== null && standing.holder.kind === 'agent') ||
+        'A standing token an agent holds and that has not expired is that agent, as an agent, in the factory it is bound to, under the token’s name and holding its roles, in no run, workflow or step',
+      condition: ({ input: [presented, , standing, , , now], output }) =>
+        !(honoured(presented, standing, now) && standing.holder.kind === 'agent') ||
         (output.kind === 'agent' &&
           output.agent === standing.holder.agent &&
           output.holds === 'agent' &&

@@ -10,6 +10,13 @@ import type { Token } from 'objects';
 export const holderWord = (token: Pick<Token, 'holder' | 'agent'>) => (token.holder === 'person' ? 'yours' : (token.agent ?? 'an agent'));
 
 /**
+ * The roles a token holds, in the board's words: their names, or `everything` for the person's, which holds all.
+ * @param token The token: the roles an agent's holds.
+ */
+export const rolesWord = (token: Pick<Token, 'roles'>) =>
+  token.roles === undefined ? 'everything' : token.roles.map((role) => role.name).join(', ');
+
+/**
  * Where a token reaches: the factory it is bound to, or `store-wide` where it names none.
  * @param token The token: the factory it is bound to, if any.
  */

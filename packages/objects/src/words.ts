@@ -739,9 +739,9 @@ export type TableColumnType = (typeof TABLE_COLUMN_TYPES)[number];
 /**
  * Why a presented token is refused (a 401): the store never minted it, its session's try is no longer live, the route needs a token and
  * the request presented none, or the route (the MCP port) needs a token the person minted (`person-token-required`, held by the person or
- * an agent) and was presented a session's.
+ * an agent) and was presented a session's, or the token is a standing one whose expiry has passed (`token-expired`).
  */
-export const TOKEN_REFUSALS = ['unknown-token', 'session-ended', 'token-required', 'person-token-required'] as const;
+export const TOKEN_REFUSALS = ['unknown-token', 'session-ended', 'token-required', 'person-token-required', 'token-expired'] as const;
 
 /** One of `TOKEN_REFUSALS`. */
 export type TokenRefusal = (typeof TOKEN_REFUSALS)[number];

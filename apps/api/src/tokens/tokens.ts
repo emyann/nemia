@@ -3,10 +3,11 @@
  * (`personOnly`), through the package's entries (`TOKEN_LS`, `TOKEN_ADD`, `TOKEN_RM`) run with `inRequest`, each refusal answered by the
  * one map (`answeredWrite`, objects/refused.ts).
  * - `GET /api/tokens` — the standing tokens the store keeps, by name and holder, never a token or its digest.
- * - `POST /api/tokens` — a token minted under `name`, the person's, or with `agent` the agent's, bound to `factory` (store-wide where
- *   left out) and holding `roles` (each a ClusterRole or a Role of the factory); answered 201 with the token, this once. 409 for a name
- *   already kept, 422 for a name that is none, a factory or roles with no agent, an agent with no role, a Role with no factory, or a role
- *   that is not kept.
+ * - `POST /api/tokens` — a token minted under `name`, the person's, or with `roles` an agent's (`agent`, left out, is named after the
+ *   token), bound to `factory` (store-wide where left out), holding `roles` (each a ClusterRole or a Role of the factory) and expiring
+ *   at `expiresAt` (left out: never); answered 201 with the token, this once. 409 for a name already kept, 422 for a name that is none, a
+ * factory with no roles, an agent with no role, a Role with no factory, a role that is not kept, or an
+ * `expiresAt` that is no time after now.
  * - `DELETE /api/tokens/:name` — the token named retired: a request presenting it is refused from then on. 404 for none of that name.
  *
  * Each 403 (`Forbidden`, reason `person-only`) unless the caller is the person: a token an agent holds never mints another, lists the

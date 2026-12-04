@@ -65,7 +65,7 @@ import { CARD_FILES, CardDoor, cardDoorAt, cardKey, cardTryKey } from './src/car
 import { kindKeyspaceHeld } from './src/keyspace/import.store.ts';
 import { SUBSCRIPTION_FILES } from './src/subscription/subscription.store.ts';
 import { TOKEN_FILES } from './src/token/token.store.ts';
-export { credentialKeptNow } from './src/token/token.store.ts';
+export { credentialKeptNow, mintPersonToken } from './src/token/token.store.ts';
 import { CardName } from './src/inbox/inbox.model.ts';
 
 /**

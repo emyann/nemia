@@ -26,6 +26,7 @@ import {
   personTokenOf,
   personTokens,
   revokePersonToken,
+  standingOf,
   tokenDigest,
   TokenDoor,
   tokenDoorAt,
@@ -94,6 +95,18 @@ test('a token file of before the keyspace is imported, read by its digest, and m
   assert.equal(personTokenOf(home, digest)?.name, 'old');
   assert.deepEqual(fs.readdirSync(path.join(home, 'person-tokens')), []);
   assert.ok(fs.existsSync(path.join(home, 'imported', 'person-tokens', `${digest}.json`)));
+});
+
+test('a token minted with an expiry keeps it and reads it in milliseconds; one minted without reads as never', () => {
+  const home = aStore();
+  const expiring = mintPersonToken(home, 'expiring', new Date(), undefined, '2030-01-01T00:00:00.000Z');
+  const forever = mintPersonToken(home, 'forever');
+  const kept = personTokenOf(home, tokenDigest(expiring));
+  assert.equal(kept?.expiresAt, '2030-01-01T00:00:00.000Z');
+  assert.equal(standingOf(kept ?? assert.fail('kept')).expiresAt, Date.parse('2030-01-01T00:00:00.000Z'));
+  const never = personTokenOf(home, tokenDigest(forever));
+  assert.equal(never?.expiresAt, undefined, 'no field is written');
+  assert.equal(standingOf(never ?? assert.fail('kept')).expiresAt, null);
 });
 
 test('the tokens are listed by name and date, never by digest', () => {

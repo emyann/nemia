@@ -3,16 +3,16 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Bot, UserRound } from 'lucide-react';
 import { Button, Cell, Column, Row, Skeleton, Table, TableBody, TableHeader } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
-import { CutFrame, CutPress, FRAMED_ROW, FRAMED_TABLE, Reading, TableAtCut } from '@/components/look';
+import { CutFrame, CutPress, FRAMED_ROW, FRAMED_TABLE, MeaningTag, Reading, TableAtCut } from '@/components/look';
 import { Refusal } from '@/components/gate/Ask';
 import { Instant } from '@/components/time/Instant';
 import { retireToken, tokensQuery, type Token } from '@/lib/api/tokens';
-import { holderWord, reachWord } from '@/lib/tokens';
+import { holderWord, reachWord, rolesWord } from '@/lib/tokens';
 
 /** A column's heading, in the look's small caps. */
 const HEAD = 'text-label-small uppercase';
 
-/** One token's row: its name, who holds it, where it reaches, when it was minted, and its Retire. */
+/** One token's row: its name, who holds it, where it reaches, its roles, when it was minted and when it expires, and its Retire. */
 function TokenRow({ token, onRetire, busy }: { token: Token; onRetire: (name: string) => void; busy: boolean }) {
   const Glyph = token.holder === 'agent' ? Bot : UserRound;
   return (
@@ -27,8 +27,25 @@ function TokenRow({ token, onRetire, busy }: { token: Token; onRetire: (name: st
       <Cell data-token-factory className="text-body-medium">
         {reachWord(token)}
       </Cell>
+      <Cell data-token-roles className="text-body-medium break-words">
+        {rolesWord(token)}
+      </Cell>
       <Cell data-token-minted className="text-body-small">
         <Instant at={token.createdAt} about="Minted" />
+      </Cell>
+      <Cell data-token-expires className="text-body-small">
+        {token.expiresAt === undefined ? (
+          'never'
+        ) : (
+          <span className="inline-flex flex-wrap items-center gap-1">
+            <Instant at={token.expiresAt} about="Expires" />
+            {token.expired && (
+              <MeaningTag hue="failure" data-token-expired>
+                expired
+              </MeaningTag>
+            )}
+          </span>
+        )}
       </Cell>
       <Cell>
         <Button variant="outlined" size="xsmall" data-token-retire={token.name} isDisabled={busy} onPress={() => onRetire(token.name)}>
@@ -55,7 +72,7 @@ function ConfirmRetire({
     <div data-token-confirm={name} role="group" aria-label="Confirm" className="flex flex-col gap-2 border-l-2 border-yours pl-3">
       <p className="text-body-medium break-words text-on-surface">
         Retire {name}? Every browser, agent or program that presents it is refused from then on, this browser too where it is the one it
-        keeps. It cannot be taken back: mint another on the store's machine.
+        keeps. It cannot be taken back: create another above.
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <CutPress pending={pending} data-token-confirm-press isDisabled={pending} onPress={onConfirm}>
@@ -72,7 +89,8 @@ function ConfirmRetire({
 /**
  * The store's standing tokens in a table framed by the look's cut, one row each (`TokenRow`), and a Retire on each, which asks once
  * (`ConfirmRetire`) before it sends `DELETE /api/tokens/{name}`; once answered the list is read again. A retire the api refuses is said
- * in its words (`Refusal`), the list kept. No token is minted here: the command line mints one, its token shown once.
+ * in its words (`Refusal`), the list kept. Each row says the roles the token holds and when it expires, or that it has; a token is created
+ * by `NewToken`, above the table.
  */
 export function TokenTable({ tokens }: { tokens: readonly Token[] }) {
   const queryClient = useQueryClient();
@@ -86,7 +104,7 @@ export function TokenTable({ tokens }: { tokens: readonly Token[] }) {
     <div className="flex flex-col gap-4">
       <CutFrame size={24}>
         <TableAtCut data-table-box>
-          <Table aria-label="Tokens" density="dense" className={cn('min-w-[720px] table-fixed', FRAMED_TABLE)}>
+          <Table aria-label="Tokens" density="dense" className={cn('min-w-[900px] table-fixed', FRAMED_TABLE)}>
             <TableHeader>
               <Column id="name" isRowHeader className={HEAD}>
                 Name
@@ -97,8 +115,14 @@ export function TokenTable({ tokens }: { tokens: readonly Token[] }) {
               <Column id="factory" className={cn(HEAD, 'w-32')}>
                 Factory
               </Column>
-              <Column id="minted" className={cn(HEAD, 'w-36')}>
+              <Column id="roles" className={cn(HEAD, 'w-32')}>
+                Roles
+              </Column>
+              <Column id="minted" className={cn(HEAD, 'w-28')}>
                 Minted
+              </Column>
+              <Column id="expires" className={cn(HEAD, 'w-36')}>
+                Expires
               </Column>
               <Column id="retire" className={cn(HEAD, 'w-28')}>
                 <span className="sr-only">Retire</span>

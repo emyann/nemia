@@ -80,13 +80,17 @@ export class Forbidden extends Schema.Class<Forbidden>('Forbidden')(
   { httpApiStatus: 403 },
 ) {}
 
-/** A session token the api refuses — never minted, or its session's try no longer live: a 401, with its reason (`TOKEN_REFUSALS`). */
+/**
+ * A session token the api refuses — never minted, its session's try no longer live, or a standing token that has
+ * expired: a 401, with its reason (`TOKEN_REFUSALS`).
+ */
 export class Unauthorized extends Schema.Class<Unauthorized>('Unauthorized')(
   {
     error: ErrorSentence,
     reason: Schema.optionalKey(
       Schema.Literals(TOKEN_REFUSALS).annotate({
-        description: "Why the session token was refused, as a code: never minted, or its session's try no longer live.",
+        description:
+          "Why the token was refused, as a code: never minted, its session's try no longer live, or a standing token that has expired.",
       }),
     ),
     exposed: Schema.optionalKey(

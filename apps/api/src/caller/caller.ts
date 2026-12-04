@@ -100,6 +100,7 @@ const REFUSED_WORDS: Readonly<Record<TokenRefusal, string>> = {
     "the try this session's token was minted for is no longer its step's live one, and a session's token ends with its try: run the command from the session its run filed, which carries WF_SESSION_TOKEN",
   'token-required': `every route of the api and the MCP port takes a token, on loopback as on a shared address, so a request with none is refused: ${SEND}`,
   'person-token-required': `the MCP port takes a token the person minted, for themselves or for an agent (\`nemia token add <name> --agent <agent>\`), never a session's: ${SEND}`,
+  'token-expired': `the token has expired: create another on the board's Tokens page, or with \`nemia token add <name> --clusterrole view --expires 30d\`: ${SEND}`,
 };
 
 /**

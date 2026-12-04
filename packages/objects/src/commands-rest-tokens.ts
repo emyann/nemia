@@ -6,6 +6,7 @@
  * of an agent's reach (class `none`): a token minted is a credential. Pure.
  */
 import type { CommandWords } from './command.ts';
+import { expiresAtOf } from './token.ts';
 
 /** Why a token command is the command line's, beside the endpoint the api serves it on. */
 const CLI_ALONE = {
@@ -15,20 +16,22 @@ const CLI_ALONE = {
 
 /** How `nemia token add` is typed, as its refusals end on it. */
 const ADD_SHAPE =
-  'nemia token add <name> [--agent <agent> [--factory <factory>] [--clusterrole <names>] [--role <names>]], as nemia token add ci --agent operator --clusterrole view';
+  'nemia token add <name> [--agent <agent>] [--factory <factory>] [--clusterrole <names>] [--role <names>] [--expires <when>], as nemia token add ci --clusterrole view --expires 30d';
 
 /** `nemia token add <name>`: a standing token minted, printed this once. */
 export const TOKEN_ADD_WORDS = {
   name: 'token add',
-  usage: '<name> [--agent <agent> [--factory <factory>] [--clusterrole <names>] [--role <names>]]',
+  usage: '<name> [--agent <agent>] [--factory <factory>] [--clusterrole <names>] [--role <names>] [--expires <when>]',
   help: [
     'mint a token under a name, printed this once: the store keeps only its',
-    'digest. With no --agent it is yours, named for the device it is for: a',
+    'digest. With no roles it is yours, named for the device it is for: a',
     'request presenting it, as Authorization: Bearer <token>, is you. With',
-    '--agent <agent> it is that agent, held to the roles it is given by',
-    '--clusterrole <names> (as view, edit) and --role <names> (roles of the',
-    'factory, which needs --factory), each a comma list, whatever the',
-    "factory's access mode. nemia token rm frees it",
+    '--clusterrole <names> (as view, edit) or --role <names> (roles of the',
+    'factory, which needs --factory), each a comma list, it is an agent held',
+    'to those roles, whatever the factory’s access mode: --agent <agent>',
+    'names it, else it is named for the token. --expires 30d, 90d, <n>d,',
+    'YYYY-MM-DD or never (the default) says when it stops working.',
+    'nemia token rm frees it',
   ],
   spec: {
     positionals: [{ key: 'name', takes: 'required', kind: 'name' }],
@@ -42,6 +45,12 @@ export const TOKEN_ADD_WORDS = {
         takes: `--clusterrole takes the ClusterRoles the token holds, a comma list like view,edit: ${ADD_SHAPE}.`,
       },
       {
+        flag: '--expires',
+        kind: 'text',
+        key: 'expires',
+        takes: `--expires takes when the token stops working: 30d, 90d, <n>d, YYYY-MM-DD or never: ${ADD_SHAPE}.`,
+      },
+      {
         flag: '--role',
         kind: 'text',
         key: 'roles',
@@ -53,8 +62,10 @@ export const TOKEN_ADD_WORDS = {
   },
   check: (args) => {
     const roled = args.clusterroles !== undefined || args.roles !== undefined;
-    if (args.agent === undefined && (args.factory !== undefined || roled))
-      return `--factory, --clusterrole and --role say an agent's token, and this one names no --agent: ${ADD_SHAPE}.`;
+    if (args.agent === undefined && !roled && args.factory !== undefined)
+      return `--factory says an agent's token, and this one names no roles: add --clusterrole view, or another role: ${ADD_SHAPE}.`;
+    if (typeof args.expires === 'string' && expiresAtOf(args.expires, new Date()) === undefined)
+      return `--expires takes 30d, 90d, <n>d (1 to 3650), YYYY-MM-DD or never, not ${args.expires}: ${ADD_SHAPE}.`;
     if (args.agent !== undefined && !roled)
       return `an agent's token holds at least one role, and this one names none: add --clusterrole view, or another role: ${ADD_SHAPE}.`;
     if (args.roles !== undefined && args.factory === undefined)
@@ -73,7 +84,8 @@ export const TOKEN_LS_WORDS = {
   usage: '',
   help: [
     'the tokens you minted, by name: who holds each, the factory and the',
-    'roles of an agent’s, and when it was minted. Never a token itself',
+    'roles of an agent’s, when it was minted and when it expires. Never a',
+    'token itself',
   ],
   spec: { positionals: [], flags: [], unknown: (arg) => `nemia token ls takes nothing, not ${arg}: nemia token ls.` },
   writes: false,

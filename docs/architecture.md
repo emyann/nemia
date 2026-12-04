@@ -338,11 +338,11 @@ Nemia's keeper session, hands it to the session as `WF_SESSION_TOKEN`, and keeps
 to the api is the person for presenting no token** — every route it answers, loopback included, needs one, and one presenting none is
 refused `token-required`; a token is its agent while its try is live — its run there, not called off, the step's current task the one
 it was minted for, and that task filed and not settled (Nemia's, while her keeper session is the live one) — and refused otherwise,
-`unknown-token` or `session-ended`, which the api answers 401. The person is a standing token they minted (`nemia token add`, kept as
+`unknown-token` or `session-ended`, which the api answers 401; a standing token may carry an expiry (`expiresAt`, an ISO time, kept beside `createdAt`; none, as in every record minted before, never expires) which `callerOf` judges on each request against the clock `sessionCaller` reads (`tokenExpired`, the one judge of the 401 `token-expired` and of the list's `expired`). The person is a standing token they minted (`nemia token add`, kept as
 the record `/registry/persontokens/<digest>` of the keyspace), under the name of the device it is for: the board's, paired or linked into its HttpOnly
 cookie; an MCP host's; and the store's own, `local`, which the daemon keeps in `<WF_ROOT>/credential` (0600) at its start
 (`credentialKept`) and the person's `nemia` on that machine presents. A standing token the person mints for an agent (`--agent`, bound
-to a factory or store-wide, holding the roles named at mint, `--clusterrole` and `--role`) is that agent. Every agent's call (a session's, a command node's, a program's, a standing token's) is judged after the same two
+to a factory or store-wide, holding the roles named at mint, `--clusterrole` and `--role`, expiring at `--expires`; with roles and no `--agent`, the agent is named after the token) is that agent. The board's Tokens page creates one too (`POST /api/tokens`, the `NewToken` form), shown once. Every agent's call (a session's, a command node's, a program's, a standing token's) is judged after the same two
 deciders, before any handler runs: the roles bound to it first (`callVerdictOf`), where a call the person keeps (classed `ask` or
 `none`, `heldBy`) is refused unless a role grants it, at every access mode; and a standing token is held to the roles it holds alone
 (`tokenGrantsOf`), whatever its factory's access mode, a RoleBinding that names the agent holding its sessions, never the token; then the
@@ -376,7 +376,7 @@ agent's token is minted or renewed by any of it, and a session's or an agent's t
 is left as the installer leaves it: the link is on the opener's command line for a moment, where another user of a shared Linux
 machine could read it with `ps` and claim it first. Who acted stays readable (`actorWords`, objects): a write from the person's browser
 is `the person, on board-<day>`; from their terminal, `the person, on local`; from an agent's standing token, `<agent>, by its token
-<name>`; from an agent's session, `<agent>, of <run>/<step>`.
+<name>` (`the token <name>` where the agent is named after it); from an agent's session, `<agent>, of <run>/<step>`.
 
 **The person's folder listing names folders, under the store's roots alone** (a security change, reviewed as one, 2026-11-19). The
 board's "Where is the work?" helps a path field by `GET /api/folders?path=<typed>` (`foldersNamed`,

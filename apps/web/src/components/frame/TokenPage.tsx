@@ -15,12 +15,14 @@ const WHY: Record<TokenAsk, string> = {
   'token-required': 'This Nemia asks every browser for a token of yours before it shows anything, on its own machine as from beyond it.',
   'unknown-token':
     'The token this browser sent is no token this Nemia keeps: it was retired since, or is of another Nemia, and this browser no longer sends it.',
+  'token-expired': 'The token this browser sent has expired: paste a new token, created on the Tokens page.',
 };
 
 /** Why a browser is asked to sign in on a store served on this machine alone, by the refusal that asked it: no token is asked of it. */
 const WHY_HERE: Record<TokenAsk, string> = {
   'token-required': 'This Nemia runs on this machine, and lets in a browser it signed in itself.',
   'unknown-token': 'This browser’s sign-in is no longer one this Nemia keeps: it was retired, or is of another Nemia.',
+  'token-expired': 'This browser’s sign-in has expired.',
 };
 
 /** The command, typed on the machine the store is on, that prints a first-visit link signing a browser in with no token to copy. */

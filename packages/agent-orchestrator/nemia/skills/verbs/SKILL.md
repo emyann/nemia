@@ -182,7 +182,8 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                CLI only: retired: nemia doctor is the read, served on the port
   nemia token ls
                                the tokens you minted, by name: who holds each, the factory and the
-                               roles of an agent’s, and when it was minted. Never a token itself
+                               roles of an agent’s, when it was minted and when it expires. Never a
+                               token itself
                                each tool's words: tools.md#token_ls
                                on the port: token_ls
   nemia pairings ls

@@ -1,7 +1,7 @@
 /**
  * What sdlc's landing program writes for one condition of one land step's try (`packages/templates/sdlc/carried/land.ts`, the program
  * `programs/land/program.yaml` the daemon keeps running per factory): `turnWrite`, the condition `turn`, the landing's one slot taken and
- * the run's head brought up to its base where the factory names a refresh; `landWrite`, the condition `landed` on GitHub, the run's pull
+ * the run's head brought up to its base wherever it lacks it, so `ci` judges the tree that lands; `landWrite`, the condition `landed` on GitHub, the run's pull
  * request merged; and `localWrite`, the condition `landed` with no remote, the run's result merged in the repository's own checkout. Pure:
  * the program reads the api, GitHub and git, hands each what it read, and acts on its word.
  *
@@ -33,8 +33,9 @@ export type Checkout = 'ready' | 'ours' | 'busy';
 
 /**
  * What the program does for the condition `turn`: `nothing`; `pass`, write `True`; `wait`, write `Unknown` with why; `refresh`, bring the
- * head up to its base (merge it in, the factory's install and refresh, push), then write `True`, or `False` where the refresh refuses;
- * `refuse`, write `False`.
+ * head up to its base (merge it in, the factory's install and refresh where it names them, and push the merge whether or not they changed
+ * anything, so `ci` judges the tree that lands), then write `True`, or `False` where the merge or the refresh refuses; `refuse`, write
+ * `False`.
  */
 export type TurnAct = 'nothing' | 'pass' | 'wait' | 'refresh' | 'refuse';
 
@@ -67,9 +68,10 @@ export type TurnRead = {
   readonly pull: Pull;
   /** The open pull request's head is the tip of the run's result branch, not a draft, and based on the base branch. */
   readonly ours: boolean;
-  /** The factory names a refresh (`landingRefresh` is not empty). */
-  readonly refreshes: boolean;
-  /** The head does not hold the base branch's tip, after a fetch; read only where the factory names a refresh. */
+  /**
+   * The head does not hold the base branch's tip, after a fetch: CI judged a tree that is not the one GitHub's merge commit would hold.
+   * Read where the open pull request is the run's own, whether or not the factory names a refresh.
+   */
   readonly lacksBase: boolean;
 };
 
@@ -84,8 +86,8 @@ export type LandRead = {
   /** The CI context the factory names (`ciCheck`) passed at the head, or neither the head nor its base declares a CI workflow. */
   readonly green: boolean;
   /**
-   * The head lands as ci judged it where the factory names a refresh: it holds the base branch's tip, or merging that tip in changes
-   * nothing the refresh derives; true where the factory names none.
+   * The head lands as ci judged it: it holds the base branch's tip after a fetch, so GitHub's merge commit holds the head's own tree,
+   * whether or not the factory names a refresh. False where the base moved past the head after its turn.
    */
   readonly current: boolean;
   /**
@@ -116,16 +118,16 @@ const turnWriteSpec = spec<(read: TurnRead) => TurnAct>({
       description: 'Nothing is written or done before the step reaches the condition, or once True or False is written for its try',
       condition: ({ input: [r], output }) => (output === 'nothing') === !live(r),
     },
-    passesAMergedRunOrTheSlotFreeAtAHeadThatLandsAsItIs: {
+    passesAMergedRunOrTheSlotFreeAtAHeadThatHoldsTheBase: {
       description:
-        "The turn is given exactly where the run's pull request is merged already, or the slot is free and the run's own open head needs no refresh: the factory names none, or the head holds the base",
+        "The turn is given as it stands exactly where the run's pull request is merged already, or the slot is free and the run's own open head holds the base: a head that lacks the base is never given the turn as it is, whatever the factory names",
       condition: ({ input: [r], output }) =>
-        (output === 'pass') === (live(r) && (r.pull === 'merged' || (!r.held && openOurs(r) && (!r.refreshes || !r.lacksBase)))),
+        (output === 'pass') === (live(r) && (r.pull === 'merged' || (!r.held && openOurs(r) && !r.lacksBase))),
     },
-    refreshesOnlyWithTheSlotFree: {
+    bringsUpEveryHeadThatLacksTheBaseWithTheSlotFree: {
       description:
-        "The head is refreshed exactly where the slot is free, the open pull request is the run's own, the factory names a refresh and the head lacks the base: two refreshed heads never wait on CI at once",
-      condition: ({ input: [r], output }) => (output === 'refresh') === (live(r) && !r.held && openOurs(r) && r.refreshes && r.lacksBase),
+        "The head is brought up to its base exactly where the slot is free, the open pull request is the run's own and the head lacks the base, whether or not the factory names a refresh: two such heads never wait on CI at once",
+      condition: ({ input: [r], output }) => (output === 'refresh') === (live(r) && !r.held && openOurs(r) && r.lacksBase),
     },
     waitsBehindTheHolderOrForAPullRequest: {
       description: 'The step waits exactly where it is not merged and another run holds the slot, or no pull request of the run is open',
@@ -156,7 +158,7 @@ const landWriteSpec = spec<(read: LandRead) => LandAct>({
     },
     mergesOnlyTheRunsOwnGreenWholeCurrentHead: {
       description:
-        "The pull request is merged exactly where it is open, the run's own, mergeable, green at its head, current where the factory refreshes, and leaving no result branch out",
+        "The pull request is merged exactly where it is open, the run's own, mergeable, green at its head, holding the base so that ci judged the tree that lands, and leaving no result branch out",
       condition: ({ input: [r], output }) =>
         (output === 'merge') === (live(r) && r.pull === 'open' && r.ours && r.mergeable === 'yes' && r.green && r.current && !r.leftOut),
     },

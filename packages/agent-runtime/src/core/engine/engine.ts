@@ -24,7 +24,7 @@ import {
   type Usage,
 } from '../domain.ts';
 import { phaseOf } from '../phase.ts';
-import { atWorkState, type SessionState, type TaskPhase } from '../session.ts';
+import { atWorkState, WAITS_ON_A_PERSON_IN, type SessionState, type TaskPhase } from '../session.ts';
 import { Journal } from './journal.ts';
 import { configForTurn } from '../../harness/args.ts';
 import { Runner, type ExpectedSession, type Observation, type RunnerOps } from '../../harness/seam.ts';
@@ -942,7 +942,7 @@ const unreadOfTask = (state: State, unreadWhy: ReadonlyMap<string, string> | und
  * of it is judged.
  */
 const carriedOf = (sighting: Sighting | undefined, phase: TaskView['phase']) => {
-  const waitingFor = phase === 'needs-human' ? sighting?.waitingFor : undefined;
+  const waitingFor = WAITS_ON_A_PERSON_IN[phase] ? sighting?.waitingFor : undefined;
   return {
     ...(waitingFor ? { waitingFor } : {}),
     ...(sighting?.calling ? { calling: sighting.calling } : {}),

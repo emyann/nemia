@@ -45,7 +45,7 @@ import {
 } from '@a2a-js/sdk/errors';
 import { randomUUID } from 'node:crypto';
 import type { ListedModel } from '../../contracts/listed-models.contract.ts';
-import { fold, waitsForInput, isLive, nameParts, type Event, type Sighting, type Usage } from '../core/index.ts';
+import { fold, isLive, lifecycleOf, nameParts, verbMove, type Event, type Sighting, type Usage } from '../core/index.ts';
 import {
   RunnerError,
   type ExpectedSession,
@@ -343,9 +343,9 @@ export class HarnessHandler implements A2ARequestHandler, SessionMethods {
   /**
    * One session: as the harness sees it, or, when it lists no such session, as the journal records the attempt — open,
    * or how it ended. Neither knows it: `TaskNotFoundError`. A session that ended and whose task is held open for a person
-   * is `INPUT_REQUIRED`, whether its harness still lists it `completed` — a Claude Code job, never let go — or has let it go:
-   * the journal is read for that, once, for a session listed `completed` or listed not at all. `listTasks` still says
-   * `COMPLETED` of it, the harness's word, which is what `observe` reads.
+   * is `INPUT_REQUIRED` while the lifecycle takes an answer of it (`verbMove`), whether its harness still lists it `completed` —
+   * a Claude Code job, never let go — or has let it go: the journal is read for that, once, for a session listed `completed` or
+   * listed not at all. `listTasks` still says `COMPLETED` of it, the harness's word, which is what `observe` reads.
    */
   async getTask(params: GetTaskRequest, _context: ServerCallContext) {
     const seen = (await this.run(this.ops.observe)).get(params.id);
@@ -353,7 +353,7 @@ export class HarnessHandler implements A2ARequestHandler, SessionMethods {
     if (seen && (seen.state !== 'completed' || !parts)) return taskOfSighting(params.id, seen);
     const state = parts && fold(parts.taskId, await this.events(parts.taskId));
     const attempt = parts && state?.attempts.find((a) => a.n === parts.n);
-    const waiting = state !== undefined && waitsForInput(state) && state.attempts.at(-1) === attempt;
+    const waiting = state !== undefined && 'to' in verbMove('answer', lifecycleOf(state)) && state.attempts.at(-1) === attempt;
     if (seen) return waiting ? taskOfSighting(params.id, seen, TaskState.TASK_STATE_INPUT_REQUIRED) : taskOfSighting(params.id, seen);
     if (!attempt)
       throw new TaskNotFoundError(

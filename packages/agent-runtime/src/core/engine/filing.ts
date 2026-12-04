@@ -5,7 +5,7 @@
 import { Effect, Predicate, Schema } from 'effect';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { awaitsAdmission, fold, verbTakes, type Input, type State, type TaskResources } from '../domain.ts';
+import { awaitsAdmission, fold, lifecycleOf, type Input, type State, type TaskResources } from '../domain.ts';
 import { memoryBytesOf, memoryQuantityRefusal } from '../memory.ts';
 import { Journal, type JournalError } from './journal.ts';
 import { argsRefusalOf, configForTurn, turnArgsRefusalOf, type HarnessArgs } from '../../harness/args.ts';
@@ -15,6 +15,8 @@ import { unknownTask } from '../text.ts';
 import type { RequestStop } from '../../../contracts/stop.contract.ts';
 import { TaskId } from '../model.ts';
 import { StopRefused, stopRefusalOf } from './stop-refusal.ts';
+import { REFUSED_IN } from './verb-refusal.ts';
+import { verbMove } from '../verbs.ts';
 
 export { StopRefused, stopRefusalOf } from './stop-refusal.ts';
 
@@ -315,7 +317,7 @@ export const requestStop: RequestStop = Effect.fn('requestStop')(function* (task
   const journal = yield* Journal;
   const events = yield* journal.read(taskId);
   const refused = stopRefusalOf(taskId, events.length ? fold(taskId, events) : undefined);
-  if (refused) return yield* Effect.fail(new StopRefused({ message: refused }));
+  if (refused !== undefined) return yield* Effect.fail(new StopRefused({ message: refused }));
   yield* journal.append(taskId, { kind: 'stop-requested', at: new Date().toISOString() });
 });
 
@@ -325,33 +327,23 @@ export class InputRefused extends Schema.TaggedError<InputRefused>()('InputRefus
 }) {}
 
 /**
- * Why a task cannot take an answer or a close now — or `undefined`. Only a task its guard (`awaitsWord`, by `verbTakes`) takes
- * does: held open, its current turn ended, nothing running, nothing said since and no stop asked — and an answer only one
- * whose ending session its harness recorded, since the answer is told to that session. Otherwise the words say why not. Read
- * off the record alone, so it costs no registry call.
+ * Why a task cannot take an answer or a close now — or `undefined`. Only a task the lifecycle takes the verb in (`verbMove`) does:
+ * held open, its current turn ended, nothing running, nothing said since and no stop asked — and an answer only one whose ending
+ * session its harness recorded, since the answer is told to that session. Otherwise the words say why not. Read off the record
+ * alone, so it costs no registry call.
  */
 const waitRefusalOf = (verb: 'answer' | 'close', taskId: string, state: State | undefined) => {
   if (!state) return unknownTask(taskId);
+  const moved = verbMove(verb, lifecycleOf(state));
+  if ('refused' in moved) {
+    return state.holdOpen
+      ? REFUSED_IN[moved.refused.state](taskId, state, verb)
+      : `\`${taskId}\` was not filed to be held open, so it settles when an attempt ends and waits for nothing. File it with \`holdOpen: true\` to ${verb} it.`;
+  }
   const last = state.attempts.at(-1);
-  if (verbTakes(verb, state)) {
-    return verb === 'answer' && last !== undefined && !last.nativeId
-      ? `\`${taskId}\`'s attempt ${last.n} ended, but its harness recorded no session for it, so there is no conversation for an answer to continue. \`close\` it, and file a task whose brief says the words.`
-      : undefined;
-  }
-  if (!state.holdOpen)
-    return `\`${taskId}\` was not filed to be held open, so it settles when an attempt ends and waits for nothing. File it with \`holdOpen: true\` to ${verb} it.`;
-  if (state.settled)
-    return `\`${taskId}\` has settled (${state.settled}): it waits for nothing. File a task that continues its session (\`resumeFrom\`) to go on.`;
-  if (state.closed)
-    return `\`${taskId}\` has been closed: the next pass settles it. File a task that continues its session (\`resumeFrom\`) to go on.`;
-  if (state.stopRequested) return `\`${taskId}\` has been asked to stop: the next pass settles it.`;
-  if (!last) return `\`${taskId}\` has not started an attempt yet. Ask again once \`ae ls\` says \`input-required\`.`;
-  if (last.ended === null) {
-    return `\`${taskId}\`'s attempt ${last.n} is running.${verb === 'answer' ? ' `say` tells a running session something;' : ' `stop` ends it now;'} ask again once \`ae ls\` says \`input-required\`.`;
-  }
-  if ((last.turn ?? 0) < state.inputs.length)
-    return `\`${taskId}\` has been answered already, and its next turn starts on the next pass. Ask again once \`ae ls\` says \`input-required\`.`;
-  return `\`${taskId}\`'s attempt ${last.n} ended \`${last.ended}\`, and the task is between attempts, not waiting for an answer. Ask again once \`ae ls\` says \`input-required\`, or \`stop\` it.`;
+  return verb === 'answer' && last !== undefined && !last.nativeId
+    ? `\`${taskId}\`'s attempt ${last.n} ended, but its harness recorded no session for it, so there is no conversation for an answer to continue. \`close\` it, and file a task whose brief says the words.`
+    : undefined;
 };
 
 /**

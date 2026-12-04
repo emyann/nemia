@@ -5,6 +5,9 @@
  * link — is answered with a person token minted then, named after the client, once. A pairing waits for the person's approval from a
  * place already trusted (the server's shell, or a board signed in) before it can be claimed; a link was made by the person and needs no
  * approval. Claimed is for good, whatever the clock says; an unclaimed ticket past its time is expired, approved or not.
+ *
+ * A ticket is claimed from the moment its claim is marked, before its token is minted: a claim whose mint is refused leaves it claimed
+ * all the same, with no token, and the client asks for a new ticket. So no ticket mints two tokens, and none is claimed twice.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { TicketState } from 'objects';

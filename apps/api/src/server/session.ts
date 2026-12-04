@@ -9,17 +9,19 @@
  *   `Secure` only where the request came over https (`overHttps`): a browser drops a `Secure` cookie on plain http, as the board is reached
  *   at a private network's address. A request with no bearer is refused 400 (`BadRequest`), naming how to send one. Answers
  *   `{ cookie: 'set' }`, never the token.
- * - `DELETE /api/session` — the cookie cleared (`Max-Age=0`), `{ cookie: 'cleared' }`.
+ * - `DELETE /api/session` — the cookie cleared (`Max-Age=0`), `{ cookie: 'cleared' }`, and the token it held marked forgotten
+ *   (`Forgotten`, forgotten.ts), so a read sent before and answered after it does not set the cookie again. A sign-in takes the mark off.
  *
  * The cookie renews itself while it is used: each read (`GET`) the person's cookie alone signed in sets it again for its whole keeping
- * (`cookieRenewed`, server/renewal.ts, asked by `callerGate`), so its 30 days run from the last visit. Forget (`DELETE /api/session`)
- * and a token removed (`nemia token rm`, refused `unknown-token`, which clears it) end it.
+ * (`cookieRenewed`, server/renewal.ts, asked by `callerGate`), so its 30 days run from the last visit, but never after Forget cleared
+ * it. Forget (`DELETE /api/session`) and a token removed (`nemia token rm`, refused `unknown-token`, which clears it) end it.
  */
-import { Effect } from 'effect';
+import { Clock, Effect } from 'effect';
 import { HttpEffect, type HttpServerRequest, HttpServerResponse } from 'effect/http';
 import { Api, BadRequest, TOKEN_COOKIE } from 'objects';
 import { bearerOf } from '../guard.ts';
 import { readsBounded } from '../objects/answer-bound.ts';
+import { ServedNow } from '../objects/refused.ts';
 import { httpsBy, KEPT } from './keeping.ts';
 
 /**
@@ -61,16 +63,22 @@ const signIn = (request: HttpServerRequest.HttpServerRequest) =>
             "POST /api/session takes the token to keep as `Authorization: Bearer <token>`, and this request sent none: paste a token of yours — `nemia token add <name>`, at the store's machine, mints one — and send it as that header.",
         }),
       );
+    (yield* ServedNow).forgotten.signedIn(token);
     yield* cookieSent(token, overHttps(request));
     return { cookie: 'set' } as const;
   });
 
 /**
- * `DELETE /api/session`: the board's cookie cleared.
- * @param request The request, whose scheme is read.
+ * `DELETE /api/session`: the board's cookie cleared, and the token it held marked forgotten.
+ * @param request The request, whose cookie and scheme are read.
  */
 const signOut = (request: HttpServerRequest.HttpServerRequest) =>
-  Effect.as(cookieSent(undefined, overHttps(request)), { cookie: 'cleared' } as const);
+  Effect.gen(function* () {
+    const token = request.cookies[TOKEN_COOKIE];
+    if (token !== undefined && token !== '') (yield* ServedNow).forgotten.forget(token, yield* Clock.currentTimeMillis);
+    yield* cookieSent(undefined, overHttps(request));
+    return { cookie: 'cleared' } as const;
+  });
 
 export const sessionHandlers = readsBounded(Api, 'session', (handlers) =>
   handlers.handle('signIn', ({ request }) => signIn(request)).handle('signOut', ({ request }) => signOut(request)),

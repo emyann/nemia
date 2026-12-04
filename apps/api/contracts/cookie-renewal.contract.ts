@@ -10,6 +10,8 @@
  * clears (`POST /api/session`, `DELETE /api/session`, `POST /api/links/claim`), and only a request whose token came from the cookie: a
  * bearer (the person's `nemia`, an agent, an MCP host) has no cookie to renew. What ends it is left as it is: `Forget this browser's
  * token` clears the cookie (`DELETE /api/session`), and a token retired (`nemia token rm`) is refused `unknown-token`, which clears it.
+ * And Forget stays forgotten: a read the board sent before it but answered after it carries the token Forget cleared, which is marked
+ * forgotten (`forgotten`) until it is signed in again, so its answer sets no cookie that would sign the browser back in.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { CallerKind } from 'objects';
@@ -23,7 +25,7 @@ export type Presented = 'bearer' | 'cookie' | 'none';
 /** The method a read is sent with: the only one that renews. */
 const READ = 'GET';
 
-const cookieRenewedSpec = spec<(method: string, presented: Presented, caller: CallerKind) => boolean>({
+const cookieRenewedSpec = spec<(method: string, presented: Presented, caller: CallerKind, forgotten: boolean) => boolean>({
   ensures: {
     onlyThePersonIsRenewed: {
       description: 'A sign-in an agent holds — its session’s token or a standing one minted for it — is never renewed',
@@ -37,10 +39,14 @@ const cookieRenewedSpec = spec<(method: string, presented: Presented, caller: Ca
       description: 'A write renews nothing, so the cookie a sign-in, a sign-out or a link’s claim sets is the only one its answer carries',
       condition: ({ input: [method], output }) => !output || method === READ,
     },
+    forgottenIsNotRenewed: {
+      description: 'A token Forget cleared from the browser is never set again, so a read answered after Forget signs nobody back in',
+      condition: ({ input: [, , , forgotten], output }) => !output || !forgotten,
+    },
     thePersonsReadByCookieRenews: {
-      description: 'A read the person’s cookie alone signed in renews it, so a board in use stays signed in',
-      condition: ({ input: [method, presented, caller], output }) =>
-        !(method === READ && presented === 'cookie' && caller === 'person') || output,
+      description: 'A read the person’s cookie alone signed in, its token not forgotten, renews it, so a board in use stays signed in',
+      condition: ({ input: [method, presented, caller, forgotten], output }) =>
+        !(method === READ && presented === 'cookie' && caller === 'person' && !forgotten) || output,
     },
   },
 });

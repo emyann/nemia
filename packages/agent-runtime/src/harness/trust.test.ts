@@ -5,6 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { folderTrust, trustFolder, trustedFolder, untrustFolder } from './trust.ts';
 import { claudeTrust, claudeUntrust } from './claude/trust.ts';
+import { claudeFolderPrepared } from './claude/folder.ts';
 import { scratch } from 'test-kit/scratch';
 
 /** A `.claude.json` in a scratch folder holding `projects`, and its path. */
@@ -362,4 +363,100 @@ describe("a harness folder: the trust of a factory's sessions is kept in the fol
       assert.deepEqual(Object.keys(made.projects).sort(), ['/srv/a', '/srv/new']);
     });
   });
+});
+
+describe("the pass before a factory's session: the factory's folder keeps the trust the machine gives a place, and never more", () => {
+  const CLONE = '/srv/clones/repo';
+  const engineTrusting = (projects: unknown) => {
+    const engine = scratch('ae-trust-engine-');
+    fs.writeFileSync(path.join(engine, '.claude.json'), JSON.stringify({ projects }));
+    return engine;
+  };
+  const folderHolding = (projects: unknown) => {
+    const folder = scratch('ae-trust-folder-');
+    fs.writeFileSync(path.join(folder, '.claude.json'), `${JSON.stringify({ userID: 'u', projects }, null, 2)}\n`);
+    return folder;
+  };
+  const rows = [
+    {
+      name: 'a place the machine trusts, absent from a factory folder made before, reads trusted and is written there by the pass',
+      check: () => {
+        const engine = engineTrusting({ [CLONE]: { hasTrustDialogAccepted: true, allowedTools: ['Bash(ls)'] } });
+        const folder = folderHolding({ '/srv/engine': { hasTrustDialogAccepted: true }, [`${CLONE}/sub`]: { lastCost: 1 } });
+        inConfigDir(engine, () => {
+          assert.equal(trustedFolder('claude', CLONE, undefined, undefined, folder), true, 'the read agrees with the pass to come');
+          claudeFolderPrepared(folder, []);
+          const after = held(path.join(folder, '.claude.json'));
+          assert.equal(after.userID, 'u');
+          assert.deepEqual(after.projects, {
+            '/srv/engine': { hasTrustDialogAccepted: true },
+            [`${CLONE}/sub`]: { lastCost: 1 },
+            [CLONE]: { hasTrustDialogAccepted: true },
+          });
+          assert.equal(trustedFolder('claude', `${CLONE}/.worktrees/one`, undefined, CLONE, folder), true);
+        });
+      },
+    },
+    {
+      name: 'an entry that says nothing of the trust is given it, its other keys kept',
+      check: () => {
+        const engine = engineTrusting({ [CLONE]: { hasTrustDialogAccepted: true } });
+        const folder = folderHolding({ [CLONE]: { lastCost: 2 } });
+        inConfigDir(engine, () => claudeFolderPrepared(folder, []));
+        assert.deepEqual(held(path.join(folder, '.claude.json')).projects[CLONE], { lastCost: 2, hasTrustDialogAccepted: true });
+      },
+    },
+    {
+      name: 'a fresh factory folder reads the place trusted after the pass',
+      check: () => {
+        const engine = engineTrusting({ [CLONE]: { hasTrustDialogAccepted: true } });
+        const folder = scratch('ae-trust-folder-');
+        inConfigDir(engine, () => {
+          claudeFolderPrepared(folder, []);
+          assert.equal(held(path.join(folder, '.claude.json')).projects[CLONE].hasTrustDialogAccepted, true);
+          assert.equal(trustedFolder('claude', CLONE, undefined, undefined, folder), true);
+        });
+      },
+    },
+    {
+      name: 'a place the machine does not trust stays untrusted, and the file is left as it was',
+      check: () => {
+        const engine = engineTrusting({ [CLONE]: { hasTrustDialogAccepted: false }, '/srv/engine': { hasTrustDialogAccepted: true } });
+        const folder = folderHolding({ '/srv/engine': { hasTrustDialogAccepted: true } });
+        const before = fs.readFileSync(path.join(folder, '.claude.json'), 'utf8');
+        inConfigDir(engine, () => {
+          claudeFolderPrepared(folder, []);
+          assert.equal(trustedFolder('claude', CLONE, undefined, undefined, folder), false);
+        });
+        assert.equal(fs.readFileSync(path.join(folder, '.claude.json'), 'utf8'), before);
+      },
+    },
+    {
+      name: "a place the factory's folder says false of keeps it, though the machine trusts it",
+      check: () => {
+        const engine = engineTrusting({ [CLONE]: { hasTrustDialogAccepted: true } });
+        const folder = folderHolding({ [CLONE]: { hasTrustDialogAccepted: false } });
+        const before = fs.readFileSync(path.join(folder, '.claude.json'), 'utf8');
+        inConfigDir(engine, () => {
+          claudeFolderPrepared(folder, []);
+          assert.equal(trustedFolder('claude', CLONE, undefined, undefined, folder), false);
+        });
+        assert.equal(fs.readFileSync(path.join(folder, '.claude.json'), 'utf8'), before);
+      },
+    },
+    {
+      name: 'a factory file that does not read is left as it is, and reads nothing trusted',
+      check: () => {
+        const engine = engineTrusting({ [CLONE]: { hasTrustDialogAccepted: true } });
+        const folder = scratch('ae-trust-folder-');
+        fs.writeFileSync(path.join(folder, '.claude.json'), '{ not json');
+        inConfigDir(engine, () => {
+          claudeFolderPrepared(folder, []);
+          assert.equal(trustedFolder('claude', CLONE, undefined, undefined, folder), false);
+        });
+        assert.equal(fs.readFileSync(path.join(folder, '.claude.json'), 'utf8'), '{ not json');
+      },
+    },
+  ];
+  for (const row of rows) test(row.name, row.check);
 });

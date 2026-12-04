@@ -21,6 +21,7 @@
  * Escape closes it in her sheet, as the frame's own bar closes on Escape; the page closes on nothing, being a page.
  */
 import { useEffect } from 'react';
+import { Refusal } from '@/components/gate/Ask';
 import { CutFrame } from '@/components/look';
 import { askInWords, wordsAnswer } from '@/lib/chatFollowing';
 import { composerButton, composerWords, sessionOf } from '@/lib/nemia';
@@ -49,12 +50,37 @@ type Props = {
   onClose: () => void;
 };
 
+/**
+ * The words the person typed to a question of hers that the api refused, to put back in the composer, and the key that draws the
+ * composer afresh once for each try, so a second refusal puts them back again.
+ * @param answers What the person has filed to her asks, by call.
+ * @param inWords The ask the composer's words answer, if there is one.
+ */
+const putBack = (answers: NemiaChat['answers'], inWords: ReturnType<typeof askInWords>) => {
+  const said = inWords === undefined ? undefined : answers.get(inWords.call);
+  return said?.write.kind === 'refused'
+    ? { words: said.picks[0]?.words, key: `refused-${said.tries}` }
+    : { words: undefined, key: 'composer' };
+};
+
+/**
+ * The composer's stop: its label, its press, and pending while its write is out.
+ * @param chat Her chat, whose `stopping` says where the write stands.
+ */
+const stopOf = (chat: NemiaChat) => ({ label: 'Stop her answer', press: chat.stop, pending: chat.stopping?.kind === 'out' });
+
+/** The api's refusal of the stop, under the composer. */
+function StopRefusal({ write }: { write: NemiaChat['stopping'] }) {
+  return write?.kind === 'refused' ? <Refusal error={write.error} not="Not stopped" /> : null;
+}
+
 /** The panel: everything the canvas's states draw, each part deciding for itself whether it is drawn. */
 export function ChatPanel({ chat, nemia, presence, atWork, now, mode, onClose }: Props) {
   const { state, kept } = chat;
   const unreadable = state.error !== null;
   const retrying = state.retrying;
   const inWords = askInWords(state.events);
+  const back = putBack(chat.answers, inWords);
 
   useEffect(() => {
     if (mode === 'page') return;
@@ -77,7 +103,13 @@ export function ChatPanel({ chat, nemia, presence, atWork, now, mode, onClose }:
       {retrying !== null && <ChatRetryingBand why={retrying} />}
       {unreadable && <ChatUnreadableBand why={state.error ?? ''} />}
       {state.events.length > 0 ? (
-        <ChatTalk events={state.events} unread={state.presence.unread} onRead={chat.markRead} onAnswer={chat.answer} />
+        <ChatTalk
+          events={state.events}
+          unread={state.presence.unread}
+          onRead={chat.markRead}
+          answers={chat.answers}
+          onAnswer={chat.answer}
+        />
       ) : (
         !state.loading &&
         !unreadable &&
@@ -95,14 +127,17 @@ export function ChatPanel({ chat, nemia, presence, atWork, now, mode, onClose }:
       )}
       <div className="shrink-0">
         <Composer
+          key={back.key}
+          start={back.words}
           marks="chat"
           label="Message to Nemia"
           placeholder={composerWords(presence, inWords !== undefined, kept?.refused !== undefined)}
           off={presence.notSent}
           sendLabel="Send"
           onSend={(text) => (inWords === undefined ? chat.send(text) : chat.answer(inWords.call, wordsAnswer(inWords, text)))}
-          {...(composerButton(presence) === 'stop' ? { stop: { label: 'Stop her answer', press: chat.stop } } : {})}
+          {...(composerButton(presence) === 'stop' ? { stop: stopOf(chat) } : {})}
         />
+        <StopRefusal write={chat.stopping} />
       </div>
     </section>
   );

@@ -14,9 +14,11 @@
 import { useState } from 'react';
 import { CheckIcon } from 'lucide-react';
 import { Button, Checkbox, Radio, RadioGroup } from '@/components/ui/ds';
-import { CutBubble, CutTag, TEXT_LINK } from '@/components/look';
+import { CutBubble, CutTag, Pending, TEXT_LINK } from '@/components/look';
 import { container } from '@/lib/meaning';
-import { askAnswered, linksOf, type ChatAsk as Ask } from '@/lib/chatFollowing';
+import { askAnswered, askState, linksOf, type ChatAsk as Ask } from '@/lib/chatFollowing';
+import type { ChatAnswering } from '@/lib/useNemiaChat';
+import { Refusal } from '@/components/gate/Ask';
 import type { AskPick, AskQuestion, PermissionFacts } from '@/lib/api/chat';
 import { timeOfDay } from '@/lib/timeOfDay';
 import { ASKING } from '@/lib/words';
@@ -30,19 +32,23 @@ export const OPTION =
   'grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2.5 gap-y-1 px-3 py-2.5 cursor-pointer ring-1 ring-outline-variant ring-inset data-selected:bg-secondary-container data-selected:text-on-secondary-container data-selected:ring-0';
 
 /**
- * What the tag over an ask says, by what it is and whether it is answered: a permission asks to run a call of hers.
+ * What the tag over an ask says, by what it is and where it stands (`askState`): a permission asks to run a call of hers, and a cut ask
+ * is closed, which `title` explains on hover.
  *
  * @param ask the ask the tag stands over
  */
-export const askTag = (ask: Ask) =>
-  (ask.chose !== undefined
-    ? { words: ask.kind === 'proposal' ? 'Proposed' : 'Answered', hue: 'grey' }
-    : ask.kind === 'proposal'
-      ? { words: 'Proposes', hue: 'yours' }
-      : { words: ask.kind === 'permission' ? 'Asks to run' : ASKING, hue: 'yours' }) satisfies {
-    words: string;
-    hue: 'yours' | 'grey';
-  };
+export const askTag = (ask: Ask) => {
+  const state = askState(ask);
+  return (
+    state === 'answered'
+      ? { words: ask.kind === 'proposal' ? 'Proposed' : 'Answered', hue: 'grey' }
+      : state === 'cut'
+        ? { words: 'Closed', hue: 'grey', title: 'She stopped waiting for this answer. Write to her if it still matters.' }
+        : ask.kind === 'proposal'
+          ? { words: 'Proposes', hue: 'yours' }
+          : { words: ask.kind === 'permission' ? 'Asks to run' : ASKING, hue: 'yours' }
+  ) satisfies { words: string; hue: 'yours' | 'grey'; title?: string };
+};
 
 /**
  * What the SDK handed over with a call of hers that would prompt, drawn as it came and never rebuilt from the call's input: why it is
@@ -97,6 +103,7 @@ export function AskHead({ ask }: { ask: Ask }) {
       <CutTag>
         <span
           data-chat-tag={tag.words.toLowerCase()}
+          title={'title' in tag ? tag.title : undefined}
           className={`inline-flex items-center px-2 py-0.5 text-label-small uppercase ${container[tag.hue]}`}
         >
           {tag.words}
@@ -202,15 +209,24 @@ function Options({ question, pick, onPick }: { question: AskQuestion; pick: AskP
  * Board 7: her one question with its choices explained, answered from the chat. The Answer button is off until a choice is made, and
  * the whole ask is drawn as her answered record — the choice on its line — once the person has answered it.
  */
-export function ChatAsk({ ask, onAnswer }: { ask: Ask; onAnswer: (id: string, picks: readonly AskPick[]) => void }) {
+export function ChatAsk({
+  ask,
+  answering,
+  onAnswer,
+}: {
+  ask: Ask;
+  answering?: ChatAnswering;
+  onAnswer: (id: string, picks: readonly AskPick[]) => void;
+}) {
   const question = ask.questions[0];
   const [pick, setPick] = useState<AskPick>(() => firstPick(ask, question));
-  const answered = ask.chose !== undefined;
+  const open = askState(ask) === 'open';
+  const out = answering?.write.kind === 'out';
   return (
     <div data-chat-ask="form" className="flex flex-col gap-2.5">
       <AskHead ask={ask} />
       <AskWords text={ask.text} />
-      {question !== undefined && !answered && (
+      {question !== undefined && open && (
         <>
           {ask.kind === 'permission' && <PermissionFactsOf facts={ask.permission} />}
           <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
@@ -222,13 +238,15 @@ export function ChatAsk({ ask, onAnswer }: { ask: Ask; onAnswer: (id: string, pi
               data-chat-answer
               variant="outlined"
               size="xsmall"
-              isDisabled={!askAnswered(pick)}
+              icon={out ? Pending : undefined}
+              isDisabled={!askAnswered(pick) || out}
               onPress={() => onAnswer(ask.call, [pick])}
             >
               Answer
             </Button>
             <AskLinks text={ask.text} />
           </div>
+          {answering?.write.kind === 'refused' && <Refusal error={answering.write.error} not="Not answered" />}
         </>
       )}
       <AskChose ask={ask} />

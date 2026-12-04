@@ -40,6 +40,15 @@ const personEvent = (entry: ChatSent) =>
     delivered: null,
   }) satisfies ChatEvent;
 
+/** A write of the person's to her chat while it is out, or once the api refused it (the refusal's error, shown beside the control). */
+export type ChatWrite = { kind: 'out' } | { kind: 'refused'; error: Error };
+
+/** An answer the person filed to an ask of hers: the picks it carried, where its write stands, and how many times they filed one. */
+export type ChatAnswering = { picks: readonly AskPick[]; write: ChatWrite; tries: number };
+
+/** The error a write failed with, as an `Error` whatever was thrown. */
+const errorOf = (failure: unknown) => (failure instanceof Error ? failure : new Error(String(failure)));
+
 /**
  * Her chat as a page holds it: what was read and followed (`state`), the message this browser kept because the api would not take it
  * (`kept`), and what the panel does — send words, answer a question of hers, end the turn she is answering, try a kept message
@@ -48,6 +57,8 @@ const personEvent = (entry: ChatSent) =>
 export type NemiaChat = {
   state: ChatFollowed;
   kept: ChatKept | null;
+  answers: ReadonlyMap<string, ChatAnswering>;
+  stopping: ChatWrite | null;
   send: (text: string) => void;
   answer: (id: string, picks: readonly AskPick[]) => void;
   stop: () => void;
@@ -127,19 +138,26 @@ export function reading({ setState, tryAgain }: Reader, sharing: Sharing | undef
  * The read mark is posted for the event the panel says is on screen (`markRead`), once for each: the api never moves it back, and a
  * refusal lets the panel ask again.
  *
- * `answer` files the person's picks against a question of hers (`answerChat`). Nothing is drawn from its answer: the choice is written
- * on her chat, which the stream brings down with the rest and draws on the ask itself, and a refusal — the ask answered already, or
- * cut since — is what the next read says.
+ * `answer` files the person's picks against a question of hers (`answerChat`), and `answers` holds each by the ask's call while its
+ * write is out or refused. A write that worked stays out: the choice is written on her chat, which the stream brings down with the rest,
+ * and the ask then reads answered and draws no control, so the button is not pressable between the api's answer and the stream's. A
+ * refusal is kept with its error, beside the ask, and the person may press again.
  *
- * `stop` ends the turn she is answering (`stopChat`) and leaves her session open. Nothing is drawn from its answer: the stop is written
- * on her chat as the keeper's quiet marker, which the stream brings down with the rest, and a refusal — her turn over by the time it
- * reached the api — is what her presence says a beat later.
+ * `stop` ends the turn she is answering (`stopChat`) and leaves her session open, and `stopping` is its write the same way, out or
+ * refused. It is let go once her presence no longer says she is answering, so the next turn starts clean.
  */
 function useHeldChat() {
   const [state, setState] = useState<ChatFollowed>(() => unreadChat(true));
   const [kept, setKept] = useState<ChatKept | null>(() => readKept());
   const [attempt, setAttempt] = useState(0);
+  const [answers, setAnswers] = useState<ReadonlyMap<string, ChatAnswering>>(() => new Map());
+  const [stopping, setStopping] = useState<ChatWrite | null>(null);
   const marked = useRef<string | null>(null);
+  const [wasAnswering, setWasAnswering] = useState(false);
+  if (state.presence.answering !== wasAnswering) {
+    setWasAnswering(state.presence.answering);
+    if (!state.presence.answering) setStopping(null);
+  }
 
   useEffect(() => reading({ setState, tryAgain: () => setAttempt((n) => n + 1) }), [attempt]);
 
@@ -175,12 +193,19 @@ function useHeldChat() {
     [took, failed],
   );
 
-  const answer = useCallback((id: string, picks: readonly AskPick[]) => {
-    answerChat(id, picks).catch(() => undefined);
-  }, []);
+  const answer = useCallback(
+    (id: string, picks: readonly AskPick[]) => {
+      const held = (write: ChatWrite, tries: number) => setAnswers((now) => new Map(now).set(id, { picks, write, tries }));
+      const tries = (answers.get(id)?.tries ?? 0) + 1;
+      held({ kind: 'out' }, tries);
+      answerChat(id, picks).catch((failure: unknown) => held({ kind: 'refused', error: errorOf(failure) }, tries));
+    },
+    [answers],
+  );
 
   const stop = useCallback(() => {
-    stopChat().catch(() => undefined);
+    setStopping({ kind: 'out' });
+    stopChat().catch((failure: unknown) => setStopping({ kind: 'refused', error: errorOf(failure) }));
   }, []);
 
   const sendKept = useCallback(() => {
@@ -210,7 +235,7 @@ function useHeldChat() {
     );
   }, []);
 
-  return { state, kept, send, answer, stop, sendKept, editKept: edit, discardKept: discard, markRead };
+  return { state, kept, answers, stopping, send, answer, stop, sendKept, editKept: edit, discardKept: discard, markRead };
 }
 
 const HeldChat = createContext<NemiaChat | null>(null);

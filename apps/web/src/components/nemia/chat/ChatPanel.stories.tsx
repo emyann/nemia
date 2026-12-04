@@ -20,6 +20,8 @@ const SHEET = { width: 400, height: 640, padding: 16, background: 'var(--md-sys-
 const CHAT: NemiaChat = {
   state: unreadChat(false),
   kept: null,
+  answers: new Map(),
+  stopping: null,
   send: () => undefined,
   answer: () => undefined,
   stop: () => undefined,
@@ -73,5 +75,19 @@ export const Down: StoryObj<typeof ChatPanel> = {
   render,
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-band="stopped"]')).not.toBeNull();
+  },
+};
+
+/** She is answering and the stop was refused: the api's words under the composer, and the stop is there to press again. */
+export const StopRefused: StoryObj<typeof ChatPanel> = {
+  args: {
+    chat: { ...CHAT, stopping: { kind: 'refused', error: new Error('Her turn was over by the time the stop reached the api.') } },
+    nemia: RESTING,
+    presence: { ...UP, answering: true },
+  },
+  render,
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-refused]')).toHaveTextContent('Her turn was over');
+    await expect(canvasElement.querySelector('[data-chat-button="stop"]')).toBeEnabled();
   },
 };

@@ -5,13 +5,14 @@
  * consecutive calls folded into a turn (`foldChat`) and that fold mapped onto the one shape both conversations draw (`chatItems`, her
  * adapter onto `lib/conversation.ts`, a step's session having one of its own), the links read out of her words (`linksOf`) and the
  * steps of runs and the proposals they bring (`broughtOf`, `lib/stepLink.ts`; `proposalLinkOf`, `lib/proposalLink.ts`), how an ask of
- * hers is drawn (`drawnAsk`) and what is left to answer of one of several questions (`askLeft`, `askAnswered`, `asksOpen`), which of
- * them the composer's own words answer (`askInWords`,
+ * hers is drawn (`drawnAsk`) and what is left to answer of one of several questions (`askLeft`, `askAnswered`), where an ask stands
+ * (`askState`, `asksOpen`), which of them the composer's own words answer (`askInWords`,
  * `wordsAnswer`), and which of her messages are new to the person (`newFrom`, `readableFrom`).
  *
  * Beside the effect in `lib/useNemiaChat.ts`, as `lib/following.ts` sits beside `lib/useStepTranscript.ts`. The transport under
  * `followChat` is the one follower both conversations run on, `lib/follow.ts`.
  */
+import type { AskStateOf } from '../../contracts/ask-state.contract.ts';
 import type { AskPick, AskQuestion, ChatEvent, ChatPresence } from './api/chat.ts';
 import { CHAT_STREAM_SCHEMAS } from './api/chat.ts';
 import { UnreadAnswer } from './api/read.ts';
@@ -62,13 +63,21 @@ export const askAnswered = (pick: AskPick | undefined) =>
 export const askLeft = (open: number) => (open > 0 ? `${open} not answered` : 'All answered');
 
 /**
+ * Where an ask stands, the one reading her presence, the composer's words and the drawing of the ask all take (proved by
+ * `contracts/ask-state.contract.ts`): answered once the person chose, cut when its call stopped waiting with nothing chosen,
+ * open otherwise.
+ * @param ask What the ask carries of where it stands: its `chose` and its `cutAt`.
+ */
+export const askState: AskStateOf = (ask) => (ask.chose !== undefined ? 'answered' : ask.cutAt !== undefined ? 'cut' : 'open');
+
+/**
  * The asks of `events` that wait on the person: what the composer's words and the panel's cue are about. One the person answered
- * waits on nobody, and neither does one whose call was cut (`cutAt`): she has been told as much, and the board asks for nothing it
- * is not holding a call open for.
+ * waits on nobody, and neither does one whose call was cut: she has been told as much, and the board asks for nothing it is not
+ * holding a call open for (`askState`).
  * @param events Her chat's events, oldest first.
  */
 export const asksOpen = (events: readonly ChatEvent[]) =>
-  events.filter((event): event is ChatAsk => isAsk(event) && event.chose === undefined && event.cutAt === undefined);
+  events.filter((event): event is ChatAsk => isAsk(event) && askState(event) === 'open');
 
 /**
  * The ask of hers the composer's own words answer, where there is one: exactly one ask waits on the person and it is drawn as the form

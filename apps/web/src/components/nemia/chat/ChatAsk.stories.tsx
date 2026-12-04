@@ -119,3 +119,58 @@ export const Answered: StoryObj<typeof ChatAsk> = {
     </div>
   ),
 };
+
+/** Cut: her call stopped waiting before anyone answered, so the tag says closed and there is no form to answer. */
+export const Cut: StoryObj<typeof ChatAsk> = {
+  args: { ask: { ...ask(question(false)), cutAt: '2026-10-15T17:41:00.000Z' } },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-chat-tag="closed"]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-chat-answer]')).toBeNull();
+    await expect(canvasElement.querySelector('fieldset')).toBeNull();
+  },
+  render: (args) => (
+    <div style={SHEET}>
+      <ChatAsk {...args} />
+    </div>
+  ),
+};
+
+/** Answering: the write is out, so Answer shows the pending mark and takes no press. */
+export const Answering: StoryObj<typeof ChatAsk> = {
+  args: {
+    ask: ask(question(false)),
+    answering: { picks: [{ question: question(false).question, labels: ['Cut it on read'] }], write: { kind: 'out' }, tries: 1 },
+  },
+  play: async ({ canvasElement }) => {
+    const answer = canvasElement.querySelector<HTMLButtonElement>('[data-chat-answer]')!;
+    await expect(answer).toBeDisabled();
+    await expect(answer.querySelector('[data-pending]')).not.toBeNull();
+  },
+  render: (args) => (
+    <div style={SHEET}>
+      <ChatAsk {...args} />
+    </div>
+  ),
+};
+
+/** Refused: the api's words under the form, and Answer is there to press again. */
+export const Refused: StoryObj<typeof ChatAsk> = {
+  args: {
+    ask: ask(question(false)),
+    answering: {
+      picks: [{ question: question(false).question, labels: ['Cut it on read'] }],
+      write: { kind: 'refused', error: new Error('The ask was answered already.') },
+      tries: 1,
+    },
+  },
+  play: async ({ canvasElement, userEvent }) => {
+    await expect(canvasElement.querySelector('[data-refused]')).toHaveTextContent('The ask was answered already.');
+    await userEvent.click(canvasElement.querySelector('[data-chat-option="Cut it on read"]')!);
+    await expect(canvasElement.querySelector('[data-chat-answer]')).toBeEnabled();
+  },
+  render: (args) => (
+    <div style={SHEET}>
+      <ChatAsk {...args} />
+    </div>
+  ),
+};

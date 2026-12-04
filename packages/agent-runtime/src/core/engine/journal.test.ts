@@ -285,10 +285,9 @@ describe("upgrade: a journal an older runtime wrote, or a consumer's own store h
     assert.equal('budgetUsd' in old.state, false, 'the cap included');
     assert.deepEqual((await Effect.runPromise(engine.view('t-new'))).state.config, { model: 'haiku' });
   });
-  test("config is the newer word: a value there is kept over one beside it, and an undefined one is no argument — in a consumer's store that keeps the key JSON drops", async () => {
+  test('config is the newer word: a value there is kept over one beside it,', async () => {
     const dir = legacyStore({
       t: [{ ...LEGACY, config: { model: 'haiku' } }],
-      bare: [{ ...TODAY, config: undefined, model: undefined }],
     });
     const [both] = await run(dir, readOf('t'));
     assert.deepEqual((both as { config?: unknown }).config, {
@@ -299,19 +298,32 @@ describe("upgrade: a journal an older runtime wrote, or a consumer's own store h
       worktree: true,
       contextTokens: 200000,
     });
-    const [bare] = await Effect.runPromise(
-      readOf('bare').pipe(
-        Effect.provide(
-          Journal.layer({
-            append: () => Effect.void,
-            list: Effect.succeed(['bare']),
-            feed: () => Effect.succeed({ entries: [], cursor: 0 }),
-            read: () => Effect.succeed([{ ...TODAY, config: undefined, model: undefined } as unknown as Event]),
-          }),
-        ),
+  });
+  test('a store is handed the event as JSON holds it', async () => {
+    const kept: Event[] = [];
+    const layer = Journal.layer({
+      append: (_taskId, event) => Effect.sync(() => void kept.push(event)),
+      list: Effect.succeed(['t']),
+      feed: () => Effect.succeed({ entries: [], cursor: 0 }),
+      read: () => Effect.succeed(kept),
+    });
+    await Effect.runPromise(
+      Effect.flatMap(Journal, (j) => j.append(TaskId.read('t'), { ...TODAY, config: undefined } as unknown as Event)).pipe(
+        Effect.provide(layer),
       ),
     );
-    assert.ok(!('model' in bare) && !('config' in bare), JSON.stringify(bare));
+    assert.equal(kept.length, 1);
+    assert.equal(Object.hasOwn(kept[0] ?? {}, 'config'), false);
+  });
+  test('a store that gives back a key holding undefined is refused, naming the entry', async () => {
+    const layer = Journal.layer({
+      append: () => Effect.void,
+      list: Effect.succeed(['bare']),
+      feed: () => Effect.succeed({ entries: [], cursor: 0 }),
+      read: () => Effect.succeed([{ ...TODAY, config: undefined } as unknown as Event]),
+    });
+    const error = await Effect.runPromise(Effect.flip(readOf('bare')).pipe(Effect.provide(layer)));
+    assert.equal(error.taskId, 'bare');
   });
   test("a consumer's own store is read in today's shape too: the upgrade is the Journal's, not the files'", async () => {
     const { Engine } = await import('../../index.ts');

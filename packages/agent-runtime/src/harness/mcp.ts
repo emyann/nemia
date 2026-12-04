@@ -29,7 +29,9 @@ const isMap = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 const ServersMap = Schema.Struct({ mcpServers: Schema.Record(Schema.String, Schema.Unknown) });
 
 /** A checkout's `.mcp.json`, as a session is given it whole: its `mcpServers`, a map where it has one. */
-const CheckoutConfig = Schema.fromJsonString(Schema.Struct({ mcpServers: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)) }));
+const CheckoutConfig = Schema.fromJsonString(
+  Schema.Struct({ mcpServers: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)) }),
+);
 const isStringMap = (v: unknown) => isMap(v) && Object.values(v).every((s) => typeof s === 'string');
 
 /** Why `mcp.<name>`, a server with a `command`, is not one a harness can start — or `undefined`. */

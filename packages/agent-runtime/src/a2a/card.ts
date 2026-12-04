@@ -23,7 +23,7 @@ const Rest = [Schema.Record(Schema.String, Schema.Unknown)] as const;
 const held = <const F extends Schema.Struct.Fields>(fields: F) => Schema.StructWithRest(Schema.Struct(fields), Rest);
 
 /** A key the card must not have: the snake_case spelling of one the runtime reads. */
-const absent = Schema.optional(Schema.Never);
+const absent = Schema.optionalKey(Schema.Never);
 
 /** The camelCase key each snake_case key the SDK's parser also reads stands for. */
 const CAMEL: Record<string, string> = {
@@ -42,8 +42,8 @@ const CAMEL: Record<string, string> = {
 const InterfaceSchema = held({
   url: Schema.String,
   protocolBinding: Schema.String,
-  protocolVersion: Schema.optional(Schema.String),
-  tenant: Schema.optional(Schema.String),
+  protocolVersion: Schema.optionalKey(Schema.String),
+  tenant: Schema.optionalKey(Schema.String),
   protocol_binding: absent,
   protocol_version: absent,
 });
@@ -72,12 +72,12 @@ const SdkSchemeSchema = Schema.Union([...SdkSchemes.members, held({ $case: noneO
  * runtime does not know, and kept.
  */
 const SchemeSchema = held({
-  httpAuthSecurityScheme: Schema.optional(HttpAuth),
-  apiKeySecurityScheme: Schema.optional(ApiKey),
-  oauth2SecurityScheme: Schema.optional(Unread),
-  openIdConnectSecurityScheme: Schema.optional(Unread),
-  mtlsSecurityScheme: Schema.optional(Unread),
-  scheme: Schema.optional(SdkSchemeSchema),
+  httpAuthSecurityScheme: Schema.optionalKey(HttpAuth),
+  apiKeySecurityScheme: Schema.optionalKey(ApiKey),
+  oauth2SecurityScheme: Schema.optionalKey(Unread),
+  openIdConnectSecurityScheme: Schema.optionalKey(Unread),
+  mtlsSecurityScheme: Schema.optionalKey(Unread),
+  scheme: Schema.optionalKey(SdkSchemeSchema),
   http_auth_security_scheme: absent,
   api_key_security_scheme: absent,
   oauth2_security_scheme: absent,
@@ -87,14 +87,14 @@ const SchemeSchema = held({
 
 /** A requirement: the schemes it names, each with its scopes, which `AgentCard.toJSON` leaves out when there are none. */
 const RequirementSchema = held({
-  schemes: Schema.optional(Schema.Record(Schema.String, held({ list: Schema.optional(Schema.Array(Schema.String)) }))),
+  schemes: Schema.optionalKey(Schema.Record(Schema.String, held({ list: Schema.optionalKey(Schema.Array(Schema.String)) }))),
 });
 
 /** An A2A 1.0 agent card, in what the runtime reads of it. */
 const CardSchema = held({
   supportedInterfaces: Schema.Array(InterfaceSchema).check(Schema.isMinLength(1, { expected: 'at least one interface' })),
-  securitySchemes: Schema.optional(Schema.Record(Schema.String, SchemeSchema)),
-  securityRequirements: Schema.optional(Schema.Array(RequirementSchema)),
+  securitySchemes: Schema.optionalKey(Schema.Record(Schema.String, SchemeSchema)),
+  securityRequirements: Schema.optionalKey(Schema.Array(RequirementSchema)),
   supported_interfaces: absent,
   security_schemes: absent,
   security_requirements: absent,

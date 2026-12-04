@@ -25,8 +25,8 @@ describe('refusedIn: each issue a schema refuses with, read by its tag', () => {
     assert.deepEqual(place, { path: ['a'], _tag: 'InvalidType', input: 5, expected: 'string' });
   });
 
-  test('AnyOf: an optional union no member matches, said without its undefined', () => {
-    const [place] = placesOf(Schema.Struct({ a: Schema.optional(Schema.Literals(['x', 'y'])) }), { a: 'z' });
+  test('AnyOf: an optional-key union no member matches', () => {
+    const [place] = placesOf(Schema.Struct({ a: Schema.optionalKey(Schema.Literals(['x', 'y'])) }), { a: 'z' });
     assert.deepEqual(place, { path: ['a'], _tag: 'AnyOf', input: 'z', expected: '"x" | "y"' });
   });
 

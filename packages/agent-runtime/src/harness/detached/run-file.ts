@@ -16,12 +16,12 @@ export { TERMINATION_MESSAGE_BYTES } from './termination-message.ts';
  * classes (`carriedOf`). Each absent when the parent gave none; the tokens absent from a run file written before they were kept.
  */
 export const CarriedSchema = Schema.Struct({
-  costUsd: Schema.optional(Schema.Finite),
-  apiMs: Schema.optional(Schema.Finite),
-  uncachedTokens: Schema.optional(Schema.Finite),
-  cacheWriteTokens: Schema.optional(Schema.Finite),
-  cacheReadTokens: Schema.optional(Schema.Finite),
-  outputTokens: Schema.optional(Schema.Finite),
+  costUsd: Schema.optionalKey(Schema.Finite),
+  apiMs: Schema.optionalKey(Schema.Finite),
+  uncachedTokens: Schema.optionalKey(Schema.Finite),
+  cacheWriteTokens: Schema.optionalKey(Schema.Finite),
+  cacheReadTokens: Schema.optionalKey(Schema.Finite),
+  outputTokens: Schema.optionalKey(Schema.Finite),
 });
 
 /**
@@ -114,88 +114,88 @@ export const detachedStateOf = (run: Beaten, now: Instant, worker: WorkerSeen | 
  */
 const RunFileSchema = Schema.StructWithRest(
   Schema.Struct({
-    name: Schema.optional(Schema.String),
+    name: Schema.optionalKey(Schema.String),
     state: Schema.String,
     pid: Schema.Finite,
     heartbeatAt: Schema.String,
     /** The same beat on the monotonic clock, with its boot's id; absent where the writer could not read one. */
-    beat: Schema.optional(Schema.Struct({ boot: Schema.String, ms: Schema.Finite })),
-    startedAt: Schema.optional(Schema.String),
-    nativeId: Schema.optional(Schema.String),
+    beat: Schema.optionalKey(Schema.Struct({ boot: Schema.String, ms: Schema.Finite })),
+    startedAt: Schema.optionalKey(Schema.String),
+    nativeId: Schema.optionalKey(Schema.String),
     logFile: Schema.String,
-    exitCode: Schema.optional(Schema.Finite),
+    exitCode: Schema.optionalKey(Schema.Finite),
     /** For a command given `config.terminationMessagePath`: the file the worker reads once at the process's exit. */
-    terminationMessagePath: Schema.optional(Schema.String),
+    terminationMessagePath: Schema.optionalKey(Schema.String),
     /**
      * What that file held at the exit, its first `TERMINATION_MESSAGE_BYTES` bytes (`terminationMessageAt`), written beside
      * `exitCode`. Absent where the file was missing or no regular file.
      */
-    terminationMessage: Schema.optional(Schema.String),
+    terminationMessage: Schema.optionalKey(Schema.String),
     /**
      * For a run under a memory limit: the limit in bytes its scope holds (`MemoryMax=`), written by the spawn. Absent: no limit, and
      * the worker reads no cgroup.
      */
-    memoryLimit: Schema.optional(Schema.Finite),
+    memoryLimit: Schema.optionalKey(Schema.Finite),
     /**
      * The spawn put the worker behind a scope's argv (`scopeArgv`), limited or not: the worker records the scope's folder (`cgroup`).
      * Absent where the host makes no scope, and from a run file written before every session ran in one.
      */
-    scoped: Schema.optional(Schema.Literal(true)),
+    scoped: Schema.optionalKey(Schema.Literal(true)),
     /**
      * The scope's folder under the cgroup mount, as the worker read its own (`cgroupNow('self')`) in its first write, inside the scope:
      * what an ended run's stop and release end whole, once `scopeToEnd` allows it. Absent with no scope.
      */
-    cgroup: Schema.optional(Schema.String),
+    cgroup: Schema.optionalKey(Schema.String),
     /**
      * Why a run with no limit runs bare though the host passed the probe, written by its worker: the scope's program exited before it
      * ran the worker, so the worker it was handed to runs the session bare (`--scope-by`) rather than not at all. Its words are in the
      * run's log.
      */
-    unscoped: Schema.optional(Schema.String),
+    unscoped: Schema.optionalKey(Schema.String),
     /**
      * What the run's scope said of its memory (`cgroupMemoryOf`), read by the worker on each beat and at the harness's exit, the last
      * read kept: the run's `Sighting.memory`. Absent where it ran under no limit, or no read found its cgroup.
      */
-    memory: Schema.optional(
+    memory: Schema.optionalKey(
       Schema.Struct({
         limitBytes: Schema.Finite,
-        peakBytes: Schema.optional(Schema.Finite),
+        peakBytes: Schema.optionalKey(Schema.Finite),
         oomKills: Schema.Finite,
-        oom: Schema.optional(Schema.Finite),
+        oom: Schema.optionalKey(Schema.Finite),
       }),
     ),
     /** The harness's own id this run resumed, kept only for a spec whose printed totals carry the parent's. */
-    resumeFrom: Schema.optional(Schema.String),
+    resumeFrom: Schema.optionalKey(Schema.String),
     /**
      * The totals its parent printed, read once at the spawn of a run that kept `resumeFrom`, and taken off its own: each
      * absent when the parent printed none, `{}` when there was no parent. Absent from a run file spawned before it was
      * written, whose parent is looked for among the run files instead.
      */
-    carried: Schema.optional(CarriedSchema),
+    carried: Schema.optionalKey(CarriedSchema),
     /**
      * The code the run's worker runs (`IMAGE`), written by the spawn and kept by the worker: the run's `Sighting.image`. Absent from a
      * run file spawned before it was written.
      */
-    image: Schema.optional(Schema.String),
+    image: Schema.optionalKey(Schema.String),
     /**
      * The mode its spec's command runs the session in (`HarnessSpec.command`'s `ranIn`), written by the spawn: the run's
      * `Sighting.ranIn` where its output says none. Absent where the command gave none, and from a run file spawned before it was written.
      */
-    ranIn: Schema.optional(Schema.String),
+    ranIn: Schema.optionalKey(Schema.String),
     /**
      * The spend cap its request asked for (`config.budgetUsd`), in dollars, written by the spawn: what tells a run whose harness says
      * what it has spent so far (`HarnessSpec.transcript.spent`) from one whose harness says none. Absent where it asked none, and
      * from a run file spawned before it was written, whose record is never read for a spend so far.
      */
-    capUsd: Schema.optional(Schema.Finite),
+    capUsd: Schema.optionalKey(Schema.Finite),
     /**
      * The harness folder its request ran its session under (`config.harnessFolder`), written by the spawn: where the harness's own
      * record of the session is looked for first (`HarnessSpec.transcript`). Absent where it asked none, and from a run file spawned
      * before it was written, whose record is looked for in the engine's own folder.
      */
-    harnessFolder: Schema.optional(Schema.String),
+    harnessFolder: Schema.optionalKey(Schema.String),
     /** For a spec with `input`: what the worker writes on the harness's stdin. Absent, the run takes no words. */
-    input: Schema.optional(
+    input: Schema.optionalKey(
       Schema.Struct({
         first: Schema.String,
         inbox: Schema.String,
@@ -208,23 +208,23 @@ const RunFileSchema = Schema.StructWithRest(
      * about to be — the worker writes this before it writes the line, so a worker started again on this run file never
      * writes one twice. Absent, nothing has been, and the worker starts at `input.from`.
      */
-    inputAt: Schema.optional(Schema.Finite),
+    inputAt: Schema.optionalKey(Schema.Finite),
     /** The worker's stop grace and heartbeat, as the spawn wrote them (`DetachedOptions`); absent from a run file written before. */
-    stopGraceMs: Schema.optional(Schema.Finite),
-    beatMs: Schema.optional(Schema.Finite),
+    stopGraceMs: Schema.optionalKey(Schema.Finite),
+    beatMs: Schema.optionalKey(Schema.Finite),
     /** The harness printed the line that closes its input, and the worker ended its stdin: words said now reach nobody. */
-    inputClosed: Schema.optional(Schema.Literal(true)),
+    inputClosed: Schema.optionalKey(Schema.Literal(true)),
     /**
      * The harness printed its start event (`HarnessSpec.start`) with no id there: the 1-based `line` of its stdout, the `field`
      * read, and what was `found` in it, as JSON cut at 200 characters, or `nothing`. The run is unread (`startRefusalOf`).
      */
-    startRefused: Schema.optional(Schema.Struct({ line: Schema.Finite, field: Schema.String, found: Schema.String })),
+    startRefused: Schema.optionalKey(Schema.Struct({ line: Schema.Finite, field: Schema.String, found: Schema.String })),
     /**
      * The harness's process, as the worker wrote it the moment it spawned it: its pid, which leads the harness's process group, and when
      * it started (`processStart`), absent where there is no `/proc`. What a run left behind is found by it once its worker has ended or
      * is gone (`left.ts`). Absent before the harness was started, and from a run file written before it was kept.
      */
-    harness: Schema.optional(Schema.Struct({ pid: Schema.Finite, start: Schema.optional(Schema.String) })),
+    harness: Schema.optionalKey(Schema.Struct({ pid: Schema.Finite, start: Schema.optionalKey(Schema.String) })),
   }),
   [Schema.Record(Schema.String, Schema.Unknown)],
 );

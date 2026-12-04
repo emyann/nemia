@@ -64,10 +64,10 @@ export const callStarted = (calls: CallsInFlight, id: string | undefined, input:
 };
 
 const JobHoldSchema = Schema.Struct({
-  calling: Schema.optional(CallSchema),
-  draining: Schema.optional(Schema.Struct({ since: Schema.String })),
-  heldBack: Schema.optional(Schema.Struct({ since: Schema.String, after: Schema.optional(Schema.Struct({ tool: Schema.String })) })),
-  parked: Schema.optional(Schema.Struct({ at: Schema.String, calling: Schema.optional(CallSchema) })),
+  calling: Schema.optionalKey(CallSchema),
+  draining: Schema.optionalKey(Schema.Struct({ since: Schema.String })),
+  heldBack: Schema.optionalKey(Schema.Struct({ since: Schema.String, after: Schema.optionalKey(Schema.Struct({ tool: Schema.String })) })),
+  parked: Schema.optionalKey(Schema.Struct({ at: Schema.String, calling: Schema.optionalKey(CallSchema) })),
 });
 
 /** A job's hold file: its call in flight, the drain it read standing, a call waiting at its hook, and its end under the drain. */

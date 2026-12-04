@@ -23,13 +23,13 @@ const Status = Schema.Literals(['allowed', 'allowed_warning', 'rejected']);
  */
 const UnifiedWindow = Schema.Struct({
   utilization: Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)),
-  resetsAt: Schema.optional(Schema.Finite),
+  resetsAt: Schema.optionalKey(Schema.Finite),
   status: Status,
 });
 
 /** The fields of an event's `rate_limit_info` the runtime reads: its windows, by Claude Code's key (`five_hour`, `seven_day`, …). */
 const RateLimitInfoSchema = Schema.Struct({
-  unifiedWindows: Schema.optional(Schema.Record(Schema.String, UnifiedWindow)),
+  unifiedWindows: Schema.optionalKey(Schema.Record(Schema.String, UnifiedWindow)),
 });
 
 /** The kept reading, as its file holds it (`HeardQuota`). */

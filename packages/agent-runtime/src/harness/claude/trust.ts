@@ -44,7 +44,7 @@ const record = (value: unknown) =>
 
 /** A `.claude.json`'s projects, as `claudeTrusts` reads them: each entry by the folder's path, whatever it holds. */
 const projectsIn = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Struct({ projects: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)) })),
+  Schema.fromJsonString(Schema.Struct({ projects: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)) })),
 );
 
 /** Whether a `projects` entry says its folder's trust dialog was accepted. */

@@ -1,7 +1,7 @@
 /**
  * Where each part of a second component system the board takes, and each control it draws by hand, moves to: the plan of the move
  * onto the one system, the ds kit, a part at a time. A key is `<module>:<name>` for an import, the module by its canonical spelling
- * and the name as the module exports it (`@/components/ui/button:Button`, `react-aria-components:Dialog`), `<element>` for a raw
+ * and the name as the module exports it (`@/components/ui/alert:Alert`, `react-aria-components:Dialog`), `<element>` for a raw
  * element (`<button>`), `<CutField><input>` for an input the look's CutField frames, and `@/lib/classes:<NAME>` for a shared class
  * string that draws a control. `stories.test.ts` holds the map to the tree through `mapGaps` (`stories.ts`): a key the board takes
  * with no destination is refused, and so is a destination nothing
@@ -36,30 +36,6 @@ export const DESTINATIONS: Readonly<Record<string, Destination>> = {
   '@/components/ui/alert:Alert': ALERT,
   '@/components/ui/alert:AlertDescription': ALERT,
   '@/components/ui/alert:AlertTitle': ALERT,
-  '@/components/ui/badge:Badge': kit('Tag'),
-  '@/components/ui/button:Button': kit('Button'),
-  '@/components/ui/card:Card': kit('Card'),
-  '@/components/ui/card:CardContent': kit('CardContent'),
-  '@/components/ui/card:CardDescription': kit('Body'),
-  '@/components/ui/card:CardHeader': kit('CardContent'),
-  '@/components/ui/card:CardTitle': kit('Title'),
-  '@/components/ui/empty:Empty': kit('EmptyState'),
-  '@/components/ui/empty:EmptyContent': kit('EmptyState'),
-  '@/components/ui/empty:EmptyDescription': kit('EmptyState'),
-  '@/components/ui/empty:EmptyHeader': kit('EmptyState'),
-  '@/components/ui/empty:EmptyTitle': kit('EmptyState'),
-  '@/components/ui/field:Field': kit('TextField'),
-  '@/components/ui/field:FieldDescription': kit('TextField', 'its description'),
-  '@/components/ui/field:FieldGroup': { kind: 'plain', why: "the page's own column of fields" },
-  '@/components/ui/field:FieldLabel': kit('TextField', 'its label'),
-  '@/components/ui/input:Input': kit('TextField'),
-  '@/components/ui/select:Select': kit('Select'),
-  '@/components/ui/select:SelectContent': kit('Select'),
-  '@/components/ui/select:SelectItem': kit('SelectItem'),
-  '@/components/ui/select:SelectTrigger': kit('Select'),
-  '@/components/ui/select:SelectValue': kit('Select'),
-  '@/components/ui/separator:Separator': kit('Divider'),
-  '@/components/ui/textarea:Textarea': kit('TextField', 'multiline'),
   'react-aria-components:RouterProvider': {
     kind: 'exempt',
     why: "the kit's Link and Button route href through it, and the kit exports none",

@@ -8,10 +8,7 @@
 import { Fragment, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
-import { Separator } from '@/components/ui/separator';
+import { Button, Card, CardContent, Divider, EmptyState, Title } from '@/components/ui/ds';
 import { clearCostLine, factoriesQuery, setCostLine, type Factory } from '@/lib/api/factories';
 import { budgetWord } from '@/lib/money';
 import { CommandText } from './FactorySchedules';
@@ -30,38 +27,38 @@ const SAID: Record<Change['kind'], { done: string; refused: string }> = {
 /** The cost lines of `factory`, marked `data-cost-lines` with its name: a row per workflow it offers (`CostLineRow`). */
 export function FactoryCostLines({ factory }: { factory: Pick<Factory, 'name' | 'default' | 'workflows' | 'costLines' | 'commands'> }) {
   return (
-    <Card data-cost-lines={factory.name}>
-      <CardHeader>
-        <CardTitle>Cost lines</CardTitle>
-        <CardDescription>
-          What a run of each workflow should cost at most. A gate whose caps let a run go past its line says so, and no rule approves it for
-          you. A run keeps the line its workflow had when it started.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {factory.default || factory.workflows === null ? (
-          <p data-no-cost-lines className="text-body-medium text-on-surface-variant">
-            The default factory offers every workflow found and keeps no file, so it sets no cost line: a factory a person makes does.
-          </p>
-        ) : factory.workflows.length === 0 ? (
-          <Empty data-no-cost-lines className="border">
-            <EmptyHeader>
-              <EmptyTitle>No workflow</EmptyTitle>
-              <EmptyDescription>This factory offers no workflow to set a line for. To attach one, type:</EmptyDescription>
-            </EmptyHeader>
-            <EmptyContent className="max-w-full">
-              <CommandText text={factory.commands.attach} />
-            </EmptyContent>
-          </Empty>
-        ) : (
-          factory.workflows.map((workflow, i) => (
-            <Fragment key={workflow}>
-              {i > 0 && <Separator />}
-              <CostLineRow factory={factory.name} workflow={workflow} usd={factory.costLines[workflow] ?? null} />
-            </Fragment>
-          ))
-        )}
-      </CardContent>
+    <Card variant="outlined" data-cost-lines={factory.name} classNames={{ content: 'gap-4' }}>
+      <CardContent
+        headline={
+          <Title size="medium" component="h3">
+            Cost lines
+          </Title>
+        }
+        supportingText="What a run of each workflow should cost at most. A gate whose caps let a run go past its line says so, and no rule approves it for you. A run keeps the line its workflow had when it started."
+        classNames={{ header: 'mb-0' }}
+      />
+      {factory.default || factory.workflows === null ? (
+        <p data-no-cost-lines className="text-body-medium text-on-surface-variant">
+          The default factory offers every workflow found and keeps no file, so it sets no cost line: a factory a person makes does.
+        </p>
+      ) : factory.workflows.length === 0 ? (
+        <div data-no-cost-lines>
+          <EmptyState
+            size="sm"
+            title="No workflow"
+            description="This factory offers no workflow to set a line for. To attach one, type:"
+            action={<CommandText text={factory.commands.attach} />}
+            className="max-w-full"
+          />
+        </div>
+      ) : (
+        factory.workflows.map((workflow, i) => (
+          <Fragment key={workflow}>
+            {i > 0 && <Divider />}
+            <CostLineRow factory={factory.name} workflow={workflow} usd={factory.costLines[workflow] ?? null} />
+          </Fragment>
+        ))
+      )}
     </Card>
   );
 }
@@ -143,12 +140,11 @@ function CostLineForm({
         className="w-36"
         inputClassName="font-mono"
       />
-      <Button type="submit" variant="outline" isDisabled={pending || !savable}>
-        {pending && <Pending size={16} />}
+      <Button type="submit" variant="outlined" icon={pending ? Pending : undefined} isDisabled={pending || !savable}>
         {pending ? 'Writing…' : 'Save'}
       </Button>
       {usd !== null && (
-        <Button variant="outline" isDisabled={pending} onPress={() => onChange({ kind: 'clear' })}>
+        <Button variant="outlined" isDisabled={pending} onPress={() => onChange({ kind: 'clear' })}>
           Clear
         </Button>
       )}

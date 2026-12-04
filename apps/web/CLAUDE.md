@@ -6,8 +6,8 @@ no command of its own — a command or a store folder it shows is text the api a
 The board is Vite, React, TanStack Router and Query, React Flow, and shadcn's components on React Aria (`aria-nova`). Its node tests
 (`test/*.test.ts`) load `src/` as Node does; its e2e (`test/e2e/`) drives the built app in Chromium.
 
-Two component families draw from one palette. shadcn's (`src/components/ui/*.tsx`) are what many pages still use; it is retired, and
-no file gains an import of it, nor a control drawn by hand (`test/stories.test.ts`), and `test/destinations.ts` says where each
+Two component families draw from one palette. shadcn's is down to its alert (`src/components/ui/alert.tsx`), which waits on the kit's
+inline alert; it is retired, and no file gains an import of it, nor a control drawn by hand (`test/stories.test.ts`), and `test/destinations.ts` says where each
 of its parts moves. The design system kit (`src/components/ui/ds`, Material Design 3 on React Aria)
 is the board's one system, which it moves to a component at a time. The look is `DESIGN.md`,
 and `theme/` is what the kit's generator makes of it; `src/styles.css` imports the theme and writes the four meanings beside it, and

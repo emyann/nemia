@@ -18,9 +18,6 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
 import { CutFrame, CutPress, CutTag, FRAMED_BOX, Pending, Plate, Reading, ReadingLines } from '@/components/look';
 import { container } from '@/lib/meaning';
 import { CHIP } from '../step/Reach';
@@ -35,7 +32,7 @@ import {
   type FactoryServer,
   type McpServerWrite,
 } from '../../lib/api/factories.ts';
-import { Button as Kit, Skeleton } from '@/components/ui/ds';
+import { Button, Skeleton, TextField } from '@/components/ui/ds';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /** What a person asks of a factory's record: one server recorded, or one taken off. */
@@ -88,7 +85,7 @@ export function ServerRow({
           <span className="text-body-small text-on-surface-variant">{server.tools === 1 ? '1 tool' : `${server.tools} tools`}</span>
         )}
         <span className="ml-auto">
-          <Kit
+          <Button
             variant="outlined"
             size="xsmall"
             icon={removing ? Pending : undefined}
@@ -96,7 +93,7 @@ export function ServerRow({
             onPress={() => onRemove(server.name)}
           >
             Remove
-          </Kit>
+          </Button>
         </span>
       </div>
       <p className="font-mono text-body-small break-all text-on-surface">{server.url}</p>
@@ -142,22 +139,27 @@ const draftOf = (builtin: BuiltinServer) => ({
 });
 
 /** How the form writes one field of its draft: the same handler for each, by the field's key. */
-type Fills = { draft: Draft; set: (key: keyof Draft) => (e: { target: { value: string } }) => void };
+type Fills = { draft: Draft; set: (key: keyof Draft) => (value: string) => void };
 
 /** The form's headers field: one `name=value` per header, and what a header changed after a sign-in costs. */
 function HeaderField({ draft, set }: Fills) {
   return (
-    <Field>
-      <FieldLabel htmlFor="server-header">Headers</FieldLabel>
-      <Input id="server-header" name="header" value={draft.header} onChange={set('header')} placeholder="X-MCP-Toolsets=actions,repos" />
-      <FieldDescription data-server-header-note>
-        One <code className="font-mono text-body-small">name=value</code> per header, separated by commas. A header changed after a sign-in
-        asks for a new one: the state reads needs-auth again on the next read. A value shown as{' '}
-        <code className="font-mono text-body-small">{HEADER_MASK}</code> is the one recorded, kept as it is when sent back unchanged.{' '}
-        <code className="font-mono text-body-small">Authorization</code> is refused — nothing a person types enters the record, and a server
-        signs in instead.
-      </FieldDescription>
-    </Field>
+    <TextField
+      label="Headers"
+      name="header"
+      value={draft.header}
+      onChange={set('header')}
+      placeholder="X-MCP-Toolsets=actions,repos"
+      supportingText={
+        <span data-server-header-note>
+          One <code className="font-mono text-body-small">name=value</code> per header, separated by commas. A header changed after a
+          sign-in asks for a new one: the state reads needs-auth again on the next read. A value shown as{' '}
+          <code className="font-mono text-body-small">{HEADER_MASK}</code> is the one recorded, kept as it is when sent back unchanged.{' '}
+          <code className="font-mono text-body-small">Authorization</code> is refused — nothing a person types enters the record, and a
+          server signs in instead.
+        </span>
+      }
+    />
   );
 }
 
@@ -165,19 +167,70 @@ function HeaderField({ draft, set }: Fills) {
 function SignInFields({ draft, set }: Fills) {
   return (
     <>
-      <Field>
-        <FieldLabel htmlFor="server-client-id">OAuth client id</FieldLabel>
-        <Input id="server-client-id" name="clientId" value={draft.clientId} onChange={set('clientId')} placeholder="Iv23li…" />
-        <FieldDescription>
-          For a server that signs in. No secret: a builtin server signs in with the secret built into Nemia, and the harness reads any
-          other's from its own store.
-        </FieldDescription>
-      </Field>
-      <Field>
-        <FieldLabel htmlFor="server-callback-port">Callback port</FieldLabel>
-        <Input id="server-callback-port" name="callbackPort" value={draft.callbackPort} onChange={set('callbackPort')} placeholder="8791" />
-        <FieldDescription>The port the OAuth app's callback is registered on.</FieldDescription>
-      </Field>
+      <TextField
+        label="OAuth client id"
+        name="clientId"
+        value={draft.clientId}
+        onChange={set('clientId')}
+        placeholder="Iv23li…"
+        supportingText="For a server that signs in. No secret: a builtin server signs in with the secret built into Nemia, and the harness reads any other's from its own store."
+      />
+      <TextField
+        label="Callback port"
+        name="callbackPort"
+        value={draft.callbackPort}
+        onChange={set('callbackPort')}
+        placeholder="8791"
+        supportingText="The port the OAuth app's callback is registered on."
+      />
+    </>
+  );
+}
+
+/**
+ * The form's address fields: the server's name, its address and its transport, its note in the failure's ink while it is none the api
+ * takes (`known`).
+ */
+function AddressFields({ draft, set, known }: Fills & { known: boolean }) {
+  return (
+    <>
+      <TextField
+        label="Name"
+        name="name"
+        value={draft.name}
+        onChange={set('name')}
+        placeholder="github"
+        supportingText={
+          <>
+            The name an agent's <code className="font-mono text-body-small">mcp:</code> line asks for. Letters, digits, - and _.
+          </>
+        }
+      />
+      <TextField
+        label="Address"
+        name="url"
+        value={draft.url}
+        onChange={set('url')}
+        placeholder="https://api.githubcopilot.com/mcp/"
+        supportingText={
+          <>
+            A factory records a remote server alone: a program to start belongs to the checkout's{' '}
+            <code className="font-mono text-body-small">.mcp.json</code>.
+          </>
+        }
+      />
+      <TextField
+        label="Transport"
+        name="transport"
+        value={draft.transport}
+        onChange={set('transport')}
+        placeholder="http"
+        supportingText={
+          <span data-server-transport-note className={known ? undefined : 'text-failure'}>
+            http or sse. The harness loads no server from an address without one.
+          </span>
+        }
+      />
     </>
   );
 }
@@ -233,7 +286,7 @@ export function ServerForm({
   onRecord: (server: string, body: McpServerWrite) => void;
 }) {
   const [draft, setDraft] = useState<Draft>(EMPTY);
-  const set = (key: keyof Draft) => (e: { target: { value: string } }) => setDraft((was) => ({ ...was, [key]: e.target.value }));
+  const set = (key: keyof Draft) => (value: string) => setDraft((was) => ({ ...was, [key]: value }));
   const type = transportOf(draft);
   const send = () => {
     if (type !== null) onRecord(draft.name.trim(), writeOf(draft, type));
@@ -251,7 +304,7 @@ export function ServerForm({
         <div data-server-builtin className="flex flex-wrap items-center gap-2">
           <span className="text-body-medium text-on-surface-variant">Built into Nemia:</span>
           {builtin.map((one) => (
-            <Button key={one.name} type="button" variant="outline" size="sm" onClick={() => setDraft(draftOf(one))}>
+            <Button key={one.name} variant="outlined" size="xsmall" onPress={() => setDraft(draftOf(one))}>
               {one.name}
             </Button>
           ))}
@@ -261,38 +314,17 @@ export function ServerForm({
         <div data-server-recorded className="flex flex-wrap items-center gap-2">
           <span className="text-body-medium text-on-surface-variant">Change one recorded:</span>
           {recorded.map((one) => (
-            <Button key={one.name} type="button" variant="outline" size="sm" onClick={() => setDraft(draftOf(one))}>
+            <Button key={one.name} variant="outlined" size="xsmall" onPress={() => setDraft(draftOf(one))}>
               {one.name}
             </Button>
           ))}
         </div>
       )}
-      <FieldGroup>
-        <Field>
-          <FieldLabel htmlFor="server-name">Name</FieldLabel>
-          <Input id="server-name" name="name" value={draft.name} onChange={set('name')} placeholder="github" />
-          <FieldDescription>
-            The name an agent's <code className="font-mono text-body-small">mcp:</code> line asks for. Letters, digits, - and _.
-          </FieldDescription>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="server-url">Address</FieldLabel>
-          <Input id="server-url" name="url" value={draft.url} onChange={set('url')} placeholder="https://api.githubcopilot.com/mcp/" />
-          <FieldDescription>
-            A factory records a remote server alone: a program to start belongs to the checkout's{' '}
-            <code className="font-mono text-body-small">.mcp.json</code>.
-          </FieldDescription>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="server-transport">Transport</FieldLabel>
-          <Input id="server-transport" name="transport" value={draft.transport} onChange={set('transport')} placeholder="http" />
-          <FieldDescription data-server-transport-note className={type === null ? 'text-failure' : undefined}>
-            http or sse. The harness loads no server from an address without one.
-          </FieldDescription>
-        </Field>
+      <div className="flex flex-col gap-4">
+        <AddressFields draft={draft} set={set} known={type !== null} />
         <HeaderField draft={draft} set={set} />
         <SignInFields draft={draft} set={set} />
-      </FieldGroup>
+      </div>
       <RecordPress recording={recording} held={pending || type === null || !draft.name.trim() || !draft.url.trim()} onPress={send} />
     </form>
   );
@@ -367,9 +399,9 @@ export function FactoryServers({ name }: { name: string }) {
       <div className="flex flex-wrap items-center gap-3">
         <Plate count={servers.length} title="MCP servers" hue="alive" quiet={servers.length === 0} />
         <span className="ml-auto">
-          <Kit variant="outlined" size="xsmall" isDisabled={isFetching} onPress={() => void refetch()}>
+          <Button variant="outlined" size="xsmall" isDisabled={isFetching} onPress={() => void refetch()}>
             Check again
-          </Kit>
+          </Button>
         </span>
       </div>
       <p data-servers-told className="text-body-medium text-on-surface-variant">

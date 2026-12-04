@@ -425,7 +425,9 @@
           "packages/agent-runtime/src/core/lifecycle.ts",
           "packages/agent-runtime/src/core/phase.ts",
           "packages/agent-runtime/src/core/domain.ts",
+          "packages/agent-runtime/src/core/verbs.ts",
           "packages/agent-runtime/contracts/decide.contract.ts",
+          "packages/agent-runtime/contracts/verbs.contract.ts",
           "packages/agent-runtime/contracts/lifecycle.contract.ts",
           "packages/agent-runtime/contracts/phase.contract.ts"
         ],

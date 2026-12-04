@@ -2,10 +2,23 @@
  * The face of `core/`: the session's states and the judgement, as the other folders and the entries take them. It names nothing
  * of `core/engine/`, which has its own face.
  */
-export { denialText, fold, idleOf, nameFor, nameParts, waitsForInput } from './domain.ts';
+export { denialText, fold, idleOf, lifecycleOf, nameFor, nameParts } from './domain.ts';
+export { verbMove } from './verbs.ts';
 export type { Attempt, Bridge, Denial, EndReason, Event, Input, Parked, Said, Sighting, SpentSoFar, State, Usage } from './domain.ts';
 export type { AskOption, AskQuestion, PermissionFacts, SessionAsk, SessionAskKind } from './domain.ts';
-export { SESSION_STATES, TASK_PHASES, atWorkState, formerStateOf, isLive, isSessionState, waitsOnPerson } from './session.ts';
+export {
+  AT_WORK_IN,
+  ATTEMPT_ENDED_IN,
+  SESSION_STATES,
+  SETTLED_IN,
+  TASK_PHASES,
+  UNSTARTED_IN,
+  atWorkState,
+  formerStateOf,
+  isLive,
+  isSessionState,
+  waitsOnPerson,
+} from './session.ts';
 export type { Outcome, SessionState, TaskPhase } from './session.ts';
 export { lifecycleGraph } from './lifecycle.ts';
 export type { LifecycleEdge, LifecycleGraph, LifecycleState, LifecycleVerb } from './lifecycle.ts';

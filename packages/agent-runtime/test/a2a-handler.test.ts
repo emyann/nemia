@@ -1107,11 +1107,12 @@ describe('getTask and listTasks answer a session as the harness sees it, and els
     );
     assert.deepEqual(listed.acted().concat(gone.acted()), [], 'a read, and nothing asked of the harness');
   });
-  test("REFUSED: a held task answered or closed waits on nobody, and a task not held open never did — each read COMPLETED; the answer's turn, signed, waits again", async () => {
+  test("REFUSED: a held task answered, closed or asked to stop waits on nobody, and a task not held open never did — each read COMPLETED; the answer's turn, signed, waits again", async () => {
     const at = '2026-09-23T10:06:00.000Z';
     const cases: Array<[string, Event[]]> = [
       ['answered, its next turn not begun', held([{ kind: 'input', at, text: 'go on' }])],
       ['closed', held([{ kind: 'closed', at }])],
+      ['asked to stop', held([{ kind: 'stop-requested', at }])],
       ['not held open', held().map((e) => (e.kind === 'filed' ? { ...e, holdOpen: undefined } : e))],
     ];
     for (const [what, events] of cases) {

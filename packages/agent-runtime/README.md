@@ -269,8 +269,8 @@ still running is stopped rather than ended; `overdue`, a person's stop whose har
 the attempt once its deadline has passed, and waits for a read until then; `lastDone`, `endedDone` and `endedStopped`, the
 end a task settles on. A person's verbs are no edges, since no pass takes them: `VERBS` declares each, drawn above with
 who writes it and no action — `requestStop` from any state not final and not `stopping` under `stoppable`, `answer` and
-`close` from `input-required` under `awaitsWord` — and each refusal asks its guard first (`verbTakes`, `VERB_GUARDS`), which
-`src/core/verbs.test.ts` holds to the data. `UNREAD` is a pass that could not read the attempt's harness (`Observation.unread`): nothing is
+`close` from `input-required` under `awaitsWord` — and each is asked of the lifecycle by `verbMove` (`src/core/verbs.ts`), which takes it exactly from its
+`from` states, `stoppable` and `awaitsWord` being the names the diagram gives those states; `src/core/verbs.test.ts` holds each refusal to that move. `UNREAD` is a pass that could not read the attempt's harness (`Observation.unread`): nothing is
 known of the session, so nothing is done in `working` — where the deadline, read first, still ends it — and it never
 counts toward `LOST`; in `starting` it is read before the missing spawn, so an intent a crash left with a session running
 under its name is neither spawned a second time nor cut until a pass reads the harness. XState
@@ -2162,6 +2162,7 @@ of pure code sits beside it.
 | `src/core/cap.ts` | a spend cap handed on, pure: the cap less what was spent (`capLeft`) and whether that is a cap spent whole (`capSpent`), for a holder's take-up of an attached session and for a parked job's continuation, whose cap is its turn's less what the parked attempts it continues spent (`parkedCapLeft`) — asked by the engine and the holder, so `decide` reads no spend |
 | `src/core/restart.ts` | how a task restarts inside itself, pure: a long-lived task's back-off, a kubelet's (`RESTART_BACKOFF`, `backoffOf`), and the words a restarted session or a parked job's continuation is told (`RESTART_WORDS`, `PARKED_WORDS`, `cutWords`), re-exported by `domain.ts` |
 | `src/core/turn.ts` | a task's turn by pure arithmetic over its fold (`turnOf`): its attempts, the session it continues, its words and its configuration, re-exported by `domain.ts` so `deadline.ts` reads it without a cycle |
+| `src/core/verbs.ts` | `verbMove`, the lifecycle's answer to a person's verb: the state the next pass reads, or a refusal naming the verb and the state; pure, proved by `contracts/verbs.contract.ts` |
 | `src/core/lifecycle.ts` | the lifecycle as an XState statechart, used as a pure transition function: its states, the edge for each event and the one action it names, the refusal of an event with no edge, and the diagram generated from it |
 | `src/core/path.ts` | a task's path through the lifecycle, replayed off its journal (`pathOf`): the state after each entry, the entry's kind and its time, for the `path` verb — pure, a reader's, never a pass's |
 | `src/core/event-schema.ts` | every event a runtime has written, as an Effect Schema, former shapes included: `Journal.layer` checks what any store gives back against it before `upgrade`, and fails a task's read with a `JournalError` naming its file, the entry and the field (`entryWords`); a feed entry it refuses is skipped and said (`FeedRefusal`) |
@@ -2183,6 +2184,7 @@ of pure code sits beside it.
 | `src/core/engine/image.ts` | the code an attempt in flight runs on and its harness's version, journalled whenever its sighting says other than the record (`image`, `imageFacts`) |
 | `src/core/engine/noted.ts` | what a task's sighting says of its attempt in flight, gathered for the record before `decide` reads the fold (`notedOf`) |
 | `src/core/engine/filing.ts` | filing a task, admitting, stopping, answering and closing it, each with what it refuses (`refusalOf`): a fact journalled for the pass to act on |
+| `src/core/engine/verb-refusal.ts` | the words of a refused person's verb, one row for each lifecycle state (`REFUSED_IN`), read by `stop-refusal.ts` and `filing.ts` |
 | `src/core/engine/stop-refusal.ts` | why a stop is refused (`stopRefusalOf`, `StopRefused`), read by `requestStop` and its contract, and handed on by `filing.ts` |
 | `src/core/engine/append-refusal.ts` | the Task door's rules for one append, pure and proved (`contracts/journal.contract.ts`): a task filed once, under an id a file can be named by, written to only once filed, and started at `attempts.length + 1` |
 | `src/core/engine/append-refusals.ts` | why the Task door refuses an append, a list and its word (`APPEND_REFUSALS`, `AppendRefusalReason`), read by the door and its contract |

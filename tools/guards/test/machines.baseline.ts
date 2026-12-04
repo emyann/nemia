@@ -128,9 +128,6 @@ export const COMPARED_COUNTS: Readonly<Record<string, Readonly<Record<string, nu
   TaskPhase: {
     'packages/agent-orchestrator/src/nemia/keep.verb.ts': 1,
     'packages/agent-orchestrator/src/views/views-words.ts': 2,
-    'packages/agent-runtime/src/core/admission.ts': 3,
-    'packages/agent-runtime/src/core/engine/engine.ts': 1,
-    'packages/agent-runtime/src/service/test-engine.ts': 8,
   },
   TicketState: {
     'apps/cli/src/pair.ts': 2,

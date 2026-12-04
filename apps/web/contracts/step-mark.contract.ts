@@ -17,7 +17,10 @@ export type StepMark = 'done' | 'alive' | 'yours' | 'failure' | 'waits' | 'todo'
 /** Work moves into the step: its session at work, or its check running. */
 const moving = (s: StepState) => s === 'working' || s === 'checking';
 
-/** The step waits on a person: a session asking, a gate, a budget or rounds spent, a sign-off missing or refused. */
+/**
+ * The step waits on a person: a session asking, a gate, a budget or rounds spent, a sign-off missing or refused, a call denied, or a
+ * check that failed, which holds its run until a person tries it again (the package lists it among the steps waiting on you).
+ */
 const onAPerson = (s: StepState) =>
   s === 'asks-in-session' ||
   s === 'blocked' ||
@@ -26,10 +29,11 @@ const onAPerson = (s: StepState) =>
   s === 'over-budget' ||
   s === 'budget-exhausted' ||
   s === 'unsigned' ||
-  s === 'denied';
+  s === 'denied' ||
+  s === 'failed-check';
 
-/** The step failed, or the board could not read it as anything but a failure. */
-const failedState = (s: StepState) => s === 'failed' || s === 'failed-check' || s === 'unreadable';
+/** The step failed, or the board could not read it as anything but a failure: no person's word makes it go on. */
+const failedState = (s: StepState) => s === 'failed' || s === 'unreadable';
 
 /** The step is done: verified by its check, done on its own word, or a workflow node that filed its card. */
 const doneState = (s: StepState) => s === 'verified' || s === 'unverified' || s === 'sent';

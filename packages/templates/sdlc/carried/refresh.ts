@@ -1,15 +1,15 @@
 /**
- * The refresh of a branch onto its base, which two programs run: `land.ts`, sdlc's landing program, for the condition `turn`, and
- * `ci-watch.ts` for the condition `ci` of a round whose pull request conflicts with its base, so a conflict only in derived files costs
- * the try nothing. It runs wherever the run's pull request lacks the base, whether or not the factory names a command that derives
- * files of its own (`--refresh <cmd>`, the paths it owns `--derives <paths>`): CI must judge the tree that lands, and two runs that
- * change one derived file side by side (a version, a digest) would otherwise meet at the landing as a conflict no review can answer. So
- * the base is merged into the run's branch here, in the worktree that has the branch checked out (a scratch one, removed after, where
- * none has), the factory's install is run in it by `sh -c` where it names one (`--install <cmd>`), so the dependencies are the merged
- * tree's and not the branch's (or none, in a scratch worktree), then the factory's command by `sh -c` where it names one, to derive its
- * files again from the merged tree, the two sharing one bound, and the result is pushed for CI to judge; the condition `ci` waits on
- * it, and the program merges it once the condition `landed` is due. It imports `exec.ts` alone, as a carried script may import a
- * sibling the run froze with it.
+ * The refresh of a branch onto its base, which two programs run: `land.ts`, sdlc's landing program, for the conditions `turn` and
+ * `landed` (a base that moved after the turn), and `ci-watch.ts` for the condition `ci` of a round whose pull request conflicts with its
+ * base, so a conflict only in derived files costs the try nothing. It runs wherever the run's pull request lacks the base, whether or not
+ * the factory names a command that derives files of its own (`--refresh <cmd>`, the paths it owns `--derives <paths>`): CI must judge the
+ * tree that lands, and two runs that change one derived file side by side (a version, a digest) would otherwise meet at the landing as a
+ * conflict no review can answer. So the base is merged into the run's branch here, in the worktree that has the branch checked out (a
+ * scratch one, removed after, where none has), the factory's install is run in it by `sh -c` where it names one (`--install <cmd>`), so
+ * the dependencies are the merged tree's and not the branch's (or none, in a scratch worktree), then the factory's command by `sh -c`
+ * where it names one, to derive its files again from the merged tree, the two sharing one bound, and the result is pushed for CI to
+ * judge; the condition `ci` waits on it, and the program merges it once the condition `landed` is due. It imports `exec.ts` alone, as a
+ * carried script may import a sibling the run froze with it.
  *
  * The bound is mechanical, since the review read a head that no longer lands as is: the head pushed is git's plain merge of the reviewed
  * head and the base (`git merge-tree --write-tree`), differing from it only in the paths `--derives` names. An install or a command that

@@ -5,11 +5,12 @@
  * branch in a worktree of its own (`test/land.ts`). Each case reads what the program wrote as the calls of `nemia condition` the stub
  * recorded, what it did to GitHub as the calls of `gh`, and what it did to the checkout as git says.
  *
- * The pure decisions are proved by `contracts/land-write.contract.ts`; here is only that the program reads them from the world and acts on
- * them: two runs landed one at a time, a head that lacks the base brought up and pushed at its turn, a base that moves after it
- * refused, a pull request merged by hand read as landed, a restart that lands nothing twice, a merge GitHub declines, the merge's
- * message, a landing with no remote, one a stopped program left staged, and a condition written by hand. The refresh the program makes
- * before it gives a turn is `refresh.boundary.test.ts`'s.
+ * The pure decisions are proved by `contracts/land-write.contract.ts`; here is only that the program reads them from the world and acts
+ * on them: two runs landed one at a time, a head that lacks the base brought up and pushed at its turn, a base that moves after it
+ * brought up again by `landed`, which waits for ci on the pushed head and lands it, a red ci refused, a pull request merged by hand read
+ * as landed, a restart that lands nothing twice, a merge GitHub declines, the merge's message, a landing with no remote, one a stopped
+ * program left staged, and a condition written by hand. The refresh the program makes before it gives a turn is
+ * `refresh.boundary.test.ts`'s.
  *
  * Its subject is a spawned script, git and `gh`: a boundary file.
  */
@@ -119,21 +120,57 @@ test('a head that lacks a base moved outside the derived paths is brought up and
   assert.equal(merges[0].argv[5], pushed, 'merged at the head ci judged, which holds the base');
 });
 
-test('REFUSED: a base that moves after the turn is not merged at the old head, and landed names the retry', () => {
+/** `gh pr view`'s answers where the checks of the head say `rollup`: the title and body, then those checks. */
+const viewsWith = (rollup: unknown[]) => [VIEWS[0], { when: 'statusCheckRollup', out: JSON.stringify({ statusCheckRollup: rollup }) }];
+
+test('a base that moves after the turn is merged into the head by landed, which waits for ci on the pushed head and lands it once green, with no retry', () => {
   const w = world('clean');
   const tip = w.runs['r-1'].tip;
-  const rules = (head: string) => [BASE_RULE, ...VIEWS, { when: 'pr list', out: JSON.stringify([listed('r-1', head)]) }];
+  const rules = (head: string, views = VIEWS) => [BASE_RULE, ...views, { when: 'pr list', out: JSON.stringify([listed('r-1', head)]) }];
   assert.equal(only(pass([run(w, 'r-1', '00')], rules(tip), STEADY)).status, 'True');
-  const pushed = gitIn(w.bare, 'rev-parse', resultOf('r-1')).trim();
-  commit(w.repo, { [DERIVED]: '{ "v": 2 }\n' }, 'a landing that moves the base');
+  const judged = gitIn(w.bare, 'rev-parse', resultOf('r-1')).trim();
+  const moved = commit(w.repo, { 'd.ts': 'export const d = 4;\n' }, 'a landing that moves the base');
   gitIn(w.repo, 'push', '-q', 'origin', 'main');
 
-  const r = pass([run(w, 'r-1', '00', TURNED)], rules(pushed), STEADY);
+  const brought = pass([run(w, 'r-1', '00', TURNED)], rules(judged), STEADY);
+  const waits = only(brought);
+  assert.deepEqual([waits.name, waits.status], ['landed', 'Unknown'], waits.message);
+  const pushed = gitIn(w.bare, 'rev-parse', resultOf('r-1')).trim();
+  assert.deepEqual(parents(w.repo, pushed), [judged, moved], 'the moved base is merged into the head ci judged, and pushed');
+  assert.ok(waits.message.includes(pushed.slice(0, 12)), waits.message);
+  assert.equal(asked(brought.calls, 'pr', 'merge').length, 0, 'nothing is merged at the head ci judged');
+
+  const waited = { ...TURNED, landed: { status: 'Unknown' as const, message: waits.message } };
+  const behind = pass([run(w, 'r-1', '00', waited)], rules(judged), STEADY);
+  assert.equal(only(behind).status, 'Unknown', 'GitHub still showing the head before the push is waited on, not refused');
+  const absent = pass([run(w, 'r-1', '00', waited)], rules(pushed, viewsWith([])), STEADY);
+  assert.equal(only(absent).status, 'Unknown', 'a head no ci is reported at yet is waited on');
+  const running = viewsWith([{ name: 'ci', status: 'IN_PROGRESS' }]);
+  assert.equal(
+    only(pass([run(w, 'r-1', '00', waited)], rules(pushed, running), STEADY)).status,
+    'Unknown',
+    'a ci still running is waited on',
+  );
+  for (const r of [behind, absent]) assert.equal(asked(r.calls, 'pr', 'merge').length, 0);
+
+  const green = pass([run(w, 'r-1', '00', waited)], rules(pushed), STEADY);
+  const landed = only(green);
+  assert.deepEqual([landed.name, landed.status], ['landed', 'True'], landed.message);
+  const merges = asked(green.calls, 'pr', 'merge');
+  assert.equal(merges.length, 1);
+  assert.equal(merges[0].argv[5], pushed, 'merged at the head the landing pushed, which ci judged');
+});
+
+test('REFUSED: a red ci at a head that holds the base writes False with the retry, and nothing is merged', () => {
+  const w = world('held');
+  const tip = w.runs['r-1'].tip;
+  const red = viewsWith([{ name: 'ci', status: 'COMPLETED', conclusion: 'FAILURE' }]);
+  const r = pass([run(w, 'r-1', '00', TURNED)], [BASE_RULE, ...red, { when: 'pr list', out: JSON.stringify([listed('r-1', tip)]) }]);
   const landed = only(r);
   assert.deepEqual([landed.name, landed.status], ['landed', 'False']);
   assert.ok(landed.message.includes('nemia retry r-1 land --recheck'), landed.message);
   assert.equal(asked(r.calls, 'pr', 'merge').length, 0, 'nothing is merged');
-  assert.equal(gitIn(w.bare, 'rev-parse', resultOf('r-1')).trim(), pushed, 'nothing is pushed');
+  assert.equal(gitIn(w.bare, 'rev-parse', resultOf('r-1')).trim(), tip, 'nothing is pushed');
 });
 
 test('a run whose pull request a person merged by hand reads as landed, and nothing is merged', () => {

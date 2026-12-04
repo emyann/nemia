@@ -119,14 +119,11 @@ const wholePaths = (
     });
 };
 
-/** Whether a repository given names a folder, as the verb reads it (`cloneTarget`): a URL or a refused one is the verb's to judge. */
+/** Whether a volume given names a folder, as the verb reads it (`cloneTarget`): a URL or a refused one is the verb's to judge. */
 const repoPath = (given: string) => cloneTarget(given).kind === 'path';
 
-/** The other fix a refusal of a repository's relative path names. */
-const OR_URL = ', or give the repository by its git URL for this machine to clone';
-
-/** An import's `repos`, each held to the whole-path rule where it is a path, `route` named in a refusal. */
-const wholeRepos = (route: string, repos: readonly string[] | undefined) => wholePaths(route, 'repos', repos, repoPath, OR_URL);
+/** The other fix a refusal of a volume's relative path names. */
+const OR_URL = ', or give it by its git URL for this machine to clone';
 
 /** A volume as typed, `<path|url>:ro|:rw`, without its mark: what the whole-path rule reads. */
 const unmarked = (volume: string) => (volume.lastIndexOf(':') < 0 ? volume : volume.slice(0, volume.lastIndexOf(':')));
@@ -190,14 +187,13 @@ const homeRead = (name: string) =>
 
 /**
  * A factory's import (`nemia factory move`'s write on the target): the export sent filed here as `name`, its template kept under the store
- * once it is filed, each repository given by its whole path or a git URL this machine clones, each volume by its whole path.
+ * once it is filed, each volume given by its whole path or a git URL this machine clones.
  */
 const imported = (name: string, write: FactoryImportWrite) =>
   answeredWrite(async (s: Served) => {
     const route = `POST /api/factories/${name}/import`;
     factoryNamed(route, name);
-    wholeRepos(route, Object.values(write.repos ?? {}));
-    wholePaths(route, 'volumes', Object.values(write.volumes ?? {}));
+    wholePaths(route, 'volumes', Object.values(write.volumes ?? {}), repoPath, OR_URL);
     return s.inRequest(withTemplate(write.export.template, 'made', (source) => factoryImported(name, write, source)));
   });
 

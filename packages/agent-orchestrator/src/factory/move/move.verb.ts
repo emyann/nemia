@@ -4,7 +4,7 @@
  * Factory, Card and Run doors and the place, given the store's root (`StoreRoot`); what each decides is `move.ts`'s, pure.
  *
  * The import refuses every refusal before it writes anything — the name taken, the file sent that does not read as a factory, every
- * repository and volume the target cannot take, together, each naming its flag, the folder sent that does not unpack, a card that does not
+ * volume the target cannot take, together, each naming its flag, the folder sent that does not unpack, a card that does not
  * read — then clones, places the folder, files the factory and its cards, and takes back what it wrote, in reverse, on a failure after.
  * The template is the caller's to take under the store before (`withTemplateTaken`, `'made'`), as `nemia factory add --template`'s is.
  */
@@ -141,46 +141,46 @@ function factorySent(name: string, text: string) {
   return sent as Factory;
 }
 
-/** What the import decided of the source's repositories and volumes, before it writes: their places on the target, or every refusal. */
+/** What the import decided of the source's volumes, before it writes: their places on the target, or every refusal. */
 type Decided = {
-  readonly repos: Record<string, string>;
-  readonly origins: Record<string, string>;
+  readonly writable: Record<string, string>;
+  readonly clonedFrom: Record<string, string>;
   readonly volumes: Record<string, string>;
   readonly refused: string[];
 };
 
 /**
- * Each repository of `source`, its writable volumes, as the target in the store `home` takes it (`repoOnTarget`, then `volumesGiven`
- * as a writable volume), what was typed for each by its path on the source (`typedRepos`), into `out`.
+ * Each writable volume of `source` as the target in the store `home` takes it (`repoOnTarget`, then `volumesGiven` as a writable
+ * volume), what was typed for each by its key (`volumeKey`, in `typed`), into `out`.
  */
-function reposDecided(home: string, source: Factory, typedRepos: Readonly<Record<string, string>>, out: Decided) {
-  for (const repo of source.volumes.filter((v) => !v.readOnly)) {
-    const given = repoOnTarget(repo.path, repo.origin, typedRepos[repo.path]);
+function writableDecided(home: string, source: Factory, typed: Readonly<Record<string, string>>, out: Decided) {
+  for (const volume of source.volumes.filter((v) => !v.readOnly)) {
+    const key = volumeKey(volume);
+    const given = repoOnTarget({ name: key, path: volume.path }, volume.origin, typed[key]);
     if (given.kind === 'refused') {
       out.refused.push(given.message);
       continue;
     }
     try {
       const [read] = volumesGiven(home, source.name, [`${given.repo}:rw`], process.cwd());
-      if (read !== undefined) out.repos[repo.path] = read.path;
-      if (read?.origin !== undefined) out.origins[read.path] = read.origin;
+      if (read !== undefined) out.writable[volume.path] = read.path;
+      if (read?.origin !== undefined) out.clonedFrom[read.path] = read.origin;
     } catch (err) {
       if (!isRefusal(err)) throw err;
-      out.refused.push(`--repo ${repo.path}=${given.repo}: ${err.message}`);
+      out.refused.push(`--volume ${key}=${given.repo}: ${err.message}`);
     }
   }
 }
 
 /**
- * Each repository and volume of `source` as the target in the store `home` takes it (`reposDecided`; `volumeOnTarget` over
- * `volumeRefusal`), what `write` typed for each by its key; a key typed that names none of them refused too.
+ * Each volume of `source` as the target in the store `home` takes it, writable (`writableDecided`) or read-only (`volumeOnTarget` over
+ * `volumeRefusal`) as its record says, what `write` typed for each by its key; a key typed that names none of them refused too.
  */
 function decided(home: string, source: Factory, write: FactoryImportWrite) {
-  const out: Decided = { repos: {}, origins: {}, volumes: {}, refused: [] };
-  const typedRepos = write.repos ?? {};
-  reposDecided(home, source, typedRepos, out);
+  const out: Decided = { writable: {}, clonedFrom: {}, volumes: {}, refused: [] };
   const typedVolumes = write.volumes ?? {};
-  const onTarget = { name: source.name, volumes: Object.values(out.repos).map((at) => ({ path: at, readOnly: false })) };
+  writableDecided(home, source, typedVolumes, out);
+  const onTarget = { name: source.name, volumes: Object.values(out.writable).map((at) => ({ path: at, readOnly: false })) };
   const readOnly = source.volumes.filter((v) => v.readOnly);
   for (const volume of readOnly) {
     const key = volumeKey(volume);
@@ -190,12 +190,7 @@ function decided(home: string, source: Factory, write: FactoryImportWrite) {
     if (mounted.kind === 'refused') out.refused.push(mounted.message);
     else out.volumes[key] = mounted.path;
   }
-  const keys = new Set(readOnly.map(volumeKey));
-  const repos = source.volumes.filter((v) => !v.readOnly).map((v) => v.path);
-  for (const repo of Object.keys(typedRepos).filter((r) => !repos.includes(r)))
-    out.refused.push(
-      `--repo ${repo}= names no repository of ${source.name}: give one of ${repos.join(', ') || 'none, since it works on none'}.`,
-    );
+  const keys = new Set(source.volumes.map(volumeKey));
   for (const key of Object.keys(typedVolumes).filter((k) => !keys.has(k)))
     out.refused.push(
       `--volume ${key}= names no volume of ${source.name}: give one of ${[...keys].join(', ') || 'none, since it mounts none'}.`,
@@ -252,8 +247,8 @@ const filedHere = (name: string) =>
  * `POST /api/factories/<name>/import`: the factory the export in `write` carries filed in this store under `name`, its template read at
  * `template` — the source the caller took the export's template at (`withTemplateTaken(write.export.template, 'made', …)`), none for a
  * factory made from none. Refused before anything is written: a name that is no factory's (`Invalid`) or the default's (`Conflict`), a
- * factory filed here under it (`Conflict`), a file sent that reads as no factory, a template it names and none was given, every repository
- * with no origin and nothing typed, every volume this machine refuses and every key typed that names none of either, in one refusal each
+ * factory filed here under it (`Conflict`), a file sent that reads as no factory, a template it names and none was given, every writable
+ * volume with no origin and nothing typed, every volume this machine refuses and every key typed that names none, in one refusal each
  * naming its flag, a folder that does not unpack and a card that does not read (`Invalid`). Then its repositories cloned (`cloned`), its
  * folder placed (`Conflict` where one is), its file filed, its cards filed — and on a failure after a write, what was written taken back,
  * cards, file and folder. Its places are not trusted: `untrusted` names each, for the person to trust (`nemia factory trust <name>`).
@@ -289,17 +284,17 @@ export const factoryImported = Effect.fn('factoryImported')(function* (
   const instruction = source.template === undefined ? write.export.instruction?.words : undefined;
   const factory = factoryOnTarget(source, {
     ...(source.template === undefined ? {} : { tree: treeDir(home, name) }),
-    repos: decision.repos,
-    origins: decision.origins,
+    writable: decision.writable,
+    clonedFrom: decision.clonedFrom,
     volumes: decision.volumes,
     instructionKept: instruction !== undefined,
     ...(template === undefined ? {} : { template }),
   });
   const placed = folderOnTarget(files, {
-    renamed: renamedFolders(source, decision.repos),
+    renamed: renamedFolders(source, decision.writable),
     ...(instruction === undefined ? {} : { instruction }),
   });
-  yield* cloned(decision.origins);
+  yield* cloned(decision.clonedFrom);
   const wrote: Wrote = { folder: false, file: false, cards: [] };
   const filed = yield* Effect.gen(function* () {
     yield* door.folder.place(id, placed);
@@ -323,7 +318,7 @@ export const factoryImported = Effect.fn('factoryImported')(function* (
     name,
     file: filed.file,
     repos: workedOn(factory),
-    cloned: Object.values(decision.origins),
+    cloned: Object.values(decision.clonedFrom),
     volumes: source.volumes
       .filter((v) => v.readOnly)
       .map((volume) => ({

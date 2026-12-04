@@ -24,18 +24,24 @@ const satisfies = (w: NodeWord) => w === 'verified' || w === 'unverified' || w =
 /** A route not taken: neither satisfies nor stops. */
 const skipped = (w: NodeWord) => w === 'skipped';
 
-/** The machinery's stops (`stopsFollowers`, record.ts): each a person's, or a break. */
-const stops = (w: NodeWord) =>
-  w === 'blocked' ||
-  w === 'unsigned' ||
-  w === 'awaiting approval' ||
-  w === 'exhausted' ||
-  w === 'over budget' ||
-  w === 'budget exhausted' ||
-  w === 'denied' ||
-  w === 'failed (check)' ||
-  w === 'failed' ||
-  w === 'stopped';
+/**
+ * The machinery's stops (`stopsFollowers`, step-meaning.ts): each a person's, or a break — `lost`, a task the engine has no record of,
+ * among them. Over plain strings, so the list holds `lost` before objects' `STEP_STATUSES` carries it.
+ */
+const STOPPING: readonly string[] = [
+  'blocked',
+  'unsigned',
+  'awaiting approval',
+  'exhausted',
+  'over budget',
+  'budget exhausted',
+  'denied',
+  'failed (check)',
+  'failed',
+  'stopped',
+  'lost',
+];
+const stops = (w: NodeWord) => STOPPING.includes(w);
 
 /** Its condition answered a route it does not take. */
 const offRoute = (when: readonly string[] | undefined, answered: string | undefined) =>

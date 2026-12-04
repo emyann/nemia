@@ -32,7 +32,8 @@ export default {
    * Nemia resting, then down. Her task filed with no session of hers on the daemon: she rests, a Resting cue beside her face, no band
    * in her panel, and what the person writes is taken by the api, waits in her outbox and wakes her. At Manual with her session still
    * up she reads up: her face reads her session alone. Her folder untrusted, a message wakes her no more: a Down cue, her panel says
-   * why she stopped and where it is started. Her level and her task are the page's, taken back after.
+   * where she is, as the api's state says it (filed, her task being open), and where it
+   * is started. Her level and her task are the page's, taken back after.
    */
   name: 'chat-down',
   route: '/',
@@ -90,7 +91,7 @@ export default {
         await page.reload({ waitUntil: 'load' });
         await idle(page);
         await expectCues(page, (words) => words.includes('Down'), 'her folder untrusted, a Down cue is said at her face');
-        await expectDown(page, 'Not filed: the keeper could not trust her folder');
+        await expectDown(page, 'Filed: her session is starting');
         await settled(page);
         await photograph(page, path.join(OUT, `chat-down-untrusted-${await themeOf(page)}.png`), { fullPage: true });
       } finally {

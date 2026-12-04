@@ -35,6 +35,7 @@ export const ROOTS = [
   'apps/web/src/lib/atWork.ts',
   'apps/web/src/lib/brought.ts',
   'apps/web/src/lib/factoryStep.ts',
+  'apps/web/src/lib/feedMove.ts',
   'apps/web/src/lib/fieldWidget.ts',
   'apps/web/src/lib/frameFold.ts',
   'apps/web/src/lib/nowChip.ts',

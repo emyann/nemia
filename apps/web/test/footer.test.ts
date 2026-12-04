@@ -14,7 +14,7 @@ import {
   atWork,
   atWorkWords,
   daemonDot,
-  feedWords,
+  FEED_WORDS,
   newerReleaseWords,
   quotaShort,
   staleFrameHeights,
@@ -216,11 +216,11 @@ describe("staleFrameHeights: no page sized as the screen less a header alone, wi
   });
 });
 
-describe("feedWords and versionWords: the feed's word and the version serving the board", () => {
+describe("FEED_WORDS and versionWords: the feed's word and the version serving the board", () => {
   test('the feed’s word: live while followed, polling while not', () => {
-    assert.equal(feedWords('open').word, 'live');
-    assert.equal(feedWords('connecting').word, 'connecting');
-    assert.equal(feedWords('down').word, 'polling');
+    assert.equal(FEED_WORDS.open.word, 'live');
+    assert.equal(FEED_WORDS.connecting.word, 'connecting');
+    assert.equal(FEED_WORDS.down.word, 'polling');
   });
   test("the version says the code serving the board: an install's tag, or checkout, and the folder in its hover; the version alone without", () => {
     const install = { kind: 'install', root: '/home/me/.nemia/v1.2.0', tag: 'v1.2.0', commit: 'abcdef1234567890' } as const;

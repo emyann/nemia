@@ -11,7 +11,8 @@ import { conditionWaitWords, overdueConditions } from '../condition/condition.ts
 import type { ConditionWriter } from '../program/program.ts';
 import type { AttemptMemory, EnginePhase } from '../views/views-words.ts';
 import { memoryBytesWord, outOfMemory, outOfMemoryWords } from '../out-of-memory/index.ts';
-import { DENIED_CAP, DENIED_SHOWN, honoursAsks, oneLine, satisfiesAfter, type Run, type StepStatus } from '../record/record.ts';
+import { DENIED_CAP, DENIED_SHOWN, honoursAsks, oneLine, type Run, type StepStatus } from '../record/record.ts';
+import { satisfiesAfter, stepMeaningOf } from '../step-meaning/step-meaning.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { checkVerdictOf, checksPhase, verdictWord, type CheckVerdict } from '../check/index.ts';
 import { routedRows, routedWords } from '../route/routed/index.ts';
@@ -29,6 +30,7 @@ import {
   spentWord,
   standing,
   stepSpend,
+  type SpendOf,
 } from '../status/status.ts';
 import { budgetWord } from '../money/money.ts';
 import { durationWord } from '../usage/usage.ts';
@@ -473,42 +475,32 @@ function listedSteps(
     const taskId = run.steps[name]?.taskId;
     const branch = run.steps[name]?.branch ?? null;
     const { status: stoodAs, own } = stoodOf(step);
-    const stands: StepStatus = notFiled(run, step) && routed.get(name) === 'awaiting approval' ? 'awaiting approval' : stoodAs;
-    if (notFiled(run, step) && stands !== 'awaiting approval') {
+    const stands: StepStatus = notFiled(run, step) && atGate(routed.get(name)) ? 'awaiting approval' : stoodAs;
+    if (notFiled(run, step) && !atGate(stands)) {
       return { name, ...unfiled(step, waiting, held, assessed.waitingOnNeeds), branch };
     }
 
     const status = refiled.has(name) ? own : stands;
     if (holdsTheRun(status) && !due.some((r) => r.step === name) && !rounds.some((r) => r.step === name)) waitingOnYou.push(name);
-    if (status === 'over budget' || status === 'budget exhausted') {
-      if (step.loop && status === 'over budget' && satisfiesAfter(own)) heldLoops.add(name);
-      if (status === 'budget exhausted' || overBudget(step, run, spendOf)) priced.add(name);
-      return { name, message: budgetStatus(step, status), ...coded(REASON_OF[status]), branch };
+    const meaning = stepMeaningOf(status);
+    if (meaning.budget !== null) {
+      if (step.loop && meaning.budget === 'over' && satisfiesAfter(own)) heldLoops.add(name);
+      if (meaning.budget === 'cut' || overBudget(step, run, spendOf)) priced.add(name);
+      return { name, message: budgetStatus(step, status, { run, steps, spendOf }), ...coded(REASON_OF[status]), branch };
     }
-    if (status === 'awaiting approval') {
+    if (meaning.atGate) {
       atGates.add(name);
       return { name, message: 'awaiting approval', ...coded({ reason: 'AwaitingApproval' }), branch };
     }
-    if (status === 'exhausted') {
+    if (meaning.outOfRounds) {
       exhausted.add(name);
       return { name, message: 'rounds exhausted', ...coded({ reason: 'AwaitingRound' }), branch };
     }
+    if (meaning.taskLost) return lostRow(name, taskId, branch);
     const judged = judgedRow(status, verdictRead(read, name), assessed.waitingOnPause?.checks.includes(name) === true);
     if (judged) return { name, ...judged, branch };
 
     return { name, ...taskWord(status, taskId, closeoutOf(name), { phaseOf, parkedOf, waitingOf, sessionBlocked }), branch };
-  }
-
-  function budgetStatus(step: StepSpec, status: StepStatus) {
-    const spent = stepSpend(run, step.name, spendOf);
-    const cap = budgetOf(step, run);
-    const of = cap === undefined ? '' : ` of ${budgetWord(cap)}`;
-    if (status === 'budget exhausted')
-      return `budget exhausted${spent.measured ? ` ${spentWord(spent)}${of}` : cap === undefined ? '' : ` at ${budgetWord(cap)}`}`;
-    if (overBudget(step, run, spendOf)) return `over budget ${spentWord(spent)}${of}`;
-    return `over budget — ${loopOver(steps, step, run, spendOf)
-      .map((o) => `${o.name} ${spentWord(o.spent)} of ${budgetWord(o.cap)}`)
-      .join(', ')}`;
   }
 
   const total = runSpend(run, spendOf);
@@ -523,6 +515,37 @@ function listedSteps(
     ...(decide ? { toDecide: decide } : {}),
   };
 }
+
+/**
+ * A step over its budget, or ended at it, in a word: what its tries have cost of its cap, or the steps of its loop that are over theirs.
+ * @param step The step.
+ * @param status Its status: `budget exhausted`, or `over budget`.
+ * @param read The run, its steps and what each task spent.
+ */
+function budgetStatus(step: StepSpec, status: StepStatus, read: { run: Run; steps: readonly StepSpec[]; spendOf: SpendOf }) {
+  const { run, steps, spendOf } = read;
+  const spent = stepSpend(run, step.name, spendOf);
+  const cap = budgetOf(step, run);
+  const of = cap === undefined ? '' : ` of ${budgetWord(cap)}`;
+  if (stepMeaningOf(status).budget === 'cut')
+    return `budget exhausted${spent.measured ? ` ${spentWord(spent)}${of}` : cap === undefined ? '' : ` at ${budgetWord(cap)}`}`;
+  if (overBudget(step, run, spendOf)) return `over budget ${spentWord(spent)}${of}`;
+  return `over budget — ${loopOver(steps, step, run, spendOf)
+    .map((o) => `${o.name} ${spentWord(o.spent)} of ${budgetWord(o.cap)}`)
+    .join(', ')}`;
+}
+
+/** The row of a step whose task the engine has no record of: `lost`, with the task it names. */
+const lostRow = (name: string, taskId: string | null | undefined, branch: string | null) => ({
+  name,
+  message: 'lost',
+  ...codedStep(REASON_OF.lost),
+  note: `the engine has no record of task ${taskId}`,
+  branch,
+});
+
+/** Whether a step's status, where it has one, waits at its gate. */
+const atGate = (status: StepStatus | undefined) => status !== undefined && stepMeaningOf(status).atGate;
 
 /** Whether nothing of a step is filed for its try: no task, and for a wait node, which files none, no checks laid (`waitFiled`). */
 const notFiled = (run: Pick<Run, 'steps'>, step: StepSpec) => !waitFiled(step, run.steps[step.name]);
@@ -556,7 +579,7 @@ function taskWord(
   read: Required<Pick<ListingInput, 'phaseOf' | 'parkedOf' | 'waitingOf'>> & Pick<AssessRead, 'sessionBlocked'>,
 ) {
   const said = !c ? '' : 'error' in c ? ' · closeout unreadable' : ` · ${c.outcome === 'blocked' ? 'BLOCKED' : 'done'}`;
-  const engine = typeof taskId === 'string' && taskId !== '' && status !== 'unsigned' && status !== 'unverified';
+  const engine = typeof taskId === 'string' && taskId !== '' && !stepMeaningOf(status).closeoutRefused && !stepMeaningOf(status).onItsWord;
   const parked = engine ? read.parkedOf(taskId) : undefined;
   if (parked) return { message: `${pausedWord(parked)}${said}`, ...coded({ reason: 'Paused' }) };
   const word = engine ? read.phaseOf(taskId) : status;
@@ -603,17 +626,18 @@ const verdictRead = (read: Pick<ListingInput['read'], 'run' | 'verdictOf' | 'pha
  * (`verdictOf`); `denied`. Each with its codes, and a check's verdict as codes. Undefined for any other status.
  */
 function judgedRow(status: StepStatus, verdictOf: () => CheckVerdict, held: boolean) {
-  if (status === 'verified')
+  const meaning = stepMeaningOf(status);
+  if (meaning.checkPassed)
     return { message: 'verified ✓', ...coded({ reason: 'CheckPassed' }), verdict: { result: 'passed', exit: 0 } } satisfies
       | (CodedStep & { message: string; verdict?: CheckVerdict; note?: string })
       | undefined;
-  if (status === 'checking')
+  if (meaning.atWork === 'check')
     return (
       held
         ? { message: PAUSE_WAIT, ...coded({ reason: 'Waiting', on: 'pause' }), verdict: CHECK_RUNNING, note: PAUSE_WAIT_NOTE }
         : { message: 'checking', ...coded({ reason: 'Checking' }), verdict: CHECK_RUNNING }
     ) satisfies (CodedStep & { message: string; verdict?: CheckVerdict; note?: string }) | undefined;
-  if (status === 'failed (check)') {
+  if (meaning.checkFailed) {
     const verdict = verdictOf();
     return {
       message: `failed ✗ check (${verdictWord(verdict.exit ?? 'unfinished')})`,
@@ -621,7 +645,7 @@ function judgedRow(status: StepStatus, verdictOf: () => CheckVerdict, held: bool
       verdict,
     } satisfies (CodedStep & { message: string; verdict?: CheckVerdict; note?: string }) | undefined;
   }
-  if (status === 'denied')
+  if (meaning.deniedACall)
     return { message: 'denied', ...coded({ reason: 'Denied' }) } satisfies
       | (CodedStep & { message: string; verdict?: CheckVerdict; note?: string })
       | undefined;

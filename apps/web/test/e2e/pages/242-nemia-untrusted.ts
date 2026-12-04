@@ -11,7 +11,8 @@ export default {
    * trusts her folder itself. The e2e's api keeps no keeper, so the page writes the keeper's record of a refused trust, as the keeper
    * writes it where Claude Code's own file does not read: a pick of Semi-auto is written, a 200 that names no command and answers the
    * refusal, which stands under her level's switch, its words naming the file to mend and nothing to copy, and her session reads
-   * untrusted. A pick of Manual takes it back, and the page removes the level file and the record it wrote.
+   * untrusted. A pick of Manual, with nothing owed her, reads resting while the refusal still shows, and the page
+   * removes the level file and the record it wrote.
    */
   name: 'nemia-untrusted',
   route: '/nemia',
@@ -62,9 +63,10 @@ export default {
       if (back.status() !== 200) throw new Refused(`a pick of Manual takes it back — the api answered ${back.status()}`);
       await idle(page);
       await expectVisible(
-        section.locator('[data-nemia-session][data-state="untrusted"]'),
-        'and at Manual her session still reads untrusted: no message wakes her until the trust is given',
+        section.locator('[data-nemia-session][data-state="resting"]'),
+        'and at Manual, with nothing owed, her session reads resting, as the machine says it',
       );
+      await expectVisible(trustLine, 'while the refusal still stands under her level');
     } finally {
       fs.rmSync(levelFile, { force: true });
       fs.rmSync(record, { force: true });

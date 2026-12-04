@@ -1263,19 +1263,17 @@ describe("a person's ask on a step whose session its harness blocked, or that wo
         .retry,
       [],
     );
-    assert.equal(
-      listing({
-        steps: STEPS,
-        run: r,
-        phaseOf: shown({}),
-        closeoutOf: signedOff({}),
-        askedCloseout: asked,
-        verdictOf: () => undefined,
-        asks: [askFor(2)],
-      }).steps[0].note,
-      undefined,
-      'and nemia get runs says nothing of one',
-    );
+    const lost = listing({
+      steps: STEPS,
+      run: r,
+      phaseOf: shown({}),
+      closeoutOf: signedOff({}),
+      askedCloseout: asked,
+      verdictOf: () => undefined,
+      asks: [askFor(2)],
+    }).steps[0];
+    assert.equal(lost.message, 'lost');
+    assert.ok(!lost.note?.includes('asked'), 'and nemia get runs says of it only that the task is lost, never that a try is asked');
     assert.deepEqual(
       assess(aRead(STEPS, r, { phaseOf: live, signedOff: nothingSigned, asked, verdictOf: () => undefined, asks: [askFor(2, 'recheck')] }))
         .retry,

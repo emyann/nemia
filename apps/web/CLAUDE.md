@@ -271,6 +271,9 @@ here.
 
 ## Where a thing is written
 
+- The feed's status has one copy and one writer, `moveFeed` in `lib/feed.ts`, which asks `feedMove` (`lib/feedMove.ts`, proved by
+  `contracts/feed-move.contract.ts`); `useFeed` reads it by `useSyncExternalStore`, and the polls and the footer's words read tables over
+  it (`FEED_READS`, `FEED_WORDS`). What each pause state offers is `PAUSE_OFFERS` (`lib/pause.ts`), read by `PauseButton`.
 - A failed read has one writer: a page draws it with `ReadTrouble` (`components/frame/ReadTrouble.tsx`), and a string or a frame of its
   own takes `troubleLine` or `troubleOf` (`lib/api/read.ts`, its words `troubleWords`, proved by `contracts/read-trouble.contract.ts`),
   by the kind of failure: the api's words where it refused, the answer's message where it answered what the board does not read, and

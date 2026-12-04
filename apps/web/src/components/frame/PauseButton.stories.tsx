@@ -55,6 +55,7 @@ export const Opened: Story = {
     await expect(open.getByRole('heading', { name: 'Running' })).toBeVisible();
     await expect(open.getByRole('button', { name: 'Pause…' })).toBeVisible();
     await expect(open.getByRole('button', { name: 'Stop now…' })).toBeVisible();
+    await expect(open.queryByRole('button', { name: 'Resume' })).toBeNull();
   },
 };
 
@@ -79,6 +80,8 @@ export const PausedWithAParkedStep: Story = {
     const open = within(await popover());
     await expect(open.getByRole('heading', { name: 'Paused' })).toBeVisible();
     await expect(open.getByRole('button', { name: 'Resume' })).toBeVisible();
+    await expect(open.queryByRole('button', { name: 'Pause…' })).toBeNull();
+    await expect(open.queryByRole('button', { name: 'Stop now…' })).toBeNull();
   },
 };
 

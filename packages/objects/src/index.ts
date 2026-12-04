@@ -600,6 +600,8 @@ export {
   type NeedScope,
   HARNESS_PARTS,
   type HarnessPart,
+  NEMIA_STATES,
+  type NemiaState,
   TICKET_STATES,
   type TicketState,
   UPGRADE_PHASES,

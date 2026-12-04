@@ -46,8 +46,7 @@ async function nemiaWith(level: Record<string, unknown>, facts: string[] = [], f
     sessionId: null,
     reach: [],
     bridge: null,
-    stopped: false,
-    rests: true,
+    state: 'resting',
     spend: null,
     allows: [],
     factories: [],
@@ -142,6 +141,7 @@ test('Nemia resting: her level picked at Manual, her session resting, no reach, 
   assert.match(html, /data-nemia-level="manual"/);
   assert.equal(pickedAt(html, 'data-nemia-pick'), 'Manual');
   assert.match(html, /data-nemia-session="true" data-state="resting"/);
+  assert.match(html, /title="No session of hers is open[^"]*"[^>]*data-nemia-state-word="resting"|data-nemia-state-word="resting"/);
   assert.doesNotMatch(html, /data-nemia-reach/);
   assert.doesNotMatch(html, /data-nemia-restart/);
   assert.match(html, /data-nemia-no-facts[^>]*>She keeps no facts yet\./);
@@ -154,7 +154,8 @@ test('Nemia up: her level picked at Semi-auto, her task and phase, the attach li
     'style',
   ]);
   assert.equal(pickedAt(html, 'data-nemia-pick'), 'Semi-auto');
-  assert.match(html, /data-state="up"/);
+  assert.match(html, /data-state="kept"/);
+  assert.match(html, /data-nemia-state-word="working"/);
   assert.match(html, /data-nemia-task[^>]*>nemia-1</);
   assert.match(html, /data-nemia-phase[^>]*>running</);
   assert.match(
@@ -209,36 +210,49 @@ test("Nemia's folder the keeper could not trust: under the switch, the refusal's
     level: 'semi-auto',
     since: '2026-10-05T12:00:00.000Z',
     task: 'nemia-1',
+    state: 'untrusted',
     untrusted: UNTRUSTED,
   });
   assert.equal(trustAt(html), 'level', 'the refusal is plain beside the switch that reads Semi-auto');
   assert.match(html, /data-nemia-trust[\s\S]*\/home\/me\/\.claude\.json did not take the trust of her folder/);
   assert.doesNotMatch(trustLineOf(html), /<code|data-copy/, 'no command to copy');
   assert.equal(html.split('data-nemia-trust').length, 2, 'the line is drawn once');
-  assert.match(html, /data-nemia-session="true" data-state="untrusted"[\s\S]*>Not filed: the keeper could not trust her folder/);
+  assert.match(
+    html,
+    /data-nemia-session="true" data-state="untrusted"[\s\S]*title="Wanted, but not filed: the keeper could not trust her folder\./,
+  );
   assert.equal(trustAt(await nemiaWith({ untrusted: UNTRUSTED })), 'level', 'off, a refusal still standing is said');
   assert.doesNotMatch(await nemiaWith({ ...nemiaUp }), /data-nemia-trust/, 'a trusted folder: no line');
   assert.doesNotMatch(await nemiaWith({ level: 'semi-auto', task: 'nemia-1' }), /data-nemia-trust/, 'nothing refused: nothing to say');
 });
 
 test('Nemia stopped from outside: said so, with a way to a fresh session', async () => {
-  const html = await nemiaWith({ ...nemiaUp, stopped: true });
+  const html = await nemiaWith({ ...nemiaUp, state: 'stopped' });
   assert.match(html, /data-state="stopped"/);
+  assert.match(html, /title="Stopped from outside[^"]*"/);
   assert.match(html, /data-nemia-restart[^>]*>(?:<[^>]*>)*Start a fresh session</);
 });
 
 test('Nemia not filed yet, or her folder untrusted, names no task; filed, it names its task and phase', async () => {
-  const untrusted = await nemiaWith({ level: 'semi-auto', since: '2026-10-05T12:00:00.000Z', task: 'nemia-1', untrusted: UNTRUSTED });
+  const untrusted = await nemiaWith({
+    level: 'semi-auto',
+    since: '2026-10-05T12:00:00.000Z',
+    task: 'nemia-1',
+    state: 'untrusted',
+    untrusted: UNTRUSTED,
+  });
   assert.match(untrusted, /data-state="untrusted"/);
   assert.doesNotMatch(untrusted, /data-nemia-task|>Task/, 'waiting on her trust: nothing filed, no task named');
-  const notFiled = await nemiaWith({ level: 'semi-auto', task: 'nemia-1' });
-  assert.match(notFiled, /data-state="not-filed"/);
+  const notFiled = await nemiaWith({ level: 'semi-auto', task: 'nemia-1', state: 'due' });
+  assert.match(notFiled, /data-state="due"/);
+  assert.match(notFiled, /data-nemia-state-word="starting"/);
+  assert.doesNotMatch(notFiled, /data-nemia-restart/);
   assert.doesNotMatch(notFiled, /data-nemia-task|>Task/, 'not filed yet: no task named');
-  const starting = await nemiaWith({ level: 'semi-auto', task: 'nemia-1', phase: 'pending', rests: false });
-  assert.match(starting, /data-state="starting"/);
+  const starting = await nemiaWith({ level: 'semi-auto', task: 'nemia-1', phase: 'pending', state: 'filed' });
+  assert.match(starting, /data-state="filed"/);
   assert.match(starting, /data-nemia-task[^>]*>nemia-1</);
   assert.match(starting, /data-nemia-phase[^>]*>pending</);
-  const stopped = await nemiaWith({ ...nemiaUp, stopped: true });
+  const stopped = await nemiaWith({ ...nemiaUp, state: 'stopped' });
   assert.match(stopped, /data-nemia-task[^>]*>nemia-1</);
   assert.match(stopped, /data-nemia-phase[^>]*>running</);
 });

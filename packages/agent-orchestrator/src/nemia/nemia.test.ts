@@ -15,7 +15,6 @@ import { DENIED, LINE_WORDS, upgraded } from '../feed/index.ts';
 import { names } from '../../test/assessed.ts';
 import type { Keeping } from '../../contracts/nemia-keep.contract.ts';
 import {
-  NEMIA_MEANS,
   NEMIA_SEEN,
   NEMIA_SELECTORS,
   customChanged,
@@ -191,21 +190,6 @@ describe('her machine: the state read from the facts, and what each act of the k
     );
     const graph = nemiaGraph();
     assert.equal(drawn.length, 2 + graph.moves.length + graph.outside.length);
-  });
-
-  test('what each state means to `nemia level`: only stopped is stopped, and no task open is resting', () => {
-    assert.deepEqual(
-      Object.entries(NEMIA_MEANS)
-        .filter(([, means]) => means.stopped)
-        .map(([state]) => state),
-      ['stopped'],
-    );
-    assert.deepEqual(
-      Object.entries(NEMIA_MEANS)
-        .filter(([, means]) => !means.rests)
-        .map(([state]) => state),
-      ['filed', 'kept', 'talking'],
-    );
   });
 });
 

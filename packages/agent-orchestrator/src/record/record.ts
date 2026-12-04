@@ -188,7 +188,7 @@ export type Acceptance = { step: string; try: number; at: string; message: strin
  * `nemia get runs` and `nemia decide` cannot disagree about a step.
  *
  *   pending          not filed
- *   running          filed, and not settled — or a task the engine cannot find
+ *   running          filed, and not settled
  *   blocked          it signed off `blocked`: it finished its session, not the work
  *   unsigned         it ended without the closeout it was asked for, or without a field its `output:` declares, or its closeout
  *                    named a file the run did not have (`StepRecord.filesRead`)
@@ -210,6 +210,8 @@ export type Acceptance = { step: string; try: number; at: string; message: strin
  *                    under the same frozen `allowedTools:` — a person does, `nemia retry`
  *   failed (check)   its check did not exit 0
  *   failed, stopped  the engine's own words for the step's task
+ *   lost             the engine has no record of the step's task (`unknown`): nothing of its session is left to continue, and a try of it
+ *                    is a fresh one
  *   skipped          a node on a route its condition did not take, or every parent of which is skipped: never filed (`nodeFate`)
  *   sent             a workflow node (`workflow:`) that started its run, or a backlog node that filed its card (`StepRecord.sent`)
  *
@@ -217,38 +219,6 @@ export type Acceptance = { step: string; try: number; at: string; message: strin
  * ended, never that the work is done.
  */
 export type StepStatus = StepStatusWord;
-
-/**
- * What a follower may be filed on: work a step did, or a card a workflow node filed (`sent`). `skipped` neither satisfies nor stops.
- * Two returns, so the checker infers a plain boolean and no type predicate, which the contracts' verifier would read as a cast.
- * @param s The status of the step waited on.
- */
-export const satisfiesAfter = (s: StepStatus) => {
-  if (s === 'verified' || s === 'unverified' || s === 'sent') return true;
-  return false;
-};
-
-/**
- * A step in one of these stops what waits on it: for good where it broke, or until a person answers — a gate approved, a question met.
- * Two returns, so the checker infers a plain boolean and no type predicate, which the contracts' verifier would read as a cast.
- * @param s The status of the step waited on.
- */
-export const stopsFollowers = (s: StepStatus) => {
-  if (
-    s === 'blocked' ||
-    s === 'unsigned' ||
-    s === 'awaiting approval' ||
-    s === 'exhausted' ||
-    s === 'over budget' ||
-    s === 'budget exhausted' ||
-    s === 'denied' ||
-    s === 'failed (check)' ||
-    s === 'failed' ||
-    s === 'stopped'
-  )
-    return true;
-  return false;
-};
 
 /**
  * Whether the run will never file anything again: it was called off (`nemia cancel`) or pruned (`nemia prune`). A hold ends nothing, since
@@ -283,8 +253,6 @@ export const firstLine = (body: string) =>
     .map((l) => l.trim())
     .find(Boolean) ?? '';
 
-/** The statuses a try takes a step on from (`retryable`): a step over its budget in one waits for a person to raise the cap. */
-export const TRIED_FROM: ReadonlySet<StepStatus> = new Set(['unsigned', 'failed (check)', 'failed', 'stopped', 'blocked', 'denied']);
 export const SETTLED: ReadonlySet<TaskPhase> = new Set(['succeeded', 'failed', 'stopped']);
 
 /**

@@ -1,6 +1,7 @@
 /** Whether a step's task, held open, waits for a person's word on this pass (`holdsOpen`, `contracts/holds-open.contract.ts`). */
 import { endedForGood } from '../../record/record.ts';
 import { hasGate, standing } from '../../status/status.ts';
+import { stepMeaningOf } from '../../step-meaning/step-meaning.ts';
 import type { HoldsOpen } from '../../../contracts/holds-open.contract.ts';
 
 /**
@@ -23,6 +24,6 @@ import type { HoldsOpen } from '../../../contracts/holds-open.contract.ts';
 export const holdsOpen: HoldsOpen = (step, run, phaseOf, closeoutOf, askedCloseout, steps, spendOf, verdictOf = () => undefined) => {
   if (endedForGood(run)) return false;
   const { status, own } = standing(step, run, phaseOf, closeoutOf, askedCloseout, steps, spendOf, verdictOf);
-  if (own === 'blocked') return true;
-  return hasGate(step, run) && (own === 'checking' || status === 'awaiting approval');
+  if (stepMeaningOf(own).asks) return true;
+  return hasGate(step, run) && (stepMeaningOf(own).atWork === 'check' || stepMeaningOf(status).atGate);
 };

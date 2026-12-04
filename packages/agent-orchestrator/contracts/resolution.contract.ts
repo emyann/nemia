@@ -129,7 +129,7 @@ export type ResolutionProposal = { readonly phase: ProposalPhase | 'gone' } | un
 /**
  * What an owner's conflicts are to the pass: `taken`, the proposal applied, so the owner's files are its tree's as they stand;
  * `unresolved`, no proposal yet, each conflict waiting on `nemia factory resolve`; `proposed`, a proposal waiting to be approved or,
- * approved, to apply; `refused`, a proposal that ended without applying (declined, stale, dropped, failed or gone), to resolve again.
+ * approved, to apply, or being applied; `refused`, a proposal that ended without applying (declined, stale, dropped, failed or gone), to resolve again.
  */
 export type UpgradeResolution = 'taken' | 'unresolved' | 'proposed' | 'refused';
 
@@ -148,8 +148,9 @@ const resolutionOfSpec = spec<(proposal: ResolutionProposal) => UpgradeResolutio
       condition: ({ input: [p], output }) => p !== undefined || output === 'unresolved',
     },
     pendingWaitsOnTheProposal: {
-      description: 'A proposal waiting, or approved and not yet applied, is what the conflicts wait on',
-      condition: ({ input: [p], output }) => !(p?.phase === 'waiting' || p?.phase === 'approved') || output === 'proposed',
+      description: 'A proposal waiting, approved and not yet applied, or being applied, is what the conflicts wait on',
+      condition: ({ input: [p], output }) =>
+        !(p?.phase === 'waiting' || p?.phase === 'approved' || p?.phase === 'applying') || output === 'proposed',
     },
     endedUnappliedIsResolvedAgain: {
       description: 'A proposal declined, stale, dropped, failed or gone resolves nothing: the conflicts are resolved again',

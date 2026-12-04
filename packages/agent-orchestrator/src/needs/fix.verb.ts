@@ -326,6 +326,7 @@ export const startFix = Effect.fn('startFix')(function* (start: FixStart) {
 const standingFix = Effect.fnUntraced(function* (e: Engine, home: string, found: FixFound, start: FixStart) {
   const latest = latestFixRecord(home, {
     need: found.need.name,
+    index: found.index,
     ...(start.factory === undefined ? {} : { factory: start.factory }),
     ...(start.workflow === undefined ? {} : { workflow: start.workflow }),
   });

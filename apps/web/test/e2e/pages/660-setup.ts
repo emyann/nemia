@@ -349,6 +349,7 @@ async function asksAndActivates(page: Page) {
     const chosen = page.locator(`section[data-harness-choice] [data-harness-option="${first.name}"]`);
     const run = chosen.locator(`section[data-fix-run="${first.install.name}"]`);
     await expectVisible(run, 'Activate starts the install, its run drawn in the question');
+    await expectCount(page.locator('[data-fix-runs]'), 0, "the install's run is drawn in the question alone, never beside it");
     const start = sent[0] as { need?: string; index?: number } | undefined;
     if (start?.need !== first.install.name || (start.index ?? 0) !== 0)
       throw new Refused(

@@ -23,9 +23,9 @@ export function useHarnessActivation(pieces: readonly ReadinessPiece[]) {
   const [turnId, setTurnId] = useState<string>();
   const start = useMutation({
     mutationFn: ({ start }: { start: FixStart; key: string }) => startFix(start),
-    onSuccess: (fix) => {
+    onSuccess: async (fix) => {
+      await queryClient.invalidateQueries({ queryKey: readinessQuery.queryKey });
       setFixes((started) => [fix, ...started.filter((f) => f.id !== fix.id)]);
-      return queryClient.invalidateQueries({ queryKey: readinessQuery.queryKey });
     },
   });
   const turnStart = useMutation({ mutationFn: (harness: string) => startTurn(harness), onSuccess: (turn) => setTurnId(turn.id) });

@@ -176,6 +176,16 @@ test('a start of a fix still pending or running gives back that fix and files no
   assert.notEqual(after.id, next.id, 'a record past its deadlines with no task is no fix at work');
 });
 
+test('a start of a fix still at work gives it back though another fix of the same need was started since', async () => {
+  fs.rmSync(path.join(ROOT, 'fixes'), { recursive: true, force: true });
+  const first = await run(startFix({ need: DEFAULT_HARNESS }));
+  const removal = await run(startFix({ need: DEFAULT_HARNESS, index: 1 }));
+  assert.notEqual(removal.id, first.id);
+  const filed = engine().filings.length;
+  assert.equal((await run(startFix({ need: DEFAULT_HARNESS }))).id, first.id);
+  assert.equal(engine().filings.length, filed, 'the running install was given back, nothing filed');
+});
+
 test("the store's tools need is found by its name and filed in the store's folder, its command the need's own", async () => {
   const fix = await run(startFix({ need: 'tools' }));
   const filed = engine().tasks.get(fix.id)?.spec;

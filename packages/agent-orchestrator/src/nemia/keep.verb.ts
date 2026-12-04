@@ -14,7 +14,8 @@
  *
  * A verb: it reaches the runtime through the client (`EngineService`), run by the Nemia controller (`controller/nemia.verb.ts`, which
  * `up` starts), and her subscription through the Subscription door (`SubscriptionDoor`) and the person's custom words for her through
- * the Agent door (`AgentDoor`), each at the store root `up` is given.
+ * the Agent door (`AgentDoor`), each at the store root `up` is given. It is the one writer of her session, and asks her machine
+ * (`nemiaMove`) before each act it does.
  */
 import { listedAt } from '../factory/door/factories.store.ts';
 import type { FactoryListing } from '../factory/factory.ts';
@@ -30,10 +31,10 @@ import { SubscriptionDoor } from '../subscription/subscription.store.ts';
 import { SubscriptionName } from '../feed/feed.model.ts';
 import { AgentDoor } from '../agents/agent-door.store.ts';
 import { AgentName } from '../agents/agents.model.ts';
-import type { Refusal } from '../refusal/refusal.ts';
-import { EngineService, asked, folderTrust, over, trustedFolder, trustFolder, type Engine } from '../runtime-client.ts';
-import { answersDue, answersOwed, closesOwed, sayOutbox, outboxOwed, recordAsks } from '../chat/say.verb.ts';
-import { upOf } from '../chat/index.ts';
+import { Conflict, type Refusal } from '../refusal/refusal.ts';
+import { herState, latest } from './her-state.verb.ts';
+import { EngineService, asked, folderTrust, over, trustFolder, type Engine } from '../runtime-client.ts';
+import { answersDue, sayOutbox, recordAsks } from '../chat/say.verb.ts';
 import {
   composePrompt,
   filedPrompt,
@@ -42,7 +43,6 @@ import {
   nemiaDir,
   ownBin,
   promptAllows,
-  readLevel,
   readNemia,
   readSession,
   readTold,
@@ -53,11 +53,9 @@ import {
   writeTold,
   writeUntrusted,
 } from './level.store.ts';
-import { readAnswers, readOutbox } from '../chat/chat.store.ts';
 import { nemiaFence, widened } from '../admission/index.ts';
 import { TABLE } from '../command/commands.verb.ts';
 import { CLI_VERBS } from '../command/command.ts';
-import { levelsNow } from '../level/levels.verb.ts';
 import { SESSION_TOKEN, mountOf } from '../filed/filed.ts';
 import { TokenDoor } from '../token/token.store.ts';
 import {
@@ -68,6 +66,7 @@ import {
   NEMIA_SELECTORS,
   customChanged,
   nemiaDue,
+  nemiaMove,
   nemiaPrompt,
   nemiaSettings,
   nemiaTaskId,
@@ -75,8 +74,6 @@ import {
   toldCustom,
   folderUnmade,
   trustRefused,
-  type HerSubscription,
-  type HerTask,
   type NemiaAct,
   type NemiaSession,
 } from './nemia.ts';
@@ -349,114 +346,62 @@ const trustHer = (home: string) =>
     return refused === undefined;
   });
 
-/**
- * Her task's record off the engine, undefined where none is filed under `id`, whether her session is live (`upOf`) and idle between
- * turns (the runtime's phase `idle`), when each word the runtime journalled as said to it was said (`said`),
- * whether it holds a question open on the person (`asking`, off the view's `asks`) and whether the chat holds one whose mark no longer
- * says what became of its call (`closing`, `closesOwed` read against the same view).
- */
-const herTask = (e: Engine, id: string | undefined) =>
-  Effect.gen(function* () {
-    const home = yield* StoreRoot;
-    const none = { task: undefined, up: false, idle: false, said: [], asking: false, closing: false };
-    if (id === undefined) return none;
-    const { state, phase, asks } = yield* asked('view', e.view(id));
-    if (!state.filedAt) return none;
-    return {
-      task: { settled: Boolean(state.settled), stopRequested: state.stopRequested } satisfies HerTask,
-      up: upOf(phase),
-      idle: phase === 'idle',
-      said: (state.said ?? []).map((one) => one.at),
-      asking: (asks ?? []).length > 0,
-      closing: closesOwed(nemiaDir(home), asks),
-    };
-  });
-
-/** The latest of `times`, ISO times, in milliseconds, or null where none reads as one. */
-const latest = (times: readonly (string | undefined)[]) =>
-  times.reduce<number | null>((max, at) => {
-    const ms = at === undefined ? Number.NaN : Date.parse(at);
-    return Number.isNaN(ms) || (max !== null && max >= ms) ? max : ms;
-  }, null);
-
 /** Her subscription's name, as the Subscription door takes it. */
 const HERS = SubscriptionName.read(NEMIA_SUBSCRIPTION);
 
 /**
- * Her subscription as the keeper reads it through the door: the task it tells, whether it carries her floor and whether her selectors
- * as they ship, or undefined where there is none. A file left out of the listing is the deliverer's to say.
- */
-const herSubscription = Effect.fn('herSubscription')(function* () {
-  const { listed } = yield* (yield* SubscriptionDoor).subscriptions.list();
-  const sub = listed.find((s) => s.name === NEMIA_SUBSCRIPTION)?.subscription;
-  return sub === undefined
-    ? undefined
-    : ({
-        task: sub.task,
-        scoped: sub.scope?.atLeast === NEMIA_FLOOR,
-        selected: sub.selectors.join('\n') === NEMIA_SELECTORS.join('\n'),
-      } satisfies HerSubscription);
-});
-
-/**
- * One beat: the levels, the keeper's record of her session (`readSession`, her tasks by `herTasks`), her current task, her subscription,
- * her folder's trust (`trustedFolder`), her chat's files and the person's custom words read (words that do not read are owed as changed, so
- * their refusal is said by the act that tells her them, as the beat's failure once every other act owed is done: none waits on it); whether
- * the conversation is quiet enough for her to rest (`quietOf`, her idle mark against the latest word said or answered to her, at least
- * `restAfterMs` old on the wall clock); whether the person spoke after her task was seen ended with no rest (a chat entry, an answer, or a
- * level set after the mark); her folder trusted by the keeper before she is filed where it is not (`trustHer`, the filing left undone where
- * the trust was refused), the keeper's record of a refusal taken away on a beat that owes no trust; each act owed (`nemiaDue`) done in
- * order. Answers the acts done: those owed, but past a trust refused.
+ * One beat: where she is, gathered once (`herState`: the levels, the keeper's record of her session, her current task, her subscription,
+ * her folder's trust and her chat's files, her state worked out of them) and the person's custom words read (words that do not read are
+ * owed as changed, so their refusal is said by the act that tells her them, as the beat's failure once every other act owed is done:
+ * none waits on it); whether the conversation is quiet enough for her to rest (`quietOf`, her idle mark against the latest word said or
+ * answered to her, at least `restAfterMs` old on the wall clock); each act owed (`nemiaDue`) asked of her machine (`nemiaMove`) before
+ * it is done, in order, the state each move lands on carried to the next act: an act her machine refuses is written nowhere and fails the
+ * beat. Her folder is trusted by the keeper before she is filed where it is not (`trustHer`, the filing left undone where the trust was
+ * refused), and the keeper's record of a refusal is taken away on a beat that owes no trust. Answers the acts done: those owed, but past
+ * a trust refused.
  * @param restAfterMs How long the conversation is quiet before she rests at `manual`, in milliseconds.
  */
 export const keepOnce = Effect.fn('keepOnce')(function* (
   restAfterMs: number = Duration.toMillis(Duration.fromInputUnsafe(NEMIA_REST_AFTER)),
 ) {
-  const home = yield* StoreRoot;
   const e = yield* EngineService;
   const now = Date.now();
-  const record = readSession(home);
-  const id = herTasks(home).at(-1);
-  const levelFile = readLevel(home);
-  const above = (yield* levelsNow()).some((row) => row.level !== 'manual');
-  const { task, up, idle, said, asking, closing } = yield* herTask(e, id);
-  const dir = nemiaDir(home);
-  const answers = readAnswers(dir);
-  const ms = (at: string | undefined) => latest([at]);
-  const lastSaid = latest([...said, ...answers.map((a) => a.at)]);
-  const quiet = quietOf({ idleSince: ms(record?.idleSince), lastSaid, now, restAfterMs });
-  const spoke = latest([...readOutbox(dir).map((entry) => entry.at), ...answers.map((a) => a.at), levelFile?.asked]);
-  const seen = ms(record?.stoppedSeen);
-  const trusted = trustedFolder(DEFAULT_HARNESS, dir);
+  const her = yield* herState(e);
+  const { home, record, task, subscribed, facts } = her;
+  const lastSaid = latest([...her.said, ...her.answers.map((a) => a.at)]);
+  const quiet = quietOf({ idleSince: latest([record?.idleSince]), lastSaid, now, restAfterMs });
   const keeping = {
-    above,
-    ...(id === undefined ? {} : { task: id }),
-    ...(trusted === undefined ? {} : { trusted }),
-    rested: record?.rested !== undefined,
-    stoppedMarked: seen !== null,
-    heard: seen !== null && spoke !== null && spoke > seen,
-    idle,
+    ...facts,
+    stoppedMarked: her.stoppedMarked,
+    idle: her.idle,
     idleMarked: quiet.marked,
     quiet: quiet.quiet,
     stale: yield* herCustom().pipe(
       Effect.map((custom) => customChanged(readTold(home), custom, filedPrompt(home))),
       Effect.orElseSucceed(() => true),
     ),
-    up,
-    asking,
-    closing,
-    owed: outboxOwed(dir),
-    answered: answersOwed(dir),
+    up: her.up,
+    asking: her.asking,
+    closing: her.closing,
   };
-  const owed = nemiaDue(keeping, task, yield* herSubscription());
+  const owed = nemiaDue(keeping, task, subscribed);
   if (!owed.includes('trust')) writeUntrusted(home, undefined);
-  const beat: Beat = { home, id: id ?? '', filed: task !== undefined, above, at: new Date(now).toISOString() };
+  const beat: Beat = { home, id: her.id ?? '', filed: task !== undefined, above: facts.above, at: new Date(now).toISOString() };
   const done: NemiaAct[] = [];
+  let state = her.state;
   let refused: Effect.Error<ReturnType<typeof act>> | undefined;
   for (const one of owed) {
+    const move = nemiaMove(state, one, facts.above);
+    if (move.kind === 'refused')
+      return yield* Effect.fail(
+        new Conflict({
+          message: `her machine refuses ${one} while she is ${state}, so the keeper wrote nothing for it: what the keeper owes (nemiaDue) and her machine (nemiaMove) disagree, which is a defect to report with her record (session.json) and her task's state.`,
+        }),
+      );
     if (one === 'trust' && !(yield* trustHer(home))) break;
     if (one === 'sayCustom') refused = yield* act(e, beat, one).pipe(Effect.as(undefined), Effect.catch(Effect.succeed));
     else if (one !== 'trust') yield* act(e, beat, one);
+    if (move.kind === 'edge') state = move.to;
     if (one !== 'sayCustom' || refused === undefined) done.push(one);
   }
   if (refused !== undefined) return yield* Effect.fail(refused);

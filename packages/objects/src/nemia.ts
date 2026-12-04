@@ -72,7 +72,7 @@ export const NemiaLevel = Schema.Struct({
   }),
   stopped: Schema.Boolean.annotate({
     description:
-      "Whether her task ended with no rest of the keeper's (stopped from outside, or refused at its start): filed again on the person's next message or level set.",
+      "Whether her task ended with no rest of the keeper's (stopped from outside, or refused at its start) and the person has said nothing since: a message or a level set after the end lifts it, and files her again.",
   }),
   rests: Schema.Boolean.annotate({
     description:

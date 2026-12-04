@@ -1,22 +1,26 @@
 /**
  * The legs CI's `contracts` job proves the repository's contracts in, one runner each, side by side: `observe` and
- * `approval-refusal` each prove the file of one contract that takes minutes alone, and `rest` every other file a contract may be in.
+ * `approval-refusal` each prove the file of one contract that once took minutes alone, the orchestrator's other files are spread over
+ * `orchestrator-1` to `orchestrator-5`, and `rest` proves every other file a contract may be in.
  * A leg is a set of files, each proved whole by tsverify's CLI as it proves a folder's (`tsverify <file>... --cache`): `legOf` a file
- * is its one leg, so each contract is proved by exactly one leg, and one added later in another file falls in `rest` without a word
- * here. A leg never names one contract (`tsverify <file> <export>`): that form asks too which ends the result reaches, and took
- * `observe`'s leg past its 30 minutes on CI (run 41991408687).
+ * is its one leg, so each contract is proved by exactly one leg, and one added later falls in a leg without a word here. A leg never
+ * names one contract (`tsverify <file> <export>`): that form asks too which ends the result reaches, and took `observe`'s leg past
+ * its 30 minutes on CI (run 41991408687).
  *
  * Measured on CI (run 41961131487, every verdict cold): `observe` 667.8 s, `approvalRefusal` 878.2 s, and every other contract
- * seconds — the runtime's nine together under a minute, each of the orchestrator's other proofs under 30 s. Proved one after another
- * in one job, those two set CI's time; proved beside the rest, the slowest single one does.
- * On tsverify 0.9.0, which finds a pure function's examples by running it, the `npm run contracts` step of each leg took, cold (run
- * 42137684319): `rest` 228 s, `observe` 73 s, `approval-refusal` 56 s.
+ * seconds. On tsverify 0.9.0, which finds a pure function's examples by running it, the `npm run contracts` step of each leg took, cold
+ * (run 42137684319): `rest` 228 s, `observe` 73 s, `approval-refusal` 56 s. Grown to 257 files, `rest` then ran past
+ * its 30 minutes on main (job 145073171906): the orchestrator's files took 1473 s of it, the other packages' about 250 s. So the
+ * orchestrator's files are spread over legs of their own, each file by a hash of its path: a file keeps its leg, and its cached
+ * verdict, when another is added, and a leg grows by about a fifth of what the orchestrator adds. Should one leg near its limit
+ * again, raise `ORCHESTRATOR_LEGS`'s count, and the matrix and `tools/guards/due.ts` with it.
  *
  * Each leg is proved by tsverify's own CLI, never in a process of ours: a verdict is not yet the same in every process (the first item
  * of tsverify's roadmap, "The same verdict on every run"), and the laws here are each one its CLI proved on three runs.
  *
  * Pure but for `contractFilesUnder`, which reads the files of a folder: `prove.ts` runs a leg's commands.
  */
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
@@ -70,11 +74,20 @@ export const ROOTS = [
   'tools/design-system/src',
 ];
 
-/** A leg of the `contracts` job: one runner, its own verdict cache. */
-export type Leg = 'observe' | 'approval-refusal' | 'rest';
+/** The legs that each prove the file of one contract. */
+type AloneLeg = 'observe' | 'approval-refusal';
 
-/** Every leg, in the order `npm run contracts` with no leg named proves them: the quick one first. */
-export const LEGS: readonly Leg[] = ['rest', 'observe', 'approval-refusal'];
+/** The legs the orchestrator's files are spread over, by `shardOf`, but the file a leg of `ALONE` proves. */
+export const ORCHESTRATOR_LEGS = ['orchestrator-1', 'orchestrator-2', 'orchestrator-3', 'orchestrator-4', 'orchestrator-5'] as const;
+
+/** Where the files `ORCHESTRATOR_LEGS` prove lie, from the repository's root. */
+export const ORCHESTRATOR = 'packages/agent-orchestrator/';
+
+/** A leg of the `contracts` job: one runner, its own verdict cache. */
+export type Leg = AloneLeg | (typeof ORCHESTRATOR_LEGS)[number] | 'rest';
+
+/** Every leg, in the order `npm run contracts` with no leg named proves them. */
+export const LEGS: readonly Leg[] = ['rest', ...ORCHESTRATOR_LEGS, 'observe', 'approval-refusal'];
 
 /** A file proved in a leg of its own, from the repository's root, and the contract it is there for. */
 export interface Alone {
@@ -87,14 +100,22 @@ export interface Alone {
  * seconds each: `decide` and `lifecycleOf` with `observe`; `holdsOpen`, proved beside `approvalRefusal` until it moved to a file of its own
  * (`src/gate/holds-open/holds-open.ts`), is proved in `rest`.
  */
-export const ALONE: Readonly<Record<Exclude<Leg, 'rest'>, Alone>> = {
+export const ALONE: Readonly<Record<AloneLeg, Alone>> = {
   observe: { file: 'packages/agent-runtime/src/core/domain.ts', contract: 'observe' },
   'approval-refusal': { file: 'packages/agent-orchestrator/src/gate/gate.ts', contract: 'approvalRefusal' },
 };
 
+/**
+ * The orchestrator's leg of the file at `file`, from the repository's root: the first four bytes of its path's SHA-256, modulo the
+ * count of `ORCHESTRATOR_LEGS`, the same on every machine and run.
+ */
+export const shardOf = (file: string) =>
+  ORCHESTRATOR_LEGS[createHash('sha256').update(file).digest().readUInt32BE(0) % ORCHESTRATOR_LEGS.length] ?? ORCHESTRATOR_LEGS[0];
+
 /** The one leg that proves the file at `file`, from the repository's root. */
 export const legOf = (file: string) =>
-  (Object.entries(ALONE) as [Exclude<Leg, 'rest'>, Alone][]).find(([, alone]) => alone.file === file)?.[0] ?? 'rest';
+  (Object.entries(ALONE) as [AloneLeg, Alone][]).find(([, alone]) => alone.file === file)?.[0] ??
+  (file.startsWith(ORCHESTRATOR) ? shardOf(file) : ('rest' satisfies Leg));
 
 /** Whether `word` names a leg. */
 export const isLeg = (word: string): word is Leg => (LEGS as readonly string[]).includes(word);

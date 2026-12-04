@@ -200,8 +200,10 @@ jobs:
     # every run", its docs/roadmap.md). So every law a contract here keeps is one proved on each of three runs of npm run contracts,
     # with no verdict kept; and the verdict cache below keeps a proof until a file it is keyed by changes.
     #
-    # Three legs, side by side (tools/contracts/legs.ts says which files each proves, every one by exactly one leg): observe proves
-    # domain.ts, approval-refusal gate.ts, each with the few seconds of the file's other contracts, and rest every other file. Measured
+    # Eight legs, side by side (tools/contracts/legs.ts says which files each proves, every one by exactly one leg): observe proves
+    # domain.ts, approval-refusal gate.ts, each with the few seconds of the file's other contracts, orchestrator-1 to orchestrator-5
+    # the orchestrator's other files, spread by a hash of each path, and rest every other file. On 2026-12-04 rest, then holding the
+    # orchestrator's files too, ran past its 30 minutes on main (job 145073171906), 1473 s of it the orchestrator's. Measured
     # on CI on 2026-11-05 (run 41961131487, no verdict kept): observe (agent-runtime's domain.ts, 31 laws, 2 obligations) 667.8 s and
     # approvalRefusal (agent-orchestrator's gate.ts, 13 laws, 16 obligations) 878.2 s; every other contract seconds, the runtime's nine
     # together under a minute and each of the orchestrator's other proofs under 30 s. Proved one after another in one job they took 13
@@ -214,7 +216,7 @@ jobs:
       # Every leg runs: one leg's verdict says nothing about another's, and ci reads a leg that fails as the job failing.
       fail-fast: false
       matrix:
-        leg: [rest, observe, approval-refusal]
+        leg: [rest, orchestrator-1, orchestrator-2, orchestrator-3, orchestrator-4, orchestrator-5, observe, approval-refusal]
     steps:
       - uses: actions/checkout@v7
         timeout-minutes: 5
@@ -246,8 +248,9 @@ jobs:
           path: node_modules/.cache/tsverify
           key: tsverify-${{ matrix.leg }}-${{ github.sha }}
           restore-keys: tsverify-${{ matrix.leg }}-
-      # The slowest leg, approval-refusal, took 878.2 s cold on CI: 30 minutes is twice that. A leg proves its files whole, never one
-      # contract by tsverify's one-contract form, which asks too which ends its result reaches and took observe past 30 minutes here.
+      # Measured from job 145073171906's proofs, cold, the slowest leg takes about 8 minutes: 30 is room for the legs to grow, and a leg
+      # that nears it is split again (ORCHESTRATOR_LEGS in tools/contracts/legs.ts). A leg proves its files whole, never one contract
+      # by tsverify's one-contract form, which asks too which ends its result reaches and took observe past 30 minutes here.
       - run: npm run contracts -- ${{ matrix.leg }}
         if: steps.due.outputs.due == 'true'
         timeout-minutes: 30

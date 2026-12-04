@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
-import { ALONE, LEGS, ROOTS } from '../../contracts/legs.ts';
+import { ALONE, LEGS, ROOTS, contractFilesUnder, legOf } from '../../contracts/legs.ts';
 import {
   claimsOf,
   type Claims,
@@ -205,7 +205,8 @@ const under = (file: string, folders: readonly string[]) => folders.some((folder
 test('each contracts leg claims the workspaces of the files tools/contracts/legs.ts gives it', () => {
   for (const [leg, alone] of Object.entries(ALONE))
     assert.ok(under(alone.file, writtenFolders(`contracts ${leg}`)), `contracts ${leg} claims the workspace of ${alone.file}`);
-  for (const root of ROOTS) assert.ok(under(root, writtenFolders('contracts rest')), `contracts rest claims the workspace of ${root}`);
+  for (const file of ROOTS.flatMap((root) => contractFilesUnder(path.join(ROOT, root))).map((f) => path.relative(ROOT, f)))
+    assert.ok(under(file, writtenFolders(`contracts ${legOf(file)}`)), `contracts ${legOf(file)} claims the workspace of ${file}`);
   assert.equal(under(ALONE.observe.file, ['apps/web']), false, 'a leg whose workspaces miss its file is refused');
   for (const key of Object.keys(WRITTEN)) assert.ok(writtenFolders(key).length > 0, `${key} names a workspace`);
 });

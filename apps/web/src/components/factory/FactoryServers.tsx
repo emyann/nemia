@@ -3,7 +3,8 @@
  * form to record a remote one. A server is removed from its row.
  *
  * **The state is read on load and on a press, never on the board's poll.** Reading one spawns a short-lived harness session, so the
- * query is unpolled (`factoryServersQuery`) and "Check again" is how a chip is refreshed: a chip may be a few minutes old, and says so.
+ * query is unpolled (`factoryServersQuery`), "Check again" is how a chip is refreshed, and a sign-in or sign-out that completes
+ * reads it once (`ServerSignIn`): a chip may be a few minutes old, and says so.
  * A state that could not be read is drawn as unread, in rest — an absence read off a failed look is not an absence — never as a
  * server that needs a sign-in.
  *

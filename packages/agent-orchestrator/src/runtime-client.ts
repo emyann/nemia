@@ -17,6 +17,7 @@
 import os from 'node:os';
 import path from 'node:path';
 import { Cause, Context, Effect, Exit, Layer, References, Scope } from 'effect';
+import type { SignInStateWord } from 'objects';
 import {
   type AdmissionWait,
   BEARER,
@@ -32,6 +33,7 @@ import {
   type EndReason,
   type SessionState,
   type TaskPhase,
+  type McpSignInState,
   type TaskView,
   type TranscriptEvent,
   Engine as RuntimeEngine,
@@ -68,6 +70,13 @@ type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
  * @public
  */
 export const enginePhaseHeld: Same<EnginePhase, TaskPhase> = true;
+
+/**
+ * The words objects serves for a sign-in (`SignInStateWord`) held equal to the runtime's own (`McpSignInState['state']`, declared in its
+ * contract, which may not import objects): a word added to or dropped from either fails the typecheck here.
+ * @public
+ */
+export const signInWordsHeld: Same<SignInStateWord, McpSignInState['state']> = true;
 
 /**
  * The orchestrator's copy of the kinds a said message may follow (`SaidAfterKind`), held equal to the runtime's `TranscriptEvent['kind']`.

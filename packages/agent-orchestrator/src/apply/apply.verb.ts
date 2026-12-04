@@ -12,7 +12,7 @@ import type { ApplyAction } from '../../contracts/proposal-apply.contract.ts';
 import type { Refusal } from '../refusal/refusal.ts';
 import { proposalApproval } from '../approval/index.ts';
 import { thisProcess } from '../daemon/daemon.store.ts';
-import { EVENT_OF_ACTION, PROPOSAL_PASS } from '../proposal/machine.ts';
+import { EVENT_OF_ACTION, PROPOSAL_PASS } from '../proposal/index.ts';
 import { proposalApply, proposingRunOf, type RunState } from './apply.ts';
 import { currentOf, readFresh, type ProposalPlace } from '../propose/current.verb.ts';
 import { verbOf } from '../propose/propose.verb.ts';

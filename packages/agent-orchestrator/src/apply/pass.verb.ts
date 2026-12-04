@@ -13,7 +13,7 @@ import type { RunState } from './apply.ts';
 import { applyProgram } from './apply.verb.ts';
 import type { ProposalPlace } from '../propose/current.verb.ts';
 import { ProposalDoor } from '../proposal/proposal.store.ts';
-import { CLAIM_LAPSED, PROPOSAL_PASS } from '../proposal/machine.ts';
+import { CLAIM_LAPSED, PROPOSAL_PASS } from '../proposal/index.ts';
 import { identify } from '../daemon/daemon.store.ts';
 import type { Identity } from '../daemon/daemon.ts';
 

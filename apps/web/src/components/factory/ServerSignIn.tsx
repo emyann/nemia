@@ -20,6 +20,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Body, Button, TextField } from '@/components/ui/ds';
 import { Pending, TEXT_LINK } from '@/components/look';
 import { Instant } from '../time/Instant';
+import { SIGN_IN_HELD } from '../../lib/api/signInHeld.ts';
 import {
   completeSignIn,
   factoryServersQuery,
@@ -213,13 +214,13 @@ export function SignInView({
  * nothing is drawn. Exported for its stories.
  * @param state The servers' read's word for the server's state, `null` where it was unread.
  * @param oauth Whether the server's record signs it in through Nemia (`oauth`): a server without it draws nothing.
- * @param held The engine's word on the server's sign-in, undefined until it is read.
+ * @param held The engine's word on the server's sign-in, undefined until it is read. A held `connected` defers to the harness's word.
  */
 export const signInShownOf = (state: string | null, oauth: boolean, held: SignInState | undefined) => {
   if (!oauth) return null satisfies SignInShown | null;
-  if (held?.state === 'waiting' && held.started) return { at: 'waiting', started: held.started } satisfies SignInShown | null;
-  if (held?.state === 'expired' || held?.state === 'failed')
-    return { at: 'ended', why: held.why ?? `The sign-in ${held.state}.` } satisfies SignInShown | null;
+  const shows = held === undefined ? undefined : SIGN_IN_HELD[held.state].shows;
+  if (shows === 'waiting' && held?.started) return { at: 'waiting', started: held.started } satisfies SignInShown | null;
+  if (shows === 'ended' && held) return { at: 'ended', why: held.why ?? `The sign-in ${held.state}.` } satisfies SignInShown | null;
   if (state === 'connected') return { at: 'connected' } satisfies SignInShown | null;
   if (state === 'disabled') return null satisfies SignInShown | null;
   return { at: 'offer' } satisfies SignInShown | null;
@@ -252,12 +253,13 @@ export function ServerSignIn({ factory, server, state, oauth }: { factory: strin
   const heldState = held?.state;
   const sawWaiting = useRef(false);
   useEffect(() => {
-    if (heldState === 'waiting') {
+    const behaviour = heldState === undefined ? undefined : SIGN_IN_HELD[heldState];
+    if (behaviour?.polls) {
       sawWaiting.current = true;
       return;
     }
-    if (heldState === 'connected' && sawWaiting.current) void queryClient.invalidateQueries({ queryKey: servers.queryKey, exact: true });
-    if (heldState !== undefined) sawWaiting.current = false;
+    if (behaviour?.rereadsServers && sawWaiting.current) void queryClient.invalidateQueries({ queryKey: servers.queryKey, exact: true });
+    if (behaviour !== undefined) sawWaiting.current = false;
   }, [heldState, queryClient, servers.queryKey]);
   const shown = signInShownOf(state, oauth, held);
   if (shown === null) return null;

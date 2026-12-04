@@ -16,7 +16,8 @@ import { setupServer } from 'msw/node';
 import assert from 'node:assert/strict';
 import { Effect } from 'effect';
 import { story, teardowns } from 'test-kit/checkpoints';
-import { mcpSignInVerbsOf, SIGN_IN_FOLDER, type McpSignInRefused } from './mcp-sign-in.ts';
+import { mcpSignInVerbsOf, SIGN_IN_FOLDER, signInsHeld, type McpSignInRefused } from './mcp-sign-in.ts';
+import { SIGN_IN_EVENTS, SIGN_IN_SAYS, signInMove, type SignInEvent, type SignInWord } from './sign-in-machine.ts';
 import type { HarnessConfig } from './options.ts';
 import type { McpCli, McpSignInAsk, SignInSettled } from '../harness/mcp-sign-in.ts';
 import type { RemoteMcpServer } from '../harness/seam.ts';
@@ -410,4 +411,58 @@ describe('a person signs in by a code the provider takes, and their token is hel
     const err = await refusalOf(v.mcpSignIn('github', DEVICE_GITHUB));
     assert.deepEqual([err._tag, err.held], ['McpSignInRefused', false]);
   });
+});
+
+describe('the held word moves only as signInMove says', () => {
+  const words = Object.keys(SIGN_IN_SAYS) as SignInWord[];
+  const events = Object.keys(SIGN_IN_EVENTS) as SignInEvent[];
+  for (const from of words) {
+    for (const event of events) {
+      test(`${event} in ${from}`, () => {
+        const held = signInsHeld();
+        if (from !== 'none') {
+          held.move('k', 'start');
+          if (from !== 'waiting') held.move('k', from);
+        }
+        assert.equal(held.read('k').state, from);
+        const moved = signInMove(from, event);
+        assert.deepEqual(held.move('k', event), moved);
+        assert.equal(held.read('k').state, moved.kind === 'edge' ? moved.to : from);
+      });
+    }
+  }
+});
+
+test('REFUSED: a sign-in by a code asked while one waits on the browser is held, and the wait is left as it was', async () => {
+  const s = seams();
+  let asked = 0;
+  const route = async () => {
+    asked += 1;
+    return asked === 1
+      ? ({ route: 'browser' } as const)
+      : ({ route: 'device', deviceAuthorizationEndpoint: 'https://p.example/device', tokenEndpoint: 'https://p.example/token' } as const);
+  };
+  const v = mcpSignInVerbsOf(CLAUDE, scratch('ae-sign-in-'), undefined, { cli: s.run, ask: s.ask, route });
+  const started = await Effect.runPromise(v.mcpSignIn('github', GITHUB));
+  const second = await refusalOf(v.mcpSignIn('github', GITHUB));
+  assert.equal(second.held, true);
+  assert.equal(asked, 1, 'the provider is not asked again');
+  assert.deepEqual(await Effect.runPromise(v.mcpSignInState('github')), { state: 'waiting', until: started.until, started });
+  s.sessions[0].settle({ connected: true });
+  await until(() => s.sessions[0].ended);
+});
+
+test('a cancelled hold that settles late leaves the new wait for the same server as it is', async () => {
+  const s = seams();
+  const v = mcpSignInVerbsOf(CLAUDE, scratch('ae-sign-in-'), undefined, { cli: s.run, ask: s.ask, route: s.route });
+  await Effect.runPromise(v.mcpSignIn('github', GITHUB));
+  await Effect.runPromise(v.mcpSignOut('github', GITHUB));
+  const again = await Effect.runPromise(v.mcpSignIn('github', GITHUB));
+  assert.equal(s.sessions.length, 2);
+  s.sessions[0].settle({ connected: true });
+  for (let i = 0; i < 5; i++) await Promise.resolve();
+  assert.deepEqual(await Effect.runPromise(v.mcpSignInState('github')), { state: 'waiting', until: again.until, started: again });
+  assert.equal(s.sessions[1].ended, false, 'the new session is still held');
+  s.sessions[1].settle({ connected: true });
+  await until(() => s.sessions[1].ended);
 });

@@ -454,3 +454,22 @@ test('her policy lists her rules over proposals: in force with a Drop, and propo
   assert.match(html, /data-auto-proposal-rule="skills"[^]*data-auto-confirm=/, 'proposed, with a Confirm');
   assert.doesNotMatch(html, /data-auto-rule="hires"/, 'a rule over proposals is not a gate rule');
 });
+
+test('her cut ask is closed and takes no answer: no tag that says asking, and none of its controls, whichever part draws it', () => {
+  const cut = (kind: 'question' | 'proposal', questions: readonly AskQuestion[]) => ({
+    ...askEvent(kind, questions),
+    cutAt: new Date(Date.UTC(2026, 9, 15, 22, 3, 0)).toISOString(),
+  });
+  const questions = [askQuestion(), { ...askQuestion(), question: 'And the values?', header: 'Values' }];
+  const drawn = [
+    renderToStaticMarkup(createElement(ChatAsk, { ask: cut('question', [askQuestion()]), onAnswer: () => undefined })),
+    renderToStaticMarkup(createElement(ChatActions, { ask: cut('proposal', [askQuestion(true)]), onAnswer: () => undefined })),
+    renderToStaticMarkup(createElement(ChatAskMany, { ask: cut('question', questions), onAnswer: () => undefined })),
+  ];
+  for (const html of drawn) {
+    assert.match(html, /data-chat-tag="closed"/);
+    assert.doesNotMatch(html, /asking|proposes/i);
+    assert.doesNotMatch(html, /data-chat-answer|data-chat-action=|data-chat-qtab|data-chat-submit|data-chat-option/);
+  }
+  assert.match(drawn[2] ?? '', /Not answered/, 'a cut ask of several still says what was asked, and that none was answered');
+});

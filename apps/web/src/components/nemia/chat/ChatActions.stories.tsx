@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect } from 'storybook/test';
 import type { ChatAsk } from '@/lib/chatFollowing';
 import { ChatActions } from './ChatActions';
 
@@ -43,6 +44,41 @@ export const Waiting: StoryObj<typeof ChatActions> = {
 export const Chosen: StoryObj<typeof ChatActions> = {
   args: {
     ask: { ...PROPOSAL, chose: { 'Shall I start the round?': 'Start the round' }, choseAt: '2026-10-15T17:42:00.000Z' },
+  },
+  render: (args) => (
+    <div style={SHEET}>
+      <ChatActions {...args} />
+    </div>
+  ),
+};
+
+/** Cut: her call stopped waiting before anyone answered; the tag says closed and no button is drawn. */
+export const Cut: StoryObj<typeof ChatActions> = {
+  args: { ask: { ...PROPOSAL, cutAt: '2026-10-15T17:41:00.000Z' } },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-chat-tag="closed"]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-chat-action]')).toBeNull();
+  },
+  render: (args) => (
+    <div style={SHEET}>
+      <ChatActions {...args} />
+    </div>
+  ),
+};
+
+/** Refused: the api's words under the buttons, which can be pressed again. */
+export const Refused: StoryObj<typeof ChatActions> = {
+  args: {
+    ask: PROPOSAL,
+    answering: {
+      picks: [{ question: 'Shall I start the round?', labels: ['Start the round'] }],
+      write: { kind: 'refused', error: new Error('The ask was answered already.') },
+      tries: 1,
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-refused]')).toHaveTextContent('The ask was answered already.');
+    await expect(canvasElement.querySelector('[data-chat-action="Start the round"]')).toBeEnabled();
   },
   render: (args) => (
     <div style={SHEET}>

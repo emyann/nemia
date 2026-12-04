@@ -303,7 +303,7 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
       fs.writeFileSync(path.join(ROOT, 'daemon.json'), JSON.stringify(daemon));
       vi.advanceTimersByTime(1);
       const set = await level({ level: 'semi-auto' });
-      assert.equal(set.rests, true, 'not filed until the keeper beats');
+      assert.equal(set.state, 'due', 'not filed until the keeper beats');
       fs.mkdirSync(path.join(ROOT, 'brand-new'));
       const local = path.join(nemiaDir(ROOT), CONFIG_FOLDERS[0], 'settings.local.json');
       fs.mkdirSync(path.dirname(local), { recursive: true });
@@ -438,7 +438,7 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
       b.settle(first, 'stopped');
       assert.deepEqual(await beat(), ['drop', 'markStopped']);
       assert.deepEqual(await beat(), [], 'not filed again until the person speaks');
-      assert.equal((await level({})).stopped, true);
+      assert.equal((await level({})).state, 'stopped');
       vi.advanceTimersByTime(2);
       await level({ level: 'semi-auto' });
       assert.deepEqual(await beat(), ['file'], 'a level set after the stop is the person speaking');
@@ -823,7 +823,7 @@ describe('She answers her chat at any level: a message files her, she rests once
     assert.ok(b.stopped.includes(one), 'her task stopped: the runtime’s one end of a long-lived session');
     assert.deepEqual(await beat(), [], 'resting: nothing runs');
     const now = await level({});
-    assert.deepEqual([now.rests, now.stopped], [true, false], 'resting, not stopped');
+    assert.equal(now.state, 'leaving', 'put to rest and not settled yet, never stopped');
   });
   s.test('a new message files a second task continuing the first’s session; the record lists both', async () => {
     vi.advanceTimersByTime(1);
@@ -865,7 +865,7 @@ describe('She answers her chat at any level: a message files her, she rests once
       b.settle(three, 'stopped');
       assert.deepEqual(await beat(), ['markStopped']);
       assert.deepEqual(await beat(), [], 'a word written before the stop does not file her');
-      assert.equal((await level({})).stopped, true);
+      assert.equal((await level({})).state, 'stopped');
       vi.advanceTimersByTime(1);
       say('c-o5', 'After the stop.');
       assert.deepEqual(await beat(), ['file'], 'a word after the stop does');

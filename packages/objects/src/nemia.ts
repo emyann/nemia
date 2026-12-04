@@ -15,6 +15,7 @@ import {
   CHANGE_VERBS,
   CHAT_FROM,
   ENGINE_PHASES,
+  NEMIA_STATES,
   LEVELS,
   NEVER_HOLDS,
   POLICY_REACHES,
@@ -45,8 +46,8 @@ export const FactoryLevel = Schema.Struct({
 
 /**
  * Where Nemia is, as `nemia level --json` prints it: the store's level and since when, her task, its phase and its session where one is
- * filed, how a person reaches her session (`reach`), its web link (`bridge`, null where not bridged), whether it ended with no rest
- * (`stopped`), whether no task of hers is open and a message starts one (`rests`), what her ended sessions cost (`spend`), what a person
+ * filed, how a person reaches her session (`reach`), its web link (`bridge`, null where not bridged), where she is as one word
+ * (`state`), what her ended sessions cost (`spend`), what a person
  * allowed her at a prompt (`allows`), each factory's level, the default factory first, and why the keeper could not trust her folder
  * (`untrusted`, null where it is trusted or the write was not refused).
  */
@@ -70,13 +71,9 @@ export const NemiaLevel = Schema.Struct({
   ).annotate({
     description: "Her open session's web link where one was asked, or why it is not up; null where none was asked.",
   }),
-  stopped: Schema.Boolean.annotate({
+  state: Schema.Literals(NEMIA_STATES).annotate({
     description:
-      "Whether her task ended with no rest of the keeper's (stopped from outside, or refused at its start) and the person has said nothing since: a message or a level set after the end lifts it, and files her again.",
-  }),
-  rests: Schema.Boolean.annotate({
-    description:
-      "Whether no task of hers is open, so a message in her chat starts one; false while the keeper's trust of her folder is refused.",
+      "Where her session is, as one word: resting, due, untrusted (due, but her folder is not trusted), filed, kept, talking, leaving, or stopped (her task ended with no rest of the keeper's and the person has said nothing since).",
   }),
   spend: Schema.NullOr(
     Schema.Struct({

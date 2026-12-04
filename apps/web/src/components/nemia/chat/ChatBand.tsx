@@ -14,7 +14,7 @@ const RouterLinkButton = routeLink(Button);
 
 /**
  * Why her session stopped, and what to do: Start her session leads to her page, where a level above Manual files her one, and Why
- * it stopped to the same page's section. `words` is the board's own account of her session (`sessionOf`).
+ * it stopped to the same page's section. `words` is the sentence the board's table says of her state (`NEMIA_STATE_WORDS`).
  */
 export function ChatStoppedBand({ words }: { words: string }) {
   return (

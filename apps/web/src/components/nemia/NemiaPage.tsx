@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Body, Button, Disclosure, DisclosurePanel, DisclosureTrigger, Skeleton, Title } from '@/components/ui/ds';
 import { levelQuery, nemiaFactQuery, nemiaMemoryQuery, putLevel, type Level, type LevelAsk, type NemiaLevel } from '../../lib/api/nemia.ts';
 import { type Bridge } from '../../lib/api/bridge.ts';
-import { anyAbove, freshLevel, PRUNE_WORDS, sessionOf, spendWords } from '../../lib/nemia';
+import { anyAbove, freshLevel, NEMIA_STATE_WORDS, PRUNE_WORDS, spendWords } from '../../lib/nemia';
 import { LevelSelect } from './LevelSelect';
 import { clockWord } from '../../lib/quota';
 import { useNow } from '../../lib/useNow';
@@ -12,7 +12,7 @@ import { CopyButton } from '../command/CopyButton';
 import { BridgeWords } from '../step/Facts';
 import { TrustLine } from './NemiaTrust';
 import { NemiaTurnOn } from './NemiaTurnOn';
-import { Pending, Reading, ReadingLines } from '@/components/look';
+import { CutTag, MeaningTag, Pending, Reading, ReadingLines } from '@/components/look';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /**
@@ -122,8 +122,8 @@ const LEVEL_LINES: Record<Level, string> = {
 };
 
 /**
- * Her session's state in the board's words; once her task is filed, its name and its phase as the runtime says it; stopped from outside, a
- * way to a fresh one, which draws the kit's small ProgressIndicator while the ask it sent is the one still out (`out`).
+ * Her session's state as a tag, its sentence on hover; once her task is filed, its name and its phase as the runtime says it; stopped
+ * from outside, a way to a fresh one, which draws the kit's small ProgressIndicator while the ask it sent is the one still out (`out`).
  */
 function SessionPart({
   nemia,
@@ -136,7 +136,7 @@ function SessionPart({
   out: LevelAsk | undefined;
   onAsk: (ask: LevelAsk) => void;
 }) {
-  const { kind, words } = sessionOf(nemia);
+  const row = NEMIA_STATE_WORDS[nemia.state];
   const [sent, setSent] = useState<LevelAsk | null>(null);
   const fresh = () => {
     const ask = { level: freshLevel(nemia.level) };
@@ -144,8 +144,14 @@ function SessionPart({
     onAsk(ask);
   };
   return (
-    <Part heading="Her session" data-nemia-session data-state={kind}>
-      <Body size="medium">{words}</Body>
+    <Part heading="Her session" data-nemia-session data-state={nemia.state}>
+      <span title={row.title} data-nemia-state-word={row.word} className="inline-flex flex-none self-start">
+        <CutTag>
+          <MeaningTag hue={row.hue} form="container" className="uppercase">
+            {row.word}
+          </MeaningTag>
+        </CutTag>
+      </span>
       {nemia.phase !== null && (
         <Body size="small" colorRole="on-surface-variant" className="flex flex-wrap gap-x-4 gap-y-1">
           <span>
@@ -162,7 +168,7 @@ function SessionPart({
           </span>
         </Body>
       )}
-      {kind === 'stopped' && (
+      {row.restart && (
         <div>
           <Button
             variant="outlined"

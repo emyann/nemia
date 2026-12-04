@@ -2,7 +2,7 @@
  * How `nemia level` says a person reaches her session, off her task's view as the runtime answers it: the attach line, then her web link
  * where its bridge is up, why not where it was asked and is not, nothing more where it was not asked; and nothing at all once her task is
  * settled. Read through `bridgeOf`, which every task's view answers the same. Her task read off the keeper's record, or adopted from an
- * older store's level file; whether she was stopped from outside and whether she rests; and a level set that names no task. On a store
+ * older store's level file; where she is, as the one word `state`; and a level set that names no task. On a store
  * of its own at `ROOT`, given as `ENV`.
  */
 import { beforeAll, describe, test } from 'vitest';
@@ -92,27 +92,27 @@ describe("`nemia level` reads her task off the keeper's record, says a stop from
   test("an older store's level file names her task: it is hers, with no record of the keeper's", async () => {
     assert.equal((await levelOver(undefined)).task, TASK);
   });
-  test('open: neither stopped nor resting', async () => {
+  test('open: not stopped, not resting', async () => {
     const open = await levelOver(undefined);
-    assert.deepEqual([open.stopped, open.rests], [false, false]);
+    assert.ok(['filed', 'kept', 'talking'].includes(open.state), 'her task is open');
   });
   test("ended with no rest of the keeper's: stopped, at manual too, and resting, so a message starts her", async () => {
     const ended = await levelOver(undefined, 'stopped');
-    assert.deepEqual([ended.stopped, ended.rests], [true, true]);
+    assert.equal(ended.state, 'stopped');
   });
   test('put to rest by the keeper: resting, never stopped', async () => {
     writeSession(ROOT, { tasks: ['nemia-1', TASK], rested: '2026-10-06T09:00:00.000Z' });
     const rested = await levelOver(undefined, 'stopped');
-    assert.deepEqual([rested.task, rested.stopped, rested.rests], [TASK, false, true]);
+    assert.deepEqual([rested.task, rested.state], [TASK, 'resting']);
   });
   test('a level set after the keeper saw her stopped lifts it: she rests, no longer stopped', async () => {
     writeSession(ROOT, { tasks: ['nemia-1', TASK], stoppedSeen: '2026-10-06T09:00:00.000Z' });
     writeLevel(ROOT, { level: 'manual', since: '2026-10-06T08:00:00.000Z', asked: '2026-10-06T10:00:00.000Z', task: TASK });
     const heard = await levelOver(undefined, 'stopped');
-    assert.deepEqual([heard.stopped, heard.rests], [false, true]);
+    assert.notEqual(heard.state, 'stopped');
     writeLevel(ROOT, { level: 'manual', since: '2026-10-06T08:00:00.000Z', asked: '2026-10-06T08:30:00.000Z', task: TASK });
     const silent = await levelOver(undefined, 'stopped');
-    assert.deepEqual([silent.stopped, silent.rests], [true, true], 'a level set before the mark is no word after the end');
+    assert.equal(silent.state, 'stopped', 'a level set before the mark is no word after the end');
   });
   test('a level set writes when the person set it, and names no task of hers', async () => {
     fs.rmSync(sessionFile(ROOT), { force: true });

@@ -19,6 +19,8 @@ import {
 import { budgetWord, dollars } from '../money/money.ts';
 import { readWords, type Consumed } from '../usage/usage.ts';
 import { assess, type Assessment, type AssessRead } from '../tick/assess.ts';
+import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
+import type { StepMeaning } from '../../contracts/step-meaning.contract.ts';
 import { resultSteps } from '../branches/index.ts';
 import { runWords } from '../route/routed/index.ts';
 import type { DecideLabel, RunStatusWord } from 'objects';
@@ -158,9 +160,10 @@ export function decision(read: AssessRead, merged: (branch: string) => Merged, a
   const statusOf = new Map([...standingOf].map(([name, st]) => [name, refiled.has(name) ? st.own : st.status]));
   if (status === 'running') {
     const live = steps
-      .filter(
-        (s) => statusOf.get(s.name) === 'checking' || (statusOf.get(s.name) === 'running' && liveTask(run.steps[s.name]?.taskId, phaseOf)),
-      )
+      .filter((s) => {
+        const atWork = stepMeaningOf(statusOf.get(s.name) ?? 'pending').atWork;
+        return atWork === 'check' || (atWork === 'session' && liveTask(run.steps[s.name]?.taskId, phaseOf));
+      })
       .map((s) => s.name);
     return {
       kind: 'running',
@@ -180,25 +183,25 @@ export function decision(read: AssessRead, merged: (branch: string) => Merged, a
   const onBase = branches.length > 0 && !direct && !awaitingApproval.length && branches.every(stands);
   if (onBase && branches.every((b) => stands(b) === true)) return { kind: 'merged', branches } satisfies Decision;
 
-  const named = (...want: StepStatus[]) =>
+  const named = (is: (meaning: StepMeaning) => boolean) =>
     [...standingOf]
-      .filter(([, st]) => want.includes(st.own))
+      .filter(([, st]) => is(stepMeaningOf(st.own)))
       .map(([name]) => name)
       .sort();
-  const awaitingAnswer = named('blocked');
-  const failed = named('failed', 'stopped');
-  const checkFailed = named('failed (check)');
+  const awaitingAnswer = named((m) => m.asks);
+  const failed = named((m) => m.breaksRun && !m.checkFailed);
+  const checkFailed = named((m) => m.checkFailed);
   const unfinishedCheck = checkFailed.filter((name) => !refusedOwnCheck(run, name, phaseOf, verdictOf));
   const failedCheck = checkFailed.filter((name) => !unfinishedCheck.includes(name));
-  const unsigned = named('unsigned');
-  const unverified = named('unverified');
-  const exhausted = named('exhausted');
+  const unsigned = named((m) => m.closeoutRefused);
+  const unverified = named((m) => m.onItsWord);
+  const exhausted = named((m) => m.outOfRounds);
   const pastBudget = steps
-    .filter((s) => statusOf.get(s.name) === 'over budget')
+    .filter((s) => stepMeaningOf(statusOf.get(s.name) ?? 'pending').budget === 'over')
     .map((s) => s.name)
     .sort();
-  const budgetExhausted = [...named('budget exhausted'), ...checkFailed.filter((name) => budgetStopped(run, name, spendOf))].sort();
-  const denied = named('denied');
+  const budgetExhausted = [...named((m) => m.budget === 'cut'), ...checkFailed.filter((name) => budgetStopped(run, name, spendOf))].sort();
+  const denied = named((m) => m.deniedACall);
   const outcome =
     failed.length || checkFailed.length
       ? 'failed'
@@ -331,7 +334,8 @@ function waitingAtGates(
   words: ReadonlyMap<string, StepStatus>,
 ) {
   const waits = (name: string) =>
-    statusOf.get(name) === 'awaiting approval' || (!run.steps[name]?.taskId && words.get(name) === 'awaiting approval');
+    stepMeaningOf(statusOf.get(name) ?? 'pending').atGate ||
+    (!run.steps[name]?.taskId && stepMeaningOf(words.get(name) ?? 'pending').atGate);
   return steps
     .filter((s) => waits(s.name))
     .map((s) => s.name)

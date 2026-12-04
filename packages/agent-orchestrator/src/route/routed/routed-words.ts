@@ -5,7 +5,8 @@
  */
 import type { Verdict } from '../../check/index.ts';
 import type { Closeout } from '../../closeout/index.ts';
-import { satisfiesAfter, tryOf, type CloseoutAsked, type Run, type StepStatus, type TaskPhase } from '../../record/record.ts';
+import { tryOf, type CloseoutAsked, type Run, type StepStatus, type TaskPhase } from '../../record/record.ts';
+import { satisfiesAfter, stepMeaningOf } from '../../step-meaning/step-meaning.ts';
 import type { RouteEval, StepSpec } from '../../step/step.ts';
 import { approvalOf, hasGate, standing, type SpendOf } from '../../status/status.ts';
 import { conditionOf, nodeFate, nodeKind, tableRoute } from '../route.ts';
@@ -118,7 +119,7 @@ function routedWord(
   if (record?.sent) return nodeKind(step) === 'workflow' ? 'sent' : undefined;
   if (record?.taskId) return filedWord(step, run, closeoutOf, wordOf);
   if (offRoute(step, steps, run, closeoutOf, wordOf)) return 'skipped';
-  if (step.route?.kind !== 'table' || wordOf(step.name) !== 'pending') return undefined;
+  if (step.route?.kind !== 'table' || stepMeaningOf(wordOf(step.name)).atWork !== 'unfiled') return undefined;
   const answer = answeredRoute(step, run, closeoutOf, wordOf, steps);
   if (answer === undefined) return undefined;
   if (answer.kind === 'unsigned') return 'unsigned';
@@ -143,7 +144,8 @@ export const personRouted = (step: StepSpec, run: Run) => {
  */
 function filedWord(step: StepSpec, run: Run, closeoutOf: (step: string) => Closeout | undefined, wordOf: (step: string) => StepStatus) {
   if (step.routes !== undefined && personRouted(step, run)) return 'unverified';
-  const signed = wordOf(step.name) === 'unverified' || (step.route?.kind === 'judge' && wordOf(step.name) === 'awaiting approval');
+  const meaning = stepMeaningOf(wordOf(step.name));
+  const signed = meaning.onItsWord || (step.route?.kind === 'judge' && meaning.atGate);
   if ((step.route?.kind !== 'script' && step.route?.kind !== 'judge') || !signed) return undefined;
   return answeredRoute(step, run, closeoutOf, wordOf, [])?.kind === 'route' ? undefined : 'unsigned';
 }

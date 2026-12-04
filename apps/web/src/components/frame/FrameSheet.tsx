@@ -8,7 +8,7 @@
 import { SideSheet } from '@/components/ui/ds';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { BAR_NAMES } from '@/lib/bar';
-import type { FeedStatus } from '@/lib/feed';
+import type { FeedStatus } from '@/lib/feedStatus';
 import { useBar } from '@/lib/useBar';
 import { OpenBar } from '../factory/OpenBar';
 import { HerPanel, useFrameFold, useHerSheet } from './HerSheet';

@@ -40,8 +40,7 @@ const RESTING: NemiaLevel = {
   sessionId: null,
   reach: [],
   bridge: null,
-  stopped: false,
-  rests: true,
+  state: 'resting',
   spend: null,
   allows: [],
   factories: [],
@@ -69,7 +68,7 @@ export const Resting: StoryObj<typeof ChatPanel> = {
 export const Down: StoryObj<typeof ChatPanel> = {
   args: {
     chat: CHAT,
-    nemia: { ...RESTING, rests: false, untrusted: 'Her harness did not take the trust of her folder: mend its file.' },
+    nemia: { ...RESTING, state: 'untrusted', untrusted: 'Her harness did not take the trust of her folder: mend its file.' },
     presence: { ...UP, down: true },
   },
   render,

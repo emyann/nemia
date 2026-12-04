@@ -6,7 +6,17 @@
  */
 import { beforeAll, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import type { NemiaLevel, PassesRead, Quota, QuotaWindow, StatsGroup, StatsHeadline, StatsHealth, StatsStepRow } from 'objects';
+import {
+  NEMIA_STATES,
+  type NemiaLevel,
+  type PassesRead,
+  Quota,
+  QuotaWindow,
+  StatsGroup,
+  StatsHeadline,
+  StatsHealth,
+  StatsStepRow,
+} from 'objects';
 import { passesLines, seriesLines } from '../src/commands/rest/meters.ts';
 import { levelLines } from '../src/commands/rest/nemia.ts';
 import { quotaLines } from '../src/commands/rest/quota.ts';
@@ -436,8 +446,7 @@ const where = (more: Partial<typeof NemiaLevel.Type> = {}) =>
     sessionId: null,
     reach: [],
     bridge: null,
-    stopped: false,
-    rests: true,
+    state: 'resting',
     spend: null,
     allows: [],
     factories: [{ factory: 'default', level: 'manual', default: 'manual', own: null, raise: null }],
@@ -450,12 +459,17 @@ test("`nemia level`'s lines: the store, each factory and its raise, her session,
     'Nemia: the store at manual',
     'factories (a raise ends by itself, read as it passes):',
     "  default: manual (the store's level, for runs in no factory)",
-    'she rests: a message in her chat wakes her',
+    'she is resting: no task of hers is open and nobody wants her; a message in her chat wakes her',
   ]);
-  assert.ok(!levelLines(where({ rests: false })).some((line) => line.startsWith('she rests')), 'her session open: she does not rest');
-  const stopped = levelLines(where({ stopped: true }));
-  hasLine(stopped, /^it was stopped from outside/);
-  assert.ok(!stopped.some((line) => line.startsWith('she rests')), 'stopped from outside: said as stopped, not as resting');
+  for (const state of NEMIA_STATES) {
+    const said = levelLines(where({ state })).filter((line) => line.startsWith('she is '));
+    assert.equal(said.length, 1, `one line for ${state}`);
+    assert.ok(said[0]?.startsWith(`she is ${state}: `), said[0]);
+  }
+  assert.ok(
+    !levelLines(where({ untrusted: 'fix it' })).some((line) => line.startsWith('she is untrusted')),
+    'the state line comes from the state, not from another field',
+  );
   const raise = { level: 'semi-auto' as const, until: '2026-11-12T12:00:00.000Z' };
   const words = levelLines(
     where({
@@ -464,7 +478,7 @@ test("`nemia level`'s lines: the store, each factory and its raise, her session,
       task: 'nemia',
       phase: 'working',
       reach: ['nemia chat'],
-      rests: false,
+      state: 'kept',
       spend: { usd: 0.004, measured: 1, unmeasured: 2 },
       untrusted: 'the file did not read: fix it',
       factories: [{ factory: 'mill', level: 'semi-auto', default: 'manual', own: null, raise }],

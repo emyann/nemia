@@ -15,6 +15,7 @@ import { assess, type Assessment } from '../tick/assess.ts';
 import { spentRoundAsks } from '../round/round.ts';
 import { inside } from '../workspace/workspace.ts';
 import path from 'node:path';
+import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
 import type { Held } from '../place/place.ts';
 import { engineWords, type EngineForgetting } from './forgetting/forgetting.ts';
 
@@ -267,7 +268,7 @@ function liveTasks(run: Run, phaseOf: (taskId: string) => TaskPhase) {
 function gatesOf(f: Forgetting, steps: readonly StepSpec[]) {
   const { run, phaseOf, closeoutOf, askedCloseout, spendOf, verdictOf } = f;
   return steps
-    .filter((s) => standing(s, run, phaseOf, closeoutOf, askedCloseout, steps, spendOf, verdictOf).status === 'awaiting approval')
+    .filter((s) => stepMeaningOf(standing(s, run, phaseOf, closeoutOf, askedCloseout, steps, spendOf, verdictOf).status).atGate)
     .map((s) => s.name);
 }
 

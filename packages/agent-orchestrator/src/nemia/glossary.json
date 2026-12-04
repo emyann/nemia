@@ -62,7 +62,8 @@
         "is": "machine",
         "files": [
           "packages/agent-orchestrator/contracts/nemia-machine.contract.ts",
-          "packages/agent-orchestrator/src/nemia/nemia.ts"
+          "packages/agent-orchestrator/src/nemia/nemia.ts",
+          "packages/objects/src/words.ts"
         ],
         "move": "nemiaMove",
         "store": "packages/agent-orchestrator/src/nemia/keep.verb.ts",
@@ -72,8 +73,9 @@
           "trustHer"
         ],
         "tables": [
-          "NEMIA_MEANS",
-          "NEMIA_SEEN"
+          "NEMIA_SEEN",
+          "NEMIA_STATE_WORDS",
+          "STATE_LINES"
         ]
       },
       "retired": [

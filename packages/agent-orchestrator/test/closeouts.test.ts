@@ -319,8 +319,8 @@ describe('an unsigned step is nudged once, then waits on you', () => {
     assert.equal(lostView.phase, 'pending', "the engine's own word");
     assert.deepEqual(
       [phaseOfView(lostView), phaseOfView(undefined), (await listed(lost)).statuses[0]],
-      ['unknown', 'unknown', 'unknown'],
-      'a task nobody will ever move is not `pending`',
+      ['unknown', 'unknown', 'lost'],
+      'a task nobody will ever move is not `pending`: its step reads lost',
     );
   });
   s.test('its job ends `done` with no statement: the task succeeded, and the step reads unsigned', async () => {

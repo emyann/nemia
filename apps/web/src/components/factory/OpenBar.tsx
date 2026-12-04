@@ -3,7 +3,7 @@
  * closed, else the bar for the thing it names, drawn afresh for each thing, or for each run for its steps.
  */
 import { barValue } from '@/lib/bar';
-import type { FeedStatus } from '@/lib/feed';
+import type { FeedStatus } from '@/lib/feedStatus';
 import { useBar } from '@/lib/useBar';
 import { GaugesBar } from '../frame/GaugesBar';
 import { StartBar } from './FactoryStart';

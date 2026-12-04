@@ -1361,7 +1361,8 @@ const holdingOn = (run: Pick<Run, 'hold'>, status: Assessment['status']) => (run
  * Each step's word is its status as `nemia get runs` prints it (`shownStatus`), its reason the code the listing judged it by (`reason`),
  * and its note the note beside it there — the try due or on, the
  * gate and what answers it, how many times it was said to — which is where a person's writes show. Not its cost, which moves while nothing
- * is decided. A step that signed off blocked puts what it needs before that note (`needsNote`). The run's word is `assess`'s status —
+ * is decided. A step that signed off blocked puts what it needs before that note (`needsNote`); on a cancelled run, a step that would
+ * wait on a person says `stopped` instead, with no need (`CALLED_OFF`). The run's word is `assess`'s status —
  * `awaiting approval` at a gate, as `nemia decide` says it, and `failed` only where a step broke —
  * `(pruned)` beside it as `nemia get runs` says it, and its note who it waits on you for (`onYouWords`) — or, on a held run, what it is
  * held until (`holdWord`), and nobody is waited on; its reason is its status's, `Held` where the hold is its note (`runCodes`).
@@ -1421,18 +1422,25 @@ export function feedWords(
       ...said(runCodes(status, holding, l.steps)),
     },
     steps: l.steps.map((s) => {
-      const note = [needsNote(closeoutOf(s.name)), s.note].filter(Boolean).join(' · ');
       const labels = labelled.step?.(s.name);
+      const calledOff = status === 'cancelled' && waitsOf(s.reason);
+      const note = [calledOff ? '' : needsNote(closeoutOf(s.name)), s.note].filter(Boolean).join(' · ');
       return {
         name: s.name,
-        word: s.on === 'limit' ? SLOT_WAIT : shownStatus(s),
+        word: calledOff ? CALLED_OFF.word : s.on === 'limit' ? SLOT_WAIT : shownStatus(s),
         ...(note ? { note } : {}),
-        ...said(s),
+        ...(calledOff ? said(CALLED_OFF) : said(s)),
         ...(labels ? { labels } : {}),
       };
     }),
   };
 }
+
+/**
+ * What a step of a cancelled run that would wait on a person says instead: `stopped`, reason `Stopped`, which waits on nobody. A run called
+ * off files nothing more, so nobody can answer it; what the step asked stays in its closeout (`nemia decide`), not on its line.
+ */
+const CALLED_OFF = { word: 'stopped', reason: 'Stopped' } as const;
 
 /** What a line says of its codes: its reason, and its `on` or `via` where it has one. */
 const said = ({ reason, on, via }: { reason: Reason; on?: WaitOn; via?: AnswerVia }) => ({

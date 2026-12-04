@@ -40,6 +40,7 @@ import {
   readFeed,
   readFeedEnds,
   startRun,
+  stepTry,
   tickRun,
   watchFeed,
   runWith as runEngine,
@@ -533,6 +534,40 @@ describe("a person's acts and the runtime's faults on a run, each said once off 
         true,
         `${reason} wakes nobody on its own`,
       );
+  });
+  s.test('a run whose step signed off blocked, called off, asks nobody anything after: its step is stopped, its question kept', async () => {
+    const asked = await inRepo('the question called off', true);
+    await tick();
+    const needs = 'Which colour, red or blue?';
+    settle(task(asked, 'plan'), 'succeeded', { outcome: 'blocked', summary: 'stopped', artifacts: [], needs });
+    await ticks(3);
+    assert.equal(said(asked.id, 'AwaitingAnswer').some((l) => l.step === 'plan' && l.waits === 'person'), true, 'blocked, it asks');
+    const before = lines().length;
+    await stage.runWith(stage.board().e, cancelRun(asked.id));
+    await ticks(3);
+    const after = lines()
+      .slice(before)
+      .filter((l) => l.run === asked.id);
+    assert.deepEqual(
+      after.filter((l) => l.waits !== undefined).map((l) => [l.step, l.word, l.reason]),
+      [],
+      'no line after the cancel wakes a watcher of what waits on a person',
+    );
+    assert.equal(
+      after.some((l) => l.word.includes('succeeded') && l.word.includes('BLOCKED')),
+      false,
+      'no line after the cancel says succeeded beside BLOCKED',
+    );
+    assert.deepEqual(
+      after.filter((l) => l.step === 'plan' && l.reason !== 'ClosedOut').map((l) => [l.word, l.reason]),
+      [['stopped', 'Stopped']],
+    );
+    const standing = lines()
+      .filter((l) => l.run === asked.id && l.step === 'plan' && l.reason !== 'ClosedOut')
+      .at(-1)!;
+    assert.equal(standing.waits, undefined, "the step's standing line waits on nobody");
+    const plan = await stage.runWith(stage.board().e, stepTry(asked.id, 'plan'));
+    assert.deepEqual([plan.closeout?.outcome, plan.closeout?.needs], ['blocked', needs], 'what it asked stays readable in its closeout');
   });
   s.test("a pruned run's word says so, once: `nemia prune`'s marker is a person's fact, and the run's line gains it", async () => {
     plantMarker(ROOT, other.id, 'pruned', JSON.stringify({ at: '2026-09-22T10:00:00.000Z', worktrees: [] }));

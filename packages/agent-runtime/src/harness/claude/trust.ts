@@ -97,7 +97,7 @@ export function claudeTrustText(text: string, key: string) {
 
 /**
  * The `projects` entries of `file` that say their folder's trust dialog was accepted, each entry as it is: what a harness folder is
- * seeded with, so the trust the engine's folders had before a task had a config folder of its own is kept. Empty for a file that is not
+ * seeded with, so the trust the machine gives its folders is kept in a config folder of a task's own. Empty for a file that is not
  * there or does not read.
  * @param file The `.claude.json` to read.
  */
@@ -107,28 +107,6 @@ const acceptedIn = (file: string) => {
     return Object.fromEntries(Object.entries(projects).filter(([, entry]) => accepted(entry)));
   } catch {
     return {};
-  }
-};
-
-/**
- * What a new `.claude.json` at `file` starts with: the engine's own trusted folders, where it is a harness folder's, none for the
- * engine's.
- */
-const seedOf = (file: string) => (path.resolve(file) === path.resolve(claudeConfigFile()) ? {} : acceptedIn(claudeConfigFile()));
-
-/**
- * Makes the harness folder's `.claude.json` at `file` where there is none, holding the folders the engine's own file trusts: the trust a
- * the engine's folders had before a task had a config folder of its own. A file that is there is left as it is. Never throws.
- * @param file The harness folder's `.claude.json`.
- */
-export const claudeSeeded = (file: string) => {
-  const projects = seedOf(file);
-  if (fs.existsSync(file) || Object.keys(projects).length === 0) return;
-  try {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, `${JSON.stringify({ projects }, null, 2)}\n`, { flag: 'wx', mode: 0o600 });
-  } catch {
-    return;
   }
 };
 
@@ -173,6 +151,89 @@ function replaced(file: string, was: Buffer, text: string, read: (file: string) 
     },
   });
 }
+
+/**
+ * The folders the engine's own file trusts, as `file` takes them: none where `file` is the engine's own.
+ */
+const seedOf = (file: string) => (path.resolve(file) === path.resolve(claudeConfigFile()) ? {} : acceptedIn(claudeConfigFile()));
+
+/**
+ * Whether `projects` says nothing of the trust of `key`: no entry, or an object entry with no `hasTrustDialogAccepted`. An entry that
+ * says `false` is a trust taken back, and says something.
+ */
+const unsaid = (projects: Record<string, unknown>, key: string) => {
+  if (!Object.hasOwn(projects, key)) return true;
+  const entry = record(projects[key]);
+  return entry !== undefined && !Object.hasOwn(entry, 'hasTrustDialogAccepted');
+};
+
+/**
+ * Whether `file` says nothing of the trust of the folder `dir` (`unsaid`): true for a file that is not there, false for one that does
+ * not read, whose trust no write of `claudeSeeded` would change.
+ * @param dir The folder asked about.
+ * @param file The `.claude.json` to read.
+ */
+export const claudeTrustUnsaid = (dir: string, file: string) => {
+  let text: string;
+  try {
+    text = fs.readFileSync(file, 'utf8');
+  } catch {
+    return true;
+  }
+  const read = projectsIn(text);
+  return Option.isSome(read) && unsaid(read.value.projects ?? {}, path.resolve(dir));
+};
+
+/** What `claudeSeededText` answers: every key already said, the text that says the rest and the keys it took, or why it cannot be read. */
+type SeededText = { readonly none: true } | { readonly text: string; readonly took: readonly string[] } | { readonly unread: string };
+
+/**
+ * The text of a `.claude.json` with `hasTrustDialogAccepted: true` set on each of `keys` whose trust it says nothing of (`unsaid`),
+ * an entry's other keys kept, and nothing else changed, written with two spaces and the last line break the text had. Answers `none`
+ * where every key is said, `false` included, and `unread` for a text that is no JSON object, or whose `projects` is no object. Pure.
+ * @param text The `.claude.json`'s text, as read.
+ * @param keys The paths the engine's own file trusts.
+ */
+function claudeSeededText(text: string, keys: readonly string[]) {
+  const json = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(text);
+  if (Option.isNone(json)) return { unread: 'it is not JSON' } satisfies SeededText as SeededText;
+  const config = record(json.value);
+  if (!config) return { unread: 'it holds no JSON object' } satisfies SeededText as SeededText;
+  const projects = config.projects === undefined ? {} : record(config.projects);
+  if (!projects) return { unread: 'its `projects` is no object' } satisfies SeededText as SeededText;
+  const took = keys.filter((key) => unsaid(projects, key));
+  if (took.length === 0) return { none: true } satisfies SeededText as SeededText;
+  const given = Object.fromEntries(took.map((key) => [key, { ...record(projects[key]), hasTrustDialogAccepted: true }]));
+  const next = { ...config, projects: { ...projects, ...given } };
+  return { text: `${JSON.stringify(next, null, 2)}${text.endsWith('\n') ? '\n' : ''}`, took } satisfies SeededText as SeededText;
+}
+
+/**
+ * Gives the harness folder's `.claude.json` at `file` the trust of each folder the engine's own file trusts and `file` says nothing of:
+ * a file that is not there is made holding those entries as they are; one that is there is given `hasTrustDialogAccepted: true` on each
+ * such folder, every other key kept, and replaced only while it holds what was read, five tries at most. A folder the engine does not
+ * trust is given nothing, and one `file` says `false` of keeps it. A file that does not read is left as it is. Never throws.
+ * @param file The harness folder's `.claude.json`.
+ */
+export const claudeSeeded = (file: string) => {
+  const projects = seedOf(file);
+  if (Object.keys(projects).length === 0) return;
+  try {
+    for (let attempt = 0; attempt < WRITES; attempt += 1) {
+      const target = fs.existsSync(file) ? fs.realpathSync(file) : file;
+      const was = bytesOf(target);
+      if (was === null) {
+        fs.mkdirSync(path.dirname(target), { recursive: true });
+        fs.writeFileSync(target, `${JSON.stringify({ projects }, null, 2)}\n`, { flag: 'wx', mode: 0o600 });
+        return;
+      }
+      const next = claudeSeededText(was.toString('utf8'), Object.keys(projects));
+      if (!('text' in next) || replaced(target, was, next.text, bytesOf)) return;
+    }
+  } catch {
+    return;
+  }
+};
 
 /**
  * Sets `projects[key].hasTrustDialogAccepted` in `file` (Claude Code's `.claude.json` by default), the one writer of that file here. A

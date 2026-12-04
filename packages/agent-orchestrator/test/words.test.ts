@@ -318,7 +318,7 @@ const WORKFLOW_WORDS: Baseline = {
   'packages/agent-runtime/src/a2a/map.ts': { count: 12, ...MOVES.closeout },
   'packages/agent-runtime/src/a2a/remote.ts': { count: 1, ...MOVES.reword },
   'packages/agent-runtime/src/core/domain.ts': { count: 4, ...MOVES.closeout },
-  'packages/agent-runtime/src/core/engine/engine.ts': { count: 14, ...MOVES.reword },
+  'packages/agent-runtime/src/core/engine/engine.ts': { count: 13, ...MOVES.reword },
   'packages/agent-runtime/src/core/engine/journal.ts': { count: 1, ...MOVES.reword },
   'packages/agent-runtime/src/core/event-schema.ts': { count: 1, ...MOVES.closeout },
   'packages/agent-runtime/src/core/lifecycle.ts': { count: 7, ...MOVES.closeout },

@@ -577,7 +577,7 @@ const sharing = (harness: string | undefined) => (harness === 'b' ? 'a' : ownPoo
 
 describe('toAdmit and holdsSlot: which queued tasks a pass admits — per pool, by priority, filing and id, counted at once — and which views hold a slot', () => {
   test('holdsSlot: a session at work or quiescent, one starting, and one admitted and not yet started hold a slot; one waiting on a person, held, idle, restarting, between attempts, ending or settled none', () => {
-    for (const phase of ['working', 'quiescent', 'starting'] as const) assert.equal(holdsSlot({ phase }), true, phase);
+    for (const phase of ['working', 'quiescent', 'starting', 'stopping'] as const) assert.equal(holdsSlot({ phase }), true, phase);
     assert.equal(holdsSlot({ phase: 'pending', admission: 'admitted' }), true);
     assert.equal(holdsSlot({ phase: 'pending', admission: 'queued' }), false);
     assert.equal(holdsSlot({ phase: 'pending' }), false);
@@ -623,6 +623,17 @@ describe('toAdmit and holdsSlot: which queued tasks a pass admits — per pool, 
     const small = { ...queued('small', 2), state: { ...queued('small', 2).state, resources: { limits: { memory: '256Mi' } } } };
     assert.deepEqual(waitOf(small, [started({ limits: { memory: '1Gi' } })]), { for: 'memory', needBytes: GI / 4, roomBytes: 0 });
     assert.equal(waitOf(small, [started()]), undefined, 'counted at its filed 512Mi: 768Mi of 1Gi');
+  });
+  test("toAdmit: a stopping holder's memory is not reserved again, as a working one's is not, and unlike a starting one's", () => {
+    const room = { totalBytes: 16 * GI, availableBytes: 3 * GI, reservedBytes: 0 };
+    const rule: AdmissionRule = { ceiling: 5, poolOf: ownPool, machine: () => room };
+    const own = { resources: { limits: { memory: '2Gi' }, requests: { memory: '2Gi' } } };
+    const holder = (phase: TaskPhase) =>
+      ({ ...live('held', phase), state: { ...live('held', phase).state, ...own } }) satisfies AdmissionView;
+    const waiter = { ...queued('next', 1), state: { ...queued('next', 1).state, ...own } };
+    assert.deepEqual(admittedIds([holder('working'), waiter], rule), ['next']);
+    assert.deepEqual(admittedIds([holder('stopping'), waiter], rule), ['next']);
+    assert.deepEqual(admittedIds([holder('starting'), waiter], rule), []);
   });
   test('toAdmit: a harness that shares a pool counts against its ceiling, listed first so a pool by harness name alone reads two', () => {
     const views = [live('b-1', 'working', 'b'), live('a-1', 'working'), queued('a-2', 1), queued('b-2', 2, 'b')];

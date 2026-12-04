@@ -162,9 +162,9 @@ to stop) and `ending` (no attempt runs and the record says how the turn ended). 
 machine's edges are what a pass does. The phases a person reads on `ae show`, `ae ls` and the layers above are `viewOfState`'s,
 one closed set (`TaskPhase`, `TASK_PHASES` in `src/core/session.ts`): `pending`, `starting`, `working`, `quiescent` (at work and
 not computing), `needs-human`, `input-required`, `idle`, `restarting`, `between-attempts`, `ending` (no attempt runs and its end
-is not yet recorded), and, settled, the outcome: `succeeded`, `failed` or `stopped`. Beside an attempt in flight the look saw, a
+is not yet recorded), `stopping` (a person asked it to stop and it has not settled), and, settled, the outcome: `succeeded`, `failed` or `stopped`. Beside an attempt in flight the look saw, a
 view carries `session`, the sighting's own state in A2A's names, so a reader that wants the session's word reads it there and
-never out of the phase.
+never out of the phase. The phase is read off the lifecycle state through one table (`PHASE_OF_STATE`, `src/core/phase.ts`).
 
 **A sighting speaks the same names** (since 2026-09-25). `Sighting.state` is `SessionState`, a literal union of A2A's
 eight `TaskState` names in `src/core/session.ts`: the SDK stays out of the pure core. Each driver translates its harness's words

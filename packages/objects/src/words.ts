@@ -365,6 +365,7 @@ export const ENGINE_PHASES = [
   'restarting',
   'between-attempts',
   'ending',
+  'stopping',
   'succeeded',
   'failed',
   'stopped',

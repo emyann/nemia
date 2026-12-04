@@ -4,7 +4,7 @@
  */
 import type { TicketState } from 'objects';
 
-/** What a pairing's state asks of the page: to ask its claim again, to say it lapsed, to sign in with its token, to list it for approval. */
+/** What a pairing's state asks of the page: ask its claim again, say it lapsed, sign in with its token, list it for approval. */
 type PairingRead = { readonly polls: boolean; readonly lapsed: boolean; readonly signsIn: boolean; readonly listed: boolean };
 
 /** What each state of a pairing asks of the page. */

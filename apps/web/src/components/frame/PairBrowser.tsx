@@ -61,7 +61,8 @@ export function PairBrowser() {
     queryKey: ['pair-claim', asked?.id],
     queryFn: () => claimPairing(asked?.id ?? '', asked?.secret ?? ''),
     enabled: asked !== undefined,
-    refetchInterval: (query) => (query.state.status === 'success' && pairingRead(query.state.data?.phase)?.polls === true ? CLAIM_EVERY_MS : false),
+    refetchInterval: (query) =>
+      query.state.status === 'success' && pairingRead(query.state.data?.phase)?.polls === true ? CLAIM_EVERY_MS : false,
     retry: false,
     gcTime: 0,
   });

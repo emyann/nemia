@@ -240,7 +240,7 @@ export function pairingMarked(home: string, id: string, secret: string, nowMs: n
   const phase = ticketState(pairingTicket(pairing, claimedAt(file)), nowMs);
   const move = ticketMove(phase, 'claim');
   if (move.kind === 'refused') throw claimRefusal(phase, 'pairing', 'ask for a new one, as nemia pair <url> does');
-  if (move.kind === 'stays') return { phase };
+  if (move.kind === 'stays') return { phase: 'waiting' as const };
   return markTaken(file, pairing.client, nowMs);
 }
 

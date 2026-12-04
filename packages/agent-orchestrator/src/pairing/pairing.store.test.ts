@@ -218,7 +218,8 @@ describe('the store writes the moves its machine makes and no other: each event 
 const secretOfLink = (url: string) => URL.parse(url)?.searchParams.get('link') ?? '';
 
 /** How many claims' marks `linksDir` of `home` holds. */
-const marksIn = (home: string) => (fs.existsSync(linksDir(home)) ? fs.readdirSync(linksDir(home)).filter((n) => n.endsWith('.claimed')).length : 0);
+const marksIn = (home: string) =>
+  fs.existsSync(linksDir(home)) ? fs.readdirSync(linksDir(home)).filter((n) => n.endsWith('.claimed')).length : 0;
 
 describe('a first-visit link is never waiting: a claim of it in each state it reaches is an edge or is refused as ticketMove says', () => {
   const LINK_STATES: readonly TicketState[] = ['claimable', 'claimed', 'expired'];

@@ -16,7 +16,9 @@
  * - a `rate_limit_event` the session receives is kept on the heard file the runner named, as the store's newest (`keepHeard`);
  * - a task that asked for Code Mode is ended where Claude Code refused it with a reason word (a stand-in that never ends and gives no
  *   result, so only the bin's own end of it leaves), and goes on where Claude Code says a continued session runs without it, with no
- *   reason word, its words on stderr.
+ *   reason word, its words on stderr;
+ * - a session Claude Code refuses to start for the updated Consumer Terms leaves 1 with the reason in words that say what to do (a
+ *   stand-in that, as Claude Code 2.1.336 does, writes the startup result only under `CLAUDE_CODE_STARTUP_FAILURE_RESULTS`, then exits 1).
  *
  * A boundary test: real processes, the bin's and the Claude Code the SDK spawns for it, and nothing of either stood in for.
  */
@@ -193,6 +195,41 @@ describe('the job bin, run as the worker runs it: denied by Claude Code, refused
       assert.match(err, said, err);
     },
   );
+  test.each([
+    {
+      reason: 'consumer_terms_review_in_terminal',
+      errors: ["We've updated our Consumer Terms and Privacy Policy. You must run `claude` to review the updated terms."],
+      fix: /run `claude` in a terminal/,
+    },
+    {
+      reason: 'consumer_terms_accept_on_web',
+      errors: ["We've updated our Consumer Terms and Privacy Policy. You'll need to accept them at https://claude.ai/terms to continue."],
+      fix: /https:\/\/claude\.ai\/terms/,
+    },
+  ])('a start Claude Code refuses for $reason: the job leaves 1 with the reason and what to do', async ({ reason, errors, fix }) => {
+    const dir = scratch('ae-job-bin-');
+    const result = {
+      type: 'result',
+      subtype: 'error_during_execution',
+      is_error: true,
+      num_turns: 0,
+      errors,
+      startup_failure_reason: reason,
+      session_id: 's',
+    };
+    const claude = standIn(
+      dir,
+      `if (process.env.CLAUDE_CODE_STARTUP_FAILURE_RESULTS === '1') process.stdout.write(${JSON.stringify(`${JSON.stringify(result)}\n`)}, () => process.exit(1)); else process.exit(1);`,
+    );
+    const at = requestFile(dir, { name: 'ae/t/6', brief: 'b', cwd: dir, config: {} });
+
+    const { code, err } = await ranBin(at, { AE_CLAUDE_EXECUTABLE: claude });
+
+    assert.equal(code, 1, err);
+    assert.ok(err.includes(reason), err);
+    assert.match(err, /Consumer Terms/, err);
+    assert.match(err, fix, err);
+  });
   test('a SIGTERM ends the session: the bin leaves, and the Claude Code it started is gone with it', async (t) => {
     const dir = scratch('ae-job-bin-');
     const pidFile = path.join(dir, 'claude.pid');

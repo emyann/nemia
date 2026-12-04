@@ -45,6 +45,8 @@
  *   either file, the job has no hooks and is never held. Parked or not, it leaves as its last result says: a cut turn's is an error.
  * - Where the runner names the store's heard file (`io.heardFile`), each `rate_limit_event` the session receives is kept there, the
  *   newest of every session's (`keepHeard`, `src/harness/claude/heard.ts`): what the plan's windows are at, which a token's quota reads.
+ * - Where Claude Code refuses to start the session, its result says why (`startup_failure_reason`), and the job ends with that reason in
+ *   words that say what to do on stderr (`startupRefusalOf`): the updated Consumer Terms unanswered, among them, which no retry clears.
  *
  * Leaves 0 when the session's last result is no error, and 1 — with the reason on stderr, which the worker tees into the run's log
  * — when it is one, when the messages end with no result at all, when the request cannot be read, and when the options cannot be
@@ -65,6 +67,7 @@ import { bridgeAsked, codeModeAsked } from '../src/harness/claude/vocabulary.ts'
 import { codeModeWatch } from '../src/harness/claude/code-mode.ts';
 import { JOB_HOLD_MS, JOB_HOLD_POLL_MS } from '../src/harness/claude/job-hold.ts';
 import { keepHeard } from '../src/harness/claude/heard.ts';
+import { startupRefusalOf } from '../src/harness/claude/startup-failure.ts';
 import { jobHoldOf, type HoldIO } from '../src/harness/claude/job-hooks.ts';
 import { replaceFile } from '../src/core/replace.ts';
 import { claudeExecutableOf } from '../src/harness/mcp-sign-in.ts';
@@ -203,6 +206,12 @@ const heardBy = (file: string | undefined) => (m: SDKMessage) => {
   if (file !== undefined && m.type === 'rate_limit_event') keepHeard(file, m.rate_limit_info, Date.now());
 };
 
+/** Throws `Refused` with why Claude Code refused the session its start, where `m` is the result that says so (`startupRefusalOf`). */
+const startRefused = (m: SDKMessage) => {
+  const refused = startupRefusalOf(m);
+  if (refused !== undefined) throw new Refused(refused);
+};
+
 /** What an error in the session's messages comes to: a refusal as it says, any other as the session's end where no result came. */
 const endedBy = (e: unknown, failed: boolean | undefined) => {
   if (e instanceof Refused) throw e;
@@ -266,6 +275,7 @@ const ran = async ({ request, io }: Requested) => {
       codeMode(m);
       heard(m);
       if (m.type === 'result') failed = m.is_error === true;
+      startRefused(m);
     }
   } catch (e) {
     endedBy(e, failed);

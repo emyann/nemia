@@ -256,8 +256,21 @@ const REFUSALS: readonly Refused[] = [
       ] satisfies Refused[],
   ),
   ['factory move, no --to', 'factory move', ['f'], ['--to <context>', 'nemia config get-contexts']],
-  ['factory move, --repo with no =', 'factory move', ['f', '--to', 'b', '--repo', '/src/a'], ['--repo <source>=<url|path>', '/src/a']],
-  ['factory move, --volume with no path', 'factory move', ['f', '--to', 'b', '--volume', 'data='], ['--volume <name>=<path>']],
+  ['factory move, --volume with no =', 'factory move', ['f', '--to', 'b', '--volume', '/src/a'], ['--volume <name>=<url|path>', '/src/a']],
+  ['factory move, --volume with no value', 'factory move', ['f', '--to', 'b', '--volume', 'data='], ['--volume <name>=<url|path>']],
+  ['factory move, --volume with no name', 'factory move', ['f', '--to', 'b', '--volume', '=/srv/data'], ['--volume <name>=<url|path>']],
+  [
+    'factory move, the retired --repo',
+    'factory move',
+    ['f', '--to', 'b', '--repo', '/src/a=/srv/a'],
+    ['--repo', '--volume <name>=<url|path>'],
+  ],
+  [
+    'factory move, the retired --repo=',
+    'factory move',
+    ['f', '--to', 'b', '--repo=/src/a=/srv/a'],
+    ['--repo', '--volume <name>=<url|path>'],
+  ],
   ['factory move, --from as --to', 'factory move', ['f', '--to', 'b', '--from', 'b'], ['--from', '--to', 'nemia config get-contexts']],
   ['factory move, --cards neither word', 'factory move', ['f', '--to', 'b', '--cards', 'some'], ['--cards follow|stay']],
   ['factory home, --claude-md neither word', 'factory home', ['acme', '--claude-md', 'maybe'], ['--claude-md on|off']],
@@ -267,7 +280,7 @@ const REFUSALS: readonly Refused[] = [
   [
     'factory move, every flag',
     'factory move',
-    ['f', '--to', 'b', '--from', 'a', '--repo', '/a=https://h/o/r.git', '--volume', 'v=/x', '--cards', 'stay'],
+    ['f', '--to', 'b', '--from', 'a', '--volume', 'shop=https://h/o/r.git', '--volume', '/a=/srv/a', '--volume', 'v=/x', '--cards', 'stay'],
     null,
   ],
 ];

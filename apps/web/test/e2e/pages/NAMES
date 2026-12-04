@@ -60,6 +60,7 @@ tabs
 gauges-button
 stop-now
 paused-step
+failed-check
 after-long-title
 workflow-remove
 workflow-remove-refused

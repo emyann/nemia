@@ -5,13 +5,11 @@
  */
 import type { ResultOf, ResultStep } from '../../contracts/run-result.contract.ts';
 import type { RunDetail, StepView } from './runView.ts';
-import { meaningOf } from './meaning.ts';
-import { movingInto, isLive } from './canvas.ts';
 import { nodeKinds } from './routing.ts';
-import { satisfiesAfter, stateDrawn, stepState, type StepState } from './status.ts';
+import { STEP_FACTS, stepState, type StepState } from './status.ts';
 
-/** Where the run stands, in the order the box says it: waiting on a person first, then failed, then at work, else to come. */
-const STANDS_ORDER = ['yours', 'failed', 'working', 'toCome'] as const;
+/** Where the run stands, in the order the box says it: waiting on a person, failed, at work, parked by the pause, else to come. */
+const STANDS_ORDER = ['yours', 'failed', 'working', 'paused', 'toCome'] as const;
 
 /**
  * The box: the final steps the run will run, in its order, once every one is done and gave; else the first of `STANDS_ORDER` a step stands
@@ -26,17 +24,10 @@ export const resultOf: ResultOf = (steps) => {
 };
 
 /**
- * Where a step stands for the box, by its state: done, skipped, waiting on a person, failed, at work, else to come.
+ * Where a step stands for the box, by its state: its row of `STEP_FACTS`.
  * @param state The step's state, as the run's page draws it.
  */
-export function standsOf(state: StepState) {
-  if (satisfiesAfter(state)) return 'done';
-  if (state === 'skipped') return 'skipped';
-  const meaning = meaningOf(stateDrawn[state].hue);
-  if (meaning === 'yours') return 'yours';
-  if (meaning === 'failure') return 'failed';
-  return movingInto(state) || isLive(state) ? 'working' : 'toCome';
-}
+export const standsOf = (state: StepState) => STEP_FACTS[state].stands;
 
 /** Whether the step's shown try gave anything: the summary it signed off with, a declared field, a file or a value. */
 const gaveOf = (step: StepView) => {

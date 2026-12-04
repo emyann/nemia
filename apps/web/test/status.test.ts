@@ -14,6 +14,7 @@ import {
   stateClass,
   stateDrawn,
   statePaint,
+  STEP_FACTS,
   stepState,
   type Drawn,
   type StepState,
@@ -181,7 +182,7 @@ describe('stepState, satisfiesAfter, waitsOnPerson, waitsAtGate: what is work do
     );
     assert.deepEqual(
       states.filter((s) => waitsOnPerson(s, false)),
-      ['asks-in-session', ...gates, 'unsigned', 'denied'],
+      ['asks-in-session', ...gates, 'unsigned', 'denied', 'failed-check'],
       'and beside the gates, a session asking through its harness and work to try again that only a person sends',
     );
     assert.equal(states.filter((s) => waitsOnPerson(s, true) || waitsAtGate(s, true)).length, 0);
@@ -214,8 +215,17 @@ describe('stepState, satisfiesAfter, waitsOnPerson, waitsAtGate: what is work do
     );
     assert.notEqual(stateClass['waiting-for-slot'], stateClass.working, 'drawn as the wait it is, not as a session at work');
   });
-  test('on a run a person holds (`wf hold`), a step at a human gate is `held`, in its own words — and nothing else moves', () => {
-    const held: Named[] = ['AwaitingAnswer via closeout', 'AwaitingApproval', 'AwaitingRound', 'OverBudget', 'BudgetExhausted'];
+  test('on a run a person holds (`wf hold`), a step at a human gate or work to try again is `held`, in its own words — and nothing else moves', () => {
+    const held: Named[] = [
+      'AwaitingAnswer via closeout',
+      'AwaitingApproval',
+      'AwaitingRound',
+      'OverBudget',
+      'BudgetExhausted',
+      'Unsigned',
+      'Denied',
+      'CheckFailed',
+    ];
     for (const reason of held) {
       assert.equal(stateAt(reason, false, true), 'held', reason);
       assert.equal(
@@ -234,9 +244,6 @@ describe('stepState, satisfiesAfter, waitsOnPerson, waitsAtGate: what is work do
       ['Checking', 'checking'],
       ['CheckPassed', 'verified'],
       ['Succeeded', 'unverified'],
-      ['CheckFailed', 'failed-check'],
-      ['Unsigned', 'unsigned'],
-      ['Denied', 'denied'],
       ['Failed', 'failed'],
       ['Stopped', 'cancelled'],
       ['UnreadableCloseout', 'unreadable'],
@@ -297,7 +304,7 @@ describe("the meanings of a state's colour: one thing each, the look's meanings 
     for (const state of states.filter((s) => waitsOnPerson(s, false))) assert.equal(meaningOf(stateDrawn[state].hue), 'yours', state);
     assert.deepEqual(
       states.filter((s) => meaningOf(stateDrawn[s].hue) === 'failure'),
-      ['failed', 'failed-check', 'unreadable'],
+      ['failed', 'unreadable'],
     );
     assert.equal(meaningOf(stateDrawn.working.hue), 'alive');
     for (const state of states) assert.equal(stateClass[state], classOf(stateDrawn[state]), `${state}'s chip is drawn from the table`);
@@ -376,5 +383,30 @@ describe("the meanings of a state's colour: one thing each, the look's meanings 
     assert.match(held, /<section aria-label="Held"/);
     assert.match(held, /<section[^>]*>[\s\S]*data-lift[\s\S]*<\/section>/, 'a hold carries its Lift inside the banner');
     assert.doesNotMatch(resting, /data-lift/, 'a wait carries no Lift');
+  });
+});
+
+describe('STEP_FACTS: one row for each state says who it waits on, where the result box stands, what is offered and whether a say is open', () => {
+  const states = Object.keys(STEP_FACTS) as StepState[];
+  test('every state has a row, the look and the words agree with it', () => {
+    assert.deepEqual([...states].sort(), (Object.keys(stateDrawn) as StepState[]).sort());
+    for (const state of states) {
+      const facts = STEP_FACTS[state];
+      assert.equal(waitsOnPerson(state, false), facts.waits !== null, state);
+      assert.equal(waitsAtGate(state, false), facts.waits === 'gate', state);
+      assert.equal(meaningOf(stateDrawn[state].hue) === 'yours', facts.waits !== null, state);
+      assert.equal(meaningOf(stateDrawn[state].hue) === 'failure', facts.stands === 'failed', state);
+      assert.equal(facts.stands === 'yours', facts.waits !== null, state);
+      assert.equal(PERSON[state].tag !== null, facts.waits === 'gate' || facts.waits === 'retry', state);
+      if (facts.answers !== null) assert.notEqual(facts.waits, null, state);
+      if (facts.say === 'open') assert.ok(isLive(state), state);
+    }
+  });
+  test('a failed check waits on you and is drawn as work to try again; a parked session stands as paused and says so', () => {
+    assert.equal(STEP_FACTS['failed-check'].waits, 'retry');
+    assert.equal(STEP_FACTS['failed-check'].stands, 'yours');
+    assert.equal(STEP_FACTS['failed-check'].answers, 'recheck');
+    assert.equal(STEP_FACTS.paused.stands, 'paused');
+    assert.equal(STEP_FACTS.paused.say, 'paused');
   });
 });

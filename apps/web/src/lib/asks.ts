@@ -10,7 +10,7 @@ import type { Question, StepCloseout } from './api/tries.ts';
 import type { RunView } from './api/judged.ts';
 import type { RunToDecide } from './api/judged.ts';
 import type { RunDetail, StepView } from './runView';
-import { stepState } from './status.ts';
+import { STEP_FACTS, stepState } from './status.ts';
 import type { Frozen } from './frozen.ts';
 
 /** A step as the list gives it, or as a run's detail does, with what a session the harness blocked said last. */
@@ -210,14 +210,14 @@ export function offersOf(run: Offerable) {
         { step: step.name, case: 'raise', kind: 'retry', message: step.message, needs: step.needs, unfinished, questions, ...step.raise },
       ];
     }
-    const state = stepState(step, false, false);
-    if (state === 'blocked') {
+    const answers = STEP_FACTS[stepState(step, false, false)].answers;
+    if (answers === 'answer') {
       return [{ step: step.name, case: 'answer', kind: 'retry', needs: step.needs, questions: askedIn(step.closeout) }];
     }
-    if (state === 'failed-check') return [{ step: step.name, case: 'try-again', kind: 'retry', recheck: true, unfinished }];
-    if (state === 'unsigned') return [{ step: step.name, case: 'try-again', kind: 'retry', recheck: false, unfinished: false }];
-    if (state === 'denied') return [{ step: step.name, case: 'denied', kind: 'retry', calls: step.denied?.words ?? null }];
-    if (state === 'exhausted') return [{ step: step.name, case: 'enough', kind: 'approve' }];
+    if (answers === 'recheck') return [{ step: step.name, case: 'try-again', kind: 'retry', recheck: true, unfinished }];
+    if (answers === 'retry') return [{ step: step.name, case: 'try-again', kind: 'retry', recheck: false, unfinished: false }];
+    if (answers === 'denied') return [{ step: step.name, case: 'denied', kind: 'retry', calls: step.denied?.words ?? null }];
+    if (answers === 'enough') return [{ step: step.name, case: 'enough', kind: 'approve' }];
     return [];
   }) satisfies Offer[];
 }

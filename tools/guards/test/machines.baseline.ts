@@ -7,11 +7,6 @@
  * inbox card's counts stay as measured: its lifecycle is implicit for now.
  */
 export const COMPARED_COUNTS: Readonly<Record<string, Readonly<Record<string, number>>>> = {
-  AttachedState: {
-    'packages/agent-runtime/src/harness/claude/attached-follow.ts': 1,
-    'packages/agent-runtime/src/harness/claude/attached-session.ts': 2,
-    'packages/agent-runtime/src/harness/claude/attached.ts': 12,
-  },
   CardState: {
     'apps/web/src/components/inbox/CardActions.tsx': 3,
     'apps/web/src/components/inbox/InboxCard.tsx': 1,

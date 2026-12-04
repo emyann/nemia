@@ -32,6 +32,7 @@ import {
   type ReadinessCost,
   type ReadinessFix,
   type ReadinessPiece,
+  JOB_PHASE_MEANS,
   Unauthorized,
 } from 'objects';
 import { sessionHeaders, urlOf } from './client.ts';
@@ -381,12 +382,12 @@ async function fix(args: readonly string[], env: NodeJS.ProcessEnv) {
   const ended =
     (await followed(base, started.id, patternOf(started.code ?? declared?.code), env)) ??
     (await asked('doctor fix', (client) => client.readiness.fixOf({ params: { id: started.id } }), env));
-  if (ended.phase === 'succeeded') {
+  if (JOB_PHASE_MEANS[ended.phase].succeeded) {
     process.stderr.write(`fix ${ended.id} of ${typed.need} succeeded: see the read again with \`nemia doctor\`\n`);
     return 0;
   }
   process.stderr.write(
-    ended.phase === 'failed'
+    !JOB_PHASE_MEANS[ended.phase].atWork
       ? `fix ${ended.id} of ${typed.need} failed${ended.exitCode === undefined ? '' : ` (exit ${ended.exitCode})`}: read its output above, then \`nemia doctor\`\n`
       : `fix ${ended.id} of ${typed.need} is still ${ended.phase}, its output no longer followed: see where it stands with \`nemia doctor\`\n`,
   );

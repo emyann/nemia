@@ -11,7 +11,7 @@
 import { randomBytes } from 'node:crypto';
 import { Effect, Exit, Option, Stream } from 'effect';
 import { HARNESS_DECLARATIONS } from 'agent-runtime/vocabulary';
-import type { Fix, FixPhase, FixStart, Need, NeedFix } from 'objects';
+import { JOB_PHASE_MEANS, type Fix, type FixPhase, type FixStart, type Need, type NeedFix } from 'objects';
 import { asked, EngineService, tried, type Engine, type TaskView } from '../runtime-client.ts';
 import { pathLedByTools, StoreRoot, toolsDir } from '../config/root.store.ts';
 import { listedAt } from '../factory/door/factories.store.ts';
@@ -42,11 +42,12 @@ import {
 } from './needs.verb.ts';
 import { latestFixRecord, readFixRecord, writeFixRecord, type FixRecord } from './fix.store.ts';
 import { runEnded } from '../run-ending/run-ending.ts';
+import { jobPhaseOf } from './job.ts';
 
 /** How long a fix may run: a device-code sign-in waits on a person for minutes, and a code lives about as long. */
 export const FIX_DEADLINE_SECONDS = 900;
 
-/** Whether a fix started at `startedAt` is young enough to still be at work: a task the engine no longer holds reads as pending forever. */
+/** Whether a fix started at `startedAt` is young enough to be held against a new start of it while it is still pending. */
 const withinDeadlines = (startedAt: string) => Date.now() - Date.parse(startedAt) < 2 * FIX_DEADLINE_SECONDS * 1000;
 
 /** How much of the end of a fix's output its read carries (`fixOf`). */
@@ -293,6 +294,17 @@ export const startFix = Effect.fn('startFix')(function* (start: FixStart) {
       : {}),
     ...answers,
   };
+  const record: FixRecord = {
+    id,
+    need: found.need.name,
+    ...(start.factory === undefined ? {} : { factory: start.factory }),
+    ...(start.workflow === undefined ? {} : { workflow: start.workflow }),
+    index: found.index,
+    ...(found.fix.code === undefined ? {} : { code: found.fix.code }),
+    taskId: id,
+    startedAt: new Date().toISOString(),
+  };
+  yield* tried(() => writeFixRecord(home, record));
   yield* asked(
     'file',
     e.file({
@@ -305,23 +317,12 @@ export const startFix = Effect.fn('startFix')(function* (start: FixStart) {
       config: { command: ['sh', '-c', `exec 2>&1\n${found.fix.command}`], env },
     }),
   );
-  const record: FixRecord = {
-    id,
-    need: found.need.name,
-    ...(start.factory === undefined ? {} : { factory: start.factory }),
-    ...(start.workflow === undefined ? {} : { workflow: start.workflow }),
-    index: found.index,
-    ...(found.fix.code === undefined ? {} : { code: found.fix.code }),
-    taskId: id,
-    startedAt: new Date().toISOString(),
-  };
-  yield* tried(() => writeFixRecord(home, record));
-  return fixRead(record, undefined, '');
+  return fixRead(record, 'pending', undefined, '');
 });
 
 /**
- * The fix of `found`'s need, factory, workflow and index that is still pending or running as the engine reports it now, and was started
- * less than twice its deadline ago; none where there is none, or the engine's read fails.
+ * The fix of `found`'s need, factory, workflow and index that is still at work as the engine reports it now, and was started
+ * less than twice its deadline ago; none where there is none, the engine holds no filing of its task, or the engine's read fails.
  */
 const standingFix = Effect.fnUntraced(function* (e: Engine, home: string, found: FixFound, start: FixStart) {
   const latest = latestFixRecord(home, {
@@ -332,9 +333,9 @@ const standingFix = Effect.fnUntraced(function* (e: Engine, home: string, found:
   });
   if (latest === undefined || latest.index !== found.index || !withinDeadlines(latest.startedAt)) return undefined;
   const seen = yield* Effect.exit(asked('view', e.view(latest.taskId)));
-  if (!Exit.isSuccess(seen) || seen.value === undefined) return undefined;
-  const standing = fixRead(latest, seen.value, '');
-  return standing.phase === 'pending' || standing.phase === 'running' ? standing : undefined;
+  if (!Exit.isSuccess(seen)) return undefined;
+  const phase = jobPhaseOf(seen.value.state);
+  return phase !== undefined && JOB_PHASE_MEANS[phase].atWork ? fixRead(latest, phase, seen.value, '') : undefined;
 });
 
 /**
@@ -402,26 +403,15 @@ const unfinishedNeeding = Effect.fnUntraced(function* (
   return out;
 });
 
-/**
- * The phase of a job filed as a command task — a fix, an upgrade (`upgrade-job.verb.ts`) — off its task's view: as it settled (`succeeded`,
- * else `failed`), `running` once an attempt began, else `pending`.
- * @param view The task's view, or undefined where the runtime has none: `pending`.
- */
-export const commandPhaseOf = (view: TaskView | undefined) => {
-  if (view === undefined) return 'pending';
-  if (view.state.settled) return view.state.settled === 'succeeded' ? 'succeeded' : 'failed';
-  return view.state.attempts.length ? 'running' : 'pending';
-};
-
-/** The `Fix` of `record` over its task's view and the end of its output. */
-const fixRead = (record: FixRecord, view: TaskView | undefined, output: string) => {
+/** The `Fix` of `record` in `phase`, over its task's view and the end of its output. */
+const fixRead = (record: FixRecord, phase: FixPhase, view: TaskView | undefined, output: string) => {
   const exitCode = view?.state.settled ? view.state.attempts.at(-1)?.exitCode : undefined;
   return {
     id: record.id,
     need: record.need,
     ...(record.factory === undefined ? {} : { factory: record.factory }),
     ...(record.workflow === undefined ? {} : { workflow: record.workflow }),
-    phase: commandPhaseOf(view),
+    phase,
     output,
     ...(record.code === undefined ? {} : { code: record.code }),
     ...(typeof exitCode === 'number' ? { exitCode } : {}),
@@ -435,6 +425,12 @@ const recordOf = (home: string, id: string) => {
     ? Effect.fail(new Missing({ message: `no fix ${id} was started here: nemia doctor fix <need> starts one, and prints its id.` }))
     : Effect.succeed(record);
 };
+
+/** The refusal for a fix whose task the engine holds no filing of: it is no fix, and the person starts it again. */
+const lostFix = (record: FixRecord) =>
+  new Missing({
+    message: `the fix ${record.id} is not at the runtime, which holds no filing of its task: nemia doctor fix ${record.need} starts it again.`,
+  });
 
 /**
  * Once the fix of `record` has settled, the machine's needs read again at once over this process's memory (`needsOnce`), and the record
@@ -450,7 +446,8 @@ const sweptAfter = Effect.fnUntraced(function* (home: string, record: FixRecord,
 
 /**
  * The fix `id` as it stands, read through the engine: its phase, the end of what it printed (`FIX_TAIL_BYTES`), its exit code once
- * ended, and the pattern of its code. Refused (`Missing`) for an id no fix was started under. A fix seen settled for the first time has
+ * ended, and the pattern of its code. Refused (`Missing`) for an id no fix was started under, and for one whose task the engine holds no
+ * filing of, naming the command that starts it again. A fix seen settled for the first time has
  * the needs read again (`sweptAfter`).
  */
 export const fixOf = Effect.fn('fixOf')(function* (id: string) {
@@ -458,9 +455,11 @@ export const fixOf = Effect.fn('fixOf')(function* (id: string) {
   const e = yield* EngineService;
   const record = yield* recordOf(home, id);
   const view = yield* asked('view', e.view(record.taskId));
+  const phase = jobPhaseOf(view.state);
+  if (phase === undefined) return yield* Effect.fail(lostFix(record));
   const output = (yield* asked('output', e.output(record.taskId, 'stdout', FIX_TAIL_BYTES))) ?? '';
   yield* sweptAfter(home, record, view);
-  return fixRead(record, view, output);
+  return fixRead(record, phase, view, output);
 });
 
 /** A harness install's last install: its fix's id and phase, and its exit code once it ended. */
@@ -469,7 +468,7 @@ export type LastInstall = { readonly id: string; readonly phase: FixPhase; reado
 /**
  * The last install the server started of each harness install among `needs`, by the need's name, as the engine reports it: the newest
  * fix record of the need (`latestFixRecord`), left out where that fix is the need's removal (`removes`), where the engine's read of its
- * task fails, or where the engine holds no task for a record started more than twice the fix's deadline ago. A fix seen settled for the
+ * task fails, or where the engine holds no filing of its task. A fix seen settled for the
  * first time has the needs read again (`sweptAfter`) before this answers, so what an install put in place reads met in the same read.
  * @param home The store's root folder.
  * @param needs The harness needs the read declares; only each harness's install is read.
@@ -483,10 +482,10 @@ export const lastInstallsOf = Effect.fnUntraced(function* (home: string, needs: 
     if (record === undefined || need.fixes?.[record.index]?.kind === 'removes') continue;
     const seen = yield* Effect.exit(asked('view', e.view(record.taskId)));
     if (!Exit.isSuccess(seen)) continue;
-    const view: TaskView | undefined = seen.value;
-    if (view === undefined && !withinDeadlines(record.startedAt)) continue;
-    if (view !== undefined) yield* sweptAfter(home, record, view);
-    const read = fixRead(record, view, '');
+    const phase = jobPhaseOf(seen.value.state);
+    if (phase === undefined) continue;
+    yield* sweptAfter(home, record, seen.value);
+    const read = fixRead(record, phase, seen.value, '');
     out.set(need.name, { id: read.id, phase: read.phase, ...(read.exitCode === undefined ? {} : { exitCode: read.exitCode }) });
   }
   return out;
@@ -498,7 +497,7 @@ export type FixFollowed = { readonly kind: 'output'; readonly text: string } | {
 /**
  * The fix `id`'s output followed as it grows (`FIX_FOLLOW_MS`): each piece it printed since the last read, once and in order, from its
  * first byte, then its end (`ended`, `fixOf`), after which the stream is over. Refused (`Missing`) for an id no fix was started under.
- * Read off the runtime's kept stream every time, never remembered past the follow: a reader that comes back reads it whole again.
+ * Ends with that refusal for a fix whose task the engine holds no filing of, naming the command that starts it again. Read off the runtime's kept stream every time, never remembered past the follow: a reader that comes back reads it whole again.
  * @param id The fix's id.
  * @param everyMs How long to wait between reads while the fix runs, in ms, `FIX_FOLLOW_MS` when absent.
  */
@@ -512,13 +511,15 @@ export const followFix = (id: string, everyMs: number = FIX_FOLLOW_MS) =>
         const e = yield* EngineService;
         const record = yield* recordOf(home, id);
         const view = yield* asked('view', e.view(record.taskId));
+        const phase = jobPhaseOf(view.state);
+        if (phase === undefined) return yield* Effect.fail(lostFix(record));
         const whole = (yield* asked('output', e.output(record.taskId, 'stdout'))) ?? '';
         const text = whole.slice(s.sent);
         const pieces: FixFollowed[] = text ? [{ kind: 'output', text }] : [];
         if (!view.state.settled) return [pieces, Option.some({ sent: whole.length, first: false })] as const;
         yield* sweptAfter(home, record, view);
         const tail = whole.length > FIX_TAIL_BYTES ? whole.slice(-FIX_TAIL_BYTES) : whole;
-        return [[...pieces, { kind: 'ended', fix: fixRead(record, view, tail) } satisfies FixFollowed], Option.none()] as const;
+        return [[...pieces, { kind: 'ended', fix: fixRead(record, phase, view, tail) } satisfies FixFollowed], Option.none()] as const;
       }),
     );
   });

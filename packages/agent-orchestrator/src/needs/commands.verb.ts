@@ -7,7 +7,7 @@
  * release before it switches.
  */
 import { Effect, Stream } from 'effect';
-import { readinessSaid, type Fix, type Readiness } from 'objects';
+import { JOB_PHASE_MEANS, readinessSaid, type Fix, type Readiness } from 'objects';
 import type { Args } from '../command/command.ts';
 import type { Command } from '../command/entry.verb.ts';
 import { tried } from '../runtime-client.ts';
@@ -144,8 +144,9 @@ const followed = (fix: Fix) =>
 
 /** What `nemia doctor fix` says of the fix once it is told: how it ended, or where it goes on. */
 const fixLines = (fix: Fix) => {
-  if (fix.phase === 'succeeded') return [`fix ${fix.id} of ${fix.need} succeeded: nemia doctor reads the need again`];
-  if (fix.phase === 'failed')
+  const means = JOB_PHASE_MEANS[fix.phase];
+  if (means.succeeded) return [`fix ${fix.id} of ${fix.need} succeeded: nemia doctor reads the need again`];
+  if (!means.atWork)
     return [
       `fix ${fix.id} of ${fix.need} failed${fix.exitCode === undefined ? '' : ` (exit ${fix.exitCode})`}: read what it printed above, then nemia doctor fix ${fix.need} again`,
     ];

@@ -140,7 +140,6 @@ const one = (name: string, namespace?: string) =>
           : Effect.succeed(object),
   );
 
-/** The run `name` the store at `home` has, or `Missing` in the store's words. */
 /**
  * The tree folder of the factory `name`, whose workflows/ are its own (`workflowPageOf`): none for no factory, the default, one made
  * from no template, and one the store no longer reads, whose run's workflow the board then pages nowhere.
@@ -155,6 +154,7 @@ const treeOf = (s: Served, name: string | null | undefined) =>
     ),
   );
 
+/** The run `name` the store at `home` has, or `Missing` in the store's words. */
 const found = async (home: string, name: string) => {
   const run = await findRun(home, name);
   if (!run) throw new Missing({ error: noSuchRun(name) });

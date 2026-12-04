@@ -20,7 +20,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Body, Button, TextField } from '@/components/ui/ds';
 import { Pending, TEXT_LINK } from '@/components/look';
 import { Instant } from '../time/Instant';
-import { SIGN_IN_HELD } from '../../lib/signIn.ts';
+import { SIGN_IN_HELD } from '../../lib/api/signInHeld.ts';
 import {
   completeSignIn,
   factoryServersQuery,

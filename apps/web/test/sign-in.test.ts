@@ -8,7 +8,7 @@ import './tsx.ts';
 import { SIGN_IN_STATES, type SignInState, type SignInStarted } from 'objects';
 
 const { signInShownOf } = await import('../src/components/factory/ServerSignIn.tsx');
-const { SIGN_IN_HELD } = await import('../src/lib/signIn.ts');
+const { SIGN_IN_HELD } = await import('../src/lib/api/signInHeld.ts');
 
 const STARTED: SignInStarted = { route: 'browser', authUrl: 'https://github.com/login/oauth/authorize', until: '2026-10-22T12:05:00.000Z' };
 const held = (state: SignInState['state'], rest: Partial<SignInState> = {}) => ({ state, ...rest }) satisfies SignInState;

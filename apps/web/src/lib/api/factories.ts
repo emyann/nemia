@@ -7,7 +7,7 @@
  * builtin ones.
  */
 import { queryOptions } from '@tanstack/react-query';
-import { SIGN_IN_HELD } from '../signIn.ts';
+import { SIGN_IN_HELD } from './signInHeld.ts';
 import {
   type AccessMode,
   DEFAULT_NAMESPACE,

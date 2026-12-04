@@ -16,7 +16,12 @@ const stopAsked = (events: Event[]) => [...events, { kind: 'stop-requested', at:
 
 const HELD_SIGNED_ASKED = stopAsked([filed({ holdOpen: true }), starting(1), spawned(1), signed(1)]);
 
-const JOURNAL_SET: Record<string, Event[]> = { ...JOURNALS, 'held open, signed, asked to stop': HELD_SIGNED_ASKED };
+const JOURNAL_SET: Record<string, Event[]> = {
+  ...JOURNALS,
+  'held open, signed, asked to stop': HELD_SIGNED_ASKED,
+  'settled failed': [filed(), starting(1), spawned(1), signed(1), { kind: 'settled', at: at(3 * S), outcome: 'failed' } satisfies Event],
+  'settled stopped': [filed(), starting(1), spawned(1), signed(1), { kind: 'settled', at: at(3 * S), outcome: 'stopped' } satisfies Event],
+};
 
 const live: Sighting = { sessionId: 's1', state: 'working', busy: true, held: true };
 
@@ -36,13 +41,13 @@ const ALLOWED: Record<LifecycleState, readonly string[]> = {
   'input-required': ['input-required'],
   stopping: ['stopping'],
   ending: ['pending', 'between-attempts'],
-  completed: ['succeeded', 'failed', 'stopped'],
+  completed: ['succeeded'],
   failed: ['failed'],
   canceled: ['stopped'],
 };
 
 describe("a task's phase is read off its lifecycle state", () => {
-  test('every journal reads only the phases the table names for its lifecycle state, and every state a journal reaches is read', () => {
+  test('every journal reads only the phases the table names for its lifecycle state, and every state is read', () => {
     const seen = new Set<LifecycleState>();
     for (const [name, events] of Object.entries(JOURNAL_SET)) {
       const { state, phases } = reads(events);
@@ -50,11 +55,7 @@ describe("a task's phase is read off its lifecycle state", () => {
       seen.add(lc);
       for (const phase of phases) assert.ok(ALLOWED[lc].includes(phase), `${name}: ${lc} read ${phase}`);
     }
-    assert.deepEqual(
-      [...seen].sort(),
-      STATES.filter((s) => s !== 'failed' && s !== 'canceled').sort(),
-      'the lifecycle reads every settled task as completed',
-    );
+    assert.deepEqual([...seen].sort(), [...STATES].sort());
     assert.deepEqual(Object.keys(PHASE_OF_STATE).sort(), [...STATES].sort());
   });
 

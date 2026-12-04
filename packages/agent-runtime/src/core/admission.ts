@@ -279,7 +279,7 @@ const NONE_KEPT = { priority: Infinity, slots: 0, bytes: 0 };
 /**
  * The queued tasks to admit, and why each other one waits: the tasks holding a slot (`holdsSlot`), each with its pool, its need
  * (`needOf`, the engine's defaults now for one with none of its own and no attempt in flight), whether its process is there
- * (`working`, `quiescent`) and whether its turn may take kept room (`turnPriority` at or above `rule.kept`'s), and the waiting tasks
+ * (`working`, `quiescent`, or `stopping`, whose stop starts no process, so its memory is already in what the kernel reports available) and whether its turn may take kept room (`turnPriority` at or above `rule.kept`'s), and the waiting tasks
  * in turn (`byTurn`), handed to `admitting` with the machine as `rule.machine` reads it once and the room `rule.kept` keeps. Nothing
  * running is stopped for a waiting task. No ceiling admits nothing and says no wait; a rule `unschedulable` says true of as the pass
  * asks it admits nothing and says of every queued task that it waits for that (`unschedulable`).

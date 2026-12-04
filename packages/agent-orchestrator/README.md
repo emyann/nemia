@@ -138,7 +138,7 @@ its fold with the byte it read to, and reads on from there each pass — its own
 `wf tick` beside it wrote — and a restarted one reads the feed once from the start. So a restart
 writes nothing for what did not change. Four things are left out of a word so that it moves only
 when the judgement does: the engine's live phases (`starting`, `working`, `quiescent`,
-`between-attempts`, `ending`) read `running`, a slot wait says no count, no
+`between-attempts`, `ending`, `stopping`) read `running`, a slot wait says no count, no
 cost is said, and no git standing is read (`wf get runs`'s `→ to decide` for a finished run is not in the feed). A step's filing reaches it a pass late, as `pending`: the words
 are read before the pass files anything. A run the pass finds at rest (`atRest`) whose words are
 the feed's writes nothing when only a note is worded anew, so a new or reworded note does not say

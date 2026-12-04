@@ -727,11 +727,15 @@ export function seedFolder(root: string, now = Date.now()) {
 
 /**
  * Write one finished folder run into the store at `root`, as `seedFolder` writes FOLDER, by its least: a record of one step in
- * `factory`, the step's journal, signed off `finishedAgo` minutes before `now` a minute after it was filed, and those events on the
- * engine's feed, which the api reads a filing off. Answers what takes it back: the record, the journal and the run's folder removed,
- * and the feed as it was.
+ * `factory`, started from FOLDER's workflow or from the folder `workflowDir` where one is given, the step's journal, signed off
+ * `finishedAgo` minutes before `now` a minute after it was filed, and those events on the engine's feed, which the api reads a filing
+ * off. Answers what takes it back: the record, the journal and the run's folder removed, and the feed as it was.
  */
-export function seedFinished(root: string, run: { id: string; title: string; factory: string; finishedAgo: number }, now = Date.now()) {
+export function seedFinished(
+  root: string,
+  run: { id: string; title: string; factory: string; finishedAgo: number; workflowDir?: string },
+  now = Date.now(),
+) {
   const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
   const { id } = run;
   const work = path.join(root, 'runs', id, 'work');
@@ -747,7 +751,7 @@ export function seedFinished(root: string, run: { id: string; title: string; fac
         place: { kind: 'folder' },
         workspace: work,
         brief: `${run.title}\n\nA run written by a page of npm run e2e, which takes it back.`,
-        workflowDir: path.join(root, FOLDER.workflow),
+        workflowDir: run.workflowDir ?? path.join(root, FOLDER.workflow),
         workflow: [{ name: 'write', after: [], body, harness: 'claude', workspace: 'folder', permissionMode: 'dontAsk' }],
         factory: run.factory,
         createdAt: ago(run.finishedAgo + 2),

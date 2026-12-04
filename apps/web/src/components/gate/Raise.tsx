@@ -6,7 +6,7 @@ import { useId, useState } from 'react';
 import type { RaiseBy } from 'objects';
 import type { Question } from '../../lib/api/tries.ts';
 import type { RetryMode } from '../../lib/api/asks.ts';
-import { askedSaid, raiseTo, type Answer } from '../../lib/asks';
+import { answersAsk, askedSaid, raiseTo, type Answer } from '../../lib/asks';
 import { OFFERS } from '../../lib/words';
 import { MODES, Refusal, useAsk, useRound } from './Ask';
 import { Asks, QuestionSeries, RecommendButton } from './Questions';
@@ -45,7 +45,7 @@ export function RaiseRow({ runId, offer }: { runId: string; offer: Extract<Answe
   const tried = useAsk(runId, offer.step, () => setMessage(''));
   const rounded = useRound(runId);
   const ask = offer.by === 'retry' ? tried : rounded;
-  const asks = offer.by === 'retry' && offer.own === 'blocked';
+  const asks = offer.by === 'retry' && answersAsk(offer.own);
   const rechecking = offer.by === 'retry' && mode === 'recheck';
   const left = asks ? unanswered(offer.questions, draft) : [];
 

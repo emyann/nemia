@@ -5,6 +5,7 @@
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import {
+  answersAsk,
   answersOf,
   askedOf,
   askedSaid,
@@ -491,5 +492,15 @@ describe('raiseTo, answersOf, gateOffered: a raise and its answers, and a gate o
     );
     assert.equal(gateOffered({ approve: '' }, false), false);
     assert.equal(gateOffered({ approve: 'approve plan' }, true), false, 'nobody waits for an approval on a run called off');
+  });
+});
+
+describe('answersAsk: whether the try of a raise answers the question a step asked', () => {
+  test('only a step that signed off blocked, never another word nor a round', () => {
+    assert.equal(answersAsk('blocked'), true);
+    for (const own of ['failed', 'lost', 'over budget', 'budget exhausted', 'failed (check)', 'unsigned'] as const) {
+      assert.equal(answersAsk(own), false, own);
+    }
+    assert.equal(answersAsk(null), false, 'a loop round has no word of its own');
   });
 });

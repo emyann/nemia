@@ -10,6 +10,7 @@ import { approveFormOf } from './gate.ts';
 import { closeoutAsked, closeoutReader, exitVerdicts, harnessBlocked, spendReader, taskPhasesRead } from '../views/views.verb.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
+import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
 
 /**
  * The yes `nemia approve` gives on `stepName` of the run `id` now (`approveFormOf`); for a run that is not there, as its name alone says,
@@ -33,5 +34,5 @@ export const approveForm = Effect.fnUntraced(function* (id: string, stepName: st
     spendReader(views),
     exitVerdicts(views, run, steps),
   ).status;
-  return approveFormOf(steps, run, stepName, () => status === 'awaiting approval');
+  return approveFormOf(steps, run, stepName, () => stepMeaningOf(status).atGate);
 });

@@ -12,6 +12,35 @@ import type { RunToDecide } from './api/judged.ts';
 import type { RunDetail, StepView } from './runView';
 import { STEP_FACTS, stepState } from './status.ts';
 import type { Frozen } from './frozen.ts';
+import type { StepStatusWord } from 'objects';
+
+/** Whether a step's own word is a question put to a person: only `blocked`, a step that signed off asking. */
+const OWN_ASKS: Readonly<Record<StepStatusWord, boolean>> = {
+  pending: false,
+  running: false,
+  blocked: true,
+  unsigned: false,
+  checking: false,
+  verified: false,
+  unverified: false,
+  'awaiting approval': false,
+  exhausted: false,
+  'over budget': false,
+  'budget exhausted': false,
+  denied: false,
+  'failed (check)': false,
+  failed: false,
+  stopped: false,
+  lost: false,
+  skipped: false,
+  sent: false,
+};
+
+/**
+ * Whether a raise's try answers a question the step asked: its own word is the one of a step that signed off blocked.
+ * @param own The step's word under its budget, or null on a raise of a loop's round.
+ */
+export const answersAsk = (own: StepStatusWord | null) => own !== null && OWN_ASKS[own];
 
 /** A step as the list gives it, or as a run's detail does, with what a session the harness blocked said last. */
 type NeedsStep = Pick<RunView['steps'][number], 'name' | 'needs' | 'reason' | 'via' | 'waitingFor' | 'approve'> & {

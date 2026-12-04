@@ -102,6 +102,12 @@ const settle = (taskId: string, phase: TaskPhase, facts: { asked?: CloseoutAsked
       ...(facts.spend ? { spend: { ...w.spend, [taskId]: { ...spent(0), ...facts.spend } } } : {}),
     }),
   ] satisfies Move;
+/** The engine loses a task: it has no phase for it, which reads `unknown`. */
+const lose = (taskId: string) =>
+  [
+    `${taskId} lost by the engine`,
+    (w) => ({ ...w, phase: Object.fromEntries(Object.entries(w.phase).filter(([id]) => id !== taskId)) }),
+  ] satisfies Move;
 const sign = (name: string, said: Closeout) =>
   [`${name} signed ${said.outcome}`, (w) => ({ ...w, said: { ...w.said, [name]: said } })] satisfies Move;
 const fileCheck = (name: string, checkId: string) =>
@@ -422,6 +428,7 @@ const WALKS: Walk[] = [
     checkEnds('implement', 'c1', 'failed', 1),
   ),
   walk('failed, then tried', 'implement', PLAIN, file('implement', 'i1'), settle('i1', 'failed'), retry('implement', 2, 'continue', 'i2')),
+  walk('lost, then tried fresh', 'implement', PLAIN, file('implement', 'i1'), lose('i1'), retry('implement', 2, 'fresh', 'i2')),
   walk(
     'stopped, then tried',
     'implement',

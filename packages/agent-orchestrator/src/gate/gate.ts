@@ -9,6 +9,7 @@ import { approvalOf, approvedBefore, gatesOf, hasGate, standing } from '../statu
 import { heldRefusal, prunedRefusal } from '../forget/prune/prune.ts';
 import { routeLine, runWords } from '../route/routed/index.ts';
 import { firstPiece } from '../piece/piece.ts';
+import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
 import type { ApprovalRefusal } from '../../contracts/gate.contract.ts';
 import type { TakeBackStopOf } from '../../contracts/take-back.contract.ts';
 
@@ -118,7 +119,7 @@ export const approvalRefusal: ApprovalRefusal = (
     runWords(steps, run, phaseOf, closeoutOf, askedCloseout, spendOf, verdictOf).get(name),
     () => standing(step, run, phaseOf, closeoutOf, askedCloseout, steps, spendOf, verdictOf).status,
   );
-  if (status === 'awaiting approval') return null;
+  if (stepMeaningOf(status).atGate) return null;
   return notAtItsGate(step, run, filed, status);
 };
 
@@ -129,7 +130,7 @@ export const approvalRefusal: ApprovalRefusal = (
  */
 function gateWord(filed: boolean, word: StepStatus | undefined, stood: () => StepStatus) {
   const said = word ?? 'pending';
-  return filed && said === 'awaiting approval' ? stood() : said;
+  return filed && stepMeaningOf(said).atGate ? stood() : said;
 }
 
 /**

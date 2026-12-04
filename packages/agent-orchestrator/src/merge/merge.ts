@@ -8,7 +8,8 @@
  * can still take one.
  */
 import { outputFields, type StepSpec } from '../step/step.ts';
-import { dataBlock, isRepositoryRun, satisfiesAfter, stopsFollowers, tryOf, type Run, type StepStatus } from '../record/record.ts';
+import { dataBlock, isRepositoryRun, tryOf, type Run, type StepStatus } from '../record/record.ts';
+import { satisfiesAfter, stepMeaningOf, stopsFollowers } from '../step-meaning/step-meaning.ts';
 import { declaredOutput, type Closeout } from '../closeout/index.ts';
 import { loopSpan } from '../workflow/index.ts';
 import { capOf, loopOf, roundOf, roundWord, tryCommand, type MergeOf, type Round, type RoundAsk } from '../status/status.ts';
@@ -72,7 +73,7 @@ export function mergeWaits(run: Run, looping: StepSpec, asks: readonly RoundAsk[
 }
 
 /** Whether a loop's round is over: its looping step satisfies what waits on it, or asked again with its rounds spent (`exhausted`). */
-const loopDone = (status: StepStatus) => satisfiesAfter(status) || status === 'exhausted';
+const loopDone = (status: StepStatus) => satisfiesAfter(status) || stepMeaningOf(status).outOfRounds;
 
 /**
  * The merge due now of `looping`'s loop, if any: a person's ask naming its target's next try, once the loop's round is over and nothing

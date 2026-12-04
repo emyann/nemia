@@ -16,6 +16,7 @@ import { assess } from '../tick/assess.ts';
 import { tryFiled } from '../tick/file.verb.ts';
 import { readRun, recordNamed, type RunRead, type RunReadHow } from '../tick/told.verb.ts';
 import type { Run } from '../record/record.ts';
+import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
 
 /**
  * Checks a pass filed and never wrote down, put back on the record in memory — `advance` is the one writer of the run's json, and writes
@@ -31,7 +32,7 @@ const adoptChecks = Effect.fnUntraced(function* (e: Engine, read: RunRead) {
   const adopted: string[] = [];
   for (const step of steps) {
     const record = run.steps[step.name];
-    if (!record || record.check || stepStatus(step, run, phaseOf, closeoutOf, asked, steps, spendOf) !== 'checking') continue;
+    if (!record || record.check || stepMeaningOf(stepStatus(step, run, phaseOf, closeoutOf, asked, steps, spendOf)).atWork !== 'check') continue;
     const taskId = checkTaskId(run, step.name);
     const view = yield* engineAsked('view', e.view(taskId));
     if (!view.state.brief) continue;

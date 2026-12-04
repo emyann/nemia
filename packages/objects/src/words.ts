@@ -156,6 +156,7 @@ export const STEP_STATUSES = [
   'failed (check)',
   'failed',
   'stopped',
+  'lost',
   'skipped',
   'sent',
 ] as const;

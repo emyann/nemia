@@ -22,9 +22,7 @@ import type { RetryHow } from '../retry/index.ts';
 import {
   lackedOf,
   refusedCheck,
-  satisfiesAfter,
   SETTLED,
-  TRIED_FROM,
   tryOf,
   type CloseoutAsked,
   type Run,
@@ -34,6 +32,7 @@ import {
 } from '../record/record.ts';
 import type { OwnStatus, WhereAStepStands } from '../../contracts/standing.contract.ts';
 import { waitFiled } from '../wait-node/index.ts';
+import { satisfiesAfter, stepMeaningOf, takesATry } from '../step-meaning/step-meaning.ts';
 
 /**
  * Whether a step's closeout waits for a person before anything after it is filed: its own `gate: true`, or a gate the run was started with.
@@ -290,8 +289,8 @@ export function triedFrom(
  * check again), or a round its loop asks for (`roundWanted`). A looping step that asked for a round is held by any step of its loop over
  * budget, itself included: the round would file each of them again.
  *
- * The four statuses a try is taken from with no check read — `denied`, `stopped`, `failed` and `unsigned`, each of `TRIED_FROM` and none
- * `blocked` nor `failed (check)` — are answered first, as the lines below would answer them, so a status that reads no check never walks
+ * The statuses a try of a session is taken from with no check read — `denied`, `stopped`, `failed`, `unsigned` and `lost`, each a try of
+ * a session or a fresh one, and none `blocked` nor `failed (check)` — are answered first, as the lines below would answer them, so a status that reads no check never walks
  * the several-checks verdict (`checkRefused`): what the contract `standing` proves of them costs what it costs with one check.
  */
 function held(
@@ -308,9 +307,10 @@ function held(
   const record = run.steps[step.name];
   const taskId = record?.taskId;
   if (!taskId || step.waitsFor !== undefined) return false;
-  if (own === 'denied' || own === 'stopped' || own === 'failed' || own === 'unsigned') return Boolean(overBudget(step, run, spendOf));
-  if (own === 'failed (check)' && !(record.check && checkRefused(record.check, phaseOf, verdictOf(step.name)))) return false;
-  if (TRIED_FROM.has(own)) return (own !== 'blocked' || SETTLED.has(phaseOf(taskId))) && Boolean(overBudget(step, run, spendOf));
+  const tried = stepMeaningOf(own).tried;
+  if (tried === 'session' || tried === 'fresh') return Boolean(overBudget(step, run, spendOf));
+  if (tried === 'check' && !(record.check && checkRefused(record.check, phaseOf, verdictOf(step.name)))) return false;
+  if (takesATry(own)) return (tried !== 'question' || SETTLED.has(phaseOf(taskId))) && Boolean(overBudget(step, run, spendOf));
   if (!satisfiesAfter(own)) return false;
   const looping = loopOf(steps, step.name);
   if (!looping || !roundWanted(looping, run, phaseOf, closeoutOf, askedCloseout, steps, spendOf)) return false;
@@ -379,6 +379,7 @@ const sessionStanding: OwnStatus = (step, run, phaseOf, closeoutOf, askedCloseou
   const asked = askedCloseout(st.taskId);
   if (phase === 'failed' && !said && asked === 'unsigned') return 'unsigned';
   if (phase === 'failed' || phase === 'stopped') return phase;
+  if (phase === 'unknown') return 'lost';
   if (phase !== 'succeeded') return 'running';
   if (!said && (asked || step.output)) return 'unsigned';
   if (said && unaccepted(step, run, steps, said)) return 'unsigned';
@@ -677,7 +678,7 @@ export const aboveWord = (r: Raise) => (r.above > r.spent.usd ? budgetWord(r.abo
  * @param r The raise a try has to carry.
  */
 export const raiseWords = (status: StepStatus, r: Raise) =>
-  status === 'budget exhausted'
+  stepMeaningOf(status).budget === 'cut'
     ? `ended at its budget: its harness stopped its session at ${budgetWord(r.cap)}, and its tries have cost ${spentWord(r.spent)}`
     : `is over budget: its tries have cost ${spentWord(r.spent)} of its ${budgetWord(r.cap)} budget`;
 
@@ -841,4 +842,4 @@ export const roundSpans = (steps: readonly StepSpec[], rounds: readonly Round[])
  * @param status Where the step stands.
  */
 export const tryCommand = (run: Run, step: string, status: StepStatus) =>
-  `nemia retry ${run.id} ${step}${status === 'over budget' ? ' --budget <amount>' : ''}`;
+  `nemia retry ${run.id} ${step}${stepMeaningOf(status).budget === 'over' ? ' --budget <amount>' : ''}${stepMeaningOf(status).tried === 'fresh' ? ' --fresh' : ''}`;

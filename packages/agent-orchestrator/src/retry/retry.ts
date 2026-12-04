@@ -10,7 +10,6 @@ import {
   prunedWords,
   refusedCheck,
   honoursAsks,
-  satisfiesAfter,
   SETTLED,
   tryOf,
   type CloseoutAsked,
@@ -20,6 +19,7 @@ import {
   type TaskPhase,
 } from '../record/record.ts';
 import { REASON_OF, type QualifiedStep } from '../phase/phase.ts';
+import { satisfiesAfter, stepMeaningOf } from '../step-meaning/step-meaning.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { closeoutRefusals } from '../question/index.ts';
 import {
@@ -136,17 +136,17 @@ function triedOn(
   const { status, own } = standing(step, run, phaseOf, closeoutOf, askedCloseout, steps, spendOf, verdictOf);
   const taskId = run.steps[step.name]?.taskId;
   const settled = taskId ? SETTLED.has(phaseOf(taskId)) : false;
-  const harnessAsks = status === 'running' && Boolean(taskId && harnessBlocked(taskId)) && !closeoutOf(step.name);
-  const tried = status === 'over budget' ? own : status;
+  const harnessAsks = stepMeaningOf(status).atWork === 'session' && Boolean(taskId && harnessBlocked(taskId)) && !closeoutOf(step.name);
+  const tried = stepMeaningOf(status).budget === 'over' ? own : status;
   const followers = steps.filter((s) => s.after.includes(step.name));
   const noneFiled = followers.length > 0 && !followers.some((s) => waitFiled(s, run.steps[s.name]));
   const sendsBack =
     settled &&
-    (status === 'awaiting approval' || (hasGate(step, run) && satisfiesAfter(status) && Boolean(approvalOf(run, step.name)) && noneFiled));
+    (stepMeaningOf(status).atGate || (hasGate(step, run) && satisfiesAfter(status) && Boolean(approvalOf(run, step.name)) && noneFiled));
   const rechecks = blockedRechecks(run.steps[step.name], tried, phaseOf, tipOf);
   const modes = modesOf(step, run, tried, settled, harnessAsks || sendsBack, rechecks);
   const raise =
-    settled && modes.length && (status === 'budget exhausted' || overBudget(step, run, spendOf)) ? raiseOf(step, run, spendOf) : undefined;
+    settled && modes.length && (stepMeaningOf(status).budget === 'cut' || overBudget(step, run, spendOf)) ? raiseOf(step, run, spendOf) : undefined;
   return {
     status,
     ...codesOf(status, harnessAsks),
@@ -163,13 +163,15 @@ function triedOn(
  * back (`other`).
  */
 const modesOf = (step: StepSpec, run: Run, tried: StepStatus, settled: boolean, other: boolean, rechecks: boolean) => {
-  if (step.waitsFor !== undefined) return (tried === 'failed (check)' ? ['recheck'] : []) satisfies RetryMode[];
+  const meaning = stepMeaningOf(tried);
+  if (step.waitsFor !== undefined) return (meaning.tried === 'check' ? ['recheck'] : []) satisfies RetryMode[];
   if (rechecks) return ['continue', 'fresh', 'recheck'] satisfies RetryMode[];
-  if (tried === 'budget exhausted')
+  if (meaning.budget === 'cut')
     return (settled && step.check ? ['continue', 'fresh', 'recheck'] : ['continue', 'fresh']) satisfies RetryMode[];
-  if (tried === 'failed (check)') return ['continue', 'fresh', 'recheck'] satisfies RetryMode[];
-  const ended = tried === 'unsigned' || tried === 'failed' || tried === 'stopped' || tried === 'denied';
-  return (ended || (tried === 'blocked' && settled) || other ? ['continue', 'fresh'] : []) satisfies RetryMode[];
+  if (meaning.tried === 'check') return ['continue', 'fresh', 'recheck'] satisfies RetryMode[];
+  if (meaning.tried === 'fresh') return ['fresh'] satisfies RetryMode[];
+  const ended = meaning.tried === 'session';
+  return (ended || (meaning.tried === 'question' && settled) || other ? ['continue', 'fresh'] : []) satisfies RetryMode[];
 };
 
 /** Whether a step standing `tried` is blocked and its failed check may run again (`blockedRecheck`). */
@@ -178,7 +180,7 @@ const blockedRechecks = (
   tried: StepStatus,
   phaseOf: (taskId: string) => TaskPhase,
   tipOf: TipOf | undefined,
-) => tried === 'blocked' && blockedRecheck(blockedRecheckRead(record, true, phaseOf, tipOf)).recheck;
+) => stepMeaningOf(tried).asks && blockedRecheck(blockedRecheckRead(record, true, phaseOf, tipOf)).recheck;
 
 /**
  * A step's raise of its cap, judged from what its gatherer read (`stepRaise`): a try's, where its try carries one and may be taken, else a
@@ -190,7 +192,7 @@ const blockedRechecks = (
 export const raiseVerdict: RaiseVerdictOf = (i) => {
   if (i.called) return null;
   if (i.tryRaise !== null && i.modes.length > 0) return { by: 'retry', above: i.tryRaise.above, modes: i.modes, own: i.own };
-  if (!i.loop || (i.status !== 'over budget' && i.status !== 'exhausted') || i.over.length === 0) return null;
+  if (!i.loop || !(stepMeaningOf(i.status).budget === 'over' || stepMeaningOf(i.status).outOfRounds) || i.over.length === 0) return null;
   return { by: 'round', above: mostSpent(i.over), modes: [], own: null };
 };
 
@@ -530,14 +532,15 @@ function ownRetry(
   const verdict = reads.verdictOf(step.name);
   const left = retriesSpent(record) < (step.retries ?? 0);
   const ownRefusal = personsRefusal(step, verdict) === undefined;
-  if (status === 'failed (check)' && record.check && modes.includes('recheck') && machineKilled(reads.checkKillOf, step.name) && left)
+  const meaning = stepMeaningOf(status);
+  if (meaning.checkFailed && record.check && modes.includes('recheck') && machineKilled(reads.checkKillOf, step.name) && left)
     return { mode: 'recheck', by: 'retries' } satisfies Pick<Retry, 'mode' | 'by'>;
-  if (status === 'failed (check)' && record.check && refusedCheck(checksPhase(record.check, reads.phaseOf), verdict) && ownRefusal && left)
+  if (meaning.checkFailed && record.check && refusedCheck(checksPhase(record.check, reads.phaseOf), verdict) && ownRefusal && left)
     return { mode: 'continue', by: 'retries' } satisfies Pick<Retry, 'mode' | 'by'>;
-  if (status === 'failed' && step.run !== undefined && typeof verdict === 'number' && ownRefusal && left)
+  if (meaning.sessionFailed && step.run !== undefined && typeof verdict === 'number' && ownRefusal && left)
     return { mode: 'fresh', by: 'retries' } satisfies Pick<Retry, 'mode' | 'by'>;
   if (
-    status === 'unsigned' &&
+    meaning.closeoutRefused &&
     record.taskId &&
     signoffDue(record, reads.askedCloseout(record.taskId), refusedOf(step, reads.closeoutOf(step.name), steps))
   )
@@ -625,7 +628,7 @@ const raiseWords = (command: string, word: string, raise: Raise, more: string) =
 const recheckWords = (status: StepStatus, modes: readonly RetryMode[]) =>
   !modes.includes('recheck')
     ? ''
-    : status === 'budget exhausted'
+    : stepMeaningOf(status).budget === 'cut'
       ? '; --recheck runs its check, never run, on the work as it stands, and needs no --budget'
       : '; --recheck runs its check again, and needs no --budget';
 
@@ -693,9 +696,9 @@ export function retryOffers(
     } else if (raise) {
       const recheck = recheckWords(status, modes);
       const own = judged?.own;
-      const word = status === 'over budget' ? `over budget (${own === 'failed (check)' ? 'check refused' : own})` : status;
+      const word = stepMeaningOf(status).budget === 'over' ? `over budget (${own && stepMeaningOf(own).checkFailed ? 'check refused' : own})` : status;
       offer(...raiseWords(command, word, raise, `${spent}${recheck}`));
-    } else if (status === 'denied') {
+    } else if (stepMeaningOf(status).deniedACall) {
       offer(
         `${command} --fresh`,
         `${deniedOffer(deniedOn(record, spendOf), step, { cwd: record?.workspace, runId: run.id })} A new session, told to do without it`,
@@ -760,10 +763,10 @@ function personsRefusal(step: Pick<StepSpec, 'checkFailurePolicy'>, verdict: Ver
 
 /** Whether a `failed (check)` step's check the machine killed is offered `--recheck` first, where `--recheck` is a way to try it. Pure. */
 const machineOffered = (step: string, status: StepStatus, modes: readonly RetryMode[], checkKillOf: CheckKillOf) =>
-  status === 'failed (check)' && modes.includes('recheck') && machineKilled(checkKillOf, step);
+  stepMeaningOf(status).checkFailed && modes.includes('recheck') && machineKilled(checkKillOf, step);
 
 /** Whether a blocked step is offered `--recheck` first: its failed check may run again (`retryable`, `blockedRecheck`). */
-const blockedOffered = (status: StepStatus, modes: readonly RetryMode[]) => status === 'blocked' && modes.includes('recheck');
+const blockedOffered = (status: StepStatus, modes: readonly RetryMode[]) => stepMeaningOf(status).asks && modes.includes('recheck');
 
 /** A `failed (check)` step's refusal its policy names a person's, where `--recheck` is a way to try it (`personsRefusal`). Pure. */
 const personsOffered = (
@@ -771,7 +774,7 @@ const personsOffered = (
   status: StepStatus,
   modes: readonly RetryMode[],
   verdictOf: (step: string) => Verdict | undefined,
-) => (status === 'failed (check)' && modes.includes('recheck') ? personsRefusal(step, verdictOf(step.name)) : undefined);
+) => (stepMeaningOf(status).checkFailed && modes.includes('recheck') ? personsRefusal(step, verdictOf(step.name)) : undefined);
 
 /**
  * What `nemia decide` says of a blocked step whose failed check may run again (`blockedRecheck`): the branch is where that check judged it,
@@ -934,9 +937,9 @@ export function answerLines(
     const reads = { phaseOf, closeoutOf, askedCloseout, verdictOf: () => undefined };
     const { retry: raise } = raiseGrounds(step, run, steps, reads, spendOf, tried);
     const answer = answersOr(step, closeoutOf(step.name), '--message "<answer>"');
-    const refused = tried.status === 'blocked' ? needsRefused(step.name) : undefined;
+    const refused = stepMeaningOf(tried.status).asks ? needsRefused(step.name) : undefined;
     const said = refused ? `  (${refused})` : '';
-    if (tried.status === 'blocked' && tried.modes.length)
+    if (stepMeaningOf(tried.status).asks && tried.modes.length)
       lines[step.name] = `to answer it:  nemia retry ${run.id} ${step.name} ${answer}${said}`;
     else if (raise && closeoutOf(step.name)?.outcome === 'blocked') {
       lines[step.name] =

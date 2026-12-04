@@ -60,6 +60,7 @@ import { addedServers } from '../library/library.verb.ts';
 import { cardsViewed } from '../cards/cards.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { NeedsMemory, runNeeds } from '../needs/needs.verb.ts';
+import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
 
 /**
  * A step as the tick tells it and files it: with its agent's instructions in Claude Code's prompt and its skills in a plugin, where
@@ -501,9 +502,9 @@ export const tryTold = (
   status: t.status,
   ...(t.refusal ? { refusal: t.refusal } : {}),
   ...(t.refusals ? { refusals: t.refusals } : {}),
-  ...(t.status === 'denied' ? { denied: (record.taskId === null ? undefined : f.reads.spendOf(record.taskId))?.denied ?? [] } : {}),
-  ...(t.status === 'unsigned' ? lacksTold(home, f.run, r.step, record) : {}),
-  ...(t.status === 'unsigned' ? refusedTold(stepNamed(f, r.step), f.reads.signedOff(r.step), f.reads.steps) : {}),
+  ...(stepMeaningOf(t.status).deniedACall ? { denied: (record.taskId === null ? undefined : f.reads.spendOf(record.taskId))?.denied ?? [] } : {}),
+  ...(stepMeaningOf(t.status).closeoutRefused ? lacksTold(home, f.run, r.step, record) : {}),
+  ...(stepMeaningOf(t.status).closeoutRefused ? refusedTold(stepNamed(f, r.step), f.reads.signedOff(r.step), f.reads.steps) : {}),
 });
 
 /**

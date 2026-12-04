@@ -115,6 +115,19 @@ describe('assess of the DAG: what a pass files, what it blocks, and how the run 
     assert.deepEqual(a.unreachable, ['review']);
     assert.equal(a.status, 'failed');
   });
+  test('a step whose task the engine has no record of is lost: it stops what follows, the run reads failed, and only a fresh try is the way on', () => {
+    const r = run({ implement: 't1', review: null });
+    const a = assess(aRead(STEPS, r, { phaseOf: phases({}) }));
+    assert.equal(stepStatus(STEPS[0], r, phases({}), () => undefined, asked, STEPS), 'lost');
+    assert.deepEqual(a.unreachable, ['review']);
+    assert.equal(a.status, 'failed');
+    assert.deepEqual(retryable(STEPS[0], r, phases({}), () => undefined, asked, STEPS).modes, ['fresh']);
+    const row = listing({ steps: STEPS, run: r, phaseOf: shown({}), closeoutOf: () => undefined, askedCloseout: asked }).steps[0];
+    assert.equal(row.message, 'lost');
+    assert.equal(row.reason, 'Failed');
+    assert.equal(row.phase, 'failed');
+    namesFor('the lost step', row.note, 't1');
+  });
   test('a run is finished when every step has succeeded', () => {
     const a = assess(aRead(STEPS, run({ implement: 't1', review: 't2' }), { phaseOf: phases({ t1: 'succeeded', t2: 'succeeded' }) }));
     assert.deepEqual(a.ready, []);

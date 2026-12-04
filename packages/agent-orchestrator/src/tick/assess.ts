@@ -9,13 +9,12 @@ import type { StepSpec } from '../step/step.ts';
 import { isRemoteHarness } from '../harness/harness.ts';
 import {
   honoursAsks,
-  satisfiesAfter,
-  stopsFollowers,
   type CloseoutAsked,
   type Run,
   type StepStatus,
   type TaskPhase,
 } from '../record/record.ts';
+import { breaksRun, satisfiesAfter, stepMeaningOf, stopsFollowers } from '../step-meaning/step-meaning.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { closeoutRefusals } from '../question/index.ts';
 import type { Verdict } from '../check/index.ts';
@@ -222,10 +221,10 @@ function dueSteps(
   const due: Pick<Assessment, 'ready' | 'send' | 'check' | 'unreachable'> = { ready: [], send: [], check: [], unreachable: [] };
   const wordOf = (name: string) => status.get(name) ?? 'pending';
   for (const step of steps) {
-    const own = status.get(step.name);
-    if (own === 'checking' && (!run.steps[step.name]?.check || stepChecksDue(run, step, phaseOf).file.length > 0))
+    const atWork = stepMeaningOf(wordOf(step.name)).atWork;
+    if (atWork === 'check' && (!run.steps[step.name]?.check || stepChecksDue(run, step, phaseOf).file.length > 0))
       due.check.push(step.name);
-    if (own !== 'pending') continue;
+    if (atWork !== 'unfiled') continue;
     const condition = conditionOf(step, steps);
     const answered = condition ? answeredRoute(condition, run, closeoutOf, wordOf, steps) : undefined;
     const fate = nodeFate(step.when, answered?.kind === 'route' ? answered.route : undefined, step.after.map(wordOf));
@@ -239,7 +238,7 @@ function dueSteps(
 
 /** Whether a run's words say it succeeded: every node satisfied, sent or skipped, and at least one that ran. */
 const succeeded = (all: readonly StepStatus[]) =>
-  all.every((s) => satisfiesAfter(s) || s === 'skipped') && (all.length === 0 || all.some(satisfiesAfter));
+  all.every((s) => ['satisfies', 'passes'].includes(stepMeaningOf(s).follows)) && (all.length === 0 || all.some(satisfiesAfter));
 
 /** The assessment as the store's pause leaves it (`Run.pause`): nothing due, and what was due named in `waitingOnPause`. Pure. */
 function underPause(run: Run, a: Assessment) {
@@ -254,7 +253,8 @@ function underPause(run: Run, a: Assessment) {
 function unspent(status: Map<string, StepStatus>, stood: ReadonlyMap<string, { own: StepStatus }>, names: Iterable<string>) {
   for (const name of names) {
     const st = stood.get(name);
-    if (st && status.get(name) === 'over budget') status.set(name, st.own);
+    const held = status.get(name);
+    if (st && held !== undefined && stepMeaningOf(held).budget === 'over') status.set(name, st.own);
   }
 }
 
@@ -269,8 +269,8 @@ const wordsOf = (status: StepStatus | undefined, stood: { own: StepStatus } | un
  */
 function stoppedOnWord(each: ReadonlyArray<{ status: StepStatus; own: StepStatus }>) {
   const stops = each.filter((s) => stopsFollowers(s.status));
-  if (stops.some((s) => [s.status, s.own].some((w) => w === 'failed' || w === 'stopped' || w === 'failed (check)'))) return 'failed';
-  return stops.length && stops.every((s) => s.status === 'awaiting approval') ? 'awaiting approval' : 'waiting';
+  if (stops.some((s) => [s.status, s.own].some(breaksRun))) return 'failed';
+  return stops.length && stops.every((s) => stepMeaningOf(s.status).atGate) ? 'awaiting approval' : 'waiting';
 }
 
 /**

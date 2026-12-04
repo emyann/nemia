@@ -7,6 +7,7 @@ import type { Closeout } from '../../closeout/index.ts';
 import type { Run, StepStatus } from '../../record/record.ts';
 import type { AssessRead } from '../../tick/assess.ts';
 import { codedStep, REASON_OF, type CodedStep } from '../../phase/phase.ts';
+import { stepMeaningOf } from '../../step-meaning/step-meaning.ts';
 import { answeredRoute, personRouted, runWords } from './routed-words.ts';
 
 /** A step's row as the routing words it: what to say, its code, and the line that routes a condition by hand. */
@@ -84,9 +85,9 @@ const sentTo = (sent: { run: string } | { runs: readonly { run: string }[] } | {
 
 /** The row of a node that sent, was refused or was skipped; undefined for any other step. */
 function nodeRow(step: StepSpec, steps: readonly StepSpec[], record: Run['steps'][string] | undefined, word: StepStatus, reads: RowReads) {
-  if (word === 'sent' && record?.sent) return { message: `sent → ${sentTo(record.sent)}`, ...codedStep(REASON_OF.sent) };
+  if (stepMeaningOf(word).cardFiled && record?.sent) return { message: `sent → ${sentTo(record.sent)}`, ...codedStep(REASON_OF.sent) };
   if (record?.refused && step.workflow !== undefined) return { besides: record.refused.message };
-  if (word !== 'skipped') return undefined;
+  if (stepMeaningOf(word).follows !== 'passes') return undefined;
   const condition = conditionBefore(step, steps);
   const route = condition ? reads.routeOf(condition) : undefined;
   return { message: condition && route ? `skipped (${condition.name}: ${route})` : 'skipped', ...codedStep(REASON_OF.skipped) };
@@ -101,10 +102,10 @@ function rowOf(step: StepSpec, steps: readonly StepSpec[], run: Run, word: StepS
   const settled = steps.some((s) => s.after.includes(step.name) && Boolean(run.steps[s.name]?.taskId || run.steps[s.name]?.sent));
   const offer = settled ? {} : { note: `route it by hand: ${routeLine(run, step)}` };
   if (record?.taskId) return filedRow(step, run, word, reads, offer);
-  if (word === 'unsigned') return { message: 'unsigned: its table answers no route', ...codedStep(REASON_OF.unsigned), ...offer };
+  if (stepMeaningOf(word).closeoutRefused) return { message: 'unsigned: its table answers no route', ...codedStep(REASON_OF.unsigned), ...offer };
   const route = reads.routeOf(step);
   if (route === undefined) return undefined;
-  if (word === 'awaiting approval') return { besides: `proposes ${route}` };
+  if (stepMeaningOf(word).atGate) return { besides: `proposes ${route}` };
   return { message: `routed: ${route}`, ...codedStep(REASON_OF[word]), ...offer };
 }
 
@@ -113,13 +114,13 @@ function rowOf(step: StepSpec, steps: readonly StepSpec[], run: Run, word: StepS
  * that routes it by hand while no node after it is filed, and one a person routed says the route; undefined where its own work says it.
  */
 function filedRow(step: StepSpec, run: Run, word: StepStatus, reads: RowReads, offer: { note?: string }) {
-  if (word === 'blocked') {
+  if (stepMeaningOf(word).asks) {
     const needs = reads.needsOf(step.name);
     return { message: needs ? `blocked: ${needs}` : 'blocked', ...codedStep(REASON_OF.blocked), ...offer };
   }
-  if (word === 'unsigned') return { message: 'unsigned: it answered no route of its own', ...codedStep(REASON_OF.unsigned), ...offer };
+  if (stepMeaningOf(word).closeoutRefused) return { message: 'unsigned: it answered no route of its own', ...codedStep(REASON_OF.unsigned), ...offer };
   const route = reads.routeOf(step);
-  return word === 'unverified' && route !== undefined && personRouted(step, run)
+  return stepMeaningOf(word).onItsWord && route !== undefined && personRouted(step, run)
     ? { message: `routed: ${route}`, ...codedStep(REASON_OF.unverified), ...offer }
     : undefined;
 }

@@ -46,7 +46,7 @@ of a held session on its `system`/`init` message, and `bin/ae-claude-job.ts`, wh
 file beside the run (`bridgeDue`).
 
 **What is known.** `@anthropic-ai/claude-agent-sdk` declares no `enableRemoteControl` on its `Query` type — not on 0.3.270, and not
-on 0.3.316, 0.3.322, 0.3.323, 0.3.325 nor 0.3.333, where `sdk.d.ts` still has no such name and `sdk.mjs` still carries the method, its body
+on 0.3.316, 0.3.322, 0.3.323, 0.3.325, 0.3.333 nor 0.3.336 (2026-12-04), where `sdk.d.ts` still has no such name and `sdk.mjs` still carries the method, its body
 unchanged (re-read 2026-11-01, 2026-11-11, 2026-11-13, 2026-11-14 and 2026-12-01 at the bumps) — yet the object
 `query()` answers carries it: `enableRemoteControl(enabled, name?, { reattachSessionId?, keepSessionOnExit?, workSecret? })`, which
 sends a `remote_control` control request with `reattach_session_id` and `keep_session_on_exit` at its top level, answers the bridge's
@@ -306,7 +306,7 @@ does anything to a background session, since workers run on the model's whole wi
 **What the engine does with it.** A task's `contextTokens` is handed to every Claude Code session as `autoCompactWindow` in its
 settings (`--autocompact <digits>` where `claude.settings` is a file's path) on every attempt, refused at `file()` outside 100000 to 1000000 — the CLI refuses any other value while it parses, so a spawn
 would fail on every pass — and on a harness with no such knob (`codex`, a `HarnessSpec` that declares no `contextTokens`
-range). A window small enough to thrash is the task's author's to avoid: the engine sees only a `blocked` session.
+range). A window small enough to thrash is the task's author's to avoid: the engine sees only a `blocked` session. A task with no `contextTokens` gets Claude Code's own default, which moved in 2.1.334 (`docs/harness.md`, *Auto-compact's default window*).
 
 **Not measured.** A window of 200k on real work: what a session loses in the summary, and whether a turn's tool output ever
 refills 200k in three turns — several large reads in parallel in one turn could. This repository's agents each carry
@@ -1634,7 +1634,7 @@ it, and was refused at design (2026-10-23) as a second cost source drifting from
 bites.
 
 The step's spend cap holds across those processes as far as that total does. The SDK's `maxBudgetUsd` counts only the spend since
-its `query()` call started (`sdk.d.ts:6441-6443`), so `adopt` hands the resumed process the task's `config.budgetUsd` less what the
+its `query()` call started (`sdk.d.ts:6517-6519`), so `adopt` hands the resumed process the task's `config.budgetUsd` less what the
 attempt has spent so far by its capture (`capLeft`, `src/core/cap.ts`), the run file keeping the whole cap for the next
 take-up to count from; an attempt that has spent it all is not resumed, but ended `failed` with `limit: 'budget'` (the
 harness-updates intent, 2026-11-03). What is left is the same loss: a process killed outright spent what no total saved, so the cap

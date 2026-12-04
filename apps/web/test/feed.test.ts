@@ -5,18 +5,20 @@
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { QueryClient, type QueryKey } from '@tanstack/react-query';
+import type { FeedStatus } from '../src/lib/feedStatus.ts';
 import { END_GRACE_MS, type Frames, type StreamLike } from '../src/lib/follow.ts';
 import {
   FALLBACK_MS,
   type FeedStart,
-  type FeedStatus,
   filterOf,
   FLUSH_MS,
+  feedNow,
   followFeed,
   keysOf,
   pace,
   polled,
   REOPEN_MS,
+  subscribeFeed,
 } from '../src/lib/feed.ts';
 
 /** An EventSource as far as `followFeed` uses it: its state, its events, and `close`. */
@@ -401,6 +403,34 @@ describe('followFeed: how the stream is kept, opened again, and stopped', () => 
     assert.equal(cut.timersSet(), 0, 'the grace is cancelled');
     cut.pass(END_GRACE_MS);
     assert.equal(cut.streams.length, 1);
+  });
+});
+
+describe('followFeed: the status held once a page, and told to whoever watches it', () => {
+  test('the one copy is connecting before the stream opens and open after, and each move is told to a watcher', () => {
+    const f = followed();
+    assert.equal(feedNow(), 'connecting');
+    let told = 0;
+    const unwatch = subscribeFeed(() => (told += 1));
+    f.stream().opens();
+    assert.equal(feedNow(), 'open');
+    assert.equal(told, 1);
+    f.stream().drops();
+    assert.equal(feedNow(), 'down');
+    unwatch();
+    f.stream().opens();
+    assert.equal(told, 2, 'a watcher that stopped watching is not told');
+    f.stop();
+  });
+  test('a follower stopped rests the status at connecting and tells nobody; the next follower says where it starts all the same', () => {
+    const f = followed();
+    f.stream().opens();
+    f.stop();
+    assert.equal(feedNow(), 'connecting');
+    assert.deepEqual(f.statuses, ['connecting', 'open']);
+    const g = followed();
+    assert.deepEqual(g.statuses, ['connecting'], 'begun at rest, it still says connecting to its page');
+    g.stop();
   });
 });
 

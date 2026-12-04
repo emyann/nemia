@@ -18,13 +18,6 @@ export const COMPARED_COUNTS: Readonly<Record<string, Readonly<Record<string, nu
     'packages/agent-orchestrator/src/inbox/resend.ts': 5,
     'packages/agent-orchestrator/src/inbox/resend.verb.ts': 1,
   },
-  FeedStatus: {
-    'apps/web/src/lib/footer.ts': 3,
-    'apps/web/src/lib/useFeed.ts': 1,
-  },
-  PauseState: {
-    'apps/web/src/components/frame/PauseButton.tsx': 9,
-  },
   ProposalPhase: {
     'apps/cli/src/objects/propose.ts': 3,
     'apps/web/.storybook/fixtures/proposals.ts': 1,

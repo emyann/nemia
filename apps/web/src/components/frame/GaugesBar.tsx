@@ -9,8 +9,8 @@ import { daemonQuery } from '@/lib/api/daemon';
 import { openRunsQuery } from '@/lib/api/runs';
 import { quotaQuery } from '@/lib/api/quota';
 import { versionQuery } from '@/lib/api/version';
-import type { FeedStatus } from '@/lib/feed';
-import { atWork, atWorkWords, feedWords, versionWords } from '@/lib/footer';
+import type { FeedStatus } from '@/lib/feedStatus';
+import { atWork, atWorkWords, FEED_WORDS, versionWords } from '@/lib/footer';
 import { DaemonLine } from './DaemonLine';
 import { BarPanel } from './BarPanel';
 import { QuotaLine } from './QuotaLine';
@@ -51,7 +51,7 @@ export function GaugesBar({ feed }: { feed: FeedStatus }) {
         </Gauge>
         <Gauge name="Feed">
           <p data-feed-sentence={feed} className="text-body-medium">
-            {feedWords(feed).title}
+            {FEED_WORDS[feed].title}
           </p>
         </Gauge>
         <Gauge name="At work">

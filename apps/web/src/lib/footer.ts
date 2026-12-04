@@ -10,7 +10,7 @@ import type { Quota } from './api/quota.ts';
 import type { Version } from './api/version.ts';
 import { daemonSentence, daemonWords } from './daemon.ts';
 import { openRows } from './factory.ts';
-import type { FeedStatus } from './feed.ts';
+import type { FeedStatus } from './feedStatus.ts';
 import { lastWords, quotaTitle, type WindowWords, windowWords } from './quota.ts';
 import { stepState } from './status.ts';
 import { troubleOf } from './api/read.ts';
@@ -143,20 +143,12 @@ export function daemonDot(daemon: Daemon | undefined, error: Error | null, now: 
   } satisfies DaemonDot;
 }
 
-/**
- * Whether the board follows the workflow feed, as a word and a sentence.
- * @param feed Where the feed stands: connecting, open, or down.
- */
-export function feedWords(feed: FeedStatus) {
-  switch (feed) {
-    case 'open':
-      return { word: 'live', title: 'The board follows the workflow feed: what moves is read again at once.' };
-    case 'connecting':
-      return { word: 'connecting', title: 'The board is opening the workflow feed.' };
-    case 'down':
-      return { word: 'polling', title: 'The board cannot follow the workflow feed, and reads the runs again every few seconds.' };
-  }
-}
+/** Whether the board follows the workflow feed, as a word and a sentence, for each place the feed stands. */
+export const FEED_WORDS: Record<FeedStatus, { word: string; title: string }> = {
+  open: { word: 'live', title: 'The board follows the workflow feed: what moves is read again at once.' },
+  connecting: { word: 'connecting', title: 'The board is opening the workflow feed.' },
+  down: { word: 'polling', title: 'The board cannot follow the workflow feed, and reads the runs again every few seconds.' },
+};
 
 /** Windows in short: `5-hour 82% · week 40%`. */
 const windowsText = (windows: readonly WindowWords[]) => windows.map((w) => `${w.label} ${w.used}`).join(' · ');

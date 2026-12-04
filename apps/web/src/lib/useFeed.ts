@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
-import { type FeedStatus, filterOf, followFeed, polled } from './feed.ts';
+import { useEffect, useSyncExternalStore } from 'react';
+import { FEED_READS, feedNow, filterOf, followFeed, polled, subscribeFeed } from './feed.ts';
 import { animationFrames } from './follow.ts';
 
 /** Where the workflow feed is followed; `?after=` a cursor it gave, `?from=end` at the feed's end. */
@@ -21,7 +21,7 @@ const FEED_STREAM = '/api/feed/stream';
  */
 export function useFeed() {
   const queryClient = useQueryClient();
-  const [status, setStatus] = useState<FeedStatus>('connecting');
+  const status = useSyncExternalStore(subscribeFeed, feedNow);
 
   useEffect(
     () =>
@@ -32,9 +32,8 @@ export function useFeed() {
             for (const queryKey of keys) void queryClient.invalidateQueries(filterOf(queryKey));
           },
           status: (next) => {
-            setStatus(next);
             const predicate = (query: { queryKey: readonly unknown[] }) => polled(query.queryKey);
-            if (next !== 'connecting') void queryClient.refetchQueries({ predicate, type: 'active' });
+            if (FEED_READS[next].reread) void queryClient.refetchQueries({ predicate, type: 'active' });
           },
         },
         animationFrames,

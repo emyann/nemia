@@ -12,7 +12,7 @@
  */
 import os from 'node:os';
 import { Effect } from 'effect';
-import { Conflict, Missing } from 'objects';
+import { Conflict, Missing, type TicketState } from 'objects';
 import { configRead, configWritten } from './context.ts';
 import { askedBare } from './objects.ts';
 import { Refused } from './refused.ts';
@@ -72,6 +72,14 @@ const ended = (server: string, why: 'lapsed' | 'unknown') =>
     1,
   );
 
+/** What a claim's answer says by the state it names: the token is minted, the pairing waits on its approval, or it lapsed. */
+const CLAIM_READ: Readonly<Record<TicketState, 'token' | 'waiting' | 'lapsed'>> = {
+  waiting: 'waiting',
+  claimable: 'waiting',
+  claimed: 'token',
+  expired: 'lapsed',
+};
+
 /** One claim's answer as the poll reads it: a token, still waiting, or ended. */
 type Claimed =
   | { readonly kind: 'token'; readonly token: string }
@@ -83,8 +91,9 @@ async function claimOnce(server: string, id: string, secret: string) {
   return askedBare('pair', server, (client) =>
     client.pairings.claim({ params: { id }, payload: { secret } }).pipe(
       Effect.map((answer) => {
-        if (answer.phase === 'claimed' && answer.token !== undefined) return { kind: 'token', token: answer.token } satisfies Claimed;
-        if (answer.phase === 'expired') return { kind: 'ended', why: 'lapsed' } satisfies Claimed;
+        const read = CLAIM_READ[answer.phase];
+        if (read === 'token' && answer.token !== undefined) return { kind: 'token', token: answer.token } satisfies Claimed;
+        if (read === 'lapsed') return { kind: 'ended', why: 'lapsed' } satisfies Claimed;
         return { kind: 'waiting' } satisfies Claimed;
       }),
       Effect.catch((err) =>

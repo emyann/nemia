@@ -814,7 +814,13 @@ type HerQuestion = {
 };
 
 /** One ask of hers in her chat: its id, its questions, and the person's answer where the page plants one answered already. */
-export type HerAsk = { id: string; questions: readonly HerQuestion[]; answers?: Record<string, string> };
+export type HerAsk = {
+  id: string;
+  questions: readonly HerQuestion[];
+  answers?: Record<string, string>;
+  /** Her call stopped waiting with nothing answered: planted as the close the orchestrator writes (`AskCloseSchema`). */
+  cut?: boolean;
+};
 
 /**
  * Who an outbox entry is from, as the orchestrator's `Speaker` writes it: the person, or another agent under the name it speaks as. An
@@ -974,6 +980,8 @@ export function herChat(what: HerChat) {
       ask.answers === undefined ? [] : [{ id: ask.id, at: at(360 + i), answers: ask.answers }],
     );
     if (answered.length > 0) fs.writeFileSync(path.join(chat, 'answers.jsonl'), lines(answered));
+    const closed = what.asks.flatMap((ask, i) => (ask.cut === true ? [{ id: ask.id, how: 'cut', at: at(380 + i) }] : []));
+    if (closed.length > 0) fs.writeFileSync(path.join(chat, 'asks-closed.jsonl'), lines(closed));
   }
   if (what.untrusted !== undefined)
     fs.writeFileSync(path.join(nemiaDir, 'untrusted.json'), `${JSON.stringify({ refused: what.untrusted })}\n`);

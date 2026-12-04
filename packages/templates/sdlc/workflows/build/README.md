@@ -123,8 +123,10 @@ runs one at a time and writes `turn` and `landed`; `ci-watch` writes `ci` and `b
   that is the run's own — not a draft, based on the base branch, its head the tip of the run's result branch — mergeable, with the CI
   context green at its head, holding the base, and leaving no result branch of the run out (`git cherry`, so a
   part taken as a commit of its own counts as taken). Holding the base is read after a fetch: where the base moved after the turn (a
-  release merge, a person's merge, another landing), `landed` refuses with `nemia retry <run> land --recheck`, and the next turn brings
-  the head up again and waits for `ci` on it. With no remote it stages every result branch of the run in one `git merge --no-ff
+  release merge, a person's merge, another landing), `landed` brings the head up again as the turn does, pushes it and waits, Unknown,
+  for `ci` on that head, however often the base moves, with no person's retry. It waits too while GitHub has not yet shown the push on the
+  pull request or reported `ci` at its head, and is False only on a red `ci` at a head that holds the base, a refresh that refuses, or
+  what a person answers (a pull request not the run's own, a result branch left out). With no remote it stages every result branch of the run in one `git merge --no-ff
   --no-commit` in the repository's own checkout, which must be clean on the base with no merge in progress, runs `localCheck` on the merged
   tree, and commits it, or takes it back and writes False. The message there is the first line of the run's brief as its subject and one
   line per commit of the result branches as its body.

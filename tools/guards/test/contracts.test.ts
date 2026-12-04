@@ -13,7 +13,17 @@ import { scratch } from 'test-kit/scratch';
 import { readWorkflow, type Workflow } from './ci-workflow.ts';
 import ts from 'typescript';
 import { loadProject, readContract, sourceFile } from '@emyann/tsverify/api';
-import { ALONE, LEGS, commandsOf, contractFilesUnder, legOf } from '../../contracts/legs.ts';
+import {
+  ALONE,
+  LEGS,
+  ORCHESTRATOR,
+  ORCHESTRATOR_LEGS,
+  ROOTS,
+  commandsOf,
+  contractFilesUnder,
+  legOf,
+  shardOf,
+} from '../../contracts/legs.ts';
 import { main } from '../../contracts/prove.ts';
 
 const ROOT = path.join(import.meta.dirname, '..', '..', '..');
@@ -97,10 +107,39 @@ test('every file a contract may be in is proved by exactly one leg, a root at a 
   }
   assert.deepEqual(commandsOf(FILES, 'rest'), [
     ['packages/agent-runtime/src/core/engine/filing.ts', 'packages/agent-runtime/src/harness/mcp.ts', '--cache'],
-    ['packages/agent-orchestrator/src/adopt/adopt.ts', '--cache'],
-    ['packages/agent-orchestrator/place/git/git.ts', '--cache'],
     ['apps/cli/src/route.ts', '--cache'],
   ]);
+  for (const file of ['packages/agent-orchestrator/src/adopt/adopt.ts', 'packages/agent-orchestrator/place/git/git.ts'])
+    assert.deepEqual(
+      commandsOf(FILES, shardOf(file)).filter((args) => args.includes(file)),
+      [[file, '--cache']],
+      `${file} is proved by its orchestrator leg, under its own root`,
+    );
+});
+
+test("an orchestrator file's leg is a hash of its path alone, whatever other files there are", () => {
+  const file = 'packages/agent-orchestrator/src/adopt/adopt.ts';
+  assert.equal(shardOf(file), 'orchestrator-2', 'a pinned leg: a new hash would move every file off its cached verdict');
+  assert.equal(legOf(file), shardOf(file));
+  const more = [...FILES, ...Array.from({ length: 40 }, (_, i) => `${ORCHESTRATOR}src/added/a${i}.ts`)];
+  const legsOf = (files: readonly string[]) =>
+    LEGS.flatMap((leg) => commandsOf(files, leg).flatMap((args) => args.filter((a) => a !== '--cache').map((f) => [f, leg])));
+  const before = new Map(legsOf(FILES).map(([f, leg]) => [f, leg]));
+  for (const [f, leg] of legsOf(more)) if (before.has(f)) assert.equal(leg, before.get(f), `${f} keeps its leg`);
+  assert.equal(
+    new Set(
+      legsOf(more)
+        .map(([, leg]) => leg)
+        .filter((leg) => leg.startsWith('orchestrator-')),
+    ).size,
+    ORCHESTRATOR_LEGS.length,
+  );
+  assert.equal(legOf('packages/agent-runtime/src/harness/mcp.ts'), 'rest', 'only the orchestrator is spread');
+});
+
+test("every leg proves some file of this checkout's contracts", () => {
+  const files = ROOTS.flatMap((root) => contractFilesUnder(path.join(ROOT, root))).map((f) => path.relative(ROOT, f));
+  for (const leg of LEGS) assert.ok(commandsOf(files, leg).length > 0, `${leg} proves a file`);
 });
 
 test('REFUSED: a leg of its own whose file holds no contract any more, by every leg', () => {

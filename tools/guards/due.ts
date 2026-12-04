@@ -90,7 +90,12 @@ export const WRITTEN: Readonly<Record<string, readonly string[]>> = {
   'design-system': ['design-system', 'web'],
   'contracts observe': ['agent-runtime'],
   'contracts approval-refusal': ['agent-orchestrator'],
-  'contracts rest': ['agent-runtime', 'agent-orchestrator', 'objects', 'api', 'cli', 'web', 'templates', 'design-system'],
+  'contracts orchestrator-1': ['agent-orchestrator'],
+  'contracts orchestrator-2': ['agent-orchestrator'],
+  'contracts orchestrator-3': ['agent-orchestrator'],
+  'contracts orchestrator-4': ['agent-orchestrator'],
+  'contracts orchestrator-5': ['agent-orchestrator'],
+  'contracts rest': ['agent-runtime', 'objects', 'api', 'cli', 'web', 'templates', 'design-system'],
 };
 
 type Pattern = { input: string; negated: boolean; matches: (file: string) => boolean };

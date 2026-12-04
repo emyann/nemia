@@ -386,6 +386,16 @@ test('the land step’s ci condition, once the pull request is merged, writes Tr
   );
 });
 
+test('the land step’s ci waits while the run’s branch is ahead of the head GitHub shows: the landing’s push is not shown yet', () => {
+  const { repo, head } = placed();
+  fs.writeFileSync(path.join(repo, 'a.ts'), 'export const a = 2;\n');
+  gitIn(repo, 'commit', '-qam', 'the base merged in by the landing');
+  const land = step('land', repo, { workspace: null, branch: null }, [served('ci', false, { name: 'ci' })]);
+  const r = pass(runOf(step('implement', repo, { status: 'done' }, []), land), [{ when: 'pr list', out: pull(head, [GREEN]) }]);
+  assert.equal(r.code, 0, r.err);
+  assert.deepEqual(r.written, [], 'no ci True for a head older than the branch');
+});
+
 /** The refresh a fixture gives the factory: it derives the one file, and the paths it owns, as flags of the watcher. */
 const REFRESH = ['--refresh', `printf 'cut\\n' > ${DERIVED} && git add ${DERIVED}`, '--derives', DERIVED];
 

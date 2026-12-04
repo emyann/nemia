@@ -29,7 +29,7 @@ export const turnWrite: TurnWrite = (r) => {
   if (r.pull === 'other') return 'refuse';
   if (r.held || r.pull === 'none') return 'wait';
   if (!r.ours) return 'refuse';
-  return r.refreshes && r.lacksBase ? 'refresh' : 'pass';
+  return r.lacksBase ? 'refresh' : 'pass';
 };
 
 /**

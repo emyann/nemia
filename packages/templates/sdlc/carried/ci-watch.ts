@@ -4,7 +4,7 @@
  * session token. It writes the two conditions the steps of `build` and `quick` wait on, so no check waits on CI:
  *
  * - `ci`, CI at the head of the run's pull request: `<name>` is the CI context branch protection requires of the base branch (`ciCheck`).
- *   The round's `ci` (implement) and the land step's, at the head the landing program will merge, refreshed or not.
+ *   The round's `ci` (implement) and the land step's, at the head the landing program will merge, brought up to the base.
  * - `base-ci`, CI at the merge commit the run landed as on the base branch, where `--wait-on-ci` is true (`landingWaitsOnCi`).
  *
  * Each pass, woken by a line of the factory's runs' watch (`follow.ts`) or every 30 s at the latest (`WF_CI_WATCH_SECONDS`), it lists
@@ -461,12 +461,11 @@ const short = (sha: string) => sha.slice(0, 12);
 type Asked = { id: string; step: ServedStep; tried: number; cwd: string; branch: string };
 
 /**
- * The commit the run's result branch is at, as git reads it in the step's own workspace, where that workspace is on the branch;
- * undefined where the step works elsewhere (the land step, a wait node, which has no workspace of its own).
+ * The commit the run's result branch is at, as git reads it in the repository of `a.cwd`, for every step, the land step included: the
+ * landing's push moves the branch before GitHub shows the pull request at it. Undefined where the repository has no such branch.
  */
 function tipOf(a: Asked) {
-  if (a.step.branch !== a.branch) return undefined;
-  const ran = run('git', ['rev-parse', a.branch], a.cwd);
+  const ran = run('git', ['rev-parse', '--verify', '-q', `refs/heads/${a.branch}`], a.cwd);
   return ran.status === 0 ? ran.out.trim() : undefined;
 }
 
@@ -539,9 +538,7 @@ function refreshed(a: Asked, pr: Pr, given: Given) {
       });
       return {
         status: 'Unknown' as const,
-        message: head
-          ? `#${pr.number} conflicted with \`${pr.baseRefName}\` only in files the factory derives: the base is merged into \`${pr.headRefName}\` and refreshed (\`${given.refresh}\`), ${short(head)} is pushed, and CI judges it`
-          : `#${pr.number} conflicts with \`${pr.baseRefName}\` on GitHub, but merging it changes nothing the refresh derives: waiting for GitHub to compute the merge again`,
+        message: `#${pr.number} conflicted with \`${pr.baseRefName}\` only in files the factory derives: the base is merged into \`${pr.headRefName}\` and refreshed (\`${given.refresh}\`), ${short(head)} is pushed, and CI judges it`,
       };
     } catch (err) {
       if (!(err instanceof Refusal)) throw err;

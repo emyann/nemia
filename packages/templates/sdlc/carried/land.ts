@@ -5,14 +5,14 @@
  * session, and passes once `turn`, `ci`, `landed` and `base-ci` are each written True for its try (`landed` alone with no remote).
  *
  * - **`turn`**, the landing's one slot (`land-write.ts`, `turnWrite`): only one run at a time holds it True with `landed` undecided, the
- *   oldest run first (`status.startedAt`, then name); every other waits, Unknown, naming the run it is behind. Where the factory names a
- *   refresh (`--refresh`, the command that derives the files `--derives` names) and the pull request's head lacks the base, the head is
- *   brought up to the base first (`refresh.ts`, the factory's `--install` run before it) and pushed, so `ci` judges the head that lands.
+ *   oldest run first (`status.startedAt`, then name); every other waits, Unknown, naming the run it is behind. Where the pull request's
+ *   head lacks the base, whether or not the factory names a refresh (`--refresh`, the command that derives the files `--derives` names),
+ *   the base is merged into the head first (`refresh.ts`, the factory's `--install` and command run where it names them) and pushed, so
+ *   `ci` judges the very tree that lands.
  * - **`landed`** on GitHub (`landWrite`): the run's own pull request merged with a merge commit at its head, `gh pr merge --merge
  *   --match-head-commit`, its title and description the message, then the repository's checkout fast-forwarded where it is clean on the
- *   base and behind. Only a pull request that is the run's own, mergeable, green at its head, current where the factory refreshes (it
- *   holds the base, or merging the base in changes nothing the refresh derives, tried again and taken back) and leaving no result branch
- *   out is merged.
+ *   base and behind. Only a pull request that is the run's own, mergeable, green at its head, holding the base after a fetch (a base that
+ *   moved after the turn is refused, with the retry) and leaving no result branch out is merged.
  * - **`landed`** with no remote (`localWrite`): the repository's own checkout, clean on the base, takes every result branch of the run in
  *   one `git merge --no-ff --no-commit`; the local check (`--local-check`) judges the merged tree and the merge is committed, or taken
  *   back and False written. The message: the subject is the first line of the run's brief, the body one line per commit of the result.
@@ -39,7 +39,7 @@ import { Refusal, base, git, run, seconds } from './exec.ts';
 import { followRuns, runsScope } from './follow.ts';
 import { type PassKind, readsNow } from './pace.ts';
 import { type Checkout, type Pull, landWrite, localWrite, turnWrite } from './land-write.ts';
-import { lacksBase, refresh, refreshes } from './refresh.ts';
+import { lacksBase, refresh } from './refresh.ts';
 
 /** A check of a step's current try as the api serves it, with the condition it waits on where it waits on one. */
 type ServedCheck = {
@@ -216,9 +216,8 @@ function readGithub(served: ServedRun, given: Given, holder: string | undefined)
 /** The turn: what the program does for `turn`, and the condition it writes for it. */
 function turnOf(served: ServedRun, waiting: ServedCheck, given: Given, holder: string | undefined, due: boolean) {
   const r = readGithub(served, given, holder);
-  const refreshes = given.refresh !== '';
-  const lacks = refreshes && r.ours && r.pr !== undefined && lacksBase(r.onto, r.pr.headRefOid, retryLine(r.id));
-  const act = turnWrite({ due, decided: decidedIn(waiting), held: r.held, pull: r.found.pull, ours: r.ours, refreshes, lacksBase: lacks });
+  const lacks = r.ours && r.pr !== undefined && lacksBase(r.onto, r.pr.headRefOid, retryLine(r.id));
+  const act = turnWrite({ due, decided: decidedIn(waiting), held: r.held, pull: r.found.pull, ours: r.ours, lacksBase: lacks });
   if (act === 'nothing') return undefined;
   if (act === 'pass')
     return {
@@ -226,7 +225,7 @@ function turnOf(served: ServedRun, waiting: ServedCheck, given: Given, holder: s
       message:
         r.found.pull === 'merged'
           ? `#${r.pr?.number} is merged already`
-          : `the landing's turn: ${short(r.pr?.headRefOid ?? '')} needs no refresh, and ci judges it`,
+          : `the landing's turn: ${short(r.pr?.headRefOid ?? '')} holds \`${r.onto}\`, and ci judges it`,
     };
   if (act === 'wait')
     return {
@@ -254,9 +253,7 @@ function turnOf(served: ServedRun, waiting: ServedCheck, given: Given, holder: s
     });
     return {
       status: 'True' as const,
-      message: head
-        ? `the landing's turn: \`${pr.headRefName}\` lacked \`${r.onto}\`, which is merged into it and refreshed (\`${given.refresh}\`); ${short(head)} is pushed, and ci judges it`
-        : `the landing's turn: merging \`${r.onto}\` into \`${pr.headRefName}\` changed nothing the refresh derives, so ci judges ${short(pr.headRefOid)} as it is`,
+      message: `the landing's turn: \`${pr.headRefName}\` lacked \`${r.onto}\`, which is merged into it${given.refresh ? ` and refreshed (\`${given.refresh}\`)` : ''}; ${short(head)} is pushed, and ci judges it`,
     };
   } catch (err) {
     if (!(err instanceof Refusal)) throw err;
@@ -322,37 +319,18 @@ function readLanded(served: ServedRun, given: Given) {
   const judge = pr !== undefined && !merged && r.ours;
   const green = judge ? greenAt(pr, given.check) : { ok: false, words: 'there is no pull request to judge' };
   const ready = judge && green.ok && mergeable === MERGEABLE && left.length === 0;
-  const stale = ready ? staleOf(r, pr, given) : '';
+  const stale = ready ? movedOf(r, pr) : '';
   return { r, head, left, mergeable, green, current: stale === '', stale };
 }
 
 /**
- * Why the head ci judged would not land as judged, or nothing where it would: where the factory names a refresh and the head lacks the
- * base, the refresh is tried again and taken back (`refreshes`), and a trial that changes nothing lands the head as it is, GitHub's merge
- * of it then holding the tree the refresh would have made. Read only where nothing else refuses the merge, since the trial runs the
- * factory's install and command.
+ * Why the head ci judged would not land as judged, or nothing where it would: the head lacks the base after a fetch, so the base moved
+ * after its turn and GitHub's merge commit would hold a tree ci did not judge. The next turn brings the head up again.
  */
-function staleOf(r: ReturnType<typeof readGithub>, pr: Pr, given: Given) {
+function movedOf(r: ReturnType<typeof readGithub>, pr: Pr) {
   const retry = retryLine(r.id);
-  if (given.refresh === '' || !lacksBase(r.onto, pr.headRefOid, retry)) return '';
-  const moved = `\`${r.onto}\` moved past ${short(pr.headRefOid)}, the head ci judged`;
-  const asked = {
-    pr: pr.number,
-    branch: pr.headRefName,
-    tip: pr.headRefOid,
-    onto: r.onto,
-    command: given.refresh,
-    derives: given.derives,
-    install: given.install,
-    retry,
-  };
-  try {
-    if (!refreshes(asked)) return '';
-  } catch (err) {
-    if (!(err instanceof Refusal)) throw err;
-    return `${moved}, and the refresh could not be tried on it: ${err.message.split('\n')[0]}`;
-  }
-  return `${moved}, and merging it in changes what the refresh (\`${given.refresh}\`) derives, so it would not land as judged: the next turn refreshes it`;
+  if (!lacksBase(r.onto, pr.headRefOid, retry)) return '';
+  return `\`${r.onto}\` moved past ${short(pr.headRefOid)}, the head ci judged, after its turn, so merging it would land a tree ci did not judge: the next turn brings it up to \`${r.onto}\` again`;
 }
 
 /** What the program does for `landed` on GitHub, and the condition it writes. */

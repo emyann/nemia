@@ -29,11 +29,14 @@ export type ActivationStage = 'installing' | 'failed' | 'installed';
 /** The harness shown as being activated, by its name, and how far it got. */
 export type HarnessActivation = { readonly name: string; readonly stage: ActivationStage };
 
-/** Whether `c`'s last install is still at work: filed and not yet started, or running. */
-const atWork = (c: ActivationChoiceRead) => c.install.lastInstall?.phase === 'pending' || c.install.lastInstall?.phase === 'running';
+/** Whether an install in each phase is still at work: filed and not yet started, or running; else it ended, either way. */
+const AT_WORK: Readonly<Record<FixPhase, boolean>> = { pending: true, running: true, succeeded: false, failed: false };
+
+/** Whether `c`'s last install is still at work. */
+const atWork = (c: ActivationChoiceRead) => c.install.lastInstall !== undefined && AT_WORK[c.install.lastInstall.phase];
 
 /** Whether `c`'s last install ended, either way. */
-const ended = (c: ActivationChoiceRead) => c.install.lastInstall?.phase === 'succeeded' || c.install.lastInstall?.phase === 'failed';
+const ended = (c: ActivationChoiceRead) => c.install.lastInstall !== undefined && !AT_WORK[c.install.lastInstall.phase];
 
 /** How far `c`'s activation got, or undefined where it is in none of the stages: no install started, or installed and signed in. */
 const stageOf = (c: ActivationChoiceRead) => {

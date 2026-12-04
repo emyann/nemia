@@ -5,8 +5,11 @@
 import { PROPOSAL_OFFERS, type ProposalPhase } from 'objects';
 import type { ProposalBefore, ProposalOrderFacts } from '../../contracts/proposal.contract.ts';
 
-/** What waits on the person first, then the newer of one kind first; even where nothing tells them apart. */
-const proposalBefore: ProposalBefore = (a: ProposalOrderFacts, b: ProposalOrderFacts) => {
+/**
+ * What waits on the person first, then the newer of one kind first; even where nothing tells them apart.
+ * @public tsverify proves it through this export.
+ */
+export const proposalBefore: ProposalBefore = (a: ProposalOrderFacts, b: ProposalOrderFacts) => {
   if (a.waiting !== b.waiting) return a.waiting ? -1 : 1;
   if (a.at === b.at) return 0;
   return a.at > b.at ? -1 : 1;

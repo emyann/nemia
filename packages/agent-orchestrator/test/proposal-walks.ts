@@ -9,6 +9,7 @@
  * larger than a record holds (`Invalid`), nothing written.
  */
 import type { Proposal, ProposalPhase } from 'objects';
+import { thisProcess } from '../src/daemon/daemon.store.ts';
 import { proposalMove, type ProposalEvent } from '../src/proposal/machine.ts';
 import type { AsyncDoorWalk } from './door-walks.ts';
 import { acted, settled } from './door-walks.ts';
@@ -117,7 +118,7 @@ export const PROPOSAL_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       walk: async ({ door }) => {
         await settled(door.proposals.create(aProposal('implementer-bbbbb')));
         const made = await settled(door.proposals.create(aProposal('shipper-aaaaa')));
-        await settled(door.proposals.move(made, 'decline', kept(made)));
+        await settled(door.proposals.move(made, 'decline', kept(made), thisProcess()));
         const { items, revision } = await settled(door.proposals.listed('acme'));
         return { names: items.map((p) => p.metadata.name), atLeastEach: items.every((p) => revision >= revisionOf(p)) };
       },
@@ -194,12 +195,12 @@ export const PROPOSAL_WALKS: Readonly<Record<string, readonly Walk[]>> = {
         for (const [phase, path] of Object.entries(PATHS)) {
           const name = `implementer-${phase.slice(0, 5)}`;
           let at = await settled(door.proposals.create(aProposal(name)));
-          for (const event of path) at = await settled(door.proposals.move(at, event, kept(at)));
+          for (const event of path) at = await settled(door.proposals.move(at, event, kept(at), thisProcess()));
           const outcomes: string[] = [];
           for (const event of EVENTS) {
             const read = await settled(door.proposals.read('acme', name));
             if (read === undefined) throw new Error(`${name} is not there`);
-            const asked = await acted(door.proposals.move(read, event, kept(read)));
+            const asked = await acted(door.proposals.move(read, event, kept(read), thisProcess()));
             const after = await settled(door.proposals.read('acme', name));
             outcomes.push(
               'refused' in asked
@@ -218,8 +219,8 @@ export const PROPOSAL_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       name: 'REFUSED: one moved from a revision it is no longer at is Conflict, and what was written stands',
       walk: async ({ door }) => {
         const made = await settled(door.proposals.create(aProposal('implementer-aaaaa')));
-        await settled(door.proposals.move(made, 'decline', kept(made)));
-        const stale = await acted(door.proposals.move(made, 'approve', kept(made)));
+        await settled(door.proposals.move(made, 'decline', kept(made), thisProcess()));
+        const stale = await acted(door.proposals.move(made, 'approve', kept(made), thisProcess()));
         return [stale, (await settled(door.proposals.read('acme', 'implementer-aaaaa')))?.status.phase];
       },
       says: [{ refused: 'Conflict' }, 'declined'],
@@ -230,7 +231,7 @@ export const PROPOSAL_WALKS: Readonly<Record<string, readonly Walk[]>> = {
         const made = await settled(door.proposals.create(aProposal('implementer-aaaaa')));
         const blind = { ...made, metadata: { ...made.metadata, resourceVersion: '' } };
         return [
-          await acted(door.proposals.move(blind, 'decline', kept(made))),
+          await acted(door.proposals.move(blind, 'decline', kept(made), thisProcess())),
           (await settled(door.proposals.read('acme', 'implementer-aaaaa')))?.status.phase,
         ];
       },
@@ -248,9 +249,9 @@ export const PROPOSAL_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       name: 'a claim writes this process as its holder, and a move out of applying drops it',
       walk: async ({ door }) => {
         const made = await settled(door.proposals.create(aProposal('implementer-aaaaa')));
-        const approved = await settled(door.proposals.move(made, 'approve', kept(made)));
-        const claimed = await settled(door.proposals.move(approved, 'claim', kept(approved)));
-        const ended = await settled(door.proposals.move(claimed, 'apply', kept(claimed)));
+        const approved = await settled(door.proposals.move(made, 'approve', kept(made), thisProcess()));
+        const claimed = await settled(door.proposals.move(approved, 'claim', kept(approved), thisProcess()));
+        const ended = await settled(door.proposals.move(claimed, 'apply', kept(claimed), thisProcess()));
         return [
           approved.status.applyingBy === undefined,
           claimed.status.applyingBy?.pid === process.pid,

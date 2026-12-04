@@ -11,6 +11,7 @@ import { RESOURCE_PLURALS, type Proposal, type ProposedObject } from 'objects';
 import type { ApplyAction } from '../../contracts/proposal-apply.contract.ts';
 import type { Refusal } from '../refusal/refusal.ts';
 import { proposalApproval } from '../approval/index.ts';
+import { thisProcess } from '../daemon/daemon.store.ts';
 import { EVENT_OF_ACTION, PROPOSAL_PASS } from '../proposal/machine.ts';
 import { proposalApply, proposingRunOf, type RunState } from './apply.ts';
 import { currentOf, readFresh, type ProposalPlace } from '../propose/current.verb.ts';
@@ -166,7 +167,7 @@ export const applyProgram = Effect.fn('applyProgram')(function* (
         again,
       ),
     );
-  const claim = yield* Effect.result(door.move(proposal, 'claim', statusWith(proposal, {})));
+  const claim = yield* Effect.result(door.move(proposal, 'claim', statusWith(proposal, {}), thisProcess()));
   if (claim._tag === 'Failure') {
     if (claim.failure._tag !== 'Conflict') return yield* Effect.fail(claim.failure);
     return yield* door.read(factory, name);

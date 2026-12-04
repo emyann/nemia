@@ -23,7 +23,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Context, Effect, Option, Result, Schema, Semaphore } from 'effect';
 import { Proposal, type ProposalStatus } from 'objects';
-import { thisProcess } from '../daemon/daemon.store.ts';
 import { PROPOSAL_INITIAL, proposalMove, type ProposalEvent } from './machine.ts';
 import { checked, fromThrow, rootedDoor } from '../door/door.store.ts';
 import { factoryNameRefusal } from '../factory/factory.ts';
@@ -31,6 +30,9 @@ import { firstPiece } from '../piece/piece.ts';
 import { firstRefusal } from '../record/record.store.ts';
 import { Conflict, Invalid, Missing, type Refusal } from '../refusal/refusal.ts';
 import { keyspaceAt, keyspaceFile, RECORD_CEILING, type KeyRecord, type KeyRefused, type Keyspace } from '../keyspace/keyspace.store.ts';
+
+/** The process that applies a proposal: its pid, and when it started where the machine says, as `thisProcess` names it. */
+export type ProposalHolder = { readonly pid: number; readonly procStart?: number };
 
 /** A proposal as a program makes it: its status without the phase and the claim, which the door writes. */
 export type ProposalMade = Omit<Proposal, 'status'> & { readonly status: Omit<ProposalStatus, 'phase' | 'applyingBy'> };
@@ -49,7 +51,8 @@ type ProposalRecordsShape = {
 
 /**
  * The Proposal door's shape: a factory's proposals listed (with the revision they were read at), one read, one made (`waiting`), one
- * moved by an event: `move` takes the proposal as it was read, the event, and its status as it is to stand but for the phase and the claim.
+ * moved by an event: `move` takes the proposal as it was read, the event, its status as it is to stand but for the phase and the claim,
+ * and, for a claim, the process that applies it.
  */
 export type ProposalDoorShape = {
   readonly proposals: {
@@ -62,6 +65,7 @@ export type ProposalDoorShape = {
       proposal: Proposal,
       event: ProposalEvent,
       status: Omit<ProposalStatus, 'phase' | 'applyingBy'>,
+      holder?: ProposalHolder,
     ) => Effect.Effect<Proposal, Refusal>;
   };
 };
@@ -265,7 +269,7 @@ export function proposalDoorOver(records: ProposalRecordsShape) {
         Effect.flatMap(proposalChecked({ ...proposal, status: { ...proposal.status, phase: PROPOSAL_INITIAL } }), (p) =>
           records.proposals.create(p),
         ),
-      move: (proposal, event, status) =>
+      move: (proposal, event, status, holder) =>
         Effect.gen(function* () {
           yield* fromThrow(() => {
             if (proposal.metadata.resourceVersion === '')
@@ -281,7 +285,13 @@ export function proposalDoorOver(records: ProposalRecordsShape) {
               }),
             );
           const { applyingBy: _held, ...kept }: Omit<ProposalStatus, 'phase'> = { ...status };
-          const claim = move.to === 'applying' ? { applyingBy: thisProcess() } : {};
+          if (move.to === 'applying' && holder === undefined)
+            return yield* Effect.fail(
+              new Invalid({
+                message: `a claim of the proposal ${proposal.metadata.name} names no process: give the process that applies it (thisProcess()).`,
+              }),
+            );
+          const claim = move.to === 'applying' && holder !== undefined ? { applyingBy: holder } : {};
           const next = yield* proposalChecked({ ...proposal, status: { ...kept, ...claim, phase: move.to } });
           return yield* update(next);
         }),

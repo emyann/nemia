@@ -25,6 +25,7 @@ import { approveProgram, declineProgram, proposalGet } from '../src/approval/app
 import { applyProgram } from '../src/apply/apply.verb.ts';
 import { mintPersonToken, revokePersonToken } from '../src/token/token.store.ts';
 import { proposalsPass } from '../src/apply/pass.verb.ts';
+import { thisProcess } from '../src/daemon/daemon.store.ts';
 import { ProposalDoor } from '../src/proposal/proposal.store.ts';
 import { currentOf } from '../src/propose/current.verb.ts';
 import { PERSON } from '../src/caller/caller.ts';
@@ -541,7 +542,7 @@ test('a proposal an apply claimed is refused a decline, and a pass fails the cla
   const name = await approvedRunEnd('claimed', 'r-claim');
   const read = await run(proposalGet('claimed', name));
   const { phase: _phase, ...status } = read.status;
-  const claimed = await run(Effect.flatMap(ProposalDoor, (d) => d.proposals.move(read, 'claim', status)));
+  const claimed = await run(Effect.flatMap(ProposalDoor, (d) => d.proposals.move(read, 'claim', status, thisProcess())));
   assert.equal(claimed.status.phase, 'applying');
   assert.equal((await refusalOf(declineProgram(PERSON, 'claimed', name)))._tag, 'Conflict');
   assert.equal((await run(proposalGet('claimed', name))).status.phase, 'applying');

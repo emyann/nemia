@@ -1098,6 +1098,15 @@ describe('getTask and listTasks answer a session as the harness sees it, and els
     );
     assert.deepEqual(sightingOf(inList[0]), job, 'observe reads the harness, unchanged');
 
+    const exiting = harness();
+    exiting.journal.set('t-h', held());
+    exiting.sessions.set('ae/t-h/1', { ...job, state: 'working' });
+    assert.equal(
+      (await exiting.handler.getTask({ tenant: '', id: 'ae/t-h/1' }, ctx)).status.state,
+      TaskState.TASK_STATE_INPUT_REQUIRED,
+      'listed working while its harness exits, as Codex is once the engine ended the attempt on its statement: it waits as the view does',
+    );
+
     const gone = harness();
     gone.journal.set('t-h', held());
     const off = await gone.handler.getTask({ tenant: '', id: 'ae/t-h/1' }, ctx);
@@ -1116,14 +1125,14 @@ describe('getTask and listTasks answer a session as the harness sees it, and els
       ['not held open', held().map((e) => (e.kind === 'filed' ? { ...e, holdOpen: undefined } : e))],
     ];
     for (const [what, events] of cases) {
-      for (const listedDone of [true, false]) {
+      for (const listed of ['completed', 'working', undefined] as const) {
         const h = harness();
         h.journal.set('t-h', events);
-        if (listedDone) h.sessions.set('ae/t-h/1', { sessionId: 'job-1', state: 'completed', nativeId: 'conv-h' });
+        if (listed) h.sessions.set('ae/t-h/1', { sessionId: 'job-1', state: listed, nativeId: 'conv-h' });
         assert.equal(
           (await h.handler.getTask({ tenant: '', id: 'ae/t-h/1' }, ctx)).status.state,
-          TaskState.TASK_STATE_COMPLETED,
-          `${what}, ${listedDone ? 'listed done' : 'let go'}`,
+          listed === 'working' ? TaskState.TASK_STATE_WORKING : TaskState.TASK_STATE_COMPLETED,
+          `${what}, ${listed ? `listed ${listed}` : 'let go'}: the harness's word`,
         );
       }
     }

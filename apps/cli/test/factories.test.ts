@@ -8,9 +8,11 @@
 import { afterAll, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
+import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parse, stringify } from 'yaml';
+import { METADATA_ACCEPT } from 'objects';
 import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
 import { type Said, servedStore, write } from './served.ts';
@@ -176,6 +178,35 @@ describe('a person files a factory, wires its parts, sees each in the listing, a
     assert.match(listed, /^NAME +ORIGIN +TYPE +URL +STATE +TOOLS +ERROR/m);
     assert.match(listed, /^docs +http +https:\/\/b\.example\/mcp +\S+/m);
     assert.equal(await out(['get', 'mcpservers/docs', '-n', 'mill', '-o', 'name']), 'mcpservers/docs\n');
+    const seen: Array<{ url: string; accept: string }> = [];
+    const lease = path.join(store.root, 'daemon.json');
+    const proxy = http.createServer((req, res) => {
+      seen.push({ url: req.url ?? '', accept: String(req.headers['accept'] ?? '') });
+      const headers = Object.fromEntries(
+        Object.entries(req.headers).flatMap(([k, v]) => (typeof v === 'string' && k !== 'host' ? [[k, v]] : [])),
+      );
+      void fetch(new URL(req.url ?? '/', store.url), { headers }).then(async (answered) => {
+        res.writeHead(answered.status, { 'content-type': answered.headers.get('content-type') ?? 'application/json' });
+        res.end(await answered.text());
+      });
+    });
+    await new Promise<void>((resolve) => proxy.listen(0, '127.0.0.1', resolve));
+    const address = proxy.address();
+    assert.ok(address !== null && typeof address === 'object');
+    fs.writeFileSync(lease, JSON.stringify({ url: `http://127.0.0.1:${address.port}` }));
+    try {
+      await out(['get', 'mcpservers/docs', '-n', 'mill', '-o', 'name']);
+      await out(['get', 'mcpservers/docs', '-n', 'mill', '-o', 'json']);
+    } finally {
+      fs.writeFileSync(lease, JSON.stringify({ url: store.url }));
+      proxy.closeAllConnections();
+      await new Promise((resolve) => proxy.close(resolve));
+    }
+    const reads = seen.filter((s) => s.url.endsWith('/mcpservers/docs'));
+    assert.equal(reads.length, 2, JSON.stringify(seen));
+    assert.ok(reads[0]?.accept.startsWith(METADATA_ACCEPT), 'a name alone asks for the metadata');
+    assert.ok(reads[0]?.accept.includes('application/json;q=0.9'), 'and offers the full object');
+    assert.ok(!reads[1]?.accept.includes(METADATA_ACCEPT), 'a json read asks for the object whole');
     const none = await nemia(['get', 'mcpservers/none', '-n', 'mill', '-o', 'name']);
     assert.equal(none.code, 2, none.err);
     assert.equal(await out(['delete', 'mcpservers/docs', '-n', 'mill']), 'mcpservers/docs deleted\n');

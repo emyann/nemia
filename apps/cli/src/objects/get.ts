@@ -59,7 +59,7 @@ Read the objects of a resource the api serves, or one by its name. The resources
       --output-watch-events    with -w and -o json or yaml, print each change as {type, object}, which tells a removal from a change
   -l, --selector <selector>    a label selector (team=core), given again for another, of which one must take an object
       --field-selector <term>  runs only: the runs in one state or outcome (status.state!=finished)
-  -o, --output <format>        json, yaml (each read back by nemia apply -f), name or wide (every column); a table where none is typed
+  -o, --output <format>        json, yaml (each read back by nemia apply -f), name or wide (every column); a table where none is typed. A one-object -o name asks for its metadata alone
       --show-labels            a table with the labels of each object
   -L, --label-columns <key>    a table with a column of that label, given again for another
 

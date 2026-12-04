@@ -58,16 +58,16 @@ export type StepState =
  * with its check run again (`retry`, `recheck`), see the calls refused it (`denied`), or answer the session asking through its
  * harness (`continue`). Null where nothing is asked of a person.
  */
-export type StepAnswer = 'answer' | 'approve' | 'enough' | 'raise' | 'retry' | 'recheck' | 'denied' | 'continue';
+type StepAnswer = 'answer' | 'approve' | 'enough' | 'raise' | 'retry' | 'recheck' | 'denied' | 'continue';
 
 /**
  * Whether the composer may say something to a step's session: `open` where the session is in flight, `paused` where the store's pause
  * parked it, `unstarted` where it was not filed to start, `unknown` where the engine has no record of its task, `ended` for the rest.
  */
-export type StepSay = 'open' | 'paused' | 'unstarted' | 'unknown' | 'ended';
+type StepSay = 'open' | 'paused' | 'unstarted' | 'unknown' | 'ended';
 
 /** What the board knows of a step in a state, from one row: who it waits on, where the box stands, what is offered, what may be said. */
-export interface StepFacts {
+interface StepFacts {
   /** Who the step waits on: a human gate, a session asking, work to try again that only a person sends; null where nobody. */
   readonly waits: 'gate' | 'session' | 'retry' | null;
   /** Where the step stands for the run page's result box. */
@@ -133,12 +133,6 @@ const AT_A_GATE: ReadonlySet<StepState> = statesWhere((facts) => facts.waits ===
 
 /** The states of a step that failed and that no person's word makes go on. */
 const FAILURES: ReadonlySet<StepState> = statesWhere((facts) => facts.stands === 'failed');
-
-/**
- * A step's facts in `state`.
- * @param state The step's state.
- */
-export const factsOf = (state: StepState) => STEP_FACTS[state];
 
 /**
  * Whether a step in `state` waits on a person's word (`WAITS_ON_A_PERSON`). On a run somebody called off, nobody waits any more.

@@ -447,10 +447,11 @@ here.
   `formKeyOf` in `lib/agents.ts`).
 - A step's state is read from the codes the api carries (`phase`, `reason`, a check's `verdict`), never from its sentence (`message`),
   which is shown as it comes. A reason the api adds is in `objects`' words the board reads (`STEP_REASONS`), and the compiler refuses the
-  board until `STATE_OF` (`lib/status.ts`) draws it: add its state there, its drawing
-  (`stateDrawn`, whose hue gives the chip's class and the minimap's fill) and `offersOf`, and its words in `PERSON` (`lib/words.ts`:
+  board until `STATE_OF` (`lib/status.ts`) draws it: add its state there and its row in `STEP_FACTS`
+  (`lib/status.ts`: who it waits on, where the result box stands, what `offersOf` offers, whether a say is open), its drawing
+  (`stateDrawn`, whose hue gives the chip's class and the minimap's fill), and its words in `PERSON` (`lib/words.ts`:
   rail, meaning, and the words of its wait if the api lists it as waiting on a person), in the same change; the compiler refuses a state
-  `PERSON` lacks. A card's kind is its phase's (`kindOf`).
+  `PERSON` lacks. A card's kind is its phase's (`kindOf`), except a failed step that waits on a person (a failed check), which is a gate.
 - A page that must agree with a verb's refusal reads the package's decision (`Decidable.awaiting`), never the list's `toDecide`.
 - A read or a write decodes its answer with `objects`' schema (`call`, `lib/api/objects.ts`): every key it declares required, an unknown
   key dropped; a write says with its `may` words what to look at before sending it again, and an answer that does not decode is an

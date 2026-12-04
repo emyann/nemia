@@ -49,15 +49,21 @@ export const Answering: StoryObj = {
 };
 
 /** The stop's write is out: the button shows the pending mark and takes no press. */
-export const StopPending: StoryObj = {
+export const StopPending: StoryObj<typeof Composer> = {
+  args: {
+    ...SAID,
+    placeholder: 'She is answering',
+    off: false,
+    stop: { label: 'Stop her answer', press: () => {}, pending: true },
+  },
   play: async ({ canvasElement }) => {
     const stop = canvasElement.querySelector<HTMLButtonElement>('[data-chat-button="stop"]')!;
     await expect(stop).toBeDisabled();
     await expect(stop.querySelector('[data-pending]')).not.toBeNull();
   },
-  render: () => (
+  render: (args) => (
     <div style={PANEL}>
-      <Composer {...SAID} placeholder="She is answering" off={false} stop={{ label: 'Stop her answer', press: () => {}, pending: true }} />
+      <Composer {...args} />
     </div>
   ),
 };

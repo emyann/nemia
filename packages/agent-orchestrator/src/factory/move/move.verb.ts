@@ -27,6 +27,7 @@ import { ARCHIVE_LIMIT, packArchive, unpackArchive } from '../../archive/archive
 import { templateGiven } from '../../template/given.store.ts';
 import { treeDir } from '../applied/applied.store.ts';
 import { cloned } from '../clones/clones.verb.ts';
+import { cloneTarget } from '../clones/clones.ts';
 import { volumeRefusal } from '../volume/volume.ts';
 import { isDirectory, runId } from '../../record/record.store.ts';
 import { firstPiece } from '../../piece/piece.ts';
@@ -173,8 +174,25 @@ function writableDecided(home: string, source: Factory, typed: Readonly<Record<s
 }
 
 /**
- * Each volume of `source` as the target in the store `home` takes it, writable (`writableDecided`) or read-only (`volumeOnTarget` over
- * `volumeRefusal`) as its record says, what `write` typed for each by its key; a key typed that names none of them refused too.
+ * The read-only volume `volume`, named `key`, given the git URL `url`, as the target in the store `home` takes it: its clone there, as
+ * `nemia factory add --volume <url>:ro` gives one (`volumesGiven`), with the URL it is cloned from, into `out`; a URL the target
+ * refuses refused, naming the flag.
+ */
+function readOnlyCloned(home: string, source: Factory, key: string, url: string, out: Decided) {
+  try {
+    const [read] = volumesGiven(home, source.name, [`${url}:ro`], process.cwd());
+    if (read !== undefined) out.volumes[key] = read.path;
+    if (read?.origin !== undefined) out.clonedFrom[read.path] = read.origin;
+  } catch (err) {
+    if (!isRefusal(err)) throw err;
+    out.refused.push(`--volume ${key}=${url}: ${err.message}`);
+  }
+}
+
+/**
+ * Each volume of `source` as the target in the store `home` takes it, writable (`writableDecided`) or read-only as its record says, a
+ * read-only one given a git URL cloned (`readOnlyCloned`) and any other mounted at a folder (`volumeOnTarget` over `volumeRefusal`),
+ * what `write` typed for each by its key; a key typed that names none of them refused too.
  */
 function decided(home: string, source: Factory, write: FactoryImportWrite) {
   const out: Decided = { writable: {}, clonedFrom: {}, volumes: {}, refused: [] };
@@ -185,6 +203,10 @@ function decided(home: string, source: Factory, write: FactoryImportWrite) {
   for (const volume of readOnly) {
     const key = volumeKey(volume);
     const typed = typedVolumes[key];
+    if (typed !== undefined && cloneTarget(typed).kind !== 'path') {
+      readOnlyCloned(home, source, key, typed, out);
+      continue;
+    }
     const refusal = volumeRefusal(onTarget, { path: typed ?? volume.path, readOnly: volume.readOnly }, home, isDirectory);
     const mounted = volumeOnTarget({ name: key, path: volume.path }, typed, refusal);
     if (mounted.kind === 'refused') out.refused.push(mounted.message);

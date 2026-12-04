@@ -236,18 +236,9 @@
       "meaning": "a factory's rules, told to every agent hired into it, and its instruction, what Nemia is to know of it: read together by `nemia factory words <name>` and written one part a call, by a flag each (`--rules`, `--instruction`, and `--path`, `--store` or `--clear-place` for where the instruction is kept; `--clear-rules` and `--clear-instruction` take a part off). An agent never writes the rules or the instruction's words, and proposes them instead (`PROPOSED_INSTEAD`); where the instruction is kept it asks the person to set.",
       "type": "FactoryWords",
       "retired": [
-        {
-          "spelling": "factory rules",
-          "card": "tool-reduction: One read and one write for a factory's words"
-        },
-        {
-          "spelling": "factory instruction",
-          "card": "tool-reduction: One read and one write for a factory's words"
-        },
-        {
-          "spelling": "factory instruct",
-          "card": "tool-reduction: One read and one write for a factory's words"
-        }
+        { "spelling": "factory rules", "card": "tool-reduction: One read and one write for a factory's words" },
+        { "spelling": "factory instruction", "card": "tool-reduction: One read and one write for a factory's words" },
+        { "spelling": "factory instruct", "card": "tool-reduction: One read and one write for a factory's words" }
       ]
     },
     {
@@ -302,7 +293,7 @@
     },
     {
       "term": "Factory move",
-      "meaning": "a factory read whole from one store and filed on another, under two client contexts (`nemia factory move <name> --to <context>`): its file, its folder but what stays with the source's store (`FOLDER_STAYS`: its proposals and harness state), its template and the cards no run was started from; runs never move, and the source is never written. Before the target writes anything, each volume is given what was typed for it, by its name or by its path on the source where it has none (`--volume <name>=<url|path>`), writable or read-only as its record says: a writable one, a repository, as `nemia factory add --volume <url|path>:rw` would be given it, what was typed over the URL the source recorded as its origin, a folder with neither refused (`RepoOnTarget`); a read-only one mounted at the path typed for it or its own, judged as `nemia apply -f volume.yaml -n <factory>` judges one, a path the target refuses refused (`VolumeOnTarget`); both proved by `packages/agent-orchestrator/contracts/factory-move.contract.ts`, in `packages/agent-orchestrator/src/factory/move/move.ts`. The target trusts none of its places: the person trusts them, and removes the source.",
+      "meaning": "a factory read whole from one store and filed on another, under two client contexts (`nemia factory move <name> --to <context>`): its file, its folder but what stays with the source's store (`FOLDER_STAYS`: its proposals and harness state), its template and the cards no run was started from; runs never move, and the source is never written. Before the target writes anything, each volume is given what was typed for it, by its name or by its path on the source where it has none (`--volume <name>=<url|path>`), writable or read-only as its record says: a writable one, a repository, as `nemia factory add --volume <url|path>:rw` would be given it, what was typed over the URL the source recorded as its origin, a folder with neither refused (`RepoOnTarget`); a read-only one cloned from a git URL typed for it, as `nemia factory add --volume <url>:ro` clones one, or mounted at the path typed for it or its own, judged as `nemia apply -f volume.yaml -n <factory>` judges one, a path the target refuses refused (`VolumeOnTarget`); both proved by `packages/agent-orchestrator/contracts/factory-move.contract.ts`, in `packages/agent-orchestrator/src/factory/move/move.ts`. The target trusts none of its places: the person trusts them, and removes the source.",
       "type": "RepoOnTarget",
       "see": {
         "label": "Factories",

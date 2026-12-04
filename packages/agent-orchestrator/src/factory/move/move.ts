@@ -100,12 +100,12 @@ const renamedIn = (values: Readonly<Record<string, string>>, renamed: Readonly<R
 /**
  * The volume `volume` of a factory on the source as the target files it: a writable one at its repository's folder there
  * (`onTarget.writable`), with the URL it was cloned from where the target cloned it (`onTarget.clonedFrom`) and none where it was given a
- * folder; a read-only one at its decided path (`onTarget.volumes`); its name and its mark kept.
+ * folder; a read-only one at its decided path (`onTarget.volumes`), with the URL it was cloned from where the target cloned it from one
+ * typed; its name and its mark kept.
  */
 const volumeOnTargetOf = (volume: Volume, onTarget: OnTarget) => {
   const { origin: _origin, ...own } = volume;
-  if (volume.readOnly) return { ...own, path: onTarget.volumes[volumeKey(volume)] ?? volume.path };
-  const at = onTarget.writable[volume.path] ?? volume.path;
+  const at = volume.readOnly ? (onTarget.volumes[volumeKey(volume)] ?? volume.path) : (onTarget.writable[volume.path] ?? volume.path);
   const origin = onTarget.clonedFrom[at];
   return { ...own, path: at, ...(origin === undefined ? {} : { origin }) };
 };

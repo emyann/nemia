@@ -58,7 +58,7 @@ export type MoveCards = (typeof MOVE_CARDS)[number];
 /**
  * A factory filed on this store from another's export (`POST /api/factories/<name>/import`): the `export` as the source answered it, the
  * value given for each volume by its name, or by its path on the source where it has no name (`volumes`: a git URL to clone or a folder
- * of this machine by its whole path for a writable one, a folder for a read-only one), and `from`, the store it
+ * of this machine by its whole path, writable or read-only as the volume's record says), and `from`, the store it
  * came from, as the moved cards' line names it. All of it is decided before anything is written, and nothing is left of a filing that
  * fails.
  */
@@ -67,7 +67,7 @@ export const FactoryImportWrite = Schema.Struct({
   volumes: Schema.optionalKey(
     Schema.Record(Schema.String, Schema.String).annotate({
       description:
-        'The value for each volume by its name, or by its path on the source where it has no name: a git URL to clone or a folder of this machine by its whole path for a writable one, a folder for a read-only one.',
+        'The value for each volume by its name, or by its path on the source where it has no name: a git URL to clone or a folder of this machine by its whole path, writable or read-only as the volume says.',
     }),
   ),
   from: Schema.String.annotate({ description: "The store the factory came from, as the moved cards' line names it." }),

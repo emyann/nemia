@@ -286,7 +286,8 @@ source's runs and callers.
 - **Read-only volumes** keep their path if the target accepts it, judged the way `nemia apply -f volume.yaml -n <factory>` judges one there. If it doesn't,
   the move is rejected, with the `--volume <name>=<path>` to use. A folder
   inside the target's store is rejected just as `nemia apply -f volume.yaml -n <factory>` would reject it there, including a clone another factory
-  works on: mount a folder outside the store.
+  works on: mount a folder outside the store. A read-only volume given a git URL with `--volume` is cloned on the target, as
+  `nemia factory add --volume <url>:ro` clones one.
 - **Nothing is written on the target** if the move is rejected or fails partway: no file, no folder, no card. A repository already
   cloned may stay on disk, and a second try reuses it.
 - **The move never trusts the factory.** Run `nemia factory trust <name>` in the target's context once you have reviewed what it

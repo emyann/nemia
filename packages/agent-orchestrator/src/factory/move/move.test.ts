@@ -58,6 +58,17 @@ describe('factoryOnTarget: the factory as the target files it', () => {
       ],
     );
   });
+  test('a read-only volume the target cloned from a URL typed for it keeps that URL as its origin', () => {
+    const moved = factoryOnTarget(SOURCE, {
+      ...TARGET,
+      volumes: { data: '/dst/clones/git.example/acme/data' },
+      clonedFrom: { ...TARGET.clonedFrom, '/dst/clones/git.example/acme/data': 'https://git.example/acme/data.git' },
+    });
+    assert.deepEqual(
+      moved.volumes.filter((v) => v.readOnly),
+      [{ path: '/dst/clones/git.example/acme/data', readOnly: true, name: 'data', origin: 'https://git.example/acme/data.git' }],
+    );
+  });
   test('a whole path typed enters its repositories with no origin', () => {
     const moved = factoryOnTarget(SOURCE, { ...TARGET, clonedFrom: {} });
     assert.equal(

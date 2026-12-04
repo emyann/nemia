@@ -350,7 +350,7 @@ and a held task's signed attempt `INPUT_REQUIRED` on `getTask`. What is still di
   default; the engine's `observe` lists without them and reads the sighting, unchanged. **The files a step collected are
   not Artifacts here**: they are the orchestrator's, for its own Task (stage 6).
 - **`getTask` and `listTasks` differ on a held task that waits.** `getTask` reads the journal for a session listed `done`,
-  or listed not at all, and answers `INPUT_REQUIRED` for the attempt that signed while `waitsForInput` holds; the listing
+  or listed not at all, and answers `INPUT_REQUIRED` for the attempt that signed while the lifecycle takes an answer (`verbMove`), so a task asked to stop is not waiting; the listing
   says `COMPLETED`, the harness's word, since the engine's `observe` reads it and `sightingOf` needs the Task's state to be
   the sighting's. One journal read per `getTask` of a finished session; the engine never calls `getTask`. A Task is still
   one attempt: a held task's turns are Tasks of their own, sharing a context.

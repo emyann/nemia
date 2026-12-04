@@ -125,6 +125,90 @@ export const TASK_PHASES = [
 ] as const;
 export type TaskPhase = (typeof TASK_PHASES)[number];
 
+/** The outcome a task settled in, by its phase, or `null` for a phase of a task not settled. */
+export const SETTLED_IN: Record<TaskPhase, Outcome | null> = {
+  pending: null,
+  starting: null,
+  working: null,
+  quiescent: null,
+  'needs-human': null,
+  'input-required': null,
+  idle: null,
+  restarting: null,
+  'between-attempts': null,
+  ending: null,
+  stopping: null,
+  succeeded: 'succeeded',
+  failed: 'failed',
+  stopped: 'stopped',
+};
+
+/**
+ * How the attempt of a task left in a phase ended: as the phase settles it, `succeeded` for a turn that ended and waits on a
+ * person, else not yet.
+ */
+export const ATTEMPT_ENDED_IN: Record<TaskPhase, Outcome | null> = { ...SETTLED_IN, 'input-required': 'succeeded' };
+
+/** Whether a task in a phase has a process at work or asked to stop, and so counts as running (`working`, `quiescent`, `stopping`). */
+export const RUNS_IN: Record<TaskPhase, boolean> = {
+  pending: false,
+  starting: false,
+  working: true,
+  quiescent: true,
+  'needs-human': false,
+  'input-required': false,
+  idle: false,
+  restarting: false,
+  'between-attempts': false,
+  ending: false,
+  stopping: true,
+  succeeded: false,
+  failed: false,
+  stopped: false,
+};
+
+/** Whether a task in a phase is at work on its attempt (`working`, `quiescent`). */
+export const AT_WORK_IN: Record<TaskPhase, boolean> = { ...RUNS_IN, stopping: false };
+
+/** Whether a task in a phase waits on a person at its session (`needs-human`). */
+export const WAITS_ON_A_PERSON_IN: Record<TaskPhase, boolean> = {
+  pending: false,
+  starting: false,
+  working: false,
+  quiescent: false,
+  'needs-human': true,
+  'input-required': false,
+  idle: false,
+  restarting: false,
+  'between-attempts': false,
+  ending: false,
+  stopping: false,
+  succeeded: false,
+  failed: false,
+  stopped: false,
+};
+
+/**
+ * Whether a task left in a phase has started nothing: `always` for a task `pending`, `unless-it-ran` for one `stopped`, which has
+ * started nothing only where no attempt and no end of its own was planted, and `never` for the rest.
+ */
+export const UNSTARTED_IN: Record<TaskPhase, 'always' | 'unless-it-ran' | 'never'> = {
+  pending: 'always',
+  starting: 'never',
+  working: 'never',
+  quiescent: 'never',
+  'needs-human': 'never',
+  'input-required': 'never',
+  idle: 'never',
+  restarting: 'never',
+  'between-attempts': 'never',
+  ending: 'never',
+  stopping: 'never',
+  succeeded: 'never',
+  failed: 'never',
+  stopped: 'unless-it-ran',
+};
+
 /**
  * The phase `viewOfState` gives a live session the look saw, by its state, where neither a respawn, an idle turn nor a wait on a
  * person said it first: at work, a wait on a person (which `phaseOf` names before this), or ended on the harness and not yet

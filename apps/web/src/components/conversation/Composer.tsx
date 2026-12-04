@@ -6,8 +6,9 @@
  * words it refused back by drawing the composer afresh on `start`.
  *
  * Where a `stop` is given the button is it, which ends the turn and leaves the session open, and the field stays live, so Enter still
- * sends the next words; where there is none it is the send. While the stop is `pending` the button shows the look's pending mark and is off. Its data marks
- * are under the prefix `marks` names (`mark`).
+ * sends the next words; where there is none it is the send. Its data marks are under the prefix `marks` names (`mark`).
+ *
+ * While the stop is `pending` its button shows the look's pending mark and is off.
  */
 import { useRef, useState } from 'react';
 import { ArrowUpIcon } from 'lucide-react';

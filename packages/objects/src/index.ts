@@ -590,6 +590,7 @@ export {
   READINESS_COSTS,
   type ReadinessCost,
   FIX_PHASES,
+  JOB_PHASE_MEANS,
   type FixPhase,
   FIX_STREAM_EVENTS,
   type FixStreamEventName,

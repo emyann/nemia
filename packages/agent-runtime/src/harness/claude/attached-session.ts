@@ -32,9 +32,10 @@ import {
   readAnswers,
   writeRun,
   type AskLine,
+  type AttachedFacts,
   type AttachedRun,
-  type AttachedState,
 } from './attached-file.ts';
+import type { AttachedEvent } from './attached-machine.ts';
 import { bridgeDue, bridgeStateOf, enableBridge } from './session-bridge.ts';
 import { bridgeAsked, codeModeAsked } from './vocabulary.ts';
 import { codeModeWatch } from './code-mode.ts';
@@ -344,21 +345,25 @@ export const DENIED_HERE =
  * and since when one is held there, after which call, as `hold`; nothing once the session is let go, its file its holder's last word
  * (`parked`).
  */
-const rewrite = (root: string, live: Live, patch: Partial<AttachedRun> = {}) => {
+const rewrite = (root: string, live: Live, event: AttachedEvent, patch: Partial<Omit<AttachedRun, 'state' | 'name'>> = {}) => {
   if (live.letGo) return;
   const first = firstCall(live.calls);
-  const { calling: _, heldBack: __, hold: ___, ...rest } = live.run;
+  const { calling: _, heldBack: __, hold: ___, state: ____, ...rest } = live.run;
   const hold = live.waiting && live.holding ? { since: live.holding, ...(live.after ? { after: live.after } : {}) } : undefined;
   const memory = live.limited && live.run.childPid !== undefined ? cgroupMemoryOf(live.run.childPid) : undefined;
-  live.run = {
-    ...rest,
-    ...(memory ? { memory } : {}),
-    ...patch,
-    ...(first ? { calling: first } : {}),
-    ...(live.waiting ? { heldBack: live.waiting } : {}),
-    ...(hold ? { hold } : {}),
-  };
-  writeRun(root, live.run);
+  const written = writeRun(
+    root,
+    {
+      ...rest,
+      ...(memory ? { memory } : {}),
+      ...patch,
+      ...(first ? { calling: first } : {}),
+      ...(live.waiting ? { heldBack: live.waiting } : {}),
+      ...(hold ? { hold } : {}),
+    },
+    event,
+  );
+  if (written) live.run = written;
 };
 
 /**
@@ -371,7 +376,7 @@ const rewrite = (root: string, live: Live, patch: Partial<AttachedRun> = {}) => 
  */
 export const cutTurn = async (root: string, live: Live, tool: string) => {
   if (live.letGo) return false;
-  rewrite(root, live, { cut: { tool, since: new Date().toISOString() } });
+  rewrite(root, live, 'noted', { cut: { tool, since: new Date().toISOString() } });
   return interruptTurn(live);
 };
 
@@ -387,9 +392,9 @@ export const toldCut = (root: string, live: Live) => {
   if (cut === undefined || live.letGo) return;
   const { cut: _, ...rest } = live.run;
   live.run = rest;
-  if (live.input.closed) return rewrite(root, live);
+  if (live.input.closed) return rewrite(root, live, 'noted');
   live.unanswered.add(live.input.push(cutWords(cut.tool)));
-  rewrite(root, live, { state: 'working' });
+  rewrite(root, live, 'worked');
 };
 
 /** The hooks that keep the call in flight, a new one held while `held` says so, read every `pollMs` (`heldAtHook`). */
@@ -401,7 +406,7 @@ const hooksOf = (root: string, live: Live, held: Held, mayAsk: boolean, pollMs: 
     waits: (since) => {
       live.waiting++;
       live.holding ??= since;
-      rewrite(root, live);
+      rewrite(root, live, 'noted');
     },
     waited: () => {
       live.waiting--;
@@ -413,7 +418,7 @@ const hooksOf = (root: string, live: Live, held: Held, mayAsk: boolean, pollMs: 
   const ended = async (input: unknown, id: string | undefined) => {
     const call = id === undefined ? undefined : live.calls.get(id);
     if (call && !inside(input)) live.after = { tool: call.tool };
-    if (id && live.calls.delete(id)) rewrite(root, live);
+    if (id && live.calls.delete(id)) rewrite(root, live, 'noted');
     return {};
   };
   return {
@@ -424,7 +429,7 @@ const hooksOf = (root: string, live: Live, held: Held, mayAsk: boolean, pollMs: 
           async (input, id, { signal }) => {
             const cut = await heldAtHook(hold, input, id, signal);
             if (cut) return cut;
-            rewrite(root, live);
+            rewrite(root, live, 'noted');
             if ((input as { tool_name?: unknown }).tool_name !== ASK_TOOL || !mayAsk || id === undefined) return {};
             return askHookOutput(await askedOf(root, live, id, (input as { tool_input?: unknown }).tool_input, signal));
           },
@@ -538,10 +543,11 @@ const took = (root: string, live: Live, m: SDKMessage) => {
   if (m.type === 'rate_limit_event') keepHeard(claudeHeardFile(root), m.rate_limit_info, Date.now());
   const over = callsEndedBy(m).filter((id) => live.calls.delete(id));
   const bridged = bridgeStateOf(m);
-  if (m.type === 'system' && m.subtype === 'init' && m.session_id !== live.run.sessionId) rewrite(root, live, { sessionId: m.session_id });
-  else if (bridged !== undefined) rewrite(root, live, { bridge: { ...live.run.bridge, state: bridged } });
+  if (m.type === 'system' && m.subtype === 'init' && m.session_id !== live.run.sessionId)
+    rewrite(root, live, 'noted', { sessionId: m.session_id });
+  else if (bridged !== undefined) rewrite(root, live, 'noted', { bridge: { ...live.run.bridge, state: bridged } });
   else if (m.type === 'result') turnEnded(root, live, m);
-  else if (over.length) rewrite(root, live);
+  else if (over.length) rewrite(root, live, 'noted');
 };
 
 /**
@@ -552,7 +558,7 @@ const took = (root: string, live: Live, m: SDKMessage) => {
 const scopeSeen = (root: string, live: Live) => {
   if (!live.scoped || live.run.cgroup !== undefined || live.run.childPid === undefined) return;
   const cgroup = cgroupNow(live.run.childPid);
-  if (cgroup !== undefined) rewrite(root, live, { cgroup });
+  if (cgroup !== undefined) rewrite(root, live, 'noted', { cgroup });
 };
 
 /** The turn of `live` ended by its result `m`: its calls and asks cleared, and the session written as `took` says. */
@@ -561,10 +567,10 @@ const turnEnded = (root: string, live: Live, m: Extract<SDKMessage, { type: 'res
   live.asking.clear();
   cutAsks(root, live.run.name);
   answered(live, m);
-  if (live.run.cut) return rewrite(root, live, { state: 'working', sessionId: m.session_id });
-  if (live.open) return rewrite(root, live, { state: live.unanswered.size ? 'working' : 'idle', sessionId: m.session_id });
+  if (live.run.cut) return rewrite(root, live, 'worked', { sessionId: m.session_id });
+  if (live.open) return rewrite(root, live, live.unanswered.size ? 'worked' : 'waited', { sessionId: m.session_id });
   live.input.close();
-  rewrite(root, live, { state: m.is_error ? 'failed' : 'completed', sessionId: m.session_id });
+  rewrite(root, live, m.is_error ? 'failed' : 'completed', { sessionId: m.session_id });
 };
 
 /** A line of a say file, decoded: the words said. */
@@ -603,7 +609,7 @@ export const hear = (root: string, live: Live) => {
       );
     at = next;
   }
-  rewrite(root, live, { heard: end, ...(live.open ? { state: 'working' as const } : {}) });
+  rewrite(root, live, live.open ? 'worked' : 'noted', { heard: end });
 };
 
 /**
@@ -655,19 +661,32 @@ const spawnerOf = (root: string, live: Live, scope: { memoryLimit?: number; argv
       o,
       (child) => {
         pid = child.pid;
-        if (child.pid !== undefined) rewrite(root, live, childFacts(child.pid));
+        if (child.pid !== undefined) rewrite(root, live, 'noted', childFacts(child.pid));
       },
       (why) => {
         delete live.scoped;
-        rewrite(root, live, { unscoped: `its scope could not be made (${why}), so it runs with no scope` });
+        rewrite(root, live, 'noted', { unscoped: `its scope could not be made (${why}), so it runs with no scope` });
       },
     );
   }
   const [command, ...args] = [...(scope?.argv ?? []), o.command, ...o.args];
   const child = spawn(command ?? o.command, args, { cwd: o.cwd, env: o.env, stdio: ['pipe', 'pipe', 'pipe'], detached: true });
   o.signal.addEventListener('abort', () => killGroup(child.pid), { once: true });
-  if (child.pid !== undefined) rewrite(root, live, childFacts(child.pid));
+  if (child.pid !== undefined) rewrite(root, live, 'noted', childFacts(child.pid));
   return child;
+};
+
+/**
+ * The run file of a session written at its start, or its take-up where `takenUp`; a `Refusal` where the file stands at a word that move
+ * does not leave.
+ */
+const firstWritten = (root: string, run: AttachedFacts, takenUp: boolean) => {
+  const written = writeRun(root, run, takenUp ? 'taken-up' : 'started');
+  if (written === undefined)
+    throw new Refusal(
+      `the run file of \`${run.name}\` stands where it cannot be ${takenUp ? 'taken up' : 'started'}: read it (\`ae ls\`), and stop the session before it is started again.`,
+    );
+  return written;
 };
 
 /**
@@ -682,19 +701,21 @@ const spawnerOf = (root: string, live: Live, scope: { memoryLimit?: number; argv
  * sighting of a session `query()` never started, which `releaseFinished` never takes because it never finishes.
  * @param root The engine's store root, where the session's files are.
  * @param r The spawn request the session runs.
- * @param run The session's run file, as first written.
+ * @param run The session's run file, as first written: its state is the move's (`started`, or `taken-up` for a session taken up), and
+ *   the start is refused where the run file's word is no start of one.
  * @param first The first words on the session's input.
  * @param options Whether a call is held and how often that is read, the Claude Code to run, the session to resume, who is pushed
  *   each message, the scope to run in, and whether its first message shows the task's `config.pictures` (`shows`: a fresh start alone,
- *   never an adopted session, which saw them).
+ *   never an adopted session, which saw them), and whether it is taken up (`takenUp`) rather than started.
  */
 export const startSession = (
   root: string,
   r: SpawnRequest,
-  run: AttachedRun,
+  run: AttachedFacts,
   first: string,
   options: {
     held: Held;
+    takenUp?: boolean;
     holdPollMs?: number;
     executable?: string;
     resume?: string;
@@ -707,7 +728,7 @@ export const startSession = (
   const open = r.restartPolicy === 'Always';
   const mayAsk = r.config?.mayAsk === true;
   const live: Live = {
-    run,
+    run: { ...run, state: 'working' },
     abort,
     input: inputOf(),
     calls: new Map(),
@@ -731,7 +752,7 @@ export const startSession = (
     if (err instanceof PictureUnread) throw new Refusal(err.message);
     throw err;
   }
-  writeRun(root, run);
+  live.run = firstWritten(root, run, options.takenUp === true);
   live.unanswered.add(live.input.push(opening));
   claudeFolderPrepared(r.config?.harnessFolder, Object.keys(r.mcpTokenFiles ?? {}));
   if (r.resumeFrom) claudeTranscriptCarried(r.config?.harnessFolder, r.resumeFrom);
@@ -749,19 +770,18 @@ export const startSession = (
   });
   live.q = q as Live['q'];
   live.done = (async () => {
-    let end: AttachedState = 'failed';
+    let end: 'completed' | 'failed' | 'canceled' = 'failed';
     const noCodeMode: string[] = [];
     try {
       await followed(root, live, q, r, run.name, noCodeMode);
     } catch {
       end = abort.signal.aborted ? 'canceled' : 'failed';
     }
-    if (live.limited) rewrite(root, live);
+    if (live.limited) rewrite(root, live, 'noted');
     killGroup(live.run.childPid);
     endScopeOf(live.run.cgroup);
     if (abort.signal.aborted) end = 'canceled';
-    if (!live.letGo && (live.run.state === 'working' || live.run.state === 'idle'))
-      rewrite(root, live, { state: end, ...(noCodeMode[0] === undefined ? {} : { codeModeRefusal: noCodeMode[0] }) });
+    rewrite(root, live, end, noCodeMode[0] === undefined ? {} : { codeModeRefusal: noCodeMode[0] });
   })();
   return live;
 };
@@ -801,5 +821,5 @@ const bridgeOn = async (root: string, live: Live, q: unknown, name: string) => {
   if (live.letGo) return;
   const reattach = live.open ? live.run.bridge?.bridgeSessionId : undefined;
   const bridge = await enableBridge(q, name, { keepSessionOnExit: live.open, ...(reattach ? { reattach } : {}) });
-  rewrite(root, live, { bridge });
+  rewrite(root, live, 'noted', { bridge });
 };

@@ -4,7 +4,7 @@
  * output shows as links and as its code, the answers a fix asks for, the name a browser pairs under, and the first-visit
  * link a page's address carries.
  */
-import { READINESS_AREAS, type ReadinessArea, type ReadinessFix, type ReadinessPiece } from 'objects';
+import { JOB_PHASE_MEANS, READINESS_AREAS, type ReadinessArea, type ReadinessFix, type ReadinessPiece } from 'objects';
 import type { HarnessAsked } from '../../contracts/harness-ask.contract.ts';
 import type { ActivationChoiceRead, HarnessActivationOf } from '../../contracts/harness-activation.contract.ts';
 
@@ -207,8 +207,8 @@ export function harnessChoices<P extends { harness?: { name: string; part: 'inst
  */
 const stageOf = (c: ActivationChoiceRead) => {
   const phase = c.install.lastInstall?.phase;
-  if (phase === 'pending' || phase === 'running') return 'installing';
-  if (phase !== 'succeeded' && phase !== 'failed') return undefined;
+  if (phase === undefined) return undefined;
+  if (JOB_PHASE_MEANS[phase].atWork) return 'installing';
   if (c.install.state !== 'met') return 'failed';
   return c.signIn?.state === 'met' ? undefined : 'installed';
 };

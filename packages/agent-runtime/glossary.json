@@ -449,12 +449,23 @@
     },
     {
       "term": "Attached state",
-      "meaning": "what an attached session says it is doing, as its file holds it.",
+      "meaning": "what an attached session says it is doing, as its file holds it, read afresh from the file before each write. `attachedMove` (`packages/agent-runtime/src/harness/claude/attached-machine.ts`) says what each event does to it, and the run file's store asks it before it writes.",
       "type": "AttachedState",
       "lifecycle": {
-        "is": "implicit",
+        "is": "machine",
         "files": [
+          "packages/agent-runtime/contracts/attached-machine.contract.ts",
+          "packages/agent-runtime/src/harness/claude/attached-machine.ts",
           "packages/agent-runtime/src/harness/claude/attached-file.ts"
+        ],
+        "move": "attachedMove",
+        "store": "packages/agent-runtime/src/harness/claude/attached-file.ts",
+        "writers": [],
+        "tables": [
+          "OPEN",
+          "IN_TURN",
+          "LET_GO",
+          "SIGHTED_AS"
         ]
       }
     },

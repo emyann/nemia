@@ -2075,6 +2075,31 @@ a long-lived one `unstartable`. The Claude Code either road drives is the comman
 in `EngineOptions.harnessBin`, read at each session's start, else the Agent SDK's own bundled CLI, else the `claude` on PATH
 (`claudeExecutableOf`) — a held session is given it here, a job's own process as `AE_CLAUDE_EXECUTABLE`.
 
+The run file is one state machine: its word is read afresh from the file before each write, and `attachedMove` (`src/harness/claude/attached-machine.ts`, proved law by law in `contracts/attached-machine.contract.ts`) says what each event does to it, so `writeRun`, the file's one writer, writes nothing the move refuses. This diagram is the machine's, generated, never drawn: the repository's diagram test (`tools/guards/test/diagrams.test.ts`) fails when it differs, naming the command on its marker.
+
+<!-- diagram:attached:begin — generated, from the repository's root: node -e "import('./packages/agent-runtime/src/harness/claude/attached-machine.ts').then((m) => console.log(m.attachedDiagram()))" -->
+```mermaid
+stateDiagram-v2
+  [*] --> none
+  none --> working: a new session started
+  working --> idle: a turn ended with nothing owed
+  working --> parked: its holder let it go
+  working --> completed: it completed
+  working --> failed: it failed
+  working --> canceled: it was canceled
+  idle --> working: a holder took the session up
+  idle --> working: words heard, a cut told, or words left unanswered
+  idle --> parked: its holder let it go
+  idle --> completed: it completed
+  idle --> failed: it failed
+  idle --> canceled: it was canceled
+  parked --> working: a holder took the session up
+  parked --> completed: it completed
+  parked --> failed: it failed
+  parked --> canceled: it was canceled
+```
+<!-- diagram:attached:end -->
+
 - **Who holds them.** One process: the one whose engine took `hold()`. It spawns, adopts and resumes; another engine reads the
   run files under `<root>/runs/attached/` and writes a stop (`<name>.stop`) or words to say (`<name>.say.jsonl`) beside one, which
   the holder's next look reads; the words a session has heard are counted on its run file (`heard`), so a resume hears none twice.
@@ -2235,7 +2260,8 @@ of pure code sits beside it.
 | `src/harness/claude/permission.ts` | a call Claude Code would prompt for, held as an ask (`permissionAskOf`) and the person's answer turned into `canUseTool`'s result (`permissionAnswered`), proved by `contracts/permission.contract.ts` |
 | `src/harness/claude/permission-words.ts` | the words a permission ask is shown in and answered by, and the command a shell call was typed with (`commandOf`), read by `permission.ts` and its contract |
 | `src/harness/claude/attached-follow.ts` | an attached session followed live (`pushesOf`): the fan-out its message loop feeds, what each follower is said — its state, its text as it is written, its transcript's events with their cursor — and when a follow ends |
-| `src/harness/claude/attached-file.ts` | an attached session's run file, its stop, the drain, and the two notes a resumed session is told |
+| `src/harness/claude/attached-file.ts` | the store of an attached session's run file (its one writer, `writeRun`), its stop, the drain, and the two notes a resumed session is told |
+| `src/harness/claude/attached-machine.ts` | the run file's machine: its words, `attachedMove`, the tables over the words, and its diagram |
 | `src/harness/claude/session-options.ts` | a task as the SDK's `Options` (`attachedOptions`): the job's fence, folders, servers, model, budget and schema |
 | `src/harness/claude/sign-in.ts` | whether this machine's Claude Code is signed in, asked before a job's spawn: `claude auth status` run bounded by `CLAUDE_SIGN_IN_MS` (`claudeSignedOutRefusal`), its answer judged by `claudeSignInOf` |
 | `src/harness/claude/models.ts` | Claude Code's models (`claudeModels`): the Agent SDK's `supportedModels()` put with no prompt, its rows read by `listedOf` into models by canonical id, each with its aliases, whether it keeps `auto` and its effort levels |

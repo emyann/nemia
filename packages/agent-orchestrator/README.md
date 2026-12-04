@@ -3240,6 +3240,22 @@ stateDiagram-v2
 ```
 <!-- diagram:run-marks:end -->
 
+A pairing a new client asked for, and a board's first-visit link, are tickets. A ticket's state is read afresh from its files
+(`ticketState`), and `pairing.store.ts`, which alone writes them, asks `ticketMove` (`src/pairing/ticket.ts`, proved by
+`contracts/ticket-machine.contract.ts`) before each write:
+
+<!-- diagram:ticket:begin — generated, from the repository's root: node -e "import('./packages/agent-orchestrator/src/pairing/ticket.ts').then((m) => console.log(m.ticketDiagram()))" -->
+```mermaid
+stateDiagram-v2
+  [*] --> waiting: a pairing asked
+  [*] --> claimable: a first-visit link minted
+  waiting --> claimable: approved by its code
+  waiting --> expired: its time passed unclaimed
+  claimable --> claimed: claimed with its secret
+  claimable --> expired: its time passed unclaimed
+```
+<!-- diagram:ticket:end -->
+
 ## A plan as a folder of cards: `wf start <folder>`
 
 A person who describes a plan in prose (parse the flag, then store it and document it, then show it) writes it as

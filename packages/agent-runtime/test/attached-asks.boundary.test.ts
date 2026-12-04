@@ -28,7 +28,8 @@ import { Effect, Exit, Scope } from 'effect';
 import { attachedSessions } from '../src/harness/claude/attached.ts';
 import { Engine } from '../src/index.ts';
 import { builtEngine } from './engine.ts';
-import { appendAsk, crashNote, filesOf, openAsks, readRun, writeRun } from '../src/harness/claude/attached-file.ts';
+import { appendAsk, crashNote, filesOf, openAsks, readRun } from '../src/harness/claude/attached-file.ts';
+import { plantRun } from './attached-held.ts';
 import { processStart } from '../src/process/alive.ts';
 import { alive } from '../src/process/alive.ts';
 import { ASK_ANSWERED, ASK_CUT, askHookOutput, DENIED_HERE } from '../src/harness/claude/attached-session.ts';
@@ -211,7 +212,7 @@ describe('an ask whose wait ended with no answer is closed as cut, so its answer
     await new Promise((r) => dead.once('exit', r));
     const left = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore', detached: true });
     rt.onTestFinished(() => void (left.pid && alive(left.pid) && process.kill(-left.pid, 'SIGKILL')));
-    writeRun(root, {
+    plantRun(root, {
       name: NAME,
       state: 'working',
       owner: dead.pid!,

@@ -7,11 +7,6 @@
  * inbox card's counts stay as measured: its lifecycle is implicit for now.
  */
 export const COMPARED_COUNTS: Readonly<Record<string, Readonly<Record<string, number>>>> = {
-  AttachedState: {
-    'packages/agent-runtime/src/harness/claude/attached-follow.ts': 1,
-    'packages/agent-runtime/src/harness/claude/attached-session.ts': 2,
-    'packages/agent-runtime/src/harness/claude/attached.ts': 12,
-  },
   CardState: {
     'apps/web/src/components/inbox/CardActions.tsx': 3,
     'apps/web/src/components/inbox/InboxCard.tsx': 1,
@@ -26,23 +21,6 @@ export const COMPARED_COUNTS: Readonly<Record<string, Readonly<Record<string, nu
   FeedStatus: {
     'apps/web/src/lib/footer.ts': 3,
     'apps/web/src/lib/useFeed.ts': 1,
-  },
-  FixPhase: {
-    'apps/cli/contracts/server-upgrade.contract.ts': 2,
-    'apps/cli/src/doctor.ts': 2,
-    'apps/cli/src/server/upgrade.ts': 5,
-    'apps/cli/src/server/upgraded.ts': 1,
-    'apps/web/contracts/harness-activation.contract.ts': 4,
-    'apps/web/src/components/settings/ServerRelease.tsx': 2,
-    'apps/web/src/components/setup/FixRun.tsx': 2,
-    'apps/web/src/lib/api/upgrades.ts': 2,
-    'apps/web/src/lib/setup.ts': 4,
-    'apps/web/src/lib/upgrade.ts': 2,
-    'apps/web/src/lib/useFixFollow.ts': 1,
-    'apps/web/src/lib/useUpgradeFollow.ts': 1,
-    'packages/agent-orchestrator/src/needs/commands.verb.ts': 2,
-    'packages/agent-orchestrator/src/needs/fix.verb.ts': 2,
-    'packages/agent-orchestrator/src/release/upgrade-job.verb.ts': 1,
   },
   PauseState: {
     'apps/web/src/components/frame/PauseButton.tsx': 9,
@@ -120,12 +98,5 @@ export const COMPARED_COUNTS: Readonly<Record<string, Readonly<Record<string, nu
     'packages/agent-runtime/src/core/admission.ts': 3,
     'packages/agent-runtime/src/core/engine/engine.ts': 1,
     'packages/agent-runtime/src/service/test-engine.ts': 8,
-  },
-  TicketState: {
-    'apps/cli/src/pair.ts': 2,
-    'apps/web/src/components/frame/PairBrowser.tsx': 3,
-    'apps/web/src/components/setup/PairingApprovals.tsx': 1,
-    'packages/agent-orchestrator/contracts/ticket.contract.ts': 4,
-    'packages/agent-orchestrator/src/pairing/pairing.store.ts': 7,
   },
 };

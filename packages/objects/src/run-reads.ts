@@ -21,8 +21,9 @@ export type StepCommands = typeof StepCommands.Type;
  * attached to (null for none) and the repository (null for the library's outside a factory).
  */
 export const WorkflowPageAddress = Schema.Struct({
-  from: Schema.Literals(['repo', 'user']).annotate({
-    description: "Where the workflow is read from: the repository's workflows folder, or the person's library (`user`).",
+  from: Schema.Literals(['factory', 'repo', 'user']).annotate({
+    description:
+      "Where the workflow is read from: the factory's own folder (`factory`), the repository's workflows folder, or the person's library (`user`).",
   }),
   workflow: Schema.String.annotate({ description: "The workflow's name." }),
   factory: Schema.NullOr(Schema.String).annotate({ description: 'The factory it is attached to; null for none.' }),

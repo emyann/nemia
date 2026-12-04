@@ -1,5 +1,5 @@
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
+import { Tag } from '@/components/ui/ds';
 import type { FactorySchedule } from '../../lib/api/factories.ts';
 import { fireWord } from '../../lib/schedules';
 import { CopyButton } from '../command/CopyButton';
@@ -27,10 +27,10 @@ export function ScheduleRow({ schedule: s, now }: { schedule: FactorySchedule; n
     <div data-factory-schedule={s.workflow} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">{s.workflow}</span>
-        <Badge variant="secondary" className="font-mono">
-          {s.cron}
-        </Badge>
-        {s.tz && <Badge variant="outline">{s.tz}</Badge>}
+        <Tag color="neutral">
+          <span className="font-mono">{s.cron}</span>
+        </Tag>
+        {s.tz && <Tag variant="outlined">{s.tz}</Tag>}
       </div>
       <p className="text-body-medium text-on-surface-variant">{s.brief}</p>
       <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1 text-body-medium">

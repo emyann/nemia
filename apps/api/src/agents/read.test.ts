@@ -13,7 +13,7 @@ import { app } from '../app.ts';
 
 const AGENTS = path.join(root, 'workflows', 'agents');
 const SCRIBE =
-  '---\ndescription: Use this when a change needs its notes written.\nmodel: sonnet\nskills: [tidy]\noutput: scribe.schema.json\n---\nWrite the notes.\n';
+  '---\ndescription: Use this when a change needs its notes written.\noverridable: output, fence\nmodel: sonnet\nskills: [tidy]\noutput: scribe.schema.json\n---\nWrite the notes.\n';
 const SCHEMA = `${JSON.stringify({ type: 'object', additionalProperties: false, required: ['notes'], properties: { notes: { type: 'string' } } })}\n`;
 
 const read = (body: unknown) =>
@@ -30,6 +30,7 @@ test("an agent's file and the schema beside it read as the spec a GET of the sam
   const agent = (await got.json()) as Agent;
   assert.equal(got.status, 200, JSON.stringify(agent));
   assert.equal(agent.status.error, null, 'the file written to yours reads');
+  assert.equal(agent.spec.overridable, 'output, fence', 'its `overridable:` line is served in its spec');
   fs.rmSync(path.join(AGENTS, 'scribe.md'));
   fs.rmSync(path.join(AGENTS, 'scribe.schema.json'));
 

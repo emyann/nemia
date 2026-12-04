@@ -261,7 +261,7 @@ the factory is in now (by default, the current context).
 
 ```bash
 nemia factory move shop --to vps
-nemia factory move shop --from local --to vps --repo /home/me/code/shop=https://example.com/me/shop.git --volume notes=/srv/notes
+nemia factory move shop --from local --to vps --volume shop=https://example.com/me/shop.git --volume notes=/srv/notes
 ```
 
 What moves with the factory:
@@ -277,13 +277,17 @@ What moves with the factory:
 What stays on the source: its runs, the cards runs were started from, and its folder's proposals, which refer to the
 source's runs and callers.
 
-- **Repositories** are cloned on the target from their origins. For one with no origin, or one you'd rather take from elsewhere, use
-  `--repo <source>=<url|path>`, with its path in the source's file on the left. A repository with neither is rejected, with the flag
-  to use.
-- **Volumes** keep their path if the target accepts it, judged the way `nemia apply -f volume.yaml -n <factory>` judges one there. If it doesn't,
-  the move is rejected, with the `--volume <name>=<path>` to use: the volume's name, or its source path if it has no name. A folder
+- **`--volume <name>=<url|path>`** gives a volume something else on the target. Name the volume by its name, as
+  `nemia get volumes -n <factory>` lists them, or by its path on the source if it has no name. Whether it is read-only or writable
+  comes from the volume itself, never from the flag.
+- **Repositories** (writable volumes) are cloned on the target from their origins. For one with no origin, or one you'd rather take
+  from elsewhere, give it a git URL or a folder of the target with `--volume`. A repository with neither is rejected, with the flag to
+  use.
+- **Read-only volumes** keep their path if the target accepts it, judged the way `nemia apply -f volume.yaml -n <factory>` judges one there. If it doesn't,
+  the move is rejected, with the `--volume <name>=<path>` to use. A folder
   inside the target's store is rejected just as `nemia apply -f volume.yaml -n <factory>` would reject it there, including a clone another factory
-  works on: mount a folder outside the store.
+  works on: mount a folder outside the store. A read-only volume given a git URL with `--volume` is cloned on the target, as
+  `nemia factory add --volume <url>:ro` clones one.
 - **Nothing is written on the target** if the move is rejected or fails partway: no file, no folder, no card. A repository already
   cloned may stay on disk, and a second try reuses it.
 - **The move never trusts the factory.** Run `nemia factory trust <name>` in the target's context once you have reviewed what it

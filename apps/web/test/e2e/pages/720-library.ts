@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { photograph, themeOf } from '../board.ts';
+import { photograph, pickIn, themeOf } from '../board.ts';
 import { expectVisible, idle } from '../checks.ts';
 import { AGENTS, FACTORIES } from '../seed.ts';
 import type { Page } from 'playwright';
@@ -65,8 +65,7 @@ export default {
       await idle(page);
       const adds = page.locator('[data-library-adds]');
       await expectVisible(adds, `${factory}'s adds from the library`);
-      await adds.locator('[data-library-pick]').click();
-      await page.getByRole('option', { name: `Skill.${made.skill.id}`, exact: true }).click();
+      await pickIn(page, adds.locator('[data-library-pick]'), `Skill.${made.skill.id}`);
       await adds.locator('[data-library-add-press]').click();
       const added = adds.locator(`[data-library-add="Skill.${made.skill.id}"]`);
       await expectVisible(added.locator('[data-add-state="resolved"]'), 'the add resolves');

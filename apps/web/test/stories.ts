@@ -347,8 +347,9 @@ const hasWords = (node: ts.JsxOpeningElement | ts.JsxSelfClosingElement) =>
 
 /**
  * The form `node`, a button of the kit's, is drawn in where it breaks *Ink and the one action*: `filled` (no variant, the kit's
- * default being filled, or a filled one in either branch), `text` (a text variant holding words, a text action that is no link), `variant?` (a variant it cannot read, or props spread with none); null for an outlined, tonal or elevated one, and a
- * text one of an icon or a face alone.
+ * default being filled, or a filled one in either branch), `text` (a text variant holding words, a text action that is no link),
+ * `variant?` (a variant it cannot read, or props spread with none); null for an outlined, tonal or elevated one, and a text one of an
+ * icon or a face alone.
  */
 const formOf = (node: ts.JsxOpeningElement | ts.JsxSelfClosingElement) => {
   let spread = false;

@@ -5,6 +5,12 @@ import { assess, type Assessment, type AssessRead } from '../tick/assess.ts';
 import type { RunStatusWord } from 'objects';
 
 /**
+ * The statuses of a run that needs no calling off: a reading of its status, never a state of its own.
+ * @public Named so its glossary row can register it.
+ */
+export type FinishedStatus = Extract<RunStatusWord, 'succeeded' | 'failed'>;
+
+/**
  * What cancelling this run has to do — and, because they are the same decision, what to tell the
  * person who asked. Pure, like `assess`, and tested the same way.
  *
@@ -34,7 +40,7 @@ import type { RunStatusWord } from 'objects';
 export type CancelPlan =
   | { kind: 'cancel'; stop: InFlight[] }
   | { kind: 'already-cancelled'; at: string; stop: InFlight[] }
-  | { kind: 'finished'; status: Extract<RunStatusWord, 'succeeded' | 'failed'> };
+  | { kind: 'finished'; status: FinishedStatus };
 
 /**
  * What cancelling the run has to do (`CancelPlan`). Whatever is in flight is stopped whatever the rest of the run looks like: a fan-out

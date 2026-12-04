@@ -13,6 +13,10 @@
       "term": "Call",
       "meaning": "one tool call of hers in her chat, with its sentence, its fact and where it stands: done, running, failed, not begun, or waiting on the person.",
       "type": "CallState",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "read off a transcript, never written"
+      },
       "retired": [
         {
           "spelling": "StepState",
@@ -54,6 +58,12 @@
       "term": "Rest",
       "meaning": "where Nemia is when no task of hers is open and nobody wants her, or the keeper stopped her task once the conversation was quiet at `manual` (`NemiaState` `resting`, the act `rest`); the person's next message files a task that continues her session.",
       "type": "NemiaState",
+      "lifecycle": {
+        "is": "implicit",
+        "files": [
+          "packages/agent-orchestrator/src/nemia/nemia.ts"
+        ]
+      },
       "retired": [
         {
           "spelling": "'off'",

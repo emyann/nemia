@@ -9,7 +9,11 @@
     {
       "term": "File change",
       "meaning": "how a file changed over a range, as a place reports it (`ChangedFile.status`), in GitHub's words for a commit's files: added, modified, removed, renamed, copied, or changed (its type, not its text). The git place translates git's status letters into these and refuses one it has no word for; the letters stay inside it.",
-      "type": "FileChange"
+      "type": "FileChange",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "git's word for a change to a file"
+      }
     },
     {
       "term": "Place",
@@ -84,6 +88,15 @@
           "card": "decision 9: the place speaks its own words; git's stay in the adapter"
         }
       ]
+    },
+    {
+      "term": "Follow stopped",
+      "meaning": "why a follow of a checkout moved nothing: its branch was left as it is, or its remote could not be read.",
+      "type": "FollowStopped",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "a reading of the checkout when it is followed, kept nowhere"
+      }
     }
   ]
 }

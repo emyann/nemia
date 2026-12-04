@@ -259,6 +259,18 @@
       "term": "Phase",
       "meaning": "where a task stands for a reader, from its record plus one observation: a closed literal, never a sentence. The harness's own state of the attempt in flight is beside it, as `session` (A2A's names).",
       "type": "TaskPhase",
+      "lifecycle": {
+        "is": "worked-out",
+        "files": [
+          "packages/agent-runtime/src/core/session.ts",
+          "packages/agent-runtime/src/core/phase.ts",
+          "packages/agent-runtime/contracts/phase.contract.ts"
+        ],
+        "reader": "phaseOf",
+        "tables": [
+          "PHASE_OF_STATE"
+        ]
+      },
       "retired": [
         {
           "spelling": "PhaseWord",
@@ -402,6 +414,58 @@
       "term": "Transcript origin",
       "meaning": "where a harness's transcript event came from, as the harness said it: one of the Agent SDK's words for a message's origin (`ORIGIN_KINDS`: human, channel, peer, task-notification, coordinator, unclassified, observer, auto-continuation, observer-activity), or `unknown` for any word the SDK has not named, never read as a person's (`originOf`).",
       "type": "TranscriptOriginKind"
+    },
+    {
+      "term": "Lifecycle state",
+      "meaning": "where a task stands in its lifecycle, moved only by the lifecycle machine.",
+      "type": "LifecycleState",
+      "lifecycle": {
+        "is": "machine",
+        "files": [
+          "packages/agent-runtime/src/core/lifecycle.ts",
+          "packages/agent-runtime/src/core/phase.ts",
+          "packages/agent-runtime/src/core/domain.ts",
+          "packages/agent-runtime/contracts/decide.contract.ts",
+          "packages/agent-runtime/contracts/lifecycle.contract.ts",
+          "packages/agent-runtime/contracts/phase.contract.ts"
+        ],
+        "move": "transition",
+        "store": "packages/agent-runtime/src/core/engine/engine.ts",
+        "writers": [],
+        "tables": [
+          "PHASE_OF_STATE",
+          "FINAL"
+        ]
+      }
+    },
+    {
+      "term": "Session state",
+      "meaning": "what a harness reports of a session.",
+      "type": "SessionState",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "what a harness reports, read off it"
+      }
+    },
+    {
+      "term": "Attached state",
+      "meaning": "what an attached session says it is doing, as its file holds it.",
+      "type": "AttachedState",
+      "lifecycle": {
+        "is": "implicit",
+        "files": [
+          "packages/agent-runtime/src/harness/claude/attached-file.ts"
+        ]
+      }
+    },
+    {
+      "term": "Limit status",
+      "meaning": "what a harness says of a limit of its subscription.",
+      "type": "LimitStatus",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "what a harness reports, kept nowhere"
+      }
     }
   ]
 }

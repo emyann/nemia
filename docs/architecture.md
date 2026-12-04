@@ -910,8 +910,17 @@ are its parts' — a run's steps — and a person's marks on it (called off, hel
 move function the writers of those files ask, and what a set means to a pass as a table over the words.
 
 The store's pause is the first written so (`packages/agent-orchestrator/src/pause-machine/pause-machine.ts`, `pause.store.ts`). The runtime's task
-lifecycle has the first two parts on a table the contract trusts; the step, the proposal and Nemia's session each have a drawing that
-their writers do not ask.
+lifecycle has the first two parts on a table the contract trusts. The lifecycles not yet one machine are the rows marked `implicit`
+(the step, the proposal, Nemia's session, the inbox card, and the others in the table).
+
+**Each closed state type says what it is, in the `lifecycle` column of its glossary row.** A type of a `phase`, `status` or `state` field that a door reaches
+is one of four things: a `machine` (its move function, its store, the store's raw writers and its tables), `worked-out` (its reader and its tables),
+`implicit` (a lifecycle that is not yet one machine), or `not-a-lifecycle` (a reading, with why). The Glossary page draws the column.
+`tools/guards/test/machines.test.ts` holds three rules over it, each refused first on planted source: (a) a closed state field at a door whose
+type no row registers is refused; (b) comparing a registered lifecycle with a word (`===`, `!==`, `==`, `!=`, a `case`) in a file that is not one of
+the type's own is refused, today's counts held per type and file in `machines.baseline.ts`, which only shrinks; (c) a machine's writers are
+called from its store alone, and the store names its move function. A type is known by its words, so a field built from a schema with no
+alias is held to the same row.
 
 ## Folders, in every package
 

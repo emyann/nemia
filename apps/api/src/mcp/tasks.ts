@@ -202,8 +202,11 @@ export async function followedTask(taskId: string, task: Followed, id: string, f
 /** One leg of a held task: the tool called with `args`, aborted by `signal`. */
 export type Leg = (args: Readonly<Record<string, unknown>>, from: Request, signal: AbortSignal) => Promise<CallToolResult>;
 
-/** A held task's status, as the extension names those the port gives one. */
-type HeldStatus = 'working' | 'completed' | 'failed' | 'cancelled';
+/**
+ * A held task's status, as the extension names those the port gives one.
+ * @public Named so its glossary row can register it.
+ */
+export type HeldStatus = 'working' | 'completed' | 'failed' | 'cancelled';
 
 /** A task held in the port's memory: its id, its owner, its times, where it stands, its last answer and the fiber asking. */
 type Held = {

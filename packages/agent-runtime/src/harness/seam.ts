@@ -172,8 +172,14 @@ export type Followed =
  */
 export type QuotaLimit = { key: string; usedPercentage: number; resetsAt: string | null };
 
+/**
+ * What a harness says of a limit, in its words.
+ * @public Named so its glossary row can register it.
+ */
+export type LimitStatus = 'allowed' | 'allowed_warning' | 'rejected';
+
 /** A limit as a session heard it (`HeardQuota`): its use, its reset and its status then, in the harness's words. */
-export type HeardLimit = QuotaLimit & { status: 'allowed' | 'allowed_warning' | 'rejected' };
+export type HeardLimit = QuotaLimit & { status: LimitStatus };
 
 /**
  * The plan's limits as the newest of the harness's sessions to hear them was told, with a model turn: when it was received (`at`, ISO),

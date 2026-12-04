@@ -15,6 +15,9 @@
  * A field is keyed `<file>#<Owner>.<path>.<prop>`: the file that declares the named type it sits in, from the root, that type's name,
  * and the way down to it (`[]` an array's or a tuple's element, `{}` an index signature's value). No line, so moving code moves no key.
  *
+ * The same walk also finds each `closed` field: one named `phase`, `status` or `state` whose type, null and undefined taken off, is a union
+ * of two or more string literals, with its words, sorted. `machines.test.ts` holds each to a row of a glossary table.
+ *
  * Run as a program it prints today's open fields, each with the line that declares it: `node tools/guards/test/closed-state.ts` from the
  * root.
  */
@@ -52,6 +55,24 @@ const INSTANTIATIONS = 64;
 
 export type Hit = { key: string; file: string; line: number };
 
+/** A closed field at a door: its key, where it is declared, and its words, sorted. */
+export type Closed = Hit & { words: string[] };
+
+/** The names of a field whose closed words are a lifecycle's. */
+const LIFECYCLE_NAMES = new Set(['phase', 'status', 'state']);
+
+/**
+ * The words of `type`, null and undefined taken off, where it is a union of two or more string literals and nothing else, sorted.
+ * @param type The type to read, as a checker gives it.
+ * @param checker The checker that gave it.
+ */
+export const wordsOf = (type: ts.Type, checker: ts.TypeChecker) => {
+  const plain = checker.getNonNullableType(type);
+  if (!plain.isUnion()) return undefined;
+  const words = plain.types.map((member) => (member.isStringLiteral() ? member.value : undefined));
+  return words.length >= 2 && words.every((word) => word !== undefined) ? ([...new Set(words)].sort() satisfies string[]) : undefined;
+};
+
 /** Whether `type`, null and undefined taken off, is `string` or a union one of whose members is. */
 const open = (type: ts.Type) =>
   type.isUnion() ? type.types.some((member) => (member.flags & ts.TypeFlags.String) !== 0) : (type.flags & ts.TypeFlags.String) !== 0;
@@ -60,8 +81,9 @@ const inNodeModules = (file: string) => file.split(path.sep).includes('node_modu
 
 /**
  * Each field of the types the `files` (paths from `root`) export whose state or kind is open, as `hits`, and the key of every field
- * the walk read, as `visited`, which proves it read the doors. A type named under `node_modules` is not read, but for a mapped utility a
- * type is made of (`Omit`, `Partial`, `Record`), whose fields are the repository's, and the type arguments it is instantiated with.
+ * the walk read, as `visited`, which proves it read the doors, and each `closed` field, a state's words. A type named under
+ * `node_modules` is not read, but for a mapped utility a type is made of (`Omit`, `Partial`, `Record`), whose fields are the
+ * repository's, and the type arguments it is instantiated with.
  */
 export const openStates = (files: readonly string[], root: string) => {
   const roots = files.map((file) => path.join(root, file));
@@ -78,6 +100,7 @@ export const openStates = (files: readonly string[], root: string) => {
   const fromRoot = (file: string) => path.relative(root, path.resolve(file)).split(path.sep).join('/');
 
   const hits = new Map<string, Hit>();
+  const closed = new Map<string, Closed>();
   const visited = new Set<string>();
   const named = new Map<string, number>();
   const entered = new Set<ts.Type>();
@@ -166,7 +189,11 @@ export const openStates = (files: readonly string[], root: string) => {
       const of = checker.getTypeOfSymbol(property);
       if (STATE_NAMES.has(property.name) && open(checker.getNonNullableType(of)))
         hits.set(key, { key, ...placeOf(ours(property)[0] ?? owner.declaration) });
-      else walk(of, owner, at);
+      else {
+        const words = LIFECYCLE_NAMES.has(property.name) ? wordsOf(of, checker) : undefined;
+        if (words) closed.set(key, { key, ...placeOf(ours(property)[0] ?? owner.declaration), words });
+        else walk(of, owner, at);
+      }
     }
   };
 
@@ -186,8 +213,13 @@ export const openStates = (files: readonly string[], root: string) => {
         });
     }
   }
-  return { hits: [...hits.values()].sort((a, b) => a.key.localeCompare(b.key)), visited: [...visited].sort() } satisfies {
+  return {
+    hits: [...hits.values()].sort((a, b) => a.key.localeCompare(b.key)),
+    closed: [...closed.values()].sort((a, b) => a.key.localeCompare(b.key)),
+    visited: [...visited].sort(),
+  } satisfies {
     hits: Hit[];
+    closed: Closed[];
     visited: string[];
   };
 };

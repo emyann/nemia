@@ -103,7 +103,11 @@
     {
       "term": "Run state",
       "meaning": "where a run stands in the list, each run in exactly one: `waiting` on a person, `inFlight`, or `finished` (`RUN_STATES`, `packages/objects/src/words.ts`); a finished run's `outcome` is one of `RUN_OUTCOMES`.",
-      "type": "RunState"
+      "type": "RunState",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "a grouping of a run's status: waiting, in flight or finished"
+      }
     },
     {
       "term": "counts",
@@ -256,7 +260,11 @@
     {
       "term": "Library add state",
       "meaning": "what an add is in its factory: `resolved`, `shadowed` by the factory's own tree or repository, or `missing` from the library (`LIBRARY_ADD_STATES`, `packages/objects/src/words.ts`).",
-      "type": "LibraryAddStateWord"
+      "type": "LibraryAddStateWord",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "the answer of an add to the library, read once"
+      }
     },
     {
       "term": "Shadowed",
@@ -515,6 +523,163 @@
       "term": "Card file",
       "meaning": "a file a card carries: a File uploaded first to the card's namespace, named to the card by its id and the name it takes there (`CardFileRef`), at most `CARD_FILES_MOST` of them and `CARD_FILES_BYTES_MOST` together; read back as the card's status says it, whether its text names it and whether it is still kept (`CardFileStatus`) (`packages/objects/src/card.ts`).",
       "type": "CardFileRef"
+    },
+    {
+      "term": "Run status",
+      "meaning": "a run's status, worked out from its steps each pass.",
+      "type": "RunStatusWord",
+      "lifecycle": {
+        "is": "worked-out",
+        "files": [
+          "packages/objects/src/words.ts",
+          "packages/agent-orchestrator/src/tick/assess.ts",
+          "packages/agent-orchestrator/src/run-ending/run-ending.ts",
+          "packages/agent-orchestrator/contracts/run-ending.contract.ts"
+        ],
+        "reader": "assess",
+        "tables": [
+          "RUN_ENDING"
+        ]
+      }
+    },
+    {
+      "term": "Run phase",
+      "meaning": "a run's phase as its record holds it.",
+      "type": "RunPhase",
+      "lifecycle": {
+        "is": "implicit",
+        "files": [
+          "packages/objects/src/words.ts",
+          "packages/objects/contracts/codes.contract.ts"
+        ]
+      }
+    },
+    {
+      "term": "Condition status",
+      "meaning": "the status of a condition a factory reports: true or false.",
+      "type": "ConditionStatus",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "the word a condition is reported with, not a state it moves through"
+      }
+    },
+    {
+      "term": "MCP state",
+      "meaning": "what a harness reports of an MCP server.",
+      "type": "McpState",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "what a harness reports, read off it"
+      }
+    },
+    {
+      "term": "Sign-in state",
+      "meaning": "where a person's sign-in to an MCP server stands.",
+      "type": "SignInStateWord",
+      "lifecycle": {
+        "is": "implicit",
+        "files": [
+          "packages/objects/src/words.ts"
+        ]
+      }
+    },
+    {
+      "term": "Lesson state",
+      "meaning": "whether a decision left a lesson written.",
+      "type": "LessonState",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "computed once for a decision, nothing written"
+      }
+    },
+    {
+      "term": "Quota state",
+      "meaning": "how a read of a plan's quota ended.",
+      "type": "QuotaState",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "computed once for each read, nothing written"
+      }
+    },
+    {
+      "term": "Need state",
+      "meaning": "whether a need is met.",
+      "type": "NeedState",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "computed once for each read, nothing written"
+      }
+    },
+    {
+      "term": "Readiness state",
+      "meaning": "where a harness's readiness stands.",
+      "type": "ReadinessState",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "computed once for each read, nothing written"
+      }
+    },
+    {
+      "term": "Milestone state",
+      "meaning": "whether a milestone is done, next or later.",
+      "type": "MilestoneState",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "computed once for each read, nothing written"
+      }
+    },
+    {
+      "term": "Harness check state",
+      "meaning": "where a harness's check stands.",
+      "type": "HarnessCheckState",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "computed once for each read, nothing written"
+      }
+    },
+    {
+      "term": "Fix phase",
+      "meaning": "where a fix stands.",
+      "type": "FixPhase",
+      "lifecycle": {
+        "is": "implicit",
+        "files": [
+          "packages/objects/src/words.ts"
+        ]
+      }
+    },
+    {
+      "term": "Upgrade phase",
+      "meaning": "where an upgrade stands.",
+      "type": "UpgradePhase",
+      "lifecycle": {
+        "is": "implicit",
+        "files": [
+          "packages/objects/src/words.ts"
+        ]
+      }
+    },
+    {
+      "term": "Proposal phase",
+      "meaning": "where a proposal stands.",
+      "type": "ProposalPhase",
+      "lifecycle": {
+        "is": "implicit",
+        "files": [
+          "packages/objects/src/words.ts"
+        ]
+      }
+    },
+    {
+      "term": "Ticket state",
+      "meaning": "where a ticket stands.",
+      "type": "TicketState",
+      "lifecycle": {
+        "is": "implicit",
+        "files": [
+          "packages/objects/src/words.ts"
+        ]
+      }
     }
   ]
 }

@@ -384,7 +384,11 @@
     {
       "term": "Pass phase",
       "meaning": "a part of a tick's pass its time is counted in (`PHASES`): records, asks, journals, revisions, observe, runtime, place, assess, act, the `phase` label of a series line (`pass.phase.ms`). The place phase was `git` while the place was git's alone; a stored line that still says `git` reads as `place` (`FORMER_PHASES`). Never a step's phase.",
-      "type": "Phase"
+      "type": "Phase",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "a stage of the daemon's pass, measured as the pass runs and never kept"
+      }
     },
     {
       "term": "Pause",
@@ -410,7 +414,22 @@
     {
       "term": "Pause mode",
       "meaning": "what the store's pause gives the sessions at work, read from the pause's file on every pass and by every verb (`pauseModeOf`): `none` where no pause stands, `holding` under a pause with no timeout (each runs on), `draining` under one with a timeout (each stops at its call's end, cut once it passes), `cut` at once. `pauseMove` (`packages/agent-orchestrator/src/pause-machine/pause-machine.ts`) says what each event does in each mode, and the store asks it before it writes.",
-      "type": "PauseMode"
+      "type": "PauseMode",
+      "lifecycle": {
+        "is": "machine",
+        "files": [
+          "packages/agent-orchestrator/contracts/pause-machine.contract.ts",
+          "packages/agent-orchestrator/src/pause-machine/pause-machine.ts",
+          "packages/agent-orchestrator/src/pause/pause.store.ts"
+        ],
+        "move": "pauseMove",
+        "store": "packages/agent-orchestrator/src/pause/pause.store.ts",
+        "writers": [],
+        "tables": [
+          "SESSIONS_UNDER",
+          "DRAIN_OF"
+        ]
+      }
     },
     {
       "term": "Paused",
@@ -426,6 +445,13 @@
       "term": "Phase",
       "meaning": "where a step stands, in one closed set (pending, running, waiting, succeeded, failed, stopped), and a run in the same with cancelled (`RunPhase`), read off its reason by `PHASE_OF`; phase waiting is a wait on a person and nothing else, and a wait on a thing — reason `Waiting`, with what it waits on (`on`) — is phase pending.",
       "type": "StepPhase",
+      "lifecycle": {
+        "is": "implicit",
+        "files": [
+          "packages/objects/src/words.ts",
+          "packages/objects/contracts/codes.contract.ts"
+        ]
+      },
       "see": {
         "label": "A step",
         "href": "/workflows/#a-step"
@@ -655,7 +681,11 @@
     {
       "term": "Session state",
       "meaning": "where a step's session stands as its moment says it to a follower (`StepMoment`, kind `state`), in A2A's TaskState words: submitted, working, input-required, auth-required, completed, failed, canceled, rejected — the runtime's `SessionState`, kept rather than renamed and held equal in `packages/agent-orchestrator/src/runtime-client.ts`.",
-      "type": "StepSessionState"
+      "type": "StepSessionState",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "what a harness reported of a step's session, read off it"
+      }
     },
     {
       "term": "Session token",
@@ -730,6 +760,19 @@
       "term": "Step status",
       "meaning": "the record's own word for a step, inside the orchestrator: `REASON_OF` maps each to a reason, and the reason is what a door says; it crosses one door still, as the api's `StepRaise.own`. A step not filed is `pending`, as its reason says; it was `waiting` before card 4c, and a feed line of then still reads as `Pending`.",
       "type": "StepStatus",
+      "lifecycle": {
+        "is": "implicit",
+        "files": [
+          "packages/objects/src/words.ts",
+          "packages/agent-orchestrator/src/record/record.ts",
+          "packages/agent-orchestrator/contracts/gate.contract.ts",
+          "packages/agent-orchestrator/contracts/holds-open.contract.ts",
+          "packages/agent-orchestrator/contracts/join.contract.ts",
+          "packages/agent-orchestrator/contracts/raise.contract.ts",
+          "packages/agent-orchestrator/contracts/standing.contract.ts",
+          "packages/agent-orchestrator/contracts/step-machine.contract.ts"
+        ]
+      },
       "see": {
         "label": "A step",
         "href": "/workflows/#a-step"
@@ -1152,7 +1195,11 @@
     {
       "term": "Claude token file",
       "meaning": "the person's own Claude subscription token, the one `claude setup-token` prints, kept in `<WF_ROOT>/claude-token` at mode 0600 by `nemia claude-token set` and never printed, logged or served (`packages/agent-orchestrator/src/sign-in/`). The daemon loads it at its start into `CLAUDE_CODE_OAUTH_TOKEN` where that is unset (`loadClaudeToken`), and refuses a file another user can read, naming `chmod 600`.",
-      "type": "ClaudeTokenState"
+      "type": "ClaudeTokenState",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "whether a file is there or not"
+      }
     },
     {
       "term": "Need",
@@ -1269,6 +1316,46 @@
           "card": "front-door: sdlc ships its own labels and the trigger that reads them"
         }
       ]
+    },
+    {
+      "term": "Run mark",
+      "meaning": "a fact written beside a run (held, assigned, cancelled, pruned, labelled and the like), each allowed or refused by the marks' machine.",
+      "type": "RunMark",
+      "lifecycle": {
+        "is": "machine",
+        "files": [
+          "packages/agent-orchestrator/contracts/run-marks.contract.ts",
+          "packages/agent-orchestrator/src/run-marks/run-marks.ts",
+          "packages/agent-orchestrator/src/runs/marks.store.ts"
+        ],
+        "move": "runMarkMove",
+        "store": "packages/agent-orchestrator/src/runs/marks.store.ts",
+        "writers": [
+          "put",
+          "drop"
+        ],
+        "tables": [
+          "MARK_MEANS"
+        ]
+      }
+    },
+    {
+      "term": "Written condition status",
+      "meaning": "the status a step writes on a condition: true, false or unknown.",
+      "type": "WrittenStatus",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "the word a condition is written with, not a state a condition moves through"
+      }
+    },
+    {
+      "term": "Finished status",
+      "meaning": "the status of a run that needs no calling off: it succeeded or it failed.",
+      "type": "FinishedStatus",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "a reading of a run's status, kept nowhere"
+      }
     }
   ]
 }

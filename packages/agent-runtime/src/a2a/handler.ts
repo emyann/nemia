@@ -344,16 +344,15 @@ export class HarnessHandler implements A2ARequestHandler, SessionMethods {
    * One session: as the harness sees it, or, when it lists no such session, as the journal records the attempt — open,
    * or how it ended. Neither knows it: `TaskNotFoundError`. A session that ended and whose task is held open for a person
    * is `INPUT_REQUIRED` while the lifecycle takes an answer of it (`verbMove`), whether its harness still lists it `completed` —
-   * a Claude Code job, never let go — or has let it go: the journal is read for that, once, for a session listed `completed` or
-   * listed not at all. So is one listed with a closing statement (`closeout`) in any state: the engine ends a held attempt on its
-   * statement while its harness still lists it `working` (`endedOnStatement`), as Codex does between writing `-o` and exiting,
-   * and the Task says it waits as soon as the engine's `view` does. A task not held open reads as its harness lists it.
-   * `listTasks` still says the harness's word of each, which is what `observe` reads.
+   * a Claude Code job, never let go — or has let it go — or still lists it `working`, as Codex is between writing `-o` and exiting
+   * once the engine has ended the attempt on its statement (`endedOnStatement`): the journal is read for that, once, for every
+   * session named as a task's attempt, so the Task says it waits as soon as the engine's `view` does. A session of a task not held
+   * open reads as its harness lists it. `listTasks` still says the harness's word of each, which is what `observe` reads.
    */
   async getTask(params: GetTaskRequest, _context: ServerCallContext) {
     const seen = (await this.run(this.ops.observe)).get(params.id);
     const parts = nameParts(params.id);
-    if (seen && (!parts || (seen.state !== 'completed' && seen.closeout === undefined))) return taskOfSighting(params.id, seen);
+    if (seen && !parts) return taskOfSighting(params.id, seen);
     const state = parts && fold(parts.taskId, await this.events(parts.taskId));
     const attempt = parts && state?.attempts.find((a) => a.n === parts.n);
     const waiting = state !== undefined && 'to' in verbMove('answer', lifecycleOf(state)) && state.attempts.at(-1) === attempt;

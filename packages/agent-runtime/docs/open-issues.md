@@ -452,9 +452,9 @@ attempt on its statement once one is on disk and the session is not busy (`ended
 `-o` before it exits; the worker writes `done` only once Codex has exited and its pipes have drained. For that moment `view`
 says `input-required` while the harness still lists the session `working`, and the process is still there. Until 2026-12-04
 `getTask` answered the harness's `WORKING` for that moment, and M13 (`test/live.test.ts`), which asks `getTask` as soon as
-`view` waits, failed about two runs in fourteen. Now the handler reads the journal for a session listed with a closing
-statement, in any state, as it does for one listed `completed`: the Task is `INPUT_REQUIRED` as soon as `view` says
-`input-required`, at one more journal read per read of a running session that has written its statement. A task not held
+`view` waits, failed about two runs in fourteen. Now the handler reads the journal for every listed session named as a task's
+attempt, as it did for one listed `completed`: the Task is `INPUT_REQUIRED` as soon as `view` says `input-required`, at one
+more journal read per `getTask` of a running session. A task not held
 open reads as its harness lists it, as before. A fake that holds its exit pins it (`test/codex-agent.test.ts`).
 
 The Claude Code job, which shares the worker, is unchanged here: its stdin (issue 29) is what Codex lacks.

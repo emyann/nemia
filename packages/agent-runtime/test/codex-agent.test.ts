@@ -11,8 +11,8 @@
  * between turns, its answer resuming the same thread in the same context.
  *
  * A held attempt ends on its statement (`endedOnStatement`): once Codex has written `-o`, the task waits, though Codex has not yet
- * exited and its harness still lists it working, and its Task says so at once (`getTask` reads the journal for a session listed with
- * a statement). Under load the worker reads the
+ * exited and its harness still lists it working, and its Task says so at once (`getTask` reads the journal for every session named as a
+ * task's attempt). Under load the worker reads the
  * thread line off Codex's stdout after Codex has written `-o`, so the run file carries a statement and no thread: an attempt
  * ended then would be recorded with no session, and `answer` would refuse the task that waits on it. The fake makes that
  * happen on demand: it writes `-o` first and holds its thread line on a file.

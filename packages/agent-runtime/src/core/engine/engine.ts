@@ -208,8 +208,8 @@ export type TaskView = {
  *
  * The payload is carried, never read. The engine records it on the attempt and does nothing else.
  *
- * So the engine can say a task waits before its harness has let the session go; the A2A handler's `getTask` reads the journal for a
- * session listed with a statement, so its Task says so as soon as `view` does.
+ * So the engine can say a task waits before its harness has let the session go; the A2A handler's `getTask` reads the journal for every
+ * session named as a task's attempt, so its Task says so as soon as `view` does.
  */
 const endedOnStatement = (state: State, observed: ReadonlyMap<string, Sighting>) => {
   const last = state.attempts.at(-1);

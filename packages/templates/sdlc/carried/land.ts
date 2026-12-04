@@ -11,8 +11,10 @@
  *   `ci` judges the very tree that lands.
  * - **`landed`** on GitHub (`landWrite`): the run's own pull request merged with a merge commit at its head, `gh pr merge --merge
  *   --match-head-commit`, its title and description the message, then the repository's checkout fast-forwarded where it is clean on the
- *   base and behind. Only a pull request that is the run's own, mergeable, green at its head, holding the base after a fetch (a base that
- *   moved after the turn is refused, with the retry) and leaving no result branch out is merged.
+ *   base and behind. Only a pull request that is the run's own, mergeable, green at its head, holding the base after a fetch and leaving
+ *   no result branch out is merged. A base that moved after the turn is merged into the head again, as at the turn, and pushed; `landed`
+ *   then waits, Unknown, while GitHub has not shown the push or `ci` is still to come at the head, and is False only on a red `ci` there,
+ *   a refresh that refuses, or what a person answers.
  * - **`landed`** with no remote (`localWrite`): the repository's own checkout, clean on the base, takes every result branch of the run in
  *   one `git merge --no-ff --no-commit`; the local check (`--local-check`) judges the merged tree and the merge is committed, or taken
  *   back and False written. The message: the subject is the first line of the run's brief, the body one line per commit of the result.
@@ -33,7 +35,21 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { parseArgs } from 'node:util';
-import { type Branch, type Pr, MERGEABLE, gh, greenAt, leftOut, origin, ownWhy, parsed, standing, tips, withCommits } from './landing.ts';
+import {
+  type Branch,
+  type Pr,
+  MERGEABLE,
+  ciAt,
+  gh,
+  leftOut,
+  origin,
+  ownWhy,
+  parsed,
+  pushedPast,
+  standing,
+  tips,
+  withCommits,
+} from './landing.ts';
 import { conditionDue } from './ci-write.ts';
 import { Refusal, base, git, run, seconds } from './exec.ts';
 import { followRuns, runsScope } from './follow.ts';
@@ -240,6 +256,32 @@ function turnOf(served: ServedRun, waiting: ServedCheck, given: Given, holder: s
       message: `${('why' in r.found ? r.found.why : r.ownNot) ?? "the pull request is not the run's own"}. Nothing is merged.\n${retryLine(r.id)}`,
     };
   const pr = r.pr!;
+  return broughtUp(
+    r,
+    pr,
+    given,
+    'True',
+    (head) =>
+      `the landing's turn: \`${pr.headRefName}\` lacked \`${r.onto}\`, which is merged into it${given.refresh ? ` and refreshed (\`${given.refresh}\`)` : ''}; ${short(head)} is pushed, and ci judges it`,
+  );
+}
+
+/**
+ * The base merged into the run's head that lacks it, the factory's install and refresh run where it names them, and pushed (`refresh.ts`):
+ * `status` with the words `said` gives of the head pushed, or False with the refusal's words, nothing pushed.
+ * @param r What the pass read of the run's pull request.
+ * @param pr The run's own open pull request.
+ * @param given What the program was started with.
+ * @param status What is written once the head is pushed: True for the turn, Unknown for `landed`, which waits for ci on it.
+ * @param said The words written with `status`, of the head pushed.
+ */
+function broughtUp<S extends 'True' | 'Unknown'>(
+  r: ReturnType<typeof readGithub>,
+  pr: Pr,
+  given: Given,
+  status: S,
+  said: (head: string) => string,
+) {
   try {
     const head = refresh({
       pr: pr.number,
@@ -251,10 +293,7 @@ function turnOf(served: ServedRun, waiting: ServedCheck, given: Given, holder: s
       install: given.install,
       retry: retryLine(r.id),
     });
-    return {
-      status: 'True' as const,
-      message: `the landing's turn: \`${pr.headRefName}\` lacked \`${r.onto}\`, which is merged into it${given.refresh ? ` and refreshed (\`${given.refresh}\`)` : ''}; ${short(head)} is pushed, and ci judges it`,
-    };
+    return { status, message: said(head) };
   } catch (err) {
     if (!(err instanceof Refusal)) throw err;
     return { status: 'False' as const, message: err.message };
@@ -288,27 +327,32 @@ function mergedOn(served: ServedRun, pr: Pr, onto: string) {
   };
 }
 
-/** What `landed` is not ready for, in words, where the pull request is not merged. */
-function whyNot(
-  r: ReturnType<typeof readGithub>,
-  mergeable: string,
-  green: { ok: boolean; words: string },
-  stale: string,
-  left: ReturnType<typeof leftOut>,
-) {
+/** What `landed` refused, in words: what a person answers before the retry. */
+function whyNot(r: ReturnType<typeof readGithub>, ci: { words: string }, left: ReturnType<typeof leftOut>) {
   if (r.found.pull === 'other') return 'why' in r.found ? r.found.why : 'the run has several pull requests';
   if (r.found.pull === 'merged')
     return `the merge of #${r.pr?.number} leaves out ${withCommits(left)}, commits whose patch it does not hold`;
   if (!r.pr) return 'no pull request of the run is open';
   if (r.ownNot) return r.ownNot;
-  if (mergeable !== MERGEABLE)
-    return `GitHub says #${r.pr.number} is \`${r.pr.mergeable ?? 'unknown'}\`, not \`${MERGEABLE}\`: the branch is brought up to its base by a person, then ${retryLine(r.id).toLowerCase()}`;
-  if (!green.ok) return `${green.words}, and only a green pull request lands`;
-  if (stale) return stale;
-  return `merging #${r.pr.number} would leave out ${withCommits(left)}, commits whose patch ${short(r.pr.headRefOid)} does not hold: a person merges them into \`${r.pr.headRefName}\` and pushes it`;
+  if (left.length)
+    return `merging #${r.pr.number} would leave out ${withCommits(left)}, commits whose patch ${short(r.pr.headRefOid)} does not hold: a person merges them into \`${r.pr.headRefName}\` and pushes it`;
+  return `${ci.words}, and only a green pull request lands: a person fixes what it names on \`${r.pr.headRefName}\``;
 }
 
-/** What the program reads of the run's pull request for `landed`: what `landWrite` asks, and the words that say why it refused. */
+/** What `landed` waits on, in words, at the run's own head. */
+function whyWait(r: ReturnType<typeof readGithub>, pushing: boolean, ci: { ci: string; words: string }, mergeable: string) {
+  const pr = r.pr!;
+  if (pushing)
+    return `GitHub still shows #${pr.number} at ${short(pr.headRefOid)}, and \`${pr.headRefName}\` is pushed past it: waiting for GitHub to show the push`;
+  if (ci.ci === 'pending') return `${ci.words}: waiting for ci on the head that lands`;
+  return `GitHub has not yet said whether #${pr.number} can be merged (\`${mergeable || 'unknown'}\`): waiting for it to compute the merge`;
+}
+
+/**
+ * What the program reads of the run's pull request for `landed`: what `landWrite` asks, and the words that say why it waits or refused.
+ * Whether the head holds the base is read after a fetch, and ci at the head only where it does: a head the base moved past is brought up
+ * before ci is asked of it.
+ */
 function readLanded(served: ServedRun, given: Given) {
   const r = readGithub(served, given, undefined);
   const pr = r.pr;
@@ -316,33 +360,24 @@ function readLanded(served: ServedRun, given: Given) {
   const head = ('oid' in r.found ? r.found.oid : pr?.headRefOid) ?? '';
   const left = head ? leftOut(r.named, head) : [];
   const mergeable = (pr?.mergeable ?? '').toUpperCase();
-  const judge = pr !== undefined && !merged && r.ours;
-  const green = judge ? greenAt(pr, given.check) : { ok: false, words: 'there is no pull request to judge' };
-  const ready = judge && green.ok && mergeable === MERGEABLE && left.length === 0;
-  const stale = ready ? movedOf(r, pr) : '';
-  return { r, head, left, mergeable, green, current: stale === '', stale };
-}
-
-/**
- * Why the head ci judged would not land as judged, or nothing where it would: the head lacks the base after a fetch, so the base moved
- * after its turn and GitHub's merge commit would hold a tree ci did not judge. The next turn brings the head up again.
- */
-function movedOf(r: ReturnType<typeof readGithub>, pr: Pr) {
-  const retry = retryLine(r.id);
-  if (!lacksBase(r.onto, pr.headRefOid, retry)) return '';
-  return `\`${r.onto}\` moved past ${short(pr.headRefOid)}, the head ci judged, after its turn, so merging it would land a tree ci did not judge: the next turn brings it up to \`${r.onto}\` again`;
+  const pushing = pr !== undefined && !merged && !r.ours && pushedPast(pr, r.named);
+  const judge = pr !== undefined && !merged && r.ours && left.length === 0;
+  const current = !judge || !lacksBase(r.onto, pr.headRefOid, retryLine(r.id));
+  const ci = judge && current ? ciAt(pr, given.check) : { ci: 'pending' as const, words: 'there is no head to judge' };
+  return { r, head, left, mergeable, pushing, ci, current };
 }
 
 /** What the program does for `landed` on GitHub, and the condition it writes. */
 function landedOn(served: ServedRun, waiting: ServedCheck, given: Given, due: boolean) {
-  const { r, head, left, mergeable, green, current, stale } = readLanded(served, given);
+  const { r, head, left, mergeable, pushing, ci, current } = readLanded(served, given);
   const act = landWrite({
     due,
     decided: decidedIn(waiting),
     pull: r.found.pull,
     ours: r.ours,
+    pushing,
     mergeable: mergeable === MERGEABLE ? 'yes' : mergeable === 'CONFLICTING' ? 'no' : 'unknown',
-    green: green.ok,
+    ci: ci.ci,
     current,
     leftOut: left.length > 0,
   });
@@ -352,9 +387,20 @@ function landedOn(served: ServedRun, waiting: ServedCheck, given: Given, due: bo
       status: 'True' as const,
       message: `#${r.pr?.number} is merged as ${short(head)}, a merge commit holding every result branch. ${forwarded(served.spec.repo, r.onto)}`,
     };
-  if (act === 'wait') return { status: 'Unknown' as const, message: `GitHub has not yet said whether #${r.pr?.number} can be merged` };
+  if (act === 'wait') return { status: 'Unknown' as const, message: whyWait(r, pushing, ci, mergeable) };
+  if (act === 'refresh') {
+    const pr = r.pr!;
+    return broughtUp(
+      r,
+      pr,
+      given,
+      'Unknown',
+      (pushed) =>
+        `\`${r.onto}\` moved past ${short(pr.headRefOid)} after the turn: it is merged into \`${pr.headRefName}\`${given.refresh ? ` and refreshed (\`${given.refresh}\`)` : ''}, ${short(pushed)} is pushed, and the landing waits for ci on it`,
+    );
+  }
   if (act === 'merge') return mergedOn(served, r.pr!, r.onto);
-  return { status: 'False' as const, message: `${whyNot(r, mergeable, green, stale, left)}. Nothing is merged.\n${retryLine(r.id)}` };
+  return { status: 'False' as const, message: `${whyNot(r, ci, left)}. Nothing is merged.\n${retryLine(r.id)}` };
 }
 
 /** The repository's checkout read as the local landing needs it: ready, holding a merge of this run's, or a person's. */

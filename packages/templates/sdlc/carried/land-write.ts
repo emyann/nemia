@@ -9,6 +9,7 @@ import type { LandWrite, LocalWrite, TurnWrite } from '../../contracts/land-writ
 
 export type {
   Checkout,
+  HeadCi,
   LandAct,
   LandRead,
   LocalAct,
@@ -39,9 +40,12 @@ export const turnWrite: TurnWrite = (r) => {
 export const landWrite: LandWrite = (r) => {
   if (!r.due || r.decided) return 'nothing';
   if (r.pull === 'merged') return r.leftOut ? 'refuse' : 'pass';
-  if (r.pull !== 'open' || !r.ours) return 'refuse';
-  if (r.mergeable === 'unknown') return 'wait';
-  return r.mergeable === 'yes' && r.green && r.current && !r.leftOut ? 'merge' : 'refuse';
+  if (r.pull !== 'open' && r.pull !== 'conflicting') return 'refuse';
+  if (!r.ours) return r.pushing ? 'wait' : 'refuse';
+  if (r.leftOut) return 'refuse';
+  if (!r.current) return 'refresh';
+  if (r.ci === 'red') return 'refuse';
+  return r.ci === 'pending' || r.pull !== 'open' || r.mergeable !== 'yes' ? 'wait' : 'merge';
 };
 
 /**

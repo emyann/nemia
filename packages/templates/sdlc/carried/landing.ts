@@ -1,13 +1,14 @@
 /**
  * The reads of a landing on GitHub and in git, which `land.ts`, sdlc's landing program, imports: where this run's pull requests stand
  * (`standing`), the result branches here (`tips`), what a pull request's head leaves out (`leftOut`), whether the pull request is the
- * run's own (`ownWhy`) and whether its CI context is green at its head (`greenAt`). A library with no command of its own: it merges
+ * run's own (`ownWhy`) or a push GitHub has yet to show (`pushedPast`), and how its CI context reads at its head (`ciAt`). A library with no command of its own: it merges
  * nothing and writes nothing, and a read that fails refuses (`Refusal`), which the program says on stderr before its pass goes on. It
  * imports `ci-log.ts`, beside it, for how a check of a commit reads and `exec.ts` for how a command is run: the run freezes the carried
  * folder whole (`$WF_CARRIED_FILES`), so a script may import a sibling it holds. Every read is made in the folder the process is in,
  * which the program sets to the run's worktree, where `gh` resolves the repository.
  */
-import { PASSED, declaresCi, latest, verdict } from './ci-log.ts';
+import { PASSED, declaresCi, latest, pending, verdict } from './ci-log.ts';
+import type { HeadCi } from './land-write.ts';
 import { Refusal, git, noGh, run } from './exec.ts';
 
 /** The one `mergeable` GitHub gives a pull request that can be merged now; `CONFLICTING` and `UNKNOWN` are not. */
@@ -136,24 +137,46 @@ const workflowsAt = (rev: string) =>
   git(`the files of ${rev.slice(0, 12)}`, 'ls-tree', '-r', '--name-only', rev, '--', '.github/workflows').split('\n');
 
 /**
- * The CI context `check` at `pr`'s head, read as it is now by the latest run of each check: whether it passed, or none is declared
- * there, and the words that say what was read.
+ * Whether `pr`'s head is not the tip of its result branch here only because GitHub has not shown a push yet: `origin` holds the tip, and
+ * the tip descends from the head GitHub still shows, as after the landing's own push.
+ * @param pr The pull request.
+ * @param named The run's result branches here.
+ */
+export function pushedPast(pr: Pr, named: readonly Branch[]) {
+  const mine = named.find((it) => it.branch === pr.headRefName);
+  if (!mine || mine.tip === pr.headRefOid) return false;
+  if (run('git', ['merge-base', '--is-ancestor', pr.headRefOid, mine.tip]).status !== 0) return false;
+  const remote = run('git', ['ls-remote', 'origin', `refs/heads/${mine.branch}`]);
+  return remote.status === 0 && remote.out.trim().split(/\s+/)[0] === mine.tip;
+}
+
+/**
+ * The CI context `check` at `pr`'s head, read as it is now by the latest run of each check: green where every check of it passed or none
+ * is declared there, pending where none is reported or over yet, red where one is over and did not pass; and the words that say what was
+ * read.
  * @param pr The pull request.
  * @param check The CI context's name (`ciCheck`).
  */
-export function greenAt(pr: Pr, check: string) {
+export function ciAt(pr: Pr, check: string) {
   const at = pr.headRefOid.slice(0, 12);
+  const said = (ci: HeadCi, words: string) => ({ ci, words });
   if (!ciAtCommit(pr.headRefOid, pr.baseRefName))
-    return { ok: true, words: `${at} declares no CI workflow, nor does its base: no context was waited on` };
+    return said('green', `${at} declares no CI workflow, nor does its base: no context was waited on`);
   const text = gh('pr', 'view', String(pr.number), '--json', 'statusCheckRollup');
   const entries = latest(parsed<{ statusCheckRollup?: Entry[] }>(`the checks of #${pr.number}`, text).statusCheckRollup ?? []);
   const ours = entries.filter((entry) => (entry.name ?? entry.context ?? '') === check);
-  if (ours.length === 0) return { ok: false, words: `no \`${check}\` context was reported for #${pr.number} at ${at}` };
-  const unpassed = ours.filter((entry) => verdict(entry) !== PASSED);
+  if (ours.length === 0) return said('pending', `no \`${check}\` context is reported for #${pr.number} at ${at} yet`);
+  const unpassed = ours.filter((entry) => pending(entry) || verdict(entry) !== PASSED);
+  const red = unpassed.filter((entry) => !pending(entry));
+  if (red.length)
+    return said(
+      'red',
+      `\`${check}\` for #${pr.number} is ${red.map((entry) => verdict(entry).toLowerCase() || 'without a verdict').join(', ')} at ${at}`,
+    );
   if (unpassed.length)
-    return {
-      ok: false,
-      words: `\`${check}\` for #${pr.number} is ${unpassed.map((entry) => verdict(entry).toLowerCase() || 'without a verdict').join(', ')} at ${at}`,
-    };
-  return { ok: true, words: `\`${check}\` passed at ${at}` };
+    return said(
+      'pending',
+      `\`${check}\` for #${pr.number} is still ${unpassed.map((entry) => (entry.status ?? entry.state ?? '').toLowerCase()).join(', ')} at ${at}`,
+    );
+  return said('green', `\`${check}\` passed at ${at}`);
 }

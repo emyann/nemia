@@ -2,7 +2,8 @@
  * What sdlc's landing program writes for one condition of one land step's try (`packages/templates/sdlc/carried/land.ts`, the program
  * `programs/land/program.yaml` the daemon keeps running per factory): `turnWrite`, the condition `turn`, the landing's one slot taken and
  * the run's head brought up to its base wherever it lacks it, so `ci` judges the tree that lands; `landWrite`, the condition `landed` on
- * GitHub, the run's pull request merged; and `localWrite`, the condition `landed` with no remote, the run's result merged in the
+ * GitHub, the run's pull request merged, its head brought up again where the base moved after the turn and waited on until `ci` is
+ * green there; and `localWrite`, the condition `landed` with no remote, the run's result merged in the
  * repository's own checkout. Pure: the program reads the api, GitHub and git, hands each what it read, and acts on its word.
  *
  * Level-triggered: each pass reads the world again and carries nothing between passes. Who holds the slot is read from the conditions the
@@ -25,6 +26,12 @@ export type Pull = 'none' | 'open' | 'conflicting' | 'merged' | 'other';
 export type Mergeable = 'yes' | 'no' | 'unknown';
 
 /**
+ * The CI context the factory names (`ciCheck`) at the open pull request's head: `green`, every check of it passed there, or neither the
+ * head nor its base declares a CI workflow; `pending`, none reported there yet or none over yet; `red`, one over and not passed.
+ */
+export type HeadCi = 'green' | 'pending' | 'red';
+
+/**
  * The repository's own checkout as the local landing reads it: `ready`, on the base branch, clean, with no merge in progress; `ours`, a
  * merge in progress whose heads are this run's result branches, left staged by a program stopped mid-landing; `busy`, anything else (on
  * another branch, changes not committed, another merge in progress), which is a person's.
@@ -40,11 +47,12 @@ export type Checkout = 'ready' | 'ours' | 'busy';
 export type TurnAct = 'nothing' | 'pass' | 'wait' | 'refresh' | 'refuse';
 
 /**
- * What the program does for the condition `landed` on GitHub: `nothing`; `pass`, write `True`; `wait`, write `Unknown` with why; `merge`,
- * merge the pull request with a merge commit at its head, its title and description the message, then write `True`, or `False` where
- * GitHub declines; `refuse`, write `False`.
+ * What the program does for the condition `landed` on GitHub: `nothing`; `pass`, write `True`; `wait`, write `Unknown` with why; `refresh`,
+ * bring the head up to the base that moved past it after the turn, as `turn`'s `refresh` does, then write `Unknown` naming the head pushed
+ * for `ci` to judge, or `False` where the merge or the refresh refuses; `merge`, merge the pull request with a merge commit at its head,
+ * its title and description the message, then write `True`, or `False` where GitHub declines; `refuse`, write `False`.
  */
-export type LandAct = 'nothing' | 'pass' | 'wait' | 'merge' | 'refuse';
+export type LandAct = 'nothing' | 'pass' | 'wait' | 'refresh' | 'merge' | 'refuse';
 
 /**
  * What the program does for the condition `landed` with no remote: `nothing`; `pass`, write `True`; `wait`, write `Unknown` with why;
@@ -82,9 +90,13 @@ export type LandRead = {
   readonly pull: Pull;
   /** As in `TurnRead`: the open pull request is the run's own, at its result branch's tip. */
   readonly ours: boolean;
+  /**
+   * The open pull request is not at the result branch's tip only because GitHub has not shown a push yet: the tip here is on `origin` and
+   * descends from the head GitHub still shows, as after the landing's own push.
+   */
+  readonly pushing: boolean;
   readonly mergeable: Mergeable;
-  /** The CI context the factory names (`ciCheck`) passed at the head, or neither the head nor its base declares a CI workflow. */
-  readonly green: boolean;
+  readonly ci: HeadCi;
   /**
    * The head lands as ci judged it: it holds the base branch's tip after a fetch, so GitHub's merge commit holds the head's own tree,
    * whether or not the factory names a refresh. False where the base moved past the head after its turn.
@@ -111,6 +123,9 @@ const live = (r: { due: boolean; decided: boolean }) => r.due && !r.decided;
 
 /** The run's open pull request, mergeable or conflicting, at its result branch's tip. */
 const openOurs = (r: { pull: Pull; ours: boolean }) => (r.pull === 'open' || r.pull === 'conflicting') && r.ours;
+
+/** The run's open pull request, whole, at its result branch's tip: a head the landing may bring up, wait on or merge. */
+const wholeOurs = (r: LandRead) => openOurs(r) && !r.leftOut;
 
 const turnWriteSpec = spec<(read: TurnRead) => TurnAct>({
   ensures: {
@@ -160,11 +175,35 @@ const landWriteSpec = spec<(read: LandRead) => LandAct>({
       description:
         "The pull request is merged exactly where it is open, the run's own, mergeable, green at its head, holding the base so that ci judged the tree that lands, and leaving no result branch out",
       condition: ({ input: [r], output }) =>
-        (output === 'merge') === (live(r) && r.pull === 'open' && r.ours && r.mergeable === 'yes' && r.green && r.current && !r.leftOut),
+        (output === 'merge') ===
+        (live(r) && r.pull === 'open' && r.ours && r.mergeable === 'yes' && r.ci === 'green' && r.current && !r.leftOut),
     },
-    waitsWhileGitHubComputesWhetherItMerges: {
-      description: "The step waits exactly where the run's own open pull request is not yet computed mergeable or not",
-      condition: ({ input: [r], output }) => (output === 'wait') === (live(r) && r.pull === 'open' && r.ours && r.mergeable === 'unknown'),
+    bringsUpAHeadTheBaseMovedPast: {
+      description:
+        "The head is brought up to its base again exactly where the run's own whole pull request is open and the base moved past it after the turn: a base that moves while the landing waits costs a CI run, never a person's retry",
+      condition: ({ input: [r], output }) => (output === 'refresh') === (live(r) && wholeOurs(r) && !r.current),
+    },
+    waitsForGitHubAtAHeadThatHoldsTheBase: {
+      description:
+        "The step waits exactly where GitHub has not yet shown the branch's pushed tip on the run's pull request, or the run's own whole head holds the base and its ci is not red but is still to come or GitHub has not computed it mergeable: a head the landing just pushed is waited on, never refused",
+      condition: ({ input: [r], output }) =>
+        (output === 'wait') ===
+        (live(r) &&
+          (((r.pull === 'open' || r.pull === 'conflicting') && !r.ours && r.pushing) ||
+            (wholeOurs(r) && r.current && r.ci !== 'red' && (r.ci === 'pending' || r.pull !== 'open' || r.mergeable !== 'yes')))),
+    },
+    refusesOnlyWhatAPersonAnswers: {
+      description:
+        'False is written exactly where the run has no pull request open nor merged, several or one merged other than by a merge commit, a pull request that is not its own and is no push GitHub has yet to show, a result branch left out, or a red ci at a head that holds the base',
+      condition: ({ input: [r], output }) =>
+        (output === 'refuse') ===
+        (live(r) &&
+          (r.pull === 'none' ||
+            r.pull === 'other' ||
+            (r.pull === 'merged' && r.leftOut) ||
+            ((r.pull === 'open' || r.pull === 'conflicting') && !r.ours && !r.pushing) ||
+            (openOurs(r) && r.leftOut) ||
+            (wholeOurs(r) && r.current && r.ci === 'red'))),
     },
     neverMergesTwice: {
       description: 'Nothing is merged where a pull request of the run is merged already, whatever way',

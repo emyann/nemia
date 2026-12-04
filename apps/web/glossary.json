@@ -21,8 +21,8 @@
     },
     {
       "term": "Proposal words and offers",
-      "meaning": "a person's word for each phase of a factory's proposal, its sentence on hover and its hue, one writer: `PROPOSAL_WORDS` (`apps/web/src/lib/words.ts`); which of Approve and Decline a phase offers is `proposalOffers` (`apps/web/src/lib/proposals.ts`, proved by `apps/web/contracts/proposal.contract.ts`).",
-      "type": "ProposalOffers"
+      "meaning": "a person's word for each phase of a factory's proposal, its sentence on hover and its hue, one writer: `PROPOSAL_WORDS` (`apps/web/src/lib/words.ts`); which of Approve, Decline and undo a phase offers is objects' `PROPOSAL_OFFERS` (`packages/objects/src/words.ts`), held equal to the proposal machine's moves.",
+      "type": "ProposalWords"
     },
     {
       "term": "Builtin",

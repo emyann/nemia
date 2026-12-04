@@ -20,6 +20,7 @@ const FIELD = 'status.phase';
 const isPhase = (word: string) =>
   word === 'waiting' ||
   word === 'approved' ||
+  word === 'applying' ||
   word === 'applied' ||
   word === 'declined' ||
   word === 'stale' ||

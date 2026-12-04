@@ -1,32 +1,10 @@
 /**
- * What the board decides of a factory's proposals (apps/web, src/lib/proposals.ts): which of Approve and Decline a proposal offers in its
- * phase (`proposalOffers`), and the order the factory page lists them in (`proposalBefore`, the comparator its sort takes).
- *
- * The offers are the verbs' own refusals said ahead of a click (packages/agent-orchestrator/src/approval/approve.verb.ts): a proposal is
- * approved only while it waits, and declined while it waits or stands approved and not yet applied (one that applies at its run's end).
- * So the board never offers a button the api refuses, and offers each the api takes.
+ * What the board decides of a factory's proposals (apps/web, src/lib/proposals.ts): the order the factory page lists them in
+ * (`proposalBefore`, the comparator its sort takes).
  *
  * The order puts what waits on the person first, then the newest of each kind first, by when it was made.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import type { ProposalPhase } from 'objects';
-
-/** What a proposal offers the person: Approve, Decline, each where its verb takes it in the proposal's phase. */
-export type ProposalOffers = { readonly approve: boolean; readonly decline: boolean };
-
-const proposalOffersSpec = spec<(phase: ProposalPhase) => ProposalOffers>({
-  ensures: {
-    approveExactlyWhileWaiting: {
-      description: 'Approve is offered exactly while the proposal waits on an approval',
-      condition: ({ input: [phase], output }) => output.approve === (phase === 'waiting'),
-    },
-    declineExactlyBeforeItApplies: {
-      description: 'Decline is offered exactly while the proposal waits, or stands approved and not yet applied',
-      condition: ({ input: [phase], output }) => output.decline === (phase === 'waiting' || phase === 'approved'),
-    },
-  },
-});
-export type ProposalOffersOf = Implementation<typeof proposalOffersSpec>;
 
 /** What the order reads of a proposal: whether it waits on the person, and when it was made, in milliseconds since the epoch. */
 export type ProposalOrderFacts = { readonly waiting: boolean; readonly at: number };

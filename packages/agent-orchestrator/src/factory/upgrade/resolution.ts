@@ -7,7 +7,14 @@
  * owner's files given the tree's, so the merge keeps the tree's copy of what the applied proposal wrote (`takenFromTree`); and the lines
  * that resolve again the conflicts a proposal resolves, once it cannot apply (`resolvedAgain`). Pure.
  */
-import type { ResolutionKind, ResolutionOf, ResolutionOwner, ResolvedBy } from '../../../contracts/resolution.contract.ts';
+import type { ProposalPhase } from 'objects';
+import type {
+  ResolutionKind,
+  ResolutionOf,
+  ResolutionOwner,
+  ResolvedBy,
+  UpgradeResolution,
+} from '../../../contracts/resolution.contract.ts';
 import { textIn } from '../../folder/folder.ts';
 import { isJsonObject, type Choice, type Conflict, type TreeFile } from './merge.ts';
 
@@ -79,17 +86,25 @@ const workflowsOwner = (segments: readonly string[]) => {
   return (HELD_FOLDERS.includes(folder) ? null : { kind: 'Workflow', name: folder }) satisfies ResolutionOwner | null;
 };
 
+/** What an owner's conflicts are to the pass, by the phase of the proposal recorded for it, or `gone` where it is not there. */
+const RESOLUTION_OF: Readonly<Record<ProposalPhase | 'gone', UpgradeResolution>> = {
+  waiting: 'proposed',
+  approved: 'proposed',
+  applying: 'proposed',
+  applied: 'taken',
+  declined: 'refused',
+  stale: 'refused',
+  dropped: 'refused',
+  failed: 'refused',
+  gone: 'refused',
+};
+
 /**
  * What an owner's conflicts are to the pass, by the proposal recorded for it as it is now: `taken` once it applied; `proposed` while it
  * waits or, approved, is still to apply; `refused` once it ended without applying, or is gone; `unresolved` where none is named.
  * @param proposal The proposal recorded for the owner, by its phase now, or undefined where none is named.
  */
-export const resolutionOf: ResolutionOf = (proposal) => {
-  if (proposal === undefined) return 'unresolved';
-  if (proposal.phase === 'applied') return 'taken';
-  if (proposal.phase === 'waiting' || proposal.phase === 'approved') return 'proposed';
-  return 'refused';
-};
+export const resolutionOf: ResolutionOf = (proposal) => (proposal === undefined ? 'unresolved' : RESOLUTION_OF[proposal.phase]);
 
 /** The kinds an owner is, as a key names them. */
 const KINDS: readonly ResolutionKind[] = ['Workflow', 'Agent', 'Skill', 'Hire', 'Factory'];

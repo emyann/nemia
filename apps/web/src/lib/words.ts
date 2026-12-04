@@ -310,15 +310,23 @@ export const CARD_WORDS: Record<CardState, { word: string; title: string; hue: H
   cancelled: { word: ENDED.cancelled.word, title: `Its run was called off. ${ENDED.cancelled.title}`, hue: ENDED.cancelled.hue },
 };
 
+/** A person's word for a proposal's phase, its sentence on hover, and the hue its tag is drawn in. */
+export type ProposalWords = { word: string; title: string; hue: Hue };
+
 /**
  * A person's word for each phase of a factory's proposal (`ProposalPhase`), its whole sentence on hover, and the hue its tag is drawn in:
  * `yours` while it waits on them, `failure` where it failed to apply, sage once applied, grey for the rest.
  */
-export const PROPOSAL_WORDS: Record<ProposalPhase, { word: string; title: string; hue: Hue }> = {
+export const PROPOSAL_WORDS: Record<ProposalPhase, ProposalWords> = {
   waiting: { word: 'waiting', title: 'It waits on your approval: Approve it, or Decline it.', hue: 'yours' },
   approved: {
     word: 'approved',
     title: 'Approved, and applied when the run that proposed it ends well: Decline it before then to take it back.',
+    hue: 'grey',
+  },
+  applying: {
+    word: 'applying',
+    title: 'Being applied now: it can no longer be declined, and reads applied or failed in a moment.',
     hue: 'grey',
   },
   applied: { word: 'applied', title: 'Approved and applied: the factory reads it as written.', hue: 'sage' },

@@ -6,8 +6,11 @@
  * the same code over an in-memory keyspace. Both are built by `proposalDoorOver`, so a write is checked one way on both: the object as
  * `Proposal` decodes it, its namespace a factory's name and its name a proposal's. A proposal made at a name taken is `Conflict`, one
  * written back that is not there `Missing`, one written back from a revision it is no longer at `Conflict` (its `resourceVersion` is the
- * revision the writer read; an empty one overwrites), one over the keyspace's ceiling `Invalid`. The walks of `test/proposal-walks.ts`
- * hold both to one table.
+ * revision the writer read), one over the keyspace's ceiling `Invalid`. A proposal's phase is written by the door alone: `create` makes it
+ * `waiting`, and `move` asks `proposalMove` (`machine.ts`) what an event does to the phase read, refuses (`Conflict`) where it does
+ * nothing, and writes the phase it answers at the revision read, so a phase that changed since is the keyspace's own `Conflict`; a claim
+ * (`applying`) writes this process as `applyingBy`, and a move out of it drops it. The walks of `test/proposal-walks.ts` hold both
+ * doors to one table.
  *
  * A store's proposal files from before the keyspace (`<store>/factories/<factory>/proposals/<name>.json`) are imported the first time a
  * process opens the store's keyspace through this door, then moved aside to `<store>/imported/proposals/<factory>/<name>.json`, never
@@ -19,7 +22,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Context, Effect, Option, Result, Schema, Semaphore } from 'effect';
-import { Proposal } from 'objects';
+import { Proposal, type ProposalStatus } from 'objects';
+import { PROPOSAL_INITIAL, proposalMove, type ProposalEvent } from './machine.ts';
 import { checked, fromThrow, rootedDoor } from '../door/door.store.ts';
 import { factoryNameRefusal } from '../factory/factory.ts';
 import { firstPiece } from '../piece/piece.ts';
@@ -27,16 +31,57 @@ import { firstRefusal } from '../record/record.store.ts';
 import { Conflict, Invalid, Missing, type Refusal } from '../refusal/refusal.ts';
 import { keyspaceAt, keyspaceFile, RECORD_CEILING, type KeyRecord, type KeyRefused, type Keyspace } from '../keyspace/keyspace.store.ts';
 
-/** The Proposal door's shape: a factory's proposals listed (with the revision they were read at), one read, one made, one written back. */
-export type ProposalDoorShape = {
+/** The process that applies a proposal: its pid, and when it started where the machine says, as `thisProcess` names it. */
+export type ProposalHolder = { readonly pid: number; readonly procStart?: number };
+
+/** A proposal as a program makes it: its status without the phase and the claim, which the door writes. */
+export type ProposalMade = Omit<Proposal, 'status'> & { readonly status: Omit<ProposalStatus, 'phase' | 'applyingBy'> };
+
+/** The proposals of a keyspace as records: each written whole, its phase as given. Private to this file's door. */
+type ProposalRecordsShape = {
   readonly proposals: {
     readonly factories: () => Effect.Effect<readonly string[], Refusal>;
     readonly list: (factory: string) => Effect.Effect<readonly Proposal[], Refusal>;
     readonly listed: (factory: string) => Effect.Effect<{ readonly items: readonly Proposal[]; readonly revision: number }, Refusal>;
     readonly read: (factory: string, name: string) => Effect.Effect<Proposal | undefined, Refusal>;
     readonly create: (proposal: Proposal) => Effect.Effect<Proposal, Refusal>;
-    readonly write: (proposal: Proposal) => Effect.Effect<Proposal, Refusal>;
+    readonly update: (proposal: Proposal) => Effect.Effect<Proposal, Refusal>;
   };
+};
+
+/**
+ * The Proposal door's shape: a factory's proposals listed (with the revision they were read at), one read, one made (`waiting`), one
+ * moved by an event: `move` takes the proposal as it was read, the event, its status as it is to stand but for the phase and the claim,
+ * and, for a claim, the process that applies it.
+ */
+export type ProposalDoorShape = {
+  readonly proposals: {
+    readonly factories: ProposalRecordsShape['proposals']['factories'];
+    readonly list: ProposalRecordsShape['proposals']['list'];
+    readonly listed: ProposalRecordsShape['proposals']['listed'];
+    readonly read: ProposalRecordsShape['proposals']['read'];
+    readonly create: (proposal: ProposalMade) => Effect.Effect<Proposal, Refusal>;
+    readonly move: (
+      proposal: Proposal,
+      event: ProposalEvent,
+      status: Omit<ProposalStatus, 'phase' | 'applyingBy'>,
+      holder?: ProposalHolder,
+    ) => Effect.Effect<Proposal, Refusal>;
+  };
+};
+
+/** What to do where an event does nothing in the phase a proposal is read at, by the event. */
+const REFUSED_FIX: Readonly<Record<ProposalEvent, string>> = {
+  approve: 'only a waiting proposal is approved',
+  decline:
+    'only a proposal that waits or stands approved is declined; one that is applying is undone once it applies: nemia propose --undo <name> -n <factory>',
+  claim: 'only an approved proposal is claimed to apply: read it again',
+  apply: 'only a proposal claimed to apply is applied: read it again',
+  fail: 'only a proposal claimed to apply fails midway: read it again',
+  interrupt: 'only a claimed proposal is interrupted: read it again',
+  stale: 'only an approved proposal goes stale: read it again',
+  lapse: 'only an approved proposal goes back to the person: read it again',
+  drop: 'only an approved proposal is dropped: read it again',
 };
 
 /**
@@ -156,7 +201,7 @@ function refusedAs(err: KeyRefused, proposal: Proposal, factory: string) {
 }
 
 /**
- * The proposals of the keyspace `open` opens when a method runs, as the door's shape: each read decoded, each write the record of the
+ * The proposals of the keyspace `open` opens when a method runs, as records: each read decoded, each write the record of the
  * proposal at its key, made (`create`) or changed from the revision its `resourceVersion` names (`update`). A read asks `held`, and
  * answers no proposal where it answers no keyspace, so a store read is not a store made.
  * @param open Opens the keyspace the proposals are held in, refused as opening it is.
@@ -205,21 +250,51 @@ export function proposalRecords(open: Effect.Effect<Keyspace, Refusal>, held: Ef
           return record === undefined ? undefined : yield* fromThrow(() => proposalOf(record));
         }),
       create: (proposal) => written(proposal, 'create'),
-      write: (proposal) => written(proposal, 'update'),
+      update: (proposal) => written(proposal, 'update'),
     },
-  } satisfies ProposalDoorShape;
+  } satisfies ProposalRecordsShape;
 }
 
 /**
- * The door over `door`: each write checked by objects' `Proposal` before it is written.
- * @param door The proposals as the door's shape, read and written through.
+ * The door over `records`: a proposal made `waiting`, a proposal moved by what `proposalMove` answers, each checked by objects'
+ * `Proposal` before it is written.
+ * @param records The proposals as records, read and written through.
  */
-export function proposalDoorOver(door: ProposalDoorShape) {
+export function proposalDoorOver(records: ProposalRecordsShape) {
+  const { update, ...read } = records.proposals;
   return {
     proposals: {
-      ...door.proposals,
-      create: (proposal) => Effect.flatMap(proposalChecked(proposal), (p) => door.proposals.create(p)),
-      write: (proposal) => Effect.flatMap(proposalChecked(proposal), (p) => door.proposals.write(p)),
+      ...read,
+      create: (proposal) =>
+        Effect.flatMap(proposalChecked({ ...proposal, status: { ...proposal.status, phase: PROPOSAL_INITIAL } }), (p) =>
+          records.proposals.create(p),
+        ),
+      move: (proposal, event, status, holder) =>
+        Effect.gen(function* () {
+          yield* fromThrow(() => {
+            if (proposal.metadata.resourceVersion === '')
+              throw new Invalid({
+                message: `the proposal ${proposal.metadata.name} was given with no revision: read it first (nemia get proposals ${proposal.metadata.name} -n ${proposal.metadata.namespace ?? '<factory>'}) and move what you read.`,
+              });
+          });
+          const move = proposalMove(proposal.status.phase, event);
+          if (move.kind === 'refused')
+            return yield* Effect.fail(
+              new Conflict({
+                message: `the proposal ${proposal.metadata.name} is ${proposal.status.phase}, and ${event} does nothing to it: ${REFUSED_FIX[event]}.`,
+              }),
+            );
+          const { applyingBy: _held, ...kept }: Omit<ProposalStatus, 'phase'> = { ...status };
+          if (move.to === 'applying' && holder === undefined)
+            return yield* Effect.fail(
+              new Invalid({
+                message: `a claim of the proposal ${proposal.metadata.name} names no process: give the process that applies it (thisProcess()).`,
+              }),
+            );
+          const claim = move.to === 'applying' && holder !== undefined ? { applyingBy: holder } : {};
+          const next = yield* proposalChecked({ ...proposal, status: { ...kept, ...claim, phase: move.to } });
+          return yield* update(next);
+        }),
     },
   } satisfies ProposalDoorShape;
 }

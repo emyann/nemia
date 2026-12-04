@@ -2,12 +2,20 @@
  * A factory's proposal, as its page draws it and as her chat draws it under her words (`ChatProposal`): one part, read live, never a copy.
  * Its phase in the person's words (`PROPOSAL_WORDS`), a *Widens access* mark where the machinery says it widens, each object it changes
  * (resource, name, verb, and what it does to access), why, who proposed it and who approved it, the machinery's message as it comes, and
- * Approve and Decline wherever the api takes them (`proposalOffers`). The board sends no session token, so a click is the person's: the
+ * Approve and Decline wherever the api takes them (`PROPOSAL_OFFERS`). The board sends no session token, so a click is the person's: the
  * answer is set as the proposal's own read, and the factory's list is read again; a decline, which takes the proposal out of what waits, is
  * said in the frame's snackbar.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AccessChange, ChangeVerb, Proposal, ProposalChange, ProposalPhase } from 'objects';
+import {
+  PROPOSAL_OFFERS,
+  type AccessChange,
+  type ChangeVerb,
+  type Proposal,
+  type ProposalChange,
+  type ProposalOffers,
+  type ProposalPhase,
+} from 'objects';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -16,7 +24,7 @@ import { Pending, CutPress } from '@/components/look';
 import { approveProposal, declineProposal, proposalKey, proposalQuery, proposalsKey } from '@/lib/api/proposals';
 import { readGone } from '@/lib/api/gone';
 import { ink } from '@/lib/meaning';
-import { proposalOffers, widensHue, type ProposalOffers } from '@/lib/proposals';
+import { widensHue } from '@/lib/proposals';
 import { cn } from '@/lib/utils';
 import { sayWritten } from '@/lib/written';
 import { ProposalTags } from './ProposalTags';
@@ -143,7 +151,7 @@ function ProposalView({
   onJudge: (asked: Judgement) => void;
 }) {
   const { phase, widens, changes, message } = proposal.status;
-  const offers = proposalOffers(phase);
+  const offers = PROPOSAL_OFFERS[phase];
   const approver = approverOf(proposal);
   return (
     <Card size="sm" data-proposal={proposal.metadata.name} data-proposal-phase={phase}>

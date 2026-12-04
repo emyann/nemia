@@ -1,23 +1,17 @@
 /**
- * What the board decides of a factory's proposals: which of Approve and Decline one offers in its phase (`proposalOffers`) and the order
- * the factory page lists them in (`proposalBefore`, `proposalsInOrder`), both proved by `contracts/proposal.contract.ts`. Pure.
+ * What the board decides of a factory's proposals: the order the factory page lists them in (`proposalBefore`, `proposalsInOrder`), proved
+ * by `contracts/proposal.contract.ts`. Which of Approve and Decline a phase offers is objects' `PROPOSAL_OFFERS`. Pure.
  */
-import type { ProposalPhase } from 'objects';
-import type { ProposalBefore, ProposalOffersOf, ProposalOrderFacts } from '../../contracts/proposal.contract.ts';
-
-export type { ProposalOffers } from '../../contracts/proposal.contract.ts';
+import { PROPOSAL_OFFERS, type ProposalPhase } from 'objects';
+import type { ProposalBefore, ProposalOrderFacts } from '../../contracts/proposal.contract.ts';
 
 /**
- * Approve while it waits; Decline while it waits or stands approved and not yet applied (the verbs' own refusals, said before a click).
- * @param phase The proposal's phase.
+ * What waits on the person first, then the newer of one kind first; even where nothing tells them apart.
+ * @public tsverify proves it through this export.
+ * @param a The facts of the first proposal: whether it waits on the person, and when it was made.
+ * @param b The facts of the second proposal, as the first's.
  */
-export const proposalOffers: ProposalOffersOf = (phase: ProposalPhase) => ({
-  approve: phase === 'waiting',
-  decline: phase === 'waiting' || phase === 'approved',
-});
-
-/** What waits on the person first, then the newer of one kind first; even where nothing tells them apart. */
-const proposalBefore: ProposalBefore = (a: ProposalOrderFacts, b: ProposalOrderFacts) => {
+export const proposalBefore: ProposalBefore = (a: ProposalOrderFacts, b: ProposalOrderFacts) => {
   if (a.waiting !== b.waiting) return a.waiting ? -1 : 1;
   if (a.at === b.at) return 0;
   return a.at > b.at ? -1 : 1;
@@ -29,7 +23,7 @@ type Ordered = { readonly phase: ProposalPhase; readonly creationTimestamp: stri
 /** What the order reads of `proposal`: whether it waits, and when it was made (none read as the oldest). */
 const orderFactsOf = (proposal: Ordered) => {
   const at = Date.parse(proposal.creationTimestamp);
-  return { waiting: proposal.phase === 'waiting', at: Number.isFinite(at) && at >= 0 ? at : 0 };
+  return { waiting: PROPOSAL_OFFERS[proposal.phase].approve, at: Number.isFinite(at) && at >= 0 ? at : 0 };
 };
 
 /**
@@ -44,4 +38,4 @@ export const proposalsInOrder = <P extends Ordered>(list: readonly P[]) =>
  * and grey once it is judged, since `yours` says only what waits on them.
  * @param phase The proposal's phase.
  */
-export const widensHue = (phase: ProposalPhase) => (phase === 'waiting' ? 'yours' : 'grey');
+export const widensHue = (phase: ProposalPhase) => (PROPOSAL_OFFERS[phase].approve ? 'yours' : 'grey');

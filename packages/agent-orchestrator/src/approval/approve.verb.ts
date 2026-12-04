@@ -6,8 +6,8 @@
  * person's alone (`declineProgram`). Each takes its caller explicitly and the store's place; a refusal by who calls is `Forbidden`.
  */
 import { Effect } from 'effect';
-import { PROPOSAL_PHASES } from 'objects';
-import { Conflict, Forbidden, Invalid, Missing } from '../refusal/refusal.ts';
+import { PROPOSAL_OFFERS, PROPOSAL_PHASES } from 'objects';
+import { Forbidden, Invalid, Missing } from '../refusal/refusal.ts';
 import { phaseTakes, proposalPhaseSelector } from '../proposal/index.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
@@ -97,7 +97,7 @@ export const approveProgram = Effect.fn('approveProgram')(function* (
   place: ProposalPlace,
 ) {
   const proposal = yield* proposalAt(factory, name);
-  const facts = factsOf(proposal, proposal.status.phase === 'waiting');
+  const facts = factsOf(proposal, PROPOSAL_OFFERS[proposal.status.phase].approve);
   const standing =
     caller.kind === 'person'
       ? { level: 'manual' as const, rules: [], roles: { approval: false, changes: false } }
@@ -130,7 +130,8 @@ export const approveProgram = Effect.fn('approveProgram')(function* (
           at,
         };
   const { message: _was, ...status } = proposal.status;
-  yield* (yield* ProposalDoor).proposals.write({ ...proposal, status: { ...status, phase: 'approved', approvedBy } });
+  const { phase: _phase, applyingBy: _claim, ...kept } = status;
+  yield* (yield* ProposalDoor).proposals.move(proposal, 'approve', { ...kept, approvedBy });
   return (yield* applyProgram(factory, name, place, recordedRunState)) ?? (yield* proposalAt(factory, name));
 });
 
@@ -144,12 +145,6 @@ export const declineProgram = Effect.fn('declineProgram')(function* (caller: Pro
       new Forbidden({ reason: 'person-only', message: `the person declines a proposal, never an agent: ask them to decline ${name}.` }),
     );
   const proposal = yield* proposalAt(factory, name);
-  if (proposal.status.phase !== 'waiting' && proposal.status.phase !== 'approved')
-    return yield* Effect.fail(
-      new Conflict({ message: `${name} is ${proposal.status.phase}: only a proposal waiting or approved is declined.` }),
-    );
-  return yield* (yield* ProposalDoor).proposals.write({
-    ...proposal,
-    status: { ...proposal.status, phase: 'declined', message: 'the person declined it.' },
-  });
+  const { phase: _phase, applyingBy: _claim, ...kept } = proposal.status;
+  return yield* (yield* ProposalDoor).proposals.move(proposal, 'decline', { ...kept, message: 'the person declined it.' });
 });

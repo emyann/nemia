@@ -17,6 +17,7 @@ import {
   type ChangeVerb,
   DEFAULT_NAMESPACE,
   PROPOSABLE_KINDS,
+  PROPOSAL_OFFERS,
   type Proposal,
   type ProposalCreate,
   type ProposedObject,
@@ -121,7 +122,7 @@ const proposalLines = (proposal: Proposal, namespace: string) => {
   const factory = proposal.metadata.namespace ?? namespace;
   const { name } = proposal.metadata;
   const widens = proposal.status.widens ? ' (widens access)' : '';
-  const next = proposal.status.phase === 'waiting' ? `  approve: nemia proposals approve ${name} -n ${factory}\n` : '';
+  const next = PROPOSAL_OFFERS[proposal.status.phase].approve ? `  approve: nemia proposals approve ${name} -n ${factory}\n` : '';
   const board = `  board: /factories/${encodeURIComponent(factory)}/proposals/${encodeURIComponent(name)}\n`;
   return `proposals/${name} ${proposal.status.phase}${widens}\n${board}${next}`;
 };
@@ -208,9 +209,9 @@ async function versionNow(resources: readonly APIResource[], object: ProposedObj
 async function undoOf(proposal: Proposal, namespace: string) {
   const { name } = proposal.metadata;
   const before = proposal.status.before;
-  if (proposal.status.phase !== 'applied' || before === undefined)
+  if (!PROPOSAL_OFFERS[proposal.status.phase].undo || before === undefined)
     throw new Refused(
-      proposal.status.phase === 'waiting'
+      PROPOSAL_OFFERS[proposal.status.phase].decline
         ? `nemia propose: ${name} has not applied, so there is nothing to undo: decline it, \`nemia proposals decline ${name} -n ${namespace}\``
         : `nemia propose: ${name} is ${proposal.status.phase}, not applied, so there is nothing to undo: see it, \`nemia get proposal ${name} -n ${namespace} -o yaml\``,
     );

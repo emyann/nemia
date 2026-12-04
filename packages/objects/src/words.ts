@@ -622,13 +622,33 @@ export const RESOURCE_VERBS = ['get', 'list', 'watch', 'create', 'update', 'patc
 export type ResourceVerb = (typeof RESOURCE_VERBS)[number];
 
 /**
- * Where a proposal stands: waiting on an approval, approved and not yet applied (at its run's end, or a write in flight), applied as a
- * new revision, declined by the person, stale (an object moved since it was read), dropped (its run called off), or failed midway.
+ * Where a proposal stands: waiting on an approval, approved and not yet applied (at its run's end), applying (an apply claimed it and is
+ * writing its objects), applied as a new revision, declined by the person, stale (an object moved since it was read), dropped (its run
+ * called off), or failed midway.
  */
-export const PROPOSAL_PHASES = ['waiting', 'approved', 'applied', 'declined', 'stale', 'dropped', 'failed'] as const;
+export const PROPOSAL_PHASES = ['waiting', 'approved', 'applying', 'applied', 'declined', 'stale', 'dropped', 'failed'] as const;
 
 /** One of `PROPOSAL_PHASES`. */
 export type ProposalPhase = (typeof PROPOSAL_PHASES)[number];
+
+/** What a person may do to a proposal in a phase: approve it, decline it, or undo it once applied. */
+export type ProposalOffers = { readonly approve: boolean; readonly decline: boolean; readonly undo: boolean };
+
+/**
+ * What a person may do to a proposal in each phase (`PROPOSAL_OFFERS`): approve it or decline it while it waits, decline it while it
+ * stands approved, undo it once applied, and nothing in any other phase. The orchestrator's machine test holds it equal to the
+ * proposal's moves.
+ */
+export const PROPOSAL_OFFERS: Readonly<Record<ProposalPhase, ProposalOffers>> = {
+  waiting: { approve: true, decline: true, undo: false },
+  approved: { approve: false, decline: true, undo: false },
+  applying: { approve: false, decline: false, undo: false },
+  applied: { approve: false, decline: false, undo: true },
+  declined: { approve: false, decline: false, undo: false },
+  stale: { approve: false, decline: false, undo: false },
+  dropped: { approve: false, decline: false, undo: false },
+  failed: { approve: false, decline: false, undo: false },
+};
 
 /** When an approved proposal applies: at approval, or at the successful end of the run that proposed it. */
 export const APPLY_AT = ['approval', 'run-end'] as const;

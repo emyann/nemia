@@ -25,6 +25,8 @@ import { approveProgram, declineProgram, proposalGet } from '../src/approval/app
 import { applyProgram } from '../src/apply/apply.verb.ts';
 import { mintPersonToken, revokePersonToken } from '../src/token/token.store.ts';
 import { proposalsPass } from '../src/apply/pass.verb.ts';
+import { thisProcess } from '../src/daemon/daemon.store.ts';
+import { ProposalDoor, proposalKeyspace } from '../src/proposal/proposal.store.ts';
 import { currentOf } from '../src/propose/current.verb.ts';
 import { PERSON } from '../src/caller/caller.ts';
 import { roleBindingGet, roleBindingPut, roleBindingRemove, roleGet, rolePut } from '../src/role/role.verb.ts';
@@ -499,6 +501,112 @@ test('a run-end proposal stays approved while its run goes or sits failed, appli
   await run(proposalsPass(PLACE, () => 'cancelled'));
   assert.equal((await run(proposalGet('runend', q.metadata.name))).status.phase, 'dropped');
   assert.doesNotMatch(planIn(tree), /Never/);
+});
+
+/** A run-end proposal of one Workflow update of `factoryName`, approved by the person: its name. */
+async function approvedRunEnd(factoryName: string, runId: string) {
+  await plantRun(runId, factoryName);
+  const p = await run(
+    proposeProgram(
+      agentOf('implementer', factoryName, runId),
+      factoryName,
+      { objects: [await devChanged(factoryName, 'Never.\n')], applyAt: 'run-end' },
+      PLACE,
+    ),
+  );
+  await run(approveProgram(PERSON, factoryName, p.metadata.name, PLACE));
+  return p.metadata.name;
+}
+
+test('a decline made while an apply is under way leaves the proposal declined with no object written', async () => {
+  const tree = factory('racing');
+  const was = planIn(tree);
+  const name = await approvedRunEnd('racing', 'r-race');
+  const after = await run(
+    applyProgram(
+      'racing',
+      name,
+      PLACE,
+      () =>
+        Effect.flatMap(declineProgram(PERSON, 'racing', name), () => Effect.succeed('succeeded' as const)) as Effect.Effect<'succeeded'>,
+    ),
+  );
+  assert.equal(after?.status.phase, 'declined');
+  assert.equal((await run(proposalGet('racing', name))).status.phase, 'declined');
+  assert.equal(planIn(tree), was);
+});
+
+test('a proposal an apply claimed is refused a decline, and a pass fails the claim whose process ended and leaves one that is held', async () => {
+  const tree = factory('claimed');
+  const was = planIn(tree);
+  const name = await approvedRunEnd('claimed', 'r-claim');
+  const read = await run(proposalGet('claimed', name));
+  const { phase: _phase, ...status } = read.status;
+  const claimed = await run(Effect.flatMap(ProposalDoor, (d) => d.proposals.move(read, 'claim', status, thisProcess())));
+  assert.equal(claimed.status.phase, 'applying');
+  assert.equal((await refusalOf(declineProgram(PERSON, 'claimed', name)))._tag, 'Conflict');
+  assert.equal((await run(proposalGet('claimed', name))).status.phase, 'applying');
+  for (const held of ['same', 'unknown'] as const) {
+    assert.deepEqual(
+      await run(
+        proposalsPass(
+          PLACE,
+          () => 'succeeded',
+          () => held,
+        ),
+      ),
+      [],
+      held,
+    );
+    assert.equal((await run(proposalGet('claimed', name))).status.phase, 'applying');
+  }
+  assert.deepEqual(
+    await run(
+      proposalsPass(
+        PLACE,
+        () => 'succeeded',
+        () => 'gone',
+      ),
+    ),
+    [`claimed/${name}`],
+  );
+  const failed = await run(proposalGet('claimed', name));
+  assert.equal(failed.status.phase, 'failed');
+  assert.equal(failed.status.applyingBy, undefined);
+  assert.equal(planIn(tree), was);
+});
+
+test('a claim that names no holder is failed by the next pass', async () => {
+  const tree = factory('unheld');
+  const was = planIn(tree);
+  const name = await approvedRunEnd('unheld', 'r-unheld');
+  const read = await run(proposalGet('unheld', name));
+  const { phase: _phase, ...status } = read.status;
+  const claimed = await run(Effect.flatMap(ProposalDoor, (d) => d.proposals.move(read, 'claim', status, thisProcess())));
+  const keyspace = await Effect.runPromise(proposalKeyspace(ROOT));
+  const key = `/registry/proposals/unheld/${name}`;
+  const { applyingBy: _held, ...bare } = claimed.status;
+  const { resourceVersion: _revision, ...metadata } = claimed.metadata;
+  await Effect.runPromise(
+    keyspace.write(key, {
+      verb: 'update',
+      expected: Number(claimed.metadata.resourceVersion),
+      value: JSON.stringify({ ...claimed, metadata, status: bare }),
+    }),
+  );
+  assert.equal((await run(proposalGet('unheld', name))).status.applyingBy, undefined);
+  assert.deepEqual(
+    await run(
+      proposalsPass(
+        PLACE,
+        () => 'succeeded',
+        () => 'same',
+      ),
+    ),
+    [`unheld/${name}`],
+  );
+  assert.equal((await run(proposalGet('unheld', name))).status.phase, 'failed');
+  assert.equal(planIn(tree), was);
 });
 
 test('an agent approves at auto where its roles grant the approval and the change, under a confirmed rule; its binding taken back sends the proposal back to the person', async () => {

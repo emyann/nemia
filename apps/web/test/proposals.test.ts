@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { PROPOSAL_PHASES, type ProposalPhase } from 'objects';
 import type { ProposalRow } from '../src/lib/api/proposals.ts';
 import { proposalLinkOf } from '../src/lib/proposalLink.ts';
-import { proposalsInOrder, widensHue } from '../src/lib/proposals.ts';
+import { proposalBefore, proposalsInOrder, widensHue } from '../src/lib/proposals.ts';
 import { PROPOSAL_WORDS } from '../src/lib/words.ts';
 
 /** A proposal's row named `name` in `phase`, made at `at`. */
@@ -43,6 +43,12 @@ test('the factory lists what waits first, the newer of each kind first', () => {
     proposalsInOrder(list).map((p) => p.name),
     ['new-waiting', 'old-waiting', 'new-applied', 'old-applied'],
   );
+});
+
+test('the comparator puts what waits on the person before what does not, and keeps two alike even', () => {
+  assert.ok(proposalBefore({ waiting: true, at: 1 }, { waiting: false, at: 2 }) < 0);
+  assert.ok(proposalBefore({ waiting: false, at: 2 }, { waiting: true, at: 1 }) > 0);
+  assert.equal(proposalBefore({ waiting: false, at: 3 }, { waiting: false, at: 3 }), 0);
 });
 
 test('every phase of a proposal has its word', () => {

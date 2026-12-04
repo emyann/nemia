@@ -6,7 +6,7 @@
  * asked of the network, so the part draws the state the story names.
  */
 import { QueryClient } from '@tanstack/react-query';
-import type { Proposal, ProposalPhase } from 'objects';
+import { PROPOSAL_OFFERS, type Proposal, type ProposalPhase } from 'objects';
 import type { InboxEntry } from '../../src/lib/api/inbox';
 
 /** The factory every fixture here is in. */
@@ -40,7 +40,7 @@ export const proposal = (name: string, phase: ProposalPhase, widens = false) => 
   status: {
     phase,
     proposedBy: { agent: 'nemia' },
-    ...(phase === 'waiting' ? {} : { approvedBy: { by: 'person' as const, at: AT } }),
+    ...(PROPOSAL_OFFERS[phase].approve ? {} : { approvedBy: { by: 'person' as const, at: AT } }),
     changes: [{ resource: 'hires', name: 'build.plan', verb: 'update', access: widens ? 'widens' : 'same' }],
     widens,
   },

@@ -91,7 +91,8 @@ test('a file whose key the keyspace holds is moved aside, and the keyspace keeps
   const root = scratch('wf-proposal-import-');
   const door = rootedAt(root);
   const made = await settled(door.proposals.create(aProposal('implementer-aaaaa')));
-  await settled(door.proposals.write({ ...made, status: { ...made.status, phase: 'declined' } }));
+  const { phase: _phase, ...status } = made.status;
+  await settled(door.proposals.move(made, 'decline', status));
   planted(root, 'acme', 'implementer-aaaaa');
   const keyspace = await Effect.runPromise(proposalKeyspace(root));
   assert.equal(await Effect.runPromise(proposalsImported(root, keyspace)), 0);

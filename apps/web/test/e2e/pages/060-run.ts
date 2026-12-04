@@ -59,7 +59,7 @@ export default {
     );
     await expectVisible(
       graph.locator(`.react-flow__node[data-id="${FAKE.refused}"] [data-state="failed-check"]`),
-      `${FAKE.refused}'s refused check is a red chip on the run's graph`,
+      `${FAKE.refused}'s refused check is a yellow ringed chip on the run's graph: it waits on you`,
     );
     const refusedDetail = await openFold(partOf(page, FAKE.refused), 'detail');
     await expectVisible(

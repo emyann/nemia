@@ -251,12 +251,13 @@ export interface Drawn {
 const GATE: Drawn = { hue: 'yours', form: 'filled', mark: 'font-semibold' };
 
 /**
- * Each state's meaning, of the look's five, and its form. `yours`, filled and bold, for a state that waits at a human gate (`waitsAtGate`),
- * the only filled accent; `yours` for a session asking, and ringed for work to try again, not a question (`unsigned`, `denied`,
- * `failed-check`). `alive` for a session at work. `failure` for a failure that no person's word mends and nothing else. The rest is at
- * rest or done: sage for a check that runs, a step that is done (ringed when only its own word says so, and `StatusChip` marks it too)
- * and a step to come, a hairline; grey for a step a person holds, one called off, and one the engine does not know, grey dashed and italic for a node its route passed by, sage filled for a
- * workflow node that filed its card, and grey ringed for a session the store's pause parked between two calls.
+ * Each state's meaning, of the look's five, and its form. `yours`, filled and bold, for a state that waits at a human gate
+ * (`waitsAtGate`), the only filled accent; `yours` for a session asking, and ringed for work to try again, not a question (`unsigned`,
+ * `denied`, `failed-check`). `alive` for a session at work. `failure` for a failure that no person's word mends and nothing else. The
+ * rest is at rest or done: sage for a check that runs, a step that is done (ringed when only its own word says so, and `StatusChip`
+ * marks it too) and a step to come, a hairline; grey for a step a person holds, one called off, and one the engine does not know, grey
+ * dashed and italic for a node its route passed by, sage filled for a workflow node that filed its card, and grey ringed for a session
+ * the store's pause parked between two calls.
  */
 export const stateDrawn: Record<StepState, Drawn> = {
   working: { hue: 'alive', form: 'container' },

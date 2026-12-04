@@ -59,6 +59,7 @@ import {
   readRun,
   thisHolder,
   writeRun,
+  type AttachedFacts,
   type AttachedRun,
   harnessFolderOfRun,
 } from './attached-file.ts';
@@ -81,6 +82,7 @@ import type { ScopeAt } from '../scope.ts';
 import { endScopeIn, scopeLeft } from '../cgroup.ts';
 import { sessionDrainFile, sessionDrainOf } from '../../core/engine/drain.ts';
 import { cutWords } from '../../core/restart.ts';
+import { IN_TURN, LET_GO, OPEN } from './attached-machine.ts';
 import { pushesOf, type Pushes } from './attached-follow.ts';
 import { bridgeOf } from './session-bridge.ts';
 import { claudeExecutableOf } from '../mcp-sign-in.ts';
@@ -207,7 +209,7 @@ const sightingOf = (root: string, run: AttachedRun) => {
     ...(held === true ? { pid: run.owner } : {}),
     ...(run.image ? { image: run.image } : {}),
     ...bridgeOf(run.bridge),
-    ...(run.calling && run.state === 'working' ? { calling: run.calling } : {}),
+    ...(run.calling && IN_TURN[run.state] ? { calling: run.calling } : {}),
     ...heldBackOf(run),
     ...(run.limit ? { limit: run.limit } : {}),
     ...(run.memory ? { memory: run.memory } : {}),
@@ -220,7 +222,7 @@ const sightingOf = (root: string, run: AttachedRun) => {
  * after which call (`hold`), or, cut by the sessions' drain and waiting for its lift, since the cut, after no call.
  */
 const heldBackOf = (run: AttachedRun) => {
-  if (run.state !== 'working') return {};
+  if (!IN_TURN[run.state]) return {};
   if (run.hold) return { heldBack: run.hold };
   return run.cut ? { heldBack: { since: run.cut.since } } : {};
 };
@@ -237,7 +239,7 @@ const asksOf = (root: string, run: AttachedRun) => {
 };
 
 /** Whether a holder takes `run` up: parked, or at work under a process that is gone, its pid taken by another since included. */
-const orphaned = (run: AttachedRun) => run.state === 'parked' || (isOpen(run.state) && holderGone(run));
+const orphaned = (run: AttachedRun) => LET_GO[run.state] || (OPEN[run.state] && holderGone(run));
 
 /**
  * What a resumed session is told first, by its run file: which call did not finish, where one was in flight when its holder ended or
@@ -254,7 +256,7 @@ const noteOf = (run: AttachedRun) => (run.calling ? crashNote(run.calling.tool) 
 const workingIn = (l: Live) => [...(l.calls?.keys() ?? [])].filter((id) => l.asking?.has(id) !== true).length;
 
 /** The sessions of `live` at work with a call in flight. */
-const inCallOf = (live: Map<string, Live>) => [...live.values()].filter((l) => workingIn(l) > 0 && l.run.state === 'working');
+const inCallOf = (live: Map<string, Live>) => [...live.values()].filter((l) => workingIn(l) > 0 && IN_TURN[l.run.state]);
 
 /** The tool of the call `l` is in, as a line names it. */
 const toolOf = (l: Live) => l.run.calling?.tool ?? 'a tool';
@@ -272,13 +274,14 @@ const parked = (root: string, live: Map<string, Live>, cut: boolean) =>
   Effect.flatMap(Effect.context(), (context) =>
     Effect.sync(() => {
       for (const l of live.values()) {
-        if (!l.abort || (l.run.state !== 'working' && l.run.state !== 'idle')) continue;
-        cutAsks(root, l.run.name);
+        if (!l.abort) continue;
         const kept = cut && workingIn(l) > 0 ? l.run.calling : undefined;
-        const working = l.run.state === 'working';
-        const { calling: _, hold: __, ...rest } = l.run;
-        l.run = { ...rest, state: 'parked', ...(kept ? { calling: kept } : {}) };
-        writeRun(root, l.run);
+        const working = IN_TURN[l.run.state];
+        const { calling: _, hold: __, state: ___, ...rest } = l.run;
+        const written = writeRun(root, { ...rest, ...(kept ? { calling: kept } : {}) }, 'let-go');
+        if (written === undefined) continue;
+        cutAsks(root, l.run.name);
+        l.run = written;
         l.letGo = true;
         const ask = working ? l.q?.interrupt : undefined;
         void Promise.resolve()
@@ -299,14 +302,14 @@ const parked = (root: string, live: Map<string, Live>, cut: boolean) =>
 const ended = (root: string, live: Map<string, Live>) =>
   Effect.sync(() => {
     for (const l of live.values()) {
-      if (!l.abort || !l.letGo || l.run.state !== 'parked') continue;
+      if (!l.abort || !l.letGo || !LET_GO[l.run.state]) continue;
       l.abort.abort();
       killGroup(childOf(l.run));
       endScopeOf(l.run.cgroup);
-      const { childPid: _, childStart: __, cgroup: ___, ...rest } = l.run;
-      l.run = rest;
+      const { childPid: _, childStart: __, cgroup: ___, state: ____, ...rest } = l.run;
       const now = readRun(filesOf(root, l.run.name).run);
-      if (now?.state === 'parked' && now.owner === l.run.owner && now.ownerStart === l.run.ownerStart) writeRun(root, l.run);
+      const same = now?.owner === l.run.owner && now.ownerStart === l.run.ownerStart;
+      l.run = (same ? writeRun(root, rest, 'released') : undefined) ?? { ...rest, state: l.run.state };
     }
   }).pipe(Effect.uninterruptible);
 
@@ -363,7 +366,7 @@ export const letGoOf = (
 const adoptIn =
   (
     root: string,
-    start: (r: SpawnRequest, run: AttachedRun, first: string, resume?: string) => void,
+    start: (r: SpawnRequest, run: AttachedFacts, first: string, resume?: string, shows?: boolean, takenUp?: boolean) => void,
     stopped: (run: AttachedRun) => boolean,
     gonePollMs: number,
   ) =>
@@ -374,15 +377,15 @@ const adoptIn =
     endScopeOf(run.cgroup);
     await gone(child, gonePollMs);
     const { childPid: _, childStart: __, calling: ___, ownerStart: ____, cut: _____, hold: ______, cgroup: _______, ...rest } = run;
-    const mine: AttachedRun = { ...rest, ...thisHolder() };
-    if (stopped(run) || !run.sessionId) return writeRun(root, { ...mine, state: stopped(run) ? 'canceled' : 'failed' });
+    const mine: AttachedFacts = { ...rest, ...thisHolder() };
+    if (stopped(run) || !run.sessionId) return void writeRun(root, mine, stopped(run) ? 'canceled' : 'failed');
     const resumed = resumedRequest(root, run);
-    if (resumed === undefined) return writeRun(root, { ...mine, state: 'failed', limit: 'budget' });
+    if (resumed === undefined) return void writeRun(root, { ...mine, limit: 'budget' }, 'failed');
     try {
-      start(resumed, { ...mine, state: 'working' }, noteOf(run), run.sessionId);
+      start(resumed, mine, noteOf(run), run.sessionId, false, true);
     } catch (err) {
       if (!(err instanceof Refusal)) throw err;
-      writeRun(root, { ...mine, state: 'failed' });
+      writeRun(root, mine, 'failed');
     }
   };
 
@@ -403,7 +406,7 @@ const leftUnheld = (live: Map<string, Live>, placeholder: Live) => {
 const interruptAsked = (root: string, at: Live | undefined, run: AttachedRun, record: (cause: unknown) => void) => {
   const file = filesOf(root, run.name).interrupt;
   if (at === undefined || !fs.existsSync(file)) return;
-  if (run.state !== 'working') return fs.rmSync(file, { force: true });
+  if (!IN_TURN[run.state]) return fs.rmSync(file, { force: true });
   void interruptTurn(at)
     .then((sent) => void (sent && fs.rmSync(file, { force: true })))
     .catch(record);
@@ -437,9 +440,9 @@ export const attachedSessions = (
   const held: Held = (l) => (draining || drainsThis(root) || sessionsDrain() !== null) && l.calls.size === 0;
   const pushes = pushesOf({ root, holds: (name) => live.has(name) });
   const given = { held, holdPollMs, scope: options };
-  const start = (r: SpawnRequest, run: AttachedRun, first: string, resume?: string, shows = false) => {
+  const start = (r: SpawnRequest, run: AttachedFacts, first: string, resume?: string, shows = false, takenUp = false) => {
     const found = claudeExecutableOf(executable, options.harnessBin);
-    const how = { ...given, ...(found ? { executable: found } : {}), ...(resume ? { resume } : {}), shows };
+    const how = { ...given, ...(found ? { executable: found } : {}), ...(resume ? { resume } : {}), shows, takenUp };
     live.set(run.name, startSession(root, r, run, first, { ...how, pushed: (m) => pushes.push(run.name, m) }));
   };
 
@@ -451,7 +454,7 @@ export const attachedSessions = (
     if (!at.abort || at.letGo) return;
     const drain = sessionsDrain();
     if (drain === null) return toldCut(root, at);
-    if (at.run.cut || at.run.state !== 'working' || workingIn(at) === 0) return;
+    if (at.run.cut || !IN_TURN[at.run.state] || workingIn(at) === 0) return;
     if (elapsedMs({ at: Date.parse(drain.at) }, instantNow()) < drain.graceMs) return;
     void cutTurn(root, at, toolOf(at)).catch(recorded(context, `${at.run.name}'s call was not cut past its drain's grace`));
   };
@@ -472,7 +475,6 @@ export const attachedSessions = (
           live.delete(run.name);
           recorded(context, `${run.name} was not taken up; the next look takes it up again`)(cause);
         });
-      return { ...run, state: 'working' } satisfies AttachedRun;
     }
     return run satisfies AttachedRun;
   };
@@ -539,11 +541,8 @@ const failed = (verb: string) => (cause: unknown) =>
     ...(cause instanceof Refusal ? { refused: true } : {}),
   });
 
-/** The states of a session that has ended, whose scope `release` ends whole: never one a holder may still run or resume. */
-const ENDED: readonly AttachedRun['state'][] = ['completed', 'failed', 'canceled'];
-
 /**
- * The holder's `release`: of a session that has ended (`ENDED`), what is left in its scope (`scopeLeft`) killed, failing while it
+ * The holder's `release`: of a session that has ended (not `isOpen`), what is left in its scope (`scopeLeft`) killed, failing while it
  * held anything, so the engine asks again on its next pass and lets the session go once its scope is empty.
  */
 const releaseOn = (root: string) =>
@@ -551,7 +550,7 @@ const releaseOn = (root: string) =>
     Effect.try({
       try: () => {
         const run = readRun(filesOf(root, session.sessionId).run);
-        if (run === undefined || !ENDED.includes(run.state)) return;
+        if (run === undefined || isOpen(run.state)) return;
         const left = scopeLeft(run.cgroup);
         if (left === undefined) return;
         endScopeIn(left.folder, 'SIGKILL');
@@ -580,7 +579,7 @@ const noTurnToEnd = (name: string, run: AttachedRun | undefined) =>
 const opsOf = (
   root: string,
   live: Map<string, Live>,
-  start: (r: SpawnRequest, run: AttachedRun, first: string, resume?: string, shows?: boolean) => void,
+  start: (r: SpawnRequest, run: AttachedFacts, first: string, resume?: string, shows?: boolean) => void,
   runs: (names?: readonly string[]) => Map<string, Sighting>,
   pushes: Pushes,
 ) =>
@@ -588,11 +587,10 @@ const opsOf = (
     spawn: (r) =>
       Effect.try({
         try: () => {
-          const { out, stop, interrupt, say, mcp, asks, answers } = filesOf(root, r.name);
-          for (const f of [out, stop, interrupt, say, mcp, asks, answers]) fs.rmSync(f, { force: true });
-          const run: AttachedRun = {
+          const { run: runFile, out, stop, interrupt, say, mcp, asks, answers } = filesOf(root, r.name);
+          for (const f of [runFile, out, stop, interrupt, say, mcp, asks, answers]) fs.rmSync(f, { force: true });
+          const run: AttachedFacts = {
             name: r.name,
-            state: 'working',
             ...thisHolder(),
             startedAt: new Date().toISOString(),
             ...(r.resumeFrom ? { carried: carriedFrom(root, r.resumeFrom) } : {}),
@@ -634,7 +632,7 @@ const opsOf = (
         try: async () => {
           const { run: file, interrupt } = filesOf(root, session.name);
           const run = readRun(file);
-          if (run?.state !== 'working') throw noTurnToEnd(session.name, run);
+          if (run === undefined || !IN_TURN[run.state]) throw noTurnToEnd(session.name, run);
           fs.writeFileSync(interrupt, String(process.pid));
           if (await interruptTurn(live.get(session.name))) fs.rmSync(interrupt, { force: true });
         },

@@ -24,8 +24,8 @@ import { RunnerError } from '../src/harness/seam.ts';
 import { scratch } from 'test-kit/scratch';
 import { builtEngine } from './engine.ts';
 import { until, WAITED } from '../src/waits/index.ts';
-import { holder, kept, NAME, run } from './attached-held.ts';
-import { filesOf, writeRun } from '../src/harness/claude/attached-file.ts';
+import { holder, kept, NAME, plantRun, run } from './attached-held.ts';
+import { filesOf } from '../src/harness/claude/attached-file.ts';
 import { spawnSync } from 'node:child_process';
 
 const refused = scopeRefusal();
@@ -174,7 +174,7 @@ test.skipIf(refused)(
     assert.match(String(scope), /^\/sys\/fs\/cgroup\/.+\.scope$/, `the child sits in its scope: ${String(scope)}`);
     if (scope === undefined) return;
     fs.mkdirSync(path.dirname(filesOf(root, NAME).run), { recursive: true });
-    writeRun(root, {
+    plantRun(root, {
       name: NAME,
       state: 'completed',
       owner: process.pid,

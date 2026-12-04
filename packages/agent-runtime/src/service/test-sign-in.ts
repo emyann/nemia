@@ -4,6 +4,7 @@ import type { RemoteMcpServer } from '../harness/seam.ts';
 import type { EngineShape } from './engine.ts';
 import { callbackRefused, McpSignInRefused, signInKeyOf, type McpSignInStarted, type McpSignInState } from './mcp-sign-in.ts';
 import { mcpStateRefusal } from './options.ts';
+import { SIGN_OUT_ENDS, signInMove } from './sign-in-machine.ts';
 
 /**
  * The four sign-in verbs over a stand-in's memory, and the road each takes: by the browser where the server names a callback port,
@@ -26,14 +27,15 @@ export const signInHeld = () => {
     if (refused) return refused;
     return server.oauth === undefined ? `\`${name}\` names no OAuth client, and a sign-in is made through one.` : undefined;
   };
-  const waiting = (key: string) => states.get(key)?.state === 'waiting';
+  const read = (key: string) => states.get(key) ?? { state: 'none' as const };
+  const refusedStart = (key: string) => signInMove(read(key).state, 'start').kind === 'refused';
   const verbs: Pick<EngineShape, 'mcpSignIn' | 'mcpSignInState' | 'mcpSignInCallback' | 'mcpSignOut'> = {
     mcpSignIn: (name, server, folder) => {
       const key = signInKeyOf(name, folder);
       const refused = noClient(name, server);
       const oauth = server.oauth;
       if (refused || oauth === undefined) return refuse(refused ?? `\`${name}\` names no OAuth client.`);
-      if (waiting(key)) return refuse(`a sign-in to \`${name}\` already waits.`, true);
+      if (refusedStart(key)) return refuse(`a sign-in to \`${name}\` already waits.`, true);
       const port = oauth.callbackPort;
       const other = port === undefined ? undefined : byPort.get(port);
       if (port !== undefined && other !== undefined)
@@ -62,10 +64,10 @@ export const signInHeld = () => {
       const refused = noClient(name, server);
       if (refused) return refuse(refused);
       signOuts.push(name);
-      const cancelled = waiting(key);
+      const ends = SIGN_OUT_ENDS[read(key).state];
       for (const [port, held] of byPort) if (held === key) byPort.delete(port);
       states.delete(key);
-      return Effect.succeed({ ended: cancelled ? ('cancelled' as const) : ('signed-out' as const) });
+      return Effect.succeed({ ended: ends });
     },
   };
   const settleSignIn = (name: string, state: McpSignInState, folder?: string) => {

@@ -7,11 +7,6 @@
  * inbox card's counts stay as measured: its lifecycle is implicit for now.
  */
 export const COMPARED_COUNTS: Readonly<Record<string, Readonly<Record<string, number>>>> = {
-  AttachedState: {
-    'packages/agent-runtime/src/harness/claude/attached-follow.ts': 1,
-    'packages/agent-runtime/src/harness/claude/attached-session.ts': 2,
-    'packages/agent-runtime/src/harness/claude/attached.ts': 12,
-  },
   CardState: {
     'apps/web/src/components/inbox/CardActions.tsx': 3,
     'apps/web/src/components/inbox/InboxCard.tsx': 1,
@@ -22,23 +17,6 @@ export const COMPARED_COUNTS: Readonly<Record<string, Readonly<Record<string, nu
     'packages/agent-orchestrator/src/inbox/card-phase.ts': 10,
     'packages/agent-orchestrator/src/inbox/resend.ts': 5,
     'packages/agent-orchestrator/src/inbox/resend.verb.ts': 1,
-  },
-  FixPhase: {
-    'apps/cli/contracts/server-upgrade.contract.ts': 2,
-    'apps/cli/src/doctor.ts': 2,
-    'apps/cli/src/server/upgrade.ts': 5,
-    'apps/cli/src/server/upgraded.ts': 1,
-    'apps/web/contracts/harness-activation.contract.ts': 4,
-    'apps/web/src/components/settings/ServerRelease.tsx': 2,
-    'apps/web/src/components/setup/FixRun.tsx': 2,
-    'apps/web/src/lib/api/upgrades.ts': 2,
-    'apps/web/src/lib/setup.ts': 4,
-    'apps/web/src/lib/upgrade.ts': 2,
-    'apps/web/src/lib/useFixFollow.ts': 1,
-    'apps/web/src/lib/useUpgradeFollow.ts': 1,
-    'packages/agent-orchestrator/src/needs/commands.verb.ts': 2,
-    'packages/agent-orchestrator/src/needs/fix.verb.ts': 2,
-    'packages/agent-orchestrator/src/release/upgrade-job.verb.ts': 1,
   },
   ProposalPhase: {
     'apps/cli/src/objects/propose.ts': 3,
@@ -82,11 +60,6 @@ export const COMPARED_COUNTS: Readonly<Record<string, Readonly<Record<string, nu
     'packages/agent-orchestrator/src/wait/wait.ts': 3,
     'packages/agent-orchestrator/src/wait/wait.verb.ts': 1,
   },
-  SignInStateWord: {
-    'apps/web/src/components/factory/ServerSignIn.tsx': 5,
-    'apps/web/src/lib/api/factories.ts': 1,
-    'packages/agent-runtime/src/service/test-sign-in.ts': 1,
-  },
   StepPhase: {
     'apps/web/.storybook/fixtures/steps.ts': 4,
     'apps/web/src/components/look/RunPanel.tsx': 1,
@@ -121,8 +94,5 @@ export const COMPARED_COUNTS: Readonly<Record<string, Readonly<Record<string, nu
   TaskPhase: {
     'packages/agent-orchestrator/src/nemia/her-state.verb.ts': 1,
     'packages/agent-orchestrator/src/views/views-words.ts': 2,
-    'packages/agent-runtime/src/core/admission.ts': 3,
-    'packages/agent-runtime/src/core/engine/engine.ts': 1,
-    'packages/agent-runtime/src/service/test-engine.ts': 8,
   },
 };

@@ -8,6 +8,8 @@ import type { ProposalBefore, ProposalOrderFacts } from '../../contracts/proposa
 /**
  * What waits on the person first, then the newer of one kind first; even where nothing tells them apart.
  * @public tsverify proves it through this export.
+ * @param a The facts of the first proposal: whether it waits on the person, and when it was made.
+ * @param b The facts of the second proposal, as the first's.
  */
 export const proposalBefore: ProposalBefore = (a: ProposalOrderFacts, b: ProposalOrderFacts) => {
   if (a.waiting !== b.waiting) return a.waiting ? -1 : 1;

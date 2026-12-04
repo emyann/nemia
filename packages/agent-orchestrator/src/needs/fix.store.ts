@@ -51,6 +51,36 @@ export function writeFixRecord(home: string, record: FixRecord) {
 }
 
 /**
+ * The newest record, by `startedAt`, of a fix of the need `of.need` of the factory and workflow `of` names (a field `of` leaves out
+ * matches a record that has none), only of its `index` where one is given, or undefined where the store has none.
+ * @param home The store's root folder.
+ * @param of The need's name, the factory and workflow it is of where it has them, and which of its fixes.
+ */
+export function latestFixRecord(
+  home: string,
+  of: { readonly need: string; readonly factory?: string; readonly workflow?: string; readonly index?: number },
+) {
+  let names: string[];
+  try {
+    names = fs.readdirSync(fixesDir(home));
+  } catch {
+    return undefined;
+  }
+  const records = names.flatMap((name) => {
+    if (!name.endsWith('.json')) return [];
+    const record = readFixRecord(home, name.slice(0, -'.json'.length));
+    return record !== undefined &&
+      record.need === of.need &&
+      record.factory === of.factory &&
+      record.workflow === of.workflow &&
+      (of.index === undefined || record.index === of.index)
+      ? [record]
+      : [];
+  });
+  return records.reduce<FixRecord | undefined>((last, r) => (last === undefined || r.startedAt > last.startedAt ? r : last), undefined);
+}
+
+/**
  * The record of the fix `id`, or undefined where the store has none that reads: an id no fix was started under is no fix.
  * @param home The store's root folder.
  * @param id The fix's id, as a caller gave it.

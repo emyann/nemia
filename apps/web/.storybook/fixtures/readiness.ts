@@ -136,12 +136,24 @@ const QUOTA: Quota = {
 /** The install's fix, started. */
 const STARTED: Fix = { id: 'fix-1', need: 'claude', phase: 'pending', output: '' };
 
-/** The handlers of a store whose readiness reads `pieces`, whose install is started and followed while it runs, and whose turn runs. */
-const answering = (pieces: ReadinessPiece[], milestones: Milestones = FRESH_MILESTONES) => [
-  http.get('/api/readiness', () => HttpResponse.json(read(pieces))),
+/**
+ * The handlers of a store whose readiness reads `pieces`, whose install is started and followed while it runs, and whose turn runs. Where
+ * `reportsStart` is set, the read says the install pending once it is started, as the server does.
+ */
+const answering = (pieces: ReadinessPiece[], milestones: Milestones = FRESH_MILESTONES, reportsStart = false) => {
+  let started = false;
+  return [
+  http.get('/api/readiness', () =>
+    HttpResponse.json(
+      read(started ? pieces.map((p) => (p.name === STARTED.need ? { ...p, lastInstall: { id: STARTED.id, phase: STARTED.phase } } : p)) : pieces),
+    ),
+  ),
   partsAt('/api/server', { milestones }),
   partsAt('/api/daemon', { quota: QUOTA }),
-  http.post('/api/readiness/fixes', () => HttpResponse.json(STARTED)),
+  http.post('/api/readiness/fixes', () => {
+    started = reportsStart;
+    return HttpResponse.json(STARTED);
+  }),
   http.get('/api/readiness/fixes/:id/output', () =>
     new HttpResponse('event: output\ndata: added 1 package in 2s\n\n', { headers: { 'content-type': 'text/event-stream' } }),
   ),
@@ -152,10 +164,14 @@ const answering = (pieces: ReadinessPiece[], milestones: Milestones = FRESH_MILE
       check: { ...TURN_PASSED, state: 'running', message: 'a check turn runs through Claude Code, capped at $0.05', turn: 'turn-2' },
     } satisfies HarnessTurn),
   ),
-];
+  ];
+};
 
 /** A fresh store: no harness installed, no factory. */
 export const freshStore = answering([install('missing'), signIn('inactive'), NO_FACTORY]);
+
+/** A fresh store whose install, once started, the read reports pending: the welcome shows it installing. */
+export const installingStore = answering([install('missing'), signIn('inactive'), NO_FACTORY], FRESH_MILESTONES, true);
 
 /** The harness installed and signed in, its version differing from the pin. */
 export const checkFailed = answering([

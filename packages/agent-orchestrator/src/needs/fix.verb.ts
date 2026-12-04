@@ -9,8 +9,9 @@
  * verb, reaching the runtime through the client.
  */
 import { randomBytes } from 'node:crypto';
-import { Effect, Option, Stream } from 'effect';
-import type { Fix, FixStart, Need, NeedFix } from 'objects';
+import { Effect, Exit, Option, Stream } from 'effect';
+import { HARNESS_DECLARATIONS } from 'agent-runtime/vocabulary';
+import type { Fix, FixPhase, FixStart, Need, NeedFix } from 'objects';
 import { asked, EngineService, tried, type Engine, type TaskView } from '../runtime-client.ts';
 import { pathLedByTools, StoreRoot, toolsDir } from '../config/root.store.ts';
 import { listedAt } from '../factory/door/factories.store.ts';
@@ -27,7 +28,7 @@ import { readRun } from '../tick/told.verb.ts';
 import { MOMENTUM } from '../status/status.ts';
 import { trustCommandOf } from '../trust/trust.ts';
 import { untrustedPlaces } from '../trust/untrusted.verb.ts';
-import { runsHoldingRemoval, type RunNeeding } from './harness.ts';
+import { harnessOfNeed, runsHoldingRemoval, type RunNeeding } from './harness.ts';
 import { fixRefusal, type FixOrigin } from './needs.ts';
 import {
   declaredHarnessNeeds,
@@ -39,11 +40,14 @@ import {
   runNeedNames,
   type FactoryWorkflow,
 } from './needs.verb.ts';
-import { readFixRecord, writeFixRecord, type FixRecord } from './fix.store.ts';
+import { latestFixRecord, readFixRecord, writeFixRecord, type FixRecord } from './fix.store.ts';
 import { runEnded } from '../run-ending/run-ending.ts';
 
 /** How long a fix may run: a device-code sign-in waits on a person for minutes, and a code lives about as long. */
 export const FIX_DEADLINE_SECONDS = 900;
+
+/** Whether a fix started at `startedAt` is young enough to still be at work: a task the engine no longer holds reads as pending forever. */
+const withinDeadlines = (startedAt: string) => Date.now() - Date.parse(startedAt) < 2 * FIX_DEADLINE_SECONDS * 1000;
 
 /** How much of the end of a fix's output its read carries (`fixOf`). */
 const FIX_TAIL_BYTES = 16_384;
@@ -254,16 +258,19 @@ function answersOf(found: FixFound, start: FixStart) {
 }
 
 /**
- * Starts the fix `start` asks for, and answers it as a `Fix`, `pending`: found where it was declared (`fixFound`); refused (`Invalid`,
- * naming its command) where it is one a person types (`typed`); refused (`Invalid`, naming `nemia factory trust <factory>`) where a
- * workflow or a repository of a factory whose places are not trusted declares it (`fixRefusal`); refused (`Conflict`, naming `nemia cancel
- * <run>` for each) where it takes a need away (`removes`) that an unfinished run needs (`runsHoldingRemoval`); and refused where an answer
- * it asks is left out (`answersOf`); then filed on the runtime as a command task (`harness: 'command'`, as a script condition is), its
- * stdout and stderr one stream, under `FIX_DEADLINE_SECONDS`, in the store's folder (a place's or a workflow's need of `scope:
- * repository` in the factory's first repository), with
- * the tools folder first on its PATH and as `NEMIA_TOOLS`, each answer as `NEMIA_ANSWER_<NAME>`, and a workflow's fix its factory's live
- * folders as a step is told them (`WF_WORKFLOW_FILES`, `WF_CARRIED_FILES`); its record kept under `<home>/fixes/<id>.json`. The runtime
- * runs it on the daemon's next pass.
+ * Starts the fix `start` asks for, and answers it as a `Fix`, `pending`: found where it was declared (`fixFound`); refused
+ * (`Invalid`, naming its command) where it is one a person types (`typed`); refused (`Invalid`, naming `nemia factory trust
+ * <factory>`) where a workflow or a repository of a factory whose places are not trusted declares it (`fixRefusal`); refused
+ * (`Conflict`, naming `nemia cancel <run>` for each) where it takes a need away (`removes`) that an unfinished run needs
+ * (`runsHoldingRemoval`); and refused where an answer it asks is left out (`answersOf`); then filed on the runtime as a
+ * command task (`harness: 'command'`, as a script condition is), its stdout and stderr one stream, under
+ * `FIX_DEADLINE_SECONDS`, in the store's folder (a place's or a workflow's need of `scope: repository` in the factory's
+ * first repository), with the tools folder first on its PATH and as `NEMIA_TOOLS`, each answer as `NEMIA_ANSWER_<NAME>`, and
+ * a workflow's fix its factory's live folders as a step is told them (`WF_WORKFLOW_FILES`, `WF_CARRIED_FILES`); its record
+ * kept under `<home>/fixes/<id>.json`. The runtime runs it on the daemon's next pass. A fix of the same need, factory,
+ * workflow and index that is still pending or running, and was started less than twice its deadline ago, is answered as the
+ * engine reports it now, its output left to `fixOf`, and nothing is filed: one at a time, whoever asks, and the second
+ * start's answers are not used.
  */
 export const startFix = Effect.fn('startFix')(function* (start: FixStart) {
   const home = yield* StoreRoot;
@@ -275,6 +282,8 @@ export const startFix = Effect.fn('startFix')(function* (start: FixStart) {
   const found = yield* tried(() => fixFound(home, all, placeNeeds, harnessNeeds, start));
   yield* refusedStart(e, home, { placeNeeds, harnessNeeds }, found);
   const answers = yield* tried(() => answersOf(found, start));
+  const standing = yield* standingFix(e, home, found, start);
+  if (standing !== undefined) return standing;
   const id = `fix-${Date.now().toString(36)}-${randomBytes(4).toString('hex')}`;
   const env = {
     PATH: pathLedByTools(home, process.env.PATH),
@@ -308,6 +317,24 @@ export const startFix = Effect.fn('startFix')(function* (start: FixStart) {
   };
   yield* tried(() => writeFixRecord(home, record));
   return fixRead(record, undefined, '');
+});
+
+/**
+ * The fix of `found`'s need, factory, workflow and index that is still pending or running as the engine reports it now, and was started
+ * less than twice its deadline ago; none where there is none, or the engine's read fails.
+ */
+const standingFix = Effect.fnUntraced(function* (e: Engine, home: string, found: FixFound, start: FixStart) {
+  const latest = latestFixRecord(home, {
+    need: found.need.name,
+    index: found.index,
+    ...(start.factory === undefined ? {} : { factory: start.factory }),
+    ...(start.workflow === undefined ? {} : { workflow: start.workflow }),
+  });
+  if (latest === undefined || latest.index !== found.index || !withinDeadlines(latest.startedAt)) return undefined;
+  const seen = yield* Effect.exit(asked('view', e.view(latest.taskId)));
+  if (!Exit.isSuccess(seen) || seen.value === undefined) return undefined;
+  const standing = fixRead(latest, seen.value, '');
+  return standing.phase === 'pending' || standing.phase === 'running' ? standing : undefined;
 });
 
 /**
@@ -434,6 +461,35 @@ export const fixOf = Effect.fn('fixOf')(function* (id: string) {
   const output = (yield* asked('output', e.output(record.taskId, 'stdout', FIX_TAIL_BYTES))) ?? '';
   yield* sweptAfter(home, record, view);
   return fixRead(record, view, output);
+});
+
+/** A harness install's last install: its fix's id and phase, and its exit code once it ended. */
+export type LastInstall = { readonly id: string; readonly phase: FixPhase; readonly exitCode?: number };
+
+/**
+ * The last install the server started of each harness install among `needs`, by the need's name, as the engine reports it: the newest
+ * fix record of the need (`latestFixRecord`), left out where that fix is the need's removal (`removes`), where the engine's read of its
+ * task fails, or where the engine holds no task for a record started more than twice the fix's deadline ago. A fix seen settled for the
+ * first time has the needs read again (`sweptAfter`) before this answers, so what an install put in place reads met in the same read.
+ * @param home The store's root folder.
+ * @param needs The harness needs the read declares; only each harness's install is read.
+ */
+export const lastInstallsOf = Effect.fnUntraced(function* (home: string, needs: readonly Need[]) {
+  const e = yield* EngineService;
+  const out = new Map<string, LastInstall>();
+  for (const need of needs) {
+    if (harnessOfNeed(need.name, HARNESS_DECLARATIONS)?.part !== 'install') continue;
+    const record = latestFixRecord(home, { need: need.name });
+    if (record === undefined || need.fixes?.[record.index]?.kind === 'removes') continue;
+    const seen = yield* Effect.exit(asked('view', e.view(record.taskId)));
+    if (!Exit.isSuccess(seen)) continue;
+    const view: TaskView | undefined = seen.value;
+    if (view === undefined && !withinDeadlines(record.startedAt)) continue;
+    if (view !== undefined) yield* sweptAfter(home, record, view);
+    const read = fixRead(record, view, '');
+    out.set(need.name, { id: read.id, phase: read.phase, ...(read.exitCode === undefined ? {} : { exitCode: read.exitCode }) });
+  }
+  return out;
 });
 
 /** One moment of a fix followed: a piece of what it printed, in order, or its end, the fix as it ended. */

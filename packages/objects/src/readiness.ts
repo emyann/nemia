@@ -31,7 +31,8 @@ import {
  * place, its fixes, the factory and workflow of a workflow's need (the factory alone of a repository's), the kind of the bind's address
  * and, on a store marked exposed, the names it is served at (`servedNames`) for the `bind` piece, for a harness's piece the harness it
  * is of and which of its two needs (`harness`), so a reader groups a harness's pieces without naming one, and what it costs while it is
- * missing (`cost`, one of `READINESS_COSTS`; a server that declares none is read as `run`).
+ * missing (`cost`, one of `READINESS_COSTS`; a server that declares none is read as `run`), and for a harness's install piece the last
+ * install the server started of it (`lastInstall`).
  */
 export const ReadinessPiece = Schema.Struct({
   name: Schema.String.annotate({ description: "The piece's name; a need's name for a declared need." }),
@@ -73,6 +74,18 @@ export const ReadinessPiece = Schema.Struct({
     Schema.Array(HarnessCheck).annotate({
       description:
         "For a harness's install piece in place, its two checks: the version its program answers against the pin, and its last check turn.",
+    }),
+  ),
+  lastInstall: Schema.optionalKey(
+    Schema.Struct({
+      id: Schema.String.annotate({ description: "The install's fix id, which `GET /api/readiness/fixes/:id` reads." }),
+      phase: Schema.Literals(FIX_PHASES).annotate({
+        description: 'Where the install stands: pending until it starts, running, then succeeded on exit 0 or failed.',
+      }),
+      exitCode: Schema.optionalKey(describedNumber('Its exit code once it ended; absent while it runs.')),
+    }).annotate({
+      description:
+        "For a harness's install piece, the last install the server started of it, whatever the piece's state; absent where none was started, where the last fix started was its removal, or where the read had no engine.",
     }),
   ),
 });

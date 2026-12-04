@@ -13,7 +13,7 @@ import { apiEnv, dropStoredMarker, OUT, store } from '../world.ts';
 /** A check of a harness, as the api answers it: the keys the page reads. */
 type Check = { name: 'version' | 'turn'; state: 'passed' | 'failed' | 'running' | 'unrun'; message: string; fixes: [] };
 
-/** The install piece of the e2e's harness, met with `checks` or missing with its one fix. */
+/** The install piece of the e2e's harness, met with `checks` and the install that put it in place, or missing with its one fix. */
 const install = (checks?: Check[]) => ({
   name: 'claude',
   area: 'harness',
@@ -25,7 +25,7 @@ const install = (checks?: Check[]) => ({
       : [],
   harness: { name: 'claude', part: 'install' },
   cost: 'run',
-  ...(checks === undefined ? {} : { checks }),
+  ...(checks === undefined ? {} : { checks, lastInstall: { id: 'fix-e2e-welcome', phase: 'succeeded', exitCode: 0 } }),
 });
 
 /** The sign-in piece of the e2e's harness, in `state`. */

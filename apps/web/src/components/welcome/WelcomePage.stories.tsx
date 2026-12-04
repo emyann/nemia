@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
-import { checkFailed, freshStore, harnessReady } from '../../../.storybook/fixtures/readiness';
+import { checkFailed, freshStore, harnessReady, installingStore } from '../../../.storybook/fixtures/readiness';
 import { atRest } from '../../../.storybook/play';
 import { WELCOME_LINE, WelcomePage } from './WelcomePage';
 import { readingColumn } from '../../../.storybook/reading';
@@ -46,7 +46,7 @@ export const Fresh: Story = {
 /** Activate pressed: the pinned copy installs, its output followed on the page. */
 export const Installing: Story = {
   tags: ['network'],
-  parameters: { msw: freshStore },
+  parameters: { msw: installingStore },
   play: async ({ canvasElement, userEvent }) => {
     const page = await loaded(canvasElement);
     await userEvent.click(within(page).getByRole('button', { name: 'Activate' }));

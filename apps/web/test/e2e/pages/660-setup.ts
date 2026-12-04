@@ -47,8 +47,11 @@ async function mintedLink(page: Page, base: string) {
   return url;
 }
 
+/** Where a fix stands, as the api says it. */
+type Phase = 'pending' | 'running' | 'succeeded' | 'failed';
+
 /** The fix the page's start is answered with, in `phase`, having printed `output`. */
-const fixOf = (phase: 'pending' | 'succeeded', output: string, exitCode?: number) => ({
+const fixOf = (phase: Phase, output: string, exitCode?: number) => ({
   id: 'fix-e2e',
   need: NEED,
   factory: FACTORIES.hiring.name,
@@ -73,27 +76,35 @@ const sse = (event: string, data: string) =>
  * A fix's start and its output held by the page (`route`): nothing ticks the e2e's store (`--no-tick`), so a fix the api filed would
  * never run; the page answers the start with the fix `made` pending, and its output as the api streams it — each of `chunks` an
  * `output` event, then `ended` with the fix as it ended, done — so the board's drawing of a running fix is what is held here, the api's
- * running of one in its own tests. Each start's body is kept in `sent`. Returns what unroutes both.
+ * running of one in its own tests. Each start's body is kept in `sent`, and `on.start` told before it is answered. The stream ends
+ * as `on.ends` says, `succeeded` where it says nothing, or not at all (`running`), a fix still at work; `on.output` is told before it is
+ * answered. Returns what unroutes both.
  */
 async function holdFix(
   page: Page,
-  made: (phase: 'pending' | 'succeeded', output: string, exitCode?: number) => object,
+  made: (phase: Phase, output: string, exitCode?: number) => object,
   chunks: readonly string[],
   sent: unknown[] = [],
+  on: { start?: () => void; output?: () => void; ends?: 'succeeded' | 'failed' | 'running' } = {},
 ) {
   const start = (route: Route) => {
     if (route.request().method() !== 'POST') return route.fallback();
     sent.push(route.request().postDataJSON());
+    on.start?.();
     // oxlint-disable-next-line landmines-testing/no-test-doubles -- a start answered: no harness runs in the e2e's store
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(made('pending', '')) });
   };
-  const output = (route: Route) =>
+  const output = (route: Route) => {
+    on.output?.();
+    const ends = on.ends ?? 'succeeded';
+    const ended = ends === 'running' ? [] : [sse('ended', JSON.stringify(made(ends, chunks.join(''), ends === 'failed' ? 1 : 0)))];
     // oxlint-disable-next-line landmines-testing/no-test-doubles -- its output answered: no harness runs in the e2e's store
-    route.fulfill({
+    return route.fulfill({
       status: 200,
       headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' },
-      body: [...chunks.map((chunk) => sse('output', chunk)), sse('ended', JSON.stringify(made('succeeded', chunks.join(''), 0)))].join(''),
+      body: [...chunks.map((chunk) => sse('output', chunk)), ...ended].join(''),
     });
+  };
   await page.route('**/api/readiness/fixes', start);
   await page.route('**/api/readiness/fixes/*/output', output);
   return (async () => {
@@ -233,11 +244,53 @@ async function runsFix(page: Page) {
 /** What the harness's install prints, in two chunks. */
 const INSTALLED = ['added 1 package in 2s\n', 'linked into the tools folder\n'] as const;
 
+/** What a failed install prints. */
+const FAILED = ['npm error code E404\n'] as const;
+
+/** The id of the install the page plants on the read, as the api reports the last install of a harness. */
+const INSTALL_FIX = 'fix-e2e-harness';
+
+/** The last install the read is planted with: where it stands, whether it put the harness in place, and its exit code once it ended. */
+type Planted = { phase: Phase; met: boolean; exitCode?: number } | undefined;
+
+/**
+ * The api's own read, routed on over the one `page` has, with the install piece `install` given the last install `planted`
+ * says (the e2e's store runs no fix: nothing ticks it), and its state with it. Nothing planted, the api's own answer stands.
+ * Returns what unroutes it.
+ */
+async function plantsInstall(page: Page, install: string, planted: () => Planted) {
+  const answer = async (route: Route) => {
+    const now = planted();
+    if (route.request().method() !== 'GET' || now === undefined) return route.fallback();
+    const response = await route.fetch();
+    const read = (await response.json()) as { pieces: Piece[] };
+    const last = { id: INSTALL_FIX, phase: now.phase, ...(now.exitCode === undefined ? {} : { exitCode: now.exitCode }) };
+    const pieces = read.pieces.map((p) =>
+      p.name === install ? { ...p, state: now.met ? ('met' as const) : ('missing' as const), lastInstall: last } : p,
+    );
+    // oxlint-disable-next-line landmines-testing/no-test-doubles -- the read answered with the install the server would report
+    return route.fulfill({ response, json: { ...read, pieces } });
+  };
+  await page.route(READINESS_ROUTE, answer);
+  return (() => page.unroute(READINESS_ROUTE, answer)) satisfies () => Promise<void>;
+}
+
+/** What starts the install the page plants: the answer to the start, and what `holdFix` is told. */
+const madeInstall = (install: string) => (phase: Phase, output: string, exitCode?: number) => ({
+  id: INSTALL_FIX,
+  need: install,
+  phase,
+  output,
+  ...(exitCode === undefined ? {} : { exitCode }),
+});
+
 /**
  * On a fresh seed no harness is installed (the store's `claude` is on no PATH of the api, served.ts), so Setup asks which to activate:
  * one option for each harness the read declares, titled by its install piece's sentence. Activate starts the install's fix (held by
- * `holdFix`: nothing ticks the store) with the install's need and its first fix, its output drawn in the question as it comes, and once
- * done the harness's sign-in fixes are shown there, a command to type with the control that copies it. A reload forgets the activation.
+ * `holdFix`: nothing ticks the store) with the install's need and its first fix; the read, planted with the install the server would
+ * report (`plantsInstall`), says it pending, so the install's run is drawn in the question as it comes; once it ended and the read says
+ * the harness in place, the harness's sign-in fixes are shown there, a command to type with the control that copies it. A reload
+ * keeps it: the read says it still.
  */
 async function asksAndActivates(page: Page) {
   const harnesses = await harnessesRead(page);
@@ -256,19 +309,22 @@ async function asksAndActivates(page: Page) {
 
   const [first] = harnesses;
   const sent: unknown[] = [];
-  const made = (phase: 'pending' | 'succeeded', output: string, exitCode?: number) => ({
-    id: 'fix-e2e-harness',
-    need: first.install.name,
-    phase,
-    output,
-    ...(exitCode === undefined ? {} : { exitCode }),
+  let planted: Planted;
+  const unplant = await plantsInstall(page, first.install.name, () => planted);
+  const unroute = await holdFix(page, madeInstall(first.install.name), INSTALLED, sent, {
+    start: () => {
+      planted = { phase: 'pending', met: false };
+    },
+    output: () => {
+      planted = { phase: 'succeeded', met: true, exitCode: 0 };
+    },
   });
-  const unroute = await holdFix(page, made, INSTALLED, sent);
   try {
     await asked.locator(`[data-harness-option="${first.name}"] [data-harness-activate]`).click();
     const chosen = page.locator(`section[data-harness-choice] [data-harness-option="${first.name}"]`);
     const run = chosen.locator(`section[data-fix-run="${first.install.name}"]`);
     await expectVisible(run, 'Activate starts the install, its run drawn in the question');
+    await expectCount(page.locator('[data-fix-runs]'), 0, "the install's run is drawn in the question alone, never beside it");
     const start = sent[0] as { need?: string; index?: number } | undefined;
     if (start?.need !== first.install.name || (start.index ?? 0) !== 0)
       throw new Refused(
@@ -280,7 +336,7 @@ async function asksAndActivates(page: Page) {
     );
     await expectVisible(
       page.locator('section[data-harness-choice="installed"]'),
-      'once the install is done, the question says it is installed',
+      'once the install is done and the read says it in place, the question says it is installed',
     );
     const signIn = page.locator(`[data-harness-sign-in="${first.signIn.name}"]`);
     const fixes = first.signIn.fixes.filter((fix) => fix.kind !== 'removes');
@@ -293,15 +349,93 @@ async function asksAndActivates(page: Page) {
     await idle(page);
     await settled(page);
     await photograph(page, path.join(OUT, `setup-harness-installed-${await themeOf(page)}.png`));
+    await page.reload();
+    await idle(page);
+    await expectVisible(
+      page.locator('section[data-harness-choice="installed"]'),
+      'a reload keeps it: the read says the harness is installed, and its sign-in is still asked',
+    );
   } finally {
     await unroute();
+    await unplant();
   }
   await page.reload();
   await idle(page);
-  await expectVisible(
-    page.locator('section[data-harness-choice="asked"]'),
-    'a reload forgets the activation, and the question is asked again',
-  );
+  await expectVisible(page.locator('section[data-harness-choice="asked"]'), 'with nothing planted, the question is asked again');
+}
+
+/**
+ * A reload while the install runs: the read, as the server would report it, says the install running, so Setup shows it installing with
+ * its run drawn and offers no Activate, though this page started nothing.
+ */
+async function reloadMidInstall(page: Page) {
+  const [first] = await harnessesRead(page);
+  const unplant = await plantsInstall(page, first.install.name, () => ({ phase: 'running', met: false }));
+  const unroute = await holdFix(page, madeInstall(first.install.name), INSTALLED, [], { ends: 'running' });
+  try {
+    await page.reload();
+    await idle(page);
+    const installing = page.locator('section[data-harness-choice="installing"]');
+    await expectVisible(installing, 'a reload while the install runs shows it installing');
+    await expectVisible(
+      installing.locator(`section[data-fix-run="${first.install.name}"]`, { hasText: 'linked into the tools folder' }),
+      "with the install's run drawn",
+    );
+    await expectCount(page.locator('[data-harness-activate]'), 0, 'and offers no Activate while it runs');
+    await idle(page);
+    await settled(page);
+    await photograph(page, path.join(OUT, `setup-harness-installing-reloaded-${await themeOf(page)}.png`));
+  } finally {
+    await unroute();
+    await unplant();
+  }
+  await page.reload();
+  await idle(page);
+}
+
+/**
+ * An install that failed: the read says it ended failed and the harness still not installed, so the question is asked with that
+ * harness's option showing the run — failed, its output and exit code — and Activate again, the other harnesses and Skip still offered;
+ * pressing it starts the install's first fix again.
+ */
+async function failedInstall(page: Page) {
+  const harnesses = await harnessesRead(page);
+  const [first] = harnesses;
+  const sent: unknown[] = [];
+  let planted: Planted = { phase: 'failed', met: false, exitCode: 1 };
+  const unplant = await plantsInstall(page, first.install.name, () => planted);
+  const unroute = await holdFix(page, madeInstall(first.install.name), FAILED, sent, {
+    ends: 'failed',
+    start: () => {
+      planted = { phase: 'pending', met: false };
+    },
+  });
+  try {
+    await page.reload();
+    await idle(page);
+    const asked = page.locator('section[data-harness-choice="asked"]');
+    await expectVisible(asked, 'a failed install leaves the question asked');
+    const option = asked.locator(`[data-harness-option="${first.name}"][data-harness-failed]`);
+    await expectVisible(option, "the failed harness's option says so");
+    await expectVisible(option.locator('section[data-fix-run][data-fix-phase="failed"]'), "and shows the install's run, failed");
+    await expectVisible(option.locator('[data-fix-output]', { hasText: 'npm error code E404' }), 'with what it printed');
+    await expectCount(asked.locator('[data-harness-option]'), harnesses.length, 'every harness is still offered');
+    await expectVisible(asked.locator('[data-harness-skip]'), 'and so is Skip');
+    await expectVisible(option.getByRole('button', { name: 'Activate again' }), 'the install is offered again');
+    await idle(page);
+    await settled(page);
+    await photograph(page, path.join(OUT, `setup-harness-failed-${await themeOf(page)}.png`));
+    await option.getByRole('button', { name: 'Activate again' }).click();
+    await expectVisible(page.locator('section[data-harness-choice="installing"]'), 'pressed, the install shows as running');
+    const start = sent[0] as { need?: string; index?: number } | undefined;
+    if (start?.need !== first.install.name || (start.index ?? 0) !== 0)
+      throw new Refused(`Activate again starts the first fix of ${first.install.name} — it sent ${JSON.stringify(start)}`);
+  } finally {
+    await unroute();
+    await unplant();
+  }
+  await page.reload();
+  await idle(page);
 }
 
 /**
@@ -468,16 +602,17 @@ async function signsInByLink(page: Page) {
 
 export default {
   /**
-   * Settings' Setup, over the api's own read (routed on past the piece every page's context plants, `bannerShown`): the readiness read
-   * grouped by area, each piece drawn as the api answers it — its state in a word, and a piece not
-   * in place with each of its fixes — and the banner over another page, over reads it plants, raised by a missing piece a run waits on
-   * and by no piece advised alone; with a need the page plants in the checkout's `dev` (never in place, its fix a device sign-in); the
-   * first visit's question of which harness to activate, Activate drawing the install's run and then the sign-in's fixes, and Skip
-   * kept across a reload; Deactivate on a harness installed refused while a seeded run needs it, naming the run; that
-   * fix started, its output drawn with its link a link and the code its need declares shown large (held by `holdFix`: nothing ticks the
-   * store); a pairing a client asks for, listed by its name and approved by the code typed; and, on a second seat marked exposed, a
-   * first-visit link that signs a browser in and leaves the address, refused once used. The README, the tokens, the pairings and the
-   * links are taken back.
+   * Settings' Setup, over the api's own read (routed on past the piece every page's context plants, `bannerShown`): the
+   * readiness read grouped by area, each piece drawn as the api answers it — its state in a word, and a piece not in place
+   * with each of its fixes — and the banner over another page, over reads it plants, raised by a missing piece a run waits
+   * on and by no piece advised alone; with a need the page plants in the checkout's `dev` (never in place, its fix a device
+   * sign-in); the first visit's question of which harness to activate, Activate drawing the install's run and then the
+   * sign-in's fixes, a reload mid-install showing it installing, a failed install offered again, and Skip kept across a
+   * reload; Deactivate on a harness installed refused while a seeded run needs it, naming the run; that fix started, its
+   * output drawn with its link a link and the code its need declares shown large (held by `holdFix`: nothing ticks the
+   * store); a pairing a client asks for, listed by its name and approved by the code typed; and, on a second seat marked
+   * exposed, a first-visit link that signs a browser in and leaves the address, refused once used. The README, the tokens,
+   * the pairings and the links are taken back.
    */
   name: 'setup',
   route: '/setup',
@@ -494,6 +629,8 @@ export default {
       await readsPieces(page);
       await raisesBanner(page);
       await asksAndActivates(page);
+      await reloadMidInstall(page);
+      await failedInstall(page);
       await skipsTheQuestion(page);
       await runsFix(page);
       await deactivateRefused(page);

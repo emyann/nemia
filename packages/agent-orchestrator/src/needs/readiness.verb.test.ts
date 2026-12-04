@@ -38,6 +38,10 @@ import { nemiaDir, writeUntrusted } from '../nemia/level.store.ts';
 import { engineOf, EngineService, trustFolder } from '../runtime-client.ts';
 import { testEngine } from 'agent-runtime/testing';
 import { trustPlaces } from '../trust/trust.verb.ts';
+import { eachTest, runOver } from '../../test/placed.ts';
+import { runWith } from '../runtime-client.ts';
+import { startFix } from './fix.verb.ts';
+import { checkKey, harnessCheckOf, NeedsMemory, type NeedsMemo } from './needs.verb.ts';
 
 const ROOT = scratch('wf-readiness-');
 delete process.env[TOKEN_VARIABLE];
@@ -191,6 +195,48 @@ test('a harness in place carries its two checks: its version against the pin, wi
   assert.equal((await checksOf(facts({ PATH }))).length, 1, 'with no engine given, no turn is read');
   const [, turn] = await checksOf(facts({ PATH }), true);
   assert.deepEqual([turn?.name, turn?.state], ['turn', 'unrun']);
+});
+
+const installs = eachTest(testPlace);
+const installEngine = eachTest(testEngine);
+
+test("a harness's install piece reports the last install the server started of it: its phase as the engine says it, none after a removal or with no engine, and a newly settled one read in place in the same read", async () => {
+  const home = scratch('wf-readiness-installs-');
+  const PATH = `${toolsBinDir(home)}:/usr/bin:/bin`;
+  const given = facts({ PATH });
+  const over = <A, E>(program: Effect.Effect<A, E, PlaceService | StoreRoot | EngineService>, memo?: NeedsMemo) =>
+    runOver(runWith, () => PlaceService.layer(installs().place), { ...process.env, WF_ROOT: home })(
+      engineOf(installEngine().layer),
+      memo === undefined ? program : Effect.provideService(program, NeedsMemory, memo),
+    );
+  const installOf = async (memo?: NeedsMemo) => (await over(readinessOf(given), memo)).pieces.find((p) => p.name === DEFAULT_HARNESS);
+  assert.equal((await installOf())?.lastInstall, undefined, 'nothing started: none');
+
+  const fix = await over(startFix({ need: DEFAULT_HARNESS }));
+  assert.deepEqual((await installOf())?.lastInstall, { id: fix.id, phase: 'pending' });
+  installEngine().settle(fix.id, 'working');
+  assert.equal((await installOf())?.lastInstall?.phase, 'running');
+  installEngine().settle(fix.id, 'failed', { exitCode: 1 });
+  const failed = await installOf();
+  assert.deepEqual(failed?.lastInstall, { id: fix.id, phase: 'failed', exitCode: 1 });
+
+  await over(startFix({ need: DEFAULT_HARNESS, index: 1 }));
+  assert.equal((await installOf())?.lastInstall, undefined, 'the last fix started was the removal: none');
+
+  const again = await over(startFix({ need: DEFAULT_HARNESS }));
+  fs.mkdirSync(toolsBinDir(home), { recursive: true });
+  fs.writeFileSync(path.join(toolsBinDir(home), DEFAULT_HARNESS), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  installEngine().settle(again.id, 'succeeded', { exitCode: 0 });
+  const kept = needsMemo(home);
+  for (const need of kept.harnessNeeds) if (need.name === DEFAULT_HARNESS) kept.readings.set(checkKey(harnessCheckOf(need)), 'missing');
+  const settled = await installOf(kept);
+  assert.equal(settled?.lastInstall?.phase, 'succeeded');
+  assert.equal(settled?.state, 'met', 'the needs were read again before the pieces were built');
+
+  const bare = await Effect.runPromise(
+    readinessOf(given).pipe(Effect.provide(PlaceService.layer({ ...testPlace().place, declared })), Effect.provideService(StoreRoot, home)),
+  );
+  assert.equal(bare.pieces.find((p) => p.name === DEFAULT_HARNESS)?.lastInstall, undefined, 'with no engine given, none is read');
 });
 
 test('the kept token reaches the sign-in check, said as set and loading, never as good; a file others may read is missing, its chmod typed', async () => {

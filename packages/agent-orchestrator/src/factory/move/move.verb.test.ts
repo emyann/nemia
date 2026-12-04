@@ -134,7 +134,7 @@ const exported = async (src: Side, cards?: 'follow' | 'stay') =>
   answer(await on(src, factoryExported('shop', cards === undefined ? {} : { cards })));
 
 /** The import of `exp` into `dst`, as the api calls it: the template sent taken under the store, kept where the factory is made. */
-const imported = (dst: Side, exp: FactoryExport, more: { repos?: Record<string, string>; volumes?: Record<string, string> } = {}) => {
+const imported = (dst: Side, exp: FactoryExport, more: { volumes?: Record<string, string> } = {}) => {
   const write = { export: exp, from: 'laptop', ...more };
   return on(
     dst,
@@ -283,6 +283,33 @@ describe('the import files the factory on the target, clones its repositories, a
   });
 });
 
+describe('a read-only volume given a git URL is cloned there, as nemia factory add --volume <url>:ro clones one', () => {
+  test('its clone is under the target’s store, read-only, its URL its origin, and named among what was cloned', async () => {
+    const src = side('wf-move-src-');
+    planted(src);
+    const exp = await exported(src);
+    const docsDir = path.join(scratch('wf-move-docs-origin-'), 'acme', 'docs');
+    fs.mkdirSync(docsDir, { recursive: true });
+    stand().world.repository(docsDir, { 'README.md': 'docs\n' });
+    const docsUrl = pathToFileURL(docsDir).href;
+    const sent = JSON.parse(exp.file) as { volumes: object[] };
+    const withDocs = {
+      ...exp,
+      file: JSON.stringify({ ...sent, volumes: [...sent.volumes, { path: '/work/docs', readOnly: true, name: 'docs' }] }),
+    };
+    const dst = side('wf-move-dst-');
+    const answered = answer(await imported(dst, withDocs, { volumes: { docs: docsUrl } }));
+    const read = done(dst.factories.factories.read(NAME));
+    if (isDefaultFactory(read)) return assert.fail('read as the default');
+    const docs = read.volumes.find((v) => v.name === 'docs');
+    assert.equal(docs?.readOnly, true);
+    assert.equal(docs?.origin, docsUrl);
+    assert.equal(docs?.path.startsWith(path.join(dst.root, 'clones')), true);
+    assert.equal(fs.existsSync(docs?.path ?? ''), true, 'the place cloned it there');
+    assert.equal(answered.cloned.includes(docsUrl), true);
+  });
+});
+
 describe('REFUSED: the import refuses before anything is written, and writes nothing', () => {
   let src!: Side;
   let exp!: Awaited<ReturnType<typeof exported>>;
@@ -309,16 +336,36 @@ describe('REFUSED: the import refuses before anything is written, and writes not
     assert.equal(refusal(await imported(dst, exp)).kind, 'Conflict');
     assert.deepEqual(held(dst), before);
   });
-  test('a repository with no origin and nothing typed is Invalid, naming the flag that gives it one', async () => {
+  test('a writable volume with no origin and nothing typed is Invalid, naming the flag that gives it one by its path', async () => {
     const dst = side('wf-move-dst-');
     const refused = refusal(await imported(dst, local, { volumes: { data: scratch('wf-move-volume-') } }));
     assert.equal(refused.kind, 'Invalid');
-    assert.equal(refused.message.includes('--repo /work/notes='), true);
+    assert.equal(refused.message.includes('--volume /work/notes='), true);
+    assert.deepEqual(held(dst), NOTHING);
+  });
+  test('a named writable volume is typed by its name: its path names no volume, and the flag a refusal names is its name', async () => {
+    const dst = side('wf-move-dst-');
+    const named = {
+      ...local,
+      file: JSON.stringify({
+        ...(JSON.parse(local.file) as object),
+        volumes: [
+          { path: '/work/notes', readOnly: false, name: 'notes' },
+          { path: '/work/data', readOnly: true, name: 'data' },
+        ],
+      }),
+    };
+    const byPath = refusal(
+      await imported(dst, named, { volumes: { '/work/notes': scratch('wf-move-notes-'), data: scratch('wf-move-volume-') } }),
+    );
+    assert.equal(byPath.kind, 'Invalid');
+    assert.equal(byPath.message.includes('--volume notes='), true, 'the volume is named by its name');
+    assert.equal(byPath.message.includes('--volume /work/notes='), true, 'the path typed names no volume');
     assert.deepEqual(held(dst), NOTHING);
   });
   test('a volume whose path the target refuses is Invalid, naming the flag that gives it another', async () => {
     const dst = side('wf-move-dst-');
-    const refused = refusal(await imported(dst, local, { repos: { '/work/notes': scratch('wf-move-notes-') } }));
+    const refused = refusal(await imported(dst, local, { volumes: { '/work/notes': scratch('wf-move-notes-') } }));
     assert.equal(refused.kind, 'Invalid');
     assert.equal(refused.message.includes('--volume data='), true);
     assert.deepEqual(held(dst), NOTHING);
@@ -327,7 +374,16 @@ describe('REFUSED: the import refuses before anything is written, and writes not
     const dst = side('wf-move-dst-');
     const refused = refusal(await imported(dst, local));
     assert.equal(refused.kind, 'Invalid');
-    assert.equal(refused.message.includes('--repo /work/notes=') && refused.message.includes('--volume data='), true);
+    assert.equal(refused.message.includes('--volume /work/notes=') && refused.message.includes('--volume data='), true);
+    assert.deepEqual(held(dst), NOTHING);
+  });
+  test('a git URL the target refuses for a read-only volume is Invalid, naming the flag and the URL, never read as a folder', async () => {
+    const dst = side('wf-move-dst-');
+    const url = 'https://ann:secret@git.example/acme/data.git';
+    const refused = refusal(await imported(dst, local, { volumes: { '/work/notes': scratch('wf-move-notes-'), data: url } }));
+    assert.equal(refused.kind, 'Invalid');
+    assert.equal(refused.message.includes(`--volume data=${url}`), true);
+    assert.equal(refused.message.includes(path.join(process.cwd(), 'https:')), false, 'the URL is not resolved as a folder');
     assert.deepEqual(held(dst), NOTHING);
   });
   test('a folder sent that does not unpack is Invalid', async () => {

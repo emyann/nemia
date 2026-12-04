@@ -125,13 +125,26 @@ function workflowSpecRefusal(object: ProposedObject, label: string) {
 }
 
 /**
- * Why `object`'s spec is not its kind's, or undefined where it is: the kind's schema, a Skill's file at a path out of its folder or given
+ * Why an Agent's spec carries a key the Agent does not read, or undefined where it carries none: the schema's decode drops such a key,
+ * and a proposal that sent it would apply with the key's change left out, unsaid.
+ */
+function agentSpecRefusal(object: ProposedObject, label: string) {
+  const spec = recordOf(object.spec) ?? {};
+  const unread = Object.keys(spec).filter((key) => !Object.hasOwn(AgentSpec.fields, key));
+  if (unread.length === 0) return undefined;
+  return `${label}: its spec carries ${unread.map((key) => `\`${key}\``).join(', ')}, which an Agent does not read: its keys are ${Object.keys(AgentSpec.fields).join(', ')} (nemia explain agents.spec).`;
+}
+
+/**
+ * Why `object`'s spec is not its kind's, or undefined where it is: the kind's schema, an Agent's key it does not read
+ * (`agentSpecRefusal`), a Skill's file at a path out of its folder or given
  * twice (`skillFilesRefusal`), a Workflow's needs or description apart (`workflowSpecRefusal`), and a Hire named after its step.
  */
 function specRefusal(object: ProposedObject, label: string) {
   const broken = brokenBy(SPECS[object.kind], object.spec);
   if (broken !== null) return `${label}: its spec ${broken}: write it as nemia explain ${RESOURCE_PLURALS[object.kind]}.spec says.`;
   if (object.kind === 'Workflow') return workflowSpecRefusal(object, label);
+  if (object.kind === 'Agent') return agentSpecRefusal(object, label);
   if (object.kind === 'Skill') {
     const files = skillFilesRefusal((object.spec as SkillSpec).files);
     return files === undefined ? undefined : `${label}: ${files}`;

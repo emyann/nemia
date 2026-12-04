@@ -139,6 +139,7 @@ const agentObject = (home: string, namespace: string | undefined, origin: Origin
       skills: a.skills,
       harnessPrompt: a.harnessPrompt,
       mcp: a.mcp,
+      overridable: a.overridable,
       output: a.schema,
       instructions: a.body,
     },
@@ -315,9 +316,12 @@ function agentReadOf({ name, files }: DefinitionFiles) {
     throw new Invalid({
       error: `${READ_ROUTE}: ${file.path} names ${named} as its output:, which was not sent: send ${named} beside it in \`files\`.`,
     });
-  const { role, description, keys, skills, harnessPrompt, mcp, body } = draft;
+  const { role, description, keys, skills, harnessPrompt, mcp, overridable, body } = draft;
   const output = named === null || text === undefined ? null : { file: named, text };
-  return { metadata: { name: agent }, spec: { role, description, keys, skills, harnessPrompt, mcp, output, instructions: body } };
+  return {
+    metadata: { name: agent },
+    spec: { role, description, keys, skills, harnessPrompt, mcp, overridable, output, instructions: body },
+  };
 }
 
 /** The library's agent `name` written over from `payload`, or made where nothing holds the name, read back. */

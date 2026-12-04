@@ -1,6 +1,7 @@
 /**
  * The Agent: an agent definition a factory resolves, served as an object in the factory's namespace. Its `spec` is what its file says:
- * its role, its description, its harness keys, the skills and MCP servers it names, its `output:` schema and its instructions. Its
+ * its role, its description, its harness keys, the skills and MCP servers it names, what a step may override of it, its `output:` schema
+ * and its instructions. Its
  * `status` is what Nemia reads of it: where it was found, the steps that name it and those it fills in the factory, the factories it
  * fills a step in, each skill it gives as a start finds it, where it was copied from, why it cannot be tried, its card's entries, why it
  * does not read, and its revision.
@@ -21,8 +22,9 @@ const AgentPlace = Schema.Literals(['repo', 'user']);
 const FillPlace = Schema.Literals(['factory', 'repo', 'user']);
 
 /**
- * An agent as its file says it: `role:`, `description:`, its harness keys (`keys`, each line as written), `skills:` and `mcp:` as their
- * lines write them, `harnessPrompt:`, the schema its `output:` names (its file and text) and its instructions (`instructions`, the body).
+ * An agent as its file says it: `role:`, `description:`, its harness keys (`keys`, each line as written), `skills:`, `mcp:` and
+ * `overridable:` as their lines write them, `harnessPrompt:`, the schema its `output:` names (its file and text) and its instructions
+ * (`instructions`, the body).
  */
 export const AgentSpec = Schema.Struct({
   role: Schema.optionalKey(Text.annotate({ description: "The agent's `role:` line; null where it has none." })),
@@ -39,6 +41,12 @@ export const AgentSpec = Schema.Struct({
     Text.annotate({ description: "The agent's `harnessPrompt:` line as written; null where it has none." }),
   ),
   mcp: Schema.optionalKey(Text.annotate({ description: "The agent's `mcp:` line as written; null where it has none." })),
+  overridable: Schema.optionalKey(
+    Text.annotate({
+      description:
+        "The agent's `overridable:` line as written, what a step may override of it beyond the harness's properties: `output, fence`. null where it has none, which offers a step everything; a write that leaves it out keeps the line the file has, and null takes it out.",
+    }),
+  ),
   output: Schema.optionalKey(
     Schema.NullOr(
       Schema.Struct({
@@ -49,7 +57,8 @@ export const AgentSpec = Schema.Struct({
   ),
   instructions: Schema.optionalKey(Schema.String.annotate({ description: "The agent's instructions, the body of its file." })),
 }).annotate({
-  description: 'The agent as its file says it: its role, description, harness keys, skills, MCP servers, output schema and instructions.',
+  description:
+    'The agent as its file says it: its role, description, harness keys, skills, MCP servers, what a step may override, output schema and instructions.',
 });
 export type AgentSpec = typeof AgentSpec.Type;
 

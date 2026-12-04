@@ -1,6 +1,6 @@
 /**
- * A factory moved to another store, decided before anything is written there: what the target is given of each repository
- * (`repoOnTarget`) and where it mounts each volume (`volumeOnTarget`), both proved by their contract
+ * A factory moved to another store, decided before anything is written there: what the target is given of each writable volume
+ * (`repoOnTarget`) and where it mounts each read-only one (`volumeOnTarget`), both proved by their contract
  * (`contracts/factory-move.contract.ts`); the factory's file as the export carries it (`fileTextOf`) and as the target files it
  * (`factoryOnTarget`); its folder as the target places it (`folderOnTarget`), but what stays with the source's store (`FOLDER_STAYS`);
  * and a card that follows it (`cardMoved`). Pure.
@@ -17,28 +17,32 @@ import type { RepoOnTargetOf, VolumeOnTargetOf } from '../../../contracts/factor
 export const FOLDER_STAYS = ['proposals', 'harness'] as const;
 
 /**
- * What the target is given of the repository `source`, as `nemia factory add --repo` would be given it: the value the person typed for
- * it, else the URL the source recorded as its origin; a folder with neither is refused, naming the flag that gives it one.
- * @param source The repository's folder on the source's machine.
+ * What the target is given of the writable volume `volume`, a repository, as `nemia factory add --volume <url|path>:rw` would be given
+ * it: the value the person typed for it, else the URL the source recorded as its origin; a folder with neither is refused, naming the
+ * flag that gives it one.
+ * @param volume The volume on the source, by its name as a move names it (`volumeKey`) and its folder on the source's machine.
  * @param origin The URL the source recorded as its origin, or undefined where it recorded none.
  * @param typed The value the person typed for it, or undefined where they typed none.
  */
-export const repoOnTarget: RepoOnTargetOf = (source, origin, typed) => {
+export const repoOnTarget: RepoOnTargetOf = (volume, origin, typed) => {
   if (typed !== undefined) return { kind: 'given', repo: typed };
   if (origin !== undefined) return { kind: 'given', repo: origin };
   return {
     kind: 'refused',
     message:
-      source +
-      " is a folder of the source's machine and names no URL to clone it from: give the target a URL or a folder of its own, --repo " +
-      source +
+      'the volume ' +
+      volume.name +
+      ' (' +
+      volume.path +
+      ") is a folder of the source's machine and names no URL to clone it from: give the target a URL or a folder of its own, --volume " +
+      volume.name +
       '=<url|path>.',
   };
 };
 
 /**
- * Where the target mounts `volume`: the path the person typed for it, else its path on the source, `refusal` being the target's judgement
- * of the path chosen (`volumeRefusal`); a judged path is refused, saying why and naming the flag that gives another.
+ * Where the target mounts the read-only `volume`: the path the person typed for it, else its path on the source, `refusal` being the
+ * target's judgement of the path chosen (`volumeRefusal`); a judged path is refused, saying why and naming the flag that gives another.
  * @param volume The volume on the source, by its name and its path.
  * @param typed The path the person typed for it, or undefined where they typed none.
  * @param refusal The target's judgement of the path chosen, or undefined where it refuses none.
@@ -60,31 +64,31 @@ export const volumeOnTarget: VolumeOnTargetOf = (volume, typed, refusal) => {
 export const volumeKey = (volume: Pick<Volume, 'name' | 'path'>) => volume.name ?? volume.path;
 
 /**
- * What the target decided of a factory before it files it: its tree (`treeDir`, for a templated one), each source repository's folder on
- * the target by its path on the source (`repos`, its writable volumes), the URL of each folder it clones (`origins`), each read-only
+ * What the target decided of a factory before it files it: its tree (`treeDir`, for a templated one), each writable volume's folder on
+ * the target by its path on the source (`writable`), the URL of each folder it clones (`clonedFrom`), each read-only
  * volume's path by its key (`volumeKey`; one not named keeps its path), whether the instruction's words the export carried are kept in its
  * store
  * (`instructionKept`), and where it keeps the template it was given (`template`).
  */
 export type OnTarget = {
   readonly tree?: string;
-  readonly repos: Readonly<Record<string, string>>;
-  readonly origins: Readonly<Record<string, string>>;
+  readonly writable: Readonly<Record<string, string>>;
+  readonly clonedFrom: Readonly<Record<string, string>>;
   readonly volumes: Readonly<Record<string, string>>;
   readonly instructionKept: boolean;
   readonly template?: string;
 };
 
 /**
- * The folder names of `source`'s repositories that change on the target, the old to the new (`onTarget.repos`): what a workflow's
- * repository and a schedule's are named by.
+ * The folder names of `source`'s writable volumes that change on the target, the old to the new (`onTarget.writable`): what a
+ * workflow's repository and a schedule's are named by.
  * @param source The factory on the source, by its volumes.
- * @param repos Each repository's folder on the target, by its path on the source.
+ * @param writable Each writable volume's folder on the target, by its path on the source.
  */
-export const renamedFolders = (source: Pick<Factory, 'volumes'>, repos: Readonly<Record<string, string>>) =>
+export const renamedFolders = (source: Pick<Factory, 'volumes'>, writable: Readonly<Record<string, string>>) =>
   Object.fromEntries(
     workedOn(source).flatMap((repo) => {
-      const moved = repos[repo];
+      const moved = writable[repo];
       return moved === undefined || folderName(moved) === folderName(repo) ? [] : [[folderName(repo), folderName(moved)] as const];
     }),
   );
@@ -95,20 +99,20 @@ const renamedIn = (values: Readonly<Record<string, string>>, renamed: Readonly<R
 
 /**
  * The volume `volume` of a factory on the source as the target files it: a writable one at its repository's folder there
- * (`onTarget.repos`), with the URL it was cloned from where the target cloned it (`onTarget.origins`) and none where it was given a
- * folder; a read-only one at its decided path (`onTarget.volumes`); its name and its mark kept.
+ * (`onTarget.writable`), with the URL it was cloned from where the target cloned it (`onTarget.clonedFrom`) and none where it was given a
+ * folder; a read-only one at its decided path (`onTarget.volumes`), with the URL it was cloned from where the target cloned it from one
+ * typed; its name and its mark kept.
  */
 const volumeOnTargetOf = (volume: Volume, onTarget: OnTarget) => {
   const { origin: _origin, ...own } = volume;
-  if (volume.readOnly) return { ...own, path: onTarget.volumes[volumeKey(volume)] ?? volume.path };
-  const at = onTarget.repos[volume.path] ?? volume.path;
-  const origin = onTarget.origins[at];
+  const at = volume.readOnly ? (onTarget.volumes[volumeKey(volume)] ?? volume.path) : (onTarget.writable[volume.path] ?? volume.path);
+  const origin = onTarget.clonedFrom[at];
   return { ...own, path: at, ...(origin === undefined ? {} : { origin }) };
 };
 
 /**
- * The factory `source` as the target files it: its writable volumes on its repositories there (`onTarget.repos`, each named once) with
- * the origins of those it cloned, from its own tree, its read-only volumes at their decided paths, each with its name and mark kept, the
+ * The factory `source` as the target files it: its writable volumes on its repositories there (`onTarget.writable`, each named once) with
+ * the URLs of those it cloned, from its own tree, its read-only volumes at their decided paths, each with its name and mark kept, the
  * workflows' repositories and the schedules'
  * renamed where a repository's folder name changed, its instruction kept in the store where the export carried its words, its template
  * read where the target kept it, and no generation, which the door counts again. Everything else as read.
@@ -117,7 +121,7 @@ const volumeOnTargetOf = (volume: Volume, onTarget: OnTarget) => {
  */
 export function factoryOnTarget(source: Factory, onTarget: OnTarget) {
   const { generation: _counted, tree: _tree, ...kept } = source;
-  const renamed = renamedFolders(source, onTarget.repos);
+  const renamed = renamedFolders(source, onTarget.writable);
   const moved = source.volumes.map((volume) => volumeOnTargetOf(volume, onTarget));
   const volumes = moved.filter((v, i) => moved.findIndex((w) => w.path === v.path) === i);
   const schedules = Object.fromEntries(
@@ -162,10 +166,10 @@ function wiringRenamed(text: string, renamed: Readonly<Record<string, string>>) 
     return text;
   }
   if (typeof wiring !== 'object' || wiring === null || !('workflowRepos' in wiring)) return text;
-  const repos = wiring.workflowRepos;
-  if (typeof repos !== 'object' || repos === null) return text;
+  const wired = wiring.workflowRepos;
+  if (typeof wired !== 'object' || wired === null) return text;
   const named = Object.fromEntries(
-    Object.entries(repos).map(([key, value]) => [key, typeof value === 'string' ? (renamed[value] ?? value) : value]),
+    Object.entries(wired).map(([key, value]) => [key, typeof value === 'string' ? (renamed[value] ?? value) : value]),
   );
   return `${JSON.stringify({ ...wiring, workflowRepos: named }, null, 2)}\n`;
 }

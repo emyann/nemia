@@ -3,8 +3,9 @@
  * context in use and so the source, and another the client's config names `far`, the target, asked with a token of the person's minted
  * there. A move prints what was filed, then the two commands to type next, the trust on the target and the removal on the source, and
  * exits 0, the target listing the factory. Refused before either daemon is asked: a `--to` the config does not hold, exit 2 naming
- * `nemia config get-contexts`, and `--from` naming the store `--to` names. Refused by the target: an import it refuses exits with its
- * refusal's code, and the target lists no such factory. Each refusal asserts its code and the command it names, never its sentence.
+ * `nemia config get-contexts`, `--from` naming the store `--to` names, and the retired `--repo`, exit 2 naming `--volume`. Refused by
+ * the target: an import it refuses exits with its refusal's code, and the target lists no such factory. Each refusal asserts its code
+ * and the command it names, never its sentence.
  */
 import { afterAll, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -70,12 +71,21 @@ for (const repo of [MILL, MILL_THERE, LONE]) execFileSync('git', ['init', '-q'],
 await typed(here, ['factory', 'add', 'mill', '--volume', `${MILL}:rw`, '--no-trust']);
 await typed(here, ['factory', 'add', 'lone', '--volume', `${LONE}:rw`, '--no-trust']);
 
+/** The name `nemia get volumes -n <factory>` on `env` gives the volume at `at`, as a move's `--volume` names it. */
+async function volumeNamed(env: NodeJS.ProcessEnv, factory: string, at: string) {
+  const listed = JSON.parse((await typed(env, ['get', 'volumes', '-n', factory, '-o', 'json'])).out) as {
+    items: Array<{ metadata: { name: string }; spec: { path: string } }>;
+  };
+  return listed.items.find((v) => v.spec.path === at)?.metadata.name ?? assert.fail(`no volume of ${factory} at ${at}`);
+}
+
 /** Whether `nemia get factories` on `env` lists the factory `name`. */
 const lists = async (env: NodeJS.ProcessEnv, name: string) =>
   new RegExp(`^${name} `, 'm').test((await typed(env, ['get', 'factories'])).out);
 
 test('a factory moved to the store another context names: filed there, then the trust there and the removal here named', async () => {
-  const said = await typed(here, ['factory', 'move', 'mill', '--to', 'far', '--repo', `${MILL}=${MILL_THERE}`]);
+  const named = await volumeNamed(here, 'mill', MILL);
+  const said = await typed(here, ['factory', 'move', 'mill', '--to', 'far', '--volume', `${named}=${MILL_THERE}`]);
   assert.match(said.out, /^ +NEMIA_CONTEXT=far nemia factory trust mill$/m, 'the trust on the target is named');
   assert.match(said.out, /NEMIA_CONTEXT=local nemia delete factories\/mill$/m, 'the removal on the source is named');
   assert.match(said.out, /polish-it ← polish-it/, 'the card that followed is named by its old name');
@@ -90,11 +100,13 @@ test('REFUSED: a --to the config does not hold, exit 2, naming nemia config get-
   assert.ok(same.err.includes('nemia config get-contexts'), same.err);
   const defaulted = await typed(there, ['factory', 'move', 'mill', '--to', 'far'], 2);
   assert.ok(defaulted.err.includes('--from'), `the context in use is the target: ${defaulted.err}`);
+  const retired = await typed(here, ['factory', 'move', 'mill', '--to', 'far', '--repo', `${MILL}=${MILL_THERE}`], 2);
+  assert.ok(retired.err.includes('--volume'), `the flag that took its place is named: ${retired.err}`);
 });
 
 test("REFUSED: an import the target refuses exits with its refusal's code, and the target lists no such factory", async () => {
   const refused = await typed(here, ['factory', 'move', 'lone', '--to', 'far'], 2);
-  assert.ok(refused.err.includes('--repo'), `the flag to give is named: ${refused.err}`);
+  assert.ok(refused.err.includes('--volume'), `the flag to give is named: ${refused.err}`);
   assert.equal(await lists(there, 'lone'), false, 'nothing is filed on the target');
   assert.equal(fs.existsSync(path.join(target.root, 'factories', 'lone')), false, 'no folder is left there');
 });

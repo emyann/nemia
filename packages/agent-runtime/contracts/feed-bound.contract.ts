@@ -18,7 +18,7 @@ export type FeedSpan = { end: number; sealedTo: number; floor: number };
 export type FeedBoundAnswer = { due: boolean; floor: number };
 
 /** Whether `n` is a cursor or a count of bytes: a whole number, at least 0, that a double holds exactly. */
-const whole = (n: number) => Number.isInteger(n) && n >= 0 && n <= Number.MAX_SAFE_INTEGER;
+const whole = (n: number) => Number.isSafeInteger(n) && n >= 0;
 
 /** The bytes of lines the head holds: from where the sealed file ends to the feed's end. */
 const headBytes = (span: FeedSpan) => span.end - span.sealedTo;

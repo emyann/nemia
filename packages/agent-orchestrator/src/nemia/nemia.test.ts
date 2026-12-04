@@ -1,7 +1,8 @@
 /**
  * Nemia's machine, pure — what the keeper owes on a beat is the laws of `contracts/nemia-keep.contract.ts`, proved on `nemiaDue` and
  * `quietOf` by the verifier — her custom words judged changed and the
- * words said to her, a word that is no level, her task's id, her diagram drawing each edge and each verb, her selectors waking her alone on
+ * words said to her, a word that is no level, her task's id, her machine (the state read from the facts, no act the keeper owes refused,
+ * the reader agreeing with each move) and her diagram printed from it, her selectors waking her alone on
  * a denied call, and her settings turning the daemon's start off. The keeper acting on the table, on the engine's stand-in, is told in
  * `test/nemia-keeper.test.ts`.
  */
@@ -12,17 +13,28 @@ import { parseSelectors, selects } from '../watch/selector.ts';
 import { DEMAND_OFF } from '../demand/demand.ts';
 import { DENIED, LINE_WORDS, upgraded } from '../feed/index.ts';
 import { names } from '../../test/assessed.ts';
+import type { Keeping } from '../../contracts/nemia-keep.contract.ts';
 import {
+  NEMIA_MEANS,
+  NEMIA_SEEN,
   NEMIA_SELECTORS,
   customChanged,
   levelRefusal,
   nemiaDiagram,
+  nemiaDue,
   nemiaGraph,
+  nemiaMove,
+  nemiaStateOf,
   nemiaSettings,
   nemiaTaskId,
   toldCustom,
   folderUnmade,
   trustRefused,
+  type HerSubscription,
+  type HerTask,
+  type NemiaAct,
+  type NemiaState,
+  type Seen,
 } from './nemia.ts';
 
 describe('`customChanged` and `toldCustom`: her custom words changed are those she was not last filed or told with, and are told whole', () => {
@@ -66,25 +78,135 @@ test("her task's id is nemia- and the digits of the moment the keeper files her"
   assert.equal(nemiaTaskId('2026-10-05T16:27:03.120Z'), 'nemia-20261005162703120');
 });
 
-test('her diagram draws every edge and each verb from every state it is taken from', () => {
-  const graph = nemiaGraph();
-  const drawn = nemiaDiagram(graph).split('\n');
-  assert.equal(drawn[0], 'stateDiagram-v2');
-  for (const e of graph.edges) assert.ok(drawn.includes(`  ${e.from} --> ${e.to}: ${e.event} / ${e.action}`), e.event);
-  for (const v of graph.verbs)
-    for (const from of v.from) assert.ok(drawn.includes(`  ${from} --> ${v.to}: ${v.verb} [${v.guard}] (by ${v.by})`), v.verb);
-  assert.deepEqual(
-    graph.verbs.map((v) => v.verb),
-    ['chat (a message)', 'level (a factory above manual)', 'level (none above manual)', 'agents custom nemia (set or clear)'],
-  );
-  assert.ok(drawn.includes('  resting --> due: chat (a message) [always] (by person)'), 'a message wakes her from rest');
-  assert.ok(drawn.includes('  talking --> leaving: QUIET / rest'), 'at manual, a quiet conversation puts her to rest');
-  assert.ok(drawn.includes('  untrusted --> due: TRUST_WRITTEN / trust, file'), 'the keeper trusts her folder and files her in one beat');
-  assert.ok(drawn.includes('  untrusted --> untrusted: TRUST_REFUSED / trust'), 'a refused write is tried again each beat');
-  assert.ok(
-    graph.verbs.every((v) => v.guard === 'always'),
-    'no verb of the person asks her folder trusted',
-  );
+describe('her machine: the state read from the facts, and what each act of the keeper does to it', () => {
+  const KEPT = { task: 't', scoped: true, selected: true };
+  const OPENED: HerTask = { settled: false, stopRequested: false };
+  const TASKS: (HerTask | undefined)[] = [
+    undefined,
+    OPENED,
+    { settled: true, stopRequested: false },
+    { settled: false, stopRequested: true },
+  ];
+  const SUBSCRIPTIONS: (HerSubscription | undefined)[] = [undefined, KEPT, { ...KEPT, task: 'other' }];
+  const BOOLS = [false, true];
+
+  test('every example reads as its own state', () => {
+    for (const [state, seen] of Object.entries(NEMIA_SEEN)) assert.equal(nemiaStateOf(seen.facts, seen.task, seen.subscribed), state);
+  });
+
+  test('no act the keeper owes is refused by her machine, whatever the facts', () => {
+    let beats = 0;
+    for (const above of BOOLS)
+      for (const rested of BOOLS)
+        for (const stoppedMarked of BOOLS)
+          for (const heard of BOOLS)
+            for (const owed of BOOLS)
+              for (const answered of BOOLS)
+                for (const quiet of BOOLS)
+                  for (const asking of BOOLS)
+                    for (const trusted of [undefined, true, false])
+                      for (const task of TASKS)
+                        for (const subscribed of SUBSCRIPTIONS) {
+                          const keeping: Keeping = {
+                            above,
+                            task: 't',
+                            ...(trusted === undefined ? {} : { trusted }),
+                            rested,
+                            stoppedMarked,
+                            heard,
+                            idle: quiet,
+                            idleMarked: false,
+                            quiet,
+                            stale: true,
+                            up: true,
+                            asking,
+                            closing: asking,
+                            owed,
+                            answered,
+                          };
+                          let state = nemiaStateOf(keeping, task, subscribed);
+                          for (const act of nemiaDue(keeping, task, subscribed)) {
+                            const move = nemiaMove(state, act, above);
+                            assert.notEqual(move.kind, 'refused', `${act} from ${state}: ${JSON.stringify({ keeping, task, subscribed })}`);
+                            if (move.kind === 'edge') state = move.to;
+                          }
+                          beats++;
+                        }
+    assert.equal(beats, 2 ** 8 * 3 * TASKS.length * SUBSCRIPTIONS.length);
+  });
+
+  test('the reader agrees with each move: the facts after an act read as the state the move lands on', () => {
+    const after = (act: NemiaAct, seen: Seen) => {
+      const { facts, task, subscribed } = seen;
+      const kept = task === undefined ? {} : { task };
+      let next: Seen = seen;
+      if (act === 'file') next = { facts: { ...facts, rested: false, heard: false }, task: OPENED, subscribed };
+      if (act === 'subscribe') next = { facts, ...kept, subscribed: KEPT };
+      if (act === 'drop') next = { facts, ...kept };
+      if (act === 'rest') next = { facts: { ...facts, rested: true }, task: { settled: false, stopRequested: true }, subscribed };
+      if (act === 'trust') next = { facts: { ...facts, trusted: true }, ...kept, subscribed };
+      return next;
+    };
+    const acts: NemiaAct[] = [
+      'trust',
+      'file',
+      'subscribe',
+      'drop',
+      'rest',
+      'markStopped',
+      'markIdle',
+      'sayCustom',
+      'sayOutbox',
+      'record',
+      'answer',
+    ];
+    let moved = 0;
+    for (const [from, seen] of Object.entries(NEMIA_SEEN) as [NemiaState, Seen][])
+      for (const act of acts) {
+        const move = nemiaMove(from, act, seen.facts.above);
+        if (move.kind === 'refused') continue;
+        const next = after(act, seen);
+        assert.equal(nemiaStateOf(next.facts, next.task, next.subscribed), move.kind === 'edge' ? move.to : from, `${act} from ${from}`);
+        moved++;
+      }
+    assert.ok(moved > 0);
+  });
+
+  test('her diagram draws each move that is not refused and each outside event that changes where she is', () => {
+    const drawn = nemiaDiagram().split('\n');
+    assert.equal(drawn[0], 'stateDiagram-v2');
+    for (const line of [
+      '  talking --> leaving: rest',
+      '  due --> filed: file [above manual]',
+      '  due --> talking: file [at manual]',
+      '  untrusted --> due: trust',
+      '  stopped --> due: message (by person)',
+      '  stopped --> resting: lowered (by person)',
+      '  kept --> stopped: ended (by engine)',
+    ])
+      assert.ok(drawn.includes(line), line);
+    assert.ok(
+      drawn.every((line) => !line.startsWith('  stopped -->') || line.includes('(by ') || line.includes('markStopped')),
+      'no act of the keeper leaves stopped',
+    );
+    const graph = nemiaGraph();
+    assert.equal(drawn.length, 2 + graph.moves.length + graph.outside.length);
+  });
+
+  test('what each state means to `nemia level`: only stopped is stopped, and no task open is resting', () => {
+    assert.deepEqual(
+      Object.entries(NEMIA_MEANS)
+        .filter(([, means]) => means.stopped)
+        .map(([state]) => state),
+      ['stopped'],
+    );
+    assert.deepEqual(
+      Object.entries(NEMIA_MEANS)
+        .filter(([, means]) => !means.rests)
+        .map(([state]) => state),
+      ['filed', 'kept', 'talking'],
+    );
+  });
 });
 
 test("a factory's level changed wakes her, and only her — her selectors name reason=LevelChanged, which the default does not", () => {

@@ -1438,7 +1438,8 @@ export function feedWords(
 
 /**
  * What a step of a cancelled run that would wait on a person says instead: `stopped`, reason `Stopped`, which waits on nobody. A run called
- * off files nothing more, so nobody can answer it; what the step asked stays in its closeout (`nemia decide`), not on its line.
+ * off files nothing more, so nobody can answer it; what the step asked stays in its closeout, read by
+ * `nemia step <run> <step>` and the run's page (`stepTry`), not on its line.
  */
 const CALLED_OFF = { word: 'stopped', reason: 'Stopped' } as const;
 

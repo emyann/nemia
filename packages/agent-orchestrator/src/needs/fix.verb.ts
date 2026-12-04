@@ -497,7 +497,8 @@ export type FixFollowed = { readonly kind: 'output'; readonly text: string } | {
 /**
  * The fix `id`'s output followed as it grows (`FIX_FOLLOW_MS`): each piece it printed since the last read, once and in order, from its
  * first byte, then its end (`ended`, `fixOf`), after which the stream is over. Refused (`Missing`) for an id no fix was started under.
- * Ends with that refusal for a fix whose task the engine holds no filing of, naming the command that starts it again. Read off the runtime's kept stream every time, never remembered past the follow: a reader that comes back reads it whole again.
+ * Ends with that refusal for a fix whose task the engine holds no filing of, naming the command that starts it again. Read off the
+ * runtime's kept stream every time, never remembered past the follow: a reader that comes back reads it whole again.
  * @param id The fix's id.
  * @param everyMs How long to wait between reads while the fix runs, in ms, `FIX_FOLLOW_MS` when absent.
  */

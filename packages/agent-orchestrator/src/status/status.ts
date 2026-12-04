@@ -442,8 +442,9 @@ function judgedStatus(
 }
 
 /**
- * Whether a step's check refused it, an exit code rather than an end with none: the phase its checks stand in together (`checksPhase`) is
- * failed and the verdict, read off the check that decided (`decidingCheckTask`), is a code (`refusedCheck`), as the tick and the listing read it.
+ * Whether a step's check refused it, an exit code rather than an end with none: the phase its checks stand in together (`checksPhase`)
+ * is failed and the verdict, read off the check that decided (`decidingCheckTask`), is a code (`refusedCheck`), as the tick and the
+ * listing read it.
  * @param check The check on the step's record: its first task, and each task by name where it has several.
  * @param phaseOf The phase of a task, by its id.
  * @param verdict The step's check verdict.

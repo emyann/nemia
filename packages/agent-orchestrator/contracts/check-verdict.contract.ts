@@ -7,7 +7,7 @@
  * The runtime records how a task settled and the exit code of its last attempt, and judges nothing of either (`docs/architecture.md`,
  * *Who owns what*). A check refused the work when it ran to its end and exited with a code: its task settled `failed`, and its last
  * attempt gave a code that no deadline or operator cut (`attemptVerdict`). A task settled `stopped` was stopped by a person: whatever code
- * its process gave before the stop landed, it is no verdict on the work, as the tick already reads it (`refusedCheck`,
+ * its process gave before the stop took hold, it is no verdict on the work, as the tick already reads it (`refusedCheck`,
  * src/record/record.ts), where `retries:` spends no try on it and `nemia decide` offers `nemia retry --recheck`.
  */
 import { type Implementation, spec } from '@emyann/tsverify';

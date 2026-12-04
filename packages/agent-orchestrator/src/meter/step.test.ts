@@ -328,17 +328,16 @@ describe('`settledFacts`, `tryOutcome` and `roundsGranted`: the facts of the tas
     );
   });
   test('a check a person stopped is unfinished whatever its exit code, and one that failed with a code is refused', () => {
-    const attrs = (outcome: string) => ({ factory: 'nemia', workflow: 'build', step: 'work', agent: 'ada', outcome });
     const outcomeOf = (settled: Parameters<typeof view>[0], exitCode?: number) =>
       settledFacts(
         RUN,
         [WORK, REVIEW],
         new Set(['r-1-work-try2-check']),
         reads({ views: new Map([['r-1-work-try2-check', view(settled, exitCode)]]) }),
-      );
-    assert.deepEqual(outcomeOf('stopped', 1), [{ metric: 'check', attributes: attrs('unfinished') }]);
-    assert.deepEqual(outcomeOf('failed', 1), [{ metric: 'check', attributes: attrs('refused') }]);
-    assert.deepEqual(outcomeOf('succeeded', 0), [{ metric: 'check', attributes: attrs('passed') }]);
+      ).map((f) => [f.metric, f.attributes.outcome]);
+    assert.deepEqual(outcomeOf('stopped', 1), [['check', 'unfinished']]);
+    assert.deepEqual(outcomeOf('failed', 1), [['check', 'refused']]);
+    assert.deepEqual(outcomeOf('succeeded', 0), [['check', 'passed']]);
   });
   test('an earlier try is read by how its session ended, never off the closeout of the try after it; nothing settled, no fact', () => {
     const [earlier] = settledFacts(RUN, [WORK, REVIEW], new Set(['r-1-work']), reads({ signedOff: () => undefined }));

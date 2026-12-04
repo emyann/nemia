@@ -225,7 +225,7 @@ the orchestrator's code holds a fact today, it is named beside it.
   (`harness/claude/job-hooks.ts`): a hold is not a fence, and a failed read of the drain must not stop every call of a step. A
   callback that returns nothing counts as failing, so each returns on every path.
 - **A job resumed on the bundled Claude Code is started with `--await-initialize`** (SDK 0.3.321, read off `sdk.mjs` on 0.3.322,
-  2026-11-11, on 0.3.323, 2026-11-13, and on 0.3.325, 2026-11-14, unchanged): the SDK adds it where a resume or a continue runs the bundled binary with no `pathToClaudeCodeExecutable` and no
+  2026-11-11, on 0.3.323, 2026-11-13, on 0.3.325, 2026-11-14, on 0.3.333, 2026-12-01, and on 0.3.336, 2026-12-04, unchanged): the SDK adds it where a resume or a continue runs the bundled binary with no `pathToClaudeCodeExecutable` and no
   `spawnClaudeCodeProcess`, so a job on the stand-in (`AE_CLAUDE_EXECUTABLE`) and an attached session, which spawns its own child,
   never see it. On 0.3.323 the SDK also adds it for a new option, `managedSettingsViaInitialize`, which nothing here sets.
 - **The SDK joins most of the flags it builds for Claude Code as `--flag=value`, and a few as two arguments** (0.3.308, read off

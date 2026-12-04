@@ -19,6 +19,7 @@ import {
   type SpendOf,
 } from '../status/status.ts';
 import { budgetWord } from '../money/money.ts';
+import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
 import type { Verdict } from '../check/index.ts';
 import { messageRefusal, modeWord, retriesSpent, type RetryAsk, type RetryHow } from './retry-ask.ts';
 import { carries, heard, pauseAskVoid, retriesDue, retryable, type CheckKillOf } from './retry.ts';
@@ -278,12 +279,14 @@ function checkNameRefusal({ how, run, name, command, phaseOf }: Judged) {
 function modeRefusal(c: Judged) {
   const { run, name, how, modes, status, via, sendsBack } = c;
   if (modes.includes(how.mode)) return undefined;
-  if (status === 'budget exhausted') return budgetStopRefusal(c);
-  if (status === 'blocked') return blockedRecheckRefusal(c);
+  const meaning = stepMeaningOf(status);
+  if (meaning.budget === 'cut') return budgetStopRefusal(c);
+  if (meaning.asks) return blockedRecheckRefusal(c);
+  if (meaning.tried === 'fresh' && how.mode !== 'recheck') return lostRefusal(c);
   const is =
     via === 'session'
       ? 'is running, its session blocked by its harness with nothing signed off'
-      : status === 'denied'
+      : meaning.deniedACall
         ? 'was denied a call by its harness, and its check was never run'
         : `is ${status}`;
   return `--recheck runs a step's check again, and ${name} ${is}: no check of it failed. ${
@@ -291,6 +294,14 @@ function modeRefusal(c: Judged) {
       ? `To send it back from its gate, say what to change: nemia retry ${run.id} ${name} --message "<objection>".`
       : `Ask for another session instead: nemia retry ${run.id} ${name} (or --fresh).`
   }`;
+}
+
+/**
+ * A try of a step whose task the engine has no record of, asked with no mode or to continue: there is no session left to continue, so the
+ * way on is a new one.
+ */
+function lostRefusal({ run, name }: Judged) {
+  return `${name}'s task is lost: the engine has no record of it, so there is no session to continue. Start it again in a new session: nemia retry ${run.id} ${name} --fresh.`;
 }
 
 /**
@@ -347,10 +358,10 @@ function raiseMissing(c: Judged) {
   const { name, how, command, modes, status, raise } = c;
   if (raise && how.mode !== 'recheck' && how.budget === undefined) {
     const withTry = `${command} --budget <amount>${how.mode === 'fresh' ? ` ${modeWord(how)}` : ''}`;
-    if (status === 'failed (check)' && modes.includes('recheck')) {
+    if (stepMeaningOf(status).checkFailed && modes.includes('recheck')) {
       return `${name}'s check did not finish, and ${name} ${raiseWords(status, raise)}. Run its check again, which needs no --budget: ${command} --recheck — or raise the cap for a new session, above ${aboveWord(raise)}: ${withTry}.`;
     }
-    if (status === 'budget exhausted' && modes.includes('recheck')) {
+    if (stepMeaningOf(status).budget === 'cut' && modes.includes('recheck')) {
       return `${name} ${raiseWords(status, raise)}, before its check ran. Run its check on the work as it stands, which needs no --budget: ${command} --recheck — or raise the cap for a new session, above ${aboveWord(raise)}: ${withTry}.`;
     }
     return `${name} ${raiseWords(status, raise)}, and the run spends nothing more on it until a person raises the cap. Raise it with the try, above ${aboveWord(raise)}: ${withTry}.`;
@@ -376,7 +387,7 @@ function budgetMisgiven(c: Judged) {
       ? `the ${budgetWord(floor.cap)} budget ${name}'s session was ended at`
       : `the ${budgetWord(floor.cap)} cap in force on ${name}, whose tries have cost ${spentWord(floor.spent)}`;
   const why = raise
-    ? `a try under it would read ${status === 'budget exhausted' ? status : 'over budget'} again as soon as it ended`
+    ? `a try under it would read ${stepMeaningOf(status).budget === 'cut' ? status : 'over budget'} again as soon as it ended`
     : '--budget only ever raises the cap';
   return `--budget ${how.budget} is not above ${aboveWord(floor)}, ${what}: ${why}. Give more than ${aboveWord(floor)}: ${command} --budget <amount>.`;
 }

@@ -161,6 +161,7 @@ export const REASON_OF: Record<StepStatus, QualifiedStep> = {
   'failed (check)': { reason: 'CheckFailed' },
   failed: { reason: 'Failed' },
   stopped: { reason: 'Stopped' },
+  lost: { reason: 'Failed' },
   skipped: { reason: 'Skipped' },
   sent: { reason: 'Sent' },
 };

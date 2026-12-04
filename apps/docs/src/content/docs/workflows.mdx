@@ -108,6 +108,8 @@ When a check fails a step, `retries` sets how many times the run sends the work 
 tells it why. You can also retry a step yourself with `nemia retry`: continue the session with a message, start fresh, switch to
 another model, or just run its check again.
 
+A step whose task the engine has no record of shows `lost`, and the run reads as failed. There is no session left to continue, so `nemia retry <run> <step> --fresh` starts it again in a new one.
+
 A check can fail for reasons unrelated to the work: the machine ran out of memory, or a test is flaky. In that case, the continued
 session changes nothing and signs off as before, and the run runs the check again, up to the `retries` limit. If the session instead
 signed off blocked, with nothing committed since the check failed, you can run that check again with `nemia retry --recheck`. The run

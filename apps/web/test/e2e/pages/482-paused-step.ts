@@ -41,6 +41,9 @@ const DONE_WORDS = {
   note: null,
 } as const satisfies Partial<Step>;
 
+/** FAKE's `review`, filed with a task the engine has no record of, which the package reads `lost`: read here as done. */
+const REVIEW = FAKE.steps[1];
+
 /** The session the pause parked, as `GET /api/pause` names it. */
 const PARKED: Parked = { run: FAKE.id, step: FAKE.refused, after: TOOL };
 
@@ -78,7 +81,13 @@ export default {
       if (route.request().method() !== 'GET') return route.fallback();
       const read = (await (await route.fetch()).json()) as RunObject.Run;
       const steps = read.status.steps.map((s) =>
-        s.name === FAKE.refused ? { ...s, ...PARKED_WORDS } : s.name === FAKE.blocked ? { ...s, ...DONE_WORDS } : s,
+        s.name === FAKE.refused
+          ? { ...s, ...PARKED_WORDS }
+          : s.name === FAKE.blocked
+            ? { ...s, ...DONE_WORDS }
+            : s.name === REVIEW
+              ? { ...s, ...DONE_WORDS }
+              : s,
       );
       const waitingOnYou = read.status.waitingOnYou.filter((name) => name !== FAKE.blocked && name !== FAKE.refused);
       return route.fulfill({ json: { ...read, status: { ...read.status, status: 'running', steps, waitingOnYou } } });

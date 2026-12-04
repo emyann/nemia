@@ -31,6 +31,7 @@ import {
   type SpendOf,
 } from '../status/status.ts';
 import { budgetWord } from '../money/money.ts';
+import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
 import { modeWord, type Retry, type RetryAsk, type RetryMode } from '../retry/index.ts';
 import { refusalSection, refusalsSection, type CheckRefusal, type Verdict } from '../check/index.ts';
 import { saidBy, type Said } from '../say/say.ts';
@@ -250,13 +251,24 @@ const whoOf = (step: StepSpec, r: RetryBriefing) => {
 };
 
 /** Why a step is tried again, by how its last try ended on its own work (`RetryBriefing.status`), as its try's brief says it. */
-const WHY_ENDED: Partial<Record<StepStatus, string>> = {
+const WHY_ENDED: Readonly<Record<StepStatus, string>> = {
+  pending: 'The last try was never filed.',
+  running: 'The last try is still at work.',
+  checking: "The last try signed off, and this step's check is still due or running.",
+  verified: "The last try signed off, and this step's check passed.",
+  unverified: 'The last try signed off, and this step declares no check.',
+  exhausted: 'The last try signed off asking for another round, past the rounds this step allows.',
+  'over budget':
+    "This step's tries have together cost its budget or more, so the run filed nothing more for it until a person raised the cap.",
+  skipped: 'This step is on a route the run did not take.',
+  sent: 'This step sent its card, and ran no session.',
   'failed (check)': "After the last try signed off, the run executed this step's check, and it did not pass.",
   unsigned:
     'The last try ended without the closeout the run asked for, or without a field its `output:` declares, so nothing that waits on this step started.',
   blocked: 'The last try signed off `blocked`. What it needed may have been settled since.',
   failed: "The last try's session ended `failed` before it signed off.",
   stopped: "The last try's session was stopped before it signed off.",
+  lost: "The last try's task is lost: the engine has no record of it, so there was no session to continue and this is a new one.",
   'budget exhausted': "The last try's session was ended by its harness at this step's budget, before it signed off.",
   denied:
     'The last try signed off, and its harness had denied it a call on the way: this step declares `denials: fail`, so nothing that waits on it started and its check did not run.' +
@@ -270,8 +282,7 @@ const WHY_ENDED: Partial<Record<StepStatus, string>> = {
  * what its envelope was refused (`refusedSaid`), where that is why it reads `unsigned`, else the sentence of how its last try ended
  * (`WHY_ENDED`).
  */
-const whyEnded = (r: RetryBriefing) =>
-  (r.status === 'unsigned' ? notAccepted(r) : undefined) ?? WHY_ENDED[r.status] ?? `The last try ended \`${r.status}\`.`;
+const whyEnded = (r: RetryBriefing) => (stepMeaningOf(r.status).closeoutRefused ? notAccepted(r) : undefined) ?? WHY_ENDED[r.status];
 
 /**
  * What a try after a check that did not pass is told of the way to have it run again, where what failed is not the work's: signing off
@@ -314,7 +325,7 @@ const refusedSections = (r: RetryBriefing) => [
 export function retrySection(step: StepSpec, r: RetryBriefing, inFolder = false, owed = false) {
   const replies = repliesOwed(owed);
   const pastBudget =
-    r.pastCap && r.status !== 'budget exhausted'
+    r.pastCap && stepMeaningOf(r.status).budget !== 'cut'
       ? ["And this step's tries had together cost its budget or more, so the run filed nothing more for it until a person raised the cap."]
       : [];
   if (r.by === 'signoff' && r.resumed)
@@ -329,7 +340,7 @@ export function retrySection(step: StepSpec, r: RetryBriefing, inFolder = false,
   const told = r.resumed ? saidSection(r.said) : [];
   const said = whyEnded(r);
   const denied =
-    r.status === 'denied' && r.denied?.length
+    stepMeaningOf(r.status).deniedACall && r.denied?.length
       ? ['', headingOf('What your session was denied'), '', ...fenced(r.denied.join('\n'), 'text')]
       : [];
   return [
@@ -338,7 +349,7 @@ export function retrySection(step: StepSpec, r: RetryBriefing, inFolder = false,
     '',
     said,
     ...pastBudget,
-    ...(r.status === 'failed (check)' ? [CHECK_AGAIN] : []),
+    ...(stepMeaningOf(r.status).checkFailed ? [CHECK_AGAIN] : []),
     who,
     '',
     where,
@@ -800,7 +811,7 @@ export function gateLines(
     const given = approvalOf(run, step.name);
     if (given) {
       lines[step.name] = approvedLine(given);
-    } else if (standing(step, run, phaseOf, closeoutOf, askedCloseout, steps, spendOf, verdictOf).status === 'awaiting approval') {
+    } else if (stepMeaningOf(standing(step, run, phaseOf, closeoutOf, askedCloseout, steps, spendOf, verdictOf).status).atGate) {
       if (run.pruned) {
         lines[step.name] = neverApproved(run.pruned);
         continue;

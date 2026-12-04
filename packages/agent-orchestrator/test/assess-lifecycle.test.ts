@@ -19,6 +19,7 @@ import {
   inFlight,
   LINE_NAME,
   retryable,
+  retryRefusal,
   stepStatus,
   workspacePlan,
   type RepositoryRun,
@@ -34,7 +35,7 @@ import { admissionOf } from '../src/admission/index.ts';
 import { TABLE } from '../src/command/commands.verb.ts';
 import { waitsOnPerson } from '../src/retry/index.ts';
 import type { StepSpec } from '../src/workflow.ts';
-import { aRead, listing, phases, run, signedOffOnce, step, STEPS } from './assessed.ts';
+import { aRead, listing, namesFor, phases, run, signedOffOnce, step, STEPS } from './assessed.ts';
 
 const CANCELLED = { cancelledAt: '2026-01-02T00:00:00Z' };
 /** The engine's own phase words — `working`, `needs-human` — or the feed's `running`. */
@@ -114,6 +115,59 @@ describe('assess of the DAG: what a pass files, what it blocks, and how the run 
     const a = assess(aRead(STEPS, run({ implement: 't1', review: null }), { phaseOf: phases({ t1: 'stopped' }) }));
     assert.deepEqual(a.unreachable, ['review']);
     assert.equal(a.status, 'failed');
+  });
+  test('a step whose task the engine has no record of is lost: it stops what follows, the run reads failed, and only a fresh try is the way on', () => {
+    const r = run({ implement: 't1', review: null });
+    const a = assess(aRead(STEPS, r, { phaseOf: phases({}) }));
+    assert.equal(
+      stepStatus(STEPS[0], r, phases({}), () => undefined, asked, STEPS),
+      'lost',
+    );
+    assert.deepEqual(a.unreachable, ['review']);
+    assert.equal(a.status, 'failed');
+    assert.deepEqual(retryable(STEPS[0], r, phases({}), () => undefined, asked, STEPS).modes, ['fresh']);
+    const row = listing({ steps: STEPS, run: r, phaseOf: shown({}), closeoutOf: () => undefined, askedCloseout: asked }).steps[0];
+    assert.equal(row.message, 'lost');
+    assert.equal(row.reason, 'Failed');
+    assert.equal(row.phase, 'failed');
+    namesFor('the lost step', row.note, 't1');
+    const refused = retryRefusal(STEPS, r, 'implement', { mode: 'continue' }, phases({}), () => undefined, asked);
+    namesFor('a try of a lost step that continues its session', refused, '--fresh');
+    assert.equal(
+      retryRefusal(STEPS, r, 'implement', { mode: 'fresh' }, phases({}), () => undefined, asked),
+      null,
+    );
+  });
+  test('a lost step over its cap carries a raise, and a fresh try without --budget is refused', () => {
+    const capped = [{ ...step('implement'), budget: 1 }, step('review', ['implement'])];
+    const r = run({ implement: 't1', review: null });
+    const over: SpendOf = (id) => (id === 't1' ? { usd: 2, measured: 1, unmeasured: 0, budgetEnded: false } : undefined);
+    const tried = retryable(
+      capped[0],
+      r,
+      phases({}),
+      () => undefined,
+      asked,
+      capped,
+      () => false,
+      over,
+    );
+    assert.deepEqual([tried.status, tried.modes], ['over budget', ['fresh']]);
+    assert.ok(tried.raise, 'a lost step over its cap is offered a raise');
+    const refused = retryRefusal(
+      capped,
+      r,
+      'implement',
+      { mode: 'fresh' },
+      phases({}),
+      () => undefined,
+      asked,
+      () => undefined,
+      [],
+      () => false,
+      over,
+    );
+    namesFor('a fresh try of a lost step over its cap', refused, '--budget');
   });
   test('a run is finished when every step has succeeded', () => {
     const a = assess(aRead(STEPS, run({ implement: 't1', review: 't2' }), { phaseOf: phases({ t1: 'succeeded', t2: 'succeeded' }) }));

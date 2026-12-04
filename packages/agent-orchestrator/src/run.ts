@@ -35,10 +35,10 @@ export {
   prunedWords,
   refusedCheck,
   runTasks,
-  satisfiesAfter,
   stepTaskId,
   WHY_CAP,
 } from './record/record.ts';
+export { satisfiesAfter } from './step-meaning/step-meaning.ts';
 export type {
   Acceptance,
   Approval,

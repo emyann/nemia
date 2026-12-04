@@ -8,9 +8,7 @@ import { DEFAULT_ROUNDS, type StepSpec } from '../step/step.ts';
 import {
   andList,
   prunedWords,
-  satisfiesAfter,
   honoursAsks,
-  stopsFollowers,
   tryOf,
   type Acceptance,
   type CloseoutAsked,
@@ -21,6 +19,7 @@ import {
   type TaskPhase,
 } from '../record/record.ts';
 import type { Closeout } from '../closeout/index.ts';
+import { satisfiesAfter, stepMeaningOf, stopsFollowers } from '../step-meaning/step-meaning.ts';
 import { runWords } from '../route/routed/index.ts';
 import {
   acceptanceOf,
@@ -114,9 +113,9 @@ function askedRound(
 ) {
   const over = loopOver(steps, step, run, spendOf);
   const above = Math.max(0, ...over.map((o) => o.spent.usd));
-  const held = at.status === 'over budget' && satisfiesAfter(at.own) && askedAgain(step, run, closeoutOf);
+  const held = stepMeaningOf(at.status).budget === 'over' && satisfiesAfter(at.own) && askedAgain(step, run, closeoutOf);
   const ask =
-    at.status === 'exhausted' || held
+    stepMeaningOf(at.status).outOfRounds || held
       ? asks.find((a) => a.step === step.name && a.round === at.round && (!over.length || (a.budget !== undefined && a.budget > above)))
       : undefined;
   if (!ask || !step.loop) return undefined;
@@ -315,7 +314,7 @@ export function roundAsk(
   const held = spanRefusal(spanSteps(steps, looping), looping, run, now, at);
   if (held) return no(held);
   const { status, own } = at(looping);
-  if (status === 'exhausted' || (status === 'over budget' && satisfiesAfter(own))) {
+  if (stepMeaningOf(status).outOfRounds || (stepMeaningOf(status).budget === 'over' && satisfiesAfter(own))) {
     if (filed) {
       return no(
         `${filed.name} waits on ${looping.name} and has already been filed (${ownStatus(filed, run, phaseOf, closeoutOf, askedCloseout, steps, spendOf)}), so a round would file ${looping.loop} again under a step that ran on its work, and take none of that back. ` +
@@ -419,12 +418,12 @@ function spanRefusal(
   now: number,
   at: (s: StepSpec) => { status: StepStatus; own: StepStatus },
 ) {
-  const stopping = span.find((s) => at(s).own !== 'exhausted' && stopsFollowers(at(s).own));
+  const stopping = span.find((s) => !stepMeaningOf(at(s).own).outOfRounds && stopsFollowers(at(s).own));
   if (stopping) {
     const { status } = at(stopping);
     return `${stopping.name} is ${status} in round ${now} of ${looping.name}'s loop, so the round cannot end, and there is no round to go again. Try ${stopping.name} again: ${tryCommand(run, stopping.name, status)} — or see why: nemia decide ${run.id}.`;
   }
-  const gate = span.find((s) => at(s).status === 'awaiting approval')?.name;
+  const gate = span.find((s) => stepMeaningOf(at(s).status).atGate)?.name;
   if (!gate) return undefined;
   const handedOn =
     gate === looping.name
@@ -449,8 +448,8 @@ function gateNotLoop(
 ) {
   if (!honoursAsks(run)) return undefined;
   const words = runWords(steps, run, phaseOf, closeoutOf, askedCloseout, spendOf, verdictOf);
-  if (steps.some((s) => s.loop && words.get(s.name) === 'exhausted')) return undefined;
-  const gates = steps.filter((s) => words.get(s.name) === 'awaiting approval').map((s) => s.name);
+  if (steps.some((s) => s.loop && stepMeaningOf(words.get(s.name) ?? 'pending').outOfRounds)) return undefined;
+  const gates = steps.filter((s) => stepMeaningOf(words.get(s.name) ?? 'pending').atGate).map((s) => s.name);
   if (!gates.length) return undefined;
   return (
     `no loop of ${run.id} is out of rounds, so there is no loop to end on your word, and ${andList(gates)} ${gates.length > 1 ? 'wait' : 'waits'} at ${gates.length > 1 ? 'their gates' : 'its gate'}: name the step to approve — ` +
@@ -537,10 +536,10 @@ export function acceptAsk(
   const waits = acceptWaits(run, looping, asks);
   if (waits) return no(waits);
   const { status, own } = standing(looping, run, phaseOf, closeoutOf, askedCloseout, steps, spendOf, verdictOf);
-  if (status === 'exhausted') return { step: looping.name, try: n };
+  if (stepMeaningOf(status).outOfRounds) return { step: looping.name, try: n };
 
   const left = capOf(looping) - now;
-  if (status === 'over budget' && satisfiesAfter(own)) {
+  if (stepMeaningOf(status).budget === 'over' && satisfiesAfter(own)) {
     return no(
       `${looping.name} asked for round ${now + 1}, and its loop waits on a budget, not on you: \`rounds: ${capOf(looping)}\` ${left === 1 ? 'has one round' : `has ${left} rounds`} left. ` +
         `Raise the cap and go round — nemia retry ${run.id} ${looping.name} --round --budget <amount> — and accept the work as it stands once its rounds are spent.`,

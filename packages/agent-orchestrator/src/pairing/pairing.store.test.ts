@@ -13,8 +13,8 @@ import { mintPersonToken, personTokenOf, personTokens, tokenDigest } from '../to
 import { linkMinted, linksDir, pairingApproved, pairingAsked, pairingsDir, pairingsListed } from './pairing.store.ts';
 import { linkClaimed, pairingClaimed } from './commands.verb.ts';
 import { LINK_TTL_MS, PAIRING_TTL_MS } from './ticket.ts';
-import { Effect } from 'effect';
-import { tokenDoorAt } from '../token/token.store.ts';
+import { Effect, Layer } from 'effect';
+import { TokenDoor, tokenDoorAt } from '../token/token.store.ts';
 
 /** The pairing claimed at once, at the store `home` (`pairingClaimed`). */
 const claimedNow = (home: string, id: string, secret: string, nowMs: number) =>
@@ -138,4 +138,27 @@ test('a ticket past its time by more than a day is swept as the next is made', (
     ['new'],
   );
   assert.equal(fs.readdirSync(linksDir(home)).length, 1);
+});
+
+/** The token door at `home` whose mint is refused, as the token store refuses one it cannot make. */
+const refusingMint = (home: string) => {
+  const real = Effect.runSync(Effect.provide(Effect.flatMap(TokenDoor, Effect.succeed), tokenDoorAt(home)));
+  return Layer.succeed(TokenDoor)({
+    ...real,
+    persons: { ...real.persons, mintFree: () => Effect.fail(new Conflict({ message: 'refused' })) },
+  });
+};
+
+test('a claim whose mint is refused spends its ticket: claimed, no token, and a second claim refused', () => {
+  const home = aStore();
+  const asked = pairingAsked(home, 'laptop', T0);
+  pairingApproved(home, asked.code, T0 + 1);
+  refusedAs(() => Effect.runSync(Effect.provide(pairingClaimed(home, asked.id, asked.secret, T0 + 2), refusingMint(home))), Conflict);
+  assert.equal(pairingsListed(home, T0 + 3).pairings[0]?.phase, 'claimed');
+  refusedAs(() => claimedNow(home, asked.id, asked.secret, T0 + 4), Conflict);
+  const { url } = linkMinted(home, 'http://127.0.0.1:8787', T0);
+  const secret = new URL(url).searchParams.get('link') ?? '';
+  refusedAs(() => Effect.runSync(Effect.provide(linkClaimed(home, secret, T0 + 2), refusingMint(home))), Conflict);
+  refusedAs(() => linkNow(home, secret, T0 + 3), Conflict);
+  assert.deepEqual(personTokens(home), []);
 });

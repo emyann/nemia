@@ -470,10 +470,10 @@ export function takeBackRuns(before: readonly string[]) {
 }
 
 /** The store's folders a link's claim and a pairing write: each file added is taken back, and a folder that was not there removed. */
-export const WRITTEN = ['pairings', 'links'] as const;
+const WRITTEN = ['pairings', 'links'] as const;
 
 /** The keys of the standing tokens a link's claim and a pairing mint, under which each record added is taken back. */
-export const MINTED = '/registry/persontokens/';
+const MINTED = '/registry/persontokens/';
 
 /** What each of WRITTEN holds now, by folder. */
 export const heldIn = () =>

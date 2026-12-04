@@ -3,7 +3,9 @@
  * they write to her: the levels a person sets (`LEVELS`), the file that says it (`LevelFile`), what the keeper owes on a beat
  * (`nemiaDue`) and whether the conversation is quiet enough for her to rest (`quietOf`), both proved by
  * `contracts/nemia-keep.contract.ts`, the selectors of the feed that wake her (`NEMIA_SELECTORS`), the settings her session is filed with
- * (`nemiaSettings`), and her machine as a board draws it (`nemiaGraph`, `nemiaDiagram`).
+ * (`nemiaSettings`), and her machine: where she is, read afresh from the facts the keeper reads (`nemiaStateOf`), what each act of
+ * the keeper does to her (`nemiaMove`), both proved by `contracts/nemia-machine.contract.ts`, what each state means to `nemia level`
+ * (`NEMIA_MEANS`), and her diagram, printed from those two functions (`nemiaGraph`, `nemiaDiagram`).
  *
  * Pure. The person's file and her folder are `level.store.ts`'s, the keeper is `keep.verb.ts`, and the commands are `level.verb.ts` and
  * `memory.verb.ts`.
@@ -92,19 +94,10 @@ export function levelRefusal(word: string) {
 }
 
 import type { HerSubscription, HerTask, Keeping, NemiaAct, NemiaDue, QuietOf } from '../../contracts/nemia-keep.contract.ts';
+import type { NemiaFacts, NemiaMove, NemiaMoved, NemiaState, NemiaStateOf } from '../../contracts/nemia-machine.contract.ts';
 
 export type { HerSubscription, HerTask, NemiaAct } from '../../contracts/nemia-keep.contract.ts';
-
-/**
- * Where she is: `resting`, no task of hers open and nobody wanting her, or her last task put to rest by the keeper; `due`, wanted — a
- * factory above `manual`, or a word of the person's waiting in her chat — and no task open; `untrusted`, as `due` but her folder not
- * trusted by her harness, which the keeper trusts itself before it files her, the folder being Nemia's own, and where that write was
- * refused, its refusal said to the person; `filed`, her task open while some factory is above `manual`, not yet subscribed with her floor;
- * `kept`, open and subscribed, operating; `talking`, open with every factory at `manual`, in conversation with the person; `leaving`, put
- * to rest by the keeper, the stop asked; `stopped`, her task ended with no rest of the keeper's, filed again only once the person speaks.
- * @public
- */
-export type NemiaState = 'resting' | 'due' | 'untrusted' | 'filed' | 'kept' | 'talking' | 'leaving' | 'stopped';
+export type { NemiaFacts, NemiaState } from '../../contracts/nemia-machine.contract.ts';
 
 /** How long the conversation is quiet, her session idle since the last word said to her, before she rests at `manual`. */
 export const NEMIA_REST_AFTER = '15 minutes';
@@ -236,75 +229,182 @@ export const toldCustom = (custom: string | undefined) =>
     ? 'The person removed their custom instruction for you: you now have none, and the one you were started with no longer holds.'
     : `The person's custom instruction for you changed. It now reads as below, and replaces the one you were started with:\n\n${custom}`;
 
-/** One edge of her machine: from a state, on what the keeper reads, to a state, by what it does. */
-type NemiaEdge = { from: NemiaState; to: NemiaState; event: string; action: string };
-
-/** A verb a person writes from outside her machine: the states it is taken from, the state the next beat reads, its guard, and who. */
-type NemiaVerb = { verb: string; from: NemiaState[]; to: NemiaState; guard: string; by: string };
-
-/** Her machine as plain data: its first state, its states, its final ones (none: she is kept until a person says), edges and verbs. */
-export type NemiaGraph = { initial: NemiaState; states: NemiaState[]; final: NemiaState[]; edges: NemiaEdge[]; verbs: NemiaVerb[] };
-
-/** Every state, in the order a session goes through them. */
-const STATES: NemiaState[] = ['resting', 'due', 'untrusted', 'filed', 'kept', 'talking', 'leaving', 'stopped'];
-
 /**
- * The keeper's moves: a word of the person's in her chat or a factory above `manual` files her, her folder's trust given first where it
- * is not; operating, she is subscribed and kept; at `manual`, she talks until the conversation is quiet, then is put to rest; a stop or
- * an end from outside holds her stopped until the person speaks.
+ * A new task of hers is owed: none open, she is wanted, and she never had one, the last was put to rest, or the person spoke after it
+ * ended.
  */
-const EDGES: NemiaEdge[] = [
-  { from: 'due', to: 'filed', event: 'ABOVE_MANUAL', action: 'file' },
-  { from: 'due', to: 'talking', event: 'AT_MANUAL', action: 'file' },
-  { from: 'due', to: 'untrusted', event: 'FOLDER_UNTRUSTED', action: 'nothing' },
-  { from: 'untrusted', to: 'due', event: 'TRUST_WRITTEN', action: 'trust, file' },
-  { from: 'untrusted', to: 'untrusted', event: 'TRUST_REFUSED', action: 'trust' },
-  { from: 'filed', to: 'kept', event: 'NOT_SUBSCRIBED', action: 'subscribe' },
-  { from: 'kept', to: 'kept', event: 'CUSTOM_CHANGED', action: 'sayCustom' },
-  { from: 'kept', to: 'kept', event: 'OUTBOX_OWED', action: 'sayOutbox' },
-  { from: 'kept', to: 'talking', event: 'RAISE_ENDED', action: 'drop' },
-  { from: 'talking', to: 'talking', event: 'CUSTOM_CHANGED', action: 'sayCustom' },
-  { from: 'talking', to: 'talking', event: 'OUTBOX_OWED', action: 'sayOutbox' },
-  { from: 'talking', to: 'talking', event: 'IDLE', action: 'markIdle' },
-  { from: 'talking', to: 'filed', event: 'ABOVE_MANUAL', action: 'nothing' },
-  { from: 'talking', to: 'leaving', event: 'QUIET', action: 'rest' },
-  { from: 'leaving', to: 'resting', event: 'SETTLED', action: 'nothing' },
-  { from: 'filed', to: 'stopped', event: 'SETTLED_OUTSIDE', action: 'markStopped' },
-  { from: 'kept', to: 'stopped', event: 'SETTLED_OUTSIDE', action: 'drop, markStopped' },
-  { from: 'talking', to: 'stopped', event: 'SETTLED_OUTSIDE', action: 'markStopped' },
-];
+const mayFile = (k: NemiaFacts, task: HerTask | undefined) =>
+  !isOpen(task) && (k.above || k.owed === true || k.answered === true) && (task === undefined || k.rested === true || k.heard === true);
 
 /**
- * The person's verbs: a message written in her chat, which files her from rest or from a stop; `nemia level` putting some factory above
- * `manual` (the store's level, a factory's default or a raise), whatever her folder's trust, which the keeper reads, and putting none
- * above it, which ends her operating and leaves the conversation as it is; and `nemia agents custom nemia` setting or clearing her custom
- * words, which the next beat says to her. Nothing else raises a level: the level is the person's.
+ * Where she is, read afresh from what the keeper reads on a beat and never carried (contracts/nemia-machine.contract.ts): an open task not
+ * put to rest is `kept`, `filed` or `talking`; with none open, a filing owed is `due` or `untrusted`; a task that ended with no rest of
+ * the keeper's and the person silent since is `stopped`; a rest not yet settled is `leaving`; all else is `resting`. Pure.
+ * @param facts The levels, her task's id, her folder's trust, the record's marks and her chat, as the keeper reads them.
+ * @param task Her current task's record, or undefined where none is filed under the record's last id.
+ * @param subscribed Her subscription, or undefined where she has none.
  */
-const NEMIA_VERBS: NemiaVerb[] = [
-  { verb: 'chat (a message)', from: ['resting', 'stopped'], to: 'due', guard: 'always', by: 'person' },
-  { verb: 'level (a factory above manual)', from: ['resting', 'stopped'], to: 'due', guard: 'always', by: 'person' },
-  { verb: 'level (none above manual)', from: ['filed', 'kept'], to: 'talking', guard: 'always', by: 'person' },
-  { verb: 'agents custom nemia (set or clear)', from: ['kept'], to: 'kept', guard: 'always', by: 'person' },
-];
+export const nemiaStateOf: NemiaStateOf = (facts, task, subscribed) => {
+  if (isOpen(task)) {
+    if (facts.rested === true) return 'leaving';
+    if (!facts.above) return 'talking';
+    return proper(facts.task, subscribed) ? 'kept' : 'filed';
+  }
+  if (mayFile(facts, task)) return facts.trusted === false ? 'untrusted' : 'due';
+  if (task === undefined) return 'resting';
+  if (facts.rested === true) return task.settled ? 'resting' : 'leaving';
+  return facts.heard === true ? 'resting' : 'stopped';
+};
 
-/** Her machine as plain data, a fresh copy each call. */
-export const nemiaGraph = () =>
-  ({
-    initial: 'resting',
-    states: [...STATES],
-    final: [],
-    edges: EDGES.map((e) => ({ ...e })),
-    verbs: NEMIA_VERBS.map((v) => ({ ...v, from: [...v.from] })),
-  }) satisfies NemiaGraph;
+/** The move to `to` where `ok`, else a refusal. */
+const edgeIf = (ok: boolean, to: NemiaState) =>
+  ok ? ({ kind: 'edge', to } satisfies NemiaMove) : ({ kind: 'refused' } satisfies NemiaMove);
+
+/** The move that leaves her where she is where `ok`, else a refusal. */
+const staysIf = (ok: boolean) => (ok ? ({ kind: 'stays' } satisfies NemiaMove) : ({ kind: 'refused' } satisfies NemiaMove));
 
 /**
- * Her machine as a Mermaid state diagram, edges then verbs, held in the package's `docs/features.md` between `diagram:nemia` markers.
+ * What an act of the keeper does to her from where she is (contracts/nemia-machine.contract.ts): moves her to another state, leaves her
+ * where she is, or is refused and written nowhere. What the person and the engine do outside the keeper is no move: it changes the facts,
+ * and `nemiaStateOf` reads them again. Pure.
+ * @param from Where she is, read from the facts of the beat or carried by the moves before this act's.
+ * @param act The act the keeper owes.
+ * @param above Whether some factory is above `manual`.
+ */
+export const nemiaMove: NemiaMoved = (from, act, above) => {
+  if (act === 'trust') return edgeIf(from === 'untrusted', 'due');
+  if (act === 'file') return edgeIf(from === 'due', above ? 'filed' : 'talking');
+  if (act === 'subscribe') return edgeIf(from === 'filed', 'kept');
+  if (act === 'drop') return staysIf(from !== 'kept');
+  if (act === 'rest') return from === 'talking' ? edgeIf(true, 'leaving') : staysIf(from === 'leaving');
+  if (act === 'markStopped') return staysIf(from === 'stopped');
+  return staysIf(from === 'kept' || from === 'talking');
+};
+
+/**
+ * What each state means to `nemia level`: `stopped`, her task ended with no rest of the keeper's and the person silent since; `rests`, no
+ * task of hers is open and a message in her chat would start one (before her folder's trust, which `nemia level` reads beside it).
+ */
+export const NEMIA_MEANS: Readonly<Record<NemiaState, { stopped: boolean; rests: boolean }>> = {
+  resting: { stopped: false, rests: true },
+  due: { stopped: false, rests: true },
+  untrusted: { stopped: false, rests: true },
+  filed: { stopped: false, rests: false },
+  kept: { stopped: false, rests: false },
+  talking: { stopped: false, rests: false },
+  leaving: { stopped: false, rests: true },
+  stopped: { stopped: true, rests: true },
+};
+
+/** One example of what the keeper reads, her task's record and her subscription, with the state it reads as. */
+export type Seen = { facts: NemiaFacts; task?: HerTask; subscribed?: HerSubscription };
+
+const SEEN_TASK = 'nemia-1';
+const OPEN: HerTask = { settled: false, stopRequested: false };
+
+/** One example of the facts for each state, which the diagram applies the person's and the engine's events to. */
+export const NEMIA_SEEN: Readonly<Record<NemiaState, Seen>> = {
+  resting: { facts: { above: false } },
+  due: { facts: { above: true } },
+  untrusted: { facts: { above: true, trusted: false } },
+  filed: { facts: { above: true, task: SEEN_TASK }, task: OPEN },
+  kept: {
+    facts: { above: true, task: SEEN_TASK },
+    task: OPEN,
+    subscribed: { task: SEEN_TASK, scoped: true, selected: true },
+  },
+  talking: { facts: { above: false, task: SEEN_TASK }, task: OPEN },
+  leaving: { facts: { above: false, task: SEEN_TASK, rested: true }, task: { settled: false, stopRequested: true } },
+  stopped: { facts: { above: false, task: SEEN_TASK, rested: false, heard: false }, task: { settled: true, stopRequested: false } },
+};
+
+/** What happens to her outside the keeper: a message in her chat, a level raised or lowered, her task ended from outside. */
+export type NemiaOutside = 'message' | 'raised' | 'lowered' | 'ended';
+
+/** Who does each outside event, and what it changes of what the keeper reads. */
+const OUTSIDE: Readonly<Record<NemiaOutside, { by: 'person' | 'engine'; on: (seen: Seen) => Seen }>> = {
+  message: { by: 'person', on: (seen) => ({ ...seen, facts: { ...seen.facts, owed: true, heard: true } }) },
+  raised: { by: 'person', on: (seen) => ({ ...seen, facts: { ...seen.facts, above: true, heard: true } }) },
+  lowered: { by: 'person', on: (seen) => ({ ...seen, facts: { ...seen.facts, above: false, heard: true } }) },
+  ended: {
+    by: 'engine',
+    on: (seen) => (seen.task === undefined ? seen : { ...seen, task: { ...seen.task, settled: true } }),
+  },
+};
+
+/** Every act of the keeper, so an act added with no line here fails the typecheck. */
+const ACTS: Readonly<Record<NemiaAct, true>> = {
+  trust: true,
+  file: true,
+  subscribe: true,
+  drop: true,
+  rest: true,
+  markStopped: true,
+  markIdle: true,
+  sayCustom: true,
+  sayOutbox: true,
+  record: true,
+  answer: true,
+};
+
+/** One move of her machine: an act of the keeper from a state to a state, under a guard on the level or none. */
+type NemiaMoveEdge = { from: NemiaState; to: NemiaState; act: NemiaAct; guard: string | null };
+
+/** One change of her state outside the keeper: an event, who does it, and where it takes her from a state. */
+type NemiaOutsideEdge = { from: NemiaState; to: NemiaState; event: NemiaOutside; by: 'person' | 'engine' };
+
+/** Her machine as plain data: its first state, its states, its final ones (none: she is kept until a person says), and its moves. */
+export type NemiaGraph = {
+  initial: NemiaState;
+  states: NemiaState[];
+  final: NemiaState[];
+  moves: NemiaMoveEdge[];
+  outside: NemiaOutsideEdge[];
+};
+
+/** Where an act ends, or undefined where the move refuses it. */
+const landing = (from: NemiaState, act: NemiaAct, above: boolean) => {
+  const move = nemiaMove(from, act, above);
+  return move.kind === 'edge' ? move.to : move.kind === 'stays' ? from : undefined;
+};
+
+/**
+ * Her machine as plain data, printed from `nemiaMove` (every state, act and level) and `nemiaStateOf` (each example under each outside
+ * event).
+ */
+export const nemiaGraph = () => {
+  const states = Object.keys(NEMIA_MEANS) as NemiaState[];
+  const acts = Object.keys(ACTS) as NemiaAct[];
+  const moves = states.flatMap((from) =>
+    acts.flatMap((act) => {
+      const up = landing(from, act, true);
+      const down = landing(from, act, false);
+      const edges: NemiaMoveEdge[] = [];
+      if (up !== undefined) edges.push({ from, to: up, act, guard: up === down ? null : 'above manual' });
+      if (down !== undefined && down !== up) edges.push({ from, to: down, act, guard: 'at manual' });
+      return edges;
+    }),
+  );
+  const events = Object.keys(OUTSIDE) as NemiaOutside[];
+  const outside = states.flatMap((from) =>
+    events.flatMap((event) => {
+      const after = OUTSIDE[event].on(NEMIA_SEEN[from]);
+      const to = nemiaStateOf(after.facts, after.task, after.subscribed);
+      return (to === from ? [] : [{ from, to, event, by: OUTSIDE[event].by }]) satisfies NemiaOutsideEdge[];
+    }),
+  );
+  return { initial: 'resting', states, final: [], moves, outside } satisfies NemiaGraph;
+};
+
+/**
+ * Her machine as a Mermaid state diagram, the keeper's moves then the changes outside it, held in the package's `docs/features.md`
+ * between `diagram:nemia` markers.
  * @param graph Her machine as plain data, `nemiaGraph()` when absent.
  */
 export const nemiaDiagram = (graph: NemiaGraph = nemiaGraph()) =>
   [
     'stateDiagram-v2',
     `  [*] --> ${graph.initial}`,
-    ...graph.edges.map((e) => `  ${e.from} --> ${e.to}: ${e.event} / ${e.action}`),
-    ...graph.verbs.flatMap((v) => v.from.map((from) => `  ${from} --> ${v.to}: ${v.verb} [${v.guard}] (by ${v.by})`)),
+    ...graph.moves.map((m) => `  ${m.from} --> ${m.to}: ${m.act}${m.guard === null ? '' : ` [${m.guard}]`}`),
+    ...graph.outside.map((o) => `  ${o.from} --> ${o.to}: ${o.event} (by ${o.by})`),
   ].join('\n');

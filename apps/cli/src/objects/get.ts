@@ -12,14 +12,15 @@
  * table, one run a step a line) and the cards' (`get-cards.ts`: the cards in play, a page, what to type next). One object prints
  * NAMESPACE (with `-A`), NAME, STATE (`status.phase`, else `status.state`) and AGE. `-o json` and `-o yaml` print the object or the page
  * as the api answered it — a page's items without their files' content, which a list never carries, so `nemia apply -f` refuses a page's
- * objects and reads back one object's — and `-o name` prints `<plural>/<name>`. An empty list says so on stderr and exits 0.
+ * objects and reads back one object's — and `-o name` prints `<plural>/<name>`, asking the api for the object's metadata alone
+ * (`AS_METADATA`), which a server's state is no part of. An empty list says so on stderr and exits 0.
  */
 import { type APIResource, DEFAULT_NAMESPACE, INBOX_SORTS, READ_BOUND_MS, type Table, type TableAsked, tableLines } from 'objects';
 import { stringify } from 'yaml';
 import { isObject } from 'effect/Predicate';
 import { asked, discovered, resourceFor } from '../objects.ts';
 import { Refused } from '../refused.ts';
-import { AS_TABLE, tableOf as askedTable } from '../reads/table.ts';
+import { AS_METADATA, AS_TABLE, tableOf as askedTable } from '../reads/table.ts';
 import { cardsPrinted } from './get-cards.ts';
 import { watched } from './get-watch.ts';
 import { oneRun, runsPrinted } from './get-runs.ts';
@@ -212,6 +213,9 @@ function tableOf(objects: readonly Served[], all: boolean, now: number = Date.no
 const printed = (answer: unknown, output: 'json' | 'yaml') =>
   output === 'json' ? `${JSON.stringify(answer, null, 2)}\n` : stringify(answer);
 
+/** The `Accept` a one-object read sends: its metadata alone where only the name is printed, nothing otherwise. */
+const readAccept = (output: Output) => (output === 'name' ? AS_METADATA : undefined);
+
 /** One object of `resource` by its name, printed as `typed` asks. */
 async function getOne(resource: APIResource, typed: GetAsked, name: string) {
   const calls = KIND_CALLS[resource.kind];
@@ -230,7 +234,7 @@ async function getOne(resource: APIResource, typed: GetAsked, name: string) {
       );
     return oneRun(name, askedOf(typed));
   }
-  const object = await asked('get', call);
+  const object = await asked('get', call, process.env, READ_BOUND_MS, readAccept(typed.output));
   if (typed.output === 'json' || typed.output === 'yaml') process.stdout.write(printed(object, typed.output));
   else if (typed.output === 'name') process.stdout.write(`${resource.name}/${object.metadata.name}\n`);
   else for (const line of tableOf([object], false)) process.stdout.write(`${line}\n`);

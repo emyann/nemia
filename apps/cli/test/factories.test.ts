@@ -175,6 +175,9 @@ describe('a person files a factory, wires its parts, sees each in the listing, a
     const listed = await out(['get', 'mcpservers', '-n', 'mill']);
     assert.match(listed, /^NAME +ORIGIN +TYPE +URL +STATE +TOOLS +ERROR/m);
     assert.match(listed, /^docs +http +https:\/\/b\.example\/mcp +\S+/m);
+    assert.equal(await out(['get', 'mcpservers/docs', '-n', 'mill', '-o', 'name']), 'mcpservers/docs\n');
+    const none = await nemia(['get', 'mcpservers/none', '-n', 'mill', '-o', 'name']);
+    assert.equal(none.code, 2, none.err);
     assert.equal(await out(['delete', 'mcpservers/docs', '-n', 'mill']), 'mcpservers/docs deleted\n');
     assert.doesNotMatch(await out(['get', 'mcpservers', '-n', 'mill']), /docs/);
   });

@@ -90,14 +90,21 @@ export const listedOf = (name: string, server: FactoryServers[string], state: Mc
 });
 
 /**
- * A factory's record with every server's state, read now: one ask of the engine for the whole record. Refused (`Missing`) for a name
- * the store has no factory under — a listing of nothing would read as a factory that records none — and never for the default
- * factory, which is no file.
+ * A factory's record of servers, read now through the Factory door, and no state read: the engine is never asked. Refused (`Missing`)
+ * for a name the store has no factory under — a listing of nothing would read as a factory that records none — and never for the
+ * default factory, which is no file.
+ * @param factory The factory's name.
+ * @param home The store's root.
+ */
+export const serversRecorded = Effect.fn('serversRecorded')(function* (factory: string, home: string) {
+  return yield* doorAt(home, (door) => Effect.andThen(factoryThere(factory, 'listed'), door.servers.read(FactoryName.read(factory))));
+});
+
+/**
+ * A factory's record with every server's state, read now: one ask of the engine for the whole record (`serversRecorded`'s refusals).
  */
 const serversListed = Effect.fn('serversListed')(function* (factory: string, home: string) {
-  const record = yield* doorAt(home, (door) =>
-    Effect.andThen(factoryThere(factory, 'listed'), door.servers.read(FactoryName.read(factory))),
-  );
+  const record = yield* serversRecorded(factory, home);
   const { by, unread } = yield* statesOf(record, mcpFolderOf(home, factory));
   return {
     factory,

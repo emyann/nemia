@@ -5,6 +5,7 @@
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api';
 import { Table } from './table.ts';
+import { PartialObjectMetadata } from './partial.ts';
 import {
   Factory,
   FactoryAdopted,
@@ -78,6 +79,7 @@ const FactoryTrustedObject = FactoryTrusted.annotate({ identifier: 'FactoryTrust
 const FactoryRemovedObject = FactoryRemoved.annotate({ identifier: 'FactoryRemoved' });
 const McpServerObject = McpServer.annotate({ identifier: 'McpServer' });
 const McpServerListObject = McpServerList.annotate({ identifier: 'McpServerList' });
+const PartialObjectMetadataObject = PartialObjectMetadata.annotate({ identifier: 'PartialObjectMetadata' });
 const ScheduleObject = Schedule.annotate({ identifier: 'Schedule' });
 const ScheduleListObject = ScheduleList.annotate({ identifier: 'ScheduleList' });
 const TriggerObject = Trigger.annotate({ identifier: 'Trigger' });
@@ -278,9 +280,12 @@ export class McpServersGroup extends HttpApiGroup.make('mcpservers').add(
   ),
   HttpApiEndpoint.get('get', '/api/namespaces/:namespace/mcpservers/:name', {
     params: cardParams,
-    success: McpServerObject,
+    success: [McpServerObject, PartialObjectMetadataObject],
     error: objectErrors,
-  }).annotate(OpenApi.Description, "Reads one of a factory's MCP servers by its name, each header's value masked. Answers the McpServer."),
+  }).annotate(
+    OpenApi.Description,
+    "Reads one of a factory's MCP servers by its name, each header's value masked. Answers the McpServer, or its PartialObjectMetadata, read from the record without asking the harness for its state, where the request's Accept asks for it.",
+  ),
   HttpApiEndpoint.put('put', '/api/namespaces/:namespace/mcpservers/:name', {
     params: cardParams,
     payload: McpServerWrite,

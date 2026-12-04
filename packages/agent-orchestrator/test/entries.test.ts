@@ -704,6 +704,7 @@ const PINNED: Record<string, string[]> = {
     'factoryObject',
     'builtinServerList',
     'mcpServerList',
+    'mcpServerMetadata',
     'mcpServerObject',
     'scheduleList',
     'scheduleObject',

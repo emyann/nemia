@@ -455,7 +455,7 @@ export { definitionJudged, definitionRevisionNow, definitionRevisionsNow } from 
 export { runHeld } from './runs/run-held.store.ts';
 export { factoryCommandsOf, factoryHomeOf, factoryList, factoryObject } from './factory/object/factory.verb.ts';
 export { objectsListed, type ObjectQuery } from './object/listed.verb.ts';
-export { builtinServerList, mcpServerList, mcpServerObject } from './factory/object/mcp-server.verb.ts';
+export { builtinServerList, mcpServerList, mcpServerMetadata, mcpServerObject } from './factory/object/mcp-server.verb.ts';
 export { scheduleList, scheduleObject } from './factory/object/schedule.verb.ts';
 export { triggerList, triggerObject } from './factory/object/trigger.verb.ts';
 export { hireList, hireObject } from './factory/object/hire.verb.ts';

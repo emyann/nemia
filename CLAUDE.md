@@ -119,13 +119,12 @@ session of their own opened by `nemia factory home nemia <this repository>`. Thi
   with `node`, pushes a run's own branch (Grace opens or updates the pull request through the GitHub server, and its `push` check labels it and proves its head),
   and sdlc's landing is a program of the factory, not a step: `packages/templates/sdlc/programs/land/program.yaml` runs
   `packages/templates/sdlc/carried/land.ts`, which lands the factory's runs one at a time with no session, on GitHub by merging the run's own green pull request
-  (`mergeable`, `ci` green at the head, no result branch left out) with a merge commit whose message is the pull request's title and description, and
+  (`mergeable`, `ci` green at the head, the head holding the base, no result branch left out) with a merge commit whose message is the pull request's title and description, and
   fast-forwarding the checkout where it is clean on the base; with no remote, by merging the result in the repository's own checkout once the local check passes
   on the merged tree (the subject is the first line of the run's brief, the body the result's commit subjects). A person who wants to approve before a landing gates
   the review (`--gate review`). The program is level-triggered: a pull request already merged reads as landed, and a restart lands nothing twice
-  (`packages/templates/test/check-scripts.test.ts` still holds every check to the folder its variable names). Where the branch lacks the base and the
-  factory names a refresh (sdlc's `landingRefresh` and `landingDerives`), the program first brings the base into the run's branch, derives the factory's files
-  again (`packages/templates/sdlc/carried/refresh.ts`) and pushes, before it writes `turn`; `ci` then judges that head. The landed commit differs from git's plain
+  (`packages/templates/test/check-scripts.test.ts` still holds every check to the folder its variable names). Where the branch lacks the base, the program first brings the base into the run's branch, derives the factory's files
+  again where it names a refresh (sdlc's `landingRefresh` and `landingDerives`; `packages/templates/sdlc/carried/refresh.ts`) and pushes, before it writes `turn`, even where the merge changed nothing; `ci` then judges that head, which costs one CI run for each such landing, and the merge needs the head to hold the base after a fetch. The landed commit differs from git's plain
   merge of the reviewed head and the base only in the paths `landingDerives` names. This repository's command is `node packages/templates/released.ts
   cut`, which cuts each template's version and record again from the base: the nemia factory takes them at its upgrade onto sdlc
   3.11.0, `nemia factory upgrade <factory> --to 3.11.0 --set "landingRefresh=node packages/templates/released.ts cut" --set

@@ -1,9 +1,9 @@
 /**
  * What sdlc's landing program writes for one condition of one land step's try (`packages/templates/sdlc/carried/land.ts`, the program
  * `programs/land/program.yaml` the daemon keeps running per factory): `turnWrite`, the condition `turn`, the landing's one slot taken and
- * the run's head brought up to its base wherever it lacks it, so `ci` judges the tree that lands; `landWrite`, the condition `landed` on GitHub, the run's pull
- * request merged; and `localWrite`, the condition `landed` with no remote, the run's result merged in the repository's own checkout. Pure:
- * the program reads the api, GitHub and git, hands each what it read, and acts on its word.
+ * the run's head brought up to its base wherever it lacks it, so `ci` judges the tree that lands; `landWrite`, the condition `landed` on
+ * GitHub, the run's pull request merged; and `localWrite`, the condition `landed` with no remote, the run's result merged in the
+ * repository's own checkout. Pure: the program reads the api, GitHub and git, hands each what it read, and acts on its word.
  *
  * Level-triggered: each pass reads the world again and carries nothing between passes. Who holds the slot is read from the conditions the
  * api serves (`held`), a merge already made from GitHub or git (`pull`, `onBase`), and a merge a stopped program left staged from the

@@ -17,6 +17,20 @@ const DONE_WORDS = {
   note: null,
 } as const satisfies Partial<RunObject.RunStepStatus>;
 
+/** FAKE's run read with its other waiting step done: the refused check is then the one step that waits on you. */
+const onlyRefused = (read: RunObject.Run) => ({
+  ...read,
+  status: {
+    ...read.status,
+    status: 'waiting',
+    steps: read.status.steps.map((s) => (s.name === FAKE.blocked ? { ...s, ...DONE_WORDS } : s)),
+    waitingOnYou: read.status.waitingOnYou.filter((name) => name !== FAKE.blocked),
+  },
+});
+
+/** Whether `url` is the list of the runs, which the waiting cards are drawn from. */
+const listRead = (url: URL) => url.pathname === '/api/runs';
+
 /** Whether `url` is the read of FAKE's run, never one of its steps'. */
 const fakeRead = (url: URL) => url.pathname === `/api/runs/${FAKE.id}`;
 
@@ -32,10 +46,13 @@ export default {
     const theme = await themeOf(page);
     await page.route(fakeRead, async (route) => {
       if (route.request().method() !== 'GET') return route.fallback();
-      const read = (await (await route.fetch()).json()) as RunObject.Run;
-      const steps = read.status.steps.map((s) => (s.name === FAKE.blocked ? { ...s, ...DONE_WORDS } : s));
-      const waitingOnYou = (read.status.waitingOnYou ?? []).filter((name) => name !== FAKE.blocked);
-      return route.fulfill({ json: { ...read, status: { ...read.status, steps, waitingOnYou } } });
+      return route.fulfill({ json: onlyRefused((await (await route.fetch()).json()) as RunObject.Run) });
+    });
+    await page.route(listRead, async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback();
+      const list = (await (await route.fetch()).json()) as { items: RunObject.Run[] };
+      const items = list.items.map((run) => (run.metadata.name === FAKE.id ? onlyRefused(run) : run));
+      return route.fulfill({ json: { ...list, items } });
     });
     try {
       await page.goto(new URL(`/runs/${FAKE.id}`, page.url()).href, { waitUntil: 'load' });
@@ -51,14 +68,18 @@ export default {
       await expectVisible(partOf(page, FAKE.refused).locator('[data-offer="try-again"]'), `Try again is offered for ${FAKE.refused}`);
       await settled(page);
       await photograph(result, path.join(OUT, `failed-check-run-${FAKE.refused}-${theme}.png`));
+      await page.goto(new URL('/runs', page.url()).href, { waitUntil: 'load' });
+      await idle(page);
+      const card = page.locator(`[data-section="waiting"] [data-run="${FAKE.id}"]`);
+      await expectVisible(
+        card.getByText(PERSON['failed-check'].tag?.({ step: FAKE.refused, done: 0 }) ?? '', { exact: true }),
+        'the waiting card says the check failed',
+      );
+      await settled(page);
+      await photograph(card, path.join(OUT, `failed-check-card-${FAKE.refused}-${theme}.png`));
     } finally {
       await page.unroute(fakeRead);
+      await page.unroute(listRead);
     }
-    await page.goto(new URL('/runs', page.url()).href, { waitUntil: 'load' });
-    await idle(page);
-    const card = page.locator(`[data-section="waiting"] [data-run="${FAKE.id}"]`);
-    await expectVisible(card.locator('[data-wait-tag]', { hasText: 'check failed' }), 'the waiting card says the check failed');
-    await settled(page);
-    await photograph(card, path.join(OUT, `failed-check-card-${FAKE.refused}-${theme}.png`));
   },
 } satisfies PageSpec;

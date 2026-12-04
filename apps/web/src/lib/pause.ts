@@ -35,6 +35,25 @@ const opening = (words: string) => `${words.charAt(0).toUpperCase()}${words.slic
 /** What the button shows: all factories run, a pause stands while tasks still finish, or nothing runs under it; or nothing is read yet. */
 export type PauseState = 'running' | 'pausing' | 'paused' | 'reading';
 
+/** What the pause's popover offers and shows in a state: its heading, the actions it lists, and the trigger's icon. */
+export type PauseOffers = {
+  heading: string;
+  pause: boolean;
+  stopNow: boolean;
+  resume: boolean;
+  stands: boolean;
+  firstRead: boolean;
+  icon: 'pause' | 'play';
+};
+
+/** What the popover offers and shows in each state of the pause. */
+export const PAUSE_OFFERS: Record<PauseState, PauseOffers> = {
+  running: { heading: 'Running', pause: true, stopNow: true, resume: false, stands: false, firstRead: false, icon: 'pause' },
+  pausing: { heading: 'Pausing', pause: false, stopNow: true, resume: true, stands: true, firstRead: false, icon: 'pause' },
+  paused: { heading: 'Paused', pause: false, stopNow: false, resume: true, stands: true, firstRead: false, icon: 'play' },
+  reading: { heading: 'Reading', pause: false, stopNow: false, resume: false, stands: true, firstRead: true, icon: 'pause' },
+};
+
 /**
  * The pause in words: its `state`; `text`, the button's short form (`Pausing · 2`, `Paused`, none while all factories run); `label`, the
  * button's name; `line`, the whole sentence, its `title` and the popover's first line; and each task finishing, session parked

@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CircleStop, Pause, Play } from 'lucide-react';
+import { CircleStop, type LucideIcon, Pause, Play } from 'lucide-react';
 import { Button, Popover, PopoverTrigger, TextField, Title } from '@/components/ui/ds';
 import { pauseNowQuery, pauseQuery, putPause, resumePause } from '@/lib/api/pause';
-import { interruptSentence, PAUSE_PARKS, type PauseState, type PauseWords, pauseWords } from '@/lib/pause';
+import { interruptSentence, PAUSE_OFFERS, PAUSE_PARKS, type PauseWords, pauseWords } from '@/lib/pause';
 import { cn } from '@/lib/utils';
 import { useNow } from '@/lib/useNow';
 import type { Actor as ActorRead } from 'objects';
@@ -11,13 +11,8 @@ import { Actor } from '../actor/Actor';
 import { Pending, Reading, ReadingLines, CutPress } from '@/components/look';
 import { troubleOf } from '@/lib/api/read';
 
-/** The popover's heading: the pause's state. */
-const HEADINGS: Record<PauseState, string> = {
-  running: 'Running',
-  pausing: 'Pausing',
-  paused: 'Paused',
-  reading: 'Reading',
-};
+/** The trigger's icon for each icon the pause's state offers (`PAUSE_OFFERS`). */
+const ICONS: Record<'pause' | 'play', LucideIcon> = { pause: Pause, play: Play };
 
 /** What the popover asks before it acts: nothing, why before a pause, or what Stop now stops before it does. */
 type Asking = 'pause' | 'now' | null;
@@ -167,6 +162,7 @@ function PauseFacts({
   onResume: () => void;
   isPending: boolean;
 }) {
+  const offers = PAUSE_OFFERS[words.state];
   return (
     <>
       {unread ? (
@@ -178,26 +174,26 @@ function PauseFacts({
           {words.line}
         </p>
       )}
-      {words.state !== 'running' && <Actor actor={actor} />}
+      {offers.stands && <Actor actor={actor} />}
       <Lines lines={words.finishing} data="data-pause-finishing" />
       <Lines lines={words.parked} data="data-pause-parked" />
       <Lines lines={words.held} data="data-pause-held" />
       <ul data-pause-actions className="flex flex-col gap-1">
-        {words.state === 'running' && (
+        {offers.pause && (
           <li>
             <Button variant="outlined" size="xsmall" icon={Pause} className="w-full justify-start" onPress={() => onAsk('pause')}>
               Pause…
             </Button>
           </li>
         )}
-        {(words.state === 'running' || words.state === 'pausing') && (
+        {offers.stopNow && (
           <li>
             <Button variant="outlined" size="xsmall" icon={CircleStop} className="w-full justify-start" onPress={() => onAsk('now')}>
               Stop now…
             </Button>
           </li>
         )}
-        {(words.state === 'pausing' || words.state === 'paused') && (
+        {offers.resume && (
           <li>
             <Button
               variant="outlined"
@@ -227,7 +223,7 @@ function PauseTrigger({ words, finishing }: { words: PauseWords; finishing: numb
     <Button
       variant="outlined"
       size="xsmall"
-      icon={words.state === 'paused' ? Play : Pause}
+      icon={ICONS[PAUSE_OFFERS[words.state].icon]}
       aria-label={words.label}
       data-pause={words.state}
       data-finishing={finishing}
@@ -288,14 +284,14 @@ export function PauseButton() {
         className="flex w-72 flex-col gap-2"
       >
         <Title size="small" component="h2">
-          {asking === 'pause' ? 'Pause all factories' : asking === 'now' ? 'Stop all factories now' : HEADINGS[words.state]}
+          {asking === 'pause' ? 'Pause all factories' : asking === 'now' ? 'Stop all factories now' : PAUSE_OFFERS[words.state].heading}
         </Title>
         {asking === 'pause' && (
           <WhyForm onPut={(why) => act.mutate({ why, now: false })} onClose={() => setAsking(null)} isPending={act.isPending} />
         )}
         {asking === 'now' && (
           <NowForm
-            standing={words.state !== 'running'}
+            standing={PAUSE_OFFERS[words.state].stands}
             onPut={(why) => act.mutate({ why, now: true })}
             onClose={() => setAsking(null)}
             isPending={act.isPending}
@@ -304,7 +300,7 @@ export function PauseButton() {
         {asking === null && (
           <PauseFacts
             words={words}
-            unread={words.state === 'reading' && !read.error}
+            unread={PAUSE_OFFERS[words.state].firstRead && !read.error}
             actor={read.data?.pause?.actor}
             onAsk={setAsking}
             onResume={() => act.mutate(null)}

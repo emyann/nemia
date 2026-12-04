@@ -141,7 +141,7 @@ describe('her machine: the state read from the facts, and what each act of the k
       const kept = task === undefined ? {} : { task };
       let next: Seen = seen;
       if (act === 'file') next = { facts: { ...facts, rested: false, heard: false }, task: OPENED, subscribed };
-      if (act === 'subscribe') next = { facts, ...kept, subscribed: KEPT };
+      if (act === 'subscribe') next = { facts, ...kept, subscribed: { ...KEPT, task: facts.task ?? 't' } };
       if (act === 'drop') next = { facts, ...kept };
       if (act === 'rest') next = { facts: { ...facts, rested: true }, task: { settled: false, stopRequested: true }, subscribed };
       if (act === 'trust') next = { facts: { ...facts, trusted: true }, ...kept, subscribed };
@@ -186,7 +186,7 @@ describe('her machine: the state read from the facts, and what each act of the k
     ])
       assert.ok(drawn.includes(line), line);
     assert.ok(
-      drawn.every((line) => !line.startsWith('  stopped -->') || line.includes('(by ') || line.includes('markStopped')),
+      drawn.every((line) => !line.startsWith('  stopped -->') || line.startsWith('  stopped --> stopped:') || line.includes('(by ')),
       'no act of the keeper leaves stopped',
     );
     const graph = nemiaGraph();

@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, Tag } from '@/components/ui/ds';
 import {
   agentSourcesQuery,
   importablesOf,
@@ -68,13 +67,13 @@ function ImportRow({ one, pending, onImport }: { one: Importable; pending: boole
         <span className="text-body-small text-failure">{one.error}</span>
       )}
       {one.held ? (
-        <Badge variant="outline" className="ml-auto" data-harness-held>
+        <Tag variant="outlined" className="ml-auto" data-harness-held>
           in the library
-        </Badge>
+        </Tag>
       ) : (
         <Button
-          size="xs"
-          variant="outline"
+          size="xsmall"
+          variant="outlined"
           className="ml-auto"
           data-harness-import-press={one.name}
           isDisabled={pending || one.error !== null}

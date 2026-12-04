@@ -6,8 +6,8 @@ no command of its own — a command or a store folder it shows is text the api a
 The board is Vite, React, TanStack Router and Query, React Flow, and shadcn's components on React Aria (`aria-nova`). Its node tests
 (`test/*.test.ts`) load `src/` as Node does; its e2e (`test/e2e/`) drives the built app in Chromium.
 
-Two component families draw from one palette. shadcn's (`src/components/ui/*.tsx`) are what many pages still use; it is retired, and
-no file gains an import of it, nor a control drawn by hand (`test/stories.test.ts`), and `test/destinations.ts` says where each
+Two component families draw from one palette. shadcn's is down to its alert (`src/components/ui/alert.tsx`), which waits on the kit's
+inline alert; it is retired, and no file gains an import of it, nor a control drawn by hand (`test/stories.test.ts`), and `test/destinations.ts` says where each
 of its parts moves. The design system kit (`src/components/ui/ds`, Material Design 3 on React Aria)
 is the board's one system, which it moves to a component at a time. The look is `DESIGN.md`,
 and `theme/` is what the kit's generator makes of it; `src/styles.css` imports the theme and writes the four meanings beside it, and
@@ -328,7 +328,7 @@ here.
   under plain ink. `lib/meaning.ts` holds the drawn forms, each class a whole literal, and a tag in one is the look's `MeaningTag`.
 - A view, the page and each thing that opens over it, holds at most one filled action, the look's `CutPress` or `CutButton`; every
   other action is the kit's outlined button, and a text action is the look's `TextLink` (`DESIGN.md`, *Ink and the one action*). A
-  button of the kit's or shadcn's drawn filled, as words alone or in a variant it cannot read is refused where it is written, with no
+  button of the kit's drawn filled, as words alone or in a variant it cannot read is refused where it is written, with no
   baseline (`buttonForms`, `test/stories.ts`, held by `test/one-action.test.ts`), and a story whose view holds two filled actions
   fails after it is drawn, its play's dialogs open (`overFilled` and `filledViews`, `.storybook/filled.ts`, proved by
   `contracts/one-filled.contract.ts`).

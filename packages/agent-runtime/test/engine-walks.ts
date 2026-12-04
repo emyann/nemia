@@ -214,7 +214,7 @@ const STOP: readonly Walk[] = [
     },
     says: [
       null,
-      { id: 'a', state: { ...filed('a'), stopRequested: true }, phase: 'pending', sessionId: null },
+      { id: 'a', state: { ...filed('a'), stopRequested: true }, phase: 'stopping', sessionId: null },
       { id: 'a', state: { ...filed('a'), stopRequested: true, settled: 'stopped' }, phase: 'stopped', sessionId: null },
     ],
   },

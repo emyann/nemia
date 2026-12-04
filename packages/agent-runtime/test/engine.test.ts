@@ -490,7 +490,7 @@ describe('a person stops a running job: the harness is told, the next pass settl
     await b.run(requestStop(TaskId.read('asked')));
     await b.run(tick());
     assert.equal(b.sessions.get(nameFor('asked', 1))?.state, 'canceled', 'the harness was actually told');
-    assert.equal(await b.run(phaseOf('asked')), 'ending', 'not settled on an assumption');
+    assert.equal(await b.run(phaseOf('asked')), 'stopping', 'not settled on an assumption');
     assert.deepEqual(
       [...b.sessions.keys()].sort(),
       ['asked', 'broke', 'done'].map((id) => nameFor(id, 1)).sort(),

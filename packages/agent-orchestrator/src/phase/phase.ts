@@ -183,6 +183,7 @@ export const ENGINE_REASON: Record<ListedPhase, QualifiedStep> = {
   restarting: { reason: 'Unknown' },
   'between-attempts': { reason: 'Running' },
   ending: { reason: 'Running' },
+  stopping: { reason: 'Running' },
   succeeded: { reason: 'Succeeded' },
   failed: { reason: 'Failed' },
   stopped: { reason: 'Stopped' },

@@ -222,7 +222,7 @@ export const ownPool = (harness: string | undefined) => harness ?? 'default';
  * harness's registry (`starting`) do. A session blocked on a person (`needs-human`), a task held open for an answer
  * (`input-required`), one open between turns (`idle`), one its harness respawns (`restarting`), one whose harness says it ended
  * (`ending`), one between attempts and one settled hold none: nobody is working on them, and a slot they held would be a slot nobody
- * used.
+ * used. A task asked to stop (`stopping`) holds its slot until it settles.
  */
 const HOLDS_SLOT: Record<TaskPhase, boolean> = {
   pending: false,
@@ -235,6 +235,7 @@ const HOLDS_SLOT: Record<TaskPhase, boolean> = {
   restarting: false,
   'between-attempts': false,
   ending: false,
+  stopping: true,
   succeeded: false,
   failed: false,
   stopped: false,
@@ -278,7 +279,8 @@ const NONE_KEPT = { priority: Infinity, slots: 0, bytes: 0 };
 /**
  * The queued tasks to admit, and why each other one waits: the tasks holding a slot (`holdsSlot`), each with its pool, its need
  * (`needOf`, the engine's defaults now for one with none of its own and no attempt in flight), whether its process is there
- * (`working`, `quiescent`) and whether its turn may take kept room (`turnPriority` at or above `rule.kept`'s), and the waiting tasks
+ * (`working`, `quiescent`, or `stopping`, whose stop starts no process, so its memory is already in what the kernel reports
+ * available) and whether its turn may take kept room (`turnPriority` at or above `rule.kept`'s), and the waiting tasks
  * in turn (`byTurn`), handed to `admitting` with the machine as `rule.machine` reads it once and the room `rule.kept` keeps. Nothing
  * running is stopped for a waiting task. No ceiling admits nothing and says no wait; a rule `unschedulable` says true of as the pass
  * asks it admits nothing and says of every queued task that it waits for that (`unschedulable`).
@@ -297,7 +299,7 @@ export function toAdmit(views: readonly AdmissionView[], rule: AdmissionRule) {
   const holders = views.filter(holdsSlot).map((v) => ({
     pool: poolOf(v.state.harness),
     needBytes: needOf(v, rule),
-    running: v.phase === 'working' || v.phase === 'quiescent',
+    running: v.phase === 'working' || v.phase === 'quiescent' || v.phase === 'stopping',
     kept: turnPriority(v) >= kept.priority,
   }));
   const waiting = queued

@@ -10,13 +10,9 @@ import {
   decide,
   fold,
   nameFor,
-  idleOf,
-  needsHuman,
-  respawning,
   settledQuiet,
   spawnRefused,
   turnOf,
-  waitsForInput,
   type Action,
   type Bridge,
   type Event,
@@ -27,7 +23,8 @@ import {
   type SpentSoFar,
   type Usage,
 } from '../domain.ts';
-import { atWorkState, LIVE_PHASE, type SessionState, type TaskPhase } from '../session.ts';
+import { phaseOf } from '../phase.ts';
+import { atWorkState, type SessionState, type TaskPhase } from '../session.ts';
 import { Journal } from './journal.ts';
 import { configForTurn } from '../../harness/args.ts';
 import { Runner, type ExpectedSession, type Observation, type RunnerOps } from '../../harness/seam.ts';
@@ -932,20 +929,6 @@ export const everyView = Effect.fn('everyView')(function* () {
   return { views, unreadable } satisfies TaskList;
 });
 
-/** The phase `viewOfState` gives a task, by its rules in order, off its record and the sighting of its last attempt. */
-function phaseOfView(state: State, observed: ReadonlyMap<string, Sighting>, sighting: Sighting | undefined) {
-  const last = state.attempts.at(-1);
-  if (state.settled) return state.settled;
-  if (waitsForInput(state)) return 'input-required';
-  const live = last?.ended === null ? sighting : undefined;
-  if (live && respawning(state, sighting)) return 'restarting';
-  if (live && idleOf(state, sighting)) return 'idle';
-  if (needsHuman(state, observed)) return 'needs-human';
-  if (live) return LIVE_PHASE[live.state] === 'working' && live.busy === false ? 'quiescent' : LIVE_PHASE[live.state];
-  if (last?.ended === null) return 'starting';
-  return last ? 'between-attempts' : 'pending';
-}
-
 /** Why the look left a task's last session unread, by its name in `unreadWhy`; none for a task never spawned. */
 const unreadOfTask = (state: State, unreadWhy: ReadonlyMap<string, string> | undefined) => {
   const last = state.attempts.at(-1);
@@ -990,21 +973,8 @@ const bridgeOfTask = (asked: boolean, settled: boolean, seen: Bridge | undefined
  * A task's view from its folded record and one observation. Pure: `view` reads the record for it, and `tick` hands in the
  * fold it made.
  *
- * Its phase is the first of these that holds:
- *
- * 1. its outcome, once settled;
- * 2. `input-required`: held open, ended and waiting for a person's answer or close — A2A's TASK_STATE_INPUT_REQUIRED —
- *    with nothing running;
- * 3. `restarting`: a long-lived task's session its harness is respawning (`respawning`);
- * 4. `idle`: a long-lived task's session open between turns (`idleOf`), which only a stop ends;
- * 5. `needs-human` (`needsHuman`);
- * 6. `quiescent`: at work (`submitted` or `working`) and not busy, so it believes it has work and is computing nothing. Said
- *    out loud, because it is indistinguishable from progress in every other view, and it is what a stalled step looks like
- *    from outside;
- * 7. for any other live session, by its state (`LIVE_PHASE`): `working` at work, `ending` once its harness says it ended and
- *    before the pass records that end;
- * 8. `starting`: spawned but not yet in the harness's registry — the grace window, not a gap between attempts;
- * 9. `between-attempts` — a long-lived task backing off before its restart among them — or `pending` before the first.
+ * Its phase is `phaseOf`'s (`core/phase.ts`): its lifecycle state read through one table, and for an attempt in flight what its
+ * harness says of the session. A task asked to stop reads `stopping` until it settles.
  *
  * Its `session` is the sighting's state, in A2A's names, for an attempt in flight the look saw, and absent otherwise: a settled
  * task carries none.
@@ -1028,7 +998,7 @@ export function viewOfState(
   const taskId = state.taskId;
   const last = state.attempts.at(-1);
   const sighting = last ? observed.get(nameFor(taskId, last.n)) : undefined;
-  const phase = phaseOfView(state, observed, sighting);
+  const phase = phaseOf(state, sighting);
   const admission = admissionOf(state);
   const bridge = bridgeOfTask(bridgeAsked?.(state) === true, state.settled !== null, sighting?.bridge);
   const unread = sighting ? undefined : unreadOfTask(state, unreadWhy);

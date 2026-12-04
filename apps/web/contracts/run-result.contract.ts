@@ -2,15 +2,17 @@
  * What the run page's result box draws beside the ask (`resultOf`, src/lib/runResult.ts). A run's result is what the graph's final
  * steps gave — those nothing comes after — read from the graph and never from a step's name. Until every final step the run will run has
  * given, the box says where the run stands instead, linked to the step that says it: one waiting on a person first, since it asks
- * something of them; then one that failed, and why; then one at work; and else the first step still to come.
+ * something of them; then one that failed, and why; then one at work; then one the store's pause parked between two tool calls, which
+ * is neither at work nor still to come; and else the first step still to come.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
 /**
- * Where a step stands, as the box reads it (implement maps the board's `StepState` onto it in src/lib/runResult.ts): done, waiting on a
- * person, failed, at work, still to come, or never to run on this run (a branch a route did not take).
+ * Where a step stands, as the box reads it (the board's table of step states says it for each `StepState`, src/lib/status.ts): done,
+ * waiting on a person, failed, at work, parked by the store's pause, still to come, or never to run on this run (a branch a route did
+ * not take).
  */
-export type Stands = 'done' | 'yours' | 'failed' | 'working' | 'toCome' | 'skipped';
+export type Stands = 'done' | 'yours' | 'failed' | 'working' | 'paused' | 'toCome' | 'skipped';
 
 /**
  * A step of the run, in the run's order: its name, whether it is final (no step comes after it on the graph), where it stands, and
@@ -63,10 +65,25 @@ const resultOfSpec = spec<(steps: readonly ResultStep[]) => RunResult>({
       condition: ({ input: [steps], output }) =>
         output.kind !== 'stands' || some(steps, 'yours') || some(steps, 'failed') || !some(steps, 'working') || output.why === 'working',
     },
-    elseWhatIsToCome: {
-      description: 'Where none waits, none failed and none is at work, the box says what is still to come',
+    thenWhatIsPaused: {
+      description: 'Where none waits, none failed and none is at work, and the pause parked one, the box says it is paused',
       condition: ({ input: [steps], output }) =>
-        output.kind !== 'stands' || some(steps, 'yours') || some(steps, 'failed') || some(steps, 'working') || output.why === 'toCome',
+        output.kind !== 'stands' ||
+        some(steps, 'yours') ||
+        some(steps, 'failed') ||
+        some(steps, 'working') ||
+        !some(steps, 'paused') ||
+        output.why === 'paused',
+    },
+    elseWhatIsToCome: {
+      description: 'Where none waits, none failed, none is at work and none is paused, the box says what is still to come',
+      condition: ({ input: [steps], output }) =>
+        output.kind !== 'stands' ||
+        some(steps, 'yours') ||
+        some(steps, 'failed') ||
+        some(steps, 'working') ||
+        some(steps, 'paused') ||
+        output.why === 'toCome',
     },
     linkedToTheFirstThatSaysIt: {
       description: 'The box links to the first step, in the run order, that stands as it says; to none where no step does',

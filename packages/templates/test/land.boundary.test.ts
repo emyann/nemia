@@ -5,11 +5,12 @@
  * branch in a worktree of its own (`test/land.ts`). Each case reads what the program wrote as the calls of `nemia condition` the stub
  * recorded, what it did to GitHub as the calls of `gh`, and what it did to the checkout as git says.
  *
- * The pure decisions are proved by `contracts/land-write.contract.ts`; here is only that the program reads them from the world and acts on
- * them: two runs landed one at a time, a head that lacks the base brought up and pushed at its turn, a base that moves after it
- * brought up again by `landed`, which waits for ci on the pushed head and lands it, a red ci refused, a pull request merged by hand read as landed, a restart that lands nothing twice, a merge GitHub declines, the merge's
- * message, a landing with no remote, one a stopped program left staged, and a condition written by hand. The refresh the program makes
- * before it gives a turn is `refresh.boundary.test.ts`'s.
+ * The pure decisions are proved by `contracts/land-write.contract.ts`; here is only that the program reads them from the world and acts
+ * on them: two runs landed one at a time, a head that lacks the base brought up and pushed at its turn, a base that moves after it
+ * brought up again by `landed`, which waits for ci on the pushed head and lands it, a red ci refused, a pull request merged by hand read
+ * as landed, a restart that lands nothing twice, a merge GitHub declines, the merge's message, a landing with no remote, one a stopped
+ * program left staged, and a condition written by hand. The refresh the program makes before it gives a turn is
+ * `refresh.boundary.test.ts`'s.
  *
  * Its subject is a spawned script, git and `gh`: a boundary file.
  */

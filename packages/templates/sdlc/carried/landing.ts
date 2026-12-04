@@ -1,11 +1,11 @@
 /**
  * The reads of a landing on GitHub and in git, which `land.ts`, sdlc's landing program, imports: where this run's pull requests stand
  * (`standing`), the result branches here (`tips`), what a pull request's head leaves out (`leftOut`), whether the pull request is the
- * run's own (`ownWhy`) or a push GitHub has yet to show (`pushedPast`), and how its CI context reads at its head (`ciAt`). A library with no command of its own: it merges
- * nothing and writes nothing, and a read that fails refuses (`Refusal`), which the program says on stderr before its pass goes on. It
- * imports `ci-log.ts`, beside it, for how a check of a commit reads and `exec.ts` for how a command is run: the run freezes the carried
- * folder whole (`$WF_CARRIED_FILES`), so a script may import a sibling it holds. Every read is made in the folder the process is in,
- * which the program sets to the run's worktree, where `gh` resolves the repository.
+ * run's own (`ownWhy`) or a push GitHub has yet to show (`pushedPast`), and how its CI context reads at its head (`ciAt`). A library with
+ * no command of its own: it merges nothing and writes nothing, and a read that fails refuses (`Refusal`), which the program says on
+ * stderr before its pass goes on. It imports `ci-log.ts`, beside it, for how a check of a commit reads and `exec.ts` for how a command is
+ * run: the run freezes the carried folder whole (`$WF_CARRIED_FILES`), so a script may import a sibling it holds. Every read is made in
+ * the folder the process is in, which the program sets to the run's worktree, where `gh` resolves the repository.
  */
 import { PASSED, declaresCi, latest, pending, verdict } from './ci-log.ts';
 import type { HeadCi } from './land-write.ts';

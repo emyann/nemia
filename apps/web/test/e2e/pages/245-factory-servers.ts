@@ -51,12 +51,11 @@ const isStatesRead = (request: Request) =>
   request.method() === 'GET' && new URL(request.url()).pathname === `/api/namespaces/${FACTORY}/mcpservers`;
 
 /**
- * The api's own answer to a states read, as a map by name, around `act` — the page's load, or a press of Check again — and the network
- * idle after it. A read is made on those two alone, once each, never on the board's poll nor again on the page's mount or focus: every
- * read issued from the start of `act` until the network idles is counted, one is refused but exactly one, and the answer the chips are
- * judged against is that read's, so it is the one that drew them — never a read an earlier navigation left in flight.
+ * The reads of the factory's servers made from the start of `act` until the network idles.
+ * @param page The page whose requests are watched.
+ * @param act What is done meanwhile: a press, a load.
  */
-async function statesRead(page: Page, what: string, act: () => Promise<unknown>) {
+async function statesReadsDuring(page: Page, act: () => Promise<unknown>) {
   const reads: Request[] = [];
   const count = (request: Request) => {
     if (isStatesRead(request)) reads.push(request);
@@ -68,6 +67,17 @@ async function statesRead(page: Page, what: string, act: () => Promise<unknown>)
   } finally {
     page.off('request', count);
   }
+  return reads;
+}
+
+/**
+ * The api's own answer to a states read, as a map by name, around `act` — the page's load, or a press of Check again — and the network
+ * idle after it. A read is made on those two alone, once each, never on the board's poll nor again on the page's mount or focus: every
+ * read issued from the start of `act` until the network idles is counted, one is refused but exactly one, and the answer the chips are
+ * judged against is that read's, so it is the one that drew them — never a read an earlier navigation left in flight.
+ */
+async function statesRead(page: Page, what: string, act: () => Promise<unknown>) {
+  const reads = await statesReadsDuring(page, act);
   if (reads.length !== 1) throw new Refused(`${what} reads the states once — it read them ${reads.length} times`);
   const answer = await reads[0].response();
   if (!answer) throw new Refused(`${what} reads the states — the read got no answer`);
@@ -76,26 +86,6 @@ async function statesRead(page: Page, what: string, act: () => Promise<unknown>)
   const states: States = new Map();
   for (const s of body.items) states.set(s.metadata.name, s.status?.state ?? null);
   return states;
-}
-
-/**
- * How many reads of the factory's servers are made from the start of `act` until the network idles.
- * @param page The page whose requests are counted.
- * @param act What is done while counting: a press, a load.
- */
-async function statesReadsDuring(page: Page, act: () => Promise<unknown>) {
-  let reads = 0;
-  const count = (request: Request) => {
-    if (isStatesRead(request)) reads += 1;
-  };
-  page.on('request', count);
-  try {
-    await act();
-    await idle(page);
-  } finally {
-    page.off('request', count);
-  }
-  return reads;
 }
 
 /** The answer to the next `method` on a server's own route under the factory. */
@@ -169,17 +159,9 @@ async function expectSignIn(section: Locator, name: string, state: string | null
 
 /** The factory's Settings page draws no servers section and reads no states: the section is the MCP page's alone. */
 async function settingsHoldsNone(page: Page) {
-  const reads: Request[] = [];
-  const count = (request: Request) => {
-    if (isStatesRead(request)) reads.push(request);
-  };
-  page.on('request', count);
-  try {
-    await page.goto(new URL(`/factories/${FACTORY}/settings`, page.url()).href, { waitUntil: 'load' });
-    await idle(page);
-  } finally {
-    page.off('request', count);
-  }
+  const reads = await statesReadsDuring(page, () =>
+    page.goto(new URL(`/factories/${FACTORY}/settings`, page.url()).href, { waitUntil: 'load' }),
+  );
   await expectVisible(page.locator('[data-factory-settings]'), "the factory's settings page is drawn");
   await expectCount(page.locator('section[data-factory-servers]'), 0, 'and it holds no servers section');
   if (reads.length) throw new Refused(`the settings page reads no states — it read them ${reads.length} times`);
@@ -326,7 +308,7 @@ async function pastesBack(page: Page) {
     await idle(other);
     const row = other.locator('section[data-factory-servers] [data-factory-server="github"]');
     const pressed = await statesReadsDuring(other, () => row.getByRole('button', { name: 'Sign in', exact: true }).click());
-    if (pressed !== 0) throw new Refused(`pressing Sign in reads no states — it read them ${pressed} times`);
+    if (pressed.length) throw new Refused(`pressing Sign in reads no states — it read them ${pressed.length} times`);
     const panel = row.locator('[data-server-sign-in="waiting"]');
     await expectVisible(panel.locator('[data-sign-in-link]'), 'a sign-in started waits, with the address to open');
     const field = panel.getByRole('textbox', { name: 'the address your browser was sent to' });
@@ -362,7 +344,8 @@ async function pastesBack(page: Page) {
       await expectVisible(row.locator('[data-server-sign-in="connected"]'), 'the sign-in reads connected once the paste was taken');
       await expectVisible(row.locator('[data-server-state="connected"]'), "and the servers are read again: the row's chip says connected");
     });
-    if (completed !== 1) throw new Refused(`a sign-in that completes reads the states once — it read them ${completed} times`);
+    if (completed.length !== 1)
+      throw new Refused(`a sign-in that completes reads the states once — it read them ${completed.length} times`);
     await expectCount(row.locator('[data-sign-in-refused]'), 0, 'and the refusal is gone');
     const expected = `request answered 409: POST ${refused.url()}`;
     const seen = problems();
@@ -418,7 +401,7 @@ async function reloadsACode(page: Page) {
     await idle(other);
     const row = other.locator('section[data-factory-servers] [data-factory-server="github"]');
     const pressed = await statesReadsDuring(other, () => row.getByRole('button', { name: 'Sign in', exact: true }).click());
-    if (pressed !== 0) throw new Refused(`pressing Sign in reads no states — it read them ${pressed} times`);
+    if (pressed.length) throw new Refused(`pressing Sign in reads no states — it read them ${pressed.length} times`);
     const panel = row.locator('[data-server-sign-in="waiting"]');
     await expectVisible(panel.locator('[data-sign-in-code]', { hasText: 'WDJB-MJHT' }), 'a sign-in by a code shows the code');
     await other.reload({ waitUntil: 'load' });
@@ -428,7 +411,7 @@ async function reloadsACode(page: Page) {
       await panel.getByRole('button', { name: 'Cancel', exact: true }).click();
       await expectVisible(row.getByRole('button', { name: 'Sign in', exact: true }), 'a cancelled sign-in offers Sign in again');
     });
-    if (cancelled !== 1) throw new Refused(`a completed sign-out reads the states once — it read them ${cancelled} times`);
+    if (cancelled.length !== 1) throw new Refused(`a completed sign-out reads the states once — it read them ${cancelled.length} times`);
     await expectCount(row.locator('[data-sign-in-code]'), 0, 'and the code is gone');
   } finally {
     await other.close();
@@ -457,7 +440,8 @@ async function opensSignedIn(page: Page) {
       (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state: 'connected' }) }),
     );
     const opened = await statesReadsDuring(other, () => other.goto(page.url(), { waitUntil: 'load' }));
-    if (opened !== 1) throw new Refused(`a page opened on a signed-in server reads the states once — it read them ${opened} times`);
+    if (opened.length !== 1)
+      throw new Refused(`a page opened on a signed-in server reads the states once — it read them ${opened.length} times`);
     const row = other.locator('section[data-factory-servers] [data-factory-server="github"]');
     await expectVisible(row.getByRole('button', { name: 'Sign out', exact: true }), 'the row offers Sign out');
     await expectVisible(row.locator('[data-server-state="connected"]'), 'and its chip says connected');

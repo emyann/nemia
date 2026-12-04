@@ -1,12 +1,9 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field';
-import { Textarea } from '@/components/ui/textarea';
 import { clearRules, factoryRulesQuery, writeRules, type FactoryRules as Rules } from '../../lib/api/factories.ts';
 import { Pending, Reading } from '@/components/look';
-import { Skeleton } from '@/components/ui/ds';
+import { Button, Skeleton, TextField } from '@/components/ui/ds';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /** What a person asks of a factory's rules: their words saved, or the rules removed. */
@@ -83,7 +80,6 @@ export function FactoryRules({ name }: { name: string }) {
 
 /** The rules' words, to edit: Save while the draft differs from them, and Clear, asked twice, while the factory keeps a file of them. */
 function RulesForm({ data, pending, onChange }: { data: Rules; pending: boolean; onChange: (change: Change) => void }) {
-  const id = useId();
   const [draft, setDraft] = useState(data.words ?? '');
   const [asking, setAsking] = useState(false);
   const unchanged = draft.trim() === (data.words?.trim() ?? '');
@@ -96,26 +92,25 @@ function RulesForm({ data, pending, onChange }: { data: Rules; pending: boolean;
         if (draft.trim() && !unchanged) onChange({ kind: 'save', words: draft });
       }}
     >
-      <FieldGroup>
-        <Field>
-          <FieldLabel htmlFor={id}>Words</FieldLabel>
-          <Textarea
-            id={id}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            placeholder="What everyone working here keeps to: what is never done without asking, what a change must come with, who decides what."
-            className="min-h-40 leading-relaxed"
-          />
-          <FieldDescription>
-            Words only: they set no key and widen no fence. Kept in{' '}
-            <span data-rules-file className="font-mono text-body-small break-all">
-              {data.file}
-            </span>
-          </FieldDescription>
-        </Field>
-        <Field orientation="horizontal" className="flex-wrap">
-          <Button type="submit" variant="outline" isDisabled={pending || !draft.trim() || unchanged}>
-            {pending && <Pending size={16} />}
+      <div className="flex flex-col gap-4">
+        <TextField
+          multiline
+          label="Words"
+          value={draft}
+          onChange={setDraft}
+          placeholder="What everyone working here keeps to: what is never done without asking, what a change must come with, who decides what."
+          inputClassName="min-h-40"
+          supportingText={
+            <>
+              Words only: they set no key and widen no fence. Kept in{' '}
+              <span data-rules-file className="font-mono text-body-small break-all">
+                {data.file}
+              </span>
+            </>
+          }
+        />
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="submit" variant="outlined" icon={pending ? Pending : undefined} isDisabled={pending || !draft.trim() || unchanged}>
             {pending ? 'Writing…' : 'Save'}
           </Button>
           {kept &&
@@ -123,7 +118,8 @@ function RulesForm({ data, pending, onChange }: { data: Rules; pending: boolean;
               <span data-rules-clear-asks className="flex flex-wrap items-center gap-2 text-body-small text-on-surface-variant">
                 Remove the rules of this factory?
                 <Button
-                  variant="destructive"
+                  variant="outlined"
+                  color="error"
                   isDisabled={pending}
                   onPress={() => {
                     setAsking(false);
@@ -132,17 +128,17 @@ function RulesForm({ data, pending, onChange }: { data: Rules; pending: boolean;
                 >
                   Clear
                 </Button>
-                <Button variant="ghost" isDisabled={pending} onPress={() => setAsking(false)}>
+                <Button variant="outlined" isDisabled={pending} onPress={() => setAsking(false)}>
                   Keep them
                 </Button>
               </span>
             ) : (
-              <Button variant="outline" isDisabled={pending} onPress={() => setAsking(true)}>
+              <Button variant="outlined" isDisabled={pending} onPress={() => setAsking(true)}>
                 Clear…
               </Button>
             ))}
-        </Field>
-      </FieldGroup>
+        </div>
+      </div>
     </form>
   );
 }

@@ -17,8 +17,6 @@ import {
   type ProposalPhase,
 } from 'objects';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Instant } from '@/components/time/Instant';
 import { Pending, CutPress } from '@/components/look';
 import { approveProposal, declineProposal, proposalKey, proposalQuery, proposalsKey } from '@/lib/api/proposals';
@@ -29,7 +27,7 @@ import { cn } from '@/lib/utils';
 import { sayWritten } from '@/lib/written';
 import { ProposalTags } from './ProposalTags';
 import { Reading, ReadingLines } from '@/components/look';
-import { Skeleton } from '@/components/ui/ds';
+import { Button, Card, CardContent, Skeleton, Title } from '@/components/ui/ds';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /** What a change does to its object, in the person's words. */
@@ -154,41 +152,44 @@ function ProposalView({
   const offers = PROPOSAL_OFFERS[phase];
   const approver = approverOf(proposal);
   return (
-    <Card size="sm" data-proposal={proposal.metadata.name} data-proposal-phase={phase}>
-      <CardHeader>
-        <CardTitle className="flex flex-wrap items-center gap-2">
-          <span className="font-mono break-all">{proposal.metadata.name}</span>
-          <ProposalTags phase={phase} widens={widens} size="medium" />
-        </CardTitle>
-        <CardDescription>
-          Proposed by <span data-proposal-by>{proposerOf(proposal)}</span>, <Instant at={proposal.metadata.creationTimestamp} />
-          {proposal.spec.applyAt === 'run-end' ? ' · applies when its run ends well' : ''}
-          {approver !== null && (
-            <>
-              {' · approved by '}
-              <span data-proposal-approver>{approver}</span>
-            </>
-          )}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        {proposal.spec.why && (
-          <p data-proposal-why className="text-body-medium">
-            {proposal.spec.why}
-          </p>
-        )}
-        <ul className="flex flex-col gap-1" aria-label="What it changes">
-          {changes.map((change) => (
-            <ChangeRow key={`${change.resource}/${change.name}`} change={change} phase={phase} />
-          ))}
-        </ul>
-        {message && (
-          <p data-proposal-message className="text-body-small break-words text-on-surface-variant">
-            {message}
-          </p>
-        )}
-        <Judge offers={offers} judging={judging} refused={refused} onJudge={onJudge} />
-      </CardContent>
+    <Card variant="outlined" data-proposal={proposal.metadata.name} data-proposal-phase={phase} classNames={{ content: 'gap-3' }}>
+      <CardContent
+        headline={
+          <Title size="medium" component="div" className="flex flex-wrap items-center gap-2">
+            <span className="font-mono break-all">{proposal.metadata.name}</span>
+            <ProposalTags phase={phase} widens={widens} size="medium" />
+          </Title>
+        }
+        supportingText={
+          <>
+            Proposed by <span data-proposal-by>{proposerOf(proposal)}</span>, <Instant at={proposal.metadata.creationTimestamp} />
+            {proposal.spec.applyAt === 'run-end' ? ' · applies when its run ends well' : ''}
+            {approver !== null && (
+              <>
+                {' · approved by '}
+                <span data-proposal-approver>{approver}</span>
+              </>
+            )}
+          </>
+        }
+        classNames={{ header: 'mb-0' }}
+      />
+      {proposal.spec.why && (
+        <p data-proposal-why className="text-body-medium">
+          {proposal.spec.why}
+        </p>
+      )}
+      <ul className="flex flex-col gap-1" aria-label="What it changes">
+        {changes.map((change) => (
+          <ChangeRow key={`${change.resource}/${change.name}`} change={change} phase={phase} />
+        ))}
+      </ul>
+      {message && (
+        <p data-proposal-message className="text-body-small break-words text-on-surface-variant">
+          {message}
+        </p>
+      )}
+      <Judge offers={offers} judging={judging} refused={refused} onJudge={onJudge} />
     </Card>
   );
 }
@@ -219,8 +220,13 @@ function Judge({
             </CutPress>
           )}
           {offers.decline && (
-            <Button data-proposal-decline variant="outline" isDisabled={pending} onPress={() => onJudge('decline')}>
-              {judging === 'decline' && <Pending size={16} />}
+            <Button
+              data-proposal-decline
+              variant="outlined"
+              icon={judging === 'decline' ? Pending : undefined}
+              isDisabled={pending}
+              onPress={() => onJudge('decline')}
+            >
               Decline
             </Button>
           )}

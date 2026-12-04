@@ -204,7 +204,7 @@ test("a harness's install piece reports the last install the server started of i
   const home = scratch('wf-readiness-installs-');
   const PATH = `${toolsBinDir(home)}:/usr/bin:/bin`;
   const given = facts({ PATH });
-  const over = <A, E>(program: Effect.Effect<A, E, never | PlaceService | StoreRoot | EngineService>, memo?: NeedsMemo) =>
+  const over = <A, E>(program: Effect.Effect<A, E, PlaceService | StoreRoot | EngineService>, memo?: NeedsMemo) =>
     runOver(runWith, () => PlaceService.layer(installs().place), { ...process.env, WF_ROOT: home })(
       engineOf(installEngine().layer),
       memo === undefined ? program : Effect.provideService(program, NeedsMemory, memo),

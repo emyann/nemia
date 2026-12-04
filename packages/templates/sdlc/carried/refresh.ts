@@ -1,5 +1,5 @@
 /**
- * The refresh of a branch onto its base, which two programs run: `land.ts`, sdlc's landing program, for the condition `turn`, and
+ * The refresh of a branch onto its base, which two programs run: `land.ts`, sdlc's landing program, for the conditions `turn` and `landed` (a base that moved after the turn), and
  * `ci-watch.ts` for the condition `ci` of a round whose pull request conflicts with its base, so a conflict only in derived files costs
  * the try nothing. It runs wherever the run's pull request lacks the base, whether or not the factory names a command that derives
  * files of its own (`--refresh <cmd>`, the paths it owns `--derives <paths>`): CI must judge the tree that lands, and two runs that

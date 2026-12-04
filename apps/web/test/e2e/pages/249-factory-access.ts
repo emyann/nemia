@@ -1,9 +1,10 @@
 import path from 'node:path';
 import { photograph, themeOf, ungrantedTakenBack } from '../board.ts';
 import { expectVisible, Refused, settled } from '../checks.ts';
-import { FACTORIES } from '../seed.ts';
+import { DIAMOND, FACTORIES } from '../seed.ts';
+import { mintSessionToken } from '../served.ts';
 import type { PageSpec } from '../visit.ts';
-import { dropStoredKey, OUT, storeFactory, storedFactory } from '../world.ts';
+import { dropStoredKey, OUT, store, storeFactory, storedFactory } from '../world.ts';
 
 /** The factory whose access mode the page switches. */
 const FACTORY = FACTORIES.hiring.name;
@@ -11,12 +12,9 @@ const FACTORY = FACTORIES.hiring.name;
 /** The agent that makes the call. */
 const AGENT = 'e2e-access-operator';
 
-/** The name of the agent's standing token, minted for the page and retired after it. */
-const TOKEN = 'e2e-access-ops';
-
 export default {
   /**
-   * A factory's access mode on its Settings, wired to the api: the person mints an agent a token, and the agent lists the factory's
+   * A factory's access mode on its Settings, wired to the api: an agent's session is given a token, and the agent lists the factory's
    * runs (the call is recorded, no role grants it). The section reads record. Switching to refuse opens the dialog, which lists that
    * call with its offer to add a rule; confirming reads refuse, Home marks the factory's line refuse, and the agent's
    * same call is answered 403. Switching back to record answers it again. It takes back its writes — the token, the records of the
@@ -26,10 +24,13 @@ export default {
   route: `/factories/${FACTORY}/settings`,
   expect: async (page) => {
     const api = (at: string) => new URL(at, page.url()).href;
-    const minted = await page.request.post(api('/api/tokens'), { data: { name: TOKEN, agent: AGENT } });
-    if (minted.status() !== 201)
-      throw new Refused(`the person mints the agent a token — it answered ${minted.status()}: ${await minted.text()}`);
-    const { token } = (await minted.json()) as { token: string };
+    const { token, key } = mintSessionToken(store!, {
+      agent: AGENT,
+      factory: FACTORY,
+      run: DIAMOND.running.id,
+      step: 'implement',
+      task: `${DIAMOND.running.id}-implement`,
+    });
     const asAgent = { headers: { authorization: `Bearer ${token}` } };
     const listing = api(`/api/namespaces/${FACTORY}/runs`);
     const fileText = storedFactory(FACTORY);
@@ -68,7 +69,7 @@ export default {
       const again = await page.request.get(listing, asAgent);
       if (again.status() !== 200) throw new Refused(`back at record the agent's call is answered — it answered ${again.status()}`);
     } finally {
-      await page.request.delete(api(`/api/tokens/${TOKEN}`), { data: {} });
+      dropStoredKey(key);
       ungrantedTakenBack();
       dropStoredKey(`/registry/access/${FACTORY}`);
       storeFactory(FACTORY, fileText);

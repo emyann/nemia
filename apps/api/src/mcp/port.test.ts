@@ -59,8 +59,10 @@ type TokenDoorShape = typeof TokenDoor extends { readonly defaultValue: () => in
 /** A token of the person's, minted for this file. */
 const personToken = door((d) => d.persons.mint('port-laptop'));
 
-/** A standing token the person minted for the agent `operator`, store-wide and not narrowed. */
-const agentToken = door((d) => d.persons.mint('port-ops', { kind: 'agent', agent: 'operator', factory: null, narrowed: null }));
+/** A standing token the person minted for the agent `operator`, store-wide and holding edit. */
+const agentToken = door((d) =>
+  d.persons.mint('port-ops', { kind: 'agent', agent: 'operator', factory: null, roles: [{ kind: 'ClusterRole', name: 'edit' }] }),
+);
 
 /** A run planted as its record alone: one step, nothing of it filed yet. */
 const planted = (id: string) => {

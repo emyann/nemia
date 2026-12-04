@@ -5,6 +5,7 @@
  */
 import type { RoleRule, RoleSubject } from 'objects';
 import type { BoundGrant, GrantBinding, GrantCaller, GrantOf, GrantRequest } from '../../contracts/role-grant.contract.ts';
+import type { TokenGrantsOf } from '../../contracts/token-grants.contract.ts';
 
 export type { BoundGrant, GrantAnswer, GrantBy, GrantCaller, GrantRequest } from '../../contracts/role-grant.contract.ts';
 
@@ -81,3 +82,28 @@ export const grantOf: GrantOf = (request, caller, bound) => {
   if (grant === undefined || rule === undefined) return { decision: 'ungranted' };
   return { decision: 'granted', by: { kind: 'binding', binding: grant.binding, role: grant.role, rule } };
 };
+
+/**
+ * Whether `grant` holds the group of every caller (`system:authenticated`).
+ * @param grant One binding with its rules.
+ */
+const holdsEveryCaller = (grant: BoundGrant) =>
+  grant.subjects.some((subject) => subject.kind === 'Group' && subject.name === 'system:authenticated');
+
+/**
+ * The grants a caller presenting an agent's standing token is judged by: each role the token holds, bound by the token to the agent it was
+ * minted for alone, in its factory (store-wide where it has none), and of what the store binds only the bindings of the
+ * group of every caller.
+ * @param token The token: its name, the agent it was minted for and its factory.
+ * @param roles Each role it holds with its rules as the store keeps them.
+ * @param bound Every binding that could hold the caller, each with its role's rules.
+ */
+export const tokenGrantsOf: TokenGrantsOf = (token, roles, bound) => [
+  ...roles.map((held) => ({
+    binding: { kind: 'Token' as const, name: token.name, namespace: token.factory },
+    subjects: [{ kind: 'Agent' as const, name: token.agent }],
+    role: held.role,
+    rules: held.rules,
+  })),
+  ...bound.filter((grant) => grant.binding.kind !== 'Token' && holdsEveryCaller(grant)),
+];

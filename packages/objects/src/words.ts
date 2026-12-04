@@ -662,20 +662,10 @@ export const TOKEN_HOLDERS = CALLER_KINDS;
 export type TokenHolderKind = (typeof TOKEN_HOLDERS)[number];
 
 /**
- * What the person may narrow an agent's token to as they mint it, the highest command class it reaches: `read` (reads alone), or `act`
- * (reads and the writes that run unasked, never an answer). A token not narrowed reaches the agent's whole floor; none is ever widened.
+ * Why the api refuses what an agent asks after its roles let it through (a 403, `Forbidden`'s `reason`): a write in a factory below the
+ * level the call needs, and an answer to what waits on the person that no rule of theirs lets through.
  */
-export const FLOOR_NARROWINGS = ['read', 'act'] as const;
-
-/** One of `FLOOR_NARROWINGS`. */
-export type FloorNarrowingWord = (typeof FLOOR_NARROWINGS)[number];
-
-/**
- * Why the api refuses what an agent asks after its roles let it through (a 403, `Forbidden`'s `reason`): a command above its standing
- * token's narrowing, a write in a factory below the level the call needs, and an answer to what waits on the person that no rule of
- * theirs lets through.
- */
-export const FLOOR_REFUSALS = ['narrowed', 'below-level', 'waits-on-person'] as const;
+export const FLOOR_REFUSALS = ['below-level', 'waits-on-person'] as const;
 
 /** One of `FLOOR_REFUSALS`. */
 export type FloorRefusalWord = (typeof FLOOR_REFUSALS)[number];

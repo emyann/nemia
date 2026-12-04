@@ -1374,35 +1374,36 @@ Its arguments:
 ## token_add
 
 ```text
-  nemia token add <name> [--agent <agent> [--factory <factory>] [--narrow read|act]]
+  nemia token add <name> [--agent <agent> [--factory <factory>] [--clusterrole <names>] [--role <names>]]
     mint a token under a name, printed this once: the store keeps only its
     digest. With no --agent it is yours, named for the device it is for: a
     request presenting it, as Authorization: Bearer <token>, is you. With
-    --agent <agent> it is that agent: it reaches what an agent may at the
-    factories' levels, in one factory with --factory, and no higher than
-    --narrow read (reads alone) or act (no answers). nemia token rm frees it
+    --agent <agent> it is that agent, held to the roles it is given by
+    --clusterrole <names> (as view, edit) and --role <names> (roles of the
+    factory, which needs --factory), each a comma list, whatever the
+    factory's access mode. nemia token rm frees it
 ```
 
-Mints a standing token for the person under a device's name, or for an agent, bound to a factory or store-wide and maybe narrowed. Answers TokenMinted with a 201, the token itself once, which the store keeps only the digest of.
+Mints a standing token for the person under a device's name, or for an agent, bound to a factory or store-wide and holding the roles named. Answers TokenMinted with a 201, the token itself once, which the store keeps only the digest of.
 
 Calls `POST /api/tokens`.
 
 Its arguments:
 
 - name (<name> at a shell): The new token's name: for the person's, the device it is for.
-- agent (--agent at a shell): The agent that holds it; left out, the token is the person's, and factory and narrowed are refused.
+- agent (--agent at a shell): The agent that holds it; left out, the token is the person's, and factory and roles are refused.
 - factory (--factory at a shell): The factory an agent's token is bound to; left out, it is store-wide.
-- narrowed (--narrow at a shell): How an agent's token is narrowed below its floor; left out, it is not.
+- roles (--role at a shell): The roles an agent's token holds, each a ClusterRole (built in or written) or a Role of its factory; at least one for an agent's, none for the person's.
 
 ## token_ls
 
 ```text
   nemia token ls
     the tokens you minted, by name: who holds each, the factory and the
-    narrowing of an agent’s, and when it was minted. Never a token itself
+    roles of an agent’s, and when it was minted. Never a token itself
 ```
 
-Lists the standing tokens the store keeps by name, each with who holds it, the factory it is bound to and its narrowing; never the token. Answers TokenList.
+Lists the standing tokens the store keeps by name, each with who holds it, the factory it is bound to and, for an agent, the roles it holds; never the token. Answers TokenList.
 
 Calls `GET /api/tokens`.
 

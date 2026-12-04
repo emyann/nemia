@@ -96,24 +96,27 @@ describe('a session’s call that no role grants is answered as today and record
     await request('/api/namespaces/default/runs', BOARD);
     assert.equal(recorded(), 2);
   });
-  s.test('a standing agent token’s call past its floor is answered 403 as today, after the roles recorded it', async () => {
-    const minted = await request('/api/tokens', BOARD, {
-      method: 'POST',
-      body: JSON.stringify({ name: 'ungranted-ops', agent: 'operator' }),
-    });
-    assert.equal(minted.status, 201, await minted.clone().text());
-    const { token } = (await minted.json()) as { token: string };
-    const res = await request(
-      `/api/namespaces/default/runs/${R}/steps/implement/say`,
-      { ...BOARD, authorization: `Bearer ${token}` },
-      {
+  s.test(
+    'a standing agent token’s call past its floor is answered 403 as today, its own roles granting it so nothing is recorded',
+    async () => {
+      const minted = await request('/api/tokens', BOARD, {
         method: 'POST',
-        body: JSON.stringify({ text: 'Start with the parser.' }),
-      },
-    );
-    assert.equal(res.status, 403, await res.clone().text());
-    assert.equal(recorded(), 3);
-  });
+        body: JSON.stringify({ name: 'ungranted-ops', agent: 'operator', roles: [{ kind: 'ClusterRole', name: 'edit' }] }),
+      });
+      assert.equal(minted.status, 201, await minted.clone().text());
+      const { token } = (await minted.json()) as { token: string };
+      const res = await request(
+        `/api/namespaces/default/runs/${R}/steps/implement/say`,
+        { ...BOARD, authorization: `Bearer ${token}` },
+        {
+          method: 'POST',
+          body: JSON.stringify({ text: 'Start with the parser.' }),
+        },
+      );
+      assert.equal(res.status, 403, await res.clone().text());
+      assert.equal(recorded(), 2);
+    },
+  );
   s.test('once a role binds the agent to the call, a call it covers records none', async () => {
     Effect.runSync(
       Effect.gen(function* () {
@@ -128,7 +131,7 @@ describe('a session’s call that no role grants is answered as today and record
     );
     const res = await request('/api/namespaces/default/runs', AS_SESSION);
     assert.equal(res.status, 200);
-    assert.equal(recorded(), 3);
+    assert.equal(recorded(), 2);
   });
 });
 

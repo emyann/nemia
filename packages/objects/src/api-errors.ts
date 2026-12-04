@@ -73,7 +73,7 @@ export class Forbidden extends Schema.Class<Forbidden>('Forbidden')(
     reason: Schema.optionalKey(
       Schema.Literals([...PROPOSAL_REFUSALS, ...GUARD_REFUSALS, ...FLOOR_REFUSALS, ...CONDITION_FORBIDDEN, ...ACCESS_REFUSALS]).annotate({
         description:
-          "Why, as a code: a proposal's refusal, the api's guard refusing a write from another host or site, an agent asking past its floor (a token's narrowing, a factory's level, the gate rule), a step's own session writing a condition its step waits on, a program writing one its writes: does not name (unwritten), or a call no role grants: made where a factory is at refuse, or one the person keeps (ungranted).",
+          "Why, as a code: a proposal's refusal, the api's guard refusing a write from another host or site, an agent asking past its floor (a factory's level, the gate rule), a step's own session writing a condition its step waits on, a program writing one its writes: does not name (unwritten), or a call no role grants: made where a factory is at refuse, or one the person keeps (ungranted).",
       }),
     ),
   },

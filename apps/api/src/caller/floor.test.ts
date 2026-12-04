@@ -1,10 +1,10 @@
 /**
- * The judgement of an agent's call, on the api's own routes (`floorHandled`, objects/answer-bound.ts): the roles first, where a command
- * the person keeps (asked of them first, or out of an agent's reach) is refused 403 `ungranted` unless a role grants it, at every access
- * mode; then the floor. A token the person minted for the agent `operator` reaches a read, and is refused 403 with the floor's reason
- * whatever reaches past it — an approval at a gate no rule the person confirmed lets through (the step still waits), a write above the
- * token's narrowing, a write in a factory below the level a call needs — while a rule the person confirmed lets the approval through. A
- * session's call into its own factory needs no level, and a session whose harness asks the person (`asks`) is left the gate rule. Statuses
+ * The judgement of an agent's call, on the api's own routes (`floorHandled`, objects/answer-bound.ts): the roles first, where a
+ * command the person keeps (asked of them first, or out of an agent's reach) is refused 403 `ungranted` unless a role grants it, at
+ * every access mode; then the floor. A token the person minted for the agent `operator` reaches a read, and is refused 403 with the
+ * floor's reason whatever reaches past it — an approval at a gate no rule the person confirmed lets through (the step still waits),
+ * a write in a factory below the level a call needs — while a rule the person confirmed lets the approval through. A session's call
+ * into its own factory needs no level, and a session whose harness asks the person (`asks`) is left the gate rule. Statuses
  * and reasons are asserted, never a sentence.
  *
  * A tool call on the MCP port reaches the same endpoint through the app's `fetch`, and is refused the same way.
@@ -32,16 +32,21 @@ const write = (file: string, text: string) => {
   fs.writeFileSync(file, text);
 };
 
-/** A token the person minted for `operator`, bound to `factory` (null: store-wide) and narrowed to `narrowed`, named `name`. */
-const agentToken = (name: string, factory: string | null, narrowed: 'read' | 'act' | null) =>
+/** A token the person minted for `operator`, bound to `factory` (null: store-wide) and holding the ClusterRole `role`, named `name`. */
+const agentToken = (name: string, factory: string | null, role = 'edit') =>
   Effect.runSync(
     Effect.gen(function* () {
-      return yield* (yield* TokenDoor).persons.mint(name, { kind: 'agent', agent: 'operator', factory, narrowed });
+      return yield* (yield* TokenDoor).persons.mint(name, {
+        kind: 'agent',
+        agent: 'operator',
+        factory,
+        roles: [{ kind: 'ClusterRole', name: role }],
+      });
     }).pipe(Effect.provide(tokenDoorAt(root))),
   );
 
-const STORE_WIDE = agentToken('floor-ops', null, null);
-const READ_ONLY = agentToken('floor-reader', null, 'read');
+const STORE_WIDE = agentToken('floor-ops', null);
+const VIEWER = agentToken('floor-viewer', null, 'view');
 
 /**
  * A live session of `implementer` in the factory `default`, as the store mints one for a try: its task planted filed and unsettled, so its
@@ -177,47 +182,36 @@ test('REFUSED 403 ungranted: a command out of an agent’s reach (a token’s mi
   assert.deepEqual(await refusalOf(res), [403, 'ungranted']);
 });
 
-test('REFUSED 403 narrowed: a token narrowed to read, asking a retry', async () => {
-  storeAtAuto();
-  gatedRun('r-floor-narrowed');
-  const res = await post('/api/namespaces/default/runs/r-floor-narrowed/steps/plan/retry', { mode: 'continue' }, READ_ONLY);
-  assert.deepEqual(await refusalOf(res), [403, 'narrowed']);
-});
-
-test('REFUSED 403 narrowed: the daemon part of GET /api/daemon, by default or asked; its quota, ceilings and passes parts are reads', async () => {
-  const get = (url: string, token: string) => app.request(url, { headers: { authorization: `Bearer ${token}` } });
-  for (const url of ['/api/daemon', '/api/daemon?include=daemon', '/api/daemon?include=,', '/api/daemon?include=%20daemon'])
-    assert.deepEqual(await refusalOf(await get(url, READ_ONLY)), [403, 'narrowed'], url);
-  for (const url of ['/api/daemon?include=quota', '/api/daemon?include=passes', '/api/daemon?include=quota,ceilings,passes'])
-    assert.notEqual((await get(url, READ_ONLY)).status, 403, url);
-});
-
-test('the roles read a dry run: an upgrade or an adopt with ?dryRun=All is not held, and without it the person keeps it', async () => {
+test('the roles read a dry run: an upgrade or an adopt with ?dryRun=All is not held by a session, and without it the person keeps it', async () => {
+  const session = sessionToken('t-floor-dry', false);
   for (const verb of ['upgrade', 'adopt']) {
     const url = `/api/factories/a/${verb}`;
-    assert.deepEqual(await refusalOf(await post(url, {}, STORE_WIDE)), [403, 'ungranted'], verb);
-    assert.notEqual((await post(`${url}?dryRun=All`, {}, STORE_WIDE)).status, 403, `${verb} as a dry run`);
+    assert.deepEqual(await refusalOf(await post(url, {}, session)), [403, 'ungranted'], verb);
+    assert.notEqual((await post(`${url}?dryRun=All`, {}, session)).status, 403, `${verb} as a dry run`);
   }
 });
 
-test('a read is answered to an agent’s token, narrowed or not', async () => {
-  for (const token of [STORE_WIDE, READ_ONLY]) {
-    const res = await app.request('/api/runs', { headers: { authorization: `Bearer ${token}` } });
-    assert.equal(res.status, 200);
-  }
+test('a token holding edit is granted an upgrade by its roles, held or not: only a role it lacks refuses it', async () => {
+  assert.notEqual((await post('/api/factories/a/upgrade', {}, STORE_WIDE)).status, 403);
+  assert.deepEqual(await refusalOf(await post('/api/factories/a/upgrade', {}, VIEWER)), [403, 'ungranted']);
 });
 
-test('REFUSED 403 narrowed on the MCP port: a tool call reaches its endpoint through the app, so the floor refuses it the same way', async () => {
+test('a read is answered to an agent’s token', async () => {
+  const res = await app.request('/api/runs', { headers: { authorization: `Bearer ${STORE_WIDE}` } });
+  assert.equal(res.status, 200);
+});
+
+test('REFUSED 403 ungranted on the MCP port: a tool call reaches its endpoint through the app, so a token holding view alone is refused the same way', async () => {
   const client = new Client({ name: 'floor-test', version: '0.0.0' });
   await client.connect(
     new StreamableHTTPClientTransport(new URL('http://127.0.0.1:8787/mcp'), {
       fetch: async (url: string | URL, init?: RequestInit) => app.request(url, init),
-      requestInit: { headers: { authorization: `Bearer ${READ_ONLY}` } },
+      requestInit: { headers: { authorization: `Bearer ${VIEWER}` } },
     }),
   );
   const result = await client.callTool({ name: 'hold', arguments: { namespace: 'default', name: 'r-floor-port', why: 'by the port' } });
   assert.equal(result.isError, true);
-  assert.equal((result.structuredContent as { reason?: string } | undefined)?.reason, 'narrowed');
+  assert.equal((result.structuredContent as { reason?: string } | undefined)?.reason, 'ungranted');
   assert.equal(markerText(root, 'r-floor-port', 'hold') !== undefined, false, 'nothing is held');
   await client.close();
 });

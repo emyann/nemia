@@ -48,7 +48,12 @@ type TokenDoorShape = typeof TokenDoor extends { readonly defaultValue: () => in
 const agentToken = Effect.runSync(
   Effect.gen(function* () {
     const door: TokenDoorShape = yield* TokenDoor;
-    return yield* door.persons.mint('tasks-ops', { kind: 'agent', agent: 'operator', factory: null, narrowed: null });
+    return yield* door.persons.mint('tasks-ops', {
+      kind: 'agent',
+      agent: 'operator',
+      factory: null,
+      roles: [{ kind: 'ClusterRole', name: 'edit' }],
+    });
   }).pipe(Effect.provide(tokenDoorAt(root))),
 );
 

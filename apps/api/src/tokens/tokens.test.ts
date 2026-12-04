@@ -1,6 +1,7 @@
 /**
  * The tokens group (`objects`' `TokensGroup`, tokens.ts), the person's alone: a token of the person's mints a token for themselves and
- * one for an agent, bound to a factory and narrowed; lists them by name and holder, never a token or its digest; and retires one, which
+ * one for an agent, bound to a factory and holding roles; lists them by name and holder, never a token or its digest; and
+ * retires one, which
  * the gate then refuses. A token an agent holds and a session's are refused 403 `person-only` on each route, a request with none 401
  * `token-required`, and a factory with no agent 422. Statuses, refusal words and the answers' keys are asserted, never a sentence.
  *
@@ -32,8 +33,13 @@ const minted = (name: string, holder?: TokenHolder) =>
 /** A token of the person's. */
 const personToken = minted('tokens-laptop');
 
-/** A standing token the person minted for the agent `operator`, store-wide and not narrowed. */
-const agentToken = minted('tokens-ops', { kind: 'agent', agent: 'operator', factory: null, narrowed: null });
+/** A standing token minted for the agent `operator`, store-wide and holding admin, so its roles grant the calls the group refuses. */
+const agentToken = minted('tokens-ops', {
+  kind: 'agent',
+  agent: 'operator',
+  factory: null,
+  roles: [{ kind: 'ClusterRole', name: 'admin' }],
+});
 
 const TASK = 't-tokens-session';
 
@@ -70,7 +76,7 @@ const send = (method: 'GET' | 'POST' | 'DELETE', url: string, bearer: string | n
 /** The refusal word an answer carries. */
 const reasonOf = async (res: Response) => ((await res.json()) as { reason?: string }).reason;
 
-test("a person's token mints a token of the person's, and one for an agent bound to a factory and narrowed, each answered once", async () => {
+test("a person's token mints a token of the person's, and one for an agent bound to a factory and holding a role, each answered once", async () => {
   const mine = await send('POST', '/api/tokens', personToken, { name: 'tokens-phone' });
   assert.equal(mine.status, 201);
   const phone = (await mine.json()) as TokenMinted;
@@ -84,11 +90,17 @@ test("a person's token mints a token of the person's, and one for an agent bound
     name: 'tokens-mill-review',
     agent: 'review',
     factory: 'mill',
-    narrowed: 'read',
+    roles: [{ kind: 'ClusterRole', name: 'view' }],
   });
   assert.equal(theirs.status, 201);
   const { token, createdAt, ...held } = (await theirs.json()) as TokenMinted;
-  assert.deepEqual(held, { name: 'tokens-mill-review', holder: 'agent', agent: 'review', factory: 'mill', narrowed: 'read' });
+  assert.deepEqual(held, {
+    name: 'tokens-mill-review',
+    holder: 'agent',
+    agent: 'review',
+    factory: 'mill',
+    roles: [{ kind: 'ClusterRole', name: 'view' }],
+  });
   assert.equal(typeof token, 'string');
   assert.equal(typeof createdAt, 'string');
 });
@@ -122,10 +134,10 @@ test('a token retired is refused by the gate from then on, and gone from the lis
   assert.equal((await send('DELETE', '/api/tokens/tokens-never-kept', personToken)).status, 404);
 });
 
-test("REFUSED 403: an agent's standing token refused a write no role grants (class none: the person keeps it) and person-only on the list, a read; a session's the same, on each route of the group, nothing minted or retired", async () => {
+test("REFUSED 403: an agent's standing token, its admin role granting each route, is refused person-only; a session's, no role granting it, ungranted; on each route of the group, nothing minted or retired", async () => {
   sessionRunning();
   for (const [bearer, whose, writes] of [
-    [agentToken, "an agent's standing token", 'ungranted'],
+    [agentToken, "an agent's standing token", 'person-only'],
     [sessionToken, "a session's token", 'ungranted'],
   ] as const) {
     for (const [method, url, body, reason] of [
@@ -158,10 +170,15 @@ test('REFUSED 401 token-required: each route of the group asked with no token', 
   }
 });
 
-test('REFUSED 422: a mint with a factory or a narrowing and no agent, nothing minted', async () => {
+test('REFUSED 422: a mint with a factory or roles and no agent, an agent with no role, an unknown ClusterRole, a Role on a store-wide token, or a role name holding a comma or spaces, nothing minted', async () => {
   for (const body of [
     { name: 'tokens-factory-alone', factory: 'mill' },
-    { name: 'tokens-narrowed-alone', narrowed: 'read' },
+    { name: 'tokens-roles-alone', roles: [{ kind: 'ClusterRole', name: 'view' }] },
+    { name: 'tokens-agent-alone', agent: 'review' },
+    { name: 'tokens-unknown-alone', agent: 'review', roles: [{ kind: 'ClusterRole', name: 'no-such-role' }] },
+    { name: 'tokens-store-wide-alone', agent: 'review', roles: [{ kind: 'Role', name: 'reader' }] },
+    { name: 'tokens-comma-alone', agent: 'review', roles: [{ kind: 'ClusterRole', name: 'view,admin' }] },
+    { name: 'tokens-spaced-alone', agent: 'review', roles: [{ kind: 'ClusterRole', name: ' view' }] },
   ]) {
     const res = await send('POST', '/api/tokens', personToken, body);
     assert.equal(res.status, 422, JSON.stringify(body));

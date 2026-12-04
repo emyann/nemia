@@ -138,10 +138,7 @@ export function floorWords(
   const command = ![...TABLED].includes(entry)
     ? `the board, or their own nemia`
     : `\`nemia ${entry.name}\` with their own nemia, or the board`;
-  const mint = `\`nemia token add <name> --agent ${caller.agent}${factory === undefined ? '' : ` --factory ${factory}`}\``;
   switch (reason) {
-    case 'narrowed':
-      return `${route} reaches past ${held}, narrowed to ${caller.narrowed ?? 'less'} when it was minted: the person does it through ${command}, or mints a token that reaches it, ${mint}.`;
     case 'below-level':
       return `${route} acts in the factory ${factory ?? DEFAULT_NAMESPACE}, below ${FLOOR_LEAST}, which ${held} leaves alone: raising it is the person's, \`${raiseWords(factory, FLOOR_LEAST)}\`, or the person does it through ${command}.`;
     case 'waits-on-person':

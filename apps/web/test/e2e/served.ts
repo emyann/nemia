@@ -150,8 +150,13 @@ export const tails = () =>
 /** The name the person's token the seed keeps is kept under: the token each browser context is given (`seated`). */
 export const SEAT_TOKEN = 'e2e-board';
 
-/** Who holds a token minted by hand, as the package's record says it: an agent, bound to a factory or store-wide, maybe narrowed. */
-export type AgentHolder = { kind: 'agent'; agent: string; factory: string | null; narrowed: 'read' | 'act' | null };
+/** Who holds a token minted by hand, as the package's record says it: an agent, bound to a factory or store-wide, holding roles. */
+export type AgentHolder = {
+  kind: 'agent';
+  agent: string;
+  factory: string | null;
+  roles: readonly { kind: 'Role' | 'ClusterRole'; name: string }[];
+};
 
 /**
  * A standing token minted on the store `root` under `name`, its record written by hand as the package's token store writes it
@@ -177,6 +182,23 @@ export function mintPersonToken(root: string, name: string, holder?: AgentHolder
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   fs.writeFileSync(path.join(dir, `${digest}.json`), `${record}\n`, { mode: 0o600 });
   return token;
+}
+
+/**
+ * A session's token for the step `step` of the run `run`, whose engine task `task` has not settled, planted on the store `root` at
+ * `/registry/tokens/<digest>` as the package's token store writes it, so a call under it is the agent's session's, judged by the roles
+ * bound to the agent. Answers the token and the key of its record, which a page takes back (`dropStoredKey`).
+ * @param root The store's root folder.
+ * @param record The agent, its factory, and the run, step and task the session is of.
+ */
+export function mintSessionToken(
+  root: string,
+  record: { agent: string; factory: string | null; run: string | null; step: string | null; task: string },
+) {
+  const token = crypto.randomBytes(32).toString('base64url');
+  const key = `/registry/tokens/${crypto.createHash('sha256').update(token).digest('hex')}`;
+  storeRecordAt(root, key, JSON.stringify({ ...record, holds: 'agent', workflow: 'build', attempt: 1 }));
+  return { token, key };
 }
 
 /**

@@ -7,9 +7,14 @@
  *
  * And the standing tokens, the person's to mint: named, minted through the api (`persons.mint`, `POST /api/tokens`), answered once and
  * kept as the record its digest names, `/registry/persontokens/<digest>` (`PersonTokenFiled`: its name, when it was minted, and who
- * holds it — the person, or an agent bound to a factory or store-wide and maybe narrowed; a record that names no holder, minted before
+ * holds it — the person, or an agent bound to a factory or store-wide holding the roles named at mint; a record that names
+ * no holder, minted before
  * holders were said, is the person's); listed by name (`persons.list`) and removed by name (`persons.revoke`), after which it is refused
  * as unknown. A name is checked free and taken in one transaction, so two mints of one name at once make one token and one `Conflict`.
+ *
+ * A standing token's record of before roles (an agent's holder that says `narrowed`, `read`, `act` or none) is rewritten
+ * once, the first time
+ * the door opens a store's keyspace in this process (`migrated`), to `view` where it was narrowed to read and `edit` otherwise.
  *
  * The keyspace's folder and file are its owner's alone (`src/keyspace/keyspace.store.ts`), as the token files were. A store's token files
  * of before the keyspace (`<home>/tokens/<digest>.json`, `<home>/person-tokens/<digest>.json`) are imported once by the kind's import
@@ -73,7 +78,7 @@ const AgentHolderSchema = Schema.Struct({
   kind: Schema.Literal('agent'),
   agent: Schema.String,
   factory: Schema.NullOr(Schema.String),
-  narrowed: Schema.NullOr(Schema.Literals(['read', 'act'])),
+  roles: Schema.Array(Schema.Struct({ kind: Schema.Literals(['Role', 'ClusterRole']), name: Schema.String })),
 });
 
 /**
@@ -187,6 +192,43 @@ const mintedUnder = (
       )
       .pipe(Effect.mapError(raced));
   });
+
+/**
+ * The roots whose standing tokens' records of before roles this process has rewritten. The old shape is read here alone, and kept
+ * because a store keeps its records across upgrades: an agent's token that said `narrowed: 'read'` held reads alone, so it holds the
+ * built-in `view`; any other, `edit`.
+ */
+const MIGRATED = new Set<string>();
+
+/**
+ * Rewrites, once per `root` in this process, each standing token's record that still says `narrowed` to say `roles`, in one transaction.
+ * @param root The store's root folder.
+ * @param keyspace The root's keyspace.
+ */
+const migrated = (root: string, keyspace: Keyspace) =>
+  MIGRATED.has(root)
+    ? Effect.void
+    : keyspace
+        .within((tx) =>
+          Effect.gen(function* () {
+            for (const record of yield* tx.list(PERSONS)) {
+              const old = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(record.value);
+              const holder =
+                Option.isSome(old) && typeof old.value === 'object' && old.value !== null ? Reflect.get(old.value, 'holder') : undefined;
+              if (typeof holder !== 'object' || holder === null || Reflect.get(holder, 'kind') !== 'agent' || Reflect.has(holder, 'roles'))
+                continue;
+              const { narrowed, ...rest } = holder as Record<string, unknown>;
+              const roles = [{ kind: 'ClusterRole', name: narrowed === 'read' ? 'view' : 'edit' }];
+              const value = JSON.stringify({ ...(old as { value: object }).value, holder: { ...rest, roles } });
+              yield* tx.write(record.key, { verb: 'update', expected: record.revision, value });
+            }
+          }),
+        )
+        .pipe(
+          Effect.mapError(raced),
+          Effect.tap(() => Effect.sync(() => MIGRATED.add(root))),
+          Effect.asVoid,
+        );
 
 /** The session tokens of the keyspace `open` opens, as the door's `tokens`, a read asking `held`. */
 const sessionTokens = (open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effect<Keyspace | undefined, Refusal>) =>
@@ -319,8 +361,12 @@ export const TOKEN_FILES: ImportKind = {
     ),
 };
 
-/** The token door over the keyspace at the store `root`. */
-const tokensAt = (root: string) => tokenRecords(kindKeyspace(root, TOKEN_FILES), kindKeyspaceHeld(root, TOKEN_FILES));
+/** The token door over the keyspace at the store `root`, whose records of before roles are rewritten when it is first opened. */
+const tokensAt = (root: string) =>
+  tokenRecords(
+    kindKeyspace(root, TOKEN_FILES).pipe(Effect.tap((keyspace) => migrated(root, keyspace))),
+    kindKeyspaceHeld(root, TOKEN_FILES).pipe(Effect.tap((keyspace) => (keyspace === undefined ? Effect.void : migrated(root, keyspace)))),
+  );
 
 /**
  * The token door, as the service a program yields: a reference whose default is rooted (`rootedDoor`), the records at the store's root

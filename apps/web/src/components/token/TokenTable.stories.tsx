@@ -5,10 +5,17 @@ import { atRest } from '../../../.storybook/play';
 import { TokensReading, TokenTable } from './TokenTable';
 import { saysReading } from '../../../.storybook/unread';
 
-/** The store's standing tokens: the person's laptop, store-wide, and an agent's, bound to a factory and narrowed. */
+/** The store's standing tokens: the person's laptop, store-wide, and an agent's, bound to a factory and holding a role. */
 const TOKENS: Token[] = [
   { name: 'laptop', holder: 'person', createdAt: '2026-11-02T09:14:00.000Z' },
-  { name: 'scribe', holder: 'agent', agent: 'Scribe', factory: 'nemia', narrowed: 'read', createdAt: '2026-11-12T16:40:00.000Z' },
+  {
+    name: 'scribe',
+    holder: 'agent',
+    agent: 'Scribe',
+    factory: 'nemia',
+    roles: [{ kind: 'ClusterRole', name: 'view' }],
+    createdAt: '2026-11-12T16:40:00.000Z',
+  },
 ];
 
 /** The tokens on Settings, one story a state: listed, and a Retire asked before it is sent. */

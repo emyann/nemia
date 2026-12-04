@@ -99,7 +99,7 @@ function answering(t: { onTestFinished: (fn: () => void) => void }, body: unknow
   return sent satisfies Sent[];
 }
 
-const LISTED = { name: 'ops', holder: 'agent', agent: 'operator', narrowed: 'read', createdAt: at } as const;
+const LISTED = { name: 'ops', holder: 'agent', agent: 'operator', roles: [{ kind: 'ClusterRole', name: 'view' }], createdAt: at } as const;
 
 test('the tokens are read by GET /api/tokens, decoded as objects says them', async (t) => {
   const sent = answering(t, { tokens: [LISTED, { name: 'laptop', holder: 'person', createdAt: at }] });

@@ -245,7 +245,12 @@ describe("who says words to a step: a session by its token as its agent, framed;
     asSession = { ...BOARD, authorization: `Bearer ${token}` };
     ops = Effect.runSync(
       Effect.gen(function* () {
-        return yield* (yield* TokenDoor).persons.mint('say-ops', { kind: 'agent', agent: 'operator', factory: null, narrowed: null });
+        return yield* (yield* TokenDoor).persons.mint('say-ops', {
+          kind: 'agent',
+          agent: 'operator',
+          factory: null,
+          roles: [{ kind: 'ClusterRole', name: 'edit' }],
+        });
       }).pipe(Effect.provide(tokenDoorAt(root))),
     );
     asOperator = { ...BOARD, authorization: `Bearer ${ops}` };

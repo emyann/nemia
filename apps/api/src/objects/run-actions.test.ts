@@ -285,11 +285,16 @@ test("REFUSED: a run's action whose body is over the limit is a 413, as every ob
   }
 });
 
-/** A token the person minted for the agent `operator`, store-wide and not narrowed, named `ops`, through the package's token door. */
+/** A token the person minted for the agent `operator`, store-wide and holding edit, named `ops`, through the package's token door. */
 const operatorToken = () =>
   Effect.runSync(
     Effect.gen(function* () {
-      return yield* (yield* TokenDoor).persons.mint('ops', { kind: 'agent', agent: 'operator', factory: null, narrowed: null });
+      return yield* (yield* TokenDoor).persons.mint('ops', {
+        kind: 'agent',
+        agent: 'operator',
+        factory: null,
+        roles: [{ kind: 'ClusterRole', name: 'edit' }],
+      });
     }).pipe(Effect.provide(tokenDoorAt(root))),
   );
 

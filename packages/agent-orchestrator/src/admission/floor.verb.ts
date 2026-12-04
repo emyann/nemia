@@ -107,5 +107,5 @@ export const agentFloor = Effect.fnUntraced(function* (caller: ProposalCaller, e
   }
   const own = !caller.token && caller.factory !== null && factory === caller.factory;
   const call: FloorCall = { class: resolved, level, least: own ? 'manual' : FLOOR_LEAST, waits, ruled };
-  return floorOf(call, { narrowed: caller.narrowed ?? null, asks: caller.asks ?? false }) satisfies FloorAnswer;
+  return floorOf(call, { asks: caller.asks ?? false }) satisfies FloorAnswer;
 });

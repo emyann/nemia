@@ -17,7 +17,7 @@ const SESSION: ProposalCaller = {
   workflow: 'build',
   step: 'implement',
   token: null,
-  narrowed: null,
+  roles: null,
 };
 
 test('a list whose query asks watch is a watch', () => {

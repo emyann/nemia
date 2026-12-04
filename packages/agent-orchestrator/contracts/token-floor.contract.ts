@@ -4,8 +4,7 @@
  * `callVerdictOf`); the floor keeps the two rules no role lifts. A write in a factory below the level the call needs is left alone
  * (`below-level`), and an answer to what waits on the person is refused unless a rule the person confirmed lets it through at `auto`
  * (`waits-on-person`, admission's `askedOf` and `policyAllows`). The gate rule is not the api's to hold for a caller whose own
- * harness asks the person before each call (`asks`): its admission holds the same rule, with the prompt. A token the person narrowed
- * when minting it reaches no class above its narrowing (`narrowed`) until tokens carry roles in its place. What the floor no longer
+ * harness asks the person before each call (`asks`): its admission holds the same rule, with the prompt. What the floor no longer
  * judges: a command out of an agent's reach and one asked of the person first, which the roles grant or the verdict refuses at every
  * access mode, and a factory other than a token's own, which its bindings decide. Pure: the verb reads the levels, the wait and the
  * list (`floor.verb.ts`) afresh on each request.
@@ -20,14 +19,11 @@ import { atLeast, type Level } from '../src/level/level.ts';
  */
 export const levelsOrder = assume(atLeast, { pure: true });
 
-/** The highest class a narrowed token reaches: `read` (reads alone), or `act` (reads and writes that run unasked). */
-export type FloorNarrowing = 'read' | 'act';
-
 /**
- * The caller as the floor reads it: its standing token's narrowing (null for every other caller, and for a token not narrowed), and
- * whether its harness asks the person before each of its calls (a session filed with a call admission, which holds the gate rule itself).
+ * The caller as the floor reads it: whether its harness asks the person before each of its calls (a session filed with a call admission,
+ * which holds the gate rule itself).
  */
-export type FloorHolder = { readonly narrowed: FloorNarrowing | null; readonly asks: boolean };
+export type FloorHolder = { readonly asks: boolean };
 
 /**
  * A request as the floor reads it: the class of the command its endpoint serves for an agent (`requestClassOf`, a setter and a dry run
@@ -45,13 +41,10 @@ export type FloorCall = {
 };
 
 /** Why the floor refuses a request (a 403, `Forbidden`'s `reason`): each names what the person types or clicks instead. */
-export type FloorRefusal = 'narrowed' | 'below-level' | 'waits-on-person';
+export type FloorRefusal = 'below-level' | 'waits-on-person';
 
 /** The floor's answer: the request reaches what it asks, or is refused for a reason. */
 export type FloorAnswer = { readonly decision: 'allow' } | { readonly decision: 'deny'; readonly reason: FloorRefusal };
-
-/** Whether `c`, a class, is above the narrowing `n`: anything but a read above `read`, an answer, an ask or none above `act`. */
-const aboveNarrowing = (c: FloorCall['class'], n: FloorNarrowing | null) => n !== null && c !== 'read' && (n === 'read' || c !== 'act');
 
 /** Whether `call` writes in a factory below the level it needs. */
 const belowLevel = (call: FloorCall) => call.class !== 'read' && call.level !== null && !atLeast(call.level, call.least);
@@ -61,11 +54,6 @@ const waitsOnThePerson = (call: FloorCall, holder: FloorHolder) => call.class ==
 
 const floorOfSpec = spec<(call: FloorCall, holder: FloorHolder) => FloorAnswer>({
   ensures: {
-    aNarrowedTokenReachesNoHigher: {
-      description: 'A token the person narrowed reaches no class above its narrowing, and says so',
-      condition: ({ input: [call, holder], output }) =>
-        !aboveNarrowing(call.class, holder.narrowed) || (output.decision === 'deny' && output.reason === 'narrowed'),
-    },
     belowTheLevelIsLeftAlone: {
       description: 'A write in a factory below the level the call needs is refused, whoever calls',
       condition: ({ input: [call], output }) => !belowLevel(call) || output.decision === 'deny',
@@ -76,18 +64,16 @@ const floorOfSpec = spec<(call: FloorCall, holder: FloorHolder) => FloorAnswer>(
       condition: ({ input: [call, holder], output }) => !waitsOnThePerson(call, holder) || output.decision === 'deny',
     },
     aRefusalSaysWhatHolds: {
-      description: 'A refusal names a rule that holds of the call: the narrowing, the level, or the wait on the person',
+      description: 'A refusal names a rule that holds of the call: the level, or the wait on the person',
       condition: ({ input: [call, holder], output }) =>
         output.decision === 'allow' ||
-        (output.reason === 'narrowed' && aboveNarrowing(call.class, holder.narrowed)) ||
         (output.reason === 'below-level' && belowLevel(call)) ||
         (output.reason === 'waits-on-person' && waitsOnThePerson(call, holder)),
     },
     theRolesDecideTheRest: {
       description:
         'Every other call is allowed by the floor, a command out of reach or asked of the person first among them: the roles and the access modes decide it',
-      condition: ({ input: [call, holder], output }) =>
-        aboveNarrowing(call.class, holder.narrowed) || belowLevel(call) || waitsOnThePerson(call, holder) || output.decision === 'allow',
+      condition: ({ input: [call, holder], output }) => belowLevel(call) || waitsOnThePerson(call, holder) || output.decision === 'allow',
     },
   },
 });

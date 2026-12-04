@@ -9,7 +9,7 @@ import { dropStoredKey, OUT, store, storedKeys } from '../world.ts';
 /** The person's token the page mints and retires. */
 const RETIRED = 'e2e-retire';
 
-/** The agent's token the page mints beside it: bound to no factory, narrowed to reading. */
+/** The agent's token the page mints beside it: bound to no factory, holding the role view. */
 const AGENT = { name: 'e2e-ops', agent: 'operator' } as const;
 
 /** The row of the token `name` in the page's table. */
@@ -18,13 +18,12 @@ const rowOf = (page: Page, name: string) => page.locator(`[data-tokens-page="loa
 /** The standing tokens' records the store keeps, by key. */
 const tokenFiles = () => new Set(storedKeys('/registry/persontokens/')) satisfies Set<string>;
 
-/** Refuses unless the row of `name` says its holder, its factory and its narrowing as the board words them. */
-async function rowSays(page: Page, name: string, [holder, factory, narrowed]: readonly [string, string, string]) {
+/** Refuses unless the row of `name` says its holder and its factory as the board words them. */
+async function rowSays(page: Page, name: string, [holder, factory]: readonly [string, string]) {
   const row = rowOf(page, name);
   await expectVisible(row, `the token ${name} is listed`);
   await expectTexts(row.locator('[data-token-holder]'), [holder], `${name} is held by ${holder}`);
   await expectTexts(row.locator('[data-token-factory]'), [factory], `${name} reaches ${factory}`);
-  await expectTexts(row.locator('[data-token-narrowed]'), [narrowed], `${name} is narrowed: ${narrowed}`);
   await expectCount(row.locator('[data-token-minted] time'), 1, `${name} says when it was minted`);
 }
 
@@ -52,8 +51,8 @@ async function retires(page: Page, name: string, before: ReadonlySet<string>) {
 
 export default {
   /**
-   * Settings' Tokens lists the store's standing tokens: the seat's own, the person's (`yours`, store-wide, not narrowed), and an agent's
-   * minted beside it by hand (its agent's name, store-wide, narrowed to reading), each with when it was minted. A person's token minted
+   * Settings' Tokens lists the store's standing tokens: the seat's own, the person's (`yours`, store-wide), and an agent's
+   * minted beside it by hand (its agent's name, store-wide), each with when it was minted. A person's token minted
    * for the page is retired from its row, asked once, and is gone from the list and the store; the agent's is taken back at the end.
    */
   name: 'tokens',
@@ -62,12 +61,17 @@ export default {
     const before = tokenFiles();
     try {
       mintPersonToken(store!, RETIRED);
-      mintPersonToken(store!, AGENT.name, { kind: 'agent', agent: AGENT.agent, factory: null, narrowed: 'read' });
+      mintPersonToken(store!, AGENT.name, {
+        kind: 'agent',
+        agent: AGENT.agent,
+        factory: null,
+        roles: [{ kind: 'ClusterRole', name: 'view' }],
+      });
       await page.reload({ waitUntil: 'load' });
       await idle(page);
-      await rowSays(page, SEAT_TOKEN, ['yours', 'store-wide', '—']);
-      await rowSays(page, RETIRED, ['yours', 'store-wide', '—']);
-      await rowSays(page, AGENT.name, [AGENT.agent, 'store-wide', 'read']);
+      await rowSays(page, SEAT_TOKEN, ['yours', 'store-wide']);
+      await rowSays(page, RETIRED, ['yours', 'store-wide']);
+      await rowSays(page, AGENT.name, [AGENT.agent, 'store-wide']);
       await settled(page);
       await photograph(page, path.join(OUT, `tokens-list-${await themeOf(page)}.png`));
       await retires(page, RETIRED, before);

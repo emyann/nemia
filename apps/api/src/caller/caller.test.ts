@@ -46,8 +46,13 @@ const minted = (name: string, holder?: TokenHolder) =>
 /** A token of the person's, named `caller-laptop`. */
 const personToken = minted('caller-laptop');
 
-/** A token the person minted for the agent `operator`, store-wide and not narrowed, named `caller-ops`. */
-const agentToken = minted('caller-ops', { kind: 'agent', agent: 'operator', factory: null, narrowed: null });
+/** A token the person minted for the agent `operator`, store-wide and holding edit, named `caller-ops`. */
+const agentToken = minted('caller-ops', {
+  kind: 'agent',
+  agent: 'operator',
+  factory: null,
+  roles: [{ kind: 'ClusterRole', name: 'edit' }],
+});
 
 /**
  * A standing token kept as one minted before tokens said who holds them: its record a name and a time, and no `holder`, as the store
@@ -152,7 +157,7 @@ test('a standing token minted before tokens said their holder, its record naming
   assert.deepEqual(await whoIs({ authorization: `Bearer ${formerToken}` }), { kind: 'person', token: 'caller-former' });
 });
 
-test("an agent's standing token is that agent under the token's name, store-wide and not narrowed, of no run", async () => {
+test("an agent's standing token is that agent under the token's name, store-wide and holding edit, of no run", async () => {
   assert.deepEqual(await whoIs({ authorization: `Bearer ${agentToken}` }), {
     kind: 'agent',
     agent: 'operator',
@@ -162,7 +167,7 @@ test("an agent's standing token is that agent under the token's name, store-wide
     workflow: null,
     step: null,
     token: 'caller-ops',
-    narrowed: null,
+    roles: [{ kind: 'ClusterRole', name: 'edit' }],
     asks: false,
   });
 });

@@ -1,11 +1,12 @@
 /**
- * `boundGrantsFor`: the bindings that could hold a request, each with the rules of the role it names, read through the Role door.
+ * `boundGrantsFor`: the bindings that could hold a request, each with the rules of the role it names, read through the Role door; and
+ * `tokenGrantsFor`: the roles an agent's standing token holds, each with its rules, beside the bindings of every caller.
  */
 import assert from 'node:assert';
 import { test } from 'vitest';
 import { Effect } from 'effect';
 import type { RoleRule } from 'objects';
-import { boundGrantsFor } from './grant.verb.ts';
+import { boundGrantsFor, tokenGrantsFor } from './grant.verb.ts';
 import { RoleDoor } from './role.store.ts';
 import { roleDoorMemory } from './memory.store.ts';
 
@@ -98,6 +99,57 @@ test('every request is handed the built-in binding that grants discovery and hea
         assert.deepEqual(builtin[0]?.rules, [{ resources: ['discovery', 'health'], resourceNames: [], verbs: ['get'] }]);
         assert.equal(builtin[0]?.binding.namespace, null);
       }
+    }),
+  ));
+
+test("a token's grants are the rules of the roles it holds, a Role of its factory and a ClusterRole, and the bindings of every caller", () =>
+  on(
+    Effect.gen(function* () {
+      const door = yield* RoleDoor;
+      yield* door.roles.write({ namespace: 'acme', name: 'reader', since: SINCE, spec: { rules: [READ_RUNS] } });
+      const token = {
+        name: 'ops',
+        agent: 'implement',
+        factory: 'acme',
+        roles: [
+          { kind: 'ClusterRole', name: 'view' },
+          { kind: 'Role', name: 'reader' },
+          { kind: 'Role', name: 'gone' },
+        ],
+      } as const;
+      const grants = yield* tokenGrantsFor('acme', token);
+      const own = grants.filter((grant) => grant.binding.kind === 'Token');
+      assert.deepEqual(
+        own.map((grant) => [grant.binding, grant.role.name, grant.subjects, grant.rules.length > 0]),
+        ['view', 'reader', 'gone'].map((role) => [
+          { kind: 'Token', name: 'ops', namespace: 'acme' },
+          role,
+          [{ kind: 'Agent', name: 'implement' }],
+          role !== 'gone',
+        ]),
+      );
+      assert.deepEqual(
+        grants.filter((grant) => grant.binding.kind !== 'Token').map((grant) => grant.binding.name),
+        ['system:discovery'],
+      );
+    }),
+  ));
+
+test('a RoleBinding that names the token’s agent is not among the token’s grants', () =>
+  on(
+    Effect.gen(function* () {
+      const door = yield* RoleDoor;
+      yield* door.bindings.write({
+        namespace: 'acme',
+        name: 'agent-reads',
+        since: SINCE,
+        spec: { roleRef: { kind: 'ClusterRole', name: 'view' }, subjects: [{ kind: 'Agent', name: 'implement' }] },
+      });
+      const grants = yield* tokenGrantsFor('acme', { name: 'ops', agent: 'implement', factory: null, roles: [] });
+      assert.deepEqual(
+        grants.map((grant) => grant.binding.name),
+        ['system:discovery'],
+      );
     }),
   ));
 

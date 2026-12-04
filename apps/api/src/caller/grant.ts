@@ -92,6 +92,27 @@ export const ungrantedWords = (
 };
 
 /**
+ * The words of a call refused because the standing token the caller presented holds no role that grants it (`Forbidden`, reason
+ * `ungranted`): the route, what the request asked, the token and the agent it was minted for, and how to reach it: the person mints a token
+ * that holds a role granting it and retires this one. A token is held to its roles whatever its factory's access mode.
+ * @param route The method and path of the request.
+ * @param request What the request asks, in the words a role rule names it.
+ * @param command The command word that reaches its endpoint, or null where none does.
+ * @param token The standing token presented: its name, the agent it was minted for and the factory it is bound to (null: store-wide).
+ */
+export const tokenUngrantedWords = (
+  route: string,
+  request: GrantRequest,
+  command: string | null,
+  token: { readonly name: string; readonly agent: string; readonly factory: string | null },
+) => {
+  const resource = request.subresource === null ? request.resource : `${request.resource}/${request.subresource}`;
+  const asked = `${request.verb} ${resource}${request.name === null ? '' : ` ${request.name}`}${command === null ? '' : ` (nemia ${command})`}`;
+  const scope = token.factory === null ? '' : ` --factory ${token.factory}`;
+  return `${route} asks to ${asked}, and no role the token ${token.name} holds grants it to the agent ${token.agent}: a token is held to its roles whatever its factory's access mode. The person mints a token that reaches it, \`nemia token add <name> --agent ${token.agent}${scope} --clusterrole <role>\` (\`nemia get clusterroles\` lists the roles), then \`nemia token rm ${token.name}\`.`;
+};
+
+/**
  * The words of a call the person keeps (a command asked of them first, or out of an agent's reach) that no row of the table of request
  * attributes names, so no rule can grant it: the person does it.
  * @param route The method and path of the request.

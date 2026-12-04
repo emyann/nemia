@@ -73,6 +73,12 @@ export const ApprovedByOf = Schema.Struct({
   by: Schema.Literals(APPROVED_BY).annotate({ description: 'Who approved it: the person, or an agent under a rule.' }),
   agent: Schema.optionalKey(Schema.String.annotate({ description: 'The agent that approved it, where one did.' })),
   rule: Schema.optionalKey(Schema.String.annotate({ description: 'The id of the rule the agent approved it under.' })),
+  token: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        'The name of the standing token the agent approved it with, where it presented one: its roles judge the approval, then and later.',
+    }),
+  ),
   at: Schema.String.annotate({ description: 'When it was approved, as an ISO 8601 time.' }),
 });
 export type ApprovedByOf = typeof ApprovedByOf.Type;

@@ -17,8 +17,8 @@ export const Route = createFileRoute('/tokens')({
 
 /**
  * The store's standing tokens (`GET /api/tokens`): each one's name, who holds it — yours, or the agent's — the factory it is bound to or
- * store-wide, its narrowing and when it was minted, with a Retire each (`TokenTable`). A token that is no person's, an agent's, is refused
- * the list (403), said as the board says a refusal; none kept says how one is minted.
+ * store-wide, the roles it holds and when it was minted, with a Retire each (`TokenTable`). A token that is no person's, an agent's, is
+ * refused the list (403), said as the board says a refusal; none kept says how one is minted.
  */
 function TokensPage() {
   const read = useQuery(tokensQuery);

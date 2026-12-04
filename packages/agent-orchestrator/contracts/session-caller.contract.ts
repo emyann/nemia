@@ -4,14 +4,15 @@
  * step and try as a Kubernetes bound ServiceAccount token is bound to its Pod; and a standing one, named, minted by the person through
  * the api (`POST /api/tokens`), printed once, kept as its digest alone and retired by its name, which says its holder: the person, under
  * the name of the device it is for (`laptop`, `board`), or an agent, under the agent's own name (`operator`), bound to one factory or
- * store-wide and maybe narrowed. A record minted before holders were said reads as the person's. What a route needs (`TokenNeed`):
+ * store-wide, holding the roles the person named when minting it (`roles`: built-in or written ClusterRoles, or Roles of its factory),
+ * which hold it whatever its factory's access mode. A record minted before holders were said reads as the person's. What a
+ * route needs (`TokenNeed`):
  * nothing, which the api's routes no longer answer (an in-process program alone asks with none, and is the person); a token, any live
  * one (every route the api answers); or a standing one (the MCP port, always: never a session's). Read afresh on each request and
  * remembered nowhere. Pure.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import type { CallerKind, TokenRefusal } from 'objects';
-import type { FloorNarrowing } from './token-floor.contract.ts';
+import type { CallerKind, RoleRef, TokenRefusal } from 'objects';
 
 /**
  * What a request's route needs of a token: `none`, a request with none being the person (an in-process program; no route the api answers);
@@ -44,14 +45,17 @@ export type TokenRecord = {
   readonly attempt: number;
 };
 
-/** Who holds a standing token: the person, or an agent by its name, bound to a factory (null: store-wide) and maybe narrowed. */
+/**
+ * Who holds a standing token: the person, or an agent by its name, bound to a factory (null: store-wide), with the roles the token holds
+ * (`roles`: each a ClusterRole, built-in or written, or a Role of the token's factory), bound to that agent and to no other subject.
+ */
 export type TokenHolder =
   | { readonly kind: Extract<CallerKind, 'person'> }
   | {
       readonly kind: Extract<CallerKind, 'agent'>;
       readonly agent: string;
       readonly factory: string | null;
-      readonly narrowed: FloorNarrowing | null;
+      readonly roles: readonly RoleRef[];
     };
 
 /** What the store keeps of a standing token, found by its digest: its name and its holder. */
@@ -60,7 +64,8 @@ export type StandingRecord = { readonly name: string; readonly holder: TokenHold
 /**
  * The caller a request is: the person, under the name of the token it presented (null: an in-process program, which presents none); an
  * agent, by a live session (what it was minted for, its run, workflow and step, `token` null) or by a standing token (an agent's, its
- * name, run, workflow and step null, and its narrowing); or refused with its reason.
+ * name, run, workflow and step null, and the roles it holds; `roles` null for a session's, whose roles are those bound to it); or refused
+ * with its reason.
  */
 export type CallerOf =
   | { readonly kind: Extract<CallerKind, 'person'>; readonly token: string | null }
@@ -73,7 +78,7 @@ export type CallerOf =
       readonly workflow: string | null;
       readonly step: string | null;
       readonly token: string | null;
-      readonly narrowed: FloorNarrowing | null;
+      readonly roles: readonly RoleRef[] | null;
       readonly asks: boolean;
     }
   | { readonly kind: 'refused'; readonly reason: TokenRefusal };
@@ -83,6 +88,15 @@ const refusedFor = (output: CallerOf, reason: TokenRefusal) => output.kind === '
 
 /** A token presented that is no standing one: a session's, or one the store never minted. */
 const sessionSide = (presented: boolean, standing: StandingRecord | null) => presented && standing === null;
+
+/** Whether the caller's roles are the holder's, by kind and name, in order. */
+const sameRoles = (a: readonly RoleRef[] | null, b: readonly RoleRef[]) =>
+  a !== null &&
+  a.length === b.length &&
+  a.every((role, i) => {
+    const other = b.at(i);
+    return other !== undefined && role.kind === other.kind && role.name === other.name;
+  });
 
 const callerOfSpec = spec<
   (presented: boolean, need: TokenNeed, standing: StandingRecord | null, record: TokenRecord | null, live: boolean) => CallerOf
@@ -106,14 +120,14 @@ const callerOfSpec = spec<
     },
     anAgentHeldTokenIsItsAgent: {
       description:
-        'A standing token an agent holds is that agent, as an agent, in the factory it is bound to, under the token’s name and narrowing, in no run, workflow or step',
+        'A standing token an agent holds is that agent, as an agent, in the factory it is bound to, under the token’s name and holding its roles, in no run, workflow or step',
       condition: ({ input: [presented, , standing], output }) =>
         !(presented && standing !== null && standing.holder.kind === 'agent') ||
         (output.kind === 'agent' &&
           output.agent === standing.holder.agent &&
           output.holds === 'agent' &&
           output.factory === standing.holder.factory &&
-          output.narrowed === standing.holder.narrowed &&
+          sameRoles(output.roles, standing.holder.roles) &&
           output.token === standing.name &&
           !output.asks &&
           output.run === null &&
@@ -152,7 +166,7 @@ const callerOfSpec = spec<
           output.workflow === record.workflow &&
           output.step === record.step &&
           output.token === null &&
-          output.narrowed === null &&
+          output.roles === null &&
           output.asks === record.asks),
     },
   },

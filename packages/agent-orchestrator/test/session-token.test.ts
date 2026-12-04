@@ -124,7 +124,7 @@ describe('a step is filed a session token, which names its agent while its try i
       workflow: caller.workflow,
       step: 'implement',
       token: null,
-      narrowed: null,
+      roles: null,
       asks: false,
     });
   });
@@ -241,7 +241,7 @@ describe("a session that is no run's is live while its task has not settled, in 
       workflow: null,
       step: null,
       token: null,
-      narrowed: null,
+      roles: null,
       asks: false,
     });
     stage.board().settle(task, 'succeeded', undefined);
@@ -270,8 +270,13 @@ describe('a standing token is its holder whatever the route needs, until retired
     plantRecord(ROOT, key, JSON.stringify({ name: 'old-laptop', createdAt: '2026-01-01T00:00:00.000Z' }));
     assert.deepEqual(await callerBy(token, 'standing'), { kind: 'person', token: 'old-laptop' });
   });
-  test("an agent's token is its agent under the token's name, in the factory it is bound to, with its narrowing, in no run", async () => {
-    const token = mintPersonToken(ROOT, 'ops', new Date(), { kind: 'agent', agent: 'operator', factory: 'a', narrowed: 'act' });
+  test("an agent's token is its agent under the token's name, in the factory it is bound to, holding its roles, in no run", async () => {
+    const token = mintPersonToken(ROOT, 'ops', new Date(), {
+      kind: 'agent',
+      agent: 'operator',
+      factory: 'a',
+      roles: [{ kind: 'ClusterRole', name: 'edit' }],
+    });
     for (const need of ['token', 'standing'] as const)
       assert.deepEqual(
         await callerBy(token, need),
@@ -284,7 +289,7 @@ describe('a standing token is its holder whatever the route needs, until retired
           workflow: null,
           step: null,
           token: 'ops',
-          narrowed: 'act',
+          roles: [{ kind: 'ClusterRole', name: 'edit' }],
           asks: false,
         },
         need,
@@ -310,11 +315,11 @@ describe('a standing token is its holder whatever the route needs, until retired
 
 test('nemia token add mints a token for a holder, answered once; ls lists it by name and holder alone; rm retires it', async () => {
   const over = { env: ENV };
-  const added = await handled(TOKEN_ADD, { name: 'cli-ops', agent: 'operator', narrowed: 'read' }, over);
+  const added = await handled(TOKEN_ADD, { name: 'cli-ops', agent: 'operator', clusterroles: 'view' }, over);
   assert.match(added.token, /^[A-Za-z0-9_-]{43}$/);
   assert.deepEqual(
     { ...added, token: '', createdAt: '' },
-    { name: 'cli-ops', holder: 'agent', agent: 'operator', narrowed: 'read', token: '', createdAt: '' },
+    { name: 'cli-ops', holder: 'agent', agent: 'operator', roles: [{ kind: 'ClusterRole', name: 'view' }], token: '', createdAt: '' },
   );
   assert.equal((await callerBy(added.token, 'standing')).kind, 'agent');
 
@@ -324,7 +329,7 @@ test('nemia token add mints a token for a holder, answered once; ls lists it by 
     name: 'cli-ops',
     holder: 'agent',
     agent: 'operator',
-    narrowed: 'read',
+    roles: [{ kind: 'ClusterRole', name: 'view' }],
     createdAt: '',
   });
   const text = JSON.stringify(listed);
@@ -335,6 +340,16 @@ test('nemia token add mints a token for a holder, answered once; ls lists it by 
     handled(TOKEN_ADD, { name: 'cli-x', factory: 'a' }, over),
     (err: unknown) => (err as { _tag?: string })._tag === 'Invalid',
   );
+  for (const asked of [
+    { name: 'cli-none', agent: 'operator' },
+    { name: 'cli-unknown', agent: 'operator', clusterroles: 'no-such-role' },
+    { name: 'cli-role', agent: 'operator', roles: 'reader' },
+  ])
+    await assert.rejects(
+      handled(TOKEN_ADD, asked, over),
+      (err: unknown) => (err as { _tag?: string })._tag === 'Invalid',
+      JSON.stringify(asked),
+    );
   await handled(TOKEN_RM, { name: 'cli-ops' }, over);
   assert.deepEqual(await callerBy(added.token), { kind: 'refused', reason: 'unknown-token' });
   await assert.rejects(handled(TOKEN_RM, { name: 'cli-ops' }, over), (err: unknown) => (err as { _tag?: string })._tag === 'Missing');
@@ -370,7 +385,12 @@ describe("`nemia say` from a step's session says its words as its agent's, by th
     assert.deepEqual(heard(), ['The agent implement writes, not the person: Start with the parser.']);
   });
   s.test("an agent's standing token frames them under its agent; the person's token says them as ever", async () => {
-    const ops = mintPersonToken(ROOT, 'say-ops', new Date(), { kind: 'agent', agent: 'operator', factory: null, narrowed: null });
+    const ops = mintPersonToken(ROOT, 'say-ops', new Date(), {
+      kind: 'agent',
+      agent: 'operator',
+      factory: null,
+      roles: [{ kind: 'ClusterRole', name: 'edit' }],
+    });
     const laptop = mintPersonToken(ROOT, 'say-laptop');
     await sayAs(id, ops, 'Cut', 'it.');
     await sayAs(id, laptop, 'Widen', 'it.');

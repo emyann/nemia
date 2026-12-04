@@ -1,9 +1,10 @@
 import path from 'node:path';
 import { photograph, themeOf, ungrantedTakenBack } from '../board.ts';
 import { expectCount, expectVisible, Refused, settled } from '../checks.ts';
-import { FACTORIES } from '../seed.ts';
+import { DIAMOND, FACTORIES } from '../seed.ts';
+import { mintSessionToken } from '../served.ts';
 import type { PageSpec } from '../visit.ts';
-import { OUT } from '../world.ts';
+import { dropStoredKey, OUT, store } from '../world.ts';
 
 /** The factory the agent's call reaches. */
 const FACTORY = FACTORIES.hiring.name;
@@ -11,12 +12,9 @@ const FACTORY = FACTORIES.hiring.name;
 /** The agent that makes the call, and the name its role and binding take. */
 const AGENT = 'e2e-roles-operator';
 
-/** The name of the agent's standing token, minted for the page and retired after it. */
-const TOKEN = 'e2e-roles-ops';
-
 export default {
   /**
-   * What the Roles page shows and writes: the person mints a store-wide token for an agent, the agent lists a factory's runs with it
+   * What the Roles page shows and writes: an agent's session lists a factory's runs
    * (no role grants it, so the api records the call), and the factory's Roles page lists the call, its command
    * word `get` beside it, offered as a new role. One press writes a ClusterRole and a ClusterRoleBinding named for the agent, and the row
    * then reads granted. The store's Roles page lists the built-in roles, that role and binding, and the call. It takes its writes back —
@@ -26,10 +24,13 @@ export default {
   route: `/factories/${FACTORY}/roles`,
   expect: async (page) => {
     const api = (at: string) => new URL(at, page.url()).href;
-    const minted = await page.request.post(api('/api/tokens'), { data: { name: TOKEN, agent: AGENT } });
-    if (minted.status() !== 201)
-      throw new Refused(`the person mints the agent a token of its own — it answered ${minted.status()}: ${await minted.text()}`);
-    const { token } = (await minted.json()) as { token: string };
+    const { token, key } = mintSessionToken(store!, {
+      agent: AGENT,
+      factory: null,
+      run: null,
+      step: null,
+      task: `${DIAMOND.running.id}-implement`,
+    });
     try {
       const listed = await page.request.get(api(`/api/namespaces/${FACTORY}/runs`), { headers: { authorization: `Bearer ${token}` } });
       if (listed.status() !== 200)
@@ -65,7 +66,7 @@ export default {
     } finally {
       await page.request.delete(api(`/api/clusterrolebindings/${AGENT}`), { data: {} });
       await page.request.delete(api(`/api/clusterroles/${AGENT}`), { data: {} });
-      await page.request.delete(api(`/api/tokens/${TOKEN}`), { data: {} });
+      dropStoredKey(key);
       ungrantedTakenBack();
     }
   },

@@ -1,5 +1,6 @@
 /**
- * The person's standing tokens: `nemia token add <name> [--agent <agent> [--factory <factory>] [--narrow read|act]]` (`tokens.mint`), a
+ * The person's standing tokens: `nemia token add <name> [--agent <agent> [--factory <factory>] [--clusterrole <names>]
+ * [--role <names>]]` (`tokens.mint`), a
  * token minted and printed once, with the header a client sends it in; `nemia token ls` (`tokens.list`), the tokens by name and holder,
  * never a token; and `nemia token rm <name>` (`tokens.retire`), one retired. The api takes each from a token the person holds alone.
  */
@@ -7,11 +8,11 @@ import { type Args, type Token, TOKEN_ADD_WORDS, TOKEN_LS_WORDS, TOKEN_RM_WORDS 
 import { asked } from '../../objects.ts';
 import { said, textArg } from '../requests.ts';
 
-/** Who holds `t`, in a few words: `yours`, or the agent's with its factory and narrowing. */
+/** Who holds `t`, in a few words: `yours`, or the agent's with its factory and roles. */
 const heldBy = (t: Token) =>
   t.holder === 'person'
     ? 'yours'
-    : `${t.agent ?? 'an agent'}'s, ${t.factory === undefined ? 'store-wide' : `in ${t.factory}`}${t.narrowed === undefined ? '' : `, narrowed to ${t.narrowed}`}`;
+    : `${t.agent ?? 'an agent'}'s, ${t.factory === undefined ? 'store-wide' : `in ${t.factory}`}${t.roles === undefined ? '' : `, holding ${t.roles.map((role) => role.name).join(', ')}`}`;
 
 /**
  * `nemia token add`'s runner: the token, shown this once, and the header it is sent in.
@@ -21,12 +22,17 @@ export async function tokenAdd(args: Args) {
   const name = textArg(args, 'name') ?? '';
   const agent = textArg(args, 'agent');
   const factory = textArg(args, 'factory');
-  const narrowed = textArg(args, 'narrowed');
+  const named = (key: string, kind: 'ClusterRole' | 'Role') =>
+    (textArg(args, key) ?? '')
+      .split(',')
+      .filter((role) => role !== '')
+      .map((role) => ({ kind, name: role }));
+  const roles = [...named('clusterroles', 'ClusterRole'), ...named('roles', 'Role')];
   const payload = {
     name,
     ...(agent === undefined ? {} : { agent }),
     ...(factory === undefined ? {} : { factory }),
-    ...(narrowed === 'read' || narrowed === 'act' ? { narrowed } : {}),
+    ...(roles.length === 0 ? {} : { roles }),
   };
   const minted = await asked(TOKEN_ADD_WORDS.name, (c) => c.tokens.mint({ payload }));
   said([

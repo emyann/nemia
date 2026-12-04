@@ -1,7 +1,7 @@
 /**
  * A factory moved to another store, pure, as tables: the factory's file rewritten for the target (`factoryOnTarget`), its file's text as
  * the export carries it (`fileTextOf`), its tree's wiring renamed (`folderOnTarget`), and a card that follows it (`cardMoved`). What the
- * target is given of each repository and volume is proved by its contract (`contracts/factory-move.contract.ts`), not tabled here.
+ * target is given of each volume is proved by its contract (`contracts/factory-move.contract.ts`), not tabled here.
  */
 import { beforeAll, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -32,8 +32,8 @@ const SOURCE: Factory = {
 
 /** Where the target puts each: the clone under its own store, the notes typed as a folder of its own, a volume moved. */
 const TARGET: OnTarget = {
-  repos: { '/src/clones/github.com/acme/shop': '/dst/clones/github.com/acme/shop', '/work/notes': '/srv/journal' },
-  origins: { '/dst/clones/github.com/acme/shop': 'https://git.example/acme/shop.git' },
+  writable: { '/src/clones/github.com/acme/shop': '/dst/clones/github.com/acme/shop', '/work/notes': '/srv/journal' },
+  clonedFrom: { '/dst/clones/github.com/acme/shop': 'https://git.example/acme/shop.git' },
   volumes: { data: '/srv/data' },
   instructionKept: false,
 };
@@ -58,8 +58,19 @@ describe('factoryOnTarget: the factory as the target files it', () => {
       ],
     );
   });
+  test('a read-only volume the target cloned from a URL typed for it keeps that URL as its origin', () => {
+    const moved = factoryOnTarget(SOURCE, {
+      ...TARGET,
+      volumes: { data: '/dst/clones/git.example/acme/data' },
+      clonedFrom: { ...TARGET.clonedFrom, '/dst/clones/git.example/acme/data': 'https://git.example/acme/data.git' },
+    });
+    assert.deepEqual(
+      moved.volumes.filter((v) => v.readOnly),
+      [{ path: '/dst/clones/git.example/acme/data', readOnly: true, name: 'data', origin: 'https://git.example/acme/data.git' }],
+    );
+  });
   test('a whole path typed enters its repositories with no origin', () => {
-    const moved = factoryOnTarget(SOURCE, { ...TARGET, origins: {} });
+    const moved = factoryOnTarget(SOURCE, { ...TARGET, clonedFrom: {} });
     assert.equal(
       moved.volumes.some((v) => v.path === '/srv/journal'),
       true,

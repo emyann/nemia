@@ -1,17 +1,16 @@
 /**
  * The words of `nemia factory move`: a factory read whole from the store one context names and filed on the store another names, its
- * repositories cloned there and its volumes judged there, its cards following it or staying. The client asks the two daemons, each by its
- * own context; neither is asked to write the other. Pure.
+ * volumes given there (a writable one cloned from a git URL or given a folder, a read-only one judged), its cards following it or
+ * staying. The client asks the two daemons, each by its own context; neither is asked to write the other. Pure.
  */
 import type { Args, CommandWords, Spec } from './command.ts';
 import { leftOut } from './commands-flags.ts';
 import { MOVE_CARDS } from './factory-move.ts';
 
 /** The command line `nemia factory move` takes. */
-const MOVE_USAGE =
-  '<name> --to <context> [--from <context>] [--repo <source>=<url|path> ...] [--volume <name>=<path> ...] [--cards follow|stay]';
+const MOVE_USAGE = '<name> --to <context> [--from <context>] [--volume <name>=<url|path> ...] [--cards follow|stay]';
 
-/** `nemia factory move`'s spec: the factory, the contexts, a `--repo` and a `--volume` each as often as needed, and `--cards`. */
+/** `nemia factory move`'s spec: the factory, the contexts, a `--volume` as often as needed, and `--cards`. */
 const MOVE_SPEC: Spec = {
   positionals: [{ key: 'name', takes: 'required', kind: 'name' }],
   flags: [
@@ -30,19 +29,12 @@ const MOVE_SPEC: Spec = {
       twice: 'take --from once: a factory moves from one store.',
     },
     {
-      flag: '--repo',
-      kind: 'text',
-      key: 'repos',
-      many: true,
-      takes:
-        "--repo takes a repository's path on the source and what the target is given for it, a git URL or a folder of its machine by its whole path: --repo <source>=<url|path>",
-    },
-    {
       flag: '--volume',
       kind: 'text',
       key: 'volumes',
       many: true,
-      takes: "--volume takes a volume's name (its path on the source where it has none) and its path on the target: --volume <name>=<path>",
+      takes:
+        "--volume takes a volume's name (its path on the source where it has none) and what the target is given for it, a git URL to clone or a folder of its machine by its whole path: --volume <name>=<url|path>",
     },
     {
       flag: '--cards',
@@ -53,11 +45,22 @@ const MOVE_SPEC: Spec = {
     },
   ],
   unknown: (arg) =>
-    arg.startsWith('-')
-      ? `nemia factory move does not take ${arg}. It takes the factory, --to <context>, --from <context>, --repo <source>=<url|path> and --volume <name>=<path> as often as needed, and --cards follow|stay.`
-      : `nemia factory move moves one factory, and ${arg} is a second: nemia factory move <name> --to <context>, once per factory.`,
+    retiredMoveRepo(arg) ??
+    (arg.startsWith('-')
+      ? `nemia factory move does not take ${arg}. It takes the factory, --to <context>, --from <context>, --volume <name>=<url|path> as often as needed, and --cards follow|stay.`
+      : `nemia factory move moves one factory, and ${arg} is a second: nemia factory move <name> --to <context>, once per factory.`),
   missing: 'nemia factory move takes the factory to move, as nemia get factories lists it: nemia factory move <name> --to <context>.',
 };
+
+/**
+ * Whether `arg` is the retired `--repo` of `nemia factory move`, and, where it is, its refusal: a repository is a writable volume,
+ * given by its name.
+ * @param arg The argument as typed.
+ */
+const retiredMoveRepo = (arg: string) =>
+  arg === '--repo' || arg.startsWith('--repo=')
+    ? 'nemia factory move does not take --repo: a repository a factory works on is a writable volume. Give it with --volume <name>=<url|path>, the volume by its name (nemia get volumes -n <factory>), or by its path on the source where it has none.'
+    : undefined;
 
 /** The values of a many flag, as the parser collected them. */
 const valuesOf = (args: Args, key: string) => {
@@ -65,10 +68,10 @@ const valuesOf = (args: Args, key: string) => {
   return (Array.isArray(value) ? value : typeof value === 'string' ? [value] : []) satisfies readonly string[] as readonly string[];
 };
 
-/** The refusal of a `--repo` or `--volume` value with no `=`, or with nothing on either side of it; null where each holds one. */
-const unpaired = (values: readonly string[], flag: string, form: string) => {
+/** The refusal of a `--volume` value with no `=`, or with nothing on either side of it; null where each holds one. */
+const unpaired = (values: readonly string[]) => {
   const bad = values.find((v) => v.indexOf('=') <= 0 || v.indexOf('=') === v.length - 1);
-  return bad === undefined ? null : `${flag} takes ${form}, and ${bad} is not one: ${flag} ${form}`;
+  return bad === undefined ? null : `--volume takes <name>=<url|path>, and ${bad} is not one: --volume <name>=<url|path>`;
 };
 
 /** What `nemia factory move` refuses of what was typed, before any daemon is asked; null where it takes it. */
@@ -83,9 +86,7 @@ function moveRefused(args: Args) {
   const cards = args['cards'];
   if (cards !== undefined && !MOVE_CARDS.some((word) => word === cards))
     return `--cards takes follow or stay, and ${String(cards)} is neither: --cards follow|stay.`;
-  return (
-    unpaired(valuesOf(args, 'repos'), '--repo', '<source>=<url|path>') ?? unpaired(valuesOf(args, 'volumes'), '--volume', '<name>=<path>')
-  );
+  return unpaired(valuesOf(args, 'volumes'));
 }
 
 /** `nemia factory move`: a factory read whole from one context's store and filed on another's, never trusted there. */
@@ -95,7 +96,7 @@ export const FACTORY_MOVE_WORDS = {
   usage: MOVE_USAGE,
   help: [
     "move a factory to the store another context names: its file, its tree's",
-    'edits and its unstarted cards; its repositories cloned there, left',
+    'edits and its unstarted cards; its volumes given there, left',
     'untrusted; the source kept until nemia delete factories/<name>',
   ],
   spec: MOVE_SPEC,

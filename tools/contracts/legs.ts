@@ -15,8 +15,9 @@
  * verdict, when another is added, and a leg grows by about a fifth of what the orchestrator adds. Should one leg near its limit
  * again, raise `ORCHESTRATOR_LEGS`'s count, and the matrix and `tools/guards/due.ts` with it.
  *
- * Each leg is proved by tsverify's own CLI, never in a process of ours: a verdict is not yet the same in every process (the first item
- * of tsverify's roadmap, "The same verdict on every run"), and the laws here are each one its CLI proved on three runs.
+ * Each leg is proved by tsverify's own CLI, the command a person types to prove one file (`npx tsverify <file>`), so a leg's verdict is
+ * the one they read. Since tsverify 0.9 each contract gets a solver of its own, and the same code gets the same verdict on every run
+ * (its `docs/verdicts.md`).
  *
  * Pure but for `contractFilesUnder`, which reads the files of a folder: `prove.ts` runs a leg's commands.
  */

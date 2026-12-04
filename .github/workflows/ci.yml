@@ -195,10 +195,9 @@ jobs:
 
   contracts:
     # The contracts under each package's contracts/, verified by tsverify (npm run contracts, tools/contracts/prove.ts): any law or
-    # obligation not proved, or a contract it cannot read, exits 1. A verdict is not yet the same on every run: a law near the solver's
-    # work limit can be proved on one run and stop "canceled" on the next, the first item of tsverify's roadmap ("The same verdict on
-    # every run", its docs/roadmap.md). So every law a contract here keeps is one proved on each of three runs of npm run contracts,
-    # with no verdict kept; and the verdict cache below keeps a proof until a file it is keyed by changes.
+    # obligation not proved, or a contract it cannot read, exits 1. Since tsverify 0.9 each contract gets a solver of its own, so the
+    # same code gets the same verdict on every run (tsverify's docs/verdicts.md); the verdict cache below keeps a proof until a file it
+    # is keyed by changes.
     #
     # Eight legs, side by side (tools/contracts/legs.ts says which files each proves, every one by exactly one leg): observe proves
     # domain.ts, approval-refusal gate.ts, each with the few seconds of the file's other contracts, orchestrator-1 to orchestrator-5

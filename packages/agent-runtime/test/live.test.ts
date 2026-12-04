@@ -22,7 +22,10 @@
  *   `api-request-shape`) carries `ToolSearch` and no MCP tool with its definition, and the tool, loaded on demand, still answers.
  * - An attached session's cost across its processes: a resumed query's first result carries on the total its parent saved as it
  *   exited, and a session cut by its holder's let-go prints the turn it was cut in, saves its total, and its resume carries it on
- *   (`docs/harness.md`). What it read is said as diagnostics; what the let-go rests on is asserted.
+ *   (`docs/harness.md`); (c) a session let go while its next call is held at its `PreToolUse` hook, the hook's answer still
+ *   pending as `parked` interrupts it, prints its turn and saves its total too, rather than being killed at the let-go's bound; and
+ *   (d) a turn interrupted with words queued behind it says what the interrupt's receipt lists (`still_queued`) and what the cut
+ *   turn's result names (`user_message_uuids`). What it read is said as diagnostics; what the let-go rests on is asserted.
  * - `say`: a job told to wait for a message naming a file is told a name on its stdin, and writes that file and closes with its
  *   name; an identical job never told writes nothing.
  * - A budget: a job given a cap below one response's cost stops at it, after its first response.
@@ -39,7 +42,7 @@
  *
  *   AE_LIVE=1 npx vitest run test/live.test.ts
  */
-import { test } from 'vitest';
+import { test, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -51,6 +54,7 @@ import { Engine as EngineService } from '../src/index.ts';
 import { builtEngine } from './engine.ts';
 import { Journal } from '../src/core/engine/journal.ts';
 import { TaskState } from '@a2a-js/sdk';
+import { query, type SDKMessage, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { clientOf } from '../src/a2a/client.ts';
 import { codex } from '../src/harness/codex/codex.ts';
 import { codexRolloutFile } from '../src/harness/codex/transcript.ts';
@@ -58,6 +62,8 @@ import { claudeTranscriptFile } from '../src/harness/claude/transcript.ts';
 import { detachedOps } from '../src/harness/detached/detached.ts';
 import { attachedSessions } from '../src/harness/claude/attached.ts';
 import { attachedOptions } from '../src/harness/claude/session-options.ts';
+import type { SpawnRequest } from '../src/harness/seam.ts';
+import { liftSessionDrain, putSessionDrain } from '../src/core/engine/drain.ts';
 import { filesOf, readRun } from '../src/harness/claude/attached-file.ts';
 import { claudeStreamOutput } from '../src/harness/detached/output.ts';
 import { until as waitUntil } from '../src/waits/index.ts';
@@ -1292,10 +1298,102 @@ const totalsOf = (root: string, name: string) => {
 const CUT_BRIEF =
   'First say hello in one word. Then run the shell command `sleep 120` with your Bash tool and wait for it to end. Then say done.';
 const BACK_CLOSEOUT = { type: 'object', properties: { word: { type: 'string' } }, required: ['word'], additionalProperties: false };
+const HELD_BRIEF = 'Run the shell command `echo held` with your Bash tool. Then say done.';
+const QUEUED_BRIEF = 'Run the shell command `sleep 60` with your Bash tool and wait for it to end. Then say done.';
+const QUEUED_WORDS = 'Then say the word beta.';
+
+/** Whether `m` is the session's assistant asking for a Bash call. */
+const asksBash = (m: SDKMessage) =>
+  m.type === 'assistant' &&
+  (m.message.content as { type?: string; name?: string }[]).some((b) => b.type === 'tool_use' && b.name === 'Bash');
+
+/**
+ * Case (d): a session on `query()`'s streaming input, in `cwd` under `config`, told to sleep in a Bash call; once the call runs, words
+ * are pushed behind it and, once the transcript says they are queued, the turn is interrupted. Answers the session's id, its `init`
+ * capabilities, the two words' uuids, the interrupt's receipt, and each result it printed: the cut turn's, and a second one where the
+ * receipt said the words survived it, which then run as a turn of their own. Its input is closed and its messages read to their end
+ * before it answers, whatever happened.
+ * @param t The test, whose waits are bounded by it.
+ * @param cwd The folder the session runs in.
+ * @param config The harness's arguments, as an attached session is given them.
+ */
+const interruptedWithWordsQueued = async (t: TestContext, cwd: string, config: SpawnRequest['config']) => {
+  const lines: SDKUserMessage[] = [];
+  let wake: (() => void) | undefined;
+  let closed = false;
+  const ring = () => {
+    wake?.();
+    wake = undefined;
+  };
+  const push = (content: string) => {
+    const uuid = randomUUID();
+    lines.push({ type: 'user', uuid, message: { role: 'user', content }, parent_tool_use_id: null, session_id: '' });
+    ring();
+    return uuid;
+  };
+  const input = {
+    async *[Symbol.asyncIterator]() {
+      for (;;) {
+        for (let line = lines.shift(); line !== undefined; line = lines.shift()) yield line;
+        if (closed) return;
+        await new Promise<void>((r) => (wake = r));
+      }
+    },
+  };
+  const executable = claudeExecutableOf(process.env.AE_CLAUDE_EXECUTABLE);
+  const options = attachedOptions({ name: 'ae/live-queued/1', brief: QUEUED_BRIEF, cwd, config });
+  const q = query({ prompt: input, options: { ...options, ...(executable ? { pathToClaudeCodeExecutable: executable } : {}) } });
+  const seen: SDKMessage[] = [];
+  const reading = (async () => {
+    try {
+      for await (const m of q) seen.push(m);
+    } catch {}
+  })();
+  const results = () => seen.flatMap((m) => (m.type === 'result' ? [m] : []));
+  const brief = push(QUEUED_BRIEF);
+  try {
+    const init = await waitUntil(
+      t,
+      () => seen.find((m) => m.type === 'system' && m.subtype === 'init') as { session_id: string; capabilities?: string[] } | undefined,
+      'the session started',
+      { everyMs: 500 },
+    );
+    await waitUntil(t, () => seen.some(asksBash), 'the session in its sleep', { everyMs: 500 });
+    const words = push(QUEUED_WORDS);
+    const transcript = claudeTranscriptFile(init.session_id);
+    await waitUntil(
+      t,
+      () => transcript !== undefined && fs.existsSync(transcript) && fs.readFileSync(transcript, 'utf8').includes('"queue-operation"'),
+      'the words queued behind the call',
+      { everyMs: 250 },
+    );
+    const receipt = await q.interrupt();
+    await waitUntil(t, () => results().length >= 1, 'the cut turn printed its result', { everyMs: 500 });
+    if (receipt?.still_queued.includes(words))
+      await waitUntil(t, () => results().length >= 2, 'the words that survived the interrupt answered', { everyMs: 500 });
+    return {
+      sessionId: init.session_id,
+      capabilities: init.capabilities ?? [],
+      brief,
+      words,
+      receipt,
+      results: results().map((r) => ({
+        subtype: r.subtype,
+        uuids: r.user_message_uuids ?? [],
+        text: r.subtype === 'success' ? r.result : undefined,
+        errors: r.subtype === 'success' ? undefined : r.errors,
+      })),
+    };
+  } finally {
+    closed = true;
+    ring();
+    await reading;
+  }
+};
 
 test.skipIf(skip)(
   "an attached session's cost: a resumed query carries on the total its parent saved, and a session cut by a let-go saves its own",
-  { timeout: 10 * 60_000 },
+  { timeout: 15 * 60_000 },
   async (t) => {
     const root = tmp('attached-cost');
     const cwd = tmp('attached-cost-cwd');
@@ -1379,6 +1477,50 @@ test.skipIf(skip)(
       const all = totalsOf(root, name);
       console.log(`(b) resumed: printed ${JSON.stringify(all)}, saved ${JSON.stringify(savedTotals(cut?.sessionId))}`);
       assert.ok((all.at(-1) ?? 0) >= (cutTotals[0] ?? Infinity), "the resume's total carries the cut process's spend on");
+
+      const holder = attachedSessions(root, undefined, { letGoMs: 30_000 });
+      const heldScope = Scope.makeUnsafe();
+      await Effect.runPromise(Scope.provide(holder.hold, heldScope));
+      const quiet = 'ae/live-cost/4';
+      let heldLetGoMs: number | undefined;
+      putSessionDrain(root, { graceMs: 10 * 60_000 });
+      try {
+        await Effect.runPromise(holder.ops.spawn({ name: quiet, brief: HELD_BRIEF, cwd, closeoutSchema: BACK_CLOSEOUT, config }));
+        await waitUntil(t, () => readRun(filesOf(root, quiet).run)?.hold, 'the call held at its hook', { everyMs: 1_000 });
+        const heldAt = Date.now();
+        await Effect.runPromise(Scope.close(heldScope, Exit.void));
+        heldLetGoMs = Date.now() - heldAt;
+      } finally {
+        if (heldLetGoMs === undefined) await Effect.runPromise(Scope.close(heldScope, Exit.void));
+        liftSessionDrain(root);
+      }
+      const held = readRun(filesOf(root, quiet).run);
+      if (held?.sessionId) ids.push(held.sessionId);
+      const heldTotals = totalsOf(root, quiet);
+      const heldSaved = savedTotals(held?.sessionId);
+      console.log(
+        `(c) held at its hook: ${held?.state}, calling ${JSON.stringify(held?.calling)}, printed ${JSON.stringify(heldTotals)}, ` +
+          `saved ${JSON.stringify(heldSaved)}, let-go ${heldLetGoMs} ms of 30000`,
+      );
+      assert.equal(held?.state, 'parked');
+      assert.equal(held?.calling, undefined, 'a call held at its hook was never in flight');
+      assert.equal(heldTotals.length, 1, 'the process parked with its call held at its hook printed its turn as a result');
+      assert.equal(heldSaved.length, 1, 'and saved its running total as it exited, rather than be killed at the bound');
+
+      const queued = await interruptedWithWordsQueued(t, cwd, config);
+      ids.push(queued.sessionId);
+      const [cutTurn] = queued.results;
+      const namedBy = [
+        ...(queued.receipt?.still_queued.includes(queued.words) ? ['receipt'] : []),
+        ...(cutTurn?.uuids.includes(queued.words) ? ['cut result'] : []),
+      ];
+      console.log(
+        `(d) words queued at an interrupt: interrupt_receipt_v1 ${queued.capabilities.includes('interrupt_receipt_v1')}, ` +
+          `brief ${queued.brief}, words ${queued.words}, receipt ${JSON.stringify(queued.receipt)}, ` +
+          `results ${JSON.stringify(queued.results)}, the words named by ${namedBy.join(' and ') || 'neither'}`,
+      );
+      assert.ok(Array.isArray(queued.receipt?.still_queued), 'the interrupt answered with its receipt');
+      assert.ok(cutTurn, 'and the cut turn printed its result');
     } finally {
       for (const id of ids)
         for (const verb of ['stop', 'rm']) {

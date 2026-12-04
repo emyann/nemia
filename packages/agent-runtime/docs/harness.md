@@ -624,6 +624,9 @@ transcript saved, when it has one" (`sdk.d.ts:6517-6519`); this is what that sav
 - **A process killed (`SIGKILL`) prints no result and saves nothing, and its resume counts from nothing**: the resume's first result
   was 0.00037, its own turn alone. So a holder that kills its sessions' Claude Code loses what they spent, which is why the let-go ends
   them through the SDK (`parked`, `harness/claude/attached.ts`) and kills only what outlives its bound.
+- **Unmeasured: a session let go while its next call is held at its `PreToolUse` hook.** `parked` then sends `interrupt` with the
+  hook's callback still pending, and whether the real Claude Code ends the turn without the hook's answer, or waits for it until
+  `ended` kills it at the bound, is unread. Case (c) of the same live test is written to measure it, and has not been run yet.
 
 ## A config folder per factory (2026-12-03)
 

@@ -86,7 +86,9 @@ that turn's one result. `user_message_uuids` on the result is exact in both — 
 `queued_turn_count` is not: it was 0 on a result a second turn followed. So the run file is `idle` only once a result has named every
 word pushed (`answered`, `attached-session.ts`), never once a count of them reaches zero, which case 2 would hold at `working` for good.
 **Unmeasured**: whether the result of an interrupted turn names the words it was cut off from answering, and what a live
-`still_queued` lists — a word named by neither would leave the session reading `working` until its next result.
+`still_queued` lists — a word named by neither would leave the session reading `working` until its next result. Case (d) of
+`test/live.test.ts` (*an attached session's cost*, `AE_LIVE=1`) is written to measure both, and logs the receipt and each result; it
+has not been run yet.
 
 **What is unrecorded.** The SDK's control response to `interrupt` carries a `still_queued` field — the stand-in answers `[]` — and no
 probe recorded what a live Claude Code lists there, nor whether the partial text of the cut turn is listed back anywhere but the

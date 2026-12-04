@@ -1,7 +1,8 @@
 /**
  * A factory's MCP servers as objects (`McpServer`, `McpServerList`, from `objects`), in the factory's namespace: its record as `nemia
  * get mcpservers` lists it (`FACTORY_SERVERS`), each header's value masked (`maskedHeaders`), never a secret served, and the state the
- * harness reports read live, in one ask for the list; why the states were not read, where the look failed, is each server's
+ * harness reports read live, in one ask for the list
+ * (`mcpServerMetadata` reads one server's metadata with no ask); why the states were not read, where the look failed, is each server's
  * `status.error`. The default factory records none. And Nemia's builtin servers (`builtinServerList`), each with its spec alone and no
  * namespace: a server a factory may record, offered, not one any factory has; its headers as Nemia gives
  * them, which name no secret, so the board records it as offered.
@@ -9,10 +10,11 @@
 import { Effect } from 'effect';
 import { StoreRoot } from '../../config/root.store.ts';
 import { API_VERSION, type McpServer, type McpServerList } from 'objects';
+import { partialOf } from '../../kind-table/index.ts';
 import { Missing, type Invalid } from '../../refusal/refusal.ts';
 import { BUILTIN_SERVERS, builtinServers } from '../servers/servers.store.ts';
 import { maskedHeaders, type FactoryServer } from '../servers/index.ts';
-import { FACTORY_SERVERS, type ServerListed, type ServersListing } from '../servers/servers.verb.ts';
+import { FACTORY_SERVERS, serversRecorded, type ServerListed, type ServersListing } from '../servers/servers.verb.ts';
 import { factoryFiled } from './factory.verb.ts';
 import { atRevisions, bornAt, objectsListed, type AtRevisions, type ObjectQuery } from '../../object/listed.verb.ts';
 
@@ -71,16 +73,40 @@ export const mcpServerList = Effect.fn('mcpServerList')(function* (home: string,
   return listed;
 });
 
+/** `Missing` for the server `name` the factory `namespace` records none of, saying how to list or record one. */
+const noServer = (namespace: string, name: string) =>
+  Effect.fail<Missing | Invalid>(
+    new Missing({
+      message: `no server ${name} in the factory ${namespace}: list them with nemia get mcpservers -n ${namespace}, or record it with nemia apply -f server.yaml -n ${namespace}`,
+    }),
+  );
+
 /** The server `name` of the factory `namespace` as an object; `Missing` where it records none of that name. */
 export const mcpServerObject = Effect.fn('mcpServerObject')(function* (home: string, namespace: string, name: string) {
   const found = (yield* serversOf(home, namespace, yield* atRevisions('McpServer', home))).find((s) => s.metadata.name === name);
-  if (found === undefined)
-    return yield* Effect.fail<Missing | Invalid>(
-      new Missing({
-        message: `no server ${name} in the factory ${namespace}: list them with nemia get mcpservers -n ${namespace}, or record it with nemia apply -f server.yaml -n ${namespace}`,
-      }),
-    );
+  if (found === undefined) return yield* noServer(namespace, name);
   return found;
+});
+
+/**
+ * The metadata of the server `name` of the factory `namespace` (Kubernetes' `PartialObjectMetadata`), read from the factory's record
+ * alone: the engine is never asked, so no harness session opens. The same metadata `mcpServerObject` carries; `Missing` where it
+ * records none of that name.
+ * @param home The store's root.
+ * @param namespace The factory's name.
+ * @param name The server's name.
+ */
+export const mcpServerMetadata = Effect.fn('mcpServerMetadata')(function* (home: string, namespace: string, name: string) {
+  const at = yield* atRevisions('McpServer', home);
+  const { factory, listing } = yield* factoryFiled(home, namespace);
+  const record = listing === undefined ? {} : yield* serversRecorded(namespace, home);
+  if (!Object.hasOwn(record, name)) return yield* noServer(namespace, name);
+  return partialOf({
+    name,
+    namespace,
+    creationTimestamp: factory.metadata.creationTimestamp,
+    resourceVersion: at.stamp(namespace, name),
+  });
 });
 
 /**

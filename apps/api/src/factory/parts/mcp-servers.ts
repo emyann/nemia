@@ -1,6 +1,7 @@
 /**
  * The mcpservers and builtin groups' handlers (`objects`' `Api`): a factory's MCP servers as objects, in its namespace — a page of them
- * (`mcpServerList`), one (`mcpServerObject`), each header masked — recorded (`nemia apply -f server.yaml -n <factory>`, a
+ * (`mcpServerList`), one (`mcpServerObject`, or its metadata alone with no state read where the Accept asks, `mcpServerMetadata`),
+ * each header masked — recorded (`nemia apply -f server.yaml -n <factory>`, a
  * header sent as the mask keeping
  * the value stored, `headerWritten`) and taken off (`server rm`), each answered with what it wrote (`written`); its sign-in to one
  * started (a code to type at the provider, or an address to open), read (a waiting one answers what it started with), completed by the
@@ -22,6 +23,7 @@ import {
   FACTORY_SERVER_ADD,
   FACTORY_SERVER_RM,
   mcpServerList,
+  mcpServerMetadata,
   mcpServerObject,
   serverNameRefusal,
   serverSignIn,
@@ -35,7 +37,7 @@ import type { Served } from '../../layer.ts';
 import { factoryNamed, queryOf } from './parts.ts';
 import { answered } from '../../objects/refused.ts';
 import { writeGoes } from '../../definitions/served.ts';
-import { listOrTable, wantsTable } from '../../objects/table.ts';
+import { listOrTable, wantsMetadata, wantsTable } from '../../objects/table.ts';
 import { readsBounded } from '../../objects/answer-bound.ts';
 
 /** The route of the server `name` of `namespace`, as a refusal says it. */
@@ -97,10 +99,12 @@ export const mcpServersHandlers = readsBounded(Api, 'mcpservers', (handlers) =>
       ),
     )
     .handle('get', ({ params: { namespace, name } }) =>
-      answered(async (s) => {
-        named(routeOf('GET', namespace, name), namespace, name);
-        return serverIn(s, namespace, name);
-      }),
+      Effect.flatMap(wantsMetadata, (metadata) =>
+        answered(async (s) => {
+          named(routeOf('GET', namespace, name), namespace, name);
+          return metadata ? s.inRequest(mcpServerMetadata(s.home, namespace, name)) : serverIn(s, namespace, name);
+        }),
+      ),
     )
     .handle('put', ({ params: { namespace, name }, payload }) =>
       answered(async (s) => {

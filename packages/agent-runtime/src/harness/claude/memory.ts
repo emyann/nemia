@@ -17,7 +17,7 @@ const AUTO_MEMORY_OFF: Readonly<Record<string, boolean>> = { autoMemoryEnabled: 
 
 /**
  * Refuses, saying what to write, the `claudeMdExcludes` a task's own settings give where they are not a list of strings: Claude Code
- * takes picomatch globs there (`sdk.d.ts:10298`) and nothing else.
+ * takes picomatch globs there (`sdk.d.ts:10408`) and nothing else.
  * @param read The task's settings, as an object.
  */
 const checkExcludes = (read: Record<string, unknown>) => {

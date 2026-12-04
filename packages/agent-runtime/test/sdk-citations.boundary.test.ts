@@ -7,7 +7,7 @@
  * Prose is not a constraint: a dozen comments across the runtime name a line of the SDK's own declarations, and an SDK bump rewrites
  * that file top to bottom — 0.3.270 to 0.3.308 moved every one of them, some by two hundred lines, 0.3.308 to 0.3.316 every one again,
  * 0.3.316 to 0.3.322 all but the first two, 0.3.322 to 0.3.323 all but the first three, and 0.3.323 to 0.3.325 every one again, and
- * 0.3.325 to 0.3.333 every one again.
+ * 0.3.325 to 0.3.333 every one again, and 0.3.333 to 0.3.336 all but the first two (the earliest, 246-257 and 246, did not move).
  * A citation nobody can check rots into a line that says something else, and a reader who follows it is misled with no warning,
  * which is the same class of fault as a lock that fell behind a range. So each citation is named here with the identifier it stands
  * for, and the cited line — or, for a range, some line of it — must hold that identifier in the installed `sdk.d.ts`. A citation this
@@ -34,29 +34,29 @@ const SDK = path.join(ROOT, 'node_modules', '@anthropic-ai', 'claude-agent-sdk',
 const CLAIMS: Record<string, string> = {
   '246': 'CanUseTool',
   '246-257': 'suggestions',
-  '336': 'matchedAskRule',
-  '1299-1315': 'McpHttpServerConfig',
-  '1349': 'McpServerConfigForProcessTransport',
-  '1365-1420': 'McpServerStatus',
-  '1529': 'ModelInfo',
-  '1808': 'env',
-  '2012': 'includePartialMessages',
-  '2078-2082': 'maxBudgetUsd',
-  '2109': 'mcpServers',
-  '2193': 'permissionPrompts',
-  '2515': 'strictMcpConfig',
-  '2516-2622': 'systemPrompt',
-  '2617-2622': 'systemPrompt',
-  '3411': 'mcpServerStatus',
-  '5052': 'appendSystemPrompt',
-  '6067': 'SDKMessageOrigin',
-  '6389': 'SDKRateLimitEvent',
-  '6403': 'SDKRateLimitInfo',
-  '6404': 'status',
-  '6441-6443': 'total_cost_usd',
-  '6817': 'permissionMode',
-  '10087': 'autoCompactWindow',
-  '10298': 'claudeMdExcludes',
+  '341': 'matchedAskRule',
+  '1324-1340': 'McpHttpServerConfig',
+  '1374': 'McpServerConfigForProcessTransport',
+  '1391-1447': 'McpServerStatus',
+  '1556': 'ModelInfo',
+  '1836': 'env',
+  '2040': 'includePartialMessages',
+  '2106-2110': 'maxBudgetUsd',
+  '2137': 'mcpServers',
+  '2221': 'permissionPrompts',
+  '2544': 'strictMcpConfig',
+  '2545-2651': 'systemPrompt',
+  '2646-2651': 'systemPrompt',
+  '3440': 'mcpServerStatus',
+  '5114': 'appendSystemPrompt',
+  '6140': 'SDKMessageOrigin',
+  '6465': 'SDKRateLimitEvent',
+  '6479': 'SDKRateLimitInfo',
+  '6480': 'status',
+  '6517-6519': 'total_cost_usd',
+  '6896': 'permissionMode',
+  '10197': 'autoCompactWindow',
+  '10408': 'claudeMdExcludes',
 };
 
 /** Every `sdk.d.ts:<n>` and `sdk.d.ts:<n>-<m>` in `text`, by the `<n>` or `<n>-<m>` it cites. */
@@ -119,17 +119,17 @@ test('every sdk.d.ts citation in our prose points at the identifier it claims', 
 });
 
 test('REFUSED: a citation one line off, a citation past the end of the file, and a citation the table does not name', () => {
-  const drifted = citationRefusals(lines, 'a/file.ts', '2192', { '2192': 'permissionPrompts' });
+  const drifted = citationRefusals(lines, 'a/file.ts', '2220', { '2220': 'permissionPrompts' });
   assert.equal(drifted.length, 1, 'a citation one line above the declaration is refused');
-  assert.match(drifted[0], /line 2192 of the installed sdk\.d\.ts/);
+  assert.match(drifted[0], /line 2220 of the installed sdk\.d\.ts/);
   assert.match(drifted[0], /Grep the installed sdk\.d\.ts for permissionPrompts/, 'and says how to correct it');
-  assert.deepEqual(citationRefusals(lines, 'a/file.ts', '2193', { '2193': 'permissionPrompts' }), [], 'and the line itself is not');
+  assert.deepEqual(citationRefusals(lines, 'a/file.ts', '2221', { '2221': 'permissionPrompts' }), [], 'and the line itself is not');
 
-  const narrowed = citationRefusals(lines, 'a/file.ts', '1299-1315', { '1299-1315': 'McpServerStatus' });
+  const narrowed = citationRefusals(lines, 'a/file.ts', '1324-1340', { '1324-1340': 'McpServerStatus' });
   assert.equal(narrowed.length, 1, 'a range that holds a different type than the one claimed is refused');
-  assert.match(narrowed[0], /no line of 1299-1315/);
+  assert.match(narrowed[0], /no line of 1324-1340/);
 
-  const unnamed = citationRefusals(lines, 'a/file.ts', '2193', {});
+  const unnamed = citationRefusals(lines, 'a/file.ts', '2221', {});
   assert.equal(unnamed.length, 1);
   assert.match(unnamed[0], /names no identifier for/, 'a citation nobody wrote a claim for is refused');
 

@@ -362,6 +362,7 @@ export {
   type RequestAttributes,
 } from './request-attributes.ts';
 export { PERSON_APPROVED_RESOURCES, ROLE_ORIGINS, ROLE_REF_KINDS } from './words.ts';
+export { METADATA_ACCEPT, PartialObjectMetadata } from './partial.ts';
 export { Table, TABLE_ACCEPT, TableColumnDefinition, TableRow, tableLines, type TableAsked, pagesWithoutTable } from './table.ts';
 export { Concluded, RECORD_PARTS, RunLines, RunRecord, RunRecordRead, StepCommands, WorkflowPageAddress } from './run-reads.ts';
 export { Gone, ReadFailed, TooLarge, UnsupportedMediaType } from './api-errors.ts';

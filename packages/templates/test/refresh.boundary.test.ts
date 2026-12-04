@@ -1,14 +1,14 @@
 /**
- * sdlc's landing refresh (`sdlc/carried/refresh.ts`, which the landing program `land.ts` runs for the condition `turn` where the factory
- * names a refresh): a run's branch that lacks its base is brought up to it at the landing, the base merged into it in the run's own
+ * sdlc's landing refresh (`sdlc/carried/refresh.ts`, which the landing program `land.ts` runs for the condition `turn` wherever the
+ * branch lacks the base): a run's branch that lacks its base is brought up to it at the landing, the base merged into it in the run's own
  * worktree, the factory's command run to derive again the files it derives, and the result pushed for CI to judge, never forced; the
  * condition `ci` then waits for CI at that head, and the program merges that head once `landed` is due. Two runs that change the same
  * derived files side by side both land so, with no person sequencing them.
  *
  * The bound the refresh keeps is mechanical: the head it pushes is git's plain merge of the reviewed head and the base, differing from
  * it only in the derived paths, every other difference, every path left unmerged and every command that fails refused with `turn` False,
- * nothing pushed and the run's worktree back where it was. A branch that holds the base, a merge the command changes nothing of, and a
- * run given no command, each pass the turn with the head as it was.
+ * nothing pushed and the run's worktree back where it was. A branch that holds the base passes the turn with the head as it was; one that
+ * lacks it has the base merged in and pushed, the command run only where the factory names one, even where it changes nothing.
  *
  * Driven as `land.boundary.test.ts` drives the program (`test/land.ts`): one pass over a served run, a scratch checkout on the base, its
  * `origin` a bare repository, a worktree with the run's branch checked out, as a run's own is, and the stub `gh` of `test/origin.ts`. Its
@@ -124,13 +124,14 @@ test('a branch that holds the base is not refreshed: the command is not run, and
   assert.equal(tipIn(w.bare, RESULT), w.runs[RUN].tip);
 });
 
-test('a clean merge the command changes nothing of pushes nothing: the trial is taken back and the head stands', () => {
+test('a clean merge the command changes nothing of is pushed: CI judges the tree that lands', () => {
   const w = world('clean');
   const r = turn(w, given(commands(w).nothing));
   assert.equal(written(r).status, 'True');
   assert.ok(fs.existsSync(w.marker), 'the command ran');
-  assert.equal(tipIn(w.bare, RESULT), w.runs[RUN].tip, 'nothing is pushed');
-  assert.deepEqual(stands(w.runs[RUN].run), { branch: RESULT, head: w.runs[RUN].tip, clean: true, merging: false });
+  const head = tipIn(w.bare, RESULT);
+  assert.deepEqual(parents(w.repo, head!), [w.runs[RUN].tip, w.moved], 'a merge of the base into the reviewed tip');
+  assert.deepEqual(stands(w.runs[RUN].run), { branch: RESULT, head, clean: true, merging: false });
 });
 
 test('REFUSED: a conflict outside the derived paths, a command that writes outside them, and one that fails; nothing pushed', () => {
@@ -195,10 +196,15 @@ test('REFUSED: a run worktree with uncommitted changes, before anything is merge
   );
 });
 
-test('a factory that names no refresh is given the turn with the command never run, whatever the base did', () => {
-  const w = world('derived');
+test('a factory that names no refresh still has the base merged in and pushed at its turn, with no command run', () => {
+  const w = world('clean');
   const r = turn(w, given(''));
   assert.equal(written(r).status, 'True');
   assert.ok(!fs.existsSync(w.marker));
-  assert.equal(tipIn(w.bare, RESULT), w.runs[RUN].tip);
+  assert.deepEqual(parents(w.repo, tipIn(w.bare, RESULT)!), [w.runs[RUN].tip, w.moved]);
+});
+
+test('REFUSED: a factory that names no refresh, a conflict in the file it would have derived; nothing pushed', () => {
+  const w = world('derived');
+  untouched(w, turn(w, given('')));
 });

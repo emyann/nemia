@@ -86,10 +86,10 @@ sign-off spend no try and wait on a person at once, and so does a refusal after 
 On GitHub, no typecheck, no lint and no test on this machine: nothing here runs Grace's tests for her before the review. Her session
 runs the tests of what she changed, the types and the lint, as the repository's instructions say of a session's checks; CI runs the
 repository's suite on the commit the check pushed, and the `ci` condition waits on it. Land then merges that same pull request, as `build`'s does: a wait node with no session, which waits on the conditions `turn`, `ci`, `landed` and
-`base-ci`, written by the landing program (`land.ts`) and `ci-watch`; the program fast-forwards the checkout once it merged. Where the factory
-names a refresh (`landingRefresh`, `landingDerives`) and the branch lacks the base, the program merges the base into the branch before it writes
-`turn`, installs the merged tree's dependencies where the factory names its `landingInstall`, derives those files again and pushes, and merges that
-head once CI is green at it, as `build`'s README says (the `ci` of the implement step refreshes a conflicting pull request the same way, with no session, so a conflict only in those files costs the round nothing): the landed commit differs from the reviewed head only in the files `landingDerives` names. Main has one guard, whatever the workflow: the required CI context on the head the review read, and
+`base-ci`, written by the landing program (`land.ts`) and `ci-watch`; the program fast-forwards the checkout once it merged. Where the branch
+lacks the base, whether or not the factory names a refresh (`landingRefresh`, `landingDerives`), the program merges the base into the branch before it writes
+`turn`, installs the merged tree's dependencies where the factory names its `landingInstall`, derives those files again where it names a refresh and pushes, and merges that
+head once CI is green at it, one CI run for each such landing, as `build`'s README says (the `ci` of the implement step refreshes a conflicting pull request the same way, with no session, so a conflict only in those files costs the round nothing): the landed commit differs from the reviewed head only in the files `landingDerives` names. Main has one guard, whatever the workflow: the required CI context on the head the review read, and
 a merge that refuses anything but this run's own green pull request. Where the factory's `landingWaitsOnCi` is true (the default),
 the `base-ci` condition is then written from the CI context at the merge commit on the base branch, as `build`'s README says: a red there is re-run once
 first, any red it judged, failing lines or not, and a merge still red, the base turned red, fails the land step though the merge stands, unless the base's tip holds it and is green there, which passes a merge whose own run was

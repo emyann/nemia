@@ -100,7 +100,8 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
   token is an HttpOnly cookie (`TOKEN_COOKIE`) the api sets and clears (`POST` and `DELETE /api/session`, `src/server/session.ts`);
   `callerGate` reads it after the bearer, on the api's own paths alone, sets it again for its whole keeping on each `GET` the
   person's cookie alone signed in (`cookieRenewed`, `src/server/renewal.ts`, proved by `contracts/cookie-renewal.contract.ts`; its
-  keeping and `Secure` in `src/server/keeping.ts`), and says on its 401 whether the store is marked exposed (`exposed`), which the
+  keeping and `Secure` in `src/server/keeping.ts`) unless Forget cleared its token since (`Forgotten`, `src/server/forgotten.ts`: a
+  mark kept in the app's memory for ten minutes, taken off by a sign-in, so a read answered after Forget signs nobody back in), and says on its 401 whether the store is marked exposed (`exposed`), which the
   board's token page reads; the write guard lets it pass the host but not the site,
   and a form of files only with `SCRIPTED_HEADER`, which holds while the api answers no CORS (`test/no-cors.test.ts`).
 - **Who a request is from is resolved before any router** (`callerGate`, `src/caller/caller.ts`): a handler reads `caller` off `Served`,
@@ -150,7 +151,8 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
 - **A server-side `Table`** (Kubernetes' `Accept: application/json;as=Table;g=meta.k8s.io;v=v1`, `TABLE_ACCEPT`) is answered where an
   endpoint declares `Table` beside its list (runs, cards, agents, skills, factories, a factory's MCP servers) and the request accepts
   it (`wantsTable`, `src/objects/table.ts`); its columns are the orchestrator's (`runTable`, `cardTable`, `src/kind-table/`), and a row's
-  object is the item's metadata (`PartialObjectMetadata`) but a card's, the card whole.
+  object is the item's metadata (`PartialObjectMetadata`) but a card's, the card whole. One factory MCP server's `get` answers
+  `PartialObjectMetadata` when the Accept asks for it (`wantsMetadata`, `METADATA_ACCEPT`), read from the record with no ask of the engine.
 - **A feed fixture writes the events the runtime writes**: the runtime decodes its feed, so a fixture event missing a field the
   runtime always writes fails the read, not the assertion you meant.
 - **A handler reads what it needs through `served(c, …)`** (`layer.ts`), never off a module: the engine, the store's root, the

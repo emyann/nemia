@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Locator, Page, Request, Route } from 'playwright';
+import type { Locator, Page, Request, Response, Route } from 'playwright';
 import { HEADER_MASK, type McpServerList } from 'objects';
 import { photograph, themeOf } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
@@ -51,12 +51,11 @@ const isStatesRead = (request: Request) =>
   request.method() === 'GET' && new URL(request.url()).pathname === `/api/namespaces/${FACTORY}/mcpservers`;
 
 /**
- * The api's own answer to a states read, as a map by name, around `act` — the page's load, or a press of Check again — and the network
- * idle after it. A read is made on those two alone, once each, never on the board's poll nor again on the page's mount or focus: every
- * read issued from the start of `act` until the network idles is counted, one is refused but exactly one, and the answer the chips are
- * judged against is that read's, so it is the one that drew them — never a read an earlier navigation left in flight.
+ * The reads of the factory's servers made from the start of `act` until the network idles.
+ * @param page The page whose requests are watched.
+ * @param act What is done meanwhile: a press, a load.
  */
-async function statesRead(page: Page, what: string, act: () => Promise<unknown>) {
+async function statesReadsDuring(page: Page, act: () => Promise<unknown>) {
   const reads: Request[] = [];
   const count = (request: Request) => {
     if (isStatesRead(request)) reads.push(request);
@@ -68,6 +67,17 @@ async function statesRead(page: Page, what: string, act: () => Promise<unknown>)
   } finally {
     page.off('request', count);
   }
+  return reads;
+}
+
+/**
+ * The api's own answer to a states read, as a map by name, around `act` — the page's load, or a press of Check again — and the network
+ * idle after it. A read is made on those two alone, once each, never on the board's poll nor again on the page's mount or focus: every
+ * read issued from the start of `act` until the network idles is counted, one is refused but exactly one, and the answer the chips are
+ * judged against is that read's, so it is the one that drew them — never a read an earlier navigation left in flight.
+ */
+async function statesRead(page: Page, what: string, act: () => Promise<unknown>) {
+  const reads = await statesReadsDuring(page, act);
   if (reads.length !== 1) throw new Refused(`${what} reads the states once — it read them ${reads.length} times`);
   const answer = await reads[0].response();
   if (!answer) throw new Refused(`${what} reads the states — the read got no answer`);
@@ -149,17 +159,9 @@ async function expectSignIn(section: Locator, name: string, state: string | null
 
 /** The factory's Settings page draws no servers section and reads no states: the section is the MCP page's alone. */
 async function settingsHoldsNone(page: Page) {
-  const reads: Request[] = [];
-  const count = (request: Request) => {
-    if (isStatesRead(request)) reads.push(request);
-  };
-  page.on('request', count);
-  try {
-    await page.goto(new URL(`/factories/${FACTORY}/settings`, page.url()).href, { waitUntil: 'load' });
-    await idle(page);
-  } finally {
-    page.off('request', count);
-  }
+  const reads = await statesReadsDuring(page, () =>
+    page.goto(new URL(`/factories/${FACTORY}/settings`, page.url()).href, { waitUntil: 'load' }),
+  );
   await expectVisible(page.locator('[data-factory-settings]'), "the factory's settings page is drawn");
   await expectCount(page.locator('section[data-factory-servers]'), 0, 'and it holds no servers section');
   if (reads.length) throw new Refused(`the settings page reads no states — it read them ${reads.length} times`);
@@ -305,7 +307,8 @@ async function pastesBack(page: Page) {
     await other.goto(page.url(), { waitUntil: 'load' });
     await idle(other);
     const row = other.locator('section[data-factory-servers] [data-factory-server="github"]');
-    await row.getByRole('button', { name: 'Sign in', exact: true }).click();
+    const pressed = await statesReadsDuring(other, () => row.getByRole('button', { name: 'Sign in', exact: true }).click());
+    if (pressed.length) throw new Refused(`pressing Sign in reads no states — it read them ${pressed.length} times`);
     const panel = row.locator('[data-server-sign-in="waiting"]');
     await expectVisible(panel.locator('[data-sign-in-link]'), 'a sign-in started waits, with the address to open');
     const field = panel.getByRole('textbox', { name: 'the address your browser was sent to' });
@@ -331,15 +334,19 @@ async function pastesBack(page: Page) {
     await photograph(other, path.join(OUT, `factory-servers-paste-refused-${await themeOf(other)}.png`), { fullPage: true });
 
     await field.fill(PASTE.landed);
-    const [handed] = await Promise.all([
-      other.waitForResponse((r) => new URL(r.url()).pathname === githubAt('/sign-in/callback'), { timeout: WAIT_MS }),
-      complete.click(),
-    ]);
-    if (handed.status() !== 200) throw new Refused(`the landed address is taken — it was answered ${handed.status()}`);
-    await expectVisible(row.locator('[data-server-sign-in="connected"]'), 'the sign-in reads connected once the paste was taken');
-    await expectVisible(row.locator('[data-server-state="connected"]'), "and the servers are read again: the row's chip says connected");
+    let handed: Response | undefined;
+    const completed = await statesReadsDuring(other, async () => {
+      [handed] = await Promise.all([
+        other.waitForResponse((r) => new URL(r.url()).pathname === githubAt('/sign-in/callback'), { timeout: WAIT_MS }),
+        complete.click(),
+      ]);
+      if (handed.status() !== 200) throw new Refused(`the landed address is taken — it was answered ${handed.status()}`);
+      await expectVisible(row.locator('[data-server-sign-in="connected"]'), 'the sign-in reads connected once the paste was taken');
+      await expectVisible(row.locator('[data-server-state="connected"]'), "and the servers are read again: the row's chip says connected");
+    });
+    if (completed.length !== 1)
+      throw new Refused(`a sign-in that completes reads the states once — it read them ${completed.length} times`);
     await expectCount(row.locator('[data-sign-in-refused]'), 0, 'and the refusal is gone');
-    await idle(other);
     const expected = `request answered 409: POST ${refused.url()}`;
     const seen = problems();
     const others = seen.filter(
@@ -393,16 +400,51 @@ async function reloadsACode(page: Page) {
     await other.goto(page.url(), { waitUntil: 'load' });
     await idle(other);
     const row = other.locator('section[data-factory-servers] [data-factory-server="github"]');
-    await row.getByRole('button', { name: 'Sign in', exact: true }).click();
+    const pressed = await statesReadsDuring(other, () => row.getByRole('button', { name: 'Sign in', exact: true }).click());
+    if (pressed.length) throw new Refused(`pressing Sign in reads no states — it read them ${pressed.length} times`);
     const panel = row.locator('[data-server-sign-in="waiting"]');
     await expectVisible(panel.locator('[data-sign-in-code]', { hasText: 'WDJB-MJHT' }), 'a sign-in by a code shows the code');
     await other.reload({ waitUntil: 'load' });
     await idle(other);
     await expectVisible(panel.locator('[data-sign-in-code]', { hasText: 'WDJB-MJHT' }), 'after a reload the code is drawn again');
-    await panel.getByRole('button', { name: 'Cancel', exact: true }).click();
-    await expectVisible(row.getByRole('button', { name: 'Sign in', exact: true }), 'a cancelled sign-in offers Sign in again');
+    const cancelled = await statesReadsDuring(other, async () => {
+      await panel.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await expectVisible(row.getByRole('button', { name: 'Sign in', exact: true }), 'a cancelled sign-in offers Sign in again');
+    });
+    if (cancelled.length !== 1) throw new Refused(`a completed sign-out reads the states once — it read them ${cancelled.length} times`);
     await expectCount(row.locator('[data-sign-in-code]'), 0, 'and the code is gone');
-    await idle(other);
+  } finally {
+    await other.close();
+  }
+}
+
+/**
+ * A page opened on a server already signed in reads the states once, when it opens: the sign-in's state, held `connected` by `route`,
+ * is no completion this page saw, so it asks nothing more. The row offers Sign out and its chip says `connected`.
+ */
+async function opensSignedIn(page: Page) {
+  const other = await page.context().newPage();
+  try {
+    await other.route(
+      (url) => url.pathname === `/api/namespaces/${FACTORY}/mcpservers`,
+      async (route) => {
+        const read = await route.fetch();
+        const list = (await read.json()) as McpServerList;
+        const items = list.items.map((s) => (s.metadata.name === 'github' ? { ...s, status: { ...s.status, state: 'connected' } } : s));
+        await route.fulfill({ response: read, json: { ...list, items } });
+      },
+    );
+    await other.route(
+      (url) => url.pathname === githubAt('/sign-in'),
+      // oxlint-disable-next-line landmines-testing/no-test-doubles -- servers answered: a state the seed cannot plant
+      (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state: 'connected' }) }),
+    );
+    const opened = await statesReadsDuring(other, () => other.goto(page.url(), { waitUntil: 'load' }));
+    if (opened.length !== 1)
+      throw new Refused(`a page opened on a signed-in server reads the states once — it read them ${opened.length} times`);
+    const row = other.locator('section[data-factory-servers] [data-factory-server="github"]');
+    await expectVisible(row.getByRole('button', { name: 'Sign out', exact: true }), 'the row offers Sign out');
+    await expectVisible(row.locator('[data-server-state="connected"]'), 'and its chip says connected');
   } finally {
     await other.close();
   }
@@ -419,7 +461,10 @@ export default {
    * record and in the list, and Remove takes it off again; a header's value is shown as the mask, and a recorded server loaded back
    * into the form and recorded again keeps the value the record holds. A sign-in waiting is completed by pasting back the address the
    * browser was sent to, and a paste the api refuses is said in the panel (`pastesBack`);
-   * a sign-in by a code is drawn again on a reload, and cancelled (`reloadsACode`). The record is taken back whatever happens.
+   * a sign-in by a code is drawn again on a reload, and cancelled (`reloadsACode`); a page opened on a signed-in server reads the
+   * states once (`opensSignedIn`). A sign-in's press reads none, and its completion or a sign-out reads
+   * them once.
+   * The record is taken back whatever happens.
    *
    * What the api refuses of a record — an `Authorization` header, a local server — is proven in its own tests of the McpServer's
    * write, each answered 422 by name, and not driven through the board, since the e2e's watch counts every 4xx against a page and a
@@ -452,6 +497,7 @@ export default {
       await keepsTheMask(page, section);
       await pastesBack(page);
       await reloadsACode(page);
+      await opensSignedIn(page);
       await settingsHoldsNone(page);
     } finally {
       storeServers(FACTORY, {});

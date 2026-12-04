@@ -2,7 +2,7 @@
  * What every kind's table is built of (`kind-table.ts`, `wiring-table.ts`, `definition-table.ts`): a column, a text cut at its first
  * line, a row's object as Kubernetes gives one (`PartialObjectMetadata`, the item's metadata alone), and a page as a `Table`. Pure.
  */
-import type { ObjectMeta, Table, TableColumnDefinition, TableColumnType } from 'objects';
+import type { ObjectMeta, PartialObjectMetadata, Table, TableColumnDefinition, TableColumnType } from 'objects';
 
 /**
  * A column: its name, what it says, its priority (0 shown by default, 1 when asked wide) and the type of its cells, text by default.
@@ -34,7 +34,8 @@ export const firstLine = (text: string | null | undefined) => {
  * A row's object, as Kubernetes gives one beside a table's row: the item's metadata alone.
  * @param metadata The item's metadata.
  */
-const partialOf = (metadata: ObjectMeta) => ({ kind: 'PartialObjectMetadata', apiVersion: 'meta.k8s.io/v1', metadata });
+export const partialOf = (metadata: ObjectMeta) =>
+  ({ kind: 'PartialObjectMetadata', apiVersion: 'meta.k8s.io/v1', metadata }) satisfies PartialObjectMetadata;
 
 /**
  * A page as a table: its place (`continue`, and the `resourceVersion` it was read at, where it has one), its columns, and a row per

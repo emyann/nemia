@@ -40,8 +40,9 @@ const Cache = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)
 const readCache = Schema.decodeUnknownOption(Cache);
 
 /**
- * What a session of a task is given before it starts, in its config folder: the folder's `.claude.json` seeded where there is none
- * (`claudeSeeded`), and the needs-auth entries of the servers whose token the engine holds taken out (`forgetHeldNeedsAuth`). Never throws.
+ * What a session of a task is given before it starts, in its config folder: the folder's `.claude.json` given the trust of each folder
+ * the engine's own file trusts and it says nothing of (`claudeSeeded`), and the needs-auth entries of the servers whose token the engine
+ * holds taken out (`forgetHeldNeedsAuth`). Never throws.
  * @param folder The task's harness folder, or undefined for the engine's own.
  * @param held The names of the task's servers whose token is held, from `SpawnRequest.mcpTokenFiles`.
  */

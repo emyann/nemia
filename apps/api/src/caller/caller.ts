@@ -16,7 +16,7 @@
  * needs one, a session's where it needs a standing one, and a token the store never minted or whose try is no longer the live one, are
  * refused 401 (`Unauthorized`, with its reason), answered by `answerError` (app.ts); on the MCP port with `WWW-Authenticate: Bearer`.
  */
-import { Effect } from 'effect';
+import { Clock, Effect } from 'effect';
 import { TaggedError } from 'effect/Data';
 import type { MiddlewareHandler } from 'hono';
 import { deleteCookie, setCookie } from 'hono/cookie';
@@ -27,6 +27,7 @@ import { CLAIM_SEGMENT, LINK_CLAIM_PATH, MCP_PATH, OPEN_METHOD, PAIRINGS_PATH } 
 import type { Presented } from '../../contracts/cookie-renewal.contract.ts';
 import { bearerOf, cookieTokenOf } from '../guard.ts';
 import { type ApiEnv, type Served, traceOf } from '../layer.ts';
+import { Forgotten } from '../server/forgotten.ts';
 import { cookieRenewed } from '../server/renewal.ts';
 import { httpsBy, KEPT_SECONDS } from '../server/keeping.ts';
 import { Engine, runPlaced, StoreConfig, StoreRoot } from '../store.ts';
@@ -133,7 +134,8 @@ async function callerBy(c: Parameters<MiddlewareHandler<ApiEnv>>[0], token: stri
  * route has of a token (`needOf`) judged with the token it presents. A refusal on the MCP port says `WWW-Authenticate: Bearer`, as a
  * client of the port reads it; a refusal of a token presented by the board's cookie alone clears the cookie, so a browser holding one
  * gone stale (its token removed with `nemia token rm`) sends none after, and the board's token page asks for another. A read the
- * person's cookie alone signed in sets the cookie again for its whole keeping (`cookieRenewed`), so a board in use stays signed in.
+ * person's cookie alone signed in sets the cookie again for its whole keeping (`cookieRenewed`), so a board in use stays signed in,
+ * unless Forget cleared its token while the read was answered (`Forgotten`).
  * @param c The request's context, given the caller.
  * @param next The rest of the request's handling, reached once the caller is put.
  */
@@ -150,7 +152,13 @@ export const callerGate: MiddlewareHandler<ApiEnv> = async (c, next) => {
   c.set('caller', judged.caller);
   await next();
   const token = cookieTokenOf(c);
-  if (token !== undefined && cookieRenewed(c.req.method, judged.presented, judged.caller.kind))
+  if (token === undefined) return;
+  const forgotten = await c.var.runtime.runPromise(
+    Effect.gen(function* () {
+      return (yield* Forgotten).forgotten(token, yield* Clock.currentTimeMillis);
+    }),
+  );
+  if (cookieRenewed(c.req.method, judged.presented, judged.caller.kind, forgotten))
     setCookie(c, TOKEN_COOKIE, token, {
       path: '/',
       httpOnly: true,

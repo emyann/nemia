@@ -7,14 +7,15 @@
  * provider's page, where the provider offers one, or an address to open in the browser, where the provider sends the browser back to a
  * callback. The board reads the sign-in's state on every load of the page, which the api answers from memory and spawns nothing for, so a
  * sign-in that waits is drawn again with the way to finish it and a Cancel; it polls every 2 seconds while one waits, and once it reads
- * `connected` the servers are read again, so the row's chip says what a session now finds. No secret or token is typed or shown.
+ * `connected` after this page saw it wait, the servers are read again once, so the row's chip says what a session now finds; so they are
+ * after a sign-out completes. Pressing Sign in reads the servers no more than opening the page does. No secret or token is typed or shown.
  *
  * By the browser, where the daemon runs on another machine than the person's browser, the provider sends the browser back to a
  * `localhost` address the daemon's machine alone listens on, and that page fails to load. So the person may paste the address the
  * browser was sent to, and Complete hands it to the waiting sign-in (`completeSignIn`); a refusal is said in the panel, and the state is
  * read again. The pasted address is sent once and kept nowhere.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Body, Button, TextField } from '@/components/ui/ds';
 import { Pending, TEXT_LINK } from '@/components/look';
@@ -236,7 +237,10 @@ export function ServerSignIn({ factory, server, state, oauth }: { factory: strin
     void queryClient.invalidateQueries({ queryKey: stateQuery.queryKey, exact: true });
     void queryClient.invalidateQueries({ queryKey: servers.queryKey, exact: true });
   };
-  const signIn = useMutation({ mutationFn: () => signInServer(factory, server), onSuccess: reread });
+  const signIn = useMutation({
+    mutationFn: () => signInServer(factory, server),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: stateQuery.queryKey, exact: true }),
+  });
   const signOut = useMutation({ mutationFn: () => signOutServer(factory, server), onSuccess: reread });
   const [pasted, setPasted] = useState('');
   const complete = useMutation({
@@ -245,10 +249,16 @@ export function ServerSignIn({ factory, server, state, oauth }: { factory: strin
     onSettled: () => void queryClient.invalidateQueries({ queryKey: stateQuery.queryKey, exact: true }),
   });
   const held = useQuery({ ...stateQuery, enabled: oauth }).data;
-  const connected = held?.state === 'connected';
+  const heldState = held?.state;
+  const sawWaiting = useRef(false);
   useEffect(() => {
-    if (connected) void queryClient.invalidateQueries({ queryKey: servers.queryKey, exact: true });
-  }, [connected, queryClient, servers.queryKey]);
+    if (heldState === 'waiting') {
+      sawWaiting.current = true;
+      return;
+    }
+    if (heldState === 'connected' && sawWaiting.current) void queryClient.invalidateQueries({ queryKey: servers.queryKey, exact: true });
+    if (heldState !== undefined) sawWaiting.current = false;
+  }, [heldState, queryClient, servers.queryKey]);
   const shown = signInShownOf(state, oauth, held);
   if (shown === null) return null;
   const failed = signIn.error ?? signOut.error ?? complete.error;

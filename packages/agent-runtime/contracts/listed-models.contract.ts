@@ -1,6 +1,6 @@
 /**
  * The models a harness lists for a session, by their canonical ids (src/harness/claude/models.ts, `listedOf`): read off the rows the
- * Agent SDK's `Query.supportedModels()` answers (`ModelInfo`, sdk.d.ts:1529). A row's `value` may be an alias (`opus`) whose
+ * Agent SDK's `Query.supportedModels()` answers (`ModelInfo`, sdk.d.ts:1556). A row's `value` may be an alias (`opus`) whose
  * `resolvedModel` is "the canonical wire model id this row's `value` resolves to"; the canonical id of a row is its `resolvedModel`, else
  * its `value`. A model is listed once by that id, with the words that resolve to it kept as its aliases (so a refusal can say what `opus`
  * stands for), and with the facts of the first row that names it: its display name, whether it keeps auto mode, and its effort levels,

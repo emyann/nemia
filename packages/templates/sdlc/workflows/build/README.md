@@ -36,7 +36,7 @@ notes of implement, review and land each open with the answer and hold a part fo
   pull request is opened. Land is the landing program's: it stages every result branch in one `git merge --no-ff --no-commit` in the repository's own checkout, once it is clean on the base, runs `localCheck` on the merged tree, and commits the merge on its exit 0 or takes it back and writes False. The message is the first line of the run's brief and one line per commit of the result. `localCheck` is the only judge, so it runs the tests.
 - **`github: true`: on GitHub** (`nemia factory add --template … --set github=true`). Implement pushes its branch and opens a pull request through the factory's `github` MCP server, its check runs
   `roundCheck`, and the `ci` condition waits on the CI context `ciCheck` names, which the factory's `ci-watch` program writes; the landing program merges that
-  pull request on GitHub; the land step waits on the conditions `turn`, `ci` (CI at the head that will be merged, refreshed or not), `landed` and `base-ci`, the wait on the base branch's CI.
+  pull request on GitHub; the land step waits on the conditions `turn`, `ci` (CI at the head that will be merged, brought up to the base), `landed` and `base-ci`, the wait on the base branch's CI.
   Where neither the head's tree nor the base branch's declares a CI workflow under `.github/workflows`, `declares-ci` says so (a change that removes the base's workflow is still judged by its context) and the `local` check runs the factory's `localCheck`, the program writing `ci` `True` within one pass, and the landing merges the pull request with no context: nothing waits on CI that will not come.
   The rest of this README, but where it says otherwise, is this way's.
 
@@ -106,23 +106,25 @@ is true, and `landed` alone with no remote. The landing program (`land`, `progra
 runs one at a time and writes `turn` and `landed`; `ci-watch` writes `ci` and `base-ci`. `land` passes as `ci-watch` does: on each change to the factory's runs and every 30 s at the latest (`WF_LAND_SECONDS`), a woken pass reading GitHub and git only for what the store moved (a condition nothing is written for yet, or a `turn` whose slot was freed). Where the watch ends or the installed `nemia` refuses it, the program starts it again and the passes go on.
 
 - `turn` is the landing's one slot. Only one run at a time holds it True with `landed` undecided, the oldest run first; every other run's
-  land step waits, saying which run it is behind. Where the factory names a refresh — `landingRefresh`, a command of its own that derives
-  files from the tree, and `landingDerives`, the paths it owns — and the pull request's head lacks the base, the program refreshes the
-  head before it writes `turn` (`refresh.ts`): it merges the base into the branch in the run's worktree, runs there the factory's
-  `landingInstall` where it names one, so the command reads the dependencies the merged tree names, then the refresh, refuses and takes the
-  merge back where anything is left unmerged, the install or the command fails, or the result differs from git's plain merge outside the
-  derived paths, and otherwise commits it and pushes the branch with no force. So two runs that change one derived file side by side both
-  land: the landed commit differs from the reviewed head only in the files `landingDerives` names.
-- `ci` is CI at the head that will be merged, refreshed or not: the `ci-watch` program writes it, with its one re-run of a red that is not the
+  land step waits, saying which run it is behind. Where the pull request's head lacks the base, whether or not the factory names a
+  refresh, the program brings the head up before it writes `turn` (`refresh.ts`): it merges the base into the branch in the run's
+  worktree, runs there the factory's `landingInstall` where it names one, so the command reads the dependencies the merged tree names, then
+  its refresh (`landingRefresh`, a command of its own that derives files from the tree, and `landingDerives`, the paths it owns) where it
+  names one, refuses and takes the merge back where anything is left unmerged, the install or the command fails, or the result differs
+  from git's plain merge outside the derived paths, and otherwise commits it and pushes the branch with no force, even where the merge
+  changed nothing, so `ci` judges the tree that lands. That costs one CI run for each landing whose head lacks the base: in a burst the
+  landings wait one CI run each, not a few minutes. Two runs that change one derived file side by side both land: the landed commit
+  differs from the reviewed head only in the files `landingDerives` names.
+- `ci` is CI at the head that will be merged, brought up to the base: the `ci-watch` program writes it, with its one re-run of a red that is not the
   change's. The refresh of a round's conflicting pull request is made for the `ci` of the implement step; the land step's is this `turn`.
 - `landed` is the merge. On GitHub the program merges this run's own pull request with a merge commit (`gh pr merge --merge
   --match-head-commit <head>`, never `--delete-branch`: GitHub deletes the head branch) whose message is the pull request's title and
   description, then fast-forwards the repository's checkout where it is clean on the base and behind. It merges nothing but a pull request
   that is the run's own — not a draft, based on the base branch, its head the tip of the run's result branch — mergeable, with the CI
-  context green at its head, current where the factory refreshes, and leaving no result branch of the run out (`git cherry`, so a
-  part taken as a commit of its own counts as taken). Current means the head holds the base, or, where the base moved past it, that the
-  refresh tried again on it and taken back changes nothing: GitHub's merge of the head then holds the tree the refresh would have made.
-  Otherwise `landed` refuses, and the next turn refreshes the head. With no remote it stages every result branch of the run in one `git merge --no-ff
+  context green at its head, holding the base, and leaving no result branch of the run out (`git cherry`, so a
+  part taken as a commit of its own counts as taken). Holding the base is read after a fetch: where the base moved after the turn (a
+  release merge, a person's merge, another landing), `landed` refuses with `nemia retry <run> land --recheck`, and the next turn brings
+  the head up again and waits for `ci` on it. With no remote it stages every result branch of the run in one `git merge --no-ff
   --no-commit` in the repository's own checkout, which must be clean on the base with no merge in progress, runs `localCheck` on the merged
   tree, and commits it, or takes it back and writes False. The message there is the first line of the run's brief as its subject and one
   line per commit of the result branches as its body.

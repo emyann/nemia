@@ -9,7 +9,9 @@
  *
  * - `feed.jsonl`, the head, where lines are appended. One no rotation wrote has no header, and its byte at offset p has cursor p. A
  *   rotated one begins with `{"feedBase":B}`, padded to `HEADER_BYTES`, and the byte p bytes after its header has cursor B + p.
- * - `feed.sealed.jsonl`, what the rotations kept of the lines before the cursor its header names (`{"sealedTo":S}`, padded the
+ * - `feed.sealed.jsonl`, bounded: a rotation keeps only the lines that end within `FEED_FILE_BYTES` of the end, and the file then
+ *   begins with a floor record, `{"c":F,"expired":true}`, standing for every line before cursor F; a read from before F is answered
+ *   `expired`. It holds what the rotations kept of the lines before the cursor its header names (`{"sealedTo":S}`, padded the
  *   same), one record per line or run of lines, in order and contiguous from cursor 0: a line kept, `{"c":<its end>,"entry":…}`,
  *   and a run of lines forgotten, `{"c":<the run's end>,"lines":[<each line's bytes>]}`, so a reader counts the forgotten lines
  *   after its cursor exactly.
@@ -27,9 +29,13 @@ import { instantNow } from './now.ts';
 import { countLock, countRead, countWrite } from './tally.ts';
 import { replaceFile } from '../replace.ts';
 import { alive } from '../../process/alive.ts';
+import { feedBound } from './feed-bound.ts';
 
 /** How long an append or a rotation waits for the feed's lock held by a live process before it fails, naming the holder. */
 export const FEED_LOCK_WAIT_MS = 2_000;
+
+/** How much of the feed one file holds: the head is rotated once it holds this much, and a rotation keeps this much of the history. */
+export const FEED_FILE_BYTES = 16 * 1024 * 1024;
 
 /**
  * The bytes of a header, `{"feedBase":B}` or `{"sealedTo":S}` padded with spaces, and its line break.
@@ -127,16 +133,23 @@ const openFeedFile = (file: string, key: 'feedBase' | 'sealedTo', whole = false)
 const bytesOf = (o: Opened, from: number, length: number) =>
   o.whole ? o.whole.subarray(from, from + Math.max(0, length)) : bytesAt(o.fd, from, length);
 
-/** A sealed record: a line kept (`entry`), or a run of lines forgotten (`lines`, each one's bytes), ending at cursor `c`. */
-type Sealed = { c: number; entry?: unknown; lines?: number[] };
+/**
+ * A sealed record: a line kept (`entry`), or a run of lines forgotten (`lines`, each one's bytes), ending at cursor `c`; or, first in
+ * the file, the floor (`expired`): every line before cursor `c` was dropped by size.
+ */
+type Sealed = { c: number; entry?: unknown; lines?: number[]; expired?: boolean };
 
-/** The records of an open sealed file, in order. */
-const sealedRecords = (sealed: Opened) =>
-  bytesOf(sealed, sealed.at, sealed.size - sealed.at)
+/** The records of an open sealed file, in order, and its floor (0 where it has no floor record). */
+const sealedRecords = (sealed: Opened) => {
+  const all = bytesOf(sealed, sealed.at, sealed.size - sealed.at)
     .toString('utf8')
     .split('\n')
     .filter(Boolean)
     .map((line) => parsed(line) as Sealed);
+  const first = all[0];
+  const floor = first?.expired ? first.c : 0;
+  return { floor, records: first?.expired ? all.slice(1) : all };
+};
 
 /** How many of the forgotten lines of `run`, which ends at `c`, end after `after`. */
 const forgottenAfter = (run: readonly number[], c: number, after: number) => {
@@ -168,34 +181,40 @@ const headLines = (head: Opened, from: number) => {
 };
 
 /** A read's answer, `forgotten` said only when a line was. */
-const answer = (entries: unknown[], cursor: number, forgotten: number) => ({
+const answer = (entries: unknown[], cursor: number, forgotten: number, expired = 0) => ({
   entries,
   cursor,
   ...(forgotten ? { forgotten } : {}),
+  ...(expired ? { expired } : {}),
 });
 
 /** No line read, at `cursor`. */
-const nothingAt = (cursor: number) => ({ entries: [] as unknown[], cursor, forgotten: 0 });
+const nothingAt = (cursor: number) => ({ entries: [] as unknown[], cursor, forgotten: 0, expired: 0 });
 
-/** The sealed file's records after `after`: the lines kept, the cursor past the last record, and the lines forgotten. */
+/**
+ * The sealed file's records after `after`: the lines kept, the cursor past the last record, the lines forgotten, and the floor
+ * where `after` is before it (else 0).
+ */
 const readSealed = (sealed: Opened, after: number) => {
   const entries: unknown[] = [];
   let cursor = after;
   let forgotten = 0;
-  for (const record of sealedRecords(sealed)) {
+  const { floor, records } = sealedRecords(sealed);
+  for (const record of records) {
     if (record.c <= after) continue;
     if (record.lines) forgotten += forgottenAfter(record.lines, record.c, after);
     else entries.push(record.entry);
     cursor = record.c;
   }
-  return { entries, cursor, forgotten };
+  return { entries, cursor, forgotten, expired: after < floor ? floor : 0 };
 };
 
 /**
  * The feed under `root` after `after`: the sealed lines kept past it, then the head's complete lines past it, in order; the cursor
  * past the last read, or the end of the feed for a cursor past it (a store wiped since), never before what the sealed file holds,
  * though the head was opened before a rotation; and how many lines after `after` were forgotten. No feed at all is nothing, at the
- * cursor given.
+ * cursor given. A cursor before the floor the sealed file keeps (the lines a rotation dropped by size) is answered with `expired`, the
+ * floor, and the lines kept after it.
  * @param root The store's folder.
  * @param after The cursor to read past, as a read before answered it; 0 reads the whole feed.
  */
@@ -205,14 +224,14 @@ export const readFeed = (root: string, after: number) => {
   const sealed = openFeedFile(files.sealed, 'sealedTo', after === 0);
   try {
     if (!head && !sealed) return answer([], after, 0);
-    const { entries, cursor, forgotten } = sealed && after < sealed.base ? readSealed(sealed, after) : nothingAt(after);
+    const { entries, cursor, forgotten, expired } = sealed && after < sealed.base ? readSealed(sealed, after) : nothingAt(after);
     const base = head?.base ?? sealed?.base ?? 0;
     const end = Math.max(head ? base + head.size - head.at : base, sealed?.base ?? 0);
     const from = Math.max(cursor, base);
-    if (!head || from >= end) return answer(entries, Math.min(cursor, end), forgotten);
+    if (!head || from >= end) return answer(entries, Math.min(cursor, end), forgotten, expired);
     const read = headLines(head, from);
     for (const line of read.lines) entries.push(parsed(line.text));
-    return answer(entries, read.end > from ? read.end : cursor, forgotten);
+    return answer(entries, read.end > from ? read.end : cursor, forgotten, expired);
   } finally {
     if (head) fs.closeSync(head.fd);
     if (sealed) fs.closeSync(sealed.fd);
@@ -358,7 +377,16 @@ export const feedLinesOf = (root: string, taskIds: readonly string[]) => {
  * Where a sealed file being written stands: its descriptor, the run of lines forgotten not yet written, the last cursor, the count,
  * and the count by task (`byTask`).
  */
-type Writing = { fd: number; at: number; prev: number; run: number[]; forgotten: number; byTask: Map<string, number> };
+type Writing = {
+  fd: number;
+  at: number;
+  prev: number;
+  run: number[];
+  forgotten: number;
+  byTask: Map<string, number>;
+  floor: number;
+  dropped: boolean;
+};
 
 /** Write `text` at the end of what `w` has written. */
 const put = (w: Writing, text: string) => {
@@ -374,13 +402,21 @@ const flushRun = (w: Writing) => {
   w.run = [];
 };
 
-/** One line, ending at cursor `c`, written kept or added to the run forgotten, as `forget` says. */
+/**
+ * One line, ending at cursor `c`, written kept, added to the run forgotten as `forget` says, or dropped where it ends at or before
+ * the floor.
+ */
 const sealLine = (w: Writing, entry: unknown, c: number, forget: ReadonlySet<string>) => {
   const id = taskIdOf(entry);
-  if (typeof id === 'string' && forget.has(id)) {
-    w.run.push(c - w.prev);
+  const forgets = typeof id === 'string' && forget.has(id);
+  if (forgets) {
     w.forgotten++;
     w.byTask.set(id, (w.byTask.get(id) ?? 0) + 1);
+  }
+  if (c <= w.floor) {
+    w.dropped = true;
+  } else if (forgets) {
+    w.run.push(c - w.prev);
   } else {
     flushRun(w);
     put(w, `${JSON.stringify({ c, entry })}\n`);
@@ -390,13 +426,19 @@ const sealLine = (w: Writing, entry: unknown, c: number, forget: ReadonlySet<str
 
 /** A run of lines a former rotation forgot, carried on, merged with the run before it. */
 const sealRun = (w: Writing, run: readonly number[], c: number) => {
-  w.run.push(...run);
+  if (c <= w.floor) w.dropped = true;
+  else w.run.push(...run);
   w.prev = c;
 };
 
 /** The head's complete lines from cursor `from`, sealed into `w`; answers the cursor past the last. */
 const sealHead = (w: Writing, head: Opened, from: number, forget: ReadonlySet<string>) => {
   const read = headLines(head, from);
+  return sealRead(w, read, forget);
+};
+
+/** The lines `read` of the head, sealed into `w`; answers the cursor past the last. */
+const sealRead = (w: Writing, read: ReturnType<typeof headLines>, forget: ReadonlySet<string>) => {
   for (const line of read.lines) sealLine(w, parsed(line.text), line.c, forget);
   return read.end;
 };
@@ -436,18 +478,24 @@ const replaceWith = (file: string, bytes: Uint8Array) => {
  * The sealed file up to the end of the head's complete lines, written beside it with every line of a task in `forget` dropped
  * into a run: the records already sealed carried on, then the head's lines. Answers where it stands, and the cursor it reached.
  */
-const sealUpTo = (root: string, seen: Seen, forget: ReadonlySet<string>) => {
-  const tmp = `${feedFiles(root).sealed}.${randomUUID()}.tmp`;
-  const w: Writing = { fd: fs.openSync(tmp, 'w'), at: 0, prev: 0, run: [], forgotten: 0, byTask: new Map() };
-  put(w, headerLine('sealedTo', 0));
-  if (seen.sealed) {
-    for (const record of sealedRecords(seen.sealed)) {
-      if (record.lines) sealRun(w, record.lines, record.c);
-      else sealLine(w, record.entry, record.c, forget);
-    }
-  }
+const sealUpTo = (root: string, seen: Seen, forget: ReadonlySet<string>, fileBytes: number) => {
   const sealedTo = seen.sealed?.base ?? 0;
-  const reached = seen.head ? sealHead(w, seen.head, Math.max(sealedTo, seen.head.base), forget) : sealedTo;
+  const sealed = seen.sealed ? sealedRecords(seen.sealed) : { floor: 0, records: [] };
+  const read = seen.head ? headLines(seen.head, Math.max(sealedTo, seen.head.base)) : { lines: [], end: sealedTo };
+  const bound = feedBound({ end: read.end, sealedTo, floor: sealed.floor }, fileBytes).floor;
+  let floor = sealed.floor;
+  for (const c of [...sealed.records.map((r) => r.c), ...read.lines.map((l) => l.c)]) if (c <= bound && c > floor) floor = c;
+  const tmp = `${feedFiles(root).sealed}.${randomUUID()}.tmp`;
+  const w: Writing = { fd: fs.openSync(tmp, 'w'), at: 0, prev: 0, run: [], forgotten: 0, byTask: new Map(), floor, dropped: false };
+  put(w, headerLine('sealedTo', 0));
+  if (floor > 0) put(w, `${JSON.stringify({ c: floor, expired: true })}\n`);
+  w.dropped = false;
+  for (const record of sealed.records) {
+    if (record.lines) sealRun(w, record.lines, record.c);
+    else sealLine(w, record.entry, record.c, forget);
+  }
+  const reached = seen.head ? sealRead(w, read, forget) : sealedTo;
+  w.dropped = floor > sealed.floor;
   return { w, tmp, reached };
 };
 
@@ -456,17 +504,19 @@ const staleHead = (now: Seen) => now.head !== undefined && now.sealed !== undefi
 
 /**
  * Under the lock, with `now` the files as the lock found them: the head's lines written since `sealUpTo` read it sealed too, then,
- * when a line was forgotten or the head is stale (`staleHead`), the sealed file renamed into place with its cursor, and a new head
+ * when a line was forgotten or dropped by size, the head is stale (`staleHead`) or is due (`feedBound`), the sealed file renamed
+ * into place with its cursor, and a new head
  * that begins there (with any bytes of a write cut short after its last line, so no cursor goes back). Answers how many lines
  * were forgotten; the file written beside the sealed one is gone either way.
  */
-const sealTail = (root: string, now: Seen, built: Built, forget: ReadonlySet<string>) => {
+const sealTail = (root: string, now: Seen, built: Built, forget: ReadonlySet<string>, fileBytes: number) => {
   const { w } = built;
   const head = now.head;
   let renamed = false;
   try {
     const end = head ? sealHead(w, head, built.reached, forget) : built.reached;
-    if (!w.forgotten && !staleHead(now)) return 0;
+    const due = feedBound({ end, sealedTo: now.sealed?.base ?? 0, floor: w.floor }, fileBytes).due;
+    if (!w.forgotten && !w.dropped && !due && !staleHead(now)) return 0;
     flushRun(w);
     const header = Buffer.from(headerLine('sealedTo', end));
     fs.writeSync(w.fd, header, 0, header.length, 0);
@@ -490,11 +540,11 @@ const sealTail = (root: string, now: Seen, built: Built, forget: ReadonlySet<str
  * One attempt at a rotation (`rotateFeed`): the sealed file built outside the lock, then, under it, finished and renamed into place
  * unless another rotation changed the files meanwhile, which answers `undefined`; and `then`, under the same lock.
  */
-const rotateOnce = (root: string, forget: ReadonlySet<string>, then: () => void, waitMs: number) => {
+const rotateOnce = (root: string, forget: ReadonlySet<string>, then: () => void, waitMs: number, fileBytes: number) => {
   const seen = seeFeed(root, true);
   let built: Built | undefined;
   try {
-    built = sealUpTo(root, seen, forget);
+    built = sealUpTo(root, seen, forget, fileBytes);
     const b = built;
     return withFeedLock(
       root,
@@ -504,7 +554,7 @@ const rotateOnce = (root: string, forget: ReadonlySet<string>, then: () => void,
           if (!sameFiles(seen, now)) return undefined;
           const bytesBefore = sizeOf(now);
           built = undefined;
-          const linesForgotten = sealTail(root, now, b, forget);
+          const linesForgotten = sealTail(root, now, b, forget, fileBytes);
           then();
           const after = seeFeed(root);
           const bytesAfter = sizeOf(after);
@@ -528,16 +578,24 @@ const rotateOnce = (root: string, forget: ReadonlySet<string>, then: () => void,
 /**
  * Rotate the feed under `root` so that no line of a task in `forget` is left, every cursor keeping its place, then run `then`
  * under the same lock. The history is read and the sealed file written outside the lock; under it, only the lines appended
- * since, and two renames: a rotation that met another's work done meanwhile starts again, ten times at most. Nothing is renamed
- * when no line was forgotten.
+ * since, and two renames: a rotation that met another's work done meanwhile starts again, ten times at most. Every rotation keeps
+ * only the lines that end within `fileBytes` of the feed's end (the floor, `feedBound`). Nothing is renamed when no line was
+ * forgotten or dropped and the head is not due.
  * @param root The store's folder.
  * @param forget The ids of the tasks whose lines the rotation leaves out.
  * @param then What to run under the lock once the feed is rotated.
  * @param waitMs How long to wait for a live holder of the lock, in milliseconds.
+ * @param fileBytes How much of the feed one file holds, by default the shipped `FEED_FILE_BYTES`.
  */
-export const rotateFeed = (root: string, forget: ReadonlySet<string>, then: () => void, waitMs = FEED_LOCK_WAIT_MS) => {
+export const rotateFeed = (
+  root: string,
+  forget: ReadonlySet<string>,
+  then: () => void,
+  waitMs = FEED_LOCK_WAIT_MS,
+  fileBytes = FEED_FILE_BYTES,
+) => {
   for (let round = 0; round < 10; round++) {
-    const done = rotateOnce(root, forget, then, waitMs);
+    const done = rotateOnce(root, forget, then, waitMs, fileBytes);
     if (done) return done;
   }
   throw new Error(`the feed under ${root} was rotated by another ten times while this one ran: nothing was forgotten; forget again.`);

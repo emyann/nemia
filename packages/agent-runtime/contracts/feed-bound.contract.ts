@@ -55,8 +55,7 @@ const feedBoundSpec = spec<(span: FeedSpan, fileBytes: number) => FeedBoundAnswe
     },
     keepsAllTheBoundAllows: {
       description: 'A rotation drops no line within a file’s worth of the end, nor any line the last floor still kept',
-      condition: ({ input: [span, fileBytes], output }) =>
-        output.floor <= span.floor || span.end - output.floor >= fileBytes,
+      condition: ({ input: [span, fileBytes], output }) => output.floor <= span.floor || span.end - output.floor >= fileBytes,
     },
   },
 });

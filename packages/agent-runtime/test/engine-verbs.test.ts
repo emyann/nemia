@@ -141,7 +141,7 @@ describe('a consumer runs a task through its whole life in plain async/await, an
     assert.equal(filed.length, 1, 'the settled event drove a follow-up task');
     assert.notEqual(filed[0], id);
   });
-  s.test('a watcher starting at 0 replays the history — the cursor never expires — and stop() stops it', async (sub) => {
+  s.test('a watcher starting at 0 replays the history the feed keeps, and stop() stops it', async (sub) => {
     const seen: string[] = [];
     const heard = bell();
     const w = Effect.runSync(
@@ -163,7 +163,7 @@ describe('a consumer runs a task through its whole life in plain async/await, an
     } finally {
       w.stop();
     }
-    assert.deepEqual(seen, ['filed', 'starting', 'spawned', 'ended', 'settled', 'filed'], 'the cursor never expires — it replays');
+    assert.deepEqual(seen, ['filed', 'starting', 'spawned', 'ended', 'settled', 'filed'], 'it replays the history the feed keeps');
     const before = seen.length;
     await Effect.runPromise(engine.file({ brief: 'another', cwd: '/r' }));
     await new Promise((r) => setTimeout(r, 120));

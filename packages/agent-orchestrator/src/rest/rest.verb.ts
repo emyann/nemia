@@ -23,7 +23,8 @@ export const feedUnread = (held: number, err: unknown) =>
  * Whether `memo` was brought up to the engine's feed: every run a task of which appended since is taken out of it (`evictedBy`). A memo
  * that has read nothing reads the feed from its end: it holds no run a line before could concern. A journal with no feed yet answers with
  * the cursor it was given, and the memo then reads from the start on the next call. A feed that went back — a journal replaced or cut —
- * empties the memo; one that cannot be read empties it too, forgets its place on the feed, says so in the log with what it cleared
+ * empties the memo, and so does one whose lines the store no longer keeps from the memo's cursor (`expired`); one that
+ * cannot be read empties it too, forgets its place on the feed, says so in the log with what it cleared
  * (`feedUnread`), and answers false. Fails never: a refusal of the feed is answered so; a defect is let through, as no read's answer.
  */
 export const followedFeed = Effect.fn('followedFeed')(function* (e: Engine, memo: FollowedMemo) {
@@ -34,8 +35,8 @@ export const followedFeed = Effect.fn('followedFeed')(function* (e: Engine, memo
       memo.cursor = cursor >= Number.MAX_SAFE_INTEGER ? 0 : cursor;
       return true;
     }
-    const { entries, cursor } = yield* e.feed(memo.cursor);
-    if (cursor < memo.cursor) memo.runs.clear();
+    const { entries, cursor, expired } = yield* e.feed(memo.cursor);
+    if (cursor < memo.cursor || expired !== undefined) memo.runs.clear();
     else {
       for (const id of evictedBy(
         entries.map((f) => f.taskId),

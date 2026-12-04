@@ -23,7 +23,16 @@ import {
 } from '../event-schema.ts';
 import { FORMER_ARGS, HARNESS_ARGS, RENAMED_ARGS, TAKEN_ARGS } from '../../harness/args.ts';
 import { countRead, countWrite } from './tally.ts';
-import { FEED_LOCK_WAIT_MS, feedLinesOf, readFeed, rotateFeed, withFeedLock, type ForgottenFeed } from './feed.ts';
+import {
+  FEED_FILE_BYTES,
+  FEED_LOCK_WAIT_MS,
+  HEADER_BYTES,
+  feedLinesOf,
+  readFeed,
+  rotateFeed,
+  withFeedLock,
+  type ForgottenFeed,
+} from './feed.ts';
 import { BodyRefused, filesBodies, memoryBodies, resolver, split, type BodyOps, type BodyRef, type Resolved } from './bodies.ts';
 import { removeBody, sweep } from './sweep.ts';
 import { TaskId, taskIdRefusal } from '../model.ts';
@@ -42,7 +51,8 @@ export type FeedEntry = { taskId: string; event: Event };
 type TaskFeedEntry = { taskId: TaskId; event: Event };
 
 /**
- * Where a reader got to. Opaque, monotonic, and it never expires — that is the whole contract.
+ * Where a reader got to. Opaque and monotonic. A store that bounds its feed drops the oldest lines, and a cursor before the oldest
+ * line it keeps has expired: a read from it answers `expired` (the cursor the kept lines begin after), and its reader starts over.
  *
  * The file-backed journal makes it a byte offset, so resuming is a seek and never a scan. A
  * SQL-backed one would make it a row id. A consumer must not care which, and must only ever pass
@@ -91,14 +101,15 @@ export type PlainJournalOps = {
   /**
    * Everything that has happened in this store since `after`, and where to resume.
    *
-   * The cursor never expires: the feed is append-only, so a consumer that was away for a week
-   * replays rather than being told to start over. Pass 0 to read the whole history. A cursor at or past the feed's end reads nothing
+   * A cursor before the oldest line the store keeps has expired: the answer carries `expired`, the cursor the kept lines begin
+   * after, and those lines, so a consumer that was away longer than the store keeps starts over from the journals. Pass 0 to read
+   * the whole of the feed the store keeps. A cursor at or past the feed's end reads nothing
    * and answers the end, so `Number.MAX_SAFE_INTEGER` asks where the feed ends; a store with no feed written yet answers the cursor
    * it was given, which such a caller reads as 0.
    */
   readonly feed: (
     after: Cursor,
-  ) => Effect.Effect<{ entries: FeedEntry[]; cursor: Cursor; refused?: FeedRefusal[]; forgotten?: number }, JournalError>;
+  ) => Effect.Effect<{ entries: FeedEntry[]; cursor: Cursor; refused?: FeedRefusal[]; forgotten?: number; expired?: Cursor }, JournalError>;
   /**
    * Optional: remove the tasks `taskIds`, their journals and every feed line naming them, each cursor keeping its place, so
    * that a read after a cursor says how many lines after it were forgotten (`forgotten`). Answers what the feed lost, where the
@@ -135,7 +146,9 @@ export type BodiedJournalOps = Omit<PlainJournalOps, 'append' | 'read' | 'feed' 
    */
   readonly append: (taskId: string, entry: Event | StoredEvent) => Effect.Effect<void, JournalError>;
   readonly read: (taskId: string) => Effect.Effect<readonly unknown[], JournalError>;
-  readonly feed: (after: Cursor) => Effect.Effect<{ entries: readonly unknown[]; cursor: Cursor; forgotten?: number }, JournalError>;
+  readonly feed: (
+    after: Cursor,
+  ) => Effect.Effect<{ entries: readonly unknown[]; cursor: Cursor; forgotten?: number; expired?: Cursor }, JournalError>;
   /** Optional: where the store keeps a task's journal and the feed, named in the words of an entry no runtime wrote. */
   readonly located?: { readonly journal: (taskId: string) => string; readonly feed: string };
 };
@@ -169,7 +182,10 @@ export type JournalShape = Omit<PlainJournalOps, 'append' | 'read' | 'list' | 'f
   /** As `PlainJournalOps.feed`, each entry's task branded. */
   readonly feed: (
     after: Cursor,
-  ) => Effect.Effect<{ entries: TaskFeedEntry[]; cursor: Cursor; refused?: FeedRefusal[]; forgotten?: number }, JournalError>;
+  ) => Effect.Effect<
+    { entries: TaskFeedEntry[]; cursor: Cursor; refused?: FeedRefusal[]; forgotten?: number; expired?: Cursor },
+    JournalError
+  >;
   /** As `PlainJournalOps.forget`. */
   readonly forget?: (taskIds: readonly TaskId[]) => Effect.Effect<ForgottenFeed | undefined, JournalError>;
   /** As `PlainJournalOps.feedLines`. */
@@ -529,6 +545,35 @@ const appendSaid = (append: JournalShape['append']) =>
     yield* Effect.logDebug(event.kind).pipe(Effect.annotateLogs(fields));
   });
 
+/**
+ * The feed under `root` rotated by its size when its head holds a file's worth of lines (`fileBytes`), after an append let the feed's
+ * lock go. A rotation that fails is logged, never failed: the append was written, and the next append tries again.
+ * @param root The store's folder.
+ * @param lockWaitMs How long the rotation waits for the feed's lock, in milliseconds.
+ * @param fileBytes How much of the feed one file holds.
+ */
+const rotatedBySize = (root: string, lockWaitMs: number, fileBytes: number) =>
+  Effect.suspend(() => {
+    const due = Effect.sync(() => {
+      try {
+        return fs.statSync(path.join(root, 'feed.jsonl')).size >= fileBytes + HEADER_BYTES;
+      } catch {
+        return false;
+      }
+    });
+    const rotate = Effect.try({
+      try: () => void rotateFeed(root, new Set(), () => {}, lockWaitMs, fileBytes),
+      catch: (cause) => cause,
+    }).pipe(
+      Effect.catch((cause) =>
+        Effect.logWarning(
+          `the feed's size rotation failed, and the next append tries again: ${cause instanceof Error ? cause.message : String(cause)}`,
+        ),
+      ),
+    );
+    return Effect.flatMap(due, (is) => (is ? rotate : Effect.void));
+  });
+
 export class Journal extends Context.Service<Journal, JournalShape>()('engine/Journal') {
   /**
    * Any implementation becomes a Layer. This is the only way a store reaches the engine — and so where what a store gives
@@ -562,12 +607,13 @@ export class Journal extends Context.Service<Journal, JournalShape>()('engine/Jo
           ),
         feed: (after) =>
           ops.feed(after).pipe(
-            Effect.flatMap(({ entries, cursor, forgotten }) =>
+            Effect.flatMap(({ entries, cursor, forgotten, expired }) =>
               Effect.map(decodeFeed(entries, after, ops.located, bodies), ({ entries: read, refused }) => ({
                 entries: read,
                 cursor,
                 ...(refused.length ? { refused } : {}),
                 ...(forgotten ? { forgotten } : {}),
+                ...(expired ? { expired } : {}),
               })),
             ),
           ),
@@ -591,8 +637,11 @@ export class Journal extends Context.Service<Journal, JournalShape>()('engine/Jo
    *
    * `lockWaitMs` is how long a write waits for the feed's lock before it refuses naming its holder, by default the shipped
    * `FEED_LOCK_WAIT_MS`: a parameter so that a test of what a held lock does can shorten it rather than wait the shipped one out.
+   *
+   * `fileBytes` is how much of the feed one file holds, by default the shipped `FEED_FILE_BYTES`: the head is rotated once it holds
+   * that much, and every rotation keeps that much of the history, so a test shortens it rather than append 16 MiB.
    */
-  static filesOps = (root: string, lockWaitMs = FEED_LOCK_WAIT_MS) => {
+  static filesOps = (root: string, lockWaitMs = FEED_LOCK_WAIT_MS, fileBytes = FEED_FILE_BYTES) => {
     const dir = path.join(root, 'tasks');
     const file = (id: string) => path.join(dir, `${id}.jsonl`);
     const feedFile = path.join(root, 'feed.jsonl');
@@ -608,11 +657,13 @@ export class Journal extends Context.Service<Journal, JournalShape>()('engine/Jo
        * feed's lock (`withFeedLock`), so no rotation drops a line written meanwhile. The task file is the source of truth; the
        * feed is its index. Under the lock still, so two writers cannot both pass the door's check (`appendRefusal`): refused
        * `not-filed` for a task with no journal, but by its `filed`, since a task forgotten is not written to again; and refused
-       * `filed-twice` for a `filed` to a task that has one, the filing being an exclusive create.
+       * `filed-twice` for a `filed` to a task that has one, the filing being an exclusive create. Once the lock is let go, a head that
+       * holds a file's worth of lines is rotated (`rotateFeed`), and a rotation that fails is logged and tried again by the next
+       * append: the append itself was written.
        */
       append: (taskId, event) =>
         Effect.try({
-          try: () =>
+          try: () => {
             withFeedLock(
               root,
               () => {
@@ -628,9 +679,10 @@ export class Journal extends Context.Service<Journal, JournalShape>()('engine/Jo
                 countWrite();
               },
               lockWaitMs,
-            ),
+            );
+          },
           catch: (cause) => (cause instanceof JournalError ? cause : fail(taskId)(cause)),
-        }),
+        }).pipe(Effect.andThen(rotatedBySize(root, lockWaitMs, fileBytes))),
       read: (taskId) => Effect.try({ try: () => journals(file(taskId)), catch: fail(taskId) }),
       list: Effect.try({
         try: () =>
@@ -662,6 +714,7 @@ export class Journal extends Context.Service<Journal, JournalShape>()('engine/Jo
                 for (const id of taskIds) fs.rmSync(file(id), { force: true });
               },
               lockWaitMs,
+              fileBytes,
             ),
           catch: fail('*'),
         }),

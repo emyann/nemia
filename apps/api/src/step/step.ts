@@ -39,7 +39,7 @@ export const RECENT_RUNS = 5;
  * in — the factory, null for the default, and the repository, null where the request names none: the factory's only one, or none in the
  * default factory.
  */
-type WorkflowPageAddress = { from: WorkflowSource; workflow: string; factory: string | null; repo: string | null };
+type WorkflowPageAddress = { from: WorkflowSource | 'factory'; workflow: string; factory: string | null; repo: string | null };
 
 /**
  * A skill a step's layers give, named as its line writes it, and where it is found: `from`, yours, the repository's or builtin, null
@@ -54,16 +54,19 @@ const factoryNamed = (factory: string | null | undefined) => (factory && factory
 /**
  * The address of the page of the workflow `run` was started from, read on the repository `served` (the request's, none where it reads
  * none) with the store at `home`, or null where the board pages none: a folder of yours, in the run's factory on its repository; one of
- * the run's repository, in its factory, or in the default factory on the repository the request reads; and no other folder — one given by
- * path, a try's, or another repository's in the default factory.
+ * its factory's own tree (`tree`), in that factory on its repository; one of the run's repository, in its factory, or in the default
+ * factory on the repository the request reads; and no other folder — one given by path, a try's, or another repository's in the default
+ * factory.
  * @param run The run's workflow folder, repository and factory.
  * @param served The repository the request reads, or undefined where it reads none.
  * @param home The store's root folder, whose workflows/ is your library.
+ * @param tree The tree folder of the run's factory, whose workflows/ are the factory's own; undefined where it has none.
  */
 export function workflowPageOf(
   run: { workflowDir: string; repo?: string | null; factory?: string | null },
   served: string | undefined,
   home: string,
+  tree: string | undefined,
 ) {
   const dir = path.resolve(run.workflowDir);
   const workflow = path.basename(dir);
@@ -72,6 +75,8 @@ export function workflowPageOf(
   const repo = run.repo ? path.resolve(run.repo) : null;
   if (parent === path.join(path.resolve(home), 'workflows'))
     return { from: 'user', workflow, factory, repo: factory ? repo : null } satisfies WorkflowPageAddress | null;
+  if (factory && tree !== undefined && parent === path.join(path.resolve(tree), 'workflows'))
+    return { from: 'factory', workflow, factory, repo } satisfies WorkflowPageAddress | null;
   if (repo === null || parent !== path.join(repo, 'workflows')) return null satisfies WorkflowPageAddress | null;
   if (factory) return { from: 'repo', workflow, factory, repo } satisfies WorkflowPageAddress | null;
   return (

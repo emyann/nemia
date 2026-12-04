@@ -950,7 +950,7 @@
     {
       "term": "Proposal",
       "meaning": "one action that changes a factory's definitions and wiring, `nemia propose`: the very objects apply takes (its tree's Workflows, Agents and Skills, its Hires and McpServers, the Factory's attached workflows, rules and instruction), each at the `resourceVersion` it was read at, never the person's settings (`packages/agent-orchestrator/src/propose/propose.verb.ts`). Any agent of a factory proposes in its own; the person approves, or, at `auto`, an agent whose roles grant the approval and every change, and under a Proposal rule, never its own agent's (`proposalApproval`). Approved, it is applied at approval or at its run's successful end, checked again as it applies (`proposalApply`); its phases are a machine (`packages/agent-orchestrator/src/proposal/machine.ts`). Undo is proposing the objects as they stood before (`status.before`).",
-      "type": "ProposalEdge"
+      "type": "ProposalMoved"
     },
     {
       "term": "Role door",

@@ -129,7 +129,8 @@ export type ResolutionProposal = { readonly phase: ProposalPhase | 'gone' } | un
 /**
  * What an owner's conflicts are to the pass: `taken`, the proposal applied, so the owner's files are its tree's as they stand;
  * `unresolved`, no proposal yet, each conflict waiting on `nemia factory resolve`; `proposed`, a proposal waiting to be approved or,
- * approved, to apply, or being applied; `refused`, a proposal that ended without applying (declined, stale, dropped, failed or gone), to resolve again.
+ * approved, to apply, or being applied; `refused`, a proposal that ended without applying (declined, stale, dropped, failed or gone), to
+ * resolve again.
  */
 export type UpgradeResolution = 'taken' | 'unresolved' | 'proposed' | 'refused';
 

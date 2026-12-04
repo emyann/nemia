@@ -661,12 +661,25 @@
     },
     {
       "term": "Proposal phase",
-      "meaning": "where a proposal stands.",
+      "meaning": "where a proposal stands: waiting, approved, applying (an apply claimed it and is writing its objects), applied, declined, stale, dropped or failed. `proposalMove` (`packages/agent-orchestrator/src/proposal/machine.ts`) says what each event does in each phase, and the Proposal door asks it before it writes; `PROPOSAL_OFFERS` says which of Approve, Decline and undo each phase offers.",
       "type": "ProposalPhase",
       "lifecycle": {
-        "is": "implicit",
+        "is": "machine",
         "files": [
-          "packages/objects/src/words.ts"
+          "packages/objects/src/words.ts",
+          "packages/agent-orchestrator/contracts/proposal-machine.contract.ts",
+          "packages/agent-orchestrator/src/proposal/machine.ts",
+          "packages/agent-orchestrator/src/proposal/proposal.store.ts"
+        ],
+        "move": "proposalMove",
+        "store": "packages/agent-orchestrator/src/proposal/proposal.store.ts",
+        "writers": [],
+        "tables": [
+          "PROPOSAL_OFFERS",
+          "PROPOSAL_PASS",
+          "EVENT_OF_ACTION",
+          "CLAIM_LAPSED",
+          "RESOLUTION_OF"
         ]
       }
     },

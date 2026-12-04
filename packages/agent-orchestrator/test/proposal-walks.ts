@@ -251,7 +251,11 @@ export const PROPOSAL_WALKS: Readonly<Record<string, readonly Walk[]>> = {
         const approved = await settled(door.proposals.move(made, 'approve', kept(made)));
         const claimed = await settled(door.proposals.move(approved, 'claim', kept(approved)));
         const ended = await settled(door.proposals.move(claimed, 'apply', kept(claimed)));
-        return [approved.status.applyingBy === undefined, claimed.status.applyingBy?.pid === process.pid, ended.status.applyingBy === undefined];
+        return [
+          approved.status.applyingBy === undefined,
+          claimed.status.applyingBy?.pid === process.pid,
+          ended.status.applyingBy === undefined,
+        ];
       },
       says: [true, true, true],
     },

@@ -5,6 +5,7 @@
  * write refuses is said in the daemon's log and left for the next pass; the pass itself goes on.
  */
 import { Effect } from 'effect';
+import type { Proposal } from 'objects';
 import { StoreRoot } from '../config/root.store.ts';
 import { ProposalsAct, type ProposalsActed } from './act.verb.ts';
 import type { Run } from '../record/record.ts';
@@ -26,6 +27,40 @@ const runStatesOf = (runs: readonly Pick<Run, 'id'>[], judged: ReadonlyMap<strin
   return (run: string) => judged.get(run)?.status ?? (listed.has(run) ? undefined : 'gone');
 };
 
+/**
+ * The claim `proposal` of `factory` holds settled: failed, with a message saying what to read, where its holder's process ended or is
+ * another's; left where its process is the one that holds it. Whether it moved; a refusal is said in the log and left for the next pass.
+ */
+const settled = (factory: string, proposal: Proposal, holder: (claim: { readonly pid: number; readonly procStart?: number }) => Identity) =>
+  Effect.gen(function* () {
+    const held = proposal.status.applyingBy;
+    if (held !== undefined && !CLAIM_LAPSED[holder(held)]) return false;
+    const { phase: _phase, applyingBy: _claim, ...kept } = proposal.status;
+    const door = (yield* ProposalDoor).proposals;
+    const moved = yield* Effect.result(
+      door.move(proposal, 'interrupt', {
+        ...kept,
+        message: `the process that was applying it ended, so what it wrote is not known: read each object it carries (nemia get <resource> <name> -n ${factory}), and propose what is missing.`,
+      }),
+    );
+    if (moved._tag === 'Failure')
+      yield* Effect.logWarning(`the proposal ${proposal.metadata.name} of ${factory} was not settled this pass: ${moved.failure.message}`);
+    return moved._tag === 'Success';
+  });
+
+/**
+ * The approved `proposal` of `factory` acted on by `applyProgram`: whether its phase moved; a refusal is said in the log and left for
+ * the next pass.
+ */
+const acted = (factory: string, proposal: Proposal, place: ProposalPlace, stateOf: (run: string) => RunState | undefined) =>
+  Effect.gen(function* () {
+    const name = proposal.metadata.name;
+    const after = yield* Effect.result(applyProgram(factory, name, place, (run) => Effect.succeed(stateOf(run))));
+    if (after._tag === 'Failure')
+      yield* Effect.logWarning(`the proposal ${name} of ${factory} was not acted on this pass: ${after.failure.message}`);
+    return after._tag === 'Success' && after.success?.status.phase !== proposal.status.phase;
+  });
+
 /** Every approved proposal of the store acted on, with `stateOf` its run's state: the names of those it moved, `<factory>/<name>`. */
 export const proposalsPass = Effect.fn('proposalsPass')(function* (
   place: ProposalPlace,
@@ -38,26 +73,8 @@ export const proposalsPass = Effect.fn('proposalsPass')(function* (
     for (const proposal of yield* door.list(factory)) {
       const pass = PROPOSAL_PASS[proposal.status.phase];
       if (pass === 'leave') continue;
-      const name = proposal.metadata.name;
-      if (pass === 'settle') {
-        const held = proposal.status.applyingBy;
-        if (held !== undefined && !CLAIM_LAPSED[holder(held)]) continue;
-        const { phase: _phase, applyingBy: _claim, ...kept } = proposal.status;
-        const settled = yield* Effect.result(
-          door.move(proposal, 'interrupt', {
-            ...kept,
-            message: `the process that was applying it ended, so what it wrote is not known: read each object it carries (nemia get <resource> <name> -n ${factory}), and propose what is missing.`,
-          }),
-        );
-        if (settled._tag === 'Failure')
-          yield* Effect.logWarning(`the proposal ${name} of ${factory} was not settled this pass: ${settled.failure.message}`);
-        else moved.push(`${factory}/${name}`);
-        continue;
-      }
-      const after = yield* Effect.result(applyProgram(factory, name, place, (run) => Effect.succeed(stateOf(run))));
-      if (after._tag === 'Failure')
-        yield* Effect.logWarning(`the proposal ${name} of ${factory} was not acted on this pass: ${after.failure.message}`);
-      else if (after.success?.status.phase !== proposal.status.phase) moved.push(`${factory}/${name}`);
+      const did = pass === 'settle' ? yield* settled(factory, proposal, holder) : yield* acted(factory, proposal, place, stateOf);
+      if (did) moved.push(`${factory}/${proposal.metadata.name}`);
     }
   }
   return moved;

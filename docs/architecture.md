@@ -321,7 +321,10 @@ stale, lapses or is dropped (`proposalApply`, `src/apply/apply.ts`); whether a c
 which `nemia policy confirm` refuses. Its programs (`proposeProgram`, `undoProgram`, `approveProgram`, `declineProgram`) each take their caller explicitly, and are named by the root
 entry, `src/runner.ts`, each by name; the tick's proposals pass (`proposalsPass`, `src/apply/pass.verb.ts`, yielded by the tick
 after it judged the runs) acts on every approved proposal each pass, level-triggered, its run's state as that pass judged it: a run that
-succeeded applies a run-end proposal, one called off drops it, and one that failed, which can be retried, leaves it approved. A write
+succeeded applies a run-end proposal, one called off drops it, and one that failed, which can be retried, leaves it approved. An apply
+claims the proposal (`applying`) before it writes an object, so a decline never leaves a proposal declined with its objects written, and
+the pass fails a claim whose process ended. The phase is moved by one function, `proposalMove` (`src/proposal/machine.ts`), which the
+Proposal door asks before each write. A write
 goes through the doors of the kinds it changes (the Workflow, Agent, Skill and Factory doors), the Factory's wiring judged by
 `wiringRefusal` as a person's is; the person's settings of a factory — its repositories, volumes, harness settings, revisions,
 template, level, and an agent's custom instructions — no proposal carries. An agent's fence no longer reaches the commands that write a
@@ -909,9 +912,9 @@ are its parts' — a run's steps — and a person's marks on it (called off, hel
 (`packages/agent-orchestrator/src/run-marks/run-marks.ts`): one word for each set of the three, so no set of files is unreadable, one
 move function the writers of those files ask, and what a set means to a pass as a table over the words.
 
-The store's pause is the first written so (`packages/agent-orchestrator/src/pause-machine/pause-machine.ts`, `pause.store.ts`). The runtime's task
+The store's pause is the first written so (`packages/agent-orchestrator/src/pause-machine/pause-machine.ts`, `pause.store.ts`), and the proposal's phase follows (`packages/agent-orchestrator/src/proposal/machine.ts`, `proposal.store.ts`). The runtime's task
 lifecycle has the first two parts on a table the contract trusts. The lifecycles not yet one machine are the rows marked `implicit`
-(the step, the proposal, Nemia's session, the inbox card, and the others in the table).
+(the step, Nemia's session, the inbox card, and the others in the table).
 
 **Each closed state type says what it is, in the `lifecycle` column of its glossary row.** A type of a `phase`, `status` or `state` field that a door reaches
 is one of four things: a `machine` (its move function, its store, the store's raw writers and its tables), `worked-out` (its reader and its tables),

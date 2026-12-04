@@ -18,20 +18,26 @@ export type { ProposalEvent, ProposalMove } from '../../contracts/proposal-machi
 /** The phase a proposal is made in. */
 export const PROPOSAL_INITIAL: ProposalPhase = 'waiting';
 
+/** Each event's move: the phases it takes a proposal from, and the phase it takes it to. */
+const MOVES: Readonly<Record<ProposalEvent, { readonly from: readonly ProposalPhase[]; readonly to: ProposalPhase }>> = {
+  approve: { from: ['waiting'], to: 'approved' },
+  decline: { from: ['waiting', 'approved'], to: 'declined' },
+  claim: { from: ['approved'], to: 'applying' },
+  apply: { from: ['applying'], to: 'applied' },
+  fail: { from: ['applying'], to: 'failed' },
+  interrupt: { from: ['applying'], to: 'failed' },
+  stale: { from: ['approved'], to: 'stale' },
+  lapse: { from: ['approved'], to: 'waiting' },
+  drop: { from: ['approved'], to: 'dropped' },
+};
+
 /**
  * What an event does to a proposal in a phase: the phase it moves to, or a refusal.
  * @param from The phase the proposal's record holds.
  * @param event What happens to it.
  */
-export const proposalMove: ProposalMoved = (from, event) => {
-  if (event === 'approve') return from === 'waiting' ? { kind: 'edge', to: 'approved' } : { kind: 'refused' };
-  if (event === 'decline') return from === 'waiting' || from === 'approved' ? { kind: 'edge', to: 'declined' } : { kind: 'refused' };
-  if (event === 'claim') return from === 'approved' ? { kind: 'edge', to: 'applying' } : { kind: 'refused' };
-  if (event === 'apply') return from === 'applying' ? { kind: 'edge', to: 'applied' } : { kind: 'refused' };
-  if (event === 'fail' || event === 'interrupt') return from === 'applying' ? { kind: 'edge', to: 'failed' } : { kind: 'refused' };
-  if (from !== 'approved') return { kind: 'refused' };
-  return { kind: 'edge', to: event === 'stale' ? 'stale' : event === 'lapse' ? 'waiting' : 'dropped' };
-};
+export const proposalMove: ProposalMoved = (from, event) =>
+  MOVES[event].from.includes(from) ? { kind: 'edge', to: MOVES[event].to } : { kind: 'refused' };
 
 /** Each event, by the fact that makes it, in the order the diagram draws its moves. */
 export const PROPOSAL_EVENTS: Readonly<Record<ProposalEvent, string>> = {

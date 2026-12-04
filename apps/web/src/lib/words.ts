@@ -321,6 +321,11 @@ export const PROPOSAL_WORDS: Record<ProposalPhase, { word: string; title: string
     title: 'Approved, and applied when the run that proposed it ends well: Decline it before then to take it back.',
     hue: 'grey',
   },
+  applying: {
+    word: 'applying',
+    title: 'Being applied now: it can no longer be declined, and reads applied or failed in a moment.',
+    hue: 'grey',
+  },
   applied: { word: 'applied', title: 'Approved and applied: the factory reads it as written.', hue: 'sage' },
   declined: { word: 'declined', title: 'Declined: nothing of it was written.', hue: 'grey' },
   stale: { word: 'stale', title: 'An object it changes moved since it was proposed: nothing was written; propose it again.', hue: 'grey' },

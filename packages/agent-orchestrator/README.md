@@ -3782,8 +3782,11 @@ approves, or, at `auto` alone, an agent whose roles grant it the approval (`crea
 that no one grants what they do not hold, and under a rule for auto the person confirmed (`approve-proposal`, `nemia policy confirm`, refused where it reaches past the agent's roles:
 `proposalRuleReach`), never its own agent's proposal (`proposalApproval`). An approved proposal applies at approval, or at its run's
 successful end (`applyAt: run-end`), checked again as it applies (`proposalApply`): an object moved makes it stale, a lapsed approval sends
-it back to the person, a run called off drops it, and a failed run, which can be retried, leaves it approved. The tick's proposals pass
-acts on each approved proposal every pass (`src/apply/pass.verb.ts`). Undo is proposing the objects as they stood before (`status.before`).
+it back to the person, a run called off drops it, and a failed run, which can be retried, leaves it approved. An apply claims the proposal (`applying`, naming its process as `applyingBy`)
+before it writes any object, so a decline, which only a waiting or approved proposal takes, can never leave a proposal declined with its
+objects written; a write refused midway leaves it failed, and a pass fails a claim whose process ended, saying what to read. The phase is
+moved by one function, `proposalMove` (`src/proposal/machine.ts`), which the Proposal door asks before each write; no program writes
+a phase. The tick's proposals pass acts on each approved proposal every pass and settles each claim (`src/apply/pass.verb.ts`). Undo is proposing the objects as they stood before (`status.before`).
 
 <!-- diagram:proposal:begin — generated, from the repository's root: node -e "import('./packages/agent-orchestrator/src/proposal/machine.ts').then((m) => console.log(m.proposalDiagram()))" -->
 ```mermaid
@@ -3792,11 +3795,13 @@ stateDiagram-v2
   waiting --> approved: approved, by the person, or by an agent its roles let, under a rule
   waiting --> declined: declined by the person
   approved --> declined: declined by the person
-  approved --> applied: applied, every object written
-  approved --> failed: a write refused midway
+  approved --> applying: an apply claimed it
   approved --> stale: an object moved since it was read
   approved --> waiting: an agent's approval lapsed
   approved --> dropped: its run called off
+  applying --> applied: applied, every object written
+  applying --> failed: a write refused midway
+  applying --> failed: the process that claimed it ended
   applied --> [*]
   declined --> [*]
   stale --> [*]

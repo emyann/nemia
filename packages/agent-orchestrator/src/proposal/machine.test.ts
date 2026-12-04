@@ -7,16 +7,24 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { PROPOSAL_OFFERS, PROPOSAL_PHASES } from 'objects';
-import { EVENT_OF_ACTION, PROPOSAL_EVENTS, PROPOSAL_INITIAL, PROPOSAL_PASS, proposalDiagram, proposalFinal, proposalMove } from './machine.ts';
+import {
+  EVENT_OF_ACTION,
+  PROPOSAL_EVENTS,
+  PROPOSAL_INITIAL,
+  PROPOSAL_PASS,
+  proposalDiagram,
+  proposalFinal,
+  proposalMove,
+} from './machine.ts';
 
 const events = Object.keys(PROPOSAL_EVENTS) as (keyof typeof PROPOSAL_EVENTS)[];
 const edge = (from: (typeof PROPOSAL_PHASES)[number], event: (typeof events)[number]) => proposalMove(from, event).kind === 'edge';
 
 test('every phase is reached from waiting, and the phases no move leaves are the ends', () => {
   const reached = new Set<string>([PROPOSAL_INITIAL]);
-  for (let grew = true; grew; ) {
+  for (let grew = true; grew;) {
     grew = false;
-    for (const from of [...reached])
+    for (const from of reached)
       for (const event of events) {
         const move = proposalMove(from as (typeof PROPOSAL_PHASES)[number], event);
         if (move.kind === 'edge' && !reached.has(move.to)) {

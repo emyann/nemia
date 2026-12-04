@@ -522,8 +522,12 @@ test('a decline made while an apply is under way leaves the proposal declined wi
   const was = planIn(tree);
   const name = await approvedRunEnd('racing', 'r-race');
   const after = await run(
-    applyProgram('racing', name, PLACE, () =>
-      Effect.flatMap(declineProgram(PERSON, 'racing', name), () => Effect.succeed('succeeded' as const)) as Effect.Effect<'succeeded'>,
+    applyProgram(
+      'racing',
+      name,
+      PLACE,
+      () =>
+        Effect.flatMap(declineProgram(PERSON, 'racing', name), () => Effect.succeed('succeeded' as const)) as Effect.Effect<'succeeded'>,
     ),
   );
   assert.equal(after?.status.phase, 'declined');
@@ -542,10 +546,29 @@ test('a proposal an apply claimed is refused a decline, and a pass fails the cla
   assert.equal((await refusalOf(declineProgram(PERSON, 'claimed', name)))._tag, 'Conflict');
   assert.equal((await run(proposalGet('claimed', name))).status.phase, 'applying');
   for (const held of ['same', 'unknown'] as const) {
-    assert.deepEqual(await run(proposalsPass(PLACE, () => 'succeeded', () => held)), [], held);
+    assert.deepEqual(
+      await run(
+        proposalsPass(
+          PLACE,
+          () => 'succeeded',
+          () => held,
+        ),
+      ),
+      [],
+      held,
+    );
     assert.equal((await run(proposalGet('claimed', name))).status.phase, 'applying');
   }
-  assert.deepEqual(await run(proposalsPass(PLACE, () => 'succeeded', () => 'gone')), [`claimed/${name}`]);
+  assert.deepEqual(
+    await run(
+      proposalsPass(
+        PLACE,
+        () => 'succeeded',
+        () => 'gone',
+      ),
+    ),
+    [`claimed/${name}`],
+  );
   const failed = await run(proposalGet('claimed', name));
   assert.equal(failed.status.phase, 'failed');
   assert.equal(failed.status.applyingBy, undefined);

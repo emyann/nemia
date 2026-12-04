@@ -46,7 +46,8 @@ const proposalMoveSpec = spec<(from: ProposalPhase, event: ProposalEvent) => Pro
         event !== 'decline' || exactly(output, from === 'waiting' || from === 'approved', 'declined'),
     },
     oneApplyClaimsAnApproval: {
-      description: 'An apply claims an approved proposal before it writes an object, and a proposal already claimed or not approved is refused',
+      description:
+        'An apply claims an approved proposal before it writes an object, and a proposal already claimed or not approved is refused',
       condition: ({ input: [from, event], output }) => event !== 'claim' || exactly(output, from === 'approved', 'applying'),
     },
     appliedOnlyByItsClaim: {

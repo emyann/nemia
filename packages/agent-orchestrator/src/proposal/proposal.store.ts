@@ -69,7 +69,8 @@ export type ProposalDoorShape = {
 /** What to do where an event does nothing in the phase a proposal is read at, by the event. */
 const REFUSED_FIX: Readonly<Record<ProposalEvent, string>> = {
   approve: 'only a waiting proposal is approved',
-  decline: 'only a proposal that waits or stands approved is declined; one that is applying is undone once it applies: nemia propose --undo <name> -n <factory>',
+  decline:
+    'only a proposal that waits or stands approved is declined; one that is applying is undone once it applies: nemia propose --undo <name> -n <factory>',
   claim: 'only an approved proposal is claimed to apply: read it again',
   apply: 'only a proposal claimed to apply is applied: read it again',
   fail: 'only a proposal claimed to apply fails midway: read it again',
@@ -261,7 +262,9 @@ export function proposalDoorOver(records: ProposalRecordsShape) {
     proposals: {
       ...read,
       create: (proposal) =>
-        Effect.flatMap(proposalChecked({ ...proposal, status: { ...proposal.status, phase: PROPOSAL_INITIAL } }), (p) => records.proposals.create(p)),
+        Effect.flatMap(proposalChecked({ ...proposal, status: { ...proposal.status, phase: PROPOSAL_INITIAL } }), (p) =>
+          records.proposals.create(p),
+        ),
       move: (proposal, event, status) =>
         Effect.gen(function* () {
           yield* fromThrow(() => {

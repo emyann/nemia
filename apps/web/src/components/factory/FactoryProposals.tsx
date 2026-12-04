@@ -6,6 +6,7 @@
  * reads the list before the page is drawn.
  */
 import { useQuery } from '@tanstack/react-query';
+import { PROPOSAL_OFFERS } from 'objects';
 import { RouteLink } from '@/components/agent/AgentParts';
 import { TEXT_LINK } from '@/components/look';
 import { proposalsQuery } from '@/lib/api/proposals';
@@ -25,7 +26,7 @@ export function FactoryProposals({ factory }: { factory: string }) {
         {factory} has no proposals: an agent's proposal to change its definitions is listed here.
       </p>
     );
-  const waiting = data.filter((p) => p.phase === 'waiting').length;
+  const waiting = data.filter((p) => PROPOSAL_OFFERS[p.phase].approve).length;
   return (
     <section aria-label="Proposals" data-factory-proposals={factory} className="flex flex-col gap-2">
       {waiting > 0 ? <p className="text-body-medium text-on-surface-variant">{waiting} wait on you</p> : null}

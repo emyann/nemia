@@ -1,8 +1,8 @@
 /**
  * An approved proposal acted on (`applyProgram`), at approval and on every pass of the tick (`pass.verb.ts`): read again, every object's
  * version read against the one the proposal read and an agent's approval asked again (`proposalApproval`), then `proposalApply` says what
- * becomes of it — applied, each object written in turn (`objectWritten`), recording what each held before and the revisions made, after the proposal is claimed (`applying`, which the person's decline cannot
- * take back, so a decline never leaves the objects written); left
+ * becomes of it — applied, each object written in turn (`objectWritten`), recording what each held before and the revisions made, after the
+ * proposal is claimed (`applying`, which the person's decline cannot take back, so a decline never leaves the objects written); left
  * waiting on its run; marked stale; sent back to the person; or dropped with its run. A write refused midway leaves it `failed`, naming
  * what was written, and no pass applies it again. Carries nothing between calls.
  */

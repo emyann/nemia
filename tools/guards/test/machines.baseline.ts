@@ -47,17 +47,6 @@ export const COMPARED_COUNTS: Readonly<Record<string, Readonly<Record<string, nu
   PauseState: {
     'apps/web/src/components/frame/PauseButton.tsx': 9,
   },
-  ProposalPhase: {
-    'apps/cli/src/objects/propose.ts': 3,
-    'apps/web/.storybook/fixtures/proposals.ts': 1,
-    'apps/web/contracts/proposal.contract.ts': 3,
-    'apps/web/src/components/factory/FactoryProposals.tsx': 1,
-    'apps/web/src/lib/proposals.ts': 5,
-    'packages/agent-orchestrator/src/apply/apply.verb.ts': 1,
-    'packages/agent-orchestrator/src/apply/pass.verb.ts': 2,
-    'packages/agent-orchestrator/src/approval/approve.verb.ts': 3,
-    'packages/agent-orchestrator/src/propose/propose.verb.ts': 1,
-  },
   RunPhase: {
     'apps/web/src/routes/labels.$key.$value.tsx': 5,
     'packages/agent-orchestrator/contracts/card-state.contract.ts': 8,

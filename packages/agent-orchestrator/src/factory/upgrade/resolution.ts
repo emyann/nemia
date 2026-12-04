@@ -8,7 +8,13 @@
  * that resolve again the conflicts a proposal resolves, once it cannot apply (`resolvedAgain`). Pure.
  */
 import type { ProposalPhase } from 'objects';
-import type { ResolutionKind, ResolutionOf, ResolutionOwner, ResolvedBy, UpgradeResolution } from '../../../contracts/resolution.contract.ts';
+import type {
+  ResolutionKind,
+  ResolutionOf,
+  ResolutionOwner,
+  ResolvedBy,
+  UpgradeResolution,
+} from '../../../contracts/resolution.contract.ts';
 import { textIn } from '../../folder/folder.ts';
 import { isJsonObject, type Choice, type Conflict, type TreeFile } from './merge.ts';
 

@@ -4,7 +4,7 @@ import { elapsedMs, type Monotonic } from './clock.ts';
 import { backoffOf, endedWhen, restartWords } from './restart.ts';
 import { deadlineOf, heldNow, holdFacts } from './deadline.ts';
 import { turnOf } from './turn.ts';
-import { endOf, isLive, NEEDS_HUMAN, RUNNING, waitsOnPerson, type SessionState } from './session.ts';
+import { endOf, isLive, NEEDS_HUMAN, RUNNING, type SessionState } from './session.ts';
 import { foldInto } from './attempt-fold.ts';
 import type { AdmissionWait } from './admission.ts';
 import type { Decide } from '../../contracts/decide.contract.ts';
@@ -495,18 +495,6 @@ export function spawnRefused(state: State, attempt: number, error: string, move:
   return (
     'refused' in moved ? { do: 'nothing', why: `refused: no edge from ${from} on SPAWN_REFUSED`, refused: moved.refused } : moved.action
   ) satisfies Action;
-}
-
-/**
- * Is this task waiting on a person? The one thing a fleet operator must be told about. A long-lived task's idle session is not.
- * @param state The task's fold.
- * @param observed The pass's sightings, by session name.
- */
-export function needsHuman(state: State, observed: ReadonlyMap<string, Sighting>) {
-  const last = state.attempts.at(-1);
-  if (!last || last.ended !== null) return false;
-  const seen = observed.get(nameFor(state.taskId, last.n));
-  return waitsOnPerson(seen?.state) && !idleOf(state, seen) && !respawning(state, seen);
 }
 
 /**

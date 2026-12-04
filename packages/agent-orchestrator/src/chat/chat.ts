@@ -795,7 +795,8 @@ export function changedSince(then: readonly ChatEvent[], now: readonly ChatEvent
 
 /**
  * Which runtime phases are a session that is live, one that hears what is said to it: a session waiting (`idle`, `needs-human`,
- * `input-required`), at work (`working`, `quiescent`) or ending. Total, so a phase the runtime adds fails the typecheck until it is said.
+ * `input-required`), at work (`working`, `quiescent`) or ending; one being stopped (`stopping`) is not.
+ * Total, so a phase the runtime adds fails the typecheck until it is said.
  */
 const UP: Record<EnginePhase, boolean> = {
   pending: false,
@@ -808,6 +809,7 @@ const UP: Record<EnginePhase, boolean> = {
   restarting: false,
   'between-attempts': false,
   ending: true,
+  stopping: false,
   succeeded: false,
   failed: false,
   stopped: false,
@@ -825,6 +827,7 @@ const ANSWERING: Record<EnginePhase, boolean> = {
   restarting: false,
   'between-attempts': false,
   ending: false,
+  stopping: false,
   succeeded: false,
   failed: false,
   stopped: false,

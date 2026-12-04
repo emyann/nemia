@@ -1319,8 +1319,8 @@ export type FeedDenial = { step: string; try: number; call: string };
 
 /**
  * The engine's word for a task, as the feed keeps it: every word of a session at work — `starting`, `working`, `quiescent`, `ending`,
- * `between-attempts` — is `running`, and every other word is itself. Total over the engine's words, so a word the runtime adds fails the
- * typecheck here until the feed says what it keeps of it.
+ * `stopping`, `between-attempts` — is `running`, and every other word is itself. Total over the engine's words, so a word the runtime adds
+ * fails the typecheck here until the feed says what it keeps of it.
  *
  * A session's live state moves between those words on its own, many times a step, and nothing of the run's judgement moves with it: a
  * feed that wrote each would write a line every few passes for every step at work, and a watcher waiting for a gate would read through
@@ -1339,6 +1339,7 @@ const FEED_WORD: Record<EnginePhase | 'unknown', ListedPhase> = {
   restarting: 'restarting',
   'between-attempts': 'running',
   ending: 'running',
+  stopping: 'running',
   succeeded: 'succeeded',
   failed: 'failed',
   stopped: 'stopped',

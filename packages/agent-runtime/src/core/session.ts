@@ -118,6 +118,7 @@ export const TASK_PHASES = [
   'restarting',
   'between-attempts',
   'ending',
+  'stopping',
   'succeeded',
   'failed',
   'stopped',
@@ -126,7 +127,7 @@ export type TaskPhase = (typeof TASK_PHASES)[number];
 
 /**
  * The phase `viewOfState` gives a live session the look saw, by its state, where neither a respawn, an idle turn nor a wait on a
- * person said it first: at work, a wait on a person (which `needsHuman` names before this), or ended on the harness and not yet
+ * person said it first: at work, a wait on a person (which `phaseOf` names before this), or ended on the harness and not yet
  * recorded.
  */
 export const LIVE_PHASE: Record<SessionState, TaskPhase> = {

@@ -90,6 +90,11 @@ export type ApprovedByOf = typeof ApprovedByOf.Type;
  */
 export const ProposalStatus = Schema.Struct({
   phase: Schema.Literals(PROPOSAL_PHASES).annotate({ description: 'Where the proposal stands in its life.' }),
+  applyingBy: Schema.optionalKey(
+    Schema.Struct({ pid: Schema.Number, procStart: Schema.optionalKey(Schema.Number) }).annotate({
+      description: 'The process that applies the proposal now, held only while it is applying; a pass fails the claim once that process has ended.',
+    }),
+  ),
   proposedBy: ProposedBy.annotate({ description: 'Who proposed it.' }),
   approvedBy: Schema.optionalKey(ApprovedByOf.annotate({ description: 'Who approved it, and when; absent until it is approved.' })),
   changes: Schema.Array(ProposalChange).annotate({ description: 'Each change it makes, with what it does to access.' }),

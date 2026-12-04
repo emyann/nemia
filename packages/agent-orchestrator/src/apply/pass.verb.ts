@@ -12,6 +12,9 @@ import type { RunState } from './apply.ts';
 import { applyProgram } from './apply.verb.ts';
 import type { ProposalPlace } from '../propose/current.verb.ts';
 import { ProposalDoor } from '../proposal/proposal.store.ts';
+import { CLAIM_LAPSED, PROPOSAL_PASS } from '../proposal/machine.ts';
+import { identify } from '../daemon/daemon.store.ts';
+import type { Identity } from '../daemon/daemon.ts';
 
 /**
  * Each listed run's state as the pass read it: its judged status where it was judged, else unread; a run not listed is gone.
@@ -24,17 +27,37 @@ const runStatesOf = (runs: readonly Pick<Run, 'id'>[], judged: ReadonlyMap<strin
 };
 
 /** Every approved proposal of the store acted on, with `stateOf` its run's state: the names of those it moved, `<factory>/<name>`. */
-export const proposalsPass = Effect.fn('proposalsPass')(function* (place: ProposalPlace, stateOf: (run: string) => RunState | undefined) {
+export const proposalsPass = Effect.fn('proposalsPass')(function* (
+  place: ProposalPlace,
+  stateOf: (run: string) => RunState | undefined,
+  holder: (claim: { readonly pid: number; readonly procStart?: number }) => Identity = identify,
+) {
   const door = (yield* ProposalDoor).proposals;
   const moved: string[] = [];
   for (const factory of yield* door.factories()) {
     for (const proposal of yield* door.list(factory)) {
-      if (proposal.status.phase !== 'approved') continue;
+      const pass = PROPOSAL_PASS[proposal.status.phase];
+      if (pass === 'leave') continue;
       const name = proposal.metadata.name;
+      if (pass === 'settle') {
+        const held = proposal.status.applyingBy;
+        if (held !== undefined && !CLAIM_LAPSED[holder(held)]) continue;
+        const { phase: _phase, applyingBy: _claim, ...kept } = proposal.status;
+        const settled = yield* Effect.result(
+          door.move(proposal, 'interrupt', {
+            ...kept,
+            message: `the process that was applying it ended, so what it wrote is not known: read each object it carries (nemia get <resource> <name> -n ${factory}), and propose what is missing.`,
+          }),
+        );
+        if (settled._tag === 'Failure')
+          yield* Effect.logWarning(`the proposal ${name} of ${factory} was not settled this pass: ${settled.failure.message}`);
+        else moved.push(`${factory}/${name}`);
+        continue;
+      }
       const after = yield* Effect.result(applyProgram(factory, name, place, (run) => Effect.succeed(stateOf(run))));
       if (after._tag === 'Failure')
         yield* Effect.logWarning(`the proposal ${name} of ${factory} was not acted on this pass: ${after.failure.message}`);
-      else if (after.success?.status.phase !== 'approved') moved.push(`${factory}/${name}`);
+      else if (after.success?.status.phase !== proposal.status.phase) moved.push(`${factory}/${name}`);
     }
   }
   return moved;

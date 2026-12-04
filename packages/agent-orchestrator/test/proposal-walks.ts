@@ -3,11 +3,13 @@
  * every method's rows, run on the rooted keyspace and on the memory stand-in by `src/proposal/proposal.store.test.ts`. A proposal made
  * is read back at the revision of its record, listed by name in its factory alone, and its factory listed; one written back is at a
  * greater revision, and a list's revision is at least each of its items'. And the door's refusals: a name taken (`Conflict`), one
- * written back that is not there (`Missing`), one written back from a revision it is no longer at (`Conflict`), a name that is no
+ * moved that is not there (`Missing`), one moved from a revision it is no longer at (`Conflict`), one moved by an event its phase refuses
+ * (`Conflict`), one moved with no revision (`Invalid`), a name that is no
  * proposal's or no factory's and a proposal that names no namespace (`Invalid`), one the model's `Proposal` refuses (`Invalid`), and one
  * larger than a record holds (`Invalid`), nothing written.
  */
-import type { Proposal } from 'objects';
+import type { Proposal, ProposalPhase } from 'objects';
+import { proposalMove, type ProposalEvent } from '../src/proposal/machine.ts';
 import type { AsyncDoorWalk } from './door-walks.ts';
 import { acted, settled } from './door-walks.ts';
 import { Effect } from 'effect';
@@ -30,6 +32,41 @@ export const aProposal = (name: string, factory = 'acme') =>
       widens: false,
     },
   }) satisfies Proposal;
+
+/** The events a proposal is asked, in the order of the walk. */
+const EVENTS: readonly ProposalEvent[] = ['approve', 'decline', 'claim', 'apply', 'fail', 'interrupt', 'stale', 'lapse', 'drop'];
+
+/** The events that bring a proposal from waiting to each phase. */
+const PATHS: Readonly<Record<ProposalPhase, readonly ProposalEvent[]>> = {
+  waiting: [],
+  approved: ['approve'],
+  applying: ['approve', 'claim'],
+  applied: ['approve', 'claim', 'apply'],
+  declined: ['decline'],
+  stale: ['approve', 'stale'],
+  dropped: ['approve', 'drop'],
+  failed: ['approve', 'claim', 'fail'],
+};
+
+/** `proposal`'s status as it is to stand but for the phase and the claim, which the door writes. */
+const kept = (proposal: Proposal) => {
+  const { phase: _phase, applyingBy: _claim, ...status } = proposal.status;
+  return status;
+};
+
+/** What the walk of `phase` says, by the machine: each event refused, or the phase it moves to; it stops at the first it moves. */
+const expectedOutcomes = (phase: string) => {
+  const out: string[] = [];
+  for (const event of EVENTS) {
+    const move = proposalMove(phase as ProposalPhase, event);
+    if (move.kind === 'edge') {
+      out.push(`${event}: ${move.to}, greater true`);
+      break;
+    }
+    out.push(`${event}: refused Conflict, stays ${phase}`);
+  }
+  return out;
+};
 
 /** What a walk reads of a proposal: its name, namespace, phase and whether it carries a revision. */
 const seen = (p: Proposal | undefined) =>
@@ -80,7 +117,7 @@ export const PROPOSAL_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       walk: async ({ door }) => {
         await settled(door.proposals.create(aProposal('implementer-bbbbb')));
         const made = await settled(door.proposals.create(aProposal('shipper-aaaaa')));
-        await settled(door.proposals.write({ ...made, status: { ...made.status, phase: 'declined' } }));
+        await settled(door.proposals.move(made, 'decline', kept(made)));
         const { items, revision } = await settled(door.proposals.listed('acme'));
         return { names: items.map((p) => p.metadata.name), atLeastEach: items.every((p) => revision >= revisionOf(p)) };
       },
@@ -134,7 +171,7 @@ export const PROPOSAL_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       name: 'REFUSED: one the model refuses is Invalid, and nothing is made',
       walk: async ({ door }) => {
         const p = aProposal('implementer-aaaaa');
-        const broken = { ...p, status: { ...p.status, phase: 'gone' } } as unknown as Proposal;
+        const broken = { ...p, status: { ...p.status, widens: 'yes' } } as unknown as Proposal;
         return [await acted(door.proposals.create(broken)), await settled(door.proposals.read('acme', 'implementer-aaaaa'))];
       },
       says: [{ refused: 'Invalid' }, undefined],
@@ -149,51 +186,74 @@ export const PROPOSAL_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: [{ refused: 'Invalid' }, undefined],
     },
   ],
-  'proposals.write': [
+  'proposals.move': [
     {
-      name: 'written back: its new phase, at a greater revision',
+      name: 'every phase is reached by events from waiting, and each event asked of it is answered as the machine answers',
       walk: async ({ door }) => {
-        const made = await settled(door.proposals.create(aProposal('implementer-aaaaa')));
-        const after = await settled(door.proposals.write({ ...made, status: { ...made.status, phase: 'declined' } }));
-        const read = await settled(door.proposals.read('acme', 'implementer-aaaaa'));
-        return {
-          phase: read?.status.phase,
-          greater: revisionOf(after) > revisionOf(made),
-          read: read?.metadata.resourceVersion === after.metadata.resourceVersion,
-        };
+        const answered: Record<string, readonly string[]> = {};
+        for (const [phase, path] of Object.entries(PATHS)) {
+          const name = `implementer-${phase.slice(0, 5)}`;
+          let at = await settled(door.proposals.create(aProposal(name)));
+          for (const event of path) at = await settled(door.proposals.move(at, event, kept(at)));
+          const outcomes: string[] = [];
+          for (const event of EVENTS) {
+            const read = await settled(door.proposals.read('acme', name));
+            if (read === undefined) throw new Error(`${name} is not there`);
+            const asked = await acted(door.proposals.move(read, event, kept(read)));
+            const after = await settled(door.proposals.read('acme', name));
+            outcomes.push(
+              'refused' in asked
+                ? `${event}: refused ${asked.refused}, stays ${after?.status.phase}`
+                : `${event}: ${asked.status.phase}, greater ${revisionOf(asked) > revisionOf(read)}`,
+            );
+            if (!('refused' in asked)) break;
+          }
+          answered[phase] = outcomes;
+        }
+        return answered;
       },
-      says: { phase: 'declined', greater: true, read: true },
+      says: Object.fromEntries(Object.keys(PATHS).map((phase) => [phase, expectedOutcomes(phase)])),
     },
     {
-      name: 'REFUSED: one written back from a revision it is no longer at is Conflict, and what was written stands',
+      name: 'REFUSED: one moved from a revision it is no longer at is Conflict, and what was written stands',
       walk: async ({ door }) => {
         const made = await settled(door.proposals.create(aProposal('implementer-aaaaa')));
-        await settled(door.proposals.write({ ...made, status: { ...made.status, phase: 'declined' } }));
-        const stale = await acted(
-          door.proposals.write({
-            ...made,
-            status: { ...made.status, phase: 'approved', approvedBy: { by: 'person', at: '2026-11-02T00:00:00.000Z' } },
-          }),
-        );
+        await settled(door.proposals.move(made, 'decline', kept(made)));
+        const stale = await acted(door.proposals.move(made, 'approve', kept(made)));
         return [stale, (await settled(door.proposals.read('acme', 'implementer-aaaaa')))?.status.phase];
       },
       says: [{ refused: 'Conflict' }, 'declined'],
     },
     {
-      name: 'one that names no revision overwrites',
+      name: 'REFUSED: one that names no revision is Invalid, and nothing is written',
       walk: async ({ door }) => {
         const made = await settled(door.proposals.create(aProposal('implementer-aaaaa')));
-        await settled(door.proposals.write({ ...made, status: { ...made.status, phase: 'declined' } }));
         const blind = { ...made, metadata: { ...made.metadata, resourceVersion: '' } };
-        await settled(door.proposals.write({ ...blind, status: { ...made.status, phase: 'failed' } }));
-        return (await settled(door.proposals.read('acme', 'implementer-aaaaa')))?.status.phase;
+        return [
+          await acted(door.proposals.move(blind, 'decline', kept(made))),
+          (await settled(door.proposals.read('acme', 'implementer-aaaaa')))?.status.phase,
+        ];
       },
-      says: 'failed',
+      says: [{ refused: 'Invalid' }, 'waiting'],
     },
     {
       name: 'REFUSED: one that is not there is Missing',
-      walk: ({ door }) => acted(door.proposals.write(aProposal('implementer-aaaaa'))),
+      walk: ({ door }) => {
+        const absent = aProposal('implementer-aaaaa');
+        return acted(door.proposals.move({ ...absent, metadata: { ...absent.metadata, resourceVersion: '1' } }, 'decline', kept(absent)));
+      },
       says: { refused: 'Missing' },
+    },
+    {
+      name: 'a claim writes this process as its holder, and a move out of applying drops it',
+      walk: async ({ door }) => {
+        const made = await settled(door.proposals.create(aProposal('implementer-aaaaa')));
+        const approved = await settled(door.proposals.move(made, 'approve', kept(made)));
+        const claimed = await settled(door.proposals.move(approved, 'claim', kept(approved)));
+        const ended = await settled(door.proposals.move(claimed, 'apply', kept(claimed)));
+        return [approved.status.applyingBy === undefined, claimed.status.applyingBy?.pid === process.pid, ended.status.applyingBy === undefined];
+      },
+      says: [true, true, true],
     },
   ],
 };

@@ -385,6 +385,8 @@ export {
 } from './step-api.ts';
 export {
   PROPOSAL_PHASES,
+  PROPOSAL_OFFERS,
+  type ProposalOffers,
   type ProposalPhase,
   APPLY_AT,
   type ApplyAt,

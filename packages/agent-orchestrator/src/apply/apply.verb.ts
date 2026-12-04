@@ -1,7 +1,8 @@
 /**
  * An approved proposal acted on (`applyProgram`), at approval and on every pass of the tick (`pass.verb.ts`): read again, every object's
  * version read against the one the proposal read and an agent's approval asked again (`proposalApproval`), then `proposalApply` says what
- * becomes of it — applied, each object written in turn (`objectWritten`), recording what each held before and the revisions made; left
+ * becomes of it — applied, each object written in turn (`objectWritten`), recording what each held before and the revisions made, after the proposal is claimed (`applying`, which the person's decline cannot
+ * take back, so a decline never leaves the objects written); left
  * waiting on its run; marked stale; sent back to the person; or dropped with its run. A write refused midway leaves it `failed`, naming
  * what was written, and no pass applies it again. Carries nothing between calls.
  */
@@ -10,6 +11,7 @@ import { RESOURCE_PLURALS, type Proposal, type ProposedObject } from 'objects';
 import type { ApplyAction } from '../../contracts/proposal-apply.contract.ts';
 import type { Refusal } from '../refusal/refusal.ts';
 import { proposalApproval } from '../approval/index.ts';
+import { EVENT_OF_ACTION, PROPOSAL_PASS } from '../proposal/machine.ts';
 import { proposalApply, proposingRunOf, type RunState } from './apply.ts';
 import { currentOf, readFresh, type ProposalPlace } from '../propose/current.verb.ts';
 import { verbOf } from '../propose/propose.verb.ts';
@@ -59,11 +61,11 @@ const stillApproved = (place: ProposalPlace, factory: string, proposal: Proposal
     return proposalApproval({ kind: 'agent', agent: by.agent, factory }, facts, standing).kind === 'approved';
   });
 
-/** `proposal` with its status changed by `status`. */
-const withStatus = (proposal: Proposal, status: Partial<Proposal['status']>) => ({
-  ...proposal,
-  status: { ...proposal.status, ...status },
-});
+/** `proposal`'s status without its phase and its claim, which the door writes, changed by `status`. */
+const statusWith = (proposal: Proposal, status: Partial<Omit<Proposal['status'], 'phase' | 'applyingBy'>>) => {
+  const { phase: _phase, applyingBy: _claim, ...kept } = proposal.status;
+  return { ...kept, ...status };
+};
 
 /** The line that reads `object` of `factory` again: `nemia get <resource> <name>`, in the factory unless it is the Factory itself. */
 const readAgain = (factory: string, object: ProposedObject) =>
@@ -100,7 +102,7 @@ const composedFor = (place: ProposalPlace, factory: string, proposal: Proposal, 
     : Effect.provideService(upgradeComposed(factory), StoreRoot, place.home);
 
 /**
- * What the action other than an apply makes of `proposal` of `factory`: its phase, and a sentence saying why — for a stale one, each
+ * The status the action other than an apply leaves `proposal` of `factory` with, and a sentence saying why — for a stale one, each
  * object of `changed` that moved since it was read, and the line that reads it again, or, for an upgrade's resolution (`again`), the
  * lines that resolve its conflicts again.
  */
@@ -115,25 +117,16 @@ const moved = (
     const named = changed
       .map((o) => (again === undefined ? `${o.kind} ${o.metadata.name} (${readAgain(factory, o)})` : `${o.kind} ${o.metadata.name}`))
       .join(', ');
-    return withStatus(proposal, {
-      phase: 'stale',
+    return statusWith(proposal, {
       message: `${named || 'an object it carries'} changed since it was read: ${doNext(again, 'read it again and propose from what it holds now')}.`,
-    }) satisfies Proposal;
+    });
   }
-  if (action === 'drop')
-    return withStatus(proposal, {
-      phase: 'dropped',
-      message: 'its run was called off before it ended well, so it is not applied.',
-    }) satisfies Proposal;
-  const { approvedBy: _lapsed, ...status } = proposal.status;
+  if (action === 'drop') return statusWith(proposal, { message: 'its run was called off before it ended well, so it is not applied.' });
+  const { approvedBy: _lapsed, ...status } = statusWith(proposal, {});
   return {
-    ...proposal,
-    status: {
-      ...status,
-      phase: 'waiting',
-      message: 'the approval it had no longer holds (its roles, its rule or the level changed): it waits on the person again.',
-    },
-  } satisfies Proposal;
+    ...status,
+    message: 'the approval it had no longer holds (its roles, its rule or the level changed): it waits on the person again.',
+  };
 };
 
 /**
@@ -148,7 +141,7 @@ export const applyProgram = Effect.fn('applyProgram')(function* (
 ) {
   const door = (yield* ProposalDoor).proposals;
   const proposal = yield* door.read(factory, name);
-  if (proposal === undefined || proposal.status.phase !== 'approved') return proposal;
+  if (proposal === undefined || PROPOSAL_PASS[proposal.status.phase] !== 'act') return proposal;
   const objects = yield* nowOf(place, factory, proposal.spec.objects);
   const again = yield* resolutionOf(place, factory, proposal);
   const run = proposal.status.proposedBy.run;
@@ -159,9 +152,12 @@ export const applyProgram = Effect.fn('applyProgram')(function* (
     current: objects.every((o) => o.current),
     stillApproved: yield* stillApproved(place, factory, proposal),
   });
-  if (action === 'wait') return proposal;
+  const event = EVENT_OF_ACTION[action];
+  if (action === 'wait' || event === null) return proposal;
   if (action !== 'apply')
-    return yield* door.write(
+    return yield* door.move(
+      proposal,
+      event,
       moved(
         proposal,
         factory,
@@ -170,6 +166,12 @@ export const applyProgram = Effect.fn('applyProgram')(function* (
         again,
       ),
     );
+  const claim = yield* Effect.result(door.move(proposal, 'claim', statusWith(proposal, {})));
+  if (claim._tag === 'Failure') {
+    if (claim.failure._tag !== 'Conflict') return yield* Effect.fail(claim.failure);
+    return yield* door.read(factory, name);
+  }
+  const claimed = claim.success;
   const before: ProposedObject[] = objects.flatMap(({ object, now }) =>
     now.version === null
       ? []
@@ -181,9 +183,10 @@ export const applyProgram = Effect.fn('applyProgram')(function* (
   for (const { object } of objects) {
     const wrote = yield* Effect.result(objectWritten(place, factory, object, against));
     if (wrote._tag === 'Failure')
-      return yield* door.write(
-        withStatus(proposal, {
-          phase: 'failed',
+      return yield* door.move(
+        claimed,
+        'fail',
+        statusWith(claimed, {
           before,
           revisions,
           written,
@@ -193,5 +196,5 @@ export const applyProgram = Effect.fn('applyProgram')(function* (
     revisions.push(wrote.success);
     written.push(`${object.kind} ${object.metadata.name}`);
   }
-  return yield* door.write(withStatus(proposal, { phase: 'applied', before, revisions, message: 'applied as a new revision.' }));
+  return yield* door.move(claimed, 'apply', statusWith(claimed, { before, revisions, message: 'applied as a new revision.' }));
 });

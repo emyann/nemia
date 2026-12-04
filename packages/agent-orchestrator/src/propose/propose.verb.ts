@@ -22,7 +22,7 @@ import {
   SkillSpec,
   WorkflowSpec,
   type ChangeVerb,
-  type Proposal,
+  PROPOSAL_OFFERS,
   type ProposalChange,
   type ProposedObject,
   type WorkflowStep,
@@ -34,7 +34,7 @@ import { mayPropose } from '../approval/index.ts';
 import { accessChange, accessOf } from './access.ts';
 import { readmeComposed } from '../folder/folder.ts';
 import { currentOf, readFresh, workflowStepsWritten, type ProposalPlace } from './current.verb.ts';
-import { ProposalDoor } from '../proposal/proposal.store.ts';
+import { ProposalDoor, type ProposalMade } from '../proposal/proposal.store.ts';
 import { proposerOf, type ProposalCaller } from '../caller/index.ts';
 import { skillFilesRefusal } from '../skills/skills.ts';
 
@@ -312,13 +312,12 @@ export const proposeProgram = Effect.fn('proposeProgram')(function* (
   const changes: ProposalChange[] = [];
   for (const object of spec.objects) changes.push(yield* changeOf(place, factory, object));
   const proposer = proposerOf(caller);
-  const proposal: Proposal = {
+  const proposal: ProposalMade = {
     apiVersion: API_VERSION,
     kind: 'Proposal',
     metadata: { name: proposalNameOf(proposer), namespace: factory, creationTimestamp: new Date().toISOString(), resourceVersion: '' },
     spec,
     status: {
-      phase: 'waiting',
       proposedBy:
         caller.kind === 'agent'
           ? { agent: caller.agent, ...(caller.run != null && { run: caller.run }), ...(caller.step != null && { step: caller.step }) }
@@ -347,7 +346,7 @@ export const undoProgram = Effect.fn('undoProgram')(function* (
     return yield* Effect.fail(
       new Missing({ message: `${factory} has no proposal ${name}: list them with nemia get proposals -n ${factory}.` }),
     );
-  if (applied.status.phase !== 'applied' || applied.status.before === undefined)
+  if (!PROPOSAL_OFFERS[applied.status.phase].undo || applied.status.before === undefined)
     return yield* Effect.fail(
       new Conflict({ message: `${name} is ${applied.status.phase}, not applied: only what was applied is undone.` }),
     );

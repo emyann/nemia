@@ -86,7 +86,10 @@ export const isPartial = (record: RunStatsRecord) => record.stamp === '';
  */
 export const unmergedOf = (record: RunStatsRecord) => record.runs.some((r) => r.merged === false);
 
-/** What a record holds of itself, as `statsSourceOf` reads it. */
+/**
+ * What a record holds of itself, as `statsSourceOf` reads it.
+ * @param record The run's stats record.
+ */
 export const heldOf = (record: RunStatsRecord) =>
   ({ stamp: record.stamp, version: record.version, unmerged: unmergedOf(record) }) satisfies HeldStats;
 

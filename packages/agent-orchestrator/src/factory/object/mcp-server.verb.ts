@@ -10,7 +10,7 @@
 import { Effect } from 'effect';
 import { StoreRoot } from '../../config/root.store.ts';
 import { API_VERSION, type McpServer, type McpServerList } from 'objects';
-import { partialOf } from '../../kind-table/table-of.ts';
+import { partialOf } from '../../kind-table/index.ts';
 import { Missing, type Invalid } from '../../refusal/refusal.ts';
 import { BUILTIN_SERVERS, builtinServers } from '../servers/servers.store.ts';
 import { maskedHeaders, type FactoryServer } from '../servers/index.ts';

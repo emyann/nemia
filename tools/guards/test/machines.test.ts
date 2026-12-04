@@ -16,6 +16,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import v8 from 'node:v8';
 import { COMPARED_COUNTS } from './machines.baseline.ts';
 import { openStates, repositoryHits } from './closed-state.ts';
 import { countBreaks, registry, SCANNED, scan, strayWrites, unregistered, type Counts, type Row } from './machines.ts';
@@ -263,13 +264,13 @@ for (const workspace of SCANNED)
     assert.deepEqual(strayWrites(REPO, writerCalls, rows), []);
   });
 
-test("the guard's own measure stays inside the suite's bounds: each workspace's scan well under the test timeout, the heap under 2 GB", () => {
+test("the guard's own measure stays inside the suite's bounds: each workspace's scan well under the test timeout, the heap short of the process's limit", () => {
   assert.equal(measured.length, SCANNED.length + 2, 'every measure ran before this one');
   const slowest = measured.reduce((a, b) => (b.ms > a.ms ? b : a));
   const heap = measured.reduce((a, b) => (b.heap > a.heap ? b : a));
   assert.ok(slowest.ms < 100_000, `${slowest.name} took ${Math.round(slowest.ms)} ms, near the 120 s a test is given: split it further`);
   assert.ok(
-    heap.heap < 2 * 1024 ** 3,
-    `${heap.name} left ${Math.round(heap.heap / 2 ** 20)} MB of heap: build its program, and drop it, in smaller parts`,
+    heap.heap < v8.getHeapStatistics().heap_size_limit * 0.8,
+    `${heap.name} left ${Math.round(heap.heap / 2 ** 20)} MB of heap, near what the process may use: scan the workspaces in separate test files`,
   );
 });

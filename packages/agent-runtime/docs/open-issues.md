@@ -450,10 +450,14 @@ What `codex exec` cannot do, said and not faked:
 And one window, found by the check's parallel run: **the engine waits before the harness has let go.** The engine ends an
 attempt on its statement once one is on disk and the session is not busy (`endedOnStatement` in `src/core/engine/engine.ts`), and Codex writes
 `-o` before it exits; the worker writes `done` only once Codex has exited and its pipes have drained. For that moment `view`
-says `input-required` while `getTask` still answers the harness's `WORKING`, and the process is still there. It closes by
-itself, and the test pins both sides of it with a fake that holds its exit (`test/codex-agent.test.ts`). Nothing reads the
-two together; were something to, the handler would read the journal for a listed `working` session too, one more journal
-read per read of a running session.
+says `input-required` while the harness still lists the session `working`, and the process is still there. Until 2026-12-04
+`getTask` answered the harness's `WORKING` for that moment, and M13 (`test/live.test.ts`), which asks `getTask` as soon as
+`view` waits, failed about two runs in fourteen. Now the handler reads the journal for every listed session named as a task's
+attempt, as it did for one listed `completed`: the Task is `INPUT_REQUIRED` as soon as `view` says `input-required`, at one
+more journal read per `getTask` of a running session. The process itself still outlives that moment, so M13 waits for its worker
+to be gone rather than asserting it at once: that lag (Codex's exit after `-o`, and its pipes draining) is the harness's, and is
+not measured on a machine without Codex. A task not held
+open reads as its harness lists it, as before. A fake that holds its exit pins it (`test/codex-agent.test.ts`).
 
 The Claude Code job, which shares the worker, is unchanged here: its stdin (issue 29) is what Codex lacks.
 

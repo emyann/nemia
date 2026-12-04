@@ -684,7 +684,9 @@ names its agent by `agent:` and one a factory hires it into: what the step overr
 (`StepAgent`, `overridesOf`). The keys a step sets over its agent's fence and composition are `OVERRIDE_KEYS`. An agent with no line
 offers everything, as before the line, and `nemia start` prints a line for its file saying to add one. `overridable:` is the agent's
 own key: no step takes it. A template carries it as the agent's spec's `overridable`, written back as the line when the template is
-applied, and its lint refuses there a word not in the list.
+applied, and its lint refuses there a word not in the list. The Agent object serves it as `spec.overridable`, the line as written
+(null for none), and a proposal or a write of the agent changes it there: left out, the file keeps its line; null takes it out. A
+proposal whose Agent spec carries a key the Agent does not read is refused, naming the key.
 
 #### Five layers: what shapes an agent, apart from its task
 

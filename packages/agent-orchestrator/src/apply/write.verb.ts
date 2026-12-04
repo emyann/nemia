@@ -53,6 +53,7 @@ const agentDraftOf = (name: string, spec: AgentSpec) => ({
   ...(spec.skills !== undefined && { skills: spec.skills }),
   ...(spec.harnessPrompt !== undefined && { harnessPrompt: spec.harnessPrompt }),
   ...(spec.mcp !== undefined && { mcp: spec.mcp }),
+  ...(spec.overridable !== undefined && { overridable: spec.overridable }),
   keys: spec.keys ?? {},
   body: spec.instructions ?? '',
 });

@@ -70,6 +70,7 @@ const DRAFT_FIELDS = {
   systemPrompt: Schema.optionalKey(Schema.Never),
   harnessPrompt: Schema.optionalKey(Schema.NullOr(Schema.String)),
   mcp: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  overridable: Schema.optionalKey(Schema.NullOr(Schema.String)),
   keys: Schema.optionalKey(Schema.Record(Schema.String, Schema.NullOr(Schema.String))),
   body: Schema.optionalKey(Schema.String),
   schema: Schema.optionalKey(Schema.NullOr(Schema.Struct({ file: Schema.String, text: Schema.String }))),
@@ -79,7 +80,8 @@ const POST_BODY = Schema.Struct({ name: AgentName, ...DRAFT_FIELDS });
 export type AgentDraftBody = Omit<typeof POST_BODY.Type, 'name'>;
 
 /**
- * A draft off a decoded body, each line trimmed, and one with nothing in it unset.
+ * A draft off a decoded body, each line trimmed, and one with nothing in it unset; `overridable` left out where the body leaves it out, so
+ * the agent's file keeps its line.
  * @param body The decoded body of the write.
  * @param name The agent's name, from the route.
  */
@@ -93,6 +95,7 @@ export function agentDraftOf(body: AgentDraftBody, name: string) {
       skills: line(body.skills),
       harnessPrompt: line(body.harnessPrompt),
       mcp: line(body.mcp),
+      ...(body.overridable !== undefined && { overridable: line(body.overridable) }),
       keys: Object.fromEntries(Object.entries(body.keys ?? {}).map(([key, value]) => [key, line(value)])),
       body: body.body ?? '',
     },

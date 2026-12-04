@@ -1,2 +1,0 @@
-apps/web/src/components/ui/badge.tsx#on-primary
-apps/web/src/components/ui/badge.tsx#primary

@@ -493,7 +493,7 @@ test('a file of ours beside the vendored folders is ours, and a file in them is 
     'git marks these vendored: see .gitattributes',
   );
   assert.deepEqual(
-    ['apps/web/src/components/ui/button.tsx', 'apps/web/src/components/ds.tsx', '.claude/skills/look/SKILL.md'].filter(
+    ['apps/web/src/components/ui/alert.tsx', 'apps/web/src/components/ds.tsx', '.claude/skills/look/SKILL.md'].filter(
       (file) => !ours(file),
     ),
     [],

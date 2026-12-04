@@ -1,2 +1,0 @@
-apps/web/src/components/ui/card.tsx#text-body-large
-apps/web/src/components/ui/card.tsx#text-body-medium

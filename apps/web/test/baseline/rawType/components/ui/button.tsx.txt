@@ -1,2 +1,0 @@
-apps/web/src/components/ui/button.tsx#text-body-medium
-apps/web/src/components/ui/button.tsx#text-body-small

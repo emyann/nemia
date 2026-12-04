@@ -1,1 +1,0 @@
-apps/web/src/components/ui/label.tsx#text-body-medium

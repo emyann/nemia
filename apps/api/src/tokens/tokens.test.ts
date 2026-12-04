@@ -23,10 +23,10 @@ const standIn = eachTest(testEngine);
 const app = eachTest(() => appOver(standIn(), stand()));
 
 /** A standing token minted through the token door over the harness's store, under `name`, held by `holder` (the person where left out). */
-const minted = (name: string, holder?: TokenHolder) =>
+const minted = (name: string, holder?: TokenHolder, expiresAt?: string) =>
   Effect.runSync(
     Effect.gen(function* () {
-      return yield* (yield* TokenDoor).persons.mint(name, holder);
+      return yield* (yield* TokenDoor).persons.mint(name, holder, undefined, expiresAt);
     }).pipe(Effect.provide(tokenDoorAt(root))),
   );
 
@@ -100,9 +100,48 @@ test("a person's token mints a token of the person's, and one for an agent bound
     agent: 'review',
     factory: 'mill',
     roles: [{ kind: 'ClusterRole', name: 'view' }],
+    expired: false,
   });
   assert.equal(typeof token, 'string');
   assert.equal(typeof createdAt, 'string');
+});
+
+test('a mint with roles and no agent is for an agent named after the token, and one with an expiry answers it, not yet expired', async () => {
+  const soon = '2099-01-01T00:00:00.000Z';
+  const res = await send('POST', '/api/tokens', personToken, {
+    name: 'tokens-self',
+    roles: [{ kind: 'ClusterRole', name: 'view' }],
+    expiresAt: soon,
+  });
+  assert.equal(res.status, 201);
+  const made = (await res.json()) as TokenMinted;
+  assert.equal(made.holder, 'agent');
+  assert.equal(made.agent, 'tokens-self');
+  assert.equal(made.expiresAt, soon);
+  assert.equal(made.expired, false);
+  assert.equal((await send('GET', '/api/runs', made.token)).status, 200, 'live before its expiry');
+});
+
+test('the list says a token whose expiry has passed is expired, and one with none is not', async () => {
+  minted('tokens-lapsed', undefined, '2020-01-01T00:00:00.000Z');
+  const { tokens } = (await (await send('GET', '/api/tokens', personToken)).json()) as TokenList;
+  const byName = new Map<string, Token>(tokens.map((t) => [t.name, t]));
+  assert.equal(byName.get('tokens-lapsed')?.expired, true);
+  assert.equal(byName.get('tokens-lapsed')?.expiresAt, '2020-01-01T00:00:00.000Z');
+  assert.equal(byName.get('tokens-laptop')?.expired, false);
+  assert.equal(byName.get('tokens-laptop')?.expiresAt, undefined);
+});
+
+test('REFUSED 422: an expiry in the past or one that is no time, nothing minted', async () => {
+  for (const [name, expiresAt] of [
+    ['tokens-past-alone', '2020-01-01T00:00:00.000Z'],
+    ['tokens-soon-alone', 'tomorrow'],
+  ] as const) {
+    const res = await send('POST', '/api/tokens', personToken, { name, roles: [{ kind: 'ClusterRole', name: 'view' }], expiresAt });
+    assert.equal(res.status, 422, expiresAt);
+  }
+  const { tokens } = (await (await send('GET', '/api/tokens', personToken)).json()) as TokenList;
+  assert.ok(!tokens.some((t) => t.name.endsWith('-alone')), 'nothing minted');
 });
 
 test('the list names each standing token by its holder, never a token nor its digest', async () => {
@@ -170,10 +209,9 @@ test('REFUSED 401 token-required: each route of the group asked with no token', 
   }
 });
 
-test('REFUSED 422: a mint with a factory or roles and no agent, an agent with no role, an unknown ClusterRole, a Role on a store-wide token, or a role name holding a comma or spaces, nothing minted', async () => {
+test('REFUSED 422: a mint with a factory and no roles, an agent with no role, an unknown ClusterRole, a Role on a store-wide token, or a role name holding a comma or spaces, nothing minted', async () => {
   for (const body of [
     { name: 'tokens-factory-alone', factory: 'mill' },
-    { name: 'tokens-roles-alone', roles: [{ kind: 'ClusterRole', name: 'view' }] },
     { name: 'tokens-agent-alone', agent: 'review' },
     { name: 'tokens-unknown-alone', agent: 'review', roles: [{ kind: 'ClusterRole', name: 'no-such-role' }] },
     { name: 'tokens-store-wide-alone', agent: 'review', roles: [{ kind: 'Role', name: 'reader' }] },

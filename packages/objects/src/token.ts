@@ -40,13 +40,14 @@ export const Actor = Schema.Struct({
 export type Actor = typeof Actor.Type;
 
 /**
- * An actor in the words a person reads: `the person, on laptop`; `the person`; `operator, by its token ops`; `reviewer, of <run>/<step>`;
- * or the agent's name alone.
+ * An actor in the words a person reads: `the person, on laptop`; `the person`; `operator, by its token ops`; `the token ci` (an agent
+ * named after its token); `reviewer, of <run>/<step>`; or the agent's name alone.
  * @param actor Who did it, a person or an agent, with the token or the run and step it acted by.
  */
 export function actorWords(actor: Actor) {
   if (actor.kind === 'person') return actor.token === undefined ? 'the person' : `the person, on ${actor.token}`;
   const agent = actor.agent ?? 'an agent';
+  if (actor.token !== undefined && actor.token === actor.agent) return `the token ${actor.token}`;
   if (actor.token !== undefined) return `${agent}, by its token ${actor.token}`;
   if (actor.run !== undefined) return `${agent}, of ${actor.run}${actor.step === undefined ? '' : `/${actor.step}`}`;
   return agent;
@@ -68,6 +69,12 @@ export const Token = Schema.Struct({
     }),
   ),
   createdAt: Schema.String.annotate({ description: 'When it was minted (nemia token add), as an ISO 8601 time.' }),
+  expiresAt: Schema.optionalKey(
+    Schema.String.annotate({ description: 'When it expires, as an ISO 8601 time; absent for a token that never does.' }),
+  ),
+  expired: Schema.Boolean.annotate({
+    description: 'Whether it has expired: a request presenting it is refused (token-expired). False for a token that never expires.',
+  }),
 }).annotate({ identifier: 'Token', description: 'A standing token as the store lists it, never the token itself nor its digest.' });
 export type Token = typeof Token.Type;
 
@@ -87,7 +94,8 @@ export const TokenMint = Schema.Struct({
   name: Schema.String.annotate({ description: "The new token's name: for the person's, the device it is for." }),
   agent: Schema.optionalKey(
     Schema.String.annotate({
-      description: "The agent that holds it; left out, the token is the person's, and factory and roles are refused.",
+      description:
+        "The agent that holds it; left out, a token with roles is for an agent named after the token, and one with none is the person's.",
     }),
   ),
   factory: Schema.optionalKey(
@@ -99,8 +107,34 @@ export const TokenMint = Schema.Struct({
         "The roles an agent's token holds, each a ClusterRole (built in or written) or a Role of its factory; at least one for an agent's, none for the person's.",
     }),
   ),
+  expiresAt: Schema.optionalKey(
+    Schema.String.annotate({
+      description: 'When the token expires, an ISO 8601 time after now; left out, it never expires.',
+    }),
+  ),
 }).annotate({ identifier: 'TokenMint' });
 export type TokenMint = typeof TokenMint.Type;
+
+/**
+ * A person's choice of when a token expires, as the ISO 8601 time `TokenMint.expiresAt` carries: `<n>d` (1 to 3650), `n` days from
+ * `now`; `YYYY-MM-DD`, the end of that day in the caller's own time zone; `never`, null. Anything else, undefined.
+ * @param word What the person chose: `30d`, a `YYYY-MM-DD` date or `never`.
+ * @param now The moment the days count from.
+ */
+export function expiresAtOf(word: string, now: Date) {
+  if (word === 'never') return null;
+  const days = /^(\d{1,4})d$/.exec(word);
+  if (days !== null) {
+    const n = Number(days[1]);
+    return n >= 1 && n <= 3650 ? new Date(now.getTime() + n * 86_400_000).toISOString() : undefined;
+  }
+  const date = /^(\d{4})-(\d{2})-(\d{2})$/.exec(word);
+  if (date === null) return undefined;
+  const [y, m, d] = [Number(date[1]), Number(date[2]), Number(date[3])];
+  const day = new Date(y, m - 1, d);
+  if (day.getFullYear() !== y || day.getMonth() !== m - 1 || day.getDate() !== d) return undefined;
+  return new Date(y, m - 1, d + 1).toISOString();
+}
 
 /** What `POST /api/tokens` answers, once: the token as listed, and the token itself, which the store keeps only the digest of. */
 export const TokenMinted = Schema.Struct({
@@ -116,7 +150,7 @@ export type TokenMinted = typeof TokenMinted.Type;
 export class TokensGroup extends HttpApiGroup.make('tokens').add(
   HttpApiEndpoint.get('list', '/api/tokens', { success: TokenList, error: [Forbidden, Failed] }).annotate(
     OpenApi.Description,
-    'Lists the standing tokens the store keeps by name, each with who holds it, the factory it is bound to and, for an agent, the roles it holds; never the token. Answers TokenList.',
+    'Lists the standing tokens the store keeps by name, each with who holds it, the factory it is bound to, the roles an agent holds, when it expires and whether it has; never the token. Answers TokenList.',
   ),
   HttpApiEndpoint.post('mint', '/api/tokens', {
     payload: TokenMint,
@@ -124,7 +158,7 @@ export class TokensGroup extends HttpApiGroup.make('tokens').add(
     error: [BadRequest, Invalid, Conflict, Forbidden, Failed],
   }).annotate(
     OpenApi.Description,
-    "Mints a standing token for the person under a device's name, or for an agent, bound to a factory or store-wide and holding the roles named. Answers TokenMinted with a 201, the token itself once, which the store keeps only the digest of.",
+    "Mints a standing token for the person under a device's name, or for an agent, bound to a factory or store-wide and holding the roles named, expiring when asked. Answers TokenMinted with a 201, the token itself once, which the store keeps only the digest of.",
   ),
   HttpApiEndpoint.delete('retire', '/api/tokens/:name', {
     params: { name: Schema.String.annotate({ description: 'The name of the token to retire.' }) },

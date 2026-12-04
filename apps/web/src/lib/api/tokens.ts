@@ -1,10 +1,12 @@
 /**
- * The person's standing tokens (`GET /api/tokens`, `DELETE /api/tokens/{name}`, the package's `token ls` and `token rm`), read and retired
- * through the objects' client as `objects` says them (`TokenList`, `Token`). Minting is the command line's alone (`TOKEN_ADD_WORDS`):
- * its answer is the token itself, which the board would have to show once and nowhere keep.
+ * The person's standing tokens (`GET /api/tokens`, `POST /api/tokens`, `DELETE /api/tokens/{name}`, the
+ * package's `token ls`, `token add` and
+ * `token rm`), read, created and retired through the objects' client as `objects` says them (`TokenList`,
+ * `TokenMinted`, `Token`). A creation's
+ * answer is the token itself, shown once by the form that asked and kept nowhere else: no query holds it.
  */
 import { queryOptions } from '@tanstack/react-query';
-import { Token, TokenList } from 'objects';
+import { Token, TokenList, TokenMinted, type TokenMint } from 'objects';
 import { call, read, write } from './objects.ts';
 
 export type { Token } from 'objects';
@@ -18,6 +20,14 @@ export const tokensQuery = queryOptions({
   queryFn: () => call((c) => c.tokens.list(), read(TokenList)),
   retry: false,
 });
+
+/**
+ * Creates a standing token, as the package's `token add` does. Answers the token as listed with the token itself, this once; rejects with
+ * the api's refusal in full — a name already kept (409), a request the api cannot read (422), or a caller that is no person (403).
+ * @param payload The token's name, factory, roles and expiry.
+ */
+export const mintToken = (payload: TokenMint) =>
+  call((c) => c.tokens.mint({ payload }), write(TokenMinted, 'The token may be created: read the list again before creating it again.'));
 
 /**
  * Retires the token `name`, as the package's `token rm` does: from then on it is refused as unknown, wherever it is kept. Answers the

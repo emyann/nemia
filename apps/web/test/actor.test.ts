@@ -99,10 +99,17 @@ function answering(t: { onTestFinished: (fn: () => void) => void }, body: unknow
   return sent satisfies Sent[];
 }
 
-const LISTED = { name: 'ops', holder: 'agent', agent: 'operator', roles: [{ kind: 'ClusterRole', name: 'view' }], createdAt: at } as const;
+const LISTED = {
+  name: 'ops',
+  holder: 'agent',
+  agent: 'operator',
+  roles: [{ kind: 'ClusterRole', name: 'view' }],
+  createdAt: at,
+  expired: false,
+} as const;
 
 test('the tokens are read by GET /api/tokens, decoded as objects says them', async (t) => {
-  const sent = answering(t, { tokens: [LISTED, { name: 'laptop', holder: 'person', createdAt: at }] });
+  const sent = answering(t, { tokens: [LISTED, { name: 'laptop', holder: 'person', createdAt: at, expired: false }] });
   const list = await tokensQuery.queryFn!({} as never);
   assert.deepEqual(
     list.tokens.map((token) => token.name),

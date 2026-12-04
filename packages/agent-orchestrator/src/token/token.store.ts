@@ -82,12 +82,14 @@ const AgentHolderSchema = Schema.Struct({
 });
 
 /**
- * What the store keeps of a standing token, found by its digest: the name the person gave it, when it was minted (an ISO date), and who
+ * What the store keeps of a standing token, found by its digest: the name the person gave it, when it was minted (an ISO date), when it
+ * expires (`expiresAt`, an ISO time; absent: never, as every record minted before expiries was said), and who
  * holds it (`holder`: absent, minted before holders were said, is the person).
  */
 const PersonTokenFiledSchema = Schema.Struct({
   name: Schema.String,
   createdAt: Schema.String,
+  expiresAt: Schema.optionalKey(Schema.String),
   holder: Schema.optionalKey(Schema.Union([Schema.Struct({ kind: Schema.Literal('person') }), AgentHolderSchema])),
 });
 export type PersonTokenFiled = typeof PersonTokenFiledSchema.Type;
@@ -102,10 +104,15 @@ const PERSON_HOLDER: TokenHolder = { kind: 'person' };
 export const holderOf = (record: PersonTokenFiled) => record.holder ?? PERSON_HOLDER;
 
 /**
- * The standing record `record` is, as `callerOf` reads it: its name and its holder.
+ * The standing record `record` is, as `callerOf` reads it: its name, its holder and its expiry in milliseconds (null: never; NaN where
+ * the time does not read, which is expired).
  * @param record The standing token's record.
  */
-export const standingOf = (record: PersonTokenFiled) => ({ name: record.name, holder: holderOf(record) });
+export const standingOf = (record: PersonTokenFiled) => ({
+  name: record.name,
+  holder: holderOf(record),
+  expiresAt: record.expiresAt === undefined ? null : Date.parse(record.expiresAt),
+});
 
 /** A name a person's token takes: a letter or a digit, then letters, digits, `.`, `_` or `-`, 63 at most. */
 const PERSON_TOKEN_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/;
@@ -160,7 +167,7 @@ export type TokenDoorShape = {
     readonly read: (token: string) => Effect.Effect<TokenFiled | null, Refusal>;
   };
   readonly persons: {
-    readonly mint: (name: string, holder?: TokenHolder, now?: Date) => Effect.Effect<string, Refusal>;
+    readonly mint: (name: string, holder?: TokenHolder, now?: Date, expiresAt?: string) => Effect.Effect<string, Refusal>;
     readonly mintFree: (name: string, now?: Date) => Effect.Effect<{ readonly token: string; readonly name: string }, Refusal>;
     readonly read: (digest: string) => Effect.Effect<PersonTokenFiled | null, Refusal>;
     readonly list: () => Effect.Effect<PersonTokenFiled[], Refusal>;
@@ -174,6 +181,7 @@ const mintedUnder = (
   names: (taken: ReadonlySet<string>) => string | undefined,
   holder: TokenHolder,
   now: Date,
+  expiresAt?: string,
 ) =>
   Effect.gen(function* () {
     const keyspace = yield* open;
@@ -183,8 +191,12 @@ const mintedUnder = (
           const taken = new Set(personsIn(yield* tx.list(PERSONS)).map((p) => p.record.name));
           const name = names(taken);
           if (name === undefined) return { taken: true as const };
-          const record: PersonTokenFiled =
-            holder.kind === 'person' ? { name, createdAt: now.toISOString() } : { name, createdAt: now.toISOString(), holder };
+          const record: PersonTokenFiled = {
+            name,
+            createdAt: now.toISOString(),
+            ...(expiresAt === undefined ? {} : { expiresAt }),
+            ...(holder.kind === 'person' ? {} : { holder }),
+          };
           const token = freshToken();
           yield* tx.write(`${PERSONS}${tokenDigest(token)}`, { verb: 'create', expected: null, value: JSON.stringify(record) });
           return { token, name };
@@ -271,11 +283,11 @@ function tokenRecords(open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effec
   return {
     tokens: sessionTokens(open, held),
     persons: {
-      mint: (name, holder = PERSON_HOLDER, now = new Date()) =>
+      mint: (name, holder = PERSON_HOLDER, now = new Date(), expiresAt) =>
         Effect.gen(function* () {
           const bad = personRefusal(name, holder);
           if (bad !== undefined) return yield* bad;
-          const minted = yield* mintedUnder(open, (taken) => (taken.has(name) ? undefined : name), holder, now);
+          const minted = yield* mintedUnder(open, (taken) => (taken.has(name) ? undefined : name), holder, now, expiresAt);
           if ('taken' in minted) return yield* nameTaken(name);
           return minted.token;
         }),
@@ -405,9 +417,15 @@ export const readToken = (home: string, token: string) => atRoot(home, (door) =>
  * @param name The name the token is kept and removed under.
  * @param now When it is minted, written as its `createdAt`.
  * @param holder Who holds it: the person, or an agent and what bounds it.
+ * @param expiresAt When it expires, an ISO 8601 time; left out, never.
  */
-export const mintPersonToken = (home: string, name: string, now: Date = new Date(), holder: TokenHolder = PERSON_HOLDER) =>
-  atRoot(home, (door) => door.persons.mint(name, holder, now));
+export const mintPersonToken = (
+  home: string,
+  name: string,
+  now: Date = new Date(),
+  holder: TokenHolder = PERSON_HOLDER,
+  expiresAt?: string,
+) => atRoot(home, (door) => door.persons.mint(name, holder, now, expiresAt));
 
 /**
  * The record of the person's token whose digest is `digest` at the root `home` (`persons.read`), at once, or null.

@@ -169,11 +169,17 @@ export type AgentHolder = {
  * @param name The token's name.
  * @param holder The agent that holds it, where it is not the person's.
  * @param asFile Whether it is dropped as a file of before rather than planted as a record.
+ * @param expiresAt When it expires, an ISO 8601 time; left out, it never does.
  */
-export function mintPersonToken(root: string, name: string, holder?: AgentHolder, asFile = false) {
+export function mintPersonToken(root: string, name: string, holder?: AgentHolder, asFile = false, expiresAt?: string) {
   const token = crypto.randomBytes(32).toString('base64url');
   const digest = crypto.createHash('sha256').update(token).digest('hex');
-  const record = JSON.stringify({ name, createdAt: new Date().toISOString(), ...(holder ? { holder } : {}) });
+  const record = JSON.stringify({
+    name,
+    createdAt: new Date().toISOString(),
+    ...(expiresAt ? { expiresAt } : {}),
+    ...(holder ? { holder } : {}),
+  });
   if (!asFile) {
     storeRecordAt(root, `/registry/persontokens/${digest}`, record);
     return token;

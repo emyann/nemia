@@ -5,7 +5,7 @@
  * token ends with its try, and a person's with its record, removed by name; no list of revoked ones is kept. What the api reads of the
  * tokens, re-exported here so the package's entry names it from one module.
  */
-import { Effect } from 'effect';
+import { Clock, Effect } from 'effect';
 import { EngineService, asked } from '../runtime-client.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
@@ -43,17 +43,19 @@ const liveSession = Effect.fn('liveSession')(function* (record: TokenFiled) {
 /**
  * The caller a request is, from the token it presents (`undefined`: it presents none) and what its route needs of one (`need`, `none`
  * where not said): with none, the person where the route needs none and refused `token-required` where it needs one; a standing token,
- * its holder under its name; refused `unknown-token` where the store keeps no record of it, `person-token-required` for a session's where
+ * its holder under its name, or refused `token-expired` once its expiry has passed; refused `unknown-token`
+ * where the store keeps no record of it, `person-token-required` for a session's where
  * the route needs a standing one, `session-ended` where its session is no longer the live one, and otherwise its agent in its factory,
  * run and step (`callerOf`). Reads the store's root off the program (`StoreRoot`, through `TokenDoor`), the run off `RunDoor` and the
  * task off the engine (`EngineService`), each only where the judgement turns on it.
  */
 export const sessionCaller = Effect.fn('sessionCaller')(function* (token: string | undefined, need: TokenNeed = 'none') {
-  if (token === undefined) return callerOf(false, need, null, null, false);
+  const now = yield* Clock.currentTimeMillis;
+  if (token === undefined) return callerOf(false, need, null, null, false, now);
   const door = yield* TokenDoor;
   const kept = yield* door.persons.read(tokenDigest(token));
   const standing = kept === null ? null : standingOf(kept);
   const record = standing !== null ? null : yield* door.tokens.read(token);
   const live = record === null || need === 'standing' ? false : yield* liveSession(record);
-  return callerOf(true, need, standing, record, live) satisfies CallerOf;
+  return callerOf(true, need, standing, record, live, now) satisfies CallerOf;
 });

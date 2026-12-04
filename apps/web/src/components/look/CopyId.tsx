@@ -9,7 +9,7 @@ import { useCopy, type CopySaid } from '@/lib/useCopy';
 const SAID: Record<CopySaid, string> = { copy: '', copied: 'Copied', failed: 'Could not copy: select the id and copy it' };
 
 /** What the id names, as the control's label says it. */
-const NOUN = { run: 'run id', card: 'card name', file: 'file path' } as const;
+const NOUN = { run: 'run id', card: 'card name', file: 'file path', token: 'token' } as const;
 
 /** How wide and tall the control's glyph is drawn, in pixels, whatever size the kit's button hands it. */
 const GLYPH = 12;
@@ -60,7 +60,7 @@ export function CopyId({
   id: string;
   short?: boolean;
   room?: number;
-  of?: 'run' | 'card' | 'file';
+  of?: 'run' | 'card' | 'file' | 'token';
   wrap?: boolean;
 }) {
   const { said, copy } = useCopy(id);

@@ -47,6 +47,14 @@ export const UnknownToken: Story = {
   },
 };
 
+/** A token past its expiry: why it asks again, and the api's own words. */
+export const Expired: Story = {
+  args: { asked: { reason: 'token-expired', message: 'the token has expired', exposed: true } },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText(/has expired: paste a new token/)).toBeVisible();
+  },
+};
+
 /**
  * On this machine, no token sent: the page names the command that opens the board here (`OPEN_WORDS`) and draws no token field until
  * the person opens the disclosure, which holds the field for someone handed a token.

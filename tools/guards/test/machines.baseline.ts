@@ -136,7 +136,5 @@ export const COMPARED_COUNTS: Readonly<Record<string, Readonly<Record<string, nu
     'apps/cli/src/pair.ts': 2,
     'apps/web/src/components/frame/PairBrowser.tsx': 3,
     'apps/web/src/components/setup/PairingApprovals.tsx': 1,
-    'packages/agent-orchestrator/contracts/ticket.contract.ts': 4,
-    'packages/agent-orchestrator/src/pairing/pairing.store.ts': 7,
   },
 };

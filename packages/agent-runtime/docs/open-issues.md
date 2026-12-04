@@ -94,23 +94,28 @@ turn was interrupted. The session's `init` listed `interrupt_receipt_v1`, and:
 - the receipt was `{"still_queued":[]}`: nothing survived the interrupt;
 - the cut turn's one result was `error_during_execution`, its `user_message_uuids` naming the brief alone, its `errors`
   `[ede_diagnostic] result_type=user last_content_type=n/a stop_reason=tool_use`, with no text;
-- no result named the queued words, and none followed.
+- no result the test logged named the queued words. The test read only the cut turn's result, since it waited for a second only
+  where the receipt listed the words, and it took its results before the session's messages ended. So whether a later turn ran them
+  was not read. (The test now reads every result the session prints before its messages end, for the next run.)
 
-So on this version, **words queued behind a call are lost at an interrupt**: the receipt does not say they survive, no result says they
-were answered, and the session never answers them. Read from the code, not measured: a session of this runtime told words while a
+So on this version, **words queued behind a call are lost at an interrupt**. That rests on the receipt read against the SDK's own
+contract, not on watching the session to its end. `interrupt()` resolves "`still_queued` uuids of async user messages that WILL still
+run unless cancelled first" (`sdk.d.ts:3256-3262`), and `still_queued` is documented as the uuid-stamped messages that survive the
+interrupt (`sdk.d.ts:5275-5280`). These words were uuid-stamped and not listed, so by that contract they do not survive. Words already
+folded into the running turn "never run as [their] own turn" (`sdk.d.ts:5262`), and the cut result did not name them. Read from the code, not measured: a session of this runtime told words while a
 call runs, then interrupted, keeps them in `unanswered` (`answered`, `attached-session.ts`), which only a result naming them clears. So
 a long-lived session reads `working` after the cut turn, though no result will ever name them, and the person's words are dropped with
 nothing said to her.
 
-**What is open.** What the runtime should do with them is a card of its own, not decided here: push the words again after the cut
-turn's result, read the receipt and take back what it does not list, or interrupt with `cancel_queued: true` and tell the person what
-its `cancelled` field lists. Whether this CLI's `init` lists `interrupt_cancel_queued_v1` was not logged by the run above.
+**What is open.** What the runtime should do with them is not decided, and no card names it yet. The ways seen so far: push the words
+again after the cut turn's result, read the receipt and take back what it does not list, or interrupt with `cancel_queued: true` and
+tell the person what its `cancelled` field lists. Whether this CLI's `init` lists `interrupt_cancel_queued_v1` was not logged by the run above.
 
 **What nothing reads.** The SDK's control response to `interrupt` carries the `still_queued` field measured above (the stand-in
 answers `[]` too). Whether the partial text of a cut turn is listed back anywhere but the `result` is unmeasured. The engine's verb
 reads none of it: it answers `{ at, attempt }`, and the board draws the person's own `Stopped` marker from
 the orchestrator's `stops.jsonl` alone. Nothing is said to her about the stop (the person's answer at design: *board only, as
-specified*). A follow-up card decides whether the receipt should be read, and whether she should be told.
+specified*). Whether the receipt should be read, and whether she should be told, is this entry's open question.
 
 ### 38. A file time written through `utimes` and compared exactly is carried by the Node floor, not by the code
 
@@ -1690,7 +1695,11 @@ prose is a former shape: what a job was before 2026-10-21, or a measurement's pr
 Code of `test/job-hold.boundary.test.ts`: that a real Claude Code 2.1.316 waits on an unanswered `PreToolUse` hook under
 `--permission-prompts=none`, and that `interrupt()` then the end of the prompt saves the cut turn's cost. What it does when the hook
 passes its own `timeout` (`HOOK_HOLD_S`, 24 h) is unknown: if it let the call run, a job held past the bound would act under a pause,
-so `JOB_HOLD_MS` parks an hour earlier. An attached session held under the same drain leans on a third, read on the stand-in of
+so `JOB_HOLD_MS` parks an hour earlier. On an attached session, part of the first two was measured on a real Claude Code 2.1.336 (SDK 0.3.336, 2026-12-04;
+`test/live.test.ts`, *an attached session's cost*, case (c)). Its unanswered `PreToolUse` callback, given through the SDK's `hooks`,
+kept its call waiting under the sessions' drain. A let-go's `interrupt()`, then the end of its input, ended the turn without the hook's
+answer in 496 ms, printed its result and saved its cost (`docs/harness.md`). A job's `--permission-prompts=none` road and a hook that
+outlives `HOOK_HOLD_S` are still unmeasured. An attached session held under the same drain leans on a third, read on the stand-in of
 `test/attached.boundary.test.ts` alone: that `Query.interrupt()` of a turn in a call leaves the session answering under its id, its
 process and its input open, so the words it is told once the drain is lifted (`cutWords`) are worked as a turn of the same session.
 
@@ -1698,4 +1707,5 @@ process and its input open, so the words it is told once the drain is lifted (`c
 
 **To close.** A probe on a real Claude Code: hold a job's call under a drain, then park it by grace and by a shortened bound, and read
 its saved cost on resume; one hook given a short `timeout` it outlives; and an attached session's call cut past the drain's grace,
-interrupted, then told `cutWords` once the drain is lifted, read for a turn of its own under the same session id.
+interrupted, then told `cutWords` once the drain is lifted, read for a turn of its own under the same session id. An attached session's
+held call ended by a let-go is measured (case (c) above) and needs no probe.

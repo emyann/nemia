@@ -12,14 +12,17 @@ kept for what it measured of Claude Code itself.
   cost** (SDK 0.3.316, on the stand-in Claude Code of `test/job-hold.boundary.test.ts`, 2026-11-03): with `permissionPrompts: 'none'`
   and the job's hooks on its options, the SDK registers them at `initialize`, and an unanswered `PreToolUse` callback keeps the call
   waiting; a turn cut by `interrupt()` prints `error_during_execution` with its `total_cost_usd`, and the CLI saves its total as it
-  leaves. On a real Claude Code 2.1.316, and what it does when a hook outlives its `timeout` (`HOOK_HOLD_S`, 24 h), it is unmeasured
-  (`docs/open-issues.md`, *A job's hold is measured on the stand-in alone*): `JOB_HOLD_MS` parks an hour before that timeout.
+  leaves. On a real Claude Code 2.1.336 the same two facts hold for an attached session: its unanswered `PreToolUse` callback kept
+  its call waiting, and a let-go's `interrupt()`, then the end of its input, printed the cut turn's result and saved its total in 496 ms
+  (*What a session's cost does across its processes*, below). A job's road under `--permission-prompts=none`, and what Claude Code does
+  when a hook outlives its `timeout` (`HOOK_HOLD_S`, 24 h), are unmeasured (`docs/open-issues.md`, *A job's hold is measured on the
+  stand-in alone*): `JOB_HOLD_MS` parks an hour before that timeout.
 - **An attached session's turn cut by `Query.interrupt()` under the sessions' drain leaves it answering under its id** (SDK 0.3.316, on
   the stand-in Claude Code of `test/attached.boundary.test.ts`, 2026-11-04): a call in flight past the drain's grace is cut by the
   SDK's `interrupt` control request, one per cut however many looks read it; the turn ends with an `error_during_execution` result,
   the Claude Code process lives on with its input open, and the words pushed once the drain is lifted (`cutWords`) begin a turn of
-  their own on the same process and session id, no resume. On a real Claude Code it is unmeasured (`docs/open-issues.md`, *A job's
-  hold is measured on the stand-in alone*).
+  their own on the same process and session id, no resume. On a real Claude Code, `cutWords` answered as a turn of the same session is
+  unmeasured (`docs/open-issues.md`, *A job's hold is measured on the stand-in alone*).
 
 `CLAUDE.md`, *Claude Code, as a harness*, forwards here, and the five documents that point at that heading resolve through it. Where
 the orchestrator's code holds a fact today, it is named beside it.
@@ -629,7 +632,8 @@ transcript saved, when it has one" (`sdk.d.ts:6517-6519`); this is what that sav
   operator on a signed-in laptop (case (c) of the same live test). The sessions' drain held the session's first Bash call at its hook, then
   the holder let go with a 30 s budget, so `parked` sent `interrupt` while the hook's callback was still pending. The session was
   `parked` with no `calling`, printed one result (0.00122852), saved a `cost-state` of the same, and the whole let-go took 496 ms.
-  So the quiet case loses nothing, and `parked` needs no change for it. In the same run, a session cut in a `sleep 120` call
+  So the quiet case loses nothing, and `parked` needs no change for it. The stand-in facts at the top of this page say what is still
+  unmeasured on a real Claude Code. In the same run, a session cut in a `sleep 120` call
   (case (b)) still printed and saved its total (0.001237), and its resume carried it on (0.0019041), as on 2.1.308.
 
 ## A config folder per factory (2026-12-03)

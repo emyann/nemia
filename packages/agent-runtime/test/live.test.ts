@@ -1310,9 +1310,9 @@ const asksBash = (m: SDKMessage) =>
 /**
  * Case (d): a session on `query()`'s streaming input, in `cwd` under `config`, told to sleep in a Bash call; once the call runs, words
  * are pushed behind it and, once the transcript says they are queued, the turn is interrupted. Answers the session's id, its `init`
- * capabilities, the two words' uuids, the interrupt's receipt, and each result it printed: the cut turn's, and a second one where the
- * receipt said the words survived it, which then run as a turn of their own. Its input is closed and its messages read to their end
- * before it answers, whatever happened.
+ * capabilities, the two words' uuids, the interrupt's receipt, and every result the session printed before its messages ended: the cut
+ * turn's, and any after it. Where the receipt says the words survived, it waits for a second result before it closes the input. The
+ * results are read once the input is closed and the messages are read to their end, so a turn printed after the cut one is among them.
  * @param t The test, whose waits are bounded by it.
  * @param cwd The folder the session runs in.
  * @param config The harness's arguments, as an attached session is given them.
@@ -1351,6 +1351,7 @@ const interruptedWithWordsQueued = async (t: TestContext, cwd: string, config: S
   })();
   const results = () => seen.flatMap((m) => (m.type === 'result' ? [m] : []));
   const brief = push(QUEUED_BRIEF);
+  let read: { sessionId: string; capabilities: string[]; words: string; receipt: Awaited<ReturnType<typeof q.interrupt>> };
   try {
     const init = await waitUntil(
       t,
@@ -1371,24 +1372,22 @@ const interruptedWithWordsQueued = async (t: TestContext, cwd: string, config: S
     await waitUntil(t, () => results().length >= 1, 'the cut turn printed its result', { everyMs: 500 });
     if (receipt?.still_queued.includes(words))
       await waitUntil(t, () => results().length >= 2, 'the words that survived the interrupt answered', { everyMs: 500 });
-    return {
-      sessionId: init.session_id,
-      capabilities: init.capabilities ?? [],
-      brief,
-      words,
-      receipt,
-      results: results().map((r) => ({
-        subtype: r.subtype,
-        uuids: r.user_message_uuids ?? [],
-        text: r.subtype === 'success' ? r.result : undefined,
-        errors: r.subtype === 'success' ? undefined : r.errors,
-      })),
-    };
+    read = { sessionId: init.session_id, capabilities: init.capabilities ?? [], words, receipt };
   } finally {
     closed = true;
     ring();
     await reading;
   }
+  return {
+    ...read,
+    brief,
+    results: results().map((r) => ({
+      subtype: r.subtype,
+      uuids: r.user_message_uuids ?? [],
+      text: r.subtype === 'success' ? r.result : undefined,
+      errors: r.subtype === 'success' ? undefined : r.errors,
+    })),
+  };
 };
 
 test.skipIf(skip)(
@@ -1513,6 +1512,7 @@ test.skipIf(skip)(
       const namedBy = [
         ...(queued.receipt?.still_queued.includes(queued.words) ? ['receipt'] : []),
         ...(cutTurn?.uuids.includes(queued.words) ? ['cut result'] : []),
+        ...(queued.results.slice(1).some((r) => r.uuids.includes(queued.words)) ? ['a later result'] : []),
       ];
       console.log(
         `(d) words queued at an interrupt: interrupt_receipt_v1 ${queued.capabilities.includes('interrupt_receipt_v1')}, ` +

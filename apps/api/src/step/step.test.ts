@@ -45,50 +45,71 @@ test("a run as a step's page keeps it: its brief and its step names, and none of
 });
 
 test("a run's workflow page: yours in its factory, its repository's in its factory or on the repository the request reads, and none for a folder the board does not page", () => {
-  assert.deepEqual(workflowPageOf({ workflowDir: '/store/workflows/build', repo: '/r', factory: 'nemia' }, served, home), {
+  assert.deepEqual(workflowPageOf({ workflowDir: '/store/workflows/build', repo: '/r', factory: 'nemia' }, served, home, undefined), {
     from: 'user',
     workflow: 'build',
     factory: 'nemia',
     repo: '/r',
   });
-  assert.deepEqual(workflowPageOf({ workflowDir: '/store/workflows/build', repo: '/r' }, served, home), {
+  assert.deepEqual(workflowPageOf({ workflowDir: '/store/workflows/build', repo: '/r' }, served, home, undefined), {
     from: 'user',
     workflow: 'build',
     factory: null,
     repo: null,
   });
-  assert.deepEqual(workflowPageOf({ workflowDir: '/r/workflows/build', repo: '/r', factory: 'nemia' }, served, home), {
+  assert.deepEqual(workflowPageOf({ workflowDir: '/r/workflows/build', repo: '/r', factory: 'nemia' }, served, home, undefined), {
     from: 'repo',
     workflow: 'build',
     factory: 'nemia',
     repo: '/r',
   });
   assert.deepEqual(
-    workflowPageOf({ workflowDir: '/own/workflows/build', repo: '/own', factory: 'default' }, served, home),
+    workflowPageOf({ workflowDir: '/own/workflows/build', repo: '/own', factory: 'default' }, served, home, undefined),
     { from: 'repo', workflow: 'build', factory: null, repo: null },
     'the default factory, on the repository the request reads',
   );
   assert.equal(
-    workflowPageOf({ workflowDir: '/own/workflows/make', repo: '/own', factory: 'default' }, undefined, home),
+    workflowPageOf({ workflowDir: '/own/workflows/make', repo: '/own', factory: 'default' }, undefined, home, undefined),
     null,
     'the default factory, on a request that reads no repository: the board pages it on no address',
   );
   assert.deepEqual(
-    workflowPageOf({ workflowDir: '/store/workflows/make', repo: '/r', factory: 'nemia' }, undefined, home),
+    workflowPageOf({ workflowDir: '/store/workflows/make', repo: '/r', factory: 'nemia' }, undefined, home, undefined),
     { from: 'user', workflow: 'make', factory: 'nemia', repo: '/r' },
     'yours in its factory, whatever repository the request reads',
   );
   assert.equal(
-    workflowPageOf({ workflowDir: '/r/workflows/build', repo: '/r' }, served, home),
+    workflowPageOf({ workflowDir: '/r/workflows/build', repo: '/r' }, served, home, undefined),
     null,
     "another repository's folder in the default factory: the board pages it on no address",
   );
   assert.equal(
-    workflowPageOf({ workflowDir: '/r/elsewhere/build', repo: '/r', factory: 'nemia' }, served, home),
+    workflowPageOf({ workflowDir: '/r/elsewhere/build', repo: '/r', factory: 'nemia' }, served, home, undefined),
     null,
     'a folder given by path',
   );
-  assert.equal(workflowPageOf({ workflowDir: '/r/workflows/build' }, served, home), null, 'a run with no repository');
+  assert.equal(workflowPageOf({ workflowDir: '/r/workflows/build' }, served, home, undefined), null, 'a run with no repository');
+});
+
+test("a run's workflow page from its factory's own tree: in that factory, on the run's repository, whatever repository the request reads", () => {
+  const tree = '/store/factories/treed/tree';
+  const run = { workflowDir: `${tree}/workflows/dev`, repo: '/elsewhere', factory: 'treed' };
+  const page = { from: 'factory', workflow: 'dev', factory: 'treed', repo: '/elsewhere' };
+  assert.deepEqual(workflowPageOf(run, served, home, tree), page, "a repository that is not the request's");
+  assert.deepEqual(workflowPageOf(run, undefined, home, tree), page, 'a request that reads no repository');
+  assert.deepEqual(
+    workflowPageOf({ ...run, repo: null }, served, home, tree),
+    { ...page, repo: null },
+    'a run with no repository: its factory alone places the page',
+  );
+  assert.equal(workflowPageOf(run, served, home, undefined), null, 'a factory with no tree pages none of it');
+  assert.equal(workflowPageOf(run, served, home, '/store/factories/other/tree'), null, "another factory's tree is not the run's factory's");
+  assert.equal(workflowPageOf({ ...run, factory: 'default' }, served, home, tree), null, 'the default factory has no tree of its own');
+  assert.equal(
+    workflowPageOf({ ...run, workflowDir: `${tree}/workflows/agents/dev` }, served, home, tree),
+    null,
+    "a folder deeper in the tree's workflows is not one of them",
+  );
 });
 
 test("a step's recent runs: its folder's only, newest first, at most RECENT_RUNS, in the factory named — and whether the step was filed", () => {

@@ -99,7 +99,7 @@ Around these four sit two more, which are not the factory's:
 - *Read `node_modules/effect/AGENTS.md` before touching code that imports `effect`.* The knowledge is Effect's own, installed with it;
   the pointer is the **factory's** standard, a rule of the nemia factory's home (`.claude/rules/effect.md`), which every step's session
   loads at its start. It is not on the agents, nor on a step.
-- *Read with Read, Grep and Glob, never `grep` or `cd` in Bash; `cat`, `head`, `tail`, `wc`, `cut` and `ls` only inside the workspace.* This is the **agent's** craft, true anywhere. Iris's
+- *Read with Read, Grep and Glob, never `grep` in Bash, and no `cd` but the bare one into the workspace, in a call of its own; `cat`, `head`, `tail`, `wc`, `cut` and `ls` only inside the workspace.* This is the **agent's** craft, true anywhere. Iris's
   vendored skill does not say it, so it goes in her body.
 - *Argus reads the inbox's cards.* This is the janitor **step's** `reads: [inbox]`, a mount held by machinery, not a sentence.
 - *Install a release after the landings the factory should run on.* This is the **factory's**: Nemia building Nemia installs its own

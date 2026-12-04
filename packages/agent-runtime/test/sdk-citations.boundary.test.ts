@@ -54,6 +54,8 @@ const CLAIMS: Record<string, string> = {
   '6479': 'SDKRateLimitInfo',
   '6480': 'status',
   '6517-6519': 'total_cost_usd',
+  '6541': 'startup_failure_reason',
+  '6843-6845': 'consumer_terms_accept_on_web',
   '6896': 'permissionMode',
   '10197': 'autoCompactWindow',
   '10408': 'claudeMdExcludes',

@@ -167,6 +167,7 @@ export const applyProgram = Effect.fn('applyProgram')(function* (
         again,
       ),
     );
+  const against = yield* composedFor(place, factory, proposal, again);
   const claim = yield* Effect.result(door.move(proposal, 'claim', statusWith(proposal, {}), thisProcess()));
   if (claim._tag === 'Failure') {
     if (claim.failure._tag !== 'Conflict') return yield* Effect.fail(claim.failure);
@@ -180,7 +181,6 @@ export const applyProgram = Effect.fn('applyProgram')(function* (
   );
   const revisions: string[] = [];
   const written: string[] = [];
-  const against = yield* composedFor(place, factory, proposal, again);
   for (const { object } of objects) {
     const wrote = yield* Effect.result(objectWritten(place, factory, object, against));
     if (wrote._tag === 'Failure')

@@ -26,7 +26,7 @@ import { applyProgram } from '../src/apply/apply.verb.ts';
 import { mintPersonToken, revokePersonToken } from '../src/token/token.store.ts';
 import { proposalsPass } from '../src/apply/pass.verb.ts';
 import { thisProcess } from '../src/daemon/daemon.store.ts';
-import { ProposalDoor } from '../src/proposal/proposal.store.ts';
+import { ProposalDoor, proposalKeyspace } from '../src/proposal/proposal.store.ts';
 import { currentOf } from '../src/propose/current.verb.ts';
 import { PERSON } from '../src/caller/caller.ts';
 import { roleBindingGet, roleBindingPut, roleBindingRemove, roleGet, rolePut } from '../src/role/role.verb.ts';
@@ -573,6 +573,39 @@ test('a proposal an apply claimed is refused a decline, and a pass fails the cla
   const failed = await run(proposalGet('claimed', name));
   assert.equal(failed.status.phase, 'failed');
   assert.equal(failed.status.applyingBy, undefined);
+  assert.equal(planIn(tree), was);
+});
+
+test('a claim that names no holder is failed by the next pass', async () => {
+  const tree = factory('unheld');
+  const was = planIn(tree);
+  const name = await approvedRunEnd('unheld', 'r-unheld');
+  const read = await run(proposalGet('unheld', name));
+  const { phase: _phase, ...status } = read.status;
+  const claimed = await run(Effect.flatMap(ProposalDoor, (d) => d.proposals.move(read, 'claim', status, thisProcess())));
+  const keyspace = await Effect.runPromise(proposalKeyspace(ROOT));
+  const key = `/registry/proposals/unheld/${name}`;
+  const { applyingBy: _held, ...bare } = claimed.status;
+  const { resourceVersion: _revision, ...metadata } = claimed.metadata;
+  await Effect.runPromise(
+    keyspace.write(key, {
+      verb: 'update',
+      expected: Number(claimed.metadata.resourceVersion),
+      value: JSON.stringify({ ...claimed, metadata, status: bare }),
+    }),
+  );
+  assert.equal((await run(proposalGet('unheld', name))).status.applyingBy, undefined);
+  assert.deepEqual(
+    await run(
+      proposalsPass(
+        PLACE,
+        () => 'succeeded',
+        () => 'same',
+      ),
+    ),
+    [`unheld/${name}`],
+  );
+  assert.equal((await run(proposalGet('unheld', name))).status.phase, 'failed');
   assert.equal(planIn(tree), was);
 });
 

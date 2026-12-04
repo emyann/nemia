@@ -269,8 +269,8 @@ still running is stopped rather than ended; `overdue`, a person's stop whose har
 the attempt once its deadline has passed, and waits for a read until then; `lastDone`, `endedDone` and `endedStopped`, the
 end a task settles on. A person's verbs are no edges, since no pass takes them: `VERBS` declares each, drawn above with
 who writes it and no action — `requestStop` from any state not final and not `stopping` under `stoppable`, `answer` and
-`close` from `input-required` under `awaitsWord` — and each refusal asks its guard first (`verbTakes`, `VERB_GUARDS`), which
-`src/core/verbs.test.ts` holds to the data. `UNREAD` is a pass that could not read the attempt's harness (`Observation.unread`): nothing is
+`close` from `input-required` under `awaitsWord` — and each is asked of the lifecycle by `verbMove` (`src/core/verbs.ts`), which takes it exactly from its
+`from` states, `stoppable` and `awaitsWord` being the names the diagram gives those states; `src/core/verbs.test.ts` holds each refusal to that move. `UNREAD` is a pass that could not read the attempt's harness (`Observation.unread`): nothing is
 known of the session, so nothing is done in `working` — where the deadline, read first, still ends it — and it never
 counts toward `LOST`; in `starting` it is read before the missing spawn, so an intent a crash left with a session running
 under its name is neither spawned a second time nor cut until a pass reads the harness. XState
@@ -2075,6 +2075,31 @@ a long-lived one `unstartable`. The Claude Code either road drives is the comman
 in `EngineOptions.harnessBin`, read at each session's start, else the Agent SDK's own bundled CLI, else the `claude` on PATH
 (`claudeExecutableOf`) — a held session is given it here, a job's own process as `AE_CLAUDE_EXECUTABLE`.
 
+The run file is one state machine: its word is read afresh from the file before each write, and `attachedMove` (`src/harness/claude/attached-machine.ts`, proved law by law in `contracts/attached-machine.contract.ts`) says what each event does to it, so `writeRun`, the file's one writer, writes nothing the move refuses. This diagram is the machine's, generated, never drawn: the repository's diagram test (`tools/guards/test/diagrams.test.ts`) fails when it differs, naming the command on its marker.
+
+<!-- diagram:attached:begin — generated, from the repository's root: node -e "import('./packages/agent-runtime/src/harness/claude/attached-machine.ts').then((m) => console.log(m.attachedDiagram()))" -->
+```mermaid
+stateDiagram-v2
+  [*] --> none
+  none --> working: a new session started
+  working --> idle: a turn ended with nothing owed
+  working --> parked: its holder let it go
+  working --> completed: it completed
+  working --> failed: it failed
+  working --> canceled: it was canceled
+  idle --> working: a holder took the session up
+  idle --> working: words heard, a cut told, or words left unanswered
+  idle --> parked: its holder let it go
+  idle --> completed: it completed
+  idle --> failed: it failed
+  idle --> canceled: it was canceled
+  parked --> working: a holder took the session up
+  parked --> completed: it completed
+  parked --> failed: it failed
+  parked --> canceled: it was canceled
+```
+<!-- diagram:attached:end -->
+
 - **Who holds them.** One process: the one whose engine took `hold()`. It spawns, adopts and resumes; another engine reads the
   run files under `<root>/runs/attached/` and writes a stop (`<name>.stop`) or words to say (`<name>.say.jsonl`) beside one, which
   the holder's next look reads; the words a session has heard are counted on its run file (`heard`), so a resume hears none twice.
@@ -2189,6 +2214,7 @@ of pure code sits beside it.
 | `src/core/cap.ts` | a spend cap handed on, pure: the cap less what was spent (`capLeft`) and whether that is a cap spent whole (`capSpent`), for a holder's take-up of an attached session and for a parked job's continuation, whose cap is its turn's less what the parked attempts it continues spent (`parkedCapLeft`) — asked by the engine and the holder, so `decide` reads no spend |
 | `src/core/restart.ts` | how a task restarts inside itself, pure: a long-lived task's back-off, a kubelet's (`RESTART_BACKOFF`, `backoffOf`), and the words a restarted session or a parked job's continuation is told (`RESTART_WORDS`, `PARKED_WORDS`, `cutWords`), re-exported by `domain.ts` |
 | `src/core/turn.ts` | a task's turn by pure arithmetic over its fold (`turnOf`): its attempts, the session it continues, its words and its configuration, re-exported by `domain.ts` so `deadline.ts` reads it without a cycle |
+| `src/core/verbs.ts` | `verbMove`, the lifecycle's answer to a person's verb: the state the next pass reads, or a refusal naming the verb and the state; pure, proved by `contracts/verbs.contract.ts` |
 | `src/core/lifecycle.ts` | the lifecycle as an XState statechart, used as a pure transition function: its states, the edge for each event and the one action it names, the refusal of an event with no edge, and the diagram generated from it |
 | `src/core/path.ts` | a task's path through the lifecycle, replayed off its journal (`pathOf`): the state after each entry, the entry's kind and its time, for the `path` verb — pure, a reader's, never a pass's |
 | `src/core/event-schema.ts` | every event a runtime has written, as an Effect Schema, former shapes included: `Journal.layer` checks what any store gives back against it before `upgrade`, and fails a task's read with a `JournalError` naming its file, the entry and the field (`entryWords`); a feed entry it refuses is skipped and said (`FeedRefusal`) |
@@ -2210,6 +2236,7 @@ of pure code sits beside it.
 | `src/core/engine/image.ts` | the code an attempt in flight runs on and its harness's version, journalled whenever its sighting says other than the record (`image`, `imageFacts`) |
 | `src/core/engine/noted.ts` | what a task's sighting says of its attempt in flight, gathered for the record before `decide` reads the fold (`notedOf`) |
 | `src/core/engine/filing.ts` | filing a task, admitting, stopping, answering and closing it, each with what it refuses (`refusalOf`): a fact journalled for the pass to act on |
+| `src/core/engine/verb-refusal.ts` | the words of a refused person's verb, one row for each lifecycle state (`REFUSED_IN`), read by `stop-refusal.ts` and `filing.ts` |
 | `src/core/engine/stop-refusal.ts` | why a stop is refused (`stopRefusalOf`, `StopRefused`), read by `requestStop` and its contract, and handed on by `filing.ts` |
 | `src/core/engine/append-refusal.ts` | the Task door's rules for one append, pure and proved (`contracts/journal.contract.ts`): a task filed once, under an id a file can be named by, written to only once filed, and started at `attempts.length + 1` |
 | `src/core/engine/append-refusals.ts` | why the Task door refuses an append, a list and its word (`APPEND_REFUSALS`, `AppendRefusalReason`), read by the door and its contract |
@@ -2262,7 +2289,8 @@ of pure code sits beside it.
 | `src/harness/claude/permission.ts` | a call Claude Code would prompt for, held as an ask (`permissionAskOf`) and the person's answer turned into `canUseTool`'s result (`permissionAnswered`), proved by `contracts/permission.contract.ts` |
 | `src/harness/claude/permission-words.ts` | the words a permission ask is shown in and answered by, and the command a shell call was typed with (`commandOf`), read by `permission.ts` and its contract |
 | `src/harness/claude/attached-follow.ts` | an attached session followed live (`pushesOf`): the fan-out its message loop feeds, what each follower is said — its state, its text as it is written, its transcript's events with their cursor — and when a follow ends |
-| `src/harness/claude/attached-file.ts` | an attached session's run file, its stop, the drain, and the two notes a resumed session is told |
+| `src/harness/claude/attached-file.ts` | the store of an attached session's run file (its one writer, `writeRun`), its stop, the drain, and the two notes a resumed session is told |
+| `src/harness/claude/attached-machine.ts` | the run file's machine: its words, `attachedMove`, the tables over the words, and its diagram |
 | `src/harness/claude/session-options.ts` | a task as the SDK's `Options` (`attachedOptions`): the job's fence, folders, servers, model, budget and schema |
 | `src/harness/claude/sign-in.ts` | whether this machine's Claude Code is signed in, asked before a job's spawn: `claude auth status` run bounded by `CLAUDE_SIGN_IN_MS` (`claudeSignedOutRefusal`), its answer judged by `claudeSignInOf` |
 | `src/harness/claude/models.ts` | Claude Code's models (`claudeModels`): the Agent SDK's `supportedModels()` put with no prompt, its rows read by `listedOf` into models by canonical id, each with its aliases, whether it keeps `auto` and its effort levels |

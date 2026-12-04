@@ -14,7 +14,7 @@
  * talks to a newer daemon on purpose.
  */
 import { Effect, Schema } from 'effect';
-import { Answered, Upgrade, type UpgradesRead, type VersionAnswer } from 'objects';
+import { Answered, JOB_PHASE_MEANS, Upgrade, type UpgradesRead, type VersionAnswer } from 'objects';
 import type { UpgradeTargetRefusal } from '../../contracts/server-upgrade.contract.ts';
 import { sessionHeaders, urlOf } from '../client.ts';
 import { probed, served } from '../daemon.ts';
@@ -204,7 +204,7 @@ async function followed(base: string, started: Upgrade, env: NodeJS.ProcessEnv, 
     }
     if (!(await answersBy(base, deadline, env))) return last;
     if (read.opened === 'unopened' || Date.now() >= deadline) last = (await upgradeNow(started.id, env)) ?? last;
-    if (last.phase === 'succeeded' || last.phase === 'failed' || Date.now() >= deadline) return last;
+    if (!JOB_PHASE_MEANS[last.phase].atWork || Date.now() >= deadline) return last;
     await new Promise((resolve) => setTimeout(resolve, POLL_MS));
   }
 }
@@ -212,15 +212,16 @@ async function followed(base: string, started: Upgrade, env: NodeJS.ProcessEnv, 
 /** What the verb says once `ended` ended at `base`, this nemia being of `client`; answers the exit code. */
 async function said(base: string, ended: Upgrade, env: NodeJS.ProcessEnv, seams: ServerUpgradeSeams) {
   const { speak } = seams;
-  const now = ended.phase === 'succeeded' ? (await probed(base, env)).release : null;
+  const succeeded = JOB_PHASE_MEANS[ended.phase].succeeded;
+  const now = succeeded ? (await probed(base, env)).release : null;
   const end = upgradeEnd(ended.phase, seams.client, now);
-  if (ended.phase === 'succeeded') {
+  if (succeeded) {
     speak.err(`the server at ${base} now runs ${now ?? ended.tag}\n`);
     if (end.behind)
       speak.err(
         `this nemia is ${seams.client ?? 'a checkout'}, and a client asks only a server of its own release: bring this machine level, \`nemia upgrade ${now ?? ended.tag}\`\n`,
       );
-  } else if (ended.phase === 'failed')
+  } else if (!JOB_PHASE_MEANS[ended.phase].atWork)
     speak.err(
       `the upgrade of the server at ${base} to ${ended.tag} was refused${ended.exitCode === undefined ? '' : ` (exit ${ended.exitCode})`}: its output above names its log, and the server still runs ${ended.from ?? 'the release it ran'}\n`,
     );

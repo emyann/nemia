@@ -24,6 +24,7 @@ import type { Followed, TranscriptCursor, TranscriptEvent } from '../seam.ts';
 import { readTranscript } from '../transcript.ts';
 import { marked, type PartialAt } from '../detached/follow.ts';
 import { partialMarksOf } from './stream.ts';
+import { LET_GO } from './attached-machine.ts';
 import { attachedStateOf, filesOf, harnessFolderOfRun, heldHere, isOpen, readRun, type AttachedRun } from './attached-file.ts';
 import { claudeTranscriptEvents, claudeTranscriptFile } from './transcript.ts';
 
@@ -56,7 +57,7 @@ const openWhole = (open: { key: string; text: string }) => ({ ...open, kind: 'pa
  * session of that name in this process's hands — a holder's let-go, after which only another process can say anything of it.
  */
 const over = (source: PushSource, name: string, run: AttachedRun | undefined) =>
-  run === undefined || !isOpen(run.state) || !heldHere(run) || (run.state === 'parked' && !source.holds(name));
+  run === undefined || !isOpen(run.state) || !heldHere(run) || (LET_GO[run.state] && !source.holds(name));
 
 /** The transcript of the session `name`'s Claude Code, read from `cursor`: the file `opsOf.transcript` reads, and its cursor. */
 const events = (name: string, run: AttachedRun, cursor: TranscriptCursor | undefined) =>

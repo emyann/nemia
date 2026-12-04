@@ -20,7 +20,19 @@ import { Effect, Layer } from 'effect';
 import { type Attempt, type Input, type Said, type SessionAsk, type TaskPhase } from '../core/index.ts';
 import type { HarnessDeclared } from '../harness/declaration.ts';
 import type { AdmissionWait } from '../core/admission.ts';
-import { answerRefusalOf, fold, InputRefused, StopRefused, turnOf, unknownTask, type TaskView } from '../core/engine/index.ts';
+import {
+  answerRefusalOf,
+  AT_WORK_IN,
+  ATTEMPT_ENDED_IN,
+  fold,
+  InputRefused,
+  SETTLED_IN,
+  StopRefused,
+  turnOf,
+  UNSTARTED_IN,
+  unknownTask,
+  type TaskView,
+} from '../core/engine/index.ts';
 import {
   attemptRefusal,
   cursorOf,
@@ -95,7 +107,7 @@ export type TestTask = {
 };
 
 /** The outcome a task settled in, which is its phase once settled, or `null` for a task not settled. */
-const settledOf = (phase: TaskPhase) => (phase === 'succeeded' || phase === 'failed' || phase === 'stopped' ? phase : null);
+const settledOf = (phase: TaskPhase) => SETTLED_IN[phase];
 
 /** The session a started task of the stand-in runs in. */
 const sessionOf = (id: string) => `native-${id}`;
@@ -138,7 +150,7 @@ const viewOf = (id: string, t: TestTask | undefined) => {
     id,
     state: stateOf(id, t),
     phase: t.stopRequested && settledOf(t.phase) === null ? 'stopping' : t.phase,
-    ...(t.attempt?.ended === null && (t.phase === 'working' || t.phase === 'quiescent') ? { session: 'working' as const } : {}),
+    ...(t.attempt?.ended === null && AT_WORK_IN[t.phase] ? { session: 'working' as const } : {}),
     sessionId: t.attempt ? sessionOf(id) : null,
     ...(waits ? { admission: 'queued' } : {}),
     ...(waits && t.waits ? { waits: t.waits } : {}),
@@ -151,7 +163,7 @@ const viewOf = (id: string, t: TestTask | undefined) => {
  * How the attempt of a task left in `phase` ended: as the phase settles it, `succeeded` for a turn that ended and waits on a person
  * (`input-required`, as the engine reads `waitsForInput`), and not yet for any other phase.
  */
-const endedOf = (phase: TaskPhase) => (phase === 'input-required' ? 'succeeded' : settledOf(phase));
+const endedOf = (phase: TaskPhase) => ATTEMPT_ENDED_IN[phase];
 
 /**
  * What an attempt of the task's current turn carries past the first turn, as the engine starts one (`turnOf`, `core/domain.ts`): its
@@ -637,7 +649,8 @@ export const testEngine = (options: { readonly harnesses?: readonly HarnessDecla
   );
   const settle = (id: string, phase: TaskPhase, end?: TestEnd) => {
     const t = turnedOf(taskFor(held.tasks, id, 'settling it'));
-    const unstarted = phase === 'pending' || (phase === 'stopped' && !t.attempt && !end);
+    const never = UNSTARTED_IN[phase];
+    const unstarted = never === 'always' || (never === 'unless-it-ran' && !t.attempt && !end);
     const { printed, ...over } = end ?? {};
     t.attempt = unstarted ? null : attemptOf(t, phase, over);
     if (printed) t.printed = printed;

@@ -1,5 +1,5 @@
 import type { PermissionFacts } from '../harness/seam.ts';
-import { transition, VERBS, type LifecycleEvent, type Move, type VerbGuard, type VerbName } from './lifecycle.ts';
+import { transition, type LifecycleEvent, type Move } from './lifecycle.ts';
 import { elapsedMs, type Monotonic } from './clock.ts';
 import { backoffOf, endedWhen, restartWords } from './restart.ts';
 import { deadlineOf, heldNow, holdFacts } from './deadline.ts';
@@ -206,28 +206,6 @@ export function fold(taskId: string, events: readonly Event[]) {
 }
 
 export { turnOf } from './turn.ts';
-
-/** A task a person may ask to stop (`requestStop`): not settled, and not asked to stop already. */
-const stoppable = (state: State) => !state.settled && !state.stopRequested;
-
-/** A task a person may answer or close: waiting on their word (`waitsForInput`), and not asked to stop, which outranks it. */
-const awaitsWord = (state: State) => waitsForInput(state) && !state.stopRequested;
-
-/**
- * Each guard a verb of `VERBS` names, by that name: the predicate its refusal asks of the task's state.
- * Exported only for the tests that import it.
- */
-export const VERB_GUARDS: Record<VerbGuard, (state: State) => boolean> = { stoppable, awaitsWord };
-
-/**
- * Whether a person's verb is taken in this state: the guard `VERBS` names for it, asked of the state.
- * @param verb The person's verb.
- * @param state The task's fold.
- */
-export const verbTakes = (verb: VerbName, state: State) => {
-  const guard = VERBS.find((v) => v.verb === verb)?.guard;
-  return guard !== undefined && VERB_GUARDS[guard](state);
-};
 
 /**
  * How long a long-lived task's session may be listed with no process before the runtime ends its attempt `lost`: Claude Code

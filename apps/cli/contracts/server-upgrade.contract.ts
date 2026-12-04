@@ -104,18 +104,21 @@ export type UpgradeTargetOf = Implementation<typeof upgradeTargetSpec>;
 /** What an ended upgrade means here: the exit code, and whether this nemia is now of another release than the server. */
 export type UpgradeEnd = { readonly code: 0 | 1; readonly behind: boolean };
 
+/** Whether an upgrade in each phase succeeded: only one that ended so; a failed one, or one still at work, did not. */
+const SUCCEEDED: Readonly<Record<UpgradePhase, boolean>> = { pending: false, running: false, succeeded: true, failed: false };
+
 const upgradeEndSpec = spec<(phase: UpgradePhase, client: string | null, server: string | null) => UpgradeEnd>({
   ensures: {
     zeroExactlyWhenItSucceeded: {
       description:
         'The verb exits 0 exactly where the upgrade succeeded: a failed one, or one still at work when the follow gave up, exits 1',
-      condition: ({ input: [phase], output }) => (output.code === 0) === (phase === 'succeeded'),
+      condition: ({ input: [phase], output }) => (output.code === 0) === SUCCEEDED[phase],
     },
     behindExactlyWhenTheReleasesDiffer: {
       description:
         'This machine is said to be behind exactly where the upgrade succeeded and this nemia and the server both say a release and they differ',
       condition: ({ input: [phase, client, server], output }) =>
-        output.behind === (phase === 'succeeded' && client !== null && server !== null && client !== server),
+        output.behind === (SUCCEEDED[phase] && client !== null && server !== null && client !== server),
     },
   },
 });

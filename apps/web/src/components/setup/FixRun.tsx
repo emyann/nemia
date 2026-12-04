@@ -1,5 +1,5 @@
 import { CircleAlert, CircleCheck, type LucideIcon } from 'lucide-react';
-import type { FixPhase } from 'objects';
+import { JOB_PHASE_MEANS, type FixPhase } from 'objects';
 import { CutFrame, Pending, type FrameHue } from '@/components/look';
 import { cn } from '@/components/ui/ds/utils';
 import { container, ringed } from '@/lib/meaning';
@@ -41,7 +41,7 @@ export function FixRun({
   const drawn = PHASE[phase];
   const Icon = drawn.icon;
   const shown = codeIn(output, code);
-  const going = phase === 'pending' || phase === 'running';
+  const going = JOB_PHASE_MEANS[phase].atWork;
   return (
     <CutFrame hue={drawn.hue} size={12}>
       <section data-fix-run={need} data-fix-phase={phase} aria-label={`The fix of ${need}`} className="flex flex-col gap-3 p-4">

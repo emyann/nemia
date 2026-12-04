@@ -652,9 +652,15 @@
       "meaning": "where a fix stands.",
       "type": "FixPhase",
       "lifecycle": {
-        "is": "implicit",
+        "is": "worked-out",
         "files": [
-          "packages/objects/src/words.ts"
+          "packages/objects/src/words.ts",
+          "packages/agent-orchestrator/src/needs/job.ts",
+          "packages/agent-orchestrator/contracts/job-phase.contract.ts"
+        ],
+        "reader": "jobPhaseOf",
+        "tables": [
+          "JOB_PHASE_MEANS"
         ]
       }
     },
@@ -663,9 +669,15 @@
       "meaning": "where an upgrade stands.",
       "type": "UpgradePhase",
       "lifecycle": {
-        "is": "implicit",
+        "is": "worked-out",
         "files": [
-          "packages/objects/src/words.ts"
+          "packages/objects/src/words.ts",
+          "packages/agent-orchestrator/src/needs/job.ts",
+          "packages/agent-orchestrator/contracts/job-phase.contract.ts"
+        ],
+        "reader": "jobPhaseOf",
+        "tables": [
+          "JOB_PHASE_MEANS"
         ]
       }
     },

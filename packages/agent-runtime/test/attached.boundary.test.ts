@@ -35,7 +35,6 @@ import {
   filesOf,
   putDrain,
   thisHolder,
-  writeRun,
   type AttachedRun,
 } from '../src/harness/claude/attached-file.ts';
 import { fold, idleOf, type Event, type Sighting } from '../src/core/index.ts';
@@ -52,7 +51,7 @@ import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
 import { sdkArgGiven, sdkArgValue } from './sdk-argv.ts';
 import { until, WAITED, type Waiter } from '../src/waits/index.ts';
-import { holder, inCall, kept, lines, NAME, place, run, STAND_IN } from './attached-held.ts';
+import { holder, inCall, kept, lines, NAME, place, plantRun, run, STAND_IN } from './attached-held.ts';
 
 /**
  * How many results the session's capture holds, as its holder wrote them: each is written in the same take as the run file it leaves
@@ -110,7 +109,7 @@ const leftBehind = (root: string, request: SpawnRequest, totals: number[], carri
   const result = (total: number) => ({ type: 'result', subtype: 'success', is_error: false, session_id: 'left', total_cost_usd: total });
   fs.mkdirSync(path.dirname(filesOf(root, NAME).out), { recursive: true });
   fs.writeFileSync(filesOf(root, NAME).out, totals.map((n) => `${JSON.stringify(result(n))}\n`).join(''));
-  writeRun(root, {
+  plantRun(root, {
     name: NAME,
     state: 'parked',
     owner: process.pid,
@@ -288,7 +287,7 @@ describe('a long-lived attached session takes turns, is interrupted, parks betwe
     const parked = run(root)!;
     const { epoch, ...bridgeKept } = parked.bridge!;
     assert.notEqual(epoch, undefined, 'the parked run file keeps the bridge the first holder opened');
-    writeRun(root, { ...parked, bridge: bridgeKept });
+    plantRun(root, { ...parked, bridge: bridgeKept });
     second = await holder(root);
     await sighted(second);
     await until(st, () => lines(dir, 'argv.jsonl').length === 2, 'the next holder started its Claude Code', { everyMs: 50 });
@@ -384,7 +383,7 @@ describe('a look at a run file: the harness’s words translated, a non-holder a
   });
   test('a non-holder sees an orphaned session at work and adopts nothing', async () => {
     const { root, dir, request } = place({});
-    writeRun(root, {
+    plantRun(root, {
       name: NAME,
       state: 'parked',
       owner: process.pid,
@@ -401,7 +400,7 @@ describe('a look at a run file: the harness’s words translated, a non-holder a
   });
   test('a long-lived session whose holder is gone says its process is not held, so decide reads it as one being taken up', async () => {
     const { root, request } = kept({ output: {} });
-    writeRun(root, {
+    plantRun(root, {
       name: NAME,
       state: 'idle',
       owner: 2_147_483_600,
@@ -413,6 +412,42 @@ describe('a look at a run file: the harness’s words translated, a non-holder a
     const seen = (await Effect.runPromise(attachedSessions(root, STAND_IN).ops.observe)).get(NAME)!;
     assert.deepEqual([seen.state, seen.held, seen.pid], ['input-required', false, undefined]);
     assert.deepEqual(read(seen), { idle: false, respawning: true }, 'never idle, so no end of it is recorded under its feet');
+  });
+  test('a holder’s first look at an idle orphan says the file as written, as a non-holder does, and then takes it up', async (rt) => {
+    const { root, request } = kept({ output: {} });
+    plantRun(root, {
+      name: NAME,
+      state: 'idle',
+      owner: 2_147_483_600,
+      ownerStart: 'a holder long gone',
+      startedAt: new Date().toISOString(),
+      sessionId: 'left-idle',
+      request: { ...request, brief: undefined },
+    });
+    const h = await holder(root);
+    try {
+      const seen = (await sighted(h))!;
+      assert.deepEqual([seen.state, seen.held, seen.pid], ['input-required', false, undefined]);
+      assert.deepEqual(read(seen), { idle: false, respawning: true });
+      await until(rt, () => run(root)?.owner === process.pid, 'the holder took the orphan up', { everyMs: 50 });
+    } finally {
+      await h.close();
+    }
+  });
+  test('a spawn of an attempt whose run file stands is not refused: its Claude Code runs again and the file is its holder’s, started anew', async (rt) => {
+    const { root, dir, request } = place({ output: { done: 1 } });
+    const startedAt = '2020-01-01T00:00:00.000Z';
+    plantRun(root, { name: NAME, state: 'completed', owner: process.pid, startedAt, request: {} });
+    const h = await holder(root);
+    try {
+      await Effect.runPromise(h.attached.ops.spawn(request));
+      await until(rt, () => lines(dir, 'argv.jsonl').length === 1 && run(root)?.startedAt !== startedAt, 'the session started again', {
+        everyMs: 50,
+      });
+      assert.equal(run(root)?.owner, process.pid);
+    } finally {
+      await h.close();
+    }
   });
 });
 
@@ -442,7 +477,7 @@ describe(
       stale = filesOf(root, NAME).mcp;
       fs.mkdirSync(path.dirname(stale), { recursive: true });
       fs.writeFileSync(stale, JSON.stringify({ mcpServers: { gone: { command: 'a server it was not given' } } }));
-      writeRun(root, {
+      plantRun(root, {
         name: parent,
         state: 'completed',
         owner: process.pid,
@@ -575,7 +610,7 @@ describe(
 describe('the next holder takes up a session left behind: what it tells the session, and which process it kills', WAITED, () => {
   test('a parked session is resumed under the same id, told to carry on', async (rt) => {
     const { root, dir, request } = place({ output: { done: 1 } });
-    writeRun(root, {
+    plantRun(root, {
       name: NAME,
       state: 'parked',
       owner: process.pid,
@@ -603,7 +638,7 @@ describe('the next holder takes up a session left behind: what it tells the sess
   });
   test('a parked session a stop was asked of is canceled as it is taken up, and every later look reads it canceled', async (rt) => {
     const { root, request } = place({ output: { done: 1 } });
-    writeRun(root, {
+    plantRun(root, {
       name: NAME,
       state: 'parked',
       owner: process.pid,
@@ -619,7 +654,7 @@ describe('the next holder takes up a session left behind: what it tells the sess
   });
   test("a session cut at its holder's bound is resumed told which call did not finish", async (rt) => {
     const { root, dir, request } = place({ output: { done: 1 } });
-    writeRun(root, {
+    plantRun(root, {
       name: NAME,
       state: 'parked',
       owner: process.pid,
@@ -640,7 +675,7 @@ describe('the next holder takes up a session left behind: what it tells the sess
     const dead = spawn(process.execPath, ['-e', ''], { stdio: 'ignore' });
     await new Promise((r) => dead.once('exit', r));
     const left = squatter(rt);
-    writeRun(root, {
+    plantRun(root, {
       name: NAME,
       state: 'working',
       owner: dead.pid!,
@@ -662,7 +697,7 @@ describe('the next holder takes up a session left behind: what it tells the sess
   test('a session at work under a pid another process has taken since is adopted, its holder gone, and names the adopter’s code', async (rt) => {
     const { root, dir, request } = place({ output: { done: 1 } });
     const taker = squatter(rt);
-    writeRun(root, {
+    plantRun(root, {
       name: NAME,
       state: 'working',
       owner: taker,
@@ -752,7 +787,7 @@ describe('the next holder takes up a session left behind: what it tells the sess
   test("adopting a session leaves alone a process that has taken its Claude Code's pid since", async (rt) => {
     const { root, dir, request } = place({ output: { done: 1 } });
     const taker = squatter(rt);
-    writeRun(root, {
+    plantRun(root, {
       name: NAME,
       state: 'parked',
       owner: process.pid,
@@ -771,7 +806,7 @@ describe('the next holder takes up a session left behind: what it tells the sess
   });
   test('a session that cannot be taken up is said, with why, never dropped: a warning of the holder each look', async (rt) => {
     const { root, request } = place({ output: { done: 1 } }, { claude: { appendSystemPromptFile: 'not-there.md' } });
-    writeRun(root, {
+    plantRun(root, {
       name: NAME,
       state: 'parked',
       owner: process.pid,
@@ -968,24 +1003,27 @@ test('a call held at its hook as the holder lets go is never written in flight: 
  * sum is held to that, never to a wall-clock bound: the share is a ceiling on the long wait, never a floor on the short ones
  * (`letGoOf`, `harness/claude/attached.ts`), so a take debited its whole allowance would leave the last wait nothing.
  */
-const stuck = (facts: Partial<Parameters<typeof writeRun>[1]> = {}) =>
-  ({
-    run: {
-      name: NAME,
-      state: 'working',
-      owner: process.pid,
-      startedAt: new Date().toISOString(),
-      sessionId: 'never-ends',
-      calling: { tool: 'Agent', since: new Date().toISOString() },
-      request: {},
-      ...facts,
-    },
+const stuck = (root: string, facts: Partial<AttachedRun> = {}) => {
+  const run: AttachedRun = {
+    name: NAME,
+    state: 'working',
+    owner: process.pid,
+    startedAt: new Date().toISOString(),
+    sessionId: 'never-ends',
+    calling: { tool: 'Agent', since: new Date().toISOString() },
+    request: {},
+    ...facts,
+  };
+  plantRun(root, run);
+  return {
+    run,
     abort: new AbortController(),
     calls: new Map([['call-1', { tool: 'Agent', since: new Date().toISOString() }]]),
     letGo: false,
     waiting: 1,
     done: new Promise<void>(() => undefined),
-  }) as unknown as Live;
+  } as unknown as Live;
+};
 
 /**
  * The let-go of `live` under a budget of `ms`, the calls in flight given `callsShare` of it where one is given, its lines dropped, and
@@ -1048,7 +1086,7 @@ describe('a let-go: it waits for the call in flight, and within its one budget, 
   });
   test('a let-go whose session never ends returns all the same, its three waits inside one budget', async () => {
     const { root } = place({});
-    const purse = await letGone(root, new Map([[NAME, stuck()]]), 1_000);
+    const purse = await letGone(root, new Map([[NAME, stuck(root)]]), 1_000);
     assert.equal(purse.given.length, 3, 'each of its three waits took from the one purse, so each of them is bounded');
     assert.ok(
       purse.given.reduce((a, b) => a + b, 0) <= 1_000 + purse.given.length,
@@ -1060,7 +1098,7 @@ describe('a let-go: it waits for the call in flight, and within its one budget, 
   });
   test('the wait for the calls in flight takes no more than the share it is given', async () => {
     const { root } = place({});
-    const purse = await letGone(root, new Map([[NAME, stuck()]]), 1_000, 0.25);
+    const purse = await letGone(root, new Map([[NAME, stuck(root)]]), 1_000, 0.25);
     assert.equal(purse.given.length, 3, 'each of its three waits took from the one purse');
     assert.ok(purse.given[0] > 0 && purse.given[0] <= 250, `the calls in flight were given their share and no more, not ${purse.given[0]}`);
     assert.ok(
@@ -1072,7 +1110,7 @@ describe('a let-go: it waits for the call in flight, and within its one budget, 
     const { root } = place({});
     const taker = squatter(rt);
     const facts = { childPid: taker, childStart: "when the session's Claude Code started, not this process" };
-    await letGone(root, new Map([[NAME, stuck(facts)]]), 1_000);
+    await letGone(root, new Map([[NAME, stuck(root, facts)]]), 1_000);
     assert.equal(alive(taker), true, "the process that took the pid is not the session's, and the park left it alone");
     assert.equal(run(root)?.state, 'parked');
     assert.equal(run(root)?.childPid, undefined, 'and the parked file names no Claude Code of its own');
@@ -1170,7 +1208,7 @@ describe("what the next holder's sighting counts of a session's cost, by how its
     const killed = { type: 'result', subtype: 'success', is_error: false, session_id: 'stand-in-session', total_cost_usd: 0.5 };
     fs.mkdirSync(path.dirname(filesOf(root, NAME).out), { recursive: true });
     fs.writeFileSync(filesOf(root, NAME).out, `${JSON.stringify(killed)}\n`);
-    writeRun(root, {
+    plantRun(root, {
       name: NAME,
       state: 'parked',
       owner: process.pid,

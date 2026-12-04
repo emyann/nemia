@@ -16,7 +16,7 @@
 import { runNamespace } from '../run-list/index.ts';
 import path from 'node:path';
 import { Invalid } from '../refusal/refusal.ts';
-import { attemptVerdict } from '../check/index.ts';
+import { checkEndingOfView } from '../check/index.ts';
 import { stepTaskId, type Run } from '../record/record.ts';
 import type { Closeout } from '../closeout/index.ts';
 import type { StepStatus } from '../record/record.ts';
@@ -163,15 +163,6 @@ export function tryOutcome(view: FactView, current: boolean, closeout: Closeout 
 }
 
 /**
- * How a check ended: `passed` on exit 0, `refused` on another exit, `unfinished` with none (`attemptVerdict`).
- * @param view The engine's view of the check's task.
- */
-export function checkOutcome(view: FactView) {
-  const verdict = attemptVerdict(view.state.attempts.at(-1));
-  return verdict === 'unfinished' ? verdict : verdict === 0 ? 'passed' : 'refused';
-}
-
-/**
  * The fact of one session that settled: its cost, its tokens in and out and of each kind of input (cache reads, cache
  * writes, uncached) where every attempt measured it (`sumUsage`), never 0 in its place, and `task` on the
  * step's first try (`stepTaskId`), the one settle a step of a run is counted by as a task, whatever tries and rounds follow it.
@@ -212,7 +203,7 @@ export function settledFacts(run: Run, steps: readonly StepSpec[], settled: Read
     const facts = tasksOf(record).flatMap<StepFact>(({ taskId, metric }) => {
       const view = settled.has(taskId) ? reads.views.get(taskId) : undefined;
       if (!view) return [];
-      if (metric === 'check') return [{ metric, attributes: stepAttributes(run, step, checkOutcome(view)) }];
+      if (metric === 'check') return [{ metric, attributes: stepAttributes(run, step, checkEndingOfView(view)) }];
       return [tryFact(run, step, taskId, view, reads)];
     });
     if (facts.length && reads.statusOf(step) === 'exhausted')
@@ -332,7 +323,7 @@ export function settledWaits(run: Run, steps: readonly StepSpec[], settled: Read
       const view = settled.has(t.taskId) ? reads.views.get(t.taskId) : undefined;
       const interval = view && (t.check ? checkWait(view) : queueWait(view));
       if (!view || !interval) return [] satisfies WaitFact[];
-      const outcome = t.check ? checkOutcome(view) : tryOutcome(view, record.taskId === t.taskId, reads.signedOff(step.name));
+      const outcome = t.check ? checkEndingOfView(view) : tryOutcome(view, record.taskId === t.taskId, reads.signedOff(step.name));
       const wait = t.check ? 'check' : 'queue';
       return [
         { metric: 'wait', wait, attributes: stepAttributes(run, step, outcome), run: run.id, try: t.try, ...interval },

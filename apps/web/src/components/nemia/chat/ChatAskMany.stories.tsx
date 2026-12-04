@@ -83,3 +83,34 @@ export const Answered: StoryObj<typeof ChatAskMany> = {
     </div>
   ),
 };
+
+/** Cut: her call stopped waiting before anyone answered; each question is listed as not answered and no tab is drawn. */
+export const Cut: StoryObj<typeof ChatAskMany> = {
+  args: { ask: { ...ASK, cutAt: '2026-10-15T17:41:00.000Z' } },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-chat-tag="closed"]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-chat-qtab]')).toBeNull();
+    await expect(canvasElement.querySelector('[data-chat-asked]')).toHaveTextContent('Not answered');
+  },
+  render: (args) => (
+    <div style={SHEET}>
+      <ChatAskMany {...args} />
+    </div>
+  ),
+};
+
+/** Refused: the api's words at the foot of the ask, whatever tab is open. */
+export const Refused: StoryObj<typeof ChatAskMany> = {
+  args: {
+    ask: ASK,
+    answering: { picks: [], write: { kind: 'refused', error: new Error('The ask was answered already.') }, tries: 1 },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-refused]')).toHaveTextContent('The ask was answered already.');
+  },
+  render: (args) => (
+    <div style={SHEET}>
+      <ChatAskMany {...args} />
+    </div>
+  ),
+};

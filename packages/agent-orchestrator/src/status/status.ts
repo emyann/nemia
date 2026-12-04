@@ -5,7 +5,7 @@
  * money's `money/money.ts`'s, and a person's route for a try `route/person-route.ts`'s. Pure, and read by nearly every other part of the
  * run's judgement; it reads the record alone.
  */
-import { checkedWord, type Verdict } from '../check/index.ts';
+import { checkedWord, checksPhase, type Verdict } from '../check/index.ts';
 import { DEFAULT_ROUNDS, hasChecks, JUDGE_ROUTE, LOOP_REPLIES, type StepSpec } from '../step/step.ts';
 import { loopSpan } from '../workflow/index.ts';
 import { isJudge } from '../route/index.ts';
@@ -442,17 +442,18 @@ function judgedStatus(
 }
 
 /**
- * Whether a step's check refused it, an exit code rather than an end with none: its one check's task failed with a code; for several, the
- * verdict, read off the check that decided (`decidingCheckTask`), is a code, which only a check that failed with one gives.
+ * Whether a step's check refused it, an exit code rather than an end with none: the phase its checks stand in together (`checksPhase`)
+ * is failed and the verdict, read off the check that decided (`decidingCheckTask`), is a code (`refusedCheck`), as the tick and the
+ * listing read it.
  * @param check The check on the step's record: its first task, and each task by name where it has several.
  * @param phaseOf The phase of a task, by its id.
  * @param verdict The step's check verdict.
  */
 const checkRefused = (
-  check: { readonly taskId: string; readonly tasks?: unknown },
+  check: { readonly taskId: string; readonly tasks?: Readonly<Record<string, string>> },
   phaseOf: (taskId: string) => TaskPhase,
   verdict: Verdict | undefined,
-) => (check.tasks === undefined ? refusedCheck(phaseOf(check.taskId), verdict) : typeof verdict === 'number');
+) => refusedCheck(checksPhase(check, phaseOf), verdict);
 
 /** Whether a step stands `blocked`: its closeout accepted as blocked, and its check not run again on that very task (`rechecked`). */
 const standsBlocked = (step: StepSpec, st: StepRecord, said: Closeout | undefined, steps: readonly StepSpec[]) =>

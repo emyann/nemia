@@ -434,6 +434,21 @@ describe('a look at a run file: the harness’s words translated, a non-holder a
       await h.close();
     }
   });
+  test('a spawn of an attempt whose run file stands is not refused: its Claude Code runs again and the file is its holder’s, started anew', async (rt) => {
+    const { root, dir, request } = place({ output: { done: 1 } });
+    const startedAt = '2020-01-01T00:00:00.000Z';
+    plantRun(root, { name: NAME, state: 'completed', owner: process.pid, startedAt, request: {} });
+    const h = await holder(root);
+    try {
+      await Effect.runPromise(h.attached.ops.spawn(request));
+      await until(rt, () => lines(dir, 'argv.jsonl').length === 1 && run(root)?.startedAt !== startedAt, 'the session started again', {
+        everyMs: 50,
+      });
+      assert.equal(run(root)?.owner, process.pid);
+    } finally {
+      await h.close();
+    }
+  });
 });
 
 describe(

@@ -16,7 +16,7 @@ import type {
   AttachedState,
 } from '../../../contracts/attached-machine.contract.ts';
 
-export type { AttachedEvent, AttachedFrom, AttachedMove, AttachedState } from '../../../contracts/attached-machine.contract.ts';
+export type { AttachedEvent, AttachedFrom } from '../../../contracts/attached-machine.contract.ts';
 
 /** Every word a run file says, in the order the diagram names them. */
 export const ATTACHED_STATES = ['working', 'idle', 'parked', 'completed', 'failed', 'canceled'] as const satisfies readonly AttachedState[];

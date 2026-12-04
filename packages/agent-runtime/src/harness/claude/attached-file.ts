@@ -19,7 +19,7 @@ import { CarriedSchema } from '../detached/run-file.ts';
 import type { SpawnRequest } from '../seam.ts';
 import { IMAGE } from '../image.ts';
 import { alive, processStart } from '../../process/alive.ts';
-import { ATTACHED_STATES, attachedMove, OPEN, SIGHTED_AS, type AttachedEvent, type AttachedState } from './attached-machine.ts';
+import { ATTACHED_STATES, attachedMove, OPEN, SIGHTED_AS, type AttachedEvent } from './attached-machine.ts';
 import {
   DRAIN_FILE,
   SESSION_DRAIN_FILE,
@@ -29,8 +29,6 @@ import {
   writeWhole,
   type HolderDrain,
 } from '../../core/engine/drain.ts';
-
-export type { AttachedState } from './attached-machine.ts';
 
 const runFields = {
   name: Schema.String,
@@ -426,7 +424,7 @@ export const attachedStateOf = (run: AttachedRun) => SIGHTED_AS[run.state];
  * Whether `state` is one a holder still runs the session in (`OPEN`).
  * @param state The state a run file says.
  */
-export const isOpen = (state: AttachedState) => OPEN[state];
+export const isOpen = (state: AttachedRun['state']) => OPEN[state];
 
 /**
  * The drain put for the holder `pid`: its new calls wait until it is lifted, or until the process that put it ends. Written by that

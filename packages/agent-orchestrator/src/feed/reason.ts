@@ -280,6 +280,7 @@ const STEP_WORDS: readonly Rule[] = [
   { is: 'succeeded', reason: 'Succeeded' },
   { starts: 'failed', reason: 'Failed' },
   { is: 'stopped', reason: 'Stopped' },
+  { is: 'lost', reason: 'Failed' },
   { starts: 'skipped', reason: 'Skipped' },
   { starts: 'sent → ', reason: 'Sent' },
   { is: 'unsigned', reason: 'Unsigned' },

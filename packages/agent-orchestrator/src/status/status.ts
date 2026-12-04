@@ -289,9 +289,10 @@ export function triedFrom(
  * check again), or a round its loop asks for (`roundWanted`). A looping step that asked for a round is held by any step of its loop over
  * budget, itself included: the round would file each of them again.
  *
- * The statuses a try of a session is taken from with no check read — `denied`, `stopped`, `failed`, `unsigned` and `lost`, each a try of
- * a session or a fresh one, and none `blocked` nor `failed (check)` — are answered first, as the lines below would answer them, so a status that reads no check never walks
- * the several-checks verdict (`checkRefused`): what the contract `standing` proves of them costs what it costs with one check.
+ * The statuses a try of a session is taken from with no check read — `denied`, `stopped`, `failed`, `unsigned` and `lost`, each a try
+ * of a session or a fresh one, and none `blocked` nor `failed (check)` — are answered first, as the lines below would answer them, so a
+ * status that reads no check never walks the several-checks verdict (`checkRefused`): what the contract `standing` proves of them costs
+ * what it costs with one check.
  */
 function held(
   step: StepSpec,
@@ -366,6 +367,12 @@ export const ownStatus: OwnStatus = (step, run, phaseOf, closeoutOf, askedCloseo
   return sessionStanding(step, run, phaseOf, closeoutOf, askedCloseout, steps, spendOf);
 };
 
+/**
+ * The word a task's phase gives its step where it has ended or is gone: the engine's own `failed` and `stopped`, and `unknown`, a task it
+ * has no record of, `lost`.
+ */
+const ENDED_AS: Partial<Record<TaskPhase, StepStatus>> = { failed: 'failed', stopped: 'stopped', unknown: 'lost' };
+
 /** Where a step that runs a session or a command stands on its own work (`ownStatus`). Pure. */
 const sessionStanding: OwnStatus = (step, run, phaseOf, closeoutOf, askedCloseout, steps, spendOf) => {
   const st = run.steps[step.name];
@@ -378,8 +385,8 @@ const sessionStanding: OwnStatus = (step, run, phaseOf, closeoutOf, askedCloseou
     return hasChecks(step) && st.check ? checkedStatus(step, run, st, phaseOf, closeoutOf) : 'budget exhausted';
   const asked = askedCloseout(st.taskId);
   if (phase === 'failed' && !said && asked === 'unsigned') return 'unsigned';
-  if (phase === 'failed' || phase === 'stopped') return phase;
-  if (phase === 'unknown') return 'lost';
+  const ended = ENDED_AS[phase];
+  if (ended) return ended;
   if (phase !== 'succeeded') return 'running';
   if (!said && (asked || step.output)) return 'unsigned';
   if (said && unaccepted(step, run, steps, said)) return 'unsigned';

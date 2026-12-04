@@ -12,7 +12,8 @@ import type { ConditionWriter } from '../program/program.ts';
 import type { AttemptMemory, EnginePhase } from '../views/views-words.ts';
 import { memoryBytesWord, outOfMemory, outOfMemoryWords } from '../out-of-memory/index.ts';
 import { DENIED_CAP, DENIED_SHOWN, honoursAsks, oneLine, type Run, type StepStatus } from '../record/record.ts';
-import { satisfiesAfter, stepMeaningOf } from '../step-meaning/step-meaning.ts';import type { Closeout } from '../closeout/index.ts';
+import { satisfiesAfter, stepMeaningOf } from '../step-meaning/step-meaning.ts';
+import type { Closeout } from '../closeout/index.ts';
 import { checkVerdictOf, checksPhase, verdictWord, type CheckVerdict } from '../check/index.ts';
 import { routedRows, routedWords } from '../route/routed/index.ts';
 import { codedStep, ENGINE_REASON, holdsTheRun, REASON_OF, type CodedStep, type QualifiedStep } from '../phase/phase.ts';
@@ -29,6 +30,7 @@ import {
   spentWord,
   standing,
   stepSpend,
+  type SpendOf,
 } from '../status/status.ts';
 import { budgetWord } from '../money/money.ts';
 import { durationWord } from '../usage/usage.ts';
@@ -484,7 +486,7 @@ function listedSteps(
     if (meaning.budget !== null) {
       if (step.loop && meaning.budget === 'over' && satisfiesAfter(own)) heldLoops.add(name);
       if (meaning.budget === 'cut' || overBudget(step, run, spendOf)) priced.add(name);
-      return { name, message: budgetStatus(step, status), ...coded(REASON_OF[status]), branch };
+      return { name, message: budgetStatus(step, status, { run, steps, spendOf }), ...coded(REASON_OF[status]), branch };
     }
     if (meaning.atGate) {
       atGates.add(name);
@@ -494,25 +496,11 @@ function listedSteps(
       exhausted.add(name);
       return { name, message: 'rounds exhausted', ...coded({ reason: 'AwaitingRound' }), branch };
     }
-    if (meaning.taskLost) {
-      return { name, message: 'lost', ...coded(REASON_OF[status]), note: `the engine has no record of task ${taskId}`, branch };
-    }
+    if (meaning.taskLost) return lostRow(name, taskId, branch);
     const judged = judgedRow(status, verdictRead(read, name), assessed.waitingOnPause?.checks.includes(name) === true);
     if (judged) return { name, ...judged, branch };
 
     return { name, ...taskWord(status, taskId, closeoutOf(name), { phaseOf, parkedOf, waitingOf, sessionBlocked }), branch };
-  }
-
-  function budgetStatus(step: StepSpec, status: StepStatus) {
-    const spent = stepSpend(run, step.name, spendOf);
-    const cap = budgetOf(step, run);
-    const of = cap === undefined ? '' : ` of ${budgetWord(cap)}`;
-    if (stepMeaningOf(status).budget === 'cut')
-      return `budget exhausted${spent.measured ? ` ${spentWord(spent)}${of}` : cap === undefined ? '' : ` at ${budgetWord(cap)}`}`;
-    if (overBudget(step, run, spendOf)) return `over budget ${spentWord(spent)}${of}`;
-    return `over budget — ${loopOver(steps, step, run, spendOf)
-      .map((o) => `${o.name} ${spentWord(o.spent)} of ${budgetWord(o.cap)}`)
-      .join(', ')}`;
   }
 
   const total = runSpend(run, spendOf);
@@ -527,6 +515,34 @@ function listedSteps(
     ...(decide ? { toDecide: decide } : {}),
   };
 }
+
+/**
+ * A step over its budget, or ended at it, in a word: what its tries have cost of its cap, or the steps of its loop that are over theirs.
+ * @param step The step.
+ * @param status Its status: `budget exhausted`, or `over budget`.
+ * @param read The run, its steps and what each task spent.
+ */
+function budgetStatus(step: StepSpec, status: StepStatus, read: { run: Run; steps: readonly StepSpec[]; spendOf: SpendOf }) {
+  const { run, steps, spendOf } = read;
+  const spent = stepSpend(run, step.name, spendOf);
+  const cap = budgetOf(step, run);
+  const of = cap === undefined ? '' : ` of ${budgetWord(cap)}`;
+  if (stepMeaningOf(status).budget === 'cut')
+    return `budget exhausted${spent.measured ? ` ${spentWord(spent)}${of}` : cap === undefined ? '' : ` at ${budgetWord(cap)}`}`;
+  if (overBudget(step, run, spendOf)) return `over budget ${spentWord(spent)}${of}`;
+  return `over budget — ${loopOver(steps, step, run, spendOf)
+    .map((o) => `${o.name} ${spentWord(o.spent)} of ${budgetWord(o.cap)}`)
+    .join(', ')}`;
+}
+
+/** The row of a step whose task the engine has no record of: `lost`, with the task it names. */
+const lostRow = (name: string, taskId: string | null | undefined, branch: string | null) => ({
+  name,
+  message: 'lost',
+  ...codedStep(REASON_OF.lost),
+  note: `the engine has no record of task ${taskId}`,
+  branch,
+});
 
 /** Whether a step's status, where it has one, waits at its gate. */
 const atGate = (status: StepStatus | undefined) => status !== undefined && stepMeaningOf(status).atGate;

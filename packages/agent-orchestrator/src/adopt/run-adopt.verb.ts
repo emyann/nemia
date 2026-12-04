@@ -32,7 +32,8 @@ const adoptChecks = Effect.fnUntraced(function* (e: Engine, read: RunRead) {
   const adopted: string[] = [];
   for (const step of steps) {
     const record = run.steps[step.name];
-    if (!record || record.check || stepMeaningOf(stepStatus(step, run, phaseOf, closeoutOf, asked, steps, spendOf)).atWork !== 'check') continue;
+    if (!record || record.check || stepMeaningOf(stepStatus(step, run, phaseOf, closeoutOf, asked, steps, spendOf)).atWork !== 'check')
+      continue;
     const taskId = checkTaskId(run, step.name);
     const view = yield* engineAsked('view', e.view(taskId));
     if (!view.state.brief) continue;

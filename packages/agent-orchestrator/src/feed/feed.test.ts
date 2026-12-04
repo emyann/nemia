@@ -1097,7 +1097,7 @@ describe('feedWords says each run and step in the word nemia get runs prints, wi
       [
         'a task the engine has no record of, signed done',
         { steps: plan, run: filed, phaseOf: () => 'unknown', closeoutOf: () => done },
-        'Unknown',
+        'Failed',
       ],
     ];
     for (const [why, input, reason] of rows)

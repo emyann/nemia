@@ -146,7 +146,9 @@ function triedOn(
   const rechecks = blockedRechecks(run.steps[step.name], tried, phaseOf, tipOf);
   const modes = modesOf(step, run, tried, settled, harnessAsks || sendsBack, rechecks);
   const raise =
-    settled && modes.length && (stepMeaningOf(status).budget === 'cut' || overBudget(step, run, spendOf)) ? raiseOf(step, run, spendOf) : undefined;
+    settled && modes.length && (stepMeaningOf(status).budget === 'cut' || overBudget(step, run, spendOf))
+      ? raiseOf(step, run, spendOf)
+      : undefined;
   return {
     status,
     ...codesOf(status, harnessAsks),
@@ -696,7 +698,8 @@ export function retryOffers(
     } else if (raise) {
       const recheck = recheckWords(status, modes);
       const own = judged?.own;
-      const word = stepMeaningOf(status).budget === 'over' ? `over budget (${own && stepMeaningOf(own).checkFailed ? 'check refused' : own})` : status;
+      const word =
+        stepMeaningOf(status).budget === 'over' ? `over budget (${own && stepMeaningOf(own).checkFailed ? 'check refused' : own})` : status;
       offer(...raiseWords(command, word, raise, `${spent}${recheck}`));
     } else if (stepMeaningOf(status).deniedACall) {
       offer(

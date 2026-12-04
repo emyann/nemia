@@ -19,6 +19,7 @@ import {
   inFlight,
   LINE_NAME,
   retryable,
+  retryRefusal,
   stepStatus,
   workspacePlan,
   type RepositoryRun,
@@ -34,7 +35,7 @@ import { admissionOf } from '../src/admission/index.ts';
 import { TABLE } from '../src/command/commands.verb.ts';
 import { waitsOnPerson } from '../src/retry/index.ts';
 import type { StepSpec } from '../src/workflow.ts';
-import { aRead, listing, phases, run, signedOffOnce, step, STEPS } from './assessed.ts';
+import { aRead, listing, namesFor, phases, run, signedOffOnce, step, STEPS } from './assessed.ts';
 
 const CANCELLED = { cancelledAt: '2026-01-02T00:00:00Z' };
 /** The engine's own phase words — `working`, `needs-human` — or the feed's `running`. */
@@ -118,7 +119,10 @@ describe('assess of the DAG: what a pass files, what it blocks, and how the run 
   test('a step whose task the engine has no record of is lost: it stops what follows, the run reads failed, and only a fresh try is the way on', () => {
     const r = run({ implement: 't1', review: null });
     const a = assess(aRead(STEPS, r, { phaseOf: phases({}) }));
-    assert.equal(stepStatus(STEPS[0], r, phases({}), () => undefined, asked, STEPS), 'lost');
+    assert.equal(
+      stepStatus(STEPS[0], r, phases({}), () => undefined, asked, STEPS),
+      'lost',
+    );
     assert.deepEqual(a.unreachable, ['review']);
     assert.equal(a.status, 'failed');
     assert.deepEqual(retryable(STEPS[0], r, phases({}), () => undefined, asked, STEPS).modes, ['fresh']);
@@ -127,6 +131,12 @@ describe('assess of the DAG: what a pass files, what it blocks, and how the run 
     assert.equal(row.reason, 'Failed');
     assert.equal(row.phase, 'failed');
     namesFor('the lost step', row.note, 't1');
+    const refused = retryRefusal(STEPS, r, 'implement', { mode: 'continue' }, phases({}), () => undefined, asked);
+    namesFor('a try of a lost step that continues its session', refused, '--fresh');
+    assert.equal(
+      retryRefusal(STEPS, r, 'implement', { mode: 'fresh' }, phases({}), () => undefined, asked),
+      null,
+    );
   });
   test('a run is finished when every step has succeeded', () => {
     const a = assess(aRead(STEPS, run({ implement: 't1', review: 't2' }), { phaseOf: phases({ t1: 'succeeded', t2: 'succeeded' }) }));

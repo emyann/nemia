@@ -7,13 +7,7 @@ import { roundSpans, standing, type BranchStanding, type Round, type RoundAsk, t
 import { toDecide, type ToDecide } from '../ending/ending.ts';
 import type { StepSpec } from '../step/step.ts';
 import { isRemoteHarness } from '../harness/harness.ts';
-import {
-  honoursAsks,
-  type CloseoutAsked,
-  type Run,
-  type StepStatus,
-  type TaskPhase,
-} from '../record/record.ts';
+import { honoursAsks, type CloseoutAsked, type Run, type StepStatus, type TaskPhase } from '../record/record.ts';
 import { breaksRun, satisfiesAfter, stepMeaningOf, stopsFollowers } from '../step-meaning/step-meaning.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { closeoutRefusals } from '../question/index.ts';

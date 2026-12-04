@@ -67,11 +67,14 @@ export type StepMeaning = {
   readonly taskLost: boolean;
 };
 
-/** Whether `s` is one of `words`: over plain strings, so a law may name a word the status does not carry yet. */
-const is = (s: string, ...words: readonly string[]) => words.includes(s);
+/**
+ * Whether `s` is one of `words`: over plain strings, so a law may name a word the status does not carry yet; a list and not a spread,
+ * which the verifier does not read.
+ */
+const is = (s: string, words: readonly string[]) => words.includes(s);
 
 /** The words that stop what follows: each a person's to answer, or a break. */
-const STOPPING = [
+const STOPPING: readonly string[] = [
   'blocked',
   'unsigned',
   'awaiting approval',
@@ -83,26 +86,26 @@ const STOPPING = [
   'failed',
   'stopped',
   'lost',
-] as const;
+];
 
 const stepMeaningSpec = spec<(status: StepStatus) => StepMeaning>({
   ensures: {
     satisfiesExactlyWhenDone: {
       description: 'A step after it is filed on it exactly when it was verified, done on its own word, or sent its card',
-      condition: ({ input: [s], output }) => (output.follows === 'satisfies') === is(s, 'verified', 'unverified', 'sent'),
+      condition: ({ input: [s], output }) => (output.follows === 'satisfies') === is(s, ['verified', 'unverified', 'sent']),
     },
     passesExactlyWhenSkipped: {
       description: 'A step after it passes it by exactly when its route was not taken: it neither satisfies nor stops',
-      condition: ({ input: [s], output }) => (output.follows === 'passes') === is(s, 'skipped'),
+      condition: ({ input: [s], output }) => (output.follows === 'passes') === is(s, ['skipped']),
     },
     stopsExactlyWhenItBrokeOrAwaitsAPerson: {
       description:
         'A step after it is stopped exactly when it broke, was lost, or waits on a person: a question, a refused closeout, a gate, its rounds, its budget, a denied call, a failed check',
-      condition: ({ input: [s], output }) => (output.follows === 'stops') === is(s, ...STOPPING),
+      condition: ({ input: [s], output }) => (output.follows === 'stops') === is(s, STOPPING),
     },
     breaksExactlyWhenNoPersonIsAsked: {
       description: 'Its run is failed exactly while its session failed or stopped, its check failed, or its task was lost',
-      condition: ({ input: [s], output }) => output.breaksRun === is(s, 'failed', 'stopped', 'failed (check)', 'lost'),
+      condition: ({ input: [s], output }) => output.breaksRun === is(s, ['failed', 'stopped', 'failed (check)', 'lost']),
     },
     aBreakStops: {
       description: 'A step that breaks its run stops what follows it',
@@ -110,19 +113,19 @@ const stepMeaningSpec = spec<(status: StepStatus) => StepMeaning>({
     },
     triedBySessionAfterAnEnd: {
       description: 'A session, new or continued, takes on a step that ended unsigned, failed, stopped or denied',
-      condition: ({ input: [s], output }) => (output.tried === 'session') === is(s, 'unsigned', 'failed', 'stopped', 'denied'),
+      condition: ({ input: [s], output }) => (output.tried === 'session') === is(s, ['unsigned', 'failed', 'stopped', 'denied']),
     },
     aLostTaskOnlyFresh: {
       description: 'Only a fresh session takes on a step whose task was lost: the session to continue was the engine’s',
-      condition: ({ input: [s], output }) => (output.tried === 'fresh') === is(s, 'lost'),
+      condition: ({ input: [s], output }) => (output.tried === 'fresh') === is(s, ['lost']),
     },
     triedByCheckAfterAFailedCheck: {
       description: 'A step whose check failed is taken on by its check again or a session',
-      condition: ({ input: [s], output }) => (output.tried === 'check') === is(s, 'failed (check)'),
+      condition: ({ input: [s], output }) => (output.tried === 'check') === is(s, ['failed (check)']),
     },
     triedByAnswerAfterAQuestion: {
       description: 'A step that signed off with a question is taken on by a session that answers it',
-      condition: ({ input: [s], output }) => (output.tried === 'question') === is(s, 'blocked'),
+      condition: ({ input: [s], output }) => (output.tried === 'question') === is(s, ['blocked']),
     },
     aTryIsOnlyOfAStop: {
       description: 'A try is the way on only of a step that stops what follows',
@@ -134,68 +137,68 @@ const stepMeaningSpec = spec<(status: StepStatus) => StepMeaning>({
     },
     unfiledIsPending: {
       description: 'Nothing of it filed exactly when it is pending',
-      condition: ({ input: [s], output }) => (output.atWork === 'unfiled') === is(s, 'pending'),
+      condition: ({ input: [s], output }) => (output.atWork === 'unfiled') === is(s, ['pending']),
     },
     inItsSessionIsRunning: {
       description: 'In its session exactly when it is running',
-      condition: ({ input: [s], output }) => (output.atWork === 'session') === is(s, 'running'),
+      condition: ({ input: [s], output }) => (output.atWork === 'session') === is(s, ['running']),
     },
     atItsCheckIsChecking: {
       description: 'At its check exactly when it is checking',
-      condition: ({ input: [s], output }) => (output.atWork === 'check') === is(s, 'checking'),
+      condition: ({ input: [s], output }) => (output.atWork === 'check') === is(s, ['checking']),
     },
     aGateIsAwaitingApproval: {
       description: 'At its gate exactly when it awaits approval, which stops what follows and breaks nothing',
       condition: ({ input: [s], output }) =>
-        output.atGate === is(s, 'awaiting approval') && (!output.atGate || (output.follows === 'stops' && !output.breaksRun)),
+        output.atGate === is(s, ['awaiting approval']) && (!output.atGate || (output.follows === 'stops' && !output.breaksRun)),
     },
     outOfRoundsIsExhausted: {
       description: 'Out of rounds exactly when it is exhausted',
-      condition: ({ input: [s], output }) => output.outOfRounds === is(s, 'exhausted'),
+      condition: ({ input: [s], output }) => output.outOfRounds === is(s, ['exhausted']),
     },
     overItsCapIsOverBudget: {
       description: 'Over its cap exactly when it reads over budget',
-      condition: ({ input: [s], output }) => (output.budget === 'over') === is(s, 'over budget'),
+      condition: ({ input: [s], output }) => (output.budget === 'over') === is(s, ['over budget']),
     },
     cutAtItsCapIsBudgetExhausted: {
       description: 'Cut at its cap exactly when its budget is exhausted',
-      condition: ({ input: [s], output }) => (output.budget === 'cut') === is(s, 'budget exhausted'),
+      condition: ({ input: [s], output }) => (output.budget === 'cut') === is(s, ['budget exhausted']),
     },
     asksIsBlocked: {
       description: 'Asks a person a question exactly when it signed off blocked',
-      condition: ({ input: [s], output }) => output.asks === is(s, 'blocked'),
+      condition: ({ input: [s], output }) => output.asks === is(s, ['blocked']),
     },
     closeoutRefusedIsUnsigned: {
       description: 'Its closeout refused exactly when it is unsigned',
-      condition: ({ input: [s], output }) => output.closeoutRefused === is(s, 'unsigned'),
+      condition: ({ input: [s], output }) => output.closeoutRefused === is(s, ['unsigned']),
     },
     deniedACallIsDenied: {
       description: 'Denied a call exactly when it is denied',
-      condition: ({ input: [s], output }) => output.deniedACall === is(s, 'denied'),
+      condition: ({ input: [s], output }) => output.deniedACall === is(s, ['denied']),
     },
     checkFailedIsFailedCheck: {
       description: 'Its check failed exactly when it reads failed (check)',
-      condition: ({ input: [s], output }) => output.checkFailed === is(s, 'failed (check)'),
+      condition: ({ input: [s], output }) => output.checkFailed === is(s, ['failed (check)']),
     },
     checkPassedIsVerified: {
       description: 'Its check passed exactly when it is verified',
-      condition: ({ input: [s], output }) => output.checkPassed === is(s, 'verified'),
+      condition: ({ input: [s], output }) => output.checkPassed === is(s, ['verified']),
     },
     onItsWordIsUnverified: {
       description: 'Done on its own word exactly when it is unverified',
-      condition: ({ input: [s], output }) => output.onItsWord === is(s, 'unverified'),
+      condition: ({ input: [s], output }) => output.onItsWord === is(s, ['unverified']),
     },
     cardFiledIsSent: {
       description: 'Its card filed exactly when it is sent',
-      condition: ({ input: [s], output }) => output.cardFiled === is(s, 'sent'),
+      condition: ({ input: [s], output }) => output.cardFiled === is(s, ['sent']),
     },
     sessionFailedIsFailed: {
       description: 'Its session failed exactly when it reads failed',
-      condition: ({ input: [s], output }) => output.sessionFailed === is(s, 'failed'),
+      condition: ({ input: [s], output }) => output.sessionFailed === is(s, ['failed']),
     },
     taskLostIsLost: {
       description: 'Its task lost exactly when it reads lost',
-      condition: ({ input: [s], output }) => output.taskLost === is(s, 'lost'),
+      condition: ({ input: [s], output }) => output.taskLost === is(s, ['lost']),
     },
   },
 });

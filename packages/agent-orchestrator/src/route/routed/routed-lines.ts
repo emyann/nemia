@@ -102,7 +102,8 @@ function rowOf(step: StepSpec, steps: readonly StepSpec[], run: Run, word: StepS
   const settled = steps.some((s) => s.after.includes(step.name) && Boolean(run.steps[s.name]?.taskId || run.steps[s.name]?.sent));
   const offer = settled ? {} : { note: `route it by hand: ${routeLine(run, step)}` };
   if (record?.taskId) return filedRow(step, run, word, reads, offer);
-  if (stepMeaningOf(word).closeoutRefused) return { message: 'unsigned: its table answers no route', ...codedStep(REASON_OF.unsigned), ...offer };
+  if (stepMeaningOf(word).closeoutRefused)
+    return { message: 'unsigned: its table answers no route', ...codedStep(REASON_OF.unsigned), ...offer };
   const route = reads.routeOf(step);
   if (route === undefined) return undefined;
   if (stepMeaningOf(word).atGate) return { besides: `proposes ${route}` };
@@ -118,7 +119,8 @@ function filedRow(step: StepSpec, run: Run, word: StepStatus, reads: RowReads, o
     const needs = reads.needsOf(step.name);
     return { message: needs ? `blocked: ${needs}` : 'blocked', ...codedStep(REASON_OF.blocked), ...offer };
   }
-  if (stepMeaningOf(word).closeoutRefused) return { message: 'unsigned: it answered no route of its own', ...codedStep(REASON_OF.unsigned), ...offer };
+  if (stepMeaningOf(word).closeoutRefused)
+    return { message: 'unsigned: it answered no route of its own', ...codedStep(REASON_OF.unsigned), ...offer };
   const route = reads.routeOf(step);
   return stepMeaningOf(word).onItsWord && route !== undefined && personRouted(step, run)
     ? { message: `routed: ${route}`, ...codedStep(REASON_OF.unverified), ...offer }

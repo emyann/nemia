@@ -2001,9 +2001,9 @@ its own, and everything below reads the words back off the engine's view of the 
 
 ### A step's lifecycle
 
-A step's status is one of fifteen words (`StepStatus`), worked out afresh on every pass from facts — its task's phase, its
+A step's status is one of eighteen words (`StepStatus`), worked out afresh on every pass from facts — its task's phase, its
 closeout, its check, an approval, its spend (`ownStatus` and `standing`, `src/status/status.ts`). Nothing holds a step's state
-between passes, and no machine decides the word. The step machine (`src/step-machine/step-machine.ts`) is the drawing of the moves
+between passes, and no machine decides the word. What each word means to what reads it — what follows it does, whether it breaks the run, how a try takes it on — is one table, `STEP_MEANS` (`src/step-meaning/step-meaning.ts`), which every reader asks in place of a list of words of its own. A step whose task the engine has no record of reads `lost`: it breaks the run, and `nemia retry <run> <step> --fresh` takes it on. The step machine (`src/step-machine/step-machine.ts`) is the drawing of the moves
 those functions make: each word a state, each move an edge named by the fact that makes it (`STEP_EDGES`). A replay holds it to
 them (`src/step-machine/step-machine.test.ts`): a step's record moved fact by fact, each pair of words read through `stepStatus` must
 be an edge, and every edge must be walked. A filed step reads `pending` again only once it stopped or signed off: a round
@@ -2027,6 +2027,7 @@ stateDiagram-v2
   state "failed (check)" as failed_check
   state "failed" as failed
   state "stopped" as stopped
+  state "lost" as lost
   state "budget exhausted" as budget_exhausted
   state "over budget" as over_budget
   state "skipped" as skipped
@@ -2047,6 +2048,7 @@ stateDiagram-v2
   running --> denied: signed, denied a call under denials fail
   running --> failed: its session failed
   running --> stopped: its session stopped
+  running --> lost: the engine lost its task
   running --> budget_exhausted: cut off at its budget
   running --> over_budget: failed, over its budget
   checking --> verified: its check passed
@@ -2070,6 +2072,7 @@ stateDiagram-v2
   failed_check --> checking: checked again, or a wait node tried again
   failed --> running: tried again
   stopped --> running: tried again
+  lost --> running: tried again, fresh
   budget_exhausted --> running: tried again, with a budget
   budget_exhausted --> checking: its check run on your word
   over_budget --> running: tried again, with a budget
@@ -4793,6 +4796,7 @@ holding a concurrency slot forever.
 | `src/brief/handed.ts` | what a run is handed of another — pure: its `## From run <id>` section, labelled waited on, or read as context succeeded or not succeeded, not judged (`handedSection`, `contextSection`), and a task split into its parts (`handedParts`) |
 | `src/brief/handed.verb.ts` | what a run's roots are handed of other runs, read off their records and the engine (`parentCloseouts`, `handedOf`) |
 | `src/record/record.ts` | a run's record, as data — pure: its shape (`Run`, `RepositoryRun`, `FolderRun`, `placeOf`), the facts a person files beside it (`Hold`, `Approval`, `Acceptance`, `Pruned`), a step's status words and its own record (`StepStatus`, `StepRecord`, `refusedCheck`), the task ids a run files (`stepTaskId`, `checkTaskId`, `stepTasks`, `runTasks`), the try a step is on (`tryOf`), why a run is left unjudged (`unjudgedWords`), and the small words the run's judgement shares (`andList`, `fenced`, `oneLine`); `record.store.ts` reads and writes it |
+| `src/step-meaning/step-meaning.ts` | what each step word means to what reads it — pure: **`STEP_MEANS`**, one table over `StepStatus` (`stepMeaningOf`), and the readers over it (`satisfiesAfter`, `stopsFollowers`, `takesATry`, `breaksRun`); proved by `contracts/step-meaning.contract.ts` |
 | `src/status/status.ts` | where one step stands — pure: **`stepStatus`** and `ownStatus`, a gate's facts (`hasGate`, `approvalOf`, `atGate`), what a step may spend (`taskSpend`, `overBudget`, `budgetRefusal`), its momentum (`stepMomentum`), and a loop's (`roundOf`, `loopOf`, `owedFields`) |
 | `src/usage/usage.ts` | what a step consumed — pure: summed (`sumUsage`) and in words (`readWords`, `usedLines`, `durationWord`) |
 | `src/money/money.ts` | dollars in words (`dollars`) and a budget as its author writes one (`budgetWord`) — pure |

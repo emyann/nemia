@@ -1,7 +1,8 @@
 /**
  * A step's lifecycle in a run, drawn as a machine: its states, the words a step's status is said in (`StepStatus`), and the moves
- * between them (`STEP_EDGES`), each named by the fact that makes it; what a word means to a reader is `step-meaning.ts`'s. Pure, and it decides nothing: `ownStatus` and `standing`
- * (`status.ts`) work the word out afresh on every pass, and `assess` acts on it. This is the drawing of what they do, held to them by a
+ * between them (`STEP_EDGES`), each named by the fact that makes it; what a word means to a reader is `step-meaning.ts`'s. Pure, and it
+ * decides nothing: `ownStatus` and `standing` (`status.ts`) work the word out afresh on every pass, and `assess` acts on it. This is the
+ * drawing of what they do, held to them by a
  * replay of a step's record moved fact by fact (`step-machine.test.ts`), which fails on a pair of words this does not draw and on an edge
  * no walk takes. `stepMove` says what a pair is, as its contract proves (`contracts/step-machine.contract.ts`); `stepDiagram` prints it
  * for the package's README, between `diagram:step` markers.

@@ -160,12 +160,10 @@ export function decision(read: AssessRead, merged: (branch: string) => Merged, a
   const statusOf = new Map([...standingOf].map(([name, st]) => [name, refiled.has(name) ? st.own : st.status]));
   if (status === 'running') {
     const live = steps
-      .filter(
-        (s) => {
-          const atWork = stepMeaningOf(statusOf.get(s.name) ?? 'pending').atWork;
-          return atWork === 'check' || (atWork === 'session' && liveTask(run.steps[s.name]?.taskId, phaseOf));
-        },
-      )
+      .filter((s) => {
+        const atWork = stepMeaningOf(statusOf.get(s.name) ?? 'pending').atWork;
+        return atWork === 'check' || (atWork === 'session' && liveTask(run.steps[s.name]?.taskId, phaseOf));
+      })
       .map((s) => s.name);
     return {
       kind: 'running',
@@ -336,7 +334,8 @@ function waitingAtGates(
   words: ReadonlyMap<string, StepStatus>,
 ) {
   const waits = (name: string) =>
-    stepMeaningOf(statusOf.get(name) ?? 'pending').atGate || (!run.steps[name]?.taskId && stepMeaningOf(words.get(name) ?? 'pending').atGate);
+    stepMeaningOf(statusOf.get(name) ?? 'pending').atGate ||
+    (!run.steps[name]?.taskId && stepMeaningOf(words.get(name) ?? 'pending').atGate);
   return steps
     .filter((s) => waits(s.name))
     .map((s) => s.name)

@@ -502,7 +502,9 @@ export const tryTold = (
   status: t.status,
   ...(t.refusal ? { refusal: t.refusal } : {}),
   ...(t.refusals ? { refusals: t.refusals } : {}),
-  ...(stepMeaningOf(t.status).deniedACall ? { denied: (record.taskId === null ? undefined : f.reads.spendOf(record.taskId))?.denied ?? [] } : {}),
+  ...(stepMeaningOf(t.status).deniedACall
+    ? { denied: (record.taskId === null ? undefined : f.reads.spendOf(record.taskId))?.denied ?? [] }
+    : {}),
   ...(stepMeaningOf(t.status).closeoutRefused ? lacksTold(home, f.run, r.step, record) : {}),
   ...(stepMeaningOf(t.status).closeoutRefused ? refusedTold(stepNamed(f, r.step), f.reads.signedOff(r.step), f.reads.steps) : {}),
 });

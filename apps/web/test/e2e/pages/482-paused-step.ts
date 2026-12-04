@@ -31,6 +31,16 @@ const PARKED_WORDS = {
   note: null,
 } as const satisfies Partial<Step>;
 
+/** What the run's other waiting step reads as once done, so that the parked step is the one the result box stands on. */
+const DONE_WORDS = {
+  phase: 'succeeded',
+  reason: 'CheckPassed',
+  on: null,
+  via: null,
+  verdict: null,
+  note: null,
+} as const satisfies Partial<Step>;
+
 /** The session the pause parked, as `GET /api/pause` names it. */
 const PARKED: Parked = { run: FAKE.id, step: FAKE.refused, after: TOOL };
 
@@ -67,8 +77,11 @@ export default {
     await page.route(fakeRead, async (route) => {
       if (route.request().method() !== 'GET') return route.fallback();
       const read = (await (await route.fetch()).json()) as RunObject.Run;
-      const steps = read.status.steps.map((s) => (s.name === FAKE.refused ? { ...s, ...PARKED_WORDS } : s));
-      return route.fulfill({ json: { ...read, status: { ...read.status, steps } } });
+      const steps = read.status.steps.map((s) =>
+        s.name === FAKE.refused ? { ...s, ...PARKED_WORDS } : s.name === FAKE.blocked ? { ...s, ...DONE_WORDS } : s,
+      );
+      const waitingOnYou = read.status.waitingOnYou.filter((name) => name !== FAKE.blocked && name !== FAKE.refused);
+      return route.fulfill({ json: { ...read, status: { ...read.status, status: 'running', steps, waitingOnYou } } });
     });
     await page.route(pauseRead, (route) =>
       route.request().method() === 'GET' ? route.fulfill({ json: { paused: PAUSED } }) : route.fallback(),
@@ -85,6 +98,14 @@ export default {
       if (!title.includes(PARKED_WORDS.message))
         throw new Refused(`its hover names the call it stopped after, ${TOOL} — it says ${JSON.stringify(title)}`);
 
+      const result = page.locator('section[data-run-result]');
+      await expectVisible(
+        result.locator(`[data-result-stands="paused"] a[data-result-step="${FAKE.refused}"]`),
+        `the run's result says it stands paused, at ${FAKE.refused}`,
+      );
+      await settled(page);
+      await photograph(result, path.join(OUT, `paused-step-result-${theme}.png`));
+
       const button = pauseOf(page);
       await expectTexts(button.and(page.locator('[data-pause="paused"]')), ['Paused'], 'with nothing finishing, the pause reads Paused');
       await button.click();
@@ -99,6 +120,16 @@ export default {
       await expectCount(popover, 0, 'Escape closes the popover');
       await settled(page);
       await photograph(graph, path.join(OUT, `paused-step-run-${theme}.png`));
+
+      await page.goto(new URL(`/factories/default/runs/${FAKE.id}/steps/${FAKE.refused}`, page.url()).href, { waitUntil: 'load' });
+      await idle(page);
+      const band = page.locator('[data-band="stopped"]');
+      await expectVisible(band, "the parked step's session page says nothing more arrives");
+      const said = (await band.textContent()) ?? '';
+      if (!/paused/.test(said) || /ended/.test(said))
+        throw new Refused(`the stopped band says it is paused, never ended — it says ${JSON.stringify(said)}`);
+      await settled(page);
+      await photograph(band, path.join(OUT, `paused-step-band-${theme}.png`));
     } finally {
       await page.unroute(fakeRead);
       await page.unroute(pauseRead);

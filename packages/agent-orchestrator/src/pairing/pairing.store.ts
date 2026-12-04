@@ -7,7 +7,9 @@
  * A pairing is asked with no token (`pairingAsked`), approved by its code from a place already trusted (`pairingApproved`), and claimed
  * with its secret (`pairingClaimed`); a link is minted by the person (`linkMinted`) and claimed by the browser that opens it
  * (`linkClaimed`). A claim marks its ticket claimed by an exclusive write, `<id>.claimed` beside the record (`pairingMarked`,
- * `linkMarked`), before its token is minted, so two claims at once mint one token. The mint is the token store's, done by the claims of
+ * `linkMarked`), before its token is minted, so two claims at once mint one token. The mark stays once taken: a claim whose mint is
+ * refused has spent its ticket, which stays claimed with no token, and the client asks for a new one. The mint is the token store's,
+ * done by the claims of
  * `commands.verb.ts` once the mark is taken: no store file imports another but the tree's (`test/boundary.test.ts`).
  *
  * Rooted: every function takes the store's root as `home`, first, with no default (`test/root-given.test.ts`), and its clock as `nowMs`.
@@ -208,13 +210,13 @@ export function pairingAsked(home: string, client: string, nowMs: number) {
   return { id, code: codeShown(code), secret, expiresAt: iso(nowMs + PAIRING_TTL_MS) };
 }
 
-/** A ticket's claim marked: the name its token is to be minted under, and how the mark is taken back where the mint is refused. */
-export type Marked = { readonly name: string; readonly unmarked: () => void };
+/** A ticket's claim marked: the name its token is to be minted under. The mark is never taken back: a refused mint spends the ticket. */
+export type Marked = { readonly name: string };
 
 /** The mark of the ticket kept in `file` taken at `nowMs` (`marked`), for a token named `name`. */
 const markTaken = (file: string, name: string, nowMs: number) => {
   marked(file, nowMs);
-  return { name, unmarked: () => fs.rmSync(markOf(file), { force: true }) };
+  return { name } satisfies Marked;
 };
 
 /**

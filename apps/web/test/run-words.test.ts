@@ -441,7 +441,7 @@ describe('railSaid, barSaid, nowOf: what the rail and a run in flight say of its
   test("a bar as a button says its step's name and the rail's word for its state", () => {
     assert.equal(barSaid('implement', 'working', null, false), 'implement, working');
     assert.equal(barSaid('design', 'awaiting-approval', null, false), 'design, waiting');
-    assert.equal(barSaid('land', 'failed-check', null, false), 'land, failed');
+    assert.equal(barSaid('land', 'failed-check', null, false), 'land, retry');
     assert.equal(barSaid('review', 'waiting', 'run', false), 'review, pending');
     assert.equal(barSaid('theme', 'waiting', 'pause', false), `theme, ${PAUSED.rail}`, 'a check the pause holds');
     assert.equal(barSaid('review', 'waiting', 'run', true), 'review, pending', 'not started on a held run: pending');

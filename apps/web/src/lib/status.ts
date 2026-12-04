@@ -10,7 +10,7 @@
  * on a person. A step not started under a hold is not filed until the hold lifts, yet keeps its state (`waiting`, `waiting-for-slot`) and
  * is drawn as any step not started: the run's own chip says why nothing moves, and the step's hover says it waits on the hold
  * (`stateWordsOf`). A step at work, asking through its harness (`asks-in-session`), checking, or settled keeps its state too: what is in
- * flight runs on, and a verdict is a verdict.
+ * flight runs on. A verdict is still its own word, but a held run's verdict waits on the hold, not on you.
  */
 import type { AnswerVia, StepPhase, StepReason, WaitOn } from 'objects';
 
@@ -24,6 +24,7 @@ export interface StepCodes {
   readonly on: WaitOn | null;
   readonly via: AnswerVia | null;
 }
+import type { Stands } from '../../contracts/run-result.contract.ts';
 import { container, dashed, filled, hairline, meaningOf, paint, ringed, type Hue } from './meaning.ts';
 
 export type StepState =
@@ -52,30 +53,86 @@ export type StepState =
   | 'unknown';
 
 /**
- * The states that wait on a person's word: a session asking through its harness, a human gate (`AT_A_GATE`), and work to try again that
- * only a person can send (a refused try, an unsigned one).
+ * What a person may do about a step that waits on them: answer its question (`answer`), approve it at its gate (`approve`, offered from
+ * the api's words by `gateOffered`), say enough to a loop out of rounds (`enough`), raise its budget (`raise`), try it again without or
+ * with its check run again (`retry`, `recheck`), see the calls refused it (`denied`), or answer the session asking through its
+ * harness (`continue`). Null where nothing is asked of a person.
  */
-const WAITS_ON_A_PERSON: ReadonlySet<StepState> = new Set([
-  'asks-in-session',
-  'blocked',
-  'awaiting-approval',
-  'exhausted',
-  'over-budget',
-  'budget-exhausted',
-  'unsigned',
-  'denied',
-]);
+type StepAnswer = 'answer' | 'approve' | 'enough' | 'raise' | 'retry' | 'recheck' | 'denied' | 'continue';
+
+/**
+ * Whether the composer may say something to a step's session: `open` where the session is in flight, `paused` where the store's pause
+ * parked it, `unstarted` where it was not filed to start, `unknown` where the engine has no record of its task, `ended` for the rest.
+ */
+type StepSay = 'open' | 'paused' | 'unstarted' | 'unknown' | 'ended';
+
+/** What the board knows of a step in a state, from one row: who it waits on, where the box stands, what is offered, what may be said. */
+interface StepFacts {
+  /** Who the step waits on: a human gate, a session asking, work to try again that only a person sends; null where nobody. */
+  readonly waits: 'gate' | 'session' | 'retry' | null;
+  /** Where the step stands for the run page's result box. */
+  readonly stands: Stands;
+  /** What the run page offers a person about the step. */
+  readonly answers: StepAnswer | null;
+  /** Whether a say to the step's session is open, and if not, why. */
+  readonly say: StepSay;
+}
+
+const row = (waits: StepFacts['waits'], stands: Stands, answers: StepFacts['answers'], say: StepSay) =>
+  ({ waits, stands, answers, say }) satisfies StepFacts;
+
+/**
+ * Each state's facts, in one table: whether it waits on a person, what the result box says, what a person may do and whether a say is
+ * open. Total: a state added fails the typecheck here until it has a row. `WAITS_ON_A_PERSON`, `AT_A_GATE`, the failures, `standsOf`,
+ * `offersOf` and `sayable` read it; how a state is drawn (`stateDrawn`) and worded (`PERSON`) stay their own writers' tables, which
+ * `test/status.test.ts` holds to this one.
+ */
+export const STEP_FACTS: Record<StepState, StepFacts> = {
+  working: row(null, 'working', null, 'open'),
+  paused: row(null, 'paused', null, 'paused'),
+  'asks-in-session': row('session', 'yours', 'continue', 'open'),
+  checking: row(null, 'working', null, 'ended'),
+  verified: row(null, 'done', null, 'ended'),
+  unverified: row(null, 'done', null, 'ended'),
+  sent: row(null, 'done', null, 'ended'),
+  blocked: row('gate', 'yours', 'answer', 'ended'),
+  'awaiting-approval': row('gate', 'yours', 'approve', 'ended'),
+  exhausted: row('gate', 'yours', 'enough', 'ended'),
+  'over-budget': row('gate', 'yours', 'raise', 'ended'),
+  'budget-exhausted': row('gate', 'yours', 'raise', 'ended'),
+  unsigned: row('retry', 'yours', 'retry', 'ended'),
+  denied: row('retry', 'yours', 'denied', 'ended'),
+  'failed-check': row('retry', 'yours', 'recheck', 'ended'),
+  failed: row(null, 'failed', null, 'ended'),
+  unreadable: row(null, 'failed', null, 'ended'),
+  waiting: row(null, 'toCome', null, 'unstarted'),
+  'waiting-for-slot': row(null, 'toCome', null, 'ended'),
+  held: row(null, 'toCome', null, 'ended'),
+  cancelled: row(null, 'toCome', null, 'ended'),
+  skipped: row(null, 'skipped', null, 'ended'),
+  unknown: row(null, 'toCome', null, 'unknown'),
+};
+
+const statesWhere = (of: (facts: StepFacts) => boolean) =>
+  new Set((Object.keys(STEP_FACTS) as StepState[]).filter((state) => of(STEP_FACTS[state])));
+
+/**
+ * The states that wait on a person's word: a session asking through its harness, a human gate (`AT_A_GATE`), and work to try again that
+ * only a person can send (a refused try, an unsigned one, a failed check).
+ */
+const WAITS_ON_A_PERSON: ReadonlySet<StepState> = statesWhere((facts) => facts.waits !== null);
 
 /**
  * A human gate: of the states that wait on a person, those final where the run goes no further until a person decides — a step that
  * signed off blocked, a step waiting at its gate for an approval (the CLI's `approve`), a loop out of rounds (the CLI's `round`), or a step
  * past its budget, over it or ended at it (`--budget`), whose way on is a person's word to spend more. What the CLI's `decide` calls a
- * blocked outcome, on the step's own word. Not a session asking through its harness, which is answered in it, nor a refused or unsigned
- * try, which is work to try again (the CLI's `retry`).
+ * blocked outcome, on the step's own word. Not a session asking through its harness, which is answered in it, nor a refused, unsigned or
+ * failed try, which is work to try again (the CLI's `retry`).
  */
-const AT_A_GATE: ReadonlySet<StepState> = new Set(
-  [...WAITS_ON_A_PERSON].filter((state) => state !== 'asks-in-session' && state !== 'unsigned' && state !== 'denied'),
-);
+const AT_A_GATE: ReadonlySet<StepState> = statesWhere((facts) => facts.waits === 'gate');
+
+/** The states of a step that failed and that no person's word makes go on. */
+const FAILURES: ReadonlySet<StepState> = statesWhere((facts) => facts.stands === 'failed');
 
 /**
  * Whether a step in `state` waits on a person's word (`WAITS_ON_A_PERSON`). On a run somebody called off, nobody waits any more.
@@ -105,11 +162,21 @@ export function stepState(codes: StepCodes, runCancelled: boolean, runHeld: bool
 }
 
 /**
- * What a hold makes `held`: a step at a human gate (`waitsAtGate`), whose answer is refused while it stands, so that a held run's gate
- * never reads as waiting on a person. Not a step not started (`waiting`, `waiting-for-slot`), drawn as any step not started, whose
- * hover says the hold (`stateWordsOf`): grey blocks on a run nothing of which has started read as almost done.
+ * What a hold makes `held`: a step at a human gate (`waitsAtGate`) or work to try again (`unsigned`, `denied`, `failed-check`), whose
+ * answer is refused while it stands, so that a held run's gate never reads as waiting on a person. Not a step not started (`waiting`,
+ * `waiting-for-slot`), drawn as any step not started, whose hover says the hold (`stateWordsOf`): grey blocks on a run nothing of which
+ * has started read as almost done.
  */
-const HELD_BY_A_HOLD: ReadonlySet<StepState> = new Set(['blocked', 'awaiting-approval', 'exhausted', 'over-budget', 'budget-exhausted']);
+const HELD_BY_A_HOLD: ReadonlySet<StepState> = new Set([
+  'blocked',
+  'awaiting-approval',
+  'exhausted',
+  'over-budget',
+  'budget-exhausted',
+  'unsigned',
+  'denied',
+  'failed-check',
+]);
 
 /**
  * The state each reason is drawn as, before what qualifies it narrows it (`codeState`). Total: a reason the api adds fails the typecheck
@@ -178,12 +245,13 @@ export interface Drawn {
 const GATE: Drawn = { hue: 'yours', form: 'filled', mark: 'font-semibold' };
 
 /**
- * Each state's meaning, of the look's five, and its form. `yours`, filled and bold, for a state that waits at a human gate (`waitsAtGate`),
- * the only filled accent; `yours` for a session asking, and ringed for work to try again, not a question (`unsigned`, `denied`). `alive`
- * for a session at work. `failure` for a failure and nothing else. The rest is at rest or done: sage for a check that runs, a step that is
- * done (ringed when only its own word says so, and `StatusChip` marks it too) and a step to come, a hairline; grey for a step a person
- * holds, one called off, and one the engine does not know, grey dashed and italic for a node its route passed by, sage filled for a
- * workflow node that filed its card, and grey ringed for a session the store's pause parked between two calls.
+ * Each state's meaning, of the look's five, and its form. `yours`, filled and bold, for a state that waits at a human gate
+ * (`waitsAtGate`), the only filled accent; `yours` for a session asking, and ringed for work to try again, not a question (`unsigned`,
+ * `denied`, `failed-check`). `alive` for a session at work. `failure` for a failure that no person's word mends and nothing else. The
+ * rest is at rest or done: sage for a check that runs, a step that is done (ringed when only its own word says so, and `StatusChip`
+ * marks it too) and a step to come, a hairline; grey for a step a person holds, one called off, and one the engine does not know, grey
+ * dashed and italic for a node its route passed by, sage filled for a workflow node that filed its card, and grey ringed for a session
+ * the store's pause parked between two calls.
  */
 export const stateDrawn: Record<StepState, Drawn> = {
   working: { hue: 'alive', form: 'container' },
@@ -200,7 +268,7 @@ export const stateDrawn: Record<StepState, Drawn> = {
   unsigned: { hue: 'yours', form: 'ringed' },
   denied: { hue: 'yours', form: 'ringed' },
   failed: { hue: 'failure', form: 'container' },
-  'failed-check': { hue: 'failure', form: 'container', mark: 'font-semibold ring-1 ring-failure ring-inset' },
+  'failed-check': { hue: 'yours', form: 'ringed' },
   waiting: { hue: 'sage', form: 'hairline' },
   'waiting-for-slot': { hue: 'sage', form: 'hairline' },
   held: { hue: 'grey', form: 'filled' },
@@ -218,7 +286,7 @@ export const classOf = ({ hue, form, mark }: Drawn) => [form === 'hairline' ? ha
 
 /**
  * The states of `table` that break the look's rule, each with why; none for a table that keeps it. A state that waits on a person
- * (`waitsOnPerson`: a gate, a session asking, work to try again) is `yours`; a failure is `failure`, and no other state is.
+ * (`waitsOnPerson`: a gate, a session asking, work to try again, a failed check) is `yours`; a failure is `failure`, and no other state is.
  * @param table How each state is drawn.
  */
 export function brokenMeanings(table: Record<StepState, Drawn>) {
@@ -231,8 +299,6 @@ export function brokenMeanings(table: Record<StepState, Drawn>) {
     return meaning === 'failure' ? [`${state} is no failure and is drawn as one`] : [];
   });
 }
-
-const FAILURES: ReadonlySet<StepState> = new Set(['failed', 'failed-check', 'unreadable']);
 
 const each = (table: Record<StepState, Drawn>, of: (drawn: Drawn) => string) => {
   const entries = (Object.keys(table) as StepState[]).map((state) => [state, of(table[state])] as const);

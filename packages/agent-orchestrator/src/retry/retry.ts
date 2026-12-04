@@ -120,6 +120,9 @@ const routeSettled = (step: StepSpec, run: Run, steps: readonly StepSpec[]) =>
   step.routes !== undefined &&
   steps.some((s) => s.after.includes(step.name) && (waitFiled(s, run.steps[s.name]) || Boolean(run.steps[s.name]?.sent)));
 
+/** Whether a step's task has ended for a try's raise: settled, or lost, which the engine has no record of and so never settles. */
+const endedOf = (settled: boolean, tried: StepStatus) => settled || stepMeaningOf(tried).taskLost;
+
 /** `retryable` but for a condition's settled route: the ways a try of the step may be taken, off its own word. */
 function triedOn(
   step: StepSpec,
@@ -146,7 +149,7 @@ function triedOn(
   const rechecks = blockedRechecks(run.steps[step.name], tried, phaseOf, tipOf);
   const modes = modesOf(step, run, tried, settled, harnessAsks || sendsBack, rechecks);
   const raise =
-    settled && modes.length && (stepMeaningOf(status).budget === 'cut' || overBudget(step, run, spendOf))
+    endedOf(settled, tried) && modes.length && (stepMeaningOf(status).budget === 'cut' || overBudget(step, run, spendOf))
       ? raiseOf(step, run, spendOf)
       : undefined;
   return {

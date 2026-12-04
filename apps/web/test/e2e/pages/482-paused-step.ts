@@ -41,22 +41,8 @@ const DONE_WORDS = {
   note: null,
 } as const satisfies Partial<Step>;
 
-/** FAKE's `review`, filed with a task the engine has no record of, which the package now reads `lost`. */
+/** FAKE's `review`, filed with a task the engine has no record of, which the package reads `lost`: read here as done. */
 const REVIEW = FAKE.steps[1];
-
-/**
- * What the package said of `review` before it read such a task `lost`: the engine's word for a task it cannot find, which draws no failure,
- * so that the run's result stands on the parked step alone.
- */
-const REVIEW_WORDS = {
-  phase: 'pending',
-  reason: 'Unknown',
-  on: null,
-  via: null,
-  message: 'unknown',
-  verdict: null,
-  note: null,
-} as const satisfies Partial<Step>;
 
 /** The session the pause parked, as `GET /api/pause` names it. */
 const PARKED: Parked = { run: FAKE.id, step: FAKE.refused, after: TOOL };
@@ -100,7 +86,7 @@ export default {
           : s.name === FAKE.blocked
             ? { ...s, ...DONE_WORDS }
             : s.name === REVIEW
-              ? { ...s, ...REVIEW_WORDS }
+              ? { ...s, ...DONE_WORDS }
               : s,
       );
       const waitingOnYou = read.status.waitingOnYou.filter((name) => name !== FAKE.blocked && name !== FAKE.refused);

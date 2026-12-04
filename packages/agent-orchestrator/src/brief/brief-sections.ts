@@ -251,7 +251,17 @@ const whoOf = (step: StepSpec, r: RetryBriefing) => {
 };
 
 /** Why a step is tried again, by how its last try ended on its own work (`RetryBriefing.status`), as its try's brief says it. */
-const WHY_ENDED: Partial<Record<StepStatus, string>> = {
+const WHY_ENDED: Readonly<Record<StepStatus, string>> = {
+  pending: 'The last try was never filed.',
+  running: 'The last try is still at work.',
+  checking: "The last try signed off, and this step's check is still due or running.",
+  verified: "The last try signed off, and this step's check passed.",
+  unverified: 'The last try signed off, and this step declares no check.',
+  exhausted: 'The last try signed off asking for another round, past the rounds this step allows.',
+  'over budget':
+    "This step's tries have together cost its budget or more, so the run filed nothing more for it until a person raised the cap.",
+  skipped: 'This step is on a route the run did not take.',
+  sent: 'This step sent its card, and ran no session.',
   'failed (check)': "After the last try signed off, the run executed this step's check, and it did not pass.",
   unsigned:
     'The last try ended without the closeout the run asked for, or without a field its `output:` declares, so nothing that waits on this step started.',
@@ -272,8 +282,7 @@ const WHY_ENDED: Partial<Record<StepStatus, string>> = {
  * what its envelope was refused (`refusedSaid`), where that is why it reads `unsigned`, else the sentence of how its last try ended
  * (`WHY_ENDED`).
  */
-const whyEnded = (r: RetryBriefing) =>
-  (stepMeaningOf(r.status).closeoutRefused ? notAccepted(r) : undefined) ?? WHY_ENDED[r.status] ?? `The last try ended \`${r.status}\`.`;
+const whyEnded = (r: RetryBriefing) => (stepMeaningOf(r.status).closeoutRefused ? notAccepted(r) : undefined) ?? WHY_ENDED[r.status];
 
 /**
  * What a try after a check that did not pass is told of the way to have it run again, where what failed is not the work's: signing off

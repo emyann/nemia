@@ -138,6 +138,37 @@ describe('assess of the DAG: what a pass files, what it blocks, and how the run 
       null,
     );
   });
+  test('a lost step over its cap carries a raise, and a fresh try without --budget is refused', () => {
+    const capped = [{ ...step('implement'), budget: 1 }, step('review', ['implement'])];
+    const r = run({ implement: 't1', review: null });
+    const over: SpendOf = (id) => (id === 't1' ? { usd: 2, measured: 1, unmeasured: 0, budgetEnded: false } : undefined);
+    const tried = retryable(
+      capped[0],
+      r,
+      phases({}),
+      () => undefined,
+      asked,
+      capped,
+      () => false,
+      over,
+    );
+    assert.deepEqual([tried.status, tried.modes], ['over budget', ['fresh']]);
+    assert.ok(tried.raise, 'a lost step over its cap is offered a raise');
+    const refused = retryRefusal(
+      capped,
+      r,
+      'implement',
+      { mode: 'fresh' },
+      phases({}),
+      () => undefined,
+      asked,
+      () => undefined,
+      [],
+      () => false,
+      over,
+    );
+    namesFor('a fresh try of a lost step over its cap', refused, '--budget');
+  });
   test('a run is finished when every step has succeeded', () => {
     const a = assess(aRead(STEPS, run({ implement: 't1', review: 't2' }), { phaseOf: phases({ t1: 'succeeded', t2: 'succeeded' }) }));
     assert.deepEqual(a.ready, []);

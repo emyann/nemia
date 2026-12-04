@@ -13,7 +13,7 @@ import type { AttemptMemory, EnginePhase } from '../views/views-words.ts';
 import { memoryBytesWord, outOfMemory, outOfMemoryWords } from '../out-of-memory/index.ts';
 import { DENIED_CAP, DENIED_SHOWN, honoursAsks, oneLine, satisfiesAfter, type Run, type StepStatus } from '../record/record.ts';
 import type { Closeout } from '../closeout/index.ts';
-import { checkVerdictOf, verdictWord, type CheckVerdict, type Verdict } from '../check/index.ts';
+import { checkVerdictOf, checksPhase, verdictWord, type CheckVerdict } from '../check/index.ts';
 import { routedRows, routedWords } from '../route/routed/index.ts';
 import { codedStep, ENGINE_REASON, holdsTheRun, REASON_OF, type CodedStep, type QualifiedStep } from '../phase/phase.ts';
 import { answerOf, dueNote, tryNote, type RetryAsk } from '../retry/index.ts';
@@ -433,7 +433,7 @@ function listedSteps(
   stoodOf: (step: StepSpec) => Stood,
   routed: ReadonlyMap<string, StepStatus>,
 ) {
-  const { run, verdictOf, spendOf, sessionBlocked } = read;
+  const { run, spendOf, sessionBlocked } = read;
   const waiting = gated(run) ? [...waits] : [];
   const held = slot && !waiting.length && !hasStarted(run) && !run.cancelledAt ? slot : undefined;
   const due = assessed.due.retry;
@@ -493,7 +493,7 @@ function listedSteps(
       exhausted.add(name);
       return { name, message: 'rounds exhausted', ...coded({ reason: 'AwaitingRound' }), branch };
     }
-    const judged = judgedRow(status, () => verdictOf(name), assessed.waitingOnPause?.checks.includes(name) === true);
+    const judged = judgedRow(status, verdictRead(read, name), assessed.waitingOnPause?.checks.includes(name) === true);
     if (judged) return { name, ...judged, branch };
 
     return { name, ...taskWord(status, taskId, closeoutOf(name), { phaseOf, parkedOf, waitingOf, sessionBlocked }), branch };
@@ -587,11 +587,22 @@ function saidReason(word: StepStatus | ListedPhase, c: Closeout | { error: strin
 const CHECK_RUNNING: CheckVerdict = { result: 'running', exit: null };
 
 /**
+ * A step's check's verdict as codes, read when asked: the table's (`checkVerdictOf`), off the phase its checks stand in and what the
+ * check exited with.
+ * @param read The run's one read.
+ * @param name The step's name.
+ */
+const verdictRead = (read: Pick<ListingInput['read'], 'run' | 'verdictOf' | 'phaseOf'>, name: string) => () => {
+  const check = read.run.steps[name]?.check;
+  return checkVerdictOf(check ? checksPhase(check, read.phaseOf) : 'failed', read.verdictOf(name) ?? 'unfinished');
+};
+
+/**
  * The row of a step its run judged by its check or a person refused: `verified ✓`; `checking` while its check is filed, else `waiting on
  * the pause` (`PAUSE_WAIT`) with its note, where the pause keeps it from being filed (`held`); `failed ✗ check (exit 1)` by its verdict
  * (`verdictOf`); `denied`. Each with its codes, and a check's verdict as codes. Undefined for any other status.
  */
-function judgedRow(status: StepStatus, verdictOf: () => Verdict | undefined, held: boolean) {
+function judgedRow(status: StepStatus, verdictOf: () => CheckVerdict, held: boolean) {
   if (status === 'verified')
     return { message: 'verified ✓', ...coded({ reason: 'CheckPassed' }), verdict: { result: 'passed', exit: 0 } } satisfies
       | (CodedStep & { message: string; verdict?: CheckVerdict; note?: string })
@@ -603,11 +614,11 @@ function judgedRow(status: StepStatus, verdictOf: () => Verdict | undefined, hel
         : { message: 'checking', ...coded({ reason: 'Checking' }), verdict: CHECK_RUNNING }
     ) satisfies (CodedStep & { message: string; verdict?: CheckVerdict; note?: string }) | undefined;
   if (status === 'failed (check)') {
-    const verdict = verdictOf() ?? 'unfinished';
+    const verdict = verdictOf();
     return {
-      message: `failed ✗ check (${verdictWord(verdict)})`,
+      message: `failed ✗ check (${verdictWord(verdict.exit ?? 'unfinished')})`,
       ...coded({ reason: 'CheckFailed' }),
-      verdict: checkVerdictOf('failed', verdict),
+      verdict,
     } satisfies (CodedStep & { message: string; verdict?: CheckVerdict; note?: string }) | undefined;
   }
   if (status === 'denied')

@@ -18,6 +18,7 @@ import { medianOf, p90Of } from '../costs/index.ts';
 import type { TryMemory } from '../out-of-memory/index.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { hasChecks, type StepSpec } from '../step/step.ts';
+import type { CheckEnding } from '../check/index.ts';
 import { askedAgain } from '../status/status.ts';
 import { answeredRoute } from '../route/routed/index.ts';
 import { conditionOf, nodeFate } from '../route/index.ts';
@@ -57,9 +58,6 @@ export type ByKey = (typeof BY_KEYS)[number];
  */
 export type StatsQuery = { from?: string; to?: string; by?: ByKey; selectors?: Selectors } & Partial<Record<ByKey, string>>;
 
-/** How a try's check ended: it passed, it refused the work (`refusedCheck`), or it did not finish. */
-export type CheckVerdict = 'passed' | 'refused' | 'unfinished';
-
 /** The values a run's facts have for the run's own keys: its factory, its workflow's folder, and its repository, null for a folder run. */
 export type RunKeys = { run: string; factory: string; workflow: string; repo: string | null };
 
@@ -88,7 +86,7 @@ export type TryFact = RunKeys & {
   ranMs: number | null;
   checkMs: number | null;
   costUsd: number | null;
-  check: CheckVerdict | null;
+  check: CheckEnding | null;
   gateWaitMs: number | null;
   denied: string[] | null;
   /** Each refused Bash call's redacted command beside its call, `[]` where the runtime kept none; null where `denied` is. */
@@ -122,7 +120,7 @@ export type TryFact = RunKeys & {
 type OfferedSkill = { skill: string; listed: number | null; perTurn: number | null };
 
 /** One check of a try (`TryFact.checks`): its name (`check` for a step's `check: <line>`), the ms it ran, and its verdict. */
-export type CheckFact = { name: string; ms: number | null; verdict: CheckVerdict | null };
+export type CheckFact = { name: string; ms: number | null; verdict: CheckEnding | null };
 
 /**
  * One check of a step over the facts kept (`checkRowsOf`): its workflow, step and name, how many tries ran it to a verdict, the median and
@@ -254,7 +252,7 @@ export type RunRead = {
   steps: readonly StepSpec[];
   timeline: Timeline;
   succeeded: (taskId: string) => boolean;
-  verdictOf: (checkTaskId: string) => CheckVerdict | null;
+  verdictOf: (checkTaskId: string) => CheckEnding | null;
   closeoutOf: (step: string) => Closeout | undefined;
   deniedOf: (taskId: string) => string[] | null;
   deniedCommandsOf: (taskId: string) => Array<{ call: string; command: string }> | null;
@@ -494,7 +492,7 @@ type StepRow = {
   checkMs: number | null;
   costUsd: number | null;
   costTries: number;
-  checks: Record<CheckVerdict, number>;
+  checks: Record<CheckEnding, number>;
   gateWaitMs: number | null;
   deniedCalls: number | null;
   deniedTries: number;

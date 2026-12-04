@@ -139,7 +139,7 @@
     },
     {
       "term": "Check verdict",
-      "meaning": "what a step's check came to, as codes: its `result` (passed, failed, unfinished, running or unknown) and the `exit` it ended with, null where it has none, read off the task by `checkVerdictOf`.",
+      "meaning": "what a step's check came to, as codes: its `result` (passed, failed, unfinished, running or unknown) and the `exit` it ended with, null where it has none, read off the task by `checkVerdictOf`, the one table the listing, `nemia get checks`, `nemia stats` and the meter all read: a check whose task was stopped reads unfinished whatever its exit code, and the stats and the meter count it passed, refused or unfinished (`checkEnding`).",
       "type": "CheckVerdict",
       "see": {
         "label": "The check",

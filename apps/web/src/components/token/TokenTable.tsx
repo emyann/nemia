@@ -104,7 +104,7 @@ export function TokenTable({ tokens }: { tokens: readonly Token[] }) {
     <div className="flex flex-col gap-4">
       <CutFrame size={24}>
         <TableAtCut data-table-box>
-          <Table aria-label="Tokens" density="dense" className={cn('min-w-[720px] table-fixed', FRAMED_TABLE)}>
+          <Table aria-label="Tokens" density="dense" className={cn('min-w-[900px] table-fixed', FRAMED_TABLE)}>
             <TableHeader>
               <Column id="name" isRowHeader className={HEAD}>
                 Name

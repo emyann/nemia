@@ -150,6 +150,7 @@ export function NewToken({ about = "for a caller outside Nemia's runs" }: { abou
   const factory = picked ?? names.at(0) ?? '';
   const create = useMutation({
     mutationFn: mintToken,
+    gcTime: 0,
     onSuccess: (minted) => {
       setMade(minted);
       setName('');
@@ -187,7 +188,15 @@ export function NewToken({ about = "for a caller outside Nemia's runs" }: { abou
         </CutPress>
       </div>
       {create.isError && <Refusal error={create.error} not="Not created" />}
-      {made && <Made made={made} onDone={() => setMade(undefined)} />}
+      {made && (
+        <Made
+          made={made}
+          onDone={() => {
+            setMade(undefined);
+            create.reset();
+          }}
+        />
+      )}
     </section>
   );
 }

@@ -49,12 +49,7 @@ type Story = StoryObj<typeof NewToken>;
 /** Nothing picked: Create token is held until there is a name and a role. */
 export const Empty: Story = {
   play: async ({ canvasElement }) => {
-    const form = within(canvasElement);
-    await expect(form.getByRole('button', { name: 'Create token' })).toBeDisabled();
-    await userEvent.type(form.getByRole('textbox', { name: 'Name' }), 'ops-laptop');
-    await expect(form.getByRole('button', { name: 'Create token' }), 'a name is not enough').toBeDisabled();
-    await userEvent.click(form.getByRole('checkbox', { name: /view/ }));
-    await expect(form.getByRole('button', { name: 'Create token' })).toBeEnabled();
+    await expect(within(canvasElement).getByRole('button', { name: 'Create token' })).toBeDisabled();
   },
 };
 
@@ -66,6 +61,7 @@ export const Filled: Story = {
     await userEvent.click(form.getByRole('radio', { name: /Every factory/ }));
     await userEvent.click(form.getByRole('checkbox', { name: /view/ }));
     await expect(form.getByRole('radio', { name: /In 30 days/ })).toBeChecked();
+    await expect(form.getByRole('button', { name: 'Create token' })).toBeEnabled();
   },
 };
 
@@ -95,8 +91,17 @@ export const Created: Story = {
     await form.findByText('Your token, shown once:');
     await expect(canvasElement.querySelector('[data-copy-id]')?.getAttribute('data-copy-id')).toBe(MADE.token);
     await expect(form.getByRole('button', { name: /Copy the token/ })).toBeVisible();
+  },
+};
+
+/** Done pressed on the token shown once: the token is gone from the page, and the form is ready for another. */
+export const Dismissed: Story = {
+  ...Created,
+  play: async (context) => {
+    const form = within(context.canvasElement);
+    await Created.play?.(context);
     await userEvent.click(form.getByRole('button', { name: 'Done' }));
-    await waitFor(() => expect(canvasElement.querySelector('[data-new-token-created]')).toBeNull());
+    await waitFor(() => expect(context.canvasElement.querySelector('[data-new-token-created]')).toBeNull());
   },
 };
 

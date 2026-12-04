@@ -11,7 +11,8 @@
  * between turns, its answer resuming the same thread in the same context.
  *
  * A held attempt ends on its statement (`endedOnStatement`): once Codex has written `-o`, the task waits, though Codex has not yet
- * exited and its Task stays working, the harness's word, until the worker writes `done`. Under load the worker reads the
+ * exited and its harness still lists it working, and its Task says so at once (`getTask` reads the journal for a session listed with
+ * a statement). Under load the worker reads the
  * thread line off Codex's stdout after Codex has written `-o`, so the run file carries a statement and no thread: an attempt
  * ended then would be recorded with no session, and `answer` would refuse the task that waits on it. The fake makes that
  * happen on demand: it writes `-o` first and holds its thread line on a file.
@@ -427,10 +428,11 @@ test(
 
     fs.writeFileSync(path.join(cwd, 'fake.json'), JSON.stringify({ exitOn: 'exit1' } satisfies Fake));
     await holds(t, () => phase('input-required'), 'turn 0 signed and waiting');
+    assert.equal(alive(pidIn(cwd, 'pid')), true, 'Codex has written its statement and has not yet exited');
     assert.equal(
       (await get(client, nameFor(id, 1))).status!.state,
-      TaskState.TASK_STATE_WORKING,
-      "while Codex is still exiting, its Task is the harness's word: working (open issue 31)",
+      TaskState.TASK_STATE_INPUT_REQUIRED,
+      "its Task waits on a person as soon as the engine's view does, while its harness still lists it working (open issue 31)",
     );
     fs.writeFileSync(path.join(cwd, 'exit1'), '');
     await holds(

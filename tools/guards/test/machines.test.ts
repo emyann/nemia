@@ -242,6 +242,7 @@ test('the repository: every lifecycle of a glossary row is well made and resolve
   assert.deepEqual(faults, []);
   assert.equal(lifecycleOf(rows, 'PauseMode'), 'machine');
   assert.equal(lifecycleOf(rows, 'RunMark'), 'machine');
+  assert.equal(lifecycleOf(rows, 'TicketState'), 'machine');
   assert.equal(lifecycleOf(rows, 'LifecycleState'), 'machine');
   assert.equal(lifecycleOf(rows, 'RunStatusWord'), 'worked-out');
   assert.equal(lifecycleOf(rows, 'CardState'), 'implicit');

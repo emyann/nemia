@@ -684,12 +684,26 @@
     },
     {
       "term": "Ticket state",
-      "meaning": "where a ticket stands.",
+      "meaning": "where a ticket stands. `ticketMove` (`packages/agent-orchestrator/src/pairing/ticket.ts`) says what each event does in each state, and the pairing store asks it before it writes.",
       "type": "TicketState",
       "lifecycle": {
-        "is": "implicit",
+        "is": "machine",
         "files": [
-          "packages/objects/src/words.ts"
+          "packages/objects/src/words.ts",
+          "packages/agent-orchestrator/contracts/ticket.contract.ts",
+          "packages/agent-orchestrator/contracts/ticket-machine.contract.ts",
+          "packages/agent-orchestrator/src/pairing/ticket.ts",
+          "packages/agent-orchestrator/src/pairing/pairing.store.ts"
+        ],
+        "move": "ticketMove",
+        "store": "packages/agent-orchestrator/src/pairing/pairing.store.ts",
+        "writers": [
+          "filed",
+          "marked"
+        ],
+        "tables": [
+          "TICKET_EVENTS",
+          "TICKET_STANDS"
         ]
       }
     }

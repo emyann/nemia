@@ -2497,37 +2497,52 @@ and every write she proposes is asked of the person at a prompt, over Remote Con
   before acting there, and no step is told it; this repository's is `NEMIA.md` at its root. What every agent hired into a factory is
   told is the factory's rules, written with `nemia factory words --rules`.
 
-Her machine, drawn by its code:
+Her machine, printed from her reader (`nemiaStateOf`) and her move (`nemiaMove`), and drawn by hand nowhere:
 
 <!-- diagram:nemia:begin — generated, from the repository's root: node -e "import('./packages/agent-orchestrator/src/nemia/nemia.ts').then((m) => console.log(m.nemiaDiagram()))" -->
 ```mermaid
 stateDiagram-v2
   [*] --> resting
-  due --> filed: ABOVE_MANUAL / file
-  due --> talking: AT_MANUAL / file
-  due --> untrusted: FOLDER_UNTRUSTED / nothing
-  untrusted --> due: TRUST_WRITTEN / trust, file
-  untrusted --> untrusted: TRUST_REFUSED / trust
-  filed --> kept: NOT_SUBSCRIBED / subscribe
-  kept --> kept: CUSTOM_CHANGED / sayCustom
-  kept --> kept: OUTBOX_OWED / sayOutbox
-  kept --> talking: RAISE_ENDED / drop
-  talking --> talking: CUSTOM_CHANGED / sayCustom
-  talking --> talking: OUTBOX_OWED / sayOutbox
-  talking --> talking: IDLE / markIdle
-  talking --> filed: ABOVE_MANUAL / nothing
-  talking --> leaving: QUIET / rest
-  leaving --> resting: SETTLED / nothing
-  filed --> stopped: SETTLED_OUTSIDE / markStopped
-  kept --> stopped: SETTLED_OUTSIDE / drop, markStopped
-  talking --> stopped: SETTLED_OUTSIDE / markStopped
-  resting --> due: chat (a message) [always] (by person)
-  stopped --> due: chat (a message) [always] (by person)
-  resting --> due: level (a factory above manual) [always] (by person)
-  stopped --> due: level (a factory above manual) [always] (by person)
-  filed --> talking: level (none above manual) [always] (by person)
-  kept --> talking: level (none above manual) [always] (by person)
-  kept --> kept: agents custom nemia (set or clear) [always] (by person)
+  resting --> resting: drop
+  due --> filed: file [above manual]
+  due --> talking: file [at manual]
+  due --> due: drop
+  untrusted --> due: trust
+  untrusted --> untrusted: drop
+  filed --> kept: subscribe
+  filed --> filed: drop
+  kept --> kept: markIdle
+  kept --> kept: sayCustom
+  kept --> kept: sayOutbox
+  kept --> kept: record
+  kept --> kept: answer
+  talking --> talking: drop
+  talking --> leaving: rest
+  talking --> talking: markIdle
+  talking --> talking: sayCustom
+  talking --> talking: sayOutbox
+  talking --> talking: record
+  talking --> talking: answer
+  leaving --> leaving: drop
+  leaving --> leaving: rest
+  stopped --> stopped: drop
+  stopped --> stopped: markStopped
+  resting --> due: message (by person)
+  resting --> due: raised (by person)
+  due --> resting: lowered (by person)
+  untrusted --> resting: lowered (by person)
+  filed --> talking: lowered (by person)
+  filed --> stopped: ended (by engine)
+  kept --> talking: lowered (by person)
+  kept --> stopped: ended (by engine)
+  talking --> filed: raised (by person)
+  talking --> stopped: ended (by engine)
+  leaving --> due: message (by person)
+  leaving --> due: raised (by person)
+  leaving --> resting: ended (by engine)
+  stopped --> due: message (by person)
+  stopped --> due: raised (by person)
+  stopped --> resting: lowered (by person)
 ```
 <!-- diagram:nemia:end -->
 

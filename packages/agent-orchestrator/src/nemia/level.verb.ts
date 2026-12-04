@@ -15,19 +15,20 @@ import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
 import { durationOf, durationRefusal, factoryAsked, type FactoryAsk, type FactoryLevel } from '../level/level.ts';
 import { FactoryName } from '../factory/factory.model.ts';
 import { FactoryDoor } from '../factory/door/factories.store.ts';
-import { levelsNow } from '../level/levels.verb.ts';
-import { EngineService, asked, tried, trustedFolder, type Engine } from '../runtime-client.ts';
+import { herState } from './her-state.verb.ts';
+import { EngineService, tried, trustedFolder, type Engine } from '../runtime-client.ts';
 import { taskSpend, type Spend } from '../status/status.ts';
 import { bridgeOf, type Bridge } from '../views/views.verb.ts';
 import type { EnginePhase } from '../views/views-words.ts';
-import { herTasks, nemiaDir, promptAllows, readLevel, readSession, readUntrusted, writeLevel } from './level.store.ts';
-import { LEVEL_FORM, type Level, type LevelFile } from './nemia.ts';
+import { nemiaDir, promptAllows, readLevel, readUntrusted, writeLevel } from './level.store.ts';
+import { LEVEL_FORM, NEMIA_MEANS, type Level, type LevelFile } from './nemia.ts';
 
 /**
  * Where Nemia is, as `nemia level` answers: the store's `level` and since when; each factory's level (`factories`), the default factory
  * first; her task, its phase and its session where one is filed; how a person reaches her session (`reach`), and her session's web link
- * where it was asked (`bridge`, null where not; `bridgeOf`); whether her task ended with no rest of the keeper's (`stopped`, filed again on
- * the person's next word); whether no task of hers is open and a message in her chat would start one (`rests`); what her sessions cost
+ * where it was asked (`bridge`, null where not; `bridgeOf`); whether her task ended with no rest of the keeper's and the person has said
+ * nothing since (`stopped`, filed again on the person's next word, which lifts it); whether no task of hers is open and a message in her
+ * chat would start one (`rests`); what her sessions cost
  * (`spend`, counted as each ends, as a step's; null where none is filed); and the allow rules a person gave her at a prompt (`allows`); and
  * why the keeper could not trust her folder, naming the fix (`untrusted`, the keeper's record), null where her harness trusts it or keeps
  * no trust, or where the keeper's write was not refused: the keeper trusts her own folder itself before it files her, and no person runs a
@@ -69,34 +70,33 @@ const spendOf = (view: Parameters<typeof taskSpend>[0]) => {
 /** Why the keeper could not trust her folder, off its record, while her folder is still not trusted; null otherwise. */
 const untrustedNow = (home: string) => (trustedFolder(DEFAULT_HARNESS, nemiaDir(home)) === false ? (readUntrusted(home) ?? null) : null);
 
-/** Where she is, off the level files, the keeper's record of her session and her current task's view. */
+/**
+ * Where she is, off the level files, the keeper's record of her session and her current task's view, gathered as the keeper gathers
+ * them (`herState`).
+ */
 const levelNow = (e: Engine) =>
   Effect.gen(function* () {
     const home = yield* StoreRoot;
-    const file = yield* tried(() => readLevel(home));
-    const task = (yield* tried(() => herTasks(home))).at(-1);
-    const rested = (yield* tried(() => readSession(home)))?.rested !== undefined;
-    const factories = yield* levelsNow();
-    const view = task === undefined ? undefined : yield* asked('view', e.view(task));
-    const filed = view !== undefined && Boolean(view.state.filedAt);
-    const sessionId = filed ? view.sessionId : null;
-    const open = filed && !view.state.settled;
-    const ended = filed && (Boolean(view.state.settled) || view.state.stopRequested);
+    const her = yield* herState(e);
+    const { view, levelFile: file } = her;
+    const sessionId = view === undefined ? null : view.sessionId;
+    const open = view !== undefined && !view.state.settled;
     const bridge = open ? bridgeOf(new Map([[view.id, view]]))(view.id) : null;
     const untrusted = yield* tried(() => untrustedNow(home));
+    const means = NEMIA_MEANS[her.state];
     return {
       level: file?.level ?? 'manual',
       since: file?.since ?? null,
-      task: task ?? null,
-      phase: filed ? view.phase : null,
+      task: her.id ?? null,
+      phase: view === undefined ? null : view.phase,
       sessionId,
       reach: open ? reachOf(sessionId, bridge) : [],
       bridge,
-      stopped: ended && !rested,
-      rests: !(open && !view.state.stopRequested) && untrusted === null,
-      spend: filed ? spendOf(view) : null,
+      stopped: means.stopped,
+      rests: means.rests && untrusted === null,
+      spend: view === undefined ? null : spendOf(view),
       allows: yield* tried(() => promptAllows(home)),
-      factories,
+      factories: her.factories,
       untrusted,
     } satisfies NemiaLevel;
   });

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { photograph, sidebarPlaceLitOf, sidebarPlaceOf, themeOf } from '../board.ts';
+import { openFold, photograph, sidebarPlaceLitOf, sidebarPlaceOf, themeOf } from '../board.ts';
 import { expectCount, expectTexts, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { AGENTS, FACTORIES, WORKFLOWS, seedFinished, worked } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -247,8 +247,9 @@ export default {
       try {
         const want = `/factories/${TREED}/workflows/factory/${good.name}`;
         await goto(page, `/factories/${TREED}/runs/${TREE_RUN.id}`);
-        const ranFrom = page.locator(`a[data-workflow="${good.name}"]`).first();
-        await expectVisible(ranFrom, `the run of the tree's ${good.name} names its workflow on its page`);
+        const where = await openFold(page.locator('section[aria-label="Receipts"]'), 'where');
+        const ranFrom = where.locator(`a[data-workflow="${good.name}"]`);
+        await expectVisible(ranFrom, `the run of the tree's ${good.name} names its workflow in its receipt of where it ran`);
         const href = await ranFrom.getAttribute('href');
         if (href?.split('?')[0] !== want) throw new Refused(`and links to its page in ${TREED}, ${want} — it links to ${href}`);
         await ranFrom.click();

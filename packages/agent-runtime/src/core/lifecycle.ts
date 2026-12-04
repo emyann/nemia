@@ -31,8 +31,8 @@
  *
  * **A person's verbs are not edges, and are declared beside them.** `requestStop`, `answer` and `close` write an entry to
  * the journal, and the next pass reads the state that entry makes: `stopping`, a new turn's `submitted`, `ending`. The edges
- * are what a pass does, and a pass never writes a person's word. `VERBS` says, for each, the states it is taken from, the
- * state the next pass reads and the guard its refusal asks (`verbTakes` in `domain.ts`); the diagram draws them.
+ * are what a pass does, and a pass never writes a person's word. `VERBS` says, for each, the states it is taken from and the
+ * state the next pass reads; `verbMove` (`verbs.ts`) asks it, and the diagram draws them under the name of the guard.
  *
  * **An event with no edge is refused, not guessed at.** `transition` answers `{ refused }`, `decide` turns it into
  * `nothing` with the refusal on it, the engine's pass reports it (`TickReport.refused`) and `wf up` logs it: a missing
@@ -69,7 +69,7 @@ export type LifecycleState = (typeof STATES)[number];
 
 /**
  * A verb written to a task from outside the lifecycle, by a person: the entry it journals, the states it is taken from, the
- * state the next pass reads once it is journalled, and the guard its refusal asks, by the name `VERB_GUARDS` keys it by.
+ * state the next pass reads once it is journalled, and the name the diagram and a page give its `from` states.
  * Exported only for the tests that import it.
  */
 export type Verb = {
@@ -83,7 +83,8 @@ export type Verb = {
 
 /**
  * The verbs a person writes to a task. None is an edge: each journals its entry, and the next pass reads the state it makes.
- * `stoppable`: not settled, not asked to stop already. `awaitsWord`: held open, its turn ended, waiting on a person.
+ * `stoppable` names the states of a task not settled and not asked to stop already; `awaitsWord`, the one of a task held open, its turn
+ * ended, waiting on a person. Each is taken exactly from its `from` states (`verbMove` in `verbs.ts`).
  */
 export const VERBS = [
   {
@@ -99,7 +100,6 @@ export const VERBS = [
 ] as const satisfies readonly Verb[];
 
 export type VerbName = (typeof VERBS)[number]['verb'];
-export type VerbGuard = (typeof VERBS)[number]['guard'];
 
 /** What a pass saw of one attempt's session, and what ending it now would lead to. */
 type Seen = {

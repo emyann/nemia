@@ -5,7 +5,8 @@
 import type { Harnessed } from './harnessed.ts';
 import fs from 'node:fs';
 import { Effect, Schema } from 'effect';
-import { atWorkState, fold, nameFor, own, waitsForInput, type Event, type Sighting, type State } from '../core/index.ts';
+import { atWorkState, fold, lifecycleOf, nameFor, own, type Event, type Sighting, type State } from '../core/index.ts';
+import type { LifecycleState } from '../core/index.ts';
 import { Journal, type JournalError, type StoreOps } from '../core/engine/index.ts';
 import type { RunnerError, Runner } from '../harness/index.ts';
 import type { SeamOps } from '../a2a/index.ts';
@@ -57,12 +58,29 @@ const argumentRefusal = (args: readonly unknown[]) => {
   return `takes the ids of settled tasks, a list of one or more strings, and \`{ yes: true }\` to remove them, or nothing more to count what would go; it was handed ${args.map((a) => JSON.stringify(a)).join(', ')}: ${NOTHING}.`;
 };
 
-/** Where `state` stands, in words, for a task that has not settled. */
-const unsettledWords = (state: State) => {
+/** A task between attempts, in words: after the last it ran, or none yet. */
+const betweenWords = (state: State) => {
   const last = state.attempts.at(-1);
-  if (waitsForInput(state)) return 'held open, waiting for an answer';
-  if (!last) return 'not started';
-  return last.ended === null ? `at work on attempt ${last.n}` : `between attempts, after attempt ${last.n}`;
+  return last ? `between attempts, after attempt ${last.n}` : 'not started';
+};
+
+/** A task at work, in words. */
+const atWorkWords = (state: State) => `at work on attempt ${state.attempts.at(-1)?.n}`;
+
+/**
+ * Where a task stands in each state of the lifecycle, in words, for one that has not settled; `undefined` for the settled ones, which
+ * `forget` may remove.
+ */
+const STANDING: Record<LifecycleState, (state: State) => string | undefined> = {
+  submitted: betweenWords,
+  starting: atWorkWords,
+  working: atWorkWords,
+  'input-required': () => 'held open, waiting for an answer',
+  stopping: () => 'asked to stop, and not settled yet',
+  ending: betweenWords,
+  completed: () => undefined,
+  failed: () => undefined,
+  canceled: () => undefined,
 };
 
 /**
@@ -153,9 +171,10 @@ export const forgetVerbOf = (
         ),
       );
       const state = fold(taskId, events);
-      if (state.settled === null)
+      const standing = STANDING[lifecycleOf(state)](state);
+      if (standing !== undefined)
         return yield* refuse(
-          `task ${taskId} is ${unsettledWords(state)}: forgetting it would lose its journal while a session may still write to it; stop it with \`ae stop ${taskId}\`, wait for it to settle, then forget it: ${NOTHING}.`,
+          `task ${taskId} is ${standing}: forgetting it would lose its journal while a session may still write to it; stop it with \`ae stop ${taskId}\`, wait for it to settle, then forget it: ${NOTHING}.`,
           taskId,
         );
       if (state.harness !== undefined && !Object.hasOwn(runners, state.harness))

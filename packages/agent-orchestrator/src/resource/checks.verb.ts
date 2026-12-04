@@ -132,7 +132,7 @@ const unreadableOutput = (run: Run, taskId: string, err: unknown) =>
  * the end of its stderr, read before for every refused check (`refusedStderr`) — its stdout left unread (`StepCheck`). The verdict is
  * codes (`checkVerdictOf`), off the phase of its task and the package's `attemptVerdict` on the last attempt of the try's own check,
  * whichever try: its exit code, or `unfinished` for one that recorded none or that its deadline or an operator ended, as the tick,
- * `nemia get runs` and `nemia decide` read it. `refused.exit` is that verdict in a person's words (`verdictWord`).
+ * `nemia get runs` and `nemia decide` read it. `refused.exit` is that verdict's exit in a person's words (`verdictWord`).
  * @param command The check's command.
  * @param taskId The task of the check, or undefined where it never started.
  * @param views The engine's views of the run's tasks, by task id.
@@ -145,8 +145,8 @@ function checkIn(command: string, taskId: string | undefined, views: Views, stde
     return { name, command, started: null, ended: null, taskId: null, verdict: null, refused: null } satisfies StepCheck as StepCheck;
   const attempt = view?.state.attempts.at(-1);
   const phase = phaseOfView(view);
-  const verdict = attemptVerdict(view?.state.attempts.at(-1));
-  const exit = verdictWord(verdict);
+  const verdict = checkVerdictOf(phase, attemptVerdict(view?.state.attempts.at(-1)));
+  const exit = verdictWord(verdict.exit ?? 'unfinished');
   const refused = refusedIn(views)(taskId);
   const said = stderr.get(taskId) ?? NO_LINES;
   return {
@@ -155,7 +155,7 @@ function checkIn(command: string, taskId: string | undefined, views: Views, stde
     started: attempt?.startedAt ?? null,
     ended: attempt?.endedAt ?? null,
     taskId,
-    verdict: checkVerdictOf(phase, verdict),
+    verdict,
     refused: refused
       ? {
           exit,

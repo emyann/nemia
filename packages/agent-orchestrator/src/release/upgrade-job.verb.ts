@@ -10,14 +10,14 @@
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { Context, Effect, Option, Stream } from 'effect';
-import type { Upgrade, UpgradeStart, UpgradesRead } from 'objects';
+import { JOB_PHASE_MEANS, type Upgrade, type UpgradePhase, type UpgradeStart, type UpgradesRead } from 'objects';
 import { asked, EngineService, tried, type Engine, type TaskView } from '../runtime-client.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { alive } from '../process/alive.store.ts';
 import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
 import { ASKED_PRIORITY } from '../status/status.ts';
 import { queuedForOf } from '../list/list.ts';
-import { commandPhaseOf } from '../needs/fix.verb.ts';
+import { jobPhaseOf } from '../needs/index.ts';
 import { tagRefusal, type Running } from './release.ts';
 import { buildUnderWay, installedReleases } from './release.store.ts';
 import { readStoreFloor } from './archive.store.ts';
@@ -52,18 +52,15 @@ export const RunningCode = Context.Reference<() => Running>('orchestrator/Runnin
 const upgradeCommand = (tag: string) => ['sh', '-c', 'exec 2>&1\nexec "$0" "$@"', process.execPath, NEMIA_BIN, 'upgrade', tag];
 
 /**
- * Whether the engine holds the task of `view` filed: a task it never filed, or has forgotten, reads as an empty journal, with no filing,
- * and is no upgrade at work nor one to read back.
- */
-const filed = (view: TaskView) => view.state.filedAt !== undefined;
-
-/**
- * Whether the task of `record` is filed and has not settled: its view read, and a task the engine cannot read, or holds no filing of,
- * counted as no upgrade at work, so a record the engine has forgotten never holds every start back.
+ * Whether the task of `record` is at work (`jobPhaseOf`, `JOB_PHASE_MEANS`): its view read, and a task the engine cannot read, or holds
+ * no filing of, counted as no upgrade at work, so a record the engine has forgotten never holds every start back.
  */
 const atWork = (e: Engine, record: UpgradeRecord) =>
   e.view(record.taskId).pipe(
-    Effect.map((view) => filed(view) && view.state.settled === null),
+    Effect.map((view) => {
+      const phase = jobPhaseOf(view.state);
+      return phase !== undefined && JOB_PHASE_MEANS[phase].atWork;
+    }),
     Effect.orElseSucceed(() => false),
   );
 
@@ -99,6 +96,14 @@ export const startUpgrade = Effect.fn('startUpgrade')(function* (start: UpgradeS
     );
   if (refusal === 'below-floor' && floor !== null) return yield* Effect.fail(new Conflict({ message: floorWords(tag, floor) }));
   const id = `upgrade-${Date.now().toString(36)}-${randomBytes(16).toString('hex')}`;
+  const record: UpgradeRecord = {
+    id,
+    tag,
+    ...(running.kind === 'install' ? { from: running.tag } : {}),
+    taskId: id,
+    startedAt: new Date().toISOString(),
+  };
+  yield* tried(() => writeUpgradeRecord(home, record));
   yield* asked(
     'file',
     e.file({
@@ -111,15 +116,7 @@ export const startUpgrade = Effect.fn('startUpgrade')(function* (start: UpgradeS
       config: { command: upgradeCommand(tag), env: { WF_ROOT: home } },
     }),
   );
-  const record: UpgradeRecord = {
-    id,
-    tag,
-    ...(running.kind === 'install' ? { from: running.tag } : {}),
-    taskId: id,
-    startedAt: new Date().toISOString(),
-  };
-  yield* tried(() => writeUpgradeRecord(home, record));
-  return upgradeRead(record, undefined, '');
+  return upgradeRead(record, 'pending', undefined, '');
 });
 
 /** Why going back to `tag` is refused on a store whose floor is `floor`: the oldest release that reads it, and the upgrade that may go. */
@@ -132,10 +129,9 @@ const floorWords = (tag: string, floor: Version) => {
  * The `Upgrade` of `record` over its task's view and the end of its output, and why it has not started while it is pending and the engine
  * holds it (`queuedForOf`).
  */
-const upgradeRead = (record: UpgradeRecord, view: TaskView | undefined, output: string) => {
+const upgradeRead = (record: UpgradeRecord, phase: UpgradePhase, view: TaskView | undefined, output: string) => {
   const exitCode = view?.state.settled ? view.state.attempts.at(-1)?.exitCode : undefined;
-  const phase = commandPhaseOf(view);
-  const queuedFor = phase === 'pending' ? queuedForOf(view?.waits) : null;
+  const queuedFor = !JOB_PHASE_MEANS[phase].began ? queuedForOf(view?.waits) : null;
   return {
     id: record.id,
     tag: record.tag,
@@ -147,6 +143,12 @@ const upgradeRead = (record: UpgradeRecord, view: TaskView | undefined, output: 
     ...(queuedFor === null ? {} : { queuedFor }),
   } satisfies Upgrade;
 };
+
+/** The refusal for an upgrade whose task the engine holds no filing of: it is no upgrade, and the person starts it again. */
+const lostUpgrade = (record: UpgradeRecord) =>
+  new Missing({
+    message: `the upgrade ${record.id} is not at the runtime, which holds no filing of its task: Settings starts one again, or POST /api/upgrades.`,
+  });
 
 /** The record of the upgrade `id`, refused (`Missing`) where the store has none, naming where the upgrades are read. */
 const recordOf = (home: string, id: string) => {
@@ -160,15 +162,18 @@ const recordOf = (home: string, id: string) => {
 
 /**
  * The upgrade `id` as it stands, read through the engine: its phase, the end of what it printed (`UPGRADE_TAIL_BYTES`), and its exit code
- * once ended. Refused (`Missing`) for an id no upgrade was started under.
+ * once ended. Refused (`Missing`) for an id no upgrade was started under, and for one whose task the engine holds no filing of, naming
+ * how to start one again.
  */
 export const upgradeOf = Effect.fn('upgradeOf')(function* (id: string) {
   const home = yield* StoreRoot;
   const e = yield* EngineService;
   const record = yield* recordOf(home, id);
   const view = yield* asked('view', e.view(record.taskId));
+  const phase = jobPhaseOf(view.state);
+  if (phase === undefined) return yield* Effect.fail(lostUpgrade(record));
   const output = (yield* asked('output', e.output(record.taskId, 'stdout', UPGRADE_TAIL_BYTES))) ?? '';
-  return upgradeRead(record, view, output);
+  return upgradeRead(record, phase, view, output);
 });
 
 /** One moment of an upgrade followed: a piece of what it printed, in order, or its end, the upgrade as it ended. */
@@ -176,7 +181,8 @@ export type UpgradeFollowed = { readonly kind: 'output'; readonly text: string }
 
 /**
  * The upgrade `id`'s output followed as it grows (`UPGRADE_FOLLOW_MS`): each piece it printed since the last read, once and in order, from
- * its first byte, then its end (`ended`), after which the stream is over. Refused (`Missing`) for an id no upgrade was started under.
+ * its first byte, then its end (`ended`), after which the stream is over. Refused (`Missing`) for an id no upgrade was started under, and
+ * ended with that refusal for one whose task the engine holds no filing of.
  * Read off the runtime's kept stream every time, never remembered past the follow: a reader that comes back after the daemon restarted
  * reads it whole again.
  * @param id The upgrade's id.
@@ -191,12 +197,14 @@ export const followUpgrade = (id: string, everyMs: number = UPGRADE_FOLLOW_MS) =
         if (!s.first) yield* Effect.sleep(everyMs);
         const e = yield* EngineService;
         const view = yield* asked('view', e.view(record.taskId));
+        const phase = jobPhaseOf(view.state);
+        if (phase === undefined) return yield* Effect.fail(lostUpgrade(record));
         const whole = (yield* asked('output', e.output(record.taskId, 'stdout'))) ?? '';
         const text = whole.slice(s.sent);
         const pieces: UpgradeFollowed[] = text ? [{ kind: 'output', text }] : [];
         if (!view.state.settled) return [pieces, Option.some({ sent: whole.length, first: false })] as const;
         const tail = whole.length > UPGRADE_TAIL_BYTES ? whole.slice(-UPGRADE_TAIL_BYTES) : whole;
-        const ended: UpgradeFollowed = { kind: 'ended', upgrade: upgradeRead(record, view, tail) };
+        const ended: UpgradeFollowed = { kind: 'ended', upgrade: upgradeRead(record, phase, view, tail) };
         return [[...pieces, ended], Option.none()] as const;
       }),
     );
@@ -228,7 +236,10 @@ export const upgradesRead = Effect.fn('upgradesRead')(function* () {
   const record = yield* tried(() => lastUpgradeRecord(home));
   if (record === undefined) return { previous, last: null } satisfies UpgradesRead;
   const last = yield* Effect.all([e.view(record.taskId), e.output(record.taskId, 'stdout', UPGRADE_TAIL_BYTES)]).pipe(
-    Effect.map(([view, output]) => (filed(view) ? upgradeRead(record, view, output ?? '') : null)),
+    Effect.map(([view, output]) => {
+      const phase = jobPhaseOf(view.state);
+      return phase === undefined ? null : upgradeRead(record, phase, view, output ?? '');
+    }),
     Effect.orElseSucceed(() => null),
   );
   return { previous, last } satisfies UpgradesRead;

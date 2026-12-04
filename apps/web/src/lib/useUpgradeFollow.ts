@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import type { Upgrade, UpgradePhase } from 'objects';
+import { JOB_PHASE_MEANS, type Upgrade, type UpgradePhase } from 'objects';
 import { readinessQuery } from './api/readiness.ts';
 import { UnreadAnswer } from './api/read.ts';
 import { streamDataOf } from './api/stream.ts';
@@ -50,7 +50,7 @@ export function useUpgradeFollow(upgrade: Upgrade) {
       });
       source.addEventListener('output', (event) => {
         const text = (event as MessageEvent<string>).data;
-        setFollowed((f) => ({ ...f, output: f.output + text, phase: f.phase === 'pending' ? 'running' : f.phase }));
+        setFollowed((f) => ({ ...f, output: f.output + text, phase: JOB_PHASE_MEANS[f.phase].oncePrinted }));
       });
       source.addEventListener('ended', (event) => {
         const data = streamDataOf(UPGRADE_STREAM_SCHEMAS, 'ended', (event as MessageEvent<string>).data);

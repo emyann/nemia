@@ -969,7 +969,7 @@ export type ReadinessCost = (typeof READINESS_COSTS)[number];
 
 /**
  * Where a fix stands, as the runtime's task that runs it says: filed and not yet started (`pending`), running, or ended — `succeeded`
- * on exit 0, `failed` on any other end.
+ * on exit 0, `failed` on any other end. A task the engine holds no filing of is no fix, and has none of these.
  */
 export const FIX_PHASES = ['pending', 'running', 'succeeded', 'failed'] as const;
 
@@ -985,12 +985,27 @@ export type FixStreamEventName = (typeof FIX_STREAM_EVENTS)[number];
 /**
  * Where an upgrade started from the board or the MCP port stands (`Upgrade.phase`), as the runtime's task that runs `nemia upgrade <tag>`
  * says: filed and not yet started (`pending`, waiting for a slot), running, or ended — `succeeded` on exit 0, `failed` on any other end,
- * the pointer `releases/current` left where it was.
+ * the pointer `releases/current` left where it was. A task the engine holds no filing of is no upgrade, and has none of these.
  */
 export const UPGRADE_PHASES = ['pending', 'running', 'succeeded', 'failed'] as const;
 
 /** One of `UPGRADE_PHASES`. */
 export type UpgradePhase = (typeof UPGRADE_PHASES)[number];
+
+/**
+ * What a phase of a job the server files as a command task means, for a fix (`FixPhase`) and an upgrade (`UpgradePhase`, the same four
+ * words) alike, so no reader compares a phase with a word: `atWork`, filed and not yet ended; `began`, an attempt of it began;
+ * `succeeded`, it ended well; `oncePrinted`, the phase a reader that has seen the job print something treats it as (a pending job
+ * that printed has begun).
+ */
+export const JOB_PHASE_MEANS: Readonly<
+  Record<FixPhase, { readonly atWork: boolean; readonly began: boolean; readonly succeeded: boolean; readonly oncePrinted: FixPhase }>
+> = {
+  pending: { atWork: true, began: false, succeeded: false, oncePrinted: 'running' },
+  running: { atWork: true, began: true, succeeded: false, oncePrinted: 'running' },
+  succeeded: { atWork: false, began: true, succeeded: true, oncePrinted: 'succeeded' },
+  failed: { atWork: false, began: true, succeeded: false, oncePrinted: 'failed' },
+};
 
 /** One event of an upgrade's output stream: `output`, a chunk of what it printed; `ended`, its end, its data the `Upgrade` as JSON. */
 export const UPGRADE_STREAM_EVENTS = ['output', 'ended'] as const;

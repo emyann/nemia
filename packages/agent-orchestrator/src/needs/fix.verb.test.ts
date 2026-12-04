@@ -30,7 +30,9 @@ import { Invalid, Missing } from '../refusal/refusal.ts';
 import { trustPlaces } from '../trust/trust.verb.ts';
 import { DEFAULT_HARNESS } from 'agent-runtime/vocabulary';
 import { signInNeedOf } from './harness.ts';
-import { answerVariable, FIX_DEADLINE_SECONDS, fixOf, followFix, ownRepository, startFix } from './fix.verb.ts';
+import { answerVariable, FIX_DEADLINE_SECONDS, fixOf, followFix, lastInstallsOf, ownRepository, startFix } from './fix.verb.ts';
+import { readFixRecord, writeFixRecord } from './fix.store.ts';
+import { declaredHarnessNeeds } from './needs.verb.ts';
 import { toolsNeed } from '../release/nemia-link.store.ts';
 import type { Env } from '../config/config.store.ts';
 
@@ -174,6 +176,53 @@ test('a start of a fix still pending or running gives back that fix and files no
   fs.writeFileSync(record, JSON.stringify({ ...JSON.parse(fs.readFileSync(record, 'utf8')), startedAt: old, taskId: 'gone' }));
   const after = await run(startFix({ need: DEFAULT_HARNESS }));
   assert.notEqual(after.id, next.id, 'a record past its deadlines with no task is no fix at work');
+});
+
+/** A fix record that was never filed: the engine holds no task under its id, as after a start that died, or a task forgotten. */
+const lostRecord = () => {
+  fs.rmSync(path.join(ROOT, 'fixes'), { recursive: true, force: true });
+  const record = { id: 'fix-lost', need: DEFAULT_HARNESS, index: 0, taskId: 'fix-lost', startedAt: new Date().toISOString() };
+  writeFixRecord(ROOT, record);
+  return record;
+};
+
+test('a fix whose task the engine holds no filing of is no fix: read by id and followed it is refused, naming how to start it again', async () => {
+  const lost = lostRecord();
+  const read = await refusedBy(fixOf(lost.id));
+  assert.ok(read instanceof Missing);
+  assert.match(read.message, /nemia doctor fix/);
+  const followed = await refusedBy(Effect.flatMap(followFix(lost.id, 1), (s) => Stream.runCollect(s)));
+  assert.ok(followed instanceof Missing);
+});
+
+test('a start of a fix is not held back by a fix whose task was never filed, and its last install is none', async () => {
+  const lost = lostRecord();
+  const install = declaredHarnessNeeds().filter((n) => n.name === DEFAULT_HARNESS);
+  assert.equal((await run(lastInstallsOf(ROOT, install))).has(DEFAULT_HARNESS), false);
+  const before = engine().filings.length;
+  const started = await run(startFix({ need: DEFAULT_HARNESS }));
+  assert.notEqual(started.id, lost.id);
+  assert.equal(engine().filings.length, before + 1);
+  assert.equal((await run(lastInstallsOf(ROOT, install))).get(DEFAULT_HARNESS)?.phase, 'pending');
+});
+
+test("a start writes the fix's record before it files the task, so a filed task always has one", async () => {
+  fs.rmSync(path.join(ROOT, 'fixes'), { recursive: true, force: true });
+  const e = engineOf(engine().layer);
+  const held: boolean[] = [];
+  const watched = {
+    ...e,
+    file: (spec: Parameters<typeof e.file>[0]) => {
+      held.push(spec.id !== undefined && readFixRecord(ROOT, spec.id) !== undefined);
+      return e.file(spec);
+    },
+  } satisfies typeof e;
+  await runOver(
+    runWith,
+    () => PlaceService.layer({ ...stand().place, declared: { ...declared, needs: [IDENTITY, TOOLCHAIN] } }),
+    ENV,
+  )(watched, startFix({ need: DEFAULT_HARNESS }));
+  assert.deepEqual(held, [true]);
 });
 
 test('a start of a fix still at work gives it back though another fix of the same need was started since', async () => {

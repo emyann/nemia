@@ -2,6 +2,7 @@
  * The two pure decisions of `nemia server upgrade` (`contracts/server-upgrade.contract.ts`): the release asked of the server
  * (`upgradeTarget`) and what an upgrade that ended means here (`upgradeEnd`). The runner around them is `upgrade.ts`.
  */
+import { JOB_PHASE_MEANS } from 'objects';
 import type { UpgradeEndOf, UpgradeTargetOf } from '../../contracts/server-upgrade.contract.ts';
 
 /**
@@ -28,6 +29,6 @@ export const upgradeTarget: UpgradeTargetOf = (asked, read) => {
  * @param server The release the server runs after the upgrade, null where it says none.
  */
 export const upgradeEnd: UpgradeEndOf = (phase, client, server) => {
-  const succeeded = phase === 'succeeded';
+  const succeeded = JOB_PHASE_MEANS[phase].succeeded;
   return { code: succeeded ? 0 : 1, behind: succeeded && client !== null && server !== null && client !== server };
 };

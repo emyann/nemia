@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Fix, FixPhase } from 'objects';
+import { JOB_PHASE_MEANS, type Fix, type FixPhase } from 'objects';
 import { FIX_STREAM_SCHEMAS, fixOutputPath } from './api/readiness.ts';
 import { UnreadAnswer } from './api/read.ts';
 import { streamDataOf } from './api/stream.ts';
@@ -35,7 +35,7 @@ export function useFixFollow(fix: Fix, onEnded?: (ended: Fix) => void) {
     });
     stream.addEventListener('output', (event) => {
       const text = (event as MessageEvent<string>).data;
-      setFollowed((f) => ({ ...f, output: f.output + text, phase: f.phase === 'pending' ? 'running' : f.phase }));
+      setFollowed((f) => ({ ...f, output: f.output + text, phase: JOB_PHASE_MEANS[f.phase].oncePrinted }));
     });
     stream.addEventListener('ended', (event) => {
       const data = streamDataOf(FIX_STREAM_SCHEMAS, 'ended', (event as MessageEvent<string>).data);

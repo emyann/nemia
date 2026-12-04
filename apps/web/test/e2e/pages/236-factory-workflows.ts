@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { photograph, sidebarPlaceLitOf, sidebarPlaceOf, themeOf } from '../board.ts';
+import { openFold, photograph, sidebarPlaceLitOf, sidebarPlaceOf, themeOf } from '../board.ts';
 import { expectCount, expectTexts, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
-import { AGENTS, FACTORIES, WORKFLOWS, worked } from '../seed.ts';
+import { AGENTS, FACTORIES, WORKFLOWS, seedFinished, worked } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 import { OUT, dropStoredFactory, storeFactory, store } from '../world.ts';
 
@@ -25,6 +25,9 @@ const SHADOW = { description: "The tree's own dev, which shadows the checkout's.
 const TREE_AGENT = { name: 'drafter', body: 'You draft, as the tree says.' };
 /** The skill only its tree has, in its `skills/`. */
 const TREE_SKILL = { name: 'outline', description: "The tree's own outline." };
+
+/** A finished run of the tree's `dev` in TREED, which links to that workflow's page in TREED. */
+const TREE_RUN = { id: 'e2e-treed-finished', title: "A run of the factory's own dev", finishedAgo: 5 };
 
 /** The factory the page files on two repositories, attaching nothing: its workflows are read on the one a person picks. */
 const TWIN = { name: 'twin', repos: ['one', 'two'] };
@@ -96,7 +99,8 @@ export default {
    * factory picked, the tree's workflows are not listed, nor the checkout's `dev`, the default factory working on no repository: yours are.
    * The tree's own agent, pressed on its workflow's step, and its skill each open on their page in the factory, the top bar saying it,
    * which says the factory's way and offers no write: the agent's skill found in its tree, none read as not found, and the skill given by
-   * the agent. Each state is photographed, and the factories are taken back.
+   * the agent. A finished run of the tree's `dev` in TREED links to that workflow's page in TREED, from its run page and from its row in
+   * the runs page's Finished table. Each state is photographed, and the factories and the run are taken back.
    */
   name: 'factory-workflows',
   route: '/workflows',
@@ -234,6 +238,35 @@ export default {
         `it is given by the tree's own ${TREE_AGENT.name}`,
       );
       await shoot('skill');
+
+      const ranBack = seedFinished(store!, {
+        ...TREE_RUN,
+        factory: TREED,
+        workflowDir: path.join(store!, 'factories', TREED, 'tree', 'workflows', good.name),
+      });
+      try {
+        const want = `/factories/${TREED}/workflows/factory/${good.name}`;
+        await goto(page, `/factories/${TREED}/runs/${TREE_RUN.id}`);
+        const where = await openFold(page.locator('section[aria-label="Receipts"]'), 'where');
+        const ranFrom = where.locator(`a[data-workflow="${good.name}"]`);
+        await expectVisible(ranFrom, `the run of the tree's ${good.name} names its workflow in its receipt of where it ran`);
+        const href = await ranFrom.getAttribute('href');
+        if (href?.split('?')[0] !== want) throw new Refused(`and links to its page in ${TREED}, ${want} — it links to ${href}`);
+        await ranFrom.click();
+        await expectIn(page, `/workflows/factory/${good.name}`, `pressed, it lands on the tree's ${good.name} in ${TREED}`);
+        await expectVisible(
+          page.locator(`article[aria-label="Workflow ${good.name}"] [data-folder]`, { hasText: path.join('factories', TREED, 'tree') }),
+          "the tree's folder, not the checkout's",
+        );
+
+        await goto(page, `/factories/${TREED}/runs`);
+        const row = page.locator(`section[data-section="finished"] tr[data-run="${TREE_RUN.id}"] a[data-workflow="${good.name}"]`);
+        await expectVisible(row, `its row in the Finished table names its workflow`);
+        const rowHref = await row.getAttribute('href');
+        if (rowHref?.split('?')[0] !== want) throw new Refused(`and links to its page in ${TREED}, ${want} — it links to ${rowHref}`);
+      } finally {
+        ranBack();
+      }
 
       await goto(page, `/workflows?factory=${TWIN.name}`);
       const pick = page.locator(`[data-pick-repo="${TWIN.name}"]`);

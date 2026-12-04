@@ -172,7 +172,7 @@ export type Followed =
  */
 export type QuotaLimit = { key: string; usedPercentage: number; resetsAt: string | null };
 
-/** What a harness says of a limit: its words, never kept by Nemia. */
+/** What a harness says of a limit, in its words. */
 export type LimitStatus = 'allowed' | 'allowed_warning' | 'rejected';
 
 /** A limit as a session heard it (`HeardQuota`): its use, its reset and its status then, in the harness's words. */

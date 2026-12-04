@@ -72,7 +72,7 @@ test('kindOf: the five kinds of a card, from the phase the api carries', () => {
     ['waiting', 'unsigned', true, 'gate'],
     ['succeeded', 'verified', true, 'done'],
     ['succeeded', 'unverified', true, 'done'],
-    ['failed', 'failed-check', true, 'failed'],
+    ['failed', 'failed-check', true, 'gate'],
     ['failed', 'unreadable', true, 'failed'],
     ['pending', 'waiting', false, 'come'],
     ['pending', 'waiting', true, 'done'],
@@ -171,7 +171,7 @@ describe("stepCardOf: a step's card in each of its states, its facts, its note a
     assert.deepEqual(card.time, { label: 'Starts', value: 'after implement', note: '', ink: 'muted' });
     assert.deepEqual(card.spend, { kind: 'words', label: 'Budget', said: '$16', note: '' });
   });
-  test('a step that failed: no hue, failed at its end, and its check refusal as the note', () => {
+  test('a step whose check failed: waits on you, as a gate, and its check refusal as the note', () => {
     const card = cardOf('implement', { ...STATUSES, implement: 'failed ✗ check (exit 1)' }, [
       quiet('implement', 'failed ✗ check (exit 1)', {
         tries: [aTry(1)],
@@ -179,11 +179,10 @@ describe("stepCardOf: a step's card in each of its states, its facts, its note a
         check: step().check,
       }),
     ]);
-    assert.equal(card.kind, 'failed');
-    assert.equal(card.hue, 'none');
-    assert.deepEqual(card.tag, { word: PERSON['failed-check'].rail, color: 'error', variant: 'tonal' });
-    assert.equal(card.time?.label, 'Failed');
-    assert.equal(card.time?.ink, 'failure');
+    assert.equal(card.kind, 'gate');
+    assert.equal(card.hue, 'yours');
+    assert.deepEqual(card.tag, { word: PERSON['failed-check'].rail, color: 'primary', variant: 'filled' });
+    assert.equal(card.time?.label, 'Waiting');
     assert.deepEqual(card.note, { text: 'It failed its check (exit 1).', icon: 'fail' });
   });
   test("the agent's last line comes first in the note, before the calls denied", () => {

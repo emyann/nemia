@@ -17,7 +17,7 @@ import { fieldReadOf, widgetOf, type FieldWidget } from './fieldWidget.ts';
 import { meaningOf } from './meaning.ts';
 import { durationWords } from './duration.ts';
 import { whenWords } from './runWords.ts';
-import { stateDrawn, stepState, type StepState } from './status.ts';
+import { stateDrawn, stepState, waitsOnPerson, type StepState } from './status.ts';
 import { stateWordsOf } from './words.ts';
 import { stepQueuedSaid } from './queued.ts';
 
@@ -132,12 +132,14 @@ const KIND_OF: Record<Exclude<StepPhase, 'pending' | 'stopped'>, StepKind> = {
 /**
  * A step's kind, by its phase (`KIND_OF`): at work while it or its check runs, at a gate while it waits on a person, done, failed, and
  * for a step to come or stopped, done where a session of it ran, else to come. A step a person's hold of the run stops (`held`) asks
- * nothing of anyone while the hold stands: no gate, as a step to come.
+ * nothing of anyone while the hold stands: no gate, as a step to come. A failed step that waits on a person (a check failed) is at a
+ * gate: it is the person's to try again.
  * @param phase The step's phase.
  * @param state The step's state as the board draws it (`stepState`).
  * @param ran Whether a session of the step ran: a try of it has a task.
  */
 export function kindOf(phase: StepPhase, state: StepState, ran: boolean) {
+  if (phase === 'failed' && waitsOnPerson(state, false)) return 'gate';
   if (phase === 'pending' || phase === 'stopped' || state === 'held') return ran ? 'done' : 'come';
   return KIND_OF[phase];
 }

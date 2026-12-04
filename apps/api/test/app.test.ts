@@ -465,13 +465,13 @@ describe("a store's runs read on the list and on a run's page: each summarized w
               taskId: 't-1',
               branch: 'wf/r-1/implement',
               /** `t-1` is on the record and not in this engine's store: a fresh `WF_ROOT` has no tasks at all. */
-              phase: 'pending',
-              reason: 'Unknown',
+              phase: 'failed',
+              reason: 'Failed',
               on: null,
               via: null,
-              message: 'unknown',
+              message: 'lost',
               verdict: null,
-              note: null,
+              note: 'the engine has no record of task t-1',
               roundDue: false,
               needs: null,
               waitingFor: null,
@@ -773,31 +773,32 @@ describe("a store's runs read on the list and on a run's page: each summarized w
     );
     assert.deepEqual(run.waitingOnYou, ['implement']);
   });
-  s.test('a task the engine has no record of is unknown on both endpoints, not queued', async () => {
+  s.test('a task the engine has no record of is lost on both endpoints, not queued', async () => {
     writeRun({ ...r2, id: 'r-4', steps: { implement: { taskId: 't-4-lost', branch: 'wf/r-4/implement' }, review: { taskId: null } } });
     queuedTask('t-5');
     writeRun({ ...r2, id: 'r-5', steps: { implement: { taskId: 't-5', branch: 'wf/r-5/implement' }, review: { taskId: null } } });
 
     const lost = await objectOf(app, 'r-4');
-    assert.equal(stepOf(lost, 'implement').message, 'unknown');
+    assert.equal(stepOf(lost, 'implement').message, 'lost');
     assert.equal((await toldOf(app, 'r-4', 'implement')).told, null);
-    assert.equal((await listed('r-4')).steps[0].message, 'unknown');
+    assert.equal((await listed('r-4')).steps[0].message, 'lost');
 
     const queued = await objectOf(app, 'r-5');
     assert.equal(stepOf(queued, 'implement').message, 'pending', 'a task filed and waiting for a slot is still pending');
     assert.equal((await toldOf(app, 'r-5', 'implement')).told, filedBrief('t-5'));
     assert.equal((await listed('r-5')).steps[0].message, 'pending');
   });
-  s.test('the api words a step as list does — `unknown` for a task the engine has no record of, `pending` for one queued', async () => {
+  s.test('the api words a step as list does — `lost` for a task the engine has no record of, `pending` for one queued', async () => {
     const e = engine(process.env);
     for (const id of ['r-2', 'r-4', 'r-5']) {
       const words = await runWith(e, list(e, runsNow(root).runs.read(id)));
       const run = await listed(id);
       assert.deepEqual(
-        run.steps.map(({ name, message, branch, phase, reason, on, via, verdict }) => ({
+        run.steps.map(({ name, message, branch, phase, reason, on, via, verdict, note }) => ({
           name,
           message,
           reason,
+          ...(note ? { note } : {}),
           ...(on ? { on } : {}),
           ...(via ? { via } : {}),
           phase,
@@ -1770,12 +1771,7 @@ describe("what a run established, read as the tick and `nemia get runs` have it:
       ['r-8', 'waiting', false, 'a step signed off blocked, and its follower is not filed'],
       ['r-21', 'succeeded', false, 'verified, then done on its own word'],
       ['r-2', 'cancelled', false, 'called off, nothing left running'],
-      [
-        'r-4',
-        'running',
-        false,
-        'a step the engine has lost: assess reads it as still running, but it holds nothing, and nothing waits for it to be filed',
-      ],
+      ['r-4', 'failed', false, 'a step the engine has lost: it reads lost and breaks its run, and it holds nothing, so nothing moves'],
     ];
     for (const [id, status, moving, why] of cases) {
       const summary = await listed(id);

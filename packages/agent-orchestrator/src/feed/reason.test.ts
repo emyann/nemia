@@ -67,6 +67,7 @@ const STEP_STATUS = {
   'failed (check)': { word: 'failed ✗ check (exit 1)', reason: 'CheckFailed' },
   failed: { word: 'failed', reason: 'Failed' },
   stopped: { word: 'stopped', reason: 'Stopped' },
+  lost: { word: 'lost', reason: 'Failed' },
   skipped: { word: 'skipped (triage: web)', reason: 'Skipped' },
   sent: { word: 'sent → r-1-handoff', reason: 'Sent' },
 } satisfies Record<StepStatus, { word: string; reason: Reason; via?: AnswerVia }>;

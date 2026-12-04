@@ -8,6 +8,7 @@ import { terminalSteps } from '../workflow/index.ts';
 import type { Run, StepStatus } from '../record/record.ts';
 import { hasGate, type BranchStanding } from '../status/status.ts';
 import type { Assessment } from '../tick/assess.ts';
+import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
 
 /**
  * What a person has to decide about a run's result — the fifth reason a run waits on one, beside a step blocked, unsigned, over budget or
@@ -36,7 +37,7 @@ export function toDecide(
   standings: readonly BranchStanding[] = [],
 ) {
   if (run.cancelledAt || status === 'running' || status === 'cancelled') return undefined;
-  const waiting = endingSteps(steps, run).find((s) => statusOf(s.name) === 'awaiting approval');
+  const waiting = endingSteps(steps, run).find((s) => stepMeaningOf(statusOf(s.name)).atGate);
   if (waiting && !run.pruned) return { kind: 'approve', step: waiting.name } satisfies ToDecide | undefined;
   if (status !== 'succeeded') return undefined;
   const ahead = standings.filter((b) => b.where === 'ahead').map((b) => b.branch);

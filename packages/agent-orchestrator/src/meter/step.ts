@@ -23,6 +23,7 @@ import type { StepStatus } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
 import type { SpendOf } from '../status/status.ts';
 import { hasGate } from '../status/status.ts';
+import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
 import {
   gateWaitOf,
   ranMs,
@@ -206,7 +207,7 @@ export function settledFacts(run: Run, steps: readonly StepSpec[], settled: Read
       if (metric === 'check') return [{ metric, attributes: stepAttributes(run, step, checkEndingOfView(view)) }];
       return [tryFact(run, step, taskId, view, reads)];
     });
-    if (facts.length && reads.statusOf(step) === 'exhausted')
+    if (facts.length && stepMeaningOf(reads.statusOf(step)).outOfRounds)
       facts.push({ metric: 'round', attributes: stepAttributes(run, step, 'exhausted') });
     return facts;
   });

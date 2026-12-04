@@ -6,7 +6,8 @@
 import type { NodeFate } from '../../contracts/join.contract.ts';
 import type { ScriptRoute } from '../../contracts/route-answer.contract.ts';
 import type { TableRoute } from '../../contracts/route-table.contract.ts';
-import { stopsFollowers } from '../record/record.ts';
+import { stepMeaningOf, stopsFollowers } from '../step-meaning/step-meaning.ts';
+import type { StepStatus } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
 import type { NodeKind } from 'objects';
 
@@ -47,14 +48,11 @@ export const scriptRoute: ScriptRoute = (verdict, answer, routes) => {
  */
 export const nodeFate: NodeFate = (when, answered, parents) => {
   if (when !== undefined && answered !== undefined && !when.includes(answered)) return 'skipped';
-  if (parents.length > 0 && parents.every((p) => p === 'skipped')) return 'skipped';
+  if (parents.length > 0 && parents.every((p) => stepMeaningOf(p).follows === 'passes')) return 'skipped';
   if (parents.some((p) => stopsFollowers(p))) return 'unreachable';
   if (when !== undefined && answered === undefined) return 'waits';
-  const satisfied = (p: string) => {
-    if (p === 'verified' || p === 'unverified' || p === 'sent') return true;
-    return false;
-  };
-  if (!parents.every((p) => satisfied(p) || p === 'skipped')) return 'waits';
+  const satisfied = (p: StepStatus) => stepMeaningOf(p).follows === 'satisfies';
+  if (!parents.every((p) => satisfied(p) || stepMeaningOf(p).follows === 'passes')) return 'waits';
   return parents.length === 0 || parents.some(satisfied) ? 'ready' : 'waits';
 };
 

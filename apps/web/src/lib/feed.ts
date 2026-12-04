@@ -1,13 +1,10 @@
 import type { QueryKey } from '@tanstack/react-query';
 import { Option, Schema } from 'effect';
 import { FeedStreamLine, FeedStreamUnreadable } from 'objects';
+import type { FeedSignal } from '../../contracts/feed-move.contract.ts';
+import type { FeedStatus } from './feedStatus.ts';
+import { feedMove } from './feedMove.ts';
 import { END_GRACE_MS, type Frames, type StreamLike } from './follow.ts';
-
-/**
- * Whether the board follows the workflow feed: `connecting` until its stream first opens, `open` while it does, `down` while it cannot —
- * dropped and being resumed, refused, or unreadable on the api's side. What the root's header says as `data-feed`.
- */
-export type FeedStatus = 'connecting' | 'open' | 'down';
 
 /**
  * What the feed's stream names each event, as the api's `feedEventOf` does: the store's pause put or lifted, a daemon that took the
@@ -137,14 +134,53 @@ export const polled = (key: QueryKey) =>
   (key.length === 2 && (key[0] === 'runs' || key[0] === OPEN) && typeof key[1] === 'string') ||
   key[0] === FINISHED;
 
-/** Whether the feed's stream is open now: one stream a page, so one flag, set by `followFeed` alone. */
-let live = false;
+/** Where the feed stands now: one stream a page, so one copy, written by `moveFeed` alone. */
+let feed: FeedStatus = 'connecting';
+
+/** The listeners told where the feed stands each time it moves. */
+const watchers = new Set<() => void>();
+
+/**
+ * Moves the feed's status as `feedMove` decides, and tells the watchers where it changes. The one writer of the status.
+ * @param signal What the stream tells the feed.
+ * @param ending Whether a cut feed's response is ending, its stream about to be replaced.
+ */
+function moveFeed(signal: FeedSignal, ending: boolean) {
+  const move = feedMove(feed, signal, ending);
+  const changed = move.to !== feed;
+  feed = move.to;
+  if (changed) for (const watcher of watchers) watcher();
+  return move.said;
+}
+
+/** Where the feed stands now. */
+export const feedNow = () => feed;
+
+/**
+ * Tells `listener` each time the feed's status moves.
+ * @param listener What is called on a move.
+ * @returns What stops the telling.
+ */
+export function subscribeFeed(listener: () => void) {
+  watchers.add(listener);
+  return () => void watchers.delete(listener);
+}
+
+/**
+ * What each status of the feed means for the page's reads: whether the stream carries them (so they slow to the fallback), and whether
+ * they are read at once when the status is reached.
+ */
+export const FEED_READS: Record<FeedStatus, { followed: boolean; reread: boolean }> = {
+  connecting: { followed: false, reread: false },
+  open: { followed: true, reread: true },
+  down: { followed: false, reread: true },
+};
 
 /**
  * How often a polled query is read: `fast` while the feed is not followed, and `FALLBACK_MS` while it is. A query's `refetchInterval`.
  * @param fast How often the query is read while the feed is not followed, in ms.
  */
-export const pace = (fast: number) => (live ? FALLBACK_MS : fast);
+export const pace = (fast: number) => (FEED_READS[feed].followed ? FALLBACK_MS : fast);
 
 /**
  * Where a stream of the feed opens: after an event this page was already sent, or at the feed's end. The board holds no history of the
@@ -259,11 +295,8 @@ export function followFeed(open: (start: FeedStart) => StreamLike, sink: FeedSin
   let fromCursor = false;
   let grace: ReturnType<typeof setTimeout> | undefined;
   let reopening: ReturnType<typeof setTimeout> | undefined;
-  let status: FeedStatus | undefined;
-  const say = (next: FeedStatus) => {
-    live = next === 'open';
-    if (next !== status) sink.status(next);
-    status = next;
+  const say = (signal: FeedSignal) => {
+    if (moveFeed(signal, grace !== undefined)) sink.status(feedNow());
   };
 
   const reads = gathered(sink, frames, timers);
@@ -285,24 +318,25 @@ export function followFeed(open: (start: FeedStart) => StreamLike, sink: FeedSin
     s.addEventListener('open', () => {
       if (!current()) return;
       opened = true;
-      say('open');
+      say('opened');
     });
     s.addEventListener('unreadable', (message) => {
       const retrying = retryingOf(message.data);
       if (!current() || retrying === undefined) return;
-      say('down');
+      say('unreadable');
       if (!retrying) grace ??= timers.set(again, END_GRACE_MS);
     });
     s.addEventListener('readable', () => {
-      if (current() && grace === undefined) say('open');
+      if (current()) say('readable');
     });
     s.addEventListener('error', () => {
       if (!current()) return;
-      if (grace !== undefined) {
+      const ending = grace !== undefined;
+      say('failed');
+      if (ending) {
         again();
         return;
       }
-      say('down');
       if (s.readyState === CLOSED) {
         if (fromCursor && !opened) last = undefined;
         reopening = timers.set(() => {
@@ -319,7 +353,7 @@ export function followFeed(open: (start: FeedStart) => StreamLike, sink: FeedSin
     if (!stopped) connect(undefined);
   };
 
-  say('connecting');
+  say('begin');
   connect(undefined);
   return () => {
     stopped = true;
@@ -327,6 +361,6 @@ export function followFeed(open: (start: FeedStart) => StreamLike, sink: FeedSin
     if (reopening !== undefined) timers.clear(reopening);
     reads.stop();
     stream.close();
-    live = false;
+    say('stopped');
   };
 }

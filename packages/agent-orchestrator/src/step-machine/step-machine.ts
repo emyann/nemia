@@ -1,7 +1,8 @@
 /**
  * A step's lifecycle in a run, drawn as a machine: its states, the words a step's status is said in (`StepStatus`), and the moves
- * between them (`STEP_EDGES`), each named by the fact that makes it. Pure, and it decides nothing: `ownStatus` and `standing`
- * (`status.ts`) work the word out afresh on every pass, and `assess` acts on it. This is the drawing of what they do, held to them by a
+ * between them (`STEP_EDGES`), each named by the fact that makes it; what a word means to a reader is `step-meaning.ts`'s. Pure, and it
+ * decides nothing: `ownStatus` and `standing` (`status.ts`) work the word out afresh on every pass, and `assess` acts on it. This is the
+ * drawing of what they do, held to them by a
  * replay of a step's record moved fact by fact (`step-machine.test.ts`), which fails on a pair of words this does not draw and on an edge
  * no walk takes. `stepMove` says what a pair is, as its contract proves (`contracts/step-machine.contract.ts`); `stepDiagram` prints it
  * for the package's README, between `diagram:step` markers.
@@ -33,6 +34,7 @@ const STEP_STATES = {
   'failed (check)': { id: 'failed_check' },
   failed: { id: 'failed' },
   stopped: { id: 'stopped' },
+  lost: { id: 'lost' },
   'budget exhausted': { id: 'budget_exhausted' },
   'over budget': { id: 'over_budget' },
   skipped: { id: 'skipped' },
@@ -68,6 +70,7 @@ export const STEP_EDGES: readonly StepEdge[] = [
   { from: 'running', to: 'denied', event: 'signed, denied a call under denials fail' },
   { from: 'running', to: 'failed', event: 'its session failed' },
   { from: 'running', to: 'stopped', event: 'its session stopped' },
+  { from: 'running', to: 'lost', event: 'the engine lost its task' },
   { from: 'running', to: 'budget exhausted', event: 'cut off at its budget' },
   { from: 'running', to: 'over budget', event: 'failed, over its budget' },
   { from: 'checking', to: 'verified', event: 'its check passed' },
@@ -91,6 +94,7 @@ export const STEP_EDGES: readonly StepEdge[] = [
   { from: 'failed (check)', to: 'checking', event: 'checked again, or a wait node tried again' },
   { from: 'failed', to: 'running', event: 'tried again' },
   { from: 'stopped', to: 'running', event: 'tried again' },
+  { from: 'lost', to: 'running', event: 'tried again, fresh' },
   { from: 'budget exhausted', to: 'running', event: 'tried again, with a budget' },
   { from: 'budget exhausted', to: 'checking', event: 'its check run on your word' },
   { from: 'over budget', to: 'running', event: 'tried again, with a budget' },

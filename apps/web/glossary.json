@@ -339,9 +339,22 @@
       "meaning": "whether the board's live feed is connecting, open or down.",
       "type": "FeedStatus",
       "lifecycle": {
-        "is": "implicit",
+        "is": "machine",
         "files": [
-          "apps/web/src/lib/feed.ts"
+          "apps/web/src/lib/feed.ts",
+          "apps/web/src/lib/feedStatus.ts",
+          "apps/web/src/lib/feedMove.ts",
+          "apps/web/contracts/feed-move.contract.ts"
+        ],
+        "move": "feedMove",
+        "store": "apps/web/src/lib/feed.ts",
+        "writers": [
+          "moveFeed"
+        ],
+        "tables": [
+          "FEED_MOVES",
+          "FEED_READS",
+          "FEED_WORDS"
         ]
       }
     },
@@ -350,9 +363,13 @@
       "meaning": "what the board shows of the pause: running, pausing, paused or reading.",
       "type": "PauseState",
       "lifecycle": {
-        "is": "implicit",
+        "is": "worked-out",
         "files": [
           "apps/web/src/lib/pause.ts"
+        ],
+        "reader": "pauseWords",
+        "tables": [
+          "PAUSE_OFFERS"
         ]
       }
     }

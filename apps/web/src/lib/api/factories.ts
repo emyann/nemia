@@ -7,6 +7,7 @@
  * builtin ones.
  */
 import { queryOptions } from '@tanstack/react-query';
+import { SIGN_IN_HELD } from './signInHeld.ts';
 import {
   type AccessMode,
   DEFAULT_NAMESPACE,
@@ -521,7 +522,10 @@ export const signInStateQuery = (name: string, server: string) =>
   queryOptions({
     queryKey: ['factory-server-sign-in', name, server],
     queryFn: () => mcpServers.signInState(name, server),
-    refetchInterval: (query) => (query.state.data?.state === 'waiting' ? 2_000 : false),
+    refetchInterval: (query) => {
+      const held = query.state.data?.state;
+      return held !== undefined && SIGN_IN_HELD[held].polls ? 2_000 : false;
+    },
   });
 
 /**

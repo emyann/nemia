@@ -2162,6 +2162,33 @@ Verified live: kill the journal entry that records a spawn, restart, tick three 
 session, adopted, ran to completion. This is Kubernetes adopting an orphaned Pod by label
 selector, and it is why no attempt can ever run twice.
 
+## A sign-in's state
+
+The engine holds, in memory, one word for each remote MCP server's sign-in, by server and harness folder (`src/service/mcp-sign-in.ts`):
+`none`, `waiting`, or how the last one ended (`connected`, `expired`, `failed`). It moves only by `signInMove`
+(`src/service/sign-in-machine.ts`, proved by `contracts/mcp-sign-in.contract.ts`), which the store asks before each write: a sign-in
+already waiting is not started again, whichever road it took; only a waiting sign-in's own session or poll settles it; and a sign-out
+forgets whatever was held. The runtime declares the words itself and may not import `objects`: the orchestrator holds them equal to the ones
+`objects` serves.
+
+<!-- diagram:sign-in:begin — generated, from the repository's root: node -e "import('./packages/agent-runtime/src/service/sign-in-machine.ts').then((m) => console.log(m.signInDiagram()))" -->
+```mermaid
+stateDiagram-v2
+  [*] --> none
+  none --> waiting: a sign-in started
+  waiting --> connected: its session or poll says connected
+  waiting --> failed: its session or poll says failed
+  waiting --> expired: its time passed
+  waiting --> none: a person signed out
+  connected --> waiting: a sign-in started
+  connected --> none: a person signed out
+  expired --> waiting: a sign-in started
+  expired --> none: a person signed out
+  failed --> waiting: a sign-in started
+  failed --> none: a person signed out
+```
+<!-- diagram:sign-in:end -->
+
 ## Files
 
 Folders by feature, held by path in `test/layout.test.ts`: the two entries alone sit flat in `src/`; `core/` is the
@@ -2333,7 +2360,8 @@ of pure code sits beside it.
 | `src/service/bodies.ts` | the engine's verbs over the store's bodies, `sweep` and `removeBody`, behind a refusal of an argument they do not take (`BodyRefused`) |
 | `src/service/machine.ts` | the machine's memory as `/proc/meminfo` says it, its total and what is available now (`machineMemory`, `meminfoOf`): what a pass's admission reads once while the engine keeps a `reserved` floor |
 | `src/service/mcp-state.ts` | the engine's `mcpState` verb, `mcpStateVerbOf`, and `McpStateRefused`: the state of each server a caller hands, read through Claude Code's own `query()` inside one short-lived session at the engine's root, and refused before one is opened where the record is no record of remote servers or no harness reads one |
-| `src/service/mcp-sign-in.ts` | the engine's `mcpSignIn`, `mcpSignInState` and `mcpSignOut`, `mcpSignInVerbsOf`, `mcpSignInCallback`, and `McpSignInRefused`: a waiting sign-in held in the engine's memory, by server name for a code and by callback port for the browser, until it connects, is cancelled or its time passes; nothing journalled |
+| `src/service/mcp-sign-in.ts` | the engine's `mcpSignIn`, `mcpSignInState` and `mcpSignOut`, `mcpSignInVerbsOf`, `mcpSignInCallback`, and `McpSignInRefused`: a waiting sign-in held in the engine's memory, by server name for a code and by callback port for the browser, until it connects, is cancelled or its time passes; its word moves only by `signInMove`, through the one store (`signInsHeld`); nothing journalled |
+| `src/service/sign-in-machine.ts` | a sign-in's machine, pure: `signInMove` (proved by `contracts/mcp-sign-in.contract.ts`), what a sign-out ends in each word (`SIGN_OUT_ENDS`) and its diagram (`signInDiagram`) |
 | `src/service/test-kept.ts` | the stand-in's `kept`, which answers the sizes a test planted with `keeps` |
 | `src/service/test-mcp-state.ts` | the stand-in's `mcpState`, which answers the state a test planted with `plantMcpState`, or a look that failed (`failMcpState`) |
 | `src/service/test-sign-in.ts` | the stand-in's three sign-in verbs, which spawn nothing: a sign-in answers an address from the client id and waits until a test settles it (`settleSignIn`) |

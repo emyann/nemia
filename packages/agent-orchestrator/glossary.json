@@ -748,7 +748,7 @@
     },
     {
       "term": "Step machine",
-      "meaning": "the moves a step's status may make between its words, drawn by its code (`stepDiagram`, `packages/agent-orchestrator/src/step-machine/step-machine.ts`) and held to `stepStatus` by a replay of a step's record moved fact by fact: `stepMove` says of two words read on two passes whether the step stayed, moved along an edge (`STEP_EDGES`), or made a move the machine refuses. It decides nothing: `ownStatus` and `standing` work the word out on every pass.",
+      "meaning": "the moves a step's status may make between its words, drawn by its code (`stepDiagram`, `packages/agent-orchestrator/src/step-machine/step-machine.ts`) and held to `stepStatus` by a replay of a step's record moved fact by fact: `stepMove` says of two words read on two passes whether the step stayed, moved along an edge (`STEP_EDGES`), or made a move the machine refuses. It decides nothing: `ownStatus` and `standing` work the word out on every pass, and what a word means to a reader is `STEP_MEANS`'s (`packages/agent-orchestrator/src/step-meaning/step-meaning.ts`).",
       "type": "StepTransition"
     },
     {
@@ -758,19 +758,26 @@
     },
     {
       "term": "Step status",
-      "meaning": "the record's own word for a step, inside the orchestrator: `REASON_OF` maps each to a reason, and the reason is what a door says; it crosses one door still, as the api's `StepRaise.own`. A step not filed is `pending`, as its reason says; it was `waiting` before card 4c, and a feed line of then still reads as `Pending`.",
+      "meaning": "the record's own word for a step, inside the orchestrator, worked out from its record and its task on every pass and never written: `STEP_MEANS` says what each word means to what reads it, and `REASON_OF` maps each to a reason, which is what a door says; it crosses one door still, as the api's `StepRaise.own`. A step not filed is `pending`, as its reason says; it was `waiting` before card 4c, and a feed line of then still reads as `Pending`. A step whose task the engine has no record of is `lost`: it reads failed, stops what follows, and `nemia retry --fresh` takes it on.",
       "type": "StepStatus",
       "lifecycle": {
-        "is": "implicit",
+        "is": "worked-out",
         "files": [
           "packages/objects/src/words.ts",
           "packages/agent-orchestrator/src/record/record.ts",
+          "packages/agent-orchestrator/src/status/status.ts",
+          "packages/agent-orchestrator/src/step-meaning/step-meaning.ts",
           "packages/agent-orchestrator/contracts/gate.contract.ts",
           "packages/agent-orchestrator/contracts/holds-open.contract.ts",
           "packages/agent-orchestrator/contracts/join.contract.ts",
           "packages/agent-orchestrator/contracts/raise.contract.ts",
           "packages/agent-orchestrator/contracts/standing.contract.ts",
-          "packages/agent-orchestrator/contracts/step-machine.contract.ts"
+          "packages/agent-orchestrator/contracts/step-machine.contract.ts",
+          "packages/agent-orchestrator/contracts/step-meaning.contract.ts"
+        ],
+        "reader": "ownStatus",
+        "tables": [
+          "STEP_MEANS"
         ]
       },
       "see": {

@@ -8,7 +8,7 @@
 import { assume, type Implementation, spec } from '@emyann/tsverify';
 import type { Verdict } from '../src/check/check.ts';
 import type { Closeout } from '../src/closeout/index.ts';
-import { type CloseoutAsked, type Run, type StepStatus, type TaskPhase, TRIED_FROM } from '../src/record/record.ts';
+import type { CloseoutAsked, Run, StepStatus, TaskPhase } from '../src/record/record.ts';
 import type { StepSpec } from '../src/step/step.ts';
 import { askedAgain, overBudget, ownStatus, type SpendOf } from '../src/status/status.ts';
 import { loopSpan } from '../src/workflow/validate.ts';
@@ -46,6 +46,16 @@ const waits = (step: StepSpec) => step.waitsFor !== undefined;
  * record.
  */
 const filed = (step: StepSpec, run: Run) => !!run.steps[step.name]?.taskId || (waits(step) && !!run.steps[step.name]?.check);
+
+/**
+ * The words a try takes a step on from, its way on another session of it: unsigned, failed, stopped, blocked, denied, its check refused,
+ * or its task lost. Said here and not read off the code's table, so the law holds the table. Over plain strings, so it holds `lost`
+ * before objects' `STEP_STATUSES` carries it.
+ */
+const TRIED_FROM: readonly string[] = ['unsigned', 'failed (check)', 'failed', 'stopped', 'blocked', 'denied', 'lost'];
+
+/** The word of a step whose task the engine has no record of, as a list of strings for the reason `TRIED_FROM` is one. */
+const LOST: readonly string[] = ['lost'];
 
 export const overItsCap = assume(overBudget, { pure: true });
 export const askedForARound = assume(askedAgain, { pure: true });
@@ -170,6 +180,15 @@ const standingSpec = spec<Stands>({
         output.own !== 'failed' ||
         output.status === 'over budget',
     },
+    overBudgetWhereATryOfALostTaskIsTheWayOn: {
+      description:
+        'A filed step over its cap whose task the engine lost reads over budget: a fresh try of it is the way on, and nothing is left to spend on one',
+      condition: ({ input: [step, run, , , , , s], output }) =>
+        !run.steps[step.name]?.taskId ||
+        overBudget(step, run, s) === undefined ||
+        !LOST.includes(output.own) ||
+        output.status === 'over budget',
+    },
     noTryNoHold: {
       description:
         'A step still running, cut off at its cap by its harness, or out of rounds reads its own status: no other session of it is the way on, so neither its budget nor its gate holds it',
@@ -178,9 +197,9 @@ const standingSpec = spec<Stands>({
     },
     aTryHeldOnlyOverItsOwnCap: {
       description:
-        'A step whose way on is a try of it (unsigned, failed, stopped, blocked, denied, or its check refused) is held only over its own cap, whatever its loop spends',
+        'A step whose way on is a try of it (unsigned, failed, stopped, blocked, denied, lost, or its check refused) is held only over its own cap, whatever its loop spends',
       condition: ({ input: [step, run, , , , , s], output }) =>
-        output.status !== 'over budget' || !TRIED_FROM.has(output.own) || overBudget(step, run, s) !== undefined,
+        output.status !== 'over budget' || !TRIED_FROM.includes(output.own) || overBudget(step, run, s) !== undefined,
     },
     aGateHoldsOnlyASignedStep: {
       description:

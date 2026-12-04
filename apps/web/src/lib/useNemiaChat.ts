@@ -41,7 +41,7 @@ const personEvent = (entry: ChatSent) =>
   }) satisfies ChatEvent;
 
 /** A write of the person's to her chat while it is out, or once the api refused it (the refusal's error, shown beside the control). */
-export type ChatWrite = { kind: 'out' } | { kind: 'refused'; error: Error };
+type ChatWrite = { kind: 'out' } | { kind: 'refused'; error: Error };
 
 /** An answer the person filed to an ask of hers: the picks it carried, where its write stands, and how many times they filed one. */
 export type ChatAnswering = { picks: readonly AskPick[]; write: ChatWrite; tries: number };

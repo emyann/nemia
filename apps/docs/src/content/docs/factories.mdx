@@ -277,9 +277,9 @@ What moves with the factory:
 What stays on the source: its runs, the cards runs were started from, and its folder's proposals, which refer to the
 source's runs and callers.
 
-- **`--volume <name>=<url|path>`** gives a volume something else on the target. Name the volume by its name (`nemia get volumes -n
-    <factory>` lists them), or by its path on the source if it has no name. Whether it is read-only or writable comes from the volume
-itself, never from the flag.
+- **`--volume <name>=<url|path>`** gives a volume something else on the target. Name the volume by its name, as
+  `nemia get volumes -n <factory>` lists them, or by its path on the source if it has no name. Whether it is read-only or writable
+  comes from the volume itself, never from the flag.
 - **Repositories** (writable volumes) are cloned on the target from their origins. For one with no origin, or one you'd rather take
   from elsewhere, give it a git URL or a folder of the target with `--volume`. A repository with neither is rejected, with the flag to
   use.

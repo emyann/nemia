@@ -23,8 +23,8 @@ import { story } from 'test-kit/checkpoints';
 import { bell, until, WAITED, type Waiter } from '../src/waits/index.ts';
 
 process.env.CLAUDE_CONFIG_DIR = scratch('ae-attached-follow-config-');
-const { holder, kept, lines, NAME, run } = await import('./attached-held.ts');
-const { filesOf, writeRun } = await import('../src/harness/claude/attached-file.ts');
+const { holder, kept, lines, NAME, plantRun, run } = await import('./attached-held.ts');
+const { filesOf } = await import('../src/harness/claude/attached-file.ts');
 const { isTranscriptCursor } = await import('../src/harness/transcript.ts');
 const { claudeCodeOps } = await import('../src/harness/claude/code.ts');
 
@@ -252,7 +252,7 @@ test(
   async (t) => {
     const { root, dir, request } = kept({ id: 'sid-follow-5', stream: true, transcript: true, hold: true });
     fs.mkdirSync(path.dirname(filesOf(root, NAME).run), { recursive: true });
-    writeRun(root, {
+    plantRun(root, {
       name: NAME,
       state: 'parked',
       owner: process.pid,

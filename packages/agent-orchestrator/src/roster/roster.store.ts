@@ -213,6 +213,7 @@ export const agentRead = Effect.fn('agentRead')(function* (
     skills: agent.skills?.join(', ') ?? null,
     harnessPrompt: agent.harnessPrompt ?? null,
     mcp: agent.mcp?.join(', ') ?? null,
+    overridable: agent.overridable?.join(', ') ?? null,
     source: source ?? '',
   } satisfies AgentReading;
 });

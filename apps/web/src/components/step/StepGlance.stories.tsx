@@ -80,10 +80,10 @@ export const ToCome: StoryObj<{ run: RunDetail }> = {
   play: ({ canvasElement }) => small(canvasElement, 'come'),
 };
 
-/** A step that failed. */
+/** A step whose check failed: it waits on a person to try it again, so it is a gate. */
 export const Failed: StoryObj<{ run: RunDetail }> = {
   args: { run: RUNS.failed },
-  play: ({ canvasElement }) => small(canvasElement, 'failed'),
+  play: ({ canvasElement }) => small(canvasElement, 'gate'),
 };
 
 /** A wait node not filed yet: the conditions it will wait on, with no state yet, and no agent or budget. */

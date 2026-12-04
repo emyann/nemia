@@ -10,7 +10,7 @@ import type { Quota } from './api/quota.ts';
 import type { Version } from './api/version.ts';
 import { daemonSentence, daemonWords } from './daemon.ts';
 import { openRows } from './factory.ts';
-import type { FeedStatus } from './feed.ts';
+import type { FeedStatus } from './feedStatus.ts';
 import { lastWords, quotaTitle, type WindowWords, windowWords } from './quota.ts';
 import { stepState } from './status.ts';
 import { troubleOf } from './api/read.ts';

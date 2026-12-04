@@ -36,7 +36,7 @@ const opening = (words: string) => `${words.charAt(0).toUpperCase()}${words.slic
 export type PauseState = 'running' | 'pausing' | 'paused' | 'reading';
 
 /** What the pause's popover offers and shows in a state: its heading, the actions it lists, and the trigger's icon. */
-export type PauseOffers = {
+type PauseOffers = {
   heading: string;
   pause: boolean;
   stopNow: boolean;

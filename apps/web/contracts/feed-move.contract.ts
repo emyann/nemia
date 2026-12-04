@@ -7,7 +7,7 @@
  * replaced. A move is said to the page when it changes the status, and a follower that begins says where it starts, whatever was held.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import type { FeedStatus } from '../src/lib/feed.ts';
+import type { FeedStatus } from '../src/lib/feedStatus.ts';
 
 /**
  * What the stream tells the feed: a follower begins (`begin`), the stream opens (`opened`), the api cannot read the feed

@@ -5,11 +5,11 @@
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { QueryClient, type QueryKey } from '@tanstack/react-query';
+import type { FeedStatus } from '../src/lib/feedStatus.ts';
 import { END_GRACE_MS, type Frames, type StreamLike } from '../src/lib/follow.ts';
 import {
   FALLBACK_MS,
   type FeedStart,
-  type FeedStatus,
   filterOf,
   FLUSH_MS,
   feedNow,

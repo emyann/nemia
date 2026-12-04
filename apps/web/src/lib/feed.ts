@@ -2,14 +2,9 @@ import type { QueryKey } from '@tanstack/react-query';
 import { Option, Schema } from 'effect';
 import { FeedStreamLine, FeedStreamUnreadable } from 'objects';
 import type { FeedSignal } from '../../contracts/feed-move.contract.ts';
+import type { FeedStatus } from './feedStatus.ts';
 import { feedMove } from './feedMove.ts';
 import { END_GRACE_MS, type Frames, type StreamLike } from './follow.ts';
-
-/**
- * Whether the board follows the workflow feed: `connecting` until its stream first opens, `open` while it does, `down` while it cannot —
- * dropped and being resumed, refused, or unreadable on the api's side. What the root's header says as `data-feed`.
- */
-export type FeedStatus = 'connecting' | 'open' | 'down';
 
 /**
  * What the feed's stream names each event, as the api's `feedEventOf` does: the store's pause put or lifted, a daemon that took the

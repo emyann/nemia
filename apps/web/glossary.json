@@ -342,6 +342,7 @@
         "is": "machine",
         "files": [
           "apps/web/src/lib/feed.ts",
+          "apps/web/src/lib/feedStatus.ts",
           "apps/web/src/lib/feedMove.ts",
           "apps/web/contracts/feed-move.contract.ts"
         ],

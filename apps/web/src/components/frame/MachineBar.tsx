@@ -6,7 +6,7 @@ import { quotaQuery } from '@/lib/api/quota';
 import { openRunsQuery } from '@/lib/api/runs';
 import { versionQuery } from '@/lib/api/version';
 import type { Bar } from '@/lib/bar';
-import type { FeedStatus } from '@/lib/feed';
+import type { FeedStatus } from '@/lib/feedStatus';
 import { atWork, atWorkWords, type DaemonTone, daemonDot, FEED_WORDS, quotaShort, tickWord, versionWords } from '@/lib/footer';
 import type { Presence } from '@/lib/presence';
 import { useBar } from '@/lib/useBar';

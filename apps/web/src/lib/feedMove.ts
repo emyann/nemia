@@ -1,5 +1,5 @@
 import type { FeedMoveOf, FeedSignal } from '../../contracts/feed-move.contract.ts';
-import type { FeedStatus } from './feed.ts';
+import type { FeedStatus } from './feedStatus.ts';
 
 /**
  * Each signal of the feed's stream: where it moves the status (`to`), whether a cut feed's ending holds it back (`endingHolds`), and

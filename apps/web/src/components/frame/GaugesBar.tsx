@@ -9,7 +9,7 @@ import { daemonQuery } from '@/lib/api/daemon';
 import { openRunsQuery } from '@/lib/api/runs';
 import { quotaQuery } from '@/lib/api/quota';
 import { versionQuery } from '@/lib/api/version';
-import type { FeedStatus } from '@/lib/feed';
+import type { FeedStatus } from '@/lib/feedStatus';
 import { atWork, atWorkWords, FEED_WORDS, versionWords } from '@/lib/footer';
 import { DaemonLine } from './DaemonLine';
 import { BarPanel } from './BarPanel';

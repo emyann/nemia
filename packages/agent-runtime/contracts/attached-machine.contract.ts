@@ -46,8 +46,7 @@ export type AttachedMove =
   | { readonly kind: 'refused' };
 
 /** The word a run file says after `move`, made at `from`; undefined where the move was refused and nothing is written. */
-const lands = (from: AttachedFrom, move: AttachedMove) =>
-  move.kind === 'edge' ? move.to : move.kind === 'stays' ? from : undefined;
+const lands = (from: AttachedFrom, move: AttachedMove) => (move.kind === 'edge' ? move.to : move.kind === 'stays' ? from : undefined);
 
 /** A word a holder still runs the session in: at work, idle between turns, or let go for the next holder. */
 const open = (from: AttachedFrom) => from === 'working' || from === 'idle' || from === 'parked';
@@ -71,24 +70,20 @@ const attachedMoveSpec = spec<(from: AttachedFrom, event: AttachedEvent) => Atta
     },
     onlyAnOpenSessionIsTakenUp: {
       description: 'A take-up resumes the session at work exactly where a holder still runs it, let go or not; never an ended one',
-      condition: ({ input: [from, event], output }) =>
-        event !== 'taken-up' || lands(from, output) === (open(from) ? 'working' : undefined),
+      condition: ({ input: [from, event], output }) => event !== 'taken-up' || lands(from, output) === (open(from) ? 'working' : undefined),
     },
     wordsPutAHeldSessionAtWork: {
       description:
         'Words heard, a cut told or a turn that left words unanswered put a held session at work; a parked file is the last word of the holder that let it go, and an ended one is over',
-      condition: ({ input: [from, event], output }) =>
-        event !== 'worked' || lands(from, output) === (held(from) ? 'working' : undefined),
+      condition: ({ input: [from, event], output }) => event !== 'worked' || lands(from, output) === (held(from) ? 'working' : undefined),
     },
     aHeldTurnEndsIdle: {
       description: 'A turn that ended with nothing owed leaves a held session idle, and is refused on any other file',
-      condition: ({ input: [from, event], output }) =>
-        event !== 'waited' || lands(from, output) === (held(from) ? 'idle' : undefined),
+      condition: ({ input: [from, event], output }) => event !== 'waited' || lands(from, output) === (held(from) ? 'idle' : undefined),
     },
     aLetGoParksWhatIsHeld: {
       description: 'A let-go parks a session at work or idle, and is refused on a file already parked, ended or absent',
-      condition: ({ input: [from, event], output }) =>
-        event !== 'let-go' || lands(from, output) === (held(from) ? 'parked' : undefined),
+      condition: ({ input: [from, event], output }) => event !== 'let-go' || lands(from, output) === (held(from) ? 'parked' : undefined),
     },
     aReleaseTouchesOnlyAParkedFile: {
       description: 'Taking the process facts of a let-go off leaves a parked file parked, and writes no other file',
@@ -105,8 +100,7 @@ const attachedMoveSpec = spec<(from: AttachedFrom, event: AttachedEvent) => Atta
       description:
         'An end lands on its own word from any open file, the take-up of one left behind included, and is refused where none stands or one already ended',
       condition: ({ input: [from, event], output }) =>
-        (event !== 'completed' && event !== 'failed' && event !== 'canceled') ||
-        lands(from, output) === (open(from) ? event : undefined),
+        (event !== 'completed' && event !== 'failed' && event !== 'canceled') || lands(from, output) === (open(from) ? event : undefined),
     },
   },
 });

@@ -533,7 +533,8 @@
         "files": [
           "packages/objects/src/words.ts",
           "packages/agent-orchestrator/src/tick/assess.ts",
-          "packages/agent-orchestrator/src/run-ending/run-ending.ts"
+          "packages/agent-orchestrator/src/run-ending/run-ending.ts",
+          "packages/agent-orchestrator/contracts/run-ending.contract.ts"
         ],
         "reader": "assess",
         "tables": [
@@ -548,7 +549,8 @@
       "lifecycle": {
         "is": "implicit",
         "files": [
-          "packages/objects/src/words.ts"
+          "packages/objects/src/words.ts",
+          "packages/objects/contracts/codes.contract.ts"
         ]
       }
     },
@@ -562,7 +564,7 @@
       }
     },
     {
-      "term": "Mcp state",
+      "term": "MCP state",
       "meaning": "what a harness reports of an MCP server.",
       "type": "McpState",
       "lifecycle": {

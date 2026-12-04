@@ -170,7 +170,7 @@ const itemOf = (term: Term) => {
   if (life?.is === 'worked-out')
     children.push({ type: 'text', value: ' Worked out by ' }, { type: 'inlineCode', value: life.reader }, { type: 'text', value: '.' });
   if (life?.is === 'implicit') children.push({ type: 'text', value: ' A lifecycle not yet one machine.' });
-  if (life?.is === 'not-a-lifecycle') children.push({ type: 'text', value: ` Not a lifecycle: ${life.why}` });
+  if (life?.is === 'not-a-lifecycle') children.push({ type: 'text', value: ` Not a lifecycle: ${life.why.replace(/\.$/, '')}.` });
   if (term.retired?.length)
     children.push(
       { type: 'text', value: ' Retired: ' },

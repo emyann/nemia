@@ -32,7 +32,7 @@ export const SCANNED = [
 ] as const;
 
 /** The four things a closed state type is. */
-export const KINDS = ['machine', 'worked-out', 'implicit', 'not-a-lifecycle'] as const;
+const KINDS = ['machine', 'worked-out', 'implicit', 'not-a-lifecycle'] as const;
 
 /** A row that registers a type: where it is written, what it is, and its words, sorted. */
 export type Row = { table: string; term: string; type: string; workspace: string; lifecycle: Lifecycle; words: string[] };
@@ -41,7 +41,7 @@ export type Row = { table: string; term: string; type: string; workspace: string
 export type Counts = Record<string, Record<string, number>>;
 
 /** A call of a machine's writer: the machine's type, the writer, and the file that calls it. */
-export type WriterCall = { type: string; writer: string; file: string };
+type WriterCall = { type: string; writer: string; file: string };
 
 const SHAPES = {
   machine: "{ is: 'machine', files: [...], move: '<function>', store: '<file>', writers: ['<function>'], tables: ['<name>'] }",
@@ -127,7 +127,7 @@ function optionsOf(root: string, workspace: string) {
  * The key of a set of words, which says a type whatever its alias.
  * @param words The words, sorted.
  */
-export const keyOf = (words: readonly string[]) => words.join('|');
+const keyOf = (words: readonly string[]) => words.join('|');
 
 /**
  * Each row of `tables` that registers a type, with the type's words, and what is wrong with the registry: a malformed lifecycle, a row with
@@ -207,7 +207,7 @@ export const unregistered = (closed: readonly Closed[], rows: readonly Row[]) =>
 };
 
 /** What one scan of the workspaces found: the comparisons counted, and each call of a machine's writer. */
-export type Scan = { counts: Counts; writerCalls: WriterCall[] };
+type Scan = { counts: Counts; writerCalls: WriterCall[] };
 
 /**
  * Builds a program for each of `scanned` that holds a source, from its tsconfig, and reads each source: a comparison of a registered
@@ -309,7 +309,7 @@ export function scan(root: string, listed: readonly string[], rows: readonly Row
 }
 
 /** The place of the baseline, as a refusal names it. */
-export const BASELINE = 'tools/guards/test/machines.baseline.ts';
+const BASELINE = 'tools/guards/test/machines.baseline.ts';
 
 /**
  * Rule (b): what the counts and the baseline disagree on, each a sentence naming the fix: a file the baseline does not hold, a count above
@@ -377,15 +377,10 @@ export function strayWrites(root: string, calls: readonly WriterCall[], rows: re
   return [...new Set(stray), ...unnamed] satisfies string[];
 }
 
-/** Today's registry, comparisons and writer calls over the repository. */
-export const repositoryMeasure = () => {
+if (import.meta.main) {
   const listed = files();
   const { rows, faults } = registry(REPO, tablesIn(REPO), listed);
-  return { listed, rows, faults, ...scan(REPO, listed, rows) };
-};
-
-if (import.meta.main) {
-  const { counts, faults, rows } = repositoryMeasure();
+  const { counts } = scan(REPO, listed, rows);
   for (const fault of [...faults, ...unregistered(repositoryHits().closed, rows)]) console.error(fault);
   const types = Object.keys(counts).sort();
   console.log('export const COMPARED_COUNTS: Readonly<Record<string, Readonly<Record<string, number>>>> = {');

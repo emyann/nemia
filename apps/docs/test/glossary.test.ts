@@ -56,7 +56,7 @@ const FIXTURE = {
       lifecycle: { is: 'worked-out', files: ['packages/rt/src/task.ts'], reader: 'readOf', tables: [] },
     },
     { term: 'Loose', meaning: 'a loose one.', lifecycle: { is: 'implicit', files: ['packages/rt/src/task.ts'] } },
-    { term: 'Said', meaning: 'a word.', lifecycle: { is: 'not-a-lifecycle', why: 'a reading of a file.' } },
+    { term: 'Said', meaning: 'a word.', lifecycle: { is: 'not-a-lifecycle', why: 'a reading of a file' } },
   ]),
   'packages/rt/src/task.ts': 'export interface Task { id: string }\nexport type Attempt = { n: number };\n',
   'packages/orch/src/inbox/glossary.json': table('planning', 'packages/orch/src/inbox', [

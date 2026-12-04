@@ -448,7 +448,8 @@
       "lifecycle": {
         "is": "implicit",
         "files": [
-          "packages/objects/src/words.ts"
+          "packages/objects/src/words.ts",
+          "packages/objects/contracts/codes.contract.ts"
         ]
       },
       "see": {
@@ -763,7 +764,13 @@
         "is": "implicit",
         "files": [
           "packages/objects/src/words.ts",
-          "packages/agent-orchestrator/src/record/record.ts"
+          "packages/agent-orchestrator/src/record/record.ts",
+          "packages/agent-orchestrator/contracts/gate.contract.ts",
+          "packages/agent-orchestrator/contracts/holds-open.contract.ts",
+          "packages/agent-orchestrator/contracts/join.contract.ts",
+          "packages/agent-orchestrator/contracts/raise.contract.ts",
+          "packages/agent-orchestrator/contracts/standing.contract.ts",
+          "packages/agent-orchestrator/contracts/step-machine.contract.ts"
         ]
       },
       "see": {

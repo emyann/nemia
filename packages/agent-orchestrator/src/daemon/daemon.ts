@@ -357,7 +357,10 @@ export function daemonLine(standing: DaemonStanding, now: number) {
  */
 export const daemonText = (file: DaemonFile) => `${JSON.stringify(file, null, 2)}\n`;
 
-/** Whether a daemon ticks the store: read off its lease, never kept. */
+/**
+ * Whether a daemon ticks the store: read off its lease, never kept.
+ * @public Named so its glossary row can register it.
+ */
 export type LivenessState = 'up' | 'down';
 
 /** Whether a daemon ticks the store, read off its lease at `at`, with its line (`daemonLine`): what `nemia watch` says when it changes. */

@@ -44,11 +44,6 @@ export const COMPARED_COUNTS: Readonly<Record<string, Readonly<Record<string, nu
     'packages/agent-orchestrator/src/needs/fix.verb.ts': 2,
     'packages/agent-orchestrator/src/release/upgrade-job.verb.ts': 1,
   },
-  LifecycleState: {
-    'packages/agent-runtime/contracts/decide.contract.ts': 4,
-    'packages/agent-runtime/contracts/lifecycle.contract.ts': 17,
-    'packages/agent-runtime/contracts/phase.contract.ts': 9,
-  },
   PauseState: {
     'apps/web/src/components/frame/PauseButton.tsx': 9,
   },
@@ -68,7 +63,6 @@ export const COMPARED_COUNTS: Readonly<Record<string, Readonly<Record<string, nu
     'packages/agent-orchestrator/contracts/card-state.contract.ts': 8,
     'packages/agent-orchestrator/src/inbox/inbox.ts': 1,
     'packages/agent-orchestrator/src/inbox/resend.ts': 1,
-    'packages/objects/contracts/codes.contract.ts': 6,
   },
   RunStatusWord: {
     'apps/web/src/lib/decide.ts': 2,
@@ -77,7 +71,6 @@ export const COMPARED_COUNTS: Readonly<Record<string, Readonly<Record<string, nu
     'apps/web/src/lib/hold.ts': 3,
     'apps/web/src/lib/prune.ts': 1,
     'apps/web/src/lib/runResult.ts': 3,
-    'packages/agent-orchestrator/contracts/run-ending.contract.ts': 6,
     'packages/agent-orchestrator/contracts/slot-settled.contract.ts': 3,
     'packages/agent-orchestrator/contracts/waited-run.contract.ts': 6,
     'packages/agent-orchestrator/src/branches/branches.ts': 4,
@@ -107,17 +100,10 @@ export const COMPARED_COUNTS: Readonly<Record<string, Readonly<Record<string, nu
     'apps/web/src/lib/status.ts': 2,
     'apps/web/src/lib/stepPart.ts': 3,
     'packages/agent-orchestrator/src/phase/phase.ts': 2,
-    'packages/objects/contracts/codes.contract.ts': 1,
     'packages/objects/src/codes.ts': 1,
   },
   StepStatus: {
     'apps/web/src/components/gate/Raise.tsx': 1,
-    'packages/agent-orchestrator/contracts/gate.contract.ts': 4,
-    'packages/agent-orchestrator/contracts/holds-open.contract.ts': 7,
-    'packages/agent-orchestrator/contracts/join.contract.ts': 14,
-    'packages/agent-orchestrator/contracts/raise.contract.ts': 2,
-    'packages/agent-orchestrator/contracts/standing.contract.ts': 46,
-    'packages/agent-orchestrator/contracts/step-machine.contract.ts': 14,
     'packages/agent-orchestrator/src/adopt/run-adopt.verb.ts': 1,
     'packages/agent-orchestrator/src/brief/brief-sections.ts': 5,
     'packages/agent-orchestrator/src/decide/decide.ts': 5,
@@ -142,7 +128,6 @@ export const COMPARED_COUNTS: Readonly<Record<string, Readonly<Record<string, nu
   TaskPhase: {
     'packages/agent-orchestrator/src/nemia/keep.verb.ts': 1,
     'packages/agent-orchestrator/src/views/views-words.ts': 2,
-    'packages/agent-runtime/contracts/phase.contract.ts': 7,
     'packages/agent-runtime/src/core/admission.ts': 3,
     'packages/agent-runtime/src/core/engine/engine.ts': 1,
     'packages/agent-runtime/src/service/test-engine.ts': 8,

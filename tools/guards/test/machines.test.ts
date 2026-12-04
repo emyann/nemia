@@ -18,9 +18,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { COMPARED_COUNTS } from './machines.baseline.ts';
 import { openStates, repositoryHits } from './closed-state.ts';
-import { countBreaks, registry, repositoryMeasure, scan, strayWrites, unregistered, type Counts, type Row } from './machines.ts';
+import { countBreaks, registry, SCANNED, scan, strayWrites, unregistered, type Counts, type Row } from './machines.ts';
 import { tablesIn } from '../../../apps/docs/src/glossary.ts';
-import { REPO } from 'test-kit/repo';
+import { files, REPO } from 'test-kit/repo';
 import { scratch } from 'test-kit/scratch';
 
 /** A scratch root holding each of `planted`, by its path from the root, and the list git would give of it. */
@@ -210,33 +210,66 @@ test('REFUSED: one type registered by two rows', () => {
   refusedOnce(faults, 'S', 'Twin');
 });
 
-/** The repository's measure, taken once for the tests below: the registry, the comparisons and the writers' calls. */
-const repository = repositoryMeasure();
-const closed = repositoryHits().closed;
+/** The files git lists, and the registry of the tables, read once by the first test that asks. */
+const listed = files();
+let registered: ReturnType<typeof registry> | undefined;
+const known = () => (registered ??= registry(REPO, tablesIn(REPO), listed));
+
+/** What each test of the repository took: its name, its wall time and the heap it left, for the last test to hold to the suite's bounds. */
+const measured: { name: string; ms: number; heap: number }[] = [];
+
+/** Runs `work`, noting the time it took and the heap after it. */
+const measure = <T>(name: string, work: () => T) => {
+  const start = performance.now();
+  const done = work();
+  measured.push({ name, ms: performance.now() - start, heap: process.memoryUsage().heapUsed });
+  return done;
+};
 
 const lifecycleOf = (rows: readonly Row[], type: string) => rows.find((row) => row.type === type)?.lifecycle.is;
 
+/** The baseline's entries under `workspace`. */
+const sliceOf = (workspace: string) =>
+  Object.fromEntries(
+    Object.entries(COMPARED_COUNTS)
+      .map(([type, held]) => [type, Object.fromEntries(Object.entries(held).filter(([file]) => file.startsWith(`${workspace}/`)))] as const)
+      .filter(([, held]) => Object.keys(held).length > 0),
+  ) satisfies Counts;
+
 test('the repository: every lifecycle of a glossary row is well made and resolves to its words', () => {
-  assert.deepEqual(repository.faults, []);
-  assert.equal(lifecycleOf(repository.rows, 'PauseMode'), 'machine');
-  assert.equal(lifecycleOf(repository.rows, 'RunMark'), 'machine');
-  assert.equal(lifecycleOf(repository.rows, 'LifecycleState'), 'machine');
-  assert.equal(lifecycleOf(repository.rows, 'RunStatusWord'), 'worked-out');
-  assert.equal(lifecycleOf(repository.rows, 'CardState'), 'implicit');
+  const { rows, faults } = measure('registry', known);
+  assert.deepEqual(faults, []);
+  assert.equal(lifecycleOf(rows, 'PauseMode'), 'machine');
+  assert.equal(lifecycleOf(rows, 'RunMark'), 'machine');
+  assert.equal(lifecycleOf(rows, 'LifecycleState'), 'machine');
+  assert.equal(lifecycleOf(rows, 'RunStatusWord'), 'worked-out');
+  assert.equal(lifecycleOf(rows, 'CardState'), 'implicit');
 });
 
 test('the repository: each closed state at a door is registered', () => {
+  const closed = measure('doors', () => repositoryHits().closed);
   assert.ok(closed.length > 0, 'the walk finds closed states');
-  assert.deepEqual(unregistered(closed, repository.rows), []);
+  assert.deepEqual(unregistered(closed, known().rows), []);
 });
 
-test('the repository: each comparison of a registered lifecycle with a word outside its files is held by the baseline, which only shrinks', () => {
-  assert.deepEqual(
-    countBreaks(repository.counts, COMPARED_COUNTS, repository.rows, (file) => fs.existsSync(path.join(REPO, file))),
-    [],
+for (const workspace of SCANNED)
+  test(`the repository: in ${workspace}, each comparison outside a type's files is held by the baseline, and each machine's writers are called from its store`, () => {
+    const { rows } = known();
+    const { counts, writerCalls } = measure(workspace, () => scan(REPO, listed, rows, [workspace]));
+    assert.deepEqual(
+      countBreaks(counts, sliceOf(workspace), rows, (file) => fs.existsSync(path.join(REPO, file))),
+      [],
+    );
+    assert.deepEqual(strayWrites(REPO, writerCalls, rows), []);
+  });
+
+test("the guard's own measure stays inside the suite's bounds: each workspace's scan well under the test timeout, the heap under 2 GB", () => {
+  assert.equal(measured.length, SCANNED.length + 2, 'every measure ran before this one');
+  const slowest = measured.reduce((a, b) => (b.ms > a.ms ? b : a));
+  const heap = measured.reduce((a, b) => (b.heap > a.heap ? b : a));
+  assert.ok(slowest.ms < 100_000, `${slowest.name} took ${Math.round(slowest.ms)} ms, near the 120 s a test is given: split it further`);
+  assert.ok(
+    heap.heap < 2 * 1024 ** 3,
+    `${heap.name} left ${Math.round(heap.heap / 2 ** 20)} MB of heap: build its program, and drop it, in smaller parts`,
   );
-});
-
-test('the repository: each machine’s writers are called from its store alone, and the store names its move', () => {
-  assert.deepEqual(strayWrites(REPO, repository.writerCalls, repository.rows), []);
 });

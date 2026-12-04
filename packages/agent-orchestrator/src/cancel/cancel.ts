@@ -4,7 +4,10 @@ import { holdsTheRun } from '../phase/phase.ts';
 import { assess, type Assessment, type AssessRead } from '../tick/assess.ts';
 import type { RunStatusWord } from 'objects';
 
-/** The statuses of a run that needs no calling off: a reading of its status, never a state of its own. */
+/**
+ * The statuses of a run that needs no calling off: a reading of its status, never a state of its own.
+ * @public Named so its glossary row can register it.
+ */
 export type FinishedStatus = Extract<RunStatusWord, 'succeeded' | 'failed'>;
 
 /**

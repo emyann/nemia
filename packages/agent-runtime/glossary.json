@@ -263,7 +263,8 @@
         "is": "worked-out",
         "files": [
           "packages/agent-runtime/src/core/session.ts",
-          "packages/agent-runtime/src/core/phase.ts"
+          "packages/agent-runtime/src/core/phase.ts",
+          "packages/agent-runtime/contracts/phase.contract.ts"
         ],
         "reader": "phaseOf",
         "tables": [
@@ -423,7 +424,10 @@
         "files": [
           "packages/agent-runtime/src/core/lifecycle.ts",
           "packages/agent-runtime/src/core/phase.ts",
-          "packages/agent-runtime/src/core/domain.ts"
+          "packages/agent-runtime/src/core/domain.ts",
+          "packages/agent-runtime/contracts/decide.contract.ts",
+          "packages/agent-runtime/contracts/lifecycle.contract.ts",
+          "packages/agent-runtime/contracts/phase.contract.ts"
         ],
         "move": "transition",
         "store": "packages/agent-runtime/src/core/engine/engine.ts",

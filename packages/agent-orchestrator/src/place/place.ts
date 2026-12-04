@@ -61,7 +61,10 @@ type Rooted = { readonly root: string | null };
  */
 export type Opened = { readonly repo: string; readonly baseRef: string; readonly branch: string };
 
-/** The two answers of a follow that moved nothing and say why: a reading of the checkout, never kept. */
+/**
+ * The two answers of a follow that moved nothing and say why: a reading of the checkout, never kept.
+ * @public Named so its glossary row can register it.
+ */
 export type FollowStopped = 'left' | 'unfetched';
 
 /**

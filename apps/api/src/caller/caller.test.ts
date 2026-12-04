@@ -339,6 +339,49 @@ test("REFUSED a renewal: a bearer, an agent's token or a session's in the cookie
   assert.equal(write.headers.get('set-cookie'), null, "a write by the person's cookie");
 });
 
+test('Forget stays forgotten: a read sent before DELETE /api/session but answered after it sets no cookie; a sign-in renews again', async () => {
+  const { app: board, runtime } = appOf(Layer.mergeAll(liveOf(), Engine.over(standIn().layer), stand().layer));
+  const cookie = `${TOKEN_COOKIE}=${personToken}`;
+  let reach = () => {};
+  const reached = new Promise<void>((resolve) => {
+    reach = resolve;
+  });
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  const held = new Hono<ApiEnv>()
+    .use(async (c, next) => {
+      c.set('runtime', runtime);
+      await next();
+    })
+    .use(callerGate)
+    .get('/api/held', async (c) => {
+      reach();
+      await answered;
+      return c.json({});
+    })
+    .onError(answerError);
+  const read = held.request('/api/held', { headers: { cookie } });
+  await reached;
+  const forget = await board.request('http://127.0.0.1:8787/api/session', {
+    method: 'DELETE',
+    headers: { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin', cookie },
+  });
+  assert.equal(forget.status, 200);
+  answer();
+  const late = await read;
+  assert.equal(late.status, 200);
+  assert.equal(late.headers.get('set-cookie'), null, 'the read answered after Forget signs the browser in again');
+  const signIn = await board.request('http://127.0.0.1:8787/api/session', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin', authorization: `Bearer ${personToken}` },
+    body: '{}',
+  });
+  assert.equal(signIn.status, 200);
+  assert.equal(setCookieOf(await board.request('/api/runs', { headers: { cookie } }))[0], cookie, 'signed in again, a read renews');
+});
+
 /** A session request of `method` on `on`, as the board sends one: JSON, from its own page, presenting `bearer` where given. */
 const session = (
   on: () => ReturnType<typeof appOver>,

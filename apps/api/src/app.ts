@@ -28,6 +28,7 @@ import { openapi, REFERENCE_BUNDLE, referenceOf } from './openapi/index.ts';
 import { mcpPort, type PortSkills, SKILLS_CACHE_HINT } from './mcp/index.ts';
 import { saidRequest } from './request/request.ts';
 import { Followings } from './steps/index.ts';
+import { Forgotten } from './server/index.ts';
 import { Engine } from './store.ts';
 import { UpgradeStarts } from './upgrades/index.ts';
 
@@ -55,7 +56,8 @@ export const answerError: ErrorHandler = (err, c) => {
  * (`McpAsker`, `QuotaAsker`), reads that have kept nothing yet (`ReadMemo`), the one permit an upgrade's start is filed under
  * (`UpgradeStarts`), an informer of each run's judgement holding none, which the
  * daemon's passes fill and every request reads (`informerLayer`: one per app, so the store's daemon and the board's reads judge a run
- * once), the steps followed live, none yet (`Followings`), the hub the feed's lines are published to as the process's daemon writes them
+ * once), the steps followed live, none yet (`Followings`), the tokens Forget
+ * cleared from a browser, none yet (`Forgotten`), the hub the feed's lines are published to as the process's daemon writes them
  * (`feedHubLayer`), the hub the store's writes are published to, which wakes the daemon's loops as the handlers write
  * (`storeWritesLayer`), the git place (`gitPlaceLayer`), and the memory of the store's machine needs (`needsMemoryLayer`): one per app,
  * which the daemon's sweep fills (`up`, given the app's context in main.ts), its passes read to hold a run on a missing need, and the
@@ -79,6 +81,7 @@ export const liveOf = (env: NodeJS.ProcessEnv = process.env) =>
     UpgradeStarts.live,
     informerLayer(),
     Followings.live,
+    Forgotten.live,
     feedHubLayer(),
     storeWritesLayer(),
     gitPlaceLayer,

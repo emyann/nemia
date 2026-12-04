@@ -32,6 +32,7 @@ import { routeOf } from './request/request.ts';
 import { type Place, placeFor } from './factory/place.ts';
 import { QuotaAsker } from './gauges/quota.ts';
 import { Followings } from './steps/following.ts';
+import { Forgotten } from './server/forgotten.ts';
 import type { UpgradeStarts } from './upgrades/index.ts';
 import { Engine, type RequestTrace, StoreConfig, StoreRoot } from './store.ts';
 import type { StepRun } from './step/step.ts';
@@ -106,7 +107,8 @@ export const AnswerBound = Context.Reference<number>('api/AnswerBound', { defaul
 
 /**
  * Every service a handler may read: what an app's layer provides whole, the steps followed live among them (`Followings`), the one
- * permit an upgrade's start is filed under (`UpgradeStarts`), and the place the package's programs ask (`PlaceService`).
+ * permit an upgrade's start is filed under (`UpgradeStarts`), the tokens Forget cleared from a browser (`Forgotten`), and the place the
+ * package's programs ask (`PlaceService`).
  */
 export type Services =
   | ApiConfig
@@ -118,6 +120,7 @@ export type Services =
   | ReadMemo
   | UpgradeStarts
   | Followings
+  | Forgotten
   | PlaceService;
 
 /** The runtime an app runs its handlers on, built once from its layer. */
@@ -172,6 +175,8 @@ export type Served = {
    */
   informer: InformerMemo | undefined;
   followings: Followings['Service'];
+  /** The tokens Forget cleared from a browser (`Forgotten`), which a sign-in and a sign-out write. */
+  forgotten: Forgotten['Service'];
   beats: BeatsShape;
   /** The most an answer's JSON is, in characters, before the api refuses it (`AnswerBound`). */
   answerMost: number;
@@ -261,6 +266,7 @@ export const served = <A>(c: RequestContext<ApiEnv>, handle: (s: Served) => A | 
           memo: yield* ReadMemo,
           informer: yield* Informer,
           followings: yield* Followings,
+          forgotten: yield* Forgotten,
           beats: yield* Beats,
           answerMost: yield* AnswerBound,
           caller: c.var.caller,

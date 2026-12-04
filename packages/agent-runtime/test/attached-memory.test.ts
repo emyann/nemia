@@ -7,11 +7,11 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'vitest';
 import { Effect } from 'effect';
 import { RunnerError } from '../src/harness/error.ts';
-import { filesOf, writeRun } from '../src/harness/claude/attached-file.ts';
+import { filesOf } from '../src/harness/claude/attached-file.ts';
 import { scopeRefusal } from '../src/harness/cgroup.ts';
 import { story, outlived } from 'test-kit/checkpoints';
 import { until, WAITED } from '../src/waits/index.ts';
-import { holder, kept, lines, NAME, run } from './attached-held.ts';
+import { holder, kept, lines, NAME, plantRun, run } from './attached-held.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -46,7 +46,7 @@ describe('a held session under a memory limit, on a host that makes no scope', W
   s.test('REFUSED: a parked limited session a holder that makes no scope takes up ends failed, and is not taken up again', async (st) => {
     const { root, dir, request } = kept({});
     fs.mkdirSync(path.dirname(filesOf(root, NAME).run), { recursive: true });
-    writeRun(root, {
+    plantRun(root, {
       name: NAME,
       state: 'parked',
       owner: process.pid,

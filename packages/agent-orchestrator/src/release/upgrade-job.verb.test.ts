@@ -23,7 +23,7 @@ import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
 import { writeStoreFloor } from './archive.store.ts';
 import type { Running } from './release.ts';
 import { releaseDir, releasesDir, writeReleaseFile } from './release.store.ts';
-import { writeUpgradeRecord } from './upgrade-job.store.ts';
+import { readUpgradeRecord, writeUpgradeRecord } from './upgrade-job.store.ts';
 import { ASKED_PRIORITY } from '../status/status.ts';
 import { followUpgrade, RunningCode, startUpgrade, upgradeOf, upgradesRead } from './upgrade-job.verb.ts';
 
@@ -165,6 +165,37 @@ test('a server that runs code from a repository has no release to go back to, an
   assert.deepEqual(await checkout(upgradesRead()), { previous: null, last: null });
   const started = await checkout(startUpgrade({ tag: 'v1.4.0' }));
   assert.equal(started.from, undefined);
+});
+
+test('an upgrade whose task the engine holds no filing of is no upgrade: read by id and followed it is refused, naming how to start one', async () => {
+  fs.rmSync(path.join(ROOT, 'upgrades'), { recursive: true, force: true });
+  writeUpgradeRecord(ROOT, { id: 'upgrade-lost', tag: 'v1.4.0', taskId: 'upgrade-lost', startedAt: new Date().toISOString() });
+  const read = await refusedBy(upgradeOf('upgrade-lost'));
+  assert.ok(read instanceof Missing);
+  assert.match(read.message, /POST \/api\/upgrades/);
+  const followed = await refusedBy(Effect.flatMap(followUpgrade('upgrade-lost', 1), (s) => Stream.runCollect(s)));
+  assert.ok(followed instanceof Missing);
+  assert.equal((await run(upgradesRead())).last, null);
+  assert.equal((await run(startUpgrade({ tag: 'v1.4.0' }))).phase, 'pending');
+});
+
+test("a start writes the upgrade's record before it files the task, so a filed task always has one", async () => {
+  fs.rmSync(path.join(ROOT, 'upgrades'), { recursive: true, force: true });
+  const e = engineOf(engine().layer);
+  const held: boolean[] = [];
+  const watched = {
+    ...e,
+    file: (spec: Parameters<typeof e.file>[0]) => {
+      held.push(spec.id !== undefined && readUpgradeRecord(ROOT, spec.id) !== undefined);
+      return e.file(spec);
+    },
+  } satisfies typeof e;
+  await runOver(
+    runWith,
+    () => stand().layer,
+    ENV,
+  )(watched, startUpgrade({ tag: 'v1.4.0' }).pipe(Effect.provideService(RunningCode, () => RUNNING)));
+  assert.deepEqual(held, [true]);
 });
 
 test('an upgrade whose task the engine has forgotten holds no start back, and is no last upgrade to read', async () => {

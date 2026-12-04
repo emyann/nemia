@@ -4,6 +4,7 @@ import { Link2 } from 'lucide-react';
 import { Button } from '@/components/ui/ds';
 import { askPairing, claimPairing } from '@/lib/api/pairing';
 import { signIn } from '@/lib/api/session';
+import { pairingRead } from '@/lib/pairingRead';
 import { clientNameOf } from '@/lib/setup';
 import { Pending } from '@/components/look';
 
@@ -60,20 +61,21 @@ export function PairBrowser() {
     queryKey: ['pair-claim', asked?.id],
     queryFn: () => claimPairing(asked?.id ?? '', asked?.secret ?? ''),
     enabled: asked !== undefined,
-    refetchInterval: (query) => (query.state.status === 'success' && query.state.data?.phase === 'waiting' ? CLAIM_EVERY_MS : false),
+    refetchInterval: (query) =>
+      query.state.status === 'success' && pairingRead(query.state.data?.phase)?.polls === true ? CLAIM_EVERY_MS : false,
     retry: false,
     gcTime: 0,
   });
   const send = useMutation({ mutationFn: (token: string) => signIn(token), onSuccess: reload });
-  const phase = claim.data?.phase;
+  const read = pairingRead(claim.data?.phase);
   const token = claim.data?.token;
   const refused = claim.isError ? statusOf(claim.error) : undefined;
-  const lapsed = phase === 'expired' || refused === 409 || refused === 404;
+  const lapsed = read?.lapsed === true || refused === 409 || refused === 404;
   const failure = failureOf(send.error, claim.error);
   const failed = !lapsed && failure !== undefined;
   useEffect(() => {
-    if (phase === 'claimed' && token !== undefined && send.isIdle) send.mutate(token);
-  }, [phase, token, send]);
+    if (read?.signsIn === true && token !== undefined && send.isIdle) send.mutate(token);
+  }, [read, token, send]);
 
   const again = () => {
     send.reset();

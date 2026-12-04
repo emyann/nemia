@@ -6,7 +6,7 @@
  */
 import { queryOptions } from '@tanstack/react-query';
 import type { Schema } from 'effect';
-import { ServerRead, Upgrade } from 'objects';
+import { JOB_PHASE_MEANS, ServerRead, Upgrade } from 'objects';
 import { retryUnlessGone } from './gone.ts';
 import { call, partOf, read, write } from './objects.ts';
 
@@ -23,7 +23,7 @@ export const upgradesQuery = queryOptions({
     call((c) => c.server.server({ query: { include: 'upgrades' } }), read(ServerRead)).then((r) => partOf(r.upgrades, 'upgrades')),
   refetchInterval: (query) => {
     const phase = query.state.data?.last?.phase;
-    return phase === 'pending' || phase === 'running' ? UPGRADING_EVERY_MS : false;
+    return phase !== undefined && JOB_PHASE_MEANS[phase].atWork ? UPGRADING_EVERY_MS : false;
   },
   retry: retryUnlessGone,
 });

@@ -12,6 +12,9 @@
  * done by the claims of
  * `commands.verb.ts` once the mark is taken: no store file imports another but the tree's (`test/boundary.test.ts`).
  *
+ * Each write asks `ticketMove` (`ticket.ts`) first, with the state read afresh from the files: a refusal is thrown, a move that stays
+ * answers as it stands, and only an edge writes.
+ *
  * Rooted: every function takes the store's root as `home`, first, with no default (`test/root-given.test.ts`), and its clock as `nowMs`.
  * Refusals are thrown: `Missing` for a ticket the store does not keep or a wrong secret, `Conflict` for one claimed already or past its
  * time, `Invalid` for a client's name no token would take.
@@ -23,7 +26,7 @@ import { Option, Schema } from 'effect';
 import type { TicketState } from 'objects';
 import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
 import { writeWhole } from '../whole-file/whole-file.store.ts';
-import { codeRead, codeShown, LINK_TTL_MS, PAIRING_TTL_MS, shortCode, ticketState } from './ticket.ts';
+import { codeRead, codeShown, LINK_TTL_MS, PAIRING_TTL_MS, shortCode, TICKET_STANDS, ticketMove, ticketState } from './ticket.ts';
 
 /** The longest client's name a pairing takes: a token's name, 63 at most, with room for the suffix that makes it unique. */
 const CLIENT_NAME_MAX = 56;
@@ -235,19 +238,15 @@ export function pairingMarked(home: string, id: string, secret: string, nowMs: n
   if (file === undefined || pairing === undefined || !same(pairing.secretDigest, ticketDigest(secret)))
     throw new Missing({ message: `no pairing ${id} is kept with that secret: ask for a new one, as nemia pair <url> does.` });
   const phase = ticketState(pairingTicket(pairing, claimedAt(file)), nowMs);
-  if (phase === 'waiting') return { phase };
-  if (phase !== 'claimable') throw claimRefusal(phase, 'pairing', 'ask for a new one, as nemia pair <url> does');
+  const move = ticketMove(phase, 'claim');
+  if (move.kind === 'refused') throw claimRefusal(phase, 'pairing', 'ask for a new one, as nemia pair <url> does');
+  if (move.kind === 'stays') return { phase: 'waiting' as const };
   return markTaken(file, pairing.client, nowMs);
 }
 
 /** The refusal of a claim of a ticket of `kind` that stands `phase`, naming `next`. */
-const claimRefusal = (phase: Exclude<TicketState, 'claimable' | 'waiting'>, kind: string, next: string) =>
-  new Conflict({
-    message:
-      phase === 'claimed'
-        ? `this ${kind} was claimed already, and is claimed once: ${next}.`
-        : `this ${kind} has lapsed, unclaimed: ${next}.`,
-  });
+const claimRefusal = (phase: TicketState, kind: string, next: string) =>
+  new Conflict({ message: `this ${kind} ${TICKET_STANDS[phase]}: ${next}.` });
 
 /**
  * The pairings the store keeps at `nowMs`, newest first: each its id, client, phase and times, never its code nor its secret.
@@ -280,9 +279,10 @@ export function pairingApproved(home: string, code: string, nowMs: number) {
     });
   const { file, pairing, claimed } = found;
   const phase = ticketState(pairingTicket(pairing, claimed), nowMs);
-  if (phase === 'expired' || phase === 'claimed')
+  const move = ticketMove(phase, 'approve');
+  if (move.kind === 'refused')
     throw claimRefusal(phase, 'pairing', 'the client asks for a new one, as nemia pair <url> does, and shows its new code');
-  if (phase === 'claimable') return pairingShown(pairing, claimed, nowMs);
+  if (move.kind === 'stays') return pairingShown(pairing, claimed, nowMs);
   const approved: PairingFiled = { ...pairing, approvedAtMs: nowMs };
   filed(file, approved);
   return pairingShown(approved, claimed, nowMs);
@@ -329,7 +329,7 @@ export function linkMarked(home: string, secret: string, nowMs: number) {
       message: 'no first-visit link is kept under that secret: nemia open --no-browser, at the server, prints a new one.',
     });
   const phase = ticketState({ createdAtMs: link.createdAtMs, ttlMs: link.ttlMs, needsApproval: false, ...claimedOf(file) }, nowMs);
-  if (phase === 'claimed' || phase === 'expired')
+  if (ticketMove(phase, 'claim').kind !== 'edge')
     throw claimRefusal(phase, 'first-visit link', 'nemia open --no-browser, at the server, prints a new one');
   return markTaken(file, boardName(nowMs), nowMs);
 }

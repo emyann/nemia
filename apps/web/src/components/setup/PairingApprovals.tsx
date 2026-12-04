@@ -4,6 +4,7 @@ import type { Pairing } from 'objects';
 import { CutField, CutFrame, CutPress, Reading, ReadingLines } from '@/components/look';
 import { Button, Skeleton } from '@/components/ui/ds';
 import { Instant } from '@/components/time/Instant';
+import { PAIRING_READ } from '@/lib/pairingRead';
 
 /** What the list is told to do: approve the pairing by the code typed, and what it says of one: being approved, approved, refused. */
 type Approves = {
@@ -83,7 +84,7 @@ function PendingPairing({ pairing, approves }: { pairing: Pairing; approves: App
  * token by itself; `approved` names the last one approved. None waiting says so.
  */
 export function PairingApprovals({ pairings, ...approves }: { pairings: readonly Pairing[] } & Approves) {
-  const waiting = pairings.filter((pairing) => pairing.phase === 'waiting');
+  const waiting = pairings.filter((pairing) => PAIRING_READ[pairing.phase].listed);
   return (
     <div data-pairings={waiting.length} className="flex flex-col gap-2">
       {approves.approved !== undefined && (

@@ -40,7 +40,7 @@ export const recordedOnce = Effect.fn('recordedOnce')(function* (atRest: readonl
   const git = standingReader(yield* standingSnapshot());
   let read = 0;
   for (const [id, stamp] of due.slice(0, RECORD_A_SWEEP)) {
-    yield* runStatsOf(e, id, stamp, held.get(id), git, false, () => {});
+    yield* runStatsOf(e, id, stamp, held.get(id), git, false, () => {}, Effect.succeed(true));
     tried.set(id, stamp);
     read += 1;
   }

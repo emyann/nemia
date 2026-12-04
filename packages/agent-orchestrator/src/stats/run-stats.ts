@@ -68,6 +68,20 @@ export const factsOfRecord = (id: string, record: RunStatsRecord) => {
 };
 
 /**
+ * The record of a run whose facts are not final yet, that holds what it froze alone: its stamp is empty, which no run's is, so it is never
+ * answered (`statsSourceOf`), and the read that finds it takes `frozen` from it rather than hash the run's rendered skills again, which
+ * the run froze at its start and nothing changes.
+ * @param frozen What the run froze, as `frozenOf` gives it.
+ */
+export const partialOf = (frozen: RunFrozen) => recordOf('', { frozen, tries: [], runs: [] });
+
+/**
+ * Whether a record holds what a run froze alone (`partialOf`).
+ * @param record The run's stats record.
+ */
+export const isPartial = (record: RunStatsRecord) => record.stamp === '';
+
+/**
  * Whether a record is of a run finished and not merged: a run fact of it says its branches are not on their base, which a person's merge
  * changes with no write to the run's files.
  * @param record The run's stats record.

@@ -1357,7 +1357,7 @@
     },
     {
       "term": "Run stats record",
-      "meaning": "what the stats aggregate of a run whose tasks have all settled, kept once at `/registry/runstats/<id>` under the stamp of the run's files and the shape of its facts (`RUN_STATS_VERSION`): written by the stats read and the daemon's sweep, answered while the stamp stands, and read again, from the journals, when it does not (`statsSourceOf`, proved by `packages/agent-orchestrator/contracts/run-stats.contract.ts`). It points at its run's key, so forgetting the run removes it first.",
+      "meaning": "what the stats aggregate of a run whose tasks have all settled, kept once at `/registry/runstats/<id>` under the stamp of the run's files and the shape of its facts (`RUN_STATS_VERSION`): written by the stats read and the daemon's sweep, answered while the stamp stands, and read again, from the journals, when it does not (`statsSourceOf`, proved by `packages/agent-orchestrator/contracts/run-stats.contract.ts`). A run still going holds a partial record, its frozen workflow alone with an empty stamp, which is never answered and spares the next read from hashing the run's skills again. It points at its run's key, so forgetting the run removes it first.",
       "type": "StatsSource",
       "lifecycle": {
         "is": "not-a-lifecycle",

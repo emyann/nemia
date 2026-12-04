@@ -41,7 +41,17 @@ import { deniedCallsOf, filesTouchedOf, skillsLoadedOf, skillsOfferedOf } from '
 import { selectedRuns } from '../labels/labels.ts';
 import type { Selectors } from '../watch/selector.ts';
 import { StoreRoot } from '../config/root.store.ts';
-import { factsOfRecord, heldOf, recordOf, RUN_STATS_VERSION, statsSourceOf, type RunStatsRecord } from './run-stats.ts';
+import {
+  factsOfRecord,
+  heldOf,
+  isPartial,
+  partialOf,
+  recordOf,
+  RUN_STATS_VERSION,
+  statsSourceOf,
+  type RunStatsRecord,
+} from './run-stats.ts';
+import { runStatusesHeld } from '../run-status/run-status.store.ts';
 import { runStatsHeld, runStatsWritten, type StatsHeld } from './run-stats.store.ts';
 
 /**
@@ -109,15 +119,16 @@ function listingBudgetOf(step: StepSpec, view: TaskView | undefined) {
 
 /**
  * One run's facts (`factsOf`) off its frozen `steps` and the engine's view of every task of every try, and whether every one of those
- * tasks had settled. Rejects with what a view rejected with, a journal that does not read among it.
+ * tasks had settled: a task never filed (a condition a program writes, no session) counts once the run is over: it finished, was called
+ * off, or `overFor` says the pass found it finished.
+ * Rejects with what a view rejected with, a journal that does not read among it.
  */
-const runFacts = Effect.fnUntraced(function* (e: Engine, run: Run, steps: StepSpec[]) {
+const runFacts = Effect.fnUntraced(function* (e: Engine, run: Run, steps: StepSpec[], overFor: boolean) {
   const home = yield* StoreRoot;
   const { views } = yield* taskPhasesRead(run).pipe(over(e));
   const everyTry = yield* everyTryOf(e, run, views);
   const merged = mergedRun(run, steps, standingReader(yield* standingSnapshot()));
   const homeApplies = homeSkillApplies(home, run);
-  const settled = [...everyTry.values()].every((v) => Boolean(v.state.settled));
   const of = factsOf({
     run,
     steps,
@@ -142,6 +153,8 @@ const runFacts = Effect.fnUntraced(function* (e: Engine, run: Run, steps: StepSp
     merged,
     memoryOf: (taskId) => tryMemoryOf(everyTry.get(taskId)?.state.attempts ?? []),
   });
+  const ended = of.runs.length > 0 || Boolean(run.cancelledAt) || overFor;
+  const settled = [...everyTry.values()].every((v) => Boolean(v.state.settled) || (ended && v.state.filedAt === undefined));
   return { ...of, settled };
 });
 
@@ -149,11 +162,13 @@ const runFacts = Effect.fnUntraced(function* (e: Engine, run: Run, steps: StepSp
 type RunFacts = { frozen: RunFrozen; tries: TryFact[]; runs: RunFact[] };
 
 /**
- * What one run gives the stats: its facts; whether a journal of it did not read (`unreadable`); and whether they may be kept (`keeps`):
- * its workflow is frozen on its record, every task of every try had settled, and every journal read: its facts are final, and recorded.
- * Null for a run that gives nothing: its record is gone or does not read, or its frozen steps do not read.
+ * What one run gives the stats: its facts; whether a journal of it did not read (`unreadable`); and whether they may be kept
+ * (`keeps`): its workflow is frozen on its record, every task of every try had settled, and every journal read: its facts are final,
+ * and recorded. `freezes` says what it froze (`facts.frozen`) is fixed for good: its workflow is frozen on its record, so its steps and
+ * their rendered skills do not change while it goes on. Null for a run that gives nothing: its record is gone or does not read, or its
+ * frozen steps do not read.
  */
-type RunRead = { id: string; facts: RunFacts; unreadable: boolean; keeps: boolean } | null;
+type RunRead = { id: string; facts: RunFacts; unreadable: boolean; keeps: boolean; freezes: boolean } | null;
 
 /**
  * How `stats` reads: `verify`, which reads each run a record answers from its journals too and fails where the two differ
@@ -168,7 +183,13 @@ const sayOnStderr = (line: string) => process.stderr.write(`${line}\n`);
  * What `run` gives the stats (`RunRead`). Fails with what a read of it failed with but a journal that does not read. A run whose unfrozen
  * folder does not load gives nothing, and says why on `said`, as a record that does not read is said.
  */
-export const factsRead = Effect.fnUntraced(function* (e: Engine, run: Run, said: (line: string) => void = sayOnStderr) {
+export const factsRead = Effect.fnUntraced(function* (
+  e: Engine,
+  run: Run,
+  said: (line: string) => void = sayOnStderr,
+  overFor = false,
+  frozenBefore?: RunFrozen,
+) {
   const home = yield* StoreRoot;
   const frozenSteps = yield* stepsOrWhy(run);
   if ('unloaded' in frozenSteps) {
@@ -176,23 +197,41 @@ export const factsRead = Effect.fnUntraced(function* (e: Engine, run: Run, said:
     return null;
   }
   const { steps } = frozenSteps;
-  const frozen = frozenRun(home, run, steps);
-  const read = yield* Effect.exit(runFacts(e, run, steps));
+  const frozen = frozenBefore ?? frozenRun(home, run, steps);
+  const read = yield* Effect.exit(runFacts(e, run, steps, overFor));
   if (Exit.isSuccess(read)) {
     const { tries, runs, settled } = read.value;
-    return { id: run.id, facts: { frozen, tries, runs }, unreadable: false, keeps: settled && Boolean(run.workflow) } satisfies RunRead;
+    return {
+      id: run.id,
+      facts: { frozen, tries, runs },
+      unreadable: false,
+      keeps: settled && Boolean(run.workflow),
+      freezes: Boolean(run.workflow),
+    } satisfies RunRead;
   }
   if (unreadableJournal(Cause.squash(read.cause)) === undefined) return yield* Effect.failCause(read.cause);
-  return { id: run.id, facts: { frozen, tries: [], runs: [] }, unreadable: true, keeps: false } satisfies RunRead;
+  return {
+    id: run.id,
+    facts: { frozen, tries: [], runs: [] },
+    unreadable: true,
+    keeps: false,
+    freezes: Boolean(run.workflow),
+  } satisfies RunRead;
 });
 
 /**
  * What the run `id` gives the stats (`factsRead`), off its record read now, a record that does not read said on `said` as the store's
  * list says it.
  */
-const runRead = Effect.fnUntraced(function* (e: Engine, id: string, said: (line: string) => void) {
+const runRead = Effect.fnUntraced(function* (
+  e: Engine,
+  id: string,
+  said: (line: string) => void,
+  overFor: boolean,
+  frozenBefore?: RunFrozen,
+) {
   const read = yield* Effect.result((yield* RunDoor).runs.read(RunId.read(id)));
-  if (Result.isSuccess(read)) return yield* factsRead(e, read.success, said);
+  if (Result.isSuccess(read)) return yield* factsRead(e, read.success, said, overFor, frozenBefore);
   if (read.failure instanceof Invalid) said(`left out: ${read.failure.message}`);
   else if (!(read.failure instanceof Missing)) return yield* Effect.fail(read.failure);
   return null;
@@ -210,6 +249,8 @@ const runRead = Effect.fnUntraced(function* (e: Engine, id: string, said: (line:
  * @param git What reads where the run's branches stand, off the tick's last reading.
  * @param verify Whether to read a run a record answers afresh too.
  * @param said Where a record of the run that does not read is said.
+ * @param overFor Whether the run's status says it is finished, so a task it never filed is no task to wait for: asked only where the run
+ *   is read.
  */
 export const runStatsOf = Effect.fnUntraced(function* (
   e: Engine,
@@ -219,12 +260,14 @@ export const runStatsOf = Effect.fnUntraced(function* (
   git: BranchReader,
   verify: boolean,
   said: (line: string) => void,
+  overFor: Effect.Effect<boolean, never, StoreRoot>,
 ) {
   const source = statsSourceOf(mine === undefined ? null : heldOf(mine.record), stamp, RUN_STATS_VERSION);
-  const answered = mine === undefined || source === 'read' ? null : yield* answeredFrom(e, id, stamp, mine, source, git, verify);
-  if (answered !== null) return { id, facts: factsOfRecord(id, answered), unreadable: false, keeps: true } satisfies RunRead;
-  const read = yield* runRead(e, id, said);
-  const record = read?.keeps ? recordOf(stamp, read.facts) : null;
+  const answered = mine === undefined || source === 'read' ? null : yield* answeredFrom(e, id, stamp, mine, source, git, verify, overFor);
+  if (answered !== null) return { id, facts: factsOfRecord(id, answered), unreadable: false, keeps: true, freezes: true } satisfies RunRead;
+  const frozenBefore = mine !== undefined && isPartial(mine.record) ? factsOfRecord(id, mine.record).frozen : undefined;
+  const read = yield* runRead(e, id, said, yield* overFor, frozenBefore);
+  const record = read === null ? null : read.keeps ? recordOf(stamp, read.facts) : read.freezes ? partialOf(read.facts.frozen) : null;
   if (record !== null || mine !== undefined) yield* runStatsWritten(id, record, mine);
   return read;
 });
@@ -242,11 +285,12 @@ const answeredFrom = Effect.fnUntraced(function* (
   source: 'record' | 'recordMergedNow',
   git: BranchReader,
   verify: boolean,
+  overFor: Effect.Effect<boolean, never, StoreRoot>,
 ) {
   const answered = source === 'record' ? mine.record : yield* mergedNow(id, mine.record, git);
   if (answered === null) return null;
   if (verify) {
-    const fresh = yield* runRead(e, id, () => {});
+    const fresh = yield* runRead(e, id, () => {}, yield* overFor);
     if (fresh === null || !fresh.keeps || JSON.stringify(recordOf(stamp, fresh.facts)) !== JSON.stringify(answered))
       throw new Error(
         `the stats of the run ${id} are not what a read of its journals gives: its record answered it under a stamp that does not cover an input of its facts`,
@@ -276,10 +320,13 @@ const mergedNow = Effect.fnUntraced(function* (id: string, record: RunStatsRecor
 const recordReads = Effect.fnUntraced(function* (e: Engine, verify: boolean) {
   const stamps = yield* (yield* RunDoor).runs.stamps();
   const held = yield* runStatsHeld();
+  const statuses = yield* Effect.cached(runStatusesHeld());
   const git = standingReader(yield* standingSnapshot());
   const reads: RunRead[] = [];
-  for (const [id, stamp] of [...stamps].sort(([a], [b]) => a.localeCompare(b)))
-    reads.push(yield* runStatsOf(e, id, stamp, held.get(id), git, verify, sayOnStderr));
+  for (const [id, stamp] of [...stamps].sort(([a], [b]) => a.localeCompare(b))) {
+    const finished = Effect.map(statuses, (all) => all.get(id)?.record.status.state === 'finished');
+    reads.push(yield* runStatsOf(e, id, stamp, held.get(id), git, verify, sayOnStderr, finished));
+  }
   return reads;
 });
 

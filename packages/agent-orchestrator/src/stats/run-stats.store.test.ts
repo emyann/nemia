@@ -23,6 +23,7 @@ import { plainEngine } from '../../test/promised.ts';
 import { statsRun } from './stats.verb.ts';
 import { runStatsHeld } from './run-stats.store.ts';
 import { recordedOnce } from './recording.verb.ts';
+import { isPartial } from './run-stats.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
@@ -177,8 +178,12 @@ const rooted = <A, E, R>(program: Effect.Effect<A, E, R>) => Effect.provideServi
 /** A call of the stats, unverified unless `verify`: which reads again every run a record answers, and refuses one that differs. */
 const call = (verify = false) => runWith(e, rooted(statsRun({}, NOW, { verify })));
 
-/** The ids of the stats records the keyspace holds, sorted. */
-const recorded = async () => [...(await Effect.runPromise(rooted(runStatsHeld()))).keys()].sort();
+/** The ids of the stats records the keyspace holds of runs whose facts are final, sorted. */
+const recorded = async () =>
+  [...(await Effect.runPromise(rooted(runStatsHeld()))).entries()]
+    .filter(([, held]) => !isPartial(held.record))
+    .map(([id]) => id)
+    .sort();
 
 describe('A store of before: the stats read records each run whose tasks have settled, and answers it from the record after', () => {
   let first!: Awaited<ReturnType<typeof call>>;
@@ -191,6 +196,9 @@ describe('A store of before: the stats read records each run whose tasks have se
     first = await call();
     assert.deepEqual(viewedRuns(), [...FINISHED, 's-moving']);
     assert.deepEqual(await recorded(), FINISHED);
+    const moving = (await Effect.runPromise(rooted(runStatsHeld()))).get('s-moving');
+    assert.ok(moving && isPartial(moving.record), 'the run in flight holds what it froze alone, which no call answers');
+    assert.deepEqual([moving.record.tries, moving.record.runs], [[], []]);
   });
   s.test('a second call, as a process that never read them would make, views no task of a recorded run, and answers the same', async () => {
     const second = await call();

@@ -23,11 +23,14 @@
  *
  * Pure: no disk, no process, no engine. `file.verb.ts` is the file that files these.
  */
-import { isRepositoryRun, type Run, type StepRecord, type TaskPhase } from '../record/record.ts';
+import { isRepositoryRun, refusedCheck, type Run, type StepRecord, type TaskPhase } from '../record/record.ts';
 import { type CheckSpec, type StepSpec } from '../step/step.ts';
 import { outOfMemoryWords } from '../out-of-memory/index.ts';
 import type { OutOfMemoryKill } from '../../contracts/out-of-memory.contract.ts';
 import { checksPhase } from './checks-due.ts';
+import type { CheckEnding, CheckEndingOf, CheckVerdict, CheckVerdictOf, Verdict } from '../../contracts/check-verdict.contract.ts';
+
+export type { CheckEnding, CheckVerdict, Verdict };
 
 /**
  * The seconds a step's check may run before the engine stops it, where the check does not land the run: a round's check. A hung check must
@@ -197,9 +200,6 @@ export const checkArgv = (command: string, first?: CheckFirst) => [
   (first === 'unprovisioned' ? [`echo '${UNPROVISIONED}'`, 'kill -s KILL $$'] : [command]).join('\n'),
 ];
 
-/** A check's verdict: the exit code, or `unfinished` when it has none. */
-export type Verdict = number | 'unfinished';
-
 /**
  * A check's verdict off its attempt: the exit code, when the attempt recorded one and was not ended by its `deadline` or by an `operator`;
  * otherwise `unfinished` — killed, stopped, never started, or not ended yet — which is no verdict on the work, never a guessed number.
@@ -239,24 +239,41 @@ export const CHECK_RESULTS = ['passed', 'failed', 'unfinished', 'running', 'unkn
 export type CheckResult = (typeof CHECK_RESULTS)[number];
 
 /**
- * A check's verdict as codes, never as its words (`verdictWord`): its `result`, and the code it exited with beside it — `0` once it
- * passed, the code it failed with, and null where it has none (unfinished, running, unknown).
- */
-export type CheckVerdict = { result: CheckResult; exit: number | null };
-
-/**
- * A check's verdict as codes, off the phase its task stands in and its last attempt's verdict (`attemptVerdict`): `unknown` for a task
- * the engine has no record of, `passed` once it succeeded, `running` while it has not settled, and once it failed or was stopped, the
- * code it exited with (`failed`) or `unfinished`. Pure.
+ * A check's verdict as codes, off the phase its task stands in and its last attempt's verdict (`attemptVerdict`): the one table every
+ * reader of a check's end reads (`contracts/check-verdict.contract.ts`). `unknown` for a task the engine has no record of, `passed`
+ * once it succeeded, `running` while it has not settled, `failed` with its code once it refused the work (`refusedCheck`), and else
+ * `unfinished`, a check a person stopped included, whatever code its process gave. Pure.
  * @param phase The phase the check's task stands in.
  * @param verdict Its last attempt's verdict (`attemptVerdict`).
  */
-export function checkVerdictOf(phase: TaskPhase, verdict: Verdict) {
-  if (phase === 'unknown') return { result: 'unknown', exit: null } satisfies CheckVerdict;
-  if (phase === 'succeeded') return { result: 'passed', exit: 0 } satisfies CheckVerdict;
-  if (phase !== 'failed' && phase !== 'stopped') return { result: 'running', exit: null } satisfies CheckVerdict;
-  return (verdict === 'unfinished' ? { result: 'unfinished', exit: null } : { result: 'failed', exit: verdict }) satisfies CheckVerdict;
-}
+export const checkVerdictOf: CheckVerdictOf = (phase, verdict) => {
+  if (phase === 'unknown') return { result: 'unknown', exit: null };
+  if (phase === 'succeeded') return { result: 'passed', exit: 0 };
+  if (phase !== 'failed' && phase !== 'stopped') return { result: 'running', exit: null };
+  return refusedCheck(phase, verdict) && verdict !== 'unfinished'
+    ? { result: 'failed', exit: verdict }
+    : { result: 'unfinished', exit: null };
+};
+
+/**
+ * A check's end in the words `nemia stats` and the meter count it by, off the same table (`checkVerdictOf`): `passed`, `refused` where
+ * it reads failed, else `unfinished`. Pure.
+ * @param phase The phase the check's task stands in.
+ * @param verdict Its last attempt's verdict (`attemptVerdict`).
+ */
+export const checkEnding: CheckEndingOf = (phase, verdict) => {
+  const { result } = checkVerdictOf(phase, verdict);
+  return result === 'passed' ? 'passed' : result === 'failed' ? 'refused' : 'unfinished';
+};
+
+/**
+ * A check's end (`checkEnding`) off the engine's view of its task: how it settled, else `running`, and its last attempt's verdict. The one
+ * reader the stats and the meter share.
+ * @param view The engine's view of the check's task; undefined where it has none.
+ */
+export const checkEndingOfView = (
+  view: { state: { settled?: TaskPhase | null; attempts: readonly { exitCode?: number | null; reason?: string | null }[] } } | undefined,
+) => checkEnding(view?.state.settled ?? 'running', attemptVerdict(view?.state.attempts.at(-1)));
 
 /**
  * The check, told to a step BEFORE it is judged by one. Appended to the brief of every step that has

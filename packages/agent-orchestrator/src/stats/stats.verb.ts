@@ -15,8 +15,8 @@ import { isDeepStrictEqual } from 'node:util';
 import { addedFolderReadsOf } from 'agent-runtime/vocabulary';
 import { Cause, Effect, Exit, Result } from 'effect';
 import { EngineService, denialText, over, unreadableJournal, type Engine, type TaskView } from '../runtime-client.ts';
-import { refusedCheck, type Run } from '../record/record.ts';
-import { attemptVerdict } from '../check/index.ts';
+import type { Run } from '../record/record.ts';
+import { checkEndingOfView } from '../check/index.ts';
 import { Invalid, Missing } from '../refusal/refusal.ts';
 import type { StepSpec } from '../step/step.ts';
 import { timeline } from '../timeline/index.ts';
@@ -43,17 +43,6 @@ import { deniedCallsOf, filesTouchedOf, skillsLoadedOf, skillsOfferedOf } from '
 import { selectedRuns } from '../labels/labels.ts';
 import type { Selectors } from '../watch/selector.ts';
 import { StoreRoot } from '../config/root.store.ts';
-
-/**
- * How a check's task ended (`CheckVerdict`): passed, refused (its exit code a verdict, `attemptVerdict`, and non-zero, `refusedCheck`), or
- * unfinished.
- */
-function verdictOf(view: TaskView | undefined) {
-  const phase = phaseOfView(view);
-  if (phase === 'succeeded') return 'passed';
-  const verdict = attemptVerdict(view?.state.attempts.at(-1));
-  return refusedCheck(phase, verdict === 'unfinished' ? undefined : verdict) ? 'refused' : 'unfinished';
-}
 
 /**
  * What a run froze (`frozenOf`): its steps, and each skill by the version of its rendered copy (`renderedSkillVersions`), where the copy
@@ -135,7 +124,7 @@ const runFacts = Effect.fnUntraced(function* (e: Engine, run: Run, steps: StepSp
     steps,
     timeline: timeline(run, everyTry, steps),
     succeeded: (taskId) => phaseOfView(everyTry.get(taskId)) === 'succeeded',
-    verdictOf: (taskId) => verdictOf(everyTry.get(taskId)),
+    verdictOf: (taskId) => checkEndingOfView(everyTry.get(taskId)),
     closeoutOf: closeoutReader(views, run, steps),
     deniedOf: (taskId) => deniedCallsOf(everyTry.get(taskId))?.map(denialText) ?? null,
     deniedCommandsOf: (taskId) =>

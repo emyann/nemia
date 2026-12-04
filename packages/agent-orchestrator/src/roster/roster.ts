@@ -90,6 +90,8 @@ export type AgentReading = {
   harnessPrompt: string | null;
   /** The MCP servers its sessions load, as its `mcp:` line writes them: `playwright, docs`. Null for an agent that names none. */
   mcp: string | null;
+  /** What a step may override of it, as its `overridable:` line writes them: `output, fence`. Null for an agent with no line. */
+  overridable: string | null;
   source: string;
   version: string;
   usedBy: AgentUser[];
@@ -161,6 +163,7 @@ export const emptyReading = (from: AgentPlace, dir: string, file: string, name: 
   skills: null,
   harnessPrompt: null,
   mcp: null,
+  overridable: null,
   source: '',
   version,
   usedBy,
@@ -216,6 +219,7 @@ export function unreadReading(
     skills: skillsLineOf(source),
     harnessPrompt: harnessPromptOf(source),
     mcp: frontmatterKey(source, 'mcp') ?? null,
+    overridable: frontmatterKey(source, 'overridable') ?? null,
     source,
     error: agent ? agent.message : `${AGENTS_FOLDER}/${base.name}.md does not read.`,
   };

@@ -321,6 +321,48 @@ test('an Agent proposal carries its result schema: accepted, applied with the sc
   assert.equal('output' in (plain.spec as object), false, 'an agent with no output: line carries none');
 });
 
+test("an Agent's `overridable:` line is served in its spec and written by a proposal, null takes it out, and an unread key is refused", async () => {
+  const tree = factory('offered');
+  const file = path.join(tree, 'workflows', 'agents', 'implementer.md');
+  const read = await run(currentOf(PLACE, 'offered', 'Agent', 'implementer'));
+  assert.equal((read.spec as { overridable?: unknown }).overridable, null, 'no line, served as none');
+  const offering = (now: typeof read, overridable: string | null): ProposedObject => ({
+    kind: 'Agent',
+    metadata: { name: 'implementer', resourceVersion: now.version ?? undefined },
+    spec: { ...(now.spec as object), overridable },
+  });
+
+  const offered = await run(proposeProgram(PERSON, 'offered', { objects: [offering(read, 'output, fence')] }, PLACE));
+  assert.equal((await run(approveProgram(PERSON, 'offered', offered.metadata.name, PLACE))).status.phase, 'applied');
+  assert.match(fs.readFileSync(file, 'utf8'), /^overridable: output, fence$/m);
+  const now = await run(currentOf(PLACE, 'offered', 'Agent', 'implementer'));
+  assert.equal((now.spec as { overridable?: unknown }).overridable, 'output, fence');
+
+  const kept = await run(currentOf(PLACE, 'offered', 'Agent', 'implementer'));
+  const without = Object.fromEntries(Object.entries(kept.spec as object).filter(([key]) => key !== 'overridable'));
+  const instructed: ProposedObject = {
+    kind: 'Agent',
+    metadata: { name: 'implementer', resourceVersion: kept.version ?? undefined },
+    spec: { ...without, instructions: 'Design it well.\n' },
+  };
+  const left = await run(proposeProgram(PERSON, 'offered', { objects: [instructed] }, PLACE));
+  assert.equal((await run(approveProgram(PERSON, 'offered', left.metadata.name, PLACE))).status.phase, 'applied');
+  assert.match(fs.readFileSync(file, 'utf8'), /^overridable: output, fence$/m, 'a spec that leaves it out keeps the line');
+
+  const undone = await run(undoProgram(PERSON, 'offered', offered.metadata.name, PLACE));
+  assert.equal((await run(approveProgram(PERSON, 'offered', undone.metadata.name, PLACE))).status.phase, 'applied');
+  assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /^overridable:/m, 'the undo puts back no line, as it was');
+
+  const misspelt: ProposedObject = {
+    kind: 'Agent',
+    metadata: { name: 'implementer', resourceVersion: (await run(currentOf(PLACE, 'offered', 'Agent', 'implementer'))).version ?? undefined },
+    spec: { overrideable: 'output' },
+  };
+  const refused = await refusalOf(proposeProgram(PERSON, 'offered', { objects: [misspelt] }, PLACE));
+  assert.equal(refused._tag, 'Invalid');
+  assert.match(refused.message ?? '', /`overrideable`/);
+});
+
 /** A file of the skill `tidy` of `tree`, by its path in it, or undefined where it is not there. */
 const tidyFile = (tree: string, file: string) => {
   try {

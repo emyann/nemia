@@ -1,6 +1,6 @@
 /**
  * An agent read as the spec an Agent object carries (`AgentSpec` of objects): its role, description, keys, the skills and MCP servers it
- * names each joined as its line writes them, its harness prompt, its instructions, and the result schema its `output:` names (`output`,
+ * names and what a step may override of it, each joined as its line writes them (`overridable` null for no line), its harness prompt, its instructions, and the result schema its `output:` names (`output`,
  * its file and text) where one is given. One reading for the agent on disk (`agentNow`, `current.verb.ts`) and for an agent composed from
  * an upgrade's merge. Pure.
  */
@@ -19,6 +19,7 @@ export function agentSpecOf(agent: Agent, schema?: { readonly file: string; read
     ...(agent.skills !== undefined && { skills: agent.skills.join(', ') }),
     ...(agent.harnessPrompt !== undefined && { harnessPrompt: agent.harnessPrompt }),
     ...(agent.mcp !== undefined && { mcp: agent.mcp.join(', ') }),
+    overridable: agent.overridable === undefined ? null : agent.overridable.join(', '),
     ...(schema != null && { output: { file: schema.file, text: schema.text } }),
     instructions: agent.body,
   };

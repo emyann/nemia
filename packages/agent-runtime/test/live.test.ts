@@ -878,7 +878,7 @@ const hasCodex = (() => {
 test.skipIf(live ? (hasCodex ? false : 'no `codex` on PATH') : 'set AE_LIVE=1 to run against Codex (spends from its subscription)')(
   'M13: a Codex task held open signs and waits with no process; its answer resumes the thread that signed — whether under the same thread id, and in the same rollout, is what it records',
   { timeout: 15 * 60_000 },
-  async () => {
+  async (t) => {
     console.log(`codex --version: ${execFileSync('codex', ['--version'], { encoding: 'utf8' }).trim()}`);
     const root = tmp('m13-board');
     const engine = builtEngine(EngineService.layer({ root, harnesses: { codex } }));
@@ -935,7 +935,12 @@ test.skipIf(live ? (hasCodex ? false : 'no `codex` on PATH') : 'set AE_LIVE=1 to
       }
     };
     assert.ok(workerOf(1), 'the worker recorded its pid');
-    assert.equal(alive(workerOf(1)), false, 'and no worker runs for it while it waits');
+    await waitUntil(
+      t,
+      () => !alive(workerOf(1)),
+      'no worker running for it while it waits: the worker ends once Codex, which wrote its answer before the view waited, has exited',
+      { everyMs: 500 },
+    );
 
     await Effect.runPromise(engine.answer(id, 'Run no command. Give your final answer with word set to the code word I gave you.'));
     await Effect.runPromise(engine.tick());

@@ -454,7 +454,9 @@ says `input-required` while the harness still lists the session `working`, and t
 `getTask` answered the harness's `WORKING` for that moment, and M13 (`test/live.test.ts`), which asks `getTask` as soon as
 `view` waits, failed about two runs in fourteen. Now the handler reads the journal for every listed session named as a task's
 attempt, as it did for one listed `completed`: the Task is `INPUT_REQUIRED` as soon as `view` says `input-required`, at one
-more journal read per `getTask` of a running session. A task not held
+more journal read per `getTask` of a running session. The process itself still outlives that moment, so M13 waits for its worker
+to be gone rather than asserting it at once: that lag (Codex's exit after `-o`, and its pipes draining) is the harness's, and is
+not measured on a machine without Codex. A task not held
 open reads as its harness lists it, as before. A fake that holds its exit pins it (`test/codex-agent.test.ts`).
 
 The Claude Code job, which shares the worker, is unchanged here: its stdin (issue 29) is what Codex lacks.

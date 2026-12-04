@@ -109,6 +109,21 @@ test('REFUSED: a field typed by a type parameter, at each instantiation, whichev
   assert.deepEqual(openIn({ 'door.ts': door }), ['door.ts#Page.kind']);
 });
 
+test('a closed state is found with its words: two or more literals of a phase, a status or a state, and no single word or other name', () => {
+  const door = [
+    "export type Door = { phase: 'b' | 'a'; status?: 'x' | 'y' | null; state: 'only'; kind: 'x' | 'y'; reason: 'p' | 'q' };",
+    "export type Mixed = { state: 'a' | number };",
+  ].join('\n');
+  const { closed } = openStates(['door.ts'], fixture({ 'door.ts': door }));
+  assert.deepEqual(
+    closed.map(({ key, words }) => [key, words]),
+    [
+      ['door.ts#Door.phase', ['a', 'b']],
+      ['door.ts#Door.status', ['x', 'y']],
+    ],
+  );
+});
+
 test('a type no door reaches, one under node_modules, and a function’s parameters and answer are not read', () => {
   const door = [
     "import type { Foreign } from 'foreign';",

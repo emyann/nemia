@@ -46,6 +46,13 @@
       "term": "Card state",
       "meaning": "where a card is in its life: filed, queued or refused before it starts, and its run's phase once it has (pending, running, waiting, succeeded, failed, stopped, cancelled), read from the run each time the inbox is read and never stored on the card; a card whose run was removed reads filed again. Computed once by the orchestrator and sent on the wire as is.",
       "type": "CardState",
+      "lifecycle": {
+        "is": "implicit",
+        "files": [
+          "packages/objects/src/card.ts",
+          "packages/agent-orchestrator/src/inbox/inbox.ts"
+        ]
+      },
       "see": {
         "label": "From a card to a branch",
         "href": "/how-a-run-lives/#from-a-card-to-a-branch"
@@ -54,7 +61,11 @@
     {
       "term": "Card phase",
       "meaning": "where a card stands as a person sorts cards, a summary of its state worked out on every read and never stored: notStarted (filed, nobody started it), blocked (held by cards of its after: that have not succeeded), waiting (on a person: its run waits on one, its queued start was refused, or a card it waits on can only be released by one), working (at work, or queued for room to run), then done, failed and cancelled once its run ended (a stopped run reads cancelled). The first four are open (`CardPhase`, `packages/objects/src/card.ts`).",
-      "type": "CardPhase"
+      "type": "CardPhase",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "a reading of a card's state, worked out for the listing"
+      }
     },
     {
       "term": "In play",

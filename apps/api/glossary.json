@@ -180,6 +180,15 @@
     {
       "term": "Board sign-in",
       "meaning": "the board's HttpOnly, `SameSite=Strict` cookie (`TOKEN_COOKIE`) holding a person's token, set by a sign-in or a first-visit link's claim, kept thirty days and set again for as long on each read the person's cookie alone signs in (`cookieRenewed`, `apps/api/src/server/renewal.ts`); ended by Settings' Forget (`DELETE /api/session`) or by its token retired (`nemia token rm`), whose `unknown-token` refusal clears it."
+    },
+    {
+      "term": "Held status",
+      "meaning": "the status of a held run as an MCP task client reads it.",
+      "type": "HeldStatus",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "a reading of a run's status for an MCP client"
+      }
     }
   ]
 }

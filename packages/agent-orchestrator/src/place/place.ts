@@ -61,6 +61,9 @@ type Rooted = { readonly root: string | null };
  */
 export type Opened = { readonly repo: string; readonly baseRef: string; readonly branch: string };
 
+/** The two answers of a follow that moved nothing and say why: a reading of the checkout, never kept. */
+export type FollowStopped = 'left' | 'unfetched';
+
 /**
  * What `follow` answers of a checkout, once it has read its remote: the branch it is on follows `upstream` (the remote's branch, as git
  * names it), and the checkout is
@@ -75,7 +78,7 @@ export type Followed =
   | { readonly state: 'no-upstream' }
   | { readonly state: 'up-to-date' | 'ahead'; readonly upstream: string }
   | { readonly state: 'fast-forwarded'; readonly upstream: string; readonly from: string; readonly to: string }
-  | { readonly state: 'left' | 'unfetched'; readonly upstream?: string; readonly message: string };
+  | { readonly state: FollowStopped; readonly upstream?: string; readonly message: string };
 
 /**
  * What `make` answers: the directory a step works in, its line of work, the paths a fan-in merge left conflicted, and notes for the run's

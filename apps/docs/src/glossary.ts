@@ -16,8 +16,27 @@ import type { Heading, List, ListItem, Paragraph, PhrasingContent, Root } from '
  */
 export type Retired = { spelling: string; card: string; kept?: { path: string; why: string }[] };
 
+/**
+ * What a closed state type of a row is, where a door reaches it (`tools/guards/test/machines.test.ts` holds it): `machine`, a state type
+ * with its move function, its store and the store's raw writers, and its tables over the states; `worked-out`, a state computed by its
+ * reader and tables; `implicit`, a lifecycle not yet one machine; `not-a-lifecycle`, a reading, with why. `files` are the type's own
+ * files, by path from the repository's root, the file that declares it first.
+ */
+export type Lifecycle =
+  | { is: 'machine'; files: string[]; move: string; store: string; writers: string[]; tables: string[] }
+  | { is: 'worked-out'; files: string[]; reader: string; tables: string[] }
+  | { is: 'implicit'; files: string[] }
+  | { is: 'not-a-lifecycle'; why: string };
+
 /** One row of a table: the word, what it means, the code's type for it, and the page that explains it. */
-type Term = { term: string; meaning: string; type?: string; see?: { label: string; href: string }; retired?: Retired[] };
+type Term = {
+  term: string;
+  meaning: string;
+  type?: string;
+  lifecycle?: Lifecycle;
+  see?: { label: string; href: string };
+  retired?: Retired[];
+};
 
 /** A context's glossary table, with the file it is read from, by path from the repository's root. */
 export type Table = { context: string; title: string; about: string; paths: string[]; terms: Term[]; file: string };
@@ -139,6 +158,19 @@ const itemOf = (term: Term) => {
   ];
   if (term.type)
     children.push({ type: 'text', value: ' Its type: ' }, { type: 'inlineCode', value: term.type }, { type: 'text', value: '.' });
+  const life = term.lifecycle;
+  if (life?.is === 'machine')
+    children.push(
+      { type: 'text', value: ' A state machine: moved by ' },
+      { type: 'inlineCode', value: life.move },
+      { type: 'text', value: ', written by ' },
+      { type: 'inlineCode', value: life.store },
+      { type: 'text', value: '.' },
+    );
+  if (life?.is === 'worked-out')
+    children.push({ type: 'text', value: ' Worked out by ' }, { type: 'inlineCode', value: life.reader }, { type: 'text', value: '.' });
+  if (life?.is === 'implicit') children.push({ type: 'text', value: ' A lifecycle not yet one machine.' });
+  if (life?.is === 'not-a-lifecycle') children.push({ type: 'text', value: ` Not a lifecycle: ${life.why}` });
   if (term.retired?.length)
     children.push(
       { type: 'text', value: ' Retired: ' },

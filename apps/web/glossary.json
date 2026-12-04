@@ -333,6 +333,28 @@
       "term": "Grant offer",
       "meaning": "what a call no role granted offers the person on the Roles page: that a role already grants it, the roles they wrote that its rule may be added to, a new role and binding for the caller, or nothing where that name is taken, as `grantOfferOf` names it (`apps/web/src/lib/roles.ts`, proved by `apps/web/contracts/grant-offer.contract.ts`), drawn by `apps/web/src/components/role/UngrantedCalls.tsx`. A built-in role is never offered.",
       "type": "GrantOffer"
+    },
+    {
+      "term": "Feed status",
+      "meaning": "whether the board's live feed is connecting, open or down.",
+      "type": "FeedStatus",
+      "lifecycle": {
+        "is": "implicit",
+        "files": [
+          "apps/web/src/lib/feed.ts"
+        ]
+      }
+    },
+    {
+      "term": "Pause state",
+      "meaning": "what the board shows of the pause: running, pausing, paused or reading.",
+      "type": "PauseState",
+      "lifecycle": {
+        "is": "implicit",
+        "files": [
+          "apps/web/src/lib/pause.ts"
+        ]
+      }
     }
   ]
 }

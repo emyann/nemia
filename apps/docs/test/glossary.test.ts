@@ -38,6 +38,25 @@ const FIXTURE = {
   'packages/rt/glossary.json': table('runtime', 'packages/rt', [
     { term: 'Task', meaning: 'the unit of work, read by `decide`.', type: 'Task', see: { label: 'A task', href: '/runtime/#a-task' } },
     { term: 'Attempt', meaning: 'one start of a task.', type: 'Attempt', retired: [{ spelling: 'try', card: 'a card' }] },
+    {
+      term: 'Lease',
+      meaning: 'a hold on a task.',
+      lifecycle: {
+        is: 'machine',
+        files: ['packages/rt/src/task.ts'],
+        move: 'moveLease',
+        store: 'packages/rt/src/task.ts',
+        writers: ['putLease'],
+        tables: ['LEASES'],
+      },
+    },
+    {
+      term: 'Reading',
+      meaning: 'a read.',
+      lifecycle: { is: 'worked-out', files: ['packages/rt/src/task.ts'], reader: 'readOf', tables: [] },
+    },
+    { term: 'Loose', meaning: 'a loose one.', lifecycle: { is: 'implicit', files: ['packages/rt/src/task.ts'] } },
+    { term: 'Said', meaning: 'a word.', lifecycle: { is: 'not-a-lifecycle', why: 'a reading of a file.' } },
   ]),
   'packages/rt/src/task.ts': 'export interface Task { id: string }\nexport type Attempt = { n: number };\n',
   'packages/orch/src/inbox/glossary.json': table('planning', 'packages/orch/src/inbox', [
@@ -80,8 +99,19 @@ test('the page is drawn one section per context, in the fence’s order, each te
   );
   assert.ok(JSON.stringify(sections[1]).includes('{"type":"inlineCode","value":"runtime"}'), 'the about keeps its backticks as code');
   const runtime = sections[2] as List;
-  assert.equal(runtime.children.length, 2);
+  assert.equal(runtime.children.length, 6);
+  const lines = runtime.children.map((item) => JSON.stringify(item));
+  assert.ok(
+    lines[2].includes('A state machine') &&
+      lines[2].includes('"value":"moveLease"') &&
+      lines[2].includes('"value":"packages/rt/src/task.ts"'),
+    'a machine says its move and its store, as code',
+  );
+  assert.ok(lines[3].includes('Worked out') && lines[3].includes('"value":"readOf"'), 'a worked-out state says its reader, as code');
+  assert.ok(lines[4].includes('not yet one machine'), 'an implicit lifecycle says so');
+  assert.ok(lines[5].includes('Not a lifecycle') && lines[5].includes('a reading of a file.'), 'a reading says why');
   const task = JSON.stringify(runtime.children[0]);
+  assert.ok(!task.includes('lifecycle') && !task.includes('machine'), 'a row with no lifecycle says none');
   assert.ok(task.includes('{"type":"strong","children":[{"type":"text","value":"Task"}]}'), 'the term is strong');
   assert.ok(task.includes('{"type":"inlineCode","value":"decide"}'), 'the meaning keeps its backticks as code');
   assert.ok(task.includes('{"type":"inlineCode","value":"Task"}'), 'the type is code');

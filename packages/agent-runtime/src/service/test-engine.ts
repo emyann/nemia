@@ -137,7 +137,7 @@ const viewOf = (id: string, t: TestTask | undefined) => {
   return {
     id,
     state: stateOf(id, t),
-    phase: t.phase,
+    phase: t.stopRequested && settledOf(t.phase) === null ? 'stopping' : t.phase,
     ...(t.attempt?.ended === null && (t.phase === 'working' || t.phase === 'quiescent') ? { session: 'working' as const } : {}),
     sessionId: t.attempt ? sessionOf(id) : null,
     ...(waits ? { admission: 'queued' } : {}),

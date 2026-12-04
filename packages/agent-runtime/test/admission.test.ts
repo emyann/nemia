@@ -577,7 +577,7 @@ const sharing = (harness: string | undefined) => (harness === 'b' ? 'a' : ownPoo
 
 describe('toAdmit and holdsSlot: which queued tasks a pass admits — per pool, by priority, filing and id, counted at once — and which views hold a slot', () => {
   test('holdsSlot: a session at work or quiescent, one starting, and one admitted and not yet started hold a slot; one waiting on a person, held, idle, restarting, between attempts, ending or settled none', () => {
-    for (const phase of ['working', 'quiescent', 'starting'] as const) assert.equal(holdsSlot({ phase }), true, phase);
+    for (const phase of ['working', 'quiescent', 'starting', 'stopping'] as const) assert.equal(holdsSlot({ phase }), true, phase);
     assert.equal(holdsSlot({ phase: 'pending', admission: 'admitted' }), true);
     assert.equal(holdsSlot({ phase: 'pending', admission: 'queued' }), false);
     assert.equal(holdsSlot({ phase: 'pending' }), false);

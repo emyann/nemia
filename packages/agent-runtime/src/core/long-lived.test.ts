@@ -14,7 +14,6 @@ import {
   decide,
   fold,
   nameFor,
-  needsHuman,
   observe,
   RESPAWN_GAP_MS,
   RESTART_BACKOFF,
@@ -100,7 +99,6 @@ describe('LONG-LIVED: a session through its life — idle between turns, a crash
         const state = fold(TASK, events);
         assert.equal(observe(state, seen(sighting), now(HOUR)).type, 'SESSION_IDLE', name);
         assert.equal(decide(state, seen(sighting), now(HOUR)).do, 'nothing', name);
-        assert.equal(needsHuman(state, seen(sighting)), false, `${name}: nobody is asked anything`);
         assert.equal(viewOfState(state, seen(sighting)).phase, 'idle', name);
 
         const job = fold(TASK, inFlight(false));
@@ -128,7 +126,7 @@ describe('LONG-LIVED: a session through its life — idle between turns, a crash
         ['stopped, no process', { state: 'canceled', busy: false, held: false }, 'SESSION_STOPPED'],
       ];
       for (const [name, sighting, event] of cases) assert.equal(observe(state, seen(sighting), now(HOUR)).type, event, name);
-      assert.equal(needsHuman(state, seen(cases[0][1])), true, 'a prompt is still for a person');
+      assert.equal(viewOfState(state, seen(cases[0][1])).phase, 'needs-human', 'a prompt is still for a person');
     },
   );
   s.test('LONG-LIVED: only a stop ends it — asked of an idle session, it stops it, records the end OPERATOR, and settles stopped', () => {
@@ -183,7 +181,6 @@ describe('LONG-LIVED: a session through its life — idle between turns, a crash
       const before = now(GAP + RESPAWN_GAP_MS - 1);
       assert.equal(observe(state, seen(RESPAWNING), before).type, 'SESSION_RESPAWNING');
       assert.equal(decide(state, seen(RESPAWNING), before).do, 'nothing');
-      assert.equal(needsHuman(state, seen(RESPAWNING)), false, 'Claude Code is restarting it, nobody is asked');
       assert.equal(viewOfState(state, seen(RESPAWNING)).phase, 'restarting');
       assert.equal(observe(state, seen(RESPAWNING), now(GAP + RESPAWN_GAP_MS)).type, 'RESPAWN_OVERDUE');
       assert.deepEqual(decide(state, seen(RESPAWNING), now(GAP + RESPAWN_GAP_MS)), {
@@ -197,7 +194,7 @@ describe('LONG-LIVED: a session through its life — idle between turns, a crash
 
       const job = fold(TASK, inGap(false));
       assert.equal(observe(job, seen(RESPAWNING), now(GAP + HOUR)).type, 'SESSION_BLOCKED', 'a job is unchanged');
-      assert.equal(needsHuman(job, seen(RESPAWNING)), true);
+      assert.equal(viewOfState(job, seen(RESPAWNING)).phase, 'needs-human');
     },
   );
   s.test('LONG-LIVED: a gap a respawn closed is over — the session is open again an age later, its attempt never ended', () => {

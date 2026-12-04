@@ -110,7 +110,7 @@ session still running past its deadline. `lastDone`, `endedDone`, and `endedStop
 `requestStop`, `answer`, and `close`, are declared next to the machine (`VERBS`), since no pass takes them.
 
 What a person sees of a task is its phase, one word from a fixed set (`TaskPhase`). While the task is unsettled, the phase is
-`pending`, `starting`, `working`, `quiescent`, `needs-human`, `input-required`, `idle`, `restarting`, `between-attempts`, or `ending`.
+`pending`, `starting`, `working`, `quiescent`, `needs-human`, `input-required`, `idle`, `restarting`, `between-attempts`, `ending`, or `stopping`.
 Once settled, it is the outcome: `succeeded`, `failed`, or `stopped`. For an attempt in progress, a view also carries the session's
 own state, in A2A's terms (`session`).
 

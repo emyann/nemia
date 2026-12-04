@@ -222,7 +222,7 @@ export const ownPool = (harness: string | undefined) => harness ?? 'default';
  * harness's registry (`starting`) do. A session blocked on a person (`needs-human`), a task held open for an answer
  * (`input-required`), one open between turns (`idle`), one its harness respawns (`restarting`), one whose harness says it ended
  * (`ending`), one between attempts and one settled hold none: nobody is working on them, and a slot they held would be a slot nobody
- * used.
+ * used. A task asked to stop (`stopping`) holds its slot until it settles.
  */
 const HOLDS_SLOT: Record<TaskPhase, boolean> = {
   pending: false,
@@ -235,6 +235,7 @@ const HOLDS_SLOT: Record<TaskPhase, boolean> = {
   restarting: false,
   'between-attempts': false,
   ending: false,
+  stopping: true,
   succeeded: false,
   failed: false,
   stopped: false,
@@ -297,7 +298,7 @@ export function toAdmit(views: readonly AdmissionView[], rule: AdmissionRule) {
   const holders = views.filter(holdsSlot).map((v) => ({
     pool: poolOf(v.state.harness),
     needBytes: needOf(v, rule),
-    running: v.phase === 'working' || v.phase === 'quiescent',
+    running: v.phase === 'working' || v.phase === 'quiescent' || v.phase === 'stopping',
     kept: turnPriority(v) >= kept.priority,
   }));
   const waiting = queued

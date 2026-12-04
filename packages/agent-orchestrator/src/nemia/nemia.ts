@@ -4,13 +4,14 @@
  * (`nemiaDue`) and whether the conversation is quiet enough for her to rest (`quietOf`), both proved by
  * `contracts/nemia-keep.contract.ts`, the selectors of the feed that wake her (`NEMIA_SELECTORS`), the settings her session is filed with
  * (`nemiaSettings`), and her machine: where she is, read afresh from the facts the keeper reads (`nemiaStateOf`), what each act of
- * the keeper does to her (`nemiaMove`), both proved by `contracts/nemia-machine.contract.ts`, what each state means to `nemia level`
- * (`NEMIA_MEANS`), and her diagram, printed from those two functions (`nemiaGraph`, `nemiaDiagram`).
+ * the keeper does to her (`nemiaMove`), both proved by `contracts/nemia-machine.contract.ts`, and her diagram, printed from those two
+ * functions (`nemiaGraph`, `nemiaDiagram`).
  *
  * Pure. The person's file and her folder are `level.store.ts`'s, the keeper is `keep.verb.ts`, and the commands are `level.verb.ts` and
  * `memory.verb.ts`.
  */
 import path from 'node:path';
+import { NEMIA_STATES } from 'objects';
 import { type TrustNotGiven, withoutHandStep } from '../trust/trust.ts';
 import { DEMAND_OFF } from '../demand/demand.ts';
 import { FACTORY_LEVEL_FORM, LEVELS, type Level } from '../level/level.ts';
@@ -281,21 +282,6 @@ export const nemiaMove: NemiaMoved = (from, act, above) => {
   return staysIf(from === 'kept' || from === 'talking');
 };
 
-/**
- * What each state means to `nemia level`: `stopped`, her task ended with no rest of the keeper's and the person silent since; `rests`, no
- * task of hers is open and a message in her chat would start one (before her folder's trust, which `nemia level` reads beside it).
- */
-export const NEMIA_MEANS: Readonly<Record<NemiaState, { stopped: boolean; rests: boolean }>> = {
-  resting: { stopped: false, rests: true },
-  due: { stopped: false, rests: true },
-  untrusted: { stopped: false, rests: true },
-  filed: { stopped: false, rests: false },
-  kept: { stopped: false, rests: false },
-  talking: { stopped: false, rests: false },
-  leaving: { stopped: false, rests: true },
-  stopped: { stopped: true, rests: true },
-};
-
 /** One example of what the keeper reads, her task's record and her subscription, with the state it reads as. */
 export type Seen = { facts: NemiaFacts; task?: HerTask; subscribed?: HerSubscription };
 
@@ -373,7 +359,7 @@ const landing = (from: NemiaState, act: NemiaAct, above: boolean) => {
  * event).
  */
 export const nemiaGraph = () => {
-  const states = Object.keys(NEMIA_MEANS) as NemiaState[];
+  const states = [...NEMIA_STATES];
   const acts = Object.keys(ACTS) as NemiaAct[];
   const moves = states.flatMap((from) =>
     acts.flatMap((act) => {

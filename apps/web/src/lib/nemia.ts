@@ -1,49 +1,50 @@
 /**
- * The board's words for Nemia, the store's own agent, off what the api answers of her (`NemiaLevel`). Pure. Her session's state is judged
- * from the orchestrator's facts alone — her level, her task, whether it is filed, the lines that reach it, whether it was stopped — and
- * never from the runtime's phase, which is shown as it came.
+ * The board's words for Nemia, the store's own agent, off what the api answers of her (`NemiaLevel`). Pure. Her session's state is the one
+ * word the api serves (`NemiaLevel.state`), said through a table, and never judged from other fields or from the runtime's phase, which
+ * is shown as it came.
  */
-import type { Level } from 'objects';
+import type { Level, NemiaState } from 'objects';
+import type { Hue } from './meaning.ts';
 import type { FactoryLevel, NemiaLevel, Spend } from './api/nemia.ts';
 import { dollars } from './money.ts';
 import type { Presence } from './presence.ts';
 import { clockWord } from './quota.ts';
 
 /**
- * Her session's state, as the board says it: stopped from outside, filed again on the person's next word; not filed since the keeper
- * could not trust her folder; resting, no session of hers open, which a message in her chat starts; filed and starting, not yet
- * reachable; and up, reached. Resting with a factory above Manual, she is not filed yet: the keeper files her at its next beat.
+ * Each state of her session in the board's own word, as a card's tag says it (`CARD_WORDS`): the word, a sentence for its hover, the
+ * hue its tag is drawn in, and whether the page offers a fresh session (`restart`). Total over the machine's states, so a state added
+ * to it fails the board's typecheck until it is said here.
  */
-type SessionKind = 'stopped' | 'untrusted' | 'resting' | 'not-filed' | 'starting' | 'up';
-
-/** What each state is said as, a sentence each. */
-const SESSION_WORDS: Record<SessionKind, string> = {
-  stopped: 'Stopped from outside: your next message or level set starts her again.',
-  untrusted: 'Not filed: the keeper could not trust her folder.',
-  resting: 'Resting: a message in her chat starts her session.',
-  'not-filed': 'Not filed yet: the keeper files her session at its next beat.',
-  starting: 'Filed: her session is starting.',
-  up: 'Up: her session runs.',
+export const NEMIA_STATE_WORDS: Record<NemiaState, { word: string; title: string; hue: Hue; restart: boolean }> = {
+  resting: {
+    word: 'resting',
+    title: 'No session of hers is open and nobody wants her: a message in her chat starts one.',
+    hue: 'grey',
+    restart: false,
+  },
+  due: {
+    word: 'starting',
+    title: 'Wanted, and not filed yet: the keeper files her session at its next beat.',
+    hue: 'grey',
+    restart: false,
+  },
+  untrusted: {
+    word: 'untrusted',
+    title: 'Wanted, but not filed: the keeper could not trust her folder.',
+    hue: 'failure',
+    restart: false,
+  },
+  filed: { word: 'starting', title: 'Filed: her session is starting.', hue: 'grey', restart: false },
+  kept: { word: 'working', title: 'Her session is open and the keeper keeps her.', hue: 'alive', restart: false },
+  talking: { word: 'talking', title: 'Her session is open at Manual, for your conversation.', hue: 'alive', restart: false },
+  leaving: { word: 'stopping', title: 'The keeper put her session to rest, and it is not settled yet.', hue: 'grey', restart: false },
+  stopped: {
+    word: 'stopped',
+    title: 'Stopped from outside: your next message or level set starts her again.',
+    hue: 'grey',
+    restart: true,
+  },
 };
-
-/**
- * Her session's state (`SessionKind`) and its sentence. A stop from outside is said first, whatever still reaches her session.
- * @param nemia What the api answers of her: the lines that reach her session, whether it was stopped, whether she rests, why her folder
- * could not be trusted.
- */
-export function sessionOf(nemia: NemiaLevel) {
-  const kind = kindOf(nemia);
-  return { kind, words: SESSION_WORDS[kind] } satisfies { kind: SessionKind; words: string };
-}
-
-/** The state alone, in the order `sessionOf` judges it. */
-function kindOf(nemia: NemiaLevel) {
-  if (nemia.stopped) return 'stopped';
-  if (nemia.reach.length) return 'up';
-  if (nemia.untrusted !== null) return 'untrusted';
-  if (!nemia.rests) return 'starting';
-  return anyAbove(nemia) ? 'not-filed' : 'resting';
-}
 
 /** Whether she is kept: the store's level, or any factory's in force, above Manual. */
 export const anyAbove = ({ level, factories }: Pick<NemiaLevel, 'level' | 'factories'>) =>

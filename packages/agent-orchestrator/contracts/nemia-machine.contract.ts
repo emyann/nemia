@@ -7,20 +7,13 @@
  *
  * What the person and the engine do outside the keeper — a message in her chat, a level set, her task ended from outside — is no move of
  * this machine: it changes the facts, and the next reading says where she is. The machine's words are declared here and taken by the
- * code, so this file reads nothing of `src`.
+ * code, so this file reads nothing of `src`. The states are objects' (`NemiaState`), which the api serves as `NemiaLevel.state`.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
+import type { NemiaState } from 'objects';
 import type { HerSubscription, HerTask, Keeping, NemiaAct } from './nemia-keep.contract.ts';
 
-/**
- * Where she is: `resting`, no task of hers open and nobody wanting her, or her last task put to rest by the keeper and settled; `due`,
- * wanted (a factory above `manual`, or a word of the person's waiting in her chat), no task open, and her last task, if any, put to rest
- * or ended and spoken to since; `untrusted`, as `due` but her folder not trusted by her harness, which the keeper trusts before it files
- * her; `filed`, her task open while some factory is above `manual`, not yet subscribed as hers; `kept`, open and subscribed, operating;
- * `talking`, open with every factory at `manual`, in conversation with the person; `leaving`, put to rest by the keeper and not yet
- * settled; `stopped`, her task ended with no rest of the keeper's and the person silent since.
- */
-export type NemiaState = 'resting' | 'due' | 'untrusted' | 'filed' | 'kept' | 'talking' | 'leaving' | 'stopped';
+export type { NemiaState };
 
 /**
  * What her state is read from, of all the keeper reads on a beat: the levels, her task's id, her folder's trust, the record's marks,

@@ -567,6 +567,7 @@ export const nemiaUp = {
   sessionId: '0123456789abcdef',
   reach: ['attach 01234567', 'https://example.test/code/session_0123'],
   bridge: { url: 'https://example.test/code/session_0123', why: null },
+  state: 'kept',
 };
 
 /**

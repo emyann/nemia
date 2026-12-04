@@ -54,7 +54,7 @@ export const SemiAuto: Story = {
 /** At Manual, her session stopped from outside: a way to a fresh one. */
 export const Stopped: Story = {
   parameters: { a11y: { test: 'todo' } },
-  ...at({ ...nemiaLevel('manual'), stopped: true, task: null, phase: null, sessionId: null, reach: [] }),
+  ...at({ ...nemiaLevel('manual'), state: 'stopped', task: null, phase: null, sessionId: null, reach: [] }),
 };
 
 /** Nothing read yet. */

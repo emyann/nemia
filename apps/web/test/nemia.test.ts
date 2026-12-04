@@ -1,10 +1,11 @@
 /**
- * Nemia on the board: her session's state judged from the orchestrator's facts (`sessionOf`), kept while any factory is above Manual, the
+ * Nemia on the board: her session's state said in the board's words (`NEMIA_STATE_WORDS`), kept while any factory is above Manual, the
  * levels picked among and the one a fresh session is asked at, a factory's level in words, her spend in words, and the mirror of what
  * the api answers of her, which decodes her level and memory and refuses an answer it does not read.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
+import { NEMIA_STATES } from 'objects';
 import { retryUnlessGone } from '../src/lib/api/gone.ts';
 import { ReadRefusal, UnreadAnswer } from '../src/lib/api/read.ts';
 import {
@@ -16,7 +17,16 @@ import {
   type NemiaMemory,
 } from '../src/lib/api/nemia.ts';
 import { clockWord } from '../src/lib/quota.ts';
-import { factoryWords, freshLevel, LEVELS, PRUNE_WORDS, RAISE_STRETCHES, raisesOver, sessionOf, spendWords } from '../src/lib/nemia.ts';
+import {
+  factoryWords,
+  freshLevel,
+  LEVELS,
+  PRUNE_WORDS,
+  RAISE_STRETCHES,
+  raisesOver,
+  spendWords,
+  NEMIA_STATE_WORDS,
+} from '../src/lib/nemia.ts';
 import { apiAnswers } from './network.ts';
 
 /** Where she is, as the api answers it: off, never set, unless `over` says otherwise. */
@@ -29,8 +39,7 @@ const nemiaLevel = (over: Partial<NemiaLevel> = {}) =>
     sessionId: null,
     reach: [],
     bridge: null,
-    stopped: false,
-    rests: true,
+    state: 'resting',
     spend: null,
     allows: [],
     factories: [],
@@ -56,42 +65,22 @@ const up = nemiaLevel({
   sessionId: '0123456789abcdef',
   reach: ['attach 01234567', 'https://example.test/code/session_0123'],
   bridge: { url: 'https://example.test/code/session_0123', why: null },
-  rests: false,
+  state: 'kept',
 });
 
-describe("sessionOf: her session's state, judged from the orchestrator's facts", () => {
-  test('her session reads resting where none is open and a message starts one, at any level; starting while nothing reaches it; up once something does', () => {
-    assert.equal(sessionOf(nemiaLevel()).kind, 'resting', 'a fresh store: a message wakes her');
-    assert.equal(
-      sessionOf(nemiaLevel({ level: 'semi-auto', task: 'nemia-1' })).kind,
-      'not-filed',
-      'above Manual: the keeper files her at its next beat',
+describe("NEMIA_STATE_WORDS: her session's state, said in the board's own words", () => {
+  test('every state of her machine has a word and a sentence, and only a stopped one offers a fresh session', () => {
+    for (const state of NEMIA_STATES) {
+      const row = NEMIA_STATE_WORDS[state];
+      assert.ok(row.word.length > 0 && row.title.length > 0, state);
+      assert.equal(row.restart, state === 'stopped', state);
+    }
+  });
+  test('the board says its own plain words, not the machine’s', () => {
+    assert.deepEqual(
+      NEMIA_STATES.map((state) => NEMIA_STATE_WORDS[state].word),
+      ['resting', 'starting', 'untrusted', 'starting', 'working', 'talking', 'stopping', 'stopped'],
     );
-    assert.equal(sessionOf(nemiaLevel({ factories: [raised] })).kind, 'not-filed', 'a factory above Manual keeps her too');
-    assert.match(sessionOf(nemiaLevel({ factories: [raised] })).words, /^Not filed yet/, 'never said filed while nothing is');
-    assert.match(sessionOf(nemiaLevel()).words, /^Resting: a message in her chat starts her session/);
-    assert.equal(sessionOf({ ...up, reach: [], sessionId: null }).kind, 'starting');
-    assert.equal(sessionOf(up).kind, 'up');
-    assert.equal(sessionOf({ ...up, level: 'manual' }).kind, 'up', 'at manual her conversation goes on');
-  });
-  test("her session not filed while the keeper's trust of her folder is refused reads untrusted, at any level", () => {
-    const waiting = nemiaLevel({ level: 'semi-auto', task: 'nemia-1', rests: false, untrusted: 'the file did not read: fix it' });
-    assert.equal(sessionOf(waiting).kind, 'untrusted');
-    assert.match(sessionOf(waiting).words, /^Not filed: the keeper could not trust her folder/);
-    assert.equal(sessionOf({ ...waiting, level: 'manual', task: null }).kind, 'untrusted');
-    assert.equal(
-      sessionOf({ ...up, untrusted: 'the file did not read: fix it' }).kind,
-      'up',
-      'a session reached is up, whatever the trust',
-    );
-  });
-  test('a session stopped from outside reads stopped, even while something still reaches it', () => {
-    assert.equal(sessionOf({ ...up, stopped: true }).kind, 'stopped');
-    assert.equal(sessionOf({ ...up, stopped: true, reach: [] }).kind, 'stopped');
-    assert.match(sessionOf({ ...up, stopped: true }).words, /stopped from outside/i);
-  });
-  test('the phase is never read: any word there judges the same', () => {
-    for (const phase of ['working', 'idle', 'pending'] as const) assert.equal(sessionOf({ ...up, phase }).kind, 'up', phase);
   });
 });
 

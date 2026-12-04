@@ -24,7 +24,7 @@ import { useEffect } from 'react';
 import { Refusal } from '@/components/gate/Ask';
 import { CutFrame } from '@/components/look';
 import { askInWords, wordsAnswer } from '@/lib/chatFollowing';
-import { composerButton, composerWords, sessionOf } from '@/lib/nemia';
+import { composerButton, composerWords, NEMIA_STATE_WORDS } from '@/lib/nemia';
 import type { NemiaLevel } from '@/lib/api/nemia';
 import type { Presence } from '@/lib/presence';
 import type { NemiaChat } from '@/lib/useNemiaChat';
@@ -99,7 +99,7 @@ export function ChatPanel({ chat, nemia, presence, atWork, now, mode, onClose }:
     >
       <ChatHeader nemia={nemia} presence={presence} now={now} mode={mode} onClose={onClose} />
       <hr className="shrink-0 border-outline-variant" />
-      {presence.down && nemia !== undefined && !unreadable && <ChatStoppedBand words={sessionOf(nemia).words} />}
+      {presence.down && nemia !== undefined && !unreadable && <ChatStoppedBand words={NEMIA_STATE_WORDS[nemia.state].title} />}
       {retrying !== null && <ChatRetryingBand why={retrying} />}
       {unreadable && <ChatUnreadableBand why={state.error ?? ''} />}
       {state.events.length > 0 ? (

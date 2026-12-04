@@ -11,7 +11,8 @@
  * between turns, its answer resuming the same thread in the same context.
  *
  * A held attempt ends on its statement (`endedOnStatement`): once Codex has written `-o`, the task waits, though Codex has not yet
- * exited and its Task stays working, the harness's word, until the worker writes `done`. Under load the worker reads the
+ * exited and its harness still lists it working, and its Task says so at once (`getTask` reads the journal for every session named as a
+ * task's attempt). Under load the worker reads the
  * thread line off Codex's stdout after Codex has written `-o`, so the run file carries a statement and no thread: an attempt
  * ended then would be recorded with no session, and `answer` would refuse the task that waits on it. The fake makes that
  * happen on demand: it writes `-o` first and holds its thread line on a file.
@@ -427,18 +428,20 @@ test(
 
     fs.writeFileSync(path.join(cwd, 'fake.json'), JSON.stringify({ exitOn: 'exit1' } satisfies Fake));
     await holds(t, () => phase('input-required'), 'turn 0 signed and waiting');
+    assert.equal(alive(pidIn(cwd, 'pid')), true, 'Codex has written its statement and has not yet exited');
     assert.equal(
       (await get(client, nameFor(id, 1))).status!.state,
-      TaskState.TASK_STATE_WORKING,
-      "while Codex is still exiting, its Task is the harness's word: working (open issue 31)",
+      TaskState.TASK_STATE_INPUT_REQUIRED,
+      "its Task waits on a person as soon as the engine's view does, while its harness still lists it working (open issue 31)",
     );
     fs.writeFileSync(path.join(cwd, 'exit1'), '');
     await holds(
       t,
-      () => stateIs(client, nameFor(id, 1), TaskState.TASK_STATE_INPUT_REQUIRED),
-      'the signed attempt of a held task waits on a person, once Codex has exited',
+      async () => (await list(client)).tasks.some((t) => t.status!.state === TaskState.TASK_STATE_COMPLETED),
+      'Codex exited, and its harness lists the session completed',
     );
     const first = await get(client, nameFor(id, 1));
+    assert.equal(first.status!.state, TaskState.TASK_STATE_INPUT_REQUIRED, 'the signed attempt of a held task still waits on a person');
     assert.equal(first.contextId, THREAD);
     assert.deepEqual(closeoutOf(first), { outcome: 'done', summary: 'turn 1' }, 'its closing statement still its Artifact');
     assert.deepEqual(
@@ -470,7 +473,7 @@ test(
     await holds(
       t,
       () => stateIs(client, nameFor(id, 2), TaskState.TASK_STATE_INPUT_REQUIRED),
-      'turn 1 waits on a person once Codex has exited',
+      'turn 1 signed: its Task waits on a person as the view does',
     );
     const second = await get(client, nameFor(id, 2));
     assert.equal(second.contextId, first.contextId, 'one context across both turns');

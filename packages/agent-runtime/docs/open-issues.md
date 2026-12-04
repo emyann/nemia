@@ -68,7 +68,7 @@ runtime passed the kept `bridgeSessionId` back as `reattachSessionId` — the st
 pinned, not the service's behaviour. (ii) Whether a question the session asks reaches the phone at all while `canUseTool` answers it
 in-process: the two were never both live in one probe.
 
-### 40. What an interrupt's receipt lists is unrecorded, and nothing of it reaches the person
+### 40. Words queued behind a call are lost at an interrupt, and nothing of the receipt reaches the person
 
 **Where.** `src/service/interrupt.ts` (the engine verb), `src/harness/claude/attached-session.ts` (`interruptTurn`), and the
 orchestrator's `chatStop`.
@@ -85,14 +85,30 @@ enqueues and removes a `queue-operation`, and the words arrive as a `queued_comm
 that turn's one result. `user_message_uuids` on the result is exact in both — case 2's one result listed both uuids — and
 `queued_turn_count` is not: it was 0 on a result a second turn followed. So the run file is `idle` only once a result has named every
 word pushed (`answered`, `attached-session.ts`), never once a count of them reaches zero, which case 2 would hold at `working` for good.
-**Unmeasured**: whether the result of an interrupted turn names the words it was cut off from answering, and what a live
-`still_queued` lists — a word named by neither would leave the session reading `working` until its next result. Case (d) of
-`test/live.test.ts` (*an attached session's cost*, `AE_LIVE=1`) is written to measure both, and logs the receipt and each result; it
-has not been run yet.
 
-**What is unrecorded.** The SDK's control response to `interrupt` carries a `still_queued` field — the stand-in answers `[]` — and no
-probe recorded what a live Claude Code lists there, nor whether the partial text of the cut turn is listed back anywhere but the
-`result`. The engine's verb reads none of it: it answers `{ at, attempt }`, and the board draws the person's own `Stopped` marker from
+**What an interrupt does to words queued behind a call.** Measured **2026-12-04 on Agent SDK 0.3.336 and Claude Code 2.1.336**, with
+Haiku, by the operator on a signed-in laptop (`test/live.test.ts`, *an attached session's cost*, case (d), `AE_LIVE=1`). A session on
+streaming input ran `sleep 60` in a Bash call. Words were pushed behind it, and once the transcript held their `queue-operation`, the
+turn was interrupted. The session's `init` listed `interrupt_receipt_v1`, and:
+
+- the receipt was `{"still_queued":[]}`: nothing survived the interrupt;
+- the cut turn's one result was `error_during_execution`, its `user_message_uuids` naming the brief alone, its `errors`
+  `[ede_diagnostic] result_type=user last_content_type=n/a stop_reason=tool_use`, with no text;
+- no result named the queued words, and none followed.
+
+So on this version, **words queued behind a call are lost at an interrupt**: the receipt does not say they survive, no result says they
+were answered, and the session never answers them. Read from the code, not measured: a session of this runtime told words while a
+call runs, then interrupted, keeps them in `unanswered` (`answered`, `attached-session.ts`), which only a result naming them clears. So
+a long-lived session reads `working` after the cut turn, though no result will ever name them, and the person's words are dropped with
+nothing said to her.
+
+**What is open.** What the runtime should do with them is a card of its own, not decided here: push the words again after the cut
+turn's result, read the receipt and take back what it does not list, or interrupt with `cancel_queued: true` and tell the person what
+its `cancelled` field lists. Whether this CLI's `init` lists `interrupt_cancel_queued_v1` was not logged by the run above.
+
+**What nothing reads.** The SDK's control response to `interrupt` carries the `still_queued` field measured above (the stand-in
+answers `[]` too). Whether the partial text of a cut turn is listed back anywhere but the `result` is unmeasured. The engine's verb
+reads none of it: it answers `{ at, attempt }`, and the board draws the person's own `Stopped` marker from
 the orchestrator's `stops.jsonl` alone. Nothing is said to her about the stop (the person's answer at design: *board only, as
 specified*). A follow-up card decides whether the receipt should be read, and whether she should be told.
 

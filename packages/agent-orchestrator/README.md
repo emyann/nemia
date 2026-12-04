@@ -3495,7 +3495,9 @@ $ nemia delete factories/pipao
   one (`trustFolder`), so the allow rules of the place's own settings apply to the steps' sessions. The add prints the place, what the
   trust grants and how to take it back, and nothing for a place already trusted or a harness that keeps no trust; `--no-trust` files
   the factory and trusts nothing. A trust that could not be given never refuses the add: the line says why. Nothing records that a
-  trust was given, and no pass gives one, which would overrule a person who took it back: the listing (`nemia get factories`, `GET
+  trust was given. Before each session, the runtime carries the machine's own trust of a place into the factory's harness folder
+  (`claudeSeeded`), only where the factory's file says nothing of it: a place the machine does not trust, or one the factory's file
+  says `false` of, is never given one, so a person who took a trust back is not overruled. The listing (`nemia get factories`, `GET
   /api/factories`) reads the harness's file each time (`untrustedPlaces`) and says a place that is not trusted in the factory's note; **`wf factory trust <name>`**
   repairs it. `nemia delete factories/<name>` leaves the trust.
 - **Refused by name**, exit 2, and nothing written: a name that is not a lowercase slug (letters, digits, dashes, 40 at

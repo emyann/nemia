@@ -623,8 +623,10 @@ today, and no refresh token is held twice; the needs-auth cache, `.claude.json` 
 planted in the store only when it is given. A bump that drops the variable fails that test, and the folder per factory waits until it is designed
 again; on macOS the variable also changes the keychain item's name, so this is declared and measured for Linux only.
 
-What follows from it: a folder's first `.claude.json` is seeded with the folders the engine's own file trusts (`claudeSeeded`), so the trust a
-factory had before it had a folder survives; the transcript of a session is looked for in the task's folder, then the engine's own, and the run file
+What follows from it: before each session, a folder's `.claude.json` is given the trust of each folder the engine's own file trusts and it says
+nothing of (`claudeSeeded`; made holding them where there is none), so a place the machine trusts reads trusted in every factory's folder, however
+late either trust came, and the read (`folderTrust`) falls back on the engine's file for such a folder until then; a place the machine does not trust,
+or one the folder's file says `false` of, is given nothing; the transcript of a session is looked for in the task's folder, then the engine's own, and the run file
 keeps the folder (`RunFile.harnessFolder`, an attached session's `request.config`); a sign-in's progress is kept by server name and folder
 (`signInKeyOf`); and before a session or a state read, the entries of servers whose token the runtime holds are taken out of that folder's
 needs-auth cache (`forgetHeldNeedsAuth`), since a read made before the sign-in wrote them. A state read hands the helper of a held token

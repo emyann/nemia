@@ -1,4 +1,5 @@
 import type { Fix } from 'objects';
+import type { useHarnessActivation } from '@/lib/useHarnessActivation';
 import { useFixFollow } from '@/lib/useFixFollow';
 import { FixRun } from './FixRun';
 
@@ -18,4 +19,15 @@ export function FollowedFix({ fix, onEnded }: { fix: Fix; onEnded: (ended: Fix) 
       {...(followed.unread === undefined ? {} : { unread: followed.unread })}
     />
   );
+}
+
+/**
+ * The failed install a question draws under its option (`HarnessChoice`'s `failed`): the harness whose last install failed and that
+ * install's run as it is followed, or nothing where none failed.
+ * @param a The activation, as `useHarnessActivation` answers it.
+ */
+export function failedInstallOf(a: ReturnType<typeof useHarnessActivation>) {
+  const run = a.failed === undefined ? undefined : a.runOf(a.failed);
+  if (a.failed === undefined || run === undefined) return {};
+  return { failed: { name: a.failed.name, run: <FollowedFix key={run.id} fix={run} onEnded={a.ended} /> } };
 }

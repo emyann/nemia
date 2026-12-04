@@ -208,6 +208,10 @@ board's Setup page asks which one to activate, and you can skip it. Or, on the s
 nemia doctor fix claude
 ```
 
+The server keeps track of the install, so Setup shows one that is still running after you reload the page, and shows one that failed
+with its output and an Activate again button. Running `nemia doctor fix` for a harness whose install is already running follows that
+install instead of starting a second one.
+
 This installs the version this release was tested with into `~/.agent-workflows/tools/harnesses/<harness>/<version>`, without root,
 and links its program into the tools folder's `bin`, which sessions find first. Then sign it in, as the user the daemon runs as. The
 check lists each way to do it. A sign-in that asks you to paste a code back (`claude auth login`) has to be typed on the server

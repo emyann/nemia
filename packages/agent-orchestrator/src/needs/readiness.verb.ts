@@ -58,6 +58,7 @@ import {
 } from '../service/index.ts';
 import { claudeTokenStatus, tokenAgeWords, tokenWarningLine, TOKEN_MAKER, TOKEN_NAME, TOKEN_RENEWAL } from '../sign-in/sign-in.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
+import { lastInstallsOf, type LastInstall } from './fix.verb.ts';
 import { fixCommandOf, type FixAt } from './needs.ts';
 import { harnessOfNeed, harnessVersionWord, signInNeedOf, versionIn } from './harness.ts';
 import { trustCommandOf } from '../trust/trust.ts';
@@ -659,7 +660,21 @@ const inactivePiece = (need: Need, of: NonNullable<ReturnType<typeof harnessOfNe
  * with the fix a missing one offers, so it is activated from the read as any other is, and its sign-in with none, since no sign-in runs
  * before the install; once installed it is wanted, and the read after the install offers them.
  */
-function harnessPieces(home: string, memo: NeedsMemo, facts: ReadinessFacts, wanted: ReadonlySet<string>) {
+function harnessPieces(
+  home: string,
+  memo: NeedsMemo,
+  facts: ReadinessFacts,
+  wanted: ReadonlySet<string>,
+  installs: ReadonlyMap<string, LastInstall>,
+) {
+  return harnessPiecesOf(home, memo, facts, wanted).map((p) => {
+    const last = p.harness?.part === 'install' ? installs.get(p.harness.name) : undefined;
+    return last === undefined ? p : { ...p, lastInstall: last };
+  });
+}
+
+/** The harnesses' pieces, before each install piece is given its last install (`harnessPieces`). */
+function harnessPiecesOf(home: string, memo: NeedsMemo, facts: ReadinessFacts, wanted: ReadonlySet<string>) {
   return memo.harnessNeeds.flatMap((need) => {
     const of = harnessOfNeed(need.name, HARNESS_DECLARATIONS);
     if (of === undefined) return [];
@@ -853,11 +868,13 @@ const withTurnChecks = Effect.fnUntraced(function* (home: string, pieces: readon
 });
 
 /**
- * Every piece of the store's server, in the read's order (`Readiness`), `ready` where none is missing, and whether a run was ever
- * started here (`ran`). The needs are read off this process's memory (`NeedsMemory`) where it keeps one that has swept, else every
- * check is run now on a memory of the read's own, the place's and the harnesses' needs among them; a check with no reading is
- * `unknown`. A harness's install piece in place carries its two checks (`checks`): its version against the pin, and its latest check
- * turn where the program was given the engine (`withTurnChecks`).
+ * Every piece of the store's server, in the read's order (`Readiness`), `ready` where none is missing, and whether a run was
+ * ever started here (`ran`). The needs are read off this process's memory (`NeedsMemory`) where it keeps one that has swept,
+ * else every check is run now on a memory of the read's own, the place's and the harnesses' needs among them; a check with
+ * no reading is `unknown`. A harness's install piece carries the last install the server started of it (`lastInstall`,
+ * `lastInstallsOf`) where the program was given the engine, a newly settled one read before the pieces are built. A
+ * harness's install piece in place carries its two checks (`checks`): its version against the pin, and its latest check turn
+ * where the program was given the engine (`withTurnChecks`).
  */
 export const readinessOf = Effect.fn('readinessOf')(function* (facts: ReadinessFacts = liveFacts()) {
   const home = yield* StoreRoot;
@@ -870,8 +887,12 @@ export const readinessOf = Effect.fn('readinessOf')(function* (facts: ReadinessF
   const workflows = factoryWorkflows(factories);
   const trusted = new Set((yield* trustedOf(factories, home)).map((f) => f.name));
   const untrusted = new Set(factories.map((f) => f.name).filter((name) => !trusted.has(name)));
+  const engine = yield* Effect.serviceOption(EngineService);
+  const installs: ReadonlyMap<string, LastInstall> = Option.isNone(engine)
+    ? new Map()
+    : yield* lastInstallsOf(home, memo.harnessNeeds).pipe(Effect.provideService(EngineService, engine.value));
   const pieces: ReadinessPiece[] = [
-    ...harnessPieces(home, memo, facts, harnessesWanted(memo, yield* harnessesNamed(home, factories))),
+    ...harnessPieces(home, memo, facts, harnessesWanted(memo, yield* harnessesNamed(home, factories)), installs),
     ...servicePieces(facts),
     bindPiece(facts),
     ...machinePieces(home, facts),

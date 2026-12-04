@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { expect, within } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ReadinessPiece } from 'objects';
 import { harnessChoices } from '@/lib/setup';
@@ -81,6 +82,33 @@ export const Installing: StoryObj = {
         )}
       </div>
     );
+  },
+};
+
+/** The first install failed, the harness not installed: its run under its option and Activate again, the others and Skip offered. */
+export const InstallFailed: StoryObj<typeof HarnessChoice> = {
+  args: {
+    choices: NONE,
+    failed: {
+      name: NONE[0]?.name ?? '',
+      run: <FixRun need={NONE[0]?.install.name ?? ''} phase="failed" output={'npm error code E404\n'} exitCode={1} />,
+    },
+    onStart: () => undefined,
+    onSkip: () => undefined,
+  },
+  render: (args) => (
+    <div style={WIDE}>
+      <HarnessChoice {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const option = canvasElement.querySelector('[data-harness-failed]');
+    await expect(option).not.toBeNull();
+    await expect(option?.querySelector('[data-fix-phase="failed"]')).not.toBeNull();
+    await expect(canvas.getByRole('button', { name: 'Activate again' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Activate' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Skip for now' })).toBeVisible();
   },
 };
 

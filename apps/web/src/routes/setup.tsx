@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tansta
 import { createFileRoute } from '@tanstack/react-router';
 import type { ReadinessPiece } from 'objects';
 import { CutFrame } from '@/components/look';
-import { FollowedFix } from '@/components/setup/FollowedFix';
+import { failedInstallOf, FollowedFix } from '@/components/setup/FollowedFix';
 import { HarnessChecks } from '@/components/setup/HarnessChecks';
 import { HarnessChoice, HarnessSkipped } from '@/components/setup/HarnessChoice';
 import { PairingApprovals, PairingsReading } from '@/components/setup/PairingApprovals';
@@ -27,8 +27,9 @@ export const Route = createFileRoute('/setup')({
 
 /**
  * The fixes started on this visit, newest first, each followed as it runs; over the read, while no harness is activated and the person has
- * not skipped it in this browser (`harnessAsked`), the question of which to activate (`HarnessChoice`), kept on this visit once one is
- * activated so its install's run, its sign-in and its two checks show there; each harness activated, its two checks (`HarnessChecks`);
+ * not skipped it in this browser (`harnessAsked`), the question of which to activate (`HarnessChoice`), with a failed install's run under
+ * its option; the harness the read reports being activated, whoever started it, shown instead, so its install's run, its sign-in and its
+ * two checks show there, after a reload too; each harness activated, its two checks (`HarnessChecks`);
  * the readiness read, each piece with its fixes, a press starting one the server runs; and the pairings that wait on the person's
  * approval. The activation is the one the welcome drives too (`useHarnessActivation`).
  */
@@ -47,6 +48,7 @@ function Readiness() {
     />
   );
   const chosen = a.chosen;
+  const run = a.runOf(chosen);
   const activated = a.choices.filter(
     (choice) => choice !== chosen && choice.install.state === 'met' && choice.install.checks !== undefined,
   );
@@ -60,14 +62,14 @@ function Readiness() {
           choices={a.choices}
           activation={{
             choice: chosen,
-            ...(a.installRun === undefined ? {} : { run: <FollowedFix key={a.installRun.id} fix={a.installRun} onEnded={a.ended} /> }),
+            ...(run === undefined ? {} : { run: <FollowedFix key={run.id} fix={run} onEnded={a.ended} /> }),
             installed: a.installed,
             checks: checksOf(chosen.install, chosen.signIn?.state === 'met'),
           }}
           {...a.starts}
         />
       ) : harnessAsked(data.pieces, a.skipped) ? (
-        <HarnessChoice choices={a.choices} onSkip={a.skip} {...a.starts} onStart={a.activate} />
+        <HarnessChoice choices={a.choices} onSkip={a.skip} {...failedInstallOf(a)} {...a.starts} />
       ) : (
         a.skipped && harnessAsked(data.pieces, false) && <HarnessSkipped onAskAgain={a.askAgain} />
       )}

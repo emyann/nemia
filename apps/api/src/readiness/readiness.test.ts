@@ -21,6 +21,7 @@ import { Conflict, Invalid, MILESTONES, type Fix, type Milestones, type Need, ty
 import { Schema } from 'effect';
 import { appOver, eachTest, engineFor, runOver } from '../../test/placed.ts';
 import { root } from '../../test/harness.ts';
+import { DEFAULT_HARNESS } from 'agent-runtime/vocabulary';
 import { Facts } from './readiness.ts';
 
 /** The need the test place declares here: an identity, asked of the person, whose fix prints it. */
@@ -101,6 +102,20 @@ test("a place need's fix: filed with its answers, read back as it settles, and i
   const text = await stream.text();
   assert.deepEqual(eventsOf(text), ['output', 'ended']);
   assert.match(text, /Lin <lin@example\.com>/, "the command's line is carried");
+});
+
+test("a harness's install in flight is read on its piece as lastInstall, and a second start while it runs gives back the same fix", async () => {
+  const lastInstall = async () =>
+    ((await (await send('GET', '/api/readiness')).json()) as Readiness).pieces.find((p) => p.name === DEFAULT_HARNESS)?.lastInstall;
+  assert.equal(await lastInstall(), undefined);
+  const fix = (await (await send('POST', '/api/readiness/fixes', { need: DEFAULT_HARNESS })).json()) as Fix;
+  assert.deepEqual(await lastInstall(), { id: fix.id, phase: 'pending' });
+  const tasks = engine().tasks.size;
+  const second = (await (await send('POST', '/api/readiness/fixes', { need: DEFAULT_HARNESS })).json()) as Fix;
+  assert.equal(second.id, fix.id);
+  assert.equal(engine().tasks.size, tasks, 'nothing was filed');
+  engine().settle(fix.id, 'failed', { exitCode: 1 });
+  assert.deepEqual(await lastInstall(), { id: fix.id, phase: 'failed', exitCode: 1 });
 });
 
 test('REFUSED: a fix of no such need is a 404, an answer left out a 422, and an unknown fix a 404 on its read and its stream', async () => {

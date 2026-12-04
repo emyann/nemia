@@ -3,7 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import type { Milestone } from 'objects';
 import { CutButton, PageName } from '@/components/look';
 import { Button } from '@/components/ui/ds';
-import { FollowedFix } from '@/components/setup/FollowedFix';
+import { failedInstallOf, FollowedFix } from '@/components/setup/FollowedFix';
 import { HarnessChecks } from '@/components/setup/HarnessChecks';
 import { HarnessChoice } from '@/components/setup/HarnessChoice';
 import { quotaQuery } from '@/lib/api/quota';
@@ -17,11 +17,12 @@ import { useNow } from '@/lib/useNow';
 export const WELCOME_LINE = "The harness you pick runs Nemia's own agent and every session in your factories.";
 
 /**
- * The welcome, at `/welcome`, where a fresh store opens: one card per harness the read declares, with the one line; Activate installs the
- * pinned copy (the same fix as Setup's), followed on the page, then its version tick, its sign-in, and one real turn through it, the
- * quota shown once it passed, as information. Its skip keeps the skip in this browser and leaves for the board; once both ticks passed,
- * Next names the next milestone and leads to its page, where one is built. A harness already installed when the page is drawn is shown
- * as activated, with its sign-in and its checks.
+ * The welcome, at `/welcome`, where a fresh store opens: one card per harness the read declares, with the one line; Activate
+ * installs the pinned copy (the same fix as Setup's), followed on the page, a failed one shown under its option with
+ * Activate again, then its version tick, its sign-in, and one real turn through it, the quota shown once it passed, as
+ * information. Its skip keeps the skip in this browser and leaves for the board; once both ticks passed, Next names the next
+ * milestone and leads to its page, where one is built. A harness already installed when the page is drawn is shown as
+ * activated, with its sign-in and its checks.
  */
 export function WelcomePage() {
   const navigate = useNavigate();
@@ -32,6 +33,7 @@ export function WelcomePage() {
   const quotaWords = quota.data === undefined ? undefined : quotaTitle(quota.data, new Date(now));
   const a = useHarnessActivation(data.pieces);
   const chosen = a.chosen ?? a.choices.find((choice) => choice.install.state === 'met');
+  const run = a.runOf(chosen);
   const install = chosen === undefined ? undefined : a.checkedInstall(chosen.install);
   const ready = install?.checks !== undefined && install.checks.length > 1 && install.checks.every((c) => c.state === 'passed');
   const next: Milestone | undefined = milestones.data?.milestones.find((m) => m.name !== 'harness' && m.state === 'next')?.name;
@@ -46,14 +48,14 @@ export function WelcomePage() {
         <p className="text-body-medium text-on-surface-variant">Nothing runs without a harness: activate one, and see it answer.</p>
       </header>
       {chosen === undefined || install === undefined ? (
-        <HarnessChoice level={2} choices={a.choices} lead={WELCOME_LINE} {...a.starts} onStart={a.activate} />
+        <HarnessChoice level={2} choices={a.choices} lead={WELCOME_LINE} {...failedInstallOf(a)} {...a.starts} />
       ) : (
         <HarnessChoice
           level={2}
           choices={a.choices}
           activation={{
             choice: chosen,
-            ...(a.installRun === undefined ? {} : { run: <FollowedFix key={a.installRun.id} fix={a.installRun} onEnded={a.ended} /> }),
+            ...(run === undefined ? {} : { run: <FollowedFix key={run.id} fix={run} onEnded={a.ended} /> }),
             installed: a.installed || chosen.install.state === 'met',
             checks: (
               <HarnessChecks

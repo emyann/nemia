@@ -5,8 +5,10 @@
  *
  * - `GET /api/readiness` — the read, piece by piece (`readinessOf`), over the machine's facts (`Facts`, the app's environment the one it
  *   listens under) and the app's memory of its needs (`needsMemoryLayer`, app.ts), which the daemon's sweep fills: none swept yet, the
- *   checks are run now.
- * - `POST /api/readiness/fixes` — a need's fix filed on the engine as a command task (`startFix`), answered as it is filed (`pending`).
+ *   checks are run now. A harness's install piece carries the last install the server started of it (`lastInstall`: the fix's id, its
+ *   phase and its exit code), so a reload, another browser or a shell reads the same install.
+ * - `POST /api/readiness/fixes` — a need's fix filed on the engine as a command task (`startFix`), answered as it is filed (`pending`),
+ *   or, where the same fix of that need is still pending or running, answered as it stands with nothing filed.
  *   Refused 404 (`Missing`) for no such need, factory or workflow; 422 (`Invalid`) for a workflow named without its factory, an index or
  *   an answer amiss, a fix a person types on the server (naming its command), and a workflow's or a repository's fix of a factory not
  *   trusted, naming `nemia factory trust <factory>`; 409 (`Conflict`) for a fix that takes a need away while an unfinished run needs it,

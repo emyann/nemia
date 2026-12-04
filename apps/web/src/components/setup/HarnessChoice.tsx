@@ -9,20 +9,30 @@ import { PieceFixes, type Starts } from './ReadinessList';
 type Choice = HarnessChoiceRow<ReadinessPiece>;
 
 /**
- * The harness whose install was started on this visit: its row, the install's run as it is followed, whether it is in place, and its two
- * checks once it is (`HarnessChecks`).
+ * The harness the read reports being activated, whoever started it: its row, the install's run as it is followed, whether it is in place,
+ * and its two checks once it is (`HarnessChecks`).
  */
 type Activation = { choice: Choice; run?: ReactNode; installed: boolean; checks?: ReactNode };
 
-/** One harness offered: the install piece's sentence as its title, the harness as the read names it, and Activate. */
-function Option({ choice, starts }: { choice: Choice; starts: Starts }) {
+/** A harness whose last install failed: its name, and the install's run as it is followed, drawn under its option. */
+type Failed = { name: string; run: ReactNode };
+
+/**
+ * One harness offered: the install piece's sentence as its title, the harness as the read names it, and Activate, which reads Activate
+ * again, the failed install's run shown under it, where the harness's last install failed (`run`).
+ */
+function Option({ choice, starts, run }: { choice: Choice; starts: Starts; run?: ReactNode }) {
   const install = choice.install;
   const shown = shownFixes(install)[0];
   const key = shown === undefined ? undefined : fixKeyOf(install, shown.fix, shown.i);
   const pending = key !== undefined && starts.starting === key;
   const refused = key !== undefined && starts.refused?.key === key ? starts.refused.message : undefined;
   return (
-    <li data-harness-option={choice.name} className="flex flex-col gap-2 py-3">
+    <li
+      data-harness-option={choice.name}
+      {...(run === undefined ? {} : { 'data-harness-failed': '' })}
+      className="flex flex-col gap-2 py-3"
+    >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="text-body-medium break-words text-on-surface">{install.message}</span>
@@ -37,10 +47,11 @@ function Option({ choice, starts }: { choice: Choice; starts: Starts }) {
             isDisabled={pending}
             onPress={() => starts.onStart(startOf(install, shown.fix, shown.i, {}), key)}
           >
-            {pending ? 'Starting…' : 'Activate'}
+            {pending ? 'Starting…' : run === undefined ? 'Activate' : 'Activate again'}
           </Button>
         )}
       </div>
+      {run}
       {refused !== undefined && (
         <p role="alert" data-fix-refused className="text-body-small break-words text-failure">
           Not started. The api refused it: {refused}
@@ -60,20 +71,23 @@ const activationSaid = (activation: Activation) => {
 
 /**
  * The first visit's question, over the readiness list: which harness to activate, one option for each the read declares
- * (`harnessChoices`) — the sentence its install piece says, and Activate, which starts the install's fix (`onStart`) — and Skip, where
- * it is given, which keeps the skip in this browser (`onSkip`). Once one is activated on this visit (`activation`), it shows that harness
- * alone: the install's run as it is followed, then, the install in place, its sign-in piece's fixes — a command to type with the control
- * that copies it, or a fix the server runs, started the same way — and its two checks. `lead`, where it is given, says in its place
- * what the question is for (the welcome's one line), and `level` the rank of its heading on its page (3 where it is left out).
+ * (`harnessChoices`) — the sentence its install piece says, and Activate, which starts the install's fix (`onStart`) — and
+ * Skip, where it is given, which keeps the skip in this browser (`onSkip`). A harness whose install failed (`failed`) shows
+ * the install's run under its option, which offers Activate again, the others and Skip still offered. Once the read reports
+ * one being activated (`activation`), it shows that harness alone: the install's run as it is followed, then, the install in
+ * place, its sign-in piece's fixes — a command to type with the control that copies it, or a fix the server runs, started
+ * the same way — and its two checks. `lead`, where it is given, says in its place what the question is for (the welcome's
+ * one line), and `level` the rank of its heading on its page (3 where it is left out).
  */
 export function HarnessChoice({
   choices,
   activation,
+  failed,
   onSkip,
   lead,
   level = 3,
   ...starts
-}: { choices: readonly Choice[]; activation?: Activation; onSkip?: () => void; lead?: string; level?: 2 | 3 } & Starts) {
+}: { choices: readonly Choice[]; activation?: Activation; failed?: Failed; onSkip?: () => void; lead?: string; level?: 2 | 3 } & Starts) {
   const signIn = activation?.choice.signIn;
   const Heading = level === 2 ? 'h2' : 'h3';
   return (
@@ -98,7 +112,7 @@ export function HarnessChoice({
           <>
             <ul className="flex flex-col divide-y divide-outline-variant">
               {choices.map((choice) => (
-                <Option key={choice.name} choice={choice} starts={starts} />
+                <Option key={choice.name} choice={choice} starts={starts} {...(failed?.name === choice.name ? { run: failed.run } : {})} />
               ))}
             </ul>
             {onSkip !== undefined && (

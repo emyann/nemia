@@ -1,10 +1,12 @@
 /**
- * The Setup page's own judgements, pure: the readiness read's pieces in the order of its areas, whether the first visit asks which harness
- * to activate and the harnesses it offers, what a fix's output shows as links and as its code, the answers a fix asks for, the name a
- * browser pairs under, and the first-visit link a page's address carries.
+ * The Setup page's own judgements, pure: the readiness read's pieces in the order of its areas, whether the first visit asks
+ * which harness to activate and the harnesses it offers, which harness is being activated and how far it got, what a fix's
+ * output shows as links and as its code, the answers a fix asks for, the name a browser pairs under, and the first-visit
+ * link a page's address carries.
  */
 import { READINESS_AREAS, type ReadinessArea, type ReadinessFix, type ReadinessPiece } from 'objects';
 import type { HarnessAsked } from '../../contracts/harness-ask.contract.ts';
+import type { ActivationChoiceRead, HarnessActivationOf } from '../../contracts/harness-activation.contract.ts';
 
 /** An area of the read, as a person reads its heading. */
 export const AREA_WORDS: Record<ReadinessArea, string> = {
@@ -196,3 +198,32 @@ export function harnessChoices<P extends { harness?: { name: string; part: 'inst
     return install === undefined ? [] : [{ name, install, ...(signIn === undefined ? {} : { signIn }) }];
   });
 }
+
+/**
+ * How far `c`'s activation got, from the install the server last started of it: at work (`installing`), ended with the harness still
+ * not installed (`failed`), or installed by it and not yet signed in (`installed`); none where no install was started, or it is installed
+ * and signed in.
+ * @param c The harness, as the read declares it.
+ */
+const stageOf = (c: ActivationChoiceRead) => {
+  const phase = c.install.lastInstall?.phase;
+  if (phase === 'pending' || phase === 'running') return 'installing';
+  if (phase !== 'succeeded' && phase !== 'failed') return undefined;
+  if (c.install.state !== 'met') return 'failed';
+  return c.signIn?.state === 'met' ? undefined : 'installed';
+};
+
+/**
+ * Which harness is shown as being activated and how far it got: the first the read names whose install is at work, else the first whose
+ * last install failed and is still not installed, else the first installed by its last install and not yet signed in; none where no
+ * install was started. Read from the readiness read alone, so a reload, a second browser or an install started at the shell reads the
+ * same. Proved by `contracts/harness-activation.contract.ts`.
+ * @param choices The harnesses the read declares, each with its install piece, its last install and its sign-in piece.
+ */
+export const harnessActivation: HarnessActivationOf = (choices) => {
+  for (const stage of ['installing', 'failed', 'installed'] as const) {
+    const found = choices.find((c) => stageOf(c) === stage);
+    if (found !== undefined) return { name: found.name, stage };
+  }
+  return undefined;
+};

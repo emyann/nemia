@@ -30,7 +30,7 @@ import { Invalid, Missing } from '../refusal/refusal.ts';
 import { trustPlaces } from '../trust/trust.verb.ts';
 import { DEFAULT_HARNESS } from 'agent-runtime/vocabulary';
 import { signInNeedOf } from './harness.ts';
-import { answerVariable, fixOf, followFix, ownRepository, startFix } from './fix.verb.ts';
+import { answerVariable, FIX_DEADLINE_SECONDS, fixOf, followFix, ownRepository, startFix } from './fix.verb.ts';
 import { toolsNeed } from '../release/nemia-link.store.ts';
 import type { Env } from '../config/config.store.ts';
 
@@ -153,6 +153,27 @@ test("a harness's install is found by its name and filed; a fix a person types i
   const fix = await run(startFix({ need: DEFAULT_HARNESS }));
   assert.equal(engine().tasks.get(fix.id)?.spec.harness, 'command');
   assert.equal(engine().tasks.get(fix.id)?.spec.cwd, ROOT);
+});
+
+test('a start of a fix still pending or running gives back that fix and files nothing; once it settled a start files a new one; a stale record with no task does not stand in', async () => {
+  fs.rmSync(path.join(ROOT, 'fixes'), { recursive: true, force: true });
+  const first = await run(startFix({ need: DEFAULT_HARNESS }));
+  const filed = () => engine().filings.length;
+  const before = filed();
+  assert.equal((await run(startFix({ need: DEFAULT_HARNESS }))).id, first.id);
+  engine().settle(first.id, 'working');
+  assert.equal((await run(startFix({ need: DEFAULT_HARNESS }))).id, first.id);
+  assert.equal(filed(), before, 'nothing was filed by either');
+  engine().settle(first.id, 'failed', { exitCode: 1 });
+  const next = await run(startFix({ need: DEFAULT_HARNESS }));
+  assert.notEqual(next.id, first.id);
+  assert.equal(filed(), before + 1);
+
+  const record = path.join(ROOT, 'fixes', `${next.id}.json`);
+  const old = new Date(Date.now() - 3 * FIX_DEADLINE_SECONDS * 1000).toISOString();
+  fs.writeFileSync(record, JSON.stringify({ ...JSON.parse(fs.readFileSync(record, 'utf8')), startedAt: old, taskId: 'gone' }));
+  const after = await run(startFix({ need: DEFAULT_HARNESS }));
+  assert.notEqual(after.id, next.id, 'a record past its deadlines with no task is no fix at work');
 });
 
 test("the store's tools need is found by its name and filed in the store's folder, its command the need's own", async () => {

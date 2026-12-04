@@ -55,7 +55,8 @@ const harnessActivationSpec = spec<(choices: readonly ActivationChoiceRead[]) =>
         choices.some(atWork) || !choices.some((c) => stageOf(c) === 'failed') || output?.stage === 'failed',
     },
     anInstallThatSucceededAsksTheSignIn: {
-      description: 'With none at work or failed, a harness its install put in place and not signed in is shown installed, its sign-in asked',
+      description:
+        'With none at work or failed, a harness its install put in place and still signed out is shown installed, its sign-in asked',
       condition: ({ input: [choices], output }) =>
         choices.some((c) => stageOf(c) === 'installing' || stageOf(c) === 'failed') ||
         !choices.some((c) => stageOf(c) === 'installed') ||

@@ -7,7 +7,7 @@
  */
 import type { AdmissionPass, AdmissionWait, AdmitOne, Holder, MachineMemory, PassWait } from '../../contracts/admission.contract.ts';
 import type { RunsUnder, Sizing } from '../../contracts/runs-under.contract.ts';
-import type { TaskPhase } from './session.ts';
+import { RUNS_IN, type TaskPhase } from './session.ts';
 import type { TaskResources } from './domain.ts';
 import { memoryBytesOf } from './memory.ts';
 
@@ -299,7 +299,7 @@ export function toAdmit(views: readonly AdmissionView[], rule: AdmissionRule) {
   const holders = views.filter(holdsSlot).map((v) => ({
     pool: poolOf(v.state.harness),
     needBytes: needOf(v, rule),
-    running: v.phase === 'working' || v.phase === 'quiescent' || v.phase === 'stopping',
+    running: RUNS_IN[v.phase],
     kept: turnPriority(v) >= kept.priority,
   }));
   const waiting = queued

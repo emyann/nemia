@@ -6,7 +6,7 @@
 import { assume, type Implementation } from '@emyann/tsverify';
 import { spec } from '@emyann/tsverify/effect';
 import type { Effect } from 'effect';
-import { fold, verbTakes } from '../src/core/domain.ts';
+import { fold } from '../src/core/domain.ts';
 import type { Journal, JournalError } from '../src/core/engine/journal.ts';
 import { stopRefusalOf, type StopRefused } from '../src/core/engine/stop-refusal.ts';
 import type { TaskId } from '../src/core/model.ts';
@@ -17,8 +17,11 @@ import type { TaskId } from '../src/core/model.ts';
  */
 export const foldIsPure = assume(fold, { pure: true });
 
-/** Whether a verb's guard takes a state: a lookup the verifier does not read (`.find` on a table). Pure, checked. */
-export const verbTakesIsPure = assume(verbTakes, { pure: true });
+/**
+ * The refusal's words, which the verifier does not read (they are a table of functions, one for each lifecycle state): pure, and
+ * nothing else. The laws below hold whatever words it gives, and say only when it gives some.
+ */
+export const stopRefusalIsPure = assume(stopRefusalOf, { pure: true });
 
 const stopSpec = spec<(taskId: TaskId) => Effect.Effect<void, StopRefused | JournalError, Journal>>({
   ensures: {
@@ -56,8 +59,8 @@ const stopSpec = spec<(taskId: TaskId) => Effect.Effect<void, StopRefused | Jour
         );
       },
     },
-    refusedExactlyWhenTheGuardSays: {
-      description: 'The request is refused exactly when the guard, asked of the journal read, gives words',
+    refusedExactlyWhenTheLifecycleSays: {
+      description: 'The request is refused exactly when the refusal, asked of the journal read, gives words',
       condition: ({ input: [taskId], output, calls }) => {
         const first = calls.at(0);
         if (first === undefined || first.op !== 'read' || first.outcome._tag !== 'Success') return true;

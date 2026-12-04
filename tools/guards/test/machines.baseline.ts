@@ -67,11 +67,6 @@ export const COMPARED_COUNTS: Readonly<Record<string, Readonly<Record<string, nu
     'packages/agent-orchestrator/src/wait/wait.ts': 3,
     'packages/agent-orchestrator/src/wait/wait.verb.ts': 1,
   },
-  SignInStateWord: {
-    'apps/web/src/components/factory/ServerSignIn.tsx': 5,
-    'apps/web/src/lib/api/factories.ts': 1,
-    'packages/agent-runtime/src/service/test-sign-in.ts': 1,
-  },
   StepPhase: {
     'apps/web/.storybook/fixtures/steps.ts': 4,
     'apps/web/src/components/look/RunPanel.tsx': 1,
@@ -83,8 +78,5 @@ export const COMPARED_COUNTS: Readonly<Record<string, Readonly<Record<string, nu
   TaskPhase: {
     'packages/agent-orchestrator/src/nemia/her-state.verb.ts': 1,
     'packages/agent-orchestrator/src/views/views-words.ts': 2,
-    'packages/agent-runtime/src/core/admission.ts': 3,
-    'packages/agent-runtime/src/core/engine/engine.ts': 1,
-    'packages/agent-runtime/src/service/test-engine.ts': 8,
   },
 };

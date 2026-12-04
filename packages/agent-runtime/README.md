@@ -269,8 +269,8 @@ still running is stopped rather than ended; `overdue`, a person's stop whose har
 the attempt once its deadline has passed, and waits for a read until then; `lastDone`, `endedDone` and `endedStopped`, the
 end a task settles on. A person's verbs are no edges, since no pass takes them: `VERBS` declares each, drawn above with
 who writes it and no action — `requestStop` from any state not final and not `stopping` under `stoppable`, `answer` and
-`close` from `input-required` under `awaitsWord` — and each refusal asks its guard first (`verbTakes`, `VERB_GUARDS`), which
-`src/core/verbs.test.ts` holds to the data. `UNREAD` is a pass that could not read the attempt's harness (`Observation.unread`): nothing is
+`close` from `input-required` under `awaitsWord` — and each is asked of the lifecycle by `verbMove` (`src/core/verbs.ts`), which takes it exactly from its
+`from` states, `stoppable` and `awaitsWord` being the names the diagram gives those states; `src/core/verbs.test.ts` holds each refusal to that move. `UNREAD` is a pass that could not read the attempt's harness (`Observation.unread`): nothing is
 known of the session, so nothing is done in `working` — where the deadline, read first, still ends it — and it never
 counts toward `LOST`; in `starting` it is read before the missing spawn, so an intent a crash left with a session running
 under its name is neither spawned a second time nor cut until a pass reads the harness. XState
@@ -2162,6 +2162,33 @@ Verified live: kill the journal entry that records a spawn, restart, tick three 
 session, adopted, ran to completion. This is Kubernetes adopting an orphaned Pod by label
 selector, and it is why no attempt can ever run twice.
 
+## A sign-in's state
+
+The engine holds, in memory, one word for each remote MCP server's sign-in, by server and harness folder (`src/service/mcp-sign-in.ts`):
+`none`, `waiting`, or how the last one ended (`connected`, `expired`, `failed`). It moves only by `signInMove`
+(`src/service/sign-in-machine.ts`, proved by `contracts/mcp-sign-in.contract.ts`), which the store asks before each write: a sign-in
+already waiting is not started again, whichever road it took; only a waiting sign-in's own session or poll settles it; and a sign-out
+forgets whatever was held. The runtime declares the words itself and may not import `objects`: the orchestrator holds them equal to the ones
+`objects` serves.
+
+<!-- diagram:sign-in:begin — generated, from the repository's root: node -e "import('./packages/agent-runtime/src/service/sign-in-machine.ts').then((m) => console.log(m.signInDiagram()))" -->
+```mermaid
+stateDiagram-v2
+  [*] --> none
+  none --> waiting: a sign-in started
+  waiting --> connected: its session or poll says connected
+  waiting --> failed: its session or poll says failed
+  waiting --> expired: its time passed
+  waiting --> none: a person signed out
+  connected --> waiting: a sign-in started
+  connected --> none: a person signed out
+  expired --> waiting: a sign-in started
+  expired --> none: a person signed out
+  failed --> waiting: a sign-in started
+  failed --> none: a person signed out
+```
+<!-- diagram:sign-in:end -->
+
 ## Files
 
 Folders by feature, held by path in `test/layout.test.ts`: the two entries alone sit flat in `src/`; `core/` is the
@@ -2187,6 +2214,7 @@ of pure code sits beside it.
 | `src/core/cap.ts` | a spend cap handed on, pure: the cap less what was spent (`capLeft`) and whether that is a cap spent whole (`capSpent`), for a holder's take-up of an attached session and for a parked job's continuation, whose cap is its turn's less what the parked attempts it continues spent (`parkedCapLeft`) — asked by the engine and the holder, so `decide` reads no spend |
 | `src/core/restart.ts` | how a task restarts inside itself, pure: a long-lived task's back-off, a kubelet's (`RESTART_BACKOFF`, `backoffOf`), and the words a restarted session or a parked job's continuation is told (`RESTART_WORDS`, `PARKED_WORDS`, `cutWords`), re-exported by `domain.ts` |
 | `src/core/turn.ts` | a task's turn by pure arithmetic over its fold (`turnOf`): its attempts, the session it continues, its words and its configuration, re-exported by `domain.ts` so `deadline.ts` reads it without a cycle |
+| `src/core/verbs.ts` | `verbMove`, the lifecycle's answer to a person's verb: the state the next pass reads, or a refusal naming the verb and the state; pure, proved by `contracts/verbs.contract.ts` |
 | `src/core/lifecycle.ts` | the lifecycle as an XState statechart, used as a pure transition function: its states, the edge for each event and the one action it names, the refusal of an event with no edge, and the diagram generated from it |
 | `src/core/path.ts` | a task's path through the lifecycle, replayed off its journal (`pathOf`): the state after each entry, the entry's kind and its time, for the `path` verb — pure, a reader's, never a pass's |
 | `src/core/event-schema.ts` | every event a runtime has written, as an Effect Schema, former shapes included: `Journal.layer` checks what any store gives back against it before `upgrade`, and fails a task's read with a `JournalError` naming its file, the entry and the field (`entryWords`); a feed entry it refuses is skipped and said (`FeedRefusal`) |
@@ -2208,6 +2236,7 @@ of pure code sits beside it.
 | `src/core/engine/image.ts` | the code an attempt in flight runs on and its harness's version, journalled whenever its sighting says other than the record (`image`, `imageFacts`) |
 | `src/core/engine/noted.ts` | what a task's sighting says of its attempt in flight, gathered for the record before `decide` reads the fold (`notedOf`) |
 | `src/core/engine/filing.ts` | filing a task, admitting, stopping, answering and closing it, each with what it refuses (`refusalOf`): a fact journalled for the pass to act on |
+| `src/core/engine/verb-refusal.ts` | the words of a refused person's verb, one row for each lifecycle state (`REFUSED_IN`), read by `stop-refusal.ts` and `filing.ts` |
 | `src/core/engine/stop-refusal.ts` | why a stop is refused (`stopRefusalOf`, `StopRefused`), read by `requestStop` and its contract, and handed on by `filing.ts` |
 | `src/core/engine/append-refusal.ts` | the Task door's rules for one append, pure and proved (`contracts/journal.contract.ts`): a task filed once, under an id a file can be named by, written to only once filed, and started at `attempts.length + 1` |
 | `src/core/engine/append-refusals.ts` | why the Task door refuses an append, a list and its word (`APPEND_REFUSALS`, `AppendRefusalReason`), read by the door and its contract |
@@ -2331,7 +2360,8 @@ of pure code sits beside it.
 | `src/service/bodies.ts` | the engine's verbs over the store's bodies, `sweep` and `removeBody`, behind a refusal of an argument they do not take (`BodyRefused`) |
 | `src/service/machine.ts` | the machine's memory as `/proc/meminfo` says it, its total and what is available now (`machineMemory`, `meminfoOf`): what a pass's admission reads once while the engine keeps a `reserved` floor |
 | `src/service/mcp-state.ts` | the engine's `mcpState` verb, `mcpStateVerbOf`, and `McpStateRefused`: the state of each server a caller hands, read through Claude Code's own `query()` inside one short-lived session at the engine's root, and refused before one is opened where the record is no record of remote servers or no harness reads one |
-| `src/service/mcp-sign-in.ts` | the engine's `mcpSignIn`, `mcpSignInState` and `mcpSignOut`, `mcpSignInVerbsOf`, `mcpSignInCallback`, and `McpSignInRefused`: a waiting sign-in held in the engine's memory, by server name for a code and by callback port for the browser, until it connects, is cancelled or its time passes; nothing journalled |
+| `src/service/mcp-sign-in.ts` | the engine's `mcpSignIn`, `mcpSignInState` and `mcpSignOut`, `mcpSignInVerbsOf`, `mcpSignInCallback`, and `McpSignInRefused`: a waiting sign-in held in the engine's memory, by server name for a code and by callback port for the browser, until it connects, is cancelled or its time passes; its word moves only by `signInMove`, through the one store (`signInsHeld`); nothing journalled |
+| `src/service/sign-in-machine.ts` | a sign-in's machine, pure: `signInMove` (proved by `contracts/mcp-sign-in.contract.ts`), what a sign-out ends in each word (`SIGN_OUT_ENDS`) and its diagram (`signInDiagram`) |
 | `src/service/test-kept.ts` | the stand-in's `kept`, which answers the sizes a test planted with `keeps` |
 | `src/service/test-mcp-state.ts` | the stand-in's `mcpState`, which answers the state a test planted with `plantMcpState`, or a look that failed (`failMcpState`) |
 | `src/service/test-sign-in.ts` | the stand-in's three sign-in verbs, which spawn nothing: a sign-in answers an address from the client id and waits until a test settles it (`settleSignIn`) |

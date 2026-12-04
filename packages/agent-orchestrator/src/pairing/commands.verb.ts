@@ -17,20 +17,28 @@ import type { Env } from '../config/config.store.ts';
 import { daemonStanding } from '../daemon/daemon.store.ts';
 import { tried } from '../runtime-client.ts';
 import { TokenDoor } from '../token/token.store.ts';
+import { Conflict } from '../refusal/refusal.ts';
 import { fromThrow } from '../door/door.store.ts';
 import { linkMarked, linkMinted, pairingApproved, pairingMarked, pairingsListed, type Marked } from './pairing.store.ts';
 
-/** A person's token minted at `nowMs` for the claim `marked`, under its name or the first free after it; the mark taken back if refused. */
-const mintedFor = (marked: Marked, nowMs: number) =>
+/**
+ * A person's token minted at `nowMs` for the claim `marked`, under its name or the first free after it. The mark stays: a mint that is
+ * refused answers a `Conflict` saying the ticket is spent, naming `next`.
+ * @param marked The claim the store marked, whose name the token takes.
+ * @param nowMs The time of the claim, in ms since the epoch.
+ * @param next The step that gets a new ticket, as a person is told it.
+ */
+const mintedFor = (marked: Marked, nowMs: number, next: string) =>
   Effect.flatMap(TokenDoor, (door) => door.persons.mintFree(marked.name, new Date(nowMs))).pipe(
-    Effect.tapError(() => Effect.sync(() => marked.unmarked())),
+    Effect.mapError(() => new Conflict({ message: `no token could be minted for this claim, and its ticket is spent: ${next}.` })),
   );
 
 /**
  * The pairing `id` claimed with `secret` at `nowMs`: a pairing that waits for its approval answers its phase alone, and the client asks
  * again; an approved one is marked claimed and a person's token minted for it, named after its client (`-2`, `-3`… where the name is
  * taken), answered this once with its name. Refused: a pairing the store does not keep or a secret not its own (`Missing`), and one
- * claimed already or past its time (`Conflict`). The api's `POST /api/pairings/:id/claim`.
+ * claimed already or past its time (`Conflict`), as is a claim whose mint is refused,
+ * which spends its pairing. The api's `POST /api/pairings/:id/claim`.
  * @param home The store's root.
  * @param id The pairing's id.
  * @param secret The secret the client presents, which must be the pairing's own.
@@ -39,19 +47,24 @@ const mintedFor = (marked: Marked, nowMs: number) =>
 export const pairingClaimed = Effect.fnUntraced(function* (home: string, id: string, secret: string, nowMs: number) {
   const marked = yield* fromThrow(() => pairingMarked(home, id, secret, nowMs));
   if ('phase' in marked) return marked satisfies PairingClaimed;
-  return { phase: 'claimed', ...(yield* mintedFor(marked, nowMs)) } satisfies PairingClaimed;
+  return { phase: 'claimed', ...(yield* mintedFor(marked, nowMs, 'ask for a new one, as nemia pair <url> does')) } satisfies PairingClaimed;
 });
 
 /**
  * The first-visit link whose secret is `secret` claimed at `nowMs`: marked claimed and a person's token minted for the browser that
  * opened it, named `board-<day>` (`-2`, `-3`… where taken), answered this once with its name, for the board's cookie. Refused: a link the
- * store does not keep (`Missing`), and one claimed already or past its time (`Conflict`). The api's `POST /api/links/claim`.
+ * store does not keep (`Missing`), and one claimed already or past its time (`Conflict`), as is a claim whose mint is refused, which
+ * spends its link. The api's `POST /api/links/claim`.
  * @param home The store's root.
  * @param secret The link's secret, as the browser presents it.
  * @param nowMs The time of the claim, in ms since the epoch.
  */
 export const linkClaimed = Effect.fnUntraced(function* (home: string, secret: string, nowMs: number) {
-  return yield* mintedFor(yield* fromThrow(() => linkMarked(home, secret, nowMs)), nowMs);
+  return yield* mintedFor(
+    yield* fromThrow(() => linkMarked(home, secret, nowMs)),
+    nowMs,
+    'nemia open --no-browser, at the server, prints a new one',
+  );
 });
 
 /** The port the api listens on where nothing says another: the daemon's. */

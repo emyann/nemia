@@ -468,3 +468,28 @@ export function takeBackRuns(before: readonly string[]) {
   for (const file of fs.existsSync(runsDir) ? fs.readdirSync(runsDir) : [])
     if (made.some((id) => file === id || file.startsWith(`${id}.`))) fs.rmSync(path.join(runsDir, file), { recursive: true, force: true });
 }
+
+/** The store's folders a link's claim and a pairing write: each file added is taken back, and a folder that was not there removed. */
+const WRITTEN = ['pairings', 'links'] as const;
+
+/** The keys of the standing tokens a link's claim and a pairing mint, under which each record added is taken back. */
+const MINTED = '/registry/persontokens/';
+
+/** What each of WRITTEN holds now, by folder. */
+export const heldIn = () =>
+  new Map([
+    ...WRITTEN.map((dir) => [dir, new Set(fs.existsSync(path.join(store!, dir)) ? fs.readdirSync(path.join(store!, dir)) : [])] as const),
+    [MINTED, new Set(storedKeys(MINTED))] as const,
+  ]) satisfies Map<string, Set<string>>;
+
+/** Each file added under WRITTEN since `before` removed, and each folder that did not exist then. */
+export function takeBack(before: Map<string, Set<string>>) {
+  for (const key of storedKeys(MINTED)) if (!before.get(MINTED)?.has(key)) dropStoredKey(key);
+  for (const [dir, files] of before) {
+    if (dir === MINTED) continue;
+    const full = path.join(store!, dir);
+    if (!fs.existsSync(full)) continue;
+    for (const file of fs.readdirSync(full)) if (!files.has(file)) fs.rmSync(path.join(full, file), { recursive: true, force: true });
+    if (files.size === 0) fs.rmSync(full, { recursive: true, force: true });
+  }
+}

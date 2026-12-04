@@ -8,6 +8,7 @@
  */
 import { chatItems, drawnAsk, newFrom, readableFrom, type ChatAsk as Ask, type ChatOwn } from '@/lib/chatFollowing';
 import type { AskPick, ChatEvent } from '@/lib/api/chat';
+import type { ChatAnswering } from '@/lib/useNemiaChat';
 import { Talk } from '@/components/conversation/Talk';
 import { ChatAsk } from './ChatAsk';
 import { ChatAskMany } from './ChatAskMany';
@@ -22,11 +23,11 @@ type Answering = (id: string, picks: readonly AskPick[]) => void;
  * An ask of hers, drawn as `drawnAsk` says: the proposal's actions, one question's form, or the flow of several. A permission is
  * always the form, the one part that draws what the SDK said of the call.
  */
-function Asked({ ask, onAnswer }: { ask: Ask; onAnswer: Answering }) {
+function Asked({ ask, answering, onAnswer }: { ask: Ask; answering?: ChatAnswering; onAnswer: Answering }) {
   const drawn = ask.kind === 'permission' ? 'form' : drawnAsk(ask.questions);
-  if (drawn === 'many') return <ChatAskMany ask={ask} onAnswer={onAnswer} />;
-  if (drawn === 'actions') return <ChatActions ask={ask} onAnswer={onAnswer} />;
-  return <ChatAsk ask={ask} onAnswer={onAnswer} />;
+  if (drawn === 'many') return <ChatAskMany ask={ask} answering={answering} onAnswer={onAnswer} />;
+  if (drawn === 'actions') return <ChatActions ask={ask} answering={answering} onAnswer={onAnswer} />;
+  return <ChatAsk ask={ask} answering={answering} onAnswer={onAnswer} />;
 }
 
 /** The talk: what `events` holds on the family's shape, with the new line, the jump pill, the read mark and her asks answered. */
@@ -34,11 +35,13 @@ export function ChatTalk({
   events,
   unread,
   onRead,
+  answers,
   onAnswer,
 }: {
   events: readonly ChatEvent[];
   unread: number;
   onRead: (through: string) => void;
+  answers: ReadonlyMap<string, ChatAnswering>;
   onAnswer: Answering;
 }) {
   return (
@@ -57,7 +60,7 @@ export function ChatTalk({
         ) : own.kind === 'brought-proposal' ? (
           <ChatProposal factory={own.factory} name={own.name} />
         ) : (
-          <Asked ask={own} onAnswer={onAnswer} />
+          <Asked ask={own} answering={answers.get(own.call)} onAnswer={onAnswer} />
         )
       }
     />

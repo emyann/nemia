@@ -12,9 +12,12 @@
  */
 import { useState } from 'react';
 import { CheckIcon } from 'lucide-react';
+import { Refusal } from '@/components/gate/Ask';
+import { Pending } from '@/components/look';
 import { Button, Radio, RadioGroup, TextField } from '@/components/ui/ds';
 import type { AskPick, AskQuestion } from '@/lib/api/chat';
-import { askAnswered, askLeft, type ChatAsk as Ask } from '@/lib/chatFollowing';
+import { askAnswered, askLeft, askState, type ChatAsk as Ask } from '@/lib/chatFollowing';
+import type { ChatAnswering } from '@/lib/useNemiaChat';
 import { AskChose, AskHead, AskOption, OPTION } from './ChatAsk';
 
 /** What the group's value is for the own-words row, and the prefix each option's label carries, so neither can be the other. */
@@ -96,7 +99,7 @@ function Question({ question, pick, onPick }: { question: AskQuestion; pick: Ask
 }
 
 /** Every answer as it stands, with what is left to answer and the Submit that waits for it. */
-function Recap({ ask, picks, onBack, onSubmit }: { ask: Ask; picks: Picks; onBack: () => void; onSubmit: () => void }) {
+function Recap({ ask, picks, out, onBack, onSubmit }: { ask: Ask; picks: Picks; out: boolean; onBack: () => void; onSubmit: () => void }) {
   const open = ask.questions.filter((_, i) => !askAnswered(picks[i])).length;
   return (
     <div className="flex flex-col gap-2.5">
@@ -114,7 +117,14 @@ function Recap({ ask, picks, onBack, onSubmit }: { ask: Ask; picks: Picks; onBac
         })}
       </dl>
       <div className="flex flex-wrap items-center gap-2">
-        <Button data-chat-submit variant="outlined" size="xsmall" isDisabled={open > 0} onPress={onSubmit}>
+        <Button
+          data-chat-submit
+          variant="outlined"
+          size="xsmall"
+          icon={out ? Pending : undefined}
+          isDisabled={open > 0 || out}
+          onPress={onSubmit}
+        >
           Submit answers
         </Button>
         <Button size="xsmall" variant="outlined" onPress={onBack}>
@@ -129,12 +139,13 @@ function Recap({ ask, picks, onBack, onSubmit }: { ask: Ask; picks: Picks; onBac
 }
 
 /**
- * Every question of an answered ask beside the answer the person gave it: what the tabs showed while it waited, kept where the chat
- * keeps the answer, so a person reading their own history reads the questions too. Nothing at all while it waits: the tabs say them.
+ * Every question of an ask that is no longer open beside the answer the person gave it, or `Not answered` where it was cut: what the
+ * tabs showed while it waited, kept where the chat keeps the answer, so a person reading their own history reads the questions too.
+ * Nothing at all while it waits: the tabs say them.
  */
 function Asked({ ask }: { ask: Ask }) {
-  const chose = ask.chose;
-  if (chose === undefined) return null;
+  if (askState(ask) === 'open') return null;
+  const chose = ask.chose ?? {};
   return (
     <dl data-chat-asked className="m-0 flex flex-col gap-2 bg-surface-container-highest px-3.5 py-3">
       {ask.questions.map((question) => (
@@ -148,7 +159,15 @@ function Asked({ ask }: { ask: Ask }) {
 }
 
 /** Board 7b: her questions one tab at a time, then the recap, and one write of every answer at Submit. */
-export function ChatAskMany({ ask, onAnswer }: { ask: Ask; onAnswer: (id: string, picks: readonly AskPick[]) => void }) {
+export function ChatAskMany({
+  ask,
+  answering,
+  onAnswer,
+}: {
+  ask: Ask;
+  answering?: ChatAnswering;
+  onAnswer: (id: string, picks: readonly AskPick[]) => void;
+}) {
   const last = ask.questions.length;
   const [tab, setTab] = useState(0);
   const [picks, setPicks] = useState<Picks>({});
@@ -156,7 +175,7 @@ export function ChatAskMany({ ask, onAnswer }: { ask: Ask; onAnswer: (id: string
   return (
     <div data-chat-ask="many" className="flex flex-col gap-2.5">
       <AskHead ask={ask} />
-      {ask.chose === undefined && (
+      {askState(ask) === 'open' && (
         <>
           <Tabs ask={ask} picks={picks} tab={tab} onGo={setTab} />
           {question !== undefined ? (
@@ -178,6 +197,7 @@ export function ChatAskMany({ ask, onAnswer }: { ask: Ask; onAnswer: (id: string
             <Recap
               ask={ask}
               picks={picks}
+              out={answering?.write.kind === 'out'}
               onBack={() => setTab(Math.max(last - 1, 0))}
               onSubmit={() =>
                 onAnswer(
@@ -187,6 +207,7 @@ export function ChatAskMany({ ask, onAnswer }: { ask: Ask; onAnswer: (id: string
               }
             />
           )}
+          {answering?.write.kind === 'refused' && <Refusal error={answering.write.error} not="Not answered" />}
         </>
       )}
       <Asked ask={ask} />

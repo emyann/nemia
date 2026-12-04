@@ -7,10 +7,12 @@
  *
  * Where a `stop` is given the button is it, which ends the turn and leaves the session open, and the field stays live, so Enter still
  * sends the next words; where there is none it is the send. Its data marks are under the prefix `marks` names (`mark`).
+ *
+ * While the stop is `pending` its button shows the look's pending mark and is off.
  */
 import { useRef, useState } from 'react';
 import { ArrowUpIcon } from 'lucide-react';
-import { CutField, CutIconPress } from '@/components/look';
+import { CutField, CutIconPress, Pending } from '@/components/look';
 import { mark } from '@/lib/conversation';
 
 /** How far the composer's two corners and its button are cut, in pixels. */
@@ -37,7 +39,8 @@ type Props = {
   off: boolean;
   sendLabel: string;
   onSend: (text: string) => void;
-  stop?: { label: string; press: () => void };
+  /** The stop: its label, its press, and `pending` while its write is out, when the button shows it and takes no press. */
+  stop?: { label: string; press: () => void; pending?: boolean };
 };
 
 /** The field, its button, and the hints: `onSend` takes what was written once there is something in it, `stop` ends the turn. */
@@ -80,8 +83,8 @@ export function Composer({ marks, start = '', label, placeholder, off, sendLabel
             type={stops ? 'button' : 'submit'}
             {...mark(marks, 'button', stops ? 'stop' : 'send')}
             label={stop?.label ?? sendLabel}
-            icon={stops ? StopGlyph : ArrowUpIcon}
-            isDisabled={stops ? false : !ready}
+            icon={stops ? (stop.pending === true ? Pending : StopGlyph) : ArrowUpIcon}
+            isDisabled={stops ? stop.pending === true : !ready}
             onPress={stop?.press}
           />
         </div>

@@ -437,10 +437,11 @@ test(
     fs.writeFileSync(path.join(cwd, 'exit1'), '');
     await holds(
       t,
-      () => stateIs(client, nameFor(id, 1), TaskState.TASK_STATE_INPUT_REQUIRED),
-      'the signed attempt of a held task waits on a person, once Codex has exited',
+      async () => (await list(client)).tasks.some((t) => t.status!.state === TaskState.TASK_STATE_COMPLETED),
+      'Codex exited, and its harness lists the session completed',
     );
     const first = await get(client, nameFor(id, 1));
+    assert.equal(first.status!.state, TaskState.TASK_STATE_INPUT_REQUIRED, 'the signed attempt of a held task still waits on a person');
     assert.equal(first.contextId, THREAD);
     assert.deepEqual(closeoutOf(first), { outcome: 'done', summary: 'turn 1' }, 'its closing statement still its Artifact');
     assert.deepEqual(
@@ -485,6 +486,30 @@ test(
     await Effect.runPromise(engine.close(id));
     await holds(t, () => phase('succeeded'), 'closed and settled');
     assert.equal((await get(client, nameFor(id, 2))).status!.state, TaskState.TASK_STATE_COMPLETED, 'closed, nothing waits');
+  },
+);
+
+test(
+  "a Codex task not held open reads as its harness lists it: working while Codex exits, though the engine has ended it on its statement",
+  WAITED,
+  async (t) => {
+    const root = tmp('store');
+    const cwd = workdir({ exitOn: 'exit1' });
+    const engine = builtEngine(Engine.layer({ root, harnesses: { codex } }));
+    const client = agent(root, (taskId) => Effect.runPromise(readJournal(taskId).pipe(Effect.provide(Journal.files(root)))));
+    const id = await Effect.runPromise(engine.file({ brief: 'the brief', cwd, harness: 'codex', closeoutSchema: SCHEMA }));
+    await holds(
+      t,
+      async () => {
+        await Effect.runPromise(engine.tick());
+        return (await Effect.runPromise(engine.view(id))).state.attempts[0]?.ended === 'succeeded';
+      },
+      'the engine ended the attempt on its statement',
+    );
+    assert.equal(alive(pidIn(cwd, 'pid')), true, 'while Codex has not yet exited');
+    assert.equal((await get(client, nameFor(id, 1))).status!.state, TaskState.TASK_STATE_WORKING, "its Task is the harness's word");
+    fs.writeFileSync(path.join(cwd, 'exit1'), '');
+    await holds(t, () => stateIs(client, nameFor(id, 1), TaskState.TASK_STATE_COMPLETED), 'completed once Codex exited');
   },
 );
 

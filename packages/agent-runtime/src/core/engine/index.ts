@@ -4,6 +4,7 @@
  */
 export { fold } from '../domain.ts';
 export { turnOf } from '../turn.ts';
+export { AT_WORK_IN, ATTEMPT_ENDED_IN, SETTLED_IN, UNSTARTED_IN } from '../session.ts';
 export { unknownTask } from '../text.ts';
 export {
   Admission,

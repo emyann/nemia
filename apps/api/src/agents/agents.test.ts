@@ -713,29 +713,32 @@ describe('a person makes an agent of theirs — with a result schema, skills, a 
       await send('DELETE', '/api/agents/user/scribe', { version });
     }
   });
-  s.test("an agent is written and served with what a step may override, kept by a write that leaves it out, and unset by null", async () => {
-    const made = await send('POST', '/api/agents/user', { ...scribe, overridable: 'output, fence' });
-    const saved = (await made.json()) as AgentSaved;
-    assert.equal(made.status, 200, JSON.stringify(saved));
-    let version = saved.agent.version;
-    try {
-      assert.match(fs.readFileSync(path.join(AGENTS, 'scribe.md'), 'utf8'), /^overridable: output, fence$/m);
-      assert.equal(saved.agent.overridable, 'output, fence');
-      const kept = await send('PUT', '/api/agents/user/scribe', { ...scribe, version, body: 'Write it again.' });
-      const same = (await kept.json()) as AgentSaved;
-      assert.equal(kept.status, 200, JSON.stringify(same));
-      version = same.agent.version;
-      assert.equal(same.agent.overridable, 'output, fence', 'a write that does not send the line keeps it');
-      const unset = await send('PUT', '/api/agents/user/scribe', { ...scribe, version, overridable: null });
-      const again = (await unset.json()) as AgentSaved;
-      assert.equal(unset.status, 200, JSON.stringify(again));
-      version = again.agent.version;
-      assert.equal(again.agent.overridable, null);
-      assert.doesNotMatch(fs.readFileSync(path.join(AGENTS, 'scribe.md'), 'utf8'), /^overridable:/m);
-    } finally {
-      await send('DELETE', '/api/agents/user/scribe', { version });
-    }
-  });
+  s.test(
+    'an agent is written and served with what a step may override, kept by a write that leaves it out, and unset by null',
+    async () => {
+      const made = await send('POST', '/api/agents/user', { ...scribe, overridable: 'output, fence' });
+      const saved = (await made.json()) as AgentSaved;
+      assert.equal(made.status, 200, JSON.stringify(saved));
+      let version = saved.agent.version;
+      try {
+        assert.match(fs.readFileSync(path.join(AGENTS, 'scribe.md'), 'utf8'), /^overridable: output, fence$/m);
+        assert.equal(saved.agent.overridable, 'output, fence');
+        const kept = await send('PUT', '/api/agents/user/scribe', { ...scribe, version, body: 'Write it again.' });
+        const same = (await kept.json()) as AgentSaved;
+        assert.equal(kept.status, 200, JSON.stringify(same));
+        version = same.agent.version;
+        assert.equal(same.agent.overridable, 'output, fence', 'a write that does not send the line keeps it');
+        const unset = await send('PUT', '/api/agents/user/scribe', { ...scribe, version, overridable: null });
+        const again = (await unset.json()) as AgentSaved;
+        assert.equal(unset.status, 200, JSON.stringify(again));
+        version = again.agent.version;
+        assert.equal(again.agent.overridable, null);
+        assert.doesNotMatch(fs.readFileSync(path.join(AGENTS, 'scribe.md'), 'utf8'), /^overridable:/m);
+      } finally {
+        await send('DELETE', '/api/agents/user/scribe', { version });
+      }
+    },
+  );
 });
 
 describe('a write of an agent the api or the package refuses — the repository’s, a key, a value, a name, a stale version, a type, skills or MCP servers it will not read, an agent still named — and yours as it was', () => {

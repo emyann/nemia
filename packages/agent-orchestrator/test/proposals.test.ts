@@ -326,11 +326,12 @@ test("an Agent's `overridable:` line is served in its spec and written by a prop
   const file = path.join(tree, 'workflows', 'agents', 'implementer.md');
   const read = await run(currentOf(PLACE, 'offered', 'Agent', 'implementer'));
   assert.equal((read.spec as { overridable?: unknown }).overridable, null, 'no line, served as none');
-  const offering = (now: typeof read, overridable: string | null): ProposedObject => ({
-    kind: 'Agent',
-    metadata: { name: 'implementer', resourceVersion: now.version ?? undefined },
-    spec: { ...(now.spec as object), overridable },
-  });
+  const offering = (now: typeof read, overridable: string | null) =>
+    ({
+      kind: 'Agent',
+      metadata: { name: 'implementer', resourceVersion: now.version ?? undefined },
+      spec: { ...(now.spec as object), overridable },
+    }) satisfies ProposedObject;
 
   const offered = await run(proposeProgram(PERSON, 'offered', { objects: [offering(read, 'output, fence')] }, PLACE));
   assert.equal((await run(approveProgram(PERSON, 'offered', offered.metadata.name, PLACE))).status.phase, 'applied');
@@ -355,7 +356,10 @@ test("an Agent's `overridable:` line is served in its spec and written by a prop
 
   const misspelt: ProposedObject = {
     kind: 'Agent',
-    metadata: { name: 'implementer', resourceVersion: (await run(currentOf(PLACE, 'offered', 'Agent', 'implementer'))).version ?? undefined },
+    metadata: {
+      name: 'implementer',
+      resourceVersion: (await run(currentOf(PLACE, 'offered', 'Agent', 'implementer'))).version ?? undefined,
+    },
     spec: { overrideable: 'output' },
   };
   const refused = await refusalOf(proposeProgram(PERSON, 'offered', { objects: [misspelt] }, PLACE));

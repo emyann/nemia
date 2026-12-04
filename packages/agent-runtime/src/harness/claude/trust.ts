@@ -184,28 +184,23 @@ export const claudeTrustUnsaid = (dir: string, file: string) => {
   return Option.isSome(read) && unsaid(read.value.projects ?? {}, path.resolve(dir));
 };
 
-/** What `claudeSeededText` answers: every key already said, the text that says the rest and the keys it took, or why it cannot be read. */
-type SeededText = { readonly none: true } | { readonly text: string; readonly took: readonly string[] } | { readonly unread: string };
-
 /**
  * The text of a `.claude.json` with `hasTrustDialogAccepted: true` set on each of `keys` whose trust it says nothing of (`unsaid`),
- * an entry's other keys kept, and nothing else changed, written with two spaces and the last line break the text had. Answers `none`
- * where every key is said, `false` included, and `unread` for a text that is no JSON object, or whose `projects` is no object. Pure.
+ * an entry's other keys kept, and nothing else changed, written with two spaces and the last line break the text had. Undefined where
+ * every key is said, `false` included, and for a text that is no JSON object, or whose `projects` is no object. Pure.
  * @param text The `.claude.json`'s text, as read.
  * @param keys The paths the engine's own file trusts.
  */
 function claudeSeededText(text: string, keys: readonly string[]) {
   const json = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(text);
-  if (Option.isNone(json)) return { unread: 'it is not JSON' } satisfies SeededText as SeededText;
-  const config = record(json.value);
-  if (!config) return { unread: 'it holds no JSON object' } satisfies SeededText as SeededText;
-  const projects = config.projects === undefined ? {} : record(config.projects);
-  if (!projects) return { unread: 'its `projects` is no object' } satisfies SeededText as SeededText;
+  const config = Option.isSome(json) ? record(json.value) : undefined;
+  const projects = config?.projects === undefined ? {} : record(config.projects);
+  if (!config || !projects) return undefined;
   const took = keys.filter((key) => unsaid(projects, key));
-  if (took.length === 0) return { none: true } satisfies SeededText as SeededText;
+  if (took.length === 0) return undefined;
   const given = Object.fromEntries(took.map((key) => [key, { ...record(projects[key]), hasTrustDialogAccepted: true }]));
   const next = { ...config, projects: { ...projects, ...given } };
-  return { text: `${JSON.stringify(next, null, 2)}${text.endsWith('\n') ? '\n' : ''}`, took } satisfies SeededText as SeededText;
+  return `${JSON.stringify(next, null, 2)}${text.endsWith('\n') ? '\n' : ''}`;
 }
 
 /**
@@ -228,7 +223,7 @@ export const claudeSeeded = (file: string) => {
         return;
       }
       const next = claudeSeededText(was.toString('utf8'), Object.keys(projects));
-      if (!('text' in next) || replaced(target, was, next.text, bytesOf)) return;
+      if (next === undefined || replaced(target, was, next, bytesOf)) return;
     }
   } catch {
     return;

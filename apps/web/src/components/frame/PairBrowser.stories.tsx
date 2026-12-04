@@ -61,3 +61,45 @@ export const Waiting: Story = {
     await waitFor(() => expect(within(canvasElement).getByText('Waiting for the approval…')).toBeVisible());
   },
 };
+
+/** The press that pairs this browser, once the api has answered the ask. */
+const pressed = async (canvasElement: HTMLElement) => {
+  await userEvent.click(within(canvasElement).getByRole('button', { name: 'Pair this browser' }));
+};
+
+/** The claim failed after the ask: the browser could not be signed in, the api's words, and the press to pair again. */
+export const ClaimFailed: Story = {
+  tags: ['network'],
+  parameters: {
+    msw: [
+      http.post('/api/pairings', () => HttpResponse.json(ASKED, { status: 201 })),
+      http.post('/api/pairings/:id/claim', () => HttpResponse.json({ error: 'The claim could not be read.' }, { status: 500 })),
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    await pressed(canvasElement);
+    const view = within(canvasElement);
+    await waitFor(() => expect(view.getByRole('alert')).toHaveTextContent('This browser could not be signed in'));
+    await expect(view.queryByText('Waiting for the approval…')).toBeNull();
+    await expect(view.getByRole('button', { name: 'Pair this browser' })).toBeEnabled();
+  },
+};
+
+/** The claim answered a token, but the api refused to keep it: never "Approved" beside the error, and the press to pair again. */
+export const NotKept: Story = {
+  tags: ['network'],
+  parameters: {
+    msw: [
+      http.post('/api/pairings', () => HttpResponse.json(ASKED, { status: 201 })),
+      http.post('/api/pairings/:id/claim', () => HttpResponse.json({ phase: 'claimed', token: 't-1', name: 'board-test' })),
+      http.post('/api/session', () => HttpResponse.json({ error: 'The session could not be kept.' }, { status: 500 })),
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    await pressed(canvasElement);
+    const view = within(canvasElement);
+    await waitFor(() => expect(view.getByRole('alert')).toHaveTextContent('This browser could not be signed in'));
+    await expect(view.queryByText(/Approved/)).toBeNull();
+    await expect(view.getByRole('button', { name: 'Pair this browser' })).toBeEnabled();
+  },
+};

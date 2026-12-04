@@ -19,11 +19,14 @@ const statusOf = (error: unknown) => {
   return typeof status === 'number' ? status : undefined;
 };
 
+/** The words of the failure after the ask: the session's keep refused, else the claim's, or none where neither failed. */
+const failureOf = (keep: Error | null, claimed: Error | null) => (keep ?? claimed)?.message;
+
 /**
  * A pairing asked for, waiting: the code the person approves, large, and the command that approves it at the server's shell; whether it
- * waits or was approved; and why the token was not kept (`notKept`), or the claim could not be asked (`unasked`).
+ * waits or was approved and is being signed in.
  */
-function PairCode({ code, approved, notKept, unasked }: { code: string; approved: boolean; notKept?: string; unasked?: string }) {
+function PairCode({ code, approved }: { code: string; approved: boolean }) {
   return (
     <div data-pair-browser={approved ? 'claimed' : 'waiting'} className="flex flex-col gap-2">
       <p className="text-body-medium text-on-surface-variant">
@@ -38,16 +41,6 @@ function PairCode({ code, approved, notKept, unasked }: { code: string; approved
       <p data-pair-said className="text-body-small text-on-surface-variant" aria-live="polite">
         {approved ? 'Approved: signing this browser in…' : 'Waiting for the approval…'}
       </p>
-      {notKept !== undefined && (
-        <p role="alert" className="text-body-small break-words text-failure">
-          The pairing was approved, but the api did not keep its token: {notKept}
-        </p>
-      )}
-      {unasked !== undefined && (
-        <p role="alert" className="text-body-small break-words text-failure">
-          Could not ask whether it is approved: {unasked}
-        </p>
-      )}
     </div>
   );
 }
@@ -57,7 +50,8 @@ function PairCode({ code, approved, notKept, unasked }: { code: string; approved
  * (`board-<browser>`), shows the code the person approves — at the server's shell by its pairings' approve command, or from a board
  * already signed in — and asks for the claim every two seconds until it is approved; then the token the claim answers is sent once as
  * the bearer of `POST /api/session`, which keeps it as this browser's cookie, and the page loads again, forgetting it. A pairing that
- * lapsed, or was claimed elsewhere, is said, with the press to ask again.
+ * lapsed, or was claimed elsewhere, is said, and so is one that failed after the ask (the claim refused, or the session not kept): each
+ * with the press to pair again.
  */
 export function PairBrowser() {
   const ask = useMutation({ mutationFn: () => askPairing(clientNameOf(navigator.userAgent)) });
@@ -66,7 +60,7 @@ export function PairBrowser() {
     queryKey: ['pair-claim', asked?.id],
     queryFn: () => claimPairing(asked?.id ?? '', asked?.secret ?? ''),
     enabled: asked !== undefined,
-    refetchInterval: (query) => (query.state.data?.phase === 'waiting' ? CLAIM_EVERY_MS : false),
+    refetchInterval: (query) => (query.state.status === 'success' && query.state.data?.phase === 'waiting' ? CLAIM_EVERY_MS : false),
     retry: false,
     gcTime: 0,
   });
@@ -75,23 +69,25 @@ export function PairBrowser() {
   const token = claim.data?.token;
   const refused = claim.isError ? statusOf(claim.error) : undefined;
   const lapsed = phase === 'expired' || refused === 409 || refused === 404;
+  const failure = failureOf(send.error, claim.error);
+  const failed = !lapsed && failure !== undefined;
   useEffect(() => {
     if (phase === 'claimed' && token !== undefined && send.isIdle) send.mutate(token);
   }, [phase, token, send]);
 
-  const again = () => ask.mutate();
+  const again = () => {
+    send.reset();
+    ask.mutate();
+  };
 
-  if (asked !== undefined && !lapsed)
-    return (
-      <PairCode
-        code={asked.code}
-        approved={send.isPending || phase === 'claimed'}
-        {...(send.isError ? { notKept: send.error.message } : {})}
-        {...(claim.isError && !lapsed ? { unasked: claim.error.message } : {})}
-      />
-    );
+  if (asked !== undefined && !lapsed && !failed) return <PairCode code={asked.code} approved={send.isPending} />;
   return (
-    <div data-pair-browser={lapsed ? 'lapsed' : 'idle'} className="flex flex-col gap-2">
+    <div data-pair-browser={failed ? 'failed' : lapsed ? 'lapsed' : 'idle'} className="flex flex-col gap-2">
+      {failed && (
+        <p role="alert" data-pair-failed className="text-body-small break-words text-failure">
+          This browser could not be signed in. Pair it again, and approve its new code. The api said: {failure}
+        </p>
+      )}
       {lapsed && (
         <p role="alert" data-pair-lapsed className="text-body-small text-failure">
           That pairing lapsed or was used before it was approved: ask for another one, and approve its code within ten minutes.

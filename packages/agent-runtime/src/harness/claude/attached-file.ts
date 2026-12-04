@@ -6,6 +6,9 @@
  * The questions it asked, each opened and closed, are its own (`<name>.asks.jsonl`), written by its holder alone and composed on read
  * (`openAsks`, `asksTaken`). What the session said is its capture (`<name>.out.jsonl`), the SDK's
  * messages a reader reads (`claudeStreamKept`), appended as they come.
+ *
+ * The run file is one machine (`attached-machine.ts`): `writeRun` is its one writer, and asks `attachedMove` from the word the file
+ * says now before it writes.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,6 +19,7 @@ import { CarriedSchema } from '../detached/run-file.ts';
 import type { SpawnRequest } from '../seam.ts';
 import { IMAGE } from '../image.ts';
 import { alive, processStart } from '../../process/alive.ts';
+import { ATTACHED_STATES, attachedMove, OPEN, SIGHTED_AS, type AttachedEvent } from './attached-machine.ts';
 import {
   DRAIN_FILE,
   SESSION_DRAIN_FILE,
@@ -26,92 +30,90 @@ import {
   type HolderDrain,
 } from '../../core/engine/drain.ts';
 
-/**
- * What a holder writes of a session: `working` while a holder runs it, `idle` once a long-lived session's turn ended and it waits with
- * its input open for the next words, `parked` once a holder let it go, between two calls, idle between turns, or with the call it cut
- * kept as `calling`, for the next to resume; `completed`, `failed` or `canceled` once it ended.
- */
-export type AttachedState = 'working' | 'idle' | 'parked' | 'completed' | 'failed' | 'canceled';
+const runFields = {
+  name: Schema.String,
+  /** The pid of the process that holds the session, and so writes this file. */
+  owner: Schema.Finite,
+  /** When that process started (`processStart`), so a pid another process has taken since is not read as the holder. */
+  ownerStart: Schema.optional(Schema.String),
+  /**
+   * The code that holder runs (`IMAGE`), written with `owner` by each holder that takes the session up: the session's
+   * `Sighting.image`. Absent from a run file a holder wrote before it was recorded.
+   */
+  image: Schema.optional(Schema.String),
+  startedAt: Schema.String,
+  /** Claude Code's own id of the session, once its first message named it: what a resume continues. */
+  sessionId: Schema.optional(Schema.String),
+  /** The process group the session's Claude Code runs in, killed whole before a new holder resumes it. */
+  childPid: Schema.optional(Schema.Finite),
+  /** When that process started (`processStart`), so a pid another process has taken since is never killed or waited for. */
+  childStart: Schema.optional(Schema.String),
+  /**
+   * The call the session is in, the earliest of those in flight: its tool, and since when, ISO. Kept on a `parked` session whose
+   * holder cut the call rather than wait longer for it, which is what tells the next holder to resume with `crashNote`.
+   */
+  calling: Schema.optional(Schema.Struct({ tool: Schema.String, since: Schema.String })),
+  /** How many new calls wait at their hook now, held back by a drain; absent when none waits. */
+  heldBack: Schema.optional(Schema.Finite),
+  /**
+   * Since when a new call of the main thread waits at its hook, held back by a drain, and the main-thread call that ended last before
+   * it (`after`), where one did: the session's `Sighting.heldBack`. Absent when none waits.
+   */
+  hold: Schema.optional(Schema.Struct({ since: Schema.String, after: Schema.optional(Schema.Struct({ tool: Schema.String })) })),
+  /**
+   * The call the sessions' drain cut, its turn interrupted past the drain's grace, and since when (ISO): kept until the drain is
+   * lifted, when the session is told the cut (`cutWords`), or the next holder resumes it told so. Its sighting says `heldBack` meanwhile.
+   */
+  cut: Schema.optional(Schema.Struct({ tool: Schema.String, since: Schema.String })),
+  /** What the session resumed from had spent, which its own results print on in theirs: taken off what it reports. */
+  carried: Schema.optional(CarriedSchema),
+  /** How far into its say file the words were handed to the session, in bytes. */
+  heard: Schema.optional(Schema.Finite),
+  /**
+   * The limit the session was ended at without being resumed: `budget`, where a holder taking it up found its attempt had already
+   * spent its whole cap (`capSpent`, `src/core/cap.ts`). Carried onto its sighting as the harness's own end at its cap would be.
+   */
+  limit: Schema.optional(Schema.Literal('budget')),
+  /**
+   * For a session run under a memory limit (`resources.limits.memory`): what its scope said of its memory, read by its holder off
+   * Claude Code's cgroup where it rewrites this file and once before it ends the session, the last read kept: the session's
+   * `Sighting.memory`. Best-effort: a scope that emptied with Claude Code killed in it reads nothing more. Absent with no limit.
+   */
+  memory: Schema.optional(
+    Schema.Struct({
+      limitBytes: Schema.Finite,
+      peakBytes: Schema.optional(Schema.Finite),
+      oomKills: Schema.Finite,
+      oom: Schema.optional(Schema.Finite),
+    }),
+  ),
+  /**
+   * The scope the session's Claude Code runs in, its folder under the cgroup mount, read off Claude Code on the first message it sent
+   * (`cgroupNow`): what its end, a let-go and a take-up end whole, once `scopeToEnd` allows it, and what `release` asks again while it
+   * holds a process. Absent where it runs in no scope, or sent no message.
+   */
+  cgroup: Schema.optional(Schema.String),
+  /** Why a session with no limit runs bare on a host that passed the probe: its scope's program refused (`scopedOrBare`). */
+  unscoped: Schema.optional(Schema.String),
+  /** Why a session that asked for Code Mode was ended: Claude Code refused it, in its own words and with the fix (`codeModeWatch`). */
+  codeModeRefusal: Schema.optional(Schema.String),
+  /** What its claude.ai bridge came to, where one was asked for: its facts, or why there is none. */
+  bridge: Schema.optional(BridgeFactsSchema),
+  /** The spawn, its brief left out: what a holder resumes the session with. */
+  request: Schema.Record(Schema.String, Schema.Unknown),
+};
 
-const RunFileSchema = Schema.StructWithRest(
-  Schema.Struct({
-    name: Schema.String,
-    state: Schema.Literals(['working', 'idle', 'parked', 'completed', 'failed', 'canceled']),
-    /** The pid of the process that holds the session, and so writes this file. */
-    owner: Schema.Finite,
-    /** When that process started (`processStart`), so a pid another process has taken since is not read as the holder. */
-    ownerStart: Schema.optional(Schema.String),
-    /**
-     * The code that holder runs (`IMAGE`), written with `owner` by each holder that takes the session up: the session's
-     * `Sighting.image`. Absent from a run file a holder wrote before it was recorded.
-     */
-    image: Schema.optional(Schema.String),
-    startedAt: Schema.String,
-    /** Claude Code's own id of the session, once its first message named it: what a resume continues. */
-    sessionId: Schema.optional(Schema.String),
-    /** The process group the session's Claude Code runs in, killed whole before a new holder resumes it. */
-    childPid: Schema.optional(Schema.Finite),
-    /** When that process started (`processStart`), so a pid another process has taken since is never killed or waited for. */
-    childStart: Schema.optional(Schema.String),
-    /**
-     * The call the session is in, the earliest of those in flight: its tool, and since when, ISO. Kept on a `parked` session whose
-     * holder cut the call rather than wait longer for it, which is what tells the next holder to resume with `crashNote`.
-     */
-    calling: Schema.optional(Schema.Struct({ tool: Schema.String, since: Schema.String })),
-    /** How many new calls wait at their hook now, held back by a drain; absent when none waits. */
-    heldBack: Schema.optional(Schema.Finite),
-    /**
-     * Since when a new call of the main thread waits at its hook, held back by a drain, and the main-thread call that ended last before
-     * it (`after`), where one did: the session's `Sighting.heldBack`. Absent when none waits.
-     */
-    hold: Schema.optional(Schema.Struct({ since: Schema.String, after: Schema.optional(Schema.Struct({ tool: Schema.String })) })),
-    /**
-     * The call the sessions' drain cut, its turn interrupted past the drain's grace, and since when (ISO): kept until the drain is
-     * lifted, when the session is told the cut (`cutWords`), or the next holder resumes it told so. Its sighting says `heldBack` meanwhile.
-     */
-    cut: Schema.optional(Schema.Struct({ tool: Schema.String, since: Schema.String })),
-    /** What the session resumed from had spent, which its own results print on in theirs: taken off what it reports. */
-    carried: Schema.optional(CarriedSchema),
-    /** How far into its say file the words were handed to the session, in bytes. */
-    heard: Schema.optional(Schema.Finite),
-    /**
-     * The limit the session was ended at without being resumed: `budget`, where a holder taking it up found its attempt had already
-     * spent its whole cap (`capSpent`, `src/core/cap.ts`). Carried onto its sighting as the harness's own end at its cap would be.
-     */
-    limit: Schema.optional(Schema.Literal('budget')),
-    /**
-     * For a session run under a memory limit (`resources.limits.memory`): what its scope said of its memory, read by its holder off
-     * Claude Code's cgroup where it rewrites this file and once before it ends the session, the last read kept: the session's
-     * `Sighting.memory`. Best-effort: a scope that emptied with Claude Code killed in it reads nothing more. Absent with no limit.
-     */
-    memory: Schema.optional(
-      Schema.Struct({
-        limitBytes: Schema.Finite,
-        peakBytes: Schema.optional(Schema.Finite),
-        oomKills: Schema.Finite,
-        oom: Schema.optional(Schema.Finite),
-      }),
-    ),
-    /**
-     * The scope the session's Claude Code runs in, its folder under the cgroup mount, read off Claude Code on the first message it sent
-     * (`cgroupNow`): what its end, a let-go and a take-up end whole, once `scopeToEnd` allows it, and what `release` asks again while it
-     * holds a process. Absent where it runs in no scope, or sent no message.
-     */
-    cgroup: Schema.optional(Schema.String),
-    /** Why a session with no limit runs bare on a host that passed the probe: its scope's program refused (`scopedOrBare`). */
-    unscoped: Schema.optional(Schema.String),
-    /** Why a session that asked for Code Mode was ended: Claude Code refused it, in its own words and with the fix (`codeModeWatch`). */
-    codeModeRefusal: Schema.optional(Schema.String),
-    /** What its claude.ai bridge came to, where one was asked for: its facts, or why there is none. */
-    bridge: Schema.optional(BridgeFactsSchema),
-    /** The spawn, its brief left out: what a holder resumes the session with. */
-    request: Schema.Record(Schema.String, Schema.Unknown),
-  }),
-  [Schema.Record(Schema.String, Schema.Unknown)],
-);
+const looseKeys = [Schema.Record(Schema.String, Schema.Unknown)] as const;
+
+const RunFileSchema = Schema.StructWithRest(Schema.Struct({ ...runFields, state: Schema.Literals(ATTACHED_STATES) }), looseKeys);
 
 /** An attached session's run file, as its holder wrote it. */
 export type AttachedRun = typeof RunFileSchema.Type;
+
+/** An attached session's run file but for its word, which `writeRun` gives it by the move it asks. */
+export type AttachedFacts = typeof RunFactsSchema.Type;
+
+const RunFactsSchema = Schema.StructWithRest(Schema.Struct(runFields), looseKeys);
 
 const RequestFolder = Schema.Struct({ config: Schema.Struct({ harnessFolder: Schema.String }) });
 
@@ -343,11 +345,25 @@ export const readRun = (file: string) => {
 };
 
 /**
- * Writes `run` whole (`writeWhole`, `replaceFile`), so no reader sees half of it.
+ * Writes `run` whole (`writeWhole`, `replaceFile`), so no reader sees half of it, at the word `attachedMove` gives the event from the
+ * word the file says now: on an edge the word it lands on, on `stays` the file's own, and nothing where the move is refused. The run
+ * file's one writer.
  * @param root The engine's store root.
- * @param run The run file to write, under its session's name.
+ * @param run The run file to write, under its session's name; its `state` is the move's, never its own.
+ * @param event What is asked of the file (`AttachedEvent`).
+ * @returns the run written, or undefined where the move was refused and nothing was written
  */
-export const writeRun = (root: string, run: AttachedRun) => writeWhole(filesOf(root, run.name).run, run);
+export const writeRun = (root: string, run: AttachedFacts, event: AttachedEvent) => {
+  const file = filesOf(root, run.name).run;
+  const from = readRun(file)?.state ?? 'none';
+  const move = attachedMove(from, event);
+  if (move.kind === 'refused') return undefined;
+  const state = move.kind === 'edge' ? move.to : from;
+  if (state === 'none') return undefined;
+  const written: AttachedRun = { ...run, state };
+  writeWhole(file, written);
+  return written;
+};
 
 /**
  * Every attached run file under `root`, by its session's name: neither drain's file (`DRAIN_FILE`, `SESSION_DRAIN_FILE`) is one.
@@ -402,17 +418,13 @@ export const heldHere = (run: AttachedRun) => run.owner === process.pid && !hold
  * branch of its own.
  * @param run The session's run file, read for its state.
  */
-export const attachedStateOf = (run: AttachedRun) =>
-  run.state === 'parked' ? 'working' : run.state === 'idle' ? 'input-required' : run.state;
-
-/** The states a holder still runs a session in: one it works, one it waits in with its input open, and one it was let go in. */
-const OPEN_STATES: readonly AttachedState[] = ['working', 'idle', 'parked'];
+export const attachedStateOf = (run: AttachedRun) => SIGHTED_AS[run.state];
 
 /**
- * Whether `state` is one a holder still runs the session in (`OPEN_STATES`).
+ * Whether `state` is one a holder still runs the session in (`OPEN`).
  * @param state The state a run file says.
  */
-export const isOpen = (state: AttachedState) => OPEN_STATES.includes(state);
+export const isOpen = (state: AttachedRun['state']) => OPEN[state];
 
 /**
  * The drain put for the holder `pid`: its new calls wait until it is lifted, or until the process that put it ends. Written by that

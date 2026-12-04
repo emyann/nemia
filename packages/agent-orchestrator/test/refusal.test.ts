@@ -196,9 +196,12 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  *
  * `agent-orchestrator/run` and `agent-orchestrator/workflow` are one more for `parts/parts.ts`, the pure shape of the parts a step
  * signs off with, which `question/question.ts` reads beside the budgets' shape.
+ *
+ * `agent-orchestrator/run` is one more for `needs/job.ts`, the one reader of a fix's and an upgrade's phase, which the needs folder's
+ * face exports: pure, importing nothing but types, and touching no disk.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 227, effect: 15 },
+  'agent-orchestrator/run': { all: 228, effect: 15 },
   'agent-orchestrator/workflow': { all: 164, effect: 15 },
 };
 

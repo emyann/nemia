@@ -203,7 +203,7 @@ test('REFUSED: a machine that lost an edge the block still draws', () => {
   const lost: Print = (script) => {
     const got = printed(script);
     if (!('out' in got)) return got;
-    taken = got.out.includes(`${LOST}\n`);
+    taken ||= got.out.includes(`${LOST}\n`);
     return { out: got.out.replace(`${LOST}\n`, '') };
   };
   assert.deepEqual(driftIn([{ file: RUNTIME_README, text: readme() }], lost), [drifted(lifecycle().command)]);

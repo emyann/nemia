@@ -1,18 +1,19 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowUpCircle, CircleAlert, CircleCheck, ExternalLink, RotateCcw, Undo2, type LucideIcon } from 'lucide-react';
-import type {
-  Fix,
-  FixStart,
-  LatestRelease,
-  PreviousRelease,
-  Readiness,
-  QueuedFor,
-  Release,
-  Upgrade,
-  UpgradePhase,
-  UpgradesRead,
-  VersionAnswer,
+import {
+  JOB_PHASE_MEANS,
+  type Fix,
+  type FixStart,
+  type LatestRelease,
+  type PreviousRelease,
+  type Readiness,
+  type QueuedFor,
+  type Release,
+  type Upgrade,
+  type UpgradePhase,
+  type UpgradesRead,
+  type VersionAnswer,
 } from 'objects';
 import { CutFrame, CutPress, Pending, Reading, ReadingLines, type FrameHue } from '@/components/look';
 import { FollowedFix } from '@/components/setup/FollowedFix';
@@ -106,7 +107,7 @@ export function UpgradeRun({
         <p data-upgrade-said className="text-body-medium break-words text-on-surface-variant">
           {reconnecting
             ? `The server is restarting onto ${tag}: this page reads it again once it answers.`
-            : phase === 'pending'
+            : !JOB_PHASE_MEANS[phase].began
               ? queuedFor === undefined
                 ? 'The upgrade is filed: it goes before the work, and starts on the server’s next pass.'
                 : queuedSaid(queuedFor, 'The upgrade')
@@ -129,7 +130,7 @@ export function UpgradeRun({
  * printed, the server left on the release it ran.
  */
 export function UpgradeOutcome({ upgrade, running, reload }: { upgrade: Upgrade; running: string; reload: boolean }) {
-  const failed = upgrade.phase === 'failed';
+  const failed = !JOB_PHASE_MEANS[upgrade.phase].succeeded;
   return (
     <CutFrame hue={PHASE[upgrade.phase].hue} size={12}>
       <section data-upgrade-outcome={upgrade.phase} aria-label={`The last upgrade, to ${upgrade.tag}`} className="flex flex-col gap-3 p-4">

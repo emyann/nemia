@@ -3,7 +3,7 @@
  * by `contracts/upgrade-offers.contract.ts`), off the version and the upgrades read (`offersReadOf`); whether an upgrade is still at work
  * (`atWork`); and the words of a release the server runs (`releaseWord`). Pure: the drawing is `components/settings/ServerRelease.tsx`.
  */
-import type { Release, Upgrade, UpgradesRead, VersionAnswer } from 'objects';
+import { JOB_PHASE_MEANS, type Release, Upgrade, UpgradesRead, VersionAnswer } from 'objects';
 import type { UpgradeOffersOf, UpgradeOffersRead } from '../../contracts/upgrade-offers.contract.ts';
 
 export type { UpgradeOffers } from '../../contracts/upgrade-offers.contract.ts';
@@ -23,7 +23,7 @@ export const upgradeOffers: UpgradeOffersOf = (read: UpgradeOffersRead) => {
  * Whether `upgrade` is still at work: filed and waiting for a slot (`pending`), or running.
  * @param upgrade The store's upgrade, or null or undefined where there is none.
  */
-export const atWork = (upgrade: Upgrade | null | undefined) => upgrade?.phase === 'pending' || upgrade?.phase === 'running';
+export const atWork = (upgrade: Upgrade | null | undefined) => upgrade != null && JOB_PHASE_MEANS[upgrade.phase].atWork;
 
 /**
  * What the offers read of the version and the upgrades read: a newer release read with a tag to upgrade to, the release going back goes

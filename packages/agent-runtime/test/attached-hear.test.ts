@@ -9,6 +9,7 @@ import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { hear, type Live } from '../src/harness/claude/attached-session.ts';
 import { filesOf, type AttachedRun } from '../src/harness/claude/attached-file.ts';
+import { plantRun } from './attached-held.ts';
 
 const NAME = 'ae/t1/1';
 
@@ -19,7 +20,8 @@ test('REFUSED: a say-file line that is no words said is passed over, said with i
   const bad = '{"txt":"x"}\n';
   fs.writeFileSync(say, `${bad}{"text":"y"}\n`);
   const pushed: string[] = [];
-  const run = { name: NAME, state: 'idle', owner: process.pid, startedAt: new Date(0).toISOString() } as AttachedRun;
+  const run = { name: NAME, state: 'idle', owner: process.pid, startedAt: new Date(0).toISOString(), request: {} } satisfies AttachedRun;
+  plantRun(root, run);
   const live = {
     run,
     letGo: false,

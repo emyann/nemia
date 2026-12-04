@@ -10,10 +10,11 @@ import type { TestContext } from 'vitest';
 import { fileURLToPath } from 'node:url';
 import { Effect, Exit, Logger, Scope } from 'effect';
 import { attachedSessions } from '../src/harness/claude/attached.ts';
-import { filesOf, readRun } from '../src/harness/claude/attached-file.ts';
+import { filesOf, readRun, type AttachedRun } from '../src/harness/claude/attached-file.ts';
 import type { SpawnRequest } from '../src/harness/seam.ts';
 import type { ScopeAt } from '../src/harness/scope.ts';
 import { scratch } from 'test-kit/scratch';
+import { writeWhole } from '../src/core/engine/drain.ts';
 import { until } from '../src/waits/index.ts';
 
 export const STAND_IN = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'stand-in-claude.ts');
@@ -93,6 +94,14 @@ export const holder = async (root: string, letGoMs?: number, callsShare?: number
     close: () => Effect.runPromise(Scope.close(scope, Exit.void).pipe(Effect.provide(Logger.layer([keeper])))),
   };
 };
+
+/**
+ * A run file planted whole, at any word: a test's own write, outside the machine (`writeRun` asks `attachedMove` and writes no word
+ * a move does not give).
+ * @param root The engine's store root.
+ * @param planted The run file to plant, under its session's name.
+ */
+export const plantRun = (root: string, planted: AttachedRun) => writeWhole(filesOf(root, planted.name).run, planted);
 
 /** What the run file says of the session, read again. */
 export const run = (root: string) => readRun(filesOf(root, NAME).run);

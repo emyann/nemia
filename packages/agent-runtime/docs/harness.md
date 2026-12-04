@@ -109,6 +109,12 @@ the orchestrator's code holds a fact today, it is named beside it.
   a task's `env` laid under it and the telemetry, never over (`test/telemetry.test.ts`):
   measured on 2.1.289, `run_in_background` is ignored and the call runs in the foreground, a bare 130 s call completes (cut at 120 s
   with background tasks off alone, moved to the background with neither), and a shell `&` still detaches, its `$!` alive to `kill -0`.
+- **A session Claude Code refuses to start says why on a result of its own only where the host sets
+  `CLAUDE_CODE_STARTUP_FAILURE_RESULTS`** (2.1.336, read in its bundle): without it, every reason but `org_config_required_unavailable`,
+  `org_config_refused`, `config_file_invalid` and `org_signin_ended` ends on stderr alone, which the SDK does not hand on. `CLAUDE_JOB_ENV`
+  sets it, and a job ends with the reason in words on stderr (`startupRefusalOf`, `src/harness/claude/startup-failure.ts`). The updated
+  Consumer Terms unanswered (`consumer_terms_review_in_terminal`, `consumer_terms_accept_on_web`, SDK 0.3.334) refuse every start of the
+  account until a person answers them, in a terminal with `claude` or on claude.ai, as the reason says.
 - **A job exports logs, metrics and traces from its environment over `http/json`, flushed at exit, and joins `TRACEPARENT`** — an
   environment `attachedOptions` composes onto `Options.env` inside the job's bin, since the SDK replaces the child's environment
   entirely (`sdk.d.ts:1836`), so the engine's own telemetry is off the bin's process and the session's is on the CLI's; a job's Bash

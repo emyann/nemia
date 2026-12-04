@@ -4,12 +4,30 @@
  * transaction a run, read by whoever reads the stats (`runStatsHeld`). A record points at its run's key, so the keyspace refuses a record
  * of no run, and the run's forgetting removes the record first.
  */
-import { Effect } from 'effect';
+import { Effect, Option, Schema } from 'effect';
+import { isObject } from 'effect/Predicate';
 import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile, RECORD_CEILING } from '../keyspace/keyspace.store.ts';
 import { recordDue } from '../observed/observed.ts';
 import { RUNSTATS_PREFIX, runKey, runStatsKey } from '../runs/run-keys.ts';
-import { recordIn, type RunStatsRecord } from './run-stats.ts';
+import type { RunStatsRecord } from './run-stats.ts';
+
+/** A value as the JSON it is, or none where it is no JSON. */
+const unknownIn = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
+
+/**
+ * The record `value` is, or null where it is no record: not JSON, not an object, or without the fields every version carries. A record
+ * of another version reads, and is answered as none by `statsSourceOf`.
+ * @param value The text of a record of `/registry/runstats/`.
+ */
+export const recordIn = (value: string) => {
+  const decoded = unknownIn(value);
+  if (Option.isNone(decoded)) return null;
+  const read = decoded.value;
+  if (!isObject(read) || typeof read['version'] !== 'number' || typeof read['stamp'] !== 'string') return null;
+  if (!isObject(read['keys']) || !isObject(read['frozen']) || !Array.isArray(read['tries']) || !Array.isArray(read['runs'])) return null;
+  return read as unknown as RunStatsRecord;
+};
 
 /** A run's stats record as the keyspace holds it: the record, the text it was written as, and the revision it is at. */
 export type StatsHeld = { readonly record: RunStatsRecord; readonly text: string; readonly revision: number };

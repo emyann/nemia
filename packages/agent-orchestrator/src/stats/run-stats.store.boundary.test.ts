@@ -158,7 +158,7 @@ async function aRun(id: string, costUsd: number, settled = true, unfrozen?: stri
       isolate: true,
       brief: `The brief of ${id}`,
       createdAt: at,
-      workflowDir: unfrozen ?? '/repos/home/workflows/build',
+      workflowDir: unfrozen ?? '/repos/home/workflows/dev',
       ...(unfrozen ? {} : { workflow }),
       steps: { implement: { taskId: `${id}-implement` } },
     }),

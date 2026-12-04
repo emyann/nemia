@@ -104,7 +104,6 @@ export const TEAM_PATHS: Baseline = {
   'apps/web/test/run.fixture.ts': { count: 1, ...TEAM_MOVES.fixtures },
   'packages/agent-orchestrator/src/frontmatter/frontmatter.verb.test.ts': { count: 3, ...TEAM_MOVES.fixtures },
   'packages/agent-orchestrator/src/meter/step.test.ts': { count: 1, ...TEAM_MOVES.fixtures },
-  'packages/agent-orchestrator/src/stats/stats-memo.test.ts': { count: 1, ...TEAM_MOVES.fixtures },
   'packages/agent-orchestrator/src/summary/reads.verb.test.ts': { count: 1, ...TEAM_MOVES.fixtures },
   'packages/agent-orchestrator/test/factory-start.test.ts': { count: 2, ...TEAM_MOVES.fixtures },
   'packages/agent-orchestrator/test/fixtures/former-frontmatter/build-implement.md': { count: 8, ...TEAM_MOVES.fixtures },

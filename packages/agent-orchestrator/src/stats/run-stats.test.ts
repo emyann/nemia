@@ -4,19 +4,20 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { factsOfRecord, recordIn, recordOf, RUN_STATS_VERSION, unmergedOf, type RunStatsFacts } from './run-stats.ts';
+import { factsOfRecord, recordOf, RUN_STATS_VERSION, unmergedOf, type RunStatsFacts } from './run-stats.ts';
+import { recordIn } from './run-stats.store.ts';
 import type { RunFact, TryFact } from './stats.ts';
 import type { RunFrozen } from './marks.ts';
 
-const keys = { factory: 'nemia', workflow: 'build', repo: '/repos/home' };
+const keys = { factory: 'acme', workflow: 'dev', repo: '/repos/home' };
 
 /** A try with every field of a fact set. */
 const tryFact = {
   run: 'r-1',
   ...keys,
   day: '2026-09-28',
-  step: 'implement',
-  agent: 'grace',
+  step: 'work',
+  agent: 'worker',
   try: 1,
   ranMs: 3_600_000,
   checkMs: 60_000,
@@ -40,8 +41,8 @@ const runFact: RunFact = {
   run: 'r-1',
   ...keys,
   day: '2026-09-28',
-  steps: ['implement'],
-  agents: ['grace', null],
+  steps: ['work'],
+  agents: ['worker', null],
   rounds: [2],
   merged: false,
   costUsd: 1.5,
@@ -53,8 +54,8 @@ const frozen: RunFrozen = {
   ...keys,
   day: '2026-09-28',
   at: '2026-09-28T09:00:00.000Z',
-  workflowDir: '/repos/home/workflows/build',
-  items: [{ kind: 'skill', name: 'git', digest: 'abc', steps: ['implement'], agents: ['grace'] }],
+  workflowDir: '/repos/home/workflows/dev',
+  items: [{ kind: 'skill', name: 'git', digest: 'abc', steps: ['work'], agents: ['worker'] }],
 };
 
 const facts: RunStatsFacts = { frozen, tries: [tryFact], runs: [runFact] };

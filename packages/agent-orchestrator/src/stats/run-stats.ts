@@ -4,8 +4,6 @@
  * stamp of the run's files it was recorded under and in the shape this code reads (`RUN_STATS_VERSION`); `statsSourceOf` says which, as
  * `contracts/run-stats.contract.ts` proves. Pure.
  */
-import { Option, Schema } from 'effect';
-import { isObject } from 'effect/Predicate';
 import type { HeldStats, StatsSourceOf } from '../../contracts/run-stats.contract.ts';
 import type { RunFrozen } from './marks.ts';
 import type { RunFact, RunKeys, TryFact } from './stats.ts';
@@ -91,23 +89,6 @@ export const unmergedOf = (record: RunStatsRecord) => record.runs.some((r) => r.
 /** What a record holds of itself, as `statsSourceOf` reads it. */
 export const heldOf = (record: RunStatsRecord) =>
   ({ stamp: record.stamp, version: record.version, unmerged: unmergedOf(record) }) satisfies HeldStats;
-
-/** A value as the JSON it is, or none where it is no JSON. */
-const unknownIn = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
-
-/**
- * The record `value` is, or null where it is no record: not JSON, not an object, or without the fields every version carries. A record
- * of another version reads, and is answered as none by `statsSourceOf`.
- * @param value The text of a record of `/registry/runstats/`.
- */
-export const recordIn = (value: string) => {
-  const decoded = unknownIn(value);
-  if (Option.isNone(decoded)) return null;
-  const read = decoded.value;
-  if (!isObject(read) || typeof read['version'] !== 'number' || typeof read['stamp'] !== 'string') return null;
-  if (!isObject(read['keys']) || !isObject(read['frozen']) || !Array.isArray(read['tries']) || !Array.isArray(read['runs'])) return null;
-  return read as unknown as RunStatsRecord;
-};
 
 /**
  * Where a run's facts come from, given the record held of it, the stamp of its files and the shape read now: what

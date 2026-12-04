@@ -127,7 +127,7 @@ connection and after a refused call, so a session that outlives its token reads 
 callback port until the server reads `connected` — or until the person pastes the address their browser was sent back to, which
 `mcpSignInCallback` checks against the redirect the sign-in asked for (`callbackRefusal`, `agent-runtime/src/harness/mcp-callback.ts`)
 and hands to the held session's `mcpSubmitOAuthCallbackUrl` — and signs out through a `claude mcp add` then a `claude mcp remove --scope
-local`. A waiting sign-in of either road is cancelled by `mcpSignOut`, and read again by `mcpSignInState` on every load. No secret is
+local`. A waiting sign-in of either road is cancelled by `mcpSignOut`, and read again by `mcpSignInState` on every load. The word held for a server's sign-in moves only by `signInMove` (`agent-runtime/src/service/sign-in-machine.ts`, proved by `contracts/mcp-sign-in.contract.ts`). No secret is
 shipped or stored: the api and the board carry a code or an address to open and a state word, never a secret or a token.
 
 **Where a run's work lives is the place's**, an interface the orchestrator owns and asks (`PlaceService`, `src/place/place.store.ts`:

@@ -89,11 +89,6 @@ export const COMPARED_COUNTS: Readonly<Record<string, Readonly<Record<string, nu
     'packages/agent-orchestrator/src/wait/wait.ts': 3,
     'packages/agent-orchestrator/src/wait/wait.verb.ts': 1,
   },
-  SignInStateWord: {
-    'apps/web/src/components/factory/ServerSignIn.tsx': 5,
-    'apps/web/src/lib/api/factories.ts': 1,
-    'packages/agent-runtime/src/service/test-sign-in.ts': 1,
-  },
   StepPhase: {
     'apps/web/.storybook/fixtures/steps.ts': 4,
     'apps/web/src/components/look/RunPanel.tsx': 1,

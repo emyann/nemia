@@ -8,7 +8,7 @@
  *
  * The machine's words are declared here and taken by the code, so this file reads nothing of `src` and stands before the code does.
  * They are the words `objects` serves as `SIGN_IN_STATES`, which the runtime may not import: the orchestrator, which reads both, holds
- * them the same (`Same`, `factory/servers/sign-in.verb.ts`).
+ * them the same (`Same`, `signInWordsHeld` in `runtime-client.ts`).
  *
  * The laws are a person's: a sign-in that waits is not started again, only its own session's word ends a wait, a server reads
  * `connected` only by that word, and a sign-out forgets whatever was held.
@@ -29,10 +29,7 @@ export type SignInWord = 'none' | 'waiting' | 'connected' | 'expired' | 'failed'
 export type SignInEvent = 'start' | 'connected' | 'failed' | 'expired' | 'sign-out';
 
 /** What an event does to a sign-in: moves it to another word, leaves it as it stands, or is refused, a sign-in already waiting. */
-export type SignInMove =
-  | { readonly kind: 'edge'; readonly to: SignInWord }
-  | { readonly kind: 'stays' }
-  | { readonly kind: 'refused' };
+export type SignInMove = { readonly kind: 'edge'; readonly to: SignInWord } | { readonly kind: 'stays' } | { readonly kind: 'refused' };
 
 /** The events a sign-in's own session or poll says when it ends a wait. */
 const settles = (event: SignInEvent) => event === 'connected' || event === 'failed' || event === 'expired';

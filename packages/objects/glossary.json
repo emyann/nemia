@@ -574,12 +574,22 @@
     },
     {
       "term": "Sign-in state",
-      "meaning": "where a person's sign-in to an MCP server stands.",
+      "meaning": "where a person's sign-in to an MCP server stands, as the engine holds it in memory: `none`, `waiting`, or how the last one ended. Only `signInMove` (`packages/agent-runtime/src/service/sign-in-machine.ts`) moves it, and the store asks it before each write.",
       "type": "SignInStateWord",
       "lifecycle": {
-        "is": "implicit",
+        "is": "machine",
         "files": [
-          "packages/objects/src/words.ts"
+          "packages/objects/src/words.ts",
+          "packages/agent-runtime/contracts/mcp-sign-in.contract.ts",
+          "packages/agent-runtime/src/service/sign-in-machine.ts",
+          "packages/agent-runtime/src/service/mcp-sign-in.ts"
+        ],
+        "move": "signInMove",
+        "store": "packages/agent-runtime/src/service/mcp-sign-in.ts",
+        "writers": [],
+        "tables": [
+          "SIGN_OUT_ENDS",
+          "SIGN_IN_HELD"
         ]
       }
     },

@@ -1,0 +1,160 @@
+/**
+ * Nemia's session as one machine (agent-orchestrator, src/nemia/nemia.ts): where she is, read afresh from the facts the keeper reads on a
+ * beat (`nemiaStateOf`), and what each act of the keeper does to her from where she is (`nemiaMove`). The keeper (`src/nemia/keep.verb.ts`)
+ * reads her state once a beat, through the one gatherer `nemia level` reads it through too (`src/nemia/her-state.verb.ts`), and asks
+ * `nemiaMove` before each act it owes (`nemiaDue`, contracts/nemia-keep.contract.ts), carrying the state each move lands on to the next act
+ * of the beat; an act the machine refuses is written nowhere. Her diagram is printed from these two functions.
+ *
+ * What the person and the engine do outside the keeper — a message in her chat, a level set, her task ended from outside — is no move of
+ * this machine: it changes the facts, and the next reading says where she is. The machine's words are declared here and taken by the
+ * code, so this file reads nothing of `src`.
+ */
+import { type Implementation, spec } from '@emyann/tsverify';
+import type { HerSubscription, HerTask, Keeping, NemiaAct } from './nemia-keep.contract.ts';
+
+/**
+ * Where she is: `resting`, no task of hers open and nobody wanting her, or her last task put to rest by the keeper and settled; `due`,
+ * wanted (a factory above `manual`, or a word of the person's waiting in her chat), no task open, and her last task, if any, put to rest
+ * or ended and spoken to since; `untrusted`, as `due` but her folder not trusted by her harness, which the keeper trusts before it files
+ * her; `filed`, her task open while some factory is above `manual`, not yet subscribed as hers; `kept`, open and subscribed, operating;
+ * `talking`, open with every factory at `manual`, in conversation with the person; `leaving`, put to rest by the keeper and not yet
+ * settled; `stopped`, her task ended with no rest of the keeper's and the person silent since.
+ */
+export type NemiaState = 'resting' | 'due' | 'untrusted' | 'filed' | 'kept' | 'talking' | 'leaving' | 'stopped';
+
+/**
+ * What her state is read from, of all the keeper reads on a beat: the levels, her task's id, her folder's trust, the record's marks,
+ * the chat.
+ */
+export type NemiaFacts = Pick<Keeping, 'above' | 'task' | 'trusted' | 'rested' | 'heard' | 'owed' | 'answered'>;
+
+/** What an act of the keeper does to her: moves her to another state, leaves her where she is, or is refused, written nowhere. */
+export type NemiaMove = { readonly kind: 'edge'; readonly to: NemiaState } | { readonly kind: 'stays' } | { readonly kind: 'refused' };
+
+/** Her task is open: filed, not settled, and no stop asked. */
+const isOpen = (t: HerTask | undefined) => t !== undefined && !t.settled && !t.stopRequested;
+
+/** Someone wants her: a factory above `manual`, or a word of the person's in her chat waiting for her. */
+const wanted = (k: NemiaFacts) => k.above || k.owed === true || k.answered === true;
+
+/**
+ * A new task of hers is owed: none open, she is wanted, and she never had one, the last was put to rest, or the person spoke after it
+ * ended.
+ */
+const mayFile = (k: NemiaFacts, t: HerTask | undefined) =>
+  !isOpen(t) && wanted(k) && (t === undefined || k.rested === true || k.heard === true);
+
+/** Her subscription tells her current task, with her floor and her selectors. */
+const proper = (k: NemiaFacts, s: HerSubscription | undefined) =>
+  s !== undefined && k.task !== undefined && s.task === k.task && s.scoped && s.selected;
+
+/** Her open task, not put to rest by the keeper. */
+const live = (k: NemiaFacts, t: HerTask | undefined) => isOpen(t) && k.rested !== true;
+
+/** Her task ended with no rest of the keeper's, and the person has said nothing since. */
+const stoppedUnheard = (k: NemiaFacts, t: HerTask | undefined) => t !== undefined && !isOpen(t) && k.rested !== true && k.heard !== true;
+
+/** Her task put to rest by the keeper and not settled yet, no new one owed. */
+const goingToRest = (k: NemiaFacts, t: HerTask | undefined) => t !== undefined && k.rested === true && !t.settled && !mayFile(k, t);
+
+const nemiaStateOfSpec = spec<(facts: NemiaFacts, task: HerTask | undefined, subscribed: HerSubscription | undefined) => NemiaState>({
+  ensures: {
+    keptExactlyWhenOperatingSubscribed: {
+      description: 'She is kept exactly when her task is open, not put to rest, a factory is above manual and her subscription is hers',
+      condition: ({ input: [k, t, s], output }) => (output === 'kept') === (live(k, t) && k.above && proper(k, s)),
+    },
+    filedExactlyWhenOperatingUnsubscribed: {
+      description:
+        'She is filed exactly when her task is open, not put to rest, a factory is above manual and no subscription of hers tells it',
+      condition: ({ input: [k, t, s], output }) => (output === 'filed') === (live(k, t) && k.above && !proper(k, s)),
+    },
+    talkingExactlyWhenOpenAtManual: {
+      description: 'She is talking exactly when her task is open, not put to rest, and every factory is at manual',
+      condition: ({ input: [k, t], output }) => (output === 'talking') === (live(k, t) && !k.above),
+    },
+    leavingExactlyWhenRestedUnsettled: {
+      description: 'She is leaving exactly when the keeper put her task to rest, it has not settled, and no new task is owed',
+      condition: ({ input: [k, t], output }) => (output === 'leaving') === goingToRest(k, t),
+    },
+    dueExactlyWhenAFilingIsOwedTrusted: {
+      description:
+        'She is due exactly when a new task is owed — none open, she is wanted, and her last was put to rest or spoken to since it ended — and her folder is not known untrusted',
+      condition: ({ input: [k, t], output }) => (output === 'due') === (mayFile(k, t) && k.trusted !== false),
+    },
+    untrustedExactlyWhenAFilingIsOwedUntrusted: {
+      description: 'She is untrusted exactly when a new task is owed and her harness does not trust her folder',
+      condition: ({ input: [k, t], output }) => (output === 'untrusted') === (mayFile(k, t) && k.trusted === false),
+    },
+    stoppedExactlyWhenEndedAndUnheard: {
+      description:
+        'She is stopped exactly when her task ended with no rest of the keeper’s and the person has said nothing since: a word after the end lifts it',
+      condition: ({ input: [k, t], output }) => (output === 'stopped') === stoppedUnheard(k, t),
+    },
+    restingExactlyWhenNothingElse: {
+      description:
+        'She is resting exactly when no task of hers is open, none is owed, none ended unheard, and none is still being put to rest',
+      condition: ({ input: [k, t], output }) =>
+        (output === 'resting') === (!isOpen(t) && !mayFile(k, t) && !stoppedUnheard(k, t) && !goingToRest(k, t)),
+    },
+  },
+});
+
+/** Where she is, read from the facts of a beat. */
+export type NemiaStateOf = Implementation<typeof nemiaStateOfSpec>;
+
+/** The acts that only speak to her session or mark it, which change nothing of where she is. */
+const speaks = (a: NemiaAct) => a === 'markIdle' || a === 'sayCustom' || a === 'sayOutbox' || a === 'record' || a === 'answer';
+
+/** Whether `move` goes to `to`. */
+const goes = (move: NemiaMove, to: NemiaState) => move.kind === 'edge' && move.to === to;
+
+const nemiaMoveSpec = spec<(from: NemiaState, act: NemiaAct, above: boolean) => NemiaMove>({
+  ensures: {
+    trustTakesAnUntrustedFolderToDue: {
+      description: 'Her folder’s trust given moves her from untrusted to due, and is refused from every other state',
+      condition: ({ input: [from, act], output }) =>
+        act !== 'trust' || (from === 'untrusted' ? goes(output, 'due') : output.kind === 'refused'),
+    },
+    aFilingLandsByTheLevel: {
+      description:
+        'A filing from due lands on filed while a factory is above manual and on talking at manual, and is refused from every other state',
+      condition: ({ input: [from, act, above], output }) =>
+        act !== 'file' || (from === 'due' ? goes(output, above ? 'filed' : 'talking') : output.kind === 'refused'),
+    },
+    aSubscriptionKeepsAFiledSession: {
+      description: 'Her subscription put moves her from filed to kept, and is refused from every other state',
+      condition: ({ input: [from, act], output }) =>
+        act !== 'subscribe' || (from === 'filed' ? goes(output, 'kept') : output.kind === 'refused'),
+    },
+    aDropNeverUnsubscribesAKeptSession: {
+      description: 'A subscription of hers dropped leaves her where she is, and is refused while she is kept under it',
+      condition: ({ input: [from, act], output }) =>
+        act !== 'drop' || (from === 'kept' ? output.kind === 'refused' : output.kind === 'stays'),
+    },
+    aRestEndsTheConversationAlone: {
+      description:
+        'A rest moves her from talking to leaving, leaves her leaving where its stop was not yet taken, and is refused from every other state, operating above all',
+      condition: ({ input: [from, act], output }) =>
+        act !== 'rest' ||
+        (from === 'talking' ? goes(output, 'leaving') : from === 'leaving' ? output.kind === 'stays' : output.kind === 'refused'),
+    },
+    anEndMarkedOnlyWhileStopped: {
+      description: 'Her task’s end with no rest is marked only while she is stopped, and the mark leaves her stopped',
+      condition: ({ input: [from, act], output }) =>
+        act !== 'markStopped' || (from === 'stopped' ? output.kind === 'stays' : output.kind === 'refused'),
+    },
+    wordsOnlyToASessionTheKeeperSpeaksTo: {
+      description:
+        'Words said to her session, her questions written down, the person’s answers carried and her idle mark are taken only while she is kept or talking, and leave her there',
+      condition: ({ input: [from, act], output }) =>
+        !speaks(act) || (from === 'kept' || from === 'talking' ? output.kind === 'stays' : output.kind === 'refused'),
+    },
+    nothingTheKeeperDoesLiftsAStop: {
+      description: 'No act of the keeper moves her out of stopped: only the person’s word after the end does',
+      condition: ({ input: [from], output }) => from !== 'stopped' || output.kind !== 'edge',
+    },
+  },
+});
+
+/** What an act of the keeper does to her from where she is. */
+export type NemiaMoved = Implementation<typeof nemiaMoveSpec>;

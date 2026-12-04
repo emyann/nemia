@@ -56,12 +56,24 @@
     },
     {
       "term": "Rest",
-      "meaning": "where Nemia is when no task of hers is open and nobody wants her, or the keeper stopped her task once the conversation was quiet at `manual` (`NemiaState` `resting`, the act `rest`); the person's next message files a task that continues her session.",
+      "meaning": "where Nemia is when no task of hers is open and nobody wants her, or the keeper stopped her task once the conversation was quiet at `manual` (`NemiaState` `resting`, the act `rest`); the person's next message files a task that continues her session. `nemiaStateOf` reads where she is from the facts the keeper reads, `nemiaMove` says what each act of the keeper does, and the keeper asks it before it acts.",
       "type": "NemiaState",
       "lifecycle": {
-        "is": "implicit",
+        "is": "machine",
         "files": [
+          "packages/agent-orchestrator/contracts/nemia-machine.contract.ts",
           "packages/agent-orchestrator/src/nemia/nemia.ts"
+        ],
+        "move": "nemiaMove",
+        "store": "packages/agent-orchestrator/src/nemia/keep.verb.ts",
+        "writers": [
+          "fileHer",
+          "marked",
+          "trustHer"
+        ],
+        "tables": [
+          "NEMIA_MEANS",
+          "NEMIA_SEEN"
         ]
       },
       "retired": [

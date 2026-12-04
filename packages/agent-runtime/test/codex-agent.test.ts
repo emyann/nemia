@@ -490,7 +490,7 @@ test(
 );
 
 test(
-  "a Codex task not held open reads as its harness lists it: working while Codex exits, though the engine has ended it on its statement",
+  'a Codex task not held open reads as its harness lists it: working while Codex exits, though the engine has ended it on its statement',
   WAITED,
   async (t) => {
     const root = tmp('store');

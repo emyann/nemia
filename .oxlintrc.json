@@ -775,7 +775,7 @@
     {
       "files": ["packages/agent-orchestrator/src/list/list.ts"],
       "rules": {
-        "max-lines-per-function": ["error", { "max": 105, "skipBlankLines": true, "skipComments": true }],
+        "max-lines-per-function": ["error", { "max": 96, "skipBlankLines": true, "skipComments": true }],
         "complexity": ["error", { "max": 23 }],
         "sonarjs/cognitive-complexity": ["error", 23]
       }
@@ -798,7 +798,7 @@
     {
       "files": ["packages/agent-orchestrator/src/status/status.ts"],
       "rules": {
-        "complexity": ["error", { "max": 25 }],
+        "complexity": ["error", { "max": 24 }],
         "sonarjs/cognitive-complexity": ["error", 17]
       }
     },

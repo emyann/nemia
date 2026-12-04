@@ -2,6 +2,7 @@
  * The tokens Forget cleared (`forgottenMarks`): a mark lasts its keeping and no longer, a sign-in takes it off, and a token never
  * forgotten is never read as forgotten. Each read at a time the test gives, never the wall clock.
  */
+import '../../test/harness.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { forgottenMarks } from './forgotten.ts';

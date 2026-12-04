@@ -2,7 +2,7 @@
  * Nemia's switch: `nemia level` (`nemia.level` bare, `nemia.setLevel` given a level, a raise or its end), where she is and each factory's
  * level. Who may speak in her chat is no list of names any more: an agent speaks with a token of its own (`RETIRED_COMMANDS`).
  */
-import { type Args, DEFAULT_NAMESPACE, LEVEL_WORDS, LEVELS, levelWritten, NemiaLevel } from 'objects';
+import { type Args, DEFAULT_NAMESPACE, LEVEL_WORDS, LEVELS, levelWritten, NemiaLevel, type NemiaState } from 'objects';
 import { asked } from '../../objects.ts';
 import { said, switchArg, textArg } from '../requests.ts';
 
@@ -30,36 +30,37 @@ const spendLine = ({ usd, measured, unmeasured }: NonNullable<Level['spend']>) =
 /** What `nemia level` prints of the keeper's trust of her folder refused: its words, which name the fix. */
 const untrustedLine = (untrusted: string) => `her folder could not be trusted, so her session is not filed: ${untrusted}`;
 
-/** Her session's line: none for no task, else its phase, or why it is not filed yet. */
-const sessionLines = (data: Level) => {
-  if (data.task === null) return [];
-  if (data.phase !== null) return [`her session ${data.task}: ${data.phase}`];
-  const why =
-    data.untrusted === null
-      ? 'the keeper files it at its next beat (nemia up, or the api, keeps her)'
-      : 'it waits for her folder to be trusted';
-  return [`her session ${data.task}: not filed yet, ${why}`];
+/** What `nemia level` says of each state she can be in, after `she is <state>:`. */
+const STATE_LINES: Record<NemiaState, string> = {
+  resting: 'no task of hers is open and nobody wants her; a message in her chat wakes her',
+  due: 'she is wanted and no task is open; the keeper files her at its next beat (nemia up, or the api, keeps her)',
+  untrusted: 'she is wanted, but her folder is not trusted, so the keeper cannot file her',
+  filed: 'her task is filed and not yet subscribed as hers',
+  kept: 'her task is open and the keeper keeps her',
+  talking: 'her task is open at manual, in conversation with you',
+  leaving: 'the keeper put her task to rest, and it has not settled yet',
+  stopped: 'it was stopped from outside and is not filed again: your next message in her chat, or a level set, starts a fresh one',
 };
+
+/** Her session's line: her task and its phase, once her task is filed. */
+const sessionLines = (data: Level) => (data.task === null || data.phase === null ? [] : [`her session ${data.task}: ${data.phase}`]);
 
 /**
  * What `nemia level` prints of where she is.
  * @param data Where she is, as the api answers it: the level, the factories, her session, why her folder could not be trusted, spend,
- * whether she was stopped or rests, reach and allows.
+ * where she is as one state, reach and allows.
  */
 export function levelLines(data: Level) {
   const head = `Nemia: the store at ${data.level}${data.since === null ? '' : ` since ${data.since}`}`;
   const factories = ['factories (a raise ends by itself, read as it passes):', ...data.factories.map((row) => `  ${factoryWords(row)}`)];
   const spent = data.spend === null ? [] : [spendLine(data.spend)];
-  const stopped = data.stopped
-    ? ['it was stopped from outside and is not filed again: your next message in her chat, or a level set, starts a fresh one']
-    : [];
-  const rests = data.rests && !data.stopped ? ['she rests: a message in her chat wakes her'] : [];
+  const state = [`she is ${data.state}: ${STATE_LINES[data.state]}`];
   const trust = data.untrusted === null ? [] : [untrustedLine(data.untrusted)];
   const reach = data.reach.length ? ['reach her:', ...data.reach.map((line) => `  ${line}`)] : [];
   const allows = data.allows.length
     ? ['allowed at a prompt, beyond what is built in (her folder’s local settings):', ...data.allows.map((rule) => `  ${rule}`)]
     : [];
-  return [head, ...factories, ...sessionLines(data), ...trust, ...spent, ...stopped, ...rests, ...reach, ...allows];
+  return [head, ...factories, ...sessionLines(data), ...trust, ...spent, ...state, ...reach, ...allows];
 }
 
 /** A level by its word. */

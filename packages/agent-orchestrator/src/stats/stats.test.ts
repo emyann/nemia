@@ -22,10 +22,10 @@ import {
   memoryRowsOf,
   statsOf,
   statsQueryOf,
-  type CheckVerdict,
   type Facts,
   type TryFact,
 } from './stats.ts';
+import type { CheckEnding } from '../check/index.ts';
 import type { SkillRule } from '../skills/skills.ts';
 import { deniedCallsOf } from './discipline.ts';
 import type { TryMemory } from '../out-of-memory/index.ts';
@@ -57,7 +57,7 @@ const TEAM = [
 type Try = {
   end: string;
   cost?: number | null;
-  check?: CheckVerdict;
+  check?: CheckEnding;
   cause?: 'round' | 'retries';
   failed?: true;
   denied?: string[];
@@ -113,7 +113,7 @@ const answeredBy = (view: TaskClock, end: string) => {
 function readOf(id: string, steps: readonly StepSpec[], tries: Record<string, Try[]>, more: Partial<Run> = {}, again = false) {
   const views = new Map<string, TaskClock>();
   const filed = new Map<string, string>();
-  const verdicts = new Map<string, CheckVerdict>();
+  const verdicts = new Map<string, CheckEnding>();
   const denied = new Map<string, string[]>();
   const skills = new Map<string, string[]>();
   const offered = new Map<string, string[]>();

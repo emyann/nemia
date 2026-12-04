@@ -337,6 +337,39 @@ describe("listing of a step's check: what the run established, not only what the
     });
     assert.deepEqual(statuses(l), ['failed ✗ check (unfinished)', 'pending']);
   });
+  test('a step of several checks, stopped with a code, is not over its budget: no check refused it, and a recheck is its way on', () => {
+    const SEVERAL: StepSpec[] = [
+      {
+        ...step('implement'),
+        budget: 3,
+        checks: [
+          { name: 'lint', run: 'npm run lint', after: [] },
+          { name: 'test', run: 'npm test', after: [] },
+        ],
+      },
+    ];
+    const r = run({}, { steps: { implement: { taskId: 't1', check: { taskId: 'c1', tasks: { lint: 'c1', test: 'c2' } } } } });
+    const over: SpendOf = (id) => (id === 't1' ? { usd: 4, measured: 1, unmeasured: 0, budgetEnded: false, denied: [] } : undefined);
+    const read = (p: (id: string) => TaskPhase) => stepStatus(SEVERAL[0], r, p, signedDone, asked, SEVERAL, over, () => 1);
+    assert.equal(read(phases({ t1: 'succeeded', c1: 'stopped', c2: 'stopped' })), 'failed (check)', 'stopped with a code refuses nothing');
+    assert.equal(
+      read(phases({ t1: 'succeeded', c1: 'failed', c2: 'succeeded' })),
+      'over budget',
+      'a check that refused holds it over its budget',
+    );
+  });
+  test('a check a person stopped reads unfinished whatever code its process gave', () => {
+    const l = listing({
+      steps: CHECKED,
+      run: withCheck('c1'),
+      phaseOf: shown({ t1: 'succeeded', c1: 'stopped' }),
+      closeoutOf: signedOff({ implement: said('done') }),
+      askedCloseout: asked,
+      verdictOf: (name) => (name === 'implement' ? 1 : undefined),
+    });
+    assert.deepEqual(statuses(l), ['failed ✗ check (unfinished)', 'pending']);
+    assert.deepEqual(l.steps[0].verdict, { result: 'unfinished', exit: null });
+  });
 });
 
 describe('UNSIGNED: a step asked for a closeout that ended without one', () => {

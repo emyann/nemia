@@ -266,7 +266,8 @@ wf stats --json                            # what GET /api/stats answers
 - **Rounds count only a loop that ended accepted**: its reviewer signed `again: false`, or a person
   approved it out of rounds (`nemia approve --message`).
 - **A check is passed, refused or unfinished**: refused only when it ran to its end and exited
-  non-zero, as `wf decide` reads it. A gate wait runs from the try's end to its approval; for a try
+  non-zero, as `wf decide` reads it; a check a person stopped is unfinished, whatever its code. One table (`checkVerdictOf`) serves the
+  listing, the stats and the meter. A gate wait runs from the try's end to its approval; for a try
   that answered an earlier try's session, from the end of that answer's turn (`gateWaitOf`).
 - **`--line` ends with how many of the last 14 days there were**, where any.
 - **A refused call counts where each ended attempt's record says them**: every call each ended attempt of a try's
@@ -4273,7 +4274,7 @@ written to `$WF_ROOT/tick-stats.json`, over the last pass's. Nothing decides on 
   facts (`settledFacts`, `src/meter/step.ts`): `step.cost` (USD, where measured), `step.tokens.input` and `step.tokens.output` (where
   measured), the input by kind, `step.tokens.cache_read`, `step.tokens.cache_write` and `step.tokens.uncached`, each where every attempt
   of the session measured it, so the three add up to the input, and `step.duration` (ms, over a minute to two hours) of a session that settled; `step.tries` by how the session ended
-  (`done`, `blocked`, `failed`, `stopped`); `step.checks` by the check's verdict (`passed`, `refused`, `unfinished`); `step.rounds`,
+  (`done`, `blocked`, `failed`, `stopped`); `step.checks` by the check's verdict (`checkEnding`: `passed`, `refused`, `unfinished`); `step.rounds`,
   `granted` on the pass that files a round and `exhausted` on the settle that leaves its loop out of rounds; `step.tasks`, one for a step of
   a run, on the settle of its first try (`stepTaskId`), kept without an outcome, which the Spending dashboard divides cost and tokens
   by. Each is kept by `factory`, `workflow` (the folder's name), `step`, `agent` (`none` for none) and `outcome`,

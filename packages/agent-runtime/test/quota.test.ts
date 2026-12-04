@@ -129,6 +129,28 @@ describe("quotaOfUsage and quotaOfRefusal: what an answer and a refusal read as 
       subscription: null,
     });
   });
+  test('a limit reads its one-decimal utilization_precise where it is finite, and its whole-number utilization where it is missing or not finite', () => {
+    const limits = {
+      five_hour: { utilization: 38, utilization_precise: 38.4, resets_at: '2026-09-19T12:00:00.048163+00:00' },
+      seven_day: { utilization: 86, utilization_precise: null },
+      seven_day_opus: { utilization: 7 },
+      seven_day_sonnet: { utilization: 2, utilization_precise: Number.NaN },
+      day: { utilization: 5, utilization_precise: Infinity },
+      week: { utilization: 3, utilization_precise: '3.4' },
+    };
+    assert.deepEqual(quotaOfUsage({ rate_limits_available: true, rate_limits: limits }), {
+      kind: 'windows',
+      limits: [
+        { key: 'five_hour', usedPercentage: 38.4, resetsAt: '2026-09-19T12:00:00.048Z' },
+        { key: 'seven_day', usedPercentage: 86, resetsAt: null },
+        { key: 'seven_day_opus', usedPercentage: 7, resetsAt: null },
+        { key: 'seven_day_sonnet', usedPercentage: 2, resetsAt: null },
+        { key: 'day', usedPercentage: 5, resetsAt: null },
+        { key: 'week', usedPercentage: 3, resetsAt: null },
+      ],
+      subscription: null,
+    });
+  });
   test('REFUSED: a refusal reads by what the SDK named it: the question refused, no Claude Code to ask, or how the process went', () => {
     const refused = recorded('unsupported').error!;
     assert.deepEqual(quotaOfRefusal(thrown(refused, { errorClass: 'control_request_failed' })), {

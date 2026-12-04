@@ -134,12 +134,20 @@ const sdkUsageAsk = (env: NodeJS.ProcessEnv) =>
     };
   }) satisfies OpenUsage;
 
-/** Every limit of Claude Code's `rate_limits` with a finite `utilization` in percent, in its order: null ones and the rest are left out. */
+const finiteOf = (n: unknown) => (typeof n === 'number' && Number.isFinite(n) ? n : null);
+
+/**
+ * Every limit of Claude Code's `rate_limits` with a finite utilization in percent, in its order: null ones and the rest are left out.
+ * The one-decimal `utilization_precise` (SDK 0.3.335) is read where it is finite, as precise as the windows a session hears, and the
+ * whole-number `utilization` otherwise.
+ */
 function limitsOf(limits: Record<string, unknown>) {
   return Object.entries(limits).flatMap(([key, w]) => {
-    if (!Predicate.isObject(w) || typeof w.utilization !== 'number' || !Number.isFinite(w.utilization)) return [];
+    if (!Predicate.isObject(w)) return [];
+    const used = finiteOf(w.utilization_precise) ?? finiteOf(w.utilization);
+    if (used === null) return [];
     const at = typeof w.resets_at === 'string' ? Date.parse(w.resets_at) : NaN;
-    return [{ key, usedPercentage: w.utilization, resetsAt: Number.isFinite(at) ? new Date(at).toISOString() : null }];
+    return [{ key, usedPercentage: used, resetsAt: Number.isFinite(at) ? new Date(at).toISOString() : null }];
   });
 }
 

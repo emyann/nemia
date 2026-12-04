@@ -61,8 +61,7 @@ export function LibraryAdds({ name }: { name: string }) {
       {offered.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <Select
-            aria-label="Add from library"
-            placeholder="Pick an item of the library"
+            label="Item of the library"
             value={picked}
             onChange={(key) => setPicked(key === null ? null : String(key))}
             isDisabled={change.isPending}

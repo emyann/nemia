@@ -274,40 +274,32 @@ export const handDrawn = (file: string, source: string) => {
   return [...found] satisfies string[];
 };
 
-/** The button systems the board draws a button with: the kit's, and shadcn's left. */
-type ButtonSystem = 'kit' | 'shadcn';
-
-/** The system whose button `spec`, imported by `file`, is, with the names that are a button there; null for any other module. */
+/** The names that are the kit's button in the module `spec`, imported by `file`; null for any other module. */
 const buttonModuleOf = (file: string, spec: string) => {
-  const module = canonicalOf(file, spec);
-  if (module === '@/components/ui/button') return { system: 'shadcn', names: ['Button'] } as const;
   const at = spec.startsWith('@/')
     ? path.posix.join(SRC, spec.slice(2))
     : spec.startsWith('.')
       ? path.posix.join(path.posix.dirname(file), spec)
       : null;
   const bare = at?.replace(/\.tsx?$/, '').replace(/\/index$/, '');
-  if (bare === `${SRC}/components/ui/ds`) return { system: 'kit', names: ['Button'] } as const;
-  if (bare === `${SRC}/components/ui/ds/components/Button`) return { system: 'kit', names: ['default'] } as const;
+  if (bare === `${SRC}/components/ui/ds`) return ['Button'];
+  if (bare === `${SRC}/components/ui/ds/components/Button`) return ['default'];
   return null;
 };
 
 /**
- * Each name `file`'s source binds to a button of the kit or of shadcn: an import by the name it binds, and a `routeLink(<one>)`
- * assigned to a name.
+ * Each name `file`'s source binds to the kit's button: an import by the name it binds, and a `routeLink(<one>)` assigned to a name.
  */
 const buttonBindings = (file: string, tree: ts.SourceFile) => {
-  const bound = new Map<string, ButtonSystem>();
+  const bound = new Set<string>();
   for (const node of tree.statements) {
     if (!ts.isImportDeclaration(node) || !ts.isStringLiteral(node.moduleSpecifier) || !node.importClause) continue;
-    const module = buttonModuleOf(file, node.moduleSpecifier.text);
-    if (!module) continue;
-    const names: readonly string[] = module.names;
+    const names = buttonModuleOf(file, node.moduleSpecifier.text);
+    if (!names) continue;
     const clause = node.importClause;
-    if (clause.name && names.includes('default')) bound.set(clause.name.text, module.system);
+    if (clause.name && names.includes('default')) bound.add(clause.name.text);
     if (clause.namedBindings && ts.isNamedImports(clause.namedBindings))
-      for (const one of clause.namedBindings.elements)
-        if (names.includes((one.propertyName ?? one.name).text)) bound.set(one.name.text, module.system);
+      for (const one of clause.namedBindings.elements) if (names.includes((one.propertyName ?? one.name).text)) bound.add(one.name.text);
   }
   const visit = (node: ts.Node) => {
     if (
@@ -320,8 +312,7 @@ const buttonBindings = (file: string, tree: ts.SourceFile) => {
       node.initializer.arguments[0] &&
       ts.isIdentifier(node.initializer.arguments[0])
     ) {
-      const system = bound.get(node.initializer.arguments[0].text);
-      if (system) bound.set(node.name.text, system);
+      if (bound.has(node.initializer.arguments[0].text)) bound.add(node.name.text);
     }
     ts.forEachChild(node, visit);
   };
@@ -329,11 +320,11 @@ const buttonBindings = (file: string, tree: ts.SourceFile) => {
   return bound;
 };
 
-/** The variants that draw a button filled: the kit's and shadcn's defaults, and the kit's floating action. */
-const FILLED_VARIANTS = ['filled', 'default', 'fab'];
+/** The variants that draw the kit's button filled: its default, and its floating action. */
+const FILLED_VARIANTS = ['filled', 'fab'];
 
-/** The variants that draw a button as words alone. */
-const TEXT_VARIANTS = ['text', 'link'];
+/** The variant that draws the kit's button as words alone. */
+const TEXT_VARIANTS = ['text'];
 
 /** The literal a variant's value is, each branch of a conditional; null where one is no literal. */
 const variantsOf = (value: ts.Expression) => {
@@ -355,9 +346,8 @@ const hasWords = (node: ts.JsxOpeningElement | ts.JsxSelfClosingElement) =>
     : false;
 
 /**
- * The form `node`, a button of the kit's or shadcn's, is drawn in where it breaks *Ink and the one action*: `filled` (no variant, both
- * systems' default being filled, or a filled one in either branch), `text` (a text or link variant holding words, a text action that
- * is no link), `variant?` (a variant it cannot read, or props spread with none); null for an outlined, tonal or elevated one, and a
+ * The form `node`, a button of the kit's, is drawn in where it breaks *Ink and the one action*: `filled` (no variant, the kit's
+ * default being filled, or a filled one in either branch), `text` (a text variant holding words, a text action that is no link), `variant?` (a variant it cannot read, or props spread with none); null for an outlined, tonal or elevated one, and a
  * text one of an icon or a face alone.
  */
 const formOf = (node: ts.JsxOpeningElement | ts.JsxSelfClosingElement) => {
@@ -382,10 +372,10 @@ const formOf = (node: ts.JsxOpeningElement | ts.JsxSelfClosingElement) => {
 };
 
 /**
- * Each button of the kit's or shadcn's `file`'s source draws in a form *Ink and the one action* (`DESIGN.md`) refuses, once each, as
+ * Each button of the kit's `file`'s source draws in a form *Ink and the one action* (`DESIGN.md`) refuses, once each, as
  * `<Tag form>`: filled, which is the look's cut button alone (`CutPress`, `CutButton`), a text action, which is a link (`TextLink`),
- * and a variant it cannot read. It reads a tag bound by an import of the kit's `Button` or shadcn's `Button`, and a
- * name a `routeLink` of one is given. None for a file of the kit, shadcn's own `ui/`, `ai-elements/` or the look, which draw them.
+ * and a variant it cannot read. It reads a tag bound by an import of the kit's `Button`, and a name a `routeLink` of
+ * one is given. None for a file of the kit, shadcn's own `ui/`, `ai-elements/` or the look, which draw them.
  * @param file The file, from the workspace root.
  * @param source Its text.
  */

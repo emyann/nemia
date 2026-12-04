@@ -794,10 +794,11 @@ describe("a store's runs read on the list and on a run's page: each summarized w
       const words = await runWith(e, list(e, runsNow(root).runs.read(id)));
       const run = await listed(id);
       assert.deepEqual(
-        run.steps.map(({ name, message, branch, phase, reason, on, via, verdict }) => ({
+        run.steps.map(({ name, message, branch, phase, reason, on, via, verdict, note }) => ({
           name,
           message,
           reason,
+          ...(note ? { note } : {}),
           ...(on ? { on } : {}),
           ...(via ? { via } : {}),
           phase,
@@ -1770,12 +1771,7 @@ describe("what a run established, read as the tick and `nemia get runs` have it:
       ['r-8', 'waiting', false, 'a step signed off blocked, and its follower is not filed'],
       ['r-21', 'succeeded', false, 'verified, then done on its own word'],
       ['r-2', 'cancelled', false, 'called off, nothing left running'],
-      [
-        'r-4',
-        'running',
-        false,
-        'a step the engine has lost: assess reads it as still running, but it holds nothing, and nothing waits for it to be filed',
-      ],
+      ['r-4', 'failed', false, 'a step the engine has lost: it reads lost and breaks its run, and it holds nothing, so nothing moves'],
     ];
     for (const [id, status, moving, why] of cases) {
       const summary = await listed(id);

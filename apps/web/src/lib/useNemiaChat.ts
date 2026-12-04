@@ -121,6 +121,38 @@ export function reading({ setState, tryAgain }: Reader, sharing: Sharing | undef
 }
 
 /**
+ * The person's answers and stop, each with where its write stands (`answers`, `stopping`), as `useHeldChat` documents. The stop is held
+ * only while `answering` says she is, and let go whenever that changes.
+ * @param answering Whether her presence says she is answering a turn.
+ */
+function useWrites(answering: boolean) {
+  const [answers, setAnswers] = useState<ReadonlyMap<string, ChatAnswering>>(() => new Map());
+  const [stopping, setStopping] = useState<ChatWrite | null>(null);
+  const [was, setWas] = useState(false);
+  if (answering !== was) {
+    setWas(answering);
+    setStopping(null);
+  }
+
+  const answer = useCallback(
+    (id: string, picks: readonly AskPick[]) => {
+      const held = (write: ChatWrite, tries: number) => setAnswers((now) => new Map(now).set(id, { picks, write, tries }));
+      const tries = (answers.get(id)?.tries ?? 0) + 1;
+      held({ kind: 'out' }, tries);
+      answerChat(id, picks).catch((failure: unknown) => held({ kind: 'refused', error: errorOf(failure) }, tries));
+    },
+    [answers],
+  );
+
+  const stop = useCallback(() => {
+    setStopping({ kind: 'out' });
+    stopChat().catch((failure: unknown) => setStopping({ kind: 'refused', error: errorOf(failure) }));
+  }, []);
+
+  return { answers, stopping: answering ? stopping : null, answer, stop };
+}
+
+/**
  * Nemia's chat, read once and then followed for as long as the page is open: held by `NemiaChatProvider` over the frame, not by a
  * route, so navigating keeps the one stream, and her docked face and the chat page read the same state from it.
  *
@@ -144,20 +176,15 @@ export function reading({ setState, tryAgain }: Reader, sharing: Sharing | undef
  * refusal is kept with its error, beside the ask, and the person may press again.
  *
  * `stop` ends the turn she is answering (`stopChat`) and leaves her session open, and `stopping` is its write the same way, out or
- * refused. It is let go once her presence no longer says she is answering, so the next turn starts clean.
+ * refused. It is held only while her presence says she is answering, and let go whenever that changes, so a refusal that comes back
+ * after her turn ended is not drawn, and the next turn starts clean.
  */
 function useHeldChat() {
   const [state, setState] = useState<ChatFollowed>(() => unreadChat(true));
   const [kept, setKept] = useState<ChatKept | null>(() => readKept());
   const [attempt, setAttempt] = useState(0);
-  const [answers, setAnswers] = useState<ReadonlyMap<string, ChatAnswering>>(() => new Map());
-  const [stopping, setStopping] = useState<ChatWrite | null>(null);
   const marked = useRef<string | null>(null);
-  const [wasAnswering, setWasAnswering] = useState(false);
-  if (state.presence.answering !== wasAnswering) {
-    setWasAnswering(state.presence.answering);
-    if (!state.presence.answering) setStopping(null);
-  }
+  const { answers, stopping, answer, stop } = useWrites(state.presence.answering);
 
   useEffect(() => reading({ setState, tryAgain: () => setAttempt((n) => n + 1) }), [attempt]);
 
@@ -193,21 +220,6 @@ function useHeldChat() {
     [took, failed],
   );
 
-  const answer = useCallback(
-    (id: string, picks: readonly AskPick[]) => {
-      const held = (write: ChatWrite, tries: number) => setAnswers((now) => new Map(now).set(id, { picks, write, tries }));
-      const tries = (answers.get(id)?.tries ?? 0) + 1;
-      held({ kind: 'out' }, tries);
-      answerChat(id, picks).catch((failure: unknown) => held({ kind: 'refused', error: errorOf(failure) }, tries));
-    },
-    [answers],
-  );
-
-  const stop = useCallback(() => {
-    setStopping({ kind: 'out' });
-    stopChat().catch((failure: unknown) => setStopping({ kind: 'refused', error: errorOf(failure) }));
-  }, []);
-
   const sendKept = useCallback(() => {
     if (kept !== null) tryKept(kept.text).catch((failure: unknown) => failed(kept.text, kept.at, failure));
   }, [kept, tryKept, failed]);
@@ -235,7 +247,19 @@ function useHeldChat() {
     );
   }, []);
 
-  return { state, kept, answers, stopping, send, answer, stop, sendKept, editKept: edit, discardKept: discard, markRead };
+  return {
+    state,
+    kept,
+    answers,
+    stopping,
+    send,
+    answer,
+    stop,
+    sendKept,
+    editKept: edit,
+    discardKept: discard,
+    markRead,
+  };
 }
 
 const HeldChat = createContext<NemiaChat | null>(null);

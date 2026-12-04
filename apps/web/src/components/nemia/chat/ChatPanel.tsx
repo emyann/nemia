@@ -137,7 +137,7 @@ export function ChatPanel({ chat, nemia, presence, atWork, now, mode, onClose }:
           onSend={(text) => (inWords === undefined ? chat.send(text) : chat.answer(inWords.call, wordsAnswer(inWords, text)))}
           {...(composerButton(presence) === 'stop' ? { stop: stopOf(chat) } : {})}
         />
-        <StopRefusal write={chat.stopping} />
+        {composerButton(presence) === 'stop' && <StopRefusal write={chat.stopping} />}
       </div>
     </section>
   );

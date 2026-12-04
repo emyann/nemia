@@ -91,3 +91,63 @@ export const StopRefused: StoryObj<typeof ChatPanel> = {
     await expect(canvasElement.querySelector('[data-chat-button="stop"]')).toBeEnabled();
   },
 };
+
+/** Her turn was over by the time the stop reached the api: the refusal is not drawn, there being no turn left to stop. */
+export const StopRefusedOver: StoryObj<typeof ChatPanel> = {
+  args: {
+    chat: { ...CHAT, stopping: { kind: 'refused', error: new Error('Her turn was over by the time the stop reached the api.') } },
+    nemia: RESTING,
+    presence: UP,
+  },
+  render,
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-refused]')).toBeNull();
+    await expect(canvasElement.querySelector('[data-chat-button="stop"]')).toBeNull();
+  },
+};
+
+/** Her one question waits and the words answering it were refused: the api's words under the ask, the words back in the composer. */
+export const WordsRefused: StoryObj<typeof ChatPanel> = {
+  args: {
+    chat: {
+      ...CHAT,
+      state: {
+        ...CHAT.state,
+        events: [
+          {
+            kind: 'question',
+            id: 'q:call-1',
+            call: 'call-1',
+            at: '2026-10-15T17:40:00.000Z',
+            text: 'What should the board show?',
+            questions: [
+              {
+                question: 'What should the board show?',
+                header: 'Summary',
+                options: [{ label: 'The first line', description: 'Cut at a word.', recommended: false }],
+                multiSelect: false,
+              },
+            ],
+          },
+        ],
+      },
+      answers: new Map([
+        [
+          'call-1',
+          {
+            picks: [{ question: 'What should the board show?', words: 'Only the title' }],
+            write: { kind: 'refused', error: new Error('The ask was answered already.') },
+            tries: 1,
+          },
+        ],
+      ]),
+    },
+    nemia: RESTING,
+    presence: UP,
+  },
+  render,
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-refused]')).toHaveTextContent('The ask was answered already.');
+    await expect(canvasElement.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message to Nemia"]')?.value).toBe('Only the title');
+  },
+};

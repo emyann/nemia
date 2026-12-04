@@ -2,17 +2,30 @@
  * The tickets on the store's disk: a pairing asked, approved by its code and claimed with its secret, and a first-visit link minted and
  * claimed, each answering a person's token once, minted at the claim and named after its client. No file holds a code, a secret or a
  * token. The clock is seeded (`nowMs`), never waited on. Refusals are asserted by their kind and exit code, never by their sentence.
+ *
+ * And the store against its machine (`ticket.ts`): each event brought to a ticket in each state leaves it in the state `ticketMove`
+ * answers, or is refused as it refuses; and no file of `src` but the store names the folders of tickets.
  */
-import { test } from 'vitest';
+import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
 import { mintPersonToken, personTokenOf, personTokens, tokenDigest } from '../token/token.store.ts';
-import { linkMinted, linksDir, pairingApproved, pairingAsked, pairingsDir, pairingsListed } from './pairing.store.ts';
+import {
+  linkMarked,
+  linkMinted,
+  linksDir,
+  pairingApproved,
+  pairingAsked,
+  pairingMarked,
+  pairingsDir,
+  pairingsListed,
+} from './pairing.store.ts';
 import { linkClaimed, pairingClaimed } from './commands.verb.ts';
-import { LINK_TTL_MS, PAIRING_TTL_MS } from './ticket.ts';
+import { LINK_TTL_MS, PAIRING_TTL_MS, TICKET_EVENTS, TICKET_STANDS, ticketMove, type TicketEvent } from './ticket.ts';
+import type { TicketState } from 'objects';
 import { Effect, Layer } from 'effect';
 import { TokenDoor, tokenDoorAt } from '../token/token.store.ts';
 
@@ -161,4 +174,92 @@ test('a claim whose mint is refused spends its ticket: claimed, no token, and a 
   refusedAs(() => Effect.runSync(Effect.provide(linkClaimed(home, secret, T0 + 2), refusingMint(home))), Conflict);
   refusedAs(() => linkNow(home, secret, T0 + 3), Conflict);
   assert.deepEqual(personTokens(home), []);
+});
+
+/** A pairing asked at `T0`, brought to `state`: the moment it is read at, and what a client holds of it. */
+function pairingIn(home: string, state: TicketState) {
+  const asked = pairingAsked(home, 'laptop', T0);
+  const held = { id: asked.id, code: asked.code, secret: asked.secret };
+  if (state === 'waiting') return { ...held, readAt: T0 + 1 };
+  if (state === 'expired') return { ...held, readAt: T0 + PAIRING_TTL_MS };
+  pairingApproved(home, asked.code, T0 + 1);
+  if (state === 'claimable') return { ...held, readAt: T0 + 2 };
+  pairingMarked(home, asked.id, asked.secret, T0 + 2);
+  return { ...held, readAt: T0 + 3 };
+}
+
+describe('the store writes the moves its machine makes and no other: each event on a pairing in each state leaves it where ticketMove says, or is refused as it says', () => {
+  for (const from of Object.keys(TICKET_STANDS) as TicketState[])
+    for (const event of Object.keys(TICKET_EVENTS) as TicketEvent[])
+      test(`${event} on a pairing in ${from}`, () => {
+        const home = aStore();
+        const held = pairingIn(home, from);
+        const phaseAt = (nowMs: number) => pairingsListed(home, nowMs).pairings[0]?.phase;
+        assert.equal(phaseAt(held.readAt), from, 'the pairing stands in the state arranged');
+        const move = ticketMove(from, event);
+        const bring = () =>
+          event === 'approve'
+            ? pairingApproved(home, held.code, held.readAt)
+            : event === 'claim'
+              ? pairingMarked(home, held.id, held.secret, held.readAt)
+              : undefined;
+        const after = event === 'lapse' ? T0 + PAIRING_TTL_MS : held.readAt;
+        if (move.kind === 'refused') {
+          assert.throws(bring, (err: Error & { _tag?: string }) => err._tag === move.as);
+          assert.equal(phaseAt(after), from, 'a refused move writes nothing');
+          return;
+        }
+        bring();
+        assert.equal(phaseAt(after), move.kind === 'edge' ? move.to : from);
+      });
+});
+
+/** The secret of the link whose address is `url`. */
+const secretOfLink = (url: string) => URL.parse(url)?.searchParams.get('link') ?? '';
+
+/** How many claims' marks `linksDir` of `home` holds. */
+const marksIn = (home: string) =>
+  fs.existsSync(linksDir(home)) ? fs.readdirSync(linksDir(home)).filter((n) => n.endsWith('.claimed')).length : 0;
+
+describe('a first-visit link is never waiting: a claim of it in each state it reaches is an edge or is refused as ticketMove says', () => {
+  const LINK_STATES: readonly TicketState[] = ['claimable', 'claimed', 'expired'];
+  for (const from of LINK_STATES)
+    test(`claim on a link in ${from}`, () => {
+      const home = aStore();
+      const secret = secretOfLink(linkMinted(home, 'http://box:8787', T0).url);
+      const readAt = from === 'expired' ? T0 + LINK_TTL_MS : from === 'claimed' ? T0 + 2 : T0 + 1;
+      if (from === 'claimed') linkMarked(home, secret, T0 + 1);
+      const marks = marksIn(home);
+      const move = ticketMove(from, 'claim');
+      if (move.kind === 'refused') {
+        assert.throws(
+          () => linkMarked(home, secret, readAt),
+          (err: Error & { _tag?: string }) => err._tag === move.as,
+        );
+        assert.equal(marksIn(home), marks, 'a refused claim writes no mark');
+        return;
+      }
+      assert.deepEqual(linkMarked(home, secret, readAt), { name: 'board-2026-11-12' });
+      assert.equal(marksIn(home), marks + 1);
+    });
+});
+
+/** The files among `sources`, each a path and its text, that name the folders of tickets and are not the store's own. */
+const namesTheFolders = (sources: ReadonlyMap<string, string>) =>
+  [...sources]
+    .filter(([file, text]) => file !== 'pairing/pairing.store.ts' && /\bpairingsDir\(|\blinksDir\(/.test(text))
+    .map(([file]) => file);
+
+test("no file of src but the store's own names the folders of tickets, so nothing else can write them; REFUSED: a verb planted that does", () => {
+  const src = path.join(import.meta.dirname, '..');
+  const sources = new Map(
+    fs
+      .readdirSync(src, { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
+      .map((file) => [file.split(path.sep).join('/'), fs.readFileSync(path.join(src, file), 'utf8')] as const),
+  );
+  assert.ok(sources.has('pairing/pairing.store.ts'), 'the store is among the files read');
+  assert.deepEqual(namesTheFolders(sources), []);
+  const planted = new Map([...sources, ['pairing/eager.verb.ts', 'fs.rmSync(pairingsDir(home));'] as const]);
+  assert.deepEqual(namesTheFolders(planted), ['pairing/eager.verb.ts']);
 });

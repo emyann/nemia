@@ -132,11 +132,4 @@ export const COMPARED_COUNTS: Readonly<Record<string, Readonly<Record<string, nu
     'packages/agent-runtime/src/core/engine/engine.ts': 1,
     'packages/agent-runtime/src/service/test-engine.ts': 8,
   },
-  TicketState: {
-    'apps/cli/src/pair.ts': 2,
-    'apps/web/src/components/frame/PairBrowser.tsx': 3,
-    'apps/web/src/components/setup/PairingApprovals.tsx': 1,
-    'packages/agent-orchestrator/contracts/ticket.contract.ts': 4,
-    'packages/agent-orchestrator/src/pairing/pairing.store.ts': 7,
-  },
 };

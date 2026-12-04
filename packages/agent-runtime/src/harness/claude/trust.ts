@@ -211,7 +211,7 @@ function claudeSeededText(text: string, keys: readonly string[]) {
 /**
  * Gives the harness folder's `.claude.json` at `file` the trust of each folder the engine's own file trusts and `file` says nothing of:
  * a file that is not there is made holding those entries as they are; one that is there is given `hasTrustDialogAccepted: true` on each
- * such folder, every other key kept, and replaced only while it holds what was read, five tries at most. A folder the engine does not
+ * such folder, every other key kept, and replaced only while it holds what was read, five times at most. A folder the engine does not
  * trust is given nothing, and one `file` says `false` of keeps it. A file that does not read is left as it is. Never throws.
  * @param file The harness folder's `.claude.json`.
  */

@@ -54,12 +54,12 @@ import { StoreRoot } from './src/config/root.store.ts';
 import { indexSweep } from './src/definition-index/definition-index.store.ts';
 import { keyspaceAt, keyspaceFile } from './src/keyspace/keyspace.store.ts';
 import { runFilesOf, runsImported } from './src/runs/records.store.ts';
-import { askKey, askKeyOf, asksPrefix, runKey } from './src/runs/run-keys.ts';
+import { askKey, askKeyOf, asksPrefix, runKey, RUNS_PREFIX, runStatsKey } from './src/runs/run-keys.ts';
 import { cancelledIn, recordValue } from './src/record/record.store.ts';
 import type { Run } from './src/record/record.ts';
 import { RunDoor, type RunDoorShape, type RunsLayer } from './src/runs/runs.store.ts';
 import type { Actor } from 'objects';
-import { FORGETTING_PREFIX, RUNMARKS_PREFIX, runMarkKey, runMarksPrefix, type RunMarker } from './src/runs/run-keys.ts';
+import { FORGETTING_PREFIX, RUNMARKS_PREFIX, RUNSTATS_PREFIX, runMarkKey, runMarksPrefix, type RunMarker } from './src/runs/run-keys.ts';
 import { RUN_MARK_FILES } from './src/runs/marks.store.ts';
 import { CARD_FILES, CardDoor, cardDoorAt, cardKey, cardTryKey } from './src/cards/cards.store.ts';
 import { kindKeyspaceHeld } from './src/keyspace/import.store.ts';
@@ -636,7 +636,7 @@ export const definitionsIndexed = (root: string) => Effect.runPromise(Effect.pro
 export const emptyRuns = (root: string) => {
   const keyspace = keyspaceRead(root);
   if (keyspace === undefined) return;
-  for (const prefix of ['/registry/runs/', '/registry/claims/', '/registry/asks/', RUNMARKS_PREFIX, FORGETTING_PREFIX])
+  for (const prefix of [RUNSTATS_PREFIX, '/registry/runs/', '/registry/claims/', '/registry/asks/', RUNMARKS_PREFIX, FORGETTING_PREFIX])
     for (const key of Effect.runSync(keyspace.keys(prefix))) dropRecord(root, key);
 };
 
@@ -650,11 +650,17 @@ export const emptyRuns = (root: string) => {
 export const compactedAt = (root: string, windowMs: number, now: number) => Effect.runSync(keyspaceNow(root).compact(windowMs, now));
 
 /**
- * A key of the store `root` deleted, there or not.
+ * A key of the store `root` deleted, there or not, with the stats record of the run it is the record of (the record points at it).
  * @param root The store's root folder.
  * @param key The key.
  */
-export const dropRecord = (root: string, key: string) =>
+export const dropRecord = (root: string, key: string) => {
+  if (key.startsWith(RUNS_PREFIX)) dropKey(root, runStatsKey(key.slice(RUNS_PREFIX.length)));
+  dropKey(root, key);
+};
+
+/** A key of the store `root` deleted where it is there and nothing refuses it. */
+const dropKey = (root: string, key: string) =>
   void Effect.runSync(
     keyspaceNow(root)
       .write(key, { verb: 'delete', expected: null, value: '' })
@@ -669,6 +675,7 @@ export {
   claimKey,
   forgettingKey,
   runKey,
+  runStatsKey,
   runMarkKey,
   runMarksPrefix,
   runStatusKey,

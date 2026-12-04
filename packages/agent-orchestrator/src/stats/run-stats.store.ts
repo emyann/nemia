@@ -1,0 +1,62 @@
+/**
+ * The keyspace's records of the runs' stats (`/registry/runstats/<id>`, `run-stats.ts`) in the store `StoreRoot` names: what the stats
+ * aggregate of a run whose tasks have all settled, written by the stats read and the daemon's sweep alone (`runStatsWritten`), one
+ * transaction a run, read by whoever reads the stats (`runStatsHeld`). A record points at its run's key, so the keyspace refuses a record
+ * of no run, and the run's forgetting removes the record first.
+ */
+import { Effect } from 'effect';
+import { StoreRoot } from '../config/root.store.ts';
+import { keyspaceAt, keyspaceFile, RECORD_CEILING } from '../keyspace/keyspace.store.ts';
+import { recordDue } from '../observed/observed.ts';
+import { RUNSTATS_PREFIX, runKey, runStatsKey } from '../runs/run-keys.ts';
+import { recordIn, type RunStatsRecord } from './run-stats.ts';
+
+/** A run's stats record as the keyspace holds it: the record, the text it was written as, and the revision it is at. */
+export type StatsHeld = { readonly record: RunStatsRecord; readonly text: string; readonly revision: number };
+
+/** Every run's stats record the keyspace holds, by the run's id: a value that reads as no record is left out. */
+export const runStatsHeld = Effect.fn('runStatsHeld')(function* () {
+  const home = yield* StoreRoot;
+  const keyspace = yield* keyspaceAt(keyspaceFile(home)).pipe(Effect.orDie);
+  const { records } = yield* keyspace.list(RUNSTATS_PREFIX);
+  const held = new Map<string, StatsHeld>();
+  for (const { key, value, revision } of records) {
+    const record = recordIn(value);
+    if (record !== null) held.set(key.slice(RUNSTATS_PREFIX.length), { record, text: value, revision });
+  }
+  return held;
+});
+
+/**
+ * A run's stats record written where it differs from what the keyspace holds (`recordDue`), or deleted where `record` is null, in a
+ * transaction of its own. A record over what a record holds (`RECORD_CEILING`) is left unwritten and named in the log, its run read from
+ * its journals; a write another hand raced, or a run forgotten meanwhile, is left as it is. Answers whether it wrote.
+ * @param id The run's id.
+ * @param record What the run's stats are now, null where it is not final.
+ * @param held What the keyspace holds of it, undefined where none.
+ */
+export const runStatsWritten = Effect.fn('runStatsWritten')(function* (
+  id: string,
+  record: RunStatsRecord | null,
+  held: StatsHeld | undefined,
+) {
+  const home = yield* StoreRoot;
+  const text = record === null ? null : JSON.stringify(record);
+  if (text !== null && Buffer.byteLength(text) > RECORD_CEILING) {
+    yield* Effect.logWarning(
+      `the stats of run ${id} are larger than a record holds (${RECORD_CEILING} bytes): its journals are read on each stats call`,
+    );
+    return false;
+  }
+  const due = recordDue(held?.text ?? null, text);
+  if ('keep' in due) return false;
+  const keyspace = yield* keyspaceAt(keyspaceFile(home));
+  return yield* keyspace
+    .within((tx) =>
+      tx.write(runStatsKey(id), { verb: due.write, expected: held?.revision ?? null, value: text ?? '', points: [runKey(id)] }),
+    )
+    .pipe(
+      Effect.as(true),
+      Effect.catchTag('KeyRefused', () => Effect.succeed(false)),
+    );
+});

@@ -1,0 +1,71 @@
+/**
+ * The daemon's recording of the stats (`recording`, one sweep `recordedOnce`): a run found at rest has its stats record written with no
+ * person's read (`runStatsOf`, the read `nemia stats` makes), so a stats read after an upgrade, or after a run ends, finds each record
+ * there and opens no journal. A sweep asks only of the runs at rest whose files' stamp it has not recorded under yet, and lists the
+ * keyspace's records only then; a run a record stands for under its stamp costs nothing but that listing. A verb: it keeps in memory only
+ * which stamp it tried each run at, to ask nothing twice, and a restart asks each again, level-triggered.
+ */
+import { Effect, type PubSub } from 'effect';
+import { paced } from '../forget/prune/free.verb.ts';
+import type { Answered } from '../forget/prune/prune.ts';
+import { RunDoor } from '../runs/runs.store.ts';
+import { standingReader, standingSnapshot } from '../standing/standing.verb.ts';
+import { EngineService } from '../runtime-client.ts';
+import { viewedOnce } from '../views/views.verb.ts';
+import { runStatsHeld } from './run-stats.store.ts';
+import { runStatsOf } from './stats.verb.ts';
+
+/** How often the sweep asks again where no pass woke it. */
+const RECORD_EVERY = '1 minute';
+
+/** The most runs one sweep reads from their journals: a store of many unrecorded runs is recorded over as many sweeps as it takes. */
+export const RECORD_A_SWEEP = 20;
+
+/**
+ * One sweep: each run of `atRest` whose stamp is not the one `tried` holds for it is read as the stats read it (`runStatsOf`), which
+ * records it where its facts are final; `tried` then holds the stamp. Answers how many it read.
+ * @param atRest The ids of the runs the latest pass found at rest.
+ * @param tried The stamp each run was last read at, by id: what a sweep remembers to ask nothing twice.
+ */
+export const recordedOnce = Effect.fn('recordedOnce')(function* (atRest: readonly string[], tried: Map<string, string>) {
+  const stamps = yield* (yield* RunDoor).runs.stamps();
+  const due = atRest.flatMap((id) => {
+    const stamp = stamps.get(id);
+    return stamp === undefined || tried.get(id) === stamp ? [] : [[id, stamp] as const];
+  });
+  for (const id of tried.keys()) if (!stamps.has(id)) tried.delete(id);
+  if (!due.length) return 0;
+  const e = viewedOnce(yield* EngineService);
+  const held = yield* runStatsHeld();
+  const git = standingReader(yield* standingSnapshot());
+  let read = 0;
+  for (const [id, stamp] of due.slice(0, RECORD_A_SWEEP)) {
+    yield* runStatsOf(e, id, stamp, held.get(id), git, false, () => {});
+    tried.set(id, stamp);
+    read += 1;
+  }
+  return read;
+});
+
+/**
+ * The recording, for as long as the daemon runs: a sweep (`recordedOnce`) over the runs the latest pass found at rest, woken after each
+ * pass (`passes`), and again after `RECORD_EVERY`, and at once again where a sweep read as many runs as it takes.
+ * @param answers What the latest pass answered, read again at each sweep.
+ * @param passes Where the daemon says a run pass ended; none where the sweep runs on its timer alone.
+ */
+export const recording = (answers: () => readonly Answered[], passes?: PubSub.PubSub<string>) => {
+  const tried = new Map<string, string>();
+  return paced(
+    () =>
+      recordedOnce(
+        answers().flatMap((a) => (a.feed.atRest === true ? [a.run.id] : [])),
+        tried,
+      ),
+    {
+      every: RECORD_EVERY,
+      again: (read) => read >= RECORD_A_SWEEP,
+      words: 'The stats of finished runs could not be recorded this sweep',
+      ...(passes ? { wakes: { hub: passes, under: [''] } } : {}),
+    },
+  );
+};

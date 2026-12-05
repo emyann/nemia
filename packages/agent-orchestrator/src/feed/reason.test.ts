@@ -293,10 +293,10 @@ describe('reasonOf names a reason for every word the package writes, only of a k
     const entries = REASON_CODES.flatMap((reason) => kindsOf(reason).map((kind) => `${reason}/${kind}`));
     assert.equal(
       entries.length,
-      65,
-      "the table the owner named has 65 entries: a run's assignee adds three (AssigneePut, AssigneeGivenBack, AssigneeLapsed), a factory's library adds two of them, a card its triggers clash on two more (TriggersClash, ClashSettled), and a card's stalled wait two more (CardWaitStalled, CardWaitFreed), and a call no role granted two (Ungranted, of a step and of the store)",
+      67,
+      "the table the owner named has 67 entries: a run's assignee adds three (AssigneePut, AssigneeGivenBack, AssigneeLapsed), a factory's library adds two of them, a card its triggers clash on two more (TriggersClash, ClashSettled), and a card's stalled wait two more (CardWaitStalled, CardWaitFreed), and a call no role granted two (Ungranted, of a step and of the store), and her session's definition two (NemiaOutdated, NemiaCurrent)",
     );
-    assert.equal(REASON_CODES.length, 52, 'of 52 distinct codes');
+    assert.equal(REASON_CODES.length, 54, 'of 54 distinct codes');
     assert.deepEqual(
       entries.filter((entry) => !reached.has(entry)),
       [],
@@ -423,6 +423,8 @@ describe('typeOf, messageOf and sourceOf: how serious a line is, what a person r
         ['person', true, 'Normal', false],
         ['person', false, 'Normal', false],
         ['tick', false, 'Warning', false],
+        ['tick', false, 'Normal', false],
+        ['tick', false, 'Normal', false],
         ['tick', false, 'Normal', false],
         ['daemon', false, 'Warning', false],
       ],

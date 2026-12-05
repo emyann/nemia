@@ -928,6 +928,9 @@ describe('A session filed with another definition than the one shipped is rolled
   heldDate(Date.parse('2026-10-11T08:00:00.000Z'));
   beforeAll(() => {
     const t = teardowns();
+    withPipao();
+    fs.rmSync(nemiaDir(ROOT), { recursive: true, force: true });
+    for (const name of factoryNamesAt(ROOT)) dropRecord(ROOT, levelKey(name));
     fs.rmSync(customInstructionsFile(ROOT, 'nemia'), { force: true });
     return t.end;
   });
@@ -956,7 +959,7 @@ describe('A session filed with another definition than the one shipped is rolled
     assert.deepEqual(await beat(), ['roll']);
     assert.equal(b.stopped.length, stops + 1, 'a stop asked of her task');
     assert.ok(readSession(ROOT)?.rested !== undefined, 'the record marked before the stop');
-    assert.deepEqual(await beat(), ['file'], 'never a second roll');
+    assert.deepEqual(await beat(), ['drop', 'file'], 'her old subscription dropped, never a second roll');
     const spec = b.specs.at(-1) as unknown as { resumeFrom?: string };
     assert.equal(spec.resumeFrom, '0123456789abcdef', 'her conversation continued');
     assert.equal(fingerprint(), shippedDefinition(), 'filed with the shipped definition');
@@ -970,7 +973,7 @@ describe('A session filed with another definition than the one shipped is rolled
     writeSession(ROOT, before);
     b.settle(task, 'idle');
     assert.deepEqual(await beat(), ['roll']);
-    assert.deepEqual(await beat(), ['file']);
+    assert.deepEqual(await beat(), ['drop', 'file']);
     assert.equal(fingerprint(), shippedDefinition());
   });
   s.test('custom words that changed with it are not said: the filing carries them', async () => {
@@ -981,7 +984,7 @@ describe('A session filed with another definition than the one shipped is rolled
     b.settle(task, 'idle');
     const told = b.said.length;
     assert.deepEqual(await beat(), ['roll']);
-    assert.deepEqual(await beat(), ['file']);
+    assert.deepEqual(await beat(), ['drop', 'file']);
     assert.equal(b.said.length, told, 'nothing said to the session that ended');
     assert.ok(fs.readFileSync(promptFile(ROOT), 'utf8').trimEnd().endsWith('Answer in Italian.'));
     assert.deepEqual(await beat(), ['subscribe']);

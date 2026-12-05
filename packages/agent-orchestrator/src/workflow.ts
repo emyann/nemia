@@ -160,8 +160,8 @@ export type {
   SkillCost,
   SkillsFound,
 } from './agents/agents.ts';
-export { renderSkill, skillDraftOf, skillEntryOf, withPreload } from './skills/skills.ts';
-export type { AgentSkill, SkillDraft } from './skills/skills.ts';
+export { renderSkill, skillDraftOf, skillEntryOf, withPreload } from './skills/index.ts';
+export type { AgentSkill, SkillDraft } from './skills/index.ts';
 /** A step's `checkFailurePolicy:` as its line writes it, and its types (`check/check-policy.ts`). */
 export { checkFailurePolicyLine } from './check/index.ts';
 export type { CheckFailurePolicy } from './check/index.ts';

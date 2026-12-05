@@ -39,7 +39,7 @@ import { agentUsers } from '../folder/folder.store.ts';
 import { agentVersion } from './read.store.ts';
 import { copySkillFiles, preloads, readSkillRules, skillsFor, skillVersion } from '../skills/read.store.ts';
 import type { SkillApplies } from '../../contracts/due-applies.contract.ts';
-import { appliesOf, type SkillRule } from '../skills/skills.ts';
+import { appliesOf, type SkillRule } from '../skills/index.ts';
 import { isWorkflowsHolderAt } from '../folder/write.store.ts';
 import { NO_KNOWN, type Known } from '../folder/known.store.ts';
 import { isDirectory, runsDir } from '../record/record.store.ts';

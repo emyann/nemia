@@ -26,8 +26,8 @@ import { decidedOf, type Decided } from './decide.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { cardsDir } from '../record/record.store.ts';
 import { bareSkillOf } from '../keys/index.ts';
-import { skillsOfferedOf } from '../stats/discipline.ts';
-import { namesIn, unloadedNamedOf, unloadedSaid } from '../skills/loaded.ts';
+import { skillsOfferedOf } from '../stats/index.ts';
+import { namesIn, unloadedNamedOf, unloadedSaid } from '../skills/index.ts';
 import { loadedSkillsOf } from '../skills/loaded.verb.ts';
 
 /** How many lines of one file's check-affecting diff a decision carries. `nemia decide` prints them all, off the place's whole diff. */

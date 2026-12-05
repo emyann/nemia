@@ -26,7 +26,7 @@ import {
   type TryFact,
 } from './stats.ts';
 import type { CheckEnding } from '../check/index.ts';
-import type { SkillRule } from '../skills/skills.ts';
+import type { SkillRule } from '../skills/index.ts';
 import { deniedCallsOf } from './discipline.ts';
 import type { TryMemory } from '../out-of-memory/index.ts';
 

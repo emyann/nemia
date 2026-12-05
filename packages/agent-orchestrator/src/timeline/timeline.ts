@@ -12,7 +12,7 @@ import { hasStarted } from '../wait/wait.ts';
 import type { StepSpec } from '../step/step.ts';
 import { loopSpan } from '../workflow/index.ts';
 import { answerWaitOf, turnOf, turnSpanOf, type TurnSpan, type TurnTry } from './turns.ts';
-import { loadedRowsOf, skillReadsOf } from '../skills/loaded.ts';
+import { loadedRowsOf, skillReadsOf } from '../skills/index.ts';
 import type { AttemptEnd, EngineOutcome, SpanAt } from 'objects';
 
 /** How an attempt ended, or a task settled, as the runtime records it: its `Outcome`, written out because this file imports no runtime. */

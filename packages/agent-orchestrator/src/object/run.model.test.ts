@@ -231,7 +231,7 @@ const fixture = {
         reason: 'OverBudget',
         status: 'over budget',
         raise: { by: 'retry', above: 4.25, said: '$4.25', modes: ['continue', 'fresh'], own: 'verified' },
-        timeline: [{ try: 1, round: 1, session: span, sessionOf: null, said: null, check: null, used }],
+        timeline: [{ try: 1, round: 1, session: span, sessionOf: null, said: null, check: null, used, skills: null }],
         current,
         ...unfiled('build'),
       },

@@ -75,7 +75,13 @@ const deepestRootSpec = spec<(holding: readonly OriginRoot[]) => OriginRoot | nu
     },
     holds: {
       description: 'The place named is one of those that hold the file',
-      condition: ({ input: [holding], output }) => output === null || holding.some((q) => q.path === output.path),
+      condition: ({ input: [holding], output }) =>
+        output === null || holding.some((q) => q.path === output.path && q.heldIn === output.heldIn),
+    },
+    first: {
+      description: 'Of places held at one depth, the first of them is named, with where it is held',
+      condition: ({ input: [holding], output }) =>
+        output === null || (output.path === holding.at(0)?.path && output.heldIn === holding.at(0)?.heldIn),
     },
     deepest: {
       description: 'No place that holds the file is deeper than the one named',

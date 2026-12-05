@@ -13,7 +13,7 @@ import { AGENTS_FOLDER, WorkflowError } from '../step/step.ts';
 import { agentUsers } from '../folder/folder.store.ts';
 import { customInstructionsFile, readCopyRecord, sourceVersion } from '../agents/read.store.ts';
 import { cardSkills } from '../skills/read.store.ts';
-import type { AgentSkill } from '../skills/skills.ts';
+import type { AgentSkill } from '../skills/index.ts';
 import { agentCard, type Agent, type SkillsFound } from '../agents/agents.ts';
 import { AgentDoor } from '../agents/agent-door.store.ts';
 import { SkillDoor } from '../skills/skill-door.store.ts';

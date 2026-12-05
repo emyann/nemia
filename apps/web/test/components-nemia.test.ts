@@ -228,7 +228,7 @@ test("Nemia's folder the keeper could not trust: under the switch, the refusal's
   assert.doesNotMatch(await nemiaWith({ level: 'semi-auto', task: 'nemia-1' }), /data-nemia-trust/, 'nothing refused: nothing to say');
 });
 
-test('Nemia unkept: her state tag holds the keeper\'s refusal in its hover', async () => {
+test("Nemia unkept: her state tag holds the keeper's refusal in its hover", async () => {
   const html = await nemiaWith({
     level: 'semi-auto',
     task: 'nemia-1',

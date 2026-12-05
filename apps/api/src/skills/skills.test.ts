@@ -524,9 +524,9 @@ test("each skill says where it is held and which sessions are offered it: the re
   const theirs = (await items('repo')).find((skill) => skill.metadata.name === inRepo);
   assert.deepEqual(held(theirs!), ['repository', 'its-repository', null], "a repository's skill reaches the runs in that repository");
   assert.equal(typeof theirs!.status.volume, 'string', 'and says which volume holds it');
-  const yours = (await items('user'))[0]!;
+  const yours = (await items('user'))[0];
   assert.deepEqual(held(yours), ['library', 'named', null], 'a skill of your library reaches only the agents that name it');
-  const nemias = (await items('builtin'))[0]!;
+  const nemias = (await items('builtin'))[0];
   assert.deepEqual(held(nemias), ['builtin', 'named', null], "and so does one of Nemia's own");
 });
 

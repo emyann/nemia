@@ -122,7 +122,7 @@ export const FACTORY_PUT: Handled<{ file: string; was: RevisionsPolicy | null },
       const next: Factory = {
         ...base,
         ...(lines.length ? { costLines: Object.fromEntries(lines) } : {}),
-        ...(overrides.length ? { skillOverrides: Object.fromEntries(overrides) as Record<string, 'off'> } : {}),
+        ...(overrides.length ? { skillOverrides: Object.fromEntries(overrides) } : {}),
         ...(harnessSettings === undefined || Object.keys(harnessSettings).length === 0 ? {} : { harnessSettings }),
         ...(spec.revisions === undefined ? {} : { revisions: spec.revisions }),
         ...(spec.labelValues === undefined ? {} : { labelValues: spec.labelValues }),

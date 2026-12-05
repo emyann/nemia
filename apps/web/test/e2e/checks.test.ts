@@ -536,7 +536,8 @@ test('the watch lets a page stream be aborted once the page it opened on is left
   const emitter = new EventEmitter();
   let address = 'http://e2e.test/';
   const page = Object.assign(emitter, { mainFrame: () => main, url: () => address }) as unknown as Page;
-  const request = (pathname: string, { navigation = false, error = 'net::ERR_ABORTED' } = {}) => ({
+  const request = (pathname: string, { navigation = false, error = 'net::ERR_ABORTED', type = 'eventsource' } = {}) => ({
+    resourceType: () => type,
     url: () => `http://e2e.test${pathname}`,
     method: () => 'GET',
     isNavigationRequest: () => navigation,
@@ -620,6 +621,19 @@ test('the watch lets a page stream be aborted once the page it opened on is left
   emitter.emit('request', standing);
   emitter.emit('requestfailed', standing);
   assert.deepEqual(problems().slice(6), [failed(CHAT_STREAM)], 'and one the board closes while that address stands is counted');
+
+  const replaced = request('/api/runs?fieldSelector=status.state!%3Dfinished', { type: 'fetch' });
+  emitter.emit('request', replaced);
+  emitter.emit('requestfailed', replaced);
+  assert.equal(seen(), 7, 'a fetch the board aborted is not counted');
+  const refused = request('/api/runs', { type: 'fetch', error: 'net::ERR_INSUFFICIENT_RESOURCES' });
+  emitter.emit('request', refused);
+  emitter.emit('requestfailed', refused);
+  assert.deepEqual(
+    problems().slice(7),
+    [failed('/api/runs', 'net::ERR_INSUFFICIENT_RESOURCES')],
+    'a fetch that failed some other way is counted',
+  );
 });
 
 test('idle lets go of the requests a page left behind when it reloaded or navigated, those its old document asked for on the way included, of which Playwright says nothing more — and of none on a pushState', async () => {

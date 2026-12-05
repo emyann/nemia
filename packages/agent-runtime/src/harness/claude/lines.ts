@@ -18,27 +18,27 @@ const Time = Schema.String.check(Schema.makeFilter((t: string) => Number.isFinit
 const otherThan = (known: { readonly discriminants: ReadonlyArray<PropertyKey> }) =>
   Schema.Struct({ type: noneOf(known, (t) => `the fields of a ${t} block`) });
 
-const TextBlock = Schema.Struct({ type: Schema.Literal('text'), text: Schema.optional(Schema.String) });
+const TextBlock = Schema.Struct({ type: Schema.Literal('text'), text: Schema.optionalKey(Schema.String) });
 
 /** The blocks of a tool's result the runtime reads, its text: `ResultTexts.guards` narrows a decoded block to one. */
 export const ResultTexts = Schema.Union([TextBlock]).pipe(Schema.toTaggedUnion('type'));
 
 /** A block of thinking, `thinking` or `redacted_thinking`: one struct each, so a union picks the one its `type` names. */
 const thinkingBlock = <T extends string>(type: T) =>
-  Schema.Struct({ type: Schema.Literal(type), thinking: Schema.optional(Schema.String) });
+  Schema.Struct({ type: Schema.Literal(type), thinking: Schema.optionalKey(Schema.String) });
 
 const ToolUseBlock = Schema.Struct({
   type: Schema.Literal('tool_use'),
-  id: Schema.optional(Schema.String),
-  name: Schema.optional(Schema.String),
-  input: Schema.optional(Schema.Unknown),
+  id: Schema.optionalKey(Schema.String),
+  name: Schema.optionalKey(Schema.String),
+  input: Schema.optionalKey(Schema.Unknown),
 });
 
 const ToolResultBlock = Schema.Struct({
   type: Schema.Literal('tool_result'),
-  tool_use_id: Schema.optional(Schema.String),
-  content: Schema.optional(Schema.Union([Schema.String, Schema.Array(Schema.Union([...ResultTexts.members, otherThan(ResultTexts)]))])),
-  is_error: Schema.optional(Schema.Boolean),
+  tool_use_id: Schema.optionalKey(Schema.String),
+  content: Schema.optionalKey(Schema.Union([Schema.String, Schema.Array(Schema.Union([...ResultTexts.members, otherThan(ResultTexts)]))])),
+  is_error: Schema.optionalKey(Schema.Boolean),
 });
 
 /** The content blocks the runtime reads, by `type`: `Blocks.guards` narrows a decoded block to one of them. */
@@ -58,35 +58,35 @@ export type ContentBlock = typeof Block.Type;
 const Content = Schema.Union([Schema.String, Schema.Array(Block)]);
 
 const Said = {
-  uuid: Schema.optional(Schema.String),
-  timestamp: Schema.optional(Time),
-  isMeta: Schema.optional(Schema.Boolean),
-  isSidechain: Schema.optional(Schema.Boolean),
+  uuid: Schema.optionalKey(Schema.String),
+  timestamp: Schema.optionalKey(Time),
+  isMeta: Schema.optionalKey(Schema.Boolean),
+  isSidechain: Schema.optionalKey(Schema.Boolean),
 };
 
 /** A response's token counts, as the API gives them: either cache count may be `null`, which is read as none. */
 const TokensSchema = Schema.Struct({
-  input_tokens: Schema.optional(Count),
-  output_tokens: Schema.optional(Count),
-  cache_creation_input_tokens: Schema.optional(Schema.NullOr(Count)),
-  cache_read_input_tokens: Schema.optional(Schema.NullOr(Count)),
+  input_tokens: Schema.optionalKey(Count),
+  output_tokens: Schema.optionalKey(Count),
+  cache_creation_input_tokens: Schema.optionalKey(Schema.NullOr(Count)),
+  cache_read_input_tokens: Schema.optionalKey(Schema.NullOr(Count)),
 });
 
 const ModelUsageSchema = Schema.Struct({
-  inputTokens: Schema.optional(Count),
-  cacheReadInputTokens: Schema.optional(Count),
-  cacheCreationInputTokens: Schema.optional(Count),
-  outputTokens: Schema.optional(Count),
+  inputTokens: Schema.optionalKey(Count),
+  cacheReadInputTokens: Schema.optionalKey(Count),
+  cacheCreationInputTokens: Schema.optionalKey(Count),
+  outputTokens: Schema.optionalKey(Count),
 });
 
 /** Where a line's words came from, as Claude Code writes it: `human` for a person typing into the session, `peer` for another process. */
-const Origin = Schema.Struct({ kind: Schema.optional(Schema.String) });
+const Origin = Schema.Struct({ kind: Schema.optionalKey(Schema.String) });
 
 const QueuedCommand = Schema.Struct({
   type: Schema.Literal('queued_command'),
-  prompt: Schema.optional(Content),
-  commandMode: Schema.optional(Schema.String),
-  origin: Schema.optional(Origin),
+  prompt: Schema.optionalKey(Content),
+  commandMode: Schema.optionalKey(Schema.String),
+  origin: Schema.optionalKey(Origin),
 });
 
 /**
@@ -112,36 +112,40 @@ export const LINES = {
   user: Schema.Struct({
     type: Schema.Literal('user'),
     ...Said,
-    origin: Schema.optional(Origin),
-    message: Schema.Struct({ content: Schema.optional(Content) }),
+    origin: Schema.optionalKey(Origin),
+    message: Schema.Struct({ content: Schema.optionalKey(Content) }),
   }),
   assistant: Schema.Struct({
     type: Schema.Literal('assistant'),
     ...Said,
-    message: Schema.Struct({ id: Schema.optional(Schema.String), content: Schema.optional(Content), usage: Schema.optional(TokensSchema) }),
+    message: Schema.Struct({
+      id: Schema.optionalKey(Schema.String),
+      content: Schema.optionalKey(Content),
+      usage: Schema.optionalKey(TokensSchema),
+    }),
   }),
   system: Schema.Struct({
     type: Schema.Literal('system'),
     ...Said,
-    subtype: Schema.optional(Schema.String),
-    content: Schema.optional(Schema.String),
-    compactMetadata: Schema.optional(Schema.Struct({ preTokens: Schema.optional(Count) })),
+    subtype: Schema.optionalKey(Schema.String),
+    content: Schema.optionalKey(Schema.String),
+    compactMetadata: Schema.optionalKey(Schema.Struct({ preTokens: Schema.optionalKey(Count) })),
   }),
   attachment: Schema.Struct({
     type: Schema.Literal('attachment'),
     ...Said,
-    attachment: Schema.optional(Schema.Union([...Attachments.members, otherThan(Attachments)])),
+    attachment: Schema.optionalKey(Schema.Union([...Attachments.members, otherThan(Attachments)])),
   }),
   'cost-state': Schema.Struct({
     type: Schema.Literal('cost-state'),
-    totalCostUSD: Schema.optional(Schema.Finite),
-    totalAPIDuration: Schema.optional(Schema.Finite),
-    totalToolDuration: Schema.optional(Schema.Finite),
-    startTime: Schema.optional(Schema.Finite),
-    hasUnknownModelCost: Schema.optional(Schema.Boolean),
-    modelUsage: Schema.optional(Schema.Record(Schema.String, ModelUsageSchema)),
+    totalCostUSD: Schema.optionalKey(Schema.Finite),
+    totalAPIDuration: Schema.optionalKey(Schema.Finite),
+    totalToolDuration: Schema.optionalKey(Schema.Finite),
+    startTime: Schema.optionalKey(Schema.Finite),
+    hasUnknownModelCost: Schema.optionalKey(Schema.Boolean),
+    modelUsage: Schema.optionalKey(Schema.Record(Schema.String, ModelUsageSchema)),
   }),
-  'agent-name': Schema.Struct({ type: Schema.Literal('agent-name'), agentName: Schema.optional(Schema.String) }),
+  'agent-name': Schema.Struct({ type: Schema.Literal('agent-name'), agentName: Schema.optionalKey(Schema.String) }),
 };
 
 /**
@@ -160,7 +164,7 @@ const DECODERS = Object.fromEntries(KINDS.map((k) => [k, Schema.decodeUnknownRes
   (entry: unknown) => Result.Result<unknown, Schema.SchemaError>
 >;
 
-const Timed = Schema.Struct({ timestamp: Schema.optional(Time) });
+const Timed = Schema.Struct({ timestamp: Schema.optionalKey(Time) });
 
 const TIMED = Schema.decodeUnknownResult(Timed);
 

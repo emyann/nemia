@@ -29,6 +29,14 @@ test('a feed that refuses clears the memo, forgets its place, and answers false'
   assert.equal(memo.cursor, undefined);
 });
 
+test('a feed that answers expired clears the memo and moves its cursor on', () => {
+  const memo = held();
+  const expired = feeding(() => Effect.succeed({ entries: [], cursor: 10, expired: 5 }));
+  assert.equal(Effect.runSync(followedFeed(expired, memo)), true);
+  assert.equal(memo.runs.size, 0);
+  assert.equal(memo.cursor, 10);
+});
+
 test('what is said of a feed that did not read names why, and how many runs were cleared', () => {
   const said = feedUnread(2, new Error('the journal is locked'));
   assert.ok(said.includes('the journal is locked'), said);

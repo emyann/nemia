@@ -47,7 +47,7 @@ export const FactoryLevel = Schema.Struct({
 /**
  * Where Nemia is, as `nemia level --json` prints it: the store's level and since when, her task, its phase and its session where one is
  * filed, how a person reaches her session (`reach`), its web link (`bridge`, null where not bridged), where she is as one word
- * (`state`), what her ended sessions cost (`spend`), what a person
+ * (`state`), whether it runs an older definition than the one built in (`outdated`), what her ended sessions cost (`spend`), what a person
  * allowed her at a prompt (`allows`), each factory's level, the default factory first, and why the keeper could not trust her folder
  * (`untrusted`, null where it is trusted or the write was not refused).
  */
@@ -74,6 +74,10 @@ export const NemiaLevel = Schema.Struct({
   state: Schema.Literals(NEMIA_STATES).annotate({
     description:
       "Where her session is, as one word: resting, due, untrusted (due, but her folder is not trusted), filed, kept, talking, leaving, or stopped (her task ended with no rest of the keeper's and the person has said nothing since).",
+  }),
+  outdated: Schema.Boolean.annotate({
+    description:
+      'Whether her open session runs an older definition than the one built into the store now; the keeper files her again with it once nothing waits on her.',
   }),
   spend: Schema.NullOr(
     Schema.Struct({

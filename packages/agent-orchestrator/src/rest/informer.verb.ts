@@ -184,7 +184,7 @@ const tipsOf = (run: Run, branches: readonly string[], heads: (repo: string) => 
 /**
  * What a read kept (`held`) put into `memo`: all of it, where the memo's place on the feed is still `readTo`, where the read read it
  * to; otherwise each run no line of whose tasks is on the feed past `readTo`, read again from there; none where it cannot be read, or
- * went back.
+ * went back, or where the store no longer keeps the lines after `readTo` (`expired`).
  */
 const committed = <T, O>(e: Engine, memo: InformerMemo<T, O>, held: ReadonlyMap<string, Entry<T, O>>, readTo: number | undefined) =>
   Effect.gen(function* () {
@@ -194,7 +194,7 @@ const committed = <T, O>(e: Engine, memo: InformerMemo<T, O>, held: ReadonlyMap<
       return;
     }
     const since = yield* Effect.result(e.feed(readTo));
-    if (since._tag === 'Failure' || since.success.cursor < readTo) return;
+    if (since._tag === 'Failure' || since.success.cursor < readTo || since.success.expired !== undefined) return;
     const moved = evictedBy(
       since.success.entries.map((f) => f.taskId),
       new Set(held.keys()),

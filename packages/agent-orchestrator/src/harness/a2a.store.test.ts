@@ -30,7 +30,7 @@ import { advanceRun, procStartOf, remoteAgents, startRun, runWith as runEngine }
 import { BEARER } from 'agent-runtime';
 import { engineOf } from '../runtime-client.ts';
 import { credentialsAt, missingCredential, readRemote } from '../runtime-client.ts';
-import { remoteBrief } from '../run.ts';
+import { PRECEDENCE, remoteBrief } from '../run.ts';
 import type { Env } from '../config/config.store.ts';
 
 const ROOT = scratch('wf-a2a-agents-');
@@ -505,7 +505,7 @@ test('the tick files a remote step with no harness arguments, schema, hold or se
     assert.equal(ask.harness, 'a2a:reviewer');
     for (const key of ['config', 'closeoutSchema', 'holdOpen', 'resumeFrom'])
       assert.equal(key in ask, false, `${key} is not on a remote filing at all`);
-    assert.match(ask.brief, /^Review the draft\.\n\n## What was asked for\n\na note on tides\n/);
+    assert.ok(ask.brief.startsWith(`${PRECEDENCE}\n\nReview the draft.\n\n## What was asked for\n\na note on tides\n`));
     assert.match(
       ask.brief,
       /Files were given with it \(`nemia start --input`\): `tides\.csv`\. They stay on the machine that runs this workflow/,

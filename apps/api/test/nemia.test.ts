@@ -55,6 +55,7 @@ describe('A person sets where Nemia is: manual by default, a word that is no lev
     assert.equal(read.body.level, 'manual');
     assert.equal(read.body.task, null);
     assert.equal(read.body.spend, null);
+    assert.equal(read.body.outdated, false);
   });
   s.test('REFUSED: a word that is no level is a 400 naming the key, and nothing is written', async () => {
     const none = await asked('PUT', '/api/level', { level: 'on' });

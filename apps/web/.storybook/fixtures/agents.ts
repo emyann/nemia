@@ -158,6 +158,7 @@ export const nemiaLevel = (level: NemiaLevel['level']) => ({
   reach: ['attach 01234567'],
   bridge: null,
   state: 'kept',
+  outdated: false,
   spend: { usd: 1.25, measured: 2, unmeasured: 0 },
   allows: ['Bash(git status)'],
   factories: [

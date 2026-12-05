@@ -75,8 +75,8 @@ const conflictLines = (merge: { readonly conflicts: readonly string[]; readonly 
 /**
  * What a brief opens with, before anything else of Nemia's: which layer of what the session is told is which, and which wins where two
  * differ. It is the last thing Nemia says before the harness's own words about the folder it works in, and the only thing of ours that
- * lands after them, so it is where the precedence can be said as an instruction the session reads. Written once, read by `composeBrief`,
- * which opens every brief with it, and by `toldLayers`, which cuts a brief back on it.
+ * lands after them, so it is where the precedence can be said as an instruction the session reads. Written once, read by `composeBrief` and
+ * `remoteBrief`, which open every brief with it, and by `toldLayers`, which cuts a brief back on it.
  */
 export const PRECEDENCE =
   "Of what you are told, your instructions are layer 1, the custom instructions 2, the files of the folder you work in 3, this factory's rules 4 and this step's policy 5: where two of them say different things, the higher number wins, and what is asked of you below is above them all.";
@@ -400,9 +400,9 @@ function givenSections(
 }
 
 /**
- * The brief of a step on a remote A2A agent (`harness: a2a:<name>`): its note, what was asked for, what the runs this one waited on
- * concluded, what a person approved, answered or accepted before it, what the steps it reads declared, and, on a try, which try it is
- * and what a person said with it.
+ * The brief of a step on a remote A2A agent (`harness: a2a:<name>`): the precedence (`PRECEDENCE`), its note, what was asked for,
+ * what the runs this one waited on concluded, what a person approved, answered or accepted before it, what the steps it reads declared,
+ * and, on a try, which try it is and what a person said with it.
  *
  * Nothing of this machine. The agent runs somewhere else, as its operator configured it, so a path under the store — an artifacts
  * directory, the run's inputs, a workspace — names nothing it can open, and none is said: files given with `nemia start --input` are named,
@@ -426,7 +426,7 @@ export function remoteBrief(
   parents?: readonly ParentCloseout[],
   answers: readonly RetryAsk[] = [],
 ) {
-  const opening = briefBody(step) ? [briefBody(step), ''] : [];
+  const opening = [opened(step), ''];
   const inputs = run.inputs?.length
     ? [
         '',
@@ -484,8 +484,7 @@ function remoteTrySection(step: StepSpec, r: RetryBriefing) {
  * skills; the rules of the factory its run was started in (`factory`), as the run froze them; the step's policy, its own note, the skills
  * its line adds (`skillLayers`) and the fence lines it tightens its agent's with (`fenceLines`); and the task, what its brief told it
  * after them. Null where the step has none. `via` says where the agent's words, the person's and the factory's went: the session's prompt
- * (`prompt`), or the head of its brief (`brief`). `folderFiles` says whether the session reads the files of the folder it works in, the
- * third layer, which Nemia composes nothing of: false for a step on a remote agent, which works wherever its operator put it.
+ * (`prompt`), or the head of its brief (`brief`).
  */
 export type ToldLayers = {
   agent: string | null;
@@ -496,7 +495,6 @@ export type ToldLayers = {
   policy: string;
   addedSkills: string[];
   fence: Array<{ key: string; value: string }>;
-  folderFiles: boolean;
   task: string | null;
   via: ToldVia;
 };
@@ -542,7 +540,6 @@ export function toldLayers(step: StepSpec, brief: string | null) {
     policy,
     addedSkills: skills.added,
     fence: fenceLines(step),
-    folderFiles: !isRemoteHarness(step.harness),
     task: brief === null || !opened ? brief : brief.slice(opened.head.length),
     via: opened?.via ?? (rendersAgent(step) ? 'prompt' : 'brief'),
   };

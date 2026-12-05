@@ -109,6 +109,14 @@ test('a keyspace whose records a page wrote and took back passes, its new rows a
   assert.equal(leftOver(before, fingerprint(root), PAGES), null);
 });
 
+test('a stats record the api wrote as it served is no write of a page', () => {
+  const root = store();
+  keyspaceWith(root, [['/registry/proposals/acme/kept', '{}', false]]);
+  const before = fingerprint(root);
+  keyspaceWith(root, [['/registry/runstats/r1', '{}', false]]);
+  assert.equal(leftOver(before, fingerprint(root), PAGES), null);
+});
+
 test('REFUSED: a record a page left live in the keyspace', () => {
   const root = store();
   keyspaceWith(root, [['/registry/proposals/acme/kept', '{}', false]]);

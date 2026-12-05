@@ -42,7 +42,7 @@ export type StatsInput = typeof StatsInput.Type;
 
 /**
  * `nemia stats`: the flow numbers of every run in the store, as tiles and a row per day, one line (`--line`), or JSON (`--json`). The api
- * answers the same `Stats` on its route, through the memo it keeps (`kept.stats`), verified as its environment says.
+ * answers the same `Stats` on its route, verified as its environment says.
  */
 export const STATS: Served<Stats, StatsInput> = {
   ...STATS_WORDS,
@@ -51,7 +51,6 @@ export const STATS: Served<Stats, StatsInput> = {
     const selectors = yield* selectorsIn(args);
     const query = yield* tried(() => statsQueryOf(givenOf(args), (key) => `--${key}`));
     return yield* statsRun(selectors.length ? { ...query, selectors } : query, new Date(), {
-      memo: kept?.stats,
       verify: yield* setting('verifyRest'),
       series: kept?.series,
     });

@@ -447,6 +447,7 @@ const where = (more: Partial<typeof NemiaLevel.Type> = {}) =>
     reach: [],
     bridge: null,
     state: 'resting',
+    outdated: false,
     spend: null,
     allows: [],
     factories: [{ factory: 'default', level: 'manual', default: 'manual', own: null, raise: null }],
@@ -470,6 +471,8 @@ test("`nemia level`'s lines: the store, each factory and its raise, her session,
     !levelLines(where({ untrusted: 'fix it' })).some((line) => line.startsWith('she is untrusted')),
     'the state line comes from the state, not from another field',
   );
+  assert.ok(!levelLines(where()).some((line) => line.includes('older definition')), 'current: nothing said of it');
+  hasLine(levelLines(where({ outdated: true })), /older definition/);
   const raise = { level: 'semi-auto' as const, until: '2026-11-12T12:00:00.000Z' };
   const words = levelLines(
     where({

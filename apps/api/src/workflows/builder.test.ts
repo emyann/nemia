@@ -736,7 +736,6 @@ describe('a step with an agent on the board: listed resolved, with its layers an
           policy: 'And mind the cache.',
           addedSkills: [],
           fence: [],
-          folderFiles: true,
           task: null,
           via: 'prompt',
         },
@@ -825,7 +824,6 @@ describe('a step with an agent on the board: listed resolved, with its layers an
           policy: 'Note the decisions.',
           addedSkills: [],
           fence: [{ key: 'disallowedTools', value: 'Bash(rm:*)' }],
-          folderFiles: true,
           task: null,
           via: 'prompt',
         });

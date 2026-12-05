@@ -10,7 +10,9 @@
  * person's custom words are said to it (`sayCustom`) once they are not those she was last filed or told with (`customChanged`), and, while
  * it is live, the person's chat words (`sayOutbox`), the questions it holds open written down (`recordAsks`) and the person's answers
  * carried (`answersDue`). A task that ended with no rest of the keeper's is marked so, and filed again only on a word of the person's after
- * the mark. Level-triggered: it carries nothing between beats, so a restart owes what the files and the engine say.
+ * the mark. A session filed with another definition than the one built into the store (her plugin folder, `builtinDefinition`) is
+ * rolled once nothing waits on it: ended as a rest ends it, and filed again, where she is wanted, continuing her conversation.
+ * Level-triggered: it carries nothing between beats, so a restart owes what the files and the engine say.
  *
  * A verb: it reaches the runtime through the client (`EngineService`), run by the Nemia controller (`controller/nemia.verb.ts`, which
  * `up` starts), and her subscription through the Subscription door (`SubscriptionDoor`) and the person's custom words for her through
@@ -52,6 +54,7 @@ import {
   writeSession,
   writeTold,
   writeUntrusted,
+  builtinDefinition,
 } from './level.store.ts';
 import { nemiaFence, widened } from '../admission/index.ts';
 import { TABLE } from '../command/commands.verb.ts';
@@ -81,7 +84,7 @@ import {
 /** What the keeper did, each act counted once done. */
 const NEMIA_ACTS = Metric.counter('nemia.acts', {
   description:
-    "the keeper's acts on Nemia's session: her folder trusted, filed, subscribed, put to rest, dropped, marked, her custom words said, the outbox said",
+    "the keeper's acts on Nemia's session: her folder trusted, filed, subscribed, put to rest, rolled onto a new definition, dropped, marked, her custom words said, the outbox said",
 });
 
 /**
@@ -245,7 +248,7 @@ const fileHer = (e: Engine, beat: Beat) =>
     while (tasks.includes(minted(fresh))) fresh++;
     const id = last !== undefined && !beat.filed ? last : minted(fresh);
     const listed = id === last ? tasks : [...tasks, id];
-    writeSession(home, { tasks: listed });
+    writeSession(home, { tasks: listed, definition: builtinDefinition() });
     const resumeFrom = yield* lastSession(e, listed, id);
     const custom = yield* herCustom();
     yield* asked('file', e.file(nemiaSpec(id, custom, yield* herToken(id), home, yield* listedAt(home), resumeFrom, beat.above)));
@@ -275,16 +278,20 @@ const sayCustom = (e: Engine, { id }: Beat) =>
  */
 type Beat = { home: string; id: string; filed: boolean; above: boolean; at: string };
 
+/** Her open task put to rest or rolled: the record marked before it is stopped, so a stop it asked is never read as one from outside. */
+const restHer = (e: Engine, beat: Beat) =>
+  marked(beat.home, { rested: beat.at }).pipe(
+    Effect.andThen(asked('stop', e.stop(beat.id).pipe(Effect.catchTag('StopRefused', () => Effect.void)))),
+  );
+
 /**
  * Each act the keeper owes on her current task, but the trust of her folder (`trustHer`): a stop or a drop already done by another is no
- * failure, and a rest marks the record before her task is stopped, so a stop it asked is never read as one from outside.
+ * failure, and a rest or a roll marks the record before her task is stopped, so a stop it asked is never read as one from outside.
  */
 const ACTS: Record<Exclude<NemiaAct, 'trust'>, (e: Engine, beat: Beat) => Effect.Effect<void, Refusal, StoreRoot>> = {
   file: fileHer,
-  rest: (e, beat) =>
-    marked(beat.home, { rested: beat.at }).pipe(
-      Effect.andThen(asked('stop', e.stop(beat.id).pipe(Effect.catchTag('StopRefused', () => Effect.void)))),
-    ),
+  rest: restHer,
+  roll: restHer,
   markIdle: (_e, beat) => marked(beat.home, { idleSince: beat.at }),
   markStopped: (_e, beat) => marked(beat.home, { stoppedSeen: beat.at }),
   subscribe: (_e, { id }) =>
@@ -376,6 +383,7 @@ export const keepOnce = Effect.fn('keepOnce')(function* (
     idle: her.idle,
     idleMarked: quiet.marked,
     quiet: quiet.quiet,
+    outdated: her.outdated,
     stale: yield* herCustom().pipe(
       Effect.map((custom) => customChanged(readTold(home), custom, filedPrompt(home))),
       Effect.orElseSucceed(() => true),

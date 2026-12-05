@@ -234,7 +234,17 @@ const board = () => {
   );
   const write = (id: string, events: Event[], filed: Partial<Extract<Event, { kind: 'filed' }>> = {}) =>
     tasks.set(id, [
-      { kind: 'filed', at: new Date().toISOString(), brief: 'b', cwd: '/r', holdOpen: true, harness: 'fake', ...filed },
+      Object.fromEntries(
+        Object.entries({
+          kind: 'filed',
+          at: new Date().toISOString(),
+          brief: 'b',
+          cwd: '/r',
+          holdOpen: true,
+          harness: 'fake',
+          ...filed,
+        }).filter(([, value]) => value !== undefined),
+      ) as Event,
       ...events,
     ]);
   return { engine, sessions, tasks, write };

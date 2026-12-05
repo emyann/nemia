@@ -60,7 +60,7 @@ export const CardFocused: Story = {
     </QueryClientProvider>
   ),
   play: async ({ canvasElement, userEvent }) => {
-    const card = (await within(canvasElement).findByRole('region', { name: 'Agent scribe' })) as HTMLElement;
+    const card = await within(canvasElement).findByRole('region', { name: 'Agent scribe' });
     const name = card.querySelector<HTMLElement>('[data-card-link]')!;
     for (let i = 0; i < 40 && document.activeElement !== name; i += 1) await userEvent.tab();
     await expect(getComputedStyle(card).outlineStyle).toBe('solid');

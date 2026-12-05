@@ -105,7 +105,7 @@ test("REFUSED to offer: the default factory's own switch or raise, a raise over 
   assert.match(of('harbour'), /Semi-auto by default \(its own\)\./);
 });
 
-test('at Auto: her level and a factory by default picked at Auto in one control each, and a session kept from before named', async () => {
+test('at Auto: her level and a factory by default picked at Auto in one control each', async () => {
   const html = await nemiaWith({
     ...nemiaUp,
     level: 'auto',
@@ -121,10 +121,12 @@ test('at Auto: her level and a factory by default picked at Auto in one control 
   assert.equal(html.split('data-slot="select-trigger"').length - 1, 1, 'one control for her level');
   assert.equal(quay.split('data-slot="select-trigger"').length - 1, 1, 'one control for the factory: no raise over Auto');
   assert.doesNotMatch(html, /data-slot="switch"/, 'no switch beside it');
-  assert.match(
-    html,
-    /one kept from before asks you every answer until it is filed again — set her level and every factory above Manual to Manual, ending any raise, and once her session reads Resting, set them back\./,
-  );
+  assert.doesNotMatch(html, /kept from before/);
+});
+
+test('her session is said to run an older definition only where the api says so', async () => {
+  assert.match(await nemiaWith({ ...nemiaUp, outdated: true }), /data-nemia-outdated/);
+  assert.doesNotMatch(await nemiaWith({ ...nemiaUp, outdated: false }), /data-nemia-outdated/);
 });
 
 test('Turn Nemia on: offered while she and every factory are at Manual, with the command line, and by no level above', async () => {

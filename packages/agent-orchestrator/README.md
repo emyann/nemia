@@ -118,7 +118,7 @@ reads, as the service or a harness's version, reads unknown there, and `nemia do
 `not ready`, `reason: "NotReady"`, `type: "Warning"`, its note each such piece and the command of its fix (`mise (nemia/quick): nemia
 doctor fix mise --factory nemia --workflow quick; …`), again only where what is missing moves, and once none is one `ready`, `reason:
 "Ready"`, both the tick's. Each is read off the feed's own lines, never remembered, so a restarted daemon says it again exactly where the
-read moved, and a store the feed never called not ready is never said ready. `nemia upgrade`, once it has restarted the daemon onto the
+read moved, and a store the feed never called not ready is never said ready. Her session's definition is another such word, `definition behind`, `reason: "NemiaOutdated"`, while her open session was filed with another definition than the one shipped, and `definition current`, `reason: "NemiaCurrent"`, once it no longer was, after one that said behind; both the tick's, read off the feed the same way. `nemia upgrade`, once it has restarted the daemon onto the
 new release, runs that release's `nemia doctor --json` and prints the same pieces under a line saying the store is not ready, and still
 succeeds. The daemon's free sweep writes one more line of the store: `left running, ended`, `reason: "LeftEnded"`, `type: "Warning"`,
 `source: "daemon"`, labelled with its run alone (`labels.run`), once a sweep has ended processes a finished run's sessions left
@@ -3910,8 +3910,7 @@ recommendation, recaps what moved, carries their answer back as a `nemia` verb, 
   suggests, for each step no rule reaches, the rule asking all that can hold there, in the words a confirm checks. `nemia auto …`, the group's former name, still runs as `nemia policy …`, with a hint on stderr naming it, and admission
   reads it as the new name; the store's folder `auto/` keeps its name, so no confirmed rule is orphaned. A confirm carries the rule's words as the person read them, and is refused (`Conflict`), writing nothing, once the rule
   under that id reads otherwise. A rule nobody confirmed allows nothing, a try that raises a step's cap is always asked, and a list that
-  does not read allows nothing. Auto holds in a session of hers filed since auto was built (`--auto` on her admission): one kept from before
-  asks every answer until it is filed again.
+  does not read allows nothing.
 - **`nemia memory [<fact>]`** reads what she keeps, one fact a file in `$WF_ROOT/nemia/memory/`. She alone writes it: to prune it, ask
   her.
 
@@ -3919,8 +3918,12 @@ What she is is built into this package's `nemia/` folder, a plugin: her instruct
 the store's MCP port as its server (`.mcp.json`), so a coding agent that installs it is the same Nemia from outside. The person's own words
 for her are their custom instruction (`$WF_ROOT/custom-instructions/nemia.md`, written with `nemia agents custom nemia` or on the
 board's Settings, though no place names her), read as her session is filed; a write or a clear while she is kept is told to her open
-session at the keeper's next beat, through the runtime's `say`, with no restart, then recorded in her filed instruction; a factory's rules are its
-instruction (above), which she reads before acting in it. Her machine and what was built: `docs/features.md`, *Nemia at Semi-auto*.
+session at the keeper's next beat, through the runtime's `say`, with no restart, then recorded in her filed instruction. A change to the plugin itself (her instruction, her skills) cannot be said that way: the keeper
+notices that her open session was filed with another definition than the one shipped (a fingerprint of the plugin folder, kept in
+`session.json`), and once nothing waits on her (idle, no message or answer owed, no question open) rolls it: her task is stopped as a
+rest stops it and, where she is wanted, filed again continuing her conversation (`resumeFrom`) with the new definition. `nemia level`,
+the board's Nemia page and the feed (`definition behind`, then `definition current`) say it while her session runs the older one; a
+factory's rules are its instruction (above), which she reads before acting in it. Her machine and what was built: `docs/features.md`, *Nemia at Semi-auto*.
 
 Her chat, `src/chat/`, keeps only what nobody else holds, under `$WF_ROOT/nemia/chat/`: the words written to her (`outbox.jsonl`) and
 the person's read mark (`read.json`), written by the api's routes (`chatSay`, `chatRead`), the keeper's marks of what it delivered

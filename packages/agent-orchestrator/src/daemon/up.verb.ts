@@ -35,6 +35,7 @@ import { subscriptionController } from '../controller/subscription.verb.ts';
 import { DAEMON_STARTED, startedLine } from '../feed/index.ts';
 import { emitDaemonStarted, FEED_FOLLOW_BEATS, FEED_FOLLOW_LINES, FEED_FOLLOW_READS } from '../feed/feed.verb.ts';
 import { nemiaController } from '../controller/nemia.verb.ts';
+import { outdatedNow } from '../nemia/her-state.verb.ts';
 import { programController } from '../controller/program.verb.ts';
 import { factoryController } from '../controller/factory.verb.ts';
 import { free } from '../forget/prune/free.verb.ts';
@@ -482,7 +483,7 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
     let said = NOTHING_SAID;
     return yield* runController(
       every,
-      { repo, quota: () => reading, disk: () => measured, readiness: () => ready },
+      { repo, quota: () => reading, disk: () => measured, readiness: () => ready, nemia: () => outdatedNow(home) },
       stillOwned(home, taken.held, holder),
       (pass) =>
         Effect.gen(function* () {

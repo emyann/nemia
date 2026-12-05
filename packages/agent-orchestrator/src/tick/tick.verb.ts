@@ -37,7 +37,7 @@ import { hasStarted } from '../wait/wait.ts';
 import { ceilings, identify, recordCeilings, recordPassCost, recordRecentPass } from '../daemon/daemon.store.ts';
 import { type Settings, setting, StoreConfig } from '../config/config.store.ts';
 import { feedFile } from '../feed/feed.store.ts';
-import type { FeedClashes, FeedConflicts, FeedMissing, FeedReadiness, FeedWaits } from '../feed/index.ts';
+import type { FeedClashes, FeedConflicts, FeedMissing, FeedNemia, FeedReadiness, FeedWaits } from '../feed/index.ts';
 import { emitFeed } from '../feed/feed.verb.ts';
 import type { UngrantedRecord } from '../role/ungranted.model.ts';
 import { ungrantedOf, ungrantedSwept } from '../role/ungranted.verb.ts';
@@ -158,7 +158,13 @@ type TickReport = Effect.Success<ReturnType<Engine['tick']>>;
 /**
  * What a pass is handed: where a queued card with no repository of its own is started, the memo it answers from, and whether it verifies.
  */
-type PassOptions = { repo: string; memo: RestMemo; verify: boolean; readiness?: () => FeedReadiness | undefined };
+type PassOptions = {
+  repo: string;
+  memo: RestMemo;
+  verify: boolean;
+  readiness?: () => FeedReadiness | undefined;
+  nemia?: () => FeedNemia | undefined;
+};
 
 /**
  * The series kept from the ring after a pass (`keepSeries`), and the time it took, which is measuring's. A failure costs the series, never
@@ -183,7 +189,8 @@ const loadNow = () => {
 /**
  * What a pass is handed from outside: where a queued card starts, the memo, whether it verifies, the quota the daemon last read, what
  * its last sweep of the store's disk read (`disk`), which the pass keeps and never measures, and the store's readiness its last sweep
- * read (`readiness`), whose moves the pass writes to the feed and never reads itself.
+ * read (`readiness`), and whether her session runs an older definition (`nemia`), whose moves the pass writes to the feed and never reads
+ * itself.
  */
 export type TickOptions = {
   repo?: string;
@@ -192,6 +199,7 @@ export type TickOptions = {
   quota?: () => Reading | undefined;
   disk?: () => DiskReading | undefined;
   readiness?: () => FeedReadiness | undefined;
+  nemia?: () => FeedNemia | undefined;
 };
 
 /**
@@ -224,7 +232,7 @@ export type TickOptions = {
  *
  * Fails with the refusal a read threw (`Refusal`: the ceilings, `WF_VERIFY_REST`, a record); dies of anything else.
  */
-export const tickRun = Effect.fn('tick')(function* ({ repo, memo, verifyRest, quota, disk, readiness }: TickOptions = {}) {
+export const tickRun = Effect.fn('tick')(function* ({ repo, memo, verifyRest, quota, disk, readiness, nemia }: TickOptions = {}) {
   const home = yield* StoreRoot;
   const e = yield* EngineService;
   const config = yield* StoreConfig;
@@ -233,6 +241,7 @@ export const tickRun = Effect.fn('tick')(function* ({ repo, memo, verifyRest, qu
     memo: memo ?? restMemo(e),
     verify: verifyRest ?? (yield* setting('verifyRest')),
     ...(readiness ? { readiness } : {}),
+    ...(nemia ? { nemia } : {}),
   };
   const { io0, value, ms, tallies, io1 } = yield* talliedIn(
     e,
@@ -300,7 +309,7 @@ export const tickRun = Effect.fn('tick')(function* ({ repo, memo, verifyRest, qu
  * Its span says how many runs the store listed (`runs`) and how many of them were answered from memory (`rested`), which make no span of
  * their own: a pass traces what it does, as many spans over many runs at rest as over few.
  */
-const pass = Effect.fn('pass')(function* (engine: Engine, { repo, memo, verify, readiness }: PassOptions) {
+const pass = Effect.fn('pass')(function* (engine: Engine, { repo, memo, verify, readiness, nemia }: PassOptions) {
   const home = yield* StoreRoot;
   const informer = yield* Informer;
   if (informer) passStarted(informer);
@@ -356,7 +365,7 @@ const pass = Effect.fn('pass')(function* (engine: Engine, { repo, memo, verify, 
       runs,
       judging,
       queue,
-      yield* feedErrorOf(home, runs, judging, pause, { levels, conflicts, missing, readiness, ungranted, ...inbox }),
+      yield* feedErrorOf(home, runs, judging, pause, { levels, conflicts, missing, readiness, nemia, ungranted, ...inbox }),
     ),
     ...(scheduled ? { scheduled } : {}),
     ...(forgetting.length ? { forgetting } : {}),
@@ -559,7 +568,8 @@ const feedOf = <F>(id: string, judged: { feed: F } | undefined) => (judged ? [[i
  * factory's `ConflictsPending` condition (`conflicts`, whose turns the feed says), each recorded factory's library adds (`missing`, whose
  * missing adds the feed says), each card the triggers of its factory clash on (`clashes`, whose clashes begun and ended the feed says)
  * and the store's readiness the daemon last read, and the calls no role granted (`ungranted`, whose records the feed says once each)
- * (`readiness`, whose moves the feed says) — each undefined where it was not read, and nothing is said of it — or undefined once it was:
+ * (`readiness`, whose moves the feed says) and whether her session runs an older definition (`nemia`, whose moves the feed says) —
+ * each undefined where it was not read, and nothing is said of it — or undefined once it was:
  * never the pass's failure.
  */
 const feedErrorOf = (
@@ -572,6 +582,7 @@ const feedErrorOf = (
     conflicts,
     missing,
     readiness,
+    nemia,
     clashes,
     waits,
     ungranted,
@@ -581,6 +592,7 @@ const feedErrorOf = (
     conflicts: FeedConflicts | undefined;
     missing: FeedMissing | undefined;
     readiness: (() => FeedReadiness | undefined) | undefined;
+    nemia: (() => FeedNemia | undefined) | undefined;
     clashes?: FeedClashes | undefined;
     waits?: FeedWaits | undefined;
   },
@@ -597,6 +609,7 @@ const feedErrorOf = (
       ...(waits === undefined ? {} : { waits }),
       ...(ungranted === undefined ? {} : { ungranted }),
       ...readOf(readiness?.()),
+      ...nemiaOf(nemia?.()),
     }),
   ).pipe(
     Effect.map((written) =>
@@ -614,6 +627,9 @@ const resumedOf = (home: string) => {
 
 /** The store's readiness as `emitFeed` takes it: none where the daemon has read none. */
 const readOf = (readiness: FeedReadiness | undefined) => (readiness === undefined ? {} : { readiness });
+
+/** Whether her session runs an older definition as `emitFeed` takes it: none where the daemon has read none. */
+const nemiaOf = (nemia: FeedNemia | undefined) => (nemia === undefined ? {} : { nemia });
 
 /**
  * The pass as reported, with why the feed was not written (`feedErrorOf`): each run judged in the store's order, the queue's card, and

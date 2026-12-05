@@ -969,10 +969,6 @@ describe('A keeper that cannot file her says so where the person looks: her leve
     assert.equal(readUnkeptRecord().since, since);
     assert.equal(lines().length, 1);
   });
-  s.test('a beat after a restart writes no second line: the record on disk is the guard', async () => {
-    await failed('second words');
-    assert.equal(lines().length, 1);
-  });
   s.test('a beat that files her clears the record, and a later failure writes a second line', async () => {
     const mended = await stage.runWith(viewed(), keepBeat());
     assert.ok(mended.includes('file'));

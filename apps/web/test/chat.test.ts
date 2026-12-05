@@ -638,6 +638,7 @@ describe('presenceOf, composerWords and composerButton: where she is, and what t
     assert.equal(composerWords({ ...UP, resting: true }), 'Write to her; your message wakes her');
     assert.equal(chatHeaderLine(undefined, { ...UP, resting: true }), 'Resting', 'her header says she rests, never down');
     assert.equal(chatHeaderLine(undefined, { ...UP, down: true, cannotStart: 'x' }), 'Stuck', 'her header says she is stuck');
+    assert.equal(chatHeaderLine(undefined, { ...UP, down: true }), 'Down', 'down with no reason given is not stuck');
     assert.equal(composerWords({ ...UP, notSent: true }), 'Waiting for the daemon');
     assert.equal(composerWords({ ...UP, notSent: true, down: true, answering: true }), 'Waiting for the daemon', 'nowhere to send it');
     assert.equal(

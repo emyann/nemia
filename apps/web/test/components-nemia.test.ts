@@ -228,6 +228,16 @@ test("Nemia's folder the keeper could not trust: under the switch, the refusal's
   assert.doesNotMatch(await nemiaWith({ level: 'semi-auto', task: 'nemia-1' }), /data-nemia-trust/, 'nothing refused: nothing to say');
 });
 
+test('Nemia unkept: her state tag holds the keeper\'s refusal in its hover', async () => {
+  const html = await nemiaWith({
+    level: 'semi-auto',
+    task: 'nemia-1',
+    state: 'unkept',
+    unkept: { message: 'the runtime refused her task', since: '2026-10-05T12:00:00.000Z' },
+  });
+  assert.match(html, /title="the runtime refused her task"[^>]*data-nemia-state-word="stuck"/);
+});
+
 test('Nemia stopped from outside: said so, with a way to a fresh session', async () => {
   const html = await nemiaWith({ ...nemiaUp, state: 'stopped' });
   assert.match(html, /data-state="stopped"/);

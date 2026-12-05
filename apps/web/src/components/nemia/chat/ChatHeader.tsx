@@ -38,7 +38,7 @@ export function ChatHeader({
         <span
           data-chat-where
           className="text-body-small text-on-surface-variant"
-          title={nemia?.spend ? spendWords(nemia.spend) : undefined}
+          title={presence.cannotStart ?? (nemia?.spend ? spendWords(nemia.spend) : undefined)}
         >
           {chatHeaderLine(nemia, presence)}
         </span>

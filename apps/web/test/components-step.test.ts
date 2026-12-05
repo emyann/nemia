@@ -2622,10 +2622,10 @@ test("a workflow's step is marked as inspected only while the bar shows it, and 
   const spec = { ...unset, harness: 'claude', model: 'opus' };
   const shown = await specMarkup(spec, undefined, true);
   assert.match(shown, /data-inspected="true"/, `the step the bar shows is marked: ${shown}`);
-  assert.match(shown, /ring-2 ring-ring/, 'and ringed');
+  assert.match(shown, /outline-ring[^"]* outline-solid/, 'and ringed by the kit');
   for (const hidden of [await specMarkup(spec), await specMarkup(spec, undefined, false)]) {
     assert.doesNotMatch(hidden, /data-inspected/, `a step the bar does not show is not marked: ${hidden}`);
-    assert.doesNotMatch(hidden, /(?<!:)ring-2 ring-ring/, 'nor ringed, but on keyboard focus');
+    assert.doesNotMatch(hidden, /(?<![:-])outline-solid/, 'nor ringed, but on keyboard focus');
   }
   const building = await specMarkup(spec, { unsaved: false, refused: false, selected: false }, true);
   assert.doesNotMatch(building, /data-inspected/, `the builder's node never takes the bar's mark: ${building}`);

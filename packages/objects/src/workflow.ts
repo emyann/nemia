@@ -496,7 +496,6 @@ export const StepLayers = Schema.Struct({
       value: Schema.String.annotate({ description: "The key's value." }),
     }),
   ).annotate({ description: 'The fence the session runs under: each setting and its value.' }),
-  folderFiles: Schema.Boolean.annotate({ description: 'Whether the session is told the files of its folder.' }),
   task: Text.annotate({ description: 'The task the session is given; null for none.' }),
   via: Schema.Literals(['prompt', 'brief']).annotate({
     description: 'How the task reaches the session: in its prompt, or as a brief file.',

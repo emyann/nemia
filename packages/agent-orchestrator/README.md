@@ -722,7 +722,7 @@ A session is told this. Each layer Nemia composes carries a heading naming its n
 rendered prompt and in the body a step on another harness is told in its brief; and every brief opens on the precedence itself
 (`PRECEDENCE`), which names each layer by number and says the higher number wins — the one thing of Nemia's that lands after the
 harness has told the session that the files of the folder it works in override everything, so it is read as the instruction it is. The
-run page shows the same numbers (`toldLayers`, `folderFiles`).
+run page shows the same numbers (`toldLayers`).
 
 **Where a new instruction goes.** Given something you want an agent to be told, ask these in order and stop at the first yes:
 

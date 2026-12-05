@@ -88,7 +88,6 @@ const implement = () =>
       policy: 'dontAsk',
       addedSkills: [],
       fence: [],
-      folderFiles: false,
       task: null,
       via: 'brief',
     },

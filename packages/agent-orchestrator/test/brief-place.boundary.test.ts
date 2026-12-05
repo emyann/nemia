@@ -8,14 +8,15 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadWorkflows } from '../src/workflows/workflows.store.ts';
-import { composeBrief, type RepositoryRun, type Run } from '../src/run.ts';
+import { parseWorkflow } from '../src/workflow/index.ts';
+import { composeBrief, PRECEDENCE, type RepositoryRun, type Run } from '../src/run.ts';
 import type { StepSpec } from '../src/workflow.ts';
 import type { Closeout } from '../src/closeout/closeout.ts';
 import type { BriefPlace } from '../src/brief/brief.ts';
 import { SKILL_SECTIONS, type PlaceSay } from '../src/place/place.ts';
 import type { Place } from '../src/place/place.store.ts';
 import { builtinGitPlace } from '../src/place/builtin.store.ts';
-import { placeTold } from '../src/tick/told.verb.ts';
+import { briefNow, placeTold } from '../src/tick/told.verb.ts';
 import { TEAM_DEV } from './team.ts';
 
 /** Where the pinned briefs are kept, one file each. */
@@ -195,4 +196,12 @@ test('a folder run is told nothing by a place, and its briefs say no git', () =>
     brief.split('\n').filter((line) => /\bgit\b/.test(line)),
     [],
   );
+});
+
+test('a step on a remote agent not yet filed is previewed with its remote brief: the precedence, and no path of this machine', () => {
+  const remote = parseWorkflow('build', '---\nplace: git\nharness: a2a:partner\n---\nReview it.\n');
+  const run = runOf();
+  const shown = briefNow(remote, run, [remote], builtinGitPlace);
+  assert.ok(shown.startsWith(`${PRECEDENCE}\n\nReview it.\n\n`));
+  for (const here of [run.repo, run.workspace, '/art/']) assert.equal(shown.includes(here), false, here);
 });

@@ -367,6 +367,24 @@ describe('a Workflow proposed exactly as it reads changes nothing: every change 
   }
 });
 
+test("a skill the factory's home holds is served heldIn home, and a proposal at its served version is accepted", async () => {
+  const dir = path.join(TREE, 'home', '.claude', 'skills', 'homeboard');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'SKILL.md'), '---\nname: homeboard\ndescription: Home one.\n---\nBody.\n');
+  try {
+    await definitionsIndexed(root);
+    const res = await app().request(`${ns}/skills/homeboard`);
+    assert.equal(res.status, 200);
+    const read = (await res.json()) as { metadata: { resourceVersion: string }; spec: object; status: { heldIn?: string } };
+    assert.equal(read.status.heldIn, 'home');
+    const object = { kind: 'Skill', metadata: { name: 'homeboard', resourceVersion: read.metadata.resourceVersion }, spec: read.spec };
+    const filed = await ask(`${ns}/proposals`, 'POST', { objects: [object] });
+    assert.equal(filed.status, 201);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('REFUSED stale: a Workflow proposed at a version read before its files moved is 409, naming the read that serves its files', async () => {
   const read = await served('dev');
   const plan = path.join(TREE, 'workflows', 'dev', 'plan.md');

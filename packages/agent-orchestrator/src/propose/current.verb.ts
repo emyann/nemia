@@ -1,10 +1,10 @@
 /**
- * What a proposed object is now, in its factory: the `resourceVersion` it is served at (null where nothing is at its name) and its spec as
- * a proposal carries it, so a proposal's changes, their access and its stale check are read the one way, and an undo proposes the spec it
- * read. A factory's Workflows, Agents and Skills are its tree's (`<tree>/workflows`, and its `agents/` and `skills/`), read through the
- * Workflow, Agent and Skill doors — an Agent with the result schema its `output:` names (`agentSpecOf`), a Skill with its folder's other
- * text files (`skillSpecOf`); its Hires, McpServers and the Factory itself are read as the objects the api serves
- * (`hireObject`, `mcpServerObject`, `factoryObject`), their versions those objects'.
+ * What a proposed object is now, in its factory: the `resourceVersion` it is served at (null where nothing is at its name) and its spec
+ * as a proposal carries it, so a proposal's changes, their access and its stale check are read the one way, and an undo proposes the
+ * spec it read. A factory's Workflows, Agents and Skills are its tree's (`<tree>/workflows`, and its `agents/` and `skills/`; a Skill
+ * its home holds, the home's), read through the Workflow, Agent and Skill doors — an Agent with the result schema its `output:` names
+ * (`agentSpecOf`), a Skill with its folder's other text files (`skillSpecOf`); its Hires, McpServers and the Factory itself are read as
+ * the objects the api serves (`hireObject`, `mcpServerObject`, `factoryObject`), their versions those objects'.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,7 +21,8 @@ import { AgentDoor } from '../agents/agent-door.store.ts';
 import { AgentName, SkillName } from '../agents/agents.model.ts';
 import { SkillDoor } from '../skills/skill-door.store.ts';
 import { workflowDirAt } from '../folder/folder.store.ts';
-import { AGENTS_FOLDER, SKILLS_FOLDER } from '../step/step.ts';
+import { AGENTS_FOLDER, HOME_FOLDER, SKILLS_FOLDER } from '../step/step.ts';
+import { homeSkillsOf } from '../skills/read.store.ts';
 import { stepDraftOf, workflowSpecOf } from './workflow-spec.ts';
 import { agentSpecOf } from './agent-spec.ts';
 import { skillSpecOf } from './skill-spec.ts';
@@ -83,6 +84,20 @@ export const treeDir = Effect.fn('treeDir')(function* (home: string, factory: st
   const { tree } = yield* templatedOf(factory, 'nemia propose').pipe(Effect.provideService(StoreRoot, home));
   const workflows = path.join(tree, 'workflows');
   return what === 'workflows' ? workflows : path.join(workflows, what === 'agents' ? AGENTS_FOLDER : SKILLS_FOLDER);
+});
+
+/**
+ * The folder of skills that holds the Skill `name` of a factory: its home's where the home holds it (the folder the factory serves it
+ * from), else its tree's, where a Skill is created. Refused as `treeDir` refuses.
+ * @param home The store's root folder.
+ * @param factory The factory's name.
+ * @param name The Skill's name.
+ */
+export const skillsHolder = Effect.fn('skillsHolder')(function* (home: string, factory: string, name: string) {
+  const tree = yield* treeDir(home, factory, 'skills');
+  const homed = homeSkillsOf(path.join(path.dirname(path.dirname(tree)), HOME_FOLDER));
+  const there = yield* (yield* SkillDoor).skills.there(SkillName.read(name), homed);
+  return there.kind === 'held' ? homed : tree;
 });
 
 /** A failure of a read that says nothing is there (`Missing`) as nothing at the name; any other refusal as it was. */
@@ -168,10 +183,10 @@ const agentNow = (place: ProposalPlace, factory: string, name: string) =>
     return { version: there.version, spec: agentSpecOf(a, schema) };
   });
 
-/** The Skill `name` of the factory's tree, now: its SKILL.md and its folder's other text files. */
+/** The Skill `name` of the factory's tree or its home, now: its SKILL.md and its folder's other text files. */
 const skillNow = (place: ProposalPlace, factory: string, name: string) =>
   Effect.gen(function* () {
-    const at = yield* treeDir(place.home, factory, 'skills');
+    const at = yield* skillsHolder(place.home, factory, name);
     const door = (yield* SkillDoor).skills;
     const there = yield* door.there(SkillName.read(name), at);
     if (there.kind !== 'held') return NONE;

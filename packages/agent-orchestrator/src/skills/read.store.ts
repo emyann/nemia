@@ -318,6 +318,12 @@ export function homeSkillsOff(home: string | undefined) {
 }
 
 /**
+ * The folder of skills a factory's home holds.
+ * @param home The factory's home folder.
+ */
+export const homeSkillsOf = (home: string) => path.join(path.resolve(home), REPOSITORY_HOLDER, SKILLS_FOLDER);
+
+/**
  * The skills the factory's home and each of its volumes hold, as a factory's library lists them: the home's own (its skills folder),
  * then each volume's own skills (`REPOSITORY_HOLDER`) — a repository's where it is writable, a shared folder's where it is read-only —
  * and the skills its dependencies ship (`dependencySkillsOf`), the volumes by name. A dependency skill a refusal stands for (two folders
@@ -331,7 +337,7 @@ export function volumeSkillsOf(home: string | undefined, volumes: readonly Libra
       .sort()
       .filter((skill) => holdsSkill(path.join(root, SKILLS_FOLDER, skill)))
       .map((skill) => [skill, path.join(root, SKILLS_FOLDER, skill)] as const);
-  const homeHeld = home === undefined ? [] : inFolder(path.join(path.resolve(home), REPOSITORY_HOLDER));
+  const homeHeld = home === undefined ? [] : inFolder(path.dirname(homeSkillsOf(home)));
   const homed = homeHeld.map(([name, dir]) => ({ name, dir, heldIn: 'home' as const, volume: null, switchedOn: true }));
   const ofVolumes = [...volumes]
     .sort((x, y) => (x.name < y.name ? -1 : x.name > y.name ? 1 : 0))

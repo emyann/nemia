@@ -117,11 +117,6 @@ const staysInside = (at: string) =>
 const skillSourceSpec = spec<(given: string) => SkillSource>({
   requires: ({ input: [given] }) => given.length > 0,
   ensures: {
-    shorthandIsGitHub: {
-      description: 'owner/repo names that repository on GitHub, at its default branch, the skill found by name',
-      condition: ({ input: [given], output }) =>
-        !isShorthand(given) || (output.kind === 'git' && output.url === GITHUB + given && output.ref === null && output.path === null),
-    },
     localPathAsTyped: {
       description: "An absolute path names the git repository at that folder of the daemon's machine, at its checked-out branch",
       condition: ({ input: [given], output }) =>

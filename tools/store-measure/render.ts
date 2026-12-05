@@ -17,6 +17,7 @@ export const MEASURES = [
   'runList',
   'runListHundred',
   'runSummaries',
+  'statsRecording',
   'stats',
   'finishedRun',
   'openRun',
@@ -86,6 +87,8 @@ export type StoreMeasure = {
     unreadable: { runs: number; passLines: number };
     /** The records the Run model refuses (`invariantRefusals`). */
     invariantRefusals: number;
+    /** The stats records (`/registry/runstats/`) the keyspace holds after the reads: how many, their bytes in all, and the largest's. */
+    statsRecords?: { count: number; bytes: number; largestBytes: number };
   };
   asked: {
     /** The factory the factory's reads were asked of: the copy's first but the default, null where it has none. */
@@ -121,6 +124,11 @@ export function rendered(report: StoreMeasure) {
   return [
     `store measure of ${report.from} (${report.engine}), copied: ${report.copy.files} files, ${mb(report.copy.bytes)} MB in ${(report.copy.ms / 1000).toFixed(0)} s, without ${report.copy.leftOut.join(', ') || 'nothing'}`,
     `${counts.runs} runs (${counts.finishedRuns} finished, ${counts.openRuns} open), ${counts.tasks} tasks, ${mb(counts.journalBytes)} MB of journals, ${counts.feedLines} feed lines, ${counts.cards.listed} cards (${counts.cards.started} started); unreadable: ${counts.unreadable.runs} runs, ${counts.unreadable.passLines} pass lines; invariant refusals: ${counts.invariantRefusals}`,
+    ...(counts.statsRecords
+      ? [
+          `stats records: ${counts.statsRecords.count}, ${(counts.statsRecords.bytes / 1e3).toFixed(0)} KB in all, the largest ${(counts.statsRecords.largestBytes / 1e3).toFixed(1)} KB`,
+        ]
+      : []),
     ...(report.keyspace
       ? [
           `keyspace import: ${report.keyspace.records} records in ${(report.keyspace.ms / 1000).toFixed(1)} s; largest run record: ${report.keyspace.largest ? `${report.keyspace.largest.id}, ${report.keyspace.largest.bytes} bytes of the ${report.keyspace.largest.ceiling} a record holds` : 'none'}`,

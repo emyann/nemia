@@ -6,7 +6,7 @@
  * At shipped defaults: the api's own engine over a store this file seeds, the harness's fake `claude` (test/harness.ts) first on PATH.
  */
 import { root } from '../../test/harness.ts';
-import { plantRecord, recordText, runKey, plantMarker } from 'agent-orchestrator/testing';
+import { plantRecord, recordText, runKey, runStatsKey, plantMarker } from 'agent-orchestrator/testing';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect } from 'effect';
@@ -17,7 +17,6 @@ import { runWith } from '../../test/builtin-place.ts';
 import type { Stats } from './stats.ts';
 import { app, runtime } from '../app.ts';
 import { Engine } from '../store.ts';
-import { ReadMemo } from '../layer.ts';
 import { names } from '../../test/named.ts';
 
 const e = await runtime.runPromise(Engine.useSync((engine) => engine));
@@ -337,8 +336,9 @@ test('GET /api/stats?labelSelector= keeps the facts as the former key does, give
 
 test("GET /api/stats reads no run's journal again while the store is as it was, and reads again only the run whose record changed", async () => {
   const first = await asked('');
+  assert.ok(recordText(root, runStatsKey('r-home')), "the first call recorded r-home's stats");
   const again = await journalsAsked(() => unverified(() => asked('')));
-  assert.equal(again.asked, 0, "the app's memo answered every run");
+  assert.equal(again.asked, 0, 'the stats records answered every run');
   assert.deepEqual(again.value, first);
   const record = runKey('r-home');
   plantRecord(root, record, JSON.stringify({ ...JSON.parse(recordText(root, record) ?? ''), brief: 'The brief of r-home, said again' }));
@@ -347,16 +347,15 @@ test("GET /api/stats reads no run's journal again while the store is as it was, 
   assert.deepEqual(after.value.body, await runWith(e, flowNumbers({})));
 });
 
-test("REFUSED at shipped defaults: under WF_VERIFY_REST=1, GET /api/stats refuses an answer of the app's memo unlike a read afresh, naming the run", async () => {
+test('REFUSED at shipped defaults: under WF_VERIFY_REST=1, GET /api/stats refuses an answer of a stats record unlike a read afresh', async () => {
   await asked('');
-  const { stats: memo } = await runtime.runPromise(ReadMemo.useSync((kept) => kept));
-  const kept = memo.runs.get('r-home')?.read;
-  assert.ok(kept, "r-home is in the app's memo");
-  kept.facts.tries = [];
-  kept.facts.runs = [];
-  assert.equal((await unverified(() => asked(''))).status, 200, 'unverified, the memo answers as it stands');
-  const { status, body } = await asked('');
+  const key = runStatsKey('r-home');
+  const kept = JSON.parse(recordText(root, key) ?? '');
+  plantRecord(root, key, JSON.stringify({ ...kept, tries: [], runs: [] }));
+  assert.equal((await unverified(() => asked(''))).status, 200, 'unverified, the record answers as it stands');
+  const { status } = await asked('');
   assert.equal(status, 500);
-  assert.equal(body.error, "the stats' memo answered the run r-home unlike a read of it afresh: an input of its facts is not in its stamp");
-  memo.runs.clear();
+  plantRecord(root, key, JSON.stringify({ ...kept, version: 0 }));
+  assert.equal((await asked('')).status, 200, 'a record of another shape is read again and rewritten');
+  assert.equal(JSON.parse(recordText(root, key) ?? '').version, kept.version);
 });

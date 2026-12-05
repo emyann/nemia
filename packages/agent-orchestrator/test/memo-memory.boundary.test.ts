@@ -1,5 +1,5 @@
 /**
- * What the daemon's read memos keep of finished runs: the tick's rest memo, the informer (read through the RunList) and the stats memo.
+ * What the daemon's read memos keep of finished runs: the tick's rest memo and the informer (read through the RunList).
  * Each finished run's record carries a frozen workflow of large step bodies and its tasks are filed with large briefs; what the memos keep
  * of it must be a few KB, not the size of its record, so the resting heap does not grow with the runs that have finished. Measured the
  * way the runtime's `brief-memory.test.ts` measures: what stays in the heap while the memos are held, less what stays once they are
@@ -27,7 +27,7 @@ import { startRun } from '../src/runner.ts';
 import { freshRestMemo, tickRun } from '../src/tick/tick.verb.ts';
 import { informerMemo, Informer } from '../src/rest/informer.verb.ts';
 import { runList } from '../src/run-list/run-list.verb.ts';
-import { freshStatsMemo, statsRun } from '../src/stats/stats.verb.ts';
+import { statsRun } from '../src/stats/stats.verb.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
 
 v8.setFlagsFromString('--expose-gc');
@@ -107,7 +107,6 @@ const built = async (runs: number) => {
   const h = engine();
   const rest = freshRestMemo();
   const informer = informerMemo();
-  const stats = freshStatsMemo();
   for (let k = 0; k < runs; k++) await runPlaced(startRun({ brief: `run ${k}`, repo, workflowDir: dir, isolate: false }));
   const pass = (verifyRest: boolean) =>
     runWith(h.e, tickRun({ repo: ROOT, memo: rest, verifyRest }).pipe(Effect.provideService(Informer, informer)));
@@ -116,7 +115,7 @@ const built = async (runs: number) => {
       h.e,
       runList(h.e, { home: ROOT, memo: informer, verify: true }, { memo: { said: new Map() } }, { fieldSelector: 'status.state=finished' }),
     );
-    await runWith(h.e, Effect.provideService(statsRun({}, new Date(), { memo: stats, verify: true }), StoreRoot, ROOT));
+    await runWith(h.e, Effect.provideService(statsRun({}, new Date(), { verify: true }), StoreRoot, ROOT));
   };
   for (let k = 0; k < 30; k++) {
     await pass(false);
@@ -128,21 +127,19 @@ const built = async (runs: number) => {
   await read();
   assert.equal(rest.runs.size, runs, 'every finished run is in the rest memo');
   assert.equal(informer.runs.size, runs, 'every finished run is in the informer');
-  assert.equal(stats.runs.size, runs, 'every finished run is in the stats memo');
-  return { h, rest, informer, stats, pass, read, repo, dir };
+  return { h, rest, informer, pass, read, repo, dir };
 };
 
 /** The heap the memos of a store of `runs` finished runs keep: held, less emptied. */
 const kept = async (runs: number) => {
-  const { rest, informer, stats } = await built(runs);
+  const { rest, informer } = await built(runs);
   const held = collect();
   rest.runs.clear();
   informer.runs.clear();
-  stats.runs.clear();
   return held - collect();
 };
 
-/** What the memos may keep for a finished run, whatever its record holds: its judgement, its listed object and its facts. */
+/** What the memos may keep for a finished run, whatever its record holds: its judgement and its listed object. */
 const BOUND = 64 * 1024;
 
 test('what the memos keep of finished runs does not grow with the size of their records', async () => {
@@ -156,7 +153,7 @@ test('what the memos keep of finished runs does not grow with the size of their 
 });
 
 test('the resting heap does not grow with passes: a run at work says a word each pass beside twenty finished runs', async () => {
-  const { h, rest, informer, stats, pass, read, repo, dir } = await built(20);
+  const { h, rest, informer, pass, read, repo, dir } = await built(20);
   const open = await runPlaced(startRun({ brief: 'at work', repo, workflowDir: dir, isolate: false }));
   for (let k = 0; k < 3; k++) await pass(false);
   const said = async () => {
@@ -172,6 +169,6 @@ test('the resting heap does not grow with passes: a run at work says a word each
   const early = collect();
   for (let k = 0; k < 10; k++) await round();
   const late = collect();
-  assert.ok(rest.runs.size + informer.runs.size + stats.runs.size > 0);
+  assert.ok(rest.runs.size + informer.runs.size > 0);
   assert.ok(late - early < 2 * 1024 * 1024, `ten more passes left ${late - early} bytes more in the heap`);
 });

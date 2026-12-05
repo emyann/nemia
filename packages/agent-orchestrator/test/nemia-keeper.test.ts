@@ -924,7 +924,7 @@ describe("Her task's mounts are those the runtime takes, whatever switches a fac
     assert.deepEqual(spec.config.enabledSkills, expected);
     assert.equal(expected.length > 0, true);
     assert.equal(
-      (spec.config.enabledSkills as string[]).some((s) => s.includes('repo-only')),
+      spec.config.enabledSkills.some((s: string) => s.includes('repo-only')),
       false,
     );
     assert.equal(argsRefusalOf(spec), undefined);

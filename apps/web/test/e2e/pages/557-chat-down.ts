@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { chatFieldOf, chatPanelOf, expectCues, herChat, herFaceOf, openChat, photograph, themeOf } from '../board.ts';
-import { expectCount, expectTexts, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
+import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import type { PageSpec } from '../visit.ts';
 import { OUT } from '../world.ts';
 
@@ -10,19 +10,16 @@ const WAITING = 'Write now; she reads it when she is up';
 /** The composer's words while she rests. */
 const WAKES = 'Write to her; your message wakes her';
 
-/** Her session down: why she stopped, where it is started, and that what the person writes waits for her in the outbox. */
+/** Her session cannot start: the band says why in the keeper's words, and what the person writes waits for her in the outbox. */
 async function expectDown(page: Parameters<PageSpec['expect']>[0], words: string) {
   const panel = await openChat(page);
-  const band = panel.locator('[data-band="stopped"]');
-  await expectVisible(band, 'the panel says her session stopped');
-  if ((await band.getAttribute('role')) !== 'status') throw new Refused('and says it as a state, not an alarm: nothing failed');
+  const band = panel.locator('[data-band="cannot-start"]');
+  await expectVisible(band, 'the panel says she cannot start');
+  if ((await band.getAttribute('role')) !== 'alert') throw new Refused('and says it as an alarm: the keeper failed');
   const said = (await band.textContent()) ?? '';
   if (!said.includes('Your factories still tick; gates still come to you. What you write waits for her.'))
     throw new Refused(`it says what still runs without her — it says ${JSON.stringify(said)}`);
-  if (!said.includes(words)) throw new Refused(`and why she stopped (${words}) — it says ${JSON.stringify(said)}`);
-  const start = panel.getByRole('link', { name: 'Start her session' });
-  await expectTexts(start, ['Start her session'], 'and offers to start her session');
-  if ((await start.getAttribute('href')) !== '/nemia') throw new Refused('which leads to her page, where her level is set');
+  if (!said.includes(words)) throw new Refused(`and why she cannot start (${words}) — it says ${JSON.stringify(said)}`);
   const placeholder = await chatFieldOf(page).getAttribute('placeholder');
   if (placeholder !== WAITING) throw new Refused(`the composer takes words for her all the same — it says ${placeholder}`);
 }
@@ -48,7 +45,7 @@ export default {
         'a Resting cue is said at her face, not Down',
       );
       const panel = await openChat(page);
-      await expectCount(panel.locator('[data-band="stopped"]'), 0, 'no band says she stopped: she is there to talk to');
+      await expectCount(panel.locator('[data-band="cannot-start"]'), 0, 'no band says she cannot start: she is there to talk to');
       const placeholder = await chatFieldOf(page).getAttribute('placeholder');
       if (placeholder !== WAKES) throw new Refused(`the composer says a message wakes her — it says ${placeholder}`);
       await settled(page);
@@ -91,11 +88,25 @@ export default {
         await page.reload({ waitUntil: 'load' });
         await idle(page);
         await expectCues(page, (words) => words.includes('Down'), 'her folder untrusted, a Down cue is said at her face');
-        await expectDown(page, 'Filed: her session is starting');
+        await expectDown(page, 'Claude Code did not take the trust of her folder: mend its file.');
         await settled(page);
         await photograph(page, path.join(OUT, `chat-down-untrusted-${await themeOf(page)}.png`), { fullPage: true });
       } finally {
         down();
+      }
+
+      const unkept = herChat({
+        session: 'none',
+        unkept: { message: 'The runtime refused her task: mend its file.', since: '2026-10-15T12:05:00.000Z' },
+      });
+      try {
+        await page.reload({ waitUntil: 'load' });
+        await idle(page);
+        await expectDown(page, 'The runtime refused her task: mend its file.');
+        await settled(page);
+        await photograph(page, path.join(OUT, `chat-down-unkept-${await themeOf(page)}.png`), { fullPage: true });
+      } finally {
+        unkept();
       }
     } finally {
       back();

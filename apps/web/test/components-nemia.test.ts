@@ -22,7 +22,8 @@ const { timeOfDay } = await import('../src/lib/timeOfDay.ts');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { NemiaFace } = await import('../src/components/nemia/NemiaFace.tsx');
 const { UP } = await import('../src/lib/presence.ts');
-const { ChatLostBand, ChatRetryingBand, ChatStoppedBand, ChatUnreadableBand } = await import('../src/components/nemia/chat/ChatBand.tsx');
+const { ChatCannotStartBand, ChatLostBand, ChatRetryingBand, ChatUnreadableBand } =
+  await import('../src/components/nemia/chat/ChatBand.tsx');
 const { dockWords } = await import('../src/lib/presence.ts');
 type ChatEvent = import('../src/lib/api/chat.ts').ChatEvent;
 const { ChatAsk } = await import('../src/components/nemia/chat/ChatAsk.tsx');
@@ -51,6 +52,7 @@ async function nemiaWith(level: Record<string, unknown>, facts: string[] = [], f
     allows: [],
     factories: [],
     untrusted: null,
+    unkept: null,
     ...level,
   });
   client.setQueryData(['nemia', 'memory'], { dir: '/store/nemia/memory', facts, fact: null });
@@ -228,6 +230,16 @@ test("Nemia's folder the keeper could not trust: under the switch, the refusal's
   assert.doesNotMatch(await nemiaWith({ level: 'semi-auto', task: 'nemia-1' }), /data-nemia-trust/, 'nothing refused: nothing to say');
 });
 
+test("Nemia unkept: her state tag holds the keeper's refusal in its hover", async () => {
+  const html = await nemiaWith({
+    level: 'semi-auto',
+    task: 'nemia-1',
+    state: 'unkept',
+    unkept: { message: 'the runtime refused her task', since: '2026-10-05T12:00:00.000Z' },
+  });
+  assert.match(html, /title="the runtime refused her task"[^>]*data-nemia-state-word="stuck"/);
+});
+
 test('Nemia stopped from outside: said so, with a way to a fresh session', async () => {
   const html = await nemiaWith({ ...nemiaUp, state: 'stopped' });
   assert.match(html, /data-state="stopped"/);
@@ -271,12 +283,12 @@ test("Nemia's face is her blobatar on its plate, dimmed in dark, and wears the e
   assert.equal(drawing(renderToStaticMarkup(createElement(NemiaFace, { presence: UP }))), drawing(up), 'one presence, one drawing');
 });
 
-test("her session stopped is a status, the daemon lost an alert in the failure's colour, and neither is dimmed by an opacity", async () => {
-  const stopped = await routedWith(createElement(ChatStoppedBand, { words: 'Her session was stopped from outside.' }));
-  assert.match(stopped, /data-band="stopped"[^>]*role="status"|role="status"[^>]*data-band="stopped"/);
-  assert.match(stopped, /Her session stopped/);
+test("her session that cannot start is an alert, the daemon lost an alert in the failure's colour, and neither is dimmed by an opacity", async () => {
+  const stopped = renderToStaticMarkup(createElement(ChatCannotStartBand, { words: 'The runtime refused her task.' }));
+  assert.match(stopped, /data-band="cannot-start"[^>]*role="alert"|role="alert"[^>]*data-band="cannot-start"/);
+  assert.match(stopped, /She can&#x27;t start|She can't start/);
+  assert.match(stopped, /The runtime refused her task\./);
   assert.match(stopped, /What you write waits for her\./);
-  assert.match(stopped, /href="\/nemia"[^>]*>(?:(?!<\/a>).)*Start her session/, 'Start her session leads to her page');
   const lost = renderToStaticMarkup(
     createElement(ChatLostBand, { since: '2026-10-15T21:57:00.000Z', now: new Date('2026-10-15T22:00:00.000Z') }),
   );
@@ -303,7 +315,10 @@ test("her face in the rail is called by the presence that gives it its expressio
   assert.equal(dockWords({ ...UP, unread: 2 }, 'open'), "Close Nemia's chat. 2 new answers.");
   assert.equal(dockWords({ ...UP, unread: 1 }, 'closed'), "Open Nemia's chat. 1 new answer.");
   assert.equal(
-    dockWords({ runsWaiting: 2, asksWaiting: 1, notSent: true, down: true, resting: false, answering: true, unread: 3 }, 'closed'),
+    dockWords(
+      { runsWaiting: 2, asksWaiting: 1, notSent: true, down: true, resting: false, cannotStart: null, answering: true, unread: 3 },
+      'closed',
+    ),
     "Open Nemia's chat. 2 wait on you.",
     'what waits on a person comes first, as her face does',
   );

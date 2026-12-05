@@ -1,14 +1,15 @@
 /**
- * The Nemia controller (the keeper): it owns Nemia's session against the factories' levels and her chat. Each beat (`keepOnce`, in
- * `nemia/keep.verb.ts`) it writes her task, her subscription and her record `session.json`. It wakes on the person's chat words, a level
+ * The Nemia controller (the keeper): it owns Nemia's session against the factories' levels and her chat. Each beat (`keepBeat`, in
+ * `nemia/keep.verb.ts`) it writes her task, her subscription and her record `session.json`, and where the beat fails, the record of why
+ * (`unkept.json`) and, once, a line of the feed. It wakes on the person's chat words, a level
  * and a subscription written, and its backstop is `KEEP_DEFAULTS.every`, 5 seconds.
  *
- * A verb: it reaches the runtime through the client, by `keepOnce`; run by `up` (`daemon/up.verb.ts`).
+ * A verb: it reaches the runtime through the client, by `keepBeat`; run by `up` (`daemon/up.verb.ts`).
  */
 import { Cause, Duration, Effect } from 'effect';
 import { CHAT_WRITTEN } from '../chat/chat.verb.ts';
 import { LEVELS_PREFIX } from '../factory/door/index.ts';
-import { KEEP_DEFAULTS, keepOnce, type KeepOptions } from '../nemia/keep.verb.ts';
+import { KEEP_DEFAULTS, keepBeat, type KeepOptions } from '../nemia/keep.verb.ts';
 import { paced } from '../forget/prune/free.verb.ts';
 import { SUBSCRIPTIONS_PREFIX } from '../subscription/subscription.store.ts';
 
@@ -20,7 +21,7 @@ import { SUBSCRIPTIONS_PREFIX } from '../subscription/subscription.store.ts';
 export const nemiaController = (options: Partial<KeepOptions> = {}) => {
   const o = { ...KEEP_DEFAULTS, ...options };
   const restAfterMs = Duration.toMillis(Duration.fromInputUnsafe(o.restAfter));
-  const beat = Effect.suspend(() => keepOnce(restAfterMs)).pipe(
+  const beat = Effect.suspend(() => keepBeat(restAfterMs)).pipe(
     Effect.catchCause((cause) => Effect.logWarning(`Nemia could not be kept this beat: ${Cause.pretty(cause)}`)),
   );
   return paced(() => beat, { every: o.every, wakes: { under: [CHAT_WRITTEN, LEVELS_PREFIX, SUBSCRIPTIONS_PREFIX] } });

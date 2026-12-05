@@ -45,6 +45,7 @@ const nemiaLevel = (over: Partial<NemiaLevel> = {}) =>
     allows: [],
     factories: [],
     untrusted: null,
+    unkept: null,
     ...over,
   }) satisfies NemiaLevel;
 
@@ -80,7 +81,7 @@ describe("NEMIA_STATE_WORDS: her session's state, said in the board's own words"
   test('the board says its own plain words, not the machine’s', () => {
     assert.deepEqual(
       NEMIA_STATES.map((state) => NEMIA_STATE_WORDS[state].word),
-      ['resting', 'starting', 'untrusted', 'starting', 'working', 'talking', 'stopping', 'stopped'],
+      ['resting', 'starting', 'untrusted', 'stuck', 'starting', 'working', 'talking', 'stopping', 'stopped'],
     );
   });
 });

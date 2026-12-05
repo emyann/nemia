@@ -29,7 +29,7 @@ import { until } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
 import { names } from './assessed.ts';
-import { keepOnce, nemiaSpec } from '../src/nemia/keep.verb.ts';
+import { keepBeat, keepOnce, nemiaSpec } from '../src/nemia/keep.verb.ts';
 import { nemiaController } from '../src/controller/nemia.verb.ts';
 import { LEVEL } from '../src/nemia/level.verb.ts';
 import { typed } from './typed.ts';
@@ -51,10 +51,12 @@ import {
   sessionFile,
   builtinDefinition,
   toldFile,
+  unkeptFile,
   untrustedFile,
   writeLevel,
   writeSession,
 } from '../src/nemia/level.store.ts';
+import { readFeed } from '../src/feed/feed.store.ts';
 import { listSubscriptions } from '../src/subscription/subscription.store.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { customInstructionsFile } from '../src/agents/read.store.ts';
@@ -374,7 +376,7 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
       assert.ok(denies.includes(`Edit(/${path.join(ROOT, 'brand-new')}/**)`), 'a folder the store gained is denied');
       assert.ok(denies.includes(`Edit(/${path.join(ROOT, 'daemon.json')})`), 'a file at the store top is denied');
       assert.ok(
-        [levelFile(ROOT), promptFile(ROOT), toldFile(ROOT), untrustedFile(ROOT), sessionFile(ROOT)].every((file) =>
+        [levelFile(ROOT), promptFile(ROOT), toldFile(ROOT), untrustedFile(ROOT), unkeptFile(ROOT), sessionFile(ROOT)].every((file) =>
           denies.includes(`Edit(/${file})`),
         ),
         "her level, her instruction and the keeper's records of the words she was told, of a trust refused and of her session are denied",
@@ -386,6 +388,7 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
           `Edit(/${promptFile(ROOT)})`,
           `Edit(/${toldFile(ROOT)})`,
           `Edit(/${untrustedFile(ROOT)})`,
+          `Edit(/${unkeptFile(ROOT)})`,
           `Edit(/${sessionFile(ROOT)})`,
           `Edit(/${chatDir(nemiaDir(ROOT))}/**)`,
         ],
@@ -923,6 +926,68 @@ test('a chat word wakes the keeper at the floor, and a key of no kind of hers wa
   await clock.adjust(1);
   await until(sub, () => clock.asked.length === 3, 'a beat at the chat word', { bell: clock.bell });
 });
+
+describe('A keeper that cannot file her says so where the person looks: her level, her chat and one line of the feed', () => {
+  heldDate(Date.parse('2026-10-07T08:00:00.000Z'));
+  const s = story(test);
+  const MARKER = 'quokka-refusal';
+  const refusing = (words: string) => ({
+    ...viewed(),
+    file: () => Effect.die(new Error(`${MARKER} ${words}`)),
+  });
+  const failed = async (words: string, engine: ReturnType<typeof viewed> = refusing(words)) => {
+    try {
+      await stage.runWith(engine, keepBeat());
+    } catch (err) {
+      return String(err);
+    }
+    return assert.fail('the beat did not fail');
+  };
+  const lines = () => readFeed(ROOT).lines.filter((l) => l.reason === 'NemiaUnkept');
+  s.test('REFUSED: beats that fail say why in her level and her chat, and the feed holds one line', async () => {
+    withPipao();
+    await level({ level: 'semi-auto' });
+    assert.match(await failed('first words'), new RegExp(MARKER));
+    const since = readUnkeptRecord().since;
+    vi.advanceTimersByTime(5000);
+    await failed('first words');
+    await failed('first words');
+    const said = await level({});
+    assert.equal(said.state, 'unkept');
+    assert.match(said.unkept?.message ?? '', new RegExp(MARKER));
+    assert.equal(said.unkept?.since, since, 'since is when the beats began to fail');
+    const place = nemiaChatPlace(ROOT);
+    assert.equal(place.wakes, false);
+    assert.match(place.whyNot ?? '', new RegExp(MARKER));
+    assert.equal(lines().length, 1, 'one line where the failing started, not one a beat');
+    assert.equal(lines()[0]?.type, 'Warning');
+    assert.match(lines()[0]?.note ?? '', new RegExp(MARKER));
+  });
+  s.test('the refusal changes its words: still one line, the words follow, since stays', async () => {
+    const since = readUnkeptRecord().since;
+    vi.advanceTimersByTime(5000);
+    await failed('second words');
+    assert.match(readUnkeptRecord().message, /second words/);
+    assert.equal(readUnkeptRecord().since, since);
+    assert.equal(lines().length, 1);
+  });
+  s.test('a beat that files her clears the record, and a later failure writes a second line', async () => {
+    const mended = await stage.runWith(viewed(), keepBeat());
+    assert.ok(mended.includes('file'));
+    assert.equal(fs.existsSync(unkeptFile(ROOT)), false);
+    const after = await level({});
+    assert.equal(after.unkept, null);
+    assert.equal(after.state, 'filed');
+    assert.equal(nemiaChatPlace(ROOT).whyNot, null);
+    await failed('third words', { ...viewed(), view: () => Effect.die(new Error(`${MARKER} third words`)) });
+    assert.equal(lines().length, 2, 'a fresh failure after a kept beat is said again');
+  });
+});
+
+/** The keeper's record of a failed beat, read from its file. */
+function readUnkeptRecord() {
+  return JSON.parse(fs.readFileSync(unkeptFile(ROOT), 'utf8')) as { message: string; since: string };
+}
 
 describe('A session filed with another definition than the one built in is rolled once nothing waits on it, and filed again with the built-in one', () => {
   heldDate(Date.parse('2026-10-11T08:00:00.000Z'));

@@ -92,6 +92,11 @@
       ]
     },
     {
+      "term": "Unkept",
+      "meaning": "where Nemia is when a filing is owed and the keeper's last beat failed (`NemiaState` `unkept`): the keeper tried to file or keep her and was refused. Its words and the time its beats began to fail are in `nemia level`'s `unkept` and her chat's `whyNot`, and the feed carries one `NemiaUnkept` line where the failing began; the keeper tries again each beat.",
+      "type": "NemiaState"
+    },
+    {
       "term": "Roll",
       "meaning": "the keeper's act (`NemiaAct` `roll`) that ends Nemia's open session once it was filed with another definition than the one the store ships and nothing waits on it: the record marked as for a rest, then her task stopped, so the next filing continues her conversation with the shipped definition. `outdatedOf` says it is due.",
       "type": "NemiaAct"

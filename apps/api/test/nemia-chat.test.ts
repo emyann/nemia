@@ -99,7 +99,7 @@ describe('A person talks with Nemia in her chat: a page of history, a send to he
       body.events.map((e) => (e as { text: string }).text),
       ['Two.', 'Three.'],
     );
-    assert.deepEqual(body.presence, { up: true, answering: true, waitsOnYou: 0, unread: 3, wakes: true });
+    assert.deepEqual(body.presence, { up: true, answering: true, waitsOnYou: 0, unread: 3, wakes: true, whyNot: null });
     assert.equal(body.before, 'm:1:e1:0');
     assert.equal((await asked('GET', '/api/nemia/chat?limit=0')).status, 422, 'a page of no size');
   });
@@ -207,7 +207,7 @@ describe('A person talks with Nemia in her chat: a page of history, a send to he
       const { sessionId } = withHer(['One.', 'Two.']);
       const first = await streamed(await app.request('/api/nemia/chat/stream'), (said) => textsOf(said).length >= 2);
       assert.equal(first[0]?.event, 'presence');
-      assert.deepEqual(JSON.parse(first[0].data), { up: true, answering: true, waitsOnYou: 0, unread: 2, wakes: true });
+      assert.deepEqual(JSON.parse(first[0].data), { up: true, answering: true, waitsOnYou: 0, unread: 2, wakes: true, whyNot: null });
       assert.deepEqual(textsOf(first), ['One.', 'Two.']);
       const cursor = first.filter((b) => b.id !== undefined).at(-1)?.id;
       assert.equal(cursor, '1.2.0.0.0.0.0.0.0');

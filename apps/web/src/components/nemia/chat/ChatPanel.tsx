@@ -24,14 +24,14 @@ import { useEffect } from 'react';
 import { Refusal } from '@/components/gate/Ask';
 import { CutFrame } from '@/components/look';
 import { askInWords, wordsAnswer } from '@/lib/chatFollowing';
-import { composerButton, composerWords, NEMIA_STATE_WORDS } from '@/lib/nemia';
+import { composerButton, composerWords } from '@/lib/nemia';
 import type { NemiaLevel } from '@/lib/api/nemia';
 import type { Presence } from '@/lib/presence';
 import type { NemiaChat } from '@/lib/useNemiaChat';
 import { cn } from '@/lib/utils';
 import { Composer } from '@/components/conversation/Composer';
 import { TalkEmpty } from '@/components/conversation/Talk';
-import { ChatLostBand, ChatRetryingBand, ChatStoppedBand, ChatUnreadableBand } from './ChatBand';
+import { ChatCannotStartBand, ChatLostBand, ChatRetryingBand, ChatUnreadableBand } from './ChatBand';
 import { ChatEmpty } from './ChatEmpty';
 import { ChatHeader, type ChatMode } from './ChatHeader';
 import { ChatKeptMessage } from './ChatKept';
@@ -97,9 +97,9 @@ export function ChatPanel({ chat, nemia, presence, atWork, now, mode, onClose }:
       data-chat-panel={mode}
       className={cn('flex h-full min-w-0 min-h-0 flex-col gap-3.5', mode === 'page' && 'px-4.5 pt-4 pb-4.5')}
     >
-      <ChatHeader nemia={nemia} presence={presence} now={now} mode={mode} onClose={onClose} />
+      <ChatHeader nemia={nemia} presence={presence} mode={mode} onClose={onClose} />
       <hr className="shrink-0 border-outline-variant" />
-      {presence.down && nemia !== undefined && !unreadable && <ChatStoppedBand words={NEMIA_STATE_WORDS[nemia.state].title} />}
+      {presence.down && presence.cannotStart !== null && !unreadable && <ChatCannotStartBand words={presence.cannotStart} />}
       {retrying !== null && <ChatRetryingBand why={retrying} />}
       {unreadable && <ChatUnreadableBand why={state.error ?? ''} />}
       {state.events.length > 0 ? (

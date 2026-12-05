@@ -568,6 +568,7 @@ export const EVENT_REASONS = [
   'CardWaitStalled',
   'CardWaitFreed',
   'LeftEnded',
+  'NemiaUnkept',
   'Ungranted',
 ] as const;
 
@@ -1111,12 +1112,13 @@ export const TICKET_STATES = ['waiting', 'claimable', 'claimed', 'expired'] as c
  * Where Nemia's session is (`nemiaStateOf`, agent-orchestrator's src/nemia/nemia.ts), the one word `NemiaLevel.state` serves: `resting`, no
  * task of hers open and nobody wanting her, or her last task put to rest by the keeper and settled; `due`, wanted (a factory above
  * `manual`, or a word of the person's waiting in her chat), no task open, and her last task, if any, put to rest or ended and spoken to
- * since; `untrusted`, as `due` but her folder not trusted by her harness, which the keeper trusts before it files her; `filed`, her task
- * open while some factory is above `manual`, not yet subscribed as hers; `kept`, open and subscribed, operating; `talking`, open with
+ * since; `untrusted`, as `due` but her folder not trusted by her harness, which the keeper trusts before it files her; `unkept`, as `due`
+ * but the keeper's last beat failed, its words in `nemia level`; `filed`, her task open while some factory is above `manual`, not yet
+ * subscribed as hers; `kept`, open and subscribed, operating; `talking`, open with
  * every factory at `manual`, in conversation with the person; `leaving`, put to rest by the keeper and not yet settled; `stopped`, her
  * task ended with no rest of the keeper's and the person silent since.
  */
-export const NEMIA_STATES = ['resting', 'due', 'untrusted', 'filed', 'kept', 'talking', 'leaving', 'stopped'] as const;
+export const NEMIA_STATES = ['resting', 'due', 'untrusted', 'unkept', 'filed', 'kept', 'talking', 'leaving', 'stopped'] as const;
 
 /** One of `NEMIA_STATES`. */
 export type NemiaState = (typeof NEMIA_STATES)[number];

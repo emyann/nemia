@@ -7,7 +7,16 @@ import assert from 'node:assert/strict';
 import { cuesOf, faceOf, UP, type Presence } from '../src/lib/presence.ts';
 
 /** Every presence holding at once. */
-const ALL: Presence = { runsWaiting: 2, asksWaiting: 1, notSent: true, down: true, resting: true, answering: true, unread: 1 };
+const ALL: Presence = {
+  runsWaiting: 2,
+  asksWaiting: 1,
+  notSent: true,
+  down: true,
+  resting: true,
+  cannotStart: 'x',
+  answering: true,
+  unread: 1,
+};
 
 describe("faceOf, cuesOf: the face and the cues of every presence that holds, in the owner's order", () => {
   test('the face is the first presence that holds in the owner’s order, each winner taken away in turn', () => {

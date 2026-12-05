@@ -34,6 +34,12 @@ export const NEMIA_STATE_WORDS: Record<NemiaState, { word: string; title: string
     hue: 'failure',
     restart: false,
   },
+  unkept: {
+    word: 'stuck',
+    title: 'Wanted, but the keeper could not start her session. It tries again every few seconds.',
+    hue: 'failure',
+    restart: false,
+  },
   filed: { word: 'starting', title: 'Filed: her session is starting.', hue: 'grey', restart: false },
   kept: { word: 'working', title: 'Her session is open and the keeper keeps her.', hue: 'alive', restart: false },
   talking: { word: 'talking', title: 'Her session is open at Manual, for your conversation.', hue: 'alive', restart: false },
@@ -117,20 +123,17 @@ export const PRUNE_WORDS =
   'She keeps these facts herself, and the board only reads them. To have her forget one, or correct it, ask her to in her session.';
 
 /**
- * The one line under her name in her chat's header, off what the api answers of her and where she is (`presence`): `Down since 6:10 PM`
- * while her session is not up and no message would start it, `Resting` where one would, `Answering` while a turn is in progress, else
+ * The one line under her name in her chat's header, off what the api answers of her and where she is (`presence`): `Stuck`
+ * while her session is not up and the api says why no message starts it, `Down` while it is not up and nothing says why (before the first
+ * read, or her chat unread), `Resting` where one would, `Answering` while a turn is in progress, else
  * `Up: her session runs`, each followed by what her sessions cost where the api counted it. The cost is what her ended sessions cost, whole
  * (`spendWords`, which the header carries as its title), never a day's: nothing the board reads counts a day of hers.
  * @param nemia What the api answers of her, or undefined while it is unread.
  * @param presence Where she is: down, answering, or with a message not sent.
- * @param now The instant it is now, against which the time she went down is said.
  */
-export function chatHeaderLine(nemia: NemiaLevel | undefined, presence: Presence, now: Date) {
+export function chatHeaderLine(nemia: NemiaLevel | undefined, presence: Presence) {
   const spent = nemia?.spend ? ` · ${dollars(nemia.spend.usd)}` : '';
-  if (presence.down) {
-    const since = nemia?.since === null || nemia?.since === undefined ? null : new Date(nemia.since);
-    return `Down${since === null ? '' : ` since ${clockWord(since, now)}`}${spent}`;
-  }
+  if (presence.down) return `${presence.cannotStart === null ? 'Down' : 'Stuck'}${spent}`;
   if (presence.resting) return `Resting${spent}`;
   if (presence.answering) return `Answering${spent}`;
   return `Up: her session runs${spent}`;

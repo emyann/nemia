@@ -30,11 +30,15 @@ const spendLine = ({ usd, measured, unmeasured }: NonNullable<Level['spend']>) =
 /** What `nemia level` prints of the keeper's trust of her folder refused: its words, which name the fix. */
 const untrustedLine = (untrusted: string) => `her folder could not be trusted, so her session is not filed: ${untrusted}`;
 
+/** What `nemia level` prints of the keeper's last beat failing: since when, and the refusal's words. */
+const unkeptLine = ({ message, since }: NonNullable<Level['unkept']>) => `the keeper could not keep her since ${since}: ${message}`;
+
 /** What `nemia level` says of each state she can be in, after `she is <state>:`. */
 const STATE_LINES: Record<NemiaState, string> = {
   resting: 'no task of hers is open and nobody wants her; a message in her chat wakes her',
   due: 'she is wanted and no task is open; the keeper files her at its next beat (nemia up, or the api, keeps her)',
   untrusted: 'she is wanted, but her folder is not trusted, so the keeper cannot file her',
+  unkept: 'she is wanted, but the keeper could not file her at its last beat; it tries again at each beat',
   filed: 'her task is filed and not yet subscribed as hers',
   kept: 'her task is open and the keeper keeps her',
   talking: 'her task is open at manual, in conversation with you',
@@ -61,11 +65,12 @@ export function levelLines(data: Level) {
       : []),
   ];
   const trust = data.untrusted === null ? [] : [untrustedLine(data.untrusted)];
+  const unkept = data.unkept === null ? [] : [unkeptLine(data.unkept)];
   const reach = data.reach.length ? ['reach her:', ...data.reach.map((line) => `  ${line}`)] : [];
   const allows = data.allows.length
     ? ['allowed at a prompt, beyond what is built in (her folder’s local settings):', ...data.allows.map((rule) => `  ${rule}`)]
     : [];
-  return [head, ...factories, ...sessionLines(data), ...trust, ...spent, ...state, ...reach, ...allows];
+  return [head, ...factories, ...sessionLines(data), ...trust, ...unkept, ...spent, ...state, ...reach, ...allows];
 }
 
 /** A level by its word. */

@@ -35,12 +35,14 @@ export type HerSubscription = { task: string; scoped: boolean; selected: boolean
  * none reads as outdated). `up`: her session hears what is said
  * to it. `owed`: her chat holds an entry not yet said to her. `asking`: her session holds a question open on the person. `closing`: the
  * chat holds an ask whose mark no longer says what became of its call. `answered`: the chat holds an answer of the person's not yet
- * carried to her. Each flag left out reads as false.
+ * carried to her. `unkept`: the keeper's record says its last beat failed (`unkept.json`), which owes nothing more nor less: the next beat
+ * tries what is owed again. Each flag left out reads as false.
  */
 export type Keeping = {
   above: boolean;
   task?: string;
   trusted?: boolean;
+  unkept?: boolean;
   rested?: boolean;
   stoppedMarked?: boolean;
   heard?: boolean;

@@ -65,6 +65,12 @@ export const sessionFile = (home: string) => path.join(nemiaDir(home), 'session.
 export const untrustedFile = (home: string) => path.join(nemiaDir(home), 'untrusted.json');
 
 /**
+ * The keeper's record of why its last beat failed, there only while its beats fail (`writeUnkept`).
+ * @param home The store's root folder.
+ */
+export const unkeptFile = (home: string) => path.join(nemiaDir(home), 'unkept.json');
+
+/**
  * What is built in with her, a plugin folder her inside session loads: her definition, `agents/nemia.md`, and her skills, `skills/`,
  * which the store's MCP port serves too, to a session outside the store (`NEMIA_SKILLS`).
  */
@@ -231,9 +237,9 @@ export function ownBin(root: string = PACKAGE) {
 /**
  * The deny rules on every write in the store `root` but her own folder's: an `Edit` rule on each entry at its top, a folder's whole, the
  * rules for auto among them whether or not their folder is there yet (`POLICY_FOLDER`), and on her level, her instruction, the record
- * of the custom words she was told (`toldFile`), why her folder could not be trusted (`untrustedFile`) and the keeper's record of her
- * session (`sessionFile`), the five files of her folder she does not own, and her chat's. Read at each filing, so a folder the
- * store gains is denied at the next.
+ * of the custom words she was told (`toldFile`), why her folder could not be trusted (`untrustedFile`), why the keeper's last beat
+ * failed (`unkeptFile`) and the keeper's record of her session (`sessionFile`), the six files of her folder she does not own, and her
+ * chat's. Read at each filing, so a folder the store gains is denied at the next.
  * @param home The store's root folder, whose entries are denied.
  */
 export function storeDenies(home: string) {
@@ -255,6 +261,7 @@ export function storeDenies(home: string) {
     `Edit(/${promptFile(home)})`,
     `Edit(/${toldFile(home)})`,
     `Edit(/${untrustedFile(home)})`,
+    `Edit(/${unkeptFile(home)})`,
     `Edit(/${sessionFile(home)})`,
     `Edit(/${path.join(nemiaDir(home), 'chat')}/**)`,
   ];
@@ -310,14 +317,14 @@ export function herTasks(home: string) {
 
 /**
  * Her chat as the chat's verbs and its delivery are given it: her tasks, oldest first (`herTasks`), her folder, and whether a message
- * starts her where no task of hers is open (`wakes`): so, but while the keeper's record says it could not trust her folder.
+ * starts her where no task of hers is open (`wakes`) and, where it does not, why (`whyNot`): the keeper's record of why it could not trust
+ * her folder, else of why its last beat failed.
  * @param home The store's root folder.
  */
-export const nemiaChatPlace = (home: string) => ({
-  tasks: herTasks(home),
-  dir: nemiaDir(home),
-  wakes: readUntrusted(home) === undefined,
-});
+export const nemiaChatPlace = (home: string) => {
+  const whyNot = readUntrusted(home) ?? readUnkept(home)?.message ?? null;
+  return { tasks: herTasks(home), dir: nemiaDir(home), wakes: whyNot === null, whyNot };
+};
 
 /**
  * Writes `text` as the instruction her session is filed with (`promptFile`), and answers the file.
@@ -394,6 +401,39 @@ export function readUntrusted(home: string) {
   }
   const read = Schema.decodeUnknownResult(Schema.fromJsonString(UntrustedSchema))(text);
   return Result.isSuccess(read) ? read.success.refused : undefined;
+}
+
+/** The keeper's record of a failed beat: the refusal's words and when its beats began to fail. */
+export type Unkept = { message: string; since: string };
+
+const UnkeptSchema = Schema.Struct({ message: Schema.String, since: Schema.String });
+
+/**
+ * Records why the keeper's last beat failed (`unkeptFile`), written whole, or, where `unkept` is undefined, removes the record: the
+ * beat kept her.
+ * @param home The store's root folder.
+ * @param unkept The refusal's words and when the beats began to fail, or undefined where the beat kept her.
+ */
+export function writeUnkept(home: string, unkept: Unkept | undefined) {
+  if (unkept === undefined) return fs.rmSync(unkeptFile(home), { force: true });
+  fs.mkdirSync(nemiaDir(home), { recursive: true });
+  writeWhole(unkeptFile(home), `${JSON.stringify(unkept)}\n`);
+}
+
+/**
+ * The keeper's record of why its last beat failed (`unkeptFile`), or undefined where it kept none, or one that does not read as one.
+ * @param home The store's root folder.
+ */
+export function readUnkept(home: string) {
+  let text: string;
+  try {
+    text = fs.readFileSync(unkeptFile(home), 'utf8');
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw err;
+  }
+  const read = Schema.decodeUnknownResult(Schema.fromJsonString(UnkeptSchema))(text);
+  return Result.isSuccess(read) ? { ...read.success } : undefined;
 }
 
 /**

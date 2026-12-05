@@ -52,6 +52,7 @@ async function expectClosed(page: Page) {
     notSent: false,
     down: false,
     resting: false,
+    cannotStart: null,
     answering: api.answering,
     unread: api.unread,
   };

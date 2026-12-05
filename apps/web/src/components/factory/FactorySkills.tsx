@@ -187,17 +187,17 @@ export function SkillsTable({
                 Skill
               </Label>
             </Column>
-            <Column id="held" allowsSorting className={cn(HEAD, 'w-[150px]')}>
+            <Column id="held" allowsSorting className={cn(HEAD, 'w-[140px]')}>
               <Label size="small" component="span">
                 Held in
               </Label>
             </Column>
-            <Column id="reach" allowsSorting className={cn(HEAD, 'w-[170px]')}>
+            <Column id="reach" allowsSorting className={cn(HEAD, 'w-[160px]')}>
               <Label size="small" component="span">
                 Reaches
               </Label>
             </Column>
-            <Column id="on" allowsSorting className={cn(HEAD, 'w-[130px]')}>
+            <Column id="on" allowsSorting className={cn(HEAD, 'w-[200px]')}>
               <Label size="small" component="span">
                 On
               </Label>

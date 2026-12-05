@@ -8,25 +8,25 @@ const MIXED = {
   factory: 'acme',
   home: true,
   sources: [
-    { heldIn: 'home', volume: null, file: '/srv/acme/home/.claude/settings.json', readBy: 'sessions-in-home', error: null },
-    { heldIn: 'repository', volume: 'api', file: '/srv/api/.claude/settings.json', readBy: 'sessions-in-repository', error: null },
-    { heldIn: 'shared', volume: 'notes', file: '/srv/notes/.claude/settings.json', readBy: 'no-session', error: null },
+    { heldIn: 'home', volume: null, file: '/srv/acme/home/settings.json', readBy: 'sessions-in-home', error: null },
+    { heldIn: 'repository', volume: 'api', file: '/srv/api/settings.json', readBy: 'sessions-in-repository', error: null },
+    { heldIn: 'shared', volume: 'notes', file: '/srv/notes/settings.json', readBy: 'no-session', error: null },
   ],
   rules: [
-    { rule: 'Bash(ls)', effect: 'allow', heldIn: 'home', volume: null, file: '/srv/acme/home/.claude/settings.json' },
-    { rule: 'Bash(rm:*)', effect: 'deny', heldIn: 'home', volume: null, file: '/srv/acme/home/.claude/settings.json' },
-    { rule: 'Bash(git push:*)', effect: 'ask', heldIn: 'repository', volume: 'api', file: '/srv/api/.claude/settings.json' },
-    { rule: 'Read(.env)', effect: 'deny', heldIn: 'shared', volume: 'notes', file: '/srv/notes/.claude/settings.json' },
+    { rule: 'Bash(ls)', effect: 'allow', heldIn: 'home', volume: null, file: '/srv/acme/home/settings.json' },
+    { rule: 'Bash(rm:*)', effect: 'deny', heldIn: 'home', volume: null, file: '/srv/acme/home/settings.json' },
+    { rule: 'Bash(git push:*)', effect: 'ask', heldIn: 'repository', volume: 'api', file: '/srv/api/settings.json' },
+    { rule: 'Read(.env)', effect: 'deny', heldIn: 'shared', volume: 'notes', file: '/srv/notes/settings.json' },
   ],
   offered: { everyRun: ['house-style'], byRepository: [{ volume: 'api', names: ['repo-tips'] }] },
   steps: [
     {
-      workflow: 'ship',
-      step: 'build',
-      agent: 'ada',
+      workflow: 'deliver',
+      step: 'draft',
+      agent: 'implementer',
       startsIn: 'home',
       rulesFrom: [{ heldIn: 'home', volume: null }],
-      fence: [{ key: 'disallowedTools', value: 'Bash(curl:*)' }],
+      fence: [{ key: 'budget', value: '5' }],
       named: [
         { name: 'repo-tips', from: 'agent' },
         { name: 'ledger', from: 'step' },
@@ -34,8 +34,8 @@ const MIXED = {
       mcp: ['docs'],
     },
     {
-      workflow: 'ship',
-      step: 'check',
+      workflow: 'deliver',
+      step: 'verify',
       agent: null,
       startsIn: 'workspace',
       rulesFrom: [{ heldIn: 'repository', volume: 'api' }],
@@ -62,8 +62,8 @@ export const Mixed: Story = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-permission-source="notes"] [data-permission-rule="Read(.env)"]')).not.toBeNull();
     await expect(canvasElement.querySelector('[data-permission-source="notes"] [data-read-by-words]')).toHaveTextContent('no session');
-    await expect(canvasElement.querySelector('[data-permission-step="ship/check"]')).toHaveAttribute('data-starts-in', 'workspace');
-    await expect(canvasElement.querySelector('[data-permission-step="ship/build"]')).toHaveTextContent('Agent: ada');
+    await expect(canvasElement.querySelector('[data-permission-step="deliver/verify"]')).toHaveAttribute('data-starts-in', 'workspace');
+    await expect(canvasElement.querySelector('[data-permission-step="deliver/draft"]')).toHaveTextContent('Agent: implementer');
   },
 };
 
@@ -81,14 +81,14 @@ export const Broken: Story = {
   args: {
     permissions: {
       ...MIXED,
-      sources: [{ ...MIXED.sources[0], error: '/srv/acme/home/.claude/settings.json is not JSON. Fix the file, or remove it.' }],
+      sources: [{ ...MIXED.sources[0], error: '/srv/acme/home/settings.json is not JSON. Fix the file, or remove it.' }],
       rules: [],
       steps: [],
-      unloaded: [{ workflow: 'ship', message: 'build: says no place.' }],
+      unloaded: [{ workflow: 'deliver', message: 'build: says no place.' }],
     },
   },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-permission-error]')).not.toBeNull();
-    await expect(canvasElement.querySelector('[data-unloaded="ship"]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-unloaded="deliver"]')).not.toBeNull();
   },
 };

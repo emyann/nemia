@@ -206,6 +206,7 @@ const PINNED: Record<string, string[]> = {
     'factoryImported',
     'factoryHomeOf',
     'factoryRulesOf',
+    'homeAt',
     'rulesHold',
     'stepStartsIn',
     'FACTORY_RESOLVE',

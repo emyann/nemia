@@ -30,7 +30,7 @@ test("a factory's permissions list every rule with its origin and each step's re
   const bn = path.basename(b).toLowerCase();
   addFactory({ name: 'permitted', volumes: [`${a}:rw`, `${b}:ro`], template: { source: '/t/team', version: '0.1.0', params: {} } });
   const tree = path.join(root, 'factories', 'permitted', 'tree');
-  write(path.join(tree, 'factory.json'), JSON.stringify({ workflows: ['ship'], hires: {} }));
+  write(path.join(tree, 'factory.json'), JSON.stringify({ workflows: ['deliver'], hires: {} }));
   write(
     path.join(tree, 'home', '.claude', 'settings.json'),
     JSON.stringify({ permissions: { allow: ['Bash(ls)'], deny: ['Bash(rm:*)'] } }),
@@ -40,9 +40,9 @@ test("a factory's permissions list every rule with its origin and each step's re
   skillIn(a, 'tips');
   write(path.join(tree, 'workflows', 'skills', 'ledger', 'SKILL.md'), '---\nname: ledger\ndescription: Does ledger.\n---\nBody.\n');
   write(path.join(b, '.claude', 'settings.json'), JSON.stringify({ permissions: { deny: ['Read(.env)'] } }));
-  write(path.join(tree, 'workflows', 'agents', 'ada.md'), '---\nharness: claude\nskills: [tips]\nmcp: [docs]\n---\nYou build.\n');
-  write(path.join(tree, 'workflows', 'ship', 'build.md'), '---\nplace: git\nagent: ada\nskills: [ledger]\n---\nBuild it.\n');
-  write(path.join(tree, 'workflows', 'ship', 'check.md'), '---\nplace: git\nharness: codex\nafter: [build]\n---\nCheck it.\n');
+  write(path.join(tree, 'workflows', 'agents', 'implementer.md'), '---\nharness: claude\nskills: [tips]\nmcp: [docs]\n---\nYou draft.\n');
+  write(path.join(tree, 'workflows', 'deliver', 'draft.md'), '---\nplace: git\nagent: implementer\nskills: [ledger]\n---\nDraft it.\n');
+  write(path.join(tree, 'workflows', 'deliver', 'verify.md'), '---\nplace: git\nharness: codex\nafter: [draft]\n---\nVerify it.\n');
   try {
     const res = await app.request('/api/factories/permitted/permissions');
     assert.equal(res.status, 200);
@@ -65,18 +65,18 @@ test("a factory's permissions list every rule with its origin and each step's re
         [bn, 'no-session'],
       ],
     );
-    const build = body.steps.find((s) => s.step === 'build');
-    const check = body.steps.find((s) => s.step === 'check');
-    assert.equal(build?.agent, 'ada');
-    assert.equal(build?.startsIn, 'home');
-    assert.deepEqual(build?.rulesFrom, [{ heldIn: 'home', volume: null }]);
-    assert.deepEqual(build?.mcp, ['docs']);
-    assert.deepEqual(build?.named, [
+    const drafted = body.steps.find((s) => s.step === 'draft');
+    const verified = body.steps.find((s) => s.step === 'verify');
+    assert.equal(drafted?.agent, 'implementer');
+    assert.equal(drafted?.startsIn, 'home');
+    assert.deepEqual(drafted?.rulesFrom, [{ heldIn: 'home', volume: null }]);
+    assert.deepEqual(drafted?.mcp, ['docs']);
+    assert.deepEqual(drafted?.named, [
       { name: 'tips', from: 'agent' },
       { name: 'ledger', from: 'step' },
     ]);
-    assert.equal(check?.startsIn, 'workspace');
-    assert.deepEqual(check?.rulesFrom, [{ heldIn: 'repository', volume: an }]);
+    assert.equal(verified?.startsIn, 'workspace');
+    assert.deepEqual(verified?.rulesFrom, [{ heldIn: 'repository', volume: an }]);
     assert.ok(body.offered.everyRun.includes('homely'));
     assert.deepEqual(body.offered.byRepository, [{ volume: an, names: ['tips'] }]);
     assert.deepEqual(body.unloaded, []);

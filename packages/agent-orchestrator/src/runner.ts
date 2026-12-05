@@ -186,7 +186,8 @@ export {
 export { cardSkills, isBuiltinPlace, lookupRoots, oneFolder, preloads, skillsFor, skillVersion } from './skills/read.store.ts';
 export { BUILTIN_SKILLS, type Places, volumeSkillsOf, homeSkillsOff, type HeldSkill, type LibraryVolume } from './skills/read.store.ts';
 export { offeredNamesOf, skillReachOf } from './skills/skills.ts';
-export { factoryRulesOf, rulesHold, type FactoryRule, type RulesSource, type RulesVolume } from './rules/index.ts';
+export { rulesHold } from './rules/rules.ts';
+export { factoryRulesOf, type FactoryRule, type RulesSource, type RulesVolume } from './rules/read.store.ts';
 export { stepStartsIn } from './filed/filed.ts';
 export { homeAt } from './frozen/frozen.store.ts';
 export { agentsFor, agentVersion, customInstructionsFile, loadAgents, readCustomInstructions } from './agents/read.store.ts';

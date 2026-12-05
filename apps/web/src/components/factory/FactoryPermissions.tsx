@@ -132,7 +132,7 @@ export function PermissionsView({ permissions }: { permissions: FactoryPermissio
         </Body>
         {sources.length === 0 ? (
           <Body size="medium" colorRole="on-surface-variant" data-permissions-none>
-            No settings file was found in the factory's home or its volumes. Rules go in .claude/settings.json under "permissions".
+            No settings file was found in the factory's home or its volumes. Rules go in a settings file's permissions list.
           </Body>
         ) : (
           sources.map((source) => (
@@ -152,7 +152,7 @@ export function PermissionsView({ permissions }: { permissions: FactoryPermissio
         </Body>
         {steps.length === 0 && unloaded.length === 0 ? (
           <Body size="medium" colorRole="on-surface-variant" data-steps-none>
-            This factory runs no workflow yet. Attach one: nemia workflows attach.
+            This factory runs no workflow yet.
           </Body>
         ) : (
           steps.map((step) => <StepBlock key={`${step.workflow}/${step.step}`} step={step} />)

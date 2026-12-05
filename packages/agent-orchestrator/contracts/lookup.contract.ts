@@ -1,7 +1,8 @@
 /**
  * Which of the lookup roots a name is read from (agent-orchestrator, src/skills/skills.ts, `lookedUp`): the roots in the order a name
- * is looked for (`lookupRoots`) — the workflow's own root, then the own folder (`.claude/`) of each volume of the factory, the run's
- * repository first, then the store's library — each with the repository whose places — its `workflows/` and its `.claude/` — it is one
+ * is looked for (`lookupRoots`) — the workflow's own root, then each volume of the factory, the run's repository first, each by its own
+ * folder (`.claude/`) and then the skills its dependencies ship under the paths it declares, then the store's library — each with the
+ * repository whose places — its `workflows/` and its `.claude/` — it is one
  * of, if any, whether it holds the name, whether it is the store's library (the person's `workflows/`, where it is not the workflow's
  * own root), and whether it is a volume's own folder; and whether the factory the run is in has added the name from the library. A
  * library root is read from only for a name the factory has added: a factory resolves a library item once it has added it, and never
@@ -14,14 +15,17 @@ import { type Implementation, spec } from '@emyann/tsverify';
 
 /**
  * A lookup root as the decider reads it: the repository it is a place of (none for a root of no repository), whether it holds the name,
- * whether it is the store's library, which a factory reads only for a name it has added, and whether it is a volume's own folder
- * (`<volume>/.claude/`), the run's repository's among them.
+ * whether it is the store's library, which a factory reads only for a name it has added, whether it is a volume's (`volume`, the run's
+ * repository's among them): its own folder (`<volume>/.claude/`), or, `dependency`, the skills its dependencies ship, found under the
+ * paths the volume declares (`node_modules/*\/skills/*`), right after its own folder. A volume's own skill and its dependency's of one
+ * name are one volume's: its own is read, as a project's skill is read before a package's, and no refusal names them.
  */
 export type LookupRoot = {
   readonly repo: string | undefined;
   readonly has: boolean;
   readonly library: boolean;
   readonly volume: boolean;
+  readonly dependency: boolean;
 };
 
 /**
@@ -43,11 +47,17 @@ const noneBefore = (roots: readonly LookupRoot[], at: number, added: boolean) =>
 /** Whether the root `at` is there, holds the name and may be read for it. */
 const holds = (roots: readonly LookupRoot[], at: number, added: boolean) => at >= 0 && at < roots.length && reads(roots[at], added);
 
-/** Whether a root after `at` holds the name where it may be read and is the other place of the repository `at` is a place of. */
+/**
+ * Whether a root after `at` holds the name where it may be read and is the other place of the repository `at` is a place of: its
+ * `workflows/` or its `.claude/`, never the skills its dependencies ship.
+ */
 const heldAgain = (roots: readonly LookupRoot[], at: number, added: boolean) => {
   const first = roots[at];
   return (
-    first !== undefined && first.repo !== undefined && roots.slice(at + 1).some((root) => reads(root, added) && root.repo === first.repo)
+    first !== undefined &&
+    first.repo !== undefined &&
+    !first.dependency &&
+    roots.slice(at + 1).some((root) => reads(root, added) && !root.dependency && root.repo === first.repo)
   );
 };
 
@@ -64,13 +74,20 @@ const heldByAnotherVolume = (roots: readonly LookupRoot[], at: number, added: bo
 const lookedUpSpec = spec<(roots: readonly LookupRoot[], added: boolean) => Looked>({
   /**
    * `lookupRoots` gives the workflow's own root, a root per volume and the store's `workflows/`, bounded here for the solver; the library
-   * is no volume, a volume's own folder is a place of its volume, and no two volumes are one repository, each volume being a folder of
-   * its own.
+   * is no volume, a volume's root is a place of its volume, dependencies are a volume's, and each volume gives one own folder and one
+   * set of dependencies at most, its own folder first.
    */
   requires: ({ input: [roots] }) =>
     roots.length <= 6 &&
     roots.every((root) => !root.volume || (!root.library && root.repo !== undefined)) &&
-    roots.every((root, i) => !root.volume || roots.slice(i + 1).every((other) => !other.volume || other.repo !== root.repo)),
+    roots.every((root) => !root.dependency || root.volume) &&
+    roots.every(
+      (root, i) =>
+        !root.volume ||
+        roots
+          .slice(i + 1)
+          .every((other) => !other.volume || other.repo !== root.repo || (!root.dependency && other.dependency)),
+    ),
   ensures: {
     firstWins: {
       description: 'A name is read from the first root that holds it where it may be read',
@@ -95,6 +112,12 @@ const lookedUpSpec = spec<(roots: readonly LookupRoot[], added: boolean) => Look
       condition: ({ input: [roots, added], output }) =>
         output.kind !== 'both' ||
         (output.again > output.at && holds(roots, output.again, added) && roots[output.again]?.repo === roots[output.at]?.repo),
+    },
+    ownOverItsDependencies: {
+      description:
+        "A volume's own skill and one its dependencies ship are never refused as one repository's two places: its own folder is read first",
+      condition: ({ input: [roots], output }) =>
+        output.kind !== 'both' || (roots[output.at]?.dependency !== true && roots[output.again]?.dependency !== true),
     },
     twoVolumesRefused: {
       description:

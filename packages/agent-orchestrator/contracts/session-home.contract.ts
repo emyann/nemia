@@ -213,10 +213,11 @@ export type MemoryFilesOf = Implementation<typeof memoryFilesSpec>;
 
 /**
  * Where a folder whose skills a session could list stands in the run: the factory's home (`home`), the repository the run works in, its
- * workspace (`worked`), a read-only volume the factory shares with every run (`shared`), or another repository of the factory, mounted
- * read-only to this run (`another-repository`).
+ * workspace (`worked`), the skills that repository's dependencies ship under the paths its volume declares, copied at start into the
+ * run's plugin since no harness lists a skill there (`dependency`), a read-only volume the factory shares with every run (`shared`), or
+ * another repository of the factory, mounted read-only to this run (`another-repository`).
  */
-export type SkillLayer = 'home' | 'worked' | 'shared' | 'another-repository';
+export type SkillLayer = 'home' | 'worked' | 'dependency' | 'shared' | 'another-repository';
 
 /** A folder a session could list the skills of: its absolute path, where it stands, and whether its volume's skills switch is on. */
 export type SkillSource = { readonly path: string; readonly layer: SkillLayer; readonly switchedOn: boolean };
@@ -230,7 +231,8 @@ const offeredSkillFoldersSpec = spec<(sources: readonly SkillSource[]) => readon
     sources.length <= 5 &&
     sources.every((s, i) => s.path.startsWith('/') && sources.slice(i + 1).every((t) => t.path !== s.path)) &&
     ofLayer(sources, 'home').length <= 1 &&
-    ofLayer(sources, 'worked').length <= 1,
+    ofLayer(sources, 'worked').length <= 1 &&
+    ofLayer(sources, 'dependency').length <= 1,
   ensures: {
     homeOffered: {
       description: "The factory's home's skills are offered to every session, with no switch",
@@ -239,6 +241,12 @@ const offeredSkillFoldersSpec = spec<(sources: readonly SkillSource[]) => readon
     workedBySwitch: {
       description: "The skills of the repository the run works in are offered exactly when its volume's switch is on",
       condition: ({ input: [sources], output }) => ofLayer(sources, 'worked').every((s) => output.includes(s.path) === s.switchedOn),
+    },
+    dependencyBySwitch: {
+      description:
+        "The skills the run's repository's dependencies ship are offered exactly when that repository's switch is on: they are its skills",
+      condition: ({ input: [sources], output }) =>
+        ofLayer(sources, 'dependency').every((s) => output.includes(s.path) === s.switchedOn),
     },
     sharedBySwitch: {
       description: "A shared read-only folder's skills are offered to every run exactly when its switch is on",

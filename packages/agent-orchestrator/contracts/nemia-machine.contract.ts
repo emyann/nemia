@@ -137,6 +137,12 @@ const nemiaMoveSpec = spec<(from: NemiaState, act: NemiaAct, above: boolean) => 
         act !== 'rest' ||
         (from === 'talking' ? goes(output, 'leaving') : from === 'leaving' ? output.kind === 'stays' : output.kind === 'refused'),
     },
+    aRollEndsALiveSession: {
+      description:
+        'A roll moves her from kept or talking to leaving, whatever the level, and is refused from every other state: the filing after it is owed by the facts it leaves',
+      condition: ({ input: [from, act], output }) =>
+        act !== 'roll' || (from === 'kept' || from === 'talking' ? goes(output, 'leaving') : output.kind === 'refused'),
+    },
     anEndMarkedOnlyWhileStopped: {
       description: 'Her task’s end with no rest is marked only while she is stopped, and the mark leaves her stopped',
       condition: ({ input: [from, act], output }) =>

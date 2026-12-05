@@ -2,12 +2,14 @@
  * Nemia's folder in the store, `$WF_ROOT/nemia/`: the person's level (`level.json`, written by `nemia level` alone), her memory
  * (`memory/`, written by her session alone, read here), the instruction her session is filed with (`prompt.md`, composed by the keeper),
  * the custom words she was last filed or told with (`told.json`, the keeper's record), her tasks and the marks of her current one
- * (`session.json`, the keeper's record), why the keeper could not trust her folder
- * (`untrusted.json`, the keeper's record, there only while its write is refused), and what is built in with her in the package's
+ * (`session.json`, the keeper's record, with the fingerprint of the definition her current task was filed with), why the keeper
+ * could not trust her folder (`untrusted.json`, the keeper's record, there only while its write is refused), and what is built in
+ * with her in the package's
  * `nemia/` folder, a plugin: her definition (`agents/nemia.md`), her skills and the MCP port's server entry.
  *
  * Beneath the verbs, beside `subscription.store.ts`: it imports no store of runs.
  */
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Option, Result, Schema } from 'effect';
@@ -82,6 +84,33 @@ export const NEMIA_SKILLS = path.join(SHIPPED_NEMIA, 'skills');
 
 /** The file that defines her, frontmatter and instruction: the plugin's agent, read by the keeper and rendered as her `operate` skill. */
 export const nemiaDefinition = () => path.join(SHIPPED_NEMIA, 'agents', 'nemia.md');
+
+/** Every file under `dir`, as paths from it in sorted order. */
+// oxlint-disable-next-line landmines-types/no-explicit-return-types -- recursive: its type cannot be inferred through its own call
+const filesUnder = (dir: string, from = ''): string[] =>
+  fs
+    .readdirSync(path.join(dir, from), { withFileTypes: true })
+    .flatMap((entry) => {
+      const at = path.join(from, entry.name);
+      return entry.isDirectory() ? filesUnder(dir, at) : [at];
+    })
+    .sort();
+
+/**
+ * The fingerprint of the definition the store has built in: the first sixteen hex characters of a sha256 over each file of her plugin
+ * folder, its path from the folder and its bytes, in the order of the paths. A Deployment's pod-template-hash is the prior art: the keeper
+ * compares it with the one her current task was filed with (`NemiaSession.definition`).
+ * @param dir The plugin folder, the one built into the store (`SHIPPED_NEMIA`) when absent.
+ */
+export function builtinDefinition(dir: string = SHIPPED_NEMIA) {
+  const hash = createHash('sha256');
+  for (const file of filesUnder(dir)) {
+    hash.update(`${file}\0`);
+    hash.update(fs.readFileSync(path.join(dir, file)));
+    hash.update('\0');
+  }
+  return hash.digest('hex').slice(0, 16);
+}
 
 /** The level file as `nemia level` writes it. */
 const LevelSchema = Schema.Struct({
@@ -238,9 +267,10 @@ export function storeDenies(home: string) {
   ];
 }
 
-/** The keeper's record of her session as it is decoded: her tasks, each named, and its marks, each a time. */
+/** The keeper's record of her session as decoded: her tasks, the definition the current one was filed with, its marks. */
 const SessionSchema = Schema.Struct({
   tasks: Schema.Array(Schema.String.check(Schema.isNonEmpty())),
+  definition: Schema.optionalKey(Schema.String),
   idleSince: Schema.optionalKey(Schema.String),
   rested: Schema.optionalKey(Schema.String),
   stoppedSeen: Schema.optionalKey(Schema.String),

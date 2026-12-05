@@ -178,6 +178,8 @@ const STORE_LINES: readonly Case[] = [
   { kind: 'Store', word: 'level changed', note: 'acme is at auto until 2026-10-16T05:00:00.000Z, then manual', reason: 'LevelChanged' },
   { kind: 'Store', word: 'not ready', note: 'mise: nemia doctor fix mise', reason: 'NotReady' },
   { kind: 'Store', word: 'ready', note: 'every piece a run waits on is in place', reason: 'Ready' },
+  { kind: 'Store', word: 'definition behind', note: 'her session runs an older definition', reason: 'NemiaOutdated' },
+  { kind: 'Store', word: 'definition current', note: 'her session runs the built-in definition', reason: 'NemiaCurrent' },
   {
     kind: 'Store',
     word: 'left running, ended',
@@ -292,10 +294,10 @@ describe('reasonOf names a reason for every word the package writes, only of a k
     const entries = REASON_CODES.flatMap((reason) => kindsOf(reason).map((kind) => `${reason}/${kind}`));
     assert.equal(
       entries.length,
-      66,
-      "the table the owner named has 66 entries: a run's assignee adds three (AssigneePut, AssigneeGivenBack, AssigneeLapsed), a factory's library adds two of them, a card its triggers clash on two more (TriggersClash, ClashSettled), and a card's stalled wait two more (CardWaitStalled, CardWaitFreed), and a call no role granted two (Ungranted, of a step and of the store), and the keeper's failing beats one (NemiaUnkept)",
+      68,
+      "the table the owner named has 68 entries: a run's assignee adds three (AssigneePut, AssigneeGivenBack, AssigneeLapsed), a factory's library adds two of them, a card its triggers clash on two more (TriggersClash, ClashSettled), and a card's stalled wait two more (CardWaitStalled, CardWaitFreed), and a call no role granted two (Ungranted, of a step and of the store), her session's definition two (NemiaOutdated, NemiaCurrent), and the keeper's failing beats one (NemiaUnkept)",
     );
-    assert.equal(REASON_CODES.length, 53, 'of 53 distinct codes');
+    assert.equal(REASON_CODES.length, 55, 'of 55 distinct codes');
     assert.deepEqual(
       entries.filter((entry) => !reached.has(entry)),
       [],
@@ -422,6 +424,8 @@ describe('typeOf, messageOf and sourceOf: how serious a line is, what a person r
         ['person', true, 'Normal', false],
         ['person', false, 'Normal', false],
         ['tick', false, 'Warning', false],
+        ['tick', false, 'Normal', false],
+        ['tick', false, 'Normal', false],
         ['tick', false, 'Normal', false],
         ['daemon', false, 'Warning', false],
         ['daemon', false, 'Warning', false],

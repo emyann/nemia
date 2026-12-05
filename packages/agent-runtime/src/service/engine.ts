@@ -538,19 +538,21 @@ export type EngineShape = {
   /**
    * Everything that has happened since `after`, and where to resume. An entry no runtime wrote is skipped, the cursor past it, and
    * said on `refused` (`FeedRefusal`), so it is met by one read and stops no reader. Lines of tasks forgotten since are counted on
-   * `forgotten`, the count of those after `after`.
+   * `forgotten`, the count of those after `after`. A cursor before the oldest line the store keeps has expired: the answer names the
+   * cursor the kept lines begin after on `expired`, with those lines, and a task's journal holds the whole history.
    */
   readonly feed: (
     after?: Cursor,
-  ) => Effect.Effect<{ entries: FeedEntry[]; cursor: Cursor; refused?: FeedRefusal[]; forgotten?: number }, JournalError>;
+  ) => Effect.Effect<{ entries: FeedEntry[]; cursor: Cursor; refused?: FeedRefusal[]; forgotten?: number; expired?: Cursor }, JournalError>;
   /**
    * Watch everything that happens, as it happens — the engine's event-driven surface.
    *
    * A consumer reacts to work finishing without polling a task or knowing what a tick is. Pushed
    * by the store when it can signal (the file store watches the feed), and backed by a timer so
    * that a store which cannot signal — or an OS that drops the event — costs latency rather than
-   * correctness. Delivery is in order and at-least-once; the cursor never expires, so starting at
-   * 0 replays the whole history first. An entry no runtime wrote is skipped, and said to `onError` as an `Error` naming it.
+   * correctness. Delivery is in order and at-least-once; starting at
+   * 0 replays the feed the store keeps first, and a cursor before what it keeps is said to `onError` (`expired`). An entry no
+   * runtime wrote is skipped, and said to `onError` as an `Error` naming it.
    *
    * One read of the feed runs at a time, so a push and a tick of the timer that arrive together never deliver an entry twice
    * or out of order. The timer holds the process open until `stop()`, whatever the store: a store pushes only

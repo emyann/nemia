@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Body, Button, Disclosure, DisclosurePanel, DisclosureTrigger, Skeleton, Title } from '@/components/ui/ds';
 import { levelQuery, nemiaFactQuery, nemiaMemoryQuery, putLevel, type Level, type LevelAsk, type NemiaLevel } from '../../lib/api/nemia.ts';
 import { type Bridge } from '../../lib/api/bridge.ts';
-import { anyAbove, freshLevel, NEMIA_STATE_WORDS, PRUNE_WORDS, spendWords } from '../../lib/nemia';
+import { anyAbove, freshLevel, NEMIA_STATE_WORDS, OUTDATED_WORDS, PRUNE_WORDS, spendWords } from '../../lib/nemia';
 import { LevelSelect } from './LevelSelect';
 import { clockWord } from '../../lib/quota';
 import { useNow } from '../../lib/useNow';
@@ -118,7 +118,7 @@ const LEVEL_LINES: Record<Level, string> = {
     'Manual: she operates no factory unless one is above Manual. A message in her chat still starts her, and she rests after 15 quiet minutes.',
   'semi-auto':
     'Semi-auto: the keeper keeps her session, and what waits on you waits for your answer. Back at Manual, she stays for the conversation and rests once it is quiet, unless a factory is still above Manual.',
-  auto: 'Auto: as Semi-auto, but an answer the rules you confirmed allow in the run’s state is given without asking you. It holds in a session of hers filed since the board offered Auto: one kept from before asks you every answer until it is filed again — set her level and every factory above Manual to Manual, ending any raise, and once her session reads Resting, set them back.',
+  auto: 'Auto: as Semi-auto, but an answer the rules you confirmed allow in the run’s state is given without asking you.',
 };
 
 /**
@@ -152,6 +152,11 @@ function SessionPart({
           </MeaningTag>
         </CutTag>
       </span>
+      {nemia.outdated && (
+        <Body size="small" colorRole="on-surface-variant" data-nemia-outdated>
+          {OUTDATED_WORDS}
+        </Body>
+      )}
       {nemia.phase !== null && (
         <Body size="small" colorRole="on-surface-variant" className="flex flex-wrap gap-x-4 gap-y-1">
           <span>

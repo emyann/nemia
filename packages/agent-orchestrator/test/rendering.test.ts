@@ -27,7 +27,7 @@ import {
   skillLayers,
   unrendered,
 } from '../src/agents/agents.ts';
-import { composeBrief, PRECEDENCE, toldLayers } from '../src/run.ts';
+import { composeBrief, PRECEDENCE, remoteBrief, toldLayers } from '../src/run.ts';
 import { headedLayers } from '../src/workflow/index.ts';
 import { scratch } from 'test-kit/scratch';
 import { names } from './assessed.ts';
@@ -458,6 +458,7 @@ const runOf = (steps: readonly StepSpec[], brief = 'add a flag') => ({
 
 /** What `step` would be told as the first step of a run of it alone. */
 const briefOf = (step: StepSpec) => composeBrief(step, runOf([step]), [step]);
+const remoteBriefOf = (step: StepSpec) => remoteBrief(step, runOf([step]), [step]);
 
 const TASK = '## What was asked for\n\nadd a flag';
 
@@ -568,7 +569,6 @@ describe('toldLayers: a filed brief cut back into what the step was told, by lay
           policy: 'Build it.',
           addedSkills: [],
           fence: [],
-          folderFiles: true,
           task: null,
           via: 'brief',
         });
@@ -608,6 +608,8 @@ describe('toldLayers: a filed brief cut back into what the step was told, by lay
         assert.ok(briefOf(bare).startsWith(`${PRECEDENCE}\n\n## What was asked for`), 'a rendered step with no note of its own');
         const resumed = stepOf('agent: cody\nresume: plan');
         assert.ok(briefOf(resumed).startsWith(`${PRECEDENCE}\n\n${resumed.body}`));
+        for (const remote of [stepOf('agent: bare\nharness: a2a:partner'), stepOf('agent: cody\nharness: a2a:partner')])
+          assert.equal(remoteBriefOf(remote).split('\n')[0], PRECEDENCE, 'a remote brief opens with it too');
       },
     ],
     [
@@ -618,18 +620,17 @@ describe('toldLayers: a filed brief cut back into what the step was told, by lay
           assert.ok(task.startsWith(TASK), `${step.harness ?? 'rendered'}: ${task}`);
           assert.ok(!task.includes(PRECEDENCE), 'the precedence is a layer of its own');
         }
+        for (const step of [stepOf('agent: bare\nharness: a2a:partner'), stepOf('agent: cody\nharness: a2a:partner')]) {
+          const told = toldLayers(step, remoteBriefOf(step));
+          assert.ok(told.task?.startsWith(TASK), `remote: ${told.task}`);
+          assert.ok(!told.task?.includes(PRECEDENCE));
+          assert.equal(told.via, 'brief');
+          assert.equal(toldLayers(step, `${step.body}\n\n${TASK}`).task, TASK, 'a remote brief filed before the precedence');
+        }
         const onCodex = stepOf('agent: cody\nharness: codex');
         assert.equal(toldLayers(onCodex, `${onCodex.body}\n\n${TASK}`).task, TASK, 'filed before the precedence, its layers headed');
         const before = toldLayers(onCodex, `${['You are Cody.', 'Be terse.', 'Build it.'].join('\n\n')}\n\n${TASK}`);
         assert.deepEqual([before.task, before.via], [TASK, 'brief'], 'filed before the headings, its layers joined plainly');
-      },
-    ],
-    [
-      "the folder's files are a layer the session reads itself: told for a step that works in a folder here, never on a remote agent",
-      () => {
-        assert.equal(toldLayers(stepOf('agent: scribe'), null).folderFiles, true);
-        assert.equal(toldLayers(parseWorkflow('build', '---\nplace: git\n---\nBuild it.\n'), null).folderFiles, true);
-        assert.equal(toldLayers(stepOf('agent: bare\nharness: a2a:partner'), null).folderFiles, false);
       },
     ],
     [

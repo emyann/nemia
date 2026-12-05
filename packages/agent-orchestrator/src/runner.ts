@@ -148,7 +148,7 @@ export { answersOr, askedQuestions, closeoutRefusals, questionLines } from './qu
 export { type StepBudget } from './budget/budget.ts';
 export type { GateBudgets } from './gate-budgets/gate-budgets.ts';
 export { dueNote, messageRefusal, signoffsSpent } from './retry/index.ts';
-export { atWork, firstFiledAt, runStartedAt, runTokens, timeline, timelineLines, timelineTotalLines } from './timeline/index.ts';
+export { atWork, firstFiledAt, runStartedAt, runTokens, timeline } from './timeline/index.ts';
 export type {
   Acceptance,
   Approval,
@@ -538,7 +538,8 @@ export type { Args, CommandSpec, Flag, Spec } from './command/command.ts';
 export { forgetRun, runsForgetting } from './forget/forget.verb.ts';
 export { freeingMany, judgingMany, prune, type Listed, type Turned } from './forget/prune/prune.verb.ts';
 export { decideRun, type Answered, type Decided } from './decide/decide.verb.ts';
-export { freshStatsMemo, statsRun, type StatsMemo } from './stats/stats.verb.ts';
+export { statsRun } from './stats/stats.verb.ts';
+export { runStatsHeld } from './stats/run-stats.store.ts';
 export { seriesMemo, type Health, type SeriesMemo, type SeriesRead } from './series/series.ts';
 export { statsQueryOf, type QueryKey, type Stats, type StatsQuery } from './stats/index.ts';
 export { list, listReading, pausedRead, unjudgedOf, type ListReading } from './list/list.verb.ts';

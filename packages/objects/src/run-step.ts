@@ -136,6 +136,10 @@ export const TimelineTry = Schema.Struct({
   sessionOf: NullNumber.annotate({
     description: 'The number of the try whose session this try is, on a try that shares one; null on a try that owns its session.',
   }),
+  said: NullString.annotate({
+    description:
+      "The sentence of a try that ran no session of its own, in the package's words: that it answered try N's session, how long the step waited for the answer where it asked one and how long the turn ran, or that a recheck reached it; null on a try that owns its session.",
+  }),
   check: Schema.NullOr(TaskSpanSchema).annotate({
     description: "Its check's task on the clock; null for a try whose check was never filed.",
   }),

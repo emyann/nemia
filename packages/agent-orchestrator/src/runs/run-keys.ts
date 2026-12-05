@@ -19,11 +19,20 @@ export const ASKS_PREFIX = '/registry/asks/';
 /** Where every run's observed status is: a status's key is its run's id beneath it, written by the daemon's pass alone. */
 export const RUNSTATUS_PREFIX = '/registry/runstatus/';
 
+/** Where every finished run's stats record is: a record's key is its run's id beneath it (`run-stats.store.ts`). */
+export const RUNSTATS_PREFIX = '/registry/runstats/';
+
 /**
  * The key of a run's record.
  * @param id The run's id.
  */
 export const runKey = (id: string) => `${RUNS_PREFIX}${id}`;
+
+/**
+ * The key of a run's stats record.
+ * @param id The run's id.
+ */
+export const runStatsKey = (id: string) => `${RUNSTATS_PREFIX}${id}`;
 
 /**
  * The key of the claim a run's workflow node holds on the run it started: one child per node, or per part of the list a `forEach:` node

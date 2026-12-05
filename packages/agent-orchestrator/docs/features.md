@@ -2516,6 +2516,7 @@ stateDiagram-v2
   unkept --> unkept: drop
   filed --> kept: subscribe
   filed --> filed: drop
+  kept --> leaving: roll
   kept --> kept: markIdle
   kept --> kept: sayCustom
   kept --> kept: sayOutbox
@@ -2523,6 +2524,7 @@ stateDiagram-v2
   kept --> kept: answer
   talking --> talking: drop
   talking --> leaving: rest
+  talking --> leaving: roll
   talking --> talking: markIdle
   talking --> talking: sayCustom
   talking --> talking: sayOutbox
@@ -2590,9 +2592,12 @@ reaches her open long-lived session within one keeper beat, through the runtime'
 
 - **Owed, level-triggered**: while she is `kept`, each beat reads the person's words for her as they read now and compares them with
   those her session was last filed or told with, the keeper's record (`customChanged`, `$WF_ROOT/nemia/told.json`, denied her as
-  `prompt.md` is); where they differ, `nemiaDue` owes `sayCustom`. Her builtin instruction is never compared: a change to it alone tells her
-  nothing. A session filed before the keeper kept the record is judged by the words her filed instruction ends with, and is never told a
-  removal of words it is unknown she had. Nothing is carried between beats, so a restart owes what the files say. In any other state no
+  `prompt.md` is); where they differ, `nemiaDue` owes `sayCustom`. `customChanged` never compares her builtin instruction: a change to it is told by a roll (below). A session filed before the keeper kept the record is judged by the words her filed instruction ends with, and is never told a
+  removal of words it is unknown she had. A change to her builtin definition (the plugin folder: her instruction, her skills) is told by a
+  roll instead: `session.json` keeps a fingerprint of the folder her current task was filed with (`builtinDefinition`), and where it is not the
+  one built in now (`outdatedOf`; a record with none reads as outdated) and nothing waits on her (idle, no word or answer owed, no question
+  open), `nemiaDue` owes `roll` alone: the record marked `rested`, her task stopped, and the filing after it, at any level where she is wanted,
+  continues her conversation (`resumeFrom`) with the built-in definition and the custom words as they read then. Nothing is carried between beats, so a restart owes what the files say. In any other state no
   `sayCustom` is owed, and the words are not read, so words that do not read never hold a stop.
 - **Told, then recorded** (`sayCustom`, `src/nemia/keep.verb.ts`): the words as read once (`toldCustom`: the new words whole, or that she
   has none), said to her task, and only once the runtime took them her filed instruction written with them, so an attempt started again

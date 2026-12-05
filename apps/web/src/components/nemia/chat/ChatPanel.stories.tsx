@@ -41,6 +41,7 @@ const RESTING: NemiaLevel = {
   reach: [],
   bridge: null,
   state: 'resting',
+  outdated: false,
   spend: null,
   allows: [],
   factories: [],

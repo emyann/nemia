@@ -39,9 +39,9 @@ const QUERY_KEYS: Record<QueryKey, keyof StatsAsked> = {
  *   (`total`) and on each of its `days`: an array's items, a number's value, or the items whose boolean flag is true; `sum` is null,
  *   never 0, on a day no closeout of the step measured it. Each group carries its `marks`: the days a run froze a step, an agent or a
  *   rendered skill that differs from the run of the same factory and workflow folder before it. A query the
- *   package refuses (`statsQueryOf`) is a 422 naming the key and what it takes. A run is read again only when its files in the store or its
- *   tasks' journals changed: each finished run's facts are answered from the app's memo (`ReadMemo`) while they stand, and read afresh too
- *   under `WF_VERIFY_REST=1`. `?selector=`, given again for another, keeps the facts of the runs one of them takes by their labels, as
+ *   package refuses (`statsQueryOf`) is a 422 naming the key and what it takes. A run whose tasks have all settled is answered from its
+ *   stats record while the stamp of its files stands, and read from its journals too under `WF_VERIFY_REST=1`; the request writes the
+ *   records it finds missing. `?selector=`, given again for another, keeps the facts of the runs one of them takes by their labels, as
  *   `nemia stats -l` keeps them (OR across repeats, the run's whole map read as `GET /api/runs` reads it); a selector the package's
  *   grammar refuses is a 422 naming the key or the clause.
  * @param query The request's query: the days, the key to go by, and the values each fact is kept by.
@@ -55,5 +55,5 @@ export async function statsOf(query: StatsAsked, { memo, inRequest }: Served) {
   );
   statsQueryOf(given, (key) => `?${QUERY_KEYS[key]}=`);
   const selector = query.selector === undefined ? undefined : [...query.selector];
-  return inRequest(STATS.handler({ ...given, ...(selector?.length ? { selector } : {}) }, { stats: memo.stats, series: memo.series }));
+  return inRequest(STATS.handler({ ...given, ...(selector?.length ? { selector } : {}) }, { series: memo.series }));
 }

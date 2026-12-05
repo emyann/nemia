@@ -542,6 +542,7 @@ describe(
       );
       t.onTestFinished(() => Effect.runPromise(Fiber.interrupt(daemon)));
       await until(t, () => gone(id), `the daemon frees ${id}`, { everyMs: 50 });
+      await Effect.runPromise(Fiber.interrupt(daemon));
       assert.equal(runRecord(ROOT, id).pruned?.worktrees.length, 1);
     });
     s.test(

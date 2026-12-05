@@ -74,8 +74,9 @@ export const DENIED = 'denied: ';
  * its conflicts, a pinned run behind its files, the store's readiness and the free sweep's end of what a finished run left running say,
  * the one place it is spelled: the owner named the first six at their slice's design gate, `closed out` on its card, `revisions behind`
  * at its design's, `level changed` on its card, the conflicts' two at theirs, the readiness' two codes on theirs (`NotReady`, `Ready`,
- * said as the codes read) and `left running, ended` at its design's gate, and `reason.test.ts` holds each literally beside the rule below
- * that reads it back.
+ * said as the codes read), the two codes of her session's definition
+ * (`NemiaOutdated`, `NemiaCurrent`, named by the owner) and `left running, ended` at its design's gate, and `reason.test.ts` holds
+ * each literally beside the rule below that reads it back.
  *
  * **None of them may carry a word a subscriber was woken by**: the retired prose match found its words anywhere inside a line's word, so
  * `failed`, `blocked` or `needs:` in one of these would have woken a subscriber for a fact the owner said waits on nobody — which is why a
@@ -97,6 +98,8 @@ export const LINE_WORDS = {
   LevelChanged: 'level changed',
   NotReady: 'not ready',
   Ready: 'ready',
+  NemiaOutdated: 'definition behind',
+  NemiaCurrent: 'definition current',
   ConflictsPending: 'conflicts pending',
   ConflictsSettled: 'conflicts settled',
   AddsMissing: 'library add missing',
@@ -160,6 +163,8 @@ export const REASONS = {
   LevelChanged: { kinds: ['Store'], type: 'Normal', source: 'person' },
   NotReady: { kinds: ['Store'], type: 'Warning' },
   Ready: { kinds: ['Store'], type: 'Normal' },
+  NemiaOutdated: { kinds: ['Store'], type: 'Normal', source: 'tick' },
+  NemiaCurrent: { kinds: ['Store'], type: 'Normal', source: 'tick' },
   ConflictsPending: { kinds: ['Factory'], type: 'Normal', source: 'tick' },
   ConflictsSettled: { kinds: ['Factory'], type: 'Normal', source: 'tick' },
   AddsMissing: { kinds: ['Factory'], type: 'Warning', source: 'tick' },
@@ -307,6 +312,8 @@ const STORE_WORDS: readonly Rule[] = [
   { is: LINE_WORDS.LevelChanged, reason: 'LevelChanged' },
   { is: LINE_WORDS.NotReady, reason: 'NotReady' },
   { is: LINE_WORDS.Ready, reason: 'Ready' },
+  { is: LINE_WORDS.NemiaOutdated, reason: 'NemiaOutdated' },
+  { is: LINE_WORDS.NemiaCurrent, reason: 'NemiaCurrent' },
   { is: LINE_WORDS.LeftEnded, reason: 'LeftEnded' },
   { is: LINE_WORDS.NemiaUnkept, reason: 'NemiaUnkept' },
   { is: LINE_WORDS.Ungranted, reason: 'Ungranted' },

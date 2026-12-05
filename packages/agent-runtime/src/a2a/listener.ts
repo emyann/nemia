@@ -91,7 +91,7 @@ const idOf = (body: string) => Option.getOrUndefined(idIn(body))?.id ?? null;
 
 /** A JSON-RPC request body, as `idOf` reads it: its `id`, a string or a number, where it has one. */
 const idIn = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Struct({ id: Schema.optional(Schema.Union([Schema.String, Schema.Number])) })),
+  Schema.fromJsonString(Schema.Struct({ id: Schema.optionalKey(Schema.Union([Schema.String, Schema.Number])) })),
 );
 
 /**

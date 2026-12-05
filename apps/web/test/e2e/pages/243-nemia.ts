@@ -49,7 +49,7 @@ export default {
   /**
    * Nemia's section on her own page, her folder trusted: a pick of Semi-auto writes it, which says it asks what waits on you, and
    * her session reads not filed yet, naming no task, since the e2e's api keeps no keeper; her memory lists the seeded facts and opens one;
-   * a pick of Auto keeps her task and says a session kept from before asks every answer until filed again; a pick of Manual then writes
+   * a pick of Auto keeps her task; a pick of Manual then writes
    * it and her session reads off. The trust, the facts and the level are written by the page and taken back after.
    */
   name: 'nemia',
@@ -89,10 +89,6 @@ export default {
       const auto = await switched(page, section, 'Auto');
       if (auto.level !== 'auto' || auto.task !== on.task) throw new Refused(`Auto is written, her task kept — ${JSON.stringify(auto)}`);
       await expectVisible(section.locator('[data-nemia-level="auto"]'), 'her level reads Auto');
-      await expectVisible(
-        section.getByText('one kept from before asks you every answer until it is filed again'),
-        'Auto says it holds in a session filed since',
-      );
       await settled(page);
       await photograph(page, path.join(OUT, `nemia-auto-${await themeOf(page)}.png`), { fullPage: true });
       const off = await switched(page, section, 'Manual');

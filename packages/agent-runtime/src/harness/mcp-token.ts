@@ -130,7 +130,7 @@ const HELPER_BOUNDS: HelperBounds = { totalMs: 9000, refreshMs: 6000, waitMs: 70
 const lockOf = (file: string) => `${file}.lock`;
 
 /** What a lock file says of the process that took it. */
-const LockFile = Schema.Struct({ pid: Schema.Number, start: Schema.optional(Schema.String), id: Schema.String });
+const LockFile = Schema.Struct({ pid: Schema.Number, start: Schema.optionalKey(Schema.String), id: Schema.String });
 const readLock = Schema.decodeUnknownOption(Schema.fromJsonString(LockFile));
 
 /** The lock file's text, or `undefined` where there is none: a lock released as it was looked at is no lock to judge or break. */

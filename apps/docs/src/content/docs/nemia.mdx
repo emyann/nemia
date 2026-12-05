@@ -83,6 +83,9 @@ re-reads the levels, reads her task from the runtime and her chat and subscripti
   session, so her chat reads as one conversation across tasks.
 - When your custom instructions for her change, her open session receives the new text through the runtime's `say`, without a
   restart.
+- When the definition Nemia ships changes (her instruction or her skills), the keeper restarts her open session with it once nothing
+  waits on her, and the new session continues the same conversation. Until then `nemia level` and her page on the board say her
+  session runs an older definition.
 - If her session is stopped from outside, it isn't started again until you speak: your next message, or setting a level, starts a
   fresh one.
 - On a new store, your first message starts your first conversation with her. You don't need to set a level first.

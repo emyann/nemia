@@ -32,7 +32,7 @@ export const CLAUDE_SIGN_IN_MS = 15_000;
  * What `claude auth status` prints on its stdout, as far as it is read: `loggedIn`, and the `authMethod` the words quote. Other keys are
  * left unread.
  */
-const AuthStatusSchema = Schema.Struct({ loggedIn: Schema.Boolean, authMethod: Schema.optional(Schema.String) });
+const AuthStatusSchema = Schema.Struct({ loggedIn: Schema.Boolean, authMethod: Schema.optionalKey(Schema.String) });
 
 /** What `auth status` printed, as far as it is read. */
 type AuthStatus = typeof AuthStatusSchema.Type;

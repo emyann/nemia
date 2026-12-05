@@ -118,7 +118,7 @@ reads, as the service or a harness's version, reads unknown there, and `nemia do
 `not ready`, `reason: "NotReady"`, `type: "Warning"`, its note each such piece and the command of its fix (`mise (nemia/quick): nemia
 doctor fix mise --factory nemia --workflow quick; …`), again only where what is missing moves, and once none is one `ready`, `reason:
 "Ready"`, both the tick's. Each is read off the feed's own lines, never remembered, so a restarted daemon says it again exactly where the
-read moved, and a store the feed never called not ready is never said ready. `nemia upgrade`, once it has restarted the daemon onto the
+read moved, and a store the feed never called not ready is never said ready. Her session's definition is another such word, `definition behind`, `reason: "NemiaOutdated"`, while her open session was filed with another definition than the one shipped, and `definition current`, `reason: "NemiaCurrent"`, once it no longer was, after one that said behind; both the tick's, read off the feed the same way. `nemia upgrade`, once it has restarted the daemon onto the
 new release, runs that release's `nemia doctor --json` and prints the same pieces under a line saying the store is not ready, and still
 succeeds. The daemon's free sweep writes one more line of the store: `left running, ended`, `reason: "LeftEnded"`, `type: "Warning"`,
 `source: "daemon"`, labelled with its run alone (`labels.run`), once a sweep has ended processes a finished run's sessions left
@@ -722,7 +722,7 @@ A session is told this. Each layer Nemia composes carries a heading naming its n
 rendered prompt and in the body a step on another harness is told in its brief; and every brief opens on the precedence itself
 (`PRECEDENCE`), which names each layer by number and says the higher number wins — the one thing of Nemia's that lands after the
 harness has told the session that the files of the folder it works in override everything, so it is read as the instruction it is. The
-run page shows the same numbers (`toldLayers`, `folderFiles`).
+run page shows the same numbers (`toldLayers`).
 
 **Where a new instruction goes.** Given something you want an agent to be told, ask these in order and stop at the first yes:
 
@@ -2668,8 +2668,9 @@ kept nowhere:
   session and each try's check, in UTC — filed, spawned, ended; *queued*, filed → spawned, which is the wait
   for a slot behind other runs; *ran*, spawned → ended; beside a session, what it used, and what it cost where that was measured. The spawn and the end are the engine's attempts; the
   filing is the one the task's view carries (`State.filedAt`), and a queue no view can
-  time says `not known`, never `0s`. A try still running says `no end yet`, and a try a recheck reached says
-  whose session it checked again. After the steps, a total for each round of a loop that went round — the
+  time says `not known`, never `0s`. A try still running says `no end yet`. A try with no session of its own says so in a sentence (`said`): one that
+  answered an earlier try's session says how long the step waited for the answer, where it asked one, and how long the turn ran, and one a
+  recheck reached says whose session it checked again. After the steps, a total for each round of a loop that went round — the
   steps that round files again, and none before or after the loop; named by its looping step when two loops
   went round — then the run's, every step's: queued and ran summed — so steps side by side add up to more than the wall — and the wall,
   first filed → last ended, `still going` while anything is in flight.
@@ -3911,8 +3912,7 @@ recommendation, recaps what moved, carries their answer back as a `nemia` verb, 
   suggests, for each step no rule reaches, the rule asking all that can hold there, in the words a confirm checks. `nemia auto …`, the group's former name, still runs as `nemia policy …`, with a hint on stderr naming it, and admission
   reads it as the new name; the store's folder `auto/` keeps its name, so no confirmed rule is orphaned. A confirm carries the rule's words as the person read them, and is refused (`Conflict`), writing nothing, once the rule
   under that id reads otherwise. A rule nobody confirmed allows nothing, a try that raises a step's cap is always asked, and a list that
-  does not read allows nothing. Auto holds in a session of hers filed since auto was built (`--auto` on her admission): one kept from before
-  asks every answer until it is filed again.
+  does not read allows nothing.
 - **`nemia memory [<fact>]`** reads what she keeps, one fact a file in `$WF_ROOT/nemia/memory/`. She alone writes it: to prune it, ask
   her.
 
@@ -3920,8 +3920,12 @@ What she is is built into this package's `nemia/` folder, a plugin: her instruct
 the store's MCP port as its server (`.mcp.json`), so a coding agent that installs it is the same Nemia from outside. The person's own words
 for her are their custom instruction (`$WF_ROOT/custom-instructions/nemia.md`, written with `nemia agents custom nemia` or on the
 board's Settings, though no place names her), read as her session is filed; a write or a clear while she is kept is told to her open
-session at the keeper's next beat, through the runtime's `say`, with no restart, then recorded in her filed instruction; a factory's rules are its
-instruction (above), which she reads before acting in it. Her machine and what was built: `docs/features.md`, *Nemia at Semi-auto*.
+session at the keeper's next beat, through the runtime's `say`, with no restart, then recorded in her filed instruction. A change to the plugin itself (her instruction, her skills) cannot be said that way: the keeper
+notices that her open session was filed with another definition than the one shipped (a fingerprint of the plugin folder, kept in
+`session.json`), and once nothing waits on her (idle, no message or answer owed, no question open) rolls it: her task is stopped as a
+rest stops it and, where she is wanted, filed again continuing her conversation (`resumeFrom`) with the new definition. `nemia level`,
+the board's Nemia page and the feed (`definition behind`, then `definition current`) say it while her session runs the older one; a
+factory's rules are its instruction (above), which she reads before acting in it. Her machine and what was built: `docs/features.md`, *Nemia at Semi-auto*.
 
 Her chat, `src/chat/`, keeps only what nobody else holds, under `$WF_ROOT/nemia/chat/`: the words written to her (`outbox.jsonl`) and
 the person's read mark (`read.json`), written by the api's routes (`chatSay`, `chatRead`), the keeper's marks of what it delivered
@@ -4838,7 +4842,7 @@ holding a concurrency slot forever.
 | `src/branches/branches.ts` | a run's result branches — pure: the steps whose branch is its result (`resultSteps`), the checks its work was judged by (`workChecks`), the tips a pass records (`tipBranches`, `tipsSeen`), and what `wf decide` shows of a branch: the numstat grouped by blast radius (`radius`), the agent-facing, check-affecting and lesson lists, and the lesson line; `branches/branches.store.ts` reads git |
 | `src/say/say.ts` | words said to a running step (`wf say`) — pure: what the engine journalled (`Said`), who said them read back off the words (`saidBy`, `saidOf`, the frame's phrases `AGENT_OPENS` and `AGENT_WRITES`), what is refused before the engine is asked (`sayRefusal`), and how `wf get runs` and `wf decide` show them (`saidLines`) |
 | `src/daemon/daemon.ts` | who ticks the store — pure: `daemon.json` read, judged against both clocks and a liveness answer (`daemonStanding`: none, unreadable, stopped, gone, stalled, ticking), the silence measured with `elapsedMs` (the runtime's, copied for the daemon's lease), how stale is stale (`staleAfterMs`), and what a refusal, a takeover and `wf get runs` say of it, and whether the store is up or down as `nemia watch` says it (`livenessLine`) |
-| `src/timeline/timeline.ts` | where a run's time went — pure: each try's session and check on the clock, the totals per round and for the run, the wait for a run slot, and the lines `wf decide` prints of them |
+| `src/timeline/timeline.ts` | where a run's time went — pure: each try's session and check on the clock, the totals per round and for the run, the wait for a run slot, and the sentence of a try that shares a session |
 | `src/closeout/closeout.ts` | the closeout — pure: the schema a step is filed with (`closeoutSchemaOf`, a loop's target's `replies` included), reading the statement a session gave (`parseCloseout`), what of it a step declared and owes (`declaredOutput`), how `wf decide` prints that, and what every step is told about finishing |
 | `src/retry/retry-ask.ts` | trying again — pure: how a person asks for another try (`wf retry`'s modes, its ask, `messageRefusal`), the tries a step's record keeps and what they have spent (`retriesSpent`, `signoffsSpent`), a record once a try is filed (`nextTry`), the model a continued session keeps, and the words for a try due and an answered one; what reads a step's standing (`retryable`, `retriesDue`) is `retry/retry.ts`'s, and `retryRefusal` `retry/retry-refusal.ts`'s |
 | `src/retry/retry-refusal.ts` | what `wf retry` refuses — pure: `retryRefusal`, the ask read first, then the step's standing, each refusal a named phase asked in the order a person is told them |

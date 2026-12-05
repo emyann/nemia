@@ -557,6 +557,8 @@ export const EVENT_REASONS = [
   'LevelChanged',
   'NotReady',
   'Ready',
+  'NemiaOutdated',
+  'NemiaCurrent',
   'ConflictsPending',
   'ConflictsSettled',
   'AddsMissing',

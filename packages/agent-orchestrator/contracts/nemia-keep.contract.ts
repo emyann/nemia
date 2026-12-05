@@ -9,7 +9,9 @@
  * and never rests. **Conversation**: at any level, a word of the person's in her chat starts her where no task of hers is open, and at
  * `manual` she rests — her task stopped, the runtime's one end of a long-lived session — once the conversation has been quiet; the next
  * word files a new task that continues her last session (`resumeFrom`). A task that ended with no rest of the keeper's (stopped from
- * outside, or refused at its start) is filed again only on a word of the person's that came after the keeper saw it end.
+ * outside, or refused at its start) is filed again only on a word of the person's that came after the keeper saw it end. A session filed
+ * with another definition than the one built into the store now is rolled, as a Deployment rolls a pod whose template changed: ended at a
+ * moment nothing waits on it and, where she is wanted, filed again continuing her conversation.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
@@ -28,7 +30,9 @@ export type HerSubscription = { task: string; scoped: boolean; selected: boolean
  * trusted). `rested`: the keeper's record marks her current task put to rest by the keeper. `stoppedMarked`: the record marks it seen
  * ended with no rest of the keeper's. `heard`: a word of the person's — a chat entry, an answer, or a level set — was written after that
  * mark. `idle`: her session is open between turns (the runtime's phase `idle`). `idleMarked` and `quiet`: what `quietOf` answers of the
- * record's idle mark. `stale`: the person's custom words are not those she was filed or told with. `up`: her session hears what is said
+ * record's idle mark. `stale`: the person's custom words are not those she was filed or told with. `outdated`: the definition her
+ * current task was filed with, as the keeper's record keeps it, is not the one built into the store now (`outdatedOf`; a record that keeps
+ * none reads as outdated). `up`: her session hears what is said
  * to it. `owed`: her chat holds an entry not yet said to her. `asking`: her session holds a question open on the person. `closing`: the
  * chat holds an ask whose mark no longer says what became of its call. `answered`: the chat holds an answer of the person's not yet
  * carried to her. `unkept`: the keeper's record says its last beat failed (`unkept.json`), which owes nothing more nor less: the next beat
@@ -46,6 +50,7 @@ export type Keeping = {
   idleMarked?: boolean;
   quiet?: boolean;
   stale?: boolean;
+  outdated?: boolean;
   up?: boolean;
   owed?: boolean;
   asking?: boolean;
@@ -58,7 +63,8 @@ export type Keeping = {
  * one (`file`); subscribe it to the feed (`subscribe`); drop her subscription (`drop`); put her to rest, the record marked before her
  * task is stopped (`rest`); mark her task seen ended with no rest (`markStopped`); mark her session seen idle (`markIdle`); say the
  * person's custom words (`sayCustom`); say the chat's words (`sayOutbox`); write down her open questions (`record`); carry the person's
- * answers (`answer`).
+ * answers (`answer`); end a session that runs an outdated definition at a moment nothing waits on it, the record marked rested before her
+ * task is stopped, so the next filing continues her conversation with the built-in definition now (`roll`).
  */
 export type NemiaAct =
   | 'trust'
@@ -71,7 +77,8 @@ export type NemiaAct =
   | 'sayCustom'
   | 'sayOutbox'
   | 'record'
-  | 'answer';
+  | 'answer'
+  | 'roll';
 
 /** Her task is open: filed, not settled, and no stop asked. */
 const isOpen = (t: HerTask | undefined) => t !== undefined && !t.settled && !t.stopRequested;
@@ -106,6 +113,13 @@ const speaking = (k: Keeping, t: HerTask | undefined, s: HerSubscription | undef
 
 /** Her task ended with no rest of the keeper's, and the person has said nothing since. */
 const stoppedUnheard = (k: Keeping, t: HerTask | undefined) => t !== undefined && !isOpen(t) && k.rested !== true && k.heard !== true;
+
+/** Nothing waits on her session: idle between turns, no word of the person's owed, no answer to carry, no question of hers open. */
+const nothingWaits = (k: Keeping) => k.idle === true && k.owed !== true && k.answered !== true && k.asking !== true && k.closing !== true;
+
+/** Her session is to be rolled: one the keeper speaks to, filed with another definition than the one built in, and nothing waits on it. */
+const rollDue = (k: Keeping, t: HerTask | undefined, s: HerSubscription | undefined) =>
+  speaking(k, t, s) && k.outdated === true && nothingWaits(k);
 
 /** Whether `out` holds the act `a`. */
 const has = (out: readonly NemiaAct[], a: NemiaAct) => out.includes(a);
@@ -170,13 +184,21 @@ const nemiaDueSpec = spec<(keeping: Keeping, task: HerTask | undefined, subscrib
         has(output, 'record') === (speaking(k, t, s) && (k.asking === true || k.closing === true) && k.up === true),
     },
     customWordsSaidWhenStale: {
-      description: 'The person’s custom words are said exactly when they changed and the keeper speaks to her session',
-      condition: ({ input: [k, t, s], output }) => has(output, 'sayCustom') === (speaking(k, t, s) && k.stale === true),
+      description:
+        'The person’s custom words are said exactly when they changed, the keeper speaks to her session, and no roll is due: the filing after a roll is composed with them',
+      condition: ({ input: [k, t, s], output }) =>
+        has(output, 'sayCustom') === (speaking(k, t, s) && k.stale === true && !rollDue(k, t, s)),
     },
     idleMarkedOnce: {
-      description: 'Her session is marked idle exactly when the keeper speaks to it, it is idle, and no mark since the last word says so',
+      description:
+        'Her session is marked idle exactly when the keeper speaks to it, it is idle, no mark since the last word says so, and no roll is due',
       condition: ({ input: [k, t, s], output }) =>
-        has(output, 'markIdle') === (speaking(k, t, s) && k.idle === true && k.idleMarked !== true),
+        has(output, 'markIdle') === (speaking(k, t, s) && k.idle === true && k.idleMarked !== true && !rollDue(k, t, s)),
+    },
+    rollExactlyWhenOutdatedAndNothingWaits: {
+      description:
+        'A session filed with another definition than the one built in now is rolled exactly when the keeper speaks to it and nothing waits on it: idle, no word owed, no answer to carry, no question open',
+      condition: ({ input: [k, t, s], output }) => has(output, 'roll') === rollDue(k, t, s),
     },
     endWithNoRestMarkedOnce: {
       description: 'A task of hers that ended with no rest is marked so exactly once, while the person has not spoken since',

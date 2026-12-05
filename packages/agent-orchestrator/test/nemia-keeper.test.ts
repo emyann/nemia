@@ -921,6 +921,8 @@ describe("Her task's mounts are those the runtime takes, whatever switches a fac
       .filter((d) => fs.existsSync(path.join(shipped, d, 'SKILL.md')))
       .sort()
       .map((d) => `nemia:${d}`);
+    const manifest = JSON.parse(fs.readFileSync(path.join(shipped, '..', '.claude-plugin', 'plugin.json'), 'utf8')) as { name: string };
+    assert.equal(manifest.name, 'nemia', 'the folder and the manifest name her plugin alike');
     assert.deepEqual(spec.config.enabledSkills, expected);
     assert.equal(expected.length > 0, true);
     assert.equal(

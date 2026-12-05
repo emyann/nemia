@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { ReadOnlyCommands, StepReach } from '../../lib/api/capabilities.ts';
 import { container, dashed } from '../../lib/meaning';
 
-export const CHIP = 'inline-flex items-center rounded px-1.5 py-0.5 font-mono text-body-small leading-none whitespace-nowrap';
+export const CHIP = 'inline-flex items-center px-1.5 py-0.5 font-mono text-body-small leading-none whitespace-nowrap';
 export const PLAIN = 'bg-surface-container-highest text-on-surface';
 export const STRUCK = `${container.grey} line-through decoration-outline`;
 /** A command that runs without asking. */

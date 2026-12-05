@@ -107,7 +107,7 @@ function PathOf({ run, step, shown }: { run: RunDetail; step: Step; shown: numbe
         <ReadTrouble what="the path" error={read.error} />
       ) : !read.data ? (
         <Reading label="Reading the path…" className="flex flex-col gap-3">
-          <Skeleton shape="rectangle" className="h-24 rounded-none" />
+          <Skeleton shape="rectangle" className="h-24" />
           <Body size="small" component="div" className="contents">
             <ReadingLines widths={['w-full', 'w-5/6', 'w-full', 'w-2/3']} className="gap-1 font-mono" />
           </Body>
@@ -168,7 +168,8 @@ function PathDrawn({
 
 /**
  * The lit graph full width: a button that opens a sheet as wide as the window, drawing the lifecycle at its own size with the same state
- * lit, the same routes taken and a slider over the same entries. Its body scrolls, the wheel with it, and follows the lit state into view.
+ * lit, the same routes taken and a slider over the same entries. The graph is drawn 1:1 whatever the window, so its body scrolls sideways
+ * in a narrow one as well as down, the wheel with it, and follows the lit state into view.
  */
 function WideGraph({
   machine,
@@ -198,7 +199,7 @@ function WideGraph({
         isOpen={open}
         onClose={() => setOpen(false)}
         aria-label={PATH_TITLE}
-        className="w-screen rounded-none sm:w-screen"
+        className="w-screen sm:w-screen"
         title={
           <div className="min-w-0 flex-1 space-y-2">
             <Title component="h2">{PATH_TITLE}</Title>
@@ -212,7 +213,7 @@ function WideGraph({
         }
       >
         <LitInView lit={lit}>
-          <MachineCanvas machine={machine} {...LIFECYCLE} id="debug-lifecycle-wide" lit={lit} taken={taken} />
+          <MachineCanvas machine={machine} {...LIFECYCLE} id="debug-lifecycle-wide" lit={lit} taken={taken} atOwnSize />
         </LitInView>
       </SideSheet>
     </>
@@ -220,8 +221,8 @@ function WideGraph({
 }
 
 /**
- * A scrolling body that brings the state `lit` into view, centred, when it is drawn out of view: as it opens, and each time another state
- * is lit. It waits for the graph to draw the state, and moves nothing while the state is already in view.
+ * A body scrolling both ways that brings the state `lit` into view, centred on each axis, when it is drawn out of view: as it opens, and
+ * each time another state is lit. It waits for the graph to draw the state, and moves nothing while the state is already in view.
  */
 function LitInView({ lit, children }: { lit: string | undefined; children: ReactNode }) {
   const body = useRef<HTMLDivElement>(null);
@@ -231,9 +232,13 @@ function LitInView({ lit, children }: { lit: string | undefined; children: React
     const bring = () => {
       const node = el.querySelector(`[data-state="${CSS.escape(lit)}"][data-lit]`);
       if (!node) return false;
-      const to = centredScroll(el.getBoundingClientRect(), node.getBoundingClientRect(), el.scrollTop);
-      if (to === undefined) return false;
-      if (to !== null) el.scrollTop = to;
+      const [view, box] = [el.getBoundingClientRect(), node.getBoundingClientRect()];
+      const span = (start: number, size: number) => ({ start: Math.round(start), size: Math.round(size) });
+      const down = centredScroll(span(view.top, view.height), span(box.top, box.height), Math.round(el.scrollTop));
+      const across = centredScroll(span(view.left, view.width), span(box.left, box.width), Math.round(el.scrollLeft));
+      if (down === undefined || across === undefined) return false;
+      if (down !== null) el.scrollTop = down;
+      if (across !== null) el.scrollLeft = across;
       return true;
     };
     if (bring()) return;
@@ -244,7 +249,7 @@ function LitInView({ lit, children }: { lit: string | undefined; children: React
     return () => observer.disconnect();
   }, [lit]);
   return (
-    <div ref={body} data-wide-body className="h-full overflow-y-auto">
+    <div ref={body} data-wide-body className="h-full overflow-auto">
       {children}
     </div>
   );
@@ -304,7 +309,7 @@ function Timeline({
                 <Pressable
                   onPress={() => onScrub(i)}
                   className={cn(
-                    'flex w-full items-baseline gap-2 rounded-shape-extra-small px-1.5 py-0.5',
+                    'flex w-full items-baseline gap-2 px-1.5 py-0.5',
                     i === at && 'bg-alive-container text-on-alive-container',
                     i > at && 'text-on-surface-variant',
                   )}

@@ -48,7 +48,7 @@ export function MachineNode({ data }: NodeProps<MachineFlowNode>) {
       data-initial={data.initial || undefined}
       data-final={data.final || undefined}
       data-lit={data.lit || undefined}
-      className={`size-full overflow-hidden rounded-md text-on-surface shadow-sm ${edge} ${markOf(data)}`}
+      className={`size-full overflow-hidden text-on-surface shadow-sm ${edge} ${markOf(data)}`}
     >
       <Handle type="target" position={Position.Top} isConnectable={false} className="opacity-0" />
       <div className="px-2.5 pt-1.5">

@@ -27,7 +27,7 @@ import { AssigneeLine } from '@/components/look';
 function ToStep({ run, step, onStep, children }: { run: string; step: string; onStep?: (step: string) => void; children: ReactNode }) {
   if (onStep)
     return (
-      <Pressable data-ask-link={step} className="inline rounded-sm underline underline-offset-2" onPress={() => onStep(step)}>
+      <Pressable data-ask-link={step} className="inline underline underline-offset-2" onPress={() => onStep(step)}>
         {children}
       </Pressable>
     );
@@ -84,7 +84,7 @@ export function AsksOfYou({ run, onStep }: { run: RunDetail; onStep?: (step: str
     <div data-asks={asks.length} className="space-y-2">
       {asks.length > 0 && (
         <Body size="medium" component="div" className="contents">
-          <section aria-label="Asks of you" className={cn('space-y-1.5 rounded px-3 py-2', container.yours)}>
+          <section aria-label="Asks of you" className={cn('space-y-1.5 px-3 py-2', container.yours)}>
             <Label size="large" component="h2">
               Asks of you
             </Label>

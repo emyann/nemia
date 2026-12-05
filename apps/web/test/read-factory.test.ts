@@ -58,7 +58,8 @@ const readPage = inboxPageQuery({ limit: 12 }).queryFn as unknown as () => Promi
 const readInbox = async () => (await readPage()).entries;
 const readCard = cardQuery('x').queryFn as unknown as () => Promise<InboxCardPage>;
 const readCapabilities = capabilitiesQuery({}).queryFn as unknown as () => Promise<Capabilities>;
-const readCeilings = ceilingsQuery.queryFn as unknown as () => Promise<Ceilings>;
+const readCeilings = () =>
+  (ceilingsQuery.queryFn as unknown as (context: { signal: AbortSignal }) => Promise<Ceilings>)({ signal: new AbortController().signal });
 
 /** A factory's rules as the api answers them: kept in its file, with words. */
 const rules: FactoryRules = {

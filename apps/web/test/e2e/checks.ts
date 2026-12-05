@@ -121,6 +121,10 @@ export async function idle(page: Page, timeout = 30_000) {
  * not draw, Nemia's side sheet on her own page among them. That is how a browser and the board end a request nothing reads any more,
  * though Playwright 1.62 reports none of a navigation's, and a later one may. A stream the board closes while the address stands is
  * counted, as any other failure is.
+ *
+ * A second passes: a `fetch` that failed with `net::ERR_ABORTED`, a read the board aborted itself (a newer read replaced it, nothing
+ * reads it any more, or it reached its bound). A fetch ends that way only by the page's own abort; a real failure has a code of its own,
+ * which is counted.
  */
 export function watch(page: Page) {
   track(page);
@@ -144,6 +148,7 @@ export function watch(page: Page) {
   page.on('pageerror', (error) => seen.push(`uncaught: ${error.message}`));
   page.on('requestfailed', (request) => {
     const reason = request.failure()?.errorText;
+    if (request.resourceType() === 'fetch' && reason === 'net::ERR_ABORTED') return;
     const was = opened.get(request);
     if (reason === 'net::ERR_ABORTED' && was !== undefined && (navigated > was.order || page.url() !== was.address)) return;
     seen.push(`request failed: ${request.method()} ${request.url()} — ${reason ?? 'no reason given'}`);
@@ -431,9 +436,15 @@ export async function expectInView(element: Locator, frame: Locator, assertion: 
     async () => {
       const [box, view] = await Promise.all([element.boundingBox(), frame.boundingBox()]);
       if (!box || !view) return 'not drawn';
-      return box.y >= view.y - 1 && box.y + box.height <= view.y + view.height + 1
-        ? null
-        : `it runs from ${Math.round(box.y)} to ${Math.round(box.y + box.height)}, the view from ${Math.round(view.y)} to ${Math.round(view.y + view.height)}`;
+      const down =
+        box.y >= view.y - 1 && box.y + box.height <= view.y + view.height + 1
+          ? null
+          : `it runs from ${Math.round(box.y)} to ${Math.round(box.y + box.height)}, the view from ${Math.round(view.y)} to ${Math.round(view.y + view.height)}`;
+      const across =
+        box.x >= view.x - 1 && box.x + box.width <= view.x + view.width + 1
+          ? null
+          : `across, it runs from ${Math.round(box.x)} to ${Math.round(box.x + box.width)}, the view from ${Math.round(view.x)} to ${Math.round(view.x + view.width)}`;
+      return [down, across].filter((miss) => miss !== null).join('; ') || null;
     },
     assertion,
     timeout,

@@ -35,10 +35,10 @@ export function HoldQuestion({ run, onClose }: { run: Pick<RunView, 'id' | 'repo
   if (reading)
     return (
       <div data-hold-reading>
-        <Reading label="Reading the runs to wait on…" className="divide-y divide-outline-variant rounded border border-outline">
+        <Reading label="Reading the runs to wait on…" className="divide-y divide-outline-variant border border-outline">
           {[0, 1, 2].map((at) => (
             <div key={at} className="flex items-center gap-2 px-2 py-1 text-body-medium">
-              <Skeleton shape="rectangle" className="size-4 rounded-none" />
+              <Skeleton shape="rectangle" className="size-4" />
               <Skeleton className="flex-1" />
             </div>
           ))}

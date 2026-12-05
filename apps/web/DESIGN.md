@@ -102,7 +102,8 @@ grain, as a surface that was printed.
 
 The rule that holds the blend together: hardware is cut, labels are stuck on.
 A frame, a button and a tag have hard corners or a cut one. A tile that
-carries a number is a sticker, and only a sticker is rounded.
+carries a number is a sticker, and only a sticker is rounded. What is round by what it draws (a dot that shows a state, a face and the
+ring around it, a spinner) stays round, and nothing else is.
 
 The dark scheme is the one written here. The light scheme is derived from the
 same keys and is checked by eye, not designed.
@@ -404,7 +405,11 @@ and never on a sentence.
 
 Every corner of the kit is square: all six radii are 0. A cut corner and a
 rounded sticker are not radii; the board draws them around the kit's
-components.
+components. The board writes no radius of its own but three: a sticker's
+corner, 14 px (`rounded-sticker`), her face's press target (`rounded-face`),
+and `rounded-full` on what is round by what it draws, a dot that shows a
+state, a face and its ring, a spinner. Each of those is named, with its
+reason, in `test/corners.test.ts`, which refuses every other radius.
 
 One shape for one kind of thing, on every page. A cut is always the top
 right corner, on a button, a frame and a tag alike:
@@ -432,7 +437,7 @@ lucide's icons and none of them.
   together with one initial take their first two letters. Its letters, 11 and 9 px on the small tile, are under the 13 px floor of
   *Sizes*: it is decoration, never read alone, as the factory's name always stands beside it or in its link's label.
 - **The at-work sign** is a square of 6 px in `alive`, the size of the kit's small badge, and does not move. It is square since only
-  a sticker is rounded. The round dots elsewhere on the board are older and left to a later change.
+  a sticker is rounded: it is the look's own mark, while a dot that shows a state elsewhere on the board is round by what it draws.
 - **In light** nothing is drawn again: every colour of the glyphs and the mark is a role that turns with the scheme, and the story
   of the mark in each state is held in both.
 

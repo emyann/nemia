@@ -77,7 +77,7 @@ export function CardPage({ name }: { name: string }) {
       {startedCard(card) && <StartedAs startedAs={card.startedAs} state={card.state} />}
 
       {card.error !== null && (
-        <div className="space-y-1 rounded border border-failure bg-failure-container px-3 py-2">
+        <div className="space-y-1 border border-failure bg-failure-container px-3 py-2">
           <p className="text-body-medium font-medium text-on-failure-container">Does not read as a card, so it cannot start:</p>
           <p className="font-mono text-body-small whitespace-pre-wrap break-words text-on-failure-container">{card.error}</p>
         </div>

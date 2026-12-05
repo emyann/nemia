@@ -27,7 +27,7 @@ export function CanvasLegend({ className = '' }: { className?: string }) {
         </Item>
         <Item sample={<Sample state="done" />}>done</Item>
         <Item sample={<Sample state="to-come" loop />}>loops back</Item>
-        <Item sample={<span className="size-2.5 rounded-sm border-2 border-yours" />}>human gate</Item>
+        <Item sample={<span className="size-2.5 border-2 border-yours" />}>human gate</Item>
       </Body>
     </Panel>
   );

@@ -195,13 +195,8 @@
   --color-on-rest: var(--meaning-on-rest);
   --color-sage: var(--meaning-sage);
   --color-on-sage: var(--meaning-on-sage);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-sticker: 14px;
+  --radius-face: 0.875rem;
 }
 
 /*
@@ -237,7 +232,6 @@
   --meaning-on-rest: #f2f0f1;
   --meaning-sage: #6b6e72;
   --meaning-on-sage: var(--md-sys-color-surface-container-lowest);
-  --radius: 0.625rem;
 }
 
 @media (prefers-color-scheme: dark) {

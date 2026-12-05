@@ -36,7 +36,7 @@ export function Timeline({ run }: { run: RunDetail }) {
         session at, once it ended; a check costs nothing. A try that answered an earlier try's session ran a turn of it, counted in that
         session's run time and cost.
       </Body>
-      <div className="overflow-x-auto rounded border border-outline-variant">
+      <div className="overflow-x-auto border border-outline-variant">
         <Body size="small" component="div" className="contents">
           <table className="w-full text-left tabular-nums">
             <thead className="bg-surface-container text-on-surface-variant">

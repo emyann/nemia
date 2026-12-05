@@ -62,7 +62,7 @@ root.
   Noto Sans Math lacks. Each rule's `unicode-range` is its face's characters alone, one rule per face `styles.css` loads, its
   descriptors exact: a character the board adds that its faces lack joins every rule of the symbol face that has it, so no reader's
   system font draws it.
-- The kit's corners (`rounded-shape-*`) follow `DESIGN.md`; shadcn's (`--radius`) are the board's own.
+- The kit's corners (`rounded-shape-*`) follow `DESIGN.md`; the board writes no radius but `rounded-sticker`, `rounded-face` and `rounded-full` on what is round by what it draws, each kept in `test/corners.test.ts`, which refuses any other.
 - Classes merge through `cn` of `src/lib/utils.ts`, built from the kit's `twMergeConfig`.
 - A scroll bar is drawn by `src/styles.css` from `data-scroll-bar`, which `markScrolls` (`lib/useScrollMark.ts`) writes on what scrolls.
 - The shadcn skill's CLI runs from `apps/web` (where `components.json` is), and `@/` is declared once, in `tsconfig.json`'s `paths`;
@@ -271,6 +271,7 @@ here.
 
 ## Where a thing is written
 
+- A read the board polls (`polled`, `lib/feed.ts`) hands its `queryFn`'s `signal` to its call (`call`, `runs.listAll`, `runs.list`, `runs.show`), so a read a newer one replaces is aborted, and an aborted call rejects with the signal's reason, no refusal (`test/replaced-read.test.ts`). A loader that waits on such a read reads it again once where it was cancelled (`ensured`, `lib/ensured.ts`). `transcriptQuery` keeps no signal, on purpose, and nor do the reads the feed invalidates but does not poll (the inbox, a step's tries, the pause, the factories). The e2e's watch lets an aborted fetch through (`test/e2e/checks.ts`).
 - The feed's status has one copy and one writer, `moveFeed` in `lib/feed.ts`, which asks `feedMove` (`lib/feedMove.ts`, proved by
   `contracts/feed-move.contract.ts`); `useFeed` reads it by `useSyncExternalStore`, and the polls and the footer's words read tables over
   it (`FEED_READS`, `FEED_WORDS`). What each pause state offers is `PAUSE_OFFERS` (`lib/pause.ts`), read by `PauseButton`.

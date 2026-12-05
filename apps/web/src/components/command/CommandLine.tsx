@@ -16,7 +16,7 @@ export function CommandLine({ command: c }: { command: DecideCommand }) {
           {c.label}
         </Body>
         <Body size="small" component="span" className="contents">
-          <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded bg-surface-container-highest px-2 py-1 font-mono">
+          <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap bg-surface-container-highest px-2 py-1 font-mono">
             {c.command}
           </code>
         </Body>

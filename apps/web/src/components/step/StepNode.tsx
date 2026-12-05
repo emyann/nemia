@@ -123,7 +123,7 @@ export function StepNode({ data, selected, sourcePosition = Position.Right, targ
     <div
       data-node-kind={node?.kind}
       data-skipped={state === 'skipped' || undefined}
-      className={`w-56 overflow-hidden rounded-md text-on-surface ${nodeFrame(state, gate)} ${selected ? 'outline-2 outline-offset-2 outline-on-surface' : ''}`}
+      className={`w-56 overflow-hidden text-on-surface ${nodeFrame(state, gate)} ${selected ? 'outline-2 outline-offset-2 outline-on-surface' : ''}`}
     >
       <Handle type="target" position={targetPosition} isConnectable={false} className="opacity-0" />
 
@@ -352,7 +352,7 @@ export function SpecNode({
       data-spec
       data-node-kind={node?.kind}
       data-inspected={inspected || undefined}
-      className={`w-56 cursor-pointer overflow-hidden rounded-md border border-outline bg-surface-container-low text-on-surface shadow-sm ${inspected ? 'ring-2 ring-ring' : 'hover:border-on-surface-variant in-focus-visible:ring-2 in-focus-visible:ring-ring'}`}
+      className={`w-56 cursor-pointer overflow-hidden border border-outline bg-surface-container-low text-on-surface shadow-sm ${inspected ? 'ring-2 ring-ring' : 'hover:border-on-surface-variant in-focus-visible:ring-2 in-focus-visible:ring-ring'}`}
     >
       <Handle type="target" position={targetPosition} isConnectable={false} className="opacity-0" />
 
@@ -412,7 +412,7 @@ function BuildingNode({
       data-unsaved-step={build.unsaved || undefined}
       data-refused-step={build.refused || undefined}
       className={[
-        'w-56 cursor-pointer rounded-md bg-surface-container-low text-on-surface shadow-sm',
+        'w-56 cursor-pointer bg-surface-container-low text-on-surface shadow-sm',
         build.refused ? 'border-2 border-failure' : 'border border-outline',
         build.selected ? 'outline-2 outline-offset-2 outline-on-surface' : '',
       ].join(' ')}
@@ -431,7 +431,7 @@ function BuildingNode({
             {stepLabel(index)}
           </Label>
           {build.unsaved && (
-            <Label size="small" component="span" className="rounded-full bg-yours-container px-1.5 text-on-yours-container">
+            <Label size="small" component="span" className="bg-yours-container px-1.5 text-on-yours-container">
               unsaved
             </Label>
           )}

@@ -19,7 +19,10 @@ function answering(t: { onTestFinished: (fn: () => void) => void }, body: unknow
   apiAnswers(async () => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }));
 }
 
-const readObject = runObjectQuery('r-1').queryFn as unknown as () => Promise<Run>;
+const readObject = () =>
+  (runObjectQuery('r-1').queryFn as unknown as (context: { signal: AbortSignal }) => Promise<Run>)({
+    signal: new AbortController().signal,
+  });
 const readTries = stepTriesQuery('r-1', 'implement', 'stamp').queryFn as unknown as () => Promise<readonly StepTry[]>;
 const readDecision = decisionQuery('r-1', 'stamp').queryFn as unknown as () => Promise<RunDecision>;
 const readPath = stepPathQuery('r-1', 'implement', 'stamp', null, () => false).queryFn as unknown as () => Promise<StepPath>;

@@ -43,16 +43,16 @@ export function RaiseRow({ runId, offer }: { runId: string; offer: Extract<Answe
   const [mode, setMode] = useState<RetryMode>(offer.unfinished && offer.modes.includes('recheck') ? 'recheck' : 'continue');
   const field = useId();
   const tried = useAsk(runId, offer.step, () => setMessage(''));
-  const rounded = useRound(runId);
-  const ask = offer.by === 'retry' ? tried : rounded;
+  const roundAsk = useRound(runId);
+  const ask = offer.by === 'retry' ? tried : roundAsk;
   const asks = offer.by === 'retry' && answersAsk(offer.own);
   const rechecking = offer.by === 'retry' && mode === 'recheck';
   const left = asks ? unanswered(offer.questions, draft) : [];
 
   const taken = tried.isSuccess
     ? askedSaid(tried.data)
-    : rounded.isSuccess
-      ? `round ${rounded.data.round} asked — the next tick files it`
+    : roundAsk.isSuccess
+      ? `round ${roundAsk.data.round} asked — the next tick files it`
       : null;
   if (taken) return <RaiseAsked step={offer.step} said={taken} />;
 
@@ -64,7 +64,7 @@ export function RaiseRow({ runId, offer }: { runId: string; offer: Extract<Answe
       data-kind={offer.kind}
       data-step={offer.step}
       data-by={offer.by}
-      className="space-y-2 rounded border border-yours bg-surface-container-low p-3"
+      className="space-y-2 border border-yours bg-surface-container-low p-3"
     >
       <RaiseHead offer={offer} asks={asks} />
       <form
@@ -73,7 +73,7 @@ export function RaiseRow({ runId, offer }: { runId: string; offer: Extract<Answe
         onSubmit={(event) => {
           event.preventDefault();
           if (offer.by === 'round') {
-            rounded.mutate({ step: offer.step, ...(amount.trim() === '' ? {} : { budget: Number(amount) }) });
+            roundAsk.mutate({ step: offer.step, ...(amount.trim() === '' ? {} : { budget: Number(amount) }) });
           } else if (rechecking) {
             tried.mutate({ mode: 'recheck' });
           } else {
@@ -199,7 +199,7 @@ function RaiseModes({
 /** A raise once the api has its ask, as the row says it until the run is read again: the try or the round asked. */
 function RaiseAsked({ step, said }: { step: string; said: string }) {
   return (
-    <Body size="medium" component="li" data-asked data-step={step} className="rounded border border-outline-variant px-3 py-2">
+    <Body size="medium" component="li" data-asked data-step={step} className="border border-outline-variant px-3 py-2">
       <strong>{step}</strong>{' '}
       <Body size="small" component="span" colorRole="on-surface-variant" data-note className="font-mono">
         {said}

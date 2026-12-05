@@ -21,7 +21,7 @@ export function KeyTable({ rows, note }: { rows: readonly KeyRow[]; note?: React
           </Body>
         )}
       </div>
-      <div className="overflow-x-auto rounded border border-outline-variant">
+      <div className="overflow-x-auto border border-outline-variant">
         <Body size="medium" component="div" className="contents">
           <table className="w-full min-w-[36rem] border-collapse text-left">
             <Body size="small" component="div" className="contents">
@@ -92,7 +92,7 @@ export function AsWritten({ file, source, children }: { file: string; source: st
         <Body size="small" component="div" className="contents">
           <pre
             data-source
-            className="overflow-x-auto rounded border border-outline-variant bg-surface-container p-3 font-mono leading-relaxed whitespace-pre-wrap break-words"
+            className="overflow-x-auto border border-outline-variant bg-surface-container p-3 font-mono leading-relaxed whitespace-pre-wrap break-words"
           >
             {source}
           </pre>

@@ -42,7 +42,7 @@ export function FrameSheet({ path, feed }: { path: string; feed: FeedStatus }) {
     );
   return (
     <div data-frame-sheet={fold.sheet} data-sheet-shows={fold.shows} className="z-30 flex shrink-0">
-      <SideSheet variant="standard" isOpen={fold.sheet === 'docked'} className="h-full w-[400px] min-w-[400px] rounded-none bg-background">
+      <SideSheet variant="standard" isOpen={fold.sheet === 'docked'} className="h-full w-[400px] min-w-[400px] bg-background">
         {fold.sheet === 'docked' && content}
       </SideSheet>
     </div>

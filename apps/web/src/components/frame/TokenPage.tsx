@@ -121,7 +121,7 @@ function OpenHerePage({ asked }: { asked: TokenAsked }) {
           <p className="text-body-medium text-on-surface-variant">{WHY_HERE[asked.reason]}</p>
           <div data-token-way className="flex flex-col gap-2">
             <p className="text-body-medium text-on-surface-variant">Type this in a terminal on this machine:</p>
-            <p className="flex items-center gap-2 rounded-shape-small bg-surface-container px-3 py-2">
+            <p className="flex items-center gap-2 bg-surface-container px-3 py-2">
               <code className="min-w-0 flex-1 font-mono text-body-medium break-all text-on-surface">{OPEN}</code>
               <CopyButton text={OPEN} />
             </p>

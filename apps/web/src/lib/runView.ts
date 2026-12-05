@@ -20,6 +20,7 @@ import { runViewOf, type RunStep, type RunView } from './api/judged.ts';
 import type { StepCloseout, StepTry as StepTryRead, StepUnreadable } from './api/tries.ts';
 import type { WorkflowPageAddress } from './api/address.ts';
 import { readGone, runLinesQuery, runObjectQuery, stepToldQuery, stepTriesQuery, type RunLines, type StepCommands } from './api/run.ts';
+import { ensured } from './ensured.ts';
 import { stepStamp } from './lifecyclePath.ts';
 import type { Frozen } from './frozen.ts';
 import { triesOf, tryShown, type TryChoices } from './tryAddress.ts';
@@ -249,7 +250,7 @@ export function useRunRead(id: string) {
  * @param id The run's id.
  */
 export const loadRun = (client: QueryClient, id: string) =>
-  client.ensureQueryData(runObjectQuery(id)).then(
+  ensured(() => client.ensureQueryData(runObjectQuery(id))).then(
     (run) =>
       Promise.all([
         client.ensureQueryData(runLinesQuery(id)),

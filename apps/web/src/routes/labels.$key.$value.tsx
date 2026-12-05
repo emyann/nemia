@@ -11,6 +11,7 @@ import { waitsOnYou } from '../lib/factory.ts';
 import { startedCard } from '../lib/inbox';
 import type { Hue } from '../lib/meaning';
 import { dollars } from '../lib/money';
+import { ensured } from '../lib/ensured';
 import { FrameGrid } from '../components/frame/FrameGrid';
 
 /** A bucket a run of the label page is counted in, by its phase and whether it waits on a person. */
@@ -52,7 +53,7 @@ export const Route = createFileRoute('/labels/$key/$value')({
     const selector = `${params.key}=${params.value}`;
     return Promise.all([
       context.queryClient.ensureQueryData(inboxSelectedQuery(selector)),
-      context.queryClient.ensureQueryData(runsSelectedQuery(selector)),
+      ensured(() => context.queryClient.ensureQueryData(runsSelectedQuery(selector))),
       context.queryClient.ensureQueryData(labelStatsQuery(selector)),
     ]);
   },

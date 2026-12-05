@@ -76,7 +76,7 @@ export function SkillPage({ from, name, place }: { from: string; name: string; p
       </header>
 
       {skill.error !== null && (
-        <div data-skill-error className="space-y-1 rounded border border-failure bg-failure-container px-3 py-2">
+        <div data-skill-error className="space-y-1 border border-failure bg-failure-container px-3 py-2">
           <p className="text-body-medium font-medium text-on-failure-container">Does not read as a skill, so no agent can be given it:</p>
           <p className="font-mono text-body-small whitespace-pre-wrap break-words text-on-failure-container">{skill.error}</p>
         </div>
@@ -138,7 +138,7 @@ export function SkillPage({ from, name, place }: { from: string; name: string; p
  */
 function Moved({ file, onReadAgain }: { file: string; onReadAgain: () => void }) {
   return (
-    <div data-skill-moved className="flex flex-wrap items-center gap-3 rounded border border-failure bg-failure-container px-3 py-2">
+    <div data-skill-moved className="flex flex-wrap items-center gap-3 border border-failure bg-failure-container px-3 py-2">
       <p className="min-w-0 flex-1 text-body-medium text-on-failure-container">
         {file} has changed since this form was drawn, so a save of it would write over that change and is refused. What you typed stays here
         until you read it again, which draws the form from the file as it now reads and drops it: copy out what you want to keep first.
@@ -215,7 +215,7 @@ function Preload({
   const { skill } = detail;
   const mine = skill.from === 'user';
   return (
-    <fieldset data-preload className="space-y-2 rounded border border-outline-variant px-3 py-3">
+    <fieldset data-preload className="space-y-2 border border-outline-variant px-3 py-3">
       <legend className="px-1 text-label-medium text-on-surface-variant uppercase">Every turn, or when needed</legend>
       <Switch isSelected={skill.preload} onChange={onSwitch} isDisabled={!mine || changed || pending}>
         <span>

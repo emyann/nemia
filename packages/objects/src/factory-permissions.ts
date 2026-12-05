@@ -53,13 +53,16 @@ export const StepPermissions = Schema.Struct({
   }),
   rulesFrom: Schema.Array(
     Schema.Struct({ heldIn, volume }).annotate({ description: 'A settings file whose rules hold for the step.' }),
-  ).annotate({ description: "The settings files whose rules the step's session runs under." }),
+  ).annotate({
+    description:
+      "The settings files whose rules the step's session can run under. For a step that starts in the workspace these are the repository volumes, and the session reads the one of the repository its run works in.",
+  }),
   fence: Schema.Array(
     Schema.Struct({
       key: Schema.String.annotate({ description: 'The fence key, such as disallowedTools.' }),
       value: Schema.String.annotate({ description: 'What it is set to.' }),
     }),
-  ).annotate({ description: "The fence keys the step's own file sets, as resolved." }),
+  ).annotate({ description: "Each fence key the step ends up with, its agent's and its own merged, as resolved." }),
   named: Schema.Array(StepNamedSkill).annotate({ description: 'The skills the step names, its agent’s then its own.' }),
   mcp: Schema.Array(Schema.String).annotate({ description: 'The MCP servers the step is given.' }),
 });

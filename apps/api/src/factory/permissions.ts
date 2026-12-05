@@ -6,6 +6,7 @@
  */
 import path from 'node:path';
 import {
+  FENCE_KEYS,
   factoryOrNone,
   factoryRulesOf,
   foldersIn,
@@ -75,7 +76,12 @@ function stepOf(workflow: string, step: StepSpec, sources: readonly RulesSource[
     agent: told?.agent ?? null,
     startsIn,
     rulesFrom: sources.filter((src) => rulesHold(src.heldIn, startsIn)).map(({ heldIn, volume }) => ({ heldIn, volume })),
-    fence: told?.fence ?? [],
+    fence: FENCE_KEYS.flatMap((key) => {
+      const value = step[key];
+      return value === undefined || (Array.isArray(value) && !value.length)
+        ? []
+        : [{ key, value: Array.isArray(value) ? value.join(', ') : value }];
+    }),
     named: [
       ...(told?.agentSkills ?? []).map((skill) => ({ name: skill, from: 'agent' as const })),
       ...(told?.addedSkills ?? step.skills ?? []).map((skill) => ({ name: skill, from: 'step' as const })),

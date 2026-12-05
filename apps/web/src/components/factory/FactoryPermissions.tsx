@@ -85,9 +85,13 @@ function SourceBlock({ source, rules }: { source: Source; rules: FactoryPermissi
 
 /** One step: where it is, its agent, where it starts and whose rules it runs under, its fence, the skills it names and its servers. */
 function StepBlock({ step }: { step: Step }) {
-  const rulesFrom = step.rulesFrom.length
-    ? step.rulesFrom.map((r) => (r.volume === null ? "the home's" : `${r.volume}'s`)).join(', ')
-    : 'none';
+  const names = step.rulesFrom.map((r) => (r.volume === null ? "the home's" : `${r.volume}'s`));
+  const rulesFrom =
+    step.startsIn === 'workspace' && names.length > 1
+      ? `the rules of the repository it works in (${names.join(' or ')})`
+      : names.length
+        ? `${names.join(', ')} settings rules`
+        : 'no settings rules';
   return (
     <CutFrame size={16}>
       <section
@@ -101,7 +105,7 @@ function StepBlock({ step }: { step: Step }) {
         </Label>
         <Body size="medium">Agent: {step.agent ?? 'none'}</Body>
         <Body size="medium">
-          {startsWords(step.startsIn)}; runs under {rulesFrom} settings rules.
+          {startsWords(step.startsIn)}; runs under {rulesFrom}.
         </Body>
         {step.fence.map((line) => (
           <Body key={line.key} size="medium" data-step-fence={line.key} className="[overflow-wrap:anywhere]">
@@ -128,7 +132,7 @@ export function PermissionsView({ permissions }: { permissions: FactoryPermissio
         <Plate count={rules.length} title="Rules" hue="alive" quiet={rules.length === 0} />
         <Body size="medium" colorRole="on-surface-variant">
           The allow, ask and deny rules of the settings files of this factory's home and of each volume, each under where it comes from. A
-          session reads the rules of the folder it starts in alone.
+          session only follows the rules of the folder it starts in.
         </Body>
         {sources.length === 0 ? (
           <Body size="medium" colorRole="on-surface-variant" data-permissions-none>

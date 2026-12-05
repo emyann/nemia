@@ -208,6 +208,7 @@ const PINNED: Record<string, string[]> = {
     'factoryRulesOf',
     'homeAt',
     'rulesHold',
+    'FENCE_KEYS',
     'stepStartsIn',
     'FACTORY_RESOLVE',
     'FACTORY_UPGRADE',

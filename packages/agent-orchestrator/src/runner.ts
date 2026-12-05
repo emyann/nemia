@@ -189,6 +189,8 @@ export { offeredNamesOf, skillReachOf } from './skills/skills.ts';
 export { rulesHold } from './rules/rules.ts';
 export { factoryRulesOf, type FactoryRule, type RulesSource, type RulesVolume } from './rules/read.store.ts';
 export { stepStartsIn } from './filed/filed.ts';
+/** The keys of a step's fence, for the api's reading of each step's resolved fence. */
+export { FENCE_KEYS } from './workflow/fence.ts';
 export { homeAt } from './frozen/frozen.store.ts';
 export { agentsFor, agentVersion, customInstructionsFile, loadAgents, readCustomInstructions } from './agents/read.store.ts';
 export { AgentDoor, type AgentDoorShape } from './agents/agent-door.store.ts';

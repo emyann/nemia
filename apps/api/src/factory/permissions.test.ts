@@ -28,7 +28,13 @@ test("a factory's permissions list every rule with its origin and each step's re
   const b = scratch('nemia-api-perm-b-');
   const an = path.basename(a).toLowerCase();
   const bn = path.basename(b).toLowerCase();
-  addFactory({ name: 'permitted', volumes: [`${a}:rw`, `${b}:ro`], template: { source: '/t/team', version: '0.1.0', params: {} } });
+  const c = scratch('nemia-api-perm-c-');
+  const cn = path.basename(c).toLowerCase();
+  addFactory({
+    name: 'permitted',
+    volumes: [`${a}:rw`, `${c}:rw`, `${b}:ro`],
+    template: { source: '/t/team', version: '0.1.0', params: {} },
+  });
   const tree = path.join(root, 'factories', 'permitted', 'tree');
   write(path.join(tree, 'factory.json'), JSON.stringify({ workflows: ['deliver'], hires: {} }));
   write(
@@ -38,32 +44,44 @@ test("a factory's permissions list every rule with its origin and each step's re
   skillIn(path.join(tree, 'home'), 'homely');
   write(path.join(a, '.claude', 'settings.json'), JSON.stringify({ permissions: { ask: ['Bash(git push:*)'] } }));
   skillIn(a, 'tips');
+  write(path.join(c, '.claude', 'settings.json'), JSON.stringify({ permissions: { allow: ['Bash(make)'] } }));
   write(path.join(tree, 'workflows', 'skills', 'ledger', 'SKILL.md'), '---\nname: ledger\ndescription: Does ledger.\n---\nBody.\n');
+  write(path.join(tree, 'workflows', 'skills', 'notes', 'SKILL.md'), '---\nname: notes\ndescription: Does notes.\n---\nBody.\n');
   write(path.join(b, '.claude', 'settings.json'), JSON.stringify({ permissions: { deny: ['Read(.env)'] } }));
-  write(path.join(tree, 'workflows', 'agents', 'implementer.md'), '---\nharness: claude\nskills: [tips]\nmcp: [docs]\n---\nYou draft.\n');
-  write(path.join(tree, 'workflows', 'deliver', 'draft.md'), '---\nplace: git\nagent: implementer\nskills: [ledger]\n---\nDraft it.\n');
+  write(
+    path.join(tree, 'workflows', 'agents', 'implementer.md'),
+    '---\nharness: claude\nskills: [ledger]\nmcp: [docs]\nclaude:\n  fence:\n    disallowedTools: [Bash(curl:*)]\n---\nYou draft.\n',
+  );
+  write(path.join(tree, 'workflows', 'deliver', 'draft.md'), '---\nplace: git\nagent: implementer\nskills: [notes]\n---\nDraft it.\n');
   write(path.join(tree, 'workflows', 'deliver', 'verify.md'), '---\nplace: git\nharness: codex\nafter: [draft]\n---\nVerify it.\n');
   try {
     const res = await app.request('/api/factories/permitted/permissions');
     assert.equal(res.status, 200);
     const body = (await res.json()) as FactoryPermissions;
     assert.equal(body.home, true);
+    const byText = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0);
     assert.deepEqual(
-      body.rules.map((r) => [r.rule, r.effect, r.heldIn, r.volume]),
+      body.rules.map((r) => [r.rule, r.effect, r.heldIn, r.volume].join('|')).sort(byText),
       [
         ['Bash(ls)', 'allow', 'home', null],
         ['Bash(rm:*)', 'deny', 'home', null],
         ['Bash(git push:*)', 'ask', 'repository', an],
+        ['Bash(make)', 'allow', 'repository', cn],
         ['Read(.env)', 'deny', 'shared', bn],
-      ],
+      ]
+        .map((r) => r.join('|'))
+        .sort(byText),
     );
     assert.deepEqual(
-      body.sources.map((s) => [s.volume, s.readBy]),
+      body.sources.map((s) => [s.volume, s.readBy].join('|')).sort(byText),
       [
         [null, 'sessions-in-home'],
         [an, 'sessions-in-repository'],
+        [cn, 'sessions-in-repository'],
         [bn, 'no-session'],
-      ],
+      ]
+        .map((r) => r.join('|'))
+        .sort(byText),
     );
     const drafted = body.steps.find((s) => s.step === 'draft');
     const verified = body.steps.find((s) => s.step === 'verify');
@@ -72,11 +90,16 @@ test("a factory's permissions list every rule with its origin and each step's re
     assert.deepEqual(drafted?.rulesFrom, [{ heldIn: 'home', volume: null }]);
     assert.deepEqual(drafted?.mcp, ['docs']);
     assert.deepEqual(drafted?.named, [
-      { name: 'tips', from: 'agent' },
-      { name: 'ledger', from: 'step' },
+      { name: 'ledger', from: 'agent' },
+      { name: 'notes', from: 'step' },
     ]);
+    assert.deepEqual(drafted?.fence, [{ key: 'disallowedTools', value: 'Bash(curl:*)' }]);
     assert.equal(verified?.startsIn, 'workspace');
-    assert.deepEqual(verified?.rulesFrom, [{ heldIn: 'repository', volume: an }]);
+    assert.deepEqual(
+      verified?.rulesFrom.map((r) => r.volume ?? '').sort(byText),
+      [an, cn].sort(byText),
+      'a step that starts in the workspace can run under either repository, and never the shared folder',
+    );
     assert.ok(body.offered.everyRun.includes('homely'));
     assert.deepEqual(body.offered.byRepository, [{ volume: an, names: ['tips'] }]);
     assert.deepEqual(body.unloaded, []);

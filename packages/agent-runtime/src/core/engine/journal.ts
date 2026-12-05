@@ -521,14 +521,16 @@ export const appendFields = (taskId: string, event: Event) => ({
 });
 
 /**
+ * The event as JSON holds it, so every store is handed what the files store writes. The decoder gives `unknown`, and the cast
+ * to `Event` is true: JSON drops only keys holding `undefined`, which no `Event` requires.
+ * @param event The event to hand a store.
+ */
+const asStored = (event: Event) => Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown))(JSON.stringify(event)) as Event;
+
+/**
  * `append`, in a span of its own, `append`, under the verb that wrote it, annotated with `appendFields`; once written, it is
  * said at `Debug`, the event's kind, annotated the same. The runtime's journal at `Debug` is its log.
  */
-const asStored = (event: Event) => {
-  const stored: Event = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown))(JSON.stringify(event)) as Event;
-  return stored;
-};
-
 const appendSaid = (append: JournalShape['append']) =>
   Effect.fn('append')(function* (taskId: TaskId, event: Event, briefParts?: readonly string[]) {
     const fields = appendFields(taskId, event);

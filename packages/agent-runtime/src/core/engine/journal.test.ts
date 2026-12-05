@@ -285,7 +285,7 @@ describe("upgrade: a journal an older runtime wrote, or a consumer's own store h
     assert.equal('budgetUsd' in old.state, false, 'the cap included');
     assert.deepEqual((await Effect.runPromise(engine.view('t-new'))).state.config, { model: 'haiku' });
   });
-  test('config is the newer word: a value there is kept over one beside it,', async () => {
+  test('config is the newer word: a value there is kept over one beside it', async () => {
     const dir = legacyStore({
       t: [{ ...LEGACY, config: { model: 'haiku' } }],
     });

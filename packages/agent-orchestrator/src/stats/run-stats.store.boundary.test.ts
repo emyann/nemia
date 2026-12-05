@@ -20,10 +20,11 @@ import { Engine } from 'agent-runtime';
 import { scratch } from 'test-kit/scratch';
 import { Effect } from 'effect';
 import { plainEngine } from '../../test/promised.ts';
-import { statsRun } from './stats.verb.ts';
+import { runStatsOf, statsRun } from './stats.verb.ts';
 import { runStatsHeld } from './run-stats.store.ts';
 import { recordedOnce } from './recording.verb.ts';
-import { isPartial } from './run-stats.ts';
+import { isPartial, partialKeyOf } from './run-stats.ts';
+import type { BranchReader } from '../branches/branches.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
@@ -185,6 +186,12 @@ const recorded = async () =>
     .map(([id]) => id)
     .sort();
 
+/** The key the partial record of the run `id` stands under, null where it holds none. */
+const partialKeyOf2 = async (id: string) => {
+  const held = (await Effect.runPromise(rooted(runStatsHeld()))).get(id);
+  return held ? partialKeyOf(held.record) : null;
+};
+
 describe('A store of before: the stats read records each run whose tasks have settled, and answers it from the record after', () => {
   let first!: Awaited<ReturnType<typeof call>>;
   beforeAll(() => {
@@ -205,6 +212,15 @@ describe('A store of before: the stats read records each run whose tasks have se
     assert.deepEqual(viewedRuns(), ['s-moving']);
     assert.deepStrictEqual(second, first);
     await call(true);
+    viewedRuns();
+  });
+  s.test('a refresh that moves what the run in flight froze reads what it froze again, rather than keep the items it held', async () => {
+    const key = runKey('s-moving');
+    const before = await partialKeyOf2('s-moving');
+    plantRecord(ROOT, key, JSON.stringify({ ...JSON.parse(recordText(ROOT, key) ?? ''), workflowFiles: 'f'.repeat(64) }));
+    await call();
+    const after = await partialKeyOf2('s-moving');
+    assert.ok(before !== null && after !== null && before !== after, 'its partial record stands for the files it froze now');
     viewedRuns();
   });
   s.test('a run whose files changed is read again, and its record follows: the stamp it stands under moves', async () => {
@@ -276,13 +292,115 @@ describe('A store of before: the stats read records each run whose tasks have se
     await call();
     viewedRuns();
   });
+  s.test(
+    'a record of an unmerged run is answered merged once its branch is on its base, with no task viewed, and rewritten so',
+    async () => {
+      await aRun('s-merge', 9);
+      const key = runKey('s-merge');
+      plantRecord(
+        ROOT,
+        key,
+        JSON.stringify({
+          ...JSON.parse(recordText(ROOT, key) ?? ''),
+          steps: { implement: { taskId: 's-merge-implement', branch: 'wf/s-merge' } },
+        }),
+      );
+      await call();
+      const held = runStatsKey('s-merge');
+      const recorded1 = JSON.parse(recordText(ROOT, held) ?? '');
+      plantRecord(ROOT, held, JSON.stringify({ ...recorded1, runs: recorded1.runs.map((r: object) => ({ ...r, merged: false })) }));
+      viewedRuns();
+      const standing = (merged: boolean) =>
+        ({ unread: () => undefined, merged: () => merged, has: () => true, ahead: () => 1, heads: () => new Map() }) satisfies BranchReader;
+      const read = (git: BranchReader) =>
+        runWith(
+          e,
+          rooted(
+            Effect.gen(function* () {
+              const stamp = (yield* (yield* RunDoor).runs.stamps()).get('s-merge') ?? '';
+              const mine = (yield* runStatsHeld()).get('s-merge');
+              return yield* runStatsOf(e, 's-merge', stamp, mine, git, false, () => {}, Effect.succeed(true));
+            }),
+          ),
+        );
+      const before = recordText(ROOT, held);
+      assert.deepEqual(
+        (await read(standing(false)))?.facts.runs.map((r) => r.merged),
+        [false],
+      );
+      assert.equal(recordText(ROOT, held), before, 'still unmerged: the record is left as it is');
+      assert.deepEqual(
+        (await read(standing(true)))?.facts.runs.map((r) => r.merged),
+        [true],
+      );
+      assert.deepEqual(viewedRuns(), [], 'no task of the run was viewed');
+      assert.deepEqual(
+        JSON.parse(recordText(ROOT, held) ?? '').runs.map((r: { merged: unknown }) => r.merged),
+        [true],
+      );
+      assert.deepEqual(
+        (await read(standing(false)))?.facts.runs.map((r) => r.merged),
+        [true],
+        'merged for good: the record answers',
+      );
+      dropRecord(ROOT, key);
+    },
+  );
+  s.test('a run at rest that is not over is not recorded for a task it never filed, and is once it is over', async () => {
+    await aRun('s-cond', 9);
+    const key = runKey('s-cond');
+    plantRecord(
+      ROOT,
+      key,
+      JSON.stringify({
+        ...JSON.parse(recordText(ROOT, key) ?? ''),
+        steps: { implement: { taskId: 's-cond-implement', check: { taskId: 's-cond-implement-check' } } },
+      }),
+    );
+    const tried = new Map<string, string>();
+    await runWith(e, rooted(recordedOnce(new Map([['s-cond', false]]), tried)));
+    assert.equal((await recorded()).includes('s-cond'), false, 'stopped on a person, not over');
+    tried.clear();
+    await runWith(e, rooted(recordedOnce(new Map([['s-cond', true]]), tried)));
+    assert.equal((await recorded()).includes('s-cond'), true, 'over');
+    viewedRuns();
+    dropRecord(ROOT, key);
+  });
   s.test("the daemon's sweep records a run found at rest with no person's read, and asks nothing twice of the same stamp", async () => {
     await aRun('s-swept', 8);
     const tried = new Map<string, string>();
-    assert.equal(await runWith(e, rooted(recordedOnce(['s-swept', 's-a'], tried))), 2);
+    assert.equal(
+      await runWith(
+        e,
+        rooted(
+          recordedOnce(
+            new Map([
+              ['s-swept', true],
+              ['s-a', true],
+            ]),
+            tried,
+          ),
+        ),
+      ),
+      2,
+    );
     assert.equal((await recorded()).includes('s-swept'), true);
     assert.deepEqual(viewedRuns(), ['s-swept']);
-    assert.equal(await runWith(e, rooted(recordedOnce(['s-swept', 's-a'], tried))), 0);
+    assert.equal(
+      await runWith(
+        e,
+        rooted(
+          recordedOnce(
+            new Map([
+              ['s-swept', true],
+              ['s-a', true],
+            ]),
+            tried,
+          ),
+        ),
+      ),
+      0,
+    );
     assert.deepEqual(viewedRuns(), []);
   });
   s.test('forgetting a run removes its record in the same transaction, and a record of no run is refused', async () => {

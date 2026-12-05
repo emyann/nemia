@@ -9,6 +9,7 @@
  * process or another, answers it from the record. A verb, reaching the runtime through the client (`runtime-client.ts`): an Effect program
  * that requires the engine as a service (`EngineService`), run by a caller with `runWith`. It keeps nothing between calls in memory.
  */
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { addedFolderReadsOf } from 'agent-runtime/vocabulary';
@@ -45,6 +46,7 @@ import {
   factsOfRecord,
   heldOf,
   isPartial,
+  partialKeyOf,
   partialOf,
   recordOf,
   RUN_STATS_VERSION,
@@ -53,6 +55,16 @@ import {
 } from './run-stats.ts';
 import { runStatusesHeld } from '../run-status/run-status.store.ts';
 import { runStatsHeld, runStatsWritten, type StatsHeld } from './run-stats.store.ts';
+
+/**
+ * What `frozenRun` reads of a run, as a key: its steps, folder and what it pinned and copied of its files, so a run whose revisions a
+ * refresh moved (`pinPass` writes its record) is no run a partial record of its old items stands for.
+ * @param run The run.
+ */
+const frozenKey = (run: Run) =>
+  createHash('sha1')
+    .update(JSON.stringify([run.workflow, run.workflowDir, run.pinned, run.workflowFiles, run.carriedFiles, run.homeFiles, run.createdAt]))
+    .digest('hex');
 
 /**
  * What a run froze (`frozenOf`): its steps, and each skill by the version of its rendered copy (`renderedSkillVersions`), where the copy
@@ -168,7 +180,7 @@ type RunFacts = { frozen: RunFrozen; tries: TryFact[]; runs: RunFact[] };
  * their rendered skills do not change while it goes on. Null for a run that gives nothing: its record is gone or does not read, or its
  * frozen steps do not read.
  */
-type RunRead = { id: string; facts: RunFacts; unreadable: boolean; keeps: boolean; freezes: boolean } | null;
+type RunRead = { id: string; facts: RunFacts; unreadable: boolean; keeps: boolean; freezes: boolean; frozenKey?: string } | null;
 
 /**
  * How `stats` reads: `verify`, which reads each run a record answers from its journals too and fails where the two differ
@@ -188,7 +200,7 @@ export const factsRead = Effect.fnUntraced(function* (
   run: Run,
   said: (line: string) => void = sayOnStderr,
   overFor = false,
-  frozenBefore?: RunFrozen,
+  frozenBefore?: { frozen: RunFrozen; key: string },
 ) {
   const home = yield* StoreRoot;
   const frozenSteps = yield* stepsOrWhy(run);
@@ -197,7 +209,8 @@ export const factsRead = Effect.fnUntraced(function* (
     return null;
   }
   const { steps } = frozenSteps;
-  const frozen = frozenBefore ?? frozenRun(home, run, steps);
+  const key = frozenKey(run);
+  const frozen = frozenBefore?.key === key ? frozenBefore.frozen : frozenRun(home, run, steps);
   const read = yield* Effect.exit(runFacts(e, run, steps, overFor));
   if (Exit.isSuccess(read)) {
     const { tries, runs, settled } = read.value;
@@ -207,6 +220,7 @@ export const factsRead = Effect.fnUntraced(function* (
       unreadable: false,
       keeps: settled && Boolean(run.workflow),
       freezes: Boolean(run.workflow),
+      frozenKey: key,
     } satisfies RunRead;
   }
   if (unreadableJournal(Cause.squash(read.cause)) === undefined) return yield* Effect.failCause(read.cause);
@@ -216,6 +230,7 @@ export const factsRead = Effect.fnUntraced(function* (
     unreadable: true,
     keeps: false,
     freezes: Boolean(run.workflow),
+    frozenKey: key,
   } satisfies RunRead;
 });
 
@@ -228,7 +243,7 @@ const runRead = Effect.fnUntraced(function* (
   id: string,
   said: (line: string) => void,
   overFor: boolean,
-  frozenBefore?: RunFrozen,
+  frozenBefore?: { frozen: RunFrozen; key: string },
 ) {
   const read = yield* Effect.result((yield* RunDoor).runs.read(RunId.read(id)));
   if (Result.isSuccess(read)) return yield* factsRead(e, read.success, said, overFor, frozenBefore);
@@ -265,9 +280,19 @@ export const runStatsOf = Effect.fnUntraced(function* (
   const source = statsSourceOf(mine === undefined ? null : heldOf(mine.record), stamp, RUN_STATS_VERSION);
   const answered = mine === undefined || source === 'read' ? null : yield* answeredFrom(e, id, stamp, mine, source, git, verify, overFor);
   if (answered !== null) return { id, facts: factsOfRecord(id, answered), unreadable: false, keeps: true, freezes: true } satisfies RunRead;
-  const frozenBefore = mine !== undefined && isPartial(mine.record) ? factsOfRecord(id, mine.record).frozen : undefined;
+  const frozenBefore =
+    mine !== undefined && isPartial(mine.record)
+      ? { frozen: factsOfRecord(id, mine.record).frozen, key: partialKeyOf(mine.record) ?? '' }
+      : undefined;
   const read = yield* runRead(e, id, said, yield* overFor, frozenBefore);
-  const record = read === null ? null : read.keeps ? recordOf(stamp, read.facts) : read.freezes ? partialOf(read.facts.frozen) : null;
+  const record =
+    read === null
+      ? null
+      : read.keeps
+        ? recordOf(stamp, read.facts)
+        : read.freezes
+          ? partialOf(read.facts.frozen, read.frozenKey ?? '')
+          : null;
   if (record !== null || mine !== undefined) yield* runStatsWritten(id, record, mine);
   return read;
 });

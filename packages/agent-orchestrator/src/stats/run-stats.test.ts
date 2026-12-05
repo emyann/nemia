@@ -18,7 +18,6 @@ const tryFact = {
   day: '2026-09-28',
   step: 'work',
   agent: 'worker',
-  try: 1,
   ranMs: 3_600_000,
   checkMs: 60_000,
   costUsd: 1.5,
@@ -30,11 +29,11 @@ const tryFact = {
   listingBudget: 2000,
   skills: ['git'],
   due: [{ skill: 'git', due: true }],
-  rules: [{ skill: 'git', rule: 'no-push', says: 'Never push.', broken: true, by: ['Bash(git push)'] }],
+  rules: [{ skill: 'git', rule: 'no-push', says: 'Never push.', broken: true }],
   tallies: [{ tally: 'findings', value: 2 }],
   checks: [{ name: 'check', ms: 60_000, verdict: 'passed' }],
   pictures: { handed: 2, shown: 1 },
-  memory: { peak: { peakBytes: 1_000, limitBytes: 2_000 }, askedBytes: 1_500 },
+  memory: { peakBytes: 1_000, askedBytes: 1_500 },
 } as unknown as TryFact;
 
 const runFact: RunFact = {
@@ -96,7 +95,6 @@ test('the keys of a record, of its facts and of its frozen items are pinned besi
     'skills',
     'step',
     'tallies',
-    'try',
   ]);
 });
 

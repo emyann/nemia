@@ -1273,11 +1273,11 @@ test("sdlc's read-within-reach rule is broken by a denied Glob, Grep or Read, as
     const reach = (denied: string[]) => {
       const fact = rulesOfTry(denied, declared)?.find((rule) => rule.rule === 'read-within-reach');
       assert.ok(fact, `${skill} declares read-within-reach`);
-      return { broken: fact.broken, by: fact.by };
+      return fact.broken;
     };
-    assert.deepEqual(reach(['Glob', outside, 'Bash(npm)']), { broken: true, by: ['Glob', outside] }, skill);
-    assert.deepEqual(reach(['Grep']), { broken: true, by: ['Grep'] }, skill);
-    assert.deepEqual(reach(['Bash(npm)']), { broken: false, by: [] }, skill);
+    assert.deepEqual(reach(['Glob', outside, 'Bash(npm)']), true, skill);
+    assert.deepEqual(reach(['Grep']), true, skill);
+    assert.deepEqual(reach(['Bash(npm)']), false, skill);
   }
 });
 

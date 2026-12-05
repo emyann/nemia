@@ -19,19 +19,20 @@ import { runStatsOf } from './stats.verb.ts';
 const RECORD_EVERY = '1 minute';
 
 /** The most runs one sweep reads from their journals: a store of many unrecorded runs is recorded over as many sweeps as it takes. */
-export const RECORD_A_SWEEP = 20;
+const RECORD_A_SWEEP = 20;
 
 /**
  * One sweep: each run of `atRest` whose stamp is not the one `tried` holds for it is read as the stats read it (`runStatsOf`), which
  * records it where its facts are final; `tried` then holds the stamp. Answers how many it read.
- * @param atRest The ids of the runs the latest pass found at rest.
+ * @param atRest The runs the latest pass found at rest, by id, each with whether its status says it is over (succeeded or failed), as the
+ *   stats read asks it, so a run stopped on a gate or a person is not counted settled for a task it never filed.
  * @param tried The stamp each run was last read at, by id: what a sweep remembers to ask nothing twice.
  */
-export const recordedOnce = Effect.fn('recordedOnce')(function* (atRest: readonly string[], tried: Map<string, string>) {
+export const recordedOnce = Effect.fn('recordedOnce')(function* (atRest: ReadonlyMap<string, boolean>, tried: Map<string, string>) {
   const stamps = yield* (yield* RunDoor).runs.stamps();
-  const due = atRest.flatMap((id) => {
+  const due = [...atRest].flatMap(([id, over]) => {
     const stamp = stamps.get(id);
-    return stamp === undefined || tried.get(id) === stamp ? [] : [[id, stamp] as const];
+    return stamp === undefined || tried.get(id) === stamp ? [] : [[id, stamp, over] as const];
   });
   for (const id of tried.keys()) if (!stamps.has(id)) tried.delete(id);
   if (!due.length) return 0;
@@ -39,8 +40,8 @@ export const recordedOnce = Effect.fn('recordedOnce')(function* (atRest: readonl
   const held = yield* runStatsHeld();
   const git = standingReader(yield* standingSnapshot());
   let read = 0;
-  for (const [id, stamp] of due.slice(0, RECORD_A_SWEEP)) {
-    yield* runStatsOf(e, id, stamp, held.get(id), git, false, () => {}, Effect.succeed(true));
+  for (const [id, stamp, over] of due.slice(0, RECORD_A_SWEEP)) {
+    yield* runStatsOf(e, id, stamp, held.get(id), git, false, () => {}, Effect.succeed(over));
     tried.set(id, stamp);
     read += 1;
   }
@@ -58,7 +59,11 @@ export const recording = (answers: () => readonly Answered[], passes?: PubSub.Pu
   return paced(
     () =>
       recordedOnce(
-        answers().flatMap((a) => (a.feed.atRest === true ? [a.run.id] : [])),
+        new Map(
+          answers().flatMap((a) =>
+            a.feed.atRest === true ? [[a.run.id, a.status === 'succeeded' || a.status === 'failed'] as const] : [],
+          ),
+        ),
         tried,
       ),
     {

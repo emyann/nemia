@@ -14,6 +14,9 @@ import type { RunFact, RunKeys, TryFact } from './stats.ts';
  */
 export const RUN_STATS_VERSION = 1;
 
+/** The start of the stamp of a partial record, which no run's stamp starts with. */
+const PARTIAL = 'partial:';
+
 /** What a run's facts have of its keys, each fact's own copy left out of the record. */
 type Own = Pick<RunKeys, 'factory' | 'workflow' | 'repo'>;
 
@@ -66,18 +69,25 @@ export const factsOfRecord = (id: string, record: RunStatsRecord) => {
 };
 
 /**
- * The record of a run whose facts are not final yet, that holds what it froze alone: its stamp is empty, which no run's is, so it is never
- * answered (`statsSourceOf`), and the read that finds it takes `frozen` from it rather than hash the run's rendered skills again, which
- * the run froze at its start and nothing changes.
+ * The record of a run whose facts are not final yet, that holds what it froze alone: its stamp is `partial:` and the `key` of what the
+ * frozen items were read from, which no run's stamp is, so it is never answered (`statsSourceOf`), and the read that finds it takes
+ * `frozen` from it, where its key is still the run's, rather than hash the run's rendered skills again.
  * @param frozen What the run froze, as `frozenOf` gives it.
+ * @param key What `frozen` was read from (`frozenKey`): the steps and pins the run's record holds.
  */
-export const partialOf = (frozen: RunFrozen) => recordOf('', { frozen, tries: [], runs: [] });
+export const partialOf = (frozen: RunFrozen, key: string) => recordOf(`${PARTIAL}${key}`, { frozen, tries: [], runs: [] });
 
 /**
  * Whether a record holds what a run froze alone (`partialOf`).
  * @param record The run's stats record.
  */
-export const isPartial = (record: RunStatsRecord) => record.stamp === '';
+export const isPartial = (record: RunStatsRecord) => record.stamp.startsWith(PARTIAL);
+
+/**
+ * The key a partial record was made under, or null for a record that is not one.
+ * @param record The run's stats record.
+ */
+export const partialKeyOf = (record: RunStatsRecord) => (isPartial(record) ? record.stamp.slice(PARTIAL.length) : null);
 
 /**
  * Whether a record is of a run finished and not merged: a run fact of it says its branches are not on their base, which a person's merge

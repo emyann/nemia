@@ -239,8 +239,8 @@ const RULES: Array<{ name: string; check: () => void }> = [
     name: 'a denied call that a rule breaks on breaks that rule, each call that did named; every other rule is kept',
     check: () =>
       assert.deepEqual(rulesOfTry(['Bash(cat)', 'Bash(npm)', 'Bash(cat)'], declared), [
-        { skill: 'write-a-spec', rule: 'read-with-read', says: 'Read a file with Read', broken: true, by: ['Bash(cat)', 'Bash(cat)'] },
-        { skill: 'write-a-spec', rule: 'no-push', says: 'Never push', broken: false, by: [] },
+        { skill: 'write-a-spec', rule: 'read-with-read', says: 'Read a file with Read', broken: true },
+        { skill: 'write-a-spec', rule: 'no-push', says: 'Never push', broken: false },
       ]),
   },
   {

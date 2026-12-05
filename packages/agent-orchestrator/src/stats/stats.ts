@@ -45,6 +45,9 @@ import type { SkillRule } from '../skills/skills.ts';
 import type { UngrantedRecord } from '../role/ungranted.model.ts';
 import { tallyValuesIn, tallyRowsOf, type TallyFact, type TallyRow } from '../tally/tally.ts';
 
+/** What a try's session peaked at in memory and what admission counted it at, in bytes, each null where not said (`TryFact.memory`). */
+type TryMemoryFact = { peakBytes: number | null; askedBytes: number | null };
+
 /** What a breakdown or a filter goes by: the step's agent, the step, the run's factory, its workflow's folder and its repository. */
 const BY_KEYS = ['agent', 'step', 'factory', 'workflow', 'repo'] as const;
 
@@ -82,7 +85,6 @@ export type TryFact = RunKeys & {
   day: string;
   step: string;
   agent: string | null;
-  try: number;
   ranMs: number | null;
   checkMs: number | null;
   costUsd: number | null;
@@ -107,10 +109,10 @@ export type TryFact = RunKeys & {
    */
   pictures?: { handed: number; shown: number } | null;
   /**
-   * What its session peaked at in memory and what admission counted it at (`TryMemory`, `tryMemoryOf`), its peak null where none was
-   * measured; absent for a try with no session of its own (a recheck's, an answer's), whose session's are on the try that filed it.
+   * What its session peaked at in memory and what admission counted it at (`TryMemoryFact`, off `tryMemoryOf`), its peak null where none
+   * was measured; absent for a try with no session of its own (a recheck's, an answer's), whose session's are on the try that filed it.
    */
-  memory?: TryMemory;
+  memory?: TryMemoryFact;
 };
 
 /**
@@ -188,7 +190,7 @@ type MemoryRow = {
  * @param tries The facts of the tries, in their order.
  */
 export function memoryRowsOf(tries: readonly TryFact[]) {
-  const rows = new Map<string, { workflow: string; step: string; of: TryMemory[] }>();
+  const rows = new Map<string, { workflow: string; step: string; of: TryMemoryFact[] }>();
   for (const t of tries) {
     if (t.memory === undefined) continue;
     const key = JSON.stringify([t.workflow, t.step]);
@@ -197,7 +199,7 @@ export function memoryRowsOf(tries: readonly TryFact[]) {
     rows.set(key, row);
   }
   return [...rows.values()].map(({ of, ...row }) => {
-    const peaks = of.flatMap((m) => (m.peak === null ? [] : [m.peak.peakBytes]));
+    const peaks = of.flatMap((m) => (m.peakBytes === null ? [] : [m.peakBytes]));
     const asked = of.flatMap((m) => (m.askedBytes === null ? [] : [m.askedBytes]));
     return {
       ...row,
@@ -207,7 +209,7 @@ export function memoryRowsOf(tries: readonly TryFact[]) {
       p90Bytes: p90Of(peaks),
       maxBytes: peaks.length ? Math.max(...peaks) : null,
       askedBytes: asked.at(-1) ?? null,
-      aboveAsked: of.filter((m) => m.peak !== null && m.askedBytes !== null && m.peak.peakBytes > m.askedBytes).length,
+      aboveAsked: of.filter((m) => m.peakBytes !== null && m.askedBytes !== null && m.peakBytes > m.askedBytes).length,
     } satisfies MemoryRow;
   });
 }
@@ -293,7 +295,11 @@ export const keysOf = (run: Run) => ({
 });
 
 /** A try's session's memory (`TryFact.memory`), on a try that ran a session of its own; nothing on a recheck's or an answer's. */
-const ownMemoryOf = (r: RunRead, t: TimelineTry) => (t.session && t.turn === undefined ? { memory: r.memoryOf(t.session.taskId) } : {});
+const ownMemoryOf = (r: RunRead, t: TimelineTry) => {
+  if (!t.session || t.turn !== undefined) return {};
+  const { peak, askedBytes } = r.memoryOf(t.session.taskId);
+  return { memory: { peakBytes: peak === null ? null : peak.peakBytes, askedBytes } satisfies TryMemoryFact };
+};
 
 /**
  * What a try's session was refused, offered, loaded and due (`TryFact.deniedCommands`, `offered`, `listingBudget`, `skills`, `due`): null
@@ -331,7 +337,6 @@ function tryFactsOf(r: RunRead) {
           day: dayOf(end),
           step: step.name,
           agent: step.agent?.name ?? null,
-          try: t.try,
           ranMs: knownSum([t.session?.ranMs, t.check?.ranMs]),
           checkMs: t.check?.ranMs ?? null,
           costUsd: t.used?.costUsd ?? null,

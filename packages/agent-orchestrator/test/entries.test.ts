@@ -616,8 +616,6 @@ const PINNED: Record<string, string[]> = {
     'telemetryLayer',
     'textIn',
     'timeline',
-    'timelineLines',
-    'timelineTotalLines',
     'toDecideWords',
     'toolsOf',
     'touchedLines',

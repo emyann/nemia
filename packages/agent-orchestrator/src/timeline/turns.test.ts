@@ -105,6 +105,30 @@ describe("`turnOf`, `turnSpanOf` and `answerWaitOf`: which turn of a session a t
     assert.deepEqual([answerWaitOf(one), answerWaitOf(two), answerWaitOf(three)], [null, 6 * MIN, 4 * MIN]);
     assert.equal(one.session!.ranMs! + answerWaitOf(two)! + answerWaitOf(three)!, 30 * MIN);
     assert.equal(three.turn!.endedAt, at('10:30'));
+    assert.deepEqual(
+      [one.said, two.said, three.said],
+      [
+        null,
+        "answered try 1's session: waited 6m00s for the answer, ran 9m00s",
+        "answered try 1's session: waited 4m00s for the answer, ran 6m00s",
+      ],
+    );
+  });
+  test('a turn sent back from a gate says it ran and waited on no answer; and a turn still running when an attempt of it ended says so, as `over` holds', () => {
+    const filed = (attempts: AttemptClock[], phase: TaskClock['phase']) =>
+      timeline(
+        {
+          id: 'r-1',
+          createdAt: at('09:59'),
+          steps: { ask: { taskId: 'T', tries: [{ taskId: 'T', cause: 'continue' }] } },
+        } as unknown as Run,
+        new Map<string, TaskClock>([['T', { phase, state: { brief: 'Do it.', settled: null, attempts } }]]),
+      ).steps.ask;
+    const [, back] = filed([attempt(0, '10:00', '10:05', DONE), attempt(1, '10:11', '10:20', DONE)], 'input-required');
+    assert.equal(back.said, "answered try 1's session: ran 9m00s");
+    const [, running] = filed([attempt(0, '10:00', '10:05', BLOCKED), attempt(1, '10:10', '10:12')], 'running');
+    assert.equal(running.turn!.endedAt, null, 'the task is neither settled nor signed and held: its last turn has not ended');
+    assert.equal(running.said, "answered try 1's session: waited 5m00s for the answer, still running");
   });
   test('REFUSED: a turn that answers no blocked sign-off waited on no answer: work sent back from a gate, and a turn with a time missing', () => {
     const sentBack = [attempt(0, '10:00', '10:05', DONE), attempt(1, '10:11', '10:20', DONE)];

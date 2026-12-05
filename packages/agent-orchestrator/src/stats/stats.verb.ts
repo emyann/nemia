@@ -11,8 +11,6 @@
  */
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
-import path from 'node:path';
-import { addedFolderReadsOf } from 'agent-runtime/vocabulary';
 import { Cause, Effect, Exit, Result } from 'effect';
 import { EngineService, denialText, over, unreadableJournal, type Engine, type TaskView } from '../runtime-client.ts';
 import type { Run } from '../record/record.ts';
@@ -28,10 +26,11 @@ import { standingsOf, type BranchReader } from '../branches/branches.store.ts';
 import { standingReader, standingSnapshot } from '../standing/standing.verb.ts';
 import { phaseOfView } from '../views/views-words.ts';
 import { tryMemoryOf } from '../out-of-memory/index.ts';
-import { agentFilesDir, renderedSkillApplies, renderedSkillRules, renderedSkillVersions } from '../agents/agents.store.ts';
-import { pluginOf, skillTurnCost } from '../agents/agents.ts';
-import { dependenciesDir, homeFilesDir, homeSkillApplies } from '../frozen/frozen.store.ts';
-import { DEFAULT_HARNESS, declarationOf } from '../harness/harness.ts';
+import { renderedSkillApplies, renderedSkillRules, renderedSkillVersions } from '../agents/agents.store.ts';
+import { skillTurnCost } from '../agents/agents.ts';
+import { homeSkillApplies } from '../frozen/frozen.store.ts';
+import { skillFolderOf } from '../skills/loaded.verb.ts';
+import { declarationOf } from '../harness/harness.ts';
 import { bareSkillOf } from '../keys/index.ts';
 import type { SeriesMemo } from '../series/series.ts';
 import { seriesHealth } from '../series/series.store.ts';
@@ -101,23 +100,10 @@ export const mergedRun = (run: Run, steps: readonly StepSpec[], git: BranchReade
  * @param skill The skill, as the step writes it.
  */
 function skillCostOf(home: string, run: Run, step: StepSpec, skill: string) {
-  const bare = bareSkillOf(skill);
-  const under = [
-    ...(step.agent === undefined ? [] : [path.join(agentFilesDir(home, run, step.name), pluginOf(step.agent.name), 'skills')]),
-    path.join(dependenciesDir(home, run), 'skills'),
-  ];
-  const folders = [
-    ...(run.homeFiles === undefined ? [] : [homeFilesDir(home, run, run.homeFiles)]),
-    ...(run.repo === undefined ? [] : [run.repo]),
-    ...(run.volumes ?? []).map((m) => m.path),
-  ];
-  const own = addedFolderReadsOf(step.harness ?? DEFAULT_HARNESS)?.skills ?? [];
-  for (const dir of [...under, ...folders.map((f) => path.join(f, ...own))]) {
-    const file = path.join(dir, bare, 'SKILL.md');
-    if (fs.existsSync(file))
-      return skillTurnCost(bare, fs.readFileSync(file, 'utf8'), declarationOf(step.harness)?.skillListing?.descriptionChars);
-  }
-  return null;
+  const file = skillFolderOf(home, run, step, skill);
+  return file === undefined
+    ? null
+    : skillTurnCost(bareSkillOf(skill), fs.readFileSync(file, 'utf8'), declarationOf(step.harness)?.skillListing?.descriptionChars);
 }
 
 /**

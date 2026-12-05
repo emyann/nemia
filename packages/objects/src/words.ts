@@ -1148,6 +1148,12 @@ export const SKILL_HELD_IN = ['home', 'factory', 'repository', 'dependency', 'sh
 /** One of `SKILL_HELD_IN`. */
 export type SkillHeldIn = (typeof SKILL_HELD_IN)[number];
 
+/** How a session loaded a skill: by the Skill tool (`tool`), or by reading its SKILL.md by path (`path`). */
+export const SKILL_LOADED_BY = ['tool', 'path'] as const;
+
+/** One of `SKILL_LOADED_BY`. */
+export type SkillLoadedBy = (typeof SKILL_LOADED_BY)[number];
+
 /**
  * Which sessions a skill is offered to: every run's (`every-run`), the runs that work in the repository that holds it
  * (`its-repository`), or none, so only a step or an agent that names it gets it (`named`).

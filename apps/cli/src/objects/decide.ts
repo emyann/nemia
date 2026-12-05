@@ -20,7 +20,7 @@ const DECIDE_HELP = `nemia decide <runId>
 
 What the run produced, and the choice it leaves you, as the api reads it (GET /api/runs/<runId>/decision):
 what it waits on, or the branches it touched, the lesson, the check-affecting diffs in full, what each
-step consumed, where each branch stands against the base, the collisions with other runs, the
+step consumed, the skills its sessions loaded and the skills the brief names that none did, where each branch stands against the base, the collisions with other runs, the
 questions each step waiting on you asks, numbered as --answer <n>=<letter> names them, and the
 commands left to you, numbered. At a terminal it asks which to run: a nemia command runs as you would
 type it, its placeholders asked first; a git command is printed and never run.
@@ -70,6 +70,14 @@ const usedLines = (d: Decidable) => [
   ...Object.entries(d.used).map(([step, u]) => `used  ${step}: ${u.used}, ${u.cost}`),
   ...(Object.keys(d.used).length ? [`used  total: ${d.total.used}, ${d.total.cost}`] : []),
   ...(d.cost !== null ? [`cost  ${d.cost}`] : []),
+];
+
+/** The skills each try's session loaded, with where each was held, then the line saying the brief names skills none loaded. */
+const skillLines = (d: Decidable) => [
+  ...d.skills.map(
+    (s) => `skills  ${s.step} try ${s.try}: ${s.skill} (${s.origin ?? 'origin not known'}${s.by === 'path' ? ', read by path' : ''})`,
+  ),
+  ...(d.unloaded !== null ? [`skills  ${d.unloaded.said}`] : []),
 ];
 
 /** Where each branch stands against the base, how much it changed, and whether it still merges. */
@@ -133,6 +141,7 @@ export function decisionLines(runId: string, decision: RunDecision) {
     [`lesson  ${d.lesson.said}`],
     inFullLines(d),
     usedLines(d),
+    skillLines(d),
     standingLines(d),
     collisionLines(d),
     questionLines(d),

@@ -15,7 +15,7 @@ export {
   TryShort,
   RunUnjudged,
 } from './run.ts';
-export { CheckOutput, Spent, StepAttempts, StepCheck, StepLog, StepUsed } from './run-step.ts';
+export { CheckOutput, LoadedSkill, Spent, StepAttempts, StepCheck, StepLog, StepUsed } from './run-step.ts';
 export { StepCloseout, type BodyPage, closeoutNarrowed, fieldsNamed, StepTries, StepTry, StepUnreadable } from './run-tries.ts';
 export { StepTold } from './run-told.ts';
 export { LabelEdit, Labelled, Labels } from './labels.ts';
@@ -572,6 +572,8 @@ export {
   type CallState,
   SKILL_HELD_IN,
   type SkillHeldIn,
+  SKILL_LOADED_BY,
+  type SkillLoadedBy,
   SKILL_REACHES,
   type SkillReach,
   SKILL_OFF,

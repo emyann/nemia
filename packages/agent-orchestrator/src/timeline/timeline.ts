@@ -12,6 +12,7 @@ import { hasStarted } from '../wait/wait.ts';
 import type { StepSpec } from '../step/step.ts';
 import { loopSpan } from '../workflow/index.ts';
 import { answerWaitOf, turnOf, turnSpanOf, type TurnSpan, type TurnTry } from './turns.ts';
+import { loadedRowsOf, skillReadsOf } from '../skills/loaded.ts';
 import type { AttemptEnd, EngineOutcome, SpanAt } from 'objects';
 
 /** How an attempt ended, or a task settled, as the runtime records it: its `Outcome`, written out because this file imports no runtime. */
@@ -41,6 +42,9 @@ export type AttemptClock = {
   ended?: EngineOutcome | null;
   turn?: number;
   closeout?: unknown;
+  /** The skills it loaded by the Skill tool, by bare name, and the files it touched, relative to its `cwd`, where its end says. */
+  skills?: readonly string[];
+  files?: readonly string[];
   /** A limit its harness said it ended the session at — `budget`, the step's cap — carried by the runtime and judged here (`taskSpend`). */
   limit?: string;
 };
@@ -54,6 +58,8 @@ export type TaskClock = {
   phase?: string;
   state: {
     brief: string;
+    /** The folder the session started in, which the files its attempts touched are relative to. */
+    cwd?: string;
     filedAt?: string;
     attempts: readonly AttemptClock[];
     settled: EngineOutcome | null;
@@ -137,6 +143,8 @@ export type TimelineTry = {
   /** Each of its checks by name, where its step has several (`checks:`), a check not filed yet left out; absent for one check. */
   checks?: Array<{ name: string; span: TaskSpan }>;
   used?: Consumed;
+  /** The skills its session loaded, one row each (`loadsOf`); null where its session did not say or it ran none of its own. */
+  skills: Array<{ skill: string; by: 'tool' | 'path'; file: string | null }> | null;
   turn?: TurnSpan;
   /**
    * The sentence of a try with no session of its own, in the words a person reads: that it answered try N's session — with how long the
@@ -242,6 +250,7 @@ export function timeline(run: Run, views: ReadonlyMap<string, TaskClock>, steps:
         sessionOf,
         check,
         said: sessionOf === null ? null : sharedSessionSaid(sessionOf, turn),
+        skills: session ? loadsOf(i + 1, view) : null,
         ...shared,
       };
     });
@@ -270,6 +279,23 @@ export function timeline(run: Run, views: ReadonlyMap<string, TaskClock>, steps:
     ),
     slot,
   };
+}
+
+/**
+ * What one try's session loaded (`loadedRowsOf`): each skill its ended attempts loaded by the Skill tool, and each SKILL.md they read
+ * (`skillReadsOf`). Null, not measured, where no attempt ended or an ended attempt does not say its skills, as `skillsLoadedOf` is.
+ * @param at The try's number.
+ * @param view The engine's view of the try's session task.
+ */
+function loadsOf(at: number, view: TaskClock | undefined) {
+  const ends = (view?.state.attempts ?? []).filter((a) => a.ended !== null && a.ended !== undefined);
+  if (!view || !ends.length || !ends.every((a) => a.skills !== undefined)) return null;
+  const tool = ends.flatMap((a) => [...(a.skills ?? [])]);
+  const read = skillReadsOf(
+    ends.flatMap((a) => [...(a.files ?? [])]),
+    view.state.cwd,
+  );
+  return loadedRowsOf([{ try: at, tool, read }]).map(({ skill, by, file }) => ({ skill, by, file }));
 }
 
 /** The turn of an earlier try's session that try `i` of `tries` ran (`TurnSpan`), off the view of its task; undefined where it ran none. */

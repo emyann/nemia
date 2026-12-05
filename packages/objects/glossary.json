@@ -736,6 +736,11 @@
       "type": "SkillHeldIn"
     },
     {
+      "term": "Loaded by",
+      "meaning": "how a session loaded a skill: by the Skill tool, or by reading its SKILL.md by path (`SkillLoadedBy`, `packages/objects/src/words.ts`); served on each skill a try's session loaded, on the step's page, the run's page and `nemia decide`.",
+      "type": "SkillLoadedBy"
+    },
+    {
       "term": "Reach",
       "meaning": "which sessions are offered a skill of a factory's library: every run, the runs in its repository, or only the steps and agents that name it (`SkillReach`, `packages/objects/src/words.ts`); served on a Skill's status.",
       "type": "SkillReach"

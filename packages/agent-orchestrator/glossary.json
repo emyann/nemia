@@ -1383,6 +1383,11 @@
       "meaning": "a skill a factory's record says is off (`skillOverrides`, `packages/agent-orchestrator/src/factory/factory.model.ts`), frozen on each run at its start as `skillsOff` (`packages/agent-orchestrator/src/record/record.model.ts`) and left out of the skills offered to its sessions (`offeredNamesOf`, `packages/agent-orchestrator/src/skills/skills.ts`); a step or an agent that names it still gets it."
     },
     {
+      "term": "Loaded skill",
+      "meaning": "a skill a try's session loaded, by the Skill tool or by reading its SKILL.md by path, listed once for each try with where it was held (`LoadedRow`, `packages/agent-orchestrator/contracts/skills-loaded.contract.ts`); the decision also says which skills the run's brief names that none loaded.",
+      "type": "LoadedRow"
+    },
+    {
       "term": "Skill reach",
       "meaning": "which sessions a skill of a factory's library is offered to, worked out from where it is held, its volume's skills switch and whether the factory turned it off (`skillReachOf`, `packages/agent-orchestrator/src/skills/skills.ts`)."
     }

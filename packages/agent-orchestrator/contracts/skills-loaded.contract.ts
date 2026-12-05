@@ -4,14 +4,13 @@
  * among the places a run reads skills from, in the words of the factory's skills page (`skillOriginOf`); and the skills a run's brief
  * names that it was offered and none of its sessions loaded (`unloadedNamedOf`).
  *
- * Each spec exports its type under the function's name, and the code takes it. `LoadedBy` is the word `objects` will hold
- * (`SKILL_LOADED_BY`): once it does, the contract imports it from there by `import type`, which changes no law.
+ * Each spec exports its type under the function's name, and the code takes it. How a skill was loaded is `objects`' word, `SkillLoadedBy`.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import type { SkillHeldIn } from 'objects';
+import type { SkillHeldIn, SkillLoadedBy } from 'objects';
 
 /** How a session loaded a skill: by the Skill tool, or by reading its SKILL.md by path. */
-export type LoadedBy = 'tool' | 'path';
+type LoadedBy = SkillLoadedBy;
 
 /**
  * What one try's session loaded: the try's number, each skill the Skill tool loaded by its bare name, one per load, and each SKILL.md it
@@ -31,7 +30,7 @@ const hasRow = (rows: readonly LoadedRow[], at: number, skill: string, by: Loade
   rows.some((r) => r.try === at && r.skill === skill && r.by === by);
 
 const loadedRowsSpec = spec<(tries: readonly TryLoads[]) => readonly LoadedRow[]>({
-  requires: ({ input: [tries] }) => tries.every((t, i) => tries.slice(i + 1).every((u) => u.try !== t.try)),
+  requires: ({ input: [tries] }) => tries.every((t, i) => Number.isInteger(t.try) && tries.slice(i + 1).every((u) => u.try !== t.try)),
   ensures: {
     toolListed: {
       description: 'Every skill a try loaded by the Skill tool is listed for that try, loaded by the tool',
@@ -87,8 +86,7 @@ const deepest = (file: string, roots: readonly OriginRoot[], r: OriginRoot) =>
   under(file, r) && roots.every((q) => !under(file, q) || q.path.length <= r.path.length);
 
 const skillOriginSpec = spec<(file: string, roots: readonly OriginRoot[]) => SkillHeldIn | null>({
-  requires: ({ input: [, roots] }) =>
-    roots.every((r, i) => r.path.endsWith('/') && roots.slice(i + 1).every((q) => q.path !== r.path)),
+  requires: ({ input: [, roots] }) => roots.every((r, i) => r.path.endsWith('/') && roots.slice(i + 1).every((q) => q.path !== r.path)),
   ensures: {
     noneHolds: {
       description: 'A skill is held nowhere known exactly when no place a run reads skills from holds its file',

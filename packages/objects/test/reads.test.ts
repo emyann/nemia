@@ -19,6 +19,7 @@ import {
   readsUnbounded,
   SHORT_FIELD,
   type RunDecision,
+  LoadedSkill,
   StepCloseout,
   StepTold,
 } from 'objects';
@@ -166,4 +167,10 @@ test('a decision read with no diffs answers none whole; a path answers its own, 
     ['a.ts', 1],
     ['b.ts', 1],
   ]);
+});
+
+test('a loaded skill decodes as loaded by the tool or by path, and REFUSED: a way outside SKILL_LOADED_BY', () => {
+  const row = { skill: 'look', by: 'path', origin: null, file: '/a/look/SKILL.md' };
+  assert.deepEqual(Schema.decodeUnknownSync(LoadedSkill)(row), row);
+  assert.throws(() => Schema.decodeUnknownSync(LoadedSkill)({ ...row, by: 'guess' }));
 });

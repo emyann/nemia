@@ -2243,7 +2243,8 @@ of pure code sits beside it.
 | `src/core/engine/append-refusals.ts` | why the Task door refuses an append, a list and its word (`APPEND_REFUSALS`, `AppendRefusalReason`), read by the door and its contract |
 | `src/core/engine/stamped.ts` | the moment an entry is journalled (`stamped`), on the wall clock and the monotonic one, and a spawn's entry stamped with it |
 | `src/core/engine/journal.ts` | append-only JSONL per task, plus the board-wide feed; `upgrade`, which reads a line written before an event's shape changed in today's, whoever's store it is — nothing on disk is rewritten |
-| `src/core/engine/feed.ts` | the files store's feed: read from a cursor that keeps its place for ever (`readFeed`), rotated so a forgotten task's lines go (`rotateFeed`: a head with its first cursor, `feed.jsonl`, and the lines before it kept in `feed.sealed.jsonl`), and every append and rotation one at a time under `feed.lock` (`withFeedLock`, `FEED_LOCK_WAIT_MS`) |
+| `src/core/engine/feed-bound.ts` | when the files store's head is due to rotate by size, and the floor a rotation keeps its history from (`feedBound`, proved by `contracts/feed-bound.contract.ts`) |
+| `src/core/engine/feed.ts` | the files store's feed: read from a cursor that keeps its place (`readFeed`), rotated by size (`FEED_FILE_BYTES`) and so a forgotten task's lines go (`rotateFeed`: a head with its first cursor, `feed.jsonl`, and the lines before it kept in `feed.sealed.jsonl`), and every append and rotation one at a time under `feed.lock` (`withFeedLock`, `FEED_LOCK_WAIT_MS`) |
 | `src/core/engine/bodies.ts` | a journal's long texts kept once, as bodies named by the sha256 of their text (`BodyOps`, `<root>/bodies/<ref>`): an entry cut into its stored shape (`split`), read back whole and checked against its name (`resolver`), and the references an entry holds (`refsOf`); the texts it reads back are kept in one cache of `BODY_CACHE_BYTES`, least-recently-used, by content, never by task |
 | `src/core/engine/sweep.ts` | removing a body nothing names, the one way a body goes (`sweep`, `removeBody`): every journal and the feed read for its references, a day's grace for a put whose line is on its way |
 | `src/core/engine/kept.ts` | what the store keeps of each task, measured (`journalsKept`): its journal and the bodies it is first to name, in bytes on disk (`diskBytesOf`), and the sessions its journal names, read off the stored entries so no body is read |
@@ -2490,8 +2491,11 @@ const next = Effect.gen(function* () {
 const cursor = await Effect.runPromise(next.pipe(Effect.provide(Engine.layer({ root }))))
 ```
 
-The cursor is a byte offset into the feed as it was ever written, and never expires: a consumer that was away for a
-week replays rather than being told to start over. A forget rotates the feed (`src/core/engine/feed.ts`): `feed.jsonl`
+The cursor is a byte offset into the feed as it was ever written. The feed is bounded: the head, `feed.jsonl`, is rotated into
+`feed.sealed.jsonl` once it holds `FEED_FILE_BYTES` (16 MiB) of lines, and every rotation keeps only the lines that end within that
+much of the end, so the feed stays near twice it. A cursor before the oldest line kept has `expired`: its read answers the cursor the
+kept lines begin after on `expired`, with those lines, `watch` tells `onError`, and `ae feed` and `ae show` print a line saying
+that a task's journal holds the whole history. A forget rotates the feed too (`src/core/engine/feed.ts`): `feed.jsonl`
 starts with a header naming the cursor its first line is at, the lines before it move to `feed.sealed.jsonl`, and a
 forgotten task's lines leave both. A reader at any cursor ever handed out gets what is still there, in order and never a
 line twice, and `forgotten`, how many lines after its cursor went; `ae feed` prints it as "N lines of forgotten tasks

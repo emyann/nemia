@@ -19,8 +19,9 @@
  * change, and a `nemia tick` typed beside `nemia up` is read by the daemon's next pass rather than said again. A run at rest whose words
  * stand writes nothing when only its notes are worded anew, so a new wording does not say again every run long finished.
  *
- * **The cursor is the engine's**: a byte offset of complete lines, 0 or one a read handed out, that never expires, since the feed only
- * grows. A read stops at the last newline, so it never passes a line half written. Unlike the engine's, a cursor that is not at the start
+ * **The cursor is the engine's**: a byte offset of complete lines, 0 or one a read handed out, which the engine's feed may report
+ * `expired` once the store has dropped the lines before it. A read stops at the last newline, so it never passes a line half written.
+ * Unlike the engine's, a cursor that is not at the start
  * of a line, or is past the end, is refused by name (`feedCursorRefusal`): read on from there and every line after it would be misread.
  *
  * Pure: the line, the fold, what a pass owes and what it judged of a run in the feed's words (`feedWords`). The file — read, appended to

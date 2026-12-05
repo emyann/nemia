@@ -88,7 +88,10 @@ export class JournalError extends Schema.TaggedError<JournalError>()('JournalErr
  */
 export type JournalOps = PlainJournalOps | BodiedJournalOps;
 
-/** A store that keeps each event whole, as it is appended. */
+/**
+ * A store that keeps each event whole, as it is appended. `Journal.layer` hands it each event as JSON holds it (no key holds
+ * `undefined`), and what it gives back must be what JSON can hold.
+ */
 export type PlainJournalOps = {
   /**
    * Write `event` to the task's record, and to the feed: every append, by every writer. An engine's pass skips a settled
@@ -534,6 +537,13 @@ export const appendFields = (taskId: string, event: Event) => ({
 });
 
 /**
+ * The event as JSON holds it, so every store is handed what the files store writes. The decoder gives `unknown`, and the cast
+ * to `Event` is true: JSON drops only keys holding `undefined`, which no `Event` requires.
+ * @param event The event to hand a store.
+ */
+const asStored = (event: Event) => Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown))(JSON.stringify(event)) as Event;
+
+/**
  * `append`, in a span of its own, `append`, under the verb that wrote it, annotated with `appendFields`; once written, it is
  * said at `Debug`, the event's kind, annotated the same. The runtime's journal at `Debug` is its log.
  */
@@ -583,7 +593,8 @@ export class Journal extends Context.Service<Journal, JournalShape>()('engine/Jo
    * `JournalError` that names it, and one in the feed is skipped, said on the read's `refused`; where a store that keeps bodies
    * has each named body put before the entry naming it, and each entry read back as the event appended (`bodies.ts`); and
    * where an event in a former shape is read in the one the runtime reads (`upgrade`), whoever's store it is; and where every
-   * append is traced and logged (`appendSaid`).
+   * append is traced and logged (`appendSaid`); and where each event is handed to the store as JSON holds it (`asStored`), so
+   * a store keeps, and gives back, only what JSON can hold.
    * @param ops The store the engine reads and writes through.
    * @param options What a test shortens: `bodyCacheBytes`, the bytes of body text the resolver keeps (`BODY_CACHE_BYTES` if none).
    */
@@ -596,11 +607,12 @@ export class Journal extends Context.Service<Journal, JournalShape>()('engine/Jo
         ...(ops.subscribe ? { subscribe: ops.subscribe } : {}),
         ...(ops.forget ? { forget: ops.forget } : {}),
         ...(ops.feedLines ? { feedLines: ops.feedLines } : {}),
-        append: appendSaid((taskId, event, briefParts) =>
-          appendChecked(ops, taskId, event).pipe(
+        append: appendSaid((taskId, given, briefParts) => {
+          const event = asStored(given);
+          return appendChecked(ops, taskId, event).pipe(
             Effect.andThen(bodied ? appendSplit(bodied, taskId, event, briefParts) : ops.append(taskId, event)),
-          ),
-        ),
+          );
+        }),
         read: (taskId) =>
           ops.read(taskId).pipe(
             Effect.flatMap((raw) => decodeEvents(taskId, raw, ops.located)),

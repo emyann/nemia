@@ -331,7 +331,8 @@ const { entries, cursor } = await Effect.runPromise(
 ```
 
 Bring your own store — a `StoreOps`, each method an Effect, `list` an Effect value, and `subscribe(onChange)`, optional, to wake
-`watch`:
+`watch`. Each event is handed to `append` as JSON holds it (no key holds `undefined`), and `read` and `feed` must give back what JSON
+can hold: an entry with a key holding `undefined` is refused, as one no runtime wrote is.
 
 ```ts
 import { JournalError } from 'agent-runtime'

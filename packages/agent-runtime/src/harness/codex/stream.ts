@@ -32,8 +32,8 @@ const TurnCompletedSchema = Schema.Struct({
     input_tokens: Count,
     cached_input_tokens: Count,
     output_tokens: Count,
-    cache_write_input_tokens: Schema.optional(Count),
-    reasoning_output_tokens: Schema.optional(Count),
+    cache_write_input_tokens: Schema.optionalKey(Count),
+    reasoning_output_tokens: Schema.optionalKey(Count),
   }),
 });
 

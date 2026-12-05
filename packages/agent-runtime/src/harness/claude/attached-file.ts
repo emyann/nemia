@@ -35,56 +35,56 @@ const runFields = {
   /** The pid of the process that holds the session, and so writes this file. */
   owner: Schema.Finite,
   /** When that process started (`processStart`), so a pid another process has taken since is not read as the holder. */
-  ownerStart: Schema.optional(Schema.String),
+  ownerStart: Schema.optionalKey(Schema.String),
   /**
    * The code that holder runs (`IMAGE`), written with `owner` by each holder that takes the session up: the session's
    * `Sighting.image`. Absent from a run file a holder wrote before it was recorded.
    */
-  image: Schema.optional(Schema.String),
+  image: Schema.optionalKey(Schema.String),
   startedAt: Schema.String,
   /** Claude Code's own id of the session, once its first message named it: what a resume continues. */
-  sessionId: Schema.optional(Schema.String),
+  sessionId: Schema.optionalKey(Schema.String),
   /** The process group the session's Claude Code runs in, killed whole before a new holder resumes it. */
-  childPid: Schema.optional(Schema.Finite),
+  childPid: Schema.optionalKey(Schema.Finite),
   /** When that process started (`processStart`), so a pid another process has taken since is never killed or waited for. */
-  childStart: Schema.optional(Schema.String),
+  childStart: Schema.optionalKey(Schema.String),
   /**
    * The call the session is in, the earliest of those in flight: its tool, and since when, ISO. Kept on a `parked` session whose
    * holder cut the call rather than wait longer for it, which is what tells the next holder to resume with `crashNote`.
    */
-  calling: Schema.optional(Schema.Struct({ tool: Schema.String, since: Schema.String })),
+  calling: Schema.optionalKey(Schema.Struct({ tool: Schema.String, since: Schema.String })),
   /** How many new calls wait at their hook now, held back by a drain; absent when none waits. */
-  heldBack: Schema.optional(Schema.Finite),
+  heldBack: Schema.optionalKey(Schema.Finite),
   /**
    * Since when a new call of the main thread waits at its hook, held back by a drain, and the main-thread call that ended last before
    * it (`after`), where one did: the session's `Sighting.heldBack`. Absent when none waits.
    */
-  hold: Schema.optional(Schema.Struct({ since: Schema.String, after: Schema.optional(Schema.Struct({ tool: Schema.String })) })),
+  hold: Schema.optionalKey(Schema.Struct({ since: Schema.String, after: Schema.optionalKey(Schema.Struct({ tool: Schema.String })) })),
   /**
    * The call the sessions' drain cut, its turn interrupted past the drain's grace, and since when (ISO): kept until the drain is
    * lifted, when the session is told the cut (`cutWords`), or the next holder resumes it told so. Its sighting says `heldBack` meanwhile.
    */
-  cut: Schema.optional(Schema.Struct({ tool: Schema.String, since: Schema.String })),
+  cut: Schema.optionalKey(Schema.Struct({ tool: Schema.String, since: Schema.String })),
   /** What the session resumed from had spent, which its own results print on in theirs: taken off what it reports. */
-  carried: Schema.optional(CarriedSchema),
+  carried: Schema.optionalKey(CarriedSchema),
   /** How far into its say file the words were handed to the session, in bytes. */
-  heard: Schema.optional(Schema.Finite),
+  heard: Schema.optionalKey(Schema.Finite),
   /**
    * The limit the session was ended at without being resumed: `budget`, where a holder taking it up found its attempt had already
    * spent its whole cap (`capSpent`, `src/core/cap.ts`). Carried onto its sighting as the harness's own end at its cap would be.
    */
-  limit: Schema.optional(Schema.Literal('budget')),
+  limit: Schema.optionalKey(Schema.Literal('budget')),
   /**
    * For a session run under a memory limit (`resources.limits.memory`): what its scope said of its memory, read by its holder off
    * Claude Code's cgroup where it rewrites this file and once before it ends the session, the last read kept: the session's
    * `Sighting.memory`. Best-effort: a scope that emptied with Claude Code killed in it reads nothing more. Absent with no limit.
    */
-  memory: Schema.optional(
+  memory: Schema.optionalKey(
     Schema.Struct({
       limitBytes: Schema.Finite,
-      peakBytes: Schema.optional(Schema.Finite),
+      peakBytes: Schema.optionalKey(Schema.Finite),
       oomKills: Schema.Finite,
-      oom: Schema.optional(Schema.Finite),
+      oom: Schema.optionalKey(Schema.Finite),
     }),
   ),
   /**
@@ -92,13 +92,13 @@ const runFields = {
    * (`cgroupNow`): what its end, a let-go and a take-up end whole, once `scopeToEnd` allows it, and what `release` asks again while it
    * holds a process. Absent where it runs in no scope, or sent no message.
    */
-  cgroup: Schema.optional(Schema.String),
+  cgroup: Schema.optionalKey(Schema.String),
   /** Why a session with no limit runs bare on a host that passed the probe: its scope's program refused (`scopedOrBare`). */
-  unscoped: Schema.optional(Schema.String),
+  unscoped: Schema.optionalKey(Schema.String),
   /** Why a session that asked for Code Mode was ended: Claude Code refused it, in its own words and with the fix (`codeModeWatch`). */
-  codeModeRefusal: Schema.optional(Schema.String),
+  codeModeRefusal: Schema.optionalKey(Schema.String),
   /** What its claude.ai bridge came to, where one was asked for: its facts, or why there is none. */
-  bridge: Schema.optional(BridgeFactsSchema),
+  bridge: Schema.optionalKey(BridgeFactsSchema),
   /** The spawn, its brief left out: what a holder resumes the session with. */
   request: Schema.Record(Schema.String, Schema.Unknown),
 };
@@ -177,12 +177,12 @@ export type AskLine = {
 /** The facts a permission's line carries, as `PermissionFacts` declares them: what is read of a line written by another process. */
 const PermissionFactsSchema = Schema.Struct({
   tool: Schema.String,
-  command: Schema.optional(Schema.String),
-  title: Schema.optional(Schema.String),
-  displayName: Schema.optional(Schema.String),
-  description: Schema.optional(Schema.String),
-  decisionReason: Schema.optional(Schema.String),
-  blockedPath: Schema.optional(Schema.String),
+  command: Schema.optionalKey(Schema.String),
+  title: Schema.optionalKey(Schema.String),
+  displayName: Schema.optionalKey(Schema.String),
+  description: Schema.optionalKey(Schema.String),
+  decisionReason: Schema.optionalKey(Schema.String),
+  blockedPath: Schema.optionalKey(Schema.String),
   always: Schema.Boolean,
   defaultToNo: Schema.Boolean,
 });

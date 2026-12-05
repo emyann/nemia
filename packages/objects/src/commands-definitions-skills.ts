@@ -14,7 +14,7 @@ const addFlag = (flag: '--skill' | '--ref', key: string, takes: string) =>
 /** `nemia skills add <source>`: a skill installed whole from its source into your library, pinned at one commit. */
 export const SKILLS_ADD_WORDS = {
   name: 'skills add',
-  served: [{ endpoint: 'skills.install' }],
+  served: [{ endpoint: 'skills.install', tool: false }],
   usage: '<source> [--skill <name>] [--ref <ref>]',
   help: [
     'a skill installed from its source into your library: its whole folder at',
@@ -50,7 +50,7 @@ export const SKILLS_ADD_WORDS = {
  */
 export const SKILLS_UPDATE_WORDS = {
   name: 'skills update',
-  served: [{ endpoint: 'skills.update' }],
+  served: [{ endpoint: 'skills.update', tool: false }],
   usage: '[<name>] [--discard-edits]',
   help: [
     'an installed skill updated to the commit its ref names now, listing the',

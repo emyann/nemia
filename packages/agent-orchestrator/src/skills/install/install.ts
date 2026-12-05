@@ -4,7 +4,7 @@
  * (`skillFolderIn`), what an update does (`skillUpdateOf`), and which files differ between two folders (`filesChanged`). The fetch, the
  * digests and the writes are `install.store.ts`'s and `install.verb.ts`'s.
  */
-import type { SkillSourceOf, SkillUpdateOf } from '../../contracts/skill-install.contract.ts';
+import type { SkillSourceOf, SkillUpdateOf } from '../../../contracts/skill-install.contract.ts';
 
 const GITHUB = 'https://github.com/';
 const TREE = '/tree/';

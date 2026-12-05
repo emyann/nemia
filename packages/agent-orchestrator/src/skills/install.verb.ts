@@ -21,7 +21,7 @@ import { yourSkillsDir } from '../yours/yours.ts';
 import { SkillName } from '../agents/agents.model.ts';
 import { SkillDoor } from './skill-door.store.ts';
 import type { SkillCopied } from './skills.store.ts';
-import { filesChanged, skillFolderIn, skillSourceOf, skillUpdateOf, type FilesChanged } from './install.ts';
+import { filesChanged, skillFolderIn, skillSourceOf, skillUpdateOf, type FilesChanged } from './install/install.ts';
 import { filesOf, installDigest, skillFoldersIn, stagedSkill, type StagedSkill } from './install.store.ts';
 
 const GITHUB = 'https://github.com/';
@@ -151,7 +151,7 @@ export const SKILLS_UPDATE: Served<SkillUpdated, SkillUpdateInput> = {
       if (pin === undefined)
         return yield* Effect.fail(
           new Missing({
-            message: `${name} was not installed from a source: install it with nemia skills add <source>, or update only what nemia skills list shows.`,
+            message: `${name} was not installed from a source: install it with nemia skills add <source>, or update only a skill that was installed that way.`,
           }),
         );
       const library = yourSkillsDir(root);
@@ -214,3 +214,27 @@ export const SKILLS_UPDATE: Served<SkillUpdated, SkillUpdateInput> = {
       );
     }),
 };
+
+/**
+ * What the lock pins of the library's skill `name`, as the board shows it, and whether the folder in the library differs from what was
+ * installed; undefined for a skill the lock does not name.
+ * @param home The store's root.
+ * @param name The skill's name.
+ */
+export function installedOf(home: string, name: string) {
+  const pin = installedSkills(home)[name];
+  if (pin === undefined) return undefined;
+  const dir = path.join(yourSkillsDir(home), name);
+  const edited = !fs.lstatSync(path.join(dir, 'SKILL.md'), { throwIfNoEntry: false }) || installDigest(filesOf(dir)) !== pin.computedHash;
+  return {
+    source: pin.source,
+    sourceType: pin.sourceType,
+    url: pin.sourceUrl,
+    ref: pin.ref,
+    commit: pin.commit,
+    path: pin.skillPath,
+    license: pin.license,
+    digest: pin.computedHash,
+    edited,
+  };
+}

@@ -1,5 +1,5 @@
 /**
- * A skill installed from its source, pinned (agent-orchestrator, src/skills/install.ts): what the source a person types names
+ * A skill installed from its source, pinned (agent-orchestrator, src/skills/install/install.ts): what the source a person types names
  * (`skillSourceOf`), and what an update of an installed skill does (`skillUpdateOf`).
  *
  * A source is read as the `skills` CLI reads one: `owner/repo`, a repository on GitHub; a GitHub URL of a folder,
@@ -151,7 +151,7 @@ const skillSourceSpec = spec<(given: string) => SkillSource>({
   },
 });
 
-/** `skillSourceOf`'s type, which `src/skills/install.ts` takes. */
+/** `skillSourceOf`'s type, which `src/skills/install/install.ts` takes. */
 export type SkillSourceOf = Implementation<typeof skillSourceSpec>;
 
 /**
@@ -223,5 +223,5 @@ const skillUpdateSpec = spec<(seen: SkillUpdateSeen) => SkillUpdateKind>({
   },
 });
 
-/** `skillUpdateOf`'s type, which `src/skills/install.ts` takes. */
+/** `skillUpdateOf`'s type, which `src/skills/install/install.ts` takes. */
 export type SkillUpdateOf = Implementation<typeof skillUpdateSpec>;

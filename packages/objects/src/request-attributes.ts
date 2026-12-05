@@ -152,7 +152,7 @@ export const REQUEST_ATTRIBUTES: { readonly [K in ApiEndpointName]: RequestAttri
   'skills.deleteLibrary': at('delete', 'skills', null, 'delete'),
   'skills.copyLibrary': at('create', 'skills', 'copy', 'copy'),
   'skills.install': at('create', 'skills', 'install', 'skills add'),
-  'skills.update': at('update', 'skills', 'update', 'skills update'),
+  'skills.update': at('create', 'skills', 'update', 'skills update'),
   'skills.filesLibrary': at('get', 'skills', 'files', null),
   'skills.list': at('list', 'skills', null, 'get'),
   'skills.get': at('get', 'skills', null, 'get'),

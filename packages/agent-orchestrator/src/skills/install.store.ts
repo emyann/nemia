@@ -10,9 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { splitFrontmatter } from '../step/step.ts';
 import { frontmatterOrNull } from '../frontmatter/frontmatter.ts';
-import { installedSkills } from '../library/library.store.ts';
-import { yourSkillsDir } from '../yours/yours.ts';
-import type { SkillFolder } from './install.ts';
+import type { SkillFolder } from './install/install.ts';
 
 /** The most levels of folders a repository is searched for skills. */
 const DEEPEST = 6;
@@ -129,28 +127,4 @@ export function stagedSkill(root: string, folder: SkillFolder, name: string, sta
     digest: installDigest(files),
     license: { name: keyOf(path.join(dir, 'SKILL.md'), 'license'), file },
   } satisfies StagedSkill;
-}
-
-/**
- * What the lock pins of the library's skill `name`, as the board shows it, and whether the folder in the library differs from what was
- * installed; undefined for a skill the lock does not name.
- * @param home The store's root.
- * @param name The skill's name.
- */
-export function installedOf(home: string, name: string) {
-  const pin = installedSkills(home)[name];
-  if (pin === undefined) return undefined;
-  const dir = path.join(yourSkillsDir(home), name);
-  const edited = !fs.lstatSync(path.join(dir, 'SKILL.md'), { throwIfNoEntry: false }) || installDigest(filesOf(dir)) !== pin.computedHash;
-  return {
-    source: pin.source,
-    sourceType: pin.sourceType,
-    url: pin.sourceUrl,
-    ref: pin.ref,
-    commit: pin.commit,
-    path: pin.skillPath,
-    license: pin.license,
-    digest: pin.computedHash,
-    edited,
-  };
 }

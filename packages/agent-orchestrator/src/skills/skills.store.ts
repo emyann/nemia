@@ -225,15 +225,14 @@ export type SkillCopied = { dir: string; name: string; written: string[] };
  * copy would follow it and bring in whatever it points at; and `to` has no skill of that name, which a copy would write over. It is then
  * copied into a hidden folder beside where it goes and renamed into place, so a copy that fails part-way leaves no half a skill to be
  * found.
+ *
+ * With `over`, the version (`skillVersion`) the folder already in place must hold, the copy replaces an installed skill: the folder is
+ * replaced whole, and refused as `Conflict` where it holds another version, so a change made since is never written over unseen.
+ * Without `over`, a skill in place is never written over.
  * @param home The store's root, whose workflows' folders are the places a copy may go.
  * @param from The folder of skills copied from.
  * @param to The folder of skills copied into.
  * @param name The skill's name.
- * @param options `anywhere` and `known` as above; `over`, the version (`skillVersion`) the folder already in place must
- * hold, where the copy replaces
- *   an installed skill: the folder is then replaced whole, and refused as `Conflict` where it holds another version, so a
- * change made since is
- *   never written over unseen. Without `over`, a skill in place is never written over.
  */
 export function copySkill(
   home: string,

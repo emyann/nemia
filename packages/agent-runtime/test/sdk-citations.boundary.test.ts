@@ -125,17 +125,17 @@ test('every sdk.d.ts citation in our prose points at the identifier it claims', 
 });
 
 test('REFUSED: a citation one line off, a citation past the end of the file, and a citation the table does not name', () => {
-  const drifted = citationRefusals(lines, 'a/file.ts', '2220', { '2220': 'permissionPrompts' });
+  const drifted = citationRefusals(lines, 'a/file.ts', '2225', { '2225': 'permissionPrompts' });
   assert.equal(drifted.length, 1, 'a citation one line above the declaration is refused');
-  assert.match(drifted[0], /line 2220 of the installed sdk\.d\.ts/);
+  assert.match(drifted[0], /line 2225 of the installed sdk\.d\.ts/);
   assert.match(drifted[0], /Grep the installed sdk\.d\.ts for permissionPrompts/, 'and says how to correct it');
-  assert.deepEqual(citationRefusals(lines, 'a/file.ts', '2221', { '2221': 'permissionPrompts' }), [], 'and the line itself is not');
+  assert.deepEqual(citationRefusals(lines, 'a/file.ts', '2226', { '2226': 'permissionPrompts' }), [], 'and the line itself is not');
 
   const narrowed = citationRefusals(lines, 'a/file.ts', '1324-1340', { '1324-1340': 'McpServerStatus' });
   assert.equal(narrowed.length, 1, 'a range that holds a different type than the one claimed is refused');
   assert.match(narrowed[0], /no line of 1324-1340/);
 
-  const unnamed = citationRefusals(lines, 'a/file.ts', '2221', {});
+  const unnamed = citationRefusals(lines, 'a/file.ts', '2226', {});
   assert.equal(unnamed.length, 1);
   assert.match(unnamed[0], /names no identifier for/, 'a citation nobody wrote a claim for is refused');
 

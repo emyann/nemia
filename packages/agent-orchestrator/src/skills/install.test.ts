@@ -1,7 +1,8 @@
 /**
  * What an install and an update decide, pure, in tables: the source a person types read as a repository with its ref and path
  * (`skillSourceOf`), the folder of a fetched repository that is the skill (`skillFolderIn`), what an update does (`skillUpdateOf`), and the
- * files that differ between two folders (`filesChanged`). The contract (`contracts/skill-install.contract.ts`) proves the laws of the first and
+ * files that differ between two folders (`filesChanged`). The contract (`contracts/skill-install.contract.ts`) proves the
+ * laws of the first and
  * the last of these for every input; the tables hold the values. The install on git for real is `test/skill-install.boundary.test.ts`.
  */
 import { describe, test } from 'vitest';
@@ -32,8 +33,7 @@ describe('the source a person types', () => {
     ['a folder URL whose path climbs out', 'https://github.com/o/r/tree/main/../x'],
     ['a folder URL with no repository', 'https://github.com/tree/main/x'],
   ];
-  for (const [name, given] of REFUSED)
-    test(`REFUSED: ${name}`, () => assert.equal(skillSourceOf(given).kind, 'refused'));
+  for (const [name, given] of REFUSED) test(`REFUSED: ${name}`, () => assert.equal(skillSourceOf(given).kind, 'refused'));
   test('a ref is one segment, and the rest of a folder URL is the path', () => {
     const read = skillSourceOf('https://github.com/o/r/tree/v1/a/b/c');
     assert.deepEqual(read, { kind: 'git', url: 'https://github.com/o/r', ref: 'v1', path: 'a/b/c' });
@@ -62,7 +62,8 @@ describe('the folder of a fetched repository that is the skill', () => {
       refusals.map((r) => r.kind),
       ['refused', 'refused', 'refused', 'refused', 'refused'],
     );
-    for (const r of refusals.slice(1, 4)) assert.ok(r.kind === 'refused' && r.message.includes('tidy') && r.message.includes('other'), JSON.stringify(r));
+    for (const r of refusals.slice(1, 4))
+      assert.ok(r.kind === 'refused' && r.message.includes('tidy') && r.message.includes('other'), JSON.stringify(r));
   });
 });
 

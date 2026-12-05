@@ -26,7 +26,10 @@ import { filesOf, installDigest, skillFoldersIn, stagedSkill, type StagedSkill }
 
 const GITHUB = 'https://github.com/';
 
-/** What `skills add`'s handler takes: the source as typed, the skill's name where the source holds several, and the ref where it is not the default branch's. */
+/**
+ * What `skills add`'s handler takes: the source as typed, the skill's name where the source holds several, and the ref where
+ * it is not the default branch's.
+ */
 export const SkillInstallInput = Schema.Struct({
   source: Schema.String,
   skill: Schema.optionalKey(Schema.String),
@@ -58,12 +61,13 @@ const snapshotted = Effect.fn('snapshotted')(function* (url: string, ref: string
 });
 
 /** The kind of source `url` is. */
-const typeOf = (url: string): (typeof SKILL_SOURCE_TYPES)[number] =>
-  url.startsWith(GITHUB) ? 'github' : url.startsWith('/') ? 'local' : 'git';
+const typeOf = (url: string) =>
+  (url.startsWith(GITHUB) ? 'github' : url.startsWith('/') ? 'local' : 'git') satisfies (typeof SKILL_SOURCE_TYPES)[number];
 
 /**
  * A skill installed from a source into the store's library: the source read (`skillSourceOf`), its commit fetched, the skill's folder found
- * in it (`skillFolderIn`) and copied whole under its name, and the pin written to the lock. Refused, as `Invalid`, for a source that is none
+ * in it (`skillFolderIn`) and copied whole under its name, and the pin written to the lock. Refused, as `Invalid`, for a
+ * source that is none
  * or a fetch the place refused; as `Conflict`, naming `nemia skills update`, for a name the library holds.
  */
 export const SKILLS_INSTALL: Served<SkillInstalled, SkillInstallInput> = {
@@ -106,7 +110,10 @@ const pinOf = (url: string, fetched: { commit: string; ref: string }, folder: st
     files: staged.files,
   }) satisfies SkillInstall;
 
-/** What `skills update`'s handler takes: the installed skill, whether an edit made in the library may be written over, and whether to judge alone. */
+/**
+ * What `skills update`'s handler takes: the installed skill, whether an edit made in the library may be written over, and
+ * whether to judge alone.
+ */
 export const SkillUpdateInput = Schema.Struct({
   name: Schema.String,
   discardEdits: Schema.optionalKey(Schema.Boolean),
@@ -114,7 +121,10 @@ export const SkillUpdateInput = Schema.Struct({
 });
 export type SkillUpdateInput = typeof SkillUpdateInput.Type;
 
-/** What an update answers: what it did (or, on a dry run, would do), the commits it moves between, the files it changes, and those edited in the library. */
+/**
+ * What an update answers: what it did (or, on a dry run, would do), the commits it moves between, the files it changes, and
+ * those edited in the library.
+ */
 export type SkillUpdated = {
   readonly name: string;
   readonly kind: (typeof SKILL_UPDATE_KINDS)[number];
@@ -140,7 +150,9 @@ export const SKILLS_UPDATE: Served<SkillUpdated, SkillUpdateInput> = {
       const pin = installedSkills(root)[name];
       if (pin === undefined)
         return yield* Effect.fail(
-          new Missing({ message: `${name} was not installed from a source: install it with nemia skills add <source>, or update only what nemia skills list shows.` }),
+          new Missing({
+            message: `${name} was not installed from a source: install it with nemia skills add <source>, or update only what nemia skills list shows.`,
+          }),
         );
       const library = yourSkillsDir(root);
       const dir = path.join(library, name);
@@ -171,18 +183,30 @@ export const SKILLS_UPDATE: Served<SkillUpdated, SkillUpdateInput> = {
             );
           if (kind === 'missing')
             return yield* Effect.fail(
-              new Missing({ message: `${name} is no longer in your library: install it again with nemia skills add ${pin.source} --skill ${name}.` }),
+              new Missing({
+                message: `${name} is no longer in your library: install it again with nemia skills add ${pin.source} --skill ${name}.`,
+              }),
             );
           if (kind === 'gone' || staged === null)
             return yield* Effect.fail(
-              new Missing({ message: `${name} is gone from ${pin.source} at ${pin.ref}, and its folder is kept as it is: nothing is updated.` }),
+              new Missing({
+                message: `${name} is gone from ${pin.source} at ${pin.ref}, and its folder is kept as it is: nothing is updated.`,
+              }),
             );
           if (kind === 'updated') {
             const held = yield* (yield* SkillDoor).skills.there(SkillName.read(name), library);
-            yield* (yield* SkillDoor).skills.copy(SkillName.read(name), path.join(work, 'stage'), library, { over: held.kind === 'held' ? held.version : undefined });
+            yield* (yield* SkillDoor).skills.copy(SkillName.read(name), path.join(work, 'stage'), library, {
+              over: held.kind === 'held' ? held.version : undefined,
+            });
           }
           yield* tried(() =>
-            recordInstall(root, name, { ...pin, commit: fetched.commit, computedHash: staged.digest, license: staged.license, files: staged.files }),
+            recordInstall(root, name, {
+              ...pin,
+              commit: fetched.commit,
+              computedHash: staged.digest,
+              license: staged.license,
+              files: staged.files,
+            }),
           );
           yield* definitionsSwept();
           return answer;

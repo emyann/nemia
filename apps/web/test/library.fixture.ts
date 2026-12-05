@@ -98,6 +98,7 @@ const skillDetail = (extra: Partial<SkillDetail> = {}) =>
     body: 'Read the diff.',
     users: [{ from: 'repo', name: 'agora' }],
     copyHint: 'cp -r a b',
+    installed: null,
     ...extra,
   }) satisfies SkillDetail;
 

@@ -46,7 +46,10 @@ import {
 /** One skill read for its page: its reading (`skillRead`), its SKILL.md as written (`text`, empty where none reads) and its version. */
 export type SkillPage = SkillRead & { text: string; version: string | null };
 
-/** Where a write or a copy may go: the store's `skills/` or a repository's the store knows, or, with `anywhere`, any `skills/`; and, for a copy, `over`, the version of the skill it replaces. */
+/**
+ * Where a write or a copy may go: the store's `skills/` or a repository's the store knows, or, with `anywhere`, any
+ * `skills/`; and, for a copy, `over`, the version of the skill it replaces.
+ */
 export type SkillWhere = { readonly anywhere?: boolean; readonly over?: string };
 
 /**

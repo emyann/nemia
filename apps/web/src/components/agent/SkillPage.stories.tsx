@@ -41,3 +41,49 @@ export const Named: Story = {
 
 /** Yours, loaded every turn: the switch on. */
 export const Preloaded: Story = over({ ...skillDetail, skill: { ...skillDetail.skill, preload: true } });
+
+/** Installed from a source: its page says where it came from, the commit it is pinned to, its license, and how to update it. */
+export const Installed: Story = {
+  ...over({
+    ...skillDetail,
+    installed: {
+      source: 'mattpocock/skills',
+      sourceType: 'github',
+      url: 'https://github.com/mattpocock/skills',
+      ref: 'main',
+      commit: '3f42807e90eff3946e623afa0688ee54c3b6843f',
+      path: 'skills/write-a-note/SKILL.md',
+      license: { name: 'MIT', file: 'LICENSE' },
+      digest: 'd1',
+      edited: false,
+    },
+  }),
+  play: async ({ canvasElement }) => {
+    const origin = await within(canvasElement).findByText(/Installed from/);
+    await expect(origin.textContent).toContain('3f42807');
+    await expect(origin.textContent).toContain('MIT');
+    await expect(canvasElement.querySelector('[data-skill-edited]')).toBeNull();
+  },
+};
+
+/** Installed and then edited in the library: the page says an update keeps the edit. */
+export const InstalledEdited: Story = {
+  ...over({
+    ...skillDetail,
+    installed: {
+      source: 'acme/skills',
+      sourceType: 'github',
+      url: 'https://github.com/acme/skills',
+      ref: 'main',
+      commit: '0123456789abcdef0123456789abcdef01234567',
+      path: 'skills/write-a-note/SKILL.md',
+      license: { name: null, file: null },
+      digest: 'd1',
+      edited: true,
+    },
+  }),
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByText(/Installed from/);
+    await expect(canvasElement.querySelector('[data-skill-edited]')).not.toBeNull();
+  },
+};

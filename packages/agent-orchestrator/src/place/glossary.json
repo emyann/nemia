@@ -7,6 +7,10 @@
   ],
   "terms": [
     {
+      "term": "Snapshot",
+      "meaning": "the tree of one commit of a remote written into an empty folder with no history (the place's `snapshot` verb), fetched with the machine's own credentials: what a skill is installed from."
+    },
+    {
       "term": "File change",
       "meaning": "how a file changed over a range, as a place reports it (`ChangedFile.status`), in GitHub's words for a commit's files: added, modified, removed, renamed, copied, or changed (its type, not its text). The git place translates git's status letters into these and refuses one it has no word for; the letters stay inside it.",
       "type": "FileChange",

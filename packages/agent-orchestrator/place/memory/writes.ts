@@ -267,7 +267,9 @@ export function snapshotted(held: Held, { url, ref, into }: PlaceRequests['snaps
   const folder = folderOf(url);
   const origin = folder === undefined ? undefined : checkoutAt(held, folder);
   if (!origin)
-    return refused(`${url} could not be fetched: the test place reaches a repository by its folder alone, and ${noRepository(folder ?? url)}`);
+    return refused(
+      `${url} could not be fetched: the test place reaches a repository by its folder alone, and ${noRepository(folder ?? url)}`,
+    );
   const { repo, checkout } = origin;
   const named = ref ?? checkout.branch;
   const id = repo.branches.get(named) ?? repo.tags.get(named);

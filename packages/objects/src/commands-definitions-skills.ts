@@ -1,5 +1,6 @@
 /**
- * The words of the skills' verbs the client holds beside the general `apply` (`commands-writers.ts`): a skill installed from its source into
+ * The words of the skills' verbs the client holds beside the general `apply` (`commands-writers.ts`): a skill installed from
+ * its source into
  * the person's library (`nemia skills add`), and an installed skill updated on the person's word (`nemia skills update`). Listed by
  * `commands-definitions.ts`. Pure.
  */
@@ -22,10 +23,19 @@ export const SKILLS_ADD_WORDS = {
     'path of a git repository on this machine. Add it to a factory with',
     'nemia library add skill <name> --factory <factory>',
   ],
-  spec: writerSpec('skills add', '<source> [--skill <name>] [--ref <ref>]', [{ key: 'source', takes: 'required', kind: 'text' }], [
-    addFlag('--skill', 'skill', '--skill takes the name of the skill to install where the source holds several: nemia skills add <source> --skill <name>'),
-    addFlag('--ref', 'ref', '--ref takes a branch or a tag of the source: nemia skills add <source> --ref <ref>'),
-  ]),
+  spec: writerSpec(
+    'skills add',
+    '<source> [--skill <name>] [--ref <ref>]',
+    [{ key: 'source', takes: 'required', kind: 'text' }],
+    [
+      addFlag(
+        '--skill',
+        'skill',
+        '--skill takes the name of the skill to install where the source holds several: nemia skills add <source> --skill <name>',
+      ),
+      addFlag('--ref', 'ref', '--ref takes a branch or a tag of the source: nemia skills add <source> --ref <ref>'),
+    ],
+  ),
   writes: true,
   class: 'act',
   only: {
@@ -34,7 +44,10 @@ export const SKILLS_ADD_WORDS = {
   },
 } as const satisfies CommandWords;
 
-/** `nemia skills update [<name>]`: an installed skill updated to the commit its ref names now; with no name, what each would change, and nothing written. */
+/**
+ * `nemia skills update [<name>]`: an installed skill updated to the commit its ref names now; with no name, what each would
+ * change, and nothing written.
+ */
 export const SKILLS_UPDATE_WORDS = {
   name: 'skills update',
   served: [{ endpoint: 'skills.update' }],
@@ -45,9 +58,12 @@ export const SKILLS_UPDATE_WORDS = {
     'unless you add --discard-edits. With no name, lists each installed skill',
     'and what an update would change, and writes nothing',
   ],
-  spec: writerSpec('skills update', '[<name>] [--discard-edits]', [{ key: 'name', takes: 'optional', kind: 'name' }], [
-    { flag: '--discard-edits', kind: 'switch', key: 'discardEdits' },
-  ]),
+  spec: writerSpec(
+    'skills update',
+    '[<name>] [--discard-edits]',
+    [{ key: 'name', takes: 'optional', kind: 'name' }],
+    [{ flag: '--discard-edits', kind: 'switch', key: 'discardEdits' }],
+  ),
   check: (args) =>
     args.name === undefined && args.discardEdits === true
       ? `${CLI} skills update --discard-edits writes over an edit, and so names the skill: nemia skills update <name> --discard-edits`

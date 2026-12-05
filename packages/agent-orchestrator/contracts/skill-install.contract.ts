@@ -220,7 +220,8 @@ const skillUpdateSpec = spec<(seen: SkillUpdateSeen) => SkillUpdateKind>({
         output === 'repinned',
     },
     newFilesUpdated: {
-      description: "Where the skill's folder at the tip differs from the library's, and the library's may be written, it is written and the pin moves",
+      description:
+        "Where the skill's folder at the tip differs from the library's, and the library's may be written, it is written and the pin moves",
       condition: ({ input: [seen], output }) =>
         seen.local === null || seen.fetched === null || !mayWrite(seen) || seen.local === seen.fetched.digest || output === 'updated',
     },

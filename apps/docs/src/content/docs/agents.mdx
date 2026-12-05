@@ -146,6 +146,8 @@ Three things control what a session can do:
   repository's `.claude/settings.json` allows. Any other shell call is refused. That fence, not its tool list, is what keeps it
   read-only. The `sdlc` template's reviewer, Agora, is fenced this way (`packages/templates/sdlc/agents/agora/agent.yaml`).
 
+**A skill never widens the fence.** A skill's SKILL.md may carry an `allowed-tools` line, which Claude Code reads as permission to use those tools without asking. Nemia writes every skill it copies into a session without that line, whatever its source, so a skill you install cannot let a step do what its own `allowedTools` does not. Say what a step may run on the step or its agent.
+
 **Fences only tighten.** A step can narrow its agent's fence, never widen it. A step that tries is rejected when the workflow is read
 (`fenceRefusal`). Its denies add to the agent's, so it can never remove one. Its tools must be ones the agent has, and its permission
 mode can be no wider than the agent's. From narrowest to widest, the modes are: `plan`; then `dontAsk`, `default`, and `manual`; then
@@ -180,6 +182,22 @@ skills -n <factory>` lists the same, and the page sorts by any column. Each row 
 the sessions of runs started after that, and a run already going keeps what it began with. A step or an agent that names the skill still
 gets it. The switch holds on a harness that takes a closed list of skills for a session (Claude Code does); on another harness the skill is still loaded, though the page says it is named only. A skill the home turns off in its own `.claude/settings.json` (`skillOverrides`) shows as off there, and its switch is held, since
 the home changes by a proposal.
+
+### Installing a skill from its source
+
+`nemia skills add <source>` installs a skill into your library. The source is `owner/repo` on GitHub, a GitHub folder URL
+(`https://github.com/<owner>/<repo>/tree/<ref>/<path>`), any git URL, or the absolute path of a git repository on the machine Nemia runs
+on. Where the source holds several skills, name one with `--skill <name>`; `--ref <ref>` picks a branch or a tag. Nemia fetches that one
+commit and copies the skill's whole folder, its scripts (with their mode), its pictures and its license, then pins it in the library's
+`skills-lock.json`: the source, the ref, the commit, the folder's digest and the license. Add it to a factory as you do any library
+skill: `nemia library add skill <name> --factory <factory>`. Nemia holds no credential: a URL with a password is refused, and git uses
+the machine's own.
+
+An installed skill changes only when you say so. `nemia skills update` with no name lists each installed skill and what an update would
+change, and writes nothing. `nemia skills update <name>` moves the skill to the commit its ref names now and lists the files it
+changed. A skill you edited in your library is never written over: the update is refused and names the edited files, unless you add
+`--discard-edits`. The factory's Skills page and the skill's own page show where it came from, the commit it is at, and whether it was
+edited.
 
 ## What an agent is told: five layers
 

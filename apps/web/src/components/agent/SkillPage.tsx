@@ -172,28 +172,49 @@ function GivenBy({ detail, place }: { detail: SkillDetail; place: PagePlace }) {
   );
 }
 
+/**
+ * Where an installed skill came from, the commit it is pinned to, its license, and the command that updates it; nothing for
+ * one that was not installed.
+ */
+function Origin({ detail }: { detail: SkillDetail }) {
+  const { installed } = detail;
+  if (installed === null) return null;
+  const license = installed.license.name ?? installed.license.file;
+  return (
+    <p data-skill-origin className="text-body-small text-on-surface-variant">
+      Installed from {code(installed.source)}, {installed.ref} at {code(installed.commit.slice(0, 7))}, {installed.path}.{' '}
+      {license === null ? 'No license was found: check you may use it.' : `License: ${license}.`}{' '}
+      {installed.edited && <span data-skill-edited>Edited since it was installed: an update keeps your edit unless told otherwise. </span>}
+      To update it, {code(`nemia skills update ${detail.skill.name}`)}.
+    </p>
+  );
+}
+
 /** Where else it could be, and the command that takes it there: the board writes your library alone, never a checkout. */
 function Elsewhere({ detail }: { detail: SkillDetail }) {
   const { from } = detail.skill;
   return (
-    <p data-copy-hint className="text-body-small text-on-surface-variant">
-      {from === 'user' && detail.copyHint && (
-        <>
-          For this repository's agents to be given it, copy it into the repository by hand — the board writes no checkout — and commit it:{' '}
-          {code(detail.copyHint)}.
-        </>
-      )}
-      {from === 'repo' && detail.copyHint && (
-        <>
-          The repository's skills are read here, not written: they change with the repository, in a commit. To make one of yours from it,{' '}
-          {code(detail.copyHint)}.
-        </>
-      )}
-      {from === 'factory' && <span data-way="factory">A factory&apos;s own skills are read here, not written: {FACTORY_WAY}.</span>}
-      {from === 'builtin' && (
-        <>Built into Nemia, and read here: an agent of yours is given a copy in your library, made from its page's skills.</>
-      )}
-    </p>
+    <>
+      <Origin detail={detail} />
+      <p data-copy-hint className="text-body-small text-on-surface-variant">
+        {from === 'user' && detail.copyHint && (
+          <>
+            For this repository's agents to be given it, copy it into the repository by hand — the board writes no checkout — and commit it:{' '}
+            {code(detail.copyHint)}.
+          </>
+        )}
+        {from === 'repo' && detail.copyHint && (
+          <>
+            The repository's skills are read here, not written: they change with the repository, in a commit. To make one of yours from it,{' '}
+            {code(detail.copyHint)}.
+          </>
+        )}
+        {from === 'factory' && <span data-way="factory">A factory&apos;s own skills are read here, not written: {FACTORY_WAY}.</span>}
+        {from === 'builtin' && (
+          <>Built into Nemia, and read here: an agent of yours is given a copy in your library, made from its page's skills.</>
+        )}
+      </p>
+    </>
   );
 }
 

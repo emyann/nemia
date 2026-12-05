@@ -229,8 +229,10 @@ export type SkillCopied = { dir: string; name: string; written: string[] };
  * @param from The folder of skills copied from.
  * @param to The folder of skills copied into.
  * @param name The skill's name.
- * @param options `anywhere` and `known` as above; `over`, the version (`skillVersion`) the folder already in place must hold, where the copy replaces
- *   an installed skill: the folder is then replaced whole, and refused as `Conflict` where it holds another version, so a change made since is
+ * @param options `anywhere` and `known` as above; `over`, the version (`skillVersion`) the folder already in place must
+ * hold, where the copy replaces
+ *   an installed skill: the folder is then replaced whole, and refused as `Conflict` where it holds another version, so a
+ * change made since is
  *   never written over unseen. Without `over`, a skill in place is never written over.
  */
 export function copySkill(

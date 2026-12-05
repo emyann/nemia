@@ -2,8 +2,10 @@
  * A skill installed from its source, on git for real: a scratch repository stands in for the source, and the git place fetches it. The
  * install writes the skill's whole folder into the store's library — a script beside its SKILL.md keeps its mode, a file that is not text
  * is byte for byte, and the repository's license comes beside it — and pins it in the library's lock; a step whose agent names the skill is
- * given it as files in its session's plugin, its SKILL.md without `allowed-tools`. An update says what it would change and writes nothing on a
- * dry run; refuses a skill edited in the library, naming the edited file; writes over the edit only when told to, and moves the pin; moves the
+ * given it as files in its session's plugin, its SKILL.md without `allowed-tools`. An update says what it would change and
+ * writes nothing on a
+ * dry run; refuses a skill edited in the library, naming the edited file; writes over the edit only when told to, and moves
+ * the pin; moves the
  * pin alone where only files outside the skill changed; and refuses a skill gone from its source, keeping its folder.
  * Its store is its own at `ROOT`, given as `ENV`.
  */
@@ -132,7 +134,10 @@ describe('a skill installed from a repository: whole, pinned, given to a step wi
     const text = fs.readFileSync(path.join(plugin, 'SKILL.md'), 'utf8');
     assert.ok(!text.includes('allowed-tools'), 'the session is granted no tool by a skill');
     assert.ok(text.includes('license: MIT') && text.includes('Run scripts/run.sh.'));
-    assert.ok(fs.readFileSync(path.join(TIDY, 'SKILL.md'), 'utf8').includes('allowed-tools: Bash(curl *)'), 'the library copy is as installed');
+    assert.ok(
+      fs.readFileSync(path.join(TIDY, 'SKILL.md'), 'utf8').includes('allowed-tools: Bash(curl *)'),
+      'the library copy is as installed',
+    );
   });
 
   test('a dry run says what an update would change, and writes neither the folder nor the pin', async () => {

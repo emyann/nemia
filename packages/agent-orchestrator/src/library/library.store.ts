@@ -53,7 +53,9 @@ const InstallSchema = Schema.StructWithRest(
 );
 
 /** The lock as the file holds it. */
-const LockSchema = Schema.StructWithRest(Schema.Struct({ version: Schema.Number, skills: Schema.Record(Schema.String, InstallSchema) }), [...REST]);
+const LockSchema = Schema.StructWithRest(Schema.Struct({ version: Schema.Number, skills: Schema.Record(Schema.String, InstallSchema) }), [
+  ...REST,
+]);
 
 /** What the lock holds of one installed skill. */
 export type SkillInstall = typeof InstallSchema.Type;
@@ -201,7 +203,8 @@ const lockFile = (home: string) => path.join(libraryDir(home), 'skills-lock.json
  * @param home The store's root.
  */
 export const installedSkills = (home: string) =>
-  readJson(lockFile(home), LockSchema, 'remove it to forget every install, or install the skills again with nemia skills add')?.skills ?? {};
+  readJson(lockFile(home), LockSchema, 'remove it to forget every install, or install the skills again with nemia skills add')?.skills ??
+  {};
 
 /** The lock written whole, keeping every key but `skills` the file held. */
 function writeLock(home: string, skills: Readonly<Record<string, SkillInstall>>) {

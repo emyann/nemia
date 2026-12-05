@@ -32,7 +32,8 @@ export type PlaceVerb = (typeof PLACE_VERBS)[number];
 
 /**
  * How long a verb may take before it is unread, in milliseconds: two minutes, and ten for `make`, whose fan-in merge is slow, and for
- * `clone`, which fetches a whole repository, and `snapshot`, which fetches one commit; `init` makes one folder a repository with one empty commit, in two.
+ * `clone`, which fetches a whole repository, and `snapshot`, which fetches one commit; `init` makes one folder a repository
+ * with one empty commit, in two.
  */
 export const PLACE_DEADLINE_MS: Readonly<Record<PlaceVerb, number>> = {
   root: 120_000,

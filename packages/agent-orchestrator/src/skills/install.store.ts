@@ -1,5 +1,6 @@
 /**
- * What an install reads and writes of folders, beneath `install.verb.ts`: the files of a folder with their digests (`filesOf`), the digest of
+ * What an install reads and writes of folders, beneath `install.verb.ts`: the files of a folder with their digests
+ * (`filesOf`), the digest of
  * a whole skill folder (`installDigest`), the skill folders a fetched repository holds (`skillFoldersIn`), and one of them staged to be
  * copied into the library (`stagedSkill`), its license beside its SKILL.md. A file's digest is its content's, with `+x` where it is
  * executable; a link is its target's, never what it points at.
@@ -93,7 +94,8 @@ export type StagedSkill = {
 };
 
 /** The name of the file in `dir` that holds a license, or null. */
-const licenseIn = (dir: string) => fs.readdirSync(dir).find((name) => LICENSE_FILE.test(name) && fs.statSync(path.join(dir, name)).isFile()) ?? null;
+const licenseIn = (dir: string) =>
+  fs.readdirSync(dir).find((name) => LICENSE_FILE.test(name) && fs.statSync(path.join(dir, name)).isFile()) ?? null;
 
 /**
  * The skill `folder` of the fetched repository `root` copied, whole, into `stage/<name>`: with its license beside its SKILL.md, the
@@ -104,10 +106,14 @@ const licenseIn = (dir: string) => fs.readdirSync(dir).find((name) => LICENSE_FI
  * @param name The name the skill is installed under.
  * @param stage The folder the copy is made in.
  */
-export function stagedSkill(root: string, folder: SkillFolder, name: string, stage: string): StagedSkill {
+export function stagedSkill(root: string, folder: SkillFolder, name: string, stage: string) {
   const dir = path.join(stage, name);
   fs.mkdirSync(stage, { recursive: true });
-  fs.cpSync(path.join(root, folder.path), dir, { recursive: true, verbatimSymlinks: true, filter: (from) => path.basename(from) !== '.git' });
+  fs.cpSync(path.join(root, folder.path), dir, {
+    recursive: true,
+    verbatimSymlinks: true,
+    filter: (from) => path.basename(from) !== '.git',
+  });
   let file = licenseIn(dir);
   if (file === null) {
     const upstream = licenseIn(root);
@@ -117,7 +123,12 @@ export function stagedSkill(root: string, folder: SkillFolder, name: string, sta
     }
   }
   const files = filesOf(dir);
-  return { dir, files, digest: installDigest(files), license: { name: keyOf(path.join(dir, 'SKILL.md'), 'license'), file } };
+  return {
+    dir,
+    files,
+    digest: installDigest(files),
+    license: { name: keyOf(path.join(dir, 'SKILL.md'), 'license'), file },
+  } satisfies StagedSkill;
 }
 
 /**

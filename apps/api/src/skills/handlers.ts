@@ -181,6 +181,12 @@ function specOf({ dir, error }: Row, name: string) {
   return skillSpecOf(path.join(dir, 'SKILL.md'), name, read.text) satisfies { spec: SkillSpec; unread: string | null };
 }
 
+/** The `installed` key of the status of the skill in `dir`, where the library's lock pins it; none for any other skill. */
+const installedStatus = (home: string, dir: string) => {
+  const installed = path.dirname(dir) === librarySkills(home) ? installedOf(home, path.basename(dir)) : undefined;
+  return installed === undefined ? {} : { installed };
+};
+
 /**
  * The objects of the skills `served`, read now: in `namespace` where one is given, each at its revision there; with none for a template's
  * documents.
@@ -210,7 +216,7 @@ export async function skillObjectsOf(s: Served, served: ReturnType<typeof served
         const bare = name.split('@')[0] ?? name;
         const usedBy = yield* skillUsers(dir, bare, repo, s.home, s.factory?.tree);
         const held = row.held ?? heldOf(origin);
-        const installed = path.dirname(dir) === librarySkills(s.home) ? installedOf(s.home, path.basename(dir)) : undefined;
+        const installed = installedStatus(s.home, dir);
         const off = turnedOff[bare] === 'off' ? ('factory' as const) : homeTurnedOff.has(bare) ? ('home' as const) : null;
         const copyHint =
           origin === 'user'
@@ -245,7 +251,7 @@ export async function skillObjectsOf(s: Served, served: ReturnType<typeof served
             volume: held.volume,
             reach: skillReachOf({ heldIn: held.heldIn, switchedOn: held.switchedOn, off: off !== null }),
             off,
-            ...(installed !== undefined && { installed }),
+            ...installed,
           },
         } satisfies Skill;
       }),

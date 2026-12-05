@@ -1163,7 +1163,10 @@ export const SKILL_OFF = ['factory', 'home'] as const;
 /** One of `SKILL_OFF`. */
 export type SkillOff = (typeof SKILL_OFF)[number];
 
-/** Where an installed skill came from: a repository on GitHub (`github`), any other git URL (`git`), or a folder of the machine Nemia runs on (`local`). */
+/**
+ * Where an installed skill came from: a repository on GitHub (`github`), any other git URL (`git`), or a folder of the
+ * machine Nemia runs on (`local`).
+ */
 export const SKILL_SOURCE_TYPES = ['github', 'git', 'local'] as const;
 
 /** One of `SKILL_SOURCE_TYPES`. */

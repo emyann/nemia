@@ -2,13 +2,7 @@
  * `nemia skills add` and `nemia skills update`, asked of the api's Skill group, in the person's library: a skill installed from its
  * source and pinned, and an installed skill updated on the person's word; and the lines each prints of what the api answers.
  */
-import {
-  SKILLS_ADD_WORDS,
-  SKILLS_UPDATE_WORDS,
-  type Skill,
-  type SkillUpdated,
-  type Args,
-} from 'objects';
+import { SKILLS_ADD_WORDS, SKILLS_UPDATE_WORDS, type Skill, type SkillUpdated, type Args } from 'objects';
 import { asked } from '../../objects.ts';
 import { pathSent, said, switchArg, textArg } from '../requests.ts';
 

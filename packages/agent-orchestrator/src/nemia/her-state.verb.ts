@@ -14,12 +14,13 @@ import { asked, tried, trustedFolder, type Engine } from '../runtime-client.ts';
 import { answersOwed, closesOwed, outboxOwed } from '../chat/say.verb.ts';
 import { upOf } from '../chat/index.ts';
 import { readAnswers, readOutbox } from '../chat/chat.store.ts';
-import { herTasks, nemiaDir, readLevel, readSession } from './level.store.ts';
+import { herTasks, nemiaDir, readLevel, readSession, builtinDefinition } from './level.store.ts';
 import {
   NEMIA_FLOOR,
   NEMIA_SELECTORS,
   NEMIA_SUBSCRIPTION,
   nemiaStateOf,
+  outdatedOf,
   type HerSubscription,
   type HerTask,
   type NemiaFacts,
@@ -52,11 +53,25 @@ const herSubscription = Effect.fn('herSubscription')(function* () {
 });
 
 /**
+ * Whether her open session runs an older definition than the one built in, read afresh from her record in the store `home`
+ * (`outdatedOf`), for the feed to say; undefined where the record or the folder cannot be read, so nothing is said.
+ * @param home The store's root folder, whose `nemia/session.json` the keeper alone writes.
+ */
+export const outdatedNow = (home: string) => {
+  try {
+    return { outdated: outdatedOf(readSession(home), builtinDefinition()) };
+  } catch {
+    return undefined;
+  }
+};
+
+/**
  * Where she is now, with what it was read from: the store (`home`), her folder (`dir`), the record (`record`), the level file, each
  * factory's level, her current task's id and its view where it is filed, its record (`task`), her subscription (`subscribed`), whether
  * her session is live (`up`) and idle (`idle`), when each word was said to it (`said`), whether it holds a question open (`asking`)
  * and the chat an ask whose mark no longer says what became of its call (`closing`), her chat's answers, whether the keeper marked her
- * task seen ended with no rest (`stoppedMarked`), the facts her state is worked out of (`facts`) and the state (`state`).
+ * task seen ended with no rest (`stoppedMarked`), whether her open session was filed with another definition than the one built in
+ * (`outdated`), the facts her state is worked out of (`facts`) and the state (`state`).
  * A read that threw is the refusal it was thrown as.
  * @param e The engine her task is read off.
  */
@@ -112,6 +127,7 @@ export const herState = (e: Engine) =>
       closing,
       answers,
       stoppedMarked: seen !== null,
+      outdated: outdatedOf(record, yield* tried(() => builtinDefinition())),
       facts,
       state: nemiaStateOf(facts, task, subscribed),
     };

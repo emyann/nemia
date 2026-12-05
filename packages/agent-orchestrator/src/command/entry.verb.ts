@@ -9,7 +9,6 @@ import type { EngineService } from '../runtime-client.ts';
 import type { StoreRoot } from '../config/root.store.ts';
 import type { StoreConfig } from '../config/config.store.ts';
 import { Invalid, type Refusal } from '../refusal/refusal.ts';
-import type { StatsMemo } from '../stats/stats.verb.ts';
 import type { InformerMemo } from '../rest/informer.verb.ts';
 import type { PauseRuns } from '../pause/pause.ts';
 import type { SeriesMemo } from '../series/series.ts';
@@ -17,12 +16,11 @@ import type { Args, CommandSpec } from './command.ts';
 import { parseSelectors, selectorsRefusal, type Selectors } from '../watch/selector.ts';
 
 /**
- * What a caller that lives long keeps between its calls of the table's handlers: the stats' memo of each run's facts (`stats`), the
+ * What a caller that lives long keeps between its calls of the table's handlers: the
  * informer of each run's judgement (`runs`), the series' days read (`series`), and `records`, a memo per read that wants a little of
  * every run (`keptRecords`), each keyed by the run's stamp alone.
  */
 export type Kept = {
-  readonly stats?: StatsMemo;
   readonly series?: SeriesMemo;
   readonly runs?: InformerMemo;
   readonly records?: KeptRecords;

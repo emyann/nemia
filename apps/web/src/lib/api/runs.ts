@@ -29,7 +29,7 @@ const byName = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.i
 export const rowsOf = (list: RunList) => [...list.items.map(runViewOf), ...(list.unjudged ?? []).map(unjudgedOf)].sort(byName);
 
 /** Every run of `query`, the RunList whole: a plain list, no page and no state, so no run's frame is measured. */
-const everyRun = (query: RunListQuery = {}) => runs.listAll(query).then(rowsOf);
+const everyRun = (query: RunListQuery = {}, signal?: AbortSignal) => runs.listAll(query, signal).then(rowsOf);
 
 /**
  * The runs `selector` takes by their labels (`GET /api/runs?labelSelector=`), every page of them, under `['runs']`: the labels page's,
@@ -40,7 +40,7 @@ const everyRun = (query: RunListQuery = {}) => runs.listAll(query).then(rowsOf);
 export const runsSelectedQuery = (selector: string) =>
   queryOptions({
     queryKey: ['runs', ...selectorKey(selector)],
-    queryFn: () => everyRun(selector.trim() === '' ? {} : { labelSelector: selector.trim() }),
+    queryFn: ({ signal }) => everyRun(selector.trim() === '' ? {} : { labelSelector: selector.trim() }, signal),
     refetchInterval: () => pace(5_000),
   });
 
@@ -121,8 +121,8 @@ export const OPEN_SELECTOR = 'status.state!=finished';
 export const FINISHED_SELECTOR = 'status.state=finished';
 
 /** A list of runs, of every factory or of `factory` alone (its namespace, `default` the runs of none). */
-const listOf = (factory: string | undefined, query: RunListQuery) =>
-  factory === undefined ? runs.listAll(query) : runs.list(factory, query);
+const listOf = (factory: string | undefined, query: RunListQuery, signal?: AbortSignal) =>
+  factory === undefined ? runs.listAll(query, signal) : runs.list(factory, query, signal);
 
 /** `query` with the label selector `selector` says, none for none. */
 const labelled = (query: RunListQuery, selector: string | undefined) =>
@@ -138,7 +138,7 @@ const labelled = (query: RunListQuery, selector: string | undefined) =>
 export const openRunsQuery = (factory?: string, selector?: string) =>
   queryOptions({
     queryKey: [...(factory === undefined ? ['runs-open'] : ['runs-open', factory]), ...selectorKey(selector)],
-    queryFn: () => listOf(factory, labelled({ fieldSelector: OPEN_SELECTOR }, selector)).then(openOf),
+    queryFn: ({ signal }) => listOf(factory, labelled({ fieldSelector: OPEN_SELECTOR }, selector), signal).then(openOf),
     refetchInterval: () => pace(5_000),
   });
 
@@ -190,10 +190,11 @@ export const finishedRunsQuery = (factory: string | undefined, older: readonly s
   const from = older.at(-1);
   return queryOptions({
     queryKey: ['runs-finished', factory ?? null, from ?? null, ...selectorKey(selector)],
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       listOf(
         factory,
         labelled({ fieldSelector: FINISHED_SELECTOR, limit: FINISHED_SIZE, ...(from === undefined ? {} : { continue: from }) }, selector),
+        signal,
       ).then(finishedOf),
     refetchInterval: () => pace(5_000),
   });
@@ -203,8 +204,8 @@ export const finishedRunsQuery = (factory: string | undefined, older: readonly s
 const PICKED_SIZE = 50;
 
 /** One page of the finished runs of every factory or of `factory`, `PICKED_SIZE` a page, from `from`, the first page for none. */
-const finishedPage = (factory: string | undefined, from: string | undefined) =>
-  listOf(factory, { fieldSelector: FINISHED_SELECTOR, limit: PICKED_SIZE, ...(from === undefined ? {} : { continue: from }) }).then(
+const finishedPage = (factory: string | undefined, from: string | undefined, signal?: AbortSignal) =>
+  listOf(factory, { fieldSelector: FINISHED_SELECTOR, limit: PICKED_SIZE, ...(from === undefined ? {} : { continue: from }) }, signal).then(
     finishedOf,
   );
 
@@ -216,7 +217,7 @@ const finishedPage = (factory: string | undefined, from: string | undefined) =>
 export const finishedPagesQuery = () =>
   infiniteQueryOptions({
     queryKey: ['runs-finished', null, 'pages'],
-    queryFn: ({ pageParam }: { pageParam: string | null }) => finishedPage(undefined, pageParam ?? undefined),
+    queryFn: ({ pageParam, signal }) => finishedPage(undefined, pageParam ?? undefined, signal),
     initialPageParam: null as string | null,
     getNextPageParam: (last: FinishedPage) => last.continue,
     refetchInterval: false,

@@ -643,6 +643,34 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
       assert.deepEqual(said(), []);
     });
   });
+  describe("her session's definition is one NemiaOutdated line while it runs an older one and one NemiaCurrent line once it does not, read off the feed", () => {
+    let memo!: import('./feed.ts').FeedMemo;
+    beforeAll(() => {
+      emptyStore();
+      memo = freshFeedMemo();
+    });
+    const pass = (outdated: boolean, m = memo) => recordFeed(ROOT, new Map(), { at: AT, memo: m, nemia: { outdated } });
+    const said = () => storeLines().map((l) => l.reason);
+    test('an outdated read writes one line, a second pass none, and a restarted daemon none', () => {
+      pass(true);
+      pass(true);
+      pass(true, freshFeedMemo());
+      assert.deepEqual(said(), ['NemiaOutdated']);
+      const [line] = storeLines();
+      assert.deepEqual([line.involved, line.type, line.source], [{ kind: 'Store', name: 'store' }, 'Normal', 'tick']);
+    });
+    test('a read that is current writes one line after it, and no second', () => {
+      pass(false);
+      pass(false, freshFeedMemo());
+      assert.deepEqual(said(), ['NemiaOutdated', 'NemiaCurrent']);
+    });
+    test('a session the feed never called behind is never said current, and a caller that read none says nothing', () => {
+      emptyStore();
+      pass(false, freshFeedMemo());
+      recordFeed(ROOT, new Map(), { at: AT, memo: freshFeedMemo() });
+      assert.deepEqual(said(), []);
+    });
+  });
   test('each fault the runtime journalled is one line per occurrence, and neither waits on a person', () => {
     emptyStore();
     const memo = freshFeedMemo();

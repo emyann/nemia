@@ -485,8 +485,8 @@ describe("`factsOf`: one run's timeline and record as a fact per try that ended,
         });
         const [one, two, ...more] = factsOf(approved).tries;
         assert.deepEqual(more, []);
-        assert.deepEqual([one.try, one.gateWaitMs, one.costUsd, one.ranMs], [1, null, 1.5, 70 * MIN]);
-        assert.deepEqual([two.try, two.gateWaitMs, two.ranMs, two.costUsd, two.day], [2, 30 * MIN, null, null, DAY]);
+        assert.deepEqual([one.gateWaitMs, one.costUsd, one.ranMs], [null, 1.5, 70 * MIN]);
+        assert.deepEqual([two.gateWaitMs, two.ranMs, two.costUsd, two.day], [30 * MIN, null, null, DAY]);
         assert.deepEqual(
           factsOf(approved).runs.map((r) => r.costUsd),
           [1.5],
@@ -630,8 +630,8 @@ describe("`factsOf`: one run's timeline and record as a fact per try that ended,
           design: { 'write-a-spec': [readWithRead, checksBare], effect: [] },
         });
         assert.deepEqual(factsOf(r).tries[0].rules, [
-          { skill: 'write-a-spec', rule: 'read-with-read', says: 'Read a file with Read', broken: true, by: ['Bash(cat)'] },
-          { skill: 'write-a-spec', rule: 'checks-bare', says: 'Run a check bare', broken: false, by: [] },
+          { skill: 'write-a-spec', rule: 'read-with-read', says: 'Read a file with Read', broken: true },
+          { skill: 'write-a-spec', rule: 'checks-bare', says: 'Run a check bare', broken: false },
         ]);
       },
     },
@@ -648,11 +648,8 @@ describe("`factsOf`: one run's timeline and record as a fact per try that ended,
           declaredSpec,
         );
         assert.deepEqual(
-          factsOf(recheck).tries.map((x) => [x.try, x.rules?.map((f) => f.broken) ?? null]),
-          [
-            [1, [true]],
-            [2, null],
-          ],
+          factsOf(recheck).tries.map((x) => x.rules?.map((f) => f.broken) ?? null),
+          [[true], null],
         );
       },
     },
@@ -835,7 +832,7 @@ describe('`headlineOf`: the headline numbers of a set of facts, each mean over w
 });
 
 describe('`checkRowsOf`: a row per named check of a step, its median and p90 over the tries that ran it to a verdict, and the share it refused', () => {
-  const tryOf = (n: number, checks: TryFact['checks']) => ({ workflow: 'build', step: 'implement', try: n, checks }) as TryFact;
+  const tryOf = (n: number, checks: TryFact['checks']) => ({ workflow: 'build', step: 'implement', try: n, checks }) as unknown as TryFact;
   test('own ran 1, 2 and 10 s and refused once: median 2 s, p90 10 s, a third refused; probe, beside it, is a row of its own', () => {
     const rows = checkRowsOf([
       tryOf(1, [
@@ -866,16 +863,15 @@ const MI = 1024 ** 2;
 const GI = 1024 * MI;
 
 describe("`memoryRowsOf`: a row per workflow step whose tries ran a session, its peaks' median, p90 and highest, what it asks, and how many passed it", () => {
-  const tryOf = (step: string, n: number, memory: TryMemory | undefined) =>
-    ({ workflow: 'build', step, try: n, ...(memory ? { memory } : {}) }) as TryFact;
-  const peak = (peakBytes: number) => ({ peakBytes, limitBytes: 6 * GI });
+  const tryOf = (step: string, n: number, memory: TryFact['memory']) =>
+    ({ workflow: 'build', step, try: n, ...(memory ? { memory } : {}) }) as unknown as TryFact;
   const rows = memoryRowsOf([
-    tryOf('implement', 1, { peak: peak(700 * MI), askedBytes: 2 * GI }),
-    tryOf('implement', 2, { peak: peak(3 * GI), askedBytes: 2 * GI }),
-    tryOf('implement', 3, { peak: null, askedBytes: 2 * GI }),
+    tryOf('implement', 1, { peakBytes: 700 * MI, askedBytes: 2 * GI }),
+    tryOf('implement', 2, { peakBytes: 3 * GI, askedBytes: 2 * GI }),
+    tryOf('implement', 3, { peakBytes: null, askedBytes: 2 * GI }),
     tryOf('implement', 4, undefined),
-    tryOf('implement', 5, { peak: peak(812 * MI), askedBytes: 2 * GI }),
-    tryOf('land', 1, { peak: null, askedBytes: null }),
+    tryOf('implement', 5, { peakBytes: 812 * MI, askedBytes: 2 * GI }),
+    tryOf('land', 1, { peakBytes: null, askedBytes: null }),
   ]);
   test('implement: four tries ran a session, three measured, median 812Mi, p90 and highest 3Gi, one above its 2Gi ask', () =>
     assert.deepEqual(rows[0], {
@@ -902,7 +898,7 @@ describe("`memoryRowsOf`: a row per workflow step whose tries ran a session, its
       aboveAsked: 0,
     }));
   test("a try's session's memory is on its fact, and a recheck, which ran no session of its own, carries none", () => {
-    const measured = { peak: peak(900 * MI), askedBytes: GI };
+    const measured = { peak: { peakBytes: 900 * MI, limitBytes: 6 * GI }, askedBytes: GI };
     const r = readOf('peaks', [step('design', [])], {
       design: [
         { end: at(1, JOBS_DAY), check: 'unfinished', memory: measured },
@@ -911,7 +907,7 @@ describe("`memoryRowsOf`: a row per workflow step whose tries ran a session, its
     });
     assert.deepEqual(
       factsOf(r).tries.map((t) => t.memory),
-      [measured, undefined],
+      [{ peakBytes: 900 * MI, askedBytes: GI }, undefined],
     );
   });
 });

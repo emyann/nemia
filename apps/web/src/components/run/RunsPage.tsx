@@ -13,6 +13,7 @@ import { ink } from '@/lib/meaning';
 import { Reading, ScanLines, SectionHead } from '../look';
 import { Body, Button, Skeleton } from '../ui/ds';
 import { judged } from '@/lib/api/judged';
+import { ensured } from '@/lib/ensured';
 import { useBar } from '@/lib/useBar';
 
 /** What the runs page reads of its address: the factory its path names, none for every factory's, its trail and its label selector. */
@@ -27,9 +28,8 @@ type RunsAt = { factory?: string; older?: string; l?: string };
  */
 export const loadRuns = (client: QueryClient, at: RunsAt, firstPage: () => never) =>
   Promise.all([
-    client.ensureQueryData(openRunsQuery(at.factory, at.l)),
-    client
-      .ensureQueryData(finishedRunsQuery(at.factory, trailOf(at), at.l))
+    ensured(() => client.ensureQueryData(openRunsQuery(at.factory, at.l))),
+    ensured(() => client.ensureQueryData(finishedRunsQuery(at.factory, trailOf(at), at.l)))
       .then((page) => Promise.all(page.runs.map((run) => client.prefetchQuery(runLinesQuery(run.id)))))
       .catch((error: unknown) => {
         if (trailOf(at).length > 0 && error instanceof ReadRefusal && error.status === 422) firstPage();

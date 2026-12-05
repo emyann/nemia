@@ -24,7 +24,6 @@ const aTry = (run: string, step: string, costUsd: number | null, more: Partial<T
   day: '2026-10-01',
   step,
   agent: null,
-  try: 1,
   ranMs: null,
   checkMs: null,
   costUsd,
@@ -137,12 +136,7 @@ const FOLDED: Row[] = [
       const costs = costsOf(
         {
           runs: [aRun('a', 9), aRun('b', 4)],
-          tries: [
-            aTry('a', 'implement', 2),
-            aTry('a', 'implement', 3, { try: 2 }),
-            aTry('a', 'implement', 1, { try: 3 }),
-            aTry('b', 'implement', 4),
-          ],
+          tries: [aTry('a', 'implement', 2), aTry('a', 'implement', 3), aTry('a', 'implement', 1), aTry('b', 'implement', 4)],
         },
         FILING,
       );

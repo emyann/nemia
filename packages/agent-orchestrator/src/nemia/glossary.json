@@ -92,6 +92,11 @@
       ]
     },
     {
+      "term": "Roll",
+      "meaning": "the keeper's act (`NemiaAct` `roll`) that ends Nemia's open session once it was filed with another definition than the one the store ships and nothing waits on it: the record marked as for a rest, then her task stopped, so the next filing continues her conversation with the shipped definition. `outdatedOf` says it is due.",
+      "type": "NemiaAct"
+    },
+    {
       "term": "Say",
       "meaning": "putting words into her open session, through the runtime's `say`: the keeper's two acts, `sayCustom` (the person's custom words, once they changed) and `sayOutbox` (her chat's words, each framed by who wrote it, `framedFor`), and `chatSay`, which puts words in her chat's outbox, the person's or an allowed agent's. The marks on disk keep the name `delivered`.",
       "type": "NemiaAct",

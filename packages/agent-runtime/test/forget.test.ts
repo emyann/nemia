@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Engine, Journal, type EngineShape, type HarnessSpec, type Sighting } from '../src/index.ts';
 import { RunnerError, type RunnerOps } from '../src/harness/index.ts';
+import { readFeed } from '../src/core/engine/feed.ts';
 import { forgetAsked, forgetLines, main, sweepAsked, sweepLine } from '../src/cli/main.ts';
 import { scratch } from 'test-kit/scratch';
 import { builtEngine } from './engine.ts';
@@ -267,6 +268,20 @@ describe('`ae forget`: a settled task is counted, then removed with its feed lin
     assert.equal(out[0], `${linesForgottenSoFar} lines of forgotten tasks were here, after cursor 0`);
     for (const id of forgotten) assert.ok(!out.some((l) => l.includes(id)), `no line of ${id}`);
   });
+});
+
+test('ae feed 0 on a store whose feed dropped its oldest lines prints, first, the line naming the cursor asked and the floor', async () => {
+  const root = scratch('ae-feed-expired-');
+  const ops = Journal.filesOps(root, undefined, 4096);
+  const at = '2026-10-05T00:00:00Z';
+  await Effect.runPromise(ops.append('t', { kind: 'filed', at, brief: 'b', cwd: '/r', config: {} } as never));
+  for (let n = 0; n < 200; n++)
+    await Effect.runPromise(ops.append('t', { kind: 'input', at, attempt: 1, text: `n${n} ${'x'.repeat(60)}` } as never));
+  const floor = readFeed(root, 0).expired;
+  assert.ok(floor !== undefined && floor > 0, 'the feed dropped its oldest lines');
+  const out = await printed(root, ['feed', '0']);
+  assert.ok(out[0]?.includes(' 0 ') && out[0].includes(String(floor)), `the first line names both cursors: ${out[0]}`);
+  assert.ok(out.length > 2, 'the kept lines follow');
 });
 
 describe('REFUSED: forget refuses, before anything is removed, and `ae forget` and `ae sweep` refuse an argument with exit code 2', () => {

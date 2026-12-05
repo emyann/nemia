@@ -145,8 +145,8 @@ export function skillsDueOf(files: readonly string[] | null, applies: readonly S
     .map(({ skill, globs }) => ({ skill, touched: files.some((f) => appliesMatch(f, globs)) }));
 }
 
-/** One rule of one skill on one try: whether a call the try was denied broke it, and each call that did, one per call (`by`). */
-export type RuleFact = { skill: string; rule: string; says: string; broken: boolean; by: string[] };
+/** One rule of one skill on one try: whether a call the try was denied broke it. */
+export type RuleFact = { skill: string; rule: string; says: string; broken: boolean };
 
 /** One rule of one skill over a set of tries: how many of those whose denials were measured kept it, and how many broke it. */
 export type RuleRow = { skill: string; rule: string; says: string; kept: number; broken: number };
@@ -161,8 +161,8 @@ export function rulesOfTry(denied: readonly string[] | null, declared: ReadonlyM
   if (denied === null) return null;
   return [...declared].flatMap(([skill, rules]) =>
     rules.map((r) => {
-      const by = denied.filter((call) => disallowedBy(call, r.breaks) !== undefined);
-      return { skill, rule: r.id, says: r.says, broken: by.length > 0, by };
+      const broken = denied.some((call) => disallowedBy(call, r.breaks) !== undefined);
+      return { skill, rule: r.id, says: r.says, broken };
     }),
   );
 }

@@ -125,6 +125,16 @@
       "type": "Reason"
     },
     {
+      "term": "Definition behind",
+      "meaning": "a Normal line about the store, `NemiaOutdated`: written by the tick while Nemia's open session was filed with another definition than the one the store ships; once, until it takes it. The tick's judgement.",
+      "type": "Reason"
+    },
+    {
+      "term": "Definition current",
+      "meaning": "a Normal line about the store, `NemiaCurrent`: written by the tick once her session no longer runs an older definition, after the feed last said `definition behind`; a session the feed never called behind gets none. The tick's judgement.",
+      "type": "Reason"
+    },
+    {
       "term": "Left running, ended",
       "meaning": "a Warning line about the store, `LeftEnded`, labelled with its run: written by the daemon's free sweep when it ended processes a finished run (at rest, succeeded or cancelled) left running, its note naming the run and each process by its pid and command. The daemon's deed, one line a run and sweep.",
       "type": "Reason"

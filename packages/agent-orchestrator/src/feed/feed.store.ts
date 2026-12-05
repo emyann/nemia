@@ -42,6 +42,7 @@ import {
   type FeedMissing,
   type FeedClashes,
   type FeedWaits,
+  type FeedNemia,
   type FeedReadiness,
   type FeedWords,
   lineAsRead,
@@ -291,7 +292,8 @@ export const feedDoorFiles = (root: string) => Layer.succeed(FeedDoor)(feedDoorO
  * none said. `conflicts` is each factory's `ConflictsPending` condition as the pass read it (`conflictsNow`), whose turns the feed says
  * (`conflictLines`); none given, none said. `missing` is each recorded factory's library adds as the pass read them
  * (`addsMissingNow`), whose missing adds the feed says (`addsLines`); none given, none said. `readiness` is the store's readiness as the
- * daemon last read it, whose moves the feed says (`readinessLines`); none given, none said.
+ * daemon last read it, whose moves the feed says (`readinessLines`); none given, none said. `nemia` is whether her session runs an older
+ * definition than the one built in, as the daemon last read it, whose moves the feed says (`nemiaLines`); none given, none said.
  *
  * `memo` is the fold its caller has read so far, which this moves: it is read on to the end of the feed first — the lines the caller wrote
  * last pass, and any another wrote — and read again from the start when it does not fit the feed: another generation (a file cut and put
@@ -317,6 +319,7 @@ export const feedPass = (
     clashes,
     waits,
     ungranted,
+    nemia,
   }: {
     at?: string;
     unjudged?: ReadonlySet<string>;
@@ -329,6 +332,7 @@ export const feedPass = (
     clashes?: FeedClashes;
     waits?: FeedWaits;
     ungranted?: readonly UngrantedRecord[];
+    nemia?: FeedNemia;
   } = {},
 ) =>
   Effect.gen(function* () {
@@ -356,6 +360,7 @@ export const feedPass = (
       clashes,
       waits,
       ungranted,
+      nemia,
     );
     const size = end?.cursor ?? 0;
     if (!lines.length) return { lines, before: size, after: size, leading: '' };
@@ -400,6 +405,7 @@ export const recordFeed = (
     clashes?: FeedClashes;
     waits?: FeedWaits;
     ungranted?: readonly UngrantedRecord[];
+    nemia?: FeedNemia;
   } = {},
 ) => within('act', () => ran(feedPass(doorAt(home), memo, now, pass)));
 

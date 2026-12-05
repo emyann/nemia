@@ -36,7 +36,7 @@ export const PINNED_WORDS: Readonly<Record<string, number>> = {
   'apps/api/src/inbox/queue.test.ts': 1,
   'apps/api/src/runs/prune.test.ts': 2,
   'apps/api/src/skills/skills.test.ts': 3,
-  'apps/api/src/stats/stats.test.ts': 2,
+  'apps/api/src/stats/stats.test.ts': 1,
   'apps/api/src/step/step.test.ts': 1,
   'apps/api/src/steps/path.test.ts': 1,
   'apps/api/src/steps/transcript.test.ts': 6,

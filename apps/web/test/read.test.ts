@@ -71,10 +71,16 @@ const object = (timeline: TimelineTry[], namespace?: string) => {
 };
 
 /** Every run of a list asked with no label (`runsSelectedQuery('')`), decoded as `rowsOf` makes it. */
-const readRuns = runsSelectedQuery('').queryFn as unknown as () => Promise<RunRow[]>;
+const readRuns = () =>
+  (runsSelectedQuery('').queryFn as unknown as (context: { signal: AbortSignal }) => Promise<RunRow[]>)({
+    signal: new AbortController().signal,
+  });
 
 /** The frame read for `factory`, or for every factory, with no context of a query's. */
-const readOpen = (factory?: string) => (openRunsQuery(factory).queryFn as unknown as () => Promise<OpenRuns>)();
+const readOpen = (factory?: string) =>
+  (openRunsQuery(factory).queryFn as unknown as (context: { signal: AbortSignal }) => Promise<OpenRuns>)({
+    signal: new AbortController().signal,
+  });
 
 describe("runViewOf: the one view of a run off its object — its factory from its namespace, each step's agent (agentOf) and since (sinceOf)", () => {
   test("a step's since is the earliest spawnedAt of a session or check of it that has not ended", () => {
@@ -134,7 +140,9 @@ test('every run is the plain RunList whole, a label selector going with it, each
       ['r-2', null],
     ],
   );
-  await (runsSelectedQuery('team=blue').queryFn as unknown as () => Promise<RunRow[]>)();
+  await (runsSelectedQuery('team=blue').queryFn as unknown as (context: { signal: AbortSignal }) => Promise<RunRow[]>)({
+    signal: new AbortController().signal,
+  });
   assert.deepEqual(
     asked.map(decodeURIComponent),
     ['/api/runs?limit=500', '/api/runs?limit=500&labelSelector=team=blue'],

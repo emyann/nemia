@@ -16,10 +16,10 @@ import type { HerSubscription, HerTask, Keeping, NemiaAct } from './nemia-keep.c
 export type { NemiaState };
 
 /**
- * What her state is read from, of all the keeper reads on a beat: the levels, her task's id, her folder's trust, the record's marks,
- * the chat.
+ * What her state is read from, of all the keeper reads on a beat: the levels, her task's id, her folder's trust, whether the keeper's
+ * last beat failed, the record's marks, the chat.
  */
-export type NemiaFacts = Pick<Keeping, 'above' | 'task' | 'trusted' | 'rested' | 'heard' | 'owed' | 'answered'>;
+export type NemiaFacts = Pick<Keeping, 'above' | 'task' | 'trusted' | 'unkept' | 'rested' | 'heard' | 'owed' | 'answered'>;
 
 /** What an act of the keeper does to her: moves her to another state, leaves her where she is, or is refused, written nowhere. */
 export type NemiaMove = { readonly kind: 'edge'; readonly to: NemiaState } | { readonly kind: 'stays' } | { readonly kind: 'refused' };
@@ -71,12 +71,18 @@ const nemiaStateOfSpec = spec<(facts: NemiaFacts, task: HerTask | undefined, sub
     },
     dueExactlyWhenAFilingIsOwedTrusted: {
       description:
-        'She is due exactly when a new task is owed — none open, she is wanted, and her last was put to rest or spoken to since it ended — and her folder is not known untrusted',
-      condition: ({ input: [k, t], output }) => (output === 'due') === (mayFile(k, t) && k.trusted !== false),
+        'She is due exactly when a new task is owed — none open, she is wanted, and her last was put to rest or spoken to since it ended — her folder is not known untrusted, and the keeper’s last beat did not fail',
+      condition: ({ input: [k, t], output }) => (output === 'due') === (mayFile(k, t) && k.trusted !== false && k.unkept !== true),
     },
     untrustedExactlyWhenAFilingIsOwedUntrusted: {
-      description: 'She is untrusted exactly when a new task is owed and her harness does not trust her folder',
+      description:
+        'She is untrusted exactly when a new task is owed and her harness does not trust her folder, whether or not the keeper’s last beat failed: the trust is the cause the person mends first',
       condition: ({ input: [k, t], output }) => (output === 'untrusted') === (mayFile(k, t) && k.trusted === false),
+    },
+    unkeptExactlyWhenAFilingIsOwedAndTheLastBeatFailed: {
+      description:
+        'She is unkept exactly when a new task is owed, her folder is not known untrusted, and the keeper’s record says its last beat failed',
+      condition: ({ input: [k, t], output }) => (output === 'unkept') === (mayFile(k, t) && k.trusted !== false && k.unkept === true),
     },
     stoppedExactlyWhenEndedAndUnheard: {
       description:
@@ -110,9 +116,10 @@ const nemiaMoveSpec = spec<(from: NemiaState, act: NemiaAct, above: boolean) => 
     },
     aFilingLandsByTheLevel: {
       description:
-        'A filing from due lands on filed while a factory is above manual and on talking at manual, and is refused from every other state',
+        'A filing from due, or tried again from unkept, lands on filed while a factory is above manual and on talking at manual, and is refused from every other state',
       condition: ({ input: [from, act, above], output }) =>
-        act !== 'file' || (from === 'due' ? goes(output, above ? 'filed' : 'talking') : output.kind === 'refused'),
+        act !== 'file' ||
+        (from === 'due' || from === 'unkept' ? goes(output, above ? 'filed' : 'talking') : output.kind === 'refused'),
     },
     aSubscriptionKeepsAFiledSession: {
       description: 'Her subscription put moves her from filed to kept, and is refused from every other state',

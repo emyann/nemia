@@ -32,18 +32,16 @@ test('unloadedSaid names each skill', () => {
 });
 
 describe('loadedRowsOf', () => {
-  test('a skill loaded by the tool and read by path in one try is one row, by the tool; another try keeps its own', () => {
-    const read = [{ skill: 'look', file: '/a/look/SKILL.md' }];
-    assert.deepStrictEqual(
-      loadedRowsOf([
-        { try: 1, tool: ['look', 'look'], read },
-        { try: 2, tool: [], read: [...read, ...read] },
-      ]),
-      [
-        { try: 1, skill: 'look', by: 'tool', file: null },
-        { try: 2, skill: 'look', by: 'path', file: '/a/look/SKILL.md' },
-      ],
-    );
+  test('a skill loaded by the tool and read by path is one row, by the tool; a skill only read is one row, by path', () => {
+    const read = [
+      { skill: 'look', file: '/a/look/SKILL.md' },
+      { skill: 'grill-me', file: '/a/grill-me/SKILL.md' },
+      { skill: 'grill-me', file: '/b/grill-me/SKILL.md' },
+    ];
+    assert.deepStrictEqual(loadedRowsOf(['look', 'look'], read), [
+      { skill: 'look', by: 'tool', file: null },
+      { skill: 'grill-me', by: 'path', file: '/a/grill-me/SKILL.md' },
+    ]);
   });
 });
 
@@ -63,7 +61,7 @@ describe('skillOriginOf', () => {
 });
 
 describe('unloadedNamedOf', () => {
-  test('a skill named, offered and not loaded is said once; one loaded or not offered is not', () => {
-    assert.deepStrictEqual(unloadedNamedOf(['a', 'a', 'b', 'c'], ['a', 'b'], ['b']), ['a']);
+  test('a skill named, offered and not loaded is said; one loaded or not offered is not', () => {
+    assert.deepStrictEqual(unloadedNamedOf(['a', 'b', 'c'], ['a', 'b'], ['b']), ['a']);
   });
 });

@@ -5,45 +5,83 @@
  * `loaded.verb.ts` finds the folders on disk. The three functions that decide are typed by `contracts/skills-loaded.contract.ts`.
  */
 import path from 'node:path';
-import type { LoadedRowsOf, SkillOriginOf, UnloadedNamedOf } from '../../contracts/skills-loaded.contract.ts';
+import type {
+  DeepestRootOf,
+  HeldAt,
+  OriginRoot,
+  ReadRowsOf,
+  SkillRead,
+  ToolRowsOf,
+  UnloadedNamedOf,
+} from '../../contracts/skills-loaded.contract.ts';
 
 /** The file a skill's folder holds that names it. */
 const SKILL_FILE = 'SKILL.md';
 
 /**
- * The skills a run's tries loaded, one row for each skill each try loaded: by the Skill tool where it did, else by a read of its SKILL.md.
- * Typed by its contract.
- * @param tries What each try's session loaded: the skills the tool loaded and the SKILL.md files it read.
+ * The skills the Skill tool loaded in a try's session, one row each. Typed by its contract.
+ * @param tool The skills the Skill tool loaded, by bare name, each once.
  */
-export const loadedRowsOf: LoadedRowsOf = (tries) => {
-  const rows = tries.flatMap((t) => [
-    ...t.tool.map((skill) => ({ try: t.try, skill, by: 'tool' as const, file: null })),
-    ...t.read.flatMap((r) => (t.tool.includes(r.skill) ? [] : [{ try: t.try, skill: r.skill, by: 'path' as const, file: r.file }])),
-  ]);
-  return rows.filter((r, i) => !rows.slice(0, i).some((q) => q.try === r.try && q.skill === r.skill));
+export const toolRowsOf: ToolRowsOf = (tool) => tool.map((skill) => ({ skill, by: 'tool' as const, file: null }));
+
+/**
+ * The skills a try's session read the SKILL.md of and did not load by the tool, one row each. Typed by its contract.
+ * @param tool The skills the Skill tool loaded.
+ * @param read The SKILL.md files the session read, each skill once.
+ */
+export const readRowsOf: ReadRowsOf = (tool, read) =>
+  read.filter((x) => !tool.includes(x.skill)).map((x) => ({ skill: x.skill, by: 'path' as const, file: x.file }));
+
+/**
+ * The skills one try's session loaded, one row each: by the Skill tool where it did, else by a read of its SKILL.md (the first of its
+ * reads).
+ * Each skill is taken once before the rows are made.
+ * @param tool The skills the Skill tool loaded, by bare name, one per load.
+ * @param read The SKILL.md files the session read, each with its skill.
+ */
+export const loadedRowsOf = (tool: readonly string[], read: readonly SkillRead[]) => {
+  const loaded = tool.filter((skill, i) => tool.indexOf(skill) === i);
+  return [
+    ...toolRowsOf(loaded),
+    ...readRowsOf(
+      loaded,
+      read.filter((x, i) => read.findIndex((p) => p.skill === x.skill) === i),
+    ),
+  ];
 };
 
 /**
- * Where a skill at `file` is held: the place the deepest root that holds the file names, a repository's file beneath its `node_modules`
- * being a dependency's. Null where no root holds it. Typed by its contract.
+ * The deepest of the places that hold a file, the longest folder; null where none does. Typed by its contract.
+ * @param holding The places of a run that hold the file, deepest first.
+ */
+export const deepestRootOf: DeepestRootOf = (holding) => holding.at(0) ?? null;
+
+/**
+ * Where a skill is held, in a place: the place's own word, a repository's skill beneath its `node_modules` being its dependencies'. Typed
+ * by its contract.
+ * @param root The place that holds the skill.
+ * @param carried Whether the skill is beneath a `node_modules` folder of the place.
+ */
+export const heldAt: HeldAt = (root, carried) => (root.heldIn === 'repository' && carried ? 'dependency' : root.heldIn);
+
+/**
+ * Where a skill at `file` is held among the places a run reads skills from: the deepest that holds it (`deepestRootOf`) says
+ * (`heldAt`); null where none holds it.
  * @param file The skill's file, absolute.
  * @param roots The places a run reads skills from, each ending in `/`.
  */
-export const skillOriginOf: SkillOriginOf = (file, roots) => {
-  const held = roots.filter((r) => file.startsWith(r.path));
-  const deepest = held.find((r) => held.every((q) => q.path.length <= r.path.length));
-  if (deepest === undefined) return null;
-  return deepest.heldIn === 'repository' && file.slice(deepest.path.length - 1).includes('/node_modules/') ? 'dependency' : deepest.heldIn;
+export const skillOriginOf = (file: string, roots: readonly OriginRoot[]) => {
+  const root = deepestRootOf(roots.filter((r) => file.startsWith(r.path)).sort((a, b) => b.path.length - a.path.length));
+  return root === null ? null : heldAt(root, file.slice(root.path.length - 1).includes('/node_modules/'));
 };
 
 /**
- * The skills among `named` that the run was offered and no session loaded, each once. Typed by its contract.
- * @param named The skills the brief names.
+ * The skills among `named` that the run was offered and no session loaded. Typed by its contract.
+ * @param named The skills the brief names, each once.
  * @param offered The skills the run's sessions were offered or its steps name.
  * @param loaded The skills the run's sessions loaded, by the tool or by path.
  */
-export const unloadedNamedOf: UnloadedNamedOf = (named, offered, loaded) =>
-  named.filter((s, i) => !named.slice(0, i).includes(s) && offered.includes(s) && !loaded.includes(s));
+export const unloadedNamedOf: UnloadedNamedOf = (named, offered, loaded) => named.filter((s) => offered.includes(s) && !loaded.includes(s));
 
 /**
  * Each SKILL.md among a try's touched files, as the skill (its folder's name) and its absolute file: a relative path is read from the

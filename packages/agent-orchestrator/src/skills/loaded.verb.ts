@@ -3,6 +3,7 @@
  * its origin (`loadedSkillsOf`), found by the walk a session makes for a skill by name (`skillFolderOf`, `stats.verb.ts`, which the stats'
  * cost of a skill takes too). A verb: it reads the run's frozen copies and the checkout's folders on disk.
  */
+import fs from 'node:fs';
 import path from 'node:path';
 import type { OriginRoot } from '../../contracts/skills-loaded.contract.ts';
 import { agentFilesDir } from '../agents/agents.store.ts';
@@ -12,7 +13,7 @@ import type { Run } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
 import { skillOriginOf } from './loaded.ts';
 import type { SkillHeldIn } from 'objects';
-import { BUILTIN_SKILLS, libraryRootOf, PLACE_SKILLS, skillsFor } from './read.store.ts';
+import { BUILTIN_SKILLS, libraryRootOf, PLACE_SKILLS, REPOSITORY_HOLDER } from './read.store.ts';
 
 /**
  * The places a run reads skills from, each ending in `/`: its frozen home copy (home), its dependencies' copy (dependency), each step's
@@ -44,8 +45,8 @@ type Loaded = { skill: string; by: 'tool' | 'path'; file: string | null };
 
 /**
  * Each try's loaded skills of `step`, each given where it is held. A skill the Skill tool loaded is found where the step's session finds
- * it (`skillFolderOf`), a read by path at its file; a file in the step's own plugin copy is classified by where the factory's lookup finds
- * that skill now. Null where no place holds it. Each skill is resolved once.
+ * it (`skillFolderOf`), a read by path at its file; a file in the step's own plugin copy is classified by the place of the run that
+ * holds a skill of that name. Null where no place holds it. Each skill is resolved once.
  * @param home The store's root.
  * @param run The run.
  * @param step The step whose tries these are.
@@ -54,15 +55,17 @@ type Loaded = { skill: string; by: 'tool' | 'path'; file: string | null };
 export function loadedSkillsOf(home: string, run: Run, step: StepSpec, tries: ReadonlyArray<readonly Loaded[] | null>) {
   const roots = originRootsOf(home, run);
   const own = step.agent === undefined ? undefined : `${agentFilesDir(home, run, step.name)}/`;
-  let looked: ReturnType<typeof skillsFor> | undefined;
-  const lookup = () => (looked ??= skillsFor(run.workflowDir, { ...(run.repo ? { repo: run.repo } : {}), home }));
+  const sourceOf = (skill: string) =>
+    roots
+      .flatMap((r) => [path.join(REPOSITORY_HOLDER, 'skills'), 'skills'].map((folder) => path.join(r.path, folder, skill, 'SKILL.md')))
+      .find((file) => fs.existsSync(file));
   const memo = new Map<string, SkillHeldIn | null>();
   const originOf = (row: Loaded) => {
     const key = `${row.by}:${row.skill}:${row.file ?? ''}`;
     if (!memo.has(key)) {
       const found = row.file ?? skillFolderOf(home, run, step, row.skill);
-      const held = found !== undefined && own !== undefined && found.startsWith(own) ? lookup().all.get(row.skill) : undefined;
-      const file = typeof held === 'string' ? path.join(held, 'SKILL.md') : found;
+      const copied = found !== undefined && own !== undefined && found.startsWith(own);
+      const file = copied ? sourceOf(row.skill) : found;
       memo.set(key, file === undefined ? null : skillOriginOf(file, roots));
     }
     return memo.get(key) ?? null;

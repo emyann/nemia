@@ -250,7 +250,7 @@ export function timeline(run: Run, views: ReadonlyMap<string, TaskClock>, steps:
         sessionOf,
         check,
         said: sessionOf === null ? null : sharedSessionSaid(sessionOf, turn),
-        skills: session ? loadsOf(i + 1, view) : null,
+        skills: session ? loadsOf(view) : null,
         ...shared,
       };
     });
@@ -284,10 +284,9 @@ export function timeline(run: Run, views: ReadonlyMap<string, TaskClock>, steps:
 /**
  * What one try's session loaded (`loadedRowsOf`): each skill its ended attempts loaded by the Skill tool, and each SKILL.md they read
  * (`skillReadsOf`). Null, not measured, where no attempt ended or an ended attempt does not say its skills, as `skillsLoadedOf` is.
- * @param at The try's number.
  * @param view The engine's view of the try's session task.
  */
-function loadsOf(at: number, view: TaskClock | undefined) {
+function loadsOf(view: TaskClock | undefined) {
   const ends = (view?.state.attempts ?? []).filter((a) => a.ended !== null && a.ended !== undefined);
   if (!view || !ends.length || !ends.every((a) => a.skills !== undefined)) return null;
   const tool = ends.flatMap((a) => [...(a.skills ?? [])]);
@@ -295,7 +294,7 @@ function loadsOf(at: number, view: TaskClock | undefined) {
     ends.flatMap((a) => [...(a.files ?? [])]),
     view.state.cwd,
   );
-  return loadedRowsOf([{ try: at, tool, read }]).map(({ skill, by, file }) => ({ skill, by, file }));
+  return loadedRowsOf(tool, read).map(({ skill, by, file }) => ({ skill, by, file }));
 }
 
 /** The turn of an earlier try's session that try `i` of `tries` ran (`TurnSpan`), off the view of its task; undefined where it ran none. */

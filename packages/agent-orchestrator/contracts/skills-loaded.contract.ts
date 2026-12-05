@@ -1,114 +1,110 @@
 /**
  * The skills a run's sessions loaded, as a step's page, the run's page and its decision list them (agent-orchestrator): one row per skill
- * a try loaded, by the Skill tool or by a read of its SKILL.md (`loadedRowsOf`); where the folder or file a skill was found at is held,
- * among the places a run reads skills from, in the words of the factory's skills page (`skillOriginOf`); and the skills a run's brief
- * names that it was offered and none of its sessions loaded (`unloadedNamedOf`).
+ * a try's session loaded, by the Skill tool or by a read of its SKILL.md (`toolRowsOf`, `readRowsOf`); where the file a skill was found
+ * at is held, among the places a run reads skills from, in the words of the factory's skills page (`deepestRootOf`, `heldAt`, with
+ * `skillOriginOf` finding the places that hold the file); and the skills a run's brief names that it was offered and none of its
+ * sessions loaded (`unloadedNamedOf`).
  *
  * Each spec exports its type under the function's name, and the code takes it. How a skill was loaded is `objects`' word, `SkillLoadedBy`.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { SkillHeldIn, SkillLoadedBy } from 'objects';
 
-/** How a session loaded a skill: by the Skill tool, or by reading its SKILL.md by path. */
-type LoadedBy = SkillLoadedBy;
+/** What one try's session read of a skill: the skill (its folder's name) and its SKILL.md. */
+export type SkillRead = { readonly skill: string; readonly file: string };
 
-/**
- * What one try's session loaded: the try's number, each skill the Skill tool loaded by its bare name, one per load, and each SKILL.md it
- * read, by the skill (its folder's name) and the file.
- */
-export type TryLoads = {
-  readonly try: number;
-  readonly tool: readonly string[];
-  readonly read: ReadonlyArray<{ readonly skill: string; readonly file: string }>;
-};
+/** One skill a try loaded: its bare name, how, and the SKILL.md read where it was read by path, null by the tool. */
+export type LoadedRow = { readonly skill: string; readonly by: SkillLoadedBy; readonly file: string | null };
 
-/** One skill one try loaded: the try, the skill's bare name, how, and the SKILL.md read where it was read by path, null by the tool. */
-export type LoadedRow = { readonly try: number; readonly skill: string; readonly by: LoadedBy; readonly file: string | null };
-
-/** Whether `rows` has one of `skill` in try `at`, loaded `by`. */
-const hasRow = (rows: readonly LoadedRow[], at: number, skill: string, by: LoadedBy) =>
-  rows.some((r) => r.try === at && r.skill === skill && r.by === by);
-
-const loadedRowsSpec = spec<(tries: readonly TryLoads[]) => readonly LoadedRow[]>({
-  requires: ({ input: [tries] }) => tries.every((t, i) => Number.isInteger(t.try) && tries.slice(i + 1).every((u) => u.try !== t.try)),
+const toolRowsSpec = spec<(tool: readonly string[]) => readonly LoadedRow[]>({
+  requires: ({ input: [tool] }) => tool.every((s, i) => !tool.slice(0, i).includes(s)),
   ensures: {
     toolListed: {
-      description: 'Every skill a try loaded by the Skill tool is listed for that try, loaded by the tool',
-      condition: ({ input: [tries], output }) => tries.every((t) => t.tool.every((s) => hasRow(output, t.try, s, 'tool'))),
+      description: 'Every skill the session loaded by the Skill tool is listed',
+      condition: ({ input: [tool], output }) => tool.every((s) => output.some((r) => r.skill === s)),
     },
-    readListed: {
-      description: 'Every skill a try read the SKILL.md of, and did not load by the tool, is listed for that try, read by path',
-      condition: ({ input: [tries], output }) =>
-        tries.every((t) => t.read.every((r) => t.tool.includes(r.skill) || hasRow(output, t.try, r.skill, 'path'))),
+    onlyTool: {
+      description: 'Every row is a skill the session loaded, by the tool, with no file',
+      condition: ({ input: [tool], output }) => output.every((r) => r.by === 'tool' && r.file === null && tool.includes(r.skill)),
     },
-    toolWins: {
-      description: 'A skill a try loaded by the Skill tool is never listed for that try as read by path',
-      condition: ({ input: [tries], output }) =>
-        output.every((r) => r.by !== 'path' || !tries.some((t) => t.try === r.try && t.tool.includes(r.skill))),
-    },
-    onlyLoaded: {
-      description: 'Every row is a skill its try loaded, by the way it says, and a row read by path names a SKILL.md that try read for it',
-      condition: ({ input: [tries], output }) =>
-        output.every((r) =>
-          tries.some(
-            (t) =>
-              t.try === r.try &&
-              (r.by === 'tool'
-                ? r.file === null && t.tool.includes(r.skill)
-                : t.read.some((x) => x.skill === r.skill && x.file === r.file)),
-          ),
-        ),
-    },
-    oncePerTry: {
-      description: 'A skill is listed once for each try that loaded it, however many times it was loaded',
-      condition: ({ output }) => output.every((r, i) => output.slice(i + 1).every((q) => q.try !== r.try || q.skill !== r.skill)),
+    toolOnce: {
+      description: 'A skill is listed once',
+      condition: ({ output }) => output.every((r, i) => output.slice(i + 1).every((q) => q.skill !== r.skill)),
     },
   },
 });
 
 /** The function's type, which the code takes: it then imports nothing of tsverify. */
-export type LoadedRowsOf = Implementation<typeof loadedRowsSpec>;
+export type ToolRowsOf = Implementation<typeof toolRowsSpec>;
+
+const readRowsSpec = spec<(tool: readonly string[], read: readonly SkillRead[]) => readonly LoadedRow[]>({
+  requires: ({ input: [, read] }) => read.every((x, i) => !read.slice(0, i).some((p) => p.skill === x.skill)),
+  ensures: {
+    readListed: {
+      description: 'Every skill the session read the SKILL.md of, and did not load by the tool, is listed',
+      condition: ({ input: [tool, read], output }) => read.every((x) => tool.includes(x.skill) || output.some((r) => r.skill === x.skill)),
+    },
+    toolWins: {
+      description: 'A skill the session loaded by the Skill tool is never listed as read by path',
+      condition: ({ input: [tool], output }) => output.every((r) => !tool.includes(r.skill)),
+    },
+    onlyRead: {
+      description: 'Every row is read by path and names a SKILL.md the session read for that skill',
+      condition: ({ input: [, read], output }) =>
+        output.every((r) => r.by === 'path' && read.some((x) => x.skill === r.skill && x.file === r.file)),
+    },
+    readOnce: {
+      description: 'A skill is listed once',
+      condition: ({ output }) => output.every((r, i) => output.slice(i + 1).every((q) => q.skill !== r.skill)),
+    },
+  },
+});
+
+/** The function's type, which the code takes: it then imports nothing of tsverify. */
+export type ReadRowsOf = Implementation<typeof readRowsSpec>;
 
 /** A place a run reads skills from: its folder, ending in `/`, and where a skill under it is held. */
 export type OriginRoot = { readonly path: string; readonly heldIn: SkillHeldIn };
 
-/** Whether `file` is under the root `r`. */
-const under = (file: string, r: OriginRoot) => file.startsWith(r.path);
-
-/** Whether `file`, under the root `r`, is beneath a `node_modules` folder of it: a skill a dependency carries. */
-const carried = (file: string, r: OriginRoot) => file.slice(r.path.length - 1).includes('/node_modules/');
-
-/** Where a skill at `file`, under the root `r`, is held: a repository's file beneath its `node_modules` is its dependencies'. */
-const heldAt = (file: string, r: OriginRoot) => (r.heldIn === 'repository' && carried(file, r) ? 'dependency' : r.heldIn);
-
-/** Whether `r` holds `file` and no root that holds it is deeper. */
-const deepest = (file: string, roots: readonly OriginRoot[], r: OriginRoot) =>
-  under(file, r) && roots.every((q) => !under(file, q) || q.path.length <= r.path.length);
-
-const skillOriginSpec = spec<(file: string, roots: readonly OriginRoot[]) => SkillHeldIn | null>({
-  requires: ({ input: [, roots] }) => roots.every((r, i) => r.path.endsWith('/') && roots.slice(i + 1).every((q) => q.path !== r.path)),
+const deepestRootSpec = spec<(holding: readonly OriginRoot[]) => OriginRoot | null>({
+  requires: ({ input: [holding] }) => holding.every((q) => q.path.length <= (holding.at(0)?.path.length ?? 0)),
   ensures: {
     noneHolds: {
-      description: 'A skill is held nowhere known exactly when no place a run reads skills from holds its file',
-      condition: ({ input: [file, roots], output }) => (output === null) === !roots.some((r) => under(file, r)),
+      description: 'No place is named exactly when no place holds the file',
+      condition: ({ input: [holding], output }) => (output === null) === (holding.length === 0),
     },
-    deepestHolds: {
-      description: 'A skill is held where the deepest place that holds its file is held',
-      condition: ({ input: [file, roots], output }) =>
-        output === null || roots.some((r) => deepest(file, roots, r) && output === heldAt(file, r)),
+    holds: {
+      description: 'The place named is one of those that hold the file',
+      condition: ({ input: [holding], output }) => output === null || holding.some((q) => q.path === output.path),
     },
-    dependencyCarries: {
-      description: "A skill beneath a repository's node_modules folder is one its dependencies carry",
-      condition: ({ input: [file, roots], output }) =>
-        roots.every((r) => !deepest(file, roots, r) || r.heldIn !== 'repository' || !carried(file, r) || output === 'dependency'),
+    deepest: {
+      description: 'No place that holds the file is deeper than the one named',
+      condition: ({ input: [holding], output }) => output === null || holding.every((q) => q.path.length <= output.path.length),
     },
   },
 });
 
 /** The function's type, which the code takes: it then imports nothing of tsverify. */
-export type SkillOriginOf = Implementation<typeof skillOriginSpec>;
+export type DeepestRootOf = Implementation<typeof deepestRootSpec>;
+
+const heldAtSpec = spec<(root: OriginRoot, carried: boolean) => SkillHeldIn>({
+  ensures: {
+    dependencyCarries: {
+      description: "A skill a repository's dependencies carry, beneath its node_modules folder, is held by its dependencies",
+      condition: ({ input: [root, carried], output }) => root.heldIn !== 'repository' || !carried || output === 'dependency',
+    },
+    elsewhereAsHeld: {
+      description: 'Any other skill is held where its place is held',
+      condition: ({ input: [root, carried], output }) => (root.heldIn === 'repository' && carried) || output === root.heldIn,
+    },
+  },
+});
+
+/** The function's type, which the code takes: it then imports nothing of tsverify. */
+export type HeldAt = Implementation<typeof heldAtSpec>;
 
 const unloadedNamedSpec = spec<(named: readonly string[], offered: readonly string[], loaded: readonly string[]) => readonly string[]>({
+  requires: ({ input: [named] }) => named.every((s, i) => !named.slice(0, i).includes(s)),
   ensures: {
     onlyNamed: {
       description: 'Every skill said not loaded is one the brief names',

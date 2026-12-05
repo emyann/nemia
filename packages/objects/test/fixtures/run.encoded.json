@@ -183,7 +183,6 @@
               "ran": "4m59s"
             },
             "sessionOf": null,
-            "skills": null,
             "said": null,
             "check": null,
             "used": {
@@ -199,7 +198,8 @@
               "read": null,
               "peak": null,
               "rebuilt": 0
-            }
+            },
+            "skills": null
           }
         ],
         "current": {

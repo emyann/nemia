@@ -235,6 +235,8 @@ describe("a finished run's decision: what its branch touched, the lesson, the di
         'total',
         'cost',
         'overBudget',
+        'skills',
+        'unloaded',
         'commands',
         'awaiting',
         'collisions',

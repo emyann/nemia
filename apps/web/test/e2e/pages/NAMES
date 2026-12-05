@@ -155,3 +155,4 @@ factory-mcp-none
 pair-refused
 chat-asks-cut
 chat-answer-refused
+debug-wide-polled

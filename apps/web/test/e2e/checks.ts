@@ -431,9 +431,15 @@ export async function expectInView(element: Locator, frame: Locator, assertion: 
     async () => {
       const [box, view] = await Promise.all([element.boundingBox(), frame.boundingBox()]);
       if (!box || !view) return 'not drawn';
-      return box.y >= view.y - 1 && box.y + box.height <= view.y + view.height + 1
-        ? null
-        : `it runs from ${Math.round(box.y)} to ${Math.round(box.y + box.height)}, the view from ${Math.round(view.y)} to ${Math.round(view.y + view.height)}`;
+      const down =
+        box.y >= view.y - 1 && box.y + box.height <= view.y + view.height + 1
+          ? null
+          : `it runs from ${Math.round(box.y)} to ${Math.round(box.y + box.height)}, the view from ${Math.round(view.y)} to ${Math.round(view.y + view.height)}`;
+      const across =
+        box.x >= view.x - 1 && box.x + box.width <= view.x + view.width + 1
+          ? null
+          : `across, it runs from ${Math.round(box.x)} to ${Math.round(box.x + box.width)}, the view from ${Math.round(view.x)} to ${Math.round(view.x + view.width)}`;
+      return [down, across].filter((miss) => miss !== null).join('; ') || null;
     },
     assertion,
     timeout,

@@ -232,6 +232,16 @@ test('a state below the bottom of a scrolling view is refused, naming both spans
   await expectInView(state, view, 'the lit state is in view', 300);
 });
 
+test('a state right of a view that scrolls sideways is refused, and taken once the view scrolls to it', async () => {
+  const { page } = await pageWith(`<div id="view" style="width:200px;height:100px;overflow-x:auto">
+    <div style="width:600px;height:40px;position:relative"><div id="state" style="position:absolute;left:400px;width:40px;height:40px"></div></div>
+  </div>`);
+  const [state, view] = [page.locator('#state'), page.locator('#view')];
+  await assert.rejects(expectInView(state, view, 'the lit state is in view', 300), Refused);
+  await view.evaluate((el) => (el.scrollLeft = 300));
+  await expectInView(state, view, 'the lit state is in view', 300);
+});
+
 test('a page that stays light in the dark is refused, and so is one nobody painted', async () => {
   const themed = '<style>body{background:white}@media (prefers-color-scheme: dark){body{background:oklch(0.145 0 0)}}</style><p>ok</p>';
   await expectTheme((await pageWith(themed, { theme: 'dark' })).page, 'dark');

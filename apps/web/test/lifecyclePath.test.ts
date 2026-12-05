@@ -4,7 +4,7 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { byPerson, centredScroll, litAt, PATH_POLL_MS, pathPoll, stepStamp, takenRoutes } from '../src/lib/lifecyclePath.ts';
+import { byPerson, litAt, PATH_POLL_MS, pathPoll, stepStamp, takenRoutes } from '../src/lib/lifecyclePath.ts';
 import type { LifecycleTransition, MachineEdge, MachineVerb } from '../src/lib/api/steps.ts';
 
 const FINAL = ['completed', 'failed', 'canceled'];
@@ -140,15 +140,4 @@ describe("litAt, takenRoutes, byPerson: the state lit at the scrub, the routes t
     const stayed = pathOf(['stopping', 'stop-requested'], ['stopping', 'stop-requested']);
     assert.equal(byPerson(stayed, 1, VERBS), undefined, 'a stay is no move');
   });
-});
-
-test('REFUSED: the graph full width scrolls only to a lit state drawn out of view, and then centres it', () => {
-  const view = { top: 100, height: 600 };
-  assert.equal(centredScroll(view, { top: 300, height: 80 }, 0), null, 'whole in view: no scroll');
-  assert.equal(centredScroll(view, { top: 100, height: 600 }, 50), null, 'filling the view exactly: no scroll');
-  assert.equal(centredScroll(view, { top: 300, height: 0 }, 0), undefined, 'not laid out yet: nothing to scroll to');
-  assert.equal(centredScroll(view, { top: 1200, height: 80 }, 0), 1240 - 400, 'below the view: its middle to the view’s');
-  assert.equal(centredScroll(view, { top: 660, height: 80 }, 20), 20 + 700 - 400, 'cut by the bottom edge: scrolled too');
-  assert.equal(centredScroll(view, { top: 60, height: 80 }, 300), 300 + 100 - 400, 'cut by the top edge: scrolled back');
-  assert.equal(centredScroll(view, { top: -500, height: 80 }, 100), 0, 'never above the top');
 });

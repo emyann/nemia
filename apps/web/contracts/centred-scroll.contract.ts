@@ -15,8 +15,8 @@ export type Span = { readonly start: number; readonly size: number };
 /** The farthest a coordinate of the page reaches, in pixels: past it a sum of them would round by more than a pixel. */
 const FAR = 10_000_000;
 
-/** Whether `n` is a coordinate of the page: a finite number within `FAR` of its origin. */
-const onPage = (n: number) => Number.isFinite(n) && n >= -FAR && n <= FAR;
+/** Whether `n` is a coordinate of the page: a whole number of pixels, within `FAR` of its origin. */
+const onPage = (n: number) => Number.isInteger(n) && n >= -FAR && n <= FAR;
 
 /** Whether `box` lies whole inside `view`, each of its edges at or inside the view's. */
 const inside = (view: Span, box: Span) => box.start >= view.start && box.start + box.size <= view.start + view.size;
@@ -57,7 +57,8 @@ const centredScrollSpec = spec<(view: Span, box: Span, scrolled: number) => numb
         output === null ||
         output === undefined ||
         output === 0 ||
-        (middleAfter(box, scrolled, output) - middle(view) <= 1 && middle(view) - middleAfter(box, scrolled, output) <= 1),
+        (2 * (box.start - (output - scrolled)) + box.size - (2 * view.start + view.size) <= 2 &&
+          2 * (box.start - (output - scrolled)) + box.size - (2 * view.start + view.size) >= -2),
     },
     heldAtTheStartOnlyBeforeIt: {
       description: 'A view is held at its start only where centring the box would scroll before it',

@@ -3925,7 +3925,7 @@ notices that her open session was filed with another definition than the one shi
 `session.json`), and once nothing waits on her (idle, no message or answer owed, no question open) rolls it: her task is stopped as a
 rest stops it and, where she is wanted, filed again continuing her conversation (`resumeFrom`) with the new definition. `nemia level`,
 the board's Nemia page and the feed (`definition behind`, then `definition current`) say it while her session runs the older one; a
-factory's rules are its instruction (above), which she reads before acting in it. Her machine and what was built: `docs/features.md`, *Nemia at Semi-auto*.
+factory's rules are its instruction (above), which she reads before acting in it. Her session is listed that plugin's skills alone (`enabledSkills`, `herSkills`), and none of the skills of a factory's folder mounted for her to read, none of Claude Code's bundled ones and none from `~/.claude/skills`; a harness that cannot close a session's skills refuses her filing. Her machine and what was built: `docs/features.md`, *Nemia at Semi-auto*.
 
 Her chat, `src/chat/`, keeps only what nobody else holds, under `$WF_ROOT/nemia/chat/`: the words written to her (`outbox.jsonl`) and
 the person's read mark (`read.json`), written by the api's routes (`chatSay`, `chatRead`), the keeper's marks of what it delivered

@@ -82,6 +82,21 @@ export const SHIPPED_NEMIA = path.join(import.meta.dirname, '..', '..', 'nemia')
  */
 export const NEMIA_SKILLS = path.join(SHIPPED_NEMIA, 'skills');
 
+/**
+ * The skills her plugin folder holds, each as her session names it (`<plugin>:<folder>`), sorted: the closed list her task carries, so
+ * her session is listed these and none of a mounted folder's. The plugin is named by its folder, which `test/nemia-keeper.test.ts` holds
+ * to the name in its manifest.
+ * @param dir The plugin folder, the one built into the store (`SHIPPED_NEMIA`) when absent.
+ */
+export function herSkills(dir: string = SHIPPED_NEMIA) {
+  const root = path.join(dir, 'skills');
+  return fs
+    .readdirSync(root)
+    .sort()
+    .filter((folder) => fs.statSync(path.join(root, folder, 'SKILL.md'), { throwIfNoEntry: false })?.isFile())
+    .map((folder) => `${path.basename(dir)}:${folder}`);
+}
+
 /** The file that defines her, frontmatter and instruction: the plugin's agent, read by the keeper and rendered as her `operate` skill. */
 export const nemiaDefinition = () => path.join(SHIPPED_NEMIA, 'agents', 'nemia.md');
 

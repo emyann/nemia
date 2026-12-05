@@ -13,9 +13,8 @@
  * it first), and one removed unless a factory uses it. A write sent to a namespace is refused, naming its way. `files` lists a skill's
  * files by their path in it.
  */
-import fs from 'node:fs';
 import path from 'node:path';
-import { Effect, Schema } from 'effect';
+import { Effect } from 'effect';
 import {
   BUILTIN_SKILLS,
   builtinCopies,
@@ -23,6 +22,7 @@ import {
   definitionRevisionNow,
   definitionRevisionsNow,
   isBuiltinPlace,
+  homeSkillsOff,
   libraryVolumesOf,
   SkillDoor,
   type SkillDoorShape,
@@ -89,21 +89,6 @@ const heldOf = (origin: Origin) =>
     volume: null,
     switchedOn: true,
   }) satisfies SkillHeld;
-
-/** The names the home's settings turn off (`skillOverrides`, `off`), none where the factory has no home or its settings do not read. */
-function homeOff(tree: string | undefined) {
-  if (tree === undefined) return new Set<string>();
-  try {
-    const settings: unknown = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown))(
-      fs.readFileSync(path.join(tree, 'home', '.claude', 'settings.json'), 'utf8'),
-    );
-    const overrides: unknown = typeof settings === 'object' && settings !== null ? Reflect.get(settings, 'skillOverrides') : undefined;
-    if (typeof overrides !== 'object' || overrides === null) return new Set<string>();
-    return new Set(Object.entries(overrides).flatMap(([name, word]) => (word === 'off' ? [name] : [])));
-  } catch {
-    return new Set<string>();
-  }
-}
 
 /**
  * The skills of the factory's tree (`<tree>/workflows/skills`), each held at `origin` — `factory` in a namespace, `builtin` for a
@@ -209,7 +194,7 @@ export async function skillObjectsOf(s: Served, served: ReturnType<typeof served
   );
   const repo = repoLayer(s);
   const turnedOff = s.factory?.skillOverrides ?? {};
-  const homeTurnedOff = homeOff(s.factory?.tree);
+  const homeTurnedOff = homeSkillsOff(s.factory?.tree === undefined ? undefined : path.join(s.factory.tree, 'home'));
   return s.inRequest(
     Effect.forEach(served, ({ name, origin, shadowedBy, item: row }) =>
       Effect.gen(function* () {

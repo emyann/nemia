@@ -299,6 +299,25 @@ export type LibraryVolume = {
 };
 
 /**
+ * The names the home's own settings turn off (`.claude/settings.json`, `skillOverrides`, `off`): none where the factory has no home or its
+ * settings do not read.
+ * @param home The factory's home folder, or undefined where it has none.
+ */
+export function homeSkillsOff(home: string | undefined) {
+  if (home === undefined) return new Set<string>();
+  try {
+    const settings: unknown = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown))(
+      fs.readFileSync(path.join(home, '.claude', 'settings.json'), 'utf8'),
+    );
+    const overrides: unknown = typeof settings === 'object' && settings !== null ? Reflect.get(settings, 'skillOverrides') : undefined;
+    if (typeof overrides !== 'object' || overrides === null) return new Set<string>();
+    return new Set(Object.entries(overrides).flatMap(([name, word]) => (word === 'off' ? [name] : [])));
+  } catch {
+    return new Set<string>();
+  }
+}
+
+/**
  * The skills the factory's home and each of its volumes hold, as a factory's library lists them: the home's own (`<home>/.claude/skills`),
  * then each volume's own skills (`REPOSITORY_HOLDER`) — a repository's where it is writable, a shared folder's where it is read-only —
  * and the skills its dependencies ship (`dependencySkillsOf`), the volumes by name. A dependency skill a refusal stands for (two folders
@@ -325,12 +344,12 @@ export function volumeSkillsOf(home: string | undefined, volumes: readonly Libra
         volume: v.name,
         switchedOn: v.switchedOn,
       }));
-      const shipped = v.dependencySkills?.length
+      const fromDependencies = v.dependencySkills?.length
         ? [...dependencySkillsOf(at, v.name, v.dependencySkills)].flatMap(([name, dir]) =>
             typeof dir === 'string' ? [{ name, dir, heldIn: 'dependency' as const, volume: v.name, switchedOn: v.switchedOn }] : [],
           )
         : [];
-      return [...own, ...shipped];
+      return [...own, ...fromDependencies];
     });
   return [...homed, ...ofVolumes] satisfies HeldSkill[];
 }

@@ -4,26 +4,28 @@
  * an agent that names it still gets it. A skill the factory's home turns off in its own settings is shown off and its switch is held:
  * the home changes by a proposal, not from here. Columns sort on a press of their heading.
  *
- * The switch writes the factory's record (`setSkillOverrides`, read then put at the version read), so a run started from then on keeps
+ * The switch writes the factory's record (`setSkillOff`, read then put at the version read), so a run started from then on keeps
  * what the record said, and a run in flight keeps what it began with.
  */
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { SortDescriptor } from 'react-aria-components';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Body, Cell, Column, Label, Row, Skeleton, Switch, Table, TableBody, TableHeader } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
 import { CutFrame, FRAMED_BOX, FRAMED_ROW, FRAMED_TABLE, Plate, Reading, ReadingLines, TextLink } from '@/components/look';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { definitionLink } from '@/lib/factoryAddress';
+import { ink } from '@/lib/meaning';
 import { setSkillOff } from '@/lib/api/factories';
 import { factorySkillTableQuery, type FactorySkillRow } from '@/lib/api/skills';
+
+/** How the table is sorted: the column's id and the way. */
+type SortDescriptor = { column: string; direction: 'ascending' | 'descending' };
 
 /** A column's heading, in the look's small caps. */
 const HEAD = 'uppercase';
 
 /** Where a skill is held, in words, with its volume where a volume holds it. */
-export const heldWords = (skill: Pick<FactorySkillRow, 'heldIn' | 'volume'>) => {
+const heldWords = (skill: Pick<FactorySkillRow, 'heldIn' | 'volume'>) => {
   const volume = skill.volume ?? 'a volume';
   switch (skill.heldIn) {
     case 'home':
@@ -44,7 +46,7 @@ export const heldWords = (skill: Pick<FactorySkillRow, 'heldIn' | 'volume'>) => 
 };
 
 /** Which sessions are offered a skill, in words: every run, the runs in its repository, or only the steps and agents that name it. */
-export const reachWords = (skill: Pick<FactorySkillRow, 'reach' | 'volume' | 'usedBy'>) => {
+const reachWords = (skill: Pick<FactorySkillRow, 'reach' | 'volume' | 'usedBy'>) => {
   switch (skill.reach) {
     case 'every-run':
       return 'Every run';
@@ -70,7 +72,7 @@ const keyOf = (skill: FactorySkillRow, column: string) =>
 /** `skills` sorted by `sort`, the name breaking a tie. */
 const sorted = (skills: readonly FactorySkillRow[], sort: SortDescriptor) =>
   [...skills].sort((a, b) => {
-    const column = String(sort.column);
+    const column = sort.column;
     const by = keyOf(a, column).localeCompare(keyOf(b, column)) || a.name.localeCompare(b.name);
     return sort.direction === 'descending' ? -by : by;
   });
@@ -160,6 +162,10 @@ function SkillRow({
 /**
  * The table of `skills` in a cut frame, sorted by the column last pressed (the name first), each row with its switch. A factory that
  * reaches no skill is told so. Exported for its stories.
+ * @param skills The skills to list, each with where it is held and which sessions are offered it.
+ * @param factory The factory's name, which a skill's link to its page is read in.
+ * @param pending Whether a change is out, which holds every switch.
+ * @param onSwitch Called with a skill's bare name and whether it is now off, when its switch is pressed.
  */
 export function SkillsTable({
   skills,
@@ -186,7 +192,7 @@ export function SkillsTable({
           aria-label="Skills"
           density="dense"
           sortDescriptor={sort}
-          onSortChange={setSort}
+          onSortChange={(next) => setSort({ column: String(next.column), direction: next.direction })}
           className={cn('min-w-[760px] table-fixed', FRAMED_TABLE)}
         >
           <TableHeader>
@@ -225,6 +231,7 @@ export function SkillsTable({
 /**
  * A factory's Skills page: the table of every skill it reaches, with the switch that turns one off for its runs. A refusal of the write
  * is shown in the api's own words, the record as it was.
+ * @param name The factory's name.
  */
 export function FactorySkills({ name }: { name: string }) {
   const queryClient = useQueryClient();
@@ -240,11 +247,11 @@ export function FactorySkills({ name }: { name: string }) {
       <div className="flex flex-wrap items-center gap-3">
         <Plate count={skills.length} title="Skills" hue="alive" quiet={skills.length === 0} />
       </div>
-      <p data-skills-told className="text-body-medium text-on-surface-variant">
+      <Body size="medium" colorRole="on-surface-variant" data-skills-told>
         Every skill this factory reaches, once each. A skill turned off is offered to no session of a run started from now on; a step or an
         agent that names it still gets it. Skills of the factory's home and of a shared folder are offered to every run; a repository's, to
         the runs in it.
-      </p>
+      </Body>
       {data ? (
         <SkillsTable
           skills={skills}
@@ -263,7 +270,7 @@ export function FactorySkills({ name }: { name: string }) {
             <div className="flex flex-col divide-y divide-outline-variant px-4">
               {[0, 1, 2].map((at) => (
                 <div key={at} className="flex items-center gap-3 py-3">
-                  <ReadingLines widths={['w-40', 'w-2/3']} className="flex-1 text-body-medium" />
+                  <ReadingLines widths={['w-40', 'w-2/3']} className="flex-1" />
                   <Skeleton shape="rectangle" className="h-6 w-20" />
                 </div>
               ))}
@@ -272,12 +279,9 @@ export function FactorySkills({ name }: { name: string }) {
         </Reading>
       )}
       {change.error && (
-        <Alert variant="destructive" data-skills-refused>
-          <AlertTitle>Not changed</AlertTitle>
-          <AlertDescription className="break-words">
-            {change.error instanceof Error ? change.error.message : String(change.error)}
-          </AlertDescription>
-        </Alert>
+        <Body size="medium" component="p" role="alert" data-skills-refused className={`[overflow-wrap:anywhere] ${ink.failure}`}>
+          Not changed: {change.error instanceof Error ? change.error.message : String(change.error)}
+        </Body>
       )}
     </section>
   );

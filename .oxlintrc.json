@@ -671,13 +671,6 @@
       }
     },
     {
-      "files": ["apps/web/src/components/step/Reach.tsx"],
-      "rules": {
-        "max-lines-per-function": ["error", { "max": 114, "skipBlankLines": true, "skipComments": true }],
-        "sonarjs/cognitive-complexity": ["error", 17]
-      }
-    },
-    {
       "files": ["apps/web/src/components/agent/SkillForm.tsx"],
       "rules": {
         "max-lines-per-function": ["error", { "max": 111, "skipBlankLines": true, "skipComments": true }]

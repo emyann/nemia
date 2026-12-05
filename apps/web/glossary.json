@@ -376,6 +376,10 @@
     {
       "term": "Skills page",
       "meaning": "a factory's one table of every skill it reaches, once each, with where each is held, which sessions are offered it and a switch that turns it off for the factory's runs (`apps/web/src/components/factory/FactorySkills.tsx`, at `/factories/<factory>/skills`)."
+    },
+    {
+      "term": "Permissions page",
+      "meaning": "a factory's permission rules from the settings files of its home and each volume, each under where it comes from and which sessions read it, and each step of its workflows with what it can reach (`apps/web/src/components/factory/FactoryPermissions.tsx`, at `/factories/<factory>/permissions`)."
     }
   ]
 }

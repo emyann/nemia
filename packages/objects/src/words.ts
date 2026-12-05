@@ -1163,6 +1163,36 @@ export const SKILL_REACHES = ['every-run', 'its-repository', 'named'] as const;
 /** One of `SKILL_REACHES`. */
 export type SkillReach = (typeof SKILL_REACHES)[number];
 
+/**
+ * Where a settings file of a factory is held: the factory's home (`home`), a repository it works on (`repository`), or a volume it
+ * shares read-only with every run (`shared`).
+ */
+export const RULES_HELD_IN = ['home', 'repository', 'shared'] as const;
+
+/** One of `RULES_HELD_IN`. */
+export type RulesHeldIn = (typeof RULES_HELD_IN)[number];
+
+/**
+ * Which sessions read a settings file's rules: those that start in the home (`sessions-in-home`), those that start in the repository
+ * that holds it (`sessions-in-repository`), or none (`no-session`), its folder only ever being added beside the one a session starts in.
+ */
+export const RULES_READ_BY = ['sessions-in-home', 'sessions-in-repository', 'no-session'] as const;
+
+/** One of `RULES_READ_BY`. */
+export type RulesReadBy = (typeof RULES_READ_BY)[number];
+
+/** Where a step's session starts: in the run's home (`home`), or in its workspace, the run's repository (`workspace`). */
+export const SESSION_STARTS_IN = ['home', 'workspace'] as const;
+
+/** One of `SESSION_STARTS_IN`. */
+export type SessionStartsIn = (typeof SESSION_STARTS_IN)[number];
+
+/** What a permission rule does to a call it matches: lets it run (`allow`), asks the person first (`ask`) or refuses it (`deny`). */
+export const PERMISSION_EFFECTS = ['allow', 'ask', 'deny'] as const;
+
+/** One of `PERMISSION_EFFECTS`. */
+export type PermissionEffect = (typeof PERMISSION_EFFECTS)[number];
+
 /** Who turned a skill off: the factory (its `skillOverrides`) or its home's settings. */
 export const SKILL_OFF = ['factory', 'home'] as const;
 

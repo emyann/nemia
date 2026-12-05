@@ -12,7 +12,7 @@ const under = (to: string) => (path: string) => path === to || path.startsWith(`
 type StorePlace = 'home' | 'waiting' | 'library' | 'stats' | 'account' | 'nemia';
 
 /** A place of a factory, by its key: its lists, then its settings, which the sidebar draws as a control and not a line. */
-export type FactoryPlace = 'inbox' | 'runs' | 'proposals' | 'workflows' | 'agents' | 'skills' | 'mcp' | 'settings';
+export type FactoryPlace = 'inbox' | 'runs' | 'proposals' | 'workflows' | 'agents' | 'skills' | 'mcp' | 'permissions' | 'settings';
 
 /**
  * Where a page sits in the frame: at the store's level, under a line of the sidebar, her level line or her face (`chat`, her chat's
@@ -77,6 +77,7 @@ const PLACE_OF_SEGMENT: Readonly<Record<string, FactoryPlace>> = {
   agents: 'agents',
   skills: 'skills',
   mcp: 'mcp',
+  permissions: 'permissions',
   proposals: 'proposals',
   settings: 'settings',
   volume: 'settings',
@@ -160,6 +161,7 @@ export const FACTORY_PLACES: readonly FactoryLine[] = [
   { id: 'agents', label: 'Agents', glyph: 'agents' },
   { id: 'skills', label: 'Skills', glyph: 'skills' },
   { id: 'mcp', label: 'MCP', glyph: 'mcp' },
+  { id: 'permissions', label: 'Permissions', glyph: 'roles' },
 ];
 
 /**

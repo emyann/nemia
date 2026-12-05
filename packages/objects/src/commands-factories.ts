@@ -106,6 +106,24 @@ export const FACTORY_COMMANDS_WORDS = {
   class: 'read',
 } as const satisfies CommandWords;
 
+/** What `factory permissions` takes. */
+const PERMISSIONS_USAGE = '<factory> [--json]';
+
+/** `nemia factory permissions <factory>`: the permission rules of the factory's settings files, and what each of its steps can reach. */
+export const FACTORY_PERMISSIONS_WORDS = {
+  name: 'factory permissions',
+  served: [{ endpoint: 'factories.permissions' }],
+  usage: PERMISSIONS_USAGE,
+  help: [
+    "the permission rules of a factory's settings files, each with where it comes from",
+    'and which sessions read it, and what each step of its workflows can reach, as YAML;',
+    '--json: as JSON',
+  ],
+  spec: answerSpec('factory permissions', PERMISSIONS_USAGE, ['factory']),
+  writes: false,
+  class: 'read',
+} as const satisfies CommandWords;
+
 /** The group's words, in the order the help lists them. */
 export const FACTORY_WORDS = [
   FACTORY_ADD_WORDS,
@@ -115,6 +133,7 @@ export const FACTORY_WORDS = [
   FACTORY_SERVER_SIGN_IN_WORDS,
   FACTORY_WORDS_WORDS,
   FACTORY_COMMANDS_WORDS,
+  FACTORY_PERMISSIONS_WORDS,
   FACTORY_TRUST_WORDS,
   FACTORY_MOVE_WORDS,
   FACTORY_HOME_WORDS,

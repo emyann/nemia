@@ -65,6 +65,7 @@ import {
 import type { Served } from '../layer.ts';
 import { personOnly } from '../caller/index.ts';
 import { factoryNamed, queryOf } from './parts/index.ts';
+import { permissionsRead } from './permissions.ts';
 import { answered, answeredWrite } from '../objects/refused.ts';
 import { wantsTable } from '../objects/table.ts';
 import { readsBounded } from '../objects/answer-bound.ts';
@@ -285,6 +286,12 @@ export const factoriesHandlers = readsBounded(Api, 'factories', (handlers) =>
       answered((s) => {
         factoryNamed(`GET /api/factories/${name}/commands`, name);
         return s.inRequest(factoryCommandsOf(s.home, name));
+      }),
+    )
+    .handle('permissions', ({ params: { name } }) =>
+      answered((s) => {
+        factoryNamed(`GET /api/factories/${name}/permissions`, name);
+        return permissionsRead(s, name);
       }),
     )
     .handle('create', ({ payload }) => created(payload))

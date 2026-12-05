@@ -107,7 +107,7 @@ function PathOf({ run, step, shown }: { run: RunDetail; step: Step; shown: numbe
         <ReadTrouble what="the path" error={read.error} />
       ) : !read.data ? (
         <Reading label="Reading the path…" className="flex flex-col gap-3">
-          <Skeleton shape="rectangle" className="h-24 rounded-none" />
+          <Skeleton shape="rectangle" className="h-24" />
           <Body size="small" component="div" className="contents">
             <ReadingLines widths={['w-full', 'w-5/6', 'w-full', 'w-2/3']} className="gap-1 font-mono" />
           </Body>
@@ -199,7 +199,7 @@ function WideGraph({
         isOpen={open}
         onClose={() => setOpen(false)}
         aria-label={PATH_TITLE}
-        className="w-screen rounded-none sm:w-screen"
+        className="w-screen sm:w-screen"
         title={
           <div className="min-w-0 flex-1 space-y-2">
             <Title component="h2">{PATH_TITLE}</Title>
@@ -309,7 +309,7 @@ function Timeline({
                 <Pressable
                   onPress={() => onScrub(i)}
                   className={cn(
-                    'flex w-full items-baseline gap-2 rounded-shape-extra-small px-1.5 py-0.5',
+                    'flex w-full items-baseline gap-2 px-1.5 py-0.5',
                     i === at && 'bg-alive-container text-on-alive-container',
                     i > at && 'text-on-surface-variant',
                   )}

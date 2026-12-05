@@ -19,7 +19,7 @@ type RailRun = Pick<RunView, 'id' | 'cancelledAt' | 'holding' | 'steps'>;
 type RailStep = { name: string; state: StepState; on: WaitOn | null };
 
 /** A node's button, the kit's pressable: the whole of its holder on the graph, 24 pixels square on a row, its mark drawn in its middle. */
-const BAR_BUTTON = 'grid size-full place-items-center rounded-none';
+const BAR_BUTTON = 'grid size-full place-items-center';
 
 /**
  * The glance of a step, read once its tooltip opens: the run's own answer (one read a run, held by the query's cache) and the agents,

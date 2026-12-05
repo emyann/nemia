@@ -19,7 +19,7 @@ export function LibraryReading() {
             {Array.from({ length: items }, (_, item) => (
               <div key={item} className="flex items-center gap-2 text-body-medium">
                 <Skeleton className="w-32" />
-                <Skeleton shape="rectangle" className="h-5 w-24 rounded-shape-full" />
+                <Skeleton shape="rectangle" className="h-5 w-24" />
                 <Skeleton className="w-40" />
               </div>
             ))}

@@ -15,7 +15,7 @@ import { factoryProgramsQuery } from '@/lib/api/factories';
 function ProgramRow({ program: p }: { program: Program }) {
   const phase = p.status?.phase ?? 'Pending';
   return (
-    <li data-factory-program={p.metadata.name} className="flex flex-col gap-2 rounded-shape-medium border border-outline-variant p-3">
+    <li data-factory-program={p.metadata.name} className="flex flex-col gap-2 border border-outline-variant p-3">
       <div className="flex flex-wrap items-center gap-2">
         <Title size="small" component="span">
           {p.metadata.name}

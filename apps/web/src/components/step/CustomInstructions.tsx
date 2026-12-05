@@ -127,8 +127,8 @@ export function CustomInstructions({ name, repo, reach = HIRED }: { name: string
         <ReadTrouble what="the custom instructions" error={error} className="text-body-small text-on-surface-variant" />
       ) : (
         <Reading label="Reading the custom instructions…" className="flex flex-col gap-2">
-          <Skeleton shape="rectangle" className="h-24 rounded-none" />
-          <Skeleton shape="rectangle" className="h-9 w-20 rounded-none" />
+          <Skeleton shape="rectangle" className="h-24" />
+          <Skeleton shape="rectangle" className="h-9 w-20" />
         </Reading>
       )}
       {done && (
@@ -181,7 +181,7 @@ function CustomForm({
         {!held && ' — none yet'}
       </p>
       {custom.error !== null && (
-        <div data-custom-error className="space-y-1 rounded border border-failure bg-failure-container px-3 py-2">
+        <div data-custom-error className="space-y-1 border border-failure bg-failure-container px-3 py-2">
           <p className="text-body-medium font-medium text-on-failure-container">{reach.unread(custom.name)}</p>
           <p className="font-mono text-body-small whitespace-pre-wrap break-words text-on-failure-container">{custom.error}</p>
         </div>

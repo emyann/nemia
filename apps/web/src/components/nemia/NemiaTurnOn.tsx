@@ -18,7 +18,7 @@ export function NemiaTurnOn() {
     },
   });
   return (
-    <div data-nemia-off className="flex flex-col gap-2 rounded-lg border px-3 py-3">
+    <div data-nemia-off className="flex flex-col gap-2 border px-3 py-3">
       <Title size="small" component="h2">
         Nemia is off
       </Title>

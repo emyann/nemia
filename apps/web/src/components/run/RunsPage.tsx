@@ -54,7 +54,7 @@ function Frame({ state, children }: { state: string; children: ReactNode }) {
 function SectionReading({ chip, children }: { chip: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-3.5">
-      <Skeleton shape="rectangle" className={`h-8 rounded-none ${chip}`} />
+      <Skeleton shape="rectangle" className={`h-8 ${chip}`} />
       {children}
     </div>
   );
@@ -65,7 +65,7 @@ function RowsReading({ rows }: { rows: number }) {
   return (
     <div className="flex flex-col gap-px">
       {Array.from({ length: rows }, (_, at) => (
-        <Skeleton key={at} shape="rectangle" className="h-10 rounded-none" />
+        <Skeleton key={at} shape="rectangle" className="h-10" />
       ))}
     </div>
   );
@@ -79,11 +79,11 @@ export function RunsLoading() {
   return (
     <Frame state="loading">
       <Reading label="Loading the runs…" at="now" className="flex flex-col gap-10">
-        <Skeleton shape="rectangle" className="h-11 max-w-xl rounded-none" />
+        <Skeleton shape="rectangle" className="h-11 max-w-xl" />
         <SectionReading chip="w-52">
           <div className="grid grid-cols-1 gap-4 @5xl/page:grid-cols-2">
-            <Skeleton shape="rectangle" className="h-44 rounded-none" />
-            <Skeleton shape="rectangle" className="h-44 rounded-none" />
+            <Skeleton shape="rectangle" className="h-44" />
+            <Skeleton shape="rectangle" className="h-44" />
           </div>
         </SectionReading>
         <SectionReading chip="w-36">

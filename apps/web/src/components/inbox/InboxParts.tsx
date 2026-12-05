@@ -24,7 +24,7 @@ export function CardStateChip({ state }: { state: CardState }) {
       component="span"
       data-card-state={state}
       title={title}
-      className={`inline-flex items-center whitespace-nowrap rounded px-1.5 py-0.5 font-mono leading-none ${container[hue]}`}
+      className={`inline-flex items-center whitespace-nowrap px-1.5 py-0.5 font-mono leading-none ${container[hue]}`}
     >
       {word}
     </Body>
@@ -67,7 +67,7 @@ export function Tried({ entry }: { entry: InboxEntry & { tried: NonNullable<Inbo
     <Body
       size="small"
       data-tried={refused ? 'refused' : 'failed'}
-      className={`rounded border px-3 py-2 break-words ${refused ? 'border-failure bg-failure-container text-on-failure-container' : 'border-outline-variant text-on-surface-variant'}`}
+      className={`border px-3 py-2 break-words ${refused ? 'border-failure bg-failure-container text-on-failure-container' : 'border-outline-variant text-on-surface-variant'}`}
     >
       {triedLine(entry, instantWords(new Date(entry.tried.at), new Date(now)))}
     </Body>
@@ -86,7 +86,7 @@ const NOT_DONE: Record<CardRefusal['action'], string> = {
 /** What a start, a drop, a queue or its taking back, a `from:` set, or a card sent on, was refused with, in the api's words. */
 export function Refused({ refusal }: { refusal: CardRefusal }) {
   return (
-    <div data-refused={refusal.action} className="space-y-1 rounded border border-failure bg-failure-container px-3 py-2">
+    <div data-refused={refusal.action} className="space-y-1 border border-failure bg-failure-container px-3 py-2">
       <Body size="medium" className="font-medium text-on-failure-container">
         {NOT_DONE[refusal.action]}. The api refused it:
       </Body>

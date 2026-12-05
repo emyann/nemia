@@ -81,7 +81,7 @@ export const CodeBlock = ({ code, language, className, children, ...props }: Cod
 
   return (
     <div
-      className={cn('group relative w-full overflow-hidden rounded-md border bg-background text-on-surface', className)}
+      className={cn('group relative w-full overflow-hidden border bg-background text-on-surface', className)}
       data-language={language}
       {...props}
     >

@@ -23,7 +23,7 @@ function WaitingRow({ row }: { row: BellRow }) {
         search={{}}
         hash={bellHash(row)}
         data-waiting-run={row.run}
-        className="block space-y-1.5 rounded-md border p-3 outline-none hover:bg-surface-container-highest focus-visible:ring-2 focus-visible:ring-ring/50"
+        className="block space-y-1.5 border p-3 outline-none hover:bg-surface-container-highest focus-visible:ring-2 focus-visible:ring-ring/50"
       >
         <span className="block truncate text-body-medium font-medium" title={row.title}>
           {row.title}
@@ -69,7 +69,7 @@ export function WaitingBar() {
       ) : (
         <Reading label="Reading the runs…" className="flex flex-col gap-2">
           {[0, 1, 2].map((at) => (
-            <Skeleton key={at} shape="rectangle" className="h-14 rounded-none" />
+            <Skeleton key={at} shape="rectangle" className="h-14" />
           ))}
         </Reading>
       )}

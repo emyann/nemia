@@ -87,10 +87,7 @@ const COMPONENTS: Components = {
     return <CodeBlock code={code} language={languageOf(className)} className="my-3 [&_pre]:whitespace-pre" />;
   },
   code: ({ node: _node, className, ...props }) => (
-    <code
-      className={cn('box-decoration-clone rounded bg-surface-container-highest px-1 py-px font-mono text-[0.9em]', className)}
-      {...props}
-    />
+    <code className={cn('box-decoration-clone bg-surface-container-highest px-1 py-px font-mono text-[0.9em]', className)} {...props} />
   ),
   p: ({ node: _node, className, ...props }) => <p className={cn('my-2 leading-relaxed', className)} {...props} />,
   ul: ({ node: _node, className, ...props }) => <ul className={cn('my-2 list-disc space-y-1 pl-5', className)} {...props} />,
@@ -163,9 +160,7 @@ const drawnWith = (files: Readonly<Record<string, TextFile>>) => {
       if (file === undefined) return drawnImage(props);
       if (!file.picture) return drawnImage({ ...props, src: file.at });
       const at = file.at;
-      return (
-        <img src={at} alt={props.alt ?? ''} data-card-file className="my-2 max-h-96 max-w-full rounded border border-outline-variant" />
-      );
+      return <img src={at} alt={props.alt ?? ''} data-card-file className="my-2 max-h-96 max-w-full border border-outline-variant" />;
     },
     a: (props) => drawnLink({ ...props, href: fileOf(props.href)?.at ?? props.href }),
   };

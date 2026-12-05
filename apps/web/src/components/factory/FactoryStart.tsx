@@ -88,7 +88,7 @@ function StartReading({ label }: { label: string }) {
       {[0, 1].map((at) => (
         <div key={at} className="flex flex-col gap-1.5">
           <Skeleton className="w-24 text-label-medium" />
-          <Skeleton shape="rectangle" className="h-9 rounded-none" />
+          <Skeleton shape="rectangle" className="h-9" />
         </div>
       ))}
     </Reading>
@@ -133,7 +133,7 @@ export function FactoryChoice({ factories }: { factories: readonly Factory[] }) 
           No factory is filed to start a run in: a run in none starts from the Workflows page.
         </p>
       ) : (
-        <ul className="divide-y divide-outline-variant rounded border border-outline">
+        <ul className="divide-y divide-outline-variant border border-outline">
           {places.map(({ name, why }) => (
             <li key={name} data-start-factory={name} className="px-1 py-1">
               <Button

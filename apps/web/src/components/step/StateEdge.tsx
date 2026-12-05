@@ -51,7 +51,7 @@ export function StateEdge({
         label={label}
         labelStyle={{ fontSize: 'var(--md-sys-typescale-label-small-size)' }}
         labelBgPadding={[4, 2]}
-        labelBgBorderRadius={3}
+        labelBgBorderRadius={0}
       />
       {packet && (
         <EdgeLabelRenderer>

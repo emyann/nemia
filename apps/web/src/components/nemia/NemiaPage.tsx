@@ -44,7 +44,7 @@ export function NemiaPage() {
           {!anyAbove(data) && <NemiaTurnOn />}
           <LevelPart nemia={data} pending={write.isPending} onAsk={askLevel} />
           {write.error && (
-            <div data-nemia-refused className="flex flex-col gap-1 rounded-lg border border-failure/40 bg-failure/5 px-3 py-2">
+            <div data-nemia-refused className="flex flex-col gap-1 border border-failure/40 bg-failure/5 px-3 py-2">
               <Body size="medium" className="font-medium text-failure">
                 Not set:
               </Body>
@@ -201,7 +201,7 @@ function ReachPart({ reach, bridge }: { reach: readonly string[]; bridge: Bridge
   const rest = bridge === null ? lines : lines.slice(0, -1);
   return (
     <Part heading="Reach her" data-nemia-reach>
-      <div className="flex max-w-full items-center gap-1 self-start rounded-md border bg-surface-container-highest/40 px-2 py-1">
+      <div className="flex max-w-full items-center gap-1 self-start border bg-surface-container-highest/40 px-2 py-1">
         <Body size="small" component="span" className="min-w-0">
           <code data-nemia-attach className="font-mono break-all">
             {command}
@@ -241,7 +241,7 @@ function SpendPart({ nemia }: { nemia: NemiaLevel }) {
           <span className="flex flex-wrap gap-1">
             {nemia.allows.map((rule) => (
               <Body size="small" component="span" key={rule}>
-                <code className="rounded bg-surface-container-highest px-1.5 py-0.5 font-mono">{rule}</code>
+                <code className="bg-surface-container-highest px-1.5 py-0.5 font-mono">{rule}</code>
               </Body>
             ))}
           </span>
@@ -301,17 +301,14 @@ function FactText({ name }: { name: string }) {
   if (data?.fact)
     return (
       <Body size="small" component="div" className="mt-1">
-        <pre
-          data-nemia-fact-text
-          className="rounded-md border bg-surface-container-highest/40 px-3 py-2 font-mono break-words whitespace-pre-wrap"
-        >
+        <pre data-nemia-fact-text className="border bg-surface-container-highest/40 px-3 py-2 font-mono break-words whitespace-pre-wrap">
           {data.fact.text}
         </pre>
       </Body>
     );
   if (error instanceof Error) return <ReadTrouble what="this fact" error={error} className="mt-1 text-on-surface-variant" />;
   return (
-    <Reading label="Reading the fact…" className="mt-1 rounded-md border px-3 py-2">
+    <Reading label="Reading the fact…" className="mt-1 border px-3 py-2">
       <ReadingLines widths={['w-full', 'w-3/4']} className="font-mono" />
     </Reading>
   );

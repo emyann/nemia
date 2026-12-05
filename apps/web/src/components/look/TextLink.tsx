@@ -7,7 +7,7 @@ import { routeLink } from '../nav/routeLink';
  * with the keyboard on it, where it takes the kit's ring too.
  */
 export const TEXT_LINK = cn(
-  'rounded-sm text-on-surface no-underline decoration-on-surface underline-offset-4 hover:underline focus-visible:underline',
+  'text-on-surface no-underline decoration-on-surface underline-offset-4 hover:underline focus-visible:underline',
   focusRing(),
 );
 

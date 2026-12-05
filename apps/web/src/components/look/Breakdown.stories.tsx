@@ -28,9 +28,7 @@ const CLOCK: Breakdown = {
 const WHOLE: Breakdown = { head: '42m', rows: CLOCK.rows.slice(0, 4), foot: '' };
 
 /** The cell's own trigger: a button that carries the words and takes the focus. */
-const trigger = (words: string) => (
-  <Button className={`cursor-default rounded-[4px] font-mono text-body-small ${focusRing()}`}>{words}</Button>
-);
+const trigger = (words: string) => <Button className={`cursor-default font-mono text-body-small ${focusRing()}`}>{words}</Button>;
 
 /** The preview over a button, as a table's Clock cell draws it: the head, the rows, and the wall time under a rule. */
 export const OverAButton: StoryObj = { render: () => <BreakdownPreview breakdown={CLOCK}>{trigger('42m')}</BreakdownPreview> };

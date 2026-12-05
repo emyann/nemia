@@ -43,7 +43,7 @@ export function PruneQuestion({ run, onClose }: { run: PruneAsked; onClose: () =
       <div data-prune-reading>
         <Reading label="Reading whether it was merged…" className="flex flex-col gap-3">
           <ReadingLines widths={['w-full', 'w-2/3']} className="text-body-small" />
-          <Skeleton shape="rectangle" className="h-9 w-24 rounded-none" />
+          <Skeleton shape="rectangle" className="h-9 w-24" />
         </Reading>
       </div>
     );

@@ -166,9 +166,9 @@ export function TokensReading() {
     <Reading label="Reading the tokens…">
       <CutFrame size={24}>
         <div className="flex flex-col gap-px p-2">
-          <Skeleton shape="rectangle" className="h-8 rounded-none" />
+          <Skeleton shape="rectangle" className="h-8" />
           {[0, 1, 2].map((at) => (
-            <Skeleton key={at} shape="rectangle" className="h-10 rounded-none" />
+            <Skeleton key={at} shape="rectangle" className="h-10" />
           ))}
         </div>
       </CutFrame>

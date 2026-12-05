@@ -133,7 +133,7 @@ function StartPress({ pending, held, children }: { pending: boolean; held: boole
 /** The api's refusal of a start, in its words, where no caller shows it. */
 function StartRefused({ message }: { message: string }) {
   return (
-    <div data-refused className="space-y-1 rounded border border-failure bg-failure-container px-3 py-2">
+    <div data-refused className="space-y-1 border border-failure bg-failure-container px-3 py-2">
       <Body size="medium" className="font-medium text-on-failure-container">
         Not started. The api refused it:
       </Body>
@@ -253,10 +253,10 @@ function AfterPicker({ selected, onChange }: { selected: readonly string[]; onCh
       {runs.error ? (
         <ReadTrouble what="the runs to wait on" error={runs.error} size="small" />
       ) : !offered ? (
-        <Reading label="Reading the runs…" className="divide-y divide-outline-variant rounded border border-outline">
+        <Reading label="Reading the runs…" className="divide-y divide-outline-variant border border-outline">
           {[0, 1, 2].map((at) => (
             <Body size="medium" component="div" key={at} className="flex items-center gap-2 px-2 py-1">
-              <Skeleton shape="rectangle" className="size-4 rounded-none" />
+              <Skeleton shape="rectangle" className="size-4" />
               <Skeleton className="flex-1" />
             </Body>
           ))}
@@ -264,7 +264,7 @@ function AfterPicker({ selected, onChange }: { selected: readonly string[]; onCh
       ) : !offered.length ? (
         <Body size="small">No run to wait on.</Body>
       ) : (
-        <ul aria-label="Runs to wait on" className="max-h-44 divide-y divide-outline-variant overflow-y-auto rounded border border-outline">
+        <ul aria-label="Runs to wait on" className="max-h-44 divide-y divide-outline-variant overflow-y-auto border border-outline">
           {offered.map((run) => (
             <li key={run.id} data-run={run.id}>
               <Checkbox

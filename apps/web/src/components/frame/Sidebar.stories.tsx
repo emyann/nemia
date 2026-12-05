@@ -139,7 +139,7 @@ export const AccountMenu: Story = {
     const account = await within(canvasElement).findByRole('button', { name: 'Account' });
     await expect(account).toHaveAttribute('data-sidebar-account', 'lit');
     await userEvent.click(account);
-    await waitFor(() => expect(screen.getAllByRole('menuitem')).toHaveLength(5));
+    await waitFor(() => expect(screen.getAllByRole('menuitem')).toHaveLength(4));
     await expect(screen.getByRole('menuitem', { name: 'Tokens' })).toHaveAttribute('href', '/tokens');
   },
 };

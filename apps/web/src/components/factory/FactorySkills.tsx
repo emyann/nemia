@@ -116,7 +116,7 @@ function SkillRow({
               </Body>
             </TextLink>
           ) : (
-            <Body size="large" component="span" className="truncate font-medium">
+            <Body size="large" component="span" className="truncate">
               {skill.name}
             </Body>
           )}

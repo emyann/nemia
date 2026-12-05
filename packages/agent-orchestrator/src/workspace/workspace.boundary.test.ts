@@ -94,73 +94,70 @@ test("what parts a worktree's lockfile from what main has on disk: a package mis
     'apps/web/node_modules/third': { link: false, version: '1.0.0' },
   } as const;
 
-  assert.equal(lockfileParting(lock(base), onDisk), null);
+  assert.equal(lockfileParting(lock(base), onDisk, 'worktree'), null);
   assert.equal(
-    lockfileParting(lock({ ...base, 'node_modules/@esbuild/darwin-arm64': { version: '0.25.0', optional: true } }), onDisk),
+    lockfileParting(lock({ ...base, 'node_modules/@esbuild/darwin-arm64': { version: '0.25.0', optional: true } }), onDisk, 'worktree'),
     null,
     'a platform build this machine did not install',
   );
   assert.equal(
-    lockfileParting(lock({ ...base, 'node_modules/y': { version: '1.0.0' } }), onDisk),
+    lockfileParting(lock({ ...base, 'node_modules/y': { version: '1.0.0' } }), onDisk, 'worktree'),
     'node_modules/y',
     'one main does not have',
   );
   assert.equal(
-    lockfileParting(lock({ ...base, 'node_modules/third': { ...third, version: '2.0.0' } }), onDisk),
+    lockfileParting(lock({ ...base, 'node_modules/third': { ...third, version: '2.0.0' } }), onDisk, 'worktree'),
     'node_modules/third',
     'another version',
   );
   assert.equal(
-    lockfileParting(lock({ ...base, 'node_modules/x': { version: '1.0.0' } }), onDisk),
+    lockfileParting(lock({ ...base, 'node_modules/x': { version: '1.0.0' } }), onDisk, 'worktree'),
     'node_modules/x',
     'a package where main has a link',
   );
   assert.equal(
-    lockfileParting(lock({ ...base, 'node_modules/x': { resolved: 'packages/x2', link: true } }), onDisk),
+    lockfileParting(lock({ ...base, 'node_modules/x': { resolved: 'packages/x2', link: true } }), onDisk, 'worktree'),
     'node_modules/x',
     'a link that leads elsewhere',
   );
   assert.equal(
-    lockfileParting(lock({ ...base, 'node_modules/third/node_modules/deep': { version: '2.0.0' } }), onDisk),
+    lockfileParting(lock({ ...base, 'node_modules/third/node_modules/deep': { version: '2.0.0' } }), onDisk, 'worktree'),
     null,
     "nested in a package, it rides that package's link",
   );
   assert.equal(
-    lockfileParting(lock({ ...base, 'apps/web/node_modules/third': third }), onDisk),
+    lockfileParting(lock({ ...base, 'apps/web/node_modules/third': third }), onDisk, 'worktree'),
     null,
     "nested in a workspace at the version main has: the worktree is given main's, hardlinked in its own apps/web/node_modules",
   );
   assert.equal(
-    lockfileParting(lock({ ...base, 'apps/web/node_modules/third': { ...third, version: '2.0.0' } }), onDisk),
+    lockfileParting(lock({ ...base, 'apps/web/node_modules/third': { ...third, version: '2.0.0' } }), onDisk, 'worktree'),
     'apps/web/node_modules/third',
     'another version nested in a workspace parts',
   );
   assert.equal(
-    lockfileParting(lock({ ...base, 'apps/api/node_modules/y': { version: '1.0.0' } }), onDisk),
+    lockfileParting(lock({ ...base, 'apps/api/node_modules/y': { version: '1.0.0' } }), onDisk, 'worktree'),
     'apps/api/node_modules/y',
     'and so does one main does not have',
   );
   assert.equal(
-    lockfileParting(lock({ ...base, 'apps/web/node_modules/w': { resolved: 'packages/w2', link: true } }), {
-      ...onDisk,
-      'apps/web/node_modules/w': { link: true, resolved: 'packages/w' },
-    }),
+    lockfileParting(
+      lock({ ...base, 'apps/web/node_modules/w': { resolved: 'packages/w2', link: true } }),
+      {
+        ...onDisk,
+        'apps/web/node_modules/w': { link: true, resolved: 'packages/w' },
+      },
+      'worktree',
+    ),
     'apps/web/node_modules/w',
     'and a nested link that leads elsewhere',
   );
-  for (const key of ['../out/node_modules/third', '/abs/node_modules/third', 'apps/../../out/node_modules/third']) {
-    assert.equal(
-      lockfileParting(lock({ ...base, [key]: third }), { ...onDisk, [key]: { link: false, version: '1.0.0' } }),
-      key,
-      `${key} is no folder of the repository's: never made in a worktree, so it parts though main has it`,
-    );
-  }
   assert.equal(
-    lockfileParting(lock({ ...base, 'packages/x': { version: '9.9.9' } }), onDisk),
+    lockfileParting(lock({ ...base, 'packages/x': { version: '9.9.9' } }), onDisk, 'worktree'),
     null,
     "a workspace package's own entry is the worktree's copy",
   );
-  assert.equal(lockfileParting(null, onDisk), 'package-lock.json', 'a lockfile that did not parse');
+  assert.equal(lockfileParting(null, onDisk, 'worktree'), 'package-lock.json', 'a lockfile that did not parse');
 });
 
 test("the folders whose own node_modules a lockfile installs into: a workspace's, never the root's, one outside the repository or one inside a node_modules", () => {
@@ -576,6 +573,38 @@ test('an npm ci that fails is reported, not hidden, and tried again on the next 
   assert.ok(!fs.existsSync(path.join(bare.wt, 'node_modules')));
 });
 
+test("a package path that climbs out of the repository: the checkout compares it where it is installed, a worktree's comparison parts at it", () => {
+  const repo = fs.mkdtempSync(path.join(ROOT, 'checkout-'));
+  const sib = `sib-${path.basename(repo)}`;
+  const key = `../${sib}/node_modules/x`;
+  const lock = { name: 'fixture', lockfileVersion: 3, packages: { '': { name: 'fixture' }, [key]: { version: '1.0.0' } } };
+  write(path.join(repo, 'package-lock.json'), JSON.stringify(lock));
+  write(path.join(repo, 'node_modules/.keep'), '');
+  assert.equal(checkoutParts(repo), key, 'the sibling holds nothing yet');
+  const installed = path.join(repo, '..', sib, 'node_modules/x/package.json');
+  write(installed, JSON.stringify({ name: 'x', version: '1.0.0' }));
+  assert.equal(checkoutParts(repo), null, 'the sibling holds what the lockfile names');
+  write(installed, JSON.stringify({ name: 'x', version: '2.0.0' }));
+  assert.equal(checkoutParts(repo), key, 'another version of it is a difference');
+  write(installed, JSON.stringify({ name: 'x', version: '1.0.0' }));
+  assert.equal(lockfileParts(repo, repo), key, "a worktree's comparison parts: its plan never makes the folder");
+});
+
+test("a worktree's comparison parts at a package path outside the repository though main has it", () => {
+  const { main, wt } = aCheckout();
+  const out = `out-${path.basename(main)}`;
+  for (const key of [`../${out}/node_modules/third`, '/abs/node_modules/third', `apps/../../${out}/node_modules/third`]) {
+    const lockfile = path.join(wt, 'package-lock.json');
+    const lock = JSON.parse(fs.readFileSync(lockfile, 'utf8'));
+    lock.packages[key] = { version: '1.0.0' };
+    fs.writeFileSync(lockfile, JSON.stringify(lock));
+    write(path.join(main, key, 'package.json'), JSON.stringify({ name: 'third', version: '1.0.0' }));
+    assert.equal(lockfileParts(main, wt), key, `${key} is no folder of the repository's, so it parts though main has it`);
+    delete lock.packages[key];
+    fs.writeFileSync(lockfile, JSON.stringify(lock));
+  }
+});
+
 test("the checkout against the merge staged in it: a package nested in a workspace is read where it is installed, and parts only when it is not the lockfile's", async () => {
   const repo = fs.mkdtempSync(path.join(ROOT, 'checkout-'));
   const lock = (nested: string) => ({
@@ -734,6 +763,18 @@ test("a worktree's own tree read against its lockfile: current as cut, as npm in
   assert.equal((await provisionDeps(linked.main, linked.wt)).tree, 'linked');
   assert.equal(worktreeParts(linked.wt), null, "a tree of main's packages linked is judged by what the links give");
   assert.equal(worktreeParts(path.join(ROOT, 'nowhere')), null, 'no tree, no parting');
+});
+
+test("a run's worktree parts at a package path that climbs out of it, not read into the store's folder as the sibling", async () => {
+  const run = await aRunWorktree();
+  const sib = `sib-${path.basename(run.home)}`;
+  const key = `../${sib}/node_modules/x`;
+  const runLockfile = path.join(run.wt, 'package-lock.json');
+  const runLock = JSON.parse(fs.readFileSync(runLockfile, 'utf8'));
+  runLock.packages[key] = { version: '1.0.0' };
+  fs.writeFileSync(runLockfile, JSON.stringify(runLock));
+  write(path.join(run.wt, '..', sib, 'node_modules/x/package.json'), JSON.stringify({ name: 'x', version: '1.0.0' }));
+  assert.equal(worktreeParts(run.wt), key, 'a path that climbs out of the worktree is not the sibling: it parts');
 });
 
 test("a run's worktree whose lockfile moved is cleared and provisioned again before a filing — the checkout untouched — and then left alone", async () => {

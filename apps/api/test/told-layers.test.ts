@@ -68,7 +68,6 @@ describe('what a step was told reads, layer by layer, as the run froze it: no la
         policy: 'Write the note.',
         addedSkills: ['gamma'],
         fence: [{ key: 'disallowedTools', value: 'WebFetch' }],
-        folderFiles: true,
         task: undefined,
         via: 'prompt',
       });

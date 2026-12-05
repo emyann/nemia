@@ -722,7 +722,7 @@ A session is told this. Each layer Nemia composes carries a heading naming its n
 rendered prompt and in the body a step on another harness is told in its brief; and every brief opens on the precedence itself
 (`PRECEDENCE`), which names each layer by number and says the higher number wins — the one thing of Nemia's that lands after the
 harness has told the session that the files of the folder it works in override everything, so it is read as the instruction it is. The
-run page shows the same numbers (`toldLayers`, `folderFiles`).
+run page shows the same numbers (`toldLayers`).
 
 **Where a new instruction goes.** Given something you want an agent to be told, ask these in order and stop at the first yes:
 
@@ -1489,7 +1489,9 @@ filed, it fills in the rest:
 - **A clone Nemia keeps is installed first.** A factory's repository named by URL is cloned under the
   store's `clones/`, and nobody else installs it. Before its worktrees are given their `node_modules`, the
   run reads the clone: with a `package-lock.json` and no `node_modules`, or one its lockfile parts from
-  (the comparison below, of the clone's lockfile against its own tree), it runs `npm install --no-save
+  (the comparison below, of the clone's lockfile against its own tree; a package path that climbs out of
+  the repository, such as a `file:../` dependency's own packages, is read where the clone's install put it, and is not taken as a
+  difference), it runs `npm install --no-save
   --no-audit --no-fund` there (`keepCheckoutInstalled`, decided by `checkoutInstall` in
   `src/workspace/workspace.ts`, proved by `contracts/checkout-install.contract.ts`). Not `npm ci`, which
   empties `node_modules` first, under any check or session running in the clone; `--no-save` writes no
@@ -2666,8 +2668,9 @@ kept nowhere:
   session and each try's check, in UTC — filed, spawned, ended; *queued*, filed → spawned, which is the wait
   for a slot behind other runs; *ran*, spawned → ended; beside a session, what it used, and what it cost where that was measured. The spawn and the end are the engine's attempts; the
   filing is the one the task's view carries (`State.filedAt`), and a queue no view can
-  time says `not known`, never `0s`. A try still running says `no end yet`, and a try a recheck reached says
-  whose session it checked again. After the steps, a total for each round of a loop that went round — the
+  time says `not known`, never `0s`. A try still running says `no end yet`. A try with no session of its own says so in a sentence (`said`): one that
+  answered an earlier try's session says how long the step waited for the answer, where it asked one, and how long the turn ran, and one a
+  recheck reached says whose session it checked again. After the steps, a total for each round of a loop that went round — the
   steps that round files again, and none before or after the loop; named by its looping step when two loops
   went round — then the run's, every step's: queued and ran summed — so steps side by side add up to more than the wall — and the wall,
   first filed → last ended, `still going` while anything is in flight.
@@ -4834,7 +4837,7 @@ holding a concurrency slot forever.
 | `src/branches/branches.ts` | a run's result branches — pure: the steps whose branch is its result (`resultSteps`), the checks its work was judged by (`workChecks`), the tips a pass records (`tipBranches`, `tipsSeen`), and what `wf decide` shows of a branch: the numstat grouped by blast radius (`radius`), the agent-facing, check-affecting and lesson lists, and the lesson line; `branches/branches.store.ts` reads git |
 | `src/say/say.ts` | words said to a running step (`wf say`) — pure: what the engine journalled (`Said`), who said them read back off the words (`saidBy`, `saidOf`, the frame's phrases `AGENT_OPENS` and `AGENT_WRITES`), what is refused before the engine is asked (`sayRefusal`), and how `wf get runs` and `wf decide` show them (`saidLines`) |
 | `src/daemon/daemon.ts` | who ticks the store — pure: `daemon.json` read, judged against both clocks and a liveness answer (`daemonStanding`: none, unreadable, stopped, gone, stalled, ticking), the silence measured with `elapsedMs` (the runtime's, copied for the daemon's lease), how stale is stale (`staleAfterMs`), and what a refusal, a takeover and `wf get runs` say of it, and whether the store is up or down as `nemia watch` says it (`livenessLine`) |
-| `src/timeline/timeline.ts` | where a run's time went — pure: each try's session and check on the clock, the totals per round and for the run, the wait for a run slot, and the lines `wf decide` prints of them |
+| `src/timeline/timeline.ts` | where a run's time went — pure: each try's session and check on the clock, the totals per round and for the run, the wait for a run slot, and the sentence of a try that shares a session |
 | `src/closeout/closeout.ts` | the closeout — pure: the schema a step is filed with (`closeoutSchemaOf`, a loop's target's `replies` included), reading the statement a session gave (`parseCloseout`), what of it a step declared and owes (`declaredOutput`), how `wf decide` prints that, and what every step is told about finishing |
 | `src/retry/retry-ask.ts` | trying again — pure: how a person asks for another try (`wf retry`'s modes, its ask, `messageRefusal`), the tries a step's record keeps and what they have spent (`retriesSpent`, `signoffsSpent`), a record once a try is filed (`nextTry`), the model a continued session keeps, and the words for a try due and an answered one; what reads a step's standing (`retryable`, `retriesDue`) is `retry/retry.ts`'s, and `retryRefusal` `retry/retry-refusal.ts`'s |
 | `src/retry/retry-refusal.ts` | what `wf retry` refuses — pure: `retryRefusal`, the ask read first, then the step's standing, each refusal a named phase asked in the order a person is told them |

@@ -191,7 +191,7 @@ the task. The harness reads the folder's files itself, wherever the agent works.
 
 Each session is told this precedence. Every layer Nemia writes is headed by its number and its owner, such as `## 1. Instructions —
 your role's own words` or `## 4. The factory's rules — every step of this factory`. The headings appear in the prompt a step's agent
-is rendered into, or at the top of its brief on a harness that takes no prompt from Nemia. Every brief also opens with one sentence
+is rendered into, or at the top of its brief on a harness that takes no prompt from Nemia. Every brief also opens with one sentence, a step on a remote agent's included,
 that names each layer by number and says the higher number wins, with the task above them all. Nemia says this last, after the
 harness's own statement that the folder's files override everything, so the session reads it as an instruction rather than a note.
 
@@ -208,7 +208,7 @@ A procedure is none of these: it belongs in a skill given to the agent or the st
 in text at all: it belongs in a fence, a gate, or a test, which holds whether or not anyone reads the words.
 
 On the board, the run page shows a step's layers separately, as the run froze them (`toldLayers`): the agent's instructions and
-skills, your custom instructions, the factory's rules if the run froze any, the step's policy and the skills it adds, then the task.
+skills, your custom instructions, the folder's files, the factory's rules if the run froze any, the step's policy and the skills it adds, then the task.
 
 A factory's instruction file, `NEMIA.md`, is not one of these layers. It is written for Nemia, and no step sees it (see
 [Factories](/factories/#its-instruction)).

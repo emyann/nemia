@@ -9,16 +9,16 @@
  * itself and a person may not set (`CLOSED_LABEL_KEYS`). Nor may a label take a key a feed line or a selector already gives a meaning
  * to (`RESERVED_LABEL_KEYS`): a label named `reason` would decide what `-l reason=…` selects.
  */
-import type { LabelEdits } from '../../contracts/labels.contract.ts';
+import type { InheritedLabels, LabelEdits } from '../../contracts/labels.contract.ts';
 import path from 'node:path';
 import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
 import type { Run } from '../record/record.ts';
 import { selectsLabels, type Selectors } from '../watch/selector.ts';
 
 export { labelRefusal, labelsRefusal, labelValuesOf, parseLabelEdits } from '../label-spelling/label-spelling.ts';
-import type { Labels, LabelChange } from '../../contracts/labels.contract.ts';
+import type { Labels, LabelChange, LeftOut } from '../../contracts/labels.contract.ts';
 
-export type { Labels, LabelChange } from '../../contracts/labels.contract.ts';
+export type { Inherited, Labels, LabelChange, LeftOut, ParentLabels } from '../../contracts/labels.contract.ts';
 
 /**
  * `current` after `edits`, as `kubectl label` applies them: each `key=value` sets its key, each `key-` removes it (no change where it
@@ -45,15 +45,6 @@ function applied(current: Labels, edits: readonly LabelChange[]) {
   return out;
 }
 
-/** A run a start names, `--after` or `--from`, and the labels it carries. */
-export type ParentLabels = { readonly run: string; readonly labels: Labels };
-
-/** A key a start leaves out, since the runs it names give it different values: the key, and each run with its value. */
-export type LeftOut = { readonly key: string; readonly values: readonly { readonly run: string; readonly value: string }[] };
-
-/** What a start copies: the labels, and each key two of its runs disagree on, which is not inherited. */
-export type Inherited = { readonly labels: Labels; readonly leftOut: readonly LeftOut[] };
-
 /**
  * The labels a run or a card is created with, copied once: every key the runs it names (`parents`) agree on, then the card's own
  * labels over them, then the start's typed edits over those — `key=value` sets, `key-` drops an inherited one. A key two runs give
@@ -61,11 +52,7 @@ export type Inherited = { readonly labels: Labels; readonly leftOut: readonly Le
  * @param input The labels of the runs the card or run names (`parents`), the card's own, and the start's typed edits, the last two absent
  * where none.
  */
-export function inheritedLabels(input: {
-  readonly parents: readonly ParentLabels[];
-  readonly card?: Labels;
-  readonly edits?: readonly LabelChange[];
-}) {
+export const inheritedLabels: InheritedLabels = (input) => {
   const card = input.card ?? {};
   const edits = input.edits ?? [];
   const named = (key: string) => Object.hasOwn(card, key) || edits.some((e) => e.key === key);
@@ -89,7 +76,7 @@ export function inheritedLabels(input: {
     else delete out[edit.key];
   }
   return { labels: out, leftOut };
-}
+};
 
 /**
  * `labels` as a printer shows them: `a=b,c=d` in key order, or `<none>` for none, as kubectl's LABELS column. Pure.

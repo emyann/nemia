@@ -57,11 +57,9 @@ export function AgentLayers({ agent, layers }: { agent: string; layers: StepLaye
           <Words text={layers.custom} />
         )}
       </Layer>
-      {layers.folderFiles && (
-        <Layer name="folder" title={FOLDER_FILES}>
-          <p className={LINE}>{FOLDER_FILES_SAID}</p>
-        </Layer>
-      )}
+      <Layer name="folder" title={FOLDER_FILES}>
+        <p className={LINE}>{FOLDER_FILES_SAID}</p>
+      </Layer>
       {layers.factory !== null && (
         <Layer name="factory" title={FACTORY_RULES}>
           <Words text={layers.factory} />

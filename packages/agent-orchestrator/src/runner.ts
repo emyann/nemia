@@ -148,7 +148,7 @@ export { answersOr, askedQuestions, closeoutRefusals, questionLines } from './qu
 export { type StepBudget } from './budget/budget.ts';
 export type { GateBudgets } from './gate-budgets/gate-budgets.ts';
 export { dueNote, messageRefusal, signoffsSpent } from './retry/index.ts';
-export { atWork, firstFiledAt, runStartedAt, runTokens, timeline, timelineLines, timelineTotalLines } from './timeline/index.ts';
+export { atWork, firstFiledAt, runStartedAt, runTokens, timeline } from './timeline/index.ts';
 export type {
   Acceptance,
   Approval,

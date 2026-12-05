@@ -9,6 +9,7 @@ import { Effect, type PubSub } from 'effect';
 import { paced } from '../forget/prune/free.verb.ts';
 import type { Answered } from '../forget/prune/prune.ts';
 import { RunDoor } from '../runs/runs.store.ts';
+import { runEnded } from '../run-ending/run-ending.ts';
 import { standingReader, standingSnapshot } from '../standing/standing.verb.ts';
 import { EngineService } from '../runtime-client.ts';
 import { viewedOnce } from '../views/views.verb.ts';
@@ -24,7 +25,7 @@ const RECORD_A_SWEEP = 20;
 /**
  * One sweep: each run of `atRest` whose stamp is not the one `tried` holds for it is read as the stats read it (`runStatsOf`), which
  * records it where its facts are final; `tried` then holds the stamp. Answers how many it read.
- * @param atRest The runs the latest pass found at rest, by id, each with whether its status says it is over (succeeded or failed), as the
+ * @param atRest The runs the latest pass found at rest, by id, each with whether its status says it has ended (`runEnded`), as the
  *   stats read asks it, so a run stopped on a gate or a person is not counted settled for a task it never filed.
  * @param tried The stamp each run was last read at, by id: what a sweep remembers to ask nothing twice.
  */
@@ -57,15 +58,7 @@ export const recordedOnce = Effect.fn('recordedOnce')(function* (atRest: Readonl
 export const recording = (answers: () => readonly Answered[], passes?: PubSub.PubSub<string>) => {
   const tried = new Map<string, string>();
   return paced(
-    () =>
-      recordedOnce(
-        new Map(
-          answers().flatMap((a) =>
-            a.feed.atRest === true ? [[a.run.id, a.status === 'succeeded' || a.status === 'failed'] as const] : [],
-          ),
-        ),
-        tried,
-      ),
+    () => recordedOnce(new Map(answers().flatMap((a) => (a.feed.atRest === true ? [[a.run.id, runEnded(a.status)] as const] : []))), tried),
     {
       every: RECORD_EVERY,
       again: (read) => read >= RECORD_A_SWEEP,

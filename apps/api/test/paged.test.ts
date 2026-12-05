@@ -7,7 +7,9 @@
  * subscriptions and the feed's events. Past a default page alone (`SOME`): the runs, the workflows
  * with their hires and schedules, your agents and your skills, whose lists read each object whole on every page.
  * The builtin templates and the library's MCP servers are as many as the package ships, fewer than a page, and the volumes
- * none: their pages are read, and not planted past one.
+ * none: their pages are read, and not planted past one. Each read is a test of its own, run in the order `PAGES` names them, since your
+ * skills are planted and taken away before your agents are planted: every list walked in one test ran into the test's limit on a CI
+ * runner, a read of the templates or the library costing a few seconds a page.
  */
 import { root } from './harness.ts';
 import { plantRecord, runKey } from 'agent-orchestrator/testing';
@@ -59,7 +61,7 @@ for (const id of RUNS)
 const CARDS = names('c-paged');
 for (const name of CARDS) write(path.join(root, 'inbox', `${name}.md`), `Do ${name}.\n`);
 
-/** The factories past the most, each with no volume: a factory's volumes are read for each factory on every page, which the list is not about. */
+/** The factories past the most, each with no volume: a page reads each factory's volumes, which the list is not about. */
 const FACTORIES = names('f-paged');
 for (const name of FACTORIES) write(path.join(root, 'factories', `${name}.json`), JSON.stringify({ volumes: [] }));
 
@@ -215,11 +217,6 @@ test('every page read of READS is read here', () => {
   assert.deepEqual(pages.sort(), Object.keys(PAGES).sort());
 });
 
-/**
- * Each read of `PAGES` a test of its own, in the order `PAGES` names them, since your skills are planted and taken away before your
- * agents are planted: walking every list in one test ran into the test's limit on a CI runner, the template and library reads costing a
- * few seconds a page.
- */
 test.each(Object.entries(PAGES))(
   '%s answers a page of its default, at most its most however much is asked, and its continue reaches every object once',
   async (read, { url, planted, before, after }) => {

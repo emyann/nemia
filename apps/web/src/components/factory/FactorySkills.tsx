@@ -162,10 +162,6 @@ function SkillRow({
 /**
  * The table of `skills` in a cut frame, sorted by the column last pressed (the name first), each row with its switch. A factory that
  * reaches no skill is told so. Exported for its stories.
- * @param skills The skills to list, each with where it is held and which sessions are offered it.
- * @param factory The factory's name, which a skill's link to its page is read in.
- * @param pending Whether a change is out, which holds every switch.
- * @param onSwitch Called with a skill's bare name and whether it is now off, when its switch is pressed.
  */
 export function SkillsTable({
   skills,
@@ -231,7 +227,6 @@ export function SkillsTable({
 /**
  * A factory's Skills page: the table of every skill it reaches, with the switch that turns one off for its runs. A refusal of the write
  * is shown in the api's own words, the record as it was.
- * @param name The factory's name.
  */
 export function FactorySkills({ name }: { name: string }) {
   const queryClient = useQueryClient();

@@ -299,7 +299,7 @@ export type LibraryVolume = {
 };
 
 /**
- * The names the home's own settings turn off (`.claude/settings.json`, `skillOverrides`, `off`): none where the factory has no home or its
+ * The names the home's own settings file turns off (`skillOverrides`, `off`): none where the factory has no home or its
  * settings do not read.
  * @param home The factory's home folder, or undefined where it has none.
  */
@@ -307,7 +307,7 @@ export function homeSkillsOff(home: string | undefined) {
   if (home === undefined) return new Set<string>();
   try {
     const settings: unknown = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown))(
-      fs.readFileSync(path.join(home, '.claude', 'settings.json'), 'utf8'),
+      fs.readFileSync(path.join(home, REPOSITORY_HOLDER, 'settings.json'), 'utf8'),
     );
     const overrides: unknown = typeof settings === 'object' && settings !== null ? Reflect.get(settings, 'skillOverrides') : undefined;
     if (typeof overrides !== 'object' || overrides === null) return new Set<string>();
@@ -318,7 +318,7 @@ export function homeSkillsOff(home: string | undefined) {
 }
 
 /**
- * The skills the factory's home and each of its volumes hold, as a factory's library lists them: the home's own (`<home>/.claude/skills`),
+ * The skills the factory's home and each of its volumes hold, as a factory's library lists them: the home's own (its skills folder),
  * then each volume's own skills (`REPOSITORY_HOLDER`) — a repository's where it is writable, a shared folder's where it is read-only —
  * and the skills its dependencies ship (`dependencySkillsOf`), the volumes by name. A dependency skill a refusal stands for (two folders
  * of one name) is left out, the refusal being the lookup's to say.

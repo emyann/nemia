@@ -181,7 +181,10 @@ test('a watch over a feed that answers expired tells onError once, naming both c
     )) as unknown as EngineShape['feed'];
   const errors: string[] = [];
   const seen: string[] = [];
-  const delivered = Promise.withResolvers<void>();
+  let delivered!: () => void;
+  const done = new Promise<void>((resolve) => {
+    delivered = resolve;
+  });
   const w = Effect.runSync(
     watchOf(feed)({
       from: 7,
@@ -189,12 +192,12 @@ test('a watch over a feed that answers expired tells onError once, naming both c
       onError: (e) => errors.push((e as Error).message),
       onEntry: (entry) => {
         seen.push(entry.taskId);
-        if (seen.length === kept.length) delivered.resolve();
+        if (seen.length === kept.length) delivered();
       },
     }),
   );
   try {
-    await delivered.promise;
+    await done;
   } finally {
     w.stop();
   }

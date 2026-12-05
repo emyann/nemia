@@ -2,17 +2,16 @@
  * Where a run's time went: the timeline of its tries, their checks, the queue waits and the wall time, off the engine's views of
  * their tasks, each carrying when it was filed (`State.filedAt`).
  *
- * Pure, as `tick/assess.ts` is: data in, a timeline and its lines out. `views.verb.ts` reads the views and hands them here, `cli/main.ts`
- * prints the lines `nemia decide` shows, and nothing here reads a disk or calls the engine.
+ * Pure, as `tick/assess.ts` is: data in, a timeline out. `views.verb.ts` reads the views and hands them here, and nothing here reads a
+ * disk or calls the engine.
  */
 import { checkTasksOf, type Run } from '../record/record.ts';
 import { roundIn } from '../status/status.ts';
-import { dollars } from '../money/money.ts';
-import { durationWord, rebuiltCache, sumUsage, usedLines, type Consumed } from '../usage/usage.ts';
+import { durationWord, rebuiltCache, sumUsage, type Consumed } from '../usage/usage.ts';
 import { hasStarted } from '../wait/wait.ts';
 import type { StepSpec } from '../step/step.ts';
 import { loopSpan } from '../workflow/index.ts';
-import { turnOf, turnSpanOf, type TurnSpan, type TurnTry } from './turns.ts';
+import { answerWaitOf, turnOf, turnSpanOf, type TurnSpan, type TurnTry } from './turns.ts';
 import type { AttemptEnd, EngineOutcome, SpanAt } from 'objects';
 
 /** How an attempt ended, or a task settled, as the runtime records it: its `Outcome`, written out because this file imports no runtime. */
@@ -139,6 +138,11 @@ export type TimelineTry = {
   checks?: Array<{ name: string; span: TaskSpan }>;
   used?: Consumed;
   turn?: TurnSpan;
+  /**
+   * The sentence of a try with no session of its own, in the words a person reads: that it answered try N's session — with how long the
+   * step waited for the answer where it asked one, and how long the turn ran — or that a recheck reached it; null on a try that owns one.
+   */
+  said: string | null;
 };
 
 /**
@@ -230,7 +234,16 @@ export function timeline(run: Run, views: ReadonlyMap<string, TaskClock>, steps:
       const used = session ? taskUsage(view) : undefined;
       const turn = turnIn(tries, i, view);
       const shared = { ...(used ? { used } : {}), ...(turn ? { turn } : {}), ...(t.named.length ? { checks: named } : {}) };
-      return { try: i + 1, round: t.round, session, sessionOf: first === i ? null : first + 1, check, ...shared };
+      const sessionOf = first === i ? null : first + 1;
+      return {
+        try: i + 1,
+        round: t.round,
+        session,
+        sessionOf,
+        check,
+        said: sessionOf === null ? null : sharedSessionSaid(sessionOf, turn),
+        ...shared,
+      };
     });
   }
   const rounds = loops.flatMap((looping) => {
@@ -265,6 +278,21 @@ function turnIn(tries: readonly TurnTry[], i: number, view: TaskClock | undefine
   if (turn === null) return undefined;
   const over = view !== undefined && (view.state.settled !== null || signedAndHeld(view));
   return turnSpanOf(view?.state.attempts ?? [], turn, over);
+}
+
+/**
+ * The sentence of a try that ran no session of its own: where it answered try `of`'s session, that and the wait for the answer (said where
+ * the turn before it signed off blocked) and how long the turn ran; otherwise that a recheck reached it.
+ */
+function sharedSessionSaid(of: number, turn: TurnSpan | undefined) {
+  if (!turn) return `its session is try ${of}'s, checked again`;
+  const wait = answerWaitOf({ turn });
+  const ran = between(turn.spawnedAt, turn.endedAt);
+  const parts = [
+    ...(turn.asked ? [wait === null ? 'the wait for the answer not known' : `waited ${durationWord(wait)} for the answer`] : []),
+    ran !== null ? `ran ${durationWord(ran)}` : turn.spawnedAt ? 'still running' : 'not spawned',
+  ];
+  return `answered try ${of}'s session: ${parts.join(', ')}`;
 }
 
 /** A run's wait for a run slot (`SlotWait`), off its record and its tasks' views; null on a run the cap never held. */
@@ -434,65 +462,4 @@ function totalOf(loop: string | null, round: number | null, spans: readonly Task
     ran: said(spans.filter((s) => s.ranMs !== null).length, ranMs, [running, 'still running'], ranUnknown),
     wall: wallMs !== null ? durationWord(wallMs) : inFlight.length ? 'still going' : 'not known',
   };
-}
-
-/**
- * A step's timeline as `nemia decide` prints it, under its `used`: a row per try's session and per try's check, in the order they ran. Each
- * says when it was filed, spawned and ended — UTC, with the day where it is not the first row's — then its queue and run time, and beside a
- * session what it used and, where the engine measured it, what it cost. Empty for a step not filed.
- * @param tries The step's tries on the timeline, in the order they ran.
- */
-export function timelineLines(tries: readonly TimelineTry[]) {
-  const instants = tries
-    .flatMap((t) => [t.session, t.check])
-    .flatMap((s) => (s ? [s.filedAt, s.spawnedAt, s.endedAt] : []))
-    .filter((at): at is string => at !== null);
-  const day = instants.sort()[0]?.slice(0, 10);
-  const clock = (at: string | null) =>
-    at === null ? 'not known' : `${at.slice(0, 10) === day ? '' : `${at.slice(5, 10)} `}${at.slice(11, 19)}Z`;
-  const words = (s: TaskSpan) => {
-    if (s.at === 'unknown') return `the engine has no record of ${s.taskId}`;
-    const filedAt = `filed ${clock(s.filedAt)}`;
-    if (s.at === 'queued') return `${filedAt}  waiting for a slot`;
-    if (s.at === 'starting') return `${filedAt}  a slot taken, not spawned yet`;
-    if (s.at === 'unspawned') return `${filedAt}  settled before it spawned`;
-    const times = `${filedAt}  spawned ${clock(s.spawnedAt)}`;
-    const attempts = s.attempts > 1 ? `  ${s.attempts} attempts` : '';
-    if (s.at === 'running') return `${times}  no end yet, still running  queued ${s.queued}${attempts}`;
-    return `${times}  ended ${clock(s.endedAt)}  queued ${s.queued}  ran ${s.ran}${attempts}`;
-  };
-  const rows = tries.flatMap((t) => {
-    const label = `try ${t.try}${t.round > 1 ? ` · round ${t.round}` : ''}`;
-    const [usedLine = ''] = usedLines(t.used);
-    const used = usedLine.replace(/^used\s+/, '');
-    const cost = t.used?.costUsd !== undefined ? `  cost ${dollars(t.used.costUsd)}` : '';
-    return [
-      [label, t.session ? `${words(t.session)}  used ${used}${cost}` : `its session is try ${t.sessionOf}'s, checked again`],
-      ...(t.check ? [[`try ${t.try} check`, words(t.check)] satisfies [string, string]] : []),
-    ] satisfies Array<[string, string]>;
-  });
-  return rowsUnder('timeline', rows);
-}
-
-/**
- * A run's totals as `nemia decide` prints them, after its steps: each round of each loop that went round — named by its looping step where
- * more than one did — then, on a run the cap on runs in flight held, its wait for a run slot, then the run's, every step's, that wait among
- * its queue.
- * @param t The run's timeline (`timeline`).
- */
-export function timelineTotalLines(t: Timeline) {
-  if (!t.run.tasks) return [];
-  const said = (total: TimelineTotal) => `queued ${total.queued}  ran ${total.ran}  wall ${total.wall}`;
-  const went = [...new Set(t.rounds.map((r) => r.loop))].filter((loop) => t.rounds.filter((r) => r.loop === loop).length > 1);
-  const shown = t.rounds
-    .filter((r) => went.includes(r.loop))
-    .map((r) => [`${went.length > 1 ? `${r.loop} ` : ''}round ${r.round}`, said(r)] satisfies [string, string]);
-  const slot: Array<[string, string]> = t.slot ? [['run slot', `queued ${t.slot.queued}`]] : [];
-  return rowsUnder('timeline', [...shown, ...slot, ['run', said(t.run)]]);
-}
-
-/** Rows under a label, the label on the first and the rest aligned under it, each row's name padded to the longest. */
-function rowsUnder(label: string, rows: ReadonlyArray<readonly [string, string]>) {
-  const width = Math.max(0, ...rows.map(([name]) => name.length));
-  return rows.map(([name, text], i) => `${i ? ' '.repeat(label.length) : label}  ${name.padEnd(width)}  ${text}`);
 }

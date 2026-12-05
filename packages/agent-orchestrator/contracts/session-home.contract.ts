@@ -222,33 +222,62 @@ export type SkillLayer = 'home' | 'worked' | 'dependency' | 'shared' | 'another-
 /** A folder a session could list the skills of: its absolute path, where it stands, and whether its volume's skills switch is on. */
 export type SkillSource = { readonly path: string; readonly layer: SkillLayer; readonly switchedOn: boolean };
 
-/** The sources of `layer` among `sources`. */
-const ofLayer = (sources: readonly SkillSource[], layer: SkillLayer) => sources.filter((s) => s.layer === layer);
+/** The source at `k` where it is of `layer`, none otherwise: a session has three layers at most, each folder once. */
+const at = (sources: readonly SkillSource[], k: number, layer: SkillLayer) => {
+  const s = sources.at(k);
+  return s?.layer === layer ? s : undefined;
+};
+
+/** Whether the folder of `s`, where there is one, is offered. */
+const offered = (s: SkillSource | undefined, output: readonly string[]) => s === undefined || output.includes(s.path);
+
+/** Whether the folder of `s`, where there is one, is offered exactly when its switch is on. */
+const bySwitch = (s: SkillSource | undefined, output: readonly string[]) => s === undefined || output.includes(s.path) === s.switchedOn;
+
+/** Whether the folder of `s`, where there is one, is not offered. */
+const refused = (s: SkillSource | undefined, output: readonly string[]) => s === undefined || !output.includes(s.path);
 
 const offeredSkillFoldersSpec = spec<(sources: readonly SkillSource[]) => readonly string[]>({
-  /** Each folder is given once; bounded for the solver. */
-  requires: ({ input: [sources] }) => sources.length <= 3 && sources.every((s, i) => sources.slice(i + 1).every((t) => t.path !== s.path)),
+  /** Each folder is given once; bounded for the solver, a session having three layers at most. */
+  requires: ({ input: [sources] }) =>
+    sources.length <= 3 &&
+    sources.at(0)?.path !== sources.at(1)?.path &&
+    sources.at(0)?.path !== sources.at(2)?.path &&
+    sources.at(1)?.path !== sources.at(2)?.path,
   ensures: {
     homeOffered: {
       description: "The factory's home's skills are offered to every session, with no switch",
-      condition: ({ input: [sources], output }) => ofLayer(sources, 'home').every((s) => output.includes(s.path)),
+      condition: ({ input: [sources], output }) =>
+        offered(at(sources, 0, 'home'), output) && offered(at(sources, 1, 'home'), output) && offered(at(sources, 2, 'home'), output),
     },
     workedBySwitch: {
       description: "The skills of the repository the run works in are offered exactly when its volume's switch is on",
-      condition: ({ input: [sources], output }) => ofLayer(sources, 'worked').every((s) => output.includes(s.path) === s.switchedOn),
+      condition: ({ input: [sources], output }) =>
+        bySwitch(at(sources, 0, 'worked'), output) &&
+        bySwitch(at(sources, 1, 'worked'), output) &&
+        bySwitch(at(sources, 2, 'worked'), output),
     },
     dependencyBySwitch: {
       description:
         "The skills the run's repository's dependencies ship are offered exactly when that repository's switch is on: they are its skills",
-      condition: ({ input: [sources], output }) => ofLayer(sources, 'dependency').every((s) => output.includes(s.path) === s.switchedOn),
+      condition: ({ input: [sources], output }) =>
+        bySwitch(at(sources, 0, 'dependency'), output) &&
+        bySwitch(at(sources, 1, 'dependency'), output) &&
+        bySwitch(at(sources, 2, 'dependency'), output),
     },
     sharedBySwitch: {
       description: "A shared read-only folder's skills are offered to every run exactly when its switch is on",
-      condition: ({ input: [sources], output }) => ofLayer(sources, 'shared').every((s) => output.includes(s.path) === s.switchedOn),
+      condition: ({ input: [sources], output }) =>
+        bySwitch(at(sources, 0, 'shared'), output) &&
+        bySwitch(at(sources, 1, 'shared'), output) &&
+        bySwitch(at(sources, 2, 'shared'), output),
     },
     noOtherRepository: {
       description: "Another repository's skills are never offered, whatever its switch: they are named, from the library",
-      condition: ({ input: [sources], output }) => ofLayer(sources, 'another-repository').every((s) => !output.includes(s.path)),
+      condition: ({ input: [sources], output }) =>
+        refused(at(sources, 0, 'another-repository'), output) &&
+        refused(at(sources, 1, 'another-repository'), output) &&
+        refused(at(sources, 2, 'another-repository'), output),
     },
     onlySources: {
       description: 'Every folder offered is one of the sources, given once',

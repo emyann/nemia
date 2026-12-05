@@ -339,14 +339,25 @@ export const lookedUp: LookedUp = (roots, added) => {
   const first = roots.at(at);
   if (at < 0 || first === undefined) return { kind: 'none' };
   if (first.repo === undefined) return { kind: 'found', at };
+  const other = first.volume
+    ? (roots
+        .map((root, i) => (i > at && readable(root, added) && root.volume && root.repo !== first.repo ? i : -1))
+        .filter((i) => i >= 0)
+        .at(0) ?? -1)
+    : -1;
   const again = first.dependency
     ? -1
-    : (holding.filter((i) => i > at && roots.at(i)?.dependency === false && roots.at(i)?.repo === first.repo).at(0) ?? -1);
-  if (again >= 0) return { kind: 'both', at, again };
-  const other = first.volume
-    ? (holding.filter((i) => i > at && roots.at(i)?.volume === true && roots.at(i)?.repo !== first.repo).at(0) ?? -1)
-    : -1;
-  return other >= 0 ? { kind: 'volumes', at, again: other } : { kind: 'found', at };
+    : (roots
+        .map((root, i) => (i > at && readable(root, added) && root.dependency === false && root.repo === first.repo ? i : -1))
+        .filter((i) => i >= 0)
+        .at(0) ?? -1);
+  return other < 0
+    ? again >= 0
+      ? { kind: 'both', at, again }
+      : { kind: 'found', at }
+    : again >= 0
+      ? { kind: 'both', at, again }
+      : { kind: 'volumes', at, again: other };
 };
 
 /**

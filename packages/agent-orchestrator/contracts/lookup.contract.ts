@@ -61,29 +61,15 @@ const heldAgain = (roots: readonly LookupRoot[], at: number, added: boolean) => 
   );
 };
 
-/** Whether `at` is a volume's own folder and a root after it, another volume's, holds the name too. */
-const heldByAnotherVolume = (roots: readonly LookupRoot[], at: number, added: boolean) => {
-  const first = roots[at];
-  return (
-    first !== undefined && first.volume && roots.slice(at + 1).some((root) => reads(root, added) && root.volume && root.repo !== first.repo)
-  );
-};
-
 const lookedUpSpec = spec<(roots: readonly LookupRoot[], added: boolean) => Looked>({
   /**
    * `lookupRoots` gives the workflow's own root, a root per volume and the store's `workflows/`, bounded here for the solver; the library
-   * is no volume, a volume's root is a place of its volume, dependencies are a volume's, and each volume gives one own folder and one
-   * set of dependencies at most, its own folder first.
+   * is no volume, a volume's root is a place of its volume, and dependencies are a volume's.
    */
   requires: ({ input: [roots] }) =>
     roots.length <= 6 &&
     roots.every((root) => !root.volume || (!root.library && root.repo !== undefined)) &&
-    roots.every((root) => !root.dependency || root.volume) &&
-    roots.every(
-      (root, i) =>
-        !root.volume ||
-        roots.slice(i + 1).every((other) => !other.volume || other.repo !== root.repo || (!root.dependency && other.dependency)),
-    ),
+    roots.every((root) => !root.dependency || root.volume),
   ensures: {
     firstWins: {
       description: 'A name is read from the first root that holds it where it may be read',
@@ -101,7 +87,18 @@ const lookedUpSpec = spec<(roots: readonly LookupRoot[], added: boolean) => Look
     oneRepositoryTwice: {
       description: 'A name one repository holds in both of its places is refused, naming both',
       condition: ({ input: [roots, added], output }) =>
-        output.kind === 'none' || (output.kind === 'both') === heldAgain(roots, output.at, added),
+        output.kind === 'none' || output.kind === 'both' || !heldAgain(roots, output.at, added),
+    },
+    bothOnlyWhenHeldTwice: {
+      description: 'A name is refused as one repository holding it twice only where one does',
+      condition: ({ input: [roots, added], output }) =>
+        output.kind !== 'both' ||
+        (roots[output.at]?.repo !== undefined &&
+          roots[output.at]?.dependency === false &&
+          output.again > output.at &&
+          holds(roots, output.again, added) &&
+          roots[output.again]?.dependency === false &&
+          roots[output.again]?.repo === roots[output.at]?.repo),
     },
     againIsTheOtherPlace: {
       description: 'The second place a refusal names holds the name and is the same repository’s',
@@ -119,7 +116,17 @@ const lookedUpSpec = spec<(roots: readonly LookupRoot[], added: boolean) => Look
       description:
         'A name the first volume to hold it shares with another volume is refused, unless one repository holding it twice says it first',
       condition: ({ input: [roots, added], output }) =>
-        output.kind === 'none' || output.kind === 'both' || (output.kind === 'volumes') === heldByAnotherVolume(roots, output.at, added),
+        output.kind === 'none' ||
+        output.kind === 'both' ||
+        output.kind === 'volumes' ||
+        roots[output.at]?.volume !== true ||
+        roots
+          .map((root, i) => (i > output.at && reads(root, added) && root.volume && root.repo !== roots[output.at]?.repo ? i : -1))
+          .every((i) => i < 0),
+    },
+    volumesOnlyWhenShared: {
+      description: 'A name is refused as two volumes holding it only when the first root to hold it is a volume',
+      condition: ({ output, input: [roots] }) => output.kind !== 'volumes' || roots[output.at]?.volume === true,
     },
     againIsAnotherVolume: {
       description: 'The second volume a refusal names comes after the first, holds the name, and is another repository',

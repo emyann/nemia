@@ -439,6 +439,78 @@ describe("a Skill proposal carries its folder's other text files: read at any de
   });
 });
 
+describe("a Skill of the factory's home is read, proposed, approved and undone where the home holds it", () => {
+  let tree!: string;
+  let home!: string;
+  let applied!: Effect.Success<ReturnType<typeof approveProgram>>;
+  const treeFile = () => path.join(tree, 'workflows', 'skills', 'board', 'SKILL.md');
+  const text = (description: string) => `---\nname: board\ndescription: ${description}\n---\nBody.\n`;
+  beforeAll(() => {
+    tree = factory('homed');
+    home = path.join(tree, 'home', '.claude', 'skills', 'board');
+    fs.mkdirSync(home, { recursive: true });
+    fs.mkdirSync(path.dirname(treeFile()), { recursive: true });
+    fs.writeFileSync(path.join(home, 'SKILL.md'), text('Home one.'));
+    fs.writeFileSync(treeFile(), text('Tree one.'));
+  });
+  test("read: the home's spec at a version; update applies in the home, the tree's copy untouched", async () => {
+    const now = await run(currentOf(PLACE, 'homed', 'Skill', 'board'));
+    assert.notEqual(now.version, null);
+    assert.match(JSON.stringify(now.spec), /Home one/);
+    const object: ProposedObject = {
+      kind: 'Skill',
+      metadata: { name: 'board', resourceVersion: now.version ?? undefined },
+      spec: { ...(now.spec as object), description: 'Home two.' },
+    };
+    applied = await run(
+      approveProgram(PERSON, 'homed', (await run(proposeProgram(PERSON, 'homed', { objects: [object] }, PLACE))).metadata.name, PLACE),
+    );
+    assert.equal(applied.status.phase, 'applied', applied.status.message);
+    assert.match(fs.readFileSync(path.join(home, 'SKILL.md'), 'utf8'), /Home two\./);
+    assert.equal(fs.readFileSync(treeFile(), 'utf8'), text('Tree one.'));
+  });
+  test('a skill only the home holds is numbered, and a hand edit of it makes a read before it stale, Conflict', async () => {
+    const solo = path.join(tree, 'home', '.claude', 'skills', 'solo');
+    fs.mkdirSync(solo, { recursive: true });
+    fs.writeFileSync(path.join(solo, 'SKILL.md'), text('Solo one.').replace('board', 'solo'));
+    const read = await run(currentOf(PLACE, 'homed', 'Skill', 'solo'));
+    assert.match(read.version ?? '', /^[1-9]\d*$/);
+    fs.appendFileSync(path.join(solo, 'SKILL.md'), 'Edited by hand.\n');
+    const object: ProposedObject = {
+      kind: 'Skill',
+      metadata: { name: 'solo', resourceVersion: read.version ?? undefined },
+      spec: { ...(read.spec as object), description: 'Solo two.' },
+    };
+    assert.equal((await refusalOf(proposeProgram(PERSON, 'homed', { objects: [object] }, PLACE)))._tag, 'Conflict');
+  });
+  test("a create of a name the home holds is Conflict, and of a name neither holds lands in the tree's skills", async () => {
+    const create = (name: string) =>
+      ({
+        kind: 'Skill',
+        metadata: { name },
+        spec: { name, description: 'New one.', body: 'Body.\n' },
+      }) satisfies ProposedObject;
+    assert.equal((await refusalOf(proposeProgram(PERSON, 'homed', { objects: [create('board')] }, PLACE)))._tag, 'Conflict');
+    const made = await run(
+      approveProgram(
+        PERSON,
+        'homed',
+        (await run(proposeProgram(PERSON, 'homed', { objects: [create('fresh')] }, PLACE))).metadata.name,
+        PLACE,
+      ),
+    );
+    assert.equal(made.status.phase, 'applied', made.status.message);
+    assert.ok(fs.existsSync(path.join(tree, 'workflows', 'skills', 'fresh', 'SKILL.md')));
+    assert.equal(fs.existsSync(path.join(tree, 'home', '.claude', 'skills', 'fresh')), false);
+  });
+  test("undone: the home's skill as it stood", async () => {
+    const undo = await run(undoProgram(PERSON, 'homed', applied.metadata.name, PLACE));
+    const back = await run(approveProgram(PERSON, 'homed', undo.metadata.name, PLACE));
+    assert.equal(back.status.phase, 'applied', back.status.message);
+    assert.match(fs.readFileSync(path.join(home, 'SKILL.md'), 'utf8'), /Home one\./);
+  });
+});
+
 /** The Factory `name` read now, proposed with its parts `spec` names over it, at the version it was read. */
 async function factoryChanged(name: string, spec: { rules?: string; instruction?: string }) {
   const now = await run(currentOf(PLACE, name, 'Factory', name));

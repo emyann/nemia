@@ -48,7 +48,7 @@ describe('the folder of a fetched repository that is the skill', () => {
   test('the folder a URL named, the skill named by --skill, or the only one', () => {
     assert.deepEqual(skillFolderIn(FOLDERS, { path: 'skills/other', skill: null }), { kind: 'found', folder: FOLDERS[1] });
     assert.deepEqual(skillFolderIn(FOLDERS, { path: null, skill: 'tidy' }), { kind: 'found', folder: FOLDERS[0] });
-    assert.deepEqual(skillFolderIn([FOLDERS[0]!], { path: null, skill: null }), { kind: 'found', folder: FOLDERS[0] });
+    assert.deepEqual(skillFolderIn([FOLDERS[0]], { path: null, skill: null }), { kind: 'found', folder: FOLDERS[0] });
   });
   test('REFUSED: none, several, a name it lacks and a folder with no skill, each listing what the repository holds', () => {
     const refusals = [

@@ -96,7 +96,7 @@ describe('a skill installed from a repository: whole, pinned, given to a step wi
 
   const install = () => runWith(e, SKILLS_INSTALL.handler({ source: repo, skill: 'tidy' }));
   const update = (input: { discardEdits?: boolean; dryRun?: boolean }) => runWith(e, SKILLS_UPDATE.handler({ name: 'tidy', ...input }));
-  const pin = () => installedSkills(ROOT)['tidy']!;
+  const pin = () => installedSkills(ROOT)['tidy'];
 
   test('the folder is written whole with its script executable, its picture byte for byte and the license beside it, and the lock pins it', async () => {
     const made = await install();

@@ -362,7 +362,7 @@ describe("the chat's cursor: it round-trips, says what changed since it, reads a
 describe('`presenceOf`: down, up and idle, answering, waits on you, and unread after the mark, alone and at once', () => {
   test('presence in each state: down, up and idle, answering, waits on you, unread after the mark', () => {
     const events = projectChat(twoSessions());
-    const none = { up: false, answering: false, waitsOnYou: 0, unread: 2, wakes: false };
+    const none = { up: false, answering: false, waitsOnYou: 0, unread: 2, wakes: false, whyNot: null };
     assert.deepEqual(presenceOf(undefined, 0, events, undefined), none, 'no task: down');
     assert.deepEqual(presenceOf(undefined, 0, events, undefined, true), { ...none, wakes: true }, 'no task, and a message starts one');
     assert.deepEqual(presenceOf('succeeded', 0, events, undefined), none, 'settled: down');
@@ -413,7 +413,13 @@ describe('`presenceOf`: down, up and idle, answering, waits on you, and unread a
       waitsOnYou: 2,
       unread: 1,
       wakes: false,
+      whyNot: null,
     });
+    assert.equal(
+      presenceOf(undefined, 0, [], undefined, false, 'mend it').whyNot,
+      'mend it',
+      'the place says why a message does not start her',
+    );
   });
 });
 

@@ -1,36 +1,21 @@
 /**
  * The lines inside Nemia's chat that are about the chat itself, each the shared band both conversations draw
- * (`conversation/ConversationBand.tsx`): her session stopped, with a way to start it, the board having lost the daemon, her chat the
+ * (`conversation/ConversationBand.tsx`): her session that cannot start, and why, the board having lost the daemon, her chat the
  * board cannot read at all, and her chat the api is reading again on a beat.
  */
-import { CircleXIcon, PauseIcon, RefreshCwIcon } from 'lucide-react';
+import { CircleXIcon, RefreshCwIcon } from 'lucide-react';
 import { ConversationBand } from '@/components/conversation/ConversationBand';
-import { Button } from '@/components/ui/ds';
 import { clockWord } from '@/lib/quota';
-import { routeLink } from '../../nav/routeLink';
-import { TextLink } from '@/components/look';
-
-const RouterLinkButton = routeLink(Button);
 
 /**
- * Why her session stopped, and what to do: Start her session leads to her page, where a level above Manual files her one, and Why
- * it stopped to the same page's section. `words` is the sentence the board's table says of her state (`NEMIA_STATE_WORDS`).
+ * Why a message cannot start her session, in the words the keeper gave (`words`, her chat's `whyNot`): what to do is in them, and what
+ * the person writes waits for her.
  */
-export function ChatStoppedBand({ words }: { words: string }) {
+export function ChatCannotStartBand({ words }: { words: string }) {
   return (
-    <>
-      <ConversationBand role="status" what="stopped" icon={<PauseIcon />} title="Her session stopped">
-        {`${words} Your factories still tick; gates still come to you. What you write waits for her.`}
-      </ConversationBand>
-      <div className="flex flex-wrap gap-2">
-        <RouterLinkButton to="/nemia" variant="tonal" size="xsmall">
-          Start her session
-        </RouterLinkButton>
-        <TextLink to="/nemia" className="self-center">
-          Why it stopped
-        </TextLink>
-      </div>
-    </>
+    <ConversationBand role="alert" what="cannot-start" icon={<CircleXIcon />} title="She can't start">
+      {`${words} Your factories still tick; gates still come to you. What you write waits for her.`}
+    </ConversationBand>
   );
 }
 

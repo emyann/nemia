@@ -78,7 +78,7 @@ const call = (id: string, second: number, state: ChatCall['state'], sentence = '
     state,
   }) satisfies ChatCall;
 
-const up: ChatPresence = { up: true, answering: false, waitsOnYou: 0, unread: 0, wakes: true };
+const up: ChatPresence = { up: true, answering: false, waitsOnYou: 0, unread: 0, wakes: true, whyNot: null };
 
 /** An EventSource as far as `followChat` uses it: its state, the events it sends, and `close`. */
 class Stream implements StreamLike {
@@ -588,6 +588,7 @@ describe('presenceOf, composerWords and composerButton: where she is, and what t
       notSent: false,
       down: false,
       resting: false,
+      cannotStart: null,
       answering: false,
       unread: 0,
     });
@@ -596,15 +597,21 @@ describe('presenceOf, composerWords and composerButton: where she is, and what t
     assert.equal(faceOf(resting), 'sleepy');
     const down = presenceOf({ ...up, up: false, wakes: false }, false, 0, []);
     assert.deepEqual([down.down, down.resting], [true, false], 'not up, and nothing can wake her: down');
+    assert.equal(
+      presenceOf({ ...up, up: false, wakes: false, whyNot: 'the keeper was refused' }, false, 0, []).cannotStart,
+      'the keeper was refused',
+      'and why is the words the api gave',
+    );
     assert.equal(presenceOf(up, true, 0, []).notSent, true, 'a message this browser kept is hers to say');
     assert.equal(faceOf(presenceOf(up, true, 0, [])), 'unsure');
-    const every: Presence = presenceOf({ up: true, answering: true, waitsOnYou: 2, unread: 3, wakes: true }, true, 2, []);
+    const every: Presence = presenceOf({ up: true, answering: true, waitsOnYou: 2, unread: 3, wakes: true, whyNot: null }, true, 2, []);
     assert.deepEqual(every, {
       runsWaiting: 2,
       asksWaiting: 0,
       notSent: true,
       down: false,
       resting: false,
+      cannotStart: null,
       answering: true,
       unread: 3,
     });
@@ -629,7 +636,9 @@ describe('presenceOf, composerWords and composerButton: where she is, and what t
     assert.equal(composerWords({ ...UP, answering: true }), 'She is answering. Write the next one, or stop her');
     assert.equal(composerWords({ ...UP, down: true }), 'Write now; she reads it when she is up');
     assert.equal(composerWords({ ...UP, resting: true }), 'Write to her; your message wakes her');
-    assert.equal(chatHeaderLine(undefined, { ...UP, resting: true }, new Date()), 'Resting', 'her header says she rests, never down');
+    assert.equal(chatHeaderLine(undefined, { ...UP, resting: true }), 'Resting', 'her header says she rests, never down');
+    assert.equal(chatHeaderLine(undefined, { ...UP, down: true, cannotStart: 'x' }), 'Stuck', 'her header says she is stuck');
+    assert.equal(chatHeaderLine(undefined, { ...UP, down: true }), 'Down', 'down with no reason given is not stuck');
     assert.equal(composerWords({ ...UP, notSent: true }), 'Waiting for the daemon');
     assert.equal(composerWords({ ...UP, notSent: true, down: true, answering: true }), 'Waiting for the daemon', 'nowhere to send it');
     assert.equal(

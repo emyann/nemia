@@ -64,6 +64,7 @@ export const SeveralAtOnce = docked({
   notSent: true,
   down: true,
   resting: false,
+  cannotStart: null,
   answering: true,
   unread: 1,
 });

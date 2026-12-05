@@ -851,6 +851,8 @@ export type HerChat = {
   asks?: readonly HerAsk[];
   /** Why the keeper could not trust her folder, written as its record (`untrusted.json`): a message no longer wakes her. */
   untrusted?: string;
+  /** Why the keeper's last beat failed, written as its record (`unkept.json`): a message no longer wakes her. */
+  unkept?: { message: string; since: string };
 };
 
 /**
@@ -985,6 +987,7 @@ export function herChat(what: HerChat) {
   }
   if (what.untrusted !== undefined)
     fs.writeFileSync(path.join(nemiaDir, 'untrusted.json'), `${JSON.stringify({ refused: what.untrusted })}\n`);
+  if (what.unkept !== undefined) fs.writeFileSync(path.join(nemiaDir, 'unkept.json'), `${JSON.stringify(what.unkept)}\n`);
   if (what.read !== undefined) {
     fs.mkdirSync(path.join(nemiaDir, 'chat'), { recursive: true });
     fs.writeFileSync(path.join(nemiaDir, 'chat', 'read.json'), `${JSON.stringify({ through: what.read, at: at(600) })}\n`);

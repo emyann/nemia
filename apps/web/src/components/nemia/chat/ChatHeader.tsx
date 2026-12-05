@@ -17,18 +17,16 @@ export type ChatMode = 'sheet' | 'page';
 
 /**
  * Her name over the line `chatHeaderLine` says, her face at 34 beside it, and in her sheet the open-as-a-page and close controls, the
- * first closing the sheet as it leads to `/chat`. `now` dates the hour her stopping is said at, so no component reads the clock for itself.
+ * first closing the sheet as it leads to `/chat`.
  */
 export function ChatHeader({
   nemia,
   presence,
-  now,
   mode,
   onClose,
 }: {
   nemia: NemiaLevel | undefined;
   presence: Presence;
-  now: Date;
   mode: ChatMode;
   onClose: () => void;
 }) {
@@ -40,9 +38,9 @@ export function ChatHeader({
         <span
           data-chat-where
           className="text-body-small text-on-surface-variant"
-          title={nemia?.spend ? spendWords(nemia.spend) : undefined}
+          title={presence.cannotStart ?? (nemia?.spend ? spendWords(nemia.spend) : undefined)}
         >
-          {chatHeaderLine(nemia, presence, now)}
+          {chatHeaderLine(nemia, presence)}
         </span>
       </div>
       {mode !== 'page' && (

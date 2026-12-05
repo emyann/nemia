@@ -145,7 +145,7 @@ function SessionPart({
   };
   return (
     <Part heading="Her session" data-nemia-session data-state={nemia.state}>
-      <span title={row.title} data-nemia-state-word={row.word} className="inline-flex flex-none self-start">
+      <span title={nemia.unkept?.message ?? row.title} data-nemia-state-word={row.word} className="inline-flex flex-none self-start">
         <CutTag>
           <MeaningTag hue={row.hue} form="container" className="uppercase">
             {row.word}

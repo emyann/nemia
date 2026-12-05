@@ -6,7 +6,8 @@
 /**
  * What holds of her now: how many runs wait on the person (`runsWaiting`, the run list's own count, never added to), how many asks of
  * her own they have not answered (`asksWaiting`), whether a message of theirs was not sent, whether her session is down, whether it
- * rests — no session of hers open, and a message starts one — whether she is answering, and how many of her answers are unread. None
+ * rests — no session of hers open, and a message starts one — why a message cannot start one (`cannotStart`, the words, or null), whether
+ * she is answering, and how many of her answers are unread. None
  * holding is up, at rest.
  */
 export type Presence = {
@@ -15,6 +16,7 @@ export type Presence = {
   notSent: boolean;
   down: boolean;
   resting: boolean;
+  cannotStart: string | null;
   answering: boolean;
   unread: number;
 };
@@ -29,6 +31,7 @@ export const UP: Presence = {
   notSent: false,
   down: false,
   resting: false,
+  cannotStart: null,
   answering: false,
   unread: 0,
 };

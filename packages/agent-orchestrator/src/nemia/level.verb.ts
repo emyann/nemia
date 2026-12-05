@@ -32,7 +32,8 @@ import { LEVEL_FORM, type Level, type LevelFile } from './nemia.ts';
  * her sessions cost (`spend`, counted as each ends, as a step's; null where none is filed); and the allow rules a person gave her at
  * a prompt (`allows`); and why the keeper could not trust her folder, naming the fix (`untrusted`, the keeper's record), null where
  * her harness trusts it or keeps no trust, or where the keeper's write was not refused: the keeper trusts her own folder itself before it
- * files her, and no person runs a command for it.
+ * files her, and no person runs a command for it; and why the keeper's last beat failed, and since when (`unkept`, its record), null where
+ * its last beat kept her.
  */
 export type NemiaLevel = {
   level: Level;
@@ -48,6 +49,7 @@ export type NemiaLevel = {
   allows: string[];
   factories: FactoryLevel[];
   untrusted: string | null;
+  unkept: { message: string; since: string } | null;
 };
 
 /**
@@ -97,6 +99,7 @@ const levelNow = (e: Engine) =>
       allows: yield* tried(() => promptAllows(home)),
       factories: her.factories,
       untrusted,
+      unkept: her.unkept ?? null,
     } satisfies NemiaLevel;
   });
 

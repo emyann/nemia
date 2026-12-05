@@ -24,11 +24,13 @@ import type { FactoryListing } from '../factory/factory.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Duration, Effect, Metric } from 'effect';
+import { Cause, Duration, Effect, Exit, Metric } from 'effect';
 import { DEFAULT_HARNESS } from '../harness/harness.ts';
 import { ownOf } from '../tick/told.verb.ts';
 import { factoryMounts } from '../factory/factory.ts';
 import { FeedDoor } from '../feed/feed.store.ts';
+import { emitStoreLines } from '../feed/feed.verb.ts';
+import { unkeptLine } from '../feed/index.ts';
 import { SubscriptionDoor } from '../subscription/subscription.store.ts';
 import { SubscriptionName } from '../feed/feed.model.ts';
 import { AgentDoor } from '../agents/agent-door.store.ts';
@@ -48,11 +50,13 @@ import {
   readNemia,
   readSession,
   readTold,
+  readUnkept,
   SHIPPED_NEMIA,
   storeDenies,
   writePrompt,
   writeSession,
   writeTold,
+  writeUnkept,
   writeUntrusted,
   builtinDefinition,
 } from './level.store.ts';
@@ -414,4 +418,37 @@ export const keepOnce = Effect.fn('keepOnce')(function* (
   }
   if (refused !== undefined) return yield* Effect.fail(refused);
   return done;
+});
+
+/** The words of what failed a beat: its refusal's own message, else what was thrown. */
+const failedWords = (cause: Cause.Cause<unknown>) => {
+  const thrown = Cause.squash(cause);
+  return thrown instanceof Error ? thrown.message : String(thrown);
+};
+
+/**
+ * One beat (`keepOnce`) with its outcome recorded where the person and an agent look: a beat that fails writes the keeper's record of it
+ * (`unkept.json`, the refusal's words and when its beats began to fail), and, where there was none, one line of the feed first
+ * (`unkeptLine`), so a failing keeper says so once and not on every beat; the record's `since` is kept while the beats go on failing and
+ * its words follow the latest refusal. A beat that keeps her removes the record. The record on disk is the only guard, never a flag held in
+ * memory, so a restart in the middle of a failure writes no second line. A beat the daemon's stop interrupted is no failure. Fails with
+ * the beat's own cause.
+ * @param restAfterMs How long the conversation is quiet before she rests at `manual`, in milliseconds.
+ */
+export const keepBeat = Effect.fn('keepBeat')(function* (
+  restAfterMs: number = Duration.toMillis(Duration.fromInputUnsafe(NEMIA_REST_AFTER)),
+) {
+  const home = yield* StoreRoot;
+  const outcome = yield* Effect.exit(keepOnce(restAfterMs));
+  if (Exit.isSuccess(outcome)) {
+    yield* Effect.sync(() => writeUnkept(home, undefined));
+    return outcome.value;
+  }
+  if (Cause.hasInterruptsOnly(outcome.cause)) return yield* Effect.failCause(outcome.cause);
+  const message = failedWords(outcome.cause);
+  const at = new Date().toISOString();
+  const before = readUnkept(home);
+  const said = before === undefined ? yield* emitStoreLines([unkeptLine(message, at)]).pipe(Effect.exit) : Exit.void;
+  if (Exit.isSuccess(said)) writeUnkept(home, { message, since: before?.since ?? at });
+  return yield* Effect.failCause(outcome.cause);
 });

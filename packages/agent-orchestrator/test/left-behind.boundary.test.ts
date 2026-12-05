@@ -7,14 +7,18 @@
  *
  * A process is told a run's by a folder of this store its environment names (`WF_STEP_FILES`, a check's `WF_ARTIFACTS`), never by a
  * bare `WF_RUN`, which names no store: one carrying the finished run's id alone, as another store's check of a run of that id would,
- * is never ended. Each child is ended by its pid in `t.after`.
+ * is never ended. Each child is ended by its pid when the test finishes.
+ *
+ * A SIGKILL is delivered by the kernel after `kill(2)` returns, so a process the sweep killed may still run for a moment once the sweep
+ * has answered, the longer on a loaded machine: what the sweep ended is awaited as its exit, read from the system (the child's exit,
+ * which Node reads from waitpid), never read off `/proc` at once.
  */
 import { test, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { Logger, Effect, References } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
@@ -73,6 +77,12 @@ async function leftChild(t: TestContext, cwd: string, marks: Record<string, stri
   return child;
 }
 
+/** The signal that ended `child`, once the system says it has exited; `null` where it exited of itself. */
+const endedBy = async (child: ChildProcess) => {
+  if (child.exitCode === null && child.signalCode === null) await once(child, 'exit');
+  return child.signalCode;
+};
+
 /** Whether `pid` runs no more: gone from `/proc`, or a zombie left for its parent to reap. */
 const ended = (pid: number) => {
   try {
@@ -123,8 +133,8 @@ test("a finished run's left process is ended; a stranger in a finished worktree 
 
   assert.ok(orphan.pid !== undefined && stranger.pid !== undefined && working.pid !== undefined);
   assert.ok(check.pid !== undefined && otherStore.pid !== undefined);
-  assert.equal(ended(orphan.pid), true, "the finished run's left process, which ignores SIGTERM, is ended within the sweep");
-  assert.equal(ended(check.pid), true, "what its check left, told by the check's WF_ARTIFACTS under this store, is ended too");
+  assert.equal(await endedBy(orphan), 'SIGKILL', "the finished run's left process, which ignores SIGTERM, is killed by the sweep");
+  assert.equal(await endedBy(check), 'SIGKILL', "what its check left, told by the check's WF_ARTIFACTS under this store, is killed too");
   assert.equal(ended(otherStore.pid), false, 'a bare WF_RUN of the same id, which names no store, is never ended');
   assert.equal(ended(stranger.pid), false, 'a process no session of the run started is never ended');
   assert.equal(ended(working.pid), false, 'a process of a run in flight is none of the sweep');

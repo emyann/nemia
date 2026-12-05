@@ -313,6 +313,23 @@ export const leftEndedLine = (run: string, note: string, at: string) =>
   }) as StoreLine;
 
 /**
+ * The line the daemon's keeper writes once, where its beats begin to fail, at `at`: the store's, `note` the refusal's words. Built from its
+ * own fields. Pure.
+ * @param note The words of the refusal that failed the beat.
+ * @param at When the first failed beat ended, an ISO time.
+ */
+export const unkeptLine = (note: string, at: string) =>
+  upgraded({
+    at,
+    store: STORE,
+    word: LINE_WORDS.NemiaUnkept,
+    note,
+    involved: { kind: 'Store', name: STORE },
+    labels: {},
+    reason: 'NemiaUnkept',
+  }) as StoreLine;
+
+/**
  * What the feed has said last of each thing it has not said is removed (`said`, keyed by what the line is about), and how many one-shots
  * it holds of each step's try (`shots`): a one-shot is counted and never becomes a step's last word, or the next pass would say the
  * step's real word again.
@@ -432,7 +449,8 @@ export function foldFeed(fold: FeedFold, lines: readonly FeedLine[]) {
 
 /**
  * The store's line `l` folded: a one-shot counted, a factory's level and the store's readiness each kept as the last word said of it,
- * any other passed — the processes a finished run left running that the free sweep ended (`LeftEnded`) among them, a deed with no
+ * any other passed — the processes a finished run left running that the free sweep ended (`LeftEnded`) and the keeper's beats that
+ * began to fail (`NemiaUnkept`) among them, deeds with no
  * word to stand, so it moves no pause, level or readiness.
  */
 function foldStore(fold: FeedFold, l: StoreLine) {
@@ -1263,35 +1281,6 @@ export const feedSaidWords = (l: FeedLine) => {
  * @param l The feed's line to say.
  */
 export const feedLineWords = (l: FeedLine) => `${l.at.slice(11, 19)}  ${feedSaidWords(l)}`;
-
-/**
- * A line of the feed as its writer publishes it to the live readers in its process (`FeedHub`): the line, and the bytes it was written
- * at, from `from` to `to`, the cursor just after its newline.
- */
-export type FeedPublished = { from: number; to: number; line: FeedLine };
-
-/**
- * Where an append put its bytes, as its writer measured them (`recordFeed`): the file's size before it (`before`) and after it (`after`),
- * the lines it wrote, and `leading`, the newline it wrote first to end a line a writer died in, or `''`.
- */
-export type FeedAppended = { lines: FeedLine[]; before: number; after: number; leading: string };
-
-/**
- * Each line of an append with the bytes it was written at, for the live readers to take without reading the file (`FeedPublished`) — or
- * none, when the file grew by more than the append wrote: another writer appended between the size read before and the one after, and
- * where in that range this append's lines arrived is not known, so nothing is vouched for and a reader reads the file. Pure.
- */
-export function publishedOf({ lines, before, after, leading }: FeedAppended) {
-  const sized = lines.map((line) => ({ line, size: Buffer.byteLength(`${JSON.stringify(line)}\n`) }));
-  const written = Buffer.byteLength(leading) + sized.reduce((a, b) => a + b.size, 0);
-  if (after !== before + written) return [];
-  let at = before + Buffer.byteLength(leading);
-  return sized.map(({ line, size }) => {
-    const from = at;
-    at += size;
-    return { from, to: at, line };
-  });
-}
 
 /**
  * A word the feed keeps, and the note beside it, when there is one: what one line of it says of a run or of a step. And, where the pass

@@ -5,7 +5,7 @@ import { ChatHeader } from './ChatHeader';
 /** The header of her chat: her face, her name, her line, and in her sheet the kit's icon buttons that open it as a page and close it. */
 const meta: Meta<typeof ChatHeader> = {
   title: 'Frame/ChatHeader',
-  args: { nemia: undefined, presence: UP, now: new Date('2026-10-15T17:40:00.000Z'), onClose: () => undefined },
+  args: { nemia: undefined, presence: UP, onClose: () => undefined },
 };
 export default meta;
 

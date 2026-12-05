@@ -46,6 +46,7 @@ const RESTING: NemiaLevel = {
   allows: [],
   factories: [],
   untrusted: null,
+  unkept: null,
 };
 
 /** The panel drawn in her sheet. */
@@ -60,21 +61,27 @@ export const Resting: StoryObj<typeof ChatPanel> = {
   args: { chat: CHAT, nemia: RESTING, presence: { ...UP, resting: true } },
   render,
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelector('[data-band="stopped"]')).toBeNull();
+    await expect(canvasElement.querySelector('[data-band="cannot-start"]')).toBeNull();
     await expect(canvasElement.querySelector('[placeholder]')?.getAttribute('placeholder')).toBe('Write to her; your message wakes her');
   },
 };
 
-/** Down: her folder untrusted, so no message wakes her; the band says why and where she is started. */
-export const Down: StoryObj<typeof ChatPanel> = {
+/** Cannot start: the keeper's last beat failed, so no message wakes her; the band holds its words. */
+export const CannotStart: StoryObj<typeof ChatPanel> = {
   args: {
     chat: CHAT,
-    nemia: { ...RESTING, state: 'untrusted', untrusted: 'Her harness did not take the trust of her folder: mend its file.' },
-    presence: { ...UP, down: true },
+    nemia: {
+      ...RESTING,
+      state: 'unkept',
+      unkept: { message: 'The runtime refused her task: mend its file.', since: '2026-10-15T12:05:00.000Z' },
+    },
+    presence: { ...UP, down: true, cannotStart: 'The runtime refused her task: mend its file.' },
   },
   render,
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelector('[data-band="stopped"]')).not.toBeNull();
+    const band = canvasElement.querySelector('[data-band="cannot-start"]');
+    await expect(band?.textContent).toContain('The runtime refused her task');
+    await expect(canvasElement.querySelector('[data-band="stopped"]')).toBeNull();
   },
 };
 

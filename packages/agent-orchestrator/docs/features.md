@@ -2497,6 +2497,8 @@ and every write she proposes is asked of the person at a prompt, over Remote Con
   before acting there, and no step is told it; this repository's is `NEMIA.md` at its root. What every agent hired into a factory is
   told is the factory's rules, written with `nemia factory words --rules`.
 
+Shipped: a keeper that cannot file her says so. A beat of the keeper that fails writes `nemia/unkept.json` (the refusal's words and when its beats began to fail) and, once, a `NemiaUnkept` line of the feed; she reads `unkept`; `nemia level` serves `unkept`, and her chat's presence carries `whyNot`, which the board's panel draws. The first beat that keeps her removes the record.
+
 Her machine, printed from her reader (`nemiaStateOf`) and her move (`nemiaMove`), and drawn by hand nowhere:
 
 <!-- diagram:nemia:begin — generated, from the repository's root: node -e "import('./packages/agent-orchestrator/src/nemia/nemia.ts').then((m) => console.log(m.nemiaDiagram()))" -->
@@ -2509,6 +2511,9 @@ stateDiagram-v2
   due --> due: drop
   untrusted --> due: trust
   untrusted --> untrusted: drop
+  unkept --> filed: file [above manual]
+  unkept --> talking: file [at manual]
+  unkept --> unkept: drop
   filed --> kept: subscribe
   filed --> filed: drop
   kept --> leaving: roll
@@ -2533,6 +2538,7 @@ stateDiagram-v2
   resting --> due: raised (by person)
   due --> resting: lowered (by person)
   untrusted --> resting: lowered (by person)
+  unkept --> resting: lowered (by person)
   filed --> talking: lowered (by person)
   filed --> stopped: ended (by engine)
   kept --> talking: lowered (by person)

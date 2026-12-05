@@ -17,6 +17,7 @@ export {
   REMOVED,
   LINE_WORDS,
   leftEndedLine,
+  unkeptLine,
   startedLine,
   upgraded,
 } from './feed.ts';

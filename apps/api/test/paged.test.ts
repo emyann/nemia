@@ -59,9 +59,9 @@ for (const id of RUNS)
 const CARDS = names('c-paged');
 for (const name of CARDS) write(path.join(root, 'inbox', `${name}.md`), `Do ${name}.\n`);
 
+/** The factories past the most, each with no volume: a factory's volumes are read for each factory on every page, which the list is not about. */
 const FACTORIES = names('f-paged');
-for (const name of FACTORIES)
-  write(path.join(root, 'factories', `${name}.json`), JSON.stringify({ volumes: [{ path: repo, readOnly: false }] }));
+for (const name of FACTORIES) write(path.join(root, 'factories', `${name}.json`), JSON.stringify({ volumes: [] }));
 
 const WORKFLOWS = names('wf-paged', SOME);
 const STEPS = WORKFLOWS.map((wf) => `${wf}/implement`);
@@ -215,33 +215,44 @@ test('every page read of READS is read here', () => {
   assert.deepEqual(pages.sort(), Object.keys(PAGES).sort());
 });
 
-test('every list answers a page of its default, at most its most however much is asked, and its continue reaches every object once', async () => {
-  const wrong: string[] = [];
-  for (const [read, { url, planted, before, after }] of Object.entries(PAGES)) {
+/**
+ * Each read of `PAGES` a test of its own, in the order `PAGES` names them, since your skills are planted and taken away before your
+ * agents are planted: walking every list in one test ran into the test's limit on a CI runner, the template and library reads costing a
+ * few seconds a page.
+ */
+test.each(Object.entries(PAGES))(
+  '%s answers a page of its default, at most its most however much is asked, and its continue reaches every object once',
+  async (read, { url, planted, before, after }) => {
+    const wrong: string[] = [];
     before?.();
-    const first = await pageOf(url);
-    if (first.items.length > LIST_PAGE.byDefault) wrong.push(`${read}: ${first.items.length} items where no limit is asked`);
-    const most = await pageOf(url, 'limit=10000');
-    if (most.items.length > LIST_PAGE.most) wrong.push(`${read}: ${most.items.length} items asked 10000`);
-    if (planted === undefined) continue;
-    if (first.items.length !== LIST_PAGE.byDefault || first.metadata.continue === undefined)
-      wrong.push(`${read}: a first page of ${first.items.length}, its continue ${first.metadata.continue ?? 'none'}`);
-    if (most.items.length < Math.min(planted.length, LIST_PAGE.most))
-      wrong.push(`${read}: ${most.items.length} items asked 10000 of ${planted.length} planted`);
-    const seen: string[] = first.items.map(nameOf);
-    for (let next = first.metadata.continue, pages = 0; next !== undefined && pages < 50; pages++) {
-      const page = await pageOf(url, `limit=${LIST_PAGE.most}&continue=${encodeURIComponent(next)}`);
-      seen.push(...page.items.map(nameOf));
-      next = page.metadata.continue;
+    try {
+      const first = await pageOf(url);
+      if (first.items.length > LIST_PAGE.byDefault) wrong.push(`${read}: ${first.items.length} items where no limit is asked`);
+      const most = await pageOf(url, 'limit=10000');
+      if (most.items.length > LIST_PAGE.most) wrong.push(`${read}: ${most.items.length} items asked 10000`);
+      if (planted !== undefined) {
+        if (first.items.length !== LIST_PAGE.byDefault || first.metadata.continue === undefined)
+          wrong.push(`${read}: a first page of ${first.items.length}, its continue ${first.metadata.continue ?? 'none'}`);
+        if (most.items.length < Math.min(planted.length, LIST_PAGE.most))
+          wrong.push(`${read}: ${most.items.length} items asked 10000 of ${planted.length} planted`);
+        const seen: string[] = first.items.map(nameOf);
+        for (let next = first.metadata.continue, pages = 0; next !== undefined && pages < 50; pages++) {
+          const page = await pageOf(url, `limit=${LIST_PAGE.most}&continue=${encodeURIComponent(next)}`);
+          seen.push(...page.items.map(nameOf));
+          next = page.metadata.continue;
+        }
+        const counted = new Map<string, number>();
+        for (const name of seen) counted.set(name, (counted.get(name) ?? 0) + 1);
+        const missing = planted.filter((name) => counted.get(name) !== 1);
+        if (missing.length > 0)
+          wrong.push(`${read}: ${missing.length} planted objects not reached once (${missing.slice(0, 3).join(', ')}…)`);
+      }
+    } finally {
+      after?.();
     }
-    const counted = new Map<string, number>();
-    for (const name of seen) counted.set(name, (counted.get(name) ?? 0) + 1);
-    const missing = planted.filter((name) => counted.get(name) !== 1);
-    if (missing.length > 0) wrong.push(`${read}: ${missing.length} planted objects not reached once (${missing.slice(0, 3).join(', ')}…)`);
-    after?.();
-  }
-  assert.deepEqual(wrong, []);
-});
+    assert.deepEqual(wrong, []);
+  },
+);
 
 test('a read named in PAGES is a page of READS', () => {
   for (const read of Object.keys(PAGES)) assert.equal(READS[read as ApiGetName].shape, 'page', read);

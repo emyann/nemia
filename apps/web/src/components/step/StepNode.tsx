@@ -17,6 +17,8 @@ import { TextLink } from '../look';
 import type { StepPartModel } from '../../lib/stepPart';
 import { PartGave } from './part/PartGave';
 import { Body, Label } from '@/components/ui/ds';
+import { cn } from '@/lib/utils';
+import { focusRing } from '@/components/ui/ds/utils';
 
 /**
  * `index` is the step's place in the run's order, which is the order the CLI's `ls` lists it in. `waitingOnYou` is whether the
@@ -352,7 +354,10 @@ export function SpecNode({
       data-spec
       data-node-kind={node?.kind}
       data-inspected={inspected || undefined}
-      className={`w-56 cursor-pointer overflow-hidden border border-outline bg-surface-container-low text-on-surface shadow-sm ${inspected ? 'ring-2 ring-ring' : 'hover:border-on-surface-variant in-focus-visible:ring-2 in-focus-visible:ring-ring'}`}
+      className={cn(
+        'w-56 cursor-pointer overflow-hidden border border-outline bg-surface-container-low text-on-surface shadow-sm',
+        focusRing({ className: inspected ? 'outline-solid' : 'hover:border-on-surface-variant in-focus-visible:outline-solid' }),
+      )}
     >
       <Handle type="target" position={targetPosition} isConnectable={false} className="opacity-0" />
 

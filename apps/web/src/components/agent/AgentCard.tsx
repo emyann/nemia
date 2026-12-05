@@ -4,6 +4,8 @@ import { definitionLink } from '../../lib/factoryAddress';
 import { AgentFace, FromBadge, RouteLink, Skills, UsedBy } from './AgentParts';
 import { personOf } from '@/lib/agentName';
 import { FactoryTags } from '../factory/FactoryTag';
+import { cn } from '@/lib/utils';
+import { focusRing } from '@/components/ui/ds/utils';
 
 /** The keys a character card shows, as its stats: what its sessions think with, how hard, and where they run. */
 const STATS: readonly AgentRoleKey[] = ['model', 'effort', 'harness'];
@@ -28,7 +30,10 @@ export function AgentCard({
       data-agent={agent.name}
       data-from={agent.from}
       data-agent-card
-      className="relative flex h-full flex-col overflow-hidden bg-surface-container-low text-on-surface shadow-sm ring-1 ring-on-surface/10 transition-shadow hover:shadow-md hover:ring-on-surface/20"
+      className={cn(
+        'relative flex h-full flex-col overflow-hidden bg-surface-container-low text-on-surface shadow-sm ring-1 ring-on-surface/10 transition-shadow hover:shadow-md hover:ring-on-surface/20',
+        focusRing({ className: 'has-[[data-card-link]:focus-visible]:outline-solid' }),
+      )}
     >
       <div className="flex justify-center bg-surface-container-highest pt-6 pb-4">
         <AgentFace name={agent.name} size={112} follows plate className="drop-shadow-sm" />
@@ -38,7 +43,8 @@ export function AgentCard({
           <h3 className="text-title-medium leading-tight">
             <RouteLink
               {...definitionLink('agent', agent.from, agent.name, place)}
-              className="outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring/50"
+              data-card-link
+              className="outline-none after:absolute after:inset-0"
             >
               {personOf(agent.name)}
             </RouteLink>

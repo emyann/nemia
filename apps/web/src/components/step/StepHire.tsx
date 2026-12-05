@@ -12,9 +12,10 @@ import { stepQuery, type PagePlace, type WorkflowStepPage } from '../../lib/api/
 import { invalidateHires } from '../../lib/agentWrites';
 import { AgentLink, RouteLink } from '../agent/AgentParts';
 import { YoursFolder } from '../workflow/WorkflowParts';
+import { cn } from '@/lib/utils';
+import { focusRing } from '@/components/ui/ds/utils';
 
-const LINK =
-  'underline decoration-outline underline-offset-2 outline-none hover:decoration-on-surface focus-visible:ring-2 focus-visible:ring-ring/50';
+const LINK = cn('underline decoration-outline underline-offset-2 hover:decoration-on-surface', focusRing());
 
 /** What a person asks of a step's hire: an agent hired into it, or the one hired fired. */
 type Ask = { kind: 'hire'; agent: string } | { kind: 'fire' };

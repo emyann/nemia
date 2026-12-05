@@ -494,7 +494,9 @@ e2e page*.
 - A colour means one of four things on the board (`yours`, `alive`, `rest`, `failure`): a use that means none of them is rest or
   plain ink; a caution is failure for a write refused, yours drawn light for what a person weighs, rest for a note. Selection, state
   and focus are ink: the theme's `secondary` and `tertiary` are, and the focus ring is the kit's `ring`, which the theme declares from
-  `secondary`.
+  `secondary`. Every ring is `focusRing()` (a hand-written one is refused, `apps/web/test/rings.test.ts`); where an ancestor holds the focus
+  (a React Flow node) or a descendant does (a stretched link), the trigger goes through it: `focusRing({ className: 'in-focus-visible:outline-solid' })`,
+  `'has-[[data-card-link]:focus-visible]:outline-solid'`.
 - Classes merge through `cn`, built from the kit's `twMergeConfig`: a `leading-*` written before a role in one merge is dropped, so write
   it after.
 - A ground on a child of a cut frame (the kit's `Card`, a table `Row`) paints the cut over, so it is given none (`bg-transparent`), and

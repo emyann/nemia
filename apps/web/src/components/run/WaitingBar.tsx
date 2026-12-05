@@ -12,6 +12,8 @@ import { BarPanel } from '../frame/BarPanel';
 import { Reading } from '@/components/look';
 import { Skeleton } from '@/components/ui/ds';
 import { troubleOf } from '@/lib/api/read';
+import { cn } from '@/lib/utils';
+import { focusRing } from '@/components/ui/ds/utils';
 
 /** One run waiting on you: its title, its factory and what it waits for, a link to its run's page at its gate, or at its top for none. */
 function WaitingRow({ row }: { row: BellRow }) {
@@ -23,7 +25,7 @@ function WaitingRow({ row }: { row: BellRow }) {
         search={{}}
         hash={bellHash(row)}
         data-waiting-run={row.run}
-        className="block space-y-1.5 border p-3 outline-none hover:bg-surface-container-highest focus-visible:ring-2 focus-visible:ring-ring/50"
+        className={cn('block space-y-1.5 border p-3 hover:bg-surface-container-highest', focusRing())}
       >
         <span className="block truncate text-body-medium font-medium" title={row.title}>
           {row.title}

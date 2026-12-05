@@ -247,7 +247,7 @@ test('the skills the sessions loaded are said after what they consumed, a read b
   ];
   assert.ok(
     order.every((n, i) => n >= 0 && (i === 0 || n > (order[i - 1] ?? -1))),
-    `${JSON.stringify(order)}`,
+    JSON.stringify(order),
   );
 });
 

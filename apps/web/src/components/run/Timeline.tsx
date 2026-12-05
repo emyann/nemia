@@ -12,7 +12,7 @@ type TaskSpan = NonNullable<StepTimelineTry['session']>;
 type TimelineTotal = RunDetail['timeline']['run'];
 
 /**
- * Where a run's time went, as the CLI's `decide` prints it: a row for each try's session and each try's check of every step, in the order
+ * Where a run's time went: a row for each try's session and each try's check of every step, in the order
  * the run keeps its steps — when it was filed, spawned and ended, how long it queued for a slot and ran, what its session used and what it
  * cost — then each round's total when its loop went round, named by its looping step where more than one loop did, and the run's, each with
  * what its sessions cost. The words are the api's, which are the package's; the times are the engine's instants, shown in this browser's
@@ -33,7 +33,8 @@ export function Timeline({ run }: { run: RunDetail }) {
       <Body size="small">
         Queued is filed → spawned: the wait for a slot. Ran is spawned → ended. A total sums its tasks, so steps side by side add up to more
         than its wall, first filed → last ended. A round's counts only the steps its loop files again. Cost is what the harness priced each
-        session at, once it ended; a check costs nothing.
+        session at, once it ended; a check costs nothing. A try that answered an earlier try's session ran a turn of it, counted in that
+        session's run time and cost.
       </Body>
       <div className="overflow-x-auto rounded border border-outline-variant">
         <Body size="small" component="div" className="contents">
@@ -81,7 +82,7 @@ export function Timeline({ run }: { run: RunDetail }) {
 
 const CELL = 'px-2 py-1 whitespace-nowrap';
 
-/** A try's label, as the CLI's `decide` prints it: `try 2 · round 2` past the first round. */
+/** A try's label: `try 2 · round 2` past the first round. */
 const tryLabel = (t: StepTimelineTry) => `try ${t.try}${t.round > 1 ? ` · round ${t.round}` : ''}`;
 
 function TryRow({ step, t }: { step: string; t: StepTimelineTry }) {
@@ -90,18 +91,18 @@ function TryRow({ step, t }: { step: string; t: StepTimelineTry }) {
       <SpanRow step={step} label={tryLabel(t)} task="session" span={t.session} used={t.used?.used ?? null} cost={t.used?.cost ?? null} />
     );
   return (
-    <tr data-step={step} data-try={t.try} data-task="session" data-at="rechecked">
+    <tr data-step={step} data-try={t.try} data-task="session" data-at={t.turn ? 'answered' : 'rechecked'}>
       <td className={`${CELL} font-medium`}>{step}</td>
       <td className={`${CELL} font-mono`}>{tryLabel(t)}</td>
       <td colSpan={7} className={`${CELL} text-on-surface-variant`}>
-        its session is try {t.sessionOf}'s, checked again
+        {t.said}
       </td>
     </tr>
   );
 }
 
 /**
- * A task's row: its instants and times, and for a session what it used and what it cost, in the CLI `decide`'s words — `not measured`,
+ * A task's row: its instants and times, and for a session what it used and what it cost, in the api's words — `not measured`,
  * never $0. The cost comes before what it used, which runs long, so a cost is in view without scrolling the table.
  */
 function SpanRow({

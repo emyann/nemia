@@ -1,6 +1,6 @@
 /**
  * A run's timeline (`timeline`), as one table: each try of each step filed, spawned and ended, its queue and its run, the run's totals
- * and each round's, said as the operator reads them (`timelineLines`, `timelineTotalLines`, `durationWord`), and its start
+ * and each round's, said as the operator reads them (`durationWord`), and its start
  * (`firstFiledAt`, `runStartedAt`). Pure: a hand-built record, the engine's views of its tasks and their filing times, no disk, no
  * engine. Its rows were the timeline's cases of `test/run.test.ts`, copied whole.
  */
@@ -10,7 +10,7 @@ import { durationWord } from '../usage/usage.ts';
 import type { StepSpec } from '../step/step.ts';
 import { run, step } from '../../test/assessed.ts';
 import { filedAlone, filedViews } from '../../test/filed.ts';
-import { firstFiledAt, runStartedAt, timeline, timelineLines, timelineTotalLines, type TaskClock } from './timeline.ts';
+import { firstFiledAt, runStartedAt, timeline, type TaskClock } from './timeline.ts';
 
 /** An instant `m` minutes and `s` seconds after 08:00 on the fixtures' day. */
 const clock = (m: number, s = 0) => new Date(Date.UTC(2026, 8, 13, 8, m, s)).toISOString();
@@ -141,14 +141,6 @@ describe("`timeline`: a run's tries on the clock, each filed, spawned and ended,
       },
       "the run's total is its sums (12s + 1s + 3s + 0s queued; 19m42s + 58s + 5m35s + 57s ran) and its wall, first filed to last ended",
     );
-
-    assert.deepEqual(timelineLines(t.steps.implement), [
-      'timeline  try 1        filed 08:00:00Z  spawned 08:00:12Z  ended 08:19:54Z  queued 12s  ran 19m42s  used 54 responses · 146 tool calls · 17M in · 210k out',
-      '          try 1 check  filed 08:19:56Z  spawned 08:19:57Z  ended 08:20:55Z  queued 1s  ran 58s',
-      '          try 2        filed 08:21:00Z  spawned 08:21:03Z  ended 08:26:38Z  queued 3s  ran 5m35s  used not measured',
-      '          try 2 check  filed 08:26:40Z  spawned 08:26:40Z  ended 08:27:37Z  queued 0s  ran 57s',
-    ]);
-    assert.deepEqual(timelineTotalLines(t), ['timeline  run  queued 16s  ran 27m12s  wall 27m37s'], "one round: the run's line alone");
   });
   test('a try still running has no end, says so, and holds the totals open: no wall, and its run time left out of the sum and named', () => {
     const { r, views, filed } = B4();
@@ -171,10 +163,7 @@ describe("`timeline`: a run's tries on the clock, each filed, spawned and ended,
       { at: 'running', endedAt: null, ranMs: null, queued: '5s', ran: 'still running, no end yet' },
     );
     assert.equal(running.check, null, 'a try whose check was never filed has no check on the clock');
-    assert.equal(
-      timelineLines(t.steps.implement).at(-1),
-      '          try 3        filed 08:30:00Z  spawned 08:30:05Z  no end yet, still running  queued 5s  used not measured',
-    );
+    assert.deepEqual([running.session!.filedAt, running.session!.spawnedAt, running.used], [clock(30), clock(30, 5), undefined]);
     assert.deepEqual([t.run.inFlight, t.run.wallMs, t.run.ran, t.run.wall], [1, null, '27m12s, 1 still running', 'still going']);
 
     views.set('t3', { state: { brief: 'filed', settled: null, attempts: [] } });
@@ -203,13 +192,9 @@ describe("`timeline`: a run's tries on the clock, each filed, spawned and ended,
       [t.steps.implement[0].check, t.steps.implement[0].session!.queued, t.steps.implement[0].session!.ran],
       [null, '4s', '9m00s'],
     );
-    assert.deepEqual(timelineTotalLines(t), ['timeline  run  queued 4s  ran 9m00s  wall 9m04s']);
+    assert.deepEqual([t.run.queued, t.run.ran, t.run.wall], ['4s', '9m00s', '9m04s']);
     assert.deepEqual(timeline(run({ implement: null }), new Map()).steps.implement, [], 'a step not filed has no try on the clock');
-    assert.deepEqual(
-      timelineTotalLines(timeline(run({ implement: null }), new Map())),
-      [],
-      'a run with nothing filed has no total to print',
-    );
+    assert.equal(timeline(run({ implement: null }), new Map()).run.tasks, 0, 'a run with nothing filed has no task to total');
   });
   test("a task held open that signed waits on a person, and nothing runs: it ended, as a settled one did — and answered, it ran each turn's time, never the night between", () => {
     const r = run({ implement: 't1' });
@@ -292,15 +277,11 @@ describe("`timeline`: a run's tries on the clock, each filed, spawned and ended,
       'the run time is still known: it is off the attempts',
     );
     assert.deepEqual([t.run.queued, t.run.wallMs, t.run.wall], ['not known', null, 'not known']);
-    assert.ok(!timelineTotalLines(t).some((line) => /queued 0s/.test(line)), timelineTotalLines(t).join('\n'));
 
     views.delete('c2');
     const lost = timeline(r, filedViews(views, B4().filed)).steps.implement[1].check!;
     assert.deepEqual([lost.at, lost.queued, lost.ran], ['unknown', 'not on the record', 'not on the record']);
-    assert.equal(
-      timelineLines(timeline(r, filedViews(views, B4().filed)).steps.implement).at(-1),
-      '          try 2 check  the engine has no record of c2',
-    );
+    assert.equal(lost.taskId, 'c2');
   });
   test('a run the cap on runs in flight held counts its wait as queued — `createdAt` to its first filing, or from the pass that held it on a run that waited on runs — and says `still waiting`, or `not known` where no view says the filing; a run the cap never held has no such wait', () => {
     const { r, views, filed } = B4();
@@ -320,10 +301,6 @@ describe("`timeline`: a run's tries on the clock, each filed, spawned and ended,
       [736_000, '12m16s', '27m37s'],
       "the run's queue is the tasks' 16s and the 12m wait for a slot; the wall is still first filed to last ended",
     );
-    assert.deepEqual(timelineTotalLines(t), [
-      'timeline  run slot  queued 12m00s',
-      '          run       queued 12m16s  ran 27m12s  wall 27m37s',
-    ]);
     assert.deepEqual(
       timeline({ ...held, after: ['a-1x2y'] }, filedViews(views, filed)).slot,
       { from: held.slotHeldAt, filedAt: clock(0), ms: 717_000, queued: '11m57s' },
@@ -336,17 +313,12 @@ describe("`timeline`: a run's tries on the clock, each filed, spawned and ended,
       [{ from: held.createdAt, filedAt: null, ms: null, queued: 'not known' }, 'not known'],
       'no filing on the view: not known, never 0',
     );
-    assert.equal(timelineTotalLines(unknown)[0], 'timeline  run slot  queued not known');
     const waiting = timeline({ ...run({ implement: null }), slotHeldAt: held.slotHeldAt }, new Map());
     assert.deepEqual([waiting.slot?.queued, waiting.run.queued], ['still waiting', '1 waiting']);
 
     const never = timeline(r, filedViews(views, filed));
     assert.equal(never.slot, null);
-    assert.deepEqual(
-      [never.run.queued, timelineTotalLines(never)],
-      ['16s', ['timeline  run  queued 16s  ran 27m12s  wall 27m37s']],
-      'as before',
-    );
+    assert.deepEqual([never.run.queued, never.run.ran, never.run.wall], ['16s', '27m12s', '27m37s'], 'as before');
   });
   test("a run's start is its first filing — of any try, check or step, whatever order the record and the steps name them in — and not its `createdAt`; `createdAt` only for a run started none of whose views says its filing", () => {
     const r = run(
@@ -418,7 +390,10 @@ describe("`timeline`: a run's tries on the clock, each filed, spawned and ended,
       "try 2's check did not finish, and a person rechecked it: try 3 is try 2's session with a check of its own",
     );
     assert.equal(t.run.tasks, 5, "t1, c1, t2, c2 and c3: try 2's session once");
-    assert.equal(timelineLines(t.steps.implement)[4], "          try 3        its session is try 2's, checked again");
+    assert.deepEqual(
+      t.steps.implement.map((x) => x.said),
+      [null, null, "its session is try 2's, checked again"],
+    );
 
     const looped = run(
       {},
@@ -457,17 +432,8 @@ describe("`timeline`: a run's tries on the clock, each filed, spawned and ended,
       ],
       "review loops back to implement: round 2's tries total apart from round 1's",
     );
-    assert.deepEqual(
-      timelineTotalLines(lt),
-      [
-        'timeline  round 1  queued 30s  ran 13m30s  wall 15m00s',
-        '          round 2  queued 1m10s  ran 6m50s  wall 9m00s',
-        '          run      queued 1m40s  ran 20m20s  wall 25m00s',
-      ],
-      "and the run's is both",
-    );
-    assert.equal(timelineLines(lt.steps.review)[1].startsWith('timeline'), false);
-    assert.match(timelineLines(lt.steps.review)[1], /^ {10}try 2 · round 2  filed 08:21:00Z/);
+    assert.deepEqual([lt.run.queued, lt.run.ran, lt.run.wall], ['1m40s', '20m20s', '25m00s'], "and the run's is both");
+    assert.equal(lt.steps.review[1].session!.filedAt, clock(21));
   });
   test('durations read as the operator measures them', () => {
     assert.deepEqual([0, 999, 58_000, 60_000, 1_182_000, 3_900_000, 90_061_000, -5].map(durationWord), [
@@ -526,11 +492,6 @@ describe("`timeline`: a run's tries on the clock, each filed, spawned and ended,
       "round 1's wall runs from implement at 08:11 to review at 08:25: not from plan's 08:00, and not to ship's 09:40",
     );
     assert.deepEqual([t.run.tasks, t.run.ran, t.run.wall], [6, '1h31m', '1h40m'], "plan and ship are in the run's");
-    assert.deepEqual(timelineTotalLines(t), [
-      'timeline  round 1  queued 0s  ran 13m00s  wall 14m00s',
-      '          round 2  queued 0s  ran 8m00s  wall 9m00s',
-      '          run      queued 0s  ran 1h31m  wall 1h40m',
-    ]);
     assert.deepEqual(
       timeline(r, filedViews(views, filed), []).rounds,
       [],
@@ -574,19 +535,12 @@ describe("`timeline`: a run's tries on the clock, each filed, spawned and ended,
       ],
       'two loops, implement and review then docs and proofread: their rounds are not the same rounds, and total apart',
     );
-    assert.deepEqual(
-      timelineTotalLines(bt).map((line) => line.slice(10).split('  ')[0]),
-      ['review round 1', 'review round 2', 'proofread round 1', 'proofread round 2', 'run'],
-      'each named by its looping step',
-    );
   });
-  test('a try on the timeline says what its session cost beside what it used, where the engine measured it', () => {
+  test('a try on the timeline carries what its session cost beside what it used, where the engine measured it', () => {
     const r = run({ implement: 't1' });
     const views = new Map([
       ['t1', task([[clock(0, 5), clock(0, 12), clock(19, 54)]], 'succeeded', { responses: 54, costUsd: 3.012, apiMs: 486_000 })],
     ]);
-    assert.deepEqual(timelineLines(timeline(r, filedViews(views, new Map([['t1', clock(0)]]))).steps.implement), [
-      'timeline  try 1  filed 08:00:00Z  spawned 08:00:12Z  ended 08:19:54Z  queued 12s  ran 19m42s  used 54 responses · tool calls not measured · tokens in not measured · tokens out not measured · api 8m06s · tools not measured  cost $3.01',
-    ]);
+    assert.equal(timeline(r, filedViews(views, new Map([['t1', clock(0)]]))).steps.implement[0].used?.costUsd, 3.012);
   });
 });

@@ -547,7 +547,7 @@ const appendSaid = (append: JournalShape['append']) =>
 
 /**
  * The feed under `root` rotated by its size when its head holds a file's worth of lines (`fileBytes`), after an append let the feed's
- * lock go. A rotation that fails is logged, never failed: the append was written, and the next append tries again.
+ * lock go. A rotation that fails is logged, never failed: the append was written, and the next append goes again.
  * @param root The store's folder.
  * @param lockWaitMs How long the rotation waits for the feed's lock, in milliseconds.
  * @param fileBytes How much of the feed one file holds.
@@ -567,7 +567,7 @@ const rotatedBySize = (root: string, lockWaitMs: number, fileBytes: number) =>
     }).pipe(
       Effect.catch((cause) =>
         Effect.logWarning(
-          `the feed's size rotation failed, and the next append tries again: ${cause instanceof Error ? cause.message : String(cause)}`,
+          `the feed's size rotation failed, and the next append goes again: ${cause instanceof Error ? cause.message : String(cause)}`,
         ),
       ),
     );

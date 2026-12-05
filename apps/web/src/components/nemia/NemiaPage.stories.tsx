@@ -51,6 +51,15 @@ export const SemiAuto: Story = {
   },
 };
 
+/** At Semi-auto, her session up with an older definition than the one Nemia ships: the line that says the keeper will restart it. */
+export const Outdated: Story = {
+  parameters: { a11y: { test: 'todo' } },
+  ...at({ ...nemiaLevel('semi-auto'), outdated: true }),
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText(/older definition/)).toBeVisible();
+  },
+};
+
 /** At Manual, her session stopped from outside: a way to a fresh one. */
 export const Stopped: Story = {
   parameters: { a11y: { test: 'todo' } },

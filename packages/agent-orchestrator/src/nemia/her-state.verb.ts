@@ -14,12 +14,13 @@ import { asked, tried, trustedFolder, type Engine } from '../runtime-client.ts';
 import { answersOwed, closesOwed, outboxOwed } from '../chat/say.verb.ts';
 import { upOf } from '../chat/index.ts';
 import { readAnswers, readOutbox } from '../chat/chat.store.ts';
-import { herTasks, nemiaDir, readLevel, readSession } from './level.store.ts';
+import { herTasks, nemiaDir, readLevel, readSession, shippedDefinition } from './level.store.ts';
 import {
   NEMIA_FLOOR,
   NEMIA_SELECTORS,
   NEMIA_SUBSCRIPTION,
   nemiaStateOf,
+  outdatedOf,
   type HerSubscription,
   type HerTask,
   type NemiaFacts,
@@ -56,7 +57,8 @@ const herSubscription = Effect.fn('herSubscription')(function* () {
  * factory's level, her current task's id and its view where it is filed, its record (`task`), her subscription (`subscribed`), whether
  * her session is live (`up`) and idle (`idle`), when each word was said to it (`said`), whether it holds a question open (`asking`)
  * and the chat an ask whose mark no longer says what became of its call (`closing`), her chat's answers, whether the keeper marked her
- * task seen ended with no rest (`stoppedMarked`), the facts her state is worked out of (`facts`) and the state (`state`).
+ * task seen ended with no rest (`stoppedMarked`), whether her open session was filed with another definition than the one shipped
+ * (`outdated`), the facts her state is worked out of (`facts`) and the state (`state`).
  * A read that threw is the refusal it was thrown as.
  * @param e The engine her task is read off.
  */
@@ -112,6 +114,7 @@ export const herState = (e: Engine) =>
       closing,
       answers,
       stoppedMarked: seen !== null,
+      outdated: outdatedOf(record, yield* tried(() => shippedDefinition())),
       facts,
       state: nemiaStateOf(facts, task, subscribed),
     };

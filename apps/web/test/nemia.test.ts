@@ -40,6 +40,7 @@ const nemiaLevel = (over: Partial<NemiaLevel> = {}) =>
     reach: [],
     bridge: null,
     state: 'resting',
+    outdated: false,
     spend: null,
     allows: [],
     factories: [],

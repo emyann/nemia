@@ -31,7 +31,21 @@ export type LevelFile = { level: Level; since: string; asked?: string; task?: st
  * and three marks of the current one, each an ISO time — when the keeper saw it idle after the last word said to it (`idleSince`), that
  * it put it to rest (`rested`), and that it saw it end with no rest of its own (`stoppedSeen`).
  */
-export type NemiaSession = { tasks: string[]; idleSince?: string; rested?: string; stoppedSeen?: string };
+export type NemiaSession = { tasks: string[]; definition?: string; idleSince?: string; rested?: string; stoppedSeen?: string };
+
+/**
+ * Whether her open session runs another definition than the one the store ships now: the record names a task, holds no rest and no end
+ * seen, and its fingerprint of the definition the task was filed with is absent (a task filed before the record kept one) or not
+ * `shipped`. Pure.
+ * @param record The keeper's record of her session, or undefined where it kept none.
+ * @param shipped The fingerprint of the definition the store ships now.
+ */
+export const outdatedOf = (record: NemiaSession | undefined, shipped: string) =>
+  record !== undefined &&
+  record.tasks.length > 0 &&
+  record.rested === undefined &&
+  record.stoppedSeen === undefined &&
+  record.definition !== shipped;
 
 /** The level a factory is worked on by her from: below it, her subscription carries none of its lines and admission denies her its runs. */
 export const NEMIA_FLOOR: Level = 'semi-auto';
@@ -117,7 +131,8 @@ const proper = (task: string | undefined, s: HerSubscription | undefined) =>
  * that ended with no rest marked once. Where it is open: put to rest where the keeper marked it so, or, with every factory at `manual`,
  * the conversation is quiet; a subscription not hers dropped and hers put while she operates (a factory above `manual`); and while the
  * keeper speaks to her session, the person's custom words said where they changed, the chat's words, her questions and the person's
- * answers carried where her session is up, and her session marked idle once. Pure.
+ * answers carried where her session is up, and her session marked idle once; where it was filed with another definition than the one
+ * shipped and nothing waits on it, only a roll: it ends, and the filing after it carries the new definition and the custom words. Pure.
  * @param keeping What the keeper reads of the levels, her folder, her record, her session and the chat.
  * @param task Her current task's record, or undefined where none is filed under the record's last id.
  * @param subscribed Her subscription, or undefined where she has none.
@@ -151,6 +166,8 @@ const quietNow = (k: Keeping) => k.quiet === true && k.idle === true && !waiting
 /** What the keeper says to her open session: custom words changed, and what the chat owes where her session is up; its idle mark. */
 const spoken = (k: Keeping) => {
   const up = k.up === true;
+  if (k.outdated === true && k.idle === true && !waiting(k) && k.asking !== true && k.closing !== true)
+    return ['roll'] satisfies NemiaAct[];
   return [
     ...(k.stale === true ? (['sayCustom'] as const) : []),
     ...(up && k.owed === true ? (['sayOutbox'] as const) : []),
@@ -278,6 +295,7 @@ export const nemiaMove: NemiaMoved = (from, act, above) => {
   if (act === 'subscribe') return edgeIf(from === 'filed', 'kept');
   if (act === 'drop') return staysIf(from !== 'kept');
   if (act === 'rest') return from === 'talking' ? edgeIf(true, 'leaving') : staysIf(from === 'leaving');
+  if (act === 'roll') return edgeIf(from === 'kept' || from === 'talking', 'leaving');
   if (act === 'markStopped') return staysIf(from === 'stopped');
   return staysIf(from === 'kept' || from === 'talking');
 };
@@ -325,6 +343,7 @@ const ACTS: Readonly<Record<NemiaAct, true>> = {
   subscribe: true,
   drop: true,
   rest: true,
+  roll: true,
   markStopped: true,
   markIdle: true,
   sayCustom: true,

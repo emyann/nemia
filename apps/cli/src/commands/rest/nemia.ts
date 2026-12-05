@@ -54,7 +54,12 @@ export function levelLines(data: Level) {
   const head = `Nemia: the store at ${data.level}${data.since === null ? '' : ` since ${data.since}`}`;
   const factories = ['factories (a raise ends by itself, read as it passes):', ...data.factories.map((row) => `  ${factoryWords(row)}`)];
   const spent = data.spend === null ? [] : [spendLine(data.spend)];
-  const state = [`she is ${data.state}: ${STATE_LINES[data.state]}`];
+  const state = [
+    `she is ${data.state}: ${STATE_LINES[data.state]}`,
+    ...(data.outdated
+      ? ['her session runs an older definition than the one shipped: the keeper files her again with it once nothing waits on her']
+      : []),
+  ];
   const trust = data.untrusted === null ? [] : [untrustedLine(data.untrusted)];
   const reach = data.reach.length ? ['reach her:', ...data.reach.map((line) => `  ${line}`)] : [];
   const allows = data.allows.length

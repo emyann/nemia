@@ -35,6 +35,8 @@ import { subscriptionController } from '../controller/subscription.verb.ts';
 import { DAEMON_STARTED, startedLine } from '../feed/index.ts';
 import { emitDaemonStarted, FEED_FOLLOW_BEATS, FEED_FOLLOW_LINES, FEED_FOLLOW_READS } from '../feed/feed.verb.ts';
 import { nemiaController } from '../controller/nemia.verb.ts';
+import { readSession, shippedDefinition } from '../nemia/level.store.ts';
+import { outdatedOf } from '../nemia/nemia.ts';
 import { programController } from '../controller/program.verb.ts';
 import { factoryController } from '../controller/factory.verb.ts';
 import { free } from '../forget/prune/free.verb.ts';
@@ -120,6 +122,19 @@ export const askedModels = Effect.fn('askedModels')(function* (
     yield* Effect.try({ try: () => recordModels(home, name, listed, at), catch: (err) => err }).pipe(Effect.catch(() => Effect.void));
   }
 });
+
+/**
+ * Whether her open session runs an older definition than the one shipped, read afresh from her record when the pass asks (`outdatedOf`),
+ * for the feed to say; undefined where the record or the folder cannot be read, so nothing is said.
+ * @param home The store's home folder, whose `nemia/session.json` the keeper alone writes.
+ */
+const nemiaRead = (home: string) => () => {
+  try {
+    return { outdated: outdatedOf(readSession(home), shippedDefinition()) };
+  } catch {
+    return undefined;
+  }
+};
 
 /**
  * `askedModels` of every harness at once and every `MODELS_EVERY_MS` after, for as long as its scope lasts.
@@ -481,7 +496,7 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
     let said = NOTHING_SAID;
     return yield* runController(
       every,
-      { repo, quota: () => reading, disk: () => measured, readiness: () => ready },
+      { repo, quota: () => reading, disk: () => measured, readiness: () => ready, nemia: nemiaRead(home) },
       stillOwned(home, taken.held, holder),
       (pass) =>
         Effect.gen(function* () {

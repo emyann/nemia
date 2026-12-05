@@ -20,6 +20,7 @@ import {
   readNemia,
   readSession,
   sessionFile,
+  shippedDefinition,
   storeDenies,
   writeLevel,
   writeSession,
@@ -157,5 +158,43 @@ describe("the keeper's record of her session: hers to read, never to write, and 
     assert.equal(nemiaChatPlace(root).wakes, false);
     writeUntrusted(root, undefined);
     assert.equal(nemiaChatPlace(root).wakes, true);
+  });
+});
+
+describe('`shippedDefinition`: the fingerprint of the plugin folder she ships', () => {
+  let dir!: string;
+  const put = (file: string, text: string) => {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    fs.writeFileSync(path.join(dir, file), text);
+  };
+  beforeAll(() => {
+    dir = scratch('wf-nemia-definition-');
+    put('agents/nemia.md', 'her definition');
+    put('skills/recap/SKILL.md', 'recap');
+    put('skills/verbs/SKILL.md', 'verbs');
+  });
+  test('the same folder gives the same fingerprint, sixteen hex characters', () => {
+    assert.match(shippedDefinition(dir), /^[0-9a-f]{16}$/);
+    assert.equal(shippedDefinition(dir), shippedDefinition(dir));
+  });
+  test('one byte of a skill, her definition or a file added each move it', () => {
+    const before = shippedDefinition(dir);
+    put('skills/recap/SKILL.md', 'recaP');
+    const skill = shippedDefinition(dir);
+    put('agents/nemia.md', 'her definition, changed');
+    const definition = shippedDefinition(dir);
+    put('skills/extra/SKILL.md', 'extra');
+    const added = shippedDefinition(dir);
+    assert.equal(new Set([before, skill, definition, added]).size, 4);
+  });
+  test('the shipped folder reads', () => {
+    assert.match(shippedDefinition(), /^[0-9a-f]{16}$/);
+  });
+  test('a record reads its definition, and keeps it absent where the file has none', () => {
+    const root = scratch('wf-nemia-definition-record-');
+    writeSession(root, { tasks: ['nemia-1'], definition: 'abc' });
+    assert.equal(readSession(root)?.definition, 'abc');
+    writeSession(root, { tasks: ['nemia-1'] });
+    assert.equal(readSession(root)?.definition, undefined);
   });
 });

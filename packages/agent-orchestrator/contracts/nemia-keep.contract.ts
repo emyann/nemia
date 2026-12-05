@@ -113,10 +113,9 @@ const speaking = (k: Keeping, t: HerTask | undefined, s: HerSubscription | undef
 const stoppedUnheard = (k: Keeping, t: HerTask | undefined) => t !== undefined && !isOpen(t) && k.rested !== true && k.heard !== true;
 
 /** Nothing waits on her session: idle between turns, no word of the person's owed, no answer to carry, no question of hers open. */
-const nothingWaits = (k: Keeping) =>
-  k.idle === true && k.owed !== true && k.answered !== true && k.asking !== true && k.closing !== true;
+const nothingWaits = (k: Keeping) => k.idle === true && k.owed !== true && k.answered !== true && k.asking !== true && k.closing !== true;
 
-/** Her session is to be rolled: one the keeper speaks to, filed with a definition other than the one shipped now, and nothing waits on it. */
+/** Her session is to be rolled: one the keeper speaks to, filed with another definition than the one shipped, and nothing waits on it. */
 const rollDue = (k: Keeping, t: HerTask | undefined, s: HerSubscription | undefined) =>
   speaking(k, t, s) && k.outdated === true && nothingWaits(k);
 

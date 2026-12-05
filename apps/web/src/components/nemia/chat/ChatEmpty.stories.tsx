@@ -20,6 +20,7 @@ const NEMIA: NemiaLevel = {
   reach: [],
   bridge: null,
   state: 'kept',
+  outdated: false,
   spend: null,
   allows: [],
   factories: [],

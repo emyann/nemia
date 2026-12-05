@@ -43,6 +43,7 @@ export const ROOTS = [
   'apps/web/src/lib/feedMove.ts',
   'apps/web/src/lib/fieldWidget.ts',
   'apps/web/src/lib/frameFold.ts',
+  'apps/web/src/lib/lifecyclePath.ts',
   'apps/web/src/lib/nowChip.ts',
   'apps/web/src/lib/ownRows.ts',
   'apps/web/src/lib/proposals.ts',

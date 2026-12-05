@@ -89,7 +89,7 @@ export function RunCanvas(props: Props) {
 
   if (computed instanceof Error) {
     return (
-      <Body size="medium" className="rounded border border-failure px-3 py-2 text-failure">
+      <Body size="medium" className="border border-failure px-3 py-2 text-failure">
         {computed.message}
       </Body>
     );
@@ -160,6 +160,23 @@ function ArrangeHint() {
         Drag to arrange · kept in this browser
       </Body>
     </Panel>
+  );
+}
+
+/**
+ * The minimap, drawn smaller than React Flow's own so it covers no node, its nodes square as the board's are.
+ * @param cancelled whether the run was cancelled
+ * @param held whether the run is held
+ */
+function Overview({ cancelled, held }: { cancelled: boolean; held: boolean }) {
+  return (
+    <MiniMap<StepFlowNode>
+      pannable
+      zoomable
+      style={{ width: 128, height: 88 }}
+      nodeBorderRadius={0}
+      nodeColor={(node) => stepMinimapFill[stepState(node.data.step, cancelled, held)]}
+    />
   );
 }
 
@@ -260,12 +277,7 @@ function Canvas({ run, computed }: Props & { computed: ReadonlyMap<string, Point
         <Background variant={BackgroundVariant.Dots} gap={16} />
         <Controls showInteractive={false} />
         <CanvasLegend className="mr-40 ml-14" />
-        <MiniMap<StepFlowNode>
-          pannable
-          zoomable
-          style={{ width: 128, height: 88 }}
-          nodeColor={(node) => stepMinimapFill[stepState(node.data.step, runCancelled, runHeld)]}
-        />
+        <Overview cancelled={runCancelled} held={runHeld} />
       </ReactFlow>
     </div>
   );

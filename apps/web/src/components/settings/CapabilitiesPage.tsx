@@ -56,7 +56,7 @@ export function CapabilitiesReading() {
       {SECTIONS_READ.map((rows, at) => (
         <div key={at} className="space-y-3">
           <Skeleton className="w-28 text-title-small" />
-          <div className="divide-y divide-outline-variant rounded-lg border border-outline-variant">
+          <div className="divide-y divide-outline-variant border border-outline-variant">
             {Array.from({ length: rows }, (_, row) => (
               <div key={row} className="px-3 py-2">
                 <ReadingLines widths={['w-40', 'w-3/4']} className="text-body-medium" />
@@ -87,7 +87,7 @@ export function CapabilitiesPage({ place: search }: { place: PagePlace }) {
       <LibraryCount />
 
       {warnings.map((warning) => (
-        <p key={warning} className="rounded bg-surface-container-highest px-3 py-2 text-body-medium text-on-surface-variant">
+        <p key={warning} className="bg-surface-container-highest px-3 py-2 text-body-medium text-on-surface-variant">
           {warning}
         </p>
       ))}
@@ -249,13 +249,13 @@ function Section({ title, count, empty, children }: { title: string; count: numb
         {title}
         <span
           data-count
-          className="rounded-full bg-surface-container-highest px-2 py-0.5 font-mono text-body-small leading-none tabular-nums text-on-surface-variant"
+          className="bg-surface-container-highest px-2 py-0.5 font-mono text-body-small leading-none tabular-nums text-on-surface-variant"
         >
           {count}
         </span>
       </h2>
       {count > 0 ? (
-        <ul className="divide-y divide-outline-variant rounded-lg border border-outline-variant">{children}</ul>
+        <ul className="divide-y divide-outline-variant border border-outline-variant">{children}</ul>
       ) : (
         <p className="text-body-medium text-on-surface-variant">{empty}</p>
       )}
@@ -316,7 +316,7 @@ function ServerRow({ server }: { server: McpServer }) {
       {notAsked && <p className="text-body-medium text-on-surface-variant">{notAsked}</p>}
 
       {error && (
-        <pre className="whitespace-pre-wrap break-words rounded bg-failure-container p-2 font-mono text-body-small leading-snug text-on-failure-container">
+        <pre className="whitespace-pre-wrap break-words bg-failure-container p-2 font-mono text-body-small leading-snug text-on-failure-container">
           {error}
         </pre>
       )}

@@ -37,7 +37,7 @@ export function StatTile({
           tabIndex={0}
           aria-label={`${label} ${value}`}
           data-stat-tile={name}
-          className={cn('inline-flex rounded-[14px]', focusRing())}
+          className={cn('inline-flex rounded-sticker', focusRing())}
         >
           {tile}
         </span>

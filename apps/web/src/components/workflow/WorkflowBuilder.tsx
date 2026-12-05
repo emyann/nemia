@@ -248,7 +248,7 @@ export function WorkflowBuilder({ workflow, onClose }: { workflow: WorkflowListi
           </ReactFlow>
         </div>
 
-        <aside aria-label="Step" className="min-w-0 rounded border border-outline-variant p-3">
+        <aside aria-label="Step" className="min-w-0 border border-outline-variant p-3">
           {form.error ? (
             <ReadTrouble what="the keys a step may set" error={form.error} className="text-body-small" />
           ) : !form.data ? (
@@ -294,7 +294,7 @@ function BuilderToolbar(props: {
     <div role="toolbar" aria-label={`Build ${name}`} className="flex flex-wrap items-center gap-2">
       <span
         data-unsaved={dirty || undefined}
-        className={`rounded-full px-2 py-0.5 text-body-small font-medium ${dirty ? ringed.yours : 'bg-surface-container-highest text-on-surface-variant'}`}
+        className={`px-2 py-0.5 text-body-small font-medium ${dirty ? ringed.yours : 'bg-surface-container-highest text-on-surface-variant'}`}
       >
         {dirty ? 'Unsaved changes' : 'Saved'}
       </span>
@@ -366,7 +366,7 @@ function KeysReading() {
       {[0, 1, 2].map((at) => (
         <div key={at} className="flex flex-col gap-1">
           <Skeleton className="w-20 text-label-medium" />
-          <Skeleton shape="rectangle" className="h-9 rounded-none" />
+          <Skeleton shape="rectangle" className="h-9" />
         </div>
       ))}
     </Reading>
@@ -387,7 +387,7 @@ function KeysReading() {
 export function SaveRefused({ refusal, rereading, onReread }: { refusal: BuildRefusal; rereading: boolean; onReread: () => void }) {
   const nothingWritten = refusal.status !== null && refusal.status < 500;
   return (
-    <div data-refused className="space-y-1 rounded border border-failure bg-failure-container px-3 py-2">
+    <div data-refused className="space-y-1 border border-failure bg-failure-container px-3 py-2">
       <p className="text-body-medium font-medium text-on-failure-container">
         {nothingWritten ? (
           <>
@@ -442,7 +442,7 @@ function AddStep({
   return (
     <form
       aria-label="Add a step"
-      className="space-y-2 rounded border border-dashed border-outline p-3"
+      className="space-y-2 border border-dashed border-outline p-3"
       onSubmit={(event) => {
         event.preventDefault();
         if (!nameRefusal(steps, name) && body.trim()) onAdd(name, body);

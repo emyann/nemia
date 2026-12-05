@@ -1185,10 +1185,8 @@ Its arguments:
     rounds, a cap) is asked of you, and a write that cannot be undone or
     changes your settings or a factory; the rest is hers. auto is semi-auto,
     but an answer your confirmed list allows in the run's state is given
-    unasked (nemia policy <agent>), in a session of hers filed since auto came:
-    one kept from before asks every answer until filed again (manual, then
-    auto once it is off). A factory at manual is left alone, and her session
-    stops once none is above manual
+    unasked (nemia policy <agent>). A factory at manual is left alone, and her
+    session stops once none is above manual
 ```
 
 Reads where Nemia is: the store's level and since when, her task and its session, how a person reaches her, what her ended sessions cost, and each factory's level. Answers NemiaLevel.
@@ -1207,10 +1205,8 @@ Calls `GET /api/level`.
     rounds, a cap) is asked of you, and a write that cannot be undone or
     changes your settings or a factory; the rest is hers. auto is semi-auto,
     but an answer your confirmed list allows in the run's state is given
-    unasked (nemia policy <agent>), in a session of hers filed since auto came:
-    one kept from before asks every answer until filed again (manual, then
-    auto once it is off). A factory at manual is left alone, and her session
-    stops once none is above manual
+    unasked (nemia policy <agent>). A factory at manual is left alone, and her
+    session stops once none is above manual
 ```
 
 Sets the store's level, or a factory's default, raised for a stretch or its raise ended, as the body says. Answers NemiaLevel, where she is after.

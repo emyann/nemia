@@ -43,10 +43,10 @@ export function ContextPicker({
       {runs.error ? (
         <ReadTrouble what="the runs to read" error={runs.error} size="small" />
       ) : !listed ? (
-        <Reading label="Reading the runs…" className="divide-y divide-outline-variant rounded border border-outline">
+        <Reading label="Reading the runs…" className="divide-y divide-outline-variant border border-outline">
           {[0, 1, 2].map((at) => (
             <Body size="medium" component="div" key={at} className="flex items-center gap-2 px-2 py-1">
-              <Skeleton shape="rectangle" className="size-4 rounded-none" />
+              <Skeleton shape="rectangle" className="size-4" />
               <Skeleton className="flex-1" />
               <Skeleton className="w-16" />
             </Body>
@@ -55,7 +55,7 @@ export function ContextPicker({
       ) : !listed.length ? (
         <Body size="small">No run to read.</Body>
       ) : (
-        <ul aria-label="Runs to read" className="max-h-44 divide-y divide-outline-variant overflow-y-auto rounded border border-outline">
+        <ul aria-label="Runs to read" className="max-h-44 divide-y divide-outline-variant overflow-y-auto border border-outline">
           {listed.map((run) => (
             <li key={run.id} data-run={run.id}>
               <Checkbox
@@ -97,7 +97,7 @@ export function ContextPicker({
 export function ConcludedPreview({ run }: { run: string }) {
   const concluded = useQuery(concludedQuery(run));
   return (
-    <section data-concluded={run} className="space-y-1 rounded border border-outline-variant p-2">
+    <section data-concluded={run} className="space-y-1 border border-outline-variant p-2">
       <Body size="small" component="h4" colorRole="on-surface-variant" className="flex flex-wrap items-center gap-2">
         <span>
           What <span className="font-mono">{run}</span> hands
@@ -111,14 +111,14 @@ export function ConcludedPreview({ run }: { run: string }) {
       {concluded.error ? (
         <ReadTrouble what="what it concluded" error={concluded.error} size="small" />
       ) : !concluded.data ? (
-        <Reading label="Reading what it concluded…" className="rounded p-2">
+        <Reading label="Reading what it concluded…" className="p-2">
           <Body size="small" component="div" className="contents">
             <ReadingLines widths={['w-full', 'w-5/6', 'w-1/2']} />
           </Body>
         </Reading>
       ) : (
         <Body size="small" component="div" className="contents">
-          <Markdown level={5} className="max-h-60 overflow-y-auto rounded bg-surface-container-highest/60 p-2">
+          <Markdown level={5} className="max-h-60 overflow-y-auto bg-surface-container-highest/60 p-2">
             {concluded.data.section}
           </Markdown>
         </Body>

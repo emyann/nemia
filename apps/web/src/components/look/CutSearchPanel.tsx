@@ -70,7 +70,7 @@ function Keyed({ item, label }: { item: CutSearchItem; label: string }) {
   if (key === '') return <Marked label={label} words={item.words} />;
   if (item.key === 'chip') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-shape-small border border-outline-variant px-2">
+      <span className="inline-flex items-center gap-1 border border-outline-variant px-2">
         <Key>{key}</Key> {value}
       </span>
     );
@@ -167,7 +167,7 @@ export function CutSearchPanel({ sections }: { sections: readonly CutSearchSecti
                 <ListBoxItem
                   id={item.id}
                   textValue={item.label}
-                  className={cn(CHOICE, item.look === 'button' && 'mx-3 my-1 rounded-shape-small border border-outline')}
+                  className={cn(CHOICE, item.look === 'button' && 'mx-3 my-1 border border-outline')}
                 >
                   <Line item={item} />
                 </ListBoxItem>

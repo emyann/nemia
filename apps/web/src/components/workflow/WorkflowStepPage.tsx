@@ -28,7 +28,7 @@ export function WorkflowStepPage({ from, workflow, step, place }: { from: string
           </span>
           <span
             data-from={page.from}
-            className={`rounded-full px-2 py-0.5 text-body-small leading-none font-medium ${
+            className={`px-2 py-0.5 text-body-small leading-none font-medium ${
               page.from === 'user' ? container.grey : 'bg-surface-container-highest text-on-surface-variant'
             }`}
           >

@@ -33,7 +33,7 @@ export const InAWord: StoryObj<typeof Pending> = {
   args: { size: 14 },
   render: (args) => (
     <div style={ON_CARD}>
-      <span className="inline-flex items-center gap-1 rounded-shape-full bg-surface-container-highest px-2 py-0.5 text-label-medium">
+      <span className="inline-flex items-center gap-1 bg-surface-container-highest px-2 py-0.5 text-label-medium">
         <Pending {...args} />
         Running
       </span>

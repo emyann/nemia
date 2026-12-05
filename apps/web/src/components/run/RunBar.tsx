@@ -49,7 +49,7 @@ export function RunBody({ id, run, error }: { id: string; run: RunDetail | undef
               <Pressable
                 data-step={step.name}
                 onPress={() => onStep(step.name)}
-                className="flex w-full items-center justify-between gap-3 rounded px-2 py-1"
+                className="flex w-full items-center justify-between gap-3 px-2 py-1"
               >
                 <span className="min-w-0 truncate font-mono text-body-small">{step.name}</span>
                 <StatusChip codes={step} runCancelled={run.cancelledAt !== null} runHeld={run.holding != null} />

@@ -126,14 +126,14 @@ export function TryRun({ id }: { id: string }) {
     return error instanceof Error ? (
       <ReadTrouble what={`the try ${id}`} error={error} className="text-body-small text-on-surface-variant" />
     ) : (
-      <Reading label="Reading the try…" className="rounded border border-outline-variant px-3 py-2">
+      <Reading label="Reading the try…" className="border border-outline-variant px-3 py-2">
         <ReadingLines widths={['w-1/2', 'w-5/6']} className="text-body-small" />
       </Reading>
     );
   const step = run.steps[0];
   const spent = step ? costText(step) : null;
   return (
-    <div data-try={id} className="space-y-2 rounded border border-outline-variant px-3 py-2">
+    <div data-try={id} className="space-y-2 border border-outline-variant px-3 py-2">
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body-small text-on-surface-variant">
         <span>The latest try, {link}:</span>
         {step && <StatusChip codes={step} runCancelled={run.cancelledAt !== null} runHeld={run.holding != null} />}

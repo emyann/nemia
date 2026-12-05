@@ -46,10 +46,7 @@ export function FixRun({
     <CutFrame hue={drawn.hue} size={12}>
       <section data-fix-run={need} data-fix-phase={phase} aria-label={`The fix of ${need}`} className="flex flex-col gap-3 p-4">
         <header className="flex flex-wrap items-center gap-2">
-          <span
-            data-fix-word
-            className={cn('inline-flex items-center gap-1 rounded-shape-full px-2 py-0.5 text-label-medium', drawn.className)}
-          >
+          <span data-fix-word className={cn('inline-flex items-center gap-1 px-2 py-0.5 text-label-medium', drawn.className)}>
             {Icon === null ? <Pending size={14} /> : <Icon aria-hidden className="size-3.5" />}
             {drawn.word}
           </span>

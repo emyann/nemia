@@ -36,7 +36,7 @@ function TriggerRow({
   const cards = t.spec.when.kind === 'cards';
   const clashes = t.status.clashes ?? [];
   return (
-    <li data-factory-trigger={t.metadata.name} className="flex flex-col gap-2 rounded-shape-medium border border-outline-variant p-3">
+    <li data-factory-trigger={t.metadata.name} className="flex flex-col gap-2 border border-outline-variant p-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-title-small">{t.metadata.name}</span>
         <Tag variant="outlined">{cards ? 'cards' : 'time'}</Tag>

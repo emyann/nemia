@@ -132,7 +132,7 @@ function StepHead({
       </div>
 
       {refused && (
-        <div data-refused-here className="space-y-1 rounded border border-failure bg-failure-container px-2 py-1.5">
+        <div data-refused-here className="space-y-1 border border-failure bg-failure-container px-2 py-1.5">
           <p className="text-body-small font-medium text-on-failure-container">The last save was refused for {name}:</p>
           <p className="font-mono text-body-small whitespace-pre-wrap break-words text-on-failure-container">{refused}</p>
         </div>
@@ -474,7 +474,7 @@ function SchemaInput({
         <SelectItem id={PASTE} label="Paste a schema…" />
       </Select>
       {pasted && (
-        <div className="space-y-2 rounded-shape-small border border-dashed border-outline p-2">
+        <div className="space-y-2 border border-dashed border-outline p-2">
           <TextField
             label="Written on save as"
             value={pasted.file}

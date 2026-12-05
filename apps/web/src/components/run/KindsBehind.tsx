@@ -26,7 +26,7 @@ export function KindsBehind({ run }: { run: RunDetail }) {
       <section
         aria-label="The revisions this run is behind on"
         data-kinds-behind={kinds.length}
-        className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded border border-outline px-3 py-2 text-on-surface"
+        className="flex flex-wrap items-center gap-x-3 gap-y-2 border border-outline px-3 py-2 text-on-surface"
       >
         <p className="text-on-surface-variant">
           The files have moved past what this run resolved.{' '}

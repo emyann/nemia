@@ -31,7 +31,7 @@ export function MachineEdge({ data, markerEnd }: EdgeProps<MachineFlowEdge>) {
           data-route={data.id}
           data-taken={data.taken || undefined}
           data-dashed={data.dashed || undefined}
-          className={`absolute overflow-hidden rounded border bg-surface-container-low ${data.taken ? 'border-alive' : 'border-outline-variant'}`}
+          className={`absolute overflow-hidden border bg-surface-container-low ${data.taken ? 'border-alive' : 'border-outline-variant'}`}
           style={{
             width: label.width,
             height: label.height,

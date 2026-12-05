@@ -65,10 +65,7 @@ function PhaseTag({ phase }: { phase: keyof typeof PHASE }) {
   const drawn = PHASE[phase];
   const Icon = drawn.icon;
   return (
-    <span
-      data-upgrade-word
-      className={cn('inline-flex items-center gap-1 rounded-shape-full px-2 py-0.5 text-label-medium', drawn.className)}
-    >
+    <span data-upgrade-word className={cn('inline-flex items-center gap-1 px-2 py-0.5 text-label-medium', drawn.className)}>
       {Icon === null ? <Pending size={14} /> : <Icon aria-hidden className="size-3.5" />}
       {drawn.word}
     </span>
@@ -438,7 +435,7 @@ function ReleaseUnread({ error }: { error: unknown }) {
       {error == null ? (
         <Reading label="Reading the server’s release…" className="flex flex-col gap-2">
           <ReadingLines widths={['w-64', 'w-1/2']} className="text-body-medium" />
-          <Skeleton shape="rectangle" className="h-10 w-36 rounded-none" />
+          <Skeleton shape="rectangle" className="h-10 w-36" />
         </Reading>
       ) : (
         <p className="text-body-medium break-words text-on-surface-variant">

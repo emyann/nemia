@@ -53,7 +53,7 @@ function CheckRow({
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className={cn('inline-flex items-center gap-1 rounded-shape-full px-2 py-0.5 text-label-medium', mark.className)}>
+            <span className={cn('inline-flex items-center gap-1 px-2 py-0.5 text-label-medium', mark.className)}>
               {check.state === 'running' ? <Pending size={14} /> : <Icon aria-hidden className="size-3.5" />}
               {mark.word}
             </span>

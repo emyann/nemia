@@ -35,7 +35,7 @@ function UnjudgedCard({ run }: { run: UnjudgedRun }) {
         aria-label={run.id}
         data-run={run.id}
         data-unreadable=""
-        className="overflow-visible rounded-none bg-transparent shadow-none"
+        className="overflow-visible bg-transparent shadow-none"
         classNames={{ content: 'gap-3 p-6' }}
       >
         <div className="flex flex-wrap items-center gap-2">

@@ -359,6 +359,8 @@ const waitKey = (factory: string, card: string) => `Wait/${factory}/${card}`;
 /** Where the fold keeps the store's readiness last said: no `Run/` or `Step/` key, as `levelKey`, so no `removed` forgets it. */
 const READINESS_KEY = 'Readiness/store';
 
+/** Where the fold keeps the word last said of her session's definition, a key of its own as `READINESS_KEY` is. */
+const NEMIA_KEY = 'Nemia/session';
 /**
  * Where the fold counts one occurrence of a one-shot: the reason its word names, what the line is about (`foldKey`'s shape, so `forget`
  * reads the run off it), the try it belongs to, and the note that tells one occurrence from another — the note last, so `holdOnce` reads
@@ -440,6 +442,7 @@ function foldStore(fold: FeedFold, l: StoreLine) {
   const factory = l.labels?.factory;
   if (reason === 'LevelChanged' && factory !== undefined) fold.said.set(levelKey(factory), saidOf(l));
   if (reason === 'NotReady' || reason === 'Ready') fold.said.set(READINESS_KEY, { ...saidOf(l), reason });
+  if (reason === 'NemiaOutdated' || reason === 'NemiaCurrent') fold.said.set(NEMIA_KEY, { ...saidOf(l), reason });
 }
 
 /**
@@ -804,6 +807,26 @@ function readinessLines(fold: FeedFold, at: string, read: FeedReadiness) {
   return [upgraded({ at, store: STORE, ...saidKeys(due), involved: STORE_INVOLVED, labels: {}, reason: due.reason }) as StoreLine];
 }
 
+/** Whether her open session runs an older definition than the one built into the store, as the daemon last read it (`outdatedOf`). */
+export type FeedNemia = { outdated: boolean };
+
+/**
+ * The line her session's definition owes the feed: `definition behind` where it is outdated and the feed did not last say so,
+ * `definition current` where it is not and the feed last said behind, else none. A standing word kept in the fold under `NEMIA_KEY`, as
+ * the readiness is, so a restarted daemon says nothing twice and a session never called behind is never said current. Pure.
+ * @param fold What the feed has said so far.
+ * @param at When the pass writes, an ISO time.
+ * @param read Whether her session runs an older definition, as the daemon read it.
+ */
+function nemiaLines(fold: FeedFold, at: string, read: FeedNemia) {
+  const behind = fold.said.get(NEMIA_KEY)?.reason === 'NemiaOutdated';
+  if (read.outdated === behind) return [];
+  const due: FeedSaid = read.outdated
+    ? { word: LINE_WORDS.NemiaOutdated, note: 'the keeper files her again once nothing waits on her', reason: 'NemiaOutdated' }
+    : { word: LINE_WORDS.NemiaCurrent, note: 'her session runs the built-in definition', reason: 'NemiaCurrent' };
+  return [upgraded({ at, store: STORE, ...saidKeys(due), involved: STORE_INVOLVED, labels: {}, reason: due.reason }) as StoreLine];
+}
+
 /**
  * Each templated factory's `ConflictsPending` condition as a pass read it (`conflictsNow`): whether it is `True`, and its message. A
  * factory with no such condition is left out; a caller that did not read them passes nothing, and the feed says nothing of any factory.
@@ -1132,6 +1155,7 @@ function ungrantedLines(fold: FeedFold, at: string, records: readonly UngrantedR
  * @param clashes Each card the triggers of its factory clash on, or undefined where the pass read no inbox.
  * @param waits Each card whose wait only a person can release, or undefined where the pass read no inbox.
  * @param ungranted The records of the calls no role granted, or undefined where the pass read none.
+ * @param nemia Whether her session runs an older definition, as the daemon read it, or undefined where none was handed.
  */
 export function feedChanges(
   fold: FeedFold,
@@ -1147,6 +1171,7 @@ export function feedChanges(
   clashes?: FeedClashes,
   waits?: FeedWaits,
   ungranted?: readonly UngrantedRecord[],
+  nemia?: FeedNemia,
 ) {
   const line = (run: string, step: string | undefined, said: FeedSaid, labels: FeedLabels) =>
     upgraded({
@@ -1176,7 +1201,7 @@ export function feedChanges(
   }
   return [
     ...out,
-    ...storeChanges(fold, at, pause, levels, readiness, resumed),
+    ...storeChanges(fold, at, pause, levels, readiness, resumed, nemia),
     ...factoryChanges(fold, at, conflicts, missing),
     ...cardChanges(fold, at, clashes, waits),
     ...(ungranted === undefined ? [] : ungrantedLines(fold, at, ungranted)),
@@ -1197,7 +1222,7 @@ const factoryChanges = (fold: FeedFold, at: string, conflicts: FeedConflicts | u
 
 /**
  * The store's lines a pass owes: its pause's where the pass read it (`storeLines`), its factories' levels' where it read them, and its
- * readiness where it was handed the daemon's read (`readinessLines`). Pure.
+ * readiness (`readinessLines`) and her session's definition (`nemiaLines`) where handed the daemon's read. Pure.
  */
 const storeChanges = (
   fold: FeedFold,
@@ -1206,10 +1231,12 @@ const storeChanges = (
   levels: FeedLevels | undefined,
   readiness: FeedReadiness | undefined,
   resumed?: FeedResumed,
+  nemia?: FeedNemia,
 ) => [
   ...(pause === undefined ? [] : storeLines(fold, at, pause, resumed)),
   ...(levels === undefined ? [] : levelLines(fold, at, levels)),
   ...(readiness === undefined ? [] : readinessLines(fold, at, readiness)),
+  ...(nemia === undefined ? [] : nemiaLines(fold, at, nemia)),
 ];
 
 /**

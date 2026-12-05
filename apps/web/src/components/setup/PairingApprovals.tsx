@@ -118,7 +118,7 @@ export function PairingsReading() {
           {[0, 1].map((at) => (
             <div key={at} className="flex flex-col gap-2 py-3">
               <ReadingLines widths={['w-56']} className="text-body-medium" />
-              <Skeleton shape="rectangle" className="h-9 w-28 rounded-shape-full" />
+              <Skeleton shape="rectangle" className="h-9 w-28" />
             </div>
           ))}
         </div>

@@ -56,7 +56,7 @@ export function GateBrief({ run, step }: { run: RunDetail; step: Step }) {
     <section
       aria-label={`What ${step.name} asks of you`}
       data-asked="approve"
-      className="space-y-3 rounded border border-yours bg-surface-container-low p-3"
+      className="space-y-3 border border-yours bg-surface-container-low p-3"
     >
       <Label size="medium" component="h3" className="text-yours uppercase">
         Waiting on you
@@ -106,11 +106,7 @@ function Waits({
   children?: ReactNode;
 }) {
   return (
-    <section
-      aria-label="What the run asks of you"
-      data-asked={kind}
-      className="space-y-2 rounded border border-yours bg-surface-container-low p-3"
-    >
+    <section aria-label="What the run asks of you" data-asked={kind} className="space-y-2 border border-yours bg-surface-container-low p-3">
       <Label size="medium" component="h3" className="text-yours uppercase">
         Waiting on you
       </Label>

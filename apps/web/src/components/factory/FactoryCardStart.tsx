@@ -41,7 +41,7 @@ export function FactoryCardStart({ entry, onStarted, onRefused }: { entry: Inbox
           <Label size="medium" component="span" className="contents">
             <Skeleton className="w-20" />
           </Label>
-          <Skeleton shape="rectangle" className="h-9 max-w-xs rounded-none" />
+          <Skeleton shape="rectangle" className="h-9 max-w-xs" />
         </Reading>
       ) : (
         <Placed entry={entry} place={place} onStarted={onStarted} onRefused={onRefused} />
@@ -71,7 +71,7 @@ export function UnassignedStart({ entry, onStarted, onRefused }: { entry: InboxE
           <Label size="medium" component="span" className="contents">
             <Skeleton className="w-20" />
           </Label>
-          <Skeleton shape="rectangle" className="h-9 max-w-xs rounded-none" />
+          <Skeleton shape="rectangle" className="h-9 max-w-xs" />
         </Reading>
       ) : offered.length === 0 ? (
         <Body size="small" data-no-factory className="text-yours">
@@ -203,7 +203,7 @@ function OnRepo({ entry, workflow, place, onStarted, onRefused }: { entry: Inbox
         <Body size="small" component="div" className="contents">
           <ReadingLines widths={['w-2/3']} />
         </Body>
-        <Skeleton shape="rectangle" className="h-10 w-28 rounded-none" />
+        <Skeleton shape="rectangle" className="h-10 w-28" />
       </Reading>
     );
   if (unread) return <WorkflowsUnread workflows={listed} />;

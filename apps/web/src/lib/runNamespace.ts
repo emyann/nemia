@@ -6,6 +6,7 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { Run } from 'objects';
 import { runObjectQuery } from './api/run.ts';
+import { ensured } from './ensured.ts';
 import { namespaceOf } from './factories.ts';
 
 /** The namespace of a run object: its own, `default` where it names none. */
@@ -16,7 +17,8 @@ const namespaceOfRun = (run: Run) => namespaceOf(run.metadata.namespace);
  * @param client The board's query client, whose cache holds the run's object or reads it.
  * @param id The run's id.
  */
-export const runNamespace = (client: QueryClient, id: string) => client.ensureQueryData(runObjectQuery(id)).then(namespaceOfRun);
+export const runNamespace = (client: QueryClient, id: string) =>
+  ensured(() => client.ensureQueryData(runObjectQuery(id))).then(namespaceOfRun);
 
 /**
  * What a run's action calls for the namespace to send it in: `given` where the caller holds it, else the run's own (`runNamespace`). A

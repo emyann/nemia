@@ -37,7 +37,7 @@ export function Plate({ count, title, hue = 'yours', quiet = false }: { count: n
       data-plate={quiet ? 'quiet' : 'loud'}
       data-plate-hue={quiet ? 'grey' : hue}
       data-grain="label"
-      className={cn('inline-flex items-center gap-3 rounded-[14px] px-3.5 py-2', quiet ? filled.grey : filled[hue])}
+      className={cn('inline-flex items-center gap-3 rounded-sticker px-3.5 py-2', quiet ? filled.grey : filled[hue])}
     >
       <span data-plate-count className="font-label text-[30px] leading-8 font-extrabold tracking-[-0.02em]" style={WIDE}>
         {count}

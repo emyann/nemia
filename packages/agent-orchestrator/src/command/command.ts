@@ -11,6 +11,7 @@ import {
   COMMAND_WORDS,
   CommandRefused,
   FACTORY_COMMANDS_WORDS,
+  FACTORY_PERMISSIONS_WORDS,
   FACTORY_SERVER_SIGN_IN_WORDS,
   RECORD_WORDS,
   STEP_WORDS,
@@ -121,9 +122,9 @@ export const amountIn = (args: Args, key: string) => {
  * general verb, `general`: its tool finds the endpoint of the kind a call names, at call time, and links none of its own), `nemia
  * propose`, which asks the api to judge and file a proposal (`proposals.create`), and `nemia explain`, which reads discovery
  * (`discovery.resources`); and the reads whose words the client holds and whose answer the api reads itself, with no handler here:
- * `nemia record`, the server's and the store's own reads (`SERVER_READ_WORDS`), `nemia factory commands`, `nemia factory server
- * sign-in` and `nemia workflows keys`, each with its spec, by which her verbs skill spells each key at a shell. Her fence, the MCP port
- * and the floor read them beside the table. This CLI runs none of them, and answers each with its help.
+ * `nemia record`, the server's and the store's own reads (`SERVER_READ_WORDS`), `nemia factory commands`, `nemia factory
+ * permissions`, `nemia factory server sign-in` and `nemia workflows keys`, each with its spec, by which her verbs skill spells each key at
+ * a shell. Her fence, the MCP port and the floor read them beside the table. This CLI runs none of them, and answers each with its help.
  */
 export const CLI_VERBS: readonly (Pick<CommandSpec, 'name' | 'usage' | 'help' | 'class' | 'served' | 'only' | 'general'> & {
   readonly spec?: Spec;
@@ -191,6 +192,7 @@ export const CLI_VERBS: readonly (Pick<CommandSpec, 'name' | 'usage' | 'help' | 
   STEP_WORDS,
   ...SERVER_READ_WORDS,
   FACTORY_COMMANDS_WORDS,
+  FACTORY_PERMISSIONS_WORDS,
   FACTORY_SERVER_SIGN_IN_WORDS,
   WORKFLOWS_KEYS_WORDS,
 ];

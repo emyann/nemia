@@ -7,22 +7,10 @@
  * folder (`sessionStart`, `session-home.contract.ts`), and in the run's repository otherwise, with every other volume added beside it.
  *
  * Each spec exports its type under the function's name, and the code takes it. The three words are served on the factory's permissions
- * read, and `objects` holds them (`RULES_HELD_IN`, `RULES_READ_BY`, `SESSION_STARTS_IN` in its words): until it does, they are declared
- * here, and implement replaces each declaration with an `import type` from `objects` of the same words, which changes no law.
+ * read, and `objects` holds them (`RULES_HELD_IN`, `RULES_READ_BY`, `SESSION_STARTS_IN` in its words).
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-
-/** Where a settings file is held: the factory's home, a volume the runs work in (a repository), or a volume shared read-only with every run. */
-export type RulesHeldIn = 'home' | 'repository' | 'shared';
-
-/** Where a step's session starts: in the run's home, or in its workspace, the run's repository. */
-export type SessionStartsIn = 'home' | 'workspace';
-
-/**
- * Which sessions read a settings file's rules: those that start in the home, those that start in that repository (a run on it whose
- * factory has no home, or a step there that cannot start in the home), or none.
- */
-export type RulesReadBy = 'sessions-in-home' | 'sessions-in-repository' | 'no-session';
+import type { RulesHeldIn, RulesReadBy, SessionStartsIn } from 'objects';
 
 const rulesReadBySpec = spec<(held: RulesHeldIn) => RulesReadBy>({
   ensures: {

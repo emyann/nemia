@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import {
   CommandRefused,
   FACTORY_COMMANDS_WORDS,
+  FACTORY_PERMISSIONS_WORDS,
   FACTORY_SERVER_SIGN_IN_WORDS,
   parseArgv,
   RECORD_WORDS,
@@ -23,6 +24,7 @@ const READS: readonly CommandWords[] = [
   ...SERVER_READ_WORDS,
   RECORD_WORDS,
   FACTORY_COMMANDS_WORDS,
+  FACTORY_PERMISSIONS_WORDS,
   FACTORY_SERVER_SIGN_IN_WORDS,
   WORKFLOWS_KEYS_WORDS,
 ];
@@ -31,6 +33,7 @@ const READS: readonly CommandWords[] = [
 const POSITIONALS: Readonly<Record<string, readonly string[]>> = {
   record: ['r-1'],
   'factory commands': ['f'],
+  'factory permissions': ['f'],
   'factory server sign-in': ['f', 's'],
 };
 

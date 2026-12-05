@@ -42,6 +42,36 @@ export const OneAgent: Story = {
 };
 
 /**
+ * The card's name link, stretched over the card, holds the keyboard focus and the card draws the kit's ring, alone; a factory's tag
+ * inside it rings itself and the card draws none.
+ */
+export const CardFocused: Story = {
+  render: (args) => (
+    <QueryClientProvider
+      client={seeded([
+        [agentsQuery.queryKey, [{ ...scribe, factories: ['mill'] }]],
+        [storeQuery.queryKey, yourStore],
+        [skillsQuery.queryKey, skillPlaces],
+      ])}
+    >
+      <Suspense>
+        <AgentsPage {...args} />
+      </Suspense>
+    </QueryClientProvider>
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    const card = await within(canvasElement).findByRole('region', { name: 'Agent scribe' });
+    const name = card.querySelector<HTMLElement>('[data-card-link]')!;
+    for (let i = 0; i < 40 && document.activeElement !== name; i += 1) await userEvent.tab();
+    await expect(getComputedStyle(card).outlineStyle).toBe('solid');
+    await expect(getComputedStyle(name).outlineStyle).toBe('none');
+    await userEvent.tab();
+    await expect(card.contains(document.activeElement)).toBe(true);
+    await expect(getComputedStyle(card).outlineStyle).toBe('none');
+  },
+};
+
+/**
  * Filtered as a person types: the filter is sent to the address, and only what it keeps is drawn, a list it keeps nothing of not at
  * all.
  */

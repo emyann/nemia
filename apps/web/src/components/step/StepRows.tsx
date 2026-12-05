@@ -4,9 +4,13 @@ import { Markdown } from '../markdown/Markdown';
 import { StepHire } from './StepHire';
 import { Skills } from './Told';
 import type { ListedStep, PagePlace, WorkflowListing } from '../../lib/api/workflows.ts';
+import { cn } from '@/lib/utils';
+import { focusRing } from '@/components/ui/ds/utils';
 
-const LINK =
-  'font-mono text-body-medium font-semibold underline decoration-outline underline-offset-2 outline-none hover:decoration-on-surface focus-visible:ring-2 focus-visible:ring-ring/50';
+const LINK = cn(
+  'font-mono text-body-medium font-semibold underline decoration-outline underline-offset-2 hover:decoration-on-surface',
+  focusRing(),
+);
 
 /**
  * A workflow's steps, a row each in the order a run runs them: its name, linked to its page; its own words — a step with an agent its

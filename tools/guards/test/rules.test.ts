@@ -18,7 +18,7 @@ const KEPT: readonly (readonly [string, string])[] = [
   ['apps/web', 'test/type.test.ts'],
   ['apps/web', 'test/dead-exports.test.ts'],
   ['apps/web', 'test/structure.test.ts'],
-  ['apps/web', 'test/runs-type.test.ts'],
+  ['apps/web', 'test/rings.test.ts'],
   ['tools/design-system', 'test/stories.test.ts'],
 ];
 

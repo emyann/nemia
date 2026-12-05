@@ -81,7 +81,7 @@ export const RULES: readonly Group[] = [
     files: [
       'test/dead-exports.test.ts',
       'test/structure.test.ts',
-      'test/runs-type.test.ts',
+      'test/rings.test.ts',
       'test/look.test.ts',
       'test/one-action.test.ts',
       'test/stories.test.ts',

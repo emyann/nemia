@@ -12,6 +12,8 @@ import { workflowsInQuery, workflowsQuery, type PagePlace, type Place, type Work
 import { listPlace, workflowFactories } from '@/lib/factories';
 import { workflowLink, workflowsLink } from '@/lib/factoryAddress';
 import { matches, useFilterText } from '@/lib/listFilter';
+import { cn } from '@/lib/utils';
+import { focusRing } from '@/components/ui/ds/utils';
 
 const LINK = 'underline underline-offset-2';
 
@@ -173,7 +175,7 @@ function WorkflowCard({
         <h2 className="font-mono text-body-large font-semibold">
           <RouteLink
             {...workflowLink(address, from, name)}
-            className="underline decoration-outline underline-offset-2 outline-none hover:decoration-on-surface focus-visible:ring-2 focus-visible:ring-ring/50"
+            className={cn('underline decoration-outline underline-offset-2 hover:decoration-on-surface', focusRing())}
           >
             {name}
           </RouteLink>

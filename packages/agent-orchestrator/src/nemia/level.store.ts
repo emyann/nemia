@@ -20,7 +20,6 @@ import { firstRefusal } from '../record/record.store.ts';
 import { POLICY_FOLDER } from '../auto/index.ts';
 import { Invalid, Missing } from '../refusal/refusal.ts';
 import { LEVELS, nemiaPrompt, type LevelFile, type NemiaSession } from './nemia.ts';
-import { skillFolders } from '../skills/skills.store.ts';
 import { writeWhole } from '../whole-file/whole-file.store.ts';
 
 /**
@@ -90,7 +89,12 @@ export const NEMIA_SKILLS = path.join(SHIPPED_NEMIA, 'skills');
  * @param dir The plugin folder, the one built into the store (`SHIPPED_NEMIA`) when absent.
  */
 export function herSkills(dir: string = SHIPPED_NEMIA) {
-  return skillFolders(path.join(dir, 'skills')).map((folder) => `${path.basename(dir)}:${folder}`);
+  const root = path.join(dir, 'skills');
+  return fs
+    .readdirSync(root)
+    .sort()
+    .filter((folder) => fs.statSync(path.join(root, folder, 'SKILL.md'), { throwIfNoEntry: false })?.isFile())
+    .map((folder) => `${path.basename(dir)}:${folder}`);
 }
 
 /** The file that defines her, frontmatter and instruction: the plugin's agent, read by the keeper and rendered as her `operate` skill. */

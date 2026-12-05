@@ -231,7 +231,6 @@ export const reviewStep = (workflow: 'build' | 'quick') => ({
     policy: 'Read the change against what was asked.',
     addedSkills: [...ROOT_SKILLS.map(([name]) => name), ...NESTED.map((name) => `apps/web:${name}`)],
     fence: [],
-    folderFiles: false,
     task: null,
     via: 'prompt',
   },

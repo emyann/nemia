@@ -2703,7 +2703,6 @@ const LAYERS: StepLayers = {
   policy: 'Write the note.',
   addedSkills: ['gamma'],
   fence: [],
-  folderFiles: true,
   task: '## What was asked for\n\nA note.',
   via: 'prompt',
 };
@@ -2783,9 +2782,6 @@ test("the folder's files are a layer of their own, third, numbered as the sessio
   ];
   for (const head of heads) assert.match(html, head);
   assert.match(html, /the higher number wins, and the task is above them all\./, 'the fold says what the numbers mean');
-
-  const elsewhere = toldMarkup({ told: null, layers: { ...LAYERS, folderFiles: false }, filed: true });
-  assert.doesNotMatch(elsewhere, /data-layer="folder"/, 'a step that reads no folder here is told of none');
 });
 
 test('the task is drawn in its parts: its text, and each run it was handed a block headed by how, linked to the run — a run handed neither way a plain block', async () => {
@@ -3385,7 +3381,6 @@ test("a workflow's steps, a row each: an agent's step by its policy, its agent l
     policy: 'Keep the **diff** small.',
     addedSkills: ['look'],
     fence: [],
-    folderFiles: true,
     task: null,
     via: 'prompt' as const,
   };

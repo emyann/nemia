@@ -36,6 +36,7 @@ import { storeConfigLayer } from '../src/config/root.store.ts';
 import { handled, listedRow, stepRow, told, type StartedAnswer } from './typed.ts';
 import { shownNote, shownStatus, type RunsListed } from '../src/list/list.ts';
 import { builtinGitPlace } from '../src/place/builtin.store.ts';
+import { PRECEDENCE } from '../src/run.ts';
 import { SAY } from '../src/say/commands.verb.ts';
 import type { Env } from '../src/config/config.store.ts';
 
@@ -246,7 +247,9 @@ describe(
         const { server, id, e, decided, listed } = await remoteRun(c, 'reviewer', { text: 'It is right.' }, 's3cret');
         assert.equal(server.sent.length, 1, 'one message, one Task');
         const brief = server.sent[0];
-        assert.match(brief, /^Read the note and say whether it is right\.\n\n## What was asked for\n\na note on tides\n/);
+        assert.ok(
+          brief.startsWith(`${PRECEDENCE}\n\nRead the note and say whether it is right.\n\n## What was asked for\n\na note on tides\n`),
+        );
         assert.match(
           brief,
           /Files were given with it \(`nemia start --input`\): `tides\.md`\. They stay on the machine that runs this workflow/,

@@ -12,7 +12,7 @@ import { ownArgsOf } from 'agent-runtime/vocabulary';
 import { assess, refusedTold, type AssessRead } from './assess.ts';
 import { standingReader, type PassStanding } from '../standing/standing.verb.ts';
 import { askedStandings } from '../branches/branches.store.ts';
-import { declarationOf, DEFAULT_HARNESS } from '../harness/harness.ts';
+import { declarationOf, DEFAULT_HARNESS, isRemoteHarness } from '../harness/harness.ts';
 import { mcpServerOf, over, type ClaudeFlags, type CodexArgs, type Engine, type TaskView } from '../runtime-client.ts';
 import { lackedOf, type CloseoutAsked, type Run, type StepRecord, type StepStatus, type TaskPhase } from '../record/record.ts';
 import type { Closeout } from '../closeout/index.ts';
@@ -48,7 +48,7 @@ import { enabledSkillsOf, renderedFlags, rendersAgent, unrendered, type SkillAga
 import { placeSay } from '../place/place.store.ts';
 import type { Place } from '../place/place.store.ts';
 import type { PlaceSay } from '../place/place.ts';
-import { composeBrief } from '../brief/index.ts';
+import { composeBrief, remoteBrief } from '../brief/index.ts';
 import { artifactsDir, filesUnder, foldersIn, inputsDir, isDirectory } from '../record/record.store.ts';
 import { carriedFilesDir, startFoundAt, workflowFilesDir } from '../frozen/frozen.store.ts';
 import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
@@ -372,13 +372,15 @@ const ownServersOf = Effect.fnUntraced(function* (factory: string | undefined) {
 
 /**
  * What `step` of `run`, not yet filed, would be told now from `steps` (`composeBrief`), with what its place says to it (`placeTold`):
- * what the board shows of a step to come. Where the place gives no words, the brief sends the step to its place's skill.
+ * what the board shows of a step to come; a step on a remote agent is told its remote brief (`remoteBrief`), which names no
+ * place. Where the place gives no words, the brief sends the step to its place's skill.
  * @param step The step to come.
  * @param run The run.
  * @param steps The steps the run is judged by.
  * @param place The run's place.
  */
 export function briefNow(step: StepSpec, run: Run, steps: readonly StepSpec[], place: Place) {
+  if (isRemoteHarness(step.harness)) return remoteBrief(step, run, steps);
   const told = placeTold(run, steps, step, place);
   const none = [undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined] as const;
   return composeBrief(step, run, steps, ...none, told);

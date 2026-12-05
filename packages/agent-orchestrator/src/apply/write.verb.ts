@@ -39,7 +39,7 @@ import { ownAgentRefusal } from '../factory/wiring/own-agent.store.ts';
 import { wire } from '../factory/wiring/wire.verb.ts';
 import { withoutEntry } from '../factory/wiring/index.ts';
 import { RoleDoor } from '../role/role.store.ts';
-import { contentNow, treeDir, type ProposalPlace } from '../propose/current.verb.ts';
+import { contentNow, skillsHolder, treeDir, type ProposalPlace } from '../propose/current.verb.ts';
 import { AGENTS_FOLDER } from '../step/step.ts';
 import { treeWiringOf, type Entry } from '../factory/applied/applied.store.ts';
 import { fillsOf } from '../factory/factory.ts';
@@ -185,12 +185,12 @@ const agentWritten = (place: ProposalPlace, factory: string, object: ProposedObj
   });
 
 /**
- * A Skill of the factory's tree written. A spec that gives `files` gives the whole set of the folder's other text files, so one it leaves
- * out is removed; one that gives none leaves them as they are; a file that is not text is never touched.
+ * A Skill of the factory's tree or its home written. A spec that gives `files` gives the whole set of the folder's other text files,
+ * so one it leaves out is removed; one that gives none leaves them as they are; a file that is not text is never touched.
  */
 const skillWritten = (place: ProposalPlace, factory: string, object: ProposedObject) =>
   Effect.gen(function* () {
-    const at = yield* treeDir(place.home, factory, 'skills');
+    const at = yield* skillsHolder(place.home, factory, object.metadata.name);
     const { files, ...spec } = object.spec as SkillSpec;
     yield* (yield* SkillDoor).skills.write(
       SkillName.read(object.metadata.name),

@@ -99,7 +99,7 @@ function personsRefusal(object: ProposedObject, label: string, verb: ChangeVerb)
 /** Why `object`'s verb does not go with what it carries, or undefined where it does: a spec, a version, a Skill removed. */
 function verbRefusal(object: ProposedObject, label: string, verb: ChangeVerb, factory: string) {
   if (object.kind === 'Skill' && verb === 'delete')
-    return `${label}: a skill of the factory's tree is changed by a proposal, never removed: take it off the agents that name it instead.`;
+    return `${label}: a skill of the factory's tree or its home is changed by a proposal, never removed: take it off the agents that name it instead.`;
   if (verb === 'delete' && object.spec !== undefined) return `${label}: a removal carries no spec: leave spec out.`;
   if (verb !== 'delete' && object.spec === undefined) return `${label}: a ${verb} carries the object's spec: give it.`;
   if (verb === 'create' && object.metadata.resourceVersion !== undefined)

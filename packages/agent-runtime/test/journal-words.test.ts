@@ -106,10 +106,7 @@ const filed = {
   cwd: '/repo',
   harness: 'fake',
   config: { model: 'opus', permissionMode: 'dontAsk', tools: ['Read', 'Edit'] },
-  deadlineSeconds: undefined,
-  resumeFrom: undefined,
   closeoutSchema: { type: 'object' },
-  holdOpen: undefined,
   queued: false,
 };
 
@@ -130,7 +127,7 @@ describe("the journal's words, run by run: each written as the engine wrote it b
     await Effect.runPromise(b.engine.tick());
     assert.deepEqual(await b.record(id), [
       filed,
-      { kind: 'starting', at: '<at>', mono: '<mono>', attempt: 1, resumeFrom: undefined, nudge: undefined },
+      { kind: 'starting', at: '<at>', mono: '<mono>', attempt: 1 },
       { kind: 'spawned', at: '<at>', mono: '<mono>', attempt: 1 },
       {
         kind: 'ended',
@@ -144,15 +141,8 @@ describe("the journal's words, run by run: each written as the engine wrote it b
         closeout: { outcome: 'done', summary: 'wrote them' },
         closedOut: true,
         usage: { responses: 3, outputTokens: 120, costUsd: 0.25 },
-        exitCode: undefined,
-        denials: undefined,
-        skills: undefined,
-        files: undefined,
-        ranOn: undefined,
-        ranIn: undefined,
-        limit: undefined,
       },
-      { kind: 'settled', at: '<at>', outcome: 'succeeded', note: undefined },
+      { kind: 'settled', at: '<at>', outcome: 'succeeded' },
     ]);
     assert.deepEqual(b.asked, [['spawn', spawnAsked]]);
   });
@@ -177,7 +167,7 @@ describe("the journal's words, run by run: each written as the engine wrote it b
     await Effect.runPromise(b.engine.tick());
     assert.deepEqual(await b.record(id), [
       filed,
-      { kind: 'starting', at: '<at>', mono: '<mono>', attempt: 1, resumeFrom: undefined, nudge: undefined },
+      { kind: 'starting', at: '<at>', mono: '<mono>', attempt: 1 },
       { kind: 'spawned', at: '<at>', mono: '<mono>', attempt: 1 },
       {
         kind: 'ended',
@@ -188,18 +178,9 @@ describe("the journal's words, run by run: each written as the engine wrote it b
         observed: 'succeeded',
         reason: 'harness',
         nativeId: 's-1',
-        closeout: undefined,
         closedOut: false,
-        usage: undefined,
-        exitCode: undefined,
-        denials: undefined,
-        skills: undefined,
-        files: undefined,
-        ranOn: undefined,
-        ranIn: undefined,
-        limit: undefined,
       },
-      { kind: 'settled', at: '<at>', outcome: 'succeeded', note: undefined },
+      { kind: 'settled', at: '<at>', outcome: 'succeeded' },
     ]);
     assert.deepEqual(b.asked, [['spawn', spawnAsked]], 'nothing continued, nobody nudged');
 
@@ -215,7 +196,7 @@ describe("the journal's words, run by run: each written as the engine wrote it b
     await Effect.runPromise(b.engine.tick());
     assert.deepEqual(await b.record(id), [
       filed,
-      { kind: 'starting', at: '<at>', mono: '<mono>', attempt: 1, resumeFrom: undefined, nudge: undefined },
+      { kind: 'starting', at: '<at>', mono: '<mono>', attempt: 1 },
       {
         kind: 'ended',
         at: '<at>',
@@ -242,7 +223,7 @@ describe("the journal's words, run by run: each written as the engine wrote it b
     await Effect.runPromise(b.engine.tick());
     assert.deepEqual(await b.record(id), [
       filed,
-      { kind: 'starting', at: '<at>', mono: '<mono>', attempt: 1, resumeFrom: undefined, nudge: undefined },
+      { kind: 'starting', at: '<at>', mono: '<mono>', attempt: 1 },
       { kind: 'spawned', at: '<at>', mono: '<mono>', attempt: 1, error: 'fake: the launcher lost its acknowledgement' },
     ]);
     assert.equal((await Effect.runPromise(b.engine.view(id))).phase, 'starting');
@@ -258,7 +239,7 @@ describe("the journal's words, run by run: each written as the engine wrote it b
     await Effect.runPromise(b.engine.tick());
     assert.deepEqual(await b.record(id), [
       filed,
-      { kind: 'starting', at: '<at>', mono: '<mono>', attempt: 1, resumeFrom: undefined, nudge: undefined },
+      { kind: 'starting', at: '<at>', mono: '<mono>', attempt: 1 },
       { kind: 'spawned', at: '<at>', mono: '<mono>', attempt: 1 },
       { kind: 'stop-requested', at: '<at>' },
       {
@@ -270,15 +251,6 @@ describe("the journal's words, run by run: each written as the engine wrote it b
         observed: 'stopped',
         reason: 'operator',
         nativeId: 's-1',
-        closeout: undefined,
-        usage: undefined,
-        exitCode: undefined,
-        denials: undefined,
-        skills: undefined,
-        files: undefined,
-        ranOn: undefined,
-        ranIn: undefined,
-        limit: undefined,
       },
       { kind: 'settled', at: '<at>', outcome: 'stopped', note: 'operator' },
     ]);
@@ -306,16 +278,8 @@ describe("the journal's words, run by run: each written as the engine wrote it b
       observed: 'failed',
       reason: 'harness',
       nativeId: 's-1',
-      closeout: undefined,
       closedOut: false,
-      usage: undefined,
-      exitCode: undefined,
       denials,
-      skills: undefined,
-      files: undefined,
-      ranOn: undefined,
-      ranIn: undefined,
-      limit: undefined,
     });
     assert.deepEqual((await Effect.runPromise(b.engine.view(id))).state.attempts[0]?.denials, denials);
 
@@ -439,18 +403,10 @@ describe("the journal's words, run by run: each written as the engine wrote it b
       nativeId: `s-${n}`,
       closeout: { outcome: 'done', summary },
       closedOut: true,
-      usage: undefined,
-      exitCode: undefined,
-      denials: undefined,
-      skills: undefined,
-      files: undefined,
-      ranOn: undefined,
-      ranIn: undefined,
-      limit: undefined,
     });
     assert.deepEqual(await b.record(id), [
       { ...filed, holdOpen: true },
-      { kind: 'starting', at: '<at>', mono: '<mono>', attempt: 1, resumeFrom: undefined, nudge: undefined },
+      { kind: 'starting', at: '<at>', mono: '<mono>', attempt: 1 },
       { kind: 'spawned', at: '<at>', mono: '<mono>', attempt: 1 },
       ended(1, 'a first draft'),
       { kind: 'input', at: '<at>', text: 'shorter, please', config: { budgetUsd: 0.5 } },

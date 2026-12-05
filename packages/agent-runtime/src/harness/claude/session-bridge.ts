@@ -21,13 +21,13 @@ import { Result, Schema } from 'effect';
  * (`attached-file.ts`) and on a job's bridge file (`HarnessIO.bridgeFile`), and decoded by this schema wherever it is read.
  */
 export const BridgeFactsSchema = Schema.Struct({
-  url: Schema.optional(Schema.String),
-  connectUrl: Schema.optional(Schema.String),
-  environmentId: Schema.optional(Schema.String),
-  epoch: Schema.optional(Schema.Finite),
-  bridgeSessionId: Schema.optional(Schema.String),
-  state: Schema.optional(Schema.String),
-  why: Schema.optional(Schema.String),
+  url: Schema.optionalKey(Schema.String),
+  connectUrl: Schema.optionalKey(Schema.String),
+  environmentId: Schema.optionalKey(Schema.String),
+  epoch: Schema.optionalKey(Schema.Finite),
+  bridgeSessionId: Schema.optionalKey(Schema.String),
+  state: Schema.optionalKey(Schema.String),
+  why: Schema.optionalKey(Schema.String),
 });
 
 /** A session's bridge as its file keeps it. */

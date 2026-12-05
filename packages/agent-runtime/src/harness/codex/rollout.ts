@@ -14,38 +14,38 @@ import { firstRefusal, noneOf } from '../../core/index.ts';
 const Time = Schema.String.check(Schema.makeFilter((t: string) => Number.isFinite(Date.parse(t)), { expected: 'a date and time' }));
 
 /** A content block's text: a string, or a block whose `text` is read. */
-const Text = Schema.Union([Schema.String, Schema.Struct({ text: Schema.optional(Schema.String) })]);
+const Text = Schema.Union([Schema.String, Schema.Struct({ text: Schema.optionalKey(Schema.String) })]);
 
-const Texts = Schema.optional(Schema.Array(Text));
+const Texts = Schema.optionalKey(Schema.Array(Text));
 
 /** A message's item, `UserMessage` or `AgentMessage`: one struct each, so a union picks the one its `type` names. */
 const messageItem = <T extends string>(type: T) =>
-  Schema.Struct({ type: Schema.Literal(type), id: Schema.optional(Schema.String), content: Texts });
+  Schema.Struct({ type: Schema.Literal(type), id: Schema.optionalKey(Schema.String), content: Texts });
 
 const ReasoningItem = Schema.Struct({
   type: Schema.Literal('Reasoning'),
-  id: Schema.optional(Schema.String),
+  id: Schema.optionalKey(Schema.String),
   summary_text: Texts,
   raw_content: Texts,
 });
 
 const CommandExecutionItem = Schema.Struct({
   type: Schema.Literal('CommandExecution'),
-  id: Schema.optional(Schema.String),
-  command: Schema.optional(Schema.Array(Schema.String)),
-  cwd: Schema.optional(Schema.String),
-  status: Schema.optional(Schema.String),
-  exit_code: Schema.optional(Schema.NullOr(Schema.Int)),
-  aggregated_output: Schema.optional(Schema.NullOr(Schema.String)),
+  id: Schema.optionalKey(Schema.String),
+  command: Schema.optionalKey(Schema.Array(Schema.String)),
+  cwd: Schema.optionalKey(Schema.String),
+  status: Schema.optionalKey(Schema.String),
+  exit_code: Schema.optionalKey(Schema.NullOr(Schema.Int)),
+  aggregated_output: Schema.optionalKey(Schema.NullOr(Schema.String)),
 });
 
 const FileChangeItem = Schema.Struct({
   type: Schema.Literal('FileChange'),
-  id: Schema.optional(Schema.String),
-  changes: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
-  status: Schema.optional(Schema.String),
-  stdout: Schema.optional(Schema.String),
-  stderr: Schema.optional(Schema.String),
+  id: Schema.optionalKey(Schema.String),
+  changes: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
+  status: Schema.optionalKey(Schema.String),
+  stdout: Schema.optionalKey(Schema.String),
+  stderr: Schema.optionalKey(Schema.String),
 });
 
 /** The thread items the runtime reads, by `type`: `Items.guards` narrows a decoded item to one of them. */
@@ -59,8 +59,8 @@ export const Items = Schema.Union([
 
 /** An item whose `type` is none the runtime reads: only its `type` and `id` are checked. */
 const OtherItem = Schema.Struct({
-  type: Schema.optional(noneOf(Items, (t) => `the fields of a ${t} item`)),
-  id: Schema.optional(Schema.String),
+  type: Schema.optionalKey(noneOf(Items, (t) => `the fields of a ${t} item`)),
+  id: Schema.optionalKey(Schema.String),
 });
 
 const Item = Schema.Union([...Items.members, OtherItem]);
@@ -70,7 +70,7 @@ export type RolloutItem = typeof Item.Type;
 
 /** A record of the event stream Codex keeps beside the model's (`event_msg`), carrying `payload`. */
 const eventMsg = <P extends Schema.Top>(payload: P) =>
-  Schema.Struct({ type: Schema.Literal('event_msg'), timestamp: Schema.optional(Time), payload });
+  Schema.Struct({ type: Schema.Literal('event_msg'), timestamp: Schema.optionalKey(Time), payload });
 
 /**
  * The records of a Codex rollout the runtime reads, by kind — the record's `type` and its payload's `type` — in what it reads of
@@ -80,11 +80,11 @@ const ROLLOUT = {
   'event_msg task_complete': eventMsg(
     Schema.Struct({
       type: Schema.Literal('task_complete'),
-      turn_id: Schema.optional(Schema.String),
-      error: Schema.optional(Schema.NullOr(Schema.Struct({ message: Schema.optional(Schema.String) }))),
+      turn_id: Schema.optionalKey(Schema.String),
+      error: Schema.optionalKey(Schema.NullOr(Schema.Struct({ message: Schema.optionalKey(Schema.String) }))),
     }),
   ),
-  'event_msg item_completed': eventMsg(Schema.Struct({ type: Schema.Literal('item_completed'), item: Schema.optional(Item) })),
+  'event_msg item_completed': eventMsg(Schema.Struct({ type: Schema.Literal('item_completed'), item: Schema.optionalKey(Item) })),
 };
 
 /** A kind of record the runtime reads: a key of `ROLLOUT`. */

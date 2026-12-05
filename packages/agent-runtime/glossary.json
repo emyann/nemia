@@ -133,6 +133,10 @@
       "type": "ExecutionPlace"
     },
     {
+      "term": "Expired",
+      "meaning": "a feed cursor before the oldest line the files store still keeps (`FEED_FILE_BYTES` of history): a read from it answers `expired`, the cursor the kept lines begin after, and its reader starts over from the journals."
+    },
+    {
       "term": "Harness",
       "meaning": "the program a session runs in: Claude Code, Codex, a plain command, or a remote A2A agent.",
       "retired": [

@@ -1362,12 +1362,14 @@ test("a move the lifecycle has no edge for is on every pass's report while it la
 
 /**
  * A journal in memory, as `Journal.test` keeps one, that counts each task's reads — and the store's mutant: `pastTheFeed`
- * writes an entry to a task's record and not to the feed, which no writer of the runtime's does (`JournalOps.append`).
+ * writes an entry to a task's record and not to the feed, which no writer of the runtime's does (`JournalOps.append`); and
+ * `expireNext` has the next read of the feed answer `expired`, with none of its lines, as a store that dropped them does.
  */
 const countedJournal = () => {
   const store = new Map<string, Event[]>();
   const feed: FeedEntry[] = [];
   const reads = new Map<string, number>();
+  let expiring = false;
   const ops: JournalOps = {
     append: (taskId, event) =>
       Effect.sync(() => {
@@ -1380,10 +1382,19 @@ const countedJournal = () => {
         return [...(store.get(taskId) ?? [])];
       }),
     list: Effect.sync(() => [...store.keys()].sort()),
-    feed: (after) => Effect.sync(() => ({ entries: feed.slice(after), cursor: feed.length })),
+    feed: (after) =>
+      Effect.sync(() => {
+        const answered = { entries: expiring ? [] : feed.slice(after), cursor: feed.length };
+        const expired = expiring ? { expired: 1 } : {};
+        expiring = false;
+        return { ...answered, ...expired };
+      }),
   };
   return {
     layer: Journal.layer(ops),
+    expireNext: () => {
+      expiring = true;
+    },
     readsOf: (id: string) => reads.get(id) ?? 0,
     pastTheFeed: (id: string, event: Event) => {
       store.set(id, [...(store.get(id) ?? []), event]);
@@ -1451,6 +1462,14 @@ describe('the memo: a pass skips a settled task until the feed names it — chec
     j.pastTheFeed('done', { kind: 'measured', at: new Date().toISOString(), attempt: 1, usage: { costUsd: 1 } });
     await b.run(tick());
     assert.equal(j.readsOf('done'), before, 'not read: the memo trusts the feed');
+  });
+  test('a feed that answers expired has the next pass fold every task again, the settled one too', async () => {
+    const j = countedJournal();
+    const b = await settledBeside(j, { verify: true });
+    const before = j.readsOf('done');
+    j.expireNext();
+    await b.run(tick());
+    assert.equal(j.readsOf('done'), before + 2, 'folded again, and stepped, though no line of it was on the feed');
   });
   test('a pass with no memo — the Effect door, on layers of its own — folds every task on every pass', async () => {
     const j = countedJournal();

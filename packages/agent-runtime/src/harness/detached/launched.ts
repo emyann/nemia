@@ -13,8 +13,8 @@ import { readText } from '../../core/engine/tally.ts';
 /** The `.launched` file: the worker's pid, its start (`processStart`) and its boot's id, each absent where the machine cannot say. */
 const LaunchedSchema = Schema.Struct({
   pid: Schema.Finite,
-  start: Schema.optional(Schema.String),
-  boot: Schema.optional(Schema.String),
+  start: Schema.optionalKey(Schema.String),
+  boot: Schema.optionalKey(Schema.String),
 });
 
 const decodeLaunched = Schema.decodeUnknownOption(LaunchedSchema);

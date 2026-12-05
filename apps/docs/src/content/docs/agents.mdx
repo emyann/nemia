@@ -178,7 +178,7 @@ A factory's Skills page lists every skill the factory reaches, once each, with w
 own) and which sessions are offered it: every run, the runs in its repository, or only the steps and agents that name it. `nemia get
 skills -n <factory>` lists the same, and the page sorts by any column. Each row has a switch. A skill turned off is no longer offered to
 the sessions of runs started after that, and a run already going keeps what it began with. A step or an agent that names the skill still
-gets it. A skill the home turns off in its own `.claude/settings.json` (`skillOverrides`) shows as off there, and its switch is held, since
+gets it. The switch holds on a harness that takes a closed list of skills for a session (Claude Code does); on another harness the skill is still loaded, though the page says it is named only. A skill the home turns off in its own `.claude/settings.json` (`skillOverrides`) shows as off there, and its switch is held, since
 the home changes by a proposal.
 
 ## What an agent is told: five layers

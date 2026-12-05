@@ -81,8 +81,8 @@ const sorted = (skills: readonly FactorySkillRow[], sort: SortDescriptor) =>
 const offNote = (skill: FactorySkillRow) => (skill.off === 'home' ? "Off in the home's settings" : null);
 
 /**
- * One skill's row: its name (linked to its page where a page reads it), where it is held, which sessions are offered it, and its switch,
- * held while a change is out (`pending`) and always where the home turns it off. Exported for its stories.
+ * One skill's row: its name (linked to its page), where it is held, which sessions are offered it, and its switch,
+ * held while a change is out (`pending`) and always where the home turns it off.
  */
 function SkillRow({
   skill,
@@ -97,7 +97,6 @@ function SkillRow({
 }) {
   const note = offNote(skill);
   const bare = skill.name.split('@')[0] ?? skill.name;
-  const linked = skill.origin === 'factory' || skill.origin === 'repo';
   return (
     <Row
       id={skill.name}
@@ -108,20 +107,11 @@ function SkillRow({
     >
       <Cell className="py-2.5">
         <span className="flex min-w-0 flex-col gap-0.5">
-          {linked ? (
-            <TextLink
-              {...definitionLink('skill', skill.origin, skill.name, { factory })}
-              className="block w-fit max-w-full truncate font-medium"
-            >
-              <Body size="large" component="span">
-                {skill.name}
-              </Body>
-            </TextLink>
-          ) : (
-            <Body size="large" component="span" className="truncate">
+          <TextLink {...definitionLink('skill', skill.origin, bare, { factory })} className="block w-fit max-w-full truncate font-medium">
+            <Body size="large" component="span">
               {skill.name}
             </Body>
-          )}
+          </TextLink>
           {skill.description !== null && (
             <Body size="small" component="span" colorRole="on-surface-variant" className="truncate">
               {skill.description}
@@ -189,7 +179,7 @@ export function SkillsTable({
           density="dense"
           sortDescriptor={sort}
           onSortChange={(next) => setSort({ column: String(next.column), direction: next.direction })}
-          className={cn('min-w-[760px] table-fixed', FRAMED_TABLE)}
+          className={cn('min-w-[640px] table-fixed', FRAMED_TABLE)}
         >
           <TableHeader>
             <Column id="skill" isRowHeader allowsSorting className={HEAD}>
@@ -197,17 +187,17 @@ export function SkillsTable({
                 Skill
               </Label>
             </Column>
-            <Column id="held" allowsSorting className={cn(HEAD, 'w-[200px]')}>
+            <Column id="held" allowsSorting className={cn(HEAD, 'w-[150px]')}>
               <Label size="small" component="span">
                 Held in
               </Label>
             </Column>
-            <Column id="reach" allowsSorting className={cn(HEAD, 'w-[220px]')}>
+            <Column id="reach" allowsSorting className={cn(HEAD, 'w-[170px]')}>
               <Label size="small" component="span">
                 Reaches
               </Label>
             </Column>
-            <Column id="on" allowsSorting className={cn(HEAD, 'w-[200px]')}>
+            <Column id="on" allowsSorting className={cn(HEAD, 'w-[130px]')}>
               <Label size="small" component="span">
                 On
               </Label>

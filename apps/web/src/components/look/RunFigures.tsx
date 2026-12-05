@@ -48,7 +48,7 @@ export function RunClock({
     );
   return (
     <BreakdownPreview breakdown={clockBreakdown(run.clock, clock.words, whenWords(new Date(run.createdAt), asOf))}>
-      <Button data-clock-words data-clock-from={clock.at} className={cn(WORDS, className, 'cursor-default rounded-[4px]', focusRing())}>
+      <Button data-clock-words data-clock-from={clock.at} className={cn(WORDS, className, 'cursor-default', focusRing())}>
         <Body size={size} component="span">
           {clock.words}
         </Body>
@@ -73,7 +73,7 @@ export function RunCost({ run, size = 'medium' }: { run: Pick<ListedRun, 'cost' 
     );
   return (
     <BreakdownPreview breakdown={tokensBreakdown(run.tokens, run.cost.said)}>
-      <Button data-cost-words className={cn(WORDS, 'cursor-default rounded-[4px]', focusRing())}>
+      <Button data-cost-words className={cn(WORDS, 'cursor-default', focusRing())}>
         <Body size={size} component="span">
           {run.cost.said}
         </Body>

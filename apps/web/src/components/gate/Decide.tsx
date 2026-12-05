@@ -59,7 +59,7 @@ export function Decide({ run }: { run: RunDetail }) {
 /** The Decide section's frame: its heading, and what the board does from it and what it leaves to you. */
 function DecideFrame({ children }: { children: ReactNode }) {
   return (
-    <section aria-label="Decide" id="decide" className="scroll-mt-4 space-y-5 rounded border border-outline-variant p-4">
+    <section aria-label="Decide" id="decide" className="scroll-mt-4 space-y-5 border border-outline-variant p-4">
       <div className="space-y-1">
         <h2 className="font-semibold">Decide</h2>
         <Body size="small">
@@ -97,7 +97,7 @@ function DecisionParts({ runId, decision, run = null }: DecisionProps) {
   return (
     <>
       {overBudget && (
-        <Body size="small" data-over-budget className={`rounded px-3 py-2 font-mono break-words ${container.yours}`}>
+        <Body size="small" data-over-budget className={` px-3 py-2 font-mono break-words ${container.yours}`}>
           {overBudget}
         </Body>
       )}
@@ -231,7 +231,7 @@ function OfferRow({ runId, offer }: { runId: string; offer: Extract<Answer, { ca
       data-offer={offer.case}
       data-kind={offer.kind}
       data-step={offer.step}
-      className="space-y-2 rounded border border-yours bg-surface-container-low p-3"
+      className="space-y-2 border border-yours bg-surface-container-low p-3"
     >
       {offer.case === 'answer' && offer.needs ? (
         <Asks data-said step={offer.step} needs={offer.needs} />
@@ -409,7 +409,7 @@ export function GroupBar({ group, most }: { group: Pick<Group, 'added' | 'remove
       data-bar
       role="img"
       aria-label={`+${group.added} −${group.removed}`}
-      className="flex h-2 w-full overflow-hidden rounded-sm bg-surface-container-highest"
+      className="flex h-2 w-full overflow-hidden bg-surface-container-highest"
     >
       <span data-added className="h-full bg-on-surface" style={{ width: `${added}%` }} />
       <span data-removed className="h-full bg-outline" style={{ width: `${removed}%` }} />
@@ -507,7 +507,7 @@ const LINE_CLASS: Record<DiffLine, string> = {
  */
 export function DiffFileView({ file, counts }: { file: DiffFile; counts?: { added: number | null; removed: number | null } }) {
   return (
-    <details data-diff={file.path} className="group rounded border border-outline-variant">
+    <details data-diff={file.path} className="group border border-outline-variant">
       <Body size="small" component="summary" className="flex cursor-pointer items-center gap-2 px-2 py-1 hover:bg-surface-container-high">
         <ChevronRight aria-hidden className="size-3.5 shrink-0 text-on-surface-variant transition-transform group-open:rotate-90" />
         <span className="min-w-0 flex-1 truncate font-mono" title={file.path}>
@@ -561,7 +561,7 @@ export function LessonChip({ lesson }: { lesson: Lesson }) {
         component="span"
         data-lesson={lesson.state}
         title={title}
-        className={cn('inline-block rounded px-2 py-0.5 font-mono', className)}
+        className={cn('inline-block px-2 py-0.5 font-mono', className)}
       >
         {text}
       </Body>

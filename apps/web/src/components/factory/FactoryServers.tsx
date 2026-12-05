@@ -110,7 +110,7 @@ export function ServerRow({
       )}
       {signIn}
       {server.error !== undefined && (
-        <pre className="rounded bg-failure-container p-2 font-mono text-body-small leading-snug whitespace-pre-wrap break-words text-on-failure-container">
+        <pre className=" bg-failure-container p-2 font-mono text-body-small leading-snug whitespace-pre-wrap break-words text-on-failure-container">
           {server.error}
         </pre>
       )}
@@ -436,7 +436,7 @@ export function FactoryServers({ name }: { name: string }) {
               {[0, 1].map((at) => (
                 <div key={at} className="flex items-center gap-3 py-3">
                   <ReadingLines widths={['w-40', 'w-2/3']} className="flex-1 text-body-medium" />
-                  <Skeleton shape="rectangle" className="h-6 w-20 rounded-none" />
+                  <Skeleton shape="rectangle" className="h-6 w-20" />
                 </div>
               ))}
             </div>

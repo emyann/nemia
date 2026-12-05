@@ -25,7 +25,7 @@ import { Body, Label } from '@/components/ui/ds';
 export const HEADING = 'font-medium';
 
 /** A link's look in a fact's words. */
-export const LINK = cn('rounded-sm underline decoration-outline underline-offset-2 hover:decoration-on-surface', focusRing());
+export const LINK = cn(' underline decoration-outline underline-offset-2 hover:decoration-on-surface', focusRing());
 
 const STATE = {
   good: 'text-on-surface',
@@ -549,7 +549,7 @@ function Stream({ name, log }: { name: string; log: Frozen<StepLog> }) {
         {log.truncated ? `The last ${log.lines.length} lines of its ${name}` : `Its ${name}`}
       </Body>
       <Body size="small" component="div" className="contents">
-        <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded bg-surface-container-highest p-2 font-mono leading-snug">
+        <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words bg-surface-container-highest p-2 font-mono leading-snug">
           {log.lines.join('\n')}
         </pre>
       </Body>

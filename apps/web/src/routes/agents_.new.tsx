@@ -101,7 +101,7 @@ function Unhired({ place: { factory, workflow, step }, agent, why }: { place: Hi
       ref={intoView}
       role="alert"
       data-hire-unhired
-      className="space-y-1 rounded border border-failure bg-failure-container px-3 py-2 text-body-medium text-on-failure-container"
+      className="space-y-1 border border-failure bg-failure-container px-3 py-2 text-body-medium text-on-failure-container"
     >
       <p className="font-medium">
         {agent} is created, but not hired into {workflow}/{step}:

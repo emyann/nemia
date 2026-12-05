@@ -106,13 +106,13 @@ function Line({
       aria-label={label}
       color="inherit"
       underline="hover"
-      className="block min-w-0 flex-1 rounded-shape-extra-small data-focus-visible:no-underline data-hovered:no-underline"
+      className="block min-w-0 flex-1 data-focus-visible:no-underline data-hovered:no-underline"
       {...rest}
     >
       <ListItem
         isSelected={lit}
         headline={<span className={cn('flex items-center gap-3', inkOf(lit))}>{children}</span>}
-        className={cn(height, 'rounded-shape-extra-small px-2.5 py-0', !lit && 'hover:bg-surface-container-high')}
+        className={cn(height, ' px-2.5 py-0', !lit && 'hover:bg-surface-container-high')}
       />
     </Link>
   );
@@ -247,7 +247,7 @@ function FactoryLine({
           underline="hover"
           data-sidebar-settings
           className={cn(
-            'grid shrink-0 place-items-center rounded-shape-extra-small text-on-surface-variant data-focus-visible:no-underline data-hovered:no-underline',
+            'grid shrink-0 place-items-center text-on-surface-variant data-focus-visible:no-underline data-hovered:no-underline',
             where.inDrawer ? 'size-12' : 'size-8',
             settingsLit ? 'bg-secondary-container text-on-secondary-container' : 'hover:bg-surface-container-high',
           )}
@@ -278,7 +278,7 @@ function AccountMenu({ lit, folded }: { lit: boolean; folded: boolean }) {
           data-sidebar-account={lit ? 'lit' : 'rest'}
           aria-label={folded ? 'Account' : undefined}
           className={cn(
-            'h-12 rounded-none border-t border-outline-variant text-on-surface',
+            'h-12 border-t border-outline-variant text-on-surface',
             folded ? 'mx-auto size-10 border-t-0 px-0' : 'mt-2 w-full justify-start gap-3 px-2',
             lit ? 'bg-secondary-container text-on-secondary-container' : 'hover:bg-surface-container-high',
           )}
@@ -306,7 +306,7 @@ function HerLevelLine({ line, lit, onGo }: { line: string; lit: boolean; onGo?: 
       underline="hover"
       onClickCapture={onGo}
       className={cn(
-        '-mx-1 rounded-shape-extra-small px-1 data-focus-visible:no-underline data-hovered:no-underline',
+        '-mx-1 px-1 data-focus-visible:no-underline data-hovered:no-underline',
         lit ? 'bg-secondary-container text-on-secondary-container' : 'hover:bg-surface-container-high',
       )}
     >
@@ -425,7 +425,7 @@ function RailMark({
         color="inherit"
         underline="hover"
         className={cn(
-          'relative mx-auto grid size-10 shrink-0 place-items-center rounded-shape-extra-small data-focus-visible:no-underline data-hovered:no-underline',
+          'relative mx-auto grid size-10 shrink-0 place-items-center data-focus-visible:no-underline data-hovered:no-underline',
           lit ? 'bg-secondary-container text-on-secondary-container' : 'text-on-surface-variant hover:bg-surface-container-high',
         )}
       >

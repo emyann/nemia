@@ -14,7 +14,7 @@ import { AgentLink, RouteLink } from '../agent/AgentParts';
 import { YoursFolder } from '../workflow/WorkflowParts';
 
 const LINK =
-  'rounded-sm underline decoration-outline underline-offset-2 outline-none hover:decoration-on-surface focus-visible:ring-2 focus-visible:ring-ring/50';
+  ' underline decoration-outline underline-offset-2 outline-none hover:decoration-on-surface focus-visible:ring-2 focus-visible:ring-ring/50';
 
 /** What a person asks of a step's hire: an agent hired into it, or the one hired fired. */
 type Ask = { kind: 'hire'; agent: string } | { kind: 'fire' };

@@ -17,11 +17,11 @@ export function ProposalTags({ phase, widens, size }: { phase: ProposalPhase; wi
   const type = size === 'small' ? 'text-label-small' : 'text-label-medium';
   return (
     <>
-      <span data-proposal-word title={words.title} className={cn('rounded px-2 py-0.5', type, filled[words.hue])}>
+      <span data-proposal-word title={words.title} className={cn(' px-2 py-0.5', type, filled[words.hue])}>
         {words.word}
       </span>
       {widens && (
-        <span data-proposal-widens title={WIDENS_TITLE} className={cn('rounded px-2 py-0.5', type, ringed[widensHue(phase)])}>
+        <span data-proposal-widens title={WIDENS_TITLE} className={cn(' px-2 py-0.5', type, ringed[widensHue(phase)])}>
           Widens access
         </span>
       )}

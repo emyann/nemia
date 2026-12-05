@@ -43,7 +43,7 @@ function PlaceChoice({
 /** Why the api made nothing: `message`, its words. */
 function Refused({ message }: { message: string }) {
   return (
-    <div data-refused className="space-y-1 rounded border border-failure bg-failure-container px-3 py-2">
+    <div data-refused className="space-y-1 border border-failure bg-failure-container px-3 py-2">
       <p className="text-body-medium font-medium text-on-failure-container">Not made. The api refused it:</p>
       <p className="font-mono text-body-small whitespace-pre-wrap break-words text-on-failure-container">{message}</p>
     </div>
@@ -87,7 +87,7 @@ export function NewWorkflow({ folder, onCreated }: { folder: string; onCreated: 
   return (
     <form
       aria-label="New workflow"
-      className="space-y-3 rounded-lg border border-outline-variant bg-surface-container-low p-4 shadow-sm"
+      className="space-y-3 border border-outline-variant bg-surface-container-low p-4 shadow-sm"
       onSubmit={(event) => {
         event.preventDefault();
         if (first) create.mutate(first);

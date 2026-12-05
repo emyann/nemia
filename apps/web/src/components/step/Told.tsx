@@ -260,7 +260,7 @@ export function StepPolicy({ layers }: { layers: Frozen<StepLayers> | null }) {
   const agent = layers?.agent ?? null;
   if (layers === null || agent === null) return null;
   return (
-    <div data-gate-policy className="flex flex-col gap-2 rounded border border-outline-variant p-3">
+    <div data-gate-policy className="flex flex-col gap-2 border border-outline-variant p-3">
       <Layer name="policy" title={STEP_POLICY}>
         <Words text={layers.policy || null} none={`No words of its own: ${agent}'s instructions are all it was told`} />
         <Skills word="Adds the skills:" skills={layers.addedSkills} />
@@ -289,7 +289,7 @@ function TaskParts({ parts, level }: { parts: Frozen<TaskPart[]>; level: LayerLe
         if (part.kind === 'text') return <Words level={UNDER[level]} key={i} text={part.text} />;
         if (!part.how) return <Words level={UNDER[level]} key={i} text={`## From run ${part.run}\n\n${part.body}`} />;
         return (
-          <section key={i} data-from-run={part.run} data-how={part.how} className="flex flex-col gap-1 rounded border p-2">
+          <section key={i} data-from-run={part.run} data-how={part.how} className="flex flex-col gap-1 border p-2">
             <Label size="medium" component={Heading} colorRole="on-surface-variant" title={part.run} className="min-w-0">
               <RouteLink to="/runs/$runId" params={{ runId: part.run }} underline="hover" className="block truncate">
                 {HANDED[part.how]} · {part.asked || part.run} ↗
@@ -360,7 +360,7 @@ export function Words({
       </Body>
     );
   return (
-    <Markdown level={level} top className="rounded bg-surface-container-highest/60 p-3">
+    <Markdown level={level} top className=" bg-surface-container-highest/60 p-3">
       {text}
     </Markdown>
   );
@@ -390,7 +390,7 @@ function Fence({ agent, fence }: { agent: string | null; fence: Frozen<StepLayer
       <ul className="flex flex-col gap-1">
         {fence.map(({ key, value }) => (
           <li key={key} data-fence={key}>
-            <code className="rounded bg-surface-container-highest px-1 py-0.5 font-mono break-all text-on-surface">
+            <code className=" bg-surface-container-highest px-1 py-0.5 font-mono break-all text-on-surface">
               {key}: {value}
             </code>
           </li>

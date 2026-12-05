@@ -19,7 +19,7 @@ export function Sticker({ hue, label, children }: { hue: Hue | 'ink'; label: str
     <span
       data-sticker={hue}
       data-grain="label"
-      className={cn('inline-flex flex-col gap-0.5 rounded-[14px] px-3.5 pt-2.5 pb-[9px]', TONE[hue])}
+      className={cn('inline-flex flex-col gap-0.5 rounded-sticker px-3.5 pt-2.5 pb-[9px]', TONE[hue])}
     >
       <Label size="small" component="span" className="uppercase">
         {label}

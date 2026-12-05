@@ -26,7 +26,7 @@ export function TalkReading({ marks, label, density = 'page' }: { marks: string;
         {TURNS_READ.map((turn, at) => (
           <div key={at} className={cn('flex w-[80%] flex-col gap-1.5', turn.who === 'person' && 'items-end self-end')}>
             <Skeleton className="w-28 text-label-small" />
-            <Skeleton shape="rectangle" className={cn('rounded-none text-body-medium', turn.bubble)} />
+            <Skeleton shape="rectangle" className={cn(' text-body-medium', turn.bubble)} />
           </div>
         ))}
       </Reading>

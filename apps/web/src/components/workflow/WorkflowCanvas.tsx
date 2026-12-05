@@ -98,7 +98,7 @@ function drawnOf(workflow: WorkflowListing) {
 export function WorkflowCanvas({ workflow, place = {} }: { workflow: WorkflowListing; place?: PagePlace }) {
   const drawn = useMemo(() => drawnOf(workflow), [workflow]);
   if (drawn instanceof Error) {
-    return <p className="rounded border border-failure px-3 py-2 text-body-medium text-failure">{drawn.message}</p>;
+    return <p className=" border border-failure px-3 py-2 text-body-medium text-failure">{drawn.message}</p>;
   }
   return (
     <ReactFlowProvider>

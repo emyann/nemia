@@ -127,7 +127,7 @@ function TraceCollapsibleTrigger({
       data-slot="trace-collapsible-trigger"
       className={cn(
         focusRing(),
-        'group/trace-collapsible-trigger flex w-full max-w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-sm pr-2 text-left hover:bg-on-surface/8',
+        'group/trace-collapsible-trigger flex w-full max-w-full min-w-0 cursor-pointer items-center gap-2.5 pr-2 text-left hover:bg-on-surface/8',
         className,
       )}
     >

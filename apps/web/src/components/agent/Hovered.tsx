@@ -13,7 +13,7 @@ export function Hovered({ said, className, children }: { said: string; className
   return (
     <TooltipTrigger delay={300}>
       <Focusable>
-        <span data-hovered className={cn('inline-flex rounded-sm', focusRing(), className)}>
+        <span data-hovered className={cn('inline-flex', focusRing(), className)}>
           {children}
         </span>
       </Focusable>

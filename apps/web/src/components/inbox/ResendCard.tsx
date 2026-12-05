@@ -36,7 +36,7 @@ export function ResendCard({
     onSettled: () => void queryClient.invalidateQueries({ queryKey: ['inbox'] }),
   });
   return (
-    <div data-resend={entry.name} className="space-y-2 rounded border border-outline-variant px-3 py-2">
+    <div data-resend={entry.name} className="space-y-2 border border-outline-variant px-3 py-2">
       <Body size="medium">
         Send this card on as a card of its own, handed the run it was started as. Where that run waits on you, it is called off.
       </Body>
@@ -77,7 +77,7 @@ function Resent({ answer }: { answer: CardResent }) {
       </p>
       {answer.cancelled !== undefined && <p>Run {from.run} called off.</p>}
       {answer.cancelLeft !== undefined && (
-        <p data-cancel-left className="rounded border border-failure bg-failure-container px-2 py-1 text-on-failure-container">
+        <p data-cancel-left className=" border border-failure bg-failure-container px-2 py-1 text-on-failure-container">
           Run {from.run} not called off: {answer.cancelLeft}
         </p>
       )}

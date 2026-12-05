@@ -47,7 +47,7 @@ export function CutIconPress({
         variant="tonal"
         isDisabled={isDisabled}
         onPress={onPress}
-        className="w-8 rounded-none px-0"
+        className="w-8 px-0"
         style={{ clipPath: cutShape(cut) }}
       />
     </span>

@@ -342,7 +342,7 @@ function NotOffered({
 /** The README whole, as the markdown it is written in, or that there is none. */
 function Readme({ text }: { text: string | null }) {
   return (
-    <section aria-label="README" className="space-y-2 rounded-lg border border-outline-variant bg-surface-container-low p-4">
+    <section aria-label="README" className="space-y-2 border border-outline-variant bg-surface-container-low p-4">
       <h2 className="text-label-medium text-on-surface-variant uppercase">README</h2>
       {text?.trim() ? (
         <Markdown className="text-body-medium">{text}</Markdown>
@@ -359,7 +359,7 @@ function Readme({ text }: { text: string | null }) {
 /** Why the folder does not read as a workflow, in the loader's words: it cannot start. */
 function Refused({ error }: { error: string }) {
   return (
-    <div className="space-y-1 rounded border border-failure bg-failure-container px-3 py-2">
+    <div className="space-y-1 border border-failure bg-failure-container px-3 py-2">
       <p className="text-body-medium font-medium text-on-failure-container">Does not read as a workflow, so it cannot start:</p>
       <p className="font-mono text-body-small whitespace-pre-wrap break-words text-on-failure-container">{error}</p>
     </div>

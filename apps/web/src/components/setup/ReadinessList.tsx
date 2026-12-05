@@ -137,10 +137,7 @@ function Piece({ piece, starts }: { piece: ReadinessPiece; starts: Starts }) {
   return (
     <li data-piece={piece.name} data-piece-factory={piece.factory} data-piece-state={piece.state} className="flex flex-col gap-2 py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span
-          data-piece-word
-          className={cn('inline-flex items-center gap-1 rounded-shape-full px-2 py-0.5 text-label-medium', state.className)}
-        >
+        <span data-piece-word className={cn('inline-flex items-center gap-1 px-2 py-0.5 text-label-medium', state.className)}>
           <Icon aria-hidden className="size-3.5" />
           {state.word}
         </span>

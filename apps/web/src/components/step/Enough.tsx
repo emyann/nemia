@@ -25,7 +25,7 @@ export function EnoughRow({ runId, offer, line }: { runId: string; offer: Extrac
       data-offer={offer.case}
       data-kind={offer.kind}
       data-step={offer.step}
-      className="space-y-2 rounded border border-yours bg-surface-container-low p-3"
+      className="space-y-2 border border-yours bg-surface-container-low p-3"
     >
       <p data-said className="break-words">
         <strong>{offer.step}</strong> {words.said}

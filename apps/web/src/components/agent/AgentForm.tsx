@@ -463,9 +463,9 @@ function MarkdownField({
     <section aria-label={label} data-field-markdown className={`space-y-1.5 ${className ?? ''}`}>
       <p className="text-body-small leading-none font-medium">{label}</p>
       {value.trim() ? (
-        <Markdown className={`rounded-md border px-3 py-2 text-body-medium ${READ_ONLY}`}>{value}</Markdown>
+        <Markdown className={` border px-3 py-2 text-body-medium ${READ_ONLY}`}>{value}</Markdown>
       ) : (
-        <p className={`rounded-md border px-3 py-2 text-body-medium text-on-surface-variant italic ${READ_ONLY}`}>Nothing written</p>
+        <p className={` border px-3 py-2 text-body-medium text-on-surface-variant italic ${READ_ONLY}`}>Nothing written</p>
       )}
       {hint && (
         <Body size="small" className="leading-snug text-on-surface-variant">
@@ -523,7 +523,7 @@ function SkillToolNote({ form, setKey }: { form: Form; setKey: (key: AgentRoleKe
   return (
     <div
       data-skill-tool-note
-      className="flex flex-wrap items-center gap-3 rounded border border-outline-variant bg-surface-container-highest px-3 py-2 text-body-small text-on-surface-variant"
+      className="flex flex-wrap items-center gap-3 border border-outline-variant bg-surface-container-highest px-3 py-2 text-body-small text-on-surface-variant"
     >
       <p className="min-w-0 flex-1">
         {gap === 'tools' ? (

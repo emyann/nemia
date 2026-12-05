@@ -73,8 +73,8 @@ export function FactoryInstruction({ name }: { name: string }) {
         <ReadTrouble what="the instruction" error={error} className="text-on-surface-variant" />
       ) : (
         <Reading label="Reading the instruction…" className="flex flex-col gap-2">
-          <Skeleton shape="rectangle" className="h-32 rounded-none" />
-          <Skeleton shape="rectangle" className="h-10 w-24 rounded-none" />
+          <Skeleton shape="rectangle" className="h-32" />
+          <Skeleton shape="rectangle" className="h-10 w-24" />
         </Reading>
       )}
       {change.isSuccess && said && (
@@ -121,7 +121,7 @@ function FolderText({ data }: { data: Instruction }) {
   return (
     <div className="flex flex-col gap-2">
       {data.words !== null ? (
-        <div data-instruction-words className="rounded-lg border px-4 py-3 text-body-medium">
+        <div data-instruction-words className=" border px-4 py-3 text-body-medium">
           <Markdown>{data.words}</Markdown>
         </div>
       ) : (
@@ -249,7 +249,7 @@ function Place({ data, pending, onChange }: { data: Instruction; pending: boolea
 /** Words the api refused, or why a file does not read, under a heading. */
 function Refused({ heading, children, ...data }: { heading: string; children: ReactNode } & Record<`data-${string}`, boolean>) {
   return (
-    <div {...data} className="flex flex-col gap-1 rounded-lg border border-failure/40 bg-failure/5 px-3 py-2">
+    <div {...data} className="flex flex-col gap-1 border border-failure/40 bg-failure/5 px-3 py-2">
       <p className="text-body-medium font-medium text-failure">{heading}</p>
       <p className="font-mono text-body-small break-words whitespace-pre-wrap text-failure">{children}</p>
     </div>

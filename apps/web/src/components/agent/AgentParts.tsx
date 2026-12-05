@@ -48,7 +48,7 @@ export function FromBadge({ from }: { from: AgentListing['from'] }) {
       component="span"
       data-from={from}
       className={cn(
-        'rounded-full px-2 py-0.5 leading-none font-medium',
+        ' px-2 py-0.5 leading-none font-medium',
         from === 'user' ? container.grey : 'bg-surface-container-highest text-on-surface-variant',
       )}
     >
@@ -160,7 +160,7 @@ function FullSkill({ skill }: { skill: AgentSkill }) {
               component="span"
               colorRole="on-surface-variant"
               key={tag}
-              className="rounded bg-surface-container-highest px-1 py-px font-mono"
+              className=" bg-surface-container-highest px-1 py-px font-mono"
             >
               {tag}
             </Body>
@@ -299,7 +299,7 @@ export function AgentRefused({
   verb?: string;
 }) {
   return (
-    <div role="alert" data-agent-refused className="space-y-1.5 rounded border border-failure bg-failure-container px-3 py-2">
+    <div role="alert" data-agent-refused className="space-y-1.5 border border-failure bg-failure-container px-3 py-2">
       <Body size="medium" className="font-medium text-on-failure-container">
         {verb}:
       </Body>
@@ -323,7 +323,7 @@ export function AgentRefused({
 /** A write of a skill refused, in the package's words. */
 export function SkillRefused({ message }: { message: string }) {
   return (
-    <div role="alert" data-skill-refused className="space-y-1.5 rounded border border-failure bg-failure-container px-3 py-2">
+    <div role="alert" data-skill-refused className="space-y-1.5 border border-failure bg-failure-container px-3 py-2">
       <Body size="medium" className="font-medium text-on-failure-container">
         Not written:
       </Body>
@@ -361,7 +361,7 @@ export function SkillSourceBadge({ from, foundIn = null }: { from: SkillSource |
       component="span"
       data-skill-from={folder ? 'folder' : (from ?? 'none')}
       className={cn(
-        'shrink-0 rounded-full px-2 py-0.5 leading-none font-medium',
+        'shrink-0 px-2 py-0.5 leading-none font-medium',
         from === 'user' && container.grey,
         (from === 'repo' || folder) && 'bg-surface-container-highest text-on-surface-variant',
         from === 'builtin' && hairline,
@@ -395,7 +395,7 @@ export function GivenSkills({
       </Body>
     );
   return (
-    <ul data-given-skills className="divide-y divide-outline-variant rounded border border-outline-variant">
+    <ul data-given-skills className="divide-y divide-outline-variant border border-outline-variant">
       {rows.map((row) => (
         <li key={row.name} data-given-skill={row.name} className="flex items-start gap-3 px-3 py-2">
           <div className="min-w-0 flex-1 space-y-0.5">

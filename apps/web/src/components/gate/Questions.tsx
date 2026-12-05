@@ -90,7 +90,7 @@ function QuestionRead({ q, n }: { q: Frozen<Question>; n: number }) {
       <QuestionHead q={q} n={n} />
       <ul className="flex flex-col gap-2">
         {q.options.map((o) => (
-          <li key={o.label} data-option={o.label} className="rounded-shape-medium border border-outline-variant px-4 py-2">
+          <li key={o.label} data-option={o.label} className=" border border-outline-variant px-4 py-2">
             <Title size="small" component="span" className="block text-on-surface">
               <OptionTitle label={o.label} recommended={recommendedOf(q).includes(o.label)} />
             </Title>
@@ -197,7 +197,7 @@ function QuestionWords({ q, draft, onDraft }: { q: Frozen<Question>; draft: Draf
 /** One question to answer: its head, its tiles and its ways out, and the person's words where they give some. */
 function QuestionAnswer({ q, n, draft, onDraft }: { q: Frozen<Question>; n: number; draft: Draft; onDraft: (next: Draft) => void }) {
   return (
-    <fieldset data-question={q.title} className="min-w-0 space-y-3 rounded-shape-medium border border-outline-variant p-3">
+    <fieldset data-question={q.title} className="min-w-0 space-y-3 border border-outline-variant p-3">
       <legend className="sr-only">{`${SERIES.eyebrow(n)}: ${q.title}`}</legend>
       <QuestionHead q={q} n={n} />
       <QuestionTiles q={q} draft={draft} onDraft={onDraft} />
@@ -287,7 +287,7 @@ export function RecommendButton({
 /** A step whose try a person just asked for, as its row says it until the run is read again: the CLI `ls`'s note. */
 export function AskedRow({ step, said }: { step: string; said: string }) {
   return (
-    <Body size="medium" component="li" data-asked data-step={step} className="rounded border border-outline-variant px-3 py-2">
+    <Body size="medium" component="li" data-asked data-step={step} className=" border border-outline-variant px-3 py-2">
       <strong>{step}</strong>{' '}
       <Body size="small" component="span" colorRole="on-surface-variant" data-note className="font-mono">
         {said}
@@ -338,7 +338,7 @@ export function QuestionsForm({ runId, offer }: { runId: string; offer: Extract<
       data-kind={offer.kind}
       data-questions
       data-step={offer.step}
-      className="space-y-2 rounded border border-yours bg-surface-container-low p-3"
+      className="space-y-2 border border-yours bg-surface-container-low p-3"
     >
       <p data-said>
         <strong>{offer.step}</strong> asks {offer.questions.length === 1 ? 'a question' : `${offer.questions.length} questions`}

@@ -135,7 +135,7 @@ function Place({
         <p
           role="alert"
           data-copy-refused
-          className="rounded border border-failure bg-failure-container px-2 py-1 font-mono text-body-small whitespace-pre-wrap break-words text-on-failure-container"
+          className=" border border-failure bg-failure-container px-2 py-1 font-mono text-body-small whitespace-pre-wrap break-words text-on-failure-container"
         >
           {copy.error.message}
         </p>
@@ -143,7 +143,7 @@ function Place({
       {place.skills.length === 0 ? (
         <p className="text-body-small text-on-surface-variant">None here.</p>
       ) : (
-        <ul className="divide-y divide-outline-variant rounded border border-outline-variant">
+        <ul className="divide-y divide-outline-variant border border-outline-variant">
           {place.skills.map((row) => (
             <Offered
               key={row.name}

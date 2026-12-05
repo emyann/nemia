@@ -6,7 +6,7 @@ import { Skills } from './Told';
 import type { ListedStep, PagePlace, WorkflowListing } from '../../lib/api/workflows.ts';
 
 const LINK =
-  'rounded-sm font-mono text-body-medium font-semibold underline decoration-outline underline-offset-2 outline-none hover:decoration-on-surface focus-visible:ring-2 focus-visible:ring-ring/50';
+  ' font-mono text-body-medium font-semibold underline decoration-outline underline-offset-2 outline-none hover:decoration-on-surface focus-visible:ring-2 focus-visible:ring-ring/50';
 
 /**
  * A workflow's steps, a row each in the order a run runs them: its name, linked to its page; its own words — a step with an agent its
@@ -16,7 +16,7 @@ const LINK =
  */
 export function StepRows({ workflow, place = {}, hiring = false }: { workflow: WorkflowListing; place?: PagePlace; hiring?: boolean }) {
   return (
-    <ol aria-label={`Steps of ${workflow.name}`} className="divide-y divide-outline-variant rounded border border-outline-variant">
+    <ol aria-label={`Steps of ${workflow.name}`} className="divide-y divide-outline-variant border border-outline-variant">
       {workflow.steps.map((step) => (
         <StepRow key={step.name} step={step} workflow={workflow} place={place} hiring={hiring} />
       ))}

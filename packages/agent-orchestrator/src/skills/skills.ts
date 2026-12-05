@@ -281,7 +281,7 @@ export function withPreload(file: string, text: string, on: boolean) {
  * `text`, a SKILL.md, without its `allowed-tools:` key, in any form it takes (a string, a block list or a flow list): each other key, its
  * form and its comments as written, and the body as it was. A text with no such key, or whose frontmatter does not read, is returned as
  * it is. What a session's plugin is given of a skill, so a skill never grants a session a tool its step's fence does not: the step's own
- * `allowedTools` is where its allows are said.
+ * allow list is where its allows are said.
  * @param file What a refusal calls the SKILL.md.
  * @param text The SKILL.md's text.
  */

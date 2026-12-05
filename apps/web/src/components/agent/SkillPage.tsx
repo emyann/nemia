@@ -185,7 +185,7 @@ function Origin({ detail }: { detail: SkillDetail }) {
       Installed from {code(installed.source)}, {installed.ref} at {code(installed.commit.slice(0, 7))}, {installed.path}.{' '}
       {license === null ? 'No license was found: check you may use it.' : `License: ${license}.`}{' '}
       {installed.edited && <span data-skill-edited>Edited since it was installed: an update keeps your edit unless told otherwise. </span>}
-      To update it, {code(`nemia skills update ${detail.skill.name}`)}.
+      Update it from the command line: the CLI's skills update takes this skill's name.
     </p>
   );
 }

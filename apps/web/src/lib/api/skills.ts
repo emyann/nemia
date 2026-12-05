@@ -88,7 +88,7 @@ export type FactorySkillRow = {
   reach: SkillReach;
   off: SkillOff | null;
   usedBy: string[];
-  /** Where it was installed from and what it is pinned to, where it was installed with `nemia skills add`; null where it was not. */
+  /** Where it was installed from and what it is pinned to, where it was installed from a source; null where it was not. */
   installed: SkillInstalled | null;
 };
 
@@ -173,7 +173,7 @@ export type SkillDetail = {
   body: string;
   users: SkillUser[];
   copyHint: string | null;
-  /** Where it was installed from and what it is pinned to, where it was installed with `nemia skills add`; null where it was not. */
+  /** Where it was installed from and what it is pinned to, where it was installed from a source; null where it was not. */
   installed: SkillInstalled | null;
 };
 

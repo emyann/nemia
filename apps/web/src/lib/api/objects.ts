@@ -187,7 +187,8 @@ const Said = Schema.Struct({ error: Schema.String });
 
 /**
  * Runs `use` of the client: resolves with its answer, decoded; rejects with `how.refuse` of the api's words and status where it refused,
- * with an `UnreadAnswer` where its answer does not decode, and with `fetch`'s own failure where nothing answered. `signal` aborts it.
+ * with an `UnreadAnswer` where its answer does not decode, and with `fetch`'s own failure where nothing answered. `signal` aborts it: an
+ * aborted call rejects with the signal's reason, never as a refusal or an unread answer.
  * A refusal that asks this browser for a token (`tokenAskOf`) is told to the token page besides (`askToken`), whichever read it was:
  * never one of a call that sends its own bearer (`signIn`), whose refusal is of the token it sends, not of what this browser keeps.
  * @param use The call of the client to run.
@@ -216,6 +217,7 @@ export async function call<A>(use: (client: Client) => Effect.Effect<A, unknown>
     signal ? { signal } : undefined,
   );
   if (Exit.isSuccess(exit)) return exit.value;
+  if (signal?.aborted) throw signal.reason;
   if (seen === undefined) throw Cause.squash(exit.cause);
   const body = await seen.body;
   const ask = how.headers?.authorization === undefined ? tokenAskOf(seen.status, body) : null;
@@ -333,22 +335,23 @@ export const runs = {
   /**
    * Every run, of every namespace, that the query keeps (`GET /api/runs`), with each it could not judge beside them (`unjudged`): by its
    * labels (`labelSelector`), by its state (`fieldSelector`, which brings the frame's parts and the counts), a page of `limit` runs from
-   * `continue`; with neither, every page of them (`everyPage`).
+   * `continue`; with neither, every page of them (`everyPage`). `signal` aborts the read.
    */
-  listAll: (query: RunListQuery = {}) =>
+  listAll: (query: RunListQuery = {}, signal?: AbortSignal) =>
     runPages(query, (asked) =>
-      call((c) => c.runs.listAll({ query: runListQueryOf({ ...query, ...asked }) }).pipe(Effect.flatMap(listed)), read(RunList)),
+      call((c) => c.runs.listAll({ query: runListQueryOf({ ...query, ...asked }) }).pipe(Effect.flatMap(listed)), read(RunList), signal),
     ),
   /** The runs of `namespace` the query keeps (`GET /api/namespaces/:namespace/runs`), as `listAll` asks them. */
-  list: (namespace: string, query: RunListQuery = {}) =>
+  list: (namespace: string, query: RunListQuery = {}, signal?: AbortSignal) =>
     runPages(query, (asked) =>
       call(
         (c) => c.runs.list({ params: { namespace }, query: runListQueryOf({ ...query, ...asked }) }).pipe(Effect.flatMap(listed)),
         read(RunList),
+        signal,
       ),
     ),
-  /** The run object (`GET /api/runs/:name`). */
-  show: (name: string) => call((c) => c.runs.show({ params: { name } }), read(Run)),
+  /** The run object (`GET /api/runs/:name`); `signal` aborts the read. */
+  show: (name: string, signal?: AbortSignal) => call((c) => c.runs.show({ params: { name } }), read(Run), signal),
   /** A run started in `namespace`, `?repo=` finding the factory: the api places it on the repository its wiring gives. Its name. */
   create: (namespace: string, start: RunStart, may: string, repo?: string) =>
     call(

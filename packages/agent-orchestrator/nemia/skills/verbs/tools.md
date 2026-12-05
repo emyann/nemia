@@ -1778,6 +1778,23 @@ Its arguments:
 
 - name: The factory's name.
 
+## factory_permissions
+
+```text
+  nemia factory permissions <factory> [--json]
+    the permission rules of a factory's settings files, each with where it comes from
+    and which sessions read it, and what each step of its workflows can reach, as YAML;
+    --json: as JSON
+```
+
+Reads a factory's permissions whole: the permission rules of the settings files of its home and each volume with which sessions read each, and for each step of each workflow it runs, its agent, fence, skills and MCP servers. Answers FactoryPermissions.
+
+Calls `GET /api/factories/:name/permissions`.
+
+Its arguments:
+
+- name: The factory's name.
+
 ## factory_server_sign-in
 
 ```text

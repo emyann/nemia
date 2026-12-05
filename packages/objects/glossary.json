@@ -736,6 +736,31 @@
       "type": "SkillHeldIn"
     },
     {
+      "term": "Rules held in",
+      "meaning": "where a settings file of a factory is held: its home, a repository volume or a volume shared read-only (`RulesHeldIn`, `packages/objects/src/words.ts`); served on each source and rule of a factory's permissions.",
+      "type": "RulesHeldIn"
+    },
+    {
+      "term": "Rules read by",
+      "meaning": "which sessions read the rules of a settings file: those that start in the home, those that start in its repository, or none, its folder only ever being added beside the one a session starts in (`RulesReadBy`, `packages/objects/src/words.ts`).",
+      "type": "RulesReadBy"
+    },
+    {
+      "term": "Session starts in",
+      "meaning": "where a step's session starts: in the run's home or in its workspace, the run's repository, which decides whose settings it reads (`SessionStartsIn`, `packages/objects/src/words.ts`).",
+      "type": "SessionStartsIn"
+    },
+    {
+      "term": "Permission effect",
+      "meaning": "what a permission rule does to a call it matches: allow, ask or deny (`PermissionEffect`, `packages/objects/src/words.ts`).",
+      "type": "PermissionEffect"
+    },
+    {
+      "term": "Factory permissions",
+      "meaning": "a factory's permission rules from the settings files of its home and each volume, each with where it comes from and which sessions read it, and the reach of each step of its workflows, served whole (`FactoryPermissions`, `packages/objects/src/factory-permissions.ts`, at `GET /api/factories/<name>/permissions`, `nemia factory permissions`).",
+      "type": "FactoryPermissions"
+    },
+    {
       "term": "Reach",
       "meaning": "which sessions are offered a skill of a factory's library: every run, the runs in its repository, or only the steps and agents that name it (`SkillReach`, `packages/objects/src/words.ts`); served on a Skill's status.",
       "type": "SkillReach"

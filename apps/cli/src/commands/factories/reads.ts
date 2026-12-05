@@ -1,6 +1,7 @@
 /**
- * The runners of a factory's reads that print the api's answer as it is: `factory commands` (`factories.commands`) and `factory server
- * sign-in` (`mcpservers.signInState`), each as YAML, or JSON with `--json` (`answered`).
+ * The runners of a factory's reads that print the api's answer as it is: `factory commands` (`factories.commands`), `factory
+ * permissions` (`factories.permissions`) and `factory server sign-in` (`mcpservers.signInState`), each as YAML, or JSON with `--json`
+ * (`answered`).
  */
 import type { Args } from 'objects';
 import { answered } from '../answer.ts';
@@ -12,6 +13,13 @@ import { textArg } from '../requests.ts';
  */
 export const factoryCommands = (args: Args) =>
   answered('factory commands', args, (c) => c.factories.commands({ params: { name: textArg(args, 'factory') ?? '' } }));
+
+/**
+ * `nemia factory permissions <factory>`' runner: the permission rules of the factory's settings files and what each step can reach.
+ * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
+ */
+export const factoryPermissions = (args: Args) =>
+  answered('factory permissions', args, (c) => c.factories.permissions({ params: { name: textArg(args, 'factory') ?? '' } }));
 
 /**
  * `nemia factory server sign-in <factory> <server>`'s runner: where the sign-in of the factory's MCP server stands.

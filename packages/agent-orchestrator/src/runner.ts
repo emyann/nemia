@@ -186,6 +186,12 @@ export {
 export { cardSkills, isBuiltinPlace, lookupRoots, oneFolder, preloads, skillsFor, skillVersion } from './skills/read.store.ts';
 export { BUILTIN_SKILLS, type Places, volumeSkillsOf, homeSkillsOff, type HeldSkill, type LibraryVolume } from './skills/read.store.ts';
 export { offeredNamesOf, skillReachOf } from './skills/skills.ts';
+export { rulesHold } from './rules/rules.ts';
+export { factoryRulesOf, type FactoryRule, type RulesSource, type RulesVolume } from './rules/read.store.ts';
+export { stepStartsIn } from './filed/filed.ts';
+/** The keys of a step's fence, for the api's reading of each step's resolved fence. */
+export { FENCE_KEYS } from './workflow/index.ts';
+export { homeAt } from './frozen/frozen.store.ts';
 export { agentsFor, agentVersion, customInstructionsFile, loadAgents, readCustomInstructions } from './agents/read.store.ts';
 export { AgentDoor, type AgentDoorShape } from './agents/agent-door.store.ts';
 export { SkillDoor, type SkillDoorShape } from './skills/skill-door.store.ts';

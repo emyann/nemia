@@ -49,6 +49,7 @@ import {
   type CardWrite,
   Factory,
   FactoryCommands,
+  FactoryPermissions,
   type FactoryCreate,
   FactoryCreated,
   FactoryList,
@@ -653,6 +654,8 @@ export const factories = {
   get: (name: string) => call((c) => c.factories.get({ params: { name } }), read(Factory)),
   /** The lines a person types for the factory `name`: attach, rm, add, schedule, trust, volume, and each unschedule and volume rm. */
   commands: (name: string) => call((c) => c.factories.commands({ params: { name } }), read(FactoryCommands)),
+  /** The permission rules of the factory `name`'s settings files, and what each step of its workflows can reach. */
+  permissions: (name: string) => call((c) => c.factories.permissions({ params: { name } }), read(FactoryPermissions)),
   /** The words of the factory `name`: its rules, what every agent hired into it is told, and its instruction, what Nemia is to know. */
   words: (name: string) => call((c) => c.factories.words({ params: { name } }), read(FactoryWords)),
   /** One part of the words of the factory `name` written or cleared (`part`): both parts as they then read. */

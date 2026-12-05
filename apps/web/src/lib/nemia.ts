@@ -46,6 +46,10 @@ export const NEMIA_STATE_WORDS: Record<NemiaState, { word: string; title: string
   },
 };
 
+/** What the page says while her open session runs an older definition than the one built into Nemia. */
+export const OUTDATED_WORDS =
+  'Her session runs an older definition than the one built into Nemia. The keeper restarts it with the new one, keeping your conversation, once nothing waits on her.';
+
 /** Whether she is kept: the store's level, or any factory's in force, above Manual. */
 export const anyAbove = ({ level, factories }: Pick<NemiaLevel, 'level' | 'factories'>) =>
   level !== 'manual' || factories.some((row) => row.level !== 'manual');

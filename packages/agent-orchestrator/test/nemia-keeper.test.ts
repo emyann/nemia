@@ -49,9 +49,11 @@ import {
   readNemia,
   readSession,
   sessionFile,
+  builtinDefinition,
   toldFile,
   untrustedFile,
   writeLevel,
+  writeSession,
 } from '../src/nemia/level.store.ts';
 import { listSubscriptions } from '../src/subscription/subscription.store.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
@@ -920,4 +922,86 @@ test('a chat word wakes the keeper at the floor, and a key of no kind of hers wa
   await until(sub, () => clock.asked.includes(1), 'what is left of the floor asked', { bell: clock.bell });
   await clock.adjust(1);
   await until(sub, () => clock.asked.length === 3, 'a beat at the chat word', { bell: clock.bell });
+});
+
+describe('A session filed with another definition than the one built in is rolled once nothing waits on it, and filed again with the built-in one', () => {
+  heldDate(Date.parse('2026-10-11T08:00:00.000Z'));
+  beforeAll(() => {
+    const t = teardowns();
+    withPipao();
+    fs.rmSync(nemiaDir(ROOT), { recursive: true, force: true });
+    for (const name of factoryNamesAt(ROOT)) dropRecord(ROOT, levelKey(name));
+    fs.rmSync(customInstructionsFile(ROOT, 'nemia'), { force: true });
+    return t.end;
+  });
+  const s = story(test);
+  const fingerprint = () => readSession(ROOT)?.definition;
+  const behind = () => writeSession(ROOT, { ...readSession(ROOT)!, definition: '0000000000000000' });
+  s.test('equal definitions: she is filed with the built-in one and the keeper rolls nothing', async () => {
+    const b = stage.board();
+    const task = await keptAnew();
+    assert.equal(fingerprint(), builtinDefinition(), 'her record holds the definition she was filed with');
+    const [filings, stops] = [b.filings.length, b.stopped.length];
+    b.settle(task, 'idle');
+    assert.deepEqual(await beat(), ['markIdle']);
+    assert.deepEqual(await beat(), []);
+    assert.equal(b.filings.length, filings);
+    assert.equal(b.stopped.length, stops);
+  });
+  s.test('another definition: not while she is busy, then one roll, then she is filed again continuing her session', async () => {
+    const b = stage.board();
+    const task = await keptAnew();
+    behind();
+    b.settle(task, 'working');
+    assert.deepEqual(await beat(), [], 'busy: nothing waits on her, but she is not idle');
+    b.settle(task, 'idle');
+    const stops = b.stopped.length;
+    assert.deepEqual(await beat(), ['roll']);
+    assert.equal(b.stopped.length, stops + 1, 'a stop asked of her task');
+    assert.ok(readSession(ROOT)?.rested !== undefined, 'the record marked before the stop');
+    assert.deepEqual(await beat(), ['drop', 'file'], 'her old subscription dropped, never a second roll');
+    const spec = b.specs.at(-1) as unknown as { resumeFrom?: string };
+    assert.equal(spec.resumeFrom, '0123456789abcdef', 'her conversation continued');
+    assert.equal(fingerprint(), builtinDefinition(), 'filed with the built-in definition');
+    assert.deepEqual(await beat(), ['subscribe']);
+    assert.deepEqual(await beat(), []);
+  });
+  s.test('a record from before the fingerprint is rolled once', async () => {
+    const b = stage.board();
+    const task = await keptAnew();
+    const { definition: _gone, ...before } = readSession(ROOT)!;
+    writeSession(ROOT, before);
+    b.settle(task, 'idle');
+    assert.deepEqual(await beat(), ['roll']);
+    assert.deepEqual(await beat(), ['drop', 'file']);
+    assert.equal(fingerprint(), builtinDefinition());
+  });
+  s.test('custom words that changed with it are not said: the filing carries them', async () => {
+    const b = stage.board();
+    const task = await keptAnew();
+    behind();
+    writeCustom('Answer in Italian.\n');
+    b.settle(task, 'idle');
+    const told = b.said.length;
+    assert.deepEqual(await beat(), ['roll']);
+    assert.deepEqual(await beat(), ['drop', 'file']);
+    assert.equal(b.said.length, told, 'nothing said to the session that ended');
+    assert.ok(fs.readFileSync(promptFile(ROOT), 'utf8').trimEnd().endsWith('Answer in Italian.'));
+    assert.deepEqual(await beat(), ['subscribe']);
+    assert.deepEqual(await beat(), []);
+    fs.rmSync(customInstructionsFile(ROOT, 'nemia'));
+  });
+  s.test('at manual she is rolled too, and rests until the person writes', async () => {
+    const b = stage.board();
+    const task = await keptAnew();
+    behind();
+    b.settle(task, 'idle');
+    await level({ level: 'manual' });
+    const owed = await beat();
+    assert.ok(owed.includes('roll'), String(owed));
+    assert.deepEqual(await beat(), [], 'nobody wants her: she rests');
+    appendOutbox(nemiaDir(ROOT), { id: 'roll-o1', at: new Date().toISOString(), text: 'Hello' });
+    assert.deepEqual(await beat(), ['file']);
+    assert.equal(fingerprint(), builtinDefinition());
+  });
 });

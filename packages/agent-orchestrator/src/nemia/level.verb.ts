@@ -27,7 +27,8 @@ import { LEVEL_FORM, type Level, type LevelFile } from './nemia.ts';
  * Where Nemia is, as `nemia level` answers: the store's `level` and since when; each factory's level (`factories`), the default factory
  * first; her task, its phase and its session where one is filed; how a person reaches her session (`reach`), and her session's web link
  * where it was asked (`bridge`, null where not; `bridgeOf`); where she is as one word (`state`, the machine's, read by `herState`:
- * `stopped` is her task ended with no rest of the keeper's and the person silent since, filed again on the person's next word); what
+ * `stopped` is her task ended with no rest of the keeper's and the person silent since, filed again on the person's next word);
+ * whether her open session runs an older definition than the one built in (`outdated`); what
  * her sessions cost (`spend`, counted as each ends, as a step's; null where none is filed); and the allow rules a person gave her at
  * a prompt (`allows`); and why the keeper could not trust her folder, naming the fix (`untrusted`, the keeper's record), null where
  * her harness trusts it or keeps no trust, or where the keeper's write was not refused: the keeper trusts her own folder itself before it
@@ -42,6 +43,7 @@ export type NemiaLevel = {
   reach: string[];
   bridge: Bridge | null;
   state: NemiaState;
+  outdated: boolean;
   spend: Spend | null;
   allows: string[];
   factories: FactoryLevel[];
@@ -90,6 +92,7 @@ const levelNow = (e: Engine) =>
       reach: open ? reachOf(sessionId, bridge) : [],
       bridge,
       state: her.state,
+      outdated: her.outdated,
       spend: view === undefined ? null : spendOf(view),
       allows: yield* tried(() => promptAllows(home)),
       factories: her.factories,

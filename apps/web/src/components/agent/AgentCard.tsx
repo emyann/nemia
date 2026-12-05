@@ -44,7 +44,7 @@ export function AgentCard({
             <RouteLink
               {...definitionLink('agent', agent.from, agent.name, place)}
               data-card-link
-              className="outline-none after:absolute after:inset-0"
+              className="focus-visible:outline-none after:absolute after:inset-0"
             >
               {personOf(agent.name)}
             </RouteLink>

@@ -10,7 +10,8 @@ import path from 'node:path';
 const SRC = path.join(import.meta.dirname, '..', 'src');
 
 /** A focus ring written by hand: a ring or an outline class behind a focus state, with variants between (`focus-visible:after:ring-2`). */
-const handRings = (text: string) => text.match(/(?<![\w-])(?:data-)?focus(?:-visible|-within)?:(?:[\w-]+:)*(?:ring|outline)-[\w-]+/g) ?? [];
+const handRings = (text: string) =>
+  text.match(/(?<![\w-])(?:data-)?focus(?:-visible|-within)?:(?:[\w-]+:)*(?:ring|outline)-(?!none\b)[\w-]+/g) ?? [];
 
 /** The files whose hand ring is the point: a story's fixture that a part takes off. */
 const KEPT = ['components/look/CutTag.stories.tsx'];
@@ -56,6 +57,7 @@ test("REFUSED: a focus ring written by hand in the board: a box that takes the f
     'focus-visible:after:ring-2',
     'focus:outline-2',
   ]);
+  assert.deepEqual(handRings('focus-visible:outline-none'), []);
   assert.deepEqual(
     handRings(
       "cn('x', 'in-focus-visible:outline-solid group-data-focus-visible/cut:block has-[[data-card-link]:focus-visible]:outline-solid', focusRing())",

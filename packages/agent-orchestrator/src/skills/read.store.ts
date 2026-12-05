@@ -19,6 +19,7 @@ import { ownSkill, type Agent, type SkillsFound } from '../agents/agents.ts';
 import { givenSkillOf } from '../keys/index.ts';
 import { lookedUp, nameMatches, skillEntryOf } from './skills.ts';
 import { LOOKUP, type DefinitionOrigin } from '../definition/served.ts';
+import type { SkillHeldIn } from 'objects';
 
 /**
  * Where else a workflow's agents and skills are looked for, beside its own folder: the repository it runs on, whose `.claude/agents/` and
@@ -271,6 +272,67 @@ function heldBy(root: SkillRoot) {
   for (const skill of entriesOf(path.join(root.root, SKILLS_FOLDER)).sort())
     if (holdsSkill(path.join(root.root, SKILLS_FOLDER, skill))) held.set(skill, path.join(root.root, SKILLS_FOLDER, skill));
   return held;
+}
+
+/**
+ * A skill of a factory's home or one of its volumes: its name and folder, where it is held, the volume that holds it, and that volume's
+ * skills switch.
+ */
+export type HeldSkill = {
+  readonly name: string;
+  readonly dir: string;
+  readonly heldIn: Extract<SkillHeldIn, 'home' | 'repository' | 'dependency' | 'shared'>;
+  readonly volume: string | null;
+  readonly switchedOn: boolean;
+};
+
+/**
+ * A volume of the factory as its library is read: where it is, whether it is shared read-only, its skills switch and its dependency
+ * paths.
+ */
+export type LibraryVolume = {
+  readonly name: string;
+  readonly path: string;
+  readonly readOnly: boolean;
+  readonly switchedOn: boolean;
+  readonly dependencySkills?: readonly string[];
+};
+
+/**
+ * The skills the factory's home and each of its volumes hold, as a factory's library lists them: the home's own (`<home>/.claude/skills`),
+ * then each volume's own skills (`REPOSITORY_HOLDER`) — a repository's where it is writable, a shared folder's where it is read-only —
+ * and the skills its dependencies ship (`dependencySkillsOf`), the volumes by name. A dependency skill a refusal stands for (two folders
+ * of one name) is left out, the refusal being the lookup's to say.
+ * @param home The factory's home folder, or undefined where it has none.
+ * @param volumes The factory's volumes.
+ */
+export function volumeSkillsOf(home: string | undefined, volumes: readonly LibraryVolume[]) {
+  const inFolder = (root: string) =>
+    entriesOf(path.join(root, SKILLS_FOLDER))
+      .sort()
+      .filter((skill) => holdsSkill(path.join(root, SKILLS_FOLDER, skill)))
+      .map((skill) => [skill, path.join(root, SKILLS_FOLDER, skill)] as const);
+  const homeHeld = home === undefined ? [] : inFolder(path.join(path.resolve(home), REPOSITORY_HOLDER));
+  const homed = homeHeld.map(([name, dir]) => ({ name, dir, heldIn: 'home' as const, volume: null, switchedOn: true }));
+  const ofVolumes = [...volumes]
+    .sort((x, y) => (x.name < y.name ? -1 : x.name > y.name ? 1 : 0))
+    .flatMap((v) => {
+      const at = path.resolve(v.path);
+      const own = inFolder(path.join(at, REPOSITORY_HOLDER)).map(([name, dir]) => ({
+        name,
+        dir,
+        heldIn: v.readOnly ? ('shared' as const) : ('repository' as const),
+        volume: v.name,
+        switchedOn: v.switchedOn,
+      }));
+      const shipped = v.dependencySkills?.length
+        ? [...dependencySkillsOf(at, v.name, v.dependencySkills)].flatMap(([name, dir]) =>
+            typeof dir === 'string' ? [{ name, dir, heldIn: 'dependency' as const, volume: v.name, switchedOn: v.switchedOn }] : [],
+          )
+        : [];
+      return [...own, ...shipped];
+    });
+  return [...homed, ...ofVolumes] satisfies HeldSkill[];
 }
 
 /** What a root is called in a refusal. */

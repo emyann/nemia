@@ -124,6 +124,7 @@ const FactoryFileSchema = Schema.StructWithRest(
     revisions: Schema.optionalKey(Schema.Literals(REVISIONS_POLICIES)),
     harnessSettings: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
     costLines: Schema.optionalKey(Schema.Record(Schema.String, Schema.Number)),
+    skillOverrides: Schema.optionalKey(Schema.Record(Schema.String, Schema.Literal('off'))),
     workflowRepos: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
     triggers: Schema.optionalKey(Schema.Record(Schema.String, CardTriggerSchema)),
     labelValues: Schema.optionalKey(Schema.Record(Schema.String, Schema.Array(Schema.String))),
@@ -242,6 +243,7 @@ function factoryOf(home: string, name: string, content: FactoryFile) {
     ...(template === undefined ? {} : { template, tree: treeDir(home, name) }),
     ...(content.harnessSettings === undefined ? {} : { harnessSettings: content.harnessSettings }),
     ...(content.costLines === undefined ? {} : { costLines: content.costLines }),
+    ...(content.skillOverrides === undefined ? {} : { skillOverrides: content.skillOverrides }),
     ...(content.triggers === undefined ? {} : { triggers: content.triggers }),
     ...(content.generation === undefined ? {} : { generation: content.generation }),
   } satisfies Factory | { error: string } as Factory | { error: string };
@@ -380,6 +382,7 @@ function fileContentOf(content: FactoryFile | undefined, factory: Factory) {
   kept('instruction', factory.instruction);
   kept('harnessSettings', factory.harnessSettings);
   kept('costLines', factory.costLines);
+  kept('skillOverrides', factory.skillOverrides);
   kept('triggers', factory.triggers !== undefined && Object.keys(factory.triggers).length ? factory.triggers : undefined);
   kept('template', factory.template === undefined ? undefined : { ...content?.template, ...factory.template });
   if (factory.generation !== undefined) next.generation = factory.generation;

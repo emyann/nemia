@@ -9,6 +9,7 @@
  */
 import { Schema, Struct } from 'effect';
 import { API_VERSION, ObjectMeta, listOf } from './meta.ts';
+import { SKILL_HELD_IN, SKILL_OFF, SKILL_REACHES } from './words.ts';
 import { CardSkill, SkillCost, WriteMeta, definitionStatus } from './definition.ts';
 
 const Text = Schema.NullOr(Schema.String);
@@ -67,6 +68,21 @@ export const SkillStatus = Schema.Struct({
     description: 'Where a builtin skill is already found, the user library or the repository; null where it is not.',
   }),
   copyHint: Text.annotate({ description: 'The command that copies it; null where there is none.' }),
+  heldIn: Schema.Literals(SKILL_HELD_IN).annotate({
+    description:
+      "Where it is held: the factory's home, the factory's own tree, a repository, the skills that repository's dependencies ship, a shared read-only volume, the library, or Nemia's own.",
+  }),
+  volume: Schema.NullOr(Schema.String).annotate({
+    description:
+      "The name of the volume that holds it; null where no volume does (the home, the factory's tree, the library, Nemia's own).",
+  }),
+  reach: Schema.Literals(SKILL_REACHES).annotate({
+    description:
+      'Which sessions are offered it: every run, the runs in the repository that holds it, or none, so that only a step or an agent that names it gets it.',
+  }),
+  off: Schema.NullOr(Schema.Literals(SKILL_OFF)).annotate({
+    description: "Who turned it off, the factory or its home's settings; null where it is on.",
+  }),
 }).annotate({
   description:
     'What Nemia reads of the skill: where it was found, its card entry, what it costs a turn, the agents that give it, the command that copies it, and its revision.',

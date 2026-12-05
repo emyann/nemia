@@ -89,7 +89,6 @@ test('the verbs the api serves beside the table are said once, each with its cla
       ['record', 'read'],
       ['step', 'read'],
       ['server', 'read'],
-      ['capabilities', 'read'],
       ['factory commands', 'read'],
       ['factory server sign-in', 'read'],
       ['workflows keys', 'read'],

@@ -52,11 +52,6 @@ const FOLDER_STORE: Move = {
 
 /** Each reader that reaches the machine today, with what it reaches and what moves it. */
 const MOVES: Readonly<Record<string, Entry>> = {
-  'src/capabilities/capabilities.ts': {
-    reaches: ['global:process.env', 'node:fs'],
-    move: "reading a harness's settings and servers off the machine",
-    to: 'packages/agent-runtime, answered per harness through the orchestrator',
-  },
   'src/gauges/quota.ts': {
     reaches: ['global:process.env'],
     move: "the quota asker's default environment, read off the process",

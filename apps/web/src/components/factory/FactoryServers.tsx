@@ -20,7 +20,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { CutFrame, CutPress, CutTag, FRAMED_BOX, Pending, Plate, Reading, ReadingLines } from '@/components/look';
 import { container } from '@/lib/meaning';
-import { CHIP } from '../step/Reach';
+import { CHIP } from '@/lib/classes';
 import { ServerSignIn } from './ServerSignIn';
 import { stateDrawn } from '../../lib/serverState';
 import { HEADER_MASK, MCP_TRANSPORTS } from 'objects';

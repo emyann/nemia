@@ -79,6 +79,10 @@ const skillOf = (name: string, more: { spec?: Partial<Skill['spec']>; status?: P
       usedBy: [],
       found: null,
       copyHint: null,
+      heldIn: 'library',
+      volume: null,
+      reach: 'named',
+      off: null,
       ...more.status,
     },
   }) satisfies Skill;
@@ -123,7 +127,7 @@ const shown = (columns: Table['columnDefinitions']) => columns.filter((c) => c.p
 
 test('each kind shows by default the columns a person scans, the rest wide', () => {
   assert.deepEqual(shown(AGENT_COLUMNS), ['Name', 'Origin', 'Description', 'Note', 'Factories']);
-  assert.deepEqual(shown(SKILL_COLUMNS), ['Name', 'Origin', 'Description', 'Note', 'Factories']);
+  assert.deepEqual(shown(SKILL_COLUMNS), ['Name', 'Origin', 'Held in', 'Reaches', 'Off', 'Description', 'Note', 'Factories']);
   assert.deepEqual(shown(FACTORY_COLUMNS), ['Name', 'Repositories', 'Note']);
   assert.deepEqual(shown(MCP_SERVER_COLUMNS), ['Name', 'Origin', 'Type', 'URL', 'State', 'Tools', 'Error', 'Factories']);
   assert.deepEqual(shown(PROPOSAL_COLUMNS), ['Name', 'Phase', 'Widens', 'Why']);
@@ -175,6 +179,10 @@ test("a skill's row: its description from its entry where its spec has none, its
           cost: { preload: true, listed: 10, body: 900, perTurn: 910 },
           usedBy: [{ from: 'repo', name: 'implementer' }],
           shadowedBy: 'factory',
+          heldIn: 'repository',
+          volume: 'acme',
+          reach: 'its-repository',
+          off: 'home',
         },
       }),
     ]),
@@ -183,6 +191,9 @@ test("a skill's row: its description from its entry where its spec has none, its
   assert.deepEqual(cellsOf(table, 0), {
     Name: 'git',
     Origin: 'user',
+    'Held in': 'repository acme',
+    Reaches: 'its-repository',
+    Off: 'home',
     Description: 'Keep work in git.',
     Note: 'shadowed by factory',
     Factories: '',

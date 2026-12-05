@@ -131,7 +131,7 @@ export const Home: Story = {
   },
 };
 
-/** The account block pressed: its menu of Settings, Capabilities, Setup, Tokens and Roles opens above it, each with its glyph. */
+/** The account block pressed: its menu of Settings, Setup, Tokens and Roles opens above it, each with its glyph. */
 export const AccountMenu: Story = {
   args: { path: '/settings' },
   parameters: { at: '/settings' },

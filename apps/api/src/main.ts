@@ -41,7 +41,7 @@ import {
 } from 'agent-orchestrator';
 import { app, runtime } from './app.ts';
 import type { Services } from './layer.ts';
-import { repoOf } from './capabilities/capabilities.ts';
+import { repoOf } from './server/repo.ts';
 import { acknowledgedHost, argsOf, hostOf, leaseHostOf, portOf, SERVER_TIMEOUTS } from './port.ts';
 import { STEP_FOLLOWS } from './steps/following.ts';
 import { daemonQuota, QuotaAsker } from './gauges/quota.ts';

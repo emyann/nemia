@@ -517,6 +517,19 @@ test("a skill's page says what it says, what it costs a turn, the agents of eith
   assert.equal((await pageOf('elsewhere', 'mine')).status, 422, 'an origin that is none of the four');
 });
 
+test("each skill says where it is held and which sessions are offered it: the repository's reach its runs, yours and Nemia's are named", async () => {
+  const items = async (from: string) =>
+    ((await (await app.request(`/api/namespaces/default/skills?origin=${from}`)).json()) as { items: SkillObject[] }).items;
+  const held = (skill: SkillObject) => [skill.status.heldIn, skill.status.reach, skill.status.off];
+  const theirs = (await items('repo')).find((skill) => skill.metadata.name === inRepo);
+  assert.deepEqual(held(theirs!), ['repository', 'its-repository', null], "a repository's skill reaches the runs in that repository");
+  assert.equal(typeof theirs!.status.volume, 'string', 'and says which volume holds it');
+  const yours = (await items('user'))[0]!;
+  assert.deepEqual(held(yours), ['library', 'named', null], 'a skill of your library reaches only the agents that name it');
+  const nemias = (await items('builtin'))[0]!;
+  assert.deepEqual(held(nemias), ['builtin', 'named', null], "and so does one of Nemia's own");
+});
+
 test("a builtin skill's page is its object at ?origin=builtin, and an origin none of the four is refused", async () => {
   assert.equal((await pageOf('builtin', 'no-such')).status, 404, '`builtin` is an origin a page is read from');
   const git = await pageOf('builtin', 'git');

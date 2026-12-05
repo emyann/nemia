@@ -9,9 +9,6 @@
  *   `latestRelease`), `upgrades` (the release going back goes to and the last upgrade, `upgradesRead`), `store` (your store's folders,
  *   how a factory is filed in it and how Nemia is turned on, `yourStore`) and `milestones` (`milestonesNow`). 400 for a name that
  *   is no part.
- * - `GET /api/capabilities` — what the repository offers a step, read from the checkout on each request (capabilities/capabilities.ts), and
- *   what each step of each workflow gets of it (capabilities/reach.ts). Each MCP server the settings enable is started and asked for its
- *   tools once while the app runs (`McpAsker`); one that fails is an `error` on its entry, never a failed request.
  * - `GET /api/series` — the system's series over a range, as `nemia series --json` prints it (`SERIES`), a past day off the app's memo
  *   while its file has not moved; `?range=24h` (the default), `7d`, `30d` or `all`, 422 for another.
  * - `GET /api/metrics` — the process's metrics (`metricsOf`), in the registry of the app's runtime: the files the runtime read for each
@@ -56,7 +53,6 @@ import {
   eventKept,
   latestRelease,
   leaseRelease,
-  listedAt,
   milestonesNow,
   passesNow,
   PAUSE,
@@ -74,7 +70,6 @@ import {
 } from 'agent-orchestrator';
 import { DEFAULT_HARNESS } from 'agent-orchestrator/workflow';
 import { Api, DAEMON_PARTS, type Health, PAUSED_PARTS, SERVER_PARTS } from 'objects';
-import { capabilitiesWithSteps, pageRead, unreadAnswer } from '../capabilities/index.ts';
 import { ceilingsOf, feedOpened, metricsOf, modelsOf, readDaemon } from '../gauges/index.ts';
 import { answeredWrite, ServedNow } from '../objects/refused.ts';
 import { statsOf } from '../stats/stats.ts';
@@ -193,14 +188,6 @@ export const serverHandlers = readsBounded(Api, 'server', (handlers) =>
       }),
     )
     .handle('server', ({ query: { include } }) => serverRead(include))
-    .handle('capabilities', () =>
-      answered(async (s) => {
-        const { e, placeService, config, env, home, mcp, inRequest, trace } = s;
-        const read = pageRead(s, await inRequest(listedAt(home)));
-        if ('unread' in read) return unreadAnswer(read.unread);
-        return capabilitiesWithSteps(read.repo, { e, placeService, config, trace, env, home, asker: mcp, inRequest });
-      }),
-    )
     .handle('series', ({ query: { range } }) =>
       answered((s) => s.inRequest(SERIES.handler(range === undefined ? {} : { range }, { series: s.memo.series }))),
     )

@@ -38,8 +38,8 @@
     },
     {
       "term": "MCP server type",
-      "meaning": "the transport an MCP server of a factory's `.mcp.json` declares, as a harness loads one (`stdio`, `http`, `sse`), or `unknown` for any other word, the word as written quoted in the server's not-asked sentence; a server with a command and no type is `stdio` (`CapabilityServer`, `packages/objects/src/capabilities.ts`).",
-      "type": "CapabilityServer"
+      "meaning": "the transport an MCP server of a factory's `.mcp.json` declares, as a harness loads one (`stdio`, `http`, `sse`), or `unknown` for any other word, the word as written quoted in the server's not-asked sentence; a server with a command and no type is `stdio` (`McpServerSpec`, `packages/objects/src/mcp-server.ts`).",
+      "type": "McpServerSpec"
     },
     {
       "term": "Object",

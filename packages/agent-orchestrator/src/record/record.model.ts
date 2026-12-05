@@ -426,6 +426,12 @@ const runFields = {
    */
   costLine: Schema.optional(Schema.Finite),
   /**
+   * The names of the skills the factory had turned off (`skillOverrides`), frozen at start so a later change to the factory changes no run
+   * started. The filing leaves each out of what a session is offered (`offeredNamesOf`); what a step or its agent names is never
+   * left out. Absent: none, and in the default factory.
+   */
+  skillsOff: Schema.optional(Schema.Array(Schema.String)),
+  /**
    * Each result branch's commit, as this run's own tick last saw it once the run had finished (`tipsSeen`): what `nemia decide` offers to
    * land. Kept so that once a person has deleted the branch after the merge, git can still be asked whether that commit is on the base
    * (the place's `standing`, `standingNow`) — by this run's own `nemia decide`, and by a run that waits on it. Absent until the run has

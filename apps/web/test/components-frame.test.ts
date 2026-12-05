@@ -42,12 +42,11 @@ const tabsIn = (html: string) =>
   }));
 
 test("a tab's page is drawn under the strip of Settings' tabs, each a link to its own address, its own alone selected", async () => {
-  const html = await frameTabsAt('/capabilities');
+  const html = await frameTabsAt('/setup');
   assert.match(html, /role="tablist"[^>]*aria-label="Settings"|aria-label="Settings"[^>]*role="tablist"/, html);
   assert.deepEqual(tabsIn(html), [
     { tag: 'a', href: '/settings', name: 'Server', selected: false },
-    { tag: 'a', href: '/capabilities', name: 'Capabilities', selected: true },
-    { tag: 'a', href: '/setup', name: 'Setup', selected: false },
+    { tag: 'a', href: '/setup', name: 'Setup', selected: true },
     { tag: 'a', href: '/tokens', name: 'Tokens', selected: false },
     { tag: 'a', href: '/roles', name: 'Roles', selected: false },
   ]);

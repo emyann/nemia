@@ -314,6 +314,10 @@ export const skillObject = (detail: SkillDetail = consistentSkill(), namespace =
       usedBy: detail.users,
       found: detail.skill.found,
       copyHint: detail.copyHint,
+      heldIn: detail.skill.from === 'builtin' ? 'builtin' : 'library',
+      volume: null,
+      reach: 'named',
+      off: null,
     },
   } satisfies Skill;
 };

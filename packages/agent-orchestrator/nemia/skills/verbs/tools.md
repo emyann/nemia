@@ -1762,23 +1762,6 @@ Its arguments:
 
 - include (--include at a shell): The parts the read answers, comma-separated; the read's own where none is named.
 
-## capabilities
-
-```text
-  nemia capabilities [--factory <factory>] [--repo <path>] [--json]
-    the harnesses, models, skills and servers a step may be given, as
-    YAML, in a factory or a repository of it; --json: as JSON
-```
-
-Reads what the repository the request's ?factory= and ?repo= resolve offers a step: its skills, agents, MCP servers and permission rules, the read-only commands, and what each step of each workflow gets. Answers the capabilities, or why no repository was read.
-
-Calls `GET /api/capabilities`.
-
-Its arguments:
-
-- factory (--factory at a shell): The factory the request is answered in.
-- repo (--repo at a shell): The repository of that factory the request is answered in.
-
 ## factory_commands
 
 ```text

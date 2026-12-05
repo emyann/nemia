@@ -438,13 +438,8 @@ export {
   Standing,
   StandingMerge,
 } from './decide.ts';
-export { CapabilityDescribed, CapabilityRule, CapabilityServer, StepReach } from './capabilities.ts';
 export {
   Ceilings,
-  CAPABILITIES_UNREAD,
-  CapabilitiesUnread,
-  type CapabilitiesUnreadReason,
-  CapabilitiesWithSteps,
   Daemon,
   FeedQuery,
   FeedStreamEvent,
@@ -575,6 +570,12 @@ export {
   type ChatFrom,
   CALL_STATES,
   type CallState,
+  SKILL_HELD_IN,
+  type SkillHeldIn,
+  SKILL_REACHES,
+  type SkillReach,
+  SKILL_OFF,
+  type SkillOff,
 } from './words.ts';
 export { AgentCopied, AgentCopy, AgentInstructions, AgentInstructionsWrite, AgentSource, AgentSources } from './agent.ts';
 export { KeyField, KeyForm, KeyRow, WorkflowStepPage } from './workflow.ts';
@@ -734,7 +735,7 @@ export { READ_WORDS, RECORD_WORDS, STEP_WORDS, WATCH_WORDS } from './commands-re
 export { CHECK_OUTPUT_WORDS, INBOX_SORTS } from './commands-reads.ts';
 export { REST_WORDS } from './commands-rest.ts';
 export { LAST_TAKES, LOGS_WORDS, MEMORY_WORDS, RANGE_TAKES, SERIES_WORDS } from './commands-rest-reads.ts';
-export { CAPABILITIES_WORDS, SERVER_READ_WORDS, SERVER_WORDS } from './commands-rest-server.ts';
+export { SERVER_READ_WORDS, SERVER_WORDS } from './commands-rest-server.ts';
 export { includedOf } from './included.ts';
 export { getReadsOf, type GetRead, type ReadReason, readsUnlinked, UNLINKED_READS, unlinkedReadsOf } from './read-verbs.ts';
 export type { UnlinkedBreak, UnlinkedBreakReason } from './read-verbs.ts';

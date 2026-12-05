@@ -185,7 +185,6 @@ export const REQUEST_ATTRIBUTES: { readonly [K in ApiEndpointName]: RequestAttri
   'proposals.decline': at('create', 'proposals', 'decline', null),
   'discovery.resources': at('get', 'discovery', null, 'explain'),
   'server.health': at('get', 'health', null, null),
-  'server.capabilities': at('get', 'capabilities', null, 'capabilities'),
   'server.series': at('get', 'series', null, 'series'),
   'server.metrics': at('get', 'metrics', null, null),
   'server.server': at('get', 'server', null, 'server'),

@@ -25,7 +25,6 @@ import {
   type LastSaid,
 } from 'agent-orchestrator';
 import { ANSWER_MOST } from 'objects';
-import { McpAsker } from './capabilities/capabilities.ts';
 import { routeOf } from './request/request.ts';
 import { type Place, placeFor } from './factory/place.ts';
 import { QuotaAsker } from './gauges/quota.ts';
@@ -111,7 +110,6 @@ export type Services =
   | Engine
   | StoreRoot
   | StoreConfig
-  | McpAsker
   | QuotaAsker
   | ReadMemo
   | UpgradeStarts
@@ -161,7 +159,6 @@ export type Served = {
   home: string;
   /** The store's settings the app's layer gave (`StoreConfig`), which a package program run apart is given (`runPlaced`). */
   config: StoreConfig['Service'];
-  mcp: McpAsker['Service'];
   quota: QuotaAsker['Service'];
   memo: ReadMemo['Service'];
   /**
@@ -257,7 +254,6 @@ export const served = <A>(c: RequestContext<ApiEnv>, handle: (s: Served) => A | 
           placeService: yield* PlaceService,
           home,
           config: yield* StoreConfig,
-          mcp: yield* McpAsker,
           quota: yield* QuotaAsker,
           memo: yield* ReadMemo,
           informer: yield* Informer,

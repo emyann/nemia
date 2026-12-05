@@ -275,7 +275,6 @@ describe('floorEntryOf: an endpoint is the entry that links it; one no entry lin
     ['libraryadds.list', 'GET', 'get', 'read'],
     ['agents.list', 'GET', 'get', 'read'],
     ['skills.list', 'GET', 'get', 'read'],
-    ['server.capabilities', 'GET', 'capabilities', 'read'],
     ['nemia.memory', 'GET', 'memory', 'read'],
     ['server.health', 'GET', 'server.health', 'read'],
     ['session.signIn', 'POST', 'session.signIn', 'none'],

@@ -246,11 +246,6 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                where none; as YAML, --json: as JSON. nemia version is this machine's
                                each tool's words: tools.md#server
                                on the port: server
-  nemia capabilities [--factory <factory>] [--repo <path>] [--json]
-                               the harnesses, models, skills and servers a step may be given, as
-                               YAML, in a factory or a repository of it; --json: as JSON
-                               each tool's words: tools.md#capabilities
-                               on the port: capabilities
   nemia factory commands <factory> [--json]
                                the commands a factory's steps run, its checks among them, as YAML;
                                --json: as JSON

@@ -4,25 +4,11 @@
  * off (`offeredNamesOf`), read by the filing. A skill turned off is offered to no session, and a step that names it still gets it: what a
  * step or its agent names rides its own plugin, which neither function reads.
  *
- * Each spec exports its type under the function's name, and the code takes it. The two words below are served on the Skill object: once
- * `objects` holds them (`SKILL_HELD_IN`, `SKILL_REACHES` in its words), this file imports them from there by `import type` and declares
- * them no more, which changes no law.
+ * Each spec exports its type under the function's name, and the code takes it. The two words are served on the Skill object, and
+ * `objects` holds them (`SKILL_HELD_IN`, `SKILL_REACHES` in its words).
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-
-/**
- * Where a skill of the factory's library is held: the factory's home (`home`), the factory's own tree, its template's render
- * (`factory`), a repository the factory works on (`repository`), the skills that repository's dependencies ship (`dependency`), a
- * read-only volume the factory shares with every run (`shared`), the store's library, added to the factory (`library`), or Nemia's own
- * (`builtin`).
- */
-export type SkillHeldIn = 'home' | 'factory' | 'repository' | 'dependency' | 'shared' | 'library' | 'builtin';
-
-/**
- * Which sessions a skill is offered to: every run's (`every-run`), the runs that work in the repository that holds it (`its-repository`),
- * or none, so only a step or an agent that names it gets it (`named`).
- */
-export type SkillReach = 'every-run' | 'its-repository' | 'named';
+import type { SkillHeldIn, SkillReach } from 'objects';
 
 /** A skill as its reach is judged: where it is held, its volume's skills switch, and whether the factory turned it off. */
 export type SkillReachInput = {
@@ -55,8 +41,7 @@ const skillReachSpec = spec<(skill: SkillReachInput) => SkillReach>({
       condition: ({ input: [s], output }) => s.heldIn !== 'shared' || !s.switchedOn || s.off || output === 'every-run',
     },
     repositoryItsRuns: {
-      description:
-        "A repository's skills, and those its dependencies ship, are offered to the runs that work in it where its switch is on",
+      description: "A repository's skills, and those its dependencies ship, are offered to the runs that work in it where its switch is on",
       condition: ({ input: [s], output }) =>
         (s.heldIn !== 'repository' && s.heldIn !== 'dependency') || !s.switchedOn || s.off || output === 'its-repository',
     },

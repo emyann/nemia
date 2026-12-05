@@ -14,6 +14,9 @@ export const BUTTON_SECONDARY =
 /** A choice drawn as its box: the kit's radio and its words, framed, the frame lit while it is chosen (an agent's prompt, a prune). */
 export const CHOICE = 'items-start border border-outline-variant px-3 py-2 data-selected:border-primary';
 
+/** A chip's own box: a word in the mono face on one line, its colours the caller's. */
+export const CHIP = 'inline-flex items-center px-1.5 py-0.5 font-mono text-body-small leading-none whitespace-nowrap';
+
 /** The frame a floor (a canvas of nodes) is drawn in. */
 export const FLOOR_BOX = 'overflow-hidden border border-outline-variant';
 

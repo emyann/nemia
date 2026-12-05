@@ -22,7 +22,6 @@ import { FEED_LINE_EVENTS, type FeedStreamEventName, FINISHING_KINDS, INTERRUPT_
 import { SubscriptionScope } from './subscription.ts';
 import { SessionReleaseSchema } from './run.ts';
 import { Event } from './event.ts';
-import { CapabilityDescribed, CapabilityRule, CapabilityServer, MeasuredTools, ReadOnlyCommands, StepReach } from './capabilities.ts';
 
 export {
   Ceilings,
@@ -102,65 +101,6 @@ export const YourStore = Schema.Struct({
   turnOnNemia: Schema.String.annotate({ description: 'The line that turns Nemia on.' }),
 });
 export type YourStore = typeof YourStore.Type;
-
-/**
- * Why the Capabilities page reads no repository: `several-factories`, the store has several and the request names none of them;
- * `several-repositories`, the factory it is read in works on several and the request names none of them; `no-factory`, the store has no
- * factory and the api no repository of its own.
- */
-export const CAPABILITIES_UNREAD = ['several-factories', 'several-repositories', 'no-factory'] as const;
-export type CapabilitiesUnreadReason = (typeof CAPABILITIES_UNREAD)[number];
-
-/**
- * The Capabilities page's answer where it reads no repository: why (`reason`), in a sentence (`message`), the factory whose repositories
- * are `repos` for `several-repositories` (each read with `?factory=<factory>&repo=<repo>`), and the lines that file a factory for
- * `no-factory` (`commands`); empty where they say nothing.
- */
-export const CapabilitiesUnread = Schema.Struct({
-  reason: Schema.Literals(CAPABILITIES_UNREAD).annotate({
-    description: 'Why no repository is read: several factories, several repositories, or no factory.',
-  }),
-  message: Schema.String.annotate({ description: 'What to do about it, as a sentence a person reads.' }),
-  factory: OrNull(Schema.String, 'The factory whose repositories are `repos`, for several-repositories; null otherwise.'),
-  repos: Schema.Array(Schema.String).annotate({
-    description: 'The repositories the factory works on, each read with ?factory=<factory>&repo=<repo>; empty unless several-repositories.',
-  }),
-  commands: Schema.Array(Schema.String).annotate({ description: 'The lines that file a factory, for no-factory; empty otherwise.' }),
-}).annotate({ description: 'Why the Capabilities page reads no repository, and what to do.' });
-export type CapabilitiesUnread = typeof CapabilitiesUnread.Type;
-
-/**
- * `GET /api/capabilities`: what the repository offers a step — its skills, agents, MCP servers and permission rules — the measured set and
- * the read-only commands, and what each step of each workflow gets, each list served with its shape (`capabilities.ts`). Where no
- * repository is read, `repo` is left out, every list is empty and `unread` says why and what to do.
- */
-export const CapabilitiesWithSteps = Schema.Struct({
-  repo: Schema.optionalKey(Schema.String.annotate({ description: 'The repository read; left out where none is read.' })),
-  unread: Schema.optionalKey(CapabilitiesUnread),
-  skills: Schema.Array(CapabilityDescribed).annotate({
-    description: 'The skills the repository offers a step: `.claude/skills/*/SKILL.md`, by folder.',
-  }),
-  agents: Schema.Array(CapabilityDescribed).annotate({
-    description: 'The agents the repository offers: `.claude/agents/*.md`, by file.',
-  }),
-  mcp: Schema.Array(CapabilityServer).annotate({
-    description: "The MCP servers the repository's `.mcp.json` declares, each with the tools it listed or why not.",
-  }),
-  denied: Schema.Array(CapabilityRule).annotate({ description: '`permissions.deny` in the settings, in its order.' }),
-  asked: Schema.Array(CapabilityRule).annotate({
-    description:
-      '`permissions.ask` in the settings, in its order: what asks whatever an allow rule says, read after the deny rules and before the allow rules; in `dontAsk`, what they match is denied.',
-  }),
-  allowed: Schema.Array(CapabilityRule).annotate({
-    description:
-      '`permissions.allow` in the settings, in its order: what a session runs without asking, beside what asks for no rule; in `dontAsk`, all it runs of what asks.',
-  }),
-  warnings: Schema.Array(Schema.String).annotate({ description: 'What the read warned of, each a sentence; empty where nothing.' }),
-  measured: MeasuredTools,
-  readOnly: ReadOnlyCommands,
-  steps: Schema.Array(StepReach).annotate({ description: 'What each step of each workflow that reads gets.' }),
-});
-export type CapabilitiesWithSteps = typeof CapabilitiesWithSteps.Type;
 
 /** The store's pause: since when, by whom, why, and the timeout it parks sessions within. */
 export const Pause = Schema.Struct({
@@ -516,12 +456,6 @@ const FeedWaitQuery = {
   for: Schema.optionalKey(Schema.String.annotate({ description: 'The bound, as `nemia wait --for` takes it (30s, 4m).' })),
 };
 
-/** A query of the place a request is answered in, which a route of the server reads: the factory and the repository it names. */
-const placeQuery = {
-  factory: Schema.optionalKey(Schema.String.annotate({ description: 'The factory the request is answered in.' })),
-  repo: Schema.optionalKey(Schema.String.annotate({ description: 'The repository of that factory the request is answered in.' })),
-};
-
 /**
  * What a read of the package's refuses with: a value it does not take, or a file that does not read, a 422; and a failure that is no
  * refusal, a 500 in its own words (`Failed`).
@@ -587,14 +521,6 @@ export class ServerGroup extends HttpApiGroup.make('server').add(
   HttpApiEndpoint.get('health', '/api/health', { success: Health }).annotate(
     OpenApi.Description,
     'Says the api answers, and the version it runs where it knows it. Answers Health.',
-  ),
-  HttpApiEndpoint.get('capabilities', '/api/capabilities', {
-    query: placeQuery,
-    success: CapabilitiesWithSteps,
-    error: [Missing, ...readErrors],
-  }).annotate(
-    OpenApi.Description,
-    "Reads what the repository the request's ?factory= and ?repo= resolve offers a step: its skills, agents, MCP servers and permission rules, the read-only commands, and what each step of each workflow gets. Answers the capabilities, or why no repository was read.",
   ),
   HttpApiEndpoint.get('series', '/api/series', {
     query: {

@@ -116,6 +116,17 @@ describe('filedConfig in a home: where the session starts, the workspace beside 
     const listed = filed(DESIGN, { workspace: WS, start: found({ skills, dependencies }), own: { enabledSkills: [] } });
     assert.deepEqual(listed.enabledSkills, ['shared-name', 'nemia-dependencies:dep-x']);
   });
+  test("a skill the factory turned off is offered to no session, and a skill the step's agent names stays", () => {
+    const dependencies = { plugin: '/runs/r/dependencies', names: ['dep-x', 'dep-y'] };
+    const skills = { [HOME]: ['home-skill', 'x'], [WS]: ['repo-skill'] };
+    const config = filed(DESIGN, {
+      workspace: WS,
+      start: found({ skills, dependencies }),
+      run: { skillsOff: ['x', 'repo-skill', 'dep-x'] },
+      own: { enabledSkills: ['nemia-design:x'] },
+    });
+    assert.deepEqual(config.enabledSkills, ['nemia-design:x', 'home-skill', 'nemia-dependencies:dep-y']);
+  });
   test('a run with no home is offered its repository skills by the same rule, a list left open staying open', () => {
     const start: StartFound = {
       mcp: false,

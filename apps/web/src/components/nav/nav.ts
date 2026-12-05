@@ -26,14 +26,13 @@ export type Seat =
 type Strip = { readonly label: string; readonly tabs: readonly { readonly to: string; readonly label: string }[] };
 
 /**
- * The strip of Settings, its tabs in their order: the server's own settings, what the repository offers a step, what the server
+ * The strip of Settings, its tabs in their order: the server's own settings, what the server
  * needs to run its factories, the person's tokens, which reach the store, and the roles that say who may do what in it.
  */
 const SETTINGS: Strip = {
   label: 'Settings',
   tabs: [
     { to: '/settings', label: 'Server' },
-    { to: '/capabilities', label: 'Capabilities' },
     { to: '/setup', label: 'Setup' },
     { to: '/tokens', label: 'Tokens' },
     { to: '/roles', label: 'Roles' },

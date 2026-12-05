@@ -9,7 +9,7 @@
  * the row that reads it through that factory. `repoR`, a git repository, has `alpha`, whose step `implement` names no
  * agent, and `gamma`, and the agent `ada` beside them; `repoS` is a second repository. `solo` works on `repoR` alone and attaches `alpha`,
  * hiring no one; `hired` does the same, and hires `ada` into `alpha/implement`; `pair` works on both. `stranger` is a directory no factory
- * names, with a workflow and an MCP server of its own, which the api must never read nor start.
+ * names, with a workflow of its own, which the api must never read.
  */
 import { config, root } from '../../test/harness.ts';
 import { describe, test, vi } from 'vitest';
@@ -83,13 +83,6 @@ const repoS = gitRepo('nemia-api-factory-s-');
 
 const stranger = scratch('nemia-api-stranger-');
 write(path.join(stranger, 'workflows', 'x', 'step.md'), '---\nplace: git\n---\nDo it.\n');
-const starts = path.join(stranger, 'starts');
-const FIXTURE_SERVER = path.join(import.meta.dirname, '..', '..', 'test', 'fixtures', 'mcp-server.ts');
-write(
-  path.join(stranger, '.mcp.json'),
-  JSON.stringify({ mcpServers: { local: { command: process.execPath, args: [FIXTURE_SERVER], env: { HKB_TEST_STARTS: starts } } } }),
-);
-write(path.join(stranger, '.claude', 'settings.json'), JSON.stringify({ enabledMcpjsonServers: ['local'] }));
 
 for (const [name, repos] of [
   ['solo', [repoR]],
@@ -131,20 +124,6 @@ describe('placeFor: the repository and the factory a request is answered on, and
     saysAll(said(body), [`${own}: `, [repoR, repoS].join(', '), `nemia factory add <name> --volume ${own}:rw.`]);
     assert.ok(!said(body).includes(`, ${own}`) && !said(body).includes(`${own},`), "the api's own is not among those it may be");
     assert.ok(!JSON.stringify(body).includes('"beta"'), 'the workflow beta in it is never listed');
-  });
-  test('capabilities for a ?repo= no factory names is a 422, its MCP server never started — as it is once a factory names it', async () => {
-    const refused = await app.request(`/api/capabilities?repo=${encodeURIComponent(stranger)}`);
-    assert.equal(refused.status, 422);
-    assert.equal(fs.existsSync(starts), false, 'no server of the stranger started');
-
-    addFactory({ name: 'strange', volumes: [stranger].map((r) => `${r}:rw`) });
-    try {
-      const served = await app.request(`/api/capabilities?repo=${encodeURIComponent(stranger)}`);
-      assert.equal(served.status, 200, 'the same request, once a factory names the directory, is served');
-      assert.ok(fs.existsSync(starts), 'and its server is started: the fixture starts when the repository is served');
-    } finally {
-      removeFactory('strange');
-    }
   });
   test("in the default factory, a factory's repository is served: ?repo= lists its workflows, and not the api's own", async () => {
     const { status, body } = await workflowsListed<WorkflowListing>(app, `repo=${encodeURIComponent(repoR)}`);
@@ -219,18 +198,6 @@ describe('placeFor: the repository and the factory a request is answered on, and
     const fallen = await workflowsListed<never>(app, 'factory=owned');
     assert.equal(fallen.status, 422, JSON.stringify(fallen.body));
     saysAll(said(fallen.body), [...sorted, `?factory=owned&repo=${sorted[0]}`]);
-    const repository = await get<{ repo?: string }>('/api/capabilities?factory=owned');
-    assert.equal(repository.body.repo, undefined, 'nor does GET /api/capabilities fill it in');
-    const named = await get<{ repo?: string }>(`/api/capabilities?factory=owned&repo=${encodeURIComponent(own)}`);
-    assert.equal(named.body.repo, own, 'named with ?repo=, the factory reads it');
-  });
-  test("GET /api/capabilities answers the factory's repository, and with no factory named reads none and names the fix, never the api's own", async () => {
-    assert.equal((await get<{ repo?: string }>('/api/capabilities?factory=solo')).body.repo, repoR);
-    const plain = await get<{ repo?: string; unread?: { reason: string } }>('/api/capabilities');
-    assert.equal(plain.status, 200, JSON.stringify(plain.body));
-    assert.equal(plain.body.repo, undefined);
-    assert.equal(plain.body.unread?.reason, 'several-factories', 'the page says it read no repository');
-    assert.ok(!JSON.stringify(plain.body).includes(own), "the api's own is never answered");
   });
 });
 

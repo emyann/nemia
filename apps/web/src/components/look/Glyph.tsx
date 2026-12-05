@@ -17,7 +17,6 @@ export const GLYPH_NAMES = [
   'stats',
   'settings',
   'tokens',
-  'capabilities',
   'setup',
   'roles',
 ] as const;
@@ -42,7 +41,6 @@ const LINES: Record<GlyphName, string> = {
   stats: 'M4 20h16 M7 20v-7 M12 20V6 M17 20V10',
   settings: 'M4 7h8 M16 7h4 M4 17h4 M12 17h8 M12 5h4v4h-4z M8 15h4v4H8z',
   tokens: 'M4 9h6v6H4z M10 12h10 M17 12v3 M20 12v3',
-  capabilities: 'M5 4h10l4 4v12H5z M9 12.5l2.5 2.5L15.5 10.5',
   setup: 'M4 6h3v3H4z M4 15h3v3H4z M10 7.5h10 M10 16.5h10',
   roles: 'M5 4h14v9l-7 7-7-7z M9 11l2 2 4-4',
 };

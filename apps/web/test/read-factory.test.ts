@@ -1,6 +1,6 @@
 /**
- * The Factory's and the inbox's reads decode the api's answers where they enter (`get`): the inbox and a card's page, what the repository
- * offers, the quota, the cap and the last pass, and the daemon: a key the board does not read is dropped, and one the api leaves out stays
+ * The Factory's and the inbox's reads decode the api's answers where they enter (`get`): the inbox and a card's page, the quota, the
+ * cap and the last pass, and the daemon: a key the board does not read is dropped, and one the api leaves out stays
  * out; a refusal of the api's stays in its words. Which keys each answer has is `objects`' own. A factory and its parts are read as
  * objects, and made the board's view of a factory in one place (`factoryViewOf`); a hire is written to its `Hire`, by its joined name.
  */
@@ -8,7 +8,6 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { ReadRefusal, UnreadAnswer } from '../src/lib/api/read.ts';
 import { cardQuery, inboxPageQuery, type InboxCardPage, type InboxPage } from '../src/lib/api/inbox.ts';
-import { capabilitiesQuery, type Capabilities } from '../src/lib/api/capabilities.ts';
 import { ceilingsQuery, type Ceilings } from '../src/lib/api/ceilings.ts';
 import { HEADER_MASK } from 'objects';
 import {
@@ -31,7 +30,6 @@ import {
   type FactoryServers,
 } from '../src/lib/api/factories.ts';
 import {
-  capabilities,
   cardList,
   cardObject,
   ceilings,
@@ -45,7 +43,6 @@ import {
   passCost,
   scheduleList,
   scheduleObject,
-  stepReach,
 } from './factory.fixture.ts';
 import { apiAnswers } from './network.ts';
 
@@ -57,7 +54,6 @@ function answering(t: { onTestFinished: (fn: () => void) => void }, body: unknow
 const readPage = inboxPageQuery({ limit: 12 }).queryFn as unknown as () => Promise<InboxPage>;
 const readInbox = async () => (await readPage()).entries;
 const readCard = cardQuery('x').queryFn as unknown as () => Promise<InboxCardPage>;
-const readCapabilities = capabilitiesQuery({}).queryFn as unknown as () => Promise<Capabilities>;
 const readCeilings = () =>
   (ceilingsQuery.queryFn as unknown as (context: { signal: AbortSignal }) => Promise<Ceilings>)({ signal: new AbortController().signal });
 
@@ -99,7 +95,7 @@ describe("get, the Factory's and the inbox's reads: each decodes what the api gi
     assert.equal(page.source, '---\nworkflow: build\n---\nDecode the reads\n', 'its file as written, off status.source');
     assert.equal(page.keys?.find((row) => row.key === 'queued')?.value, null, 'its keys made of the Card');
   });
-  test('a key the board does not read is dropped, not refused: on a card, on a harness of the last pass, on a step it offers', async (t) => {
+  test('a key the board does not read is dropped, not refused: on a card, on a harness of the last pass', async (t) => {
     answering(t, cardList({ ...cardObject(), colour: 'blue' } as never));
     const [entry] = await readInbox();
     assert.equal(Object.hasOwn(entry, 'colour'), false);
@@ -112,27 +108,6 @@ describe("get, the Factory's and the inbox's reads: each decodes what the api gi
     const read = await readCeilings();
     assert.equal(Object.hasOwn(read.pass?.harnesses.claude ?? {}, 'colour'), false);
     assert.deepEqual(read, ceilings());
-
-    answering(t, capabilities({ steps: [{ ...stepReach(), colour: 'blue' } as never] }));
-    const offered = await readCapabilities();
-    assert.equal(Object.hasOwn(offered.steps[0], 'colour'), false);
-    assert.deepEqual(offered, capabilities({ steps: [stepReach()] }));
-  });
-  test("REFUSED: a step's reach that leaves out what the settings allow it is an answer unread, decoded by objects' shape", async (t) => {
-    const { allowed: _, ...unallowed } = stepReach();
-    answering(t, capabilities({ steps: [unallowed as never] }));
-    await assert.rejects(readCapabilities(), (err: unknown) => err instanceof UnreadAnswer);
-  });
-  test('the capabilities are asked for the factory and the repository a place names, and nothing a page left undefined', async () => {
-    const asked: string[] = [];
-    apiAnswers(async (input) => {
-      asked.push(new URL(input, 'http://board').search);
-      return new Response(JSON.stringify(capabilities()), { status: 200, headers: { 'content-type': 'application/json' } });
-    });
-    const place = { factory: 'mill', repo: undefined, bar: 'gauges' } as { factory?: string; repo?: string };
-    const read = capabilitiesQuery(place).queryFn as unknown as () => Promise<Capabilities>;
-    assert.deepEqual(await read(), capabilities(), 'a repository left undefined is no key the api refuses');
-    assert.deepEqual(asked, ['?factory=mill']);
   });
   test("a card the api refused still rejects in the api's words and status, not as an answer unread", async (t) => {
     answering(t, { error: 'no card x in the inbox' }, 404);

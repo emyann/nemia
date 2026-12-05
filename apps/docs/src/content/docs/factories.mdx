@@ -60,6 +60,9 @@ nemia delete volumes/notes -n pipao                         # take a volume off,
   `nemia apply -f volume.yaml -n pipao` with `claudeMd: true` in the Volume named `notes`. A switch you don't set keeps its value. The Settings page shows both switches
   on each volume, explains what each does, and flips one when you click it. Like every volume setting, they affect runs started after
   the change, and no proposal changes them.
+- **A factory can turn a skill off.** The Skills page of the factory's board has a switch on each skill, and `skillOverrides: { <name>: off }`
+  in the factory's file does the same: the skill is not offered to the sessions of runs started after the change. A step or an agent that
+  names it still gets it (see [Agents](/agents/)).
 - **A volume can say where its dependencies ship skills.** `dependencySkills` lists paths from the volume's folder, with `*` standing for
   any run of characters within one name. For an npm repository, give the folders of its installed packages that hold a skills folder, one path for plain packages and one for scoped ones. Nemia lists
   the skills it finds there with the repository's own, for the runs that work in it, and any run can name one as `<name>@<volume>`. It

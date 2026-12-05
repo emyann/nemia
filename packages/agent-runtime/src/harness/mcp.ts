@@ -249,7 +249,7 @@ const checkoutServers = (file: string) => {
  * the task's server wins a name both give. `{}` where neither gives one.
  *
  * What `writeMcpConfig` writes to a file, for the caller that hands the map over as a value instead: an attached session's
- * `Options.mcpServers` (`sdk.d.ts:2137`). The values are a `.mcp.json`'s and a task's, read as they were written and never checked
+ * `Options.mcpServers` (`sdk.d.ts:2142`). The values are a `.mcp.json`'s and a task's, read as they were written and never checked
  * here, so the type says `unknown` and the caller that hands them to the SDK is the one that names the SDK's shape.
  * @param cwd The task's working folder, the checkout whose `.mcp.json` is read.
  * @param config The task's configuration, by its `projectMcp` and `mcp`; undefined where it has none.

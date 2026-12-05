@@ -112,15 +112,16 @@ the orchestrator's code holds a fact today, it is named beside it.
   a task's `env` laid under it and the telemetry, never over (`test/telemetry.test.ts`):
   measured on 2.1.289, `run_in_background` is ignored and the call runs in the foreground, a bare 130 s call completes (cut at 120 s
   with background tasks off alone, moved to the background with neither), and a shell `&` still detaches, its `$!` alive to `kill -0`.
+- **An action auto mode could not check ends the run in error from SDK 0.3.337** (its changelog; `CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR` read in `sdk.mjs` and the bundle): `query()` then throws. `CLAUDE_JOB_ENV` sets the opt-out, so a session whose check never ran or gave no verdict has the call refused and goes on, as on 0.3.336, and a task cannot unset it. The denial carries `auto_mode_unchecked`, which the runtime does not read yet. Not measured: a step's session is not signed in.
 - **A session Claude Code refuses to start says why on a result of its own only where the host sets
-  `CLAUDE_CODE_STARTUP_FAILURE_RESULTS`** (2.1.336, read in its bundle): without it, every reason but `org_config_required_unavailable`,
+  `CLAUDE_CODE_STARTUP_FAILURE_RESULTS`** (2.1.337, read in its bundle): without it, every reason but `org_config_required_unavailable`,
   `org_config_refused`, `config_file_invalid` and `org_signin_ended` ends on stderr alone, which the SDK does not hand on. `CLAUDE_JOB_ENV`
   sets it, and a job ends with the reason in words on stderr (`startupRefusalOf`, `src/harness/claude/startup-failure.ts`). The updated
   Consumer Terms unanswered (`consumer_terms_review_in_terminal`, `consumer_terms_accept_on_web`, SDK 0.3.334) refuse every start of the
   account until a person answers them, in a terminal with `claude` or on claude.ai, as the reason says.
 - **A job exports logs, metrics and traces from its environment over `http/json`, flushed at exit, and joins `TRACEPARENT`** — an
   environment `attachedOptions` composes onto `Options.env` inside the job's bin, since the SDK replaces the child's environment
-  entirely (`sdk.d.ts:1836`), so the engine's own telemetry is off the bin's process and the session's is on the CLI's; a job's Bash
+  entirely (`sdk.d.ts:1841`), so the engine's own telemetry is off the bin's process and the session's is on the CLI's; a job's Bash
   tool sees no `OTEL_*`, but `TRACEPARENT` (2.1.291, 2026-10-06, then `claude -p`; `claudeTelemetryEnv`).
 - **`OTEL_LOG_TOOL_DETAILS=1` puts a tool's inputs on its `claude_code.tool` span (`full_command`, `file_path`) and on the
   `tool_decision` and `tool_result` events (`tool_parameters`, `tool_input`, `error`)** (2.1.293, 2026-10-07, `claude -p`): without it no
@@ -166,7 +167,9 @@ the orchestrator's code holds a fact today, it is named beside it.
   "Not logged in"); the reader the engine uses (`claudeStreamOutput`) read that stdout as `ranOn` `claude-opus-5-5` and `harnessVersion` 2.1.336
   (`sdk-0.3.336-recorded.json`). On the owner's own Claude Code 2.1.336, `claude -p --model opus --output-format stream-json --verbose 'ok'`
   started on `claude-opus-5-5`, as the owner measured on their machine. The attempt's `ranOn` on a signed-in engine run is read from the
-  first `opus` step after the release.
+  first `opus` step after the release. Measured again on **SDK 0.3.337, Claude Code 2.1.337, 2026-12-05**, the same way: still `claude-opus-5-5`
+  (`sdk-0.3.337-init.json`, `claude_code_version` 2.1.337, printed unsigned, the job then ended on "Not logged in"), and `claudeStreamOutput` read
+  that stdout as `ranOn` `claude-opus-5-5` and `harnessVersion` 2.1.337 (`sdk-0.3.337-recorded.json`).
 - **Auto-compact's default window changed in Claude Code 2.1.334** (SDK 0.3.334, from its changelog, not measured here): per model, it is
   near 400K on most current 1M models (rolling out), where it was the model's whole window. A task that carries `contextTokens` is
   unaffected, since the runtime always sets `autoCompactWindow`; a task with none gets the new default. A
@@ -179,7 +182,7 @@ the orchestrator's code holds a fact today, it is named beside it.
   with an error where a Claude Code older than 2.1.326 does not say it. The runtime sets no delivery. Not yet measured live on this
   delivery, and held by `test/live.test.ts` on a signed-in run: that a `${NAME:-default}` in a server's arguments is expanded, and that
   an HTTP server's `oauth` is echoed on `McpServerStatus.config` (both measured on the argv delivery, through 2.1.325).
-- **The mode a session ran in is its `init` line's `permissionMode`** (`sdk.d.ts:6896`), and the runtime reads it as the attempt's
+- **The mode a session ran in is its `init` line's `permissionMode`** (`sdk.d.ts:6918`), and the runtime reads it as the attempt's
   `ranIn` (`harness/detached/output.ts`): what was asked is the task's `permissionMode`, what ran is what Claude Code printed. The SDK
   prints one `init` per turn, so the last one is read, as `claude_code_version` is, and the capture keeps a later `init` that names
   another mode (`initKept`): on a model that drops `auto` the mode can change from one turn to the next (`auto` on haiku ran as
@@ -234,11 +237,11 @@ the orchestrator's code holds a fact today, it is named beside it.
   (`harness/claude/job-hooks.ts`): a hold is not a fence, and a failed read of the drain must not stop every call of a step. A
   callback that returns nothing counts as failing, so each returns on every path.
 - **A job resumed on the bundled Claude Code is started with `--await-initialize`** (SDK 0.3.321, read off `sdk.mjs` on 0.3.322,
-  2026-11-11, on 0.3.323, 2026-11-13, on 0.3.325, 2026-11-14, on 0.3.333, 2026-12-01, and on 0.3.336, 2026-12-04, unchanged): the SDK adds it where a resume or a continue runs the bundled binary with no `pathToClaudeCodeExecutable` and no
+  2026-11-11, on 0.3.323, 2026-11-13, on 0.3.325, 2026-11-14, on 0.3.333, 2026-12-01, on 0.3.336, 2026-12-04, and on 0.3.337, 2026-12-05, unchanged): the SDK adds it where a resume or a continue runs the bundled binary with no `pathToClaudeCodeExecutable` and no
   `spawnClaudeCodeProcess`, so a job on the stand-in (`AE_CLAUDE_EXECUTABLE`) and an attached session, which spawns its own child,
   never see it. On 0.3.323 the SDK also adds it for a new option, `managedSettingsViaInitialize`, which nothing here sets.
 - **The SDK joins most of the flags it builds for Claude Code as `--flag=value`, and a few as two arguments** (0.3.308, read off
-  `sdk.mjs`, 2026-10-22, and re-read on 0.3.316, 2026-11-01, and on 0.3.322, 2026-11-11, on 0.3.323, 2026-11-13, on 0.3.325, 2026-11-14, on 0.3.333, 2026-12-01, and on 0.3.336, 2026-12-04, unchanged; the change landed in 0.3.295): joined for the mode,
+  `sdk.mjs`, 2026-10-22, and re-read on 0.3.316, 2026-11-01, and on 0.3.322, 2026-11-11, on 0.3.323, 2026-11-13, on 0.3.325, 2026-11-14, on 0.3.333, 2026-12-01, on 0.3.336, 2026-12-04, and on 0.3.337, 2026-12-05, unchanged; the change landed in 0.3.295): joined for the mode,
   the prompts, the tool lists, the setting sources,
   `--add-dir`, `--plugin-dir`, `--resume`, `--model`, `--effort`; two arguments for `--managed-settings` and every
   `extraArgs` key, `--settings` among them — those it joins only where the value itself opens with a dash — beside the four it opens
@@ -396,7 +399,7 @@ repository.
 
 **A session signed in by that same token is told the plan's utilization with its model turns, in a `rate_limit_event`, whatever the
 token's scopes** (Claude Code on SDK 0.3.322, measured on the server on v1.6.0, 2026-11-12). The SDK's type calls it "Rate limit
-information for claude.ai subscription users" (`SDKRateLimitEvent`, `sdk.d.ts:6465`). In the last 60 sessions' stdout under
+information for claude.ai subscription users" (`SDKRateLimitEvent`, `sdk.d.ts:6481`). In the last 60 sessions' stdout under
 `~/.agent-workflows/engine/runs/claude/` there were 5 such events, each
 
 ```
@@ -405,7 +408,7 @@ information for claude.ai subscription users" (`SDKRateLimitEvent`, `sdk.d.ts:64
  "unifiedWindows":{"seven_day":{"utilization":0.4,"resetsAt":1794999600,"status":"allowed"}}}
 ```
 
-`unifiedWindows` is in no SDK type (`SDKRateLimitInfo`, `sdk.d.ts:6479`, declares a single `utilization` beside `rateLimitType`), and its
+`unifiedWindows` is in no SDK type (`SDKRateLimitInfo`, `sdk.d.ts:6495`, declares a single `utilization` beside `rateLimitType`), and its
 `utilization` is a fraction (0.4 is 40%), where `get_usage`'s is in percent. The event carries no time of its own. So the runtime keeps
 the newest event any session of its store received, with when it was received, in one file (`harness/claude/heard.ts`,
 `claudeHeardFile`): a job's own process keeps it, and so does a session held in the holder, and a token's quota carries it as `heard`.
@@ -483,7 +486,7 @@ orchestrator reads an agent's `env` and `options` and hands them on.
   by name and the `OTEL_` family — and `env` beside settings given as a file, which the runtime rewrites in none.
 - **Flags.** Any flag of `config.claude` but `CLAUDE_OWNED_FLAGS` is taken, and `CLAUDE_FENCED_FLAGS` are refused by the layer above: settings,
   plugins, subagents and the modes and places that would widen the fence or load what the session runs, measured from `claude --help` on
-  **2.1.336**. A flag a later Claude Code adds that does this passes until it is added there, which the SDK bump's card checks again, as it
+  **2.1.337**. A flag a later Claude Code adds that does this passes until it is added there, which the SDK bump's card checks again, as it
   checks the tool list. Codex reads `trustFrom` alone, which a caller does not pass through.
 - **Tracing.** `config.claude.tracing: false` leaves `CLAUDE_CODE_ENHANCED_TELEMETRY_BETA` and `OTEL_TRACES_EXPORTER` out of a session's
   telemetry (`claudeTelemetryEnv`), keeping its metrics and events, so its cost and token figures stay; `TRACEPARENT` is still handed on. Left
@@ -502,11 +505,11 @@ own (public) client id. It stopped at the authorize URL: no browser, no token ex
 
 | affordance | declared in `sdk.d.ts`? | there? | what it answered |
 | --- | --- | --- | --- |
-| `Query.mcpServerStatus()` | **yes**, `sdk.d.ts:3440` | yes | one row for the inline server, `status: 'pending'` at the first call |
+| `Query.mcpServerStatus()` | **yes**, `sdk.d.ts:3445` | yes | one row for the inline server, `status: 'pending'` at the first call |
 | `Query.mcpAuthenticate(name, redirectUri)` | no | yes | `{ authUrl, requiresUserAction: true, callbackExpected: true, redirectScheme: 'localhost', state, callbackPort: 8791 }` |
 | `Query.mcpSubmitOAuthCallbackUrl(name, url)` | no | yes | refuses a URL with no code or a mismatched state, in a sentence that says to submit the redirect URL from the sign-in's own page |
 | `Query.mcpClearAuth(name)` | no | yes | resolves with `{}`, and the sign-in in flight stays in flight |
-| the inline http server's `oauth: { clientId, callbackPort }` | **no**, `sdk.d.ts:1324-1340` declares `type`, `url`, `headers`, `tools`, `timeout`, `alwaysLoad` and no `oauth` | yes, and **validated** | echoed back whole on `McpServerStatus.config.oauth`, and the authorize URL is built from it |
+| the inline http server's `oauth: { clientId, callbackPort }` | **no**, `sdk.d.ts:1325-1341` declares `type`, `url`, `headers`, `tools`, `timeout`, `alwaysLoad` and no `oauth` | yes, and **validated** | echoed back whole on `McpServerStatus.config.oauth`, and the authorize URL is built from it |
 
 What moved from 0.3.270, for the card that designs the GitHub sign-in on this:
 
@@ -567,7 +570,7 @@ by `harness/mcp-device.ts` instead, and no longer stores a client secret through
 
 **A sign-in by a code, and the token the runtime holds (2026-11-26, Agent SDK 0.3.325).** The SDK runs no OAuth flow itself: its MCP page
 (`code.claude.com/docs/en/agent-sdk/mcp`) says a host that completes the flow passes the access token in the server's `headers`
-(`McpHttpServerConfig.headers`, `sdk.d.ts:1324-1340`), and a server with no usable token reads `needs-auth`. So for a server whose provider
+(`McpHttpServerConfig.headers`, `sdk.d.ts:1325-1341`), and a server with no usable token reads `needs-auth`. So for a server whose provider
 advertises the device grant (RFC 8628) — read from its protected resource metadata (RFC 9728) then its authorization server's (RFC 8414),
 GitHub's at `https://api.githubcopilot.com/.well-known/oauth-protected-resource/mcp/` and
 `https://github.com/.well-known/oauth-authorization-server/login/oauth` — the runtime asks the provider's device endpoint for a code with
@@ -584,7 +587,7 @@ in `config`, a run file, a request file or argv). `code.claude.com/docs/en/mcp`,
 runs the helper on each connection and reconnection with no cache, and on a tool call's 401 or 403 runs it again, reconnects and retries the
 call once; that the helper must print one JSON object of strings on stdout and is given up on after 10 seconds; that its `Authorization` is
 the server's credential, with no fall-back to OAuth; and that for a server from the SDK's `mcpServers` it runs in the session's working
-directory with no trust dialog. `headersHelper` is not declared on `McpHttpServerConfig` (`sdk.d.ts:1324-1340`), so it rides the cast `oauth`
+directory with no trust dialog. `headersHelper` is not declared on `McpHttpServerConfig` (`sdk.d.ts:1325-1341`), so it rides the cast `oauth`
 rides: re-measure it at each SDK bump. The helper refreshes a due token under `<file>.lock` (an exclusive create of `{pid, start, id}`; a lock
 whose holder is gone is broken; `refreshLockOf`, proved by `contracts/mcp-token.contract.ts`), reads the file again once it holds the lock,
 and bounds itself inside the 10 seconds (`HELPER_BOUNDS`). **Measured:** by `test/mcp-token-helper.boundary.test.ts`, that a call after
@@ -612,7 +615,7 @@ What the paste-back of a sign-in rests on, read **2026-11-11 on Agent SDK 0.3.32
 What a session's cost does across its processes, measured **2026-10-23 on Agent SDK 0.3.308 and the Claude Code it bundles,
 2.1.308**, with Haiku, by a script on `query()` and again through `attachedSessions` (`test/live.test.ts`, *an attached session's
 cost*, `AE_LIVE=1`). `total_cost_usd` is the running total of one `query()` call, and a resumed one "continues from the total its
-transcript saved, when it has one" (`sdk.d.ts:6517-6519`); this is what that saving takes:
+transcript saved, when it has one" (`sdk.d.ts:6533-6535`); this is what that saving takes:
 
 - **A process that ends cleanly saves its total, and a resumed query carries it on.** A session that ran to its result and whose
   input was closed exited 0 and appended a `cost-state` line (`totalCostUSD` equal to its result's `total_cost_usd`) to its

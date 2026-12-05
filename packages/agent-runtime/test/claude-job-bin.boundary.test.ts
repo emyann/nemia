@@ -5,7 +5,7 @@
  *
  * What it holds, each a rule the bin states and nothing else proves:
  *
- * - a job's session is denied by Claude Code itself (`permissionPrompts: 'none'`, `sdk.d.ts:2221`) — the argv the SDK gives it
+ * - a job's session is denied by Claude Code itself (`permissionPrompts: 'none'`, `sdk.d.ts:2226`) — the argv the SDK gives it
  *   carries `--permission-prompts=none` (the joined form from SDK 0.3.295; read through `sdkArgValue`, which takes either and
  *   refuses an absent flag), so no decision of this process is asked for, which is the point: a decision held here would die with
  *   this process, unanswered;
@@ -18,7 +18,7 @@
  *   result, so only the bin's own end of it leaves), and goes on where Claude Code says a continued session runs without it, with no
  *   reason word, its words on stderr;
  * - a session Claude Code refuses to start for the updated Consumer Terms leaves 1 with the reason in words that say what to do (a
- *   stand-in that, as Claude Code 2.1.336 does, writes the startup result only under `CLAUDE_CODE_STARTUP_FAILURE_RESULTS`, then exits 1).
+ *   stand-in that, as Claude Code 2.1.337 does, writes the startup result only under `CLAUDE_CODE_STARTUP_FAILURE_RESULTS`, then exits 1).
  *
  * A boundary test: real processes, the bin's and the Claude Code the SDK spawns for it, and nothing of either stood in for.
  */

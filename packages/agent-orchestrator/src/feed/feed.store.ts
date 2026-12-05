@@ -32,7 +32,6 @@ import {
   foldFeed,
   freshMemo,
   type DaemonLine,
-  type FeedAppended,
   type FeedLine,
   type FeedMemo,
   type FeedPause,
@@ -47,6 +46,7 @@ import {
   type FeedWords,
   lineAsRead,
 } from './feed.ts';
+import type { FeedAppended } from './published.ts';
 import { FeedCursor, FeedLine as FeedLineModel } from './feed.model.ts';
 import { Invalid, type Refusal } from '../refusal/refusal.ts';
 import type { UngrantedRecord } from '../role/ungranted.model.ts';

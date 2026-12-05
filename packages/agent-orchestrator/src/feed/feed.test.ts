@@ -24,7 +24,6 @@ import {
   isFactoryLine,
   isRunLine,
   isStoreLine,
-  publishedOf,
   REMOVED,
   upgraded,
   type FactoryLine,
@@ -37,6 +36,7 @@ import {
   type RunLine,
   type StoreLine,
 } from './feed.ts';
+import { publishedOf } from './published.ts';
 import type { ReadinessPiece } from 'objects';
 import { scratch } from 'test-kit/scratch';
 import { listing as coded, listingInput, type ListedInput } from '../../test/assessed.ts';

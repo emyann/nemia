@@ -19,7 +19,6 @@ import {
   isRunLine,
   isStoreLine,
   isFactoryLine,
-  publishedOf,
   type DaemonLine,
   type FeedCloseout,
   type FeedLine,
@@ -33,10 +32,10 @@ import {
   type FeedWaits,
   type FeedNemia,
   type FeedReadiness,
-  type FeedPublished,
   type FeedWords,
   type StoreLine,
 } from './feed.ts';
+import { publishedOf, type FeedPublished } from './published.ts';
 import { FeedDoor, feedPass } from './feed.store.ts';
 import type { UngrantedRecord } from '../role/ungranted.model.ts';
 

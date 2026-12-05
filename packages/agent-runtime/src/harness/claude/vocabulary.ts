@@ -27,8 +27,8 @@ export const CLAUDE_SIGN_IN = {
  * `claude` answers `CLAUDE_PIN` (the SDK's `claudeCodeVersion`). Both move with the SDK's exact pin, held equal to its `package.json`
  * by `test/harness-needs.test.ts`.
  */
-export const CLAUDE_SDK_VERSION = '0.3.336';
-export const CLAUDE_PIN = '2.1.336';
+export const CLAUDE_SDK_VERSION = '0.3.337';
+export const CLAUDE_PIN = '2.1.337';
 
 /**
  * Claude Code's needs: the SDK's platform package for this machine (`@anthropic-ai/claude-agent-sdk-<platform>-<arch>`, the package the
@@ -244,7 +244,7 @@ export const CLAUDE_OWNED_FLAGS: readonly string[] = [
 /**
  * The flags that would widen a session's fence or load what it runs, which are not passed through (`passRefusal`): settings and
  * subagents, which carry permissions and hooks, plugins, another place to run the session, and the modes that drop what the checkout's
- * settings hold. Measured from `claude --help` on 2.1.336; a flag a later Claude Code adds that does this is added here at the SDK's
+ * settings hold. Measured from `claude --help` on 2.1.337; a flag a later Claude Code adds that does this is added here at the SDK's
  * bump. A settings object and a plugin are the checkout's own files (`.claude/settings.json`), which every session of it reads.
  */
 const CLAUDE_FENCED_FLAGS: readonly string[] = [

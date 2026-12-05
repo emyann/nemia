@@ -1,10 +1,10 @@
 /**
- * Why Claude Code refused to start a session, as its result says (`startup_failure_reason`, `sdk.d.ts:6541`): the zeroed
+ * Why Claude Code refused to start a session, as its result says (`startup_failure_reason`, `sdk.d.ts:6557`): the zeroed
  * `error_during_execution` result a stream-json run writes before it exits on a known startup failure, `errors` carrying its words.
  * Claude Code writes that result for most reasons only where the host sets `CLAUDE_CODE_STARTUP_FAILURE_RESULTS`, which
  * `CLAUDE_JOB_ENV` does; without it they end with stderr alone, which the SDK does not hand on.
  *
- * The updated Consumer Terms (`consumer_terms_review_in_terminal`, `consumer_terms_accept_on_web`, `sdk.d.ts:6843-6845`) are said in plain
+ * The updated Consumer Terms (`consumer_terms_review_in_terminal`, `consumer_terms_accept_on_web`, `sdk.d.ts:6864-6866`) are said in plain
  * words with what to do: no session of the account starts until a person answers them, so a retry alone fails the same way. Every other
  * reason is said in Claude Code's word and its own text.
  */

@@ -46,8 +46,8 @@ of a held session on its `system`/`init` message, and `bin/ae-claude-job.ts`, wh
 file beside the run (`bridgeDue`).
 
 **What is known.** `@anthropic-ai/claude-agent-sdk` declares no `enableRemoteControl` on its `Query` type — not on 0.3.270, and not
-on 0.3.316, 0.3.322, 0.3.323, 0.3.325, 0.3.333 nor 0.3.336 (2026-12-04), where `sdk.d.ts` still has no such name and `sdk.mjs` still carries the method, its body
-unchanged (re-read 2026-11-01, 2026-11-11, 2026-11-13, 2026-11-14 and 2026-12-01 at the bumps) — yet the object
+on 0.3.316, 0.3.322, 0.3.323, 0.3.325, 0.3.333, 0.3.336 nor 0.3.337 (2026-12-05), where `sdk.d.ts` still has no such name and `sdk.mjs` still carries the method, its body
+unchanged (re-read 2026-11-01, 2026-11-11, 2026-11-13, 2026-11-14, 2026-12-01 and 2026-12-05 at the bumps) — yet the object
 `query()` answers carries it: `enableRemoteControl(enabled, name?, { reattachSessionId?, keepSessionOnExit?, workSecret? })`, which
 sends a `remote_control` control request with `reattach_session_id` and `keep_session_on_exit` at its top level, answers the bridge's
 facts (`session_url`, `connect_url`, `environment_id`, `bridge_epoch`, `bridge_session_id`), and drives `system`/`bridge_state`
@@ -100,9 +100,9 @@ turn was interrupted. The session's `init` listed `interrupt_receipt_v1`, and:
 
 So on this version, **words queued behind a call are lost at an interrupt**. That rests on the receipt read against the SDK's own
 contract, not on watching the session to its end. `interrupt()` resolves "`still_queued` uuids of async user messages that WILL still
-run unless cancelled first" (`sdk.d.ts:3256-3262`), and `still_queued` is documented as the uuid-stamped messages that survive the
-interrupt (`sdk.d.ts:5275-5280`). These words were uuid-stamped and not listed, so by that contract they do not survive. Words already
-folded into the running turn "never run as [their] own turn" (`sdk.d.ts:5262`), and the cut result did not name them. Read from the code, not measured: a session of this runtime told words while a
+run unless cancelled first" (`sdk.d.ts:3261-3267`), and `still_queued` is documented as the uuid-stamped messages that survive the
+interrupt (`sdk.d.ts:5285-5290`). These words were uuid-stamped and not listed, so by that contract they do not survive. Words already
+folded into the running turn "never run as [their] own turn" (`sdk.d.ts:5272`), and the cut result did not name them. Read from the code, not measured: a session of this runtime told words while a
 call runs, then interrupted, keeps them in `unanswered` (`answered`, `attached-session.ts`), which only a result naming them clears. So
 a long-lived session reads `working` after the cut turn, though no result will ever name them, and the person's words are dropped with
 nothing said to her.
@@ -1665,7 +1665,7 @@ it, and was refused at design (2026-10-23) as a second cost source drifting from
 bites.
 
 The step's spend cap holds across those processes as far as that total does. The SDK's `maxBudgetUsd` counts only the spend since
-its `query()` call started (`sdk.d.ts:6517-6519`), so `adopt` hands the resumed process the task's `config.budgetUsd` less what the
+its `query()` call started (`sdk.d.ts:6533-6535`), so `adopt` hands the resumed process the task's `config.budgetUsd` less what the
 attempt has spent so far by its capture (`capLeft`, `src/core/cap.ts`), the run file keeping the whole cap for the next
 take-up to count from; an attempt that has spent it all is not resumed, but ended `failed` with `limit: 'budget'` (the
 harness-updates intent, 2026-11-03). What is left is the same loss: a process killed outright spent what no total saved, so the cap

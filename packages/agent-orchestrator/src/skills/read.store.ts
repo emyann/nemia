@@ -200,11 +200,7 @@ export function skillRootsOf(workflowDir: string, places: Places = {}) {
       .sort((x, y) => (x.name < y.name ? -1 : x.name > y.name ? 1 : 0))
       .flatMap((v) => ofVolume(v.path, v.name, v.dependencySkills)),
   ];
-  return [
-    ...base.slice(0, 1).map(plain),
-    ...volumeRoots,
-    ...base.slice(1).map((root, i) => plain(root, i + 1)),
-  ] satisfies SkillRoot[] as SkillRoot[];
+  return [...base.slice(0, 1).map(plain), ...volumeRoots, ...base.slice(1).map((root, i) => plain(root, i + 1))] satisfies SkillRoot[];
 }
 
 /** The folders of a volume's dependency skills that were read, each with the volume whose folder its links stay inside (`checkoutOf`). */

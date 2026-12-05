@@ -41,6 +41,7 @@ export const volumesOf = (listing: Exclude<FactoryListing, { error: string }>, f
       readOnly: v.readOnly,
       ...(v.claudeMd === undefined ? {} : { claudeMd: v.claudeMd }),
       ...(v.skills === undefined ? {} : { skills: v.skills }),
+      ...(v.dependencySkills === undefined ? {} : { dependencySkills: [...v.dependencySkills] }),
     };
     const refused = volumeRefusal(listing, v, world.home, world.isDirectory);
     const status: Volume['status'] = {

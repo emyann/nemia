@@ -88,6 +88,43 @@ describe('filedConfig in a home: where the session starts, the workspace beside 
     const open = filed(DESIGN, { workspace: WS, start: found({ skills }), own: { enabledSkills: 'default' } });
     assert.equal(open.enabledSkills, 'default', 'a list left open stays open');
   });
+  test("another repository's skills are never offered, a shared folder's by its switch, and the run's dependency plugin by the repository's", () => {
+    const dependencies = { plugin: '/runs/r/dependencies', names: ['dep-x', 'own'] };
+    const skills = { [HOME]: ['home-skill'], [WS]: ['repo-skill'], '/vol': ['vol-skill'], '/other': ['other-skill'] };
+    const run = { volumes: [{ path: '/vol', readOnly: true }], mounts: [{ path: '/other', readOnly: true }] };
+    const on = filed(DESIGN, { workspace: WS, start: found({ skills, dependencies }), run, own: { enabledSkills: ['nemia-design:own'] } });
+    assert.deepEqual(on.enabledSkills, ['nemia-design:own', 'home-skill', 'repo-skill', 'vol-skill', 'nemia-dependencies:dep-x']);
+    assert.deepEqual((on as unknown as { claude: { pluginDir: string[] } }).claude.pluginDir, ['/runs/r/dependencies']);
+    const off = filed(DESIGN, {
+      workspace: WS,
+      start: found({ skills, dependencies }),
+      run: { ...run, worked: { skills: false } },
+      own: { enabledSkills: [] },
+    });
+    assert.deepEqual(off.enabledSkills, ['home-skill', 'vol-skill']);
+    assert.equal(Object.hasOwn(off, 'claude'), false, 'no plugin folder where the repository switches its skills off');
+  });
+  test('a skill the step names wins over a dependency skill of its name, which is then not listed', () => {
+    const start = found({ dependencies: { plugin: '/runs/r/dependencies', names: ['dep-x'] } });
+    const named = filed(DESIGN, { workspace: WS, start, own: { enabledSkills: ['nemia-design:dep-x'] } });
+    assert.deepEqual(named.enabledSkills, ['nemia-design:dep-x']);
+    assert.equal(Object.hasOwn(named, 'claude'), false, 'nothing of the dependency plugin is loaded for it');
+  });
+  test('a run with no home is offered its repository skills by the same rule, a list left open staying open', () => {
+    const start: StartFound = {
+      mcp: false,
+      skills: { [WS]: ['repo-skill'], '/vol': ['vol-skill'] },
+      dependencies: { plugin: '/runs/r/dependencies', names: ['dep-x'] },
+    };
+    const run = { volumes: [{ path: '/vol', readOnly: true }] };
+    assert.equal(startOf(DESIGN, WS, start).cwd, WS);
+    assert.deepEqual(filed(DESIGN, { workspace: WS, start, run, own: { enabledSkills: [] } }).enabledSkills, [
+      'repo-skill',
+      'vol-skill',
+      'nemia-dependencies:dep-x',
+    ]);
+    assert.equal(filed(DESIGN, { workspace: WS, start, run, own: { enabledSkills: 'default' } }).enabledSkills, 'default');
+  });
   test("no added folder's CLAUDE.md loads unless a volume is switched on, and then every other added folder is skipped", () => {
     const off = filed(DESIGN, { workspace: WS, start: found(), run: { volumes: [{ path: '/vol', readOnly: true }] } });
     assert.equal(off.env.CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD, undefined);

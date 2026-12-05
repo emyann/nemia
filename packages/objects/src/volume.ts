@@ -23,6 +23,12 @@ export const VolumeSpec = Schema.Struct({
       description: "Whether the skills of the volume's .claude/skills are offered to the factory's sessions; absent is on.",
     }),
   ),
+  dependencySkills: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate({
+      description:
+        "Paths from the volume's folder, `*` within one name, under which its dependencies ship skills; absent or empty declares none.",
+    }),
+  ),
 }).annotate({
   description: "The folder, by its absolute path, whether steps only read it, and what it gives the factory's sessions.",
 });

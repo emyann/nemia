@@ -161,13 +161,14 @@ const filedOf = Effect.fn('filedOf')(function* (listing: FactoryListing, home: s
   const spec: FactoryObject['spec'] = {
     workflows: [...listing.workflows],
     hires: { ...listing.hires },
-    volumes: factoryVolumesNamed(listing).map(({ name, path, readOnly, origin, claudeMd, skills }) => ({
+    volumes: factoryVolumesNamed(listing).map(({ name, path, readOnly, origin, claudeMd, skills, dependencySkills }) => ({
       name,
       path,
       readOnly,
       ...(origin === undefined ? {} : { origin }),
       ...(claudeMd === undefined ? {} : { claudeMd }),
       ...(skills === undefined ? {} : { skills }),
+      ...(dependencySkills === undefined ? {} : { dependencySkills: [...dependencySkills] }),
     })),
     ...harnessSettingsOf(listing.harnessSettings),
     ...(listing.costLines === undefined || Object.keys(listing.costLines).length === 0 ? {} : { costLines: { ...listing.costLines } }),

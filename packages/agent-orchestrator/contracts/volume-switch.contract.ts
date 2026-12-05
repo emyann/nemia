@@ -1,6 +1,7 @@
 /**
  * A volume's switches set (agent-orchestrator, src/factory/volume/volume.ts): `nemia apply -f volume.yaml -n <factory>` (its `claudeMd`,
- * `skills` and `dependencySkills`), and the board's switches, which PUT the Volume, set one volume's switches without giving it again. `volumeSwitched`
+ * `skills` and `dependencySkills`), and the board's switches, which PUT the Volume, set one volume's switches without giving it again.
+ * `volumeSwitched`
  * decides, from the factory's volumes as they are named on read (`factoryVolumesNamed`), the volume's name and the switches given, what
  * the verb writes: the volume with the switches given and every other part kept (`switched`), or why nothing is written — no switch given
  * (`unasked`), or no volume of the factory holds that name (`missing`). A switch not given keeps what the volume had, as a second
@@ -38,6 +39,10 @@ export type VolumeSwitch =
 
 /** The volume of `volumes` named `name`, the first where two were. */
 const namedIn = (volumes: readonly NamedSwitchable[], name: string) => volumes.find((v) => v.name === name);
+
+/** Whether two lists of paths are the same: both absent, or equal in length and item by item. */
+const sameList = (a: readonly string[] | undefined, b: readonly string[] | undefined) =>
+  a === undefined ? b === undefined : b !== undefined && a.length === b.length && a.every((p, i) => p === b.at(i));
 
 /** Whether `switches` gives any switch. */
 const asked = (switches: VolumeSwitches) =>
@@ -93,14 +98,14 @@ const volumeSwitchedSpec = spec<(volumes: readonly NamedSwitchable[], name: stri
       condition: ({ input: [, , switches], output }) =>
         output.kind !== 'switched' ||
         switches.dependencySkills === undefined ||
-        output.volume.dependencySkills === switches.dependencySkills,
+        sameList(output.volume.dependencySkills, switches.dependencySkills),
     },
     dependencySkillsNotGivenKept: {
       description: 'Dependency skill paths not given keep what the volume had',
       condition: ({ input: [volumes, name, switches], output }) =>
         output.kind !== 'switched' ||
         switches.dependencySkills !== undefined ||
-        output.volume.dependencySkills === namedIn(volumes, name)?.dependencySkills,
+        sameList(output.volume.dependencySkills, namedIn(volumes, name)?.dependencySkills),
     },
   },
 });

@@ -20,17 +20,7 @@ import { SKILLS_FOLDER, WorkflowError } from '../step/step.ts';
 import { skillTurnCost, type SkillsFound } from '../agents/agents.ts';
 import { lookedUp } from './skills.ts';
 import { renderSkill, skillEntryOf, withPreload, type SkillOther } from './skills.ts';
-import {
-  addedIn,
-  BUILTIN_SKILLS,
-  isBuiltinSkill,
-  libraryRootOf,
-  lookupOf,
-  lookupRoots,
-  packageSkillFolders,
-  PLACE_SKILLS,
-  type Places,
-} from './read.store.ts';
+import { addedIn, BUILTIN_SKILLS, isBuiltinSkill, packageSkillFolders, PLACE_SKILLS, skillRootsOf, type Places } from './read.store.ts';
 import { SkillDoor, skillDoorOver, type SkillLayer, type SkillWhere } from './skill-door.store.ts';
 
 /** Where the stand-in says a skill's folder is: the root its paths are named under, as the files' are under the store's root. */
@@ -74,30 +64,46 @@ function asRefusal<A>(act: () => A) {
  * precedence decided by `lookedUp`, a name one repository holds in both places refused, and the package's own skills last.
  */
 function foundIn(namesIn: (holder: string) => string[], dir: string, places: Places | undefined) {
-  const roots = lookupRoots(dir, places);
-  const names = roots.map((root) => namesIn(path.posix.join(root, SKILLS_FOLDER)));
+  const roots = skillRootsOf(dir, places);
+  const held = roots.map((root) =>
+    root.paths === undefined
+      ? new Map(
+          namesIn(path.posix.join(root.root, SKILLS_FOLDER)).map(
+            (name) => [name, path.posix.join(root.root, SKILLS_FOLDER, name)] as const,
+          ),
+        )
+      : new Map<string, string>(),
+  );
   const all = new Map<string, string | WorkflowError>();
-  for (const name of new Set(names.flat())) {
+  for (const name of new Set(held.flatMap((one) => [...one.keys()]))) {
     const looked = lookedUp(
-      lookupOf(roots, (at) => names[at]?.includes(name) === true, libraryRootOf(places ?? {})),
+      roots.map((root, at) => ({
+        repo: root.repo,
+        has: held[at]?.has(name) === true,
+        library: root.library,
+        volume: root.volume,
+        dependency: root.paths !== undefined,
+      })),
       addedIn(places ?? {}, 'skills', name),
     );
     if (looked.kind === 'none') continue;
-    const at = path.posix.join(roots[looked.at] ?? '', SKILLS_FOLDER, name);
-    const again = looked.kind === 'both' ? path.posix.join(roots[looked.again] ?? '', SKILLS_FOLDER, name) : undefined;
+    const at = held[looked.at]?.get(name) ?? '';
+    const again = looked.kind === 'both' ? held[looked.again]?.get(name) : undefined;
     all.set(
       name,
-      again === undefined
-        ? at
-        : new WorkflowError(`${name} is a skill in both ${at} and ${again}, one repository's two places for skills: keep one of them.`),
+      looked.kind === 'volumes'
+        ? new WorkflowError(`${name} is a skill of two volumes, and nothing says which: write ${name}@<volume> on the skills line.`)
+        : again === undefined
+          ? at
+          : new WorkflowError(`${name} is a skill in both ${at} and ${again}, one repository's two places for skills: keep one of them.`),
     );
   }
   for (const [name, at] of packageSkillFolders())
     if (!all.has(name) && (typeof at !== 'string' || !isBuiltinSkill(at) || addedIn(places ?? {}, 'skills', name))) all.set(name, at);
   return {
-    at: { get: (name) => (name.includes(':') ? undefined : all.get(name)) },
+    at: { get: (name) => (name.includes(':') || name.includes('@') ? undefined : all.get(name)) },
     all,
-    looked: [...roots.map((root) => path.posix.join(root, SKILLS_FOLDER)), PLACE_SKILLS, BUILTIN_SKILLS],
+    looked: [...roots.map((root) => path.posix.join(root.root, SKILLS_FOLDER)), PLACE_SKILLS, BUILTIN_SKILLS],
   } satisfies SkillsFound;
 }
 

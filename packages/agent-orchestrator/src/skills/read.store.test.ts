@@ -25,6 +25,7 @@ import {
   PLACE_SKILLS,
   skillFiles,
   skillLinkRefusal,
+  skillRootsOf,
   skillsFor,
   skillVersion,
 } from './read.store.ts';
@@ -414,5 +415,95 @@ describe('a factory finds a library skill and a builtin one once it has added it
     assert.equal(lookup(undefined).get('tidy'), path.join(home, 'workflows', 'skills', 'tidy'));
     record([]);
     assert.equal(lookup('acme').get('x'), undefined, 'checkout() keeps x in skills/, not .claude/skills/');
+  });
+});
+
+describe("a skill of a volume: its own folder, its dependencies' under the paths it declares, and the volumes of a factory", () => {
+  let a!: string;
+  let b!: string;
+  let flow!: string;
+  let places!: ReturnType<typeof volumesPlaces>;
+  const volumesPlaces = (repo?: string) => ({
+    ...(repo === undefined ? {} : { repo }),
+    volumes: [
+      { name: 'a', path: a, dependencySkills: ['deps/*/skills/*', 'deps/@*/*/skills/*'] },
+      { name: 'b', path: b },
+    ],
+  });
+  beforeAll(() => {
+    a = scratch('wf-volume-a-');
+    b = scratch('wf-volume-b-');
+    flow = scratch('wf-volume-flow-');
+    written(a, {
+      '.claude/skills/own/SKILL.md': SKILL,
+      '.claude/skills/x/SKILL.md': SKILL,
+      '.claude/skills/same/SKILL.md': SKILL,
+      'deps/pkg/skills/x/SKILL.md': SKILL,
+      'deps/pkg/skills/dep-x/SKILL.md': SKILL,
+      'deps/pkg/skills/dep-x/notes.md': 'Notes.\n',
+      'deps/@scope/lib/skills/scoped/SKILL.md': SKILL,
+      'deps/one/skills/y/SKILL.md': SKILL,
+      'deps/two/skills/y/SKILL.md': SKILL,
+      'deps/.hidden/skills/ghost/SKILL.md': SKILL,
+      'shared/ref.md': 'Shared.\n',
+    });
+    linked(path.join(a, 'shared', 'ref.md'), path.join(a, 'deps', 'pkg', 'skills', 'dep-x', 'ref.md'));
+    written(b, { '.claude/skills/same/SKILL.md': SKILL, '.claude/skills/b-only/SKILL.md': SKILL });
+    places = volumesPlaces(a);
+  });
+  const found = (given: ReturnType<typeof volumesPlaces> = places) => skillsFor(path.join(flow, 'dev'), given);
+  test("a volume's dependencies' skills are found by the folder's name under each declared path, a hidden folder never matched by `*`", () => {
+    const { all } = found();
+    assert.equal(all.get('dep-x'), path.join(a, 'deps', 'pkg', 'skills', 'dep-x'));
+    assert.equal(all.get('scoped'), path.join(a, 'deps', '@scope', 'lib', 'skills', 'scoped'));
+    assert.equal(all.get('ghost'), undefined);
+    assert.equal(all.get('b-only'), path.join(b, '.claude', 'skills', 'b-only'), "another repository's, nameable from any run");
+  });
+  test("a volume's own skill is read before the one its dependencies ship, with no refusal", () => {
+    assert.equal(found().all.get('x'), path.join(a, '.claude', 'skills', 'x'));
+  });
+  test('two dependencies of one volume holding a name are refused, naming both folders', () => {
+    const refused = found().all.get('y');
+    assert.ok(refused instanceof WorkflowError);
+    assert.ok(
+      refused.message.includes(path.join(a, 'deps', 'one', 'skills', 'y')) &&
+        refused.message.includes(path.join(a, 'deps', 'two', 'skills', 'y')),
+    );
+  });
+  test("a name two volumes hold is refused; `name@volume` reads that volume's", () => {
+    const { all, at } = found();
+    assert.ok(all.get('same') instanceof WorkflowError);
+    assert.equal(at.get('same@a'), path.join(a, '.claude', 'skills', 'same'));
+    assert.equal(at.get('same@b'), path.join(b, '.claude', 'skills', 'same'));
+    assert.equal(at.get('dep-x@a'), path.join(a, 'deps', 'pkg', 'skills', 'dep-x'), "a volume's dependencies are its skills too");
+  });
+  test('a volume the factory lacks, or a skill the volume lacks, is refused naming the volumes it has', () => {
+    const { at } = found();
+    const nope = at.get('x@nope');
+    assert.ok(nope instanceof WorkflowError && nope.message.includes('a, b'));
+    assert.ok(at.get('b-only@a') instanceof WorkflowError);
+  });
+  test('with no path declared, nothing under the volume is listed beside its own folder', () => {
+    const bare = { volumes: [{ name: 'a', path: a }] };
+    assert.equal(found(bare).all.get('dep-x'), undefined);
+  });
+  test("a link from a dependency's skill to a file inside the volume is read, one that leaves the volume is refused", () => {
+    const dir = path.join(a, 'deps', 'pkg', 'skills', 'dep-x');
+    found();
+    assert.equal(skillLinkRefusal(dir), undefined);
+    assert.ok(skillFiles(dir).some((f) => f.path === 'ref.md' && 'real' in f));
+    const outside = scratch('wf-volume-outside-');
+    written(outside, { 'out.md': 'Out.\n' });
+    linked(path.join(outside, 'out.md'), path.join(dir, 'out.md'));
+    assert.ok(skillLinkRefusal(dir) instanceof WorkflowError);
+    fs.rmSync(path.join(dir, 'out.md'));
+  });
+  test("the run's repository comes first, and the others by name", () => {
+    const roots = skillRootsOf(path.join(flow, 'dev'), volumesPlaces(b)).filter((r) => r.volume);
+    assert.deepEqual(
+      roots.map((r) => r.name),
+      ['b', 'a', 'a'],
+      "b's own folder, then a's own and a's dependencies",
+    );
   });
 });

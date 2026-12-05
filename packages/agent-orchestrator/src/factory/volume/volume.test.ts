@@ -5,7 +5,7 @@
  */
 import { afterAll, beforeAll, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { volumeBase, volumeOf, volumeRefusal, volumesNamed, withVolume } from './volume.ts';
+import { dependencyPathsRefusal, volumeBase, volumeOf, volumeRefusal, volumesNamed, withVolume } from './volume.ts';
 import { factoryVolumes } from '../factory.ts';
 
 describe('a volume is read as compose spells it, and its mark is required', () => {
@@ -167,5 +167,32 @@ describe("a volume is named by its folder's name, a suffix telling two apart, an
   });
   afterAll(() => {
     assert.equal(volumeBase('/srv/Data_Sets/'), 'data-sets');
+  });
+});
+
+describe("the paths a volume declares its dependencies' skills under", () => {
+  const rows: { name: string; paths: string[]; refused: boolean }[] = [
+    { name: 'the usual npm paths are taken', paths: ['node_modules/*/skills/*', 'node_modules/@*/*/skills/*'], refused: false },
+    { name: 'none declared is taken', paths: [], refused: false },
+    { name: 'an absolute path is refused', paths: ['/abs'], refused: true },
+    { name: 'a name that leaves the folder is refused', paths: ['../x'], refused: true },
+    { name: 'a name of `.` is refused', paths: ['a/./b'], refused: true },
+    { name: 'an empty name is refused', paths: ['a//b', 'a/'], refused: true },
+    { name: 'a whole walk (`**`) is refused', paths: ['a/**'], refused: true },
+    { name: 'a backslash is refused', paths: ['a\\b'], refused: true },
+    { name: 'one given twice is refused', paths: ['a/*', 'a/*'], refused: true },
+  ];
+  for (const { name, paths, refused } of rows)
+    test(name, () => {
+      assert.equal(dependencyPathsRefusal(paths) !== undefined, refused);
+    });
+  test('a second add of a volume keeps the paths it had, and one that gives paths sets them', () => {
+    const kept = withVolume({ volumes: [{ path: '/a', readOnly: false, dependencySkills: ['p/*'] }] }, { path: '/a', readOnly: true });
+    assert.deepEqual(kept.volumes[0]?.dependencySkills, ['p/*']);
+    const set = withVolume(
+      { volumes: [{ path: '/a', readOnly: false, dependencySkills: ['p/*'] }] },
+      { path: '/a', readOnly: false, dependencySkills: [] },
+    );
+    assert.deepEqual(set.volumes[0]?.dependencySkills, []);
   });
 });

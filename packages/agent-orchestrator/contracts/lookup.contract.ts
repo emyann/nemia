@@ -65,9 +65,7 @@ const heldAgain = (roots: readonly LookupRoot[], at: number, added: boolean) => 
 const heldByAnotherVolume = (roots: readonly LookupRoot[], at: number, added: boolean) => {
   const first = roots[at];
   return (
-    first !== undefined &&
-    first.volume &&
-    roots.slice(at + 1).some((root) => reads(root, added) && root.volume && root.repo !== first.repo)
+    first !== undefined && first.volume && roots.slice(at + 1).some((root) => reads(root, added) && root.volume && root.repo !== first.repo)
   );
 };
 
@@ -84,9 +82,7 @@ const lookedUpSpec = spec<(roots: readonly LookupRoot[], added: boolean) => Look
     roots.every(
       (root, i) =>
         !root.volume ||
-        roots
-          .slice(i + 1)
-          .every((other) => !other.volume || other.repo !== root.repo || (!root.dependency && other.dependency)),
+        roots.slice(i + 1).every((other) => !other.volume || other.repo !== root.repo || (!root.dependency && other.dependency)),
     ),
   ensures: {
     firstWins: {
@@ -123,9 +119,7 @@ const lookedUpSpec = spec<(roots: readonly LookupRoot[], added: boolean) => Look
       description:
         'A name the first volume to hold it shares with another volume is refused, unless one repository holding it twice says it first',
       condition: ({ input: [roots, added], output }) =>
-        output.kind === 'none' ||
-        output.kind === 'both' ||
-        (output.kind === 'volumes') === heldByAnotherVolume(roots, output.at, added),
+        output.kind === 'none' || output.kind === 'both' || (output.kind === 'volumes') === heldByAnotherVolume(roots, output.at, added),
     },
     againIsAnotherVolume: {
       description: 'The second volume a refusal names comes after the first, holds the name, and is another repository',

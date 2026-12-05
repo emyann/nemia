@@ -1,0 +1,100 @@
+/**
+ * A factory with two repositories, A and B, each holding a skill, and A declaring where its dependencies ship skills: the skills a run
+ * on A is filed with are the home's, A's (its dependencies' among them) and those its step names, and none of B's; a step names B's
+ * skill, or A's dependency's, from any run (`name@volume`); a name both repositories hold is refused unless the line says which; and
+ * with no path declared, nothing under the dependencies' folder is listed.
+ */
+import { describe, test } from 'vitest';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { scratch } from 'test-kit/scratch';
+import { parseWorkflow } from '../src/workflow.ts';
+import { filedConfig } from '../src/filed/filed.ts';
+import { dependenciesDir, freezeDependencySkills, startFoundAt } from '../src/frozen/frozen.store.ts';
+import { dependencySkillsOf, skillsFor } from '../src/skills/read.store.ts';
+import { WorkflowError } from '../src/step/step.ts';
+
+const skill = (name: string) => `---\nname: ${name}\ndescription: Does ${name}.\n---\nBody.\n`;
+
+/** A folder holding the skills `names`, at the paths `under` gives. */
+function holding(root: string, under: (name: string) => string, names: readonly string[]) {
+  for (const name of names) {
+    fs.mkdirSync(path.join(root, under(name)), { recursive: true });
+    fs.writeFileSync(path.join(root, under(name), 'SKILL.md'), skill(name));
+  }
+  return root;
+}
+
+const a = holding(scratch('wf-vol-a-'), (n) => path.join('.claude', 'skills', n), ['a-own', 'same']);
+holding(a, (n) => path.join('deps', 'pkg', 'skills', n), ['dep-x']);
+const b = holding(scratch('wf-vol-b-'), (n) => path.join('.claude', 'skills', n), ['b-own', 'same']);
+const flow = scratch('wf-vol-flow-');
+const volumes = [
+  { name: 'a', path: a, dependencySkills: ['deps/*/skills/*'] },
+  { name: 'b', path: b },
+];
+const step = parseWorkflow('implement', '---\nplace: git\npermissionMode: dontAsk\nallowedTools: ["Edit(src/**)"]\n---\nBuild.\n');
+const HOME = '/runs/r/home/abc';
+
+/** What a step of a run on `repo` is filed with, the other repository mounted read-only as the run mounts it. */
+function offered(repo: string, other: string, mounted: ReadonlyArray<{ path: string; readOnly: boolean }>, declared: readonly string[]) {
+  const store = scratch('wf-vol-store-');
+  const run = { id: `r-${path.basename(repo)}` };
+  const names = freezeDependencySkills(store, run, declared.length ? dependencySkillsOf(repo, 'a', declared) : new Map());
+  const start = startFoundAt(store, { ...run, volumes: [] }, repo).start;
+  const home = { ...start, home: HOME, skills: { ...start.skills, [HOME]: ['home-skill'], [other]: ['must-not-show'] } };
+  const config = filedConfig(
+    step,
+    [step],
+    { gates: [], mounts: mounted },
+    {
+      model: undefined,
+      budgetUsd: undefined,
+      runArtifacts: '/runs/r/artifacts',
+      inbox: '/inbox',
+      own: { enabledSkills: [] as string[] },
+      workspace: repo,
+      start: home,
+    },
+  );
+  return { enabled: config.enabledSkills, plugin: dependenciesDir(store, run), names, config };
+}
+
+describe('a factory of two repositories: the three layers a session is offered', () => {
+  test("a run on A is offered the home's skills and A's, its dependencies' among them, and none of B's", () => {
+    const { enabled, plugin, config } = offered(a, b, [{ path: b, readOnly: true }], volumes[0]?.dependencySkills ?? []);
+    assert.ok(Array.isArray(enabled));
+    for (const want of ['home-skill', 'a-own', 'same', 'nemia-dependencies:dep-x']) assert.ok(enabled.includes(want), want);
+    for (const not of ['b-own', 'must-not-show']) assert.equal(enabled.includes(not), false, not);
+    assert.deepEqual((config as unknown as { claude: { pluginDir: string[] } }).claude.pluginDir, [plugin]);
+  });
+  test('a run on B lists no dependency skill of A, and with no path declared nothing under the dependencies folder is listed', () => {
+    const onB = offered(b, a, [{ path: a, readOnly: true }], []);
+    assert.ok(Array.isArray(onB.enabled) && onB.enabled.includes('b-own'));
+    assert.equal(
+      onB.enabled.some((n) => n.includes('dep-x')),
+      false,
+    );
+    assert.equal(onB.names, undefined);
+    const undeclared = offered(a, b, [{ path: b, readOnly: true }], []);
+    assert.ok(Array.isArray(undeclared.enabled));
+    assert.equal(
+      undeclared.enabled.some((n) => n.includes('dep-x')),
+      false,
+    );
+  });
+});
+
+describe('a step names a skill of any volume: the lookup reads every volume of the factory', () => {
+  const found = skillsFor(path.join(flow, 'dev'), { repo: b, volumes });
+  test("a run on B finds A's skill, and A's dependency's, by the volume it names", () => {
+    assert.equal(found.at.get('dep-x@a'), path.join(a, 'deps', 'pkg', 'skills', 'dep-x'));
+    assert.equal(found.at.get('a-own'), path.join(a, '.claude', 'skills', 'a-own'));
+  });
+  test('the same name on both volumes is refused unless the line says which', () => {
+    assert.ok(found.at.get('same') instanceof WorkflowError);
+    assert.equal(found.at.get('same@b'), path.join(b, '.claude', 'skills', 'same'));
+    assert.equal(found.at.get('same@a'), path.join(a, '.claude', 'skills', 'same'));
+  });
+});

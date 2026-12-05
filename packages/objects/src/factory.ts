@@ -57,6 +57,12 @@ export const FactoryVolume = Schema.Struct({
       description: "Whether the skills of the volume's .claude/skills are offered to the factory's sessions; absent is on.",
     }),
   ),
+  dependencySkills: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate({
+      description:
+        "Paths from the volume's folder, `*` within one name, under which its dependencies ship skills; absent or empty declares none.",
+    }),
+  ),
 });
 export type FactoryVolume = typeof FactoryVolume.Type;
 

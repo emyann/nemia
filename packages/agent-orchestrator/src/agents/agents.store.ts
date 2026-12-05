@@ -46,6 +46,16 @@ import { isDirectory, runsDir } from '../record/record.store.ts';
 import { Conflict, Missing } from '../refusal/refusal.ts';
 
 /**
+ * The manifest `manifest` written into the plugin folder `plugin`, where a harness reads a plugin's name from.
+ * @param plugin The plugin's folder.
+ * @param manifest The manifest's text.
+ */
+export function writePluginManifest(plugin: string, manifest: string) {
+  fs.mkdirSync(path.join(plugin, '.claude-plugin'), { recursive: true });
+  fs.writeFileSync(path.join(plugin, '.claude-plugin', 'plugin.json'), manifest);
+}
+
+/**
  * Where `nemia start` renders a step's agent for Claude Code (`agents.ts`): `runs/<id>/agents/<step>`, beside the run's artifacts and
  * inputs, outside every workspace, and removed with them. The tick files the step with the flags that name it (`renderedFlags`).
  * @param home The store's root.
@@ -97,8 +107,7 @@ export function writeAgentFiles(home: string, run: Pick<Run, 'id'>, steps: reado
         : { name: bare };
     });
     if (namesPlugin(step)) {
-      fs.mkdirSync(path.join(plugin, '.claude-plugin'), { recursive: true });
-      fs.writeFileSync(path.join(plugin, '.claude-plugin', 'plugin.json'), pluginManifest(agent.name));
+      writePluginManifest(plugin, pluginManifest(agent.name));
     }
     if (agent.harnessPrompt === 'no-coding') {
       fs.mkdirSync(path.join(plugin, 'output-styles'), { recursive: true });

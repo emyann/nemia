@@ -36,6 +36,7 @@ import type { Refusal } from '../refusal/refusal.ts';
 import { factoryFills, rulesVersion } from '../factory/rules/rules.store.ts';
 import { revisionsOf, type Factory } from '../factory/factory.ts';
 import { factoryOrNone } from '../factory/door/factories.store.ts';
+import { placedVolumes } from '../factory/volume/volume.ts';
 import { runNamespace } from '../run-list/index.ts';
 import { within, withinEffect } from '../meter/tally.store.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
@@ -208,18 +209,22 @@ export const passRevisions = Effect.fn('passRevisions')(function* () {
     capacity: PASS_KEYS,
     lookup: (key: string) =>
       Effect.gen(function* () {
-        const [dir, repo] = JSON.parse(key) as [string, string | null];
-        return yield* (yield* SkillDoor).skills.found({ dir, places: placesOf(home, repo ?? undefined) });
+        const [dir, repo, named] = JSON.parse(key) as [string, string | null, string | null];
+        const owner = yield* Cache.get(factoryCache, runNamespace(named ?? undefined));
+        return yield* (yield* SkillDoor).skills.found({
+          dir,
+          places: placesOf(home, repo ?? undefined, undefined, placedVolumes(owner)),
+        });
       }).pipe((read) => withinEffect('revisions', read)),
   });
-  const skills = (run: FolderRun) => Cache.get(skillsCache, JSON.stringify(where(run).slice(0, 2)));
+  const skills = (run: FolderRun) => Cache.get(skillsCache, JSON.stringify(where(run)));
   const stepsCache = yield* Cache.make({
     capacity: PASS_KEYS,
     lookup: (key: string) => {
       const run = runOfKey(key);
-      return Effect.flatMap(factory(run), (named) => stepsNow(home, run, placesOf(home, run.repo), named)).pipe((read) =>
-        withinEffect('revisions', read),
-      );
+      return Effect.flatMap(factory(run), (named) =>
+        stepsNow(home, run, placesOf(home, run.repo, undefined, placedVolumes(named)), named),
+      ).pipe((read) => withinEffect('revisions', read));
     },
   });
   const steps = (run: FolderRun) => Cache.get(stepsCache, JSON.stringify(where(run)));
@@ -233,7 +238,15 @@ export const passRevisions = Effect.fn('passRevisions')(function* () {
       const [kind, name, ...rest] = JSON.parse(key) as [KindName['kind'], string, ...Array<string | null>];
       const run = runOfKey(JSON.stringify(rest));
       return Effect.gen(function* () {
-        return yield* digestFor(home, { kind, name }, run, placesOf(home, run.repo), yield* factory(run), yield* skills(run));
+        const owner = yield* factory(run);
+        return yield* digestFor(
+          home,
+          { kind, name },
+          run,
+          placesOf(home, run.repo, undefined, placedVolumes(owner)),
+          owner,
+          yield* skills(run),
+        );
       }).pipe((read) => withinEffect('revisions', read));
     },
   });

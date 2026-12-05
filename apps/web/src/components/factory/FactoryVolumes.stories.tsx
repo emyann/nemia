@@ -60,7 +60,7 @@ export const Two: Story = {
       );
     }
     await expect(canvasElement.querySelector('[data-volume-switch="claudeMd"]')).toHaveTextContent('memory files it holds load');
-    await expect(canvasElement.querySelector('[data-volume-switch="skills"]')).toHaveTextContent('skills it holds are offered');
+    await expect(canvasElement.querySelector('[data-volume-switch="skills"]')).toHaveTextContent('are offered to the runs that work in it');
   },
 };
 

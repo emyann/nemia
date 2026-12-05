@@ -16,6 +16,10 @@ describe('a name on a `skills:` line: its two forms, the spellings that are neit
     assert.deepEqual(givenSkillOf('apps/web:ds-build'), { folder: 'apps/web', name: 'ds-build' });
     assert.deepEqual(givenSkillOf('_tools/a.b-c_d:y'), { folder: '_tools/a.b-c_d', name: 'y' });
   });
+  test('`name@volume` names the volume of the factory it is read from', () => {
+    assert.deepEqual(givenSkillOf('x@b'), { name: 'x', volume: 'b' });
+    assert.deepEqual(givenSkillOf('ds-build@web-2'), { name: 'ds-build', volume: 'web-2' });
+  });
   for (const odd of [
     '',
     ':y',
@@ -34,6 +38,12 @@ describe('a name on a `skills:` line: its two forms, the spellings that are neit
     'a:b:y',
     'app\\x:y',
     'app: y',
+    '@b',
+    'x@',
+    'x@b@c',
+    'apps/web:x@b',
+    'x@B',
+    'x@b:y',
     'app :y',
     'my app:y',
   ])
@@ -44,10 +54,12 @@ describe('a name on a `skills:` line: its two forms, the spellings that are neit
     assert.equal(bareSkillOf('y'), 'y');
     assert.equal(bareSkillOf('apps/web:ds-build'), 'ds-build');
     assert.equal(bareSkillOf('a:b:y'), 'y', 'after the last of several');
+    assert.equal(bareSkillOf('x@b'), 'x', 'before the @ of a volume');
   });
   test('two skills of one bare name are found in a list, in its order; the same name twice is not two skills', () => {
     assert.deepEqual(sameBareIn(['a', 'x', 'app:x', 'b:x']), ['x', 'app:x']);
     assert.deepEqual(sameBareIn(['a:x', 'look', 'b:x']), ['a:x', 'b:x']);
+    assert.deepEqual(sameBareIn(['x@a', 'x@b']), ['x@a', 'x@b']);
     assert.equal(sameBareIn(['x', 'app:y', 'x']), undefined);
     assert.equal(sameBareIn([]), undefined);
   });

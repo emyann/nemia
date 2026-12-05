@@ -312,10 +312,10 @@ wf stats --json                            # what GET /api/stats answers
   refused at load and at `wf start`, naming the file and its first wrong field. A step's row lists
   each rule with its `kept` and `broken`, most broken first; a skill that declares none has no row.
 - **A step's offered skills are read off the filing**: the skills a session was offered are the names its task was filed with
-  (`enabledSkills`: its agent's, its factory home's and each added folder's), each answered by the name the step writes, so a skill
+  (`enabledSkills`: its agent's, the factory home's, the run's repository's with its dependencies', and each shared folder's), each answered by the name the step writes, so a skill
   offered and never loaded has a row of its own with `count: 0` and the tries it was offered in (`offered`; `—` where no try's offered
   skills were measured: a harness that keeps its own set). Its `listed` and `perTurn` are the tokens of its listing and of each turn,
-  estimated off the run's frozen copy (the step's plugin's, then the factory home's, then the repository's and each mounted folder's), its
+  estimated off the run's frozen copy (the step's plugin's, the run's dependency plugin's, the factory home's, then the repository's and each shared folder's), its
   `description` and `when_to_use` cut at the harness's cap (`skillListing.descriptionChars`). Each step's `listing` says the tokens of the
   skills it was offered, on its latest try, and the budget its harness lets them fill (`skillListing.budgetFraction` of the context window the
   task was filed with, null where none was filed). A call refused a step has `runs`, the distinct runs it came back in, and `commands`, the

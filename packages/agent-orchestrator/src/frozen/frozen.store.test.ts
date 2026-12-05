@@ -8,7 +8,16 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import { freezeHomeFiles, homeFilesDir, homeFilesOf, homeSkillApplies, startFoundAt } from './frozen.store.ts';
+import {
+  dependenciesDir,
+  freezeDependencySkills,
+  freezeHomeFiles,
+  homeFilesDir,
+  homeFilesOf,
+  homeSkillApplies,
+  startFoundAt,
+} from './frozen.store.ts';
+import { dependencySkillsOf } from '../skills/read.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
 
 /** A factory's tree holding `home/`, with the files given, by their paths from it. */
@@ -43,7 +52,30 @@ describe("freezeHomeFiles: a run's copy of its factory's home, and what a filing
     assert.equal(freezeHomeFiles(store, { id: 'r-2' }, undefined), undefined);
     assert.equal(freezeHomeFiles(store, { id: 'r-2' }, scratch('wf-home-bare-')), undefined);
     assert.equal(fs.existsSync(homeFilesDir(store, { id: 'r-2' })), false);
-    assert.deepEqual(startFoundAt(store, { id: 'r-2' }, '/wt'), {});
+    assert.deepEqual(
+      startFoundAt(store, { id: 'r-2' }, '/wt').start,
+      { mcp: false, skills: { '/wt': [] } },
+      'no home: the workspace still answers',
+    );
+  });
+  test("a run's dependency skills are copied into a plugin of its own, a refused one left out, and found again by every run's filing", () => {
+    const store = scratch('wf-dep-store-');
+    const volume = scratch('wf-dep-volume-');
+    for (const skill of ['one', 'two']) {
+      fs.mkdirSync(path.join(volume, 'deps', 'p', 'skills', skill), { recursive: true });
+      fs.writeFileSync(path.join(volume, 'deps', 'p', 'skills', skill, 'SKILL.md'), '---\nname: ' + skill + '\n---\n');
+    }
+    fs.mkdirSync(path.join(volume, 'deps', 'q', 'skills', 'two'), { recursive: true });
+    fs.writeFileSync(path.join(volume, 'deps', 'q', 'skills', 'two', 'SKILL.md'), '---\nname: two\n---\n');
+    const run = { id: 'r-5' };
+    const names = freezeDependencySkills(store, run, dependencySkillsOf(volume, 'v', ['deps/*/skills/*']));
+    assert.deepEqual(names, ['one'], 'two is held by two dependencies, so refused and left out');
+    const plugin = dependenciesDir(store, run);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(plugin, '.claude-plugin', 'plugin.json'), 'utf8')).name, 'nemia-dependencies');
+    assert.ok(fs.existsSync(path.join(plugin, 'skills', 'one', 'SKILL.md')));
+    assert.deepEqual(startFoundAt(store, run, '/wt').start.dependencies, { plugin, names: ['one'] });
+    assert.equal(freezeDependencySkills(store, { id: 'r-6' }, new Map()), undefined, 'none found, no plugin');
+    assert.equal(startFoundAt(store, { id: 'r-6' }, '/wt').start.dependencies, undefined);
   });
   test("a home skill's applies: is read off the run's frozen copy, a skill declaring none left out, and a run with no home has none", () => {
     const store = scratch('wf-home-store-');

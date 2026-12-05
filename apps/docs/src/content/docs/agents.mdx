@@ -155,13 +155,24 @@ mode can be no wider than the agent's. From narrowest to widest, the modes are: 
 
 A skill is a folder of instructions and files for one kind of work, with a SKILL.md file at its top (this repository's
 `.claude/skills/look/SKILL.md` is one). An agent lists the skills it has (`skills`). A step can add more for its own position, but can
-never remove one of the agent's. Nemia looks for a skill in this order: a `skills` folder next to the agents, the repository's
-`.claude/skills/`, your store's library, then the skills built into Nemia. The first place that has the name wins.
+never remove one of the agent's. Nemia looks for a skill in this order: a `skills` folder next to the agents, then each volume of the
+factory, then your store's library, then the skills built into Nemia. The repository a run works in comes first among the volumes, the
+others follow by name, and a volume is read by its own `.claude/skills/` and then by the skills its dependencies ship (see
+`dependencySkills` in [Factories](/factories/)). The first place that has the name wins, with one exception: a name that two volumes
+hold is refused, never chosen silently. Write `<name>@<volume>` on the `skills` line to pick one, as `ds-build@web`.
 
 On Claude Code, each step's agent is rendered when the run starts. Its instructions, your custom instructions, and the factory's rules
 come after Claude Code's own prompt. Its skills become a plugin for that step, `nemia-<agent>`, which the session loads by name. A
-step's session sees only the skills its agent and its step name, plus Claude Code's own bundled skills. Every other skill the run could
-see is turned off, so a step never sees a skill that was given to another step.
+step's session is offered three layers of skills, plus Claude Code's own bundled skills:
+
+1. the home's skills, where the factory has a home;
+2. the skills of the repository the run works in, with the skills its dependencies ship under the paths its volume declares, listed from
+   the first turn;
+3. the skills its agent and its step name, from any volume.
+
+Another repository's skills are never offered, but a step can name them. A read-only volume whose skills switch is on is offered to every
+run. A factory with no home follows the same rule, with layers 2 and 3. Every other skill is turned off, so a step never sees a skill that
+was given to another step.
 
 ## What an agent is told: five layers
 

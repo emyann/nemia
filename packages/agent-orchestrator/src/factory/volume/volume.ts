@@ -12,6 +12,7 @@ import { writesNothing, type Fenced } from '../../workflow/index.ts';
 import { isRemoteHarness } from '../../harness/harness.ts';
 import type { VolumeNameAmong } from '../../../contracts/volume-name.contract.ts';
 import type { VolumeSwitched } from '../../../contracts/volume-switch.contract.ts';
+import type { PathStays } from '../../../contracts/dependency-skills.contract.ts';
 
 /** How a volume is spelled, for a refusal that names both. */
 const SPELLED = '<path|url>:ro to read it, <path|url>:rw to work on it';
@@ -84,7 +85,7 @@ export function volumeRefusal(
  * ones were given in stays (`workedOn`), and what that one was marked (`was`), null for a new one: each with its name, the one it is named
  * on read for one its file stores none of (`volumesNamed`), and the new one's taken among them (`volumeNameAt`), so the file stores every
  * name and none moves.
- * A switch the added volume does not give (`claudeMd`, `skills`) is the one of its path kept.
+ * A switch the added volume does not give (`claudeMd`, `skills`, `dependencySkills`) is the one of its path kept.
  * @param factory The factory: its volumes as its file holds them.
  * @param volume The volume added: its path, whether it is read-only, its origin where it is a clone, and the switches given.
  */
@@ -95,12 +96,14 @@ export function withVolume(factory: Pick<Factory, 'volumes'>, volume: Volume) {
   const was = before?.readOnly ?? null;
   const claudeMd = volume.claudeMd ?? before?.claudeMd;
   const skills = volume.skills ?? before?.skills;
+  const dependencySkills = volume.dependencySkills ?? before?.dependencySkills;
   const named = {
     ...volume,
     path: at,
     name: volumeNameAt(factory.volumes, at),
     ...(claudeMd === undefined ? {} : { claudeMd }),
     ...(skills === undefined ? {} : { skills }),
+    ...(dependencySkills === undefined ? {} : { dependencySkills }),
   };
   const kept = was === null ? [...volumes, named] : volumes.map((v) => (path.resolve(v.path) === at ? named : v));
   return { volumes: kept.filter((v, i) => kept.findIndex((w) => path.resolve(w.path) === path.resolve(v.path)) === i), was };
@@ -174,10 +177,25 @@ export function factoryVolumesNamed(factory: Pick<Factory, 'volumes'>) {
         ...(first?.origin === undefined ? {} : { origin: first.origin }),
         ...(first?.claudeMd === undefined ? {} : { claudeMd: first.claudeMd }),
         ...(first?.skills === undefined ? {} : { skills: first.skills }),
+        ...(first?.dependencySkills === undefined ? {} : { dependencySkills: first.dependencySkills }),
       };
     }),
   );
 }
+
+/**
+ * The volumes of `factory` as a skills lookup reads them (`Places.volumes`): each with its name, its folder and the dependency skill paths
+ * it declares; none for no factory.
+ * @param factory The factory, by its volumes, or undefined where a run is in none.
+ */
+export const placedVolumes = (factory: Pick<Factory, 'volumes'> | undefined) =>
+  factory === undefined
+    ? undefined
+    : factoryVolumesNamed(factory).map(({ name, path: at, dependencySkills }) => ({
+        name,
+        path: at,
+        ...(dependencySkills === undefined ? {} : { dependencySkills }),
+      }));
 
 /**
  * The name a volume of `path` is stored under at `nemia apply -f volume.yaml -n <factory>`, among `volumes`, the factory's
@@ -223,11 +241,13 @@ export const volumeNameAmong: VolumeNameAmong = (base, taken) => {
  * @param switches The switches given, each absent where it is not.
  */
 export const volumeSwitched: VolumeSwitched = (volumes, name, switches) => {
-  if (switches.claudeMd === undefined && switches.skills === undefined) return { kind: 'unasked' };
+  if (switches.claudeMd === undefined && switches.skills === undefined && switches.dependencySkills === undefined)
+    return { kind: 'unasked' };
   const was = volumes.find((v) => v.name === name);
   if (was === undefined) return { kind: 'missing' };
   const claudeMd = switches.claudeMd ?? was.claudeMd;
   const skills = switches.skills ?? was.skills;
+  const dependencySkills = switches.dependencySkills ?? was.dependencySkills;
   return {
     kind: 'switched',
     volume: {
@@ -237,9 +257,50 @@ export const volumeSwitched: VolumeSwitched = (volumes, name, switches) => {
       ...(was.origin === undefined ? {} : { origin: was.origin }),
       ...(claudeMd === undefined ? {} : { claudeMd }),
       ...(skills === undefined ? {} : { skills }),
+      ...(dependencySkills === undefined ? {} : { dependencySkills }),
     },
   };
 };
+
+/**
+ * Whether the declared path `p` is one a walk may read: relative, written with `/`, and none of its names empty, `.`, `..` or holding
+ * `**`.
+ * @param p One declared path.
+ */
+export const pathStays: PathStays = (p) =>
+  !p.startsWith('/') &&
+  !p.includes('\\') &&
+  !p.includes('**') &&
+  p !== '' &&
+  p !== '.' &&
+  p !== '..' &&
+  !p.startsWith('./') &&
+  !p.startsWith('../') &&
+  !p.endsWith('/') &&
+  !p.endsWith('/.') &&
+  !p.endsWith('/..') &&
+  !p.includes('//') &&
+  !p.includes('/./') &&
+  !p.includes('/../');
+
+/**
+ * Whether `paths` gives one path twice.
+ * @param paths The declared paths.
+ */
+const givenTwice = (paths: readonly string[]) => paths.some((p, i) => paths.slice(i + 1).includes(p));
+
+/**
+ * Why the paths a volume declares its dependencies' skills under are not ones a walk may read, or undefined where they are: each from
+ * the volume's folder, written with `/`, never absolute, with an empty, `.`, `..` or `**` name, or a backslash (`pathStays`); and
+ * none given twice (`givenTwice`). Pure: the walk under them is the skills store's.
+ * @param paths The declared paths.
+ */
+export function dependencyPathsRefusal(paths: readonly string[]) {
+  const bad = paths.find((p) => !pathStays(p));
+  if (bad !== undefined)
+    return `the dependency skills path ${JSON.stringify(bad)} could leave the volume or walk it whole (absolute, with an empty, \`.\`, \`..\` or \`**\` name, or a backslash): write each as a path from the volume's folder, with /, \`*\` within one name: node_modules/*/skills/*.`;
+  return givenTwice(paths) ? 'a dependency skills path is given twice: give each once.' : undefined;
+}
 
 /**
  * A volume with its name: the one its file stores, or the one `volumesNamed` gives it on read.

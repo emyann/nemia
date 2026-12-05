@@ -52,7 +52,8 @@ import { composeBrief, remoteBrief } from '../brief/index.ts';
 import { artifactsDir, filesUnder, foldersIn, inputsDir, isDirectory } from '../record/record.store.ts';
 import { carriedFilesDir, startFoundAt, workflowFilesDir } from '../frozen/frozen.store.ts';
 import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
-import { FactoryDoor } from '../factory/door/factories.store.ts';
+import { factoryOrNone, FactoryDoor } from '../factory/door/factories.store.ts';
+import { placedVolumes } from '../factory/volume/volume.ts';
 import { harnessFolderFor } from '../factory/harness-folder/harness-folder.ts';
 import { FactoryName } from '../factory/factory.model.ts';
 import type { FactoryServers } from '../factory/servers/index.ts';
@@ -99,7 +100,12 @@ const skillsTold = Effect.fnUntraced(function* (step: StepSpec, run: Run) {
   const door = (yield* SkillDoor).skills;
   const found = yield* door.found({
     dir: run.workflowDir,
-    places: placesOf(home, run.repo, addedOf(home, run.factory ?? DEFAULT_NAMESPACE)),
+    places: placesOf(
+      home,
+      run.repo,
+      addedOf(home, run.factory ?? DEFAULT_NAMESPACE),
+      placedVolumes(yield* Effect.orElseSucceed(factoryOrNone(run.factory), () => undefined)),
+    ),
   });
   const told: SkillAgain[] = [];
   for (const name of step.agent?.skills ?? []) {

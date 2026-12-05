@@ -144,10 +144,12 @@ export type Volume = { path: string; readOnly: boolean; name?: string; origin?: 
 
 /**
  * What a volume gives the factory's sessions, which start in its home where it has one: `claudeMd`, whether its memory files load
- * (absent is off), and `skills`, whether the skills its harness lists of it are offered (absent is on). A person's settings, kept on the
+ * (absent is off), and `skills`, whether the skills its harness lists of it are offered (absent is on), and `dependencySkills`, the
+ * paths from the volume's folder, `*` within one name, under which its dependencies ship skills (absent or empty declares none). A
+ * person's settings, kept on the
  * volume in the factory's own file, which no proposal changes; stored only where given.
  */
-export type VolumeSwitches = { claudeMd?: boolean; skills?: boolean };
+export type VolumeSwitches = { claudeMd?: boolean; skills?: boolean; dependencySkills?: readonly string[] };
 
 /** A volume as a run freezes it (`factoryVolumes`): its path, its mark, and its switches where they are not the defaults (`switchesOf`). */
 export type FrozenVolume = { path: string; readOnly: boolean; claudeMd?: true; skills?: false };
@@ -172,6 +174,7 @@ export const volumeEntry = (v: Volume) => ({
   ...(v.origin === undefined ? {} : { origin: v.origin }),
   ...(v.claudeMd === undefined ? {} : { claudeMd: v.claudeMd }),
   ...(v.skills === undefined ? {} : { skills: v.skills }),
+  ...(v.dependencySkills === undefined ? {} : { dependencySkills: [...v.dependencySkills] }),
 });
 
 /**

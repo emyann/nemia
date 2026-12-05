@@ -351,7 +351,7 @@ function lookups({ agents, skills }: ExportFound) {
       const dir = skills.get(name);
       if (dir === undefined) return undefined;
       if (dir instanceof Error) return { refused: dir.message };
-      if (givenSkillOf(name)?.folder !== undefined) return { named: dir };
+      if (givenSkillOf(name)?.folder !== undefined || givenSkillOf(name)?.volume !== undefined) return { named: dir };
       return isBuiltinPlace(dir) ? 'place' : isBuiltinSkill(dir) ? 'builtin' : { dir };
     },
   } satisfies Pick<Source, 'agent' | 'skill'>;

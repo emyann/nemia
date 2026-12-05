@@ -18,7 +18,9 @@ import { appliesOf } from '../skills/skills.ts';
 import { runsDir } from '../record/record.store.ts';
 import { carriedFilesRoot, homeFilesRoot, workflowFilesRoot } from '../record/places.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
-import { CARRIED_FOLDER, HOME_FOLDER } from '../step/step.ts';
+import { CARRIED_FOLDER, DEPENDENCIES_FOLDER, DEPENDENCY_PLUGIN, HOME_FOLDER, type WorkflowError } from '../step/step.ts';
+import { copySkillFiles } from '../skills/read.store.ts';
+import { writePluginManifest } from '../agents/agents.store.ts';
 
 /**
  * The run's own copies of its workflow folder, `runs/<id>/workflow`, and with `hex` the one copy under that digest (`Run.workflowFiles`):
@@ -200,22 +202,58 @@ function freezeInto(home: string, files: readonly WorkflowFile[], run: Pick<Run,
 }
 
 /**
- * What a filing finds on disk of where a step's session starts, for a run that froze a home (`StartFound`): the copy's path, whether it
- * holds a `.mcp.json`, and the skills of the home, of the workspace and of each folder the run mounts, read now; nothing for a run that
- * froze none.
+ * The run's plugin of the skills its repository's dependencies ship, `runs/<id>/dependencies` (`freezeDependencySkills`): where no
+ * harness lists a skill that sits in `node_modules`, so a run copies them at start.
  * @param home The store's root.
- * @param run The run: its frozen home, its mounts and its volumes.
+ * @param run The run, by its id.
+ */
+export const dependenciesDir = (home: string, run: Pick<Run, 'id'>) => path.join(runsDir(home), run.id, DEPENDENCIES_FOLDER);
+
+/**
+ * Copies the skills `found` (a volume's dependency skills, by name, `dependencySkillsOf`) into the run's plugin
+ * (`dependenciesDir`): its manifest naming it `DEPENDENCY_PLUGIN`, and `skills/<name>/` as files (`copySkillFiles`). A
+ * skill refused, two dependencies holding its name or a link that leaves, is left out, and the folder written whole or not at all.
+ * @param home The store's root.
+ * @param run The run, by its id.
+ * @param found The skills by name, each the folder it is or the refusal of its name.
+ */
+export function freezeDependencySkills(home: string, run: Pick<Run, 'id'>, found: ReadonlyMap<string, string | WorkflowError>) {
+  const names = [...found].filter((entry): entry is [string, string] => typeof entry[1] === 'string');
+  if (!names.length) return undefined;
+  const target = dependenciesDir(home, run);
+  fs.rmSync(target, { recursive: true, force: true });
+  writePluginManifest(
+    target,
+    JSON.stringify(
+      { name: DEPENDENCY_PLUGIN, version: '0.0.0', description: "The skills the run's repository's dependencies ship." },
+      null,
+      2,
+    ) + '\n',
+  );
+  for (const [name, dir] of names) copySkillFiles(dir, path.join(target, 'skills', name));
+  return names.map(([name]) => name).sort();
+}
+
+/**
+ * What a filing finds on disk of where a step's session starts (`StartFound`), for every run: the copy of the home's path and whether it
+ * holds a `.mcp.json`, where the run froze a home; the skills of the home, of the workspace and of each shared folder (`run.volumes`),
+ * read now; and the run's plugin of dependency skills where it holds one. Not another repository's (`run.mounts`): those are named, not
+ * offered.
+ * @param home The store's root.
+ * @param run The run: its frozen home and its volumes.
  * @param workspace The step's workspace.
  */
-export const startFoundAt = (home: string, run: Pick<Run, 'id' | 'homeFiles' | 'mounts' | 'volumes'>, workspace: string) => {
-  if (run.homeFiles === undefined) return {};
-  const at = homeFilesDir(home, run, run.homeFiles);
-  const folders = [at, workspace, ...(run.mounts ?? []).map((m) => m.path), ...(run.volumes ?? []).map((m) => m.path)];
+export const startFoundAt = (home: string, run: Pick<Run, 'id' | 'homeFiles' | 'volumes'>, workspace: string) => {
+  const at = run.homeFiles === undefined ? undefined : homeFilesDir(home, run, run.homeFiles);
+  const plugin = dependenciesDir(home, run);
+  const names = fs.existsSync(plugin) ? fs.readdirSync(path.join(plugin, 'skills')).sort() : [];
+  const folders = [...(at === undefined ? [] : [at]), workspace, ...(run.volumes ?? []).map((m) => m.path)];
   return {
     start: {
-      home: at,
-      mcp: fs.statSync(path.join(at, '.mcp.json'), { throwIfNoEntry: false })?.isFile() === true,
+      ...(at === undefined ? {} : { home: at }),
+      mcp: at !== undefined && fs.statSync(path.join(at, '.mcp.json'), { throwIfNoEntry: false })?.isFile() === true,
       skills: Object.fromEntries(folders.map((folder) => [folder, projectSkillsIn(folder)])),
+      ...(names.length ? { dependencies: { plugin, names } } : {}),
     },
   };
 };

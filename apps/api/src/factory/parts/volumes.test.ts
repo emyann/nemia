@@ -67,6 +67,16 @@ describe("a person turns a volume's CLAUDE.md on, then its skills off, by writin
     assert.deepEqual([volume.spec.claudeMd, volume.spec.skills], [true, false]);
     assert.deepEqual(stored(), [{ path: notes, readOnly: true, name: 'notes', claudeMd: true, skills: false }]);
   });
+  s.test('a PUT giving dependencySkills stores them, and a PUT that does not give them keeps them', async () => {
+    const paths = ['node_modules/*/skills/*', 'node_modules/@*/*/skills/*'];
+    const volume = await answered<Volume>(send('PUT', VOLUME, written({ claudeMd: true, skills: false, dependencySkills: paths })));
+    assert.deepEqual(volume.spec.dependencySkills, paths);
+    assert.deepEqual(stored(), [{ path: notes, readOnly: true, name: 'notes', claudeMd: true, skills: false, dependencySkills: paths }]);
+    const kept = await answered<Volume>(send('PUT', VOLUME, written({ claudeMd: true, skills: false })));
+    assert.deepEqual(kept.spec.dependencySkills, paths, 'a setting not given is kept');
+    const none = await answered<Volume>(send('PUT', VOLUME, written({ dependencySkills: [] })));
+    assert.deepEqual(none.spec.dependencySkills, [], 'an empty list declares none');
+  });
 });
 
 describe("REFUSED: what a volume's write refuses, the factory file as it was", () => {
@@ -79,6 +89,10 @@ describe("REFUSED: what a volume's write refuses, the factory file as it was", (
       422,
     );
   });
+  for (const bad of ['/abs', '../x', 'a/**', 'a\\b'])
+    test(`the dependency skills path ${JSON.stringify(bad)} is a 422, and nothing is written`, async () => {
+      await refused(() => send('PUT', VOLUME, written({ dependencySkills: [bad] })), 422);
+    });
   test('the default factory is a 409', async () => {
     await refused(() => send('PUT', '/api/namespaces/default/volumes/notes', written({ claudeMd: true })), 409);
   });

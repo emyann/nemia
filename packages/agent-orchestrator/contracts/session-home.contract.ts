@@ -226,13 +226,8 @@ export type SkillSource = { readonly path: string; readonly layer: SkillLayer; r
 const ofLayer = (sources: readonly SkillSource[], layer: SkillLayer) => sources.filter((s) => s.layer === layer);
 
 const offeredSkillFoldersSpec = spec<(sources: readonly SkillSource[]) => readonly string[]>({
-  /** Each folder is an absolute path, given once, with one home and one workspace at most; bounded for the solver. */
-  requires: ({ input: [sources] }) =>
-    sources.length <= 5 &&
-    sources.every((s, i) => s.path.startsWith('/') && sources.slice(i + 1).every((t) => t.path !== s.path)) &&
-    ofLayer(sources, 'home').length <= 1 &&
-    ofLayer(sources, 'worked').length <= 1 &&
-    ofLayer(sources, 'dependency').length <= 1,
+  /** Each folder is given once; bounded for the solver. */
+  requires: ({ input: [sources] }) => sources.length <= 3 && sources.every((s, i) => sources.slice(i + 1).every((t) => t.path !== s.path)),
   ensures: {
     homeOffered: {
       description: "The factory's home's skills are offered to every session, with no switch",
@@ -245,8 +240,7 @@ const offeredSkillFoldersSpec = spec<(sources: readonly SkillSource[]) => readon
     dependencyBySwitch: {
       description:
         "The skills the run's repository's dependencies ship are offered exactly when that repository's switch is on: they are its skills",
-      condition: ({ input: [sources], output }) =>
-        ofLayer(sources, 'dependency').every((s) => output.includes(s.path) === s.switchedOn),
+      condition: ({ input: [sources], output }) => ofLayer(sources, 'dependency').every((s) => output.includes(s.path) === s.switchedOn),
     },
     sharedBySwitch: {
       description: "A shared read-only folder's skills are offered to every run exactly when its switch is on",

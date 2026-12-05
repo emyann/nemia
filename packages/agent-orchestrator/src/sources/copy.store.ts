@@ -90,7 +90,7 @@ export function skillsOf(source: Source, home: string) {
     .filter(Boolean);
   const found = sourceSkills(source.file, home);
   return names.flatMap((name) => {
-    if (givenSkillOf(name)?.folder !== undefined) return [];
+    if (givenSkillOf(name)?.folder !== undefined || givenSkillOf(name)?.volume !== undefined) return [];
     const dir = found.at.get(name);
     if (dir === undefined)
       throw new Missing({

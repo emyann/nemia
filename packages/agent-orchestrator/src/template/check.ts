@@ -266,7 +266,7 @@ function firstWorkflowRefusals(held: Held) {
  */
 const skillRefusals = (file: string, at: At, skills: unknown, held: Held) =>
   stringsOf(skills)
-    .filter(([name]) => !held.skills.has(name) && givenSkillOf(name)?.folder === undefined)
+    .filter(([name]) => !held.skills.has(name) && givenSkillOf(name)?.folder === undefined && givenSkillOf(name)?.volume === undefined)
     .map(([name, i]) => ({
       file,
       at: [...at, i],

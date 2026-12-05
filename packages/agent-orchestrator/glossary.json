@@ -723,6 +723,11 @@
       "type": "Stats"
     },
     {
+      "term": "Skill layer",
+      "meaning": "where the skills a session is offered stand in its run: the factory's home, the repository the run works in (its dependencies' skills among them), and a read-only folder the factory shares with every run; another repository's skills are named from the library, never offered (`offeredSkillFolders`, proved by `packages/agent-orchestrator/contracts/session-home.contract.ts`).",
+      "type": "SkillLayer"
+    },
+    {
       "term": "Offered skill",
       "meaning": "a skill a step's session was filed with, loaded or not, counted per skill as `SkillRow.offered`, so one offered and never loaded is seen.",
       "type": "SkillRow"

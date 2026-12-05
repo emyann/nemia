@@ -73,7 +73,7 @@ nemia delete volumes/notes -n pipao                         # take a volume off,
   the factory's home and of each volume, each under where it comes from, and under each step of each workflow it runs: the agent, the
   fence, the skills it names and its MCP servers. `nemia factory permissions <name>` prints the same. A session reads the rules of the
   folder it starts in and no other: where a factory has a home, sessions start there, so a volume's rules apply only to a session that
-  starts in that volume, and a shared read-only volume's rules apply to none. Each file says who reads it. `settings.local.json` is not shown.
+  starts in that volume, and a shared read-only volume's rules apply to none. Each file says who reads it. A local settings file is not shown.
 - A store written by an earlier release, whose files used `"repos"` and `"origins"`, is migrated once, when its daemon starts. Each
   repository becomes a writable volume with its origin, and those keys are no longer read.
 

@@ -30,7 +30,8 @@ const KEYSPACE = 'db/state.db';
 
 /**
  * The digest of the live records of the keyspace `file` but the definition index's and the stats records': each key's last row that is
- * no tombstone, by key, with its value; undefined where it holds none, so a keyspace whose every write was taken back prints as no keyspace at all.
+ * no tombstone, by key, with its value; undefined where it holds none, so a keyspace whose every write was taken back prints as no
+ * keyspace at all.
  * @param file The keyspace's SQLite file.
  */
 function liveRecords(file: string) {

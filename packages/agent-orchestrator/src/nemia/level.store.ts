@@ -62,7 +62,10 @@ export const sessionFile = (home: string) => path.join(nemiaDir(home), 'session.
  */
 export const untrustedFile = (home: string) => path.join(nemiaDir(home), 'untrusted.json');
 
-/** The keeper's record of why its last beat failed, there only while its beats fail (`writeUnkept`). */
+/**
+ * The keeper's record of why its last beat failed, there only while its beats fail (`writeUnkept`).
+ * @param home The store's root folder.
+ */
 export const unkeptFile = (home: string) => path.join(nemiaDir(home), 'unkept.json');
 
 /**
@@ -288,10 +291,10 @@ export function herTasks(home: string) {
  * her folder, else of why its last beat failed.
  * @param home The store's root folder.
  */
-export function nemiaChatPlace(home: string) {
+export const nemiaChatPlace = (home: string) => {
   const whyNot = readUntrusted(home) ?? readUnkept(home)?.message ?? null;
   return { tasks: herTasks(home), dir: nemiaDir(home), wakes: whyNot === null, whyNot };
-}
+};
 
 /**
  * Writes `text` as the instruction her session is filed with (`promptFile`), and answers the file.

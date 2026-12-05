@@ -110,7 +110,7 @@ export function ServerRow({
       )}
       {signIn}
       {server.error !== undefined && (
-        <pre className=" bg-failure-container p-2 font-mono text-body-small leading-snug whitespace-pre-wrap break-words text-on-failure-container">
+        <pre className="bg-failure-container p-2 font-mono text-body-small leading-snug whitespace-pre-wrap break-words text-on-failure-container">
           {server.error}
         </pre>
       )}

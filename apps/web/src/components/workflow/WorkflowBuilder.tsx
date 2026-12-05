@@ -294,7 +294,7 @@ function BuilderToolbar(props: {
     <div role="toolbar" aria-label={`Build ${name}`} className="flex flex-wrap items-center gap-2">
       <span
         data-unsaved={dirty || undefined}
-        className={` px-2 py-0.5 text-body-small font-medium ${dirty ? ringed.yours : 'bg-surface-container-highest text-on-surface-variant'}`}
+        className={`px-2 py-0.5 text-body-small font-medium ${dirty ? ringed.yours : 'bg-surface-container-highest text-on-surface-variant'}`}
       >
         {dirty ? 'Unsaved changes' : 'Saved'}
       </span>

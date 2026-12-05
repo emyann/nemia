@@ -126,7 +126,7 @@ export function TryRun({ id }: { id: string }) {
     return error instanceof Error ? (
       <ReadTrouble what={`the try ${id}`} error={error} className="text-body-small text-on-surface-variant" />
     ) : (
-      <Reading label="Reading the try…" className=" border border-outline-variant px-3 py-2">
+      <Reading label="Reading the try…" className="border border-outline-variant px-3 py-2">
         <ReadingLines widths={['w-1/2', 'w-5/6']} className="text-body-small" />
       </Reading>
     );

@@ -173,7 +173,7 @@ function WorkflowCard({
         <h2 className="font-mono text-body-large font-semibold">
           <RouteLink
             {...workflowLink(address, from, name)}
-            className=" underline decoration-outline underline-offset-2 outline-none hover:decoration-on-surface focus-visible:ring-2 focus-visible:ring-ring/50"
+            className="underline decoration-outline underline-offset-2 outline-none hover:decoration-on-surface focus-visible:ring-2 focus-visible:ring-ring/50"
           >
             {name}
           </RouteLink>

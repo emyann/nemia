@@ -135,7 +135,7 @@ function Place({
         <p
           role="alert"
           data-copy-refused
-          className=" border border-failure bg-failure-container px-2 py-1 font-mono text-body-small whitespace-pre-wrap break-words text-on-failure-container"
+          className="border border-failure bg-failure-container px-2 py-1 font-mono text-body-small whitespace-pre-wrap break-words text-on-failure-container"
         >
           {copy.error.message}
         </p>

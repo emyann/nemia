@@ -25,7 +25,7 @@ import { Body, Label } from '@/components/ui/ds';
 export const HEADING = 'font-medium';
 
 /** A link's look in a fact's words. */
-export const LINK = cn(' underline decoration-outline underline-offset-2 hover:decoration-on-surface', focusRing());
+export const LINK = cn('underline decoration-outline underline-offset-2 hover:decoration-on-surface', focusRing());
 
 const STATE = {
   good: 'text-on-surface',

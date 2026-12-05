@@ -1,4 +1,5 @@
 import type { Meta } from '@storybook/react-vite';
+import { expect } from 'storybook/test';
 import { UP, type Presence } from '@/lib/presence';
 import { NemiaRailFace } from './NemiaRailFace';
 
@@ -24,8 +25,14 @@ export const Closed = at(UP, false);
 /** Closed with two cues: the dot in the first's hue, both in the tooltip on hover or focus. */
 export const TwoCues = at({ ...UP, runsWaiting: 2, answering: true }, false);
 
-/** Her sheet open: ringed. */
-export const Open = at(UP, true);
+/** Her sheet open: ringed, the press target's corner the face's own, not the kit button's square one. */
+export const Open = {
+  ...at(UP, true),
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    const press = canvasElement.querySelector('[data-nemia-face-button]');
+    await expect(getComputedStyle(press as Element).borderRadius).toBe('14px');
+  },
+};
 
 /** Down: the dot at rest. */
 export const Down = at({ ...UP, down: true }, false);

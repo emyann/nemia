@@ -28,7 +28,7 @@ const DOT = { yours: 'bg-yours', alive: 'bg-alive', failure: 'bg-failure', none:
  */
 const pressed = (ringed: boolean) =>
   cn(
-    'relative inline-flex h-auto shrink-0 cursor-pointer rounded-face p-0',
+    'relative inline-flex h-auto shrink-0 cursor-pointer !rounded-face p-0',
     ringed && 'ring-2 ring-on-surface ring-offset-3 ring-offset-background',
   );
 

@@ -199,7 +199,7 @@ function RaiseModes({
 /** A raise once the api has its ask, as the row says it until the run is read again: the try or the round asked. */
 function RaiseAsked({ step, said }: { step: string; said: string }) {
   return (
-    <Body size="medium" component="li" data-asked data-step={step} className=" border border-outline-variant px-3 py-2">
+    <Body size="medium" component="li" data-asked data-step={step} className="border border-outline-variant px-3 py-2">
       <strong>{step}</strong>{' '}
       <Body size="small" component="span" colorRole="on-surface-variant" data-note className="font-mono">
         {said}

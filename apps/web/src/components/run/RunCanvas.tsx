@@ -89,7 +89,7 @@ export function RunCanvas(props: Props) {
 
   if (computed instanceof Error) {
     return (
-      <Body size="medium" className=" border border-failure px-3 py-2 text-failure">
+      <Body size="medium" className="border border-failure px-3 py-2 text-failure">
         {computed.message}
       </Body>
     );

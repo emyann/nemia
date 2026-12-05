@@ -360,7 +360,7 @@ export function Words({
       </Body>
     );
   return (
-    <Markdown level={level} top className=" bg-surface-container-highest/60 p-3">
+    <Markdown level={level} top className="bg-surface-container-highest/60 p-3">
       {text}
     </Markdown>
   );
@@ -390,7 +390,7 @@ function Fence({ agent, fence }: { agent: string | null; fence: Frozen<StepLayer
       <ul className="flex flex-col gap-1">
         {fence.map(({ key, value }) => (
           <li key={key} data-fence={key}>
-            <code className=" bg-surface-container-highest px-1 py-0.5 font-mono break-all text-on-surface">
+            <code className="bg-surface-container-highest px-1 py-0.5 font-mono break-all text-on-surface">
               {key}: {value}
             </code>
           </li>

@@ -48,7 +48,7 @@ export function FromBadge({ from }: { from: AgentListing['from'] }) {
       component="span"
       data-from={from}
       className={cn(
-        ' px-2 py-0.5 leading-none font-medium',
+        'px-2 py-0.5 leading-none font-medium',
         from === 'user' ? container.grey : 'bg-surface-container-highest text-on-surface-variant',
       )}
     >
@@ -160,7 +160,7 @@ function FullSkill({ skill }: { skill: AgentSkill }) {
               component="span"
               colorRole="on-surface-variant"
               key={tag}
-              className=" bg-surface-container-highest px-1 py-px font-mono"
+              className="bg-surface-container-highest px-1 py-px font-mono"
             >
               {tag}
             </Body>

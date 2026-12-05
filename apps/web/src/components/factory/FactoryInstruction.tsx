@@ -121,7 +121,7 @@ function FolderText({ data }: { data: Instruction }) {
   return (
     <div className="flex flex-col gap-2">
       {data.words !== null ? (
-        <div data-instruction-words className=" border px-4 py-3 text-body-medium">
+        <div data-instruction-words className="border px-4 py-3 text-body-medium">
           <Markdown>{data.words}</Markdown>
         </div>
       ) : (

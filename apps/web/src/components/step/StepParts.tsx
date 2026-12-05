@@ -21,7 +21,7 @@ import { Markdown } from '../markdown/Markdown';
 import { Told, type LayerHomes } from './Told';
 import { focusRing } from '../ui/ds/utils';
 
-const LINK = cn(' underline decoration-outline underline-offset-2 hover:decoration-on-surface', focusRing());
+const LINK = cn('underline decoration-outline underline-offset-2 hover:decoration-on-surface', focusRing());
 
 /**
  * The step's agent: the one the factory picked hires into it, marked as hired (`data-hired`); else the one its file names, or that it names

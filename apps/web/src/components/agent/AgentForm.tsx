@@ -463,9 +463,9 @@ function MarkdownField({
     <section aria-label={label} data-field-markdown className={`space-y-1.5 ${className ?? ''}`}>
       <p className="text-body-small leading-none font-medium">{label}</p>
       {value.trim() ? (
-        <Markdown className={` border px-3 py-2 text-body-medium ${READ_ONLY}`}>{value}</Markdown>
+        <Markdown className={`border px-3 py-2 text-body-medium ${READ_ONLY}`}>{value}</Markdown>
       ) : (
-        <p className={` border px-3 py-2 text-body-medium text-on-surface-variant italic ${READ_ONLY}`}>Nothing written</p>
+        <p className={`border px-3 py-2 text-body-medium text-on-surface-variant italic ${READ_ONLY}`}>Nothing written</p>
       )}
       {hint && (
         <Body size="small" className="leading-snug text-on-surface-variant">

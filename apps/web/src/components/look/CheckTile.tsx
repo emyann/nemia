@@ -44,7 +44,7 @@ export function CheckTile({ title, description, className = '', ...props }: Chec
   return (
     <Checkbox
       {...props}
-      className={` border-outline-variant data-disabled:border-on-surface/12 data-selected:border-primary data-selected:bg-primary/8 min-w-40 flex-1 items-center gap-4 border py-1 ps-4 pe-4 transition-colors ${className}`}
+      className={`border-outline-variant data-disabled:border-on-surface/12 data-selected:border-primary data-selected:bg-primary/8 min-w-40 flex-1 items-center gap-4 border py-1 ps-4 pe-4 transition-colors ${className}`}
     >
       <span className="flex min-w-0 flex-col py-1">
         <Title size="small" component="span" className="text-on-surface group-data-disabled/cb:text-on-surface-variant">

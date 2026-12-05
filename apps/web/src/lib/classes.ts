@@ -5,7 +5,7 @@
 
 /** A button that does what its form or card is for. */
 export const BUTTON =
-  ' bg-primary px-3 py-1.5 text-body-medium font-medium text-on-primary hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-primary';
+  'bg-primary px-3 py-1.5 text-body-medium font-medium text-on-primary hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-primary';
 
 /** A button beside the primary one, ringed on the card's surface. */
 export const BUTTON_SECONDARY =

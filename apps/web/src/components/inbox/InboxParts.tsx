@@ -67,7 +67,7 @@ export function Tried({ entry }: { entry: InboxEntry & { tried: NonNullable<Inbo
     <Body
       size="small"
       data-tried={refused ? 'refused' : 'failed'}
-      className={` border px-3 py-2 break-words ${refused ? 'border-failure bg-failure-container text-on-failure-container' : 'border-outline-variant text-on-surface-variant'}`}
+      className={`border px-3 py-2 break-words ${refused ? 'border-failure bg-failure-container text-on-failure-container' : 'border-outline-variant text-on-surface-variant'}`}
     >
       {triedLine(entry, instantWords(new Date(entry.tried.at), new Date(now)))}
     </Body>

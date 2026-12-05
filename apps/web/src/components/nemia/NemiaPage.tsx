@@ -241,7 +241,7 @@ function SpendPart({ nemia }: { nemia: NemiaLevel }) {
           <span className="flex flex-wrap gap-1">
             {nemia.allows.map((rule) => (
               <Body size="small" component="span" key={rule}>
-                <code className=" bg-surface-container-highest px-1.5 py-0.5 font-mono">{rule}</code>
+                <code className="bg-surface-container-highest px-1.5 py-0.5 font-mono">{rule}</code>
               </Body>
             ))}
           </span>
@@ -301,7 +301,7 @@ function FactText({ name }: { name: string }) {
   if (data?.fact)
     return (
       <Body size="small" component="div" className="mt-1">
-        <pre data-nemia-fact-text className=" border bg-surface-container-highest/40 px-3 py-2 font-mono break-words whitespace-pre-wrap">
+        <pre data-nemia-fact-text className="border bg-surface-container-highest/40 px-3 py-2 font-mono break-words whitespace-pre-wrap">
           {data.fact.text}
         </pre>
       </Body>

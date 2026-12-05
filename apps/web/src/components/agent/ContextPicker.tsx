@@ -111,7 +111,7 @@ export function ConcludedPreview({ run }: { run: string }) {
       {concluded.error ? (
         <ReadTrouble what="what it concluded" error={concluded.error} size="small" />
       ) : !concluded.data ? (
-        <Reading label="Reading what it concluded…" className=" p-2">
+        <Reading label="Reading what it concluded…" className="p-2">
           <Body size="small" component="div" className="contents">
             <ReadingLines widths={['w-full', 'w-5/6', 'w-1/2']} />
           </Body>

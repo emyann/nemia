@@ -94,7 +94,7 @@ export function Gate({
       <section
         aria-label={`The gate of ${step}`}
         data-gate="awaiting"
-        className={cn('space-y-4', framed && ' border border-yours bg-surface-container-low p-3')}
+        className={cn('space-y-4', framed && 'border border-yours bg-surface-container-low p-3')}
       >
         {framed && <GateSentence step={step} />}
 
@@ -391,7 +391,7 @@ export const sendBackBody = ({
 function GateTaken({ step, taken }: { step: string; taken: { named: string; said: string } }) {
   return (
     <Body size="medium" component="div" className="contents">
-      <section aria-label={`The gate of ${step}`} data-gate="taken" className=" border border-outline-variant px-3 py-2">
+      <section aria-label={`The gate of ${step}`} data-gate="taken" className="border border-outline-variant px-3 py-2">
         <strong>{taken.named}</strong>{' '}
         <Body size="small" component="span" data-note className="font-mono">
           {taken.said}

@@ -97,7 +97,7 @@ function DecisionParts({ runId, decision, run = null }: DecisionProps) {
   return (
     <>
       {overBudget && (
-        <Body size="small" data-over-budget className={` px-3 py-2 font-mono break-words ${container.yours}`}>
+        <Body size="small" data-over-budget className={`px-3 py-2 font-mono break-words ${container.yours}`}>
           {overBudget}
         </Body>
       )}

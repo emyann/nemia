@@ -77,7 +77,7 @@ function Resent({ answer }: { answer: CardResent }) {
       </p>
       {answer.cancelled !== undefined && <p>Run {from.run} called off.</p>}
       {answer.cancelLeft !== undefined && (
-        <p data-cancel-left className=" border border-failure bg-failure-container px-2 py-1 text-on-failure-container">
+        <p data-cancel-left className="border border-failure bg-failure-container px-2 py-1 text-on-failure-container">
           Run {from.run} not called off: {answer.cancelLeft}
         </p>
       )}

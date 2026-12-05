@@ -431,7 +431,7 @@ function BuildingNode({
             {stepLabel(index)}
           </Label>
           {build.unsaved && (
-            <Label size="small" component="span" className=" bg-yours-container px-1.5 text-on-yours-container">
+            <Label size="small" component="span" className="bg-yours-container px-1.5 text-on-yours-container">
               unsaved
             </Label>
           )}

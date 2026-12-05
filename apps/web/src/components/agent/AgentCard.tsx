@@ -38,7 +38,7 @@ export function AgentCard({
           <h3 className="text-title-medium leading-tight">
             <RouteLink
               {...definitionLink('agent', agent.from, agent.name, place)}
-              className=" outline-none after:absolute after:inset-0 after: focus-visible:after:ring-2 focus-visible:after:ring-ring/50"
+              className="outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring/50"
             >
               {personOf(agent.name)}
             </RouteLink>

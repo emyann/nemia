@@ -87,7 +87,7 @@ export function CapabilitiesPage({ place: search }: { place: PagePlace }) {
       <LibraryCount />
 
       {warnings.map((warning) => (
-        <p key={warning} className=" bg-surface-container-highest px-3 py-2 text-body-medium text-on-surface-variant">
+        <p key={warning} className="bg-surface-container-highest px-3 py-2 text-body-medium text-on-surface-variant">
           {warning}
         </p>
       ))}
@@ -249,7 +249,7 @@ function Section({ title, count, empty, children }: { title: string; count: numb
         {title}
         <span
           data-count
-          className=" bg-surface-container-highest px-2 py-0.5 font-mono text-body-small leading-none tabular-nums text-on-surface-variant"
+          className="bg-surface-container-highest px-2 py-0.5 font-mono text-body-small leading-none tabular-nums text-on-surface-variant"
         >
           {count}
         </span>

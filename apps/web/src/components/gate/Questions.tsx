@@ -90,7 +90,7 @@ function QuestionRead({ q, n }: { q: Frozen<Question>; n: number }) {
       <QuestionHead q={q} n={n} />
       <ul className="flex flex-col gap-2">
         {q.options.map((o) => (
-          <li key={o.label} data-option={o.label} className=" border border-outline-variant px-4 py-2">
+          <li key={o.label} data-option={o.label} className="border border-outline-variant px-4 py-2">
             <Title size="small" component="span" className="block text-on-surface">
               <OptionTitle label={o.label} recommended={recommendedOf(q).includes(o.label)} />
             </Title>
@@ -287,7 +287,7 @@ export function RecommendButton({
 /** A step whose try a person just asked for, as its row says it until the run is read again: the CLI `ls`'s note. */
 export function AskedRow({ step, said }: { step: string; said: string }) {
   return (
-    <Body size="medium" component="li" data-asked data-step={step} className=" border border-outline-variant px-3 py-2">
+    <Body size="medium" component="li" data-asked data-step={step} className="border border-outline-variant px-3 py-2">
       <strong>{step}</strong>{' '}
       <Body size="small" component="span" colorRole="on-surface-variant" data-note className="font-mono">
         {said}

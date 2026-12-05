@@ -252,6 +252,7 @@ erDiagram
     string origin "optional"
     boolean claudeMd "optional"
     boolean skills "optional"
+    list dependencySkills "optional"
   }
   Template {
     TemplateSource source PK

@@ -277,7 +277,7 @@
     },
     {
       "term": "Dependency skill",
-      "meaning": "a skill the dependencies of a volume ship, found under the paths the volume declares (`dependencySkills`, from its folder, `*` within one name: `node_modules/*/skills/*`) and listed with the repository's own skills for the runs that work in it, from the first turn, in a plugin the run copies at start. Nemia reads no package manifest and knows no ecosystem: the person says where, and with no path declared nothing under `node_modules` is listed.",
+      "meaning": "a skill the dependencies of a volume ship, found under the paths the volume declares (`dependencySkills`, from its folder, `*` within one name) and listed with the repository's own skills for the runs that work in it, from the first turn, in a plugin the run copies at start. Nemia reads no package manifest and knows no ecosystem: the person says where, and with no path declared nothing in its dependencies is listed.",
       "see": {
         "label": "Factories",
         "href": "/factories/"

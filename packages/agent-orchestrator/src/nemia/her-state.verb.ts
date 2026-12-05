@@ -53,6 +53,19 @@ const herSubscription = Effect.fn('herSubscription')(function* () {
 });
 
 /**
+ * Whether her open session runs an older definition than the one built in, read afresh from her record in the store `home`
+ * (`outdatedOf`), for the feed to say; undefined where the record or the folder cannot be read, so nothing is said.
+ * @param home The store's root folder, whose `nemia/session.json` the keeper alone writes.
+ */
+export const outdatedNow = (home: string) => {
+  try {
+    return { outdated: outdatedOf(readSession(home), builtinDefinition()) };
+  } catch {
+    return undefined;
+  }
+};
+
+/**
  * Where she is now, with what it was read from: the store (`home`), her folder (`dir`), the record (`record`), the level file, each
  * factory's level, her current task's id and its view where it is filed, its record (`task`), her subscription (`subscribed`), whether
  * her session is live (`up`) and idle (`idle`), when each word was said to it (`said`), whether it holds a question open (`asking`)

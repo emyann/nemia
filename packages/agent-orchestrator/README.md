@@ -1489,7 +1489,9 @@ filed, it fills in the rest:
 - **A clone Nemia keeps is installed first.** A factory's repository named by URL is cloned under the
   store's `clones/`, and nobody else installs it. Before its worktrees are given their `node_modules`, the
   run reads the clone: with a `package-lock.json` and no `node_modules`, or one its lockfile parts from
-  (the comparison below, of the clone's lockfile against its own tree), it runs `npm install --no-save
+  (the comparison below, of the clone's lockfile against its own tree; a package path that climbs out of
+  the repository, such as a `file:../` dependency's own packages, is read where the clone's install put it, and is not taken as a
+  difference), it runs `npm install --no-save
   --no-audit --no-fund` there (`keepCheckoutInstalled`, decided by `checkoutInstall` in
   `src/workspace/workspace.ts`, proved by `contracts/checkout-install.contract.ts`). Not `npm ci`, which
   empties `node_modules` first, under any check or session running in the clone; `--no-save` writes no

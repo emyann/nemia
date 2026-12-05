@@ -243,6 +243,16 @@ export const lockfilePackages = (lock: unknown) => {
 };
 
 /**
+ * Whether a package the lockfile names parts from what is on disk at its path.
+ * @param entry The lockfile's entry for the package.
+ * @param there What is on disk at its path; null or undefined where nothing is.
+ */
+function partsFrom(entry: LockEntry | undefined, there: Installed | null | undefined) {
+  if (!there) return !entry?.optional;
+  return entry?.link ? !there.link || there.resolved !== entry.resolved : there.link || there.version !== entry?.version;
+}
+
+/**
  * Where the tree a worktree's lockfile asks for parts from the tree the main checkout has installed: the
  * first package path they disagree on, or null when links to main's tree give the worktree what its
  * lockfile names.
@@ -256,24 +266,26 @@ export const lockfilePackages = (lock: unknown) => {
  * A package parts when main does not have it, when one side is a link and the other is not, when a link
  * leads elsewhere, or when the versions differ, whether it is at the root or nested in a workspace's own
  * `node_modules`, which `depsPlan` gives the worktree as it gives the root's. So does one in a folder the plan never makes
- * (`workspaceModules`): outside the repository, though main has it. An optional package main does not have is not a
+ * (`workspaceModules`): outside the repository, though main has it; that is for a worktree (`at`), whose plan never
+ * makes such a folder, and a checkout compares it where it is installed, like the rest. An optional package main does not have is not a
  * difference: it is a platform build this machine did not take. A package main has and the lockfile does not name is not looked for. A
  * lockfile that did not parse parts at `package-lock.json`.
  * @param wanted The worktree's lockfile, as parsed.
  * @param installed What is on disk in the main checkout at each of the lockfile's package paths; null or undefined where nothing is.
+ * @param at Whose tree the lockfile is read against: `'worktree'` for a worktree given main's tree, where a package path that
+ * climbs out of the repository parts; `'checkout'` for a checkout's own tree, where it is compared as installed.
  */
-export function lockfileParting(wanted: unknown, installed: Readonly<Record<string, Installed | null | undefined>>) {
+export function lockfileParting(
+  wanted: unknown,
+  installed: Readonly<Record<string, Installed | null | undefined>>,
+  at: 'checkout' | 'worktree',
+) {
   const want = lockfilePackages(wanted);
   if (!want) return 'package-lock.json';
   for (const [key, entry] of Object.entries(want)) {
     if (!isModuleKey(key)) continue;
-    if (moduleFolder(key) === null) return key;
-    const there = installed[key];
-    if (!there) {
-      if (entry?.optional) continue;
-      return key;
-    }
-    if (entry?.link ? !there.link || there.resolved !== entry.resolved : there.link || there.version !== entry?.version) return key;
+    if (at === 'worktree' && moduleFolder(key) === null) return key;
+    if (partsFrom(entry, installed[key])) return key;
   }
   return null;
 }

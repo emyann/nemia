@@ -2,7 +2,7 @@
  * Where a step's session starts, the folder it works on, its rules read against that folder, and which added folders' memory files
  * load (`contracts/session-home.contract.ts`).
  */
-import type { InWorkspace, MemoryFilesOf, SessionStartOf } from '../../../contracts/session-home.contract.ts';
+import type { InWorkspace, MemoryFilesOf, OfferedSkillFoldersOf, SessionStartOf } from '../../../contracts/session-home.contract.ts';
 import { editDenied, everyFileUnder, expandedIn, WORKSPACE_EXPRESSION } from './spelled.ts';
 
 const FILE_TOOLS: readonly string[] = ['Read', 'Edit', 'Write', 'NotebookEdit'];
@@ -47,3 +47,12 @@ export const memoryFilesOf: MemoryFilesOf = (folders) => {
   if (!folders.some((f) => f.claudeMd)) return { load: false, excludes: [] };
   return { load: true, excludes: folders.filter((f) => !f.claudeMd).map((f) => everyFileUnder(f.path)) };
 };
+
+/**
+ * Which folders' skills a session is offered, of the sources it could list: the home's, always; the run's repository's, the skills its
+ * dependencies ship and each shared read-only folder's, by the switch of their volume; never another repository's, which is named from
+ * the library, not offered.
+ * @param sources Each folder whose skills a session could list: its path, where it stands in the run, and its volume's switch.
+ */
+export const offeredSkillFolders: OfferedSkillFoldersOf = (sources) =>
+  sources.filter((s) => s.layer === 'home' || (s.layer !== 'another-repository' && s.switchedOn)).map((s) => s.path);

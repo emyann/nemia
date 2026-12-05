@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { AGENTS_FOLDER, CARRIED_FOLDER, SKILLS_FOLDER } from '../step/step.ts';
-import type { LibraryAdded } from '../skills/read.store.ts';
+import type { LibraryAdded, PlacedVolume } from '../skills/read.store.ts';
 
 /**
  * Where a run on `repo` looks for its steps' agents and skills beside its folder's own (`lookupRoots`): the repository, then the store at
@@ -13,11 +13,13 @@ import type { LibraryAdded } from '../skills/read.store.ts';
  * @param home The store's root folder.
  * @param repo The repository the run is on, or undefined for a run on none.
  * @param added The names the run's factory has added from the library (`addedOf`); undefined reads the library whole.
+ * @param volumes The factory's volumes (`placedVolumes`), whose skills are looked for too; undefined for a factory with none or no factory.
  */
-export const placesOf = (home: string, repo: string | undefined, added?: LibraryAdded) => ({
+export const placesOf = (home: string, repo: string | undefined, added?: LibraryAdded, volumes?: readonly PlacedVolume[]) => ({
   ...(repo ? { repo } : {}),
   home,
   ...(added !== undefined && { added }),
+  ...(volumes?.length ? { volumes } : {}),
 });
 
 /**

@@ -16,7 +16,9 @@ import { splitServers, type FactoryServer, type FactoryServers } from '../factor
 import type { HandedRunMounts } from '../../contracts/handed-runs.contract.ts';
 import type { HandedRunFolders } from '../../contracts/handed-folders.contract.ts';
 import { handedFolders } from './handed-folders/handed-folders.ts';
-import { inWorkspace, memoryFilesOf, sessionStart } from './session-start/session-start.ts';
+import { inWorkspace, memoryFilesOf, offeredSkillFolders, sessionStart } from './session-start/session-start.ts';
+import { DEPENDENCY_PLUGIN } from '../step/step.ts';
+import type { SkillSource } from '../../contracts/session-home.contract.ts';
 import { expandedIn } from './session-start/spelled.ts';
 
 export type { HandedRunFolders } from '../../contracts/handed-folders.contract.ts';
@@ -131,13 +133,14 @@ export const filedConfig = <Own extends object>(
  */
 const placedOf = (
   step: StepSpec,
-  run: Pick<Run, 'harnessSettings'> & Partial<Pick<Run, 'worked'>>,
+  run: Pick<Run, 'harnessSettings'> & Partial<Pick<Run, 'worked' | 'mounts' | 'volumes'>>,
   t: { workspace?: string; start?: StartFound },
   others: Mount[],
 ) => {
   const ws = t.workspace;
   const start = ws === undefined ? undefined : startOf(step, ws, t.start);
   const worked = start?.worked ?? null;
+  const offer = ws === undefined ? undefined : offeredSkills(t.start, ws, run);
   if (ws === undefined || start === undefined || worked === null)
     return {
       rule: (r) => (ws === undefined ? r : expandedIn(r, ws)),
@@ -145,7 +148,7 @@ const placedOf = (
       mounts: others,
       servedFrom: {},
       env: {},
-      own: (own) => ({ own, env: {} }),
+      own: (own) => ({ own: withOffer(own, step, offer), env: {} }),
     } satisfies {
       rule: (r: string) => string;
       denies: readonly string[];
@@ -164,7 +167,6 @@ const placedOf = (
   const mounts = [worked, ...others.filter((m) => m.path !== worked.path && m.path !== start.cwd)];
   const reads = addedFolderReadsOf(step.harness ?? DEFAULT_HARNESS);
   const memory = reads === undefined ? undefined : memoryFilesOf(memoryFolders(mounts, worked.path, run));
-  const skills = homeSkills(t.start, mounts, worked.path, run);
   return {
     rule: (r) => inWorkspace(r, ws),
     denies: start.denies,
@@ -172,7 +174,7 @@ const placedOf = (
     servedFrom: { projectMcpFrom: t.start?.mcp === true ? start.cwd : worked.path },
     env: { [WORKSPACE]: worked.path },
     own: (own) => {
-      const given = inHomeOwn(own, step, skills, { key: reads?.memoryExcludes, excludes: memory?.excludes ?? [] });
+      const given = inHomeOwn(withOffer(own, step, offer), step, { key: reads?.memoryExcludes, excludes: memory?.excludes ?? [] });
       const loads = memory?.load === true && reads !== undefined && given.skipped;
       return { own: given.own, env: loads ? { [reads.memoryEnv]: '1' } : {} };
     },
@@ -207,7 +209,12 @@ const folderOf = (step: StepSpec, folderFor: ((harness: string) => string | unde
  * (`home`, absolute), whether it holds a `.mcp.json` (`mcp`), and the skills of each folder that may be added to the session, by its
  * path: the home's, the workspace's and each mounted volume's, each the names of the skills its harness lists there (`addedFolderReadsOf`).
  */
-export type StartFound = { home: string; mcp: boolean; skills: Readonly<Record<string, readonly string[]>> };
+export type StartFound = {
+  home?: string;
+  mcp: boolean;
+  skills: Readonly<Record<string, readonly string[]>>;
+  dependencies?: { plugin: string; names: readonly string[] };
+};
 
 /**
  * Where `step`'s session starts (`sessionStart`): in the run's home where it froze one (`found`), the step runs on this machine and its
@@ -240,43 +247,85 @@ export const mountOf = (m: Mount) =>
 const memoryFolders = (mounts: readonly Mount[], workspace: string, run: Pick<Run, 'worked'>) =>
   mounts.map((m) => ({ path: m.path, claudeMd: m.path === workspace ? run.worked?.claudeMd === true : m.claudeMd === true }));
 
+/** The skills a session is offered beside its step's own: the names each offered folder lists, and the run's dependency plugin where
+ * offered. */
+type SkillOffer = { names: readonly string[]; dependencies: { plugin: string; names: readonly string[] } | undefined };
+
 /**
- * The skills a session in the home is offered beside its step's own: the home's, then each added folder's (`found.skills`) whose volume
- * does not switch its skills off, the workspace's by the volume the run works on.
+ * The skills a step's session is offered (`offeredSkillFolders`), three layers and nothing else: the home's, the run's repository's with
+ * the skills its dependencies ship (copied at start into the run's plugin, `found.dependencies`), and each shared read-only folder's by
+ * its switch; never another repository's. What the step's agent and step name is its own plugin's, which no offer takes away.
+ * @param found What the filing found on disk of where the session starts, or undefined where the run froze none.
+ * @param workspace The step's workspace, the run's repository's.
+ * @param run The run: the switches of its repository and its volumes, and the other repositories it mounts.
  */
-const homeSkills = (found: StartFound | undefined, mounts: readonly Mount[], workspace: string, run: Pick<Run, 'worked'>) => {
-  if (found === undefined) return [];
-  const offered = mounts.filter((m) => (m.path === workspace ? run.worked?.skills !== false : m.skills !== false));
-  return [...(found.skills[found.home] ?? []), ...offered.flatMap((m) => found.skills[m.path] ?? [])];
+const offeredSkills = (found: StartFound | undefined, workspace: string, run: Partial<Pick<Run, 'worked' | 'mounts' | 'volumes'>>) => {
+  if (found === undefined) return undefined;
+  const worked = run.worked?.skills !== false;
+  const sources: SkillSource[] = [
+    ...(found.home === undefined ? [] : [{ path: found.home, layer: 'home' as const, switchedOn: true }]),
+    { path: workspace, layer: 'worked' as const, switchedOn: worked },
+    ...(found.dependencies === undefined ? [] : [{ path: found.dependencies.plugin, layer: 'dependency' as const, switchedOn: worked }]),
+    ...(run.volumes ?? []).map((v) => ({ path: v.path, layer: 'shared' as const, switchedOn: v.skills !== false })),
+    ...(run.mounts ?? []).map((m) => ({ path: m.path, layer: 'another-repository' as const, switchedOn: m.skills !== false })),
+  ].filter((s, i, all) => all.findIndex((t) => t.path === s.path) === i);
+  const offered = offeredSkillFolders(sources);
+  return {
+    names: [...new Set(offered.flatMap((folder) => found.skills[folder] ?? []))],
+    dependencies: found.dependencies !== undefined && offered.includes(found.dependencies.plugin) ? found.dependencies : undefined,
+  } satisfies SkillOffer;
 };
 
 /**
- * A step's own harness arguments for a session in the home: its closed list of skills (`enabledSkills`) with `skills` added, and its
- * harness's settings given the folders whose memory files are skipped (`skipped.excludes`, added to those the settings already skip,
- * under the setting its harness reads them by, `skipped.key`) where an added folder's load. A list left open (`'default'`) stays open.
+ * A step's own harness arguments with the skills it is offered (`offer`) added to its closed list (`enabledSkills`): each folder's names
+ * as they are, the run's dependency skills as `<plugin>:<name>` with the plugin's folder added to its harness's `pluginDir`, leaving out
+ * a name an offered folder lists (the repository's own is read before its dependencies') or the step's own plugin holds, since a skill
+ * the agent or step names wins. A list left open (`'default'`) stays open.
+ * @param own The step's own arguments.
+ * @param step The step: its harness.
+ * @param offer What the session is offered, or undefined for none.
+ */
+function withOffer<Own extends object>(own: Own, step: Pick<StepSpec, 'harness'>, offer: SkillOffer | undefined) {
+  const listed: unknown = Reflect.get(own, 'enabledSkills');
+  if (offer === undefined || !Array.isArray(listed)) return own;
+  const named = (listed as string[]).filter((entry) => entry.includes(':'));
+  const dependencies = offer.dependencies;
+  const taken = (name: string) => offer.names.includes(name) || named.some((entry) => entry.endsWith(`:${name}`));
+  const wanted = dependencies?.names.filter((name) => !taken(name)) ?? [];
+  const enabledSkills = [...new Set([...listed, ...offer.names, ...wanted.map((name) => `${DEPENDENCY_PLUGIN}:${name}`)])];
+  if (dependencies === undefined || !wanted.length) return { ...own, enabledSkills };
+  const harness = step.harness ?? DEFAULT_HARNESS;
+  const rendered: unknown = Reflect.get(own, harness);
+  const flags = typeof rendered === 'object' && rendered !== null ? rendered : {};
+  const dirs: unknown = 'pluginDir' in flags ? flags.pluginDir : undefined;
+  const pluginDir = [...new Set([...(Array.isArray(dirs) ? (dirs as string[]) : []), dependencies.plugin])];
+  return { ...own, enabledSkills, [harness]: { ...flags, pluginDir } };
+}
+
+/**
+ * A step's own harness arguments for a session in the home: its harness's settings given the folders whose memory files are skipped
+ * (`skipped.excludes`, added to those the settings already skip, under the setting its harness reads them by, `skipped.key`) where an
+ * added folder's load. A list left open (`'default'`) stays open.
  * Settings given as a file, which nothing rewrites, or that are no object, are left as they are, and the answer says the folders could
  * not be skipped (`skipped: false`), so the filing loads no added folder's memory file.
  */
 function inHomeOwn<Own extends object>(
   own: Own,
   step: Pick<StepSpec, 'harness'>,
-  skills: readonly string[],
   skipped: { key: string | undefined; excludes: readonly string[] },
 ) {
   const { key, excludes } = skipped;
-  const listed: unknown = Reflect.get(own, 'enabledSkills');
-  const withSkills = Array.isArray(listed) && skills.length ? { ...own, enabledSkills: [...new Set([...listed, ...skills])] } : own;
-  if (!excludes.length) return { own: withSkills, skipped: true };
-  if (key === undefined) return { own: withSkills, skipped: false };
+  if (!excludes.length) return { own, skipped: true };
+  if (key === undefined) return { own, skipped: false };
   const harness = step.harness ?? DEFAULT_HARNESS;
-  const rendered: unknown = Reflect.get(withSkills, harness);
+  const rendered: unknown = Reflect.get(own, harness);
   const flags = typeof rendered === 'object' && rendered !== null ? rendered : {};
   const parsed = settingsObject('settings' in flags ? flags.settings : undefined);
-  if (parsed === undefined) return { own: withSkills, skipped: false };
+  if (parsed === undefined) return { own, skipped: false };
   const kept: unknown = parsed[key];
   const before = Array.isArray(kept) ? kept.filter((e): e is string => typeof e === 'string') : [];
   const settings = JSON.stringify({ ...parsed, [key]: [...new Set([...before, ...excludes])] });
-  return { own: { ...withSkills, [harness]: { ...flags, settings } }, skipped: true };
+  return { own: { ...own, [harness]: { ...flags, settings } }, skipped: true };
 }
 
 /** A harness's settings given inline as a JSON object, read; none given reads as an empty one, and a file or no object as undefined. */

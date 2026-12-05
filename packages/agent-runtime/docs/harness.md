@@ -350,7 +350,7 @@ at `nemia delete runs` (`untrustFolder`), Claude Code's own records of each fold
 
 Not measured yet, and leaned on (the card that added the home, `factory: where a session starts, and the folder it works on`):
 
-- whether a skill of an added folder's `.claude/skills` is enabled by its bare name in `Options.skills`.
+- whether a skill of an added folder's `.claude/skills` is enabled by its bare name in `Options.skills`, and a skill of a plugin loaded from a path by `<plugin>:<skill>`. The SDK's skills page (read 2026-12-05) says both, and the filing relies on them (`offeredSkillFolders`); no session has been run to list them.
 
 ## A permission prompt, as `canUseTool` is handed it
 

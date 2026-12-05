@@ -37,6 +37,7 @@ const Volume = Schema.Struct({
   origin: Schema.optional(Schema.String),
   claudeMd: Schema.optional(Schema.Boolean),
   skills: Schema.optional(Schema.Boolean),
+  dependencySkills: Schema.optional(Schema.Array(Schema.String)),
 }).annotate({ identifier: 'Volume' });
 type Volume = typeof Volume.Type;
 

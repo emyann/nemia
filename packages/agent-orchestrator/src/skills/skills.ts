@@ -323,27 +323,47 @@ const globPattern = (glob: string) =>
  */
 export const appliesMatch = (file: string, globs: readonly string[]) => globs.some((g) => globPattern(g).test(file));
 
-/**
- * Whether the root `at` of `roots` holds the name where it may be read — a library root only for a name `added` — and is a place of
- * `repo` where one is named.
- */
-const holdsAt = (roots: readonly LookupRoot[], at: number, added: boolean, repo?: string) => {
-  const root = roots.at(at);
-  return root?.has === true && (!root.library || added) && (repo === undefined || root.repo === repo);
-};
+/** Whether a root may be read for the name: it holds it, and a library root only for a name `added`. */
+const readable = (root: LookupRoot, added: boolean) => root.has && (!root.library || added);
 
 /**
- * Which of the lookup roots a name is read from, or the refusal of a name one repository holds in both of its places, as the doc of its
- * contract's types above says.
- * @param roots The lookup roots, in their order: which repository each is a place of, whether it holds the name, and whether it is the
- * store's library.
+ * Which of the lookup roots a name is read from, or the refusal of a name one repository holds in both of its places, or two volumes
+ * hold, as the doc of its contract's types says. A volume's own folder is read before the skills its dependencies ship, with no refusal.
+ * @param roots The lookup roots, in their order: which repository each is a place of, whether it holds the name, whether it is the
+ * store's library, and whether it is a volume's own folder or its dependencies'.
  * @param added Whether the factory the run is in has added the name from the library.
  */
 export const lookedUp: LookedUp = (roots, added) => {
-  const at = holdsAt(roots, 0, added) ? 0 : holdsAt(roots, 1, added) ? 1 : holdsAt(roots, 2, added) ? 2 : -1;
-  if (at < 0) return { kind: 'none' };
-  const repo = roots.at(at)?.repo;
-  if (repo === undefined) return { kind: 'found', at };
-  const again = at < 1 && holdsAt(roots, 1, added, repo) ? 1 : at < 2 && holdsAt(roots, 2, added, repo) ? 2 : -1;
-  return again < 0 ? { kind: 'found', at } : { kind: 'both', at, again };
+  const holding = roots.map((root, i) => (readable(root, added) ? i : -1)).filter((i) => i >= 0);
+  const at = holding.at(0) ?? -1;
+  const first = roots.at(at);
+  if (at < 0 || first === undefined) return { kind: 'none' };
+  if (first.repo === undefined) return { kind: 'found', at };
+  const other = first.volume
+    ? (roots
+        .map((root, i) => (i > at && readable(root, added) && root.volume && root.repo !== first.repo ? i : -1))
+        .filter((i) => i >= 0)
+        .at(0) ?? -1)
+    : -1;
+  const again = first.dependency
+    ? -1
+    : (roots
+        .map((root, i) => (i > at && readable(root, added) && root.dependency === false && root.repo === first.repo ? i : -1))
+        .filter((i) => i >= 0)
+        .at(0) ?? -1);
+  return other < 0
+    ? again >= 0
+      ? { kind: 'both', at, again }
+      : { kind: 'found', at }
+    : again >= 0
+      ? { kind: 'both', at, again }
+      : { kind: 'volumes', at, again: other };
 };
+
+/**
+ * Whether `name` is one the pattern `pattern` names: `*` stands for any run of characters of one name, every other character for itself.
+ * @param pattern A name with `*` in it, or without.
+ * @param name A folder's name.
+ */
+export const nameMatches = (pattern: string, name: string) =>
+  new RegExp(`^${pattern.replace(/[.+^${}()|[\]\\?]/g, '\\$&').replace(/\*/g, '.*')}$`).test(name);

@@ -41,7 +41,7 @@ import { inboxDir } from '../record/files.store.ts';
 import { trustRunHome } from '../trust/home.verb.ts';
 import { storeRootRefusal } from './store-root.ts';
 import { artifactsDir, cardsDir, inputsDir, runId, runsDir } from '../record/record.store.ts';
-import { writeAgentFiles } from '../agents/agents.store.ts';
+import { freezeDependencySkills, writeAgentFiles } from '../agents/agents.store.ts';
 import {
   carriedFilesOf,
   freezeCarriedFiles,
@@ -49,6 +49,7 @@ import {
   freezeWorkflowFiles,
   homeFilesOf,
   workflowFilesOf,
+  dependenciesDir,
 } from '../frozen/frozen.store.ts';
 import { PlaceService, openPlace } from '../place/place.store.ts';
 import { parentRecord } from '../steps/steps.verb.ts';
@@ -72,6 +73,8 @@ import {
   DEFAULT_NAMESPACE,
 } from '../factory/factory.ts';
 import { factoryOrNone, labelValuesJudged } from '../factory/door/factories.store.ts';
+import { factoryVolumesNamed, placedVolumes } from '../factory/volume/index.ts';
+import { dependencySkillsOf } from '../skills/read.store.ts';
 import { factoryFills } from '../factory/rules/rules.store.ts';
 import { Context, Effect } from 'effect';
 import { RunDoor } from '../runs/runs.store.ts';
@@ -139,7 +142,7 @@ const stepsIn = Effect.fnUntraced(function* (workflowDir: string, places: Places
  */
 export const startedSteps = Effect.fn('startedSteps')(function* (workflowDir: string, repo: string, factory: Factory | undefined) {
   const home = yield* StoreRoot;
-  return yield* stepsIn(workflowDir, startPlaces(home, { repo, ...(factory ? { factory: factory.name } : {}) }), factory);
+  return yield* stepsIn(workflowDir, startPlaces(home, { repo, ...(factory ? { factory: factory.name } : {}) }, factory), factory);
 });
 
 /**
@@ -676,6 +679,8 @@ function renderAgents(home: string, run: Run, steps: readonly StepSpec[], found:
     const carriedFiles = freezeCarriedFiles(home, run, run.workflowDir);
     what = `the factory's home could not be copied into ${path.join(runsDir(home), run.id, 'home')}`;
     const homeFiles = freezeHomeFiles(home, run, tree);
+    what = `the skills the repository's dependencies ship could not be copied into ${path.join(runsDir(home), run.id, 'dependencies')}`;
+    freezeDependencySkills(dependenciesDir(home, run), dependencySkillsOfRun(factory, run));
     return {
       workflowFiles,
       ...(carriedFiles === undefined ? {} : { carriedFiles }),
@@ -688,6 +693,19 @@ function renderAgents(home: string, run: Run, steps: readonly StepSpec[], found:
     );
   }
 }
+
+/**
+ * The skills the dependencies of the volume `run` works on in `factory` ship under the paths it declares (`dependencySkills`), by name;
+ * none where it declares none, the run works on no volume of the factory or on no repository.
+ */
+const dependencySkillsOfRun = (factory: Factory | undefined, run: Run) => {
+  if (factory === undefined || !isRepositoryRun(run)) return new Map<string, string>();
+  const at = path.resolve(run.repo);
+  const volume = factoryVolumesNamed(factory).find((v) => path.resolve(v.path) === at);
+  return volume?.dependencySkills?.length
+    ? dependencySkillsOf(volume.path, volume.name, volume.dependencySkills)
+    : new Map<string, string>();
+};
 
 /**
  * The switches of the volume `run` in `factory` works on, its repository, as the run freezes them (`switchesOf`), as the record's
@@ -821,16 +839,19 @@ export const wiredRepoFor = Effect.fnUntraced(function* (name: string, workflow:
  * refuses among them, for a run that cuts worktrees — and those above); dies of anything else, an `open` not heard and the copy's and the
  * render's `Error` included (`tried`).
  */
-/** Where a start on `opts.repo` looks for its agents and skills, its factory's library adds among them (`addedOf`). */
-const startPlaces = (home: string, opts: Pick<StartOptions, 'repo' | 'factory'>) =>
-  placesOf(home, opts.repo, addedOf(home, opts.factory ?? DEFAULT_NAMESPACE));
+/**
+ * Where a start on `opts.repo` looks for its agents and skills, its factory's library adds among them (`addedOf`) and its volumes
+ * (`placedVolumes`).
+ */
+const startPlaces = (home: string, opts: Pick<StartOptions, 'repo' | 'factory'>, factory: Factory | undefined) =>
+  placesOf(home, opts.repo, addedOf(home, opts.factory ?? DEFAULT_NAMESPACE), placedVolumes(factory));
 
 export const startRun = Effect.fn('start')(function* (opts: StartOptions) {
   const home = yield* StoreRoot;
   const edits = yield* labelEditsOf(opts);
   const isolate = opts.isolate ?? true;
-  const places = startPlaces(home, opts);
   const factory = yield* factoryOrNone(opts.factory);
+  const places = startPlaces(home, opts, factory);
   const harnessSettings = yield* settingsAt(factory);
   const refused = yield* StartRefusal;
   const found = yield* (yield* SkillDoor).skills.found({ dir: opts.workflowDir, places });

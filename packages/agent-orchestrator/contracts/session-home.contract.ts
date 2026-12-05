@@ -1,8 +1,10 @@
 /**
  * Where a step's session starts, and the folder it works on (agent-orchestrator): the run's frozen copy of its factory's home is the
  * session's working folder, its Claude Code project, and the step's workspace is added beside it (`sessionStart`); the step's own
- * rules, written for the folder it works on, are read against that folder wherever the session stands (`inWorkspace`); and which
- * added folders' memory files Claude Code loads, by each folder's switch (`memoryFilesOf`).
+ * rules, written for the folder it works on, are read against that folder wherever the session stands (`inWorkspace`); which
+ * added folders' memory files Claude Code loads, by each folder's switch (`memoryFilesOf`); and which folders' skills the session is
+ * offered beside those its agent and step name (`offeredSkillFolders`): the home's, the run's repository's and each shared folder
+ * switched on, never another repository's.
  *
  * Each spec exports its type under the function's name, and the code takes it. Every type the signatures need is declared here.
  */
@@ -208,3 +210,124 @@ const memoryFilesSpec = spec<(folders: readonly MemoryFolder[]) => MemoryFiles>(
 
 /** The function's type, which the code takes: it then imports nothing of tsverify. */
 export type MemoryFilesOf = Implementation<typeof memoryFilesSpec>;
+
+/**
+ * Where a folder whose skills a session could list stands in the run: the factory's home (`home`), the repository the run works in, its
+ * workspace (`worked`), the skills that repository's dependencies ship under the paths its volume declares, copied at start into the
+ * run's plugin since no harness lists a skill there (`dependency`), a read-only volume the factory shares with every run (`shared`), or
+ * another repository of the factory, mounted read-only to this run (`another-repository`).
+ */
+export type SkillLayer = 'home' | 'worked' | 'dependency' | 'shared' | 'another-repository';
+
+/** A folder a session could list the skills of: its absolute path, where it stands, and whether its volume's skills switch is on. */
+export type SkillSource = { readonly path: string; readonly layer: SkillLayer; readonly switchedOn: boolean };
+
+/** The source at `k` where it is of `layer`, none otherwise. */
+const at = (sources: readonly SkillSource[], k: number, layer: SkillLayer) => {
+  const s = sources.at(k);
+  return s?.layer === layer ? s : undefined;
+};
+
+/** Whether the sources at `i` and `j`, where both are there, are two folders. */
+const distinct = (sources: readonly SkillSource[], i: number, j: number) => {
+  const a = sources.at(i);
+  const b = sources.at(j);
+  return a === undefined || b === undefined || a.path !== b.path;
+};
+
+/** Whether the folder of `s`, where there is one, is offered. */
+const offered = (s: SkillSource | undefined, output: readonly string[]) => s === undefined || output.includes(s.path);
+
+/** Whether the folder of `s`, where there is one, is offered where its switch is on. */
+const whereOn = (s: SkillSource | undefined, output: readonly string[]) => s === undefined || !s.switchedOn || output.includes(s.path);
+
+/** Whether no folder offered is a source of `layer` whose switch is off. */
+const onlyWhereOn = (sources: readonly SkillSource[], output: readonly string[], layer: SkillLayer) =>
+  output.every((p) => sources.every((s) => s.layer !== layer || s.path !== p || s.switchedOn));
+
+/** Whether no folder offered is a source of `layer`. */
+const noneOf = (sources: readonly SkillSource[], output: readonly string[], layer: SkillLayer) =>
+  output.every((p) => sources.every((s) => s.layer !== layer || s.path !== p));
+
+const offeredSkillFoldersSpec = spec<(sources: readonly SkillSource[]) => readonly string[]>({
+  /**
+   * Each folder is given once, bounded for the solver at five sources: the
+   * home's, the repository's, its dependencies', and two more. Each law about a layer is written out for each index and for the folders
+   * offered, since the solver decides those and gives up on a search of the sources for each folder offered.
+   */
+  requires: ({ input: [sources] }) =>
+    sources.length <= 5 &&
+    distinct(sources, 0, 1) &&
+    distinct(sources, 0, 2) &&
+    distinct(sources, 0, 3) &&
+    distinct(sources, 0, 4) &&
+    distinct(sources, 1, 2) &&
+    distinct(sources, 1, 3) &&
+    distinct(sources, 1, 4) &&
+    distinct(sources, 2, 3) &&
+    distinct(sources, 2, 4) &&
+    distinct(sources, 3, 4),
+  ensures: {
+    homeOffered: {
+      description: "The factory's home's skills are offered to every session, with no switch",
+      condition: ({ input: [sources], output }) =>
+        offered(at(sources, 0, 'home'), output) &&
+        offered(at(sources, 1, 'home'), output) &&
+        offered(at(sources, 2, 'home'), output) &&
+        offered(at(sources, 3, 'home'), output) &&
+        offered(at(sources, 4, 'home'), output),
+    },
+    workedBySwitch: {
+      description: "The skills of the repository the run works in are offered when its volume's switch is on",
+      condition: ({ input: [sources], output }) =>
+        whereOn(at(sources, 0, 'worked'), output) &&
+        whereOn(at(sources, 1, 'worked'), output) &&
+        whereOn(at(sources, 2, 'worked'), output) &&
+        whereOn(at(sources, 3, 'worked'), output) &&
+        whereOn(at(sources, 4, 'worked'), output),
+    },
+    workedOnlyBySwitch: {
+      description: "The skills of the repository the run works in are offered to no run where its volume's switch is off",
+      condition: ({ input: [sources], output }) => onlyWhereOn(sources, output, 'worked'),
+    },
+    dependencyBySwitch: {
+      description:
+        "The skills the run's repository's dependencies ship are offered when that repository's switch is on: they are its skills",
+      condition: ({ input: [sources], output }) =>
+        whereOn(at(sources, 0, 'dependency'), output) &&
+        whereOn(at(sources, 1, 'dependency'), output) &&
+        whereOn(at(sources, 2, 'dependency'), output) &&
+        whereOn(at(sources, 3, 'dependency'), output) &&
+        whereOn(at(sources, 4, 'dependency'), output),
+    },
+    dependencyOnlyBySwitch: {
+      description: "The skills the run's repository's dependencies ship are offered to no run where that repository's switch is off",
+      condition: ({ input: [sources], output }) => onlyWhereOn(sources, output, 'dependency'),
+    },
+    sharedBySwitch: {
+      description: "A shared read-only folder's skills are offered to every run where its switch is on",
+      condition: ({ input: [sources], output }) =>
+        whereOn(at(sources, 0, 'shared'), output) &&
+        whereOn(at(sources, 1, 'shared'), output) &&
+        whereOn(at(sources, 2, 'shared'), output) &&
+        whereOn(at(sources, 3, 'shared'), output) &&
+        whereOn(at(sources, 4, 'shared'), output),
+    },
+    sharedOnlyBySwitch: {
+      description: "A shared read-only folder's skills are offered to no run where its switch is off",
+      condition: ({ input: [sources], output }) => onlyWhereOn(sources, output, 'shared'),
+    },
+    noOtherRepository: {
+      description: "Another repository's skills are never offered, whatever its switch: they are named, from the library",
+      condition: ({ input: [sources], output }) => noneOf(sources, output, 'another-repository'),
+    },
+    onlySources: {
+      description: 'Every folder offered is one of the sources, given once',
+      condition: ({ input: [sources], output }) =>
+        output.every((p, i) => sources.some((s) => s.path === p) && output.slice(i + 1).every((q) => q !== p)),
+    },
+  },
+});
+
+/** The function's type, which the code takes: it then imports nothing of tsverify. */
+export type OfferedSkillFoldersOf = Implementation<typeof offeredSkillFoldersSpec>;

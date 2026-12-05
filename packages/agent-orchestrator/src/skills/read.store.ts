@@ -16,9 +16,8 @@ import { AGENTS_FOLDER, SKILLS_FOLDER, splitFrontmatter, WorkflowError } from '.
 import { frontmatterKey } from '../former/former.ts';
 import { agentsDir } from '../folder/folder.ts';
 import { ownSkill, type Agent, type SkillsFound } from '../agents/agents.ts';
-import { givenSkillOf, type GivenSkill } from '../keys/index.ts';
-import { skillEntryOf } from './skills.ts';
-import { lookedUp } from './skills.ts';
+import { givenSkillOf } from '../keys/index.ts';
+import { lookedUp, nameMatches, skillEntryOf } from './skills.ts';
 import { LOOKUP, type DefinitionOrigin } from '../definition/served.ts';
 
 /**
@@ -26,7 +25,13 @@ import { LOOKUP, type DefinitionOrigin } from '../definition/served.ts';
  * `.claude/skills/` are read, and the store (`WF_ROOT`), whose `workflows/agents/` and `workflows/skills/` are. With neither, a workflow
  * finds only what is beside it.
  */
-export type Places = { repo?: string; home?: string; added?: LibraryAdded };
+export type Places = { repo?: string; home?: string; added?: LibraryAdded; volumes?: readonly PlacedVolume[] };
+
+/**
+ * A volume of the factory as a lookup reads it: its name, its folder, and the paths from it under which its dependencies ship skills
+ * (`dependencySkills`), none where it declares none.
+ */
+export type PlacedVolume = { readonly name: string; readonly path: string; readonly dependencySkills?: readonly string[] };
 
 /**
  * The names a factory has added from the store's library, by kind, which its lookup reads the library for (`lookedUp`'s `added`). Absent
@@ -89,7 +94,13 @@ const repositoryOf = (root: string) =>
  * @param library The store's library root (`libraryRootOf`), or undefined where no store is looked in.
  */
 export const lookupOf = (roots: readonly string[], holds: (root: number) => boolean, library?: string) =>
-  roots.map((root, at) => ({ repo: repositoryOf(root), has: holds(at), library: at > 0 && library !== undefined && root === library }));
+  roots.map((root, at) => ({
+    repo: repositoryOf(root),
+    has: holds(at),
+    library: at > 0 && library !== undefined && root === library,
+    volume: false,
+    dependency: false,
+  }));
 
 /**
  * The names in the folder `dir`, unsorted; none for a folder that is not there or cannot be read.
@@ -144,34 +155,193 @@ export function oneFolder(a: string, b: string) {
 }
 
 /**
- * The skills of the roots `roots`, by bare name, each the folder it is or its refusal, the package's skills found last
- * (`packageSkillFolders`), a library skill and a builtin one only where the factory of `places` has added it. One folder under
- * both of a repository's places, the one a link to the other, is one skill, given from the first.
+ * A folder a skill is looked for in: `root`, whose `skills/` holds them, or, for `paths`, a volume's folder under which its dependencies
+ * ship skills; the repository it is a place of, whether it is a volume's, its name where it has one, and whether it is the store's library.
  */
-function rootSkills(roots: readonly string[], places: Places) {
+export type SkillRoot = {
+  readonly root: string;
+  readonly repo: string | undefined;
+  readonly volume: boolean;
+  readonly name?: string;
+  readonly library: boolean;
+  readonly paths?: readonly string[];
+};
+
+/**
+ * The folders a skill is looked for in, in the one order a name is looked up: the workflow's own root, then each volume of the factory
+ * (`places.volumes`), the run's repository first, then the others by name, each by its own folder (`REPOSITORY_HOLDER`) and then, where it
+ * declares paths, the skills its dependencies ship (`dependencySkillsOf`), then the store's library. The run's repository is read as
+ * `places.repo` names it, a volume of that folder being the same repository.
+ * @param workflowDir The workflow's folder, whose root is looked in first.
+ * @param places The repository, the volumes and the store's root.
+ */
+export function skillRootsOf(workflowDir: string, places: Places = {}) {
+  const base = lookupRoots(workflowDir, { ...places, repo: undefined });
   const library = libraryRootOf(places);
-  const held = roots.map((root) =>
-    entriesOf(path.join(root, SKILLS_FOLDER))
-      .sort()
-      .filter((name) => holdsSkill(path.join(root, SKILLS_FOLDER, name))),
+  const plain = (root: string, at: number) =>
+    ({
+      root,
+      repo: repositoryOf(root),
+      volume: false,
+      library: at > 0 && library !== undefined && root === library,
+    }) satisfies SkillRoot as SkillRoot;
+  const worked = places.repo ? path.resolve(places.repo) : undefined;
+  const volumes = (places.volumes ?? []).map((v) => ({ ...v, path: path.resolve(v.path) }));
+  const ofVolume = (at: string, name: string | undefined, paths: readonly string[] | undefined) =>
+    [
+      { root: path.join(at, REPOSITORY_HOLDER), repo: at, volume: true, library: false, ...(name === undefined ? {} : { name }) },
+      ...(paths?.length ? [{ root: at, repo: at, volume: true, library: false, paths, ...(name === undefined ? {} : { name }) }] : []),
+    ] satisfies SkillRoot[] as SkillRoot[];
+  const own = volumes.find((v) => v.path === worked);
+  const volumeRoots = [
+    ...(worked === undefined ? [] : ofVolume(worked, own?.name, own?.dependencySkills)),
+    ...volumes
+      .filter((v) => v.path !== worked)
+      .sort((x, y) => (x.name < y.name ? -1 : x.name > y.name ? 1 : 0))
+      .flatMap((v) => ofVolume(v.path, v.name, v.dependencySkills)),
+  ];
+  return [...base.slice(0, 1).map(plain), ...volumeRoots, ...base.slice(1).map((root, i) => plain(root, i + 1))] satisfies SkillRoot[];
+}
+
+/**
+ * The folders of a volume's dependency skills the lookup gave, each with the volume whose folder its links stay inside (`checkoutOf`).
+ * Every reader is handed a folder by the lookup, which walks the volume's declared paths afresh each time and sets the folders it finds
+ * here, dropping the volume's earlier ones, so a folder read is judged against the volume that holds it now.
+ */
+const DEPENDENCY_BOUNDS = new Map<string, string>();
+
+/** Drops the folders of the volume at `volume` that were given before, so a new walk sets those it finds. */
+const forgetBounds = (volume: string) => {
+  for (const [folder, bounded] of DEPENDENCY_BOUNDS) if (bounded === volume) DEPENDENCY_BOUNDS.delete(folder);
+};
+
+/** The folders of `dir` the part `part` of a declared path names: those `*` matches, a hidden one never, or the one folder it spells. */
+const stepInto = (dir: string, part: string) =>
+  part.includes('*')
+    ? entriesOf(dir)
+        .sort()
+        .filter((entry) => !entry.startsWith('.') && nameMatches(part, entry))
+        .map((entry) => path.join(dir, entry))
+    : [path.join(dir, part)];
+
+/**
+ * The skills the dependencies of the volume at `volume`, named `name`, ship under `paths` (`dependencySkills`): each path read from the
+ * volume's folder one name at a time (`stepInto`), `*` standing for any run of characters of a name (`nameMatches`), and the folders at
+ * its end that hold a SKILL.md, by their own names. One folder reached twice is one skill; two folders of one name are the refusal of
+ * that name, saying to narrow the paths. A folder's links may stay inside the volume (`checkoutOf`).
+ * @param volume The volume's folder.
+ * @param name The volume's name, said in a refusal.
+ * @param paths The declared paths.
+ */
+export function dependencySkillsOf(volume: string, name: string | undefined, paths: readonly string[]) {
+  const found = new Map<string, Array<{ at: string; real: string }>>();
+  forgetBounds(volume);
+  for (const declared of paths) {
+    const folders = declared.split('/').reduce((level, part) => level.flatMap((dir) => stepInto(dir, part)), [volume]);
+    for (const at of folders) {
+      const real = realOf(at);
+      if (real === undefined || !holdsSkill(at)) continue;
+      const held = found.get(path.basename(at)) ?? [];
+      if (!held.some((one) => one.real === real)) held.push({ at, real });
+      found.set(path.basename(at), held);
+    }
+  }
+  const skills = new Map<string, string | WorkflowError>();
+  for (const [skill, [first, second]] of [...found].sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0))) {
+    if (first === undefined) continue;
+    if (second !== undefined) {
+      skills.set(
+        skill,
+        new WorkflowError(
+          `${skill} is a skill of two dependencies of the volume ${name ?? volume}, ${first.at} and ${second.at}, and nothing says which a session is given. Narrow the volume's dependencySkills so one holds it (nemia apply -f volume.yaml).`,
+        ),
+      );
+    } else {
+      DEPENDENCY_BOUNDS.set(path.resolve(first.at), volume);
+      skills.set(skill, skillLinkRefusal(first.at) ?? rulesRefusal(first.at) ?? first.at);
+    }
+  }
+  return skills;
+}
+
+/** The skills a root holds by bare name, each its folder or its refusal. */
+function heldBy(root: SkillRoot) {
+  if (root.paths !== undefined) return dependencySkillsOf(root.root, root.name, root.paths);
+  const held = new Map<string, string | WorkflowError>();
+  for (const skill of entriesOf(path.join(root.root, SKILLS_FOLDER)).sort())
+    if (holdsSkill(path.join(root.root, SKILLS_FOLDER, skill))) held.set(skill, path.join(root.root, SKILLS_FOLDER, skill));
+  return held;
+}
+
+/** What a root is called in a refusal. */
+const rootNamed = (root: SkillRoot) =>
+  root.paths === undefined ? path.join(root.root, SKILLS_FOLDER) : `the dependencies of ${root.name ?? root.root} (${root.root})`;
+
+/**
+ * The refusal of a name two volumes hold (`looked`'s two roots), saying to write `<name>@<volume>` on the skills line.
+ * @param name The skill's name.
+ * @param roots The roots looked in.
+ * @param held What each root holds, by name.
+ * @param looked The two roots that hold the name, the first and the second.
+ */
+function volumesRefusal(
+  name: string,
+  roots: readonly SkillRoot[],
+  held: ReadonlyArray<ReadonlyMap<string, string | WorkflowError>>,
+  looked: { at: number; again: number },
+) {
+  const [first, second] = [roots[looked.at], roots[looked.again]];
+  const where = (root: SkillRoot | undefined, at: number) => {
+    const one = held[at]?.get(name);
+    return typeof one === 'string' ? one : (root?.name ?? root?.root);
+  };
+  return new WorkflowError(
+    `${name} is a skill of the volume ${first?.name} (${where(first, looked.at)}) and of the volume ${second?.name} (${where(second, looked.again)}), and nothing says which a session is given. Write ${name}@${first?.name} or ${name}@${second?.name} on the skills line (nemia get volumes lists the volumes).`,
   );
+}
+
+/**
+ * The skill `name` as the roots decide it (`lookedUp`): the folder it is or its refusal, nothing where no root holds it. A name one
+ * repository holds in two places as two folders, or two volumes hold, is refused.
+ */
+function skillOf(
+  name: string,
+  roots: readonly SkillRoot[],
+  held: ReadonlyArray<ReadonlyMap<string, string | WorkflowError>>,
+  places: Places,
+) {
+  const looked = lookedUp(
+    roots.map((root, at) => ({
+      repo: root.repo,
+      has: held[at]?.has(name) === true,
+      library: root.library,
+      volume: root.volume,
+      dependency: root.paths !== undefined,
+    })),
+    addedIn(places, 'skills', name),
+  );
+  if (looked.kind === 'none') return undefined;
+  if (looked.kind === 'volumes') return volumesRefusal(name, roots, held, looked);
+  const at = held[looked.at]?.get(name) ?? '';
+  if (at instanceof WorkflowError) return at;
+  const again = looked.kind === 'both' ? held[looked.again]?.get(name) : undefined;
+  if (typeof again === 'string' && !oneFolder(at, again))
+    return new WorkflowError(
+      `${name} is a skill in both ${at} and ${again}, one repository's two places for skills, and nothing says which a session is given. Keep one of them.`,
+    );
+  return skillLinkRefusal(at) ?? rulesRefusal(at) ?? at;
+}
+
+/**
+ * The skills of the roots `roots`, by bare name, each the folder it is or its refusal (`skillOf`), the package's skills found last
+ * (`packageSkillFolders`), a library skill and a builtin one only where the factory of `places` has added it. One folder under both of a
+ * repository's places, the one a link to the other, is one skill, given from the first.
+ */
+function rootSkills(roots: readonly SkillRoot[], held: ReadonlyArray<ReadonlyMap<string, string | WorkflowError>>, places: Places) {
   const found = new Map<string, string | WorkflowError>();
-  for (const name of new Set(held.flat())) {
-    const looked = lookedUp(
-      lookupOf(roots, (at) => held[at]?.includes(name) === true, library),
-      addedIn(places, 'skills', name),
-    );
-    if (looked.kind === 'none') continue;
-    const at = path.join(roots[looked.at] ?? '', SKILLS_FOLDER, name);
-    const again = looked.kind === 'both' ? path.join(roots[looked.again] ?? '', SKILLS_FOLDER, name) : undefined;
-    found.set(
-      name,
-      again !== undefined && !oneFolder(at, again)
-        ? new WorkflowError(
-            `${name} is a skill in both ${at} and ${again}, one repository's two places for skills, and nothing says which a session is given. Keep one of them.`,
-          )
-        : (skillLinkRefusal(at) ?? rulesRefusal(at) ?? at),
-    );
+  for (const name of new Set(held.flatMap((one) => [...one.keys()]))) {
+    const skill = skillOf(name, roots, held, places);
+    if (skill !== undefined) found.set(name, skill);
   }
   for (const [name, at] of packageSkillFolders())
     if (!found.has(name) && (typeof at !== 'string' || !isBuiltinSkill(at) || addedIn(places, 'skills', name))) found.set(name, at);
@@ -218,7 +388,7 @@ function realOf(at: string) {
  * that is not followed (`skillLinkRefusal`) — one that leaves said with the folder that bounds it, the one the line names — and rules that
  * do not read.
  */
-function folderSkill(written: string, given: Required<GivenSkill>, repo: string | undefined) {
+function folderSkill(written: string, given: { name: string; folder: string }, repo: string | undefined) {
   const named = `\`${written}\` is the skill \`${given.name}\` of the repository's folder \`${given.folder}\``;
   if (!repo)
     return new WorkflowError(
@@ -255,12 +425,31 @@ function folderSkill(written: string, given: Required<GivenSkill>, repo: string 
  * @param places The repository and the store's root, each looked in where given; a skill named with its folder is read from the repository.
  */
 export function skillsFor(workflowDir: string, places: Places = {}) {
-  const roots = lookupRoots(workflowDir, places);
-  const looked = [...roots.map((root) => path.join(root, SKILLS_FOLDER)), PLACE_SKILLS, BUILTIN_SKILLS];
-  const all = rootSkills(roots, places);
+  const roots = skillRootsOf(workflowDir, places);
+  const looked = [...roots.map(rootNamed), PLACE_SKILLS, BUILTIN_SKILLS];
+  const held = roots.map(heldBy);
+  const all = rootSkills(roots, held, places);
   const nested = new Map<string, string | WorkflowError>();
+  const inVolume = (written: string, name: string, volume: string) => {
+    const known = (places.volumes ?? []).map((v) => v.name);
+    if (!known.includes(volume))
+      return new WorkflowError(
+        `\`${written}\` names the volume ${volume}, and the factory's volumes are ${known.length ? known.join(', ') : 'none'}: write one of them after the @ (nemia get volumes -n <factory> lists them), or take \`${written}\` off the \`skills:\` line.`,
+      );
+    for (const [at, root] of roots.entries()) {
+      const one = root.volume && root.name === volume ? held[at]?.get(name) : undefined;
+      if (one !== undefined) return one instanceof WorkflowError ? one : (skillLinkRefusal(one) ?? rulesRefusal(one) ?? one);
+    }
+    return new WorkflowError(
+      `\`${written}\` is the skill ${name} of the volume ${volume}, and neither its own skills nor its dependencies' hold one: write skills/${name}/SKILL.md in its own skills folder, or take \`${written}\` off the \`skills:\` line.`,
+    );
+  };
   const get = (name: string) => {
     const given = givenSkillOf(name);
+    if (given?.volume !== undefined) {
+      if (!nested.has(name)) nested.set(name, inVolume(name, given.name, given.volume));
+      return nested.get(name);
+    }
     if (given?.folder === undefined) return name.includes(':') ? undefined : all.get(name);
     if (!nested.has(name)) nested.set(name, folderSkill(name, { name: given.name, folder: given.folder }, places.repo));
     return nested.get(name);
@@ -283,6 +472,8 @@ type Walked = { name: string; checkout: string | undefined };
  * reached.
  */
 function checkoutOf(dir: string) {
+  const bound = DEPENDENCY_BOUNDS.get(path.resolve(dir));
+  if (bound !== undefined) return realOf(bound);
   const skills = path.dirname(path.resolve(dir));
   const holder = path.dirname(skills);
   if (path.basename(skills) !== SKILLS_FOLDER || path.basename(holder) !== REPOSITORY_HOLDER) return undefined;

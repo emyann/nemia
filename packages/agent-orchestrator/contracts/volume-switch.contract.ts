@@ -1,6 +1,7 @@
 /**
- * A volume's switches set (agent-orchestrator, src/factory/volume/volume.ts): `nemia apply -f volume.yaml -n <factory>` (its `claudeMd` and
- * `skills`), and the board's switches, which PUT the Volume, set one volume's two switches without giving it again. `volumeSwitched`
+ * A volume's switches set (agent-orchestrator, src/factory/volume/volume.ts): `nemia apply -f volume.yaml -n <factory>` (its `claudeMd`,
+ * `skills` and `dependencySkills`), and the board's switches, which PUT the Volume, set one volume's switches without giving it again.
+ * `volumeSwitched`
  * decides, from the factory's volumes as they are named on read (`factoryVolumesNamed`), the volume's name and the switches given, what
  * the verb writes: the volume with the switches given and every other part kept (`switched`), or why nothing is written — no switch given
  * (`unasked`), or no volume of the factory holds that name (`missing`). A switch not given keeps what the volume had, as a second
@@ -16,10 +17,19 @@ export type NamedSwitchable = {
   readonly origin?: string;
   readonly claudeMd?: boolean;
   readonly skills?: boolean;
+  readonly dependencySkills?: readonly string[];
 };
 
-/** The switches a person sets, each absent where it is not given. */
-export type VolumeSwitches = { readonly claudeMd?: boolean; readonly skills?: boolean };
+/**
+ * The switches a person sets, each absent where it is not given: `claudeMd`, `skills`, and `dependencySkills`, the paths from the
+ * volume's folder, `*` matching within one name, under which its dependencies ship skills (`node_modules/*\/skills/*`); `[]` declares
+ * none.
+ */
+export type VolumeSwitches = {
+  readonly claudeMd?: boolean;
+  readonly skills?: boolean;
+  readonly dependencySkills?: readonly string[];
+};
 
 /** What the verb writes, or why it writes nothing. */
 export type VolumeSwitch =
@@ -30,13 +40,18 @@ export type VolumeSwitch =
 /** The volume of `volumes` named `name`, the first where two were. */
 const namedIn = (volumes: readonly NamedSwitchable[], name: string) => volumes.find((v) => v.name === name);
 
-/** Whether `switches` gives either switch. */
-const asked = (switches: VolumeSwitches) => switches.claudeMd !== undefined || switches.skills !== undefined;
+/** Whether two lists of paths are the same: both absent, or equal in length and item by item. */
+const sameList = (a: readonly string[] | undefined, b: readonly string[] | undefined) =>
+  a === undefined ? b === undefined : b !== undefined && a.length === b.length && a.every((p, i) => p === b.at(i));
+
+/** Whether `switches` gives any switch. */
+const asked = (switches: VolumeSwitches) =>
+  switches.claudeMd !== undefined || switches.skills !== undefined || switches.dependencySkills !== undefined;
 
 const volumeSwitchedSpec = spec<(volumes: readonly NamedSwitchable[], name: string, switches: VolumeSwitches) => VolumeSwitch>({
   ensures: {
     unaskedExactly: {
-      description: 'Nothing is written, and the person is told to give a switch, exactly when neither switch is given',
+      description: 'Nothing is written, and the person is told to give a switch, exactly when no switch is given',
       condition: ({ input: [, , switches], output }) => (output.kind === 'unasked') === !asked(switches),
     },
     missingExactly: {
@@ -77,6 +92,20 @@ const volumeSwitchedSpec = spec<(volumes: readonly NamedSwitchable[], name: stri
       description: 'A skills switch not given keeps what the volume had',
       condition: ({ input: [volumes, name, switches], output }) =>
         output.kind !== 'switched' || switches.skills !== undefined || output.volume.skills === namedIn(volumes, name)?.skills,
+    },
+    dependencySkillsGivenIsSet: {
+      description: "The dependency skill paths given are the volume's after, `[]` declaring none",
+      condition: ({ input: [, , switches], output }) =>
+        output.kind !== 'switched' ||
+        switches.dependencySkills === undefined ||
+        sameList(output.volume.dependencySkills, switches.dependencySkills),
+    },
+    dependencySkillsNotGivenKept: {
+      description: 'Dependency skill paths not given keep what the volume had',
+      condition: ({ input: [volumes, name, switches], output }) =>
+        output.kind !== 'switched' ||
+        switches.dependencySkills !== undefined ||
+        sameList(output.volume.dependencySkills, namedIn(volumes, name)?.dependencySkills),
     },
   },
 });

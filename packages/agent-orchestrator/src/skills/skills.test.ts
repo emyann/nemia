@@ -13,7 +13,7 @@ import yaml from 'js-yaml';
 import { splitFrontmatter, WorkflowError } from '../step/step.ts';
 import { skillTurnCost, tokensAbout } from '../agents/agents.ts';
 import { preloads } from './read.store.ts';
-import { appliesMatch, appliesOf, renderSkill, skillDraftOf, skillEntryOf, withPreload, type SkillDraft } from './skills.ts';
+import { appliesMatch, appliesOf, nameMatches, renderSkill, skillDraftOf, skillEntryOf, withPreload, type SkillDraft } from './skills.ts';
 import { TEAM } from '../../test/team.ts';
 import { names } from '../../test/assessed.ts';
 
@@ -209,4 +209,23 @@ describe('a SKILL.md read beyond its card: the paths it applies to, a path match
         `${name}: every skill of the team is read the same way the render reads it`,
       );
   });
+});
+
+describe('a name against a declared pattern: `*` stands for any run of characters of one name', () => {
+  const rows: Array<[pattern: string, name: string, matches: boolean]> = [
+    ['*', 'pkg', true],
+    ['@*', '@scope', true],
+    ['@*', 'scope', false],
+    ['a*b', 'a-x-b', true],
+    ['a*b', 'ab', true],
+    ['a*b', 'a-x', false],
+    ['skills', 'skills', true],
+    ['skills', 'skills2', false],
+    ['a.b', 'axb', false],
+    ['(x)', '(x)', true],
+  ];
+  for (const [pattern, name, matches] of rows)
+    test(`${pattern} ${matches ? 'matches' : 'does not match'} ${name}`, () => {
+      assert.equal(nameMatches(pattern, name), matches);
+    });
 });

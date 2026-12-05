@@ -30,7 +30,8 @@ export const sameVolumes = (a: FactorySpec['volumes'], b: FactorySpec['volumes']
       v.name === w.name &&
       v.origin === w.origin &&
       v.claudeMd === w.claudeMd &&
-      v.skills === w.skills
+      v.skills === w.skills &&
+      (v.dependencySkills ?? []).join('\n') === (w.dependencySkills ?? []).join('\n')
     );
   });
 

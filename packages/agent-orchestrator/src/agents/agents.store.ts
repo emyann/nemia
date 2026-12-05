@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Run } from '../record/record.ts';
-import { AGENTS_FOLDER, splitFrontmatter, WorkflowError, type StepSpec } from '../step/step.ts';
+import { AGENTS_FOLDER, DEPENDENCY_PLUGIN, splitFrontmatter, WorkflowError, type StepSpec } from '../step/step.ts';
 import {
   agentNameRefusal,
   parseAgent,
@@ -44,6 +44,39 @@ import { isWorkflowsHolderAt } from '../folder/write.store.ts';
 import { NO_KNOWN, type Known } from '../folder/known.store.ts';
 import { isDirectory, runsDir } from '../record/record.store.ts';
 import { Conflict, Missing } from '../refusal/refusal.ts';
+
+/**
+ * The manifest `manifest` written into the plugin folder `plugin`, where a harness reads a plugin's name from.
+ * @param plugin The plugin's folder.
+ * @param manifest The manifest's text.
+ */
+export function writePluginManifest(plugin: string, manifest: string) {
+  fs.mkdirSync(path.join(plugin, '.claude-plugin'), { recursive: true });
+  fs.writeFileSync(path.join(plugin, '.claude-plugin', 'plugin.json'), manifest);
+}
+
+/**
+ * Copies the skills `found` (a volume's dependency skills, by name, `dependencySkillsOf`) into the run's plugin of them
+ * folder `plugin`: its manifest naming it `DEPENDENCY_PLUGIN`, and `skills/<name>/` as files (`copySkillFiles`). A skill refused, two
+ * dependencies holding its name or a link that leaves, is left out. Answers the names copied, none where none is.
+ * @param plugin The run's folder of them (`dependenciesDir`).
+ * @param found The skills by name, each the folder it is or the refusal of its name.
+ */
+export function freezeDependencySkills(plugin: string, found: ReadonlyMap<string, string | WorkflowError>) {
+  const names = [...found].filter((entry): entry is [string, string] => typeof entry[1] === 'string');
+  if (!names.length) return undefined;
+  fs.rmSync(plugin, { recursive: true, force: true });
+  writePluginManifest(
+    plugin,
+    JSON.stringify(
+      { name: DEPENDENCY_PLUGIN, version: '0.0.0', description: "The skills the run's repository's dependencies ship." },
+      null,
+      2,
+    ) + '\n',
+  );
+  for (const [name, dir] of names) copySkillFiles(dir, path.join(plugin, 'skills', name));
+  return names.map(([name]) => name).sort();
+}
 
 /**
  * Where `nemia start` renders a step's agent for Claude Code (`agents.ts`): `runs/<id>/agents/<step>`, beside the run's artifacts and
@@ -97,8 +130,7 @@ export function writeAgentFiles(home: string, run: Pick<Run, 'id'>, steps: reado
         : { name: bare };
     });
     if (namesPlugin(step)) {
-      fs.mkdirSync(path.join(plugin, '.claude-plugin'), { recursive: true });
-      fs.writeFileSync(path.join(plugin, '.claude-plugin', 'plugin.json'), pluginManifest(agent.name));
+      writePluginManifest(plugin, pluginManifest(agent.name));
     }
     if (agent.harnessPrompt === 'no-coding') {
       fs.mkdirSync(path.join(plugin, 'output-styles'), { recursive: true });

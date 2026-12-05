@@ -37,7 +37,8 @@ const SWITCHES: ReadonlyArray<{ key: SwitchKey; label: string; means: string }> 
   {
     key: 'skills',
     label: 'Offer its skills',
-    means: "The skills it holds are offered to the sessions of this factory's runs. On unless you turn it off.",
+    means:
+      "A repository's skills, its dependencies' included, are offered to the runs that work in it; a read-only folder's to every run. On unless you turn it off.",
   },
 ];
 

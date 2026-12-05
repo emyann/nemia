@@ -57,6 +57,7 @@ async function mounted(s: Served, { route, namespace, name, spec, noTrust }: Mou
       noTrust,
       claudeMd: spec.claudeMd,
       skills: spec.skills,
+      dependencySkills: spec.dependencySkills,
     }),
   );
   const stored = added.volume.name ?? name;
@@ -112,11 +113,18 @@ export const volumesHandlers = readsBounded(Api, 'volumes', (handlers) =>
           ).file;
         if (
           (spec.claudeMd !== undefined && spec.claudeMd !== held.spec.claudeMd) ||
-          (spec.skills !== undefined && spec.skills !== held.spec.skills)
+          (spec.skills !== undefined && spec.skills !== held.spec.skills) ||
+          (spec.dependencySkills !== undefined && spec.dependencySkills.join('\n') !== (held.spec.dependencySkills ?? []).join('\n'))
         )
           file = (
             await s.inRequest(
-              FACTORY_VOLUME_SET.handler({ factory: namespace, volume: name, claudeMd: spec.claudeMd, skills: spec.skills }),
+              FACTORY_VOLUME_SET.handler({
+                factory: namespace,
+                volume: name,
+                claudeMd: spec.claudeMd,
+                skills: spec.skills,
+                dependencySkills: spec.dependencySkills,
+              }),
             )
           ).file;
         return { ...(await s.inRequest(volumeObject(s.e, howOf(s), namespace, name))), written: { file } };

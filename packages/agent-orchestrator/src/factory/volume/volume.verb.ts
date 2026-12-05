@@ -17,7 +17,7 @@ import { Conflict, Invalid, Missing } from '../../refusal/refusal.ts';
 import { isDirectory } from '../../record/record.store.ts';
 import { factoryVolumes, folderName, volumeEntry, workedOn, type Factory, type FactoryTemplate, type Volume } from '../factory.ts';
 import { originSetsAt } from '../applied/declared.verb.ts';
-import { factoryVolumesNamed, volumeOf, volumeRefusal, volumeSwitched, withVolume } from './volume.ts';
+import { dependencyPathsRefusal, factoryVolumesNamed, volumeOf, volumeRefusal, volumeSwitched, withVolume } from './volume.ts';
 import { cloned } from '../clones/clones.verb.ts';
 import { PlaceService } from '../../place/place.store.ts';
 import { rootOf } from '../../trust/untrusted.verb.ts';
@@ -43,6 +43,20 @@ const switchOf = (args: Args | VolumeSetInput, key: 'claudeMd' | 'skills', flag:
   const given: unknown = args[key];
   if (given === undefined || typeof given === 'boolean') return given;
   return `${flag} takes true or false, not ${JSON.stringify(given)}. Nothing was changed.`;
+};
+
+/**
+ * The dependency skill paths of a volume as given: undefined where not given, the list where it is one the walk may read
+ * (`dependencyPathsRefusal`), or why it is not, a string.
+ * @param args The command's arguments, or the api's input.
+ */
+const pathsOf = (args: Args | VolumeSetInput) => {
+  const given: unknown = args['dependencySkills'];
+  if (given === undefined) return undefined;
+  if (!Array.isArray(given) || given.some((p) => typeof p !== 'string'))
+    return `dependencySkills takes a list of paths from the volume's folder, as node_modules/*/skills/*, not ${JSON.stringify(given)}. Nothing was changed.`;
+  const refused = dependencyPathsRefusal(given as string[]);
+  return refused === undefined ? (given as string[]) : `${refused} Nothing was changed.`;
 };
 
 /**
@@ -150,10 +164,13 @@ export const FACTORY_VOLUME_ADD: Handled<Added> = {
       if (typeof claudeMd === 'string') return yield* Effect.fail(new Invalid({ message: claudeMd }));
       const skills = switchOf(args, 'skills', 'skills');
       if (typeof skills === 'string') return yield* Effect.fail(new Invalid({ message: skills }));
+      const dependencySkills = pathsOf(args);
+      if (typeof dependencySkills === 'string') return yield* Effect.fail(new Invalid({ message: dependencySkills }));
       const volume: Volume = {
         ...spelled,
         ...(claudeMd === undefined ? {} : { claudeMd }),
         ...(skills === undefined ? {} : { skills }),
+        ...(dependencySkills === undefined ? {} : { dependencySkills }),
       };
       yield* tried(() => refuseName(name, 'volume'));
       const door = yield* FactoryDoor;
@@ -232,6 +249,7 @@ export const VolumeSetInput = Schema.Struct({
   volume: Schema.String,
   claudeMd: Schema.optionalKey(Schema.Union([Schema.Boolean, Schema.String])),
   skills: Schema.optionalKey(Schema.Union([Schema.Boolean, Schema.String])),
+  dependencySkills: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 export type VolumeSetInput = typeof VolumeSetInput.Type;
 
@@ -252,6 +270,8 @@ export const FACTORY_VOLUME_SET: Handled<{ file: string; name: string }, VolumeS
       if (typeof claudeMd === 'string') return yield* Effect.fail(new Invalid({ message: claudeMd }));
       const skills = switchOf(args, 'skills', 'skills');
       if (typeof skills === 'string') return yield* Effect.fail(new Invalid({ message: skills }));
+      const dependencySkills = pathsOf(args);
+      if (typeof dependencySkills === 'string') return yield* Effect.fail(new Invalid({ message: dependencySkills }));
       yield* tried(() => refuseName(name, 'volume'));
       const door = yield* FactoryDoor;
       const factory = yield* filedFactory(name, 'volume');
@@ -259,11 +279,12 @@ export const FACTORY_VOLUME_SET: Handled<{ file: string; name: string }, VolumeS
       const switched = volumeSwitched(named, volume, {
         ...(claudeMd === undefined ? {} : { claudeMd }),
         ...(skills === undefined ? {} : { skills }),
+        ...(dependencySkills === undefined ? {} : { dependencySkills }),
       });
       if (switched.kind === 'unasked')
         return yield* Effect.fail(
           new Invalid({
-            message: `a write of the volume ${volume} of ${name} sets a switch, and was given neither: claudeMd on|off, or skills on|off, in nemia apply -f volume.yaml -n ${name}. Nothing was changed.`,
+            message: `a write of the volume ${volume} of ${name} sets a switch, and was given neither: claudeMd on|off, skills on|off or dependencySkills, in nemia apply -f volume.yaml -n ${name}. Nothing was changed.`,
           }),
         );
       if (switched.kind === 'missing')

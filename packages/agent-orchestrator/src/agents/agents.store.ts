@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Run } from '../record/record.ts';
-import { AGENTS_FOLDER, splitFrontmatter, WorkflowError, type StepSpec } from '../step/step.ts';
+import { AGENTS_FOLDER, DEPENDENCY_PLUGIN, splitFrontmatter, WorkflowError, type StepSpec } from '../step/step.ts';
 import {
   agentNameRefusal,
   parseAgent,
@@ -53,6 +53,29 @@ import { Conflict, Missing } from '../refusal/refusal.ts';
 export function writePluginManifest(plugin: string, manifest: string) {
   fs.mkdirSync(path.join(plugin, '.claude-plugin'), { recursive: true });
   fs.writeFileSync(path.join(plugin, '.claude-plugin', 'plugin.json'), manifest);
+}
+
+/**
+ * Copies the skills `found` (a volume's dependency skills, by name, `dependencySkillsOf`) into the run's plugin of them
+ * folder `plugin`: its manifest naming it `DEPENDENCY_PLUGIN`, and `skills/<name>/` as files (`copySkillFiles`). A skill refused, two
+ * dependencies holding its name or a link that leaves, is left out. Answers the names copied, none where none is.
+ * @param plugin The run's folder of them (`dependenciesDir`).
+ * @param found The skills by name, each the folder it is or the refusal of its name.
+ */
+export function freezeDependencySkills(plugin: string, found: ReadonlyMap<string, string | WorkflowError>) {
+  const names = [...found].filter((entry): entry is [string, string] => typeof entry[1] === 'string');
+  if (!names.length) return undefined;
+  fs.rmSync(plugin, { recursive: true, force: true });
+  writePluginManifest(
+    plugin,
+    JSON.stringify(
+      { name: DEPENDENCY_PLUGIN, version: '0.0.0', description: "The skills the run's repository's dependencies ship." },
+      null,
+      2,
+    ) + '\n',
+  );
+  for (const [name, dir] of names) copySkillFiles(dir, path.join(plugin, 'skills', name));
+  return names.map(([name]) => name).sort();
 }
 
 /**

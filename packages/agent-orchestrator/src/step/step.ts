@@ -788,9 +788,5 @@ export const CARRIED_FOLDER = 'carried';
  */
 export const HOME_FOLDER = 'home';
 
-/** The folder of a run, `runs/<id>/dependencies`, that holds the skills its repository's dependencies ship, as a plugin
- * (`DEPENDENCY_PLUGIN`). */
-export const DEPENDENCIES_FOLDER = 'dependencies';
-
 /** The name of the plugin the run's dependency skills are listed under, `<plugin>:<skill>`, a namespace of their own beside the step's. */
 export const DEPENDENCY_PLUGIN = 'nemia-dependencies';

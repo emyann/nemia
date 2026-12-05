@@ -16,11 +16,9 @@ import type { SkillApplies } from '../../contracts/due-applies.contract.ts';
 import type { Run } from '../record/record.ts';
 import { appliesOf } from '../skills/skills.ts';
 import { runsDir } from '../record/record.store.ts';
-import { carriedFilesRoot, homeFilesRoot, workflowFilesRoot } from '../record/places.store.ts';
+import { carriedFilesRoot, dependenciesRoot, homeFilesRoot, workflowFilesRoot } from '../record/places.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
-import { CARRIED_FOLDER, DEPENDENCIES_FOLDER, DEPENDENCY_PLUGIN, HOME_FOLDER, type WorkflowError } from '../step/step.ts';
-import { copySkillFiles } from '../skills/read.store.ts';
-import { writePluginManifest } from '../agents/agents.store.ts';
+import { CARRIED_FOLDER, HOME_FOLDER } from '../step/step.ts';
 
 /**
  * The run's own copies of its workflow folder, `runs/<id>/workflow`, and with `hex` the one copy under that digest (`Run.workflowFiles`):
@@ -207,32 +205,7 @@ function freezeInto(home: string, files: readonly WorkflowFile[], run: Pick<Run,
  * @param home The store's root.
  * @param run The run, by its id.
  */
-export const dependenciesDir = (home: string, run: Pick<Run, 'id'>) => path.join(runsDir(home), run.id, DEPENDENCIES_FOLDER);
-
-/**
- * Copies the skills `found` (a volume's dependency skills, by name, `dependencySkillsOf`) into the run's plugin
- * (`dependenciesDir`): its manifest naming it `DEPENDENCY_PLUGIN`, and `skills/<name>/` as files (`copySkillFiles`). A
- * skill refused, two dependencies holding its name or a link that leaves, is left out, and the folder written whole or not at all.
- * @param home The store's root.
- * @param run The run, by its id.
- * @param found The skills by name, each the folder it is or the refusal of its name.
- */
-export function freezeDependencySkills(home: string, run: Pick<Run, 'id'>, found: ReadonlyMap<string, string | WorkflowError>) {
-  const names = [...found].filter((entry): entry is [string, string] => typeof entry[1] === 'string');
-  if (!names.length) return undefined;
-  const target = dependenciesDir(home, run);
-  fs.rmSync(target, { recursive: true, force: true });
-  writePluginManifest(
-    target,
-    JSON.stringify(
-      { name: DEPENDENCY_PLUGIN, version: '0.0.0', description: "The skills the run's repository's dependencies ship." },
-      null,
-      2,
-    ) + '\n',
-  );
-  for (const [name, dir] of names) copySkillFiles(dir, path.join(target, 'skills', name));
-  return names.map(([name]) => name).sort();
-}
+export const dependenciesDir = (home: string, run: Pick<Run, 'id'>) => dependenciesRoot(runsDir(home), run.id);
 
 /**
  * What a filing finds on disk of where a step's session starts (`StartFound`), for every run: the copy of the home's path and whether it

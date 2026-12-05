@@ -11,7 +11,8 @@ import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { parseWorkflow } from '../src/workflow.ts';
 import { filedConfig } from '../src/filed/filed.ts';
-import { dependenciesDir, freezeDependencySkills, startFoundAt } from '../src/frozen/frozen.store.ts';
+import { freezeDependencySkills } from '../src/agents/agents.store.ts';
+import { dependenciesDir, startFoundAt } from '../src/frozen/frozen.store.ts';
 import { dependencySkillsOf, skillsFor } from '../src/skills/read.store.ts';
 import { WorkflowError } from '../src/step/step.ts';
 
@@ -41,7 +42,7 @@ const HOME = '/runs/r/home/abc';
 function offered(repo: string, other: string, mounted: ReadonlyArray<{ path: string; readOnly: boolean }>, declared: readonly string[]) {
   const store = scratch('wf-vol-store-');
   const run = { id: `r-${path.basename(repo)}` };
-  const names = freezeDependencySkills(store, run, declared.length ? dependencySkillsOf(repo, 'a', declared) : new Map());
+  const names = freezeDependencySkills(dependenciesDir(store, run), declared.length ? dependencySkillsOf(repo, 'a', declared) : new Map());
   const start = startFoundAt(store, { ...run, volumes: [] }, repo).start;
   const home = { ...start, home: HOME, skills: { ...start.skills, [HOME]: ['home-skill'], [other]: ['must-not-show'] } };
   const config = filedConfig(

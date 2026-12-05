@@ -41,15 +41,15 @@ import { inboxDir } from '../record/files.store.ts';
 import { trustRunHome } from '../trust/home.verb.ts';
 import { storeRootRefusal } from './store-root.ts';
 import { artifactsDir, cardsDir, inputsDir, runId, runsDir } from '../record/record.store.ts';
-import { writeAgentFiles } from '../agents/agents.store.ts';
+import { freezeDependencySkills, writeAgentFiles } from '../agents/agents.store.ts';
 import {
   carriedFilesOf,
   freezeCarriedFiles,
-  freezeDependencySkills,
   freezeHomeFiles,
   freezeWorkflowFiles,
   homeFilesOf,
   workflowFilesOf,
+  dependenciesDir,
 } from '../frozen/frozen.store.ts';
 import { PlaceService, openPlace } from '../place/place.store.ts';
 import { parentRecord } from '../steps/steps.verb.ts';
@@ -680,7 +680,7 @@ function renderAgents(home: string, run: Run, steps: readonly StepSpec[], found:
     what = `the factory's home could not be copied into ${path.join(runsDir(home), run.id, 'home')}`;
     const homeFiles = freezeHomeFiles(home, run, tree);
     what = `the skills the repository's dependencies ship could not be copied into ${path.join(runsDir(home), run.id, 'dependencies')}`;
-    freezeDependencySkills(home, run, dependencySkillsOfRun(factory, run));
+    freezeDependencySkills(dependenciesDir(home, run), dependencySkillsOfRun(factory, run));
     return {
       workflowFiles,
       ...(carriedFiles === undefined ? {} : { carriedFiles }),

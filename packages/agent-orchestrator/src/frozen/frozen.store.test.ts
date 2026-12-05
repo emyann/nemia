@@ -8,16 +8,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import {
-  dependenciesDir,
-  freezeDependencySkills,
-  freezeHomeFiles,
-  homeFilesDir,
-  homeFilesOf,
-  homeSkillApplies,
-  startFoundAt,
-} from './frozen.store.ts';
+import { dependenciesDir, freezeHomeFiles, homeFilesDir, homeFilesOf, homeSkillApplies, startFoundAt } from './frozen.store.ts';
 import { dependencySkillsOf } from '../skills/read.store.ts';
+import { freezeDependencySkills } from '../agents/agents.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
 
 /** A factory's tree holding `home/`, with the files given, by their paths from it. */
@@ -68,13 +61,13 @@ describe("freezeHomeFiles: a run's copy of its factory's home, and what a filing
     fs.mkdirSync(path.join(volume, 'deps', 'q', 'skills', 'two'), { recursive: true });
     fs.writeFileSync(path.join(volume, 'deps', 'q', 'skills', 'two', 'SKILL.md'), '---\nname: two\n---\n');
     const run = { id: 'r-5' };
-    const names = freezeDependencySkills(store, run, dependencySkillsOf(volume, 'v', ['deps/*/skills/*']));
+    const names = freezeDependencySkills(dependenciesDir(store, run), dependencySkillsOf(volume, 'v', ['deps/*/skills/*']));
     assert.deepEqual(names, ['one'], 'two is held by two dependencies, so refused and left out');
     const plugin = dependenciesDir(store, run);
     assert.equal(JSON.parse(fs.readFileSync(path.join(plugin, '.claude-plugin', 'plugin.json'), 'utf8')).name, 'nemia-dependencies');
     assert.ok(fs.existsSync(path.join(plugin, 'skills', 'one', 'SKILL.md')));
     assert.deepEqual(startFoundAt(store, run, '/wt').start.dependencies, { plugin, names: ['one'] });
-    assert.equal(freezeDependencySkills(store, { id: 'r-6' }, new Map()), undefined, 'none found, no plugin');
+    assert.equal(freezeDependencySkills(dependenciesDir(store, { id: 'r-6' }), new Map()), undefined, 'none found, no plugin');
     assert.equal(startFoundAt(store, { id: 'r-6' }, '/wt').start.dependencies, undefined);
   });
   test("a home skill's applies: is read off the run's frozen copy, a skill declaring none left out, and a run with no home has none", () => {

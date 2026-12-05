@@ -63,6 +63,13 @@ export const carriedFilesRoot = (runs: string, id: string, hex?: string) =>
   hex === undefined ? path.join(runs, id, 'carried') : path.join(runs, id, 'carried', hex);
 
 /**
+ * The run's folder of the skills its repository's dependencies ship, `runs/<id>/dependencies`, a plugin the run copies at start.
+ * @param runs The runs folder.
+ * @param id The run's id.
+ */
+export const dependenciesRoot = (runs: string, id: string) => path.join(runs, id, 'dependencies');
+
+/**
  * The run's own copies of its factory's home, `<runs>/<id>/home`, and with `hex` the one copy under that digest (`Run.homeFiles`).
  * @param runs The store's runs folder.
  * @param id The run's id.

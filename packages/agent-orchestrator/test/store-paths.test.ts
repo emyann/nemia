@@ -70,12 +70,12 @@ const EXCEPTIONS: Readonly<Record<string, Exception>> = {
       "person's file nor the inbox, which are the Run door's",
   },
   'packages/agent-orchestrator/src/frozen/frozen.store.ts': {
-    through: ['workflowFilesDir', 'carriedFilesDir', 'homeFilesDir'],
+    through: ['workflowFilesDir', 'carriedFilesDir', 'homeFilesDir', 'dependenciesDir'],
     why:
       "a run's copies of its workflow folder and of the carried folder beside it, runs/<id>/workflow/<hex> and runs/<id>/carried/<hex>, " +
       'are written once per content at nemia start and where its pins move, and read by its checks and sessions as WF_WORKFLOW_FILES ' +
       "and WF_CARRIED_FILES; and its copy of its factory's home, runs/<id>/home/<hex>, written at nemia start and read at each filing " +
-      "for its .mcp.json and its skills: neither its record, a person's file nor the inbox",
+      "for its .mcp.json and its skills; and the skills its repository's dependencies ship, runs/<id>/dependencies, copied at nemia start and read at each filing: neither its record, a person's file nor the inbox",
   },
 };
 

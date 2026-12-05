@@ -368,7 +368,6 @@ describe("a person reads the workflows on the board, opens a step's page, and is
             policy: 'Review it.',
             addedSkills: [],
             fence: [],
-            folderFiles: true,
             task: null,
             via: 'brief',
           },

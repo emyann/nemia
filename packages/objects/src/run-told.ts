@@ -25,9 +25,6 @@ const ToldLayers = Schema.Struct({
       value: Schema.String.annotate({ description: 'Its value as resolved, a list joined with a comma.' }),
     }),
   ).annotate({ description: "The fence lines its own file sets over its agent's." }),
-  folderFiles: Schema.Boolean.annotate({
-    description: 'Whether the session reads the files of the folder it works in; false for a step on a remote agent.',
-  }),
   task: NullString.annotate({ description: 'The task, what its brief told it after the layers above; null where there is none.' }),
   via: Schema.Literals(TOLD_VIA).annotate({
     description: "Where the agent's words, the person's and the factory's went: the session's prompt, or the head of its brief.",

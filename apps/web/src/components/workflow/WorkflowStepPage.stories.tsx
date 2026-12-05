@@ -32,7 +32,6 @@ const REVIEW: StepRead = {
     policy: '### true — on GitHub\n\nRead the change against its plan.\n\n#### Either way\n\nSay why.',
     addedSkills: [],
     fence: [],
-    folderFiles: false,
     task: null,
     via: 'prompt',
   },

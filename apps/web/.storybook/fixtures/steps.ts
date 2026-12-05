@@ -264,7 +264,6 @@ export const toldInLayers = (step: StepView) => ({
     policy: '### true — on GitHub\n\nOpen the pull request.\n\n#### Either way\n\nMerge the base.',
     addedSkills: [],
     fence: [],
-    folderFiles: true,
     task: null,
     via: 'prompt',
   },

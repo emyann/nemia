@@ -32,7 +32,6 @@ const page = (extra: Partial<WorkflowStepPage> = {}) =>
       policy: 'Review the change.',
       addedSkills: [],
       fence: [],
-      folderFiles: true,
       task: null,
       via: 'brief',
     },

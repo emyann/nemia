@@ -271,6 +271,7 @@ here.
 
 ## Where a thing is written
 
+- A read the feed polls or invalidates hands its `queryFn`'s `signal` to its call (`call`, `runs.listAll`, `runs.list`, `runs.show`), so a read a newer one replaces is aborted, and an aborted call rejects with the signal's reason, no refusal (`test/replaced-read.test.ts`). A loader that waits on such a read reads it again once where it was cancelled (`ensured`, `lib/ensured.ts`). `transcriptQuery` alone keeps no signal, on purpose. The e2e's watch lets an aborted fetch through (`test/e2e/checks.ts`).
 - The feed's status has one copy and one writer, `moveFeed` in `lib/feed.ts`, which asks `feedMove` (`lib/feedMove.ts`, proved by
   `contracts/feed-move.contract.ts`); `useFeed` reads it by `useSyncExternalStore`, and the polls and the footer's words read tables over
   it (`FEED_READS`, `FEED_WORDS`). What each pause state offers is `PAUSE_OFFERS` (`lib/pause.ts`), read by `PauseButton`.

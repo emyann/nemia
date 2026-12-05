@@ -22,7 +22,7 @@ export { readGone } from './gone.ts';
 export const runObjectQuery = (id: string) =>
   queryOptions({
     queryKey: ['runs', id],
-    queryFn: () => runs.show(id),
+    queryFn: ({ signal }) => runs.show(id, signal),
     refetchInterval: () => pace(5_000),
     retry: retryUnlessGone,
   });

@@ -6,6 +6,7 @@ import { readinessQuery } from '@/lib/api/readiness';
 import { readHarnessSkipped } from '@/lib/harnessSkip';
 import { welcomeAsked } from '@/lib/welcome';
 import { openRunsQuery } from '@/lib/api/runs';
+import { ensured } from '@/lib/ensured';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 export const Route = createFileRoute('/')({
@@ -24,8 +25,8 @@ export const Route = createFileRoute('/')({
    */
   loader: async ({ context }) => {
     const client = context.queryClient;
-    const [factories] = await Promise.all([client.ensureQueryData(factoriesQuery), client.ensureQueryData(openRunsQuery())]);
-    if (factories.every((f) => f.default)) await client.ensureQueryData(openRunsQuery(DEFAULT_NAMESPACE));
+    const [factories] = await Promise.all([client.ensureQueryData(factoriesQuery), ensured(() => client.ensureQueryData(openRunsQuery()))]);
+    if (factories.every((f) => f.default)) await ensured(() => client.ensureQueryData(openRunsQuery(DEFAULT_NAMESPACE)));
   },
   staticData: { frame: 'reading' },
   component: HomePage,

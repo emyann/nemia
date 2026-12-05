@@ -15,6 +15,7 @@ export type { Daemon } from 'objects';
  */
 export const daemonQuery = queryOptions({
   queryKey: ['daemon'],
-  queryFn: () => call((c) => c.server.daemon({ query: { include: 'daemon' } }), read(DaemonRead)).then((r) => partOf(r.daemon, 'daemon')),
+  queryFn: ({ signal }) =>
+    call((c) => c.server.daemon({ query: { include: 'daemon' } }), read(DaemonRead), signal).then((r) => partOf(r.daemon, 'daemon')),
   refetchInterval: () => pace(5_000),
 });

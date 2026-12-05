@@ -63,8 +63,8 @@ const ceilingsOf = (answer: CeilingsAnswer) =>
 /** The cap and the last pass: polled at `pace`, since the feed carries no pass of the daemon. */
 export const ceilingsQuery = queryOptions({
   queryKey: ['ceilings'],
-  queryFn: () =>
-    call((c) => c.server.daemon({ query: { include: 'ceilings' } }), read(DaemonRead)).then((r) =>
+  queryFn: ({ signal }) =>
+    call((c) => c.server.daemon({ query: { include: 'ceilings' } }), read(DaemonRead), signal).then((r) =>
       ceilingsOf(partOf(r.ceilings, 'ceilings')),
     ),
   refetchInterval: () => pace(5_000),

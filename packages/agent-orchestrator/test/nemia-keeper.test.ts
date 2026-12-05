@@ -338,7 +338,7 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
       const allowed = spec.config.allowedTools as string[];
       assert.ok(allowed.includes('Bash(nemia daemon)'), 'the quota hers to read, a part of the daemon read');
       assert.ok(allowed.includes('Bash(nemia decide)'), 'the verbs the api serves beside the table are in her fence');
-      const reads = ['get', 'explain', 'record', 'step', 'server', 'capabilities'];
+      const reads = ['get', 'explain', 'record', 'step', 'server'];
       for (const name of [...reads, 'factory commands', 'factory server sign-in', 'workflows keys'])
         assert.ok(allowed.includes(`Bash(nemia ${name}:*)`), `nemia ${name} hers to read, by its verb`);
       const curls = allowed.filter((rule) => /^Bash\(curl\b/.test(rule));

@@ -185,7 +185,7 @@ export {
 } from './folder/folder.store.ts';
 export { cardSkills, isBuiltinPlace, lookupRoots, oneFolder, preloads, skillsFor, skillVersion } from './skills/read.store.ts';
 export { BUILTIN_SKILLS, type Places, volumeSkillsOf, homeSkillsOff, type HeldSkill, type LibraryVolume } from './skills/read.store.ts';
-export { offeredNamesOf, skillReachOf } from './skills/reach.ts';
+export { offeredNamesOf, skillReachOf } from './skills/skills.ts';
 export { agentsFor, agentVersion, customInstructionsFile, loadAgents, readCustomInstructions } from './agents/read.store.ts';
 export { AgentDoor, type AgentDoorShape } from './agents/agent-door.store.ts';
 export { SkillDoor, type SkillDoorShape } from './skills/skill-door.store.ts';

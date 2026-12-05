@@ -24,6 +24,10 @@ const skill = {
     usedBy: [{ from: 'user', name: 'architect' }],
     found: 'user',
     copyHint: null,
+    heldIn: 'builtin',
+    volume: null,
+    reach: 'named',
+    off: null,
   },
 } as const;
 

@@ -126,7 +126,7 @@ async function heldIn(s: Served) {
   const rootsOf = (name: string) => new Set(kept.filter((one) => one.name === name && one.volume !== null).map((one) => one.volume));
   const homed = kept.filter((one) => one.heldIn === 'home');
   const treed = (await treeSkillsHeld(s, 'factory')).filter(({ name }) => !homed.some((one) => one.name === name));
-  const places = (await listSkills((dirs) => readsOf(s, dirs), undefined, s.home, await s.inRequest(yourSkillsRead(repo, s.home)))).filter(
+  const places = (await listSkills((dirs) => readsOf(s, dirs), repo, s.home, await s.inRequest(yourSkillsRead(repo, s.home)))).filter(
     (p) => p.from !== 'repo',
   );
   const reads = kept.length

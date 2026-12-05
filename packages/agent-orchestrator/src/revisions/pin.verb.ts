@@ -36,7 +36,7 @@ import type { Refusal } from '../refusal/refusal.ts';
 import { factoryFills, rulesVersion } from '../factory/rules/rules.store.ts';
 import { revisionsOf, type Factory } from '../factory/factory.ts';
 import { factoryOrNone } from '../factory/door/factories.store.ts';
-import { placedVolumes } from '../factory/volume/volume.ts';
+import { placedVolumes } from '../factory/volume/index.ts';
 import { runNamespace } from '../run-list/index.ts';
 import { within, withinEffect } from '../meter/tally.store.ts';
 import { stepsOf } from '../steps/steps.verb.ts';

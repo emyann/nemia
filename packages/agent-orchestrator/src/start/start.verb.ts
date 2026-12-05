@@ -73,7 +73,7 @@ import {
   DEFAULT_NAMESPACE,
 } from '../factory/factory.ts';
 import { factoryOrNone, labelValuesJudged } from '../factory/door/factories.store.ts';
-import { factoryVolumesNamed, placedVolumes } from '../factory/volume/volume.ts';
+import { factoryVolumesNamed, placedVolumes } from '../factory/volume/index.ts';
 import { dependencySkillsOf } from '../skills/read.store.ts';
 import { factoryFills } from '../factory/rules/rules.store.ts';
 import { Context, Effect } from 'effect';

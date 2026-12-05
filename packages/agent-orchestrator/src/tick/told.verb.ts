@@ -53,7 +53,7 @@ import { artifactsDir, filesUnder, foldersIn, inputsDir, isDirectory } from '../
 import { carriedFilesDir, startFoundAt, workflowFilesDir } from '../frozen/frozen.store.ts';
 import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
 import { factoryOrNone, FactoryDoor } from '../factory/door/factories.store.ts';
-import { placedVolumes } from '../factory/volume/volume.ts';
+import { placedVolumes } from '../factory/volume/index.ts';
 import { harnessFolderFor } from '../factory/harness-folder/harness-folder.ts';
 import { FactoryName } from '../factory/factory.model.ts';
 import type { FactoryServers } from '../factory/servers/index.ts';

@@ -10,7 +10,7 @@
  * reads the store, this process's needs' readings (`NeedsMemory`), or the checks run now where it keeps none.
  */
 import { workedOn } from '../factory/factory.ts';
-import { placedVolumes } from '../factory/volume/volume.ts';
+import { placedVolumes } from '../factory/volume/index.ts';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

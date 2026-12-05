@@ -806,7 +806,7 @@ function readinessLines(fold: FeedFold, at: string, read: FeedReadiness) {
   return [upgraded({ at, store: STORE, ...saidKeys(due), involved: STORE_INVOLVED, labels: {}, reason: due.reason }) as StoreLine];
 }
 
-/** Whether her open session runs an older definition than the one the store ships, as the daemon last read it (`outdatedOf`). */
+/** Whether her open session runs an older definition than the one built into the store, as the daemon last read it (`outdatedOf`). */
 export type FeedNemia = { outdated: boolean };
 
 /**
@@ -822,7 +822,7 @@ function nemiaLines(fold: FeedFold, at: string, read: FeedNemia) {
   if (read.outdated === behind) return [];
   const due: FeedSaid = read.outdated
     ? { word: LINE_WORDS.NemiaOutdated, note: 'the keeper files her again once nothing waits on her', reason: 'NemiaOutdated' }
-    : { word: LINE_WORDS.NemiaCurrent, note: 'her session runs the definition shipped', reason: 'NemiaCurrent' };
+    : { word: LINE_WORDS.NemiaCurrent, note: 'her session runs the built-in definition', reason: 'NemiaCurrent' };
   return [upgraded({ at, store: STORE, ...saidKeys(due), involved: STORE_INVOLVED, labels: {}, reason: due.reason }) as StoreLine];
 }
 

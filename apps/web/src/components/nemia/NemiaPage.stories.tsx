@@ -51,10 +51,18 @@ export const SemiAuto: Story = {
   },
 };
 
-/** At Semi-auto, her session up with an older definition than the one Nemia ships: the line that says the keeper will restart it. */
+/** At Semi-auto, her session up with an older definition than the one built into Nemia: the line that says the keeper will restart it. */
 export const Outdated: Story = {
-  parameters: { a11y: { test: 'todo' } },
-  ...at({ ...nemiaLevel('semi-auto'), outdated: true }),
+  render: () => (
+    <QueryClientProvider
+      client={seeded([
+        [levelQuery.queryKey, { ...nemiaLevel('semi-auto'), outdated: true }],
+        [nemiaMemoryQuery.queryKey, nemiaMemory],
+      ])}
+    >
+      <NemiaPage />
+    </QueryClientProvider>
+  ),
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByText(/older definition/)).toBeVisible();
   },

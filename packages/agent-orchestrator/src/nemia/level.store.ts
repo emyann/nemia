@@ -91,12 +91,12 @@ const filesUnder = (dir: string, from = ''): string[] =>
     .sort();
 
 /**
- * The fingerprint of the definition the store ships: the first sixteen hex characters of a sha256 over each file of her plugin folder,
- * its path from the folder and its bytes, in the order of the paths. A Deployment's pod-template-hash is the prior art: the keeper
+ * The fingerprint of the definition the store has built in: the first sixteen hex characters of a sha256 over each file of her plugin
+ * folder, its path from the folder and its bytes, in the order of the paths. A Deployment's pod-template-hash is the prior art: the keeper
  * compares it with the one her current task was filed with (`NemiaSession.definition`).
- * @param dir The plugin folder, the one the store ships (`SHIPPED_NEMIA`) when absent.
+ * @param dir The plugin folder, the one built into the store (`SHIPPED_NEMIA`) when absent.
  */
-export function shippedDefinition(dir: string = SHIPPED_NEMIA) {
+export function builtinDefinition(dir: string = SHIPPED_NEMIA) {
   const hash = createHash('sha256');
   for (const file of filesUnder(dir)) {
     hash.update(`${file}\0`);

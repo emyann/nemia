@@ -57,7 +57,7 @@ export function levelLines(data: Level) {
   const state = [
     `she is ${data.state}: ${STATE_LINES[data.state]}`,
     ...(data.outdated
-      ? ['her session runs an older definition than the one shipped: the keeper files her again with it once nothing waits on her']
+      ? ['her session runs an older definition than the one built in: the keeper files her again with it once nothing waits on her']
       : []),
   ];
   const trust = data.untrusted === null ? [] : [untrustedLine(data.untrusted)];

@@ -10,8 +10,8 @@
  * person's custom words are said to it (`sayCustom`) once they are not those she was last filed or told with (`customChanged`), and, while
  * it is live, the person's chat words (`sayOutbox`), the questions it holds open written down (`recordAsks`) and the person's answers
  * carried (`answersDue`). A task that ended with no rest of the keeper's is marked so, and filed again only on a word of the person's after
- * the mark. A session filed with another definition than the one the store ships now (her plugin folder, `shippedDefinition`) is rolled
- * once nothing waits on it: ended as a rest ends it, and filed again, where she is wanted, continuing her conversation.
+ * the mark. A session filed with another definition than the one built into the store (her plugin folder, `builtinDefinition`) is
+ * rolled once nothing waits on it: ended as a rest ends it, and filed again, where she is wanted, continuing her conversation.
  * Level-triggered: it carries nothing between beats, so a restart owes what the files and the engine say.
  *
  * A verb: it reaches the runtime through the client (`EngineService`), run by the Nemia controller (`controller/nemia.verb.ts`, which
@@ -54,7 +54,7 @@ import {
   writeSession,
   writeTold,
   writeUntrusted,
-  shippedDefinition,
+  builtinDefinition,
 } from './level.store.ts';
 import { nemiaFence, widened } from '../admission/index.ts';
 import { TABLE } from '../command/commands.verb.ts';
@@ -248,7 +248,7 @@ const fileHer = (e: Engine, beat: Beat) =>
     while (tasks.includes(minted(fresh))) fresh++;
     const id = last !== undefined && !beat.filed ? last : minted(fresh);
     const listed = id === last ? tasks : [...tasks, id];
-    writeSession(home, { tasks: listed, definition: shippedDefinition() });
+    writeSession(home, { tasks: listed, definition: builtinDefinition() });
     const resumeFrom = yield* lastSession(e, listed, id);
     const custom = yield* herCustom();
     yield* asked('file', e.file(nemiaSpec(id, custom, yield* herToken(id), home, yield* listedAt(home), resumeFrom, beat.above)));

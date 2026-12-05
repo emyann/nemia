@@ -35,7 +35,7 @@ import { subscriptionController } from '../controller/subscription.verb.ts';
 import { DAEMON_STARTED, startedLine } from '../feed/index.ts';
 import { emitDaemonStarted, FEED_FOLLOW_BEATS, FEED_FOLLOW_LINES, FEED_FOLLOW_READS } from '../feed/feed.verb.ts';
 import { nemiaController } from '../controller/nemia.verb.ts';
-import { readSession, shippedDefinition } from '../nemia/level.store.ts';
+import { readSession, builtinDefinition } from '../nemia/level.store.ts';
 import { outdatedOf } from '../nemia/nemia.ts';
 import { programController } from '../controller/program.verb.ts';
 import { factoryController } from '../controller/factory.verb.ts';
@@ -124,13 +124,13 @@ export const askedModels = Effect.fn('askedModels')(function* (
 });
 
 /**
- * Whether her open session runs an older definition than the one shipped, read afresh from her record when the pass asks (`outdatedOf`),
+ * Whether her open session runs an older definition than the one built in, read afresh from her record when the pass asks (`outdatedOf`),
  * for the feed to say; undefined where the record or the folder cannot be read, so nothing is said.
  * @param home The store's home folder, whose `nemia/session.json` the keeper alone writes.
  */
 const nemiaRead = (home: string) => () => {
   try {
-    return { outdated: outdatedOf(readSession(home), shippedDefinition()) };
+    return { outdated: outdatedOf(readSession(home), builtinDefinition()) };
   } catch {
     return undefined;
   }

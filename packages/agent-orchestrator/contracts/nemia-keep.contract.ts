@@ -10,7 +10,7 @@
  * `manual` she rests — her task stopped, the runtime's one end of a long-lived session — once the conversation has been quiet; the next
  * word files a new task that continues her last session (`resumeFrom`). A task that ended with no rest of the keeper's (stopped from
  * outside, or refused at its start) is filed again only on a word of the person's that came after the keeper saw it end. A session filed
- * with another definition than the one the store ships now is rolled, as a Deployment rolls a pod whose template changed: ended at a
+ * with another definition than the one built into the store now is rolled, as a Deployment rolls a pod whose template changed: ended at a
  * moment nothing waits on it and, where she is wanted, filed again continuing her conversation.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
@@ -31,7 +31,7 @@ export type HerSubscription = { task: string; scoped: boolean; selected: boolean
  * ended with no rest of the keeper's. `heard`: a word of the person's — a chat entry, an answer, or a level set — was written after that
  * mark. `idle`: her session is open between turns (the runtime's phase `idle`). `idleMarked` and `quiet`: what `quietOf` answers of the
  * record's idle mark. `stale`: the person's custom words are not those she was filed or told with. `outdated`: the definition her
- * current task was filed with, as the keeper's record keeps it, is not the one the store ships now (`outdatedOf`; a record that keeps
+ * current task was filed with, as the keeper's record keeps it, is not the one built into the store now (`outdatedOf`; a record that keeps
  * none reads as outdated). `up`: her session hears what is said
  * to it. `owed`: her chat holds an entry not yet said to her. `asking`: her session holds a question open on the person. `closing`: the
  * chat holds an ask whose mark no longer says what became of its call. `answered`: the chat holds an answer of the person's not yet
@@ -62,7 +62,7 @@ export type Keeping = {
  * task is stopped (`rest`); mark her task seen ended with no rest (`markStopped`); mark her session seen idle (`markIdle`); say the
  * person's custom words (`sayCustom`); say the chat's words (`sayOutbox`); write down her open questions (`record`); carry the person's
  * answers (`answer`); end a session that runs an outdated definition at a moment nothing waits on it, the record marked rested before her
- * task is stopped, so the next filing continues her conversation with the definition shipped now (`roll`).
+ * task is stopped, so the next filing continues her conversation with the built-in definition now (`roll`).
  */
 export type NemiaAct =
   | 'trust'
@@ -115,7 +115,7 @@ const stoppedUnheard = (k: Keeping, t: HerTask | undefined) => t !== undefined &
 /** Nothing waits on her session: idle between turns, no word of the person's owed, no answer to carry, no question of hers open. */
 const nothingWaits = (k: Keeping) => k.idle === true && k.owed !== true && k.answered !== true && k.asking !== true && k.closing !== true;
 
-/** Her session is to be rolled: one the keeper speaks to, filed with another definition than the one shipped, and nothing waits on it. */
+/** Her session is to be rolled: one the keeper speaks to, filed with another definition than the one built in, and nothing waits on it. */
 const rollDue = (k: Keeping, t: HerTask | undefined, s: HerSubscription | undefined) =>
   speaking(k, t, s) && k.outdated === true && nothingWaits(k);
 
@@ -195,7 +195,7 @@ const nemiaDueSpec = spec<(keeping: Keeping, task: HerTask | undefined, subscrib
     },
     rollExactlyWhenOutdatedAndNothingWaits: {
       description:
-        'A session filed with another definition than the one shipped now is rolled exactly when the keeper speaks to it and nothing waits on it: idle, no word owed, no answer to carry, no question open',
+        'A session filed with another definition than the one built in now is rolled exactly when the keeper speaks to it and nothing waits on it: idle, no word owed, no answer to carry, no question open',
       condition: ({ input: [k, t, s], output }) => has(output, 'roll') === rollDue(k, t, s),
     },
     endWithNoRestMarkedOnce: {

@@ -49,7 +49,7 @@ import {
   readNemia,
   readSession,
   sessionFile,
-  shippedDefinition,
+  builtinDefinition,
   toldFile,
   untrustedFile,
   writeLevel,
@@ -924,7 +924,7 @@ test('a chat word wakes the keeper at the floor, and a key of no kind of hers wa
   await until(sub, () => clock.asked.length === 3, 'a beat at the chat word', { bell: clock.bell });
 });
 
-describe('A session filed with another definition than the one shipped is rolled once nothing waits on it, and filed again with the shipped one', () => {
+describe('A session filed with another definition than the one built in is rolled once nothing waits on it, and filed again with the built-in one', () => {
   heldDate(Date.parse('2026-10-11T08:00:00.000Z'));
   beforeAll(() => {
     const t = teardowns();
@@ -937,10 +937,10 @@ describe('A session filed with another definition than the one shipped is rolled
   const s = story(test);
   const fingerprint = () => readSession(ROOT)?.definition;
   const behind = () => writeSession(ROOT, { ...readSession(ROOT)!, definition: '0000000000000000' });
-  s.test('equal definitions: she is filed with the shipped one and the keeper rolls nothing', async () => {
+  s.test('equal definitions: she is filed with the built-in one and the keeper rolls nothing', async () => {
     const b = stage.board();
     const task = await keptAnew();
-    assert.equal(fingerprint(), shippedDefinition(), 'her record holds the definition she was filed with');
+    assert.equal(fingerprint(), builtinDefinition(), 'her record holds the definition she was filed with');
     const [filings, stops] = [b.filings.length, b.stopped.length];
     b.settle(task, 'idle');
     assert.deepEqual(await beat(), ['markIdle']);
@@ -962,7 +962,7 @@ describe('A session filed with another definition than the one shipped is rolled
     assert.deepEqual(await beat(), ['drop', 'file'], 'her old subscription dropped, never a second roll');
     const spec = b.specs.at(-1) as unknown as { resumeFrom?: string };
     assert.equal(spec.resumeFrom, '0123456789abcdef', 'her conversation continued');
-    assert.equal(fingerprint(), shippedDefinition(), 'filed with the shipped definition');
+    assert.equal(fingerprint(), builtinDefinition(), 'filed with the built-in definition');
     assert.deepEqual(await beat(), ['subscribe']);
     assert.deepEqual(await beat(), []);
   });
@@ -974,7 +974,7 @@ describe('A session filed with another definition than the one shipped is rolled
     b.settle(task, 'idle');
     assert.deepEqual(await beat(), ['roll']);
     assert.deepEqual(await beat(), ['drop', 'file']);
-    assert.equal(fingerprint(), shippedDefinition());
+    assert.equal(fingerprint(), builtinDefinition());
   });
   s.test('custom words that changed with it are not said: the filing carries them', async () => {
     const b = stage.board();
@@ -1002,6 +1002,6 @@ describe('A session filed with another definition than the one shipped is rolled
     assert.deepEqual(await beat(), [], 'nobody wants her: she rests');
     appendOutbox(nemiaDir(ROOT), { id: 'roll-o1', at: new Date().toISOString(), text: 'Hello' });
     assert.deepEqual(await beat(), ['file']);
-    assert.equal(fingerprint(), shippedDefinition());
+    assert.equal(fingerprint(), builtinDefinition());
   });
 });

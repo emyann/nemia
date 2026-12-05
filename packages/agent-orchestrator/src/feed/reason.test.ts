@@ -179,7 +179,7 @@ const STORE_LINES: readonly Case[] = [
   { kind: 'Store', word: 'not ready', note: 'mise: nemia doctor fix mise', reason: 'NotReady' },
   { kind: 'Store', word: 'ready', note: 'every piece a run waits on is in place', reason: 'Ready' },
   { kind: 'Store', word: 'definition behind', note: 'her session runs an older definition', reason: 'NemiaOutdated' },
-  { kind: 'Store', word: 'definition current', note: 'her session runs the definition shipped', reason: 'NemiaCurrent' },
+  { kind: 'Store', word: 'definition current', note: 'her session runs the built-in definition', reason: 'NemiaCurrent' },
   {
     kind: 'Store',
     word: 'left running, ended',

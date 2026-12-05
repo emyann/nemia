@@ -310,19 +310,19 @@ describe("`trustRefused` and `folderUnmade`: each refusal of her folder's trust 
   });
 });
 
-describe('`outdatedOf`: her open session runs an older definition where its record holds none or another than the one shipped', () => {
-  const SHIPPED = '0123456789abcdef';
+describe('`outdatedOf`: her open session runs an older definition where its record holds none or another than the one built in', () => {
+  const BUILTIN = '0123456789abcdef';
   test('no record, or a record with no task, is not outdated', () => {
-    assert.equal(outdatedOf(undefined, SHIPPED), false);
-    assert.equal(outdatedOf({ tasks: [] }, SHIPPED), false);
+    assert.equal(outdatedOf(undefined, BUILTIN), false);
+    assert.equal(outdatedOf({ tasks: [] }, BUILTIN), false);
   });
-  test('a task put to rest or seen ended is not outdated: its next filing takes the shipped definition', () => {
-    assert.equal(outdatedOf({ tasks: ['nemia-1'], definition: 'other', rested: '2026-12-05T00:00:00.000Z' }, SHIPPED), false);
-    assert.equal(outdatedOf({ tasks: ['nemia-1'], definition: 'other', stoppedSeen: '2026-12-05T00:00:00.000Z' }, SHIPPED), false);
+  test('a task put to rest or seen ended is not outdated: its next filing takes the built-in definition', () => {
+    assert.equal(outdatedOf({ tasks: ['nemia-1'], definition: 'other', rested: '2026-12-05T00:00:00.000Z' }, BUILTIN), false);
+    assert.equal(outdatedOf({ tasks: ['nemia-1'], definition: 'other', stoppedSeen: '2026-12-05T00:00:00.000Z' }, BUILTIN), false);
   });
-  test('a definition absent or other than the shipped one is outdated, an equal one is not', () => {
-    assert.equal(outdatedOf({ tasks: ['nemia-1'] }, SHIPPED), true);
-    assert.equal(outdatedOf({ tasks: ['nemia-1'], definition: 'other' }, SHIPPED), true);
-    assert.equal(outdatedOf({ tasks: ['nemia-1'], definition: SHIPPED }, SHIPPED), false);
+  test('a definition absent or other than the built-in one is outdated, an equal one is not', () => {
+    assert.equal(outdatedOf({ tasks: ['nemia-1'] }, BUILTIN), true);
+    assert.equal(outdatedOf({ tasks: ['nemia-1'], definition: 'other' }, BUILTIN), true);
+    assert.equal(outdatedOf({ tasks: ['nemia-1'], definition: BUILTIN }, BUILTIN), false);
   });
 });

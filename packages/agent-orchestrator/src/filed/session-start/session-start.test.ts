@@ -110,6 +110,12 @@ describe('filedConfig in a home: where the session starts, the workspace beside 
     assert.deepEqual(named.enabledSkills, ['nemia-design:dep-x']);
     assert.equal(Object.hasOwn(named, 'claude'), false, 'nothing of the dependency plugin is loaded for it');
   });
+  test("a dependency skill whose name the repository's own folder lists is not listed again", () => {
+    const dependencies = { plugin: '/runs/r/dependencies', names: ['shared-name', 'dep-x'] };
+    const skills = { [WS]: ['shared-name'] };
+    const listed = filed(DESIGN, { workspace: WS, start: found({ skills, dependencies }), own: { enabledSkills: [] } });
+    assert.deepEqual(listed.enabledSkills, ['shared-name', 'nemia-dependencies:dep-x']);
+  });
   test('a run with no home is offered its repository skills by the same rule, a list left open staying open', () => {
     const start: StartFound = {
       mcp: false,

@@ -12,7 +12,7 @@ import { writesNothing, type Fenced } from '../../workflow/index.ts';
 import { isRemoteHarness } from '../../harness/harness.ts';
 import type { VolumeNameAmong } from '../../../contracts/volume-name.contract.ts';
 import type { VolumeSwitched } from '../../../contracts/volume-switch.contract.ts';
-import type { PathStays } from '../../../contracts/dependency-skills.contract.ts';
+import type { DependencyPathsRefusal, PathStays } from '../../../contracts/dependency-skills.contract.ts';
 
 /** How a volume is spelled, for a refusal that names both. */
 const SPELLED = '<path|url>:ro to read it, <path|url>:rw to work on it';
@@ -295,12 +295,12 @@ const givenTwice = (paths: readonly string[]) => paths.some((p, i) => paths.slic
  * none given twice (`givenTwice`). Pure: the walk under them is the skills store's.
  * @param paths The declared paths.
  */
-export function dependencyPathsRefusal(paths: readonly string[]) {
+export const dependencyPathsRefusal: DependencyPathsRefusal = (paths) => {
   const bad = paths.find((p) => !pathStays(p));
   if (bad !== undefined)
     return `the dependency skills path ${JSON.stringify(bad)} could leave the volume or walk it whole (absolute, with an empty, \`.\`, \`..\` or \`**\` name, or a backslash): write each as a path from the volume's folder, with /, \`*\` within one name: node_modules/*/skills/*.`;
   return givenTwice(paths) ? 'a dependency skills path is given twice: give each once.' : undefined;
-}
+};
 
 /**
  * A volume with its name: the one its file stores, or the one `volumesNamed` gives it on read.

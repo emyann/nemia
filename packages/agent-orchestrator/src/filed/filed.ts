@@ -279,7 +279,8 @@ const offeredSkills = (found: StartFound | undefined, workspace: string, run: Pa
 /**
  * A step's own harness arguments with the skills it is offered (`offer`) added to its closed list (`enabledSkills`): each folder's names
  * as they are, the run's dependency skills as `<plugin>:<name>` with the plugin's folder added to its harness's `pluginDir`, leaving out
- * a name the step's own plugin already holds, since a skill the agent or step names wins. A list left open (`'default'`) stays open.
+ * a name an offered folder lists (the repository's own is read before its dependencies') or the step's own plugin holds, since a skill
+ * the agent or step names wins. A list left open (`'default'`) stays open.
  * @param own The step's own arguments.
  * @param step The step: its harness.
  * @param offer What the session is offered, or undefined for none.
@@ -289,7 +290,7 @@ function withOffer<Own extends object>(own: Own, step: Pick<StepSpec, 'harness'>
   if (offer === undefined || !Array.isArray(listed)) return own;
   const named = (listed as string[]).filter((entry) => entry.includes(':'));
   const dependencies = offer.dependencies;
-  const taken = (name: string) => named.some((entry) => entry.endsWith(`:${name}`));
+  const taken = (name: string) => offer.names.includes(name) || named.some((entry) => entry.endsWith(`:${name}`));
   const wanted = dependencies?.names.filter((name) => !taken(name)) ?? [];
   const enabledSkills = [...new Set([...listed, ...offer.names, ...wanted.map((name) => `${DEPENDENCY_PLUGIN}:${name}`)])];
   if (dependencies === undefined || !wanted.length) return { ...own, enabledSkills };
@@ -302,9 +303,9 @@ function withOffer<Own extends object>(own: Own, step: Pick<StepSpec, 'harness'>
 }
 
 /**
- * A step's own harness arguments for a session in the home: its
- * harness's settings given the folders whose memory files are skipped (`skipped.excludes`, added to those the settings already skip,
- * under the setting its harness reads them by, `skipped.key`) where an added folder's load. A list left open (`'default'`) stays open.
+ * A step's own harness arguments for a session in the home: its harness's settings given the folders whose memory files are skipped
+ * (`skipped.excludes`, added to those the settings already skip, under the setting its harness reads them by, `skipped.key`) where an
+ * added folder's load. A list left open (`'default'`) stays open.
  * Settings given as a file, which nothing rewrites, or that are no object, are left as they are, and the answer says the folders could
  * not be skipped (`skipped: false`), so the filing loads no added folder's memory file.
  */
@@ -314,18 +315,17 @@ function inHomeOwn<Own extends object>(
   skipped: { key: string | undefined; excludes: readonly string[] },
 ) {
   const { key, excludes } = skipped;
-  const withSkills = own;
-  if (!excludes.length) return { own: withSkills, skipped: true };
-  if (key === undefined) return { own: withSkills, skipped: false };
+  if (!excludes.length) return { own, skipped: true };
+  if (key === undefined) return { own, skipped: false };
   const harness = step.harness ?? DEFAULT_HARNESS;
-  const rendered: unknown = Reflect.get(withSkills, harness);
+  const rendered: unknown = Reflect.get(own, harness);
   const flags = typeof rendered === 'object' && rendered !== null ? rendered : {};
   const parsed = settingsObject('settings' in flags ? flags.settings : undefined);
-  if (parsed === undefined) return { own: withSkills, skipped: false };
+  if (parsed === undefined) return { own, skipped: false };
   const kept: unknown = parsed[key];
   const before = Array.isArray(kept) ? kept.filter((e): e is string => typeof e === 'string') : [];
   const settings = JSON.stringify({ ...parsed, [key]: [...new Set([...before, ...excludes])] });
-  return { own: { ...withSkills, [harness]: { ...flags, settings } }, skipped: true };
+  return { own: { ...own, [harness]: { ...flags, settings } }, skipped: true };
 }
 
 /** A harness's settings given inline as a JSON object, read; none given reads as an empty one, and a file or no object as undefined. */

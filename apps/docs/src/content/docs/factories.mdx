@@ -54,9 +54,9 @@ nemia delete volumes/notes -n pipao                         # take a volume off,
   `nemia factory upgrade` keep them. `nemia get factories` shows what the factory works on, and `nemia get factories -o wide` lists its volumes. The
   factory's Settings page on the board lists each volume with its mark, adds one from a path or URL with its mode, and removes one with
   Remove.
-- **Each volume has two switches**, for the sessions that start in the factory's home. `claudeMd: true` loads the volume's `CLAUDE.md`
-  files (off by default), and `skills: false` hides the skills in its `.claude/skills` (on by default). A repository's skills are offered
-  to the runs that work in it, and a read-only volume's to every run. Set them in the volume's file when you apply it, or later by the volume's name (`nemia get volumes -n <factory>` lists the names):
+- **Each volume has two switches.** `claudeMd: true` loads the volume's `CLAUDE.md` files into the sessions that start in the factory's
+  home (off by default), and `skills: false` hides the skills in its `.claude/skills` from every run (on by default). A repository's
+  skills are offered to the runs that work in it, and a read-only volume's to every run. Set them in the volume's file when you apply it, or later by the volume's name (`nemia get volumes -n <factory>` lists the names):
   `nemia apply -f volume.yaml -n pipao` with `claudeMd: true` in the Volume named `notes`. A switch you don't set keeps its value. The Settings page shows both switches
   on each volume, explains what each does, and flips one when you click it. Like every volume setting, they affect runs started after
   the change, and no proposal changes them.

@@ -203,8 +203,17 @@ export function skillRootsOf(workflowDir: string, places: Places = {}) {
   return [...base.slice(0, 1).map(plain), ...volumeRoots, ...base.slice(1).map((root, i) => plain(root, i + 1))] satisfies SkillRoot[];
 }
 
-/** The folders of a volume's dependency skills that were read, each with the volume whose folder its links stay inside (`checkoutOf`). */
+/**
+ * The folders of a volume's dependency skills the lookup gave, each with the volume whose folder its links stay inside (`checkoutOf`).
+ * Every reader is handed a folder by the lookup, which walks the volume's declared paths afresh each time and sets the folders it finds
+ * here, dropping the volume's earlier ones, so a folder read is judged against the volume that holds it now.
+ */
 const DEPENDENCY_BOUNDS = new Map<string, string>();
+
+/** Drops the folders of the volume at `volume` that were given before, so a new walk sets those it finds. */
+const forgetBounds = (volume: string) => {
+  for (const [folder, bounded] of DEPENDENCY_BOUNDS) if (bounded === volume) DEPENDENCY_BOUNDS.delete(folder);
+};
 
 /** The folders of `dir` the part `part` of a declared path names: those `*` matches, a hidden one never, or the one folder it spells. */
 const stepInto = (dir: string, part: string) =>
@@ -226,6 +235,7 @@ const stepInto = (dir: string, part: string) =>
  */
 export function dependencySkillsOf(volume: string, name: string | undefined, paths: readonly string[]) {
   const found = new Map<string, Array<{ at: string; real: string }>>();
+  forgetBounds(volume);
   for (const declared of paths) {
     const folders = declared.split('/').reduce((level, part) => level.flatMap((dir) => stepInto(dir, part)), [volume]);
     for (const at of folders) {

@@ -1,6 +1,6 @@
 /**
  * A path a volume declares its dependencies' skills under (agent-orchestrator, src/factory/volume/volume.ts, `pathStays`, which
- * `dependencyPathsRefusal` asks of each declared path before it refuses one given twice, a plain comparison its tests hold): a path from
+ * `dependencyPathsRefusal` asks of each declared path, and the refusal of a path given twice): a path from
  * the volume's folder whose last name is a skill's folder, `*` standing for any run of characters within one name
  * (`node_modules/*\/skills/*`, `node_modules/@*\/*\/skills/*`). Nemia reads no manifest and knows no ecosystem: the person says where, on
  * the volume in the factory's own file. A path is refused when it could leave the volume or walk it whole: absolute, with an empty, `.`
@@ -43,3 +43,36 @@ const pathStaysSpec = spec<(p: string) => boolean>({
 
 /** The function's type, which the code takes: it then imports nothing of tsverify. */
 export type PathStays = Implementation<typeof pathStaysSpec>;
+
+/** Whether the paths at `i` and `j`, where both are there, are two paths. */
+const apart = (paths: readonly string[], i: number, j: number) => {
+  const a = paths.at(i);
+  const b = paths.at(j);
+  return a === undefined || b === undefined || a !== b;
+};
+
+/** Whether no path is given twice, each pair written out for the solver. */
+const given = (paths: readonly string[]) =>
+  apart(paths, 0, 1) && apart(paths, 0, 2) && apart(paths, 0, 3) && apart(paths, 1, 2) && apart(paths, 1, 3) && apart(paths, 2, 3);
+
+const dependencyPathsRefusalSpec = spec<(paths: readonly string[]) => string | undefined>({
+  /** Bounded for the solver: a volume declares a handful of paths. */
+  requires: ({ input: [paths] }) => paths.length <= 4,
+  ensures: {
+    refusesALeavingPath: {
+      description: 'The paths are refused where one could leave the volume or walk it whole',
+      condition: ({ input: [paths], output }) => output !== undefined || paths.every(stays),
+    },
+    refusesAPathTwice: {
+      description: 'The paths are refused where one is given twice',
+      condition: ({ input: [paths], output }) => output !== undefined || given(paths),
+    },
+    refusesNothingElse: {
+      description: 'Every other list is taken: the paths are refused only for one of those two reasons',
+      condition: ({ input: [paths], output }) => output === undefined || !paths.every(stays) || !given(paths),
+    },
+  },
+});
+
+/** The function's type, which the code takes: it then imports nothing of tsverify. */
+export type DependencyPathsRefusal = Implementation<typeof dependencyPathsRefusalSpec>;

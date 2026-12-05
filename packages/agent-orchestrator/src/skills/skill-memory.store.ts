@@ -9,8 +9,9 @@
  * package's own skills last, the place's (`PLACE_SKILLS`) then the builtin ones (`BUILTIN_SKILLS`), as `skillsFor` reads them — the
  * stand-in holds none of its own. A skill held is
  * its SKILL.md, written through the renders the files write through (`renderSkill`, `withPreload`), and the text files a whole write gave
- * beside it, replaced whole by the next that gives them; a link, a file that is not text and a skill named with its repository's folder
- * (`folder:name`) are the files' to read.
+ * beside it, replaced whole by the next that gives them; a link, a file that is not text, a skill named with its repository's folder
+ * (`folder:name`), a skill a volume's dependencies ship (`dependencySkills`, read from the volume's folder) and a skill named in a volume
+ * (`name@volume`) are the files' to read: it holds no volume's folder.
  */
 import { versionDigest } from '../digest/digest.ts';
 import path from 'node:path';

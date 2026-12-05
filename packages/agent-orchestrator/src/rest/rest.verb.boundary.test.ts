@@ -31,7 +31,7 @@ test('a feed that refuses clears the memo, forgets its place, and answers false'
 
 test('a feed that answers expired clears the memo and moves its cursor on', () => {
   const memo = held();
-  const expired = feeding((() => Effect.succeed({ entries: [], cursor: 10, expired: 5 })) as unknown as Engine['feed']);
+  const expired = feeding(() => Effect.succeed({ entries: [], cursor: 10, expired: 5 }));
   assert.equal(Effect.runSync(followedFeed(expired, memo)), true);
   assert.equal(memo.runs.size, 0);
   assert.equal(memo.cursor, 10);

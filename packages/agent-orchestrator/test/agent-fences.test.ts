@@ -1537,7 +1537,6 @@ test('her fence lets every read verb through unasked, nemia get and explain amon
     'nemia get factories',
     'nemia get agents -n f',
     'nemia record r-1 --include lines',
-    'nemia capabilities --factory f',
     'nemia factory commands f',
     'nemia factory server sign-in f s',
     'nemia workflows keys',

@@ -27,7 +27,6 @@
 /** Each test file by its path from the repository root, and the lines of it that expect a whole sentence of what the code said. */
 export const PINNED_WORDS: Readonly<Record<string, number>> = {
   'apps/api/src/asks/gate.test.ts': 2,
-  'apps/api/src/capabilities/capabilities.test.ts': 15,
   'apps/api/src/decide/decision.test.ts': 1,
   'apps/api/src/factory/factories.test.ts': 1,
   'apps/api/src/gauges/feed.test.ts': 1,
@@ -52,7 +51,6 @@ export const PINNED_WORDS: Readonly<Record<string, number>> = {
   'apps/web/test/asks.test.ts': 3,
   'apps/web/test/chat.test.ts': 3,
   'apps/web/test/components-agent.test.ts': 1,
-  'apps/web/test/components-step.test.ts': 1,
   'apps/web/test/components-workflow.test.ts': 2,
   'apps/web/test/contrast.test.ts': 1,
   'apps/web/test/conversation.test.ts': 6,

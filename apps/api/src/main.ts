@@ -23,6 +23,7 @@
  * repository (`repoOf`) — an install's the folder it was built from, none for an address, where it ticks in the folder it runs in — which
  * is the tick's folder alone: no request is placed on it.
  */
+import fs from 'node:fs';
 import { serve } from '@hono/node-server';
 import { Context, Effect } from 'effect';
 import {
@@ -41,7 +42,7 @@ import {
 } from 'agent-orchestrator';
 import { app, runtime } from './app.ts';
 import type { Services } from './layer.ts';
-import { repoOf } from './capabilities/capabilities.ts';
+import { repoOf } from './server/repo.ts';
 import { acknowledgedHost, argsOf, hostOf, leaseHostOf, portOf, SERVER_TIMEOUTS } from './port.ts';
 import { STEP_FOLLOWS } from './steps/following.ts';
 import { daemonQuota, QuotaAsker } from './gauges/quota.ts';
@@ -116,7 +117,7 @@ const listening = Effect.acquireRelease(
  * The folder the pass ticks in: the api's repository, else, for an api with none (`repoOf`), where it runs, as `tickRun` given none. The
  * tick's alone: a request is placed by its factory (`placeFor`).
  */
-const tickedIn = repoOf(process.env, running) ?? process.cwd();
+const tickedIn = repoOf(process.env, (at) => fs.statSync(at, { throwIfNoEntry: false })?.isDirectory() ?? false, running) ?? process.cwd();
 
 const asked = args;
 if (!asked.ticks) await Effect.runPromise(Effect.scoped(Effect.andThen(listening, Effect.never))).catch(fail);

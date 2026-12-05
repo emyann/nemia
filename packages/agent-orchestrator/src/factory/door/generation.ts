@@ -32,6 +32,7 @@ const specKey = (factory: Factory) =>
     factory.volumes.map((v) => [v.path, v.readOnly, v.origin ?? null]),
     factory.harnessSettings ?? null,
     factory.costLines ?? null,
+    factory.skillOverrides ?? null,
     factory.workflowRepos ?? null,
     factory.revisions ?? null,
     factory.template ?? null,

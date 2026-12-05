@@ -174,6 +174,13 @@ Another repository's skills are never offered, but a step can name them. A read-
 run. A factory with no home follows the same rule, with layers 2 and 3. Every other skill is turned off, so a step never sees a skill that
 was given to another step.
 
+A factory's Skills page lists every skill the factory reaches, once each, with where it is held (the home, a volume, your library, or Nemia's
+own) and which sessions are offered it: every run, the runs in its repository, or only the steps and agents that name it. `nemia get
+skills -n <factory>` lists the same, and the page sorts by any column. Each row has a switch. A skill turned off is no longer offered to
+the sessions of runs started after that, and a run already going keeps what it began with. A step or an agent that names the skill still
+gets it. The switch holds on a harness that takes a closed list of skills for a session (Claude Code does); on another harness the skill is still loaded, though the page says it is named only. A skill the home turns off in its own `.claude/settings.json` (`skillOverrides`) shows as off there, and its switch is held, since
+the home changes by a proposal.
+
 ## What an agent is told: five layers
 
 An agent's instructions come in five layers, each written by whoever owns it:

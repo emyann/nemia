@@ -198,6 +198,20 @@ export const placedVolumes = (factory: Pick<Factory, 'volumes'> | undefined) =>
       }));
 
 /**
+ * The volumes of `factory` as its skills library reads them (`volumeSkillsOf`): each with its name, folder, whether it is read-only, its
+ * skills switch (absent is on) and its dependency skill paths.
+ * @param factory The factory, by its volumes.
+ */
+export const libraryVolumesOf = (factory: Pick<Factory, 'volumes'>) =>
+  factoryVolumesNamed(factory).map(({ name, path: at, readOnly, skills, dependencySkills }) => ({
+    name,
+    path: at,
+    readOnly,
+    switchedOn: skills !== false,
+    ...(dependencySkills === undefined ? {} : { dependencySkills }),
+  }));
+
+/**
  * The name a volume of `path` is stored under at `nemia apply -f volume.yaml -n <factory>`, among `volumes`, the factory's
  * others: its own where one of
  * that path is named already (a second add replaces it, and a link to it stays), else the first its folder gives it that none of them

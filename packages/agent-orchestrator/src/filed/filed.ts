@@ -16,6 +16,7 @@ import { splitServers, type FactoryServer, type FactoryServers } from '../factor
 import type { HandedRunMounts } from '../../contracts/handed-runs.contract.ts';
 import type { HandedRunFolders } from '../../contracts/handed-folders.contract.ts';
 import { handedFolders } from './handed-folders/handed-folders.ts';
+import { offeredNamesOf } from '../skills/skills.ts';
 import { inWorkspace, memoryFilesOf, offeredSkillFolders, sessionStart } from './session-start/session-start.ts';
 import { DEPENDENCY_PLUGIN } from '../step/step.ts';
 import type { SkillSource } from '../../contracts/session-home.contract.ts';
@@ -48,14 +49,14 @@ export type { HandedRunFolders } from '../../contracts/handed-folders.contract.t
  * `budgetUsd` is the harness's own cap, and whether the step went over is this package's (`ownStatus`). Pure.
  * @param step The step to file, as the run froze it.
  * @param steps Every step of the run's workflow, as the run froze them.
- * @param run The run's record: its gates, mounts, volumes, harness settings and labels.
+ * @param run The run's record: its gates, mounts, volumes, harness settings, labels and the skills the factory turned off.
  * @param t What the filing chooses and the caller read for it: the model and cap, the run's folders, the harness's own arguments, the
  * deny list and the factory's servers.
  */
 export const filedConfig = <Own extends object>(
   step: StepSpec,
   steps: readonly StepSpec[],
-  run: Pick<Run, 'gates' | 'mounts' | 'volumes' | 'harnessSettings' | 'labels'> & Partial<Pick<Run, 'worked'>>,
+  run: Pick<Run, 'gates' | 'mounts' | 'volumes' | 'harnessSettings' | 'labels'> & Partial<Pick<Run, 'worked' | 'skillsOff'>>,
   t: {
     model: string | undefined;
     budgetUsd: number | undefined;
@@ -133,7 +134,7 @@ export const filedConfig = <Own extends object>(
  */
 const placedOf = (
   step: StepSpec,
-  run: Pick<Run, 'harnessSettings'> & Partial<Pick<Run, 'worked' | 'mounts' | 'volumes'>>,
+  run: Pick<Run, 'harnessSettings'> & Partial<Pick<Run, 'worked' | 'mounts' | 'volumes' | 'skillsOff'>>,
   t: { workspace?: string; start?: StartFound },
   others: Mount[],
 ) => {
@@ -257,9 +258,14 @@ type SkillOffer = { names: readonly string[]; dependencies: { plugin: string; na
  * its switch; never another repository's. What the step's agent and step name is its own plugin's, which no offer takes away.
  * @param found What the filing found on disk of where the session starts, or undefined where the run froze none.
  * @param workspace The step's workspace, the run's repository's.
- * @param run The run: the switches of its repository and its volumes, and the other repositories it mounts.
+ * @param run The run: the switches of its repository and its volumes, the other repositories it mounts, and the skills the factory
+ *   turned off.
  */
-const offeredSkills = (found: StartFound | undefined, workspace: string, run: Partial<Pick<Run, 'worked' | 'mounts' | 'volumes'>>) => {
+const offeredSkills = (
+  found: StartFound | undefined,
+  workspace: string,
+  run: Partial<Pick<Run, 'worked' | 'mounts' | 'volumes' | 'skillsOff'>>,
+) => {
   if (found === undefined) return undefined;
   const worked = run.worked?.skills !== false;
   const sources: SkillSource[] = [
@@ -270,9 +276,17 @@ const offeredSkills = (found: StartFound | undefined, workspace: string, run: Pa
     ...(run.mounts ?? []).map((m) => ({ path: m.path, layer: 'another-repository' as const, switchedOn: m.skills !== false })),
   ].filter((s, i, all) => all.findIndex((t) => t.path === s.path) === i);
   const offered = offeredSkillFolders(sources);
+  const off = run.skillsOff ?? [];
+  const dependencies =
+    found.dependencies !== undefined && offered.includes(found.dependencies.plugin)
+      ? { plugin: found.dependencies.plugin, names: offeredNamesOf(found.dependencies.names, off) }
+      : undefined;
   return {
-    names: [...new Set(offered.flatMap((folder) => found.skills[folder] ?? []))],
-    dependencies: found.dependencies !== undefined && offered.includes(found.dependencies.plugin) ? found.dependencies : undefined,
+    names: offeredNamesOf(
+      offered.flatMap((folder) => found.skills[folder] ?? []),
+      off,
+    ),
+    dependencies,
   } satisfies SkillOffer;
 };
 

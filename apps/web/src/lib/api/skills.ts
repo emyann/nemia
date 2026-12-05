@@ -3,7 +3,15 @@
  * page as a `SkillDetail` — a builtin skill copied into your library, and one of yours written on the board, through the Skill object.
  */
 import { queryOptions } from '@tanstack/react-query';
-import { DEFAULT_NAMESPACE, type DefinitionOrigin, type Skill, type SkillList } from 'objects';
+import {
+  DEFAULT_NAMESPACE,
+  type DefinitionOrigin,
+  type Skill,
+  type SkillHeldIn,
+  type SkillList,
+  type SkillOff,
+  type SkillReach,
+} from 'objects';
 import { skills as served, type Refuse } from './objects.ts';
 import { namespaceOf } from './namespace.ts';
 import { cardEntryOf, originWord, type AgentSkill, type SkillCost, type SkillSource } from './library.ts';
@@ -64,6 +72,44 @@ const skillsInQuery = (namespace: string) =>
           return { from, dir: skills[0] ? parentOf(skills[0].dir) : null, skills };
         }),
       ) satisfies Promise<SkillPlace[]>,
+  });
+
+/**
+ * One skill of a factory's library as its Skills page draws it: its name and what it is for, where it comes from (`origin`, which its
+ * page is read by), where it is held and by which volume, which sessions are offered it, who turned it off, and the agents that name it.
+ */
+export type FactorySkillRow = {
+  name: string;
+  description: string | null;
+  origin: DefinitionOrigin;
+  heldIn: SkillHeldIn;
+  volume: string | null;
+  reach: SkillReach;
+  off: SkillOff | null;
+  usedBy: string[];
+};
+
+/** A Skill, as the factory's Skills page lists it (`FactorySkillRow`). */
+const factorySkillRowOf = (skill: SkillList['items'][number]) =>
+  ({
+    name: skill.metadata.name,
+    description: skill.spec.description ?? skill.status.entry?.description ?? null,
+    origin: skill.status.origin,
+    heldIn: skill.status.heldIn,
+    volume: skill.status.volume,
+    reach: skill.status.reach,
+    off: skill.status.off,
+    usedBy: [...new Set(skill.status.usedBy.map((user) => user.name))],
+  }) satisfies FactorySkillRow;
+
+/**
+ * Every skill a factory reaches, once each, with where it is held and which sessions are offered it: the table of its Skills page.
+ * @param factory The factory's name.
+ */
+export const factorySkillTableQuery = (factory: string) =>
+  queryOptions({
+    queryKey: ['skills', 'table', factory],
+    queryFn: async () => (await served.list(namespaceOf(factory))).map(factorySkillRowOf) satisfies FactorySkillRow[],
   });
 
 /**

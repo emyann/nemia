@@ -62,8 +62,8 @@ async function underHeader(page: Page) {
   await expectVisible(header.locator('[data-page-name]').getByText(PLACE, { exact: true }), `the header names the place, ${PLACE}`);
   await expectTexts(
     frameTabsOf(page, PLACE).getByRole('tab'),
-    ['Server', 'Capabilities', 'Setup', 'Tokens', 'Roles'],
-    'the strip holds Server, Capabilities, Setup, Tokens, then Roles',
+    ['Server', 'Setup', 'Tokens', 'Roles'],
+    'the strip holds Server, Setup, Tokens, then Roles',
   );
   await expectTab(page, 'Server', 'on /settings the Server tab is selected');
   const top = (await header.boundingBox())!;
@@ -82,26 +82,22 @@ async function clicks(page: Page) {
   await page.goto(new URL('/settings?bar=gauges', page.url()).href);
   await idle(page);
   await expectVisible(page.locator('aside[data-bar="gauges"]'), "the machine's gauges are shown in the frame's side sheet");
-  await tabOf(page, 'Capabilities').click();
-  await expectTab(page, 'Capabilities', 'a click on Capabilities selects it');
-  expectAt(page, '/capabilities', 'and opens its own address, which carries no bar');
+  await tabOf(page, 'Setup').click();
+  await expectTab(page, 'Setup', 'a click on Setup selects it');
+  expectAt(page, '/setup', 'and opens its own address, which carries no bar');
   await expectCount(page.locator('aside[data-bar]'), 0, 'the side sheet is closed');
-  await expectVisible(
-    page.locator('[data-unread="several-factories"]'),
-    "the Capabilities page is drawn in the tab's panel: with All picked on the seed's several factories, it asks for one",
-  );
   await idle(page);
-  await nextVisit(page, (again) => expectTab(again, 'Capabilities', 'a next visit to /capabilities opens the Capabilities tab'));
+  await nextVisit(page, (again) => expectTab(again, 'Setup', 'a next visit to /setup opens the Setup tab'));
 }
 
 /** The arrow keys move between the tabs without opening one; Enter opens the one in focus, once. */
 async function keys(page: Page) {
-  await tabOf(page, 'Capabilities').focus();
+  await tabOf(page, 'Setup').focus();
   await page.keyboard.press('ArrowLeft');
   const focused = await page.evaluate(() => document.activeElement?.textContent?.trim());
   if (focused !== 'Server') throw new Refused(`ArrowLeft moves the focus to Server — it is on ${focused}`);
-  await expectTab(page, 'Capabilities', 'and opens nothing: Capabilities is still selected');
-  expectAt(page, '/capabilities', 'and the address is unchanged');
+  await expectTab(page, 'Setup', 'and opens nothing: Setup is still selected');
+  expectAt(page, '/setup', 'and the address is unchanged');
   const before = await page.evaluate(() => history.length);
   await page.keyboard.press('Enter');
   await expectTab(page, 'Server', 'Enter on Server selects it');
@@ -110,8 +106,8 @@ async function keys(page: Page) {
   const after = await page.evaluate(() => history.length);
   if (after !== before + 1) throw new Refused(`Enter opens the tab once — history grew by ${after - before}`);
   await page.goBack();
-  await expectTab(page, 'Capabilities', 'one step back is Capabilities again');
-  expectAt(page, '/capabilities', 'at its own address');
+  await expectTab(page, 'Setup', 'one step back is Setup again');
+  expectAt(page, '/setup', 'at its own address');
   await idle(page);
 }
 
@@ -133,7 +129,7 @@ async function onPhone(page: Page) {
 
 export default {
   /**
-   * The frame's tabs: Settings is one destination in the rail with a tab each, Settings, Capabilities, Setup, Tokens and Roles, in a strip
+   * The frame's tabs: Settings is one destination in the rail with a tab each, Settings, Setup, Tokens and Roles, in a strip
    * under the top bar and above the page. A tab is its own address: a click opens it, closing the side sheet, and a next visit opens
    * the same tab. The arrow keys move between the tabs without opening one, and Enter opens one, once. The Library has a strip of its
    * own, Library, Agents and skills and Workflows: a press on one tab opens its page, the rail and the header saying Library. A page

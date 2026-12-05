@@ -1,7 +1,7 @@
 /**
  * The Factory's and the inbox's reads as the api answers them, every key the board reads: an inbox entry (`inboxEntry`), the Card it is
  * made of (`cardObject`, in a `CardList` by `cardList`), a card's page
- * (`cardPage`), what the repository offers (`capabilities`, its steps from `stepReach`), the quota (`quota`), the cap and the last pass
+ * (`cardPage`), the quota (`quota`), the cap and the last pass
  * (`ceilings`) and the daemon (`daemon`); a factory and its parts as objects — the `Factory` (`factoryObject`, in a `FactoryList` by
  * `factoryList`), its lines (`factoryCommands`), a `Schedule`, an `McpServer` and a `Hire`. Each takes keys to put over its own.
  */
@@ -17,7 +17,6 @@ import type {
   Schedule,
   ScheduleList,
 } from 'objects';
-import type { Capabilities, StepReach } from '../src/lib/api/capabilities.ts';
 import type { Ceilings, PassCost } from '../src/lib/api/ceilings.ts';
 import type { Daemon } from '../src/lib/api/daemon.ts';
 import type { InboxEntry } from '../src/lib/api/inbox.ts';
@@ -90,133 +89,6 @@ export const cardList = (...items: Card[]) =>
     metadata: { counts: { notStarted: 0, blocked: 0, waiting: 0, working: 0, done: 0, failed: 0, cancelled: 0 }, labelsInUse: [] },
     items,
   }) satisfies CardList;
-
-/** What a Claude Code step gets, every list with a row and every null a value. */
-export const stepReach = (extra: Partial<StepReach> = {}) =>
-  ({
-    workflow: 'build',
-    from: 'repo',
-    step: 'implement',
-    harness: 'claude',
-    claudeCode: true,
-    fence: {
-      tools: null,
-      disallowedTools: ['Bash(git push *)'],
-      allowedTools: ['Bash(npm test)'],
-      permissionMode: 'dontAsk',
-      sandbox: null,
-      effort: 'high',
-      mcp: [],
-    },
-    tools: {
-      from: 'measured',
-      names: ['Read', 'Edit'],
-      inferred: ['Read'],
-      removed: [{ name: 'CronCreate', rule: 'Cron*', source: '.claude/settings.json', of: 'Cron*' }],
-    },
-    skills: { names: ['look'], why: null },
-    mcp: [
-      {
-        server: 'playwright',
-        tools: [
-          { name: 'browser_click', denied: null, asks: { rule: 'mcp__playwright', source: '.claude/settings.json' }, allowed: false },
-        ],
-        why: null,
-      },
-      { server: 'quiet', tools: null, why: 'not asked' },
-    ],
-    denied: [{ rule: 'Bash(git push *)', source: 'the step' }],
-    asked: [{ rule: 'mcp__playwright', source: '.claude/settings.json' }],
-    allowed: {
-      rules: ['Bash(npm test)'],
-      takenBack: [{ rule: 'Bash(git *)', by: { rule: 'Bash(git push *)', source: 'the step' } }],
-      asked: [{ rule: 'mcp__playwright__*', by: { rule: 'mcp__playwright', source: '.claude/settings.json' } }],
-      unused: ['WebFetch'],
-      bash: [{ rule: 'Bash(npm *)', command: 'npm *', except: ['npm publish'], asks: ['npm login'] }],
-      exceptions: [{ rule: 'Bash(npm *)', except: ['npm publish'], asks: ['npm login'] }],
-      dontAsk: true,
-      askDenier: 'dontAsk',
-      why: null,
-    },
-    readOnly: [{ command: 'cat', measured: true, denied: null, asks: { rule: 'Bash', source: '.claude/settings.json' } }],
-    ...extra,
-  }) satisfies StepReach;
-
-/** A step off Claude Code: nothing measured, so every reach it has no measure of is null. */
-const codexReach = () =>
-  stepReach({
-    step: 'review',
-    harness: 'codex',
-    claudeCode: false,
-    fence: { ...stepReach().fence, permissionMode: null, sandbox: 'read-only' },
-    tools: null,
-    skills: null,
-    mcp: null,
-    readOnly: null,
-    allowed: { ...stepReach().allowed, askDenier: 'a job', why: 'no settings' },
-  }) satisfies StepReach;
-
-/** What the repository offers, with a server that answered and one that was not asked. */
-export const capabilities = (extra: Partial<Capabilities> = {}) =>
-  ({
-    repo: '/work/repo',
-    skills: [{ name: 'look', description: null, source: '.claude/skills/look/SKILL.md' }],
-    agents: [{ name: 'ada', description: 'The engineer.', source: 'workflows/agents/ada.md' }],
-    mcp: [
-      {
-        name: 'playwright',
-        source: '.mcp.json',
-        type: 'stdio',
-        command: 'npx',
-        args: ['@playwright/mcp'],
-        url: null,
-        enabled: true,
-        tools: [{ name: 'browser_click', description: 'Click.', denied: null }],
-        error: null,
-        notAsked: null,
-        checkedAt: '2026-09-30T05:00:00.000Z',
-        factoryState: null,
-      },
-      {
-        name: 'remote',
-        source: '.mcp.json',
-        type: 'http',
-        command: null,
-        args: [],
-        url: 'https://example.com/mcp',
-        enabled: false,
-        tools: null,
-        error: null,
-        notAsked: 'not enabled',
-        checkedAt: null,
-        factoryState: 'needs-auth',
-      },
-    ],
-    denied: [{ rule: 'Bash(git push *)', source: '.claude/settings.json' }],
-    asked: [{ rule: 'mcp__playwright', source: '.claude/settings.json' }],
-    allowed: [{ rule: 'Bash(npm test)', source: '.claude/settings.json' }],
-    warnings: ['.mcp.json does not read'],
-    measured: {
-      harness: 'Claude Code',
-      version: '2.1.270',
-      measuredAt: '2026-09-14',
-      source: 'docs/plan-hold-the-bar.md',
-      tools: ['Agent', 'WebFetch'],
-      inferred: [{ name: 'Bash', why: 'on the fenced' }],
-      lacks: ['AskUserQuestion'],
-    },
-    readOnly: {
-      harness: 'Claude Code',
-      version: '2.1.272',
-      measuredAt: '2026-09-15',
-      source: 'a review',
-      measured: ['cat'],
-      documented: ['git'],
-      docs: 'read 2026-09-16',
-    },
-    steps: [stepReach(), codexReach()],
-    ...extra,
-  }) satisfies Capabilities;
 
 /** A window of the plan, used past its mark. */
 const window = (extra: Partial<QuotaWindow> = {}) =>

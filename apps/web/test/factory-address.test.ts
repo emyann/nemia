@@ -37,7 +37,6 @@ describe('factoryRedirect: each address of before the factory’s paths reaches 
       ['/workflows', '/factories/kit/workflows'],
       ['/workflows/repo/dev', '/factories/kit/workflows/repo/dev'],
       ['/workflows/repo/dev/review', '/factories/kit/workflows/repo/dev/review'],
-      ['/capabilities', '/factories/kit/skills'],
       ['/agents', '/factories/kit/agents'],
       ['/agents/factory/scribe', '/factories/kit/agents/scribe'],
       ['/agents/skills/factory/tidy', '/factories/kit/skills/tidy'],

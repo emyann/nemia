@@ -7,7 +7,6 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import {
-  CAPABILITIES_WORDS,
   CommandRefused,
   FACTORY_COMMANDS_WORDS,
   FACTORY_SERVER_SIGN_IN_WORDS,
@@ -67,7 +66,6 @@ test('each read takes --json and its positionals, and is a read that writes noth
     assert.equal(words.served?.length, 1, `${words.name} links the one endpoint it reads`);
   }
   assert.deepEqual(argsOf(FACTORY_SERVER_SIGN_IN_WORDS, ['f', 's']), { factory: 'f', server: 's' });
-  assert.deepEqual(argsOf(CAPABILITIES_WORDS, ['--factory', 'f', '--repo', '/r']), { factory: 'f', repo: '/r' });
 });
 
 test('REFUSED: each read refuses a stray flag, a word past its positionals, and a positional left out', () => {

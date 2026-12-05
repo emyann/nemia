@@ -171,6 +171,9 @@ const filedOf = Effect.fn('filedOf')(function* (listing: FactoryListing, home: s
       ...(dependencySkills === undefined ? {} : { dependencySkills: [...dependencySkills] }),
     })),
     ...harnessSettingsOf(listing.harnessSettings),
+    ...(listing.skillOverrides === undefined || Object.keys(listing.skillOverrides).length === 0
+      ? {}
+      : { skillOverrides: { ...listing.skillOverrides } }),
     ...(listing.costLines === undefined || Object.keys(listing.costLines).length === 0 ? {} : { costLines: { ...listing.costLines } }),
     ...(listing.workflowRepos === undefined || Object.keys(listing.workflowRepos).length === 0
       ? {}

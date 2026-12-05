@@ -22,7 +22,7 @@ const BEFORE = `${AT}/runs`;
  * Each old address, as a link of before the factory's paths wrote it, beside the path and search it reaches and the sidebar's place lit
  * there.
  */
-const OLD: ReadonlyArray<[string, string, 'Runs' | 'Inbox' | 'Workflows' | 'Agents' | 'Skills']> = [
+const OLD: ReadonlyArray<[string, string, 'Runs' | 'Inbox' | 'Workflows' | 'Agents']> = [
   [`/?factory=${FACTORY}`, `${AT}/runs`, 'Runs'],
   [AT, `${AT}/runs`, 'Runs'],
   [`/runs?factory=${FACTORY}&l=a%3Db`, `${AT}/runs?l=a%3Db`, 'Runs'],
@@ -31,7 +31,6 @@ const OLD: ReadonlyArray<[string, string, 'Runs' | 'Inbox' | 'Workflows' | 'Agen
   [`/workflows?factory=${FACTORY}`, `${AT}/workflows`, 'Workflows'],
   [`/workflows/repo/${WORKFLOW}?factory=${FACTORY}`, `${AT}/workflows/repo/${WORKFLOW}`, 'Workflows'],
   [`/workflows/repo/${WORKFLOW}/review?factory=${FACTORY}`, `${AT}/workflows/repo/${WORKFLOW}/review`, 'Workflows'],
-  [`/capabilities?factory=${FACTORY}`, `${AT}/skills`, 'Skills'],
   [`/agents?factory=${FACTORY}`, `${AT}/agents`, 'Agents'],
   [`/agents/repo/${AGENT.name}?factory=${FACTORY}`, `${AT}/agents/${AGENT.name}?from=repo`, 'Agents'],
 ];

@@ -128,6 +128,12 @@ export const FactorySpec = Schema.Struct({
         "The dollars a run of each workflow should stay under, all tries and rounds included, by the workflow's name; absent where it sets none.",
     }),
   ),
+  skillOverrides: Schema.optionalKey(
+    Schema.Record(Schema.String, Schema.Literal('off')).annotate({
+      description:
+        'The skills it turned off, by name, each `off`: offered to no session of its runs, while a step or an agent that names one still gets it; absent where it turned none off.',
+    }),
+  ),
   workflowRepos: Schema.optionalKey(
     Schema.Record(Schema.String, Schema.String).annotate({
       description:

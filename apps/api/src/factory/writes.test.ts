@@ -80,6 +80,38 @@ describe('a person writes a factory whole by PUT, at the version it was read at;
     assert.deepEqual((JSON.parse(fileOf('mill') ?? '{}') as { costLines?: unknown }).costLines, { alpha: 5 });
   });
   s.test(
+    'a skill turned off is written in the file under skillOverrides, served back, and taken off by a write that leaves it out',
+    async () => {
+      const was = await read('mill');
+      const off = await answered<Factory>(
+        send('PUT', '/api/factories/mill', {
+          metadata: { resourceVersion: was.metadata.resourceVersion },
+          spec: { ...was.spec, skillOverrides: { tidy: 'off' } },
+        }),
+      );
+      assert.deepEqual(off.spec.skillOverrides, { tidy: 'off' });
+      assert.deepEqual((JSON.parse(fileOf('mill') ?? '{}') as { skillOverrides?: unknown }).skillOverrides, { tidy: 'off' });
+      const { skillOverrides: _, ...without } = off.spec;
+      const on = await answered<Factory>(
+        send('PUT', '/api/factories/mill', { metadata: { resourceVersion: off.metadata.resourceVersion }, spec: without }),
+      );
+      assert.equal(on.spec.skillOverrides, undefined);
+      assert.equal(Object.hasOwn(JSON.parse(fileOf('mill') ?? '{}') as object, 'skillOverrides'), false);
+    },
+  );
+  s.test('REFUSED: a skill turned off by a name that is no skill name is a 422, and its file is left', async () => {
+    const was = await read('kept');
+    await refused(
+      'kept',
+      () =>
+        send('PUT', '/api/factories/kept', {
+          metadata: { resourceVersion: was.metadata.resourceVersion },
+          spec: { ...was.spec, skillOverrides: { '../escape': 'off' } },
+        }),
+      422,
+    );
+  });
+  s.test(
     'REFUSED: a factory not filed is a 404, a changed hire or volume a 422, a version read before another write a 409; each leaves its file',
     async () => {
       const was = await read('kept');

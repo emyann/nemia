@@ -1207,7 +1207,8 @@ const STEPS = [
 ];
 
 /**
- * The checkout the api serves on the Capabilities page: a skill with frontmatter and one without, an agent, and two MCP
+ * The checkout the api serves, its repository's skills on the factory's Skills page among them: a skill with frontmatter and one
+ * without, an agent, and two MCP
  * servers its settings enable — one that lists its tools when asked, one whose command does not exist — and the rules
  * its settings deny, one of them a tool of the first server.
  */
@@ -1307,7 +1308,7 @@ export const WORKFLOWS = {
     effort: 'high',
     /** The context window review sets, as a step writes it; implement sets none, and its node says nothing of it. */
     context: '200k',
-    /** What implement disallows, which the Capabilities page takes from the set it has. */
+    /** What implement disallows, which the step's page takes from the set it has. */
     disallowedTools: 'SendMessage',
     loop: 'implement · 3 rounds',
     /** What review's agent is told, in markdown: a heading and a list, which its page renders. */

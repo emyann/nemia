@@ -1137,3 +1137,28 @@ export const READ_SHAPES = ['page', 'cursor', 'part', 'one', 'stream', 'bytes'] 
  * it).
  */
 export const PROGRAM_PHASES = ['Pending', 'Running', 'Down'] as const;
+
+/**
+ * Where a skill of a factory's library is held: the factory's home (`home`), the factory's own tree, its template's render (`factory`),
+ * a repository it works on (`repository`), the skills that repository's dependencies ship (`dependency`), a read-only volume it shares
+ * with every run (`shared`), the store's library added to the factory (`library`), or Nemia's own (`builtin`).
+ */
+export const SKILL_HELD_IN = ['home', 'factory', 'repository', 'dependency', 'shared', 'library', 'builtin'] as const;
+
+/** One of `SKILL_HELD_IN`. */
+export type SkillHeldIn = (typeof SKILL_HELD_IN)[number];
+
+/**
+ * Which sessions a skill is offered to: every run's (`every-run`), the runs that work in the repository that holds it
+ * (`its-repository`), or none, so only a step or an agent that names it gets it (`named`).
+ */
+export const SKILL_REACHES = ['every-run', 'its-repository', 'named'] as const;
+
+/** One of `SKILL_REACHES`. */
+export type SkillReach = (typeof SKILL_REACHES)[number];
+
+/** Who turned a skill off: the factory (its `skillOverrides`) or its home's settings. */
+export const SKILL_OFF = ['factory', 'home'] as const;
+
+/** One of `SKILL_OFF`. */
+export type SkillOff = (typeof SKILL_OFF)[number];

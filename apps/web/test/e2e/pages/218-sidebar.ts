@@ -150,15 +150,11 @@ async function opens(page: Page) {
   await expectAt(page, `/factories/${OTHER}/runs`, '', "from a run's page, one press on a factory opens its Runs");
 }
 
-/** The account block opens a menu of Settings, Capabilities, Setup, Tokens and Roles, and Tokens leads to its page, the account lit. */
+/** The account block opens a menu of Settings, Setup, Tokens and Roles, and Tokens leads to its page, the account lit. */
 async function account(page: Page) {
   await visit(page, '/runs');
   await accountOf(page).click();
-  await expectTexts(
-    page.getByRole('menuitem'),
-    ['Settings', 'Capabilities', 'Setup', 'Tokens', 'Roles'],
-    'the account menu holds its five pages',
-  );
+  await expectTexts(page.getByRole('menuitem'), ['Settings', 'Setup', 'Tokens', 'Roles'], 'the account menu holds its four pages');
   await settled(page);
   await photograph(page, path.join(OUT, `sidebar-account-${await themeOf(page)}.png`));
   await page.getByRole('menuitem', { name: 'Tokens', exact: true }).click();

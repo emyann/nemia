@@ -537,6 +537,12 @@ const leftOut = Effect.fnUntraced(function* (run: Run) {
 const frozenModels = (models: RunModels | undefined) =>
   models !== undefined && Object.keys(models).length ? { models: { ...models } } : {};
 
+/** The skills the factory turns off, as the run's record freezes them, sorted: none where it turns none off. */
+const frozenSkillsOff = (factory: Factory | undefined) => {
+  const skillsOff = Object.keys(factory?.skillOverrides ?? {}).sort();
+  return skillsOff.length ? { skillsOff } : {};
+};
+
 /**
  * What `opts` tells the run, with `steps` as the workflow it freezes, `inputs` by name, `factory` the one it is started in, `mounts`
  * the folders it gives each local step, `volumes` the factory's volumes, and `harnessSettings` its harness settings, and the cost line
@@ -579,6 +585,7 @@ function toldOf(
     ...(volumes.length ? { volumes } : {}),
     ...(harnessSettings ? { harnessSettings } : {}),
     ...(costLine === undefined ? {} : { costLine }),
+    ...frozenSkillsOff(factory),
     gatesTimed: [],
     deniedCounted: [],
     settlesCounted: [],

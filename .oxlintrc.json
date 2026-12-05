@@ -197,7 +197,6 @@
         "apps/web/src/lib/api/workflows.ts",
         "apps/web/src/lib/api/builder.ts",
         "apps/web/src/lib/api/inbox.ts",
-        "apps/web/src/lib/api/capabilities.ts",
         "apps/web/src/lib/api/quota.ts",
         "apps/web/src/lib/api/ceilings.ts",
         "apps/web/src/lib/api/daemon.ts"
@@ -570,8 +569,7 @@
         "packages/agent-runtime/src/cli/main.ts",
         "packages/agent-runtime/src/harness/detached/run-file.ts",
         "packages/agent-runtime/src/harness/mcp.ts",
-        "apps/api/src/workflows/builder.ts",
-        "apps/api/src/capabilities/capabilities.ts"
+        "apps/api/src/workflows/builder.ts"
       ],
       "rules": {
         "no-restricted-properties": "off"
@@ -661,12 +659,6 @@
     // The ceilings only fall: a limit is met by cutting, never by raising a ceiling. tools/guards/test/limits.test.ts
     // ratchets them: it refuses a ceiling above the measured worst of its file.
     {
-      "files": ["apps/api/src/capabilities/reach.ts"],
-      "rules": {
-        "max-lines-per-function": ["error", { "max": 111, "skipBlankLines": true, "skipComments": true }]
-      }
-    },
-    {
       "files": ["apps/web/src/components/agent/AgentForm.tsx"],
       "rules": {
         "max-lines-per-function": ["error", { "max": 137, "skipBlankLines": true, "skipComments": true }]
@@ -676,13 +668,6 @@
       "files": ["apps/web/src/components/run/PruneRun.tsx"],
       "rules": {
         "max-lines-per-function": ["error", { "max": 83, "skipBlankLines": true, "skipComments": true }]
-      }
-    },
-    {
-      "files": ["apps/web/src/components/step/Reach.tsx"],
-      "rules": {
-        "max-lines-per-function": ["error", { "max": 114, "skipBlankLines": true, "skipComments": true }],
-        "sonarjs/cognitive-complexity": ["error", 17]
       }
     },
     {
@@ -728,14 +713,6 @@
       "files": ["apps/web/src/components/agent/SkillPage.tsx"],
       "rules": {
         "max-lines-per-function": ["error", { "max": 102, "skipBlankLines": true, "skipComments": true }]
-      }
-    },
-    {
-      "files": ["apps/web/src/components/settings/CapabilitiesPage.tsx"],
-      "rules": {
-        "max-lines-per-function": ["error", { "max": 170, "skipBlankLines": true, "skipComments": true }],
-        "complexity": ["error", { "max": 21 }],
-        "sonarjs/cognitive-complexity": ["error", 16]
       }
     },
     {

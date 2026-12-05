@@ -33,7 +33,6 @@ const inkOf = (lit: boolean) => (lit ? 'text-on-surface' : 'text-on-surface-vari
 /** The account menu's items, in the order the person reaches them: where each leads, its glyph, its name. */
 const ACCOUNT_ITEMS = [
   { id: 'settings', label: 'Settings', href: '/settings', glyph: 'settings' },
-  { id: 'capabilities', label: 'Capabilities', href: '/capabilities', glyph: 'capabilities' },
   { id: 'setup', label: 'Setup', href: '/setup', glyph: 'setup' },
   { id: 'tokens', label: 'Tokens', href: '/tokens', glyph: 'tokens' },
   { id: 'roles', label: 'Roles', href: '/roles', glyph: 'roles' },
@@ -259,7 +258,7 @@ function FactoryLine({
   );
 }
 
-/** The account block's menu: Settings, Capabilities, Setup, Tokens and Roles, each a link with its glyph, under Account. */
+/** The account block's menu: Settings, Setup, Tokens and Roles, each a link with its glyph, under Account. */
 function AccountMenu({ lit, folded }: { lit: boolean; folded: boolean }) {
   return (
     <Menu

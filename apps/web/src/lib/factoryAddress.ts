@@ -20,7 +20,6 @@ const OLD_PAGES: readonly { at: RegExp; rest: (match: RegExpExecArray) => string
   { at: /^\/runs\/?$/, rest: () => '/runs' },
   { at: /^\/inbox$/, rest: () => '/inbox' },
   { at: /^\/workflows((?:\/[^/]+){2,3})?$/, rest: (match) => `/workflows${match[1] ?? ''}` },
-  { at: /^\/capabilities$/, rest: () => '/skills' },
   { at: /^\/agents$/, rest: () => '/agents' },
   { at: /^\/agents\/(factory|repo)\/([^/]+)$/, rest: (match) => `/agents/${match[2]}`, adds: fromSearch },
   { at: /^\/agents\/skills\/(factory|repo)\/([^/]+)$/, rest: (match) => `/skills/${match[2]}`, adds: fromSearch },
@@ -136,14 +135,3 @@ export const definitionSearch = (search: Record<string, unknown>) => ({
   ...(search.from === 'repo' && { from: 'repo' as const }),
   ...(typeof search.repo === 'string' && search.repo ? { repo: search.repo } : {}),
 });
-
-/**
- * A link to what a repository offers a step, read in `place`: its factory's Skills, under the factory's path, where it names one; the
- * store's Capabilities tab for none; on the repository it names either way.
- *
- * @param place the factory and the repository it is read in
- */
-export const skillsLink = (place: PagePlace) =>
-  place.factory
-    ? linkOptions({ to: '/factories/$factory/skills', params: { factory: place.factory }, search: repoSearch(place) })
-    : linkOptions({ to: '/capabilities', search: repoSearch(place) });

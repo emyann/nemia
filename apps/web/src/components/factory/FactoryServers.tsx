@@ -20,7 +20,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { CutFrame, CutPress, CutTag, FRAMED_BOX, Pending, Plate, Reading, ReadingLines } from '@/components/look';
 import { container } from '@/lib/meaning';
-import { CHIP } from '../step/Reach';
+import { CHIP } from '@/lib/classes';
 import { ServerSignIn } from './ServerSignIn';
 import { stateDrawn } from '../../lib/serverState';
 import { HEADER_MASK, MCP_TRANSPORTS } from 'objects';
@@ -32,7 +32,7 @@ import {
   type FactoryServer,
   type McpServerWrite,
 } from '../../lib/api/factories.ts';
-import { Button, Skeleton, TextField } from '@/components/ui/ds';
+import { Body, Button, Skeleton, TextField } from '@/components/ui/ds';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /** What a person asks of a factory's record: one server recorded, or one taken off. */
@@ -49,9 +49,15 @@ export function ServerState({ state }: { state: string | null }) {
   const { word, hue, title } = stateDrawn(state);
   return (
     <CutTag edge={hue === 'grey'}>
-      <span data-server-state={word} title={title} className={`${CHIP} ${hue === 'grey' ? 'text-on-surface-variant' : container[hue]}`}>
+      <Body
+        size="small"
+        component="span"
+        data-server-state={word}
+        title={title}
+        className={`${CHIP} ${hue === 'grey' ? 'text-on-surface-variant' : container[hue]}`}
+      >
         {word}
-      </span>
+      </Body>
     </CutTag>
   );
 }

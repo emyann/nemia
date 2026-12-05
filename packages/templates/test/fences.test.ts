@@ -379,7 +379,6 @@ const NEVER_STORE: Call[] = [
   'nemia daemon --include quota,ceilings,passes --last 5',
   'nemia server --include version,upgrades,store,milestones',
   'nemia paused --include timeout,now',
-  'nemia capabilities',
   'nemia memory feed-cursor',
   'nemia open --no-browser',
   'nemia factory add f --template t',

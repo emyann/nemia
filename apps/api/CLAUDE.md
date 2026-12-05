@@ -174,9 +174,9 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
   model of — is `<what>.boundary.test.ts`, and runs its programs with the `runWith` of `test/builtin-place.ts`; any other file that still
   does is on the orchestrator's `test/stand-ins.baseline.ts`, which only shrinks.
 - **In a test, what a statement means goes into the test's name, an assertion's message, or a JSDoc on a property.**
-- **What a route holds is taken with `acquireRelease` and let go as its scope closes** (`followFeed` under `feedEvents`, `serverAsk`): a release
+- **What a route holds is taken with `acquireRelease` and let go as its scope closes** (`followFeed` under `feedEvents`): a release
   that ends a process waits for it, so a test reads its pid gone as the Effect returns. An ask requests share (`makeQuota` in
-  `gauges/quota.ts`, `makeMcpAsker` in `capabilities/capabilities.ts`) is never interrupted by one request's going.
+  `gauges/quota.ts`) is never interrupted by one request's going.
 - **A handle count is waited for, never read once after a close** (`followers` in `src/gauges/feed.test.ts`, waited for with the `until`
   of `test/waits.ts`): a stream's reader is counted a few microtasks after its response, so a test waits for it before it breaks the feed.
 - **A package program that asks the place is run with `runPlaced(placeService, e, program)`** (`src/store.ts`), the place the app's layer

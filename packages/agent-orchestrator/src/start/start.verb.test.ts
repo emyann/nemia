@@ -156,3 +156,25 @@ describe("a start's own --label is judged against its factory's label values; a 
     assert.deepEqual(run.labels, { work: 'store' });
   });
 });
+
+describe("a run freezes the skills its factory turned off at its start: a later write to the factory leaves the run's record as it was", () => {
+  test('a factory with skillOverrides starts a run that records them, sorted, and one with none records none', async () => {
+    const repo = aRepo();
+    addFactoryAt(ROOT, { name: 'sk', volumes: [`${repo}:rw`] });
+    const team = scratch('wf-start-skills-off-');
+    const dev = path.join(team, 'dev');
+    fs.mkdirSync(dev);
+    fs.mkdirSync(path.join(team, 'agents'));
+    fs.writeFileSync(path.join(team, 'agents', 'implementer.md'), '---\nrole: Engineer\ndescription: Does the work.\n---\nDo it.\n');
+    fs.writeFileSync(path.join(dev, 'work.md'), '---\nplace: git\nagent: implementer\n---\nwork it\n');
+    attachWorkflowAt(ROOT, { factory: 'sk', workflow: 'dev' });
+    const none = await runPlaced(startRun({ brief: 'none off', repo, factory: 'sk', workflowDir: dev }));
+    assert.equal(none.skillsOff, undefined);
+    const filed = JSON.parse(factoryText(ROOT, 'sk') ?? '{}');
+    plantFactory(ROOT, 'sk', JSON.stringify({ ...filed, skillOverrides: { zeta: 'off', alpha: 'off' } }));
+    const run = await runPlaced(startRun({ brief: 'two off', repo, factory: 'sk', workflowDir: dev }));
+    assert.deepEqual(run.skillsOff, ['alpha', 'zeta']);
+    plantFactory(ROOT, 'sk', JSON.stringify(filed));
+    assert.deepEqual(run.skillsOff, ['alpha', 'zeta'], 'the record read from the start keeps what the factory said then');
+  });
+});

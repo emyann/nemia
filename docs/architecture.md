@@ -459,7 +459,7 @@ answers none, and `apps/api/test/no-cors.test.ts` holds that it never does, sinc
 **What a harness can do is the runtime's**: each harness declares it once (`HarnessDeclaration`, agent-runtime's
 `src/harness/declaration.ts`), and every check above that used to name a harness reads the declaration — the orchestrator through
 `agent-runtime/vocabulary`, the api through the orchestrator. Claude Code's permission matching and the tool sets measured on it have
-moved there too (`src/harness/claude/rules.ts`, `CLAUDE_DECLARATION.rules`); the api's `src/capabilities/reach.ts` keeps only `reachOf`.
+moved there too (`src/harness/claude/rules.ts`, `CLAUDE_DECLARATION.rules`).
 
 **In the api today, below its layer**: what remains of it is counted. Its readers that touch the machine
 are counted against a baseline that only shrinks (`MOVES` in `apps/api/test/kinds.test.ts`), each entry naming the card that moves it,
@@ -860,7 +860,7 @@ the entry files, `main.ts`, `app.ts` and `layer.ts`, which may read the environm
 which import no node:fs (nor fs/promises), node:child_process, node:http, node:https, node:net or node:os, nor `@hono/node-server`,
 and read neither `process.env` nor `fetch`. A reader that does today is listed with what it reaches (`MOVES`), and the list only
 shrinks. Its `src/` is a folder per page or verb a
-person uses — `runs/`, `objects/` (the handlers of the run object and the cards, and the mount that serves every endpoint of `objects`' `Api`, the one route table, under Hono as host), `openapi/`, `steps/`, `decide/`, `server/`, `nemia/`, `asks/`, `inbox/`, `factory/`, `capabilities/`, `workflows/`,
+person uses — `runs/`, `objects/` (the handlers of the run object and the cards, and the mount that serves every endpoint of `objects`' `Api`, the one route table, under Hono as host), `openapi/`, `steps/`, `decide/`, `server/`, `nemia/`, `asks/`, `inbox/`, `factory/`, `skills/`, `workflows/`,
 `agents/`. The root holds `main.ts`, `app.ts`, `port.ts`, `guard.ts`, `store.ts`, `layer.ts` (the services a handler reads, and
 `served`, which runs it on the app's `ManagedRuntime`) and nothing else; the mount decodes a body by its endpoint's Schema (`decodeRefused`, `objects/serve.ts`).
 Its folders keep the rule every package keeps, *Folders, in every package* below; a folder of two files or more has a face,

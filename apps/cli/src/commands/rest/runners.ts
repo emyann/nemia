@@ -10,7 +10,7 @@ import { series } from './meters.ts';
 import { level } from './nemia.ts';
 import { boardOpen, pairingsApprove, pairingsLs } from './pairing.ts';
 import { logs, memory } from './reads.ts';
-import { capabilities, server } from './server.ts';
+import { server } from './server.ts';
 import { stats } from './stats.ts';
 import { tokenAdd, tokenLs, tokenRm } from './tokens.ts';
 
@@ -20,7 +20,6 @@ export const REST_RUNNERS: Readonly<Record<RestCommand, Runner>> = {
   stats,
   series,
   server,
-  capabilities,
   level,
   memory,
   'pairings ls': pairingsLs,

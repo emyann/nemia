@@ -75,7 +75,7 @@ const outsideRepo = (factory: Factory, repo: string) => {
  *   does not read, `Missing` for none of that name). Its repository is `?repo=`, else its only one, else none; a `?repo=` that is not among
  *   its repositories (`outsideRefusal`) is refused, `Invalid`.
  *
- * A place with no repository is not refused here: a handler that needs one asks for it (`repoNeeded`), and the Capabilities page says why
+ * A place with no repository is not refused here: a handler that needs one asks for it (`repoNeeded`), which says why
  * there is none. Throws each refusal as the package's kind, so `app.onError` answers it by that kind.
  * @param query The request's query, read for its factory and repository.
  * @param home The store's root folder, whose factories are read.

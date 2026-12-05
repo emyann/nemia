@@ -22,6 +22,8 @@ import {
   definitionRevisionNow,
   definitionRevisionsNow,
   isBuiltinPlace,
+  homeSkillsOff,
+  libraryVolumesOf,
   SkillDoor,
   type SkillDoorShape,
   skillRemoved,
@@ -29,10 +31,12 @@ import {
   recordBuiltinCopy,
   SKILLS_WRITE,
   skillCopyCommand,
+  skillReachOf,
   skillTable,
+  volumeSkillsOf,
 } from 'agent-orchestrator';
 import { frontmatterKey, SKILLS_FOLDER, skillDraftOf, skillNameRefusal, WorkflowError } from 'agent-orchestrator/workflow';
-import { Api, API_VERSION, type DefinitionFiles, Invalid, type Skill, type SkillSpec, type SkillWrite } from 'objects';
+import { Api, API_VERSION, type DefinitionFiles, Invalid, type Skill, type SkillHeldIn, type SkillSpec, type SkillWrite } from 'objects';
 import type { Served } from '../layer.ts';
 import { repoLayer } from '../factory/place.ts';
 import {
@@ -73,7 +77,18 @@ const SHAPE =
   '`{ "metadata": { "name"?, "resourceVersion"? }, "spec": { "body", "title"?, "description"?, "tags"?, "examples"?, "preload"?, "files"?: [{ "path", "text" }] } }`, or `{ "metadata": { "resourceVersion" }, "preload": true | false }`';
 
 /** A skill as a place holds it: its folder, and what its SKILL.md reads as (`SkillRead`), or why it does not. */
-type Row = Pick<SkillRow, 'dir' | 'entry' | 'error' | 'preload' | 'cost'>;
+type Row = Pick<SkillRow, 'dir' | 'entry' | 'error' | 'preload' | 'cost'> & { held?: SkillHeld };
+
+/** Where a volume's or the home's skill is held, and its volume's skills switch: what `volumeSkillsOf` read of it. */
+type SkillHeld = { heldIn: SkillHeldIn; volume: string | null; switchedOn: boolean };
+
+/** Where a skill of `origin` with no volume is held: the factory's tree, a repository, the library or Nemia's own. */
+const heldOf = (origin: Origin) =>
+  ({
+    heldIn: origin === 'user' ? 'library' : origin === 'builtin' ? 'builtin' : origin === 'repo' ? 'repository' : 'factory',
+    volume: null,
+    switchedOn: true,
+  }) satisfies SkillHeld;
 
 /**
  * The skills of the factory's tree (`<tree>/workflows/skills`), each held at `origin` — `factory` in a namespace, `builtin` for a
@@ -90,26 +105,45 @@ export async function treeSkillsHeld(s: Served, origin: Origin) {
 }
 
 /**
- * Every skill the namespace holds, at each origin: the factory's tree's (`treeSkillsHeld`); yours, the repository's and the builtin as the
- * picker lists them (`listSkills`: where an agent of yours finds each name, a link or a SKILL.md that does not read listed with why). On
- * no repository (the default factory with no `?repo=`), the repository's are none.
+ * Every skill the namespace holds, at each origin: the factory's home's and its tree's (`treeSkillsHeld`), each volume's own skills and
+ * those its dependencies ship (`volumeSkillsOf`, held at `repo`), then yours and Nemia's builtin as the picker lists them
+ * (`listSkills`: where an agent of yours finds each name, a link or a SKILL.md that does not read listed with why). A bare name two
+ * volumes hold is held once for each, as `<name>@<volume>`, the spelling a step writes for it. The default factory with a `?repo=` reads
+ * that repository as its one volume.
  */
 async function heldIn(s: Served) {
-  const own = await treeSkillsHeld(s, 'factory');
+  const tree = s.factory?.tree;
   const repo = repoLayer(s);
-  const places = await listSkills((dirs) => readsOf(s, dirs), repo, s.home, await s.inRequest(yourSkillsRead(repo, s.home)));
-  const theirs = repo === undefined ? undefined : repoSkillsDir(repo);
-  const listedRepo = new Set(places.flatMap((p) => (p.from === 'repo' ? p.skills.map((row) => row.name) : [])));
-  const folded =
-    theirs === undefined
-      ? []
-      : skillFoldersIn(theirs)
-          .filter((name) => !listedRepo.has(name))
-          .map((name) => path.join(theirs, name));
-  const foldedReads = folded.length ? await readsOf(s, folded) : {};
+  const volumes =
+    s.factory !== undefined
+      ? libraryVolumesOf(s.factory)
+      : repo === undefined
+        ? []
+        : [{ name: path.basename(path.resolve(repo)), path: repo, readOnly: false, switchedOn: true }];
+  const kept = volumeSkillsOf(tree === undefined ? undefined : path.join(tree, 'home'), volumes).filter(
+    (one, at, all) => all.findIndex((other) => other.name === one.name && other.volume === one.volume) === at,
+  );
+  const rootsOf = (name: string) => new Set(kept.filter((one) => one.name === name && one.volume !== null).map((one) => one.volume));
+  const homed = kept.filter((one) => one.heldIn === 'home');
+  const treed = (await treeSkillsHeld(s, 'factory')).filter(({ name }) => !homed.some((one) => one.name === name));
+  const places = (await listSkills((dirs) => readsOf(s, dirs), repo, s.home, await s.inRequest(yourSkillsRead(repo, s.home)))).filter(
+    (p) => p.from !== 'repo',
+  );
+  const reads = kept.length
+    ? await readsOf(
+        s,
+        kept.map((one) => one.dir),
+      )
+    : {};
+  const ofVolumes = kept.map((one) => ({
+    name: one.heldIn !== 'home' && rootsOf(one.name).size > 1 ? `${one.name}@${one.volume}` : one.name,
+    origin: one.heldIn === 'home' ? ('factory' as const) : ('repo' as const),
+    item: { dir: one.dir, ...readAt(reads, one.dir), held: { heldIn: one.heldIn, volume: one.volume, switchedOn: one.switchedOn } },
+  }));
   return [
-    ...own,
-    ...folded.map((dir) => ({ name: path.basename(dir), origin: 'repo' as const, item: { dir, ...readAt(foldedReads, dir) } })),
+    ...ofVolumes.filter(({ item }) => item.held.heldIn === 'home'),
+    ...treed,
+    ...ofVolumes.filter(({ item }) => item.held.heldIn !== 'home'),
     ...places.flatMap((place) => place.skills.map((row) => ({ name: row.name, origin: place.from, item: row }))),
   ] satisfies Held<Row>[] as Held<Row>[];
 }
@@ -159,6 +193,8 @@ export async function skillObjectsOf(s: Served, served: ReturnType<typeof served
     ),
   );
   const repo = repoLayer(s);
+  const turnedOff = s.factory?.skillOverrides ?? {};
+  const homeTurnedOff = homeSkillsOff(s.factory?.tree === undefined ? undefined : path.join(s.factory.tree, 'home'));
   return s.inRequest(
     Effect.forEach(served, ({ name, origin, shadowedBy, item: row }) =>
       Effect.gen(function* () {
@@ -167,7 +203,10 @@ export async function skillObjectsOf(s: Served, served: ReturnType<typeof served
         const files = shown.get(dir)?.files ?? [];
         const { spec: read, unread } = specOf(row, name);
         const spec: SkillSpec = files.length > 0 ? { ...read, files } : read;
-        const usedBy = yield* skillUsers(dir, name, repo, s.home, s.factory?.tree);
+        const bare = name.split('@')[0] ?? name;
+        const usedBy = yield* skillUsers(dir, bare, repo, s.home, s.factory?.tree);
+        const held = row.held ?? heldOf(origin);
+        const off = turnedOff[bare] === 'off' ? ('factory' as const) : homeTurnedOff.has(bare) ? ('home' as const) : null;
         const copyHint =
           origin === 'user'
             ? repo === undefined
@@ -197,6 +236,10 @@ export async function skillObjectsOf(s: Served, served: ReturnType<typeof served
             usedBy,
             found: 'found' in row ? ((row as SkillRow).found ?? null) : null,
             copyHint,
+            heldIn: held.heldIn,
+            volume: held.volume,
+            reach: skillReachOf({ heldIn: held.heldIn, switchedOn: held.switchedOn, off: off !== null }),
+            off,
           },
         } satisfies Skill;
       }),

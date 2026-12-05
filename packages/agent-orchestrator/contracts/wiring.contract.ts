@@ -466,6 +466,7 @@ const rewiredSpec = spec<(factory: Factory, change: WiringChange) => Factory>({
     'output.tree',
     'output.harnessSettings',
     'output.costLines',
+    'output.skillOverrides',
     'output.workflowRepos',
     'output.triggers',
     'output.labelValues',

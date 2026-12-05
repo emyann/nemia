@@ -396,7 +396,8 @@ const printOutput = async (engine: EngineShape, id: string, stream: string) => {
 const show = async (engine: EngineShape, id: string) => {
   const v = await run('view', engine.view(id));
   if (!v.state.brief && !v.state.attempts.length) return console.log(`no such task: ${id}`);
-  const { entries } = await run('feed', engine.feed(0));
+  const { entries, expired } = await run('feed', engine.feed(0));
+  for (const line of expiredLine(expired, 0)) console.log(line);
   for (const e of entries.filter((x) => x.taskId === id)) console.log(entryLine(e.taskId, e.event));
   console.log(`\ncwd: ${v.state.cwd}\nbrief: ${v.state.brief.slice(0, 200)}`);
   for (const line of limitLines(v.state)) console.log(line);
@@ -511,9 +512,18 @@ const forgetTasks = async (engine: EngineShape, rest: readonly string[]) => {
 const forgottenLine = (forgotten: number | undefined, after: number) =>
   forgotten ? [`${forgotten} lines of forgotten tasks were here, after cursor ${after}`] : [];
 
+/** The line `ae feed` and `ae show` print before the entries of a read from `after` that answered `expired`, else none. */
+const expiredLine = (expired: number | undefined, after: number) =>
+  expired === undefined
+    ? []
+    : [
+        `the feed no longer holds the lines between cursor ${after} and ${expired}: a task's journal under AE_ROOT/tasks/ holds its whole history`,
+      ];
+
 /** `ae feed [cursor]`: the entries after `after`, what was forgotten after it, what was skipped, and the cursor to resume from. */
 const printFeed = async (engine: EngineShape, after: number) => {
-  const { entries, cursor, refused = [], forgotten } = await run('feed', engine.feed(after));
+  const { entries, cursor, refused = [], forgotten, expired } = await run('feed', engine.feed(after));
+  for (const line of expiredLine(expired, after)) console.log(line);
   for (const line of forgottenLine(forgotten, after)) console.log(line);
   for (const e of entries) console.log(entryLine(e.taskId, e.event));
   for (const r of refused) console.error(`skipped: ${r.why}`);

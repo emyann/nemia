@@ -11,8 +11,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { codex, nameFor, type EngineOptions, type Event, type FeedEntry, type Sighting } from '../src/index.ts';
+import { codex, nameFor, type EngineOptions, type EngineShape, type Event, type FeedEntry, type Sighting } from '../src/index.ts';
 import { Engine as EngineService } from '../src/index.ts';
+import { watchOf } from '../src/service/watch.ts';
 import { scratch } from 'test-kit/scratch';
 import { asyncStore, asyncOps, type AsyncJournal, type AsyncRunner } from './promise-runner.ts';
 import { builtEngine } from './engine.ts';
@@ -169,6 +170,37 @@ describe('a consumer runs a task through its whole life in plain async/await, an
     await new Promise((r) => setTimeout(r, 120));
     assert.equal(seen.length, before, 'nothing arrives after stop()');
   });
+});
+
+test('a watch over a feed that answers expired tells onError once, naming both cursors, and still delivers the kept entries', async () => {
+  const kept = ['a', 'b'].map((taskId) => ({ taskId, event: { kind: 'filed', at: '2026-10-05T00:00:00Z' } }) as unknown as FeedEntry);
+  let asked = 0;
+  const feed = (() =>
+    Effect.sync(() =>
+      asked++ === 0 ? { entries: kept, cursor: 90, expired: 40 } : { entries: [], cursor: 90 },
+    )) as unknown as EngineShape['feed'];
+  const errors: string[] = [];
+  const seen: string[] = [];
+  const delivered = Promise.withResolvers<void>();
+  const w = Effect.runSync(
+    watchOf(feed)({
+      from: 7,
+      intervalMs: 20,
+      onError: (e) => errors.push((e as Error).message),
+      onEntry: (entry) => {
+        seen.push(entry.taskId);
+        if (seen.length === kept.length) delivered.resolve();
+      },
+    }),
+  );
+  try {
+    await delivered.promise;
+  } finally {
+    w.stop();
+  }
+  assert.deepEqual(seen, ['a', 'b']);
+  assert.equal(errors.length, 1, 'said once');
+  assert.ok(errors[0]?.includes('7') && errors[0].includes('40'), 'names the cursor read from and the floor');
 });
 
 test('every task given starts, with no ceiling, counted under the harness it resolved to — named or not — and a stop cancels one', async () => {

@@ -547,7 +547,9 @@ const appendSaid = (append: JournalShape['append']) =>
 
 /**
  * The feed under `root` rotated by its size when its head holds a file's worth of lines (`fileBytes`), after an append let the feed's
- * lock go. A rotation that fails is logged, never failed: the append was written, and the next append goes again.
+ * lock go. The size of the head file stands in here for `feedBound`'s `due` (one stat, no read, and a head never rotated has no header, so
+ * it waits at most a header past the bound): `rotateFeed` decides again under the lock by `feedBound`, and renames nothing when the
+ * head is not due. A rotation that fails is logged, never failed: the append was written, and the next append goes again.
  * @param root The store's folder.
  * @param lockWaitMs How long the rotation waits for the feed's lock, in milliseconds.
  * @param fileBytes How much of the feed one file holds.

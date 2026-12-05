@@ -657,8 +657,8 @@ rotation (a size's or a forget's) keeps only the lines that end within that much
 long the store runs. A cursor before the oldest line kept has `expired` (the Engine's `feed` answers it, and every follower starts
 over). Before, it was rotated by a forget alone and grew by every line of every task ever filed: 72 MB on this machine on
 2026-10-06, 110 MB sealed and 4.9 MB written since on 2026-10-23, 110 MB sealed and 27.5 MB on 2026-11-06 (137.5 MB, read whole
-by a forget and the sweep). `test/feed-bound.test.ts` holds the readers' cost after: a whole read, a forget and a sweep read under
-three files' worth whatever was appended before. A pass reads none of it but what was
+by a forget and the sweep). `test/feed-bound.test.ts` holds the readers' cost after, on a 4 KiB bound: a whole read (what `ae feed 0`, `ae show` and the sweep's
+`feed(0)` pay) and a forget each read under three files' worth of bytes (under 12 KiB there), whatever was appended before. A pass reads none of it but what was
 appended since the last (`forgetNamed`, and the orchestrator's `followedFeed`; `agent-orchestrator/src/tick/feed-reads.test.ts`
 holds a restarted tick's passes to the same reads over a feed 20,000 lines longer). What still reads it whole, each once a call,
 and one of them on a pass:

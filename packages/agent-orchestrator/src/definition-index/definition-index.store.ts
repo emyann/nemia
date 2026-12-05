@@ -26,8 +26,8 @@ import { DEFINITIONS_PREFIX, REPO_SCOPE, revisionTable } from '../list-watch/ind
 import { Conflict } from '../refusal/refusal.ts';
 import { recordDue } from '../observed/observed.ts';
 import { indexedRevision } from './definition-index.ts';
-import { AGENTS_FOLDER, SKILLS_FOLDER } from '../step/step.ts';
-import { BUILTIN_SKILLS, entriesOf, REPOSITORY_HOLDER } from '../skills/read.store.ts';
+import { AGENTS_FOLDER, HOME_FOLDER, SKILLS_FOLDER } from '../step/step.ts';
+import { BUILTIN_SKILLS, entriesOf, homeSkillsOf, REPOSITORY_HOLDER } from '../skills/read.store.ts';
 import { BuiltinTemplates, builtinTemplatesIn } from '../template/door/templates.store.ts';
 
 /** The kinds the index holds: the definitions, the builtin templates, and what a factory's rules and instruction hold. */
@@ -213,6 +213,7 @@ const definitionsFound = Effect.fn('definitionsFound')(function* (
 ) {
   const found: DefinitionFound[] = [];
   for (const f of factories) {
+    if (f.tree !== undefined) found.push(...(yield* skillsIn(f.name, homeSkillsOf(path.join(f.tree, HOME_FOLDER)))));
     if (f.tree !== undefined) found.push(...(yield* definitionsIn(f.name, path.join(f.tree, 'workflows'), f.repos)));
     for (const repo of f.repos) {
       const scope = `${REPO_SCOPE}${f.name}`;

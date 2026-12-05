@@ -312,6 +312,8 @@ Both daemons must run the same release as your client: upgrade an older one firs
 
 ## Open its home yourself
 
+A skill in the home is a Skill of the factory like any other. Read it with `nemia get skills <name> -n <factory> -o yaml` and change it with `nemia propose -f <file> -n <factory>`; a person approves it. The home's other files cannot be proposed yet.
+
 A factory created from a template can have a home: the folder its steps' sessions start in, with its `CLAUDE.md`, its skills under
 `.claude/`, its settings, and its `.mcp.json`. To see what its agents see, open your own Claude Code session there:
 

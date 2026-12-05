@@ -439,6 +439,44 @@ describe("a Skill proposal carries its folder's other text files: read at any de
   });
 });
 
+describe("a Skill of the factory's home is read, proposed, approved and undone where the home holds it", () => {
+  let tree!: string;
+  let home!: string;
+  let applied!: Effect.Success<ReturnType<typeof approveProgram>>;
+  const treeFile = () => path.join(tree, 'workflows', 'skills', 'board', 'SKILL.md');
+  const text = (description: string) => `---\nname: board\ndescription: ${description}\n---\nBody.\n`;
+  beforeAll(() => {
+    tree = factory('homed');
+    home = path.join(tree, 'home', '.claude', 'skills', 'board');
+    fs.mkdirSync(home, { recursive: true });
+    fs.mkdirSync(path.dirname(treeFile()), { recursive: true });
+    fs.writeFileSync(path.join(home, 'SKILL.md'), text('Home one.'));
+    fs.writeFileSync(treeFile(), text('Tree one.'));
+  });
+  test("read: the home's spec at a version; update applies in the home, the tree's copy untouched", async () => {
+    const now = await run(currentOf(PLACE, 'homed', 'Skill', 'board'));
+    assert.notEqual(now.version, null);
+    assert.match(JSON.stringify(now.spec), /Home one/);
+    const object: ProposedObject = {
+      kind: 'Skill',
+      metadata: { name: 'board', resourceVersion: now.version ?? undefined },
+      spec: { ...(now.spec as object), description: 'Home two.' },
+    };
+    applied = await run(
+      approveProgram(PERSON, 'homed', (await run(proposeProgram(PERSON, 'homed', { objects: [object] }, PLACE))).metadata.name, PLACE),
+    );
+    assert.equal(applied.status.phase, 'applied', applied.status.message);
+    assert.match(fs.readFileSync(path.join(home, 'SKILL.md'), 'utf8'), /Home two\./);
+    assert.equal(fs.readFileSync(treeFile(), 'utf8'), text('Tree one.'));
+  });
+  test("undone: the home's skill as it stood", async () => {
+    const undo = await run(undoProgram(PERSON, 'homed', applied.metadata.name, PLACE));
+    const back = await run(approveProgram(PERSON, 'homed', undo.metadata.name, PLACE));
+    assert.equal(back.status.phase, 'applied', back.status.message);
+    assert.match(fs.readFileSync(path.join(home, 'SKILL.md'), 'utf8'), /Home one\./);
+  });
+});
+
 /** The Factory `name` read now, proposed with its parts `spec` names over it, at the version it was read. */
 async function factoryChanged(name: string, spec: { rules?: string; instruction?: string }) {
   const now = await run(currentOf(PLACE, name, 'Factory', name));

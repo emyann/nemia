@@ -150,13 +150,11 @@ function Layers({ layers, parts, level }: { layers: Frozen<StepLayers>; parts: F
           </Layer>
         </>
       )}
-      {layers.folderFiles && (
-        <Layer level={level} name="folder" title={FOLDER_FILES}>
-          <Body size="small" colorRole="on-surface-variant">
-            {FOLDER_FILES_SAID}
-          </Body>
-        </Layer>
-      )}
+      <Layer level={level} name="folder" title={FOLDER_FILES}>
+        <Body size="small" colorRole="on-surface-variant">
+          {FOLDER_FILES_SAID}
+        </Body>
+      </Layer>
       {layers.factory !== null && (
         <Layer level={level} name="factory" title={FACTORY_RULES}>
           <Words level={UNDER[level]} text={layers.factory} />
@@ -215,13 +213,11 @@ function WillBeTold({ layers, homes, level }: { layers: Frozen<StepLayers>; home
               </Layer>
             </>
           )}
-          {layers.folderFiles && (
-            <Layer level={level} name="folder" title={FOLDER_FILES}>
-              <Body size="small" colorRole="on-surface-variant">
-                {FOLDER_FILES_SAID}
-              </Body>
-            </Layer>
-          )}
+          <Layer level={level} name="folder" title={FOLDER_FILES}>
+            <Body size="small" colorRole="on-surface-variant">
+              {FOLDER_FILES_SAID}
+            </Body>
+          </Layer>
           {(layers.factory !== null || homes.factory) && (
             <Layer level={level} name="factory" title={FACTORY_RULES} home={homes.factory ?? undefined}>
               <Words level={UNDER[level]} text={layers.factory} none={NO_RULES_TOLD} />

@@ -148,7 +148,7 @@ async function serving(root: string, fence: Fence) {
 }
 
 type MapLike = { runs: Map<string, unknown> };
-type ReadMemoShape = { stats: MapLike; said: Map<string, unknown>; records: { factories: MapLike; pause: MapLike; step: MapLike } };
+type ReadMemoShape = { said: Map<string, unknown>; records: { factories: MapLike; pause: MapLike; step: MapLike } };
 
 /** The newest run of `listing`, by its creation, finished or not; null where there is none. */
 const newestOf = (listing: { id: string; status: string; createdAt: string }[], finished: boolean) =>
@@ -330,7 +330,6 @@ function registered(s: Served) {
   const holders: Record<string, unknown> = {
     informer: s.informer,
     'informer.runs': s.informer.runs,
-    'readMemo.stats.runs': memo.stats.runs,
     'readMemo.records.step.runs': memo.records.step.runs,
     'readMemo.records.factories.runs': memo.records.factories.runs,
     'readMemo.records.pause.runs': memo.records.pause.runs,

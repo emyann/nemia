@@ -207,7 +207,6 @@ export const stepPage = (extra: Partial<WorkflowStepPage> = {}) =>
       policy: 'Land it.',
       addedSkills: [],
       fence: [],
-      folderFiles: true,
       task: null,
       via: 'brief',
     },

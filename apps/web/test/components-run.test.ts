@@ -98,6 +98,7 @@ test("the run page's timeline: a row per try's session and per check, in the api
             try: 1,
             round: 1,
             sessionOf: null,
+            said: null,
             used,
             session: span('t-1', 'ended', '12s', '19m42s', { filedAt: T(0), spawnedAt: T(0, 12), endedAt: T(19, 54) }),
             check: span('c-1', 'ended', '1s', '58s', { filedAt: T(19, 56) }),
@@ -106,9 +107,20 @@ test("the run page's timeline: a row per try's session and per check, in the api
             try: 2,
             round: 1,
             sessionOf: 1,
+            said: "its session is try 1's, checked again",
             used: null,
             session: null,
             check: span('c-2', 'running', '1s', 'still running, no end yet', { filedAt: T(30), spawnedAt: T(30, 1) }),
+          },
+          {
+            try: 3,
+            round: 1,
+            sessionOf: 1,
+            said: "answered try 1's session: waited 6m00s for the answer, ran 9m00s",
+            turn: { asked: true, heldFrom: T(36), spawnedAt: T(42), endedAt: T(51) },
+            used: null,
+            session: null,
+            check: null,
           },
         ],
       },
@@ -120,6 +132,7 @@ test("the run page's timeline: a row per try's session and per check, in the api
             try: 1,
             round: 1,
             sessionOf: null,
+            said: null,
             used: null,
             session: span('t-lost', 'unknown', 'not on the record', 'not on the record'),
             check: null,
@@ -143,9 +156,10 @@ test("the run page's timeline: a row per try's session and per check, in the api
       ['implement', 'check', 'ended'],
       ['implement', 'session', 'rechecked'],
       ['implement', 'check', 'running'],
+      ['implement', 'session', 'answered'],
       ['review', 'session', 'unknown'],
     ],
-    `a recheck has no session of its own, and its check still running\n${html}`,
+    `a recheck and an answered try have no session of their own, and the recheck's check is still running\n${html}`,
   );
   const cell = (name: string) => [...html.matchAll(new RegExp(`data-cell="${name}"[^>]*>([^<]*)<`, 'g'))].map((m) => unescaped(m[1]));
   assert.deepEqual(cell('queued'), ['12s', '1s', '1s', '14s']);
@@ -161,6 +175,7 @@ test("the run page's timeline: a row per try's session and per check, in the api
   );
   assert.match(timeToTheSecond(filed), /^\d{1,2}:00:12 [AP]M$/);
   assert.match(unescaped(html), /try 2<\/td><td colSpan="7"[^>]*>its session is try 1's, checked again/i);
+  assert.match(unescaped(html), /try 3<\/td><td colSpan="7"[^>]*>answered try 1's session: waited 6m00s for the answer, ran 9m00s/i);
   assert.match(html, /no record of t-lost/);
   assert.doesNotMatch(html, /\bengine\b/, 'a person reads no runtime word');
   assert.ok(html.includes('>54 responses · tool calls not measured'), 'what the session used, beside it');
@@ -239,8 +254,8 @@ test("the timeline has a cost column: what each session cost, `not measured` whe
       {
         ...base.steps[0],
         timeline: [
-          { try: 1, round: 1, session: span('t-1'), sessionOf: null, check: span('t-1-check'), used: used(1.75) },
-          { try: 2, round: 2, session: span('t-2'), sessionOf: null, check: null, used: used(null) },
+          { try: 1, round: 1, session: span('t-1'), sessionOf: null, said: null, check: span('t-1-check'), used: used(1.75) },
+          { try: 2, round: 2, session: span('t-2'), sessionOf: null, said: null, check: null, used: used(null) },
         ],
       },
     ],

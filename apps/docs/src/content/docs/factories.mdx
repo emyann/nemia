@@ -312,8 +312,6 @@ Both daemons must run the same release as your client: upgrade an older one firs
 
 ## Open its home yourself
 
-A skill in the home is a Skill of the factory like any other. Read it with `nemia get skills <name> -n <factory> -o yaml` and change it with `nemia propose -f <file> -n <factory>`; a person approves it. The home's other files cannot be proposed yet.
-
 A factory created from a template can have a home: the folder its steps' sessions start in, with its `CLAUDE.md`, its skills under
 `.claude/`, its settings, and its `.mcp.json`. To see what its agents see, open your own Claude Code session there:
 
@@ -324,7 +322,9 @@ nemia factory home shop ~/code/shop --claude-md on
 
 - **The home is a read-only copy.** `nemia` asks the current context's daemon for the home and writes it to your cache,
   `${XDG_CACHE_HOME:-~/.cache}/nemia/homes/<context>/<factory>/<digest>/`, named the same way a run names its copy. None of its files
-  are writable, and the session is denied edits to it: a home only changes through a proposal. Opening it again after the home
+  are writable, and the session is denied edits to it: a home only changes through a proposal. A skill in the
+  home is a Skill of the factory like any other: read it with `nemia get skills <name> -n <factory> -o yaml` and change it with
+  `nemia propose -f <file> -n <factory>`. The home's other files cannot be proposed yet. Opening it again after the home
   changed writes a new copy and removes older ones. Copies of a factory you removed stay until you delete that folder.
 - **Your repository is added next to it**: the folder you ran the command in, unless you name another, writable as usual. Its own
   `CLAUDE.md` is loaded only with `--claude-md on`, matching a volume's switch for a step. A repository inside the copy, or one

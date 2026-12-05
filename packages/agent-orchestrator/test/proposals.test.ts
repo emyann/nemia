@@ -469,6 +469,40 @@ describe("a Skill of the factory's home is read, proposed, approved and undone w
     assert.match(fs.readFileSync(path.join(home, 'SKILL.md'), 'utf8'), /Home two\./);
     assert.equal(fs.readFileSync(treeFile(), 'utf8'), text('Tree one.'));
   });
+  test('a skill only the home holds is numbered, and a hand edit of it makes a read before it stale, Conflict', async () => {
+    const solo = path.join(tree, 'home', '.claude', 'skills', 'solo');
+    fs.mkdirSync(solo, { recursive: true });
+    fs.writeFileSync(path.join(solo, 'SKILL.md'), text('Solo one.').replace('board', 'solo'));
+    const read = await run(currentOf(PLACE, 'homed', 'Skill', 'solo'));
+    assert.match(read.version ?? '', /^[1-9]\d*$/);
+    fs.appendFileSync(path.join(solo, 'SKILL.md'), 'Edited by hand.\n');
+    const object: ProposedObject = {
+      kind: 'Skill',
+      metadata: { name: 'solo', resourceVersion: read.version ?? undefined },
+      spec: { ...(read.spec as object), description: 'Solo two.' },
+    };
+    assert.equal((await refusalOf(proposeProgram(PERSON, 'homed', { objects: [object] }, PLACE)))._tag, 'Conflict');
+  });
+  test("a create of a name the home holds is Conflict, and of a name neither holds lands in the tree's skills", async () => {
+    const create = (name: string) =>
+      ({
+        kind: 'Skill',
+        metadata: { name },
+        spec: { name, description: 'New one.', body: 'Body.\n' },
+      }) satisfies ProposedObject;
+    assert.equal((await refusalOf(proposeProgram(PERSON, 'homed', { objects: [create('board')] }, PLACE)))._tag, 'Conflict');
+    const made = await run(
+      approveProgram(
+        PERSON,
+        'homed',
+        (await run(proposeProgram(PERSON, 'homed', { objects: [create('fresh')] }, PLACE))).metadata.name,
+        PLACE,
+      ),
+    );
+    assert.equal(made.status.phase, 'applied', made.status.message);
+    assert.ok(fs.existsSync(path.join(tree, 'workflows', 'skills', 'fresh', 'SKILL.md')));
+    assert.equal(fs.existsSync(path.join(tree, 'home', '.claude', 'skills', 'fresh')), false);
+  });
   test("undone: the home's skill as it stood", async () => {
     const undo = await run(undoProgram(PERSON, 'homed', applied.metadata.name, PLACE));
     const back = await run(approveProgram(PERSON, 'homed', undo.metadata.name, PLACE));

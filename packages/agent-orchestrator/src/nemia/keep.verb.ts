@@ -59,6 +59,7 @@ import {
   writeUnkept,
   writeUntrusted,
   builtinDefinition,
+  herSkills,
 } from './level.store.ts';
 import { nemiaFence, widened } from '../admission/index.ts';
 import { TABLE } from '../command/commands.verb.ts';
@@ -124,7 +125,8 @@ const nemiaBrief = (operating: boolean) =>
 
 /**
  * Each factory's folders, read-only: what she reads of the work and never writes, as the runtime takes a mount (`mountOf`), with no
- * volume's switch. A factory that does not read is left out.
+ * volume's switch. A factory that does not read is left out. A mounted folder brings its files, not its skills: her session is listed
+ * her plugin's alone (`herSkills`).
  */
 const factoryFolders = (listing: readonly FactoryListing[]) => {
   const volumes = listing.flatMap((f) => ('volumes' in f ? f.volumes : []));
@@ -139,7 +141,7 @@ const factoryFolders = (listing: readonly FactoryListing[]) => {
  * her rules for auto) asked before each of her shell calls. A prompt allowed while she runs is widened the next time she is filed. Her
  * instruction is composed with the person's custom words for her, `custom` (`herCustom`), and her session token, minted as she is
  * filed (`herToken`), is in her environment as `SESSION_TOKEN`. A task that continues her last session (`resumeFrom`) starts with her
- * memory of the conversation.
+ * memory of the conversation. Her session is listed her plugin's skills alone (`enabledSkills`, `herSkills`), none of a mounted folder's.
  * @param id The id her task is filed under.
  * @param custom The person's custom words for her, or undefined where there are none.
  * @param token Her session token, minted as she is filed.
@@ -182,6 +184,7 @@ export function nemiaSpec(
         tools: ['Bash'],
       },
       mounts: factoryFolders(listing),
+      enabledSkills: herSkills(),
       env: { [SESSION_TOKEN]: token },
       ...ownOf(
         { harness: step.harness, remote: true },

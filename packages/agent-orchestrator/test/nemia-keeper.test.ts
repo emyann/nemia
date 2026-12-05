@@ -332,6 +332,7 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
       assert.equal(spec.config.mayAsk, true);
       assert.deepEqual(spec.config.disallowedTools, shipped.disallowedTools);
       assert.deepEqual(spec.config.mounts, [{ path: repo, readOnly: true }], "every factory's folders, read-only");
+      assert.ok(Array.isArray(spec.config.enabledSkills) && spec.config.enabledSkills.includes('nemia:verbs'), 'her skills, a closed list');
       assert.equal('closeoutSchema' in spec || 'closeoutSchema' in spec.config, false, 'no closeout: she never ends');
       assert.ok((spec.config.allowedTools as string[]).includes(`Edit(/${memoryDir(ROOT)}/**)`), 'her memory hers to write');
       const allowed = spec.config.allowedTools as string[];
@@ -901,6 +902,31 @@ describe("Her task's mounts are those the runtime takes, whatever switches a fac
     rewriteFactoryAt(home, { ...factory, volumes: factory.volumes.map((v) => ({ ...v, claudeMd: true, skills: false })) });
     const spec = nemiaSpec('nemia-mounts', undefined, 'token', home, readFactoriesAt(home));
     assert.deepEqual(spec.config.mounts, [{ path: repo, readOnly: true }]);
+    assert.equal(argsRefusalOf(spec), undefined);
+  });
+
+  test("her session is listed her plugin's skills alone, none of a mounted folder's", () => {
+    const home = scratch('wf-nemia-skills-');
+    const repo = fs.mkdtempSync(path.join(home, 'repo-'));
+    fs.mkdirSync(path.join(repo, '.claude', 'skills', 'repo-only'), { recursive: true });
+    fs.writeFileSync(
+      path.join(repo, '.claude', 'skills', 'repo-only', 'SKILL.md'),
+      '---\nname: repo-only\ndescription: A skill of the repository.\n---\nBody.\n',
+    );
+    addFactoryAt(home, { name: 'acme', volumes: [`${repo}:rw`] });
+    const spec = nemiaSpec('nemia-skills', undefined, 'token', home, readFactoriesAt(home));
+    const shipped = path.join(import.meta.dirname, '..', 'nemia', 'skills');
+    const expected = fs
+      .readdirSync(shipped)
+      .filter((d) => fs.existsSync(path.join(shipped, d, 'SKILL.md')))
+      .sort()
+      .map((d) => `nemia:${d}`);
+    assert.deepEqual(spec.config.enabledSkills, expected);
+    assert.equal(expected.length > 0, true);
+    assert.equal(
+      (spec.config.enabledSkills as string[]).some((s) => s.includes('repo-only')),
+      false,
+    );
     assert.equal(argsRefusalOf(spec), undefined);
   });
 });

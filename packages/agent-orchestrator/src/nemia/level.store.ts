@@ -20,6 +20,7 @@ import { firstRefusal } from '../record/record.store.ts';
 import { POLICY_FOLDER } from '../auto/index.ts';
 import { Invalid, Missing } from '../refusal/refusal.ts';
 import { LEVELS, nemiaPrompt, type LevelFile, type NemiaSession } from './nemia.ts';
+import { skillFolders } from '../skills/skills.store.ts';
 import { writeWhole } from '../whole-file/whole-file.store.ts';
 
 /**
@@ -81,6 +82,27 @@ export const SHIPPED_NEMIA = path.join(import.meta.dirname, '..', '..', 'nemia')
  * serves them to a session outside it (`operate`, her role said to that seat, among them).
  */
 export const NEMIA_SKILLS = path.join(SHIPPED_NEMIA, 'skills');
+
+/**
+ * The skills her shipped plugin holds, each as her session names it (`<plugin>:<folder>`), sorted: the closed list her task carries, so
+ * her session is listed these and none of a mounted folder's. The plugin's name is read from its manifest, as Claude Code reads it.
+ * @param dir The plugin folder, the one built into the store (`SHIPPED_NEMIA`) when absent.
+ */
+export function herSkills(dir: string = SHIPPED_NEMIA) {
+  const manifest = path.join(dir, '.claude-plugin', 'plugin.json');
+  let text = '';
+  try {
+    text = fs.readFileSync(manifest, 'utf8');
+  } catch {
+    text = '';
+  }
+  const read = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ name: Schema.String.check(Schema.isNonEmpty()) })))(text);
+  if (Option.isNone(read)) {
+    throw new Invalid({ message: `${manifest} does not read as a plugin manifest with a name: restore its \`name\`.` });
+  }
+  const name = read.value.name;
+  return skillFolders(path.join(dir, 'skills')).map((folder) => `${name}:${folder}`);
+}
 
 /** The file that defines her, frontmatter and instruction: the plugin's agent, read by the keeper and rendered as her `operate` skill. */
 export const nemiaDefinition = () => path.join(SHIPPED_NEMIA, 'agents', 'nemia.md');

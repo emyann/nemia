@@ -60,7 +60,8 @@ const execFileAsync = promisify(execFile);
 
 /**
  * Where the worktree's `package-lock.json` asks for a tree the main checkout does not have on disk, or
- * null when links will do: `lockfileParting`, over a look at each package path the lockfile names.
+ * null when links will do: `lockfileParting`, over a look at each package path the lockfile names. A package path that climbs out of the
+ * repository (a `file:../` dependency's packages) parts: the plan never makes one in the worktree.
  *
  * A main checkout with no `node_modules` has no tree to part from and none to link — a clone Nemia keeps is installed before this is
  * asked (`keepCheckoutInstalled`), so that is a person's checkout nobody installed, or a clone whose install failed — so its lockfile is
@@ -85,13 +86,14 @@ export function lockfileParts(mainRoot: string, worktree: string) {
   }
 
   const lock = parsedLock(wanted);
-  return lockfileParting(lock, installedAt(mainRoot, lock));
+  return lockfileParting(lock, installedAt(mainRoot, lock), 'worktree');
 }
 
 /**
  * Where the `package-lock.json` in a repository's checkout asks for a package its own
  * `node_modules` does not have on disk: the first package path they disagree on, or null. `lockfileParting`, so a package nested in a
- * workspace's `node_modules` is compared as it is installed.
+ * workspace's `node_modules` is compared as it is installed, and so is a package path that climbs out of the repository (a `file:../`
+ * dependency's packages), where the install put it.
  *
  * Null for a checkout with no lockfile, and for one with no `node_modules`: nobody installed a tree there to bring up to date.
  * @param repo The repository's checkout folder.
@@ -105,7 +107,7 @@ export function checkoutParts(repo: string) {
     return null;
   }
   const lock = parsedLock(text);
-  return lockfileParting(lock, installedAt(repo, lock));
+  return lockfileParting(lock, installedAt(repo, lock), 'checkout');
 }
 
 /**
@@ -400,7 +402,8 @@ function depsNotes(deps: Provisioned) {
 
 /**
  * Where a worktree's `package-lock.json` asks for a package its own `node_modules` does not have on disk, as named: the first package path
- * they part at (`lockfileParting`), or null. Read through each link that leaves the worktree (`installedAt`'s `through`), so a tree whose
+ * they part at (`lockfileParting`), or null; a package path that climbs out of the repository parts, since it resolves into the store's
+ * folder and not to the sibling. Read through each link that leaves the worktree (`installedAt`'s `through`), so a tree whose
  * packages are main's, linked, parts only where main's do. Null for a worktree with no lockfile, and for one with no `node_modules` of its
  * own: there is no tree of its own to part.
  * @param worktree The worktree's root folder.
@@ -414,7 +417,7 @@ export function worktreeParts(worktree: string) {
     return null;
   }
   const lock = parsedLock(text);
-  return lockfileParting(lock, installedAt(worktree, lock, true));
+  return lockfileParting(lock, installedAt(worktree, lock, true), 'worktree');
 }
 
 /**

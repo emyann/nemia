@@ -1,7 +1,7 @@
 /**
  * A factory's permission rules read from disk: the `settings.json` in the settings folder (`REPOSITORY_HOLDER`) of its home
- * and of each volume, each rule with where it is held and the file it is in, and each file with which sessions read it (`rulesReadBy`). Only `settings.json`, which a run's worktree
- * and its frozen home carry, never `settings.local.json`.
+ * and of each volume. Each rule comes with where it is held and its file, and each file with which sessions read it
+ * (`rulesReadBy`). Only `settings.json`, which a run's worktree and its frozen home carry, never `settings.local.json`.
  */
 import fs from 'node:fs';
 import path from 'node:path';

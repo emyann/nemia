@@ -9,7 +9,8 @@ export default {
   /**
    * A factory's Permissions page, on FACTORIES' `hiring`, the one factory on the checkout: the rules of the checkout's settings file under
    * its volume, saying which sessions read it, and a row for each step of the workflows the factory runs, or why one did not load
-   * (the seed's `dev` hires an agent twice). The default factory, which has no home or volume, says so and draws no rules. Pictured in either theme.
+   * (the seed's `dev` hires an agent twice). The default factory, which has no home or volume, says so and draws no rules.
+   * Pictured in either theme.
    */
   name: 'factory-permissions',
   route: `/factories/${FACTORIES.hiring.name}/permissions`,

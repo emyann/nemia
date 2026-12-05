@@ -28,13 +28,7 @@ const EXPECTED = 'Expected ';
 
 const withoutExpected = (text: string) => (text.startsWith(EXPECTED) ? text.slice(EXPECTED.length) : text);
 
-const definedOnly = (ast: SchemaAST.AST) => {
-  if (!SchemaAST.isUnion(ast)) return ast;
-  const kept = ast.types.filter((member) => !SchemaAST.isUndefined(member));
-  return kept.length === ast.types.length ? ast : new SchemaAST.Union(kept, ast.options);
-};
-
-const typeOf = (ast: SchemaAST.AST) => withoutExpected(SchemaIssue.defaultLeafHook(new SchemaIssue.InvalidType(definedOnly(ast))));
+const typeOf = (ast: SchemaAST.AST) => withoutExpected(SchemaIssue.defaultLeafHook(new SchemaIssue.InvalidType(ast)));
 
 const stringOf = (value: unknown) => (typeof value === 'string' ? value : undefined);
 

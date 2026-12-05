@@ -71,7 +71,7 @@ const ToolUseBlock = reading(
     type: Schema.Literal('tool_use'),
     id: Schema.NonEmptyString,
     name: Schema.NonEmptyString,
-    input: Schema.optional(Schema.Unknown),
+    input: Schema.optionalKey(Schema.Unknown),
   }),
 ).of<Extract<SdkBlock, { type: 'tool_use' }>>();
 
@@ -120,24 +120,24 @@ const PARTS = {
   denial: reading(
     Schema.Struct({
       tool_name: Schema.NonEmptyString,
-      tool_use_id: Schema.optional(Schema.String),
-      tool_input: Schema.optional(Schema.Unknown),
+      tool_use_id: Schema.optionalKey(Schema.String),
+      tool_input: Schema.optionalKey(Schema.Unknown),
     }),
   ).of<SDKPermissionDenial>(),
   tokens: reading(
     Schema.Struct({
-      input_tokens: Schema.optional(Count),
-      cache_creation_input_tokens: Schema.optional(Count),
-      cache_read_input_tokens: Schema.optional(Count),
-      output_tokens: Schema.optional(Count),
+      input_tokens: Schema.optionalKey(Count),
+      cache_creation_input_tokens: Schema.optionalKey(Count),
+      cache_read_input_tokens: Schema.optionalKey(Count),
+      output_tokens: Schema.optionalKey(Count),
     }),
   ).of<NonNullableUsage>(),
   modelTokens: reading(
     Schema.Struct({
-      inputTokens: Schema.optional(Count),
-      cacheCreationInputTokens: Schema.optional(Count),
-      cacheReadInputTokens: Schema.optional(Count),
-      outputTokens: Schema.optional(Count),
+      inputTokens: Schema.optionalKey(Count),
+      cacheCreationInputTokens: Schema.optionalKey(Count),
+      cacheReadInputTokens: Schema.optionalKey(Count),
+      outputTokens: Schema.optionalKey(Count),
     }),
   ).of<ModelUsage>(),
 };
@@ -151,13 +151,13 @@ const PRINTED = {
   result: reading(
     Schema.Struct({
       type: Schema.Literal('result'),
-      subtype: Schema.optional(Schema.String),
-      structured_output: Schema.optional(Schema.Unknown),
-      total_cost_usd: Schema.optional(Measure),
-      duration_api_ms: Schema.optional(Measure),
-      usage: Schema.optional(PARTS.tokens),
-      modelUsage: Schema.optional(Schema.Record(Schema.String, PARTS.modelTokens)),
-      permission_denials: Schema.optional(Schema.Array(PARTS.denial)),
+      subtype: Schema.optionalKey(Schema.String),
+      structured_output: Schema.optionalKey(Schema.Unknown),
+      total_cost_usd: Schema.optionalKey(Measure),
+      duration_api_ms: Schema.optionalKey(Measure),
+      usage: Schema.optionalKey(PARTS.tokens),
+      modelUsage: Schema.optionalKey(Schema.Record(Schema.String, PARTS.modelTokens)),
+      permission_denials: Schema.optionalKey(Schema.Array(PARTS.denial)),
     }),
   ).of<SDKResultMessage>(),
   'system permission_denied': reading(
@@ -165,24 +165,24 @@ const PRINTED = {
       type: Schema.Literal('system'),
       subtype: Schema.Literal('permission_denied'),
       tool_name: Schema.NonEmptyString,
-      tool_use_id: Schema.optional(Schema.String),
+      tool_use_id: Schema.optionalKey(Schema.String),
     }),
   ).of<SDKPermissionDeniedMessage>(),
   'system init': reading(
     Schema.Struct({
       type: Schema.Literal('system'),
       subtype: Schema.Literal('init'),
-      cwd: Schema.optional(Schema.NonEmptyString),
-      model: Schema.optional(Schema.NonEmptyString),
+      cwd: Schema.optionalKey(Schema.NonEmptyString),
+      model: Schema.optionalKey(Schema.NonEmptyString),
       /**
        * The version of Claude Code the process runs: absent from a capture of an older one.
        */
-      claude_code_version: Schema.optional(Schema.NonEmptyString),
+      claude_code_version: Schema.optionalKey(Schema.NonEmptyString),
       /**
        * The mode the turn runs in, one per turn: a model that cannot run `auto`
        * runs in `default`, and its init line says so. Read as written, never matched against the modes Claude Code has.
        */
-      permissionMode: Schema.optional(Schema.NonEmptyString),
+      permissionMode: Schema.optionalKey(Schema.NonEmptyString),
     }),
   ).of<SDKSystemMessage>(),
   /**
@@ -195,7 +195,7 @@ const PRINTED = {
     Schema.Struct({
       type: Schema.Literal('system'),
       subtype: Schema.Literal('status'),
-      permissionMode: Schema.optional(Schema.NonEmptyString),
+      permissionMode: Schema.optionalKey(Schema.NonEmptyString),
     }),
   ).of<SDKStatusMessage>(),
   stream_event: reading(

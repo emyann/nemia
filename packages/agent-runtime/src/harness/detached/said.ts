@@ -62,7 +62,7 @@ export type SaidMemo = Map<string, SaidKey & { said: Said }>;
  * was said where that is known.
  */
 export const StatementRead = {
-  closeout: Schema.optional(Schema.Struct({ payload: Schema.Unknown, at: Schema.optional(Schema.Finite) })),
+  closeout: Schema.optionalKey(Schema.Struct({ payload: Schema.Unknown, at: Schema.optionalKey(Schema.Finite) })),
 };
 
 /** A kept output: the key it was read at, and what the reader read (`HarnessOutput`, field for field). */
@@ -72,19 +72,21 @@ const KeptSchema = Schema.Struct({
   mtimeMs: Schema.Finite,
   read: Schema.Struct({
     ...StatementRead,
-    usage: Schema.optional(UsageSchema),
-    ownTokens: Schema.optional(UsageSchema),
-    limit: Schema.optional(Schema.String),
-    denials: Schema.optional(
+    usage: Schema.optionalKey(UsageSchema),
+    ownTokens: Schema.optionalKey(UsageSchema),
+    limit: Schema.optionalKey(Schema.String),
+    denials: Schema.optionalKey(
       Schema.mutable(
-        Schema.Array(Schema.Struct({ tool: Schema.String, what: Schema.optional(Schema.String), command: Schema.optional(Schema.String) })),
+        Schema.Array(
+          Schema.Struct({ tool: Schema.String, what: Schema.optionalKey(Schema.String), command: Schema.optionalKey(Schema.String) }),
+        ),
       ),
     ),
-    skills: Schema.optional(Schema.mutable(Schema.Array(Schema.String))),
-    files: Schema.optional(Schema.mutable(Schema.Array(Schema.String))),
-    ranOn: Schema.optional(Schema.String),
-    harnessVersion: Schema.optional(Schema.String),
-    ranIn: Schema.optional(Schema.String),
+    skills: Schema.optionalKey(Schema.mutable(Schema.Array(Schema.String))),
+    files: Schema.optionalKey(Schema.mutable(Schema.Array(Schema.String))),
+    ranOn: Schema.optionalKey(Schema.String),
+    harnessVersion: Schema.optionalKey(Schema.String),
+    ranIn: Schema.optionalKey(Schema.String),
   }),
 });
 

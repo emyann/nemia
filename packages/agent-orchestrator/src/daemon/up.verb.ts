@@ -39,6 +39,7 @@ import { outdatedNow } from '../nemia/her-state.verb.ts';
 import { programController } from '../controller/program.verb.ts';
 import { factoryController } from '../controller/factory.verb.ts';
 import { free } from '../forget/prune/free.verb.ts';
+import { recording } from '../stats/recording.verb.ts';
 import { clones } from '../factory/clones/clones.verb.ts';
 import { compaction, definitionSweep } from '../keyspace/compact.verb.ts';
 import { disk } from '../disk/disk.verb.ts';
@@ -459,7 +460,7 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
     yield* Effect.forkScoped(needs(memo));
     let rested: Pass['runs'] = [];
     const passes = yield* Effect.acquireRelease(PubSub.sliding<string>(1), PubSub.shutdown);
-    yield* Effect.forkScoped(over(e)(free(() => rested, passes)));
+    for (const sweep of [free(() => rested, passes), recording(() => rested, passes)]) yield* Effect.forkScoped(over(e)(sweep));
     const answered = yield* Deferred.make<void>();
     let measured: DiskReading | undefined;
     yield* Effect.forkScoped(

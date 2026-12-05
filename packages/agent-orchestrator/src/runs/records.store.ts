@@ -86,6 +86,7 @@ import {
   claimKey,
   forgettingKey,
   runKey,
+  runStatsKey,
   runMarkKey,
   runMarksPrefix,
   RUNMARKS_PREFIX,
@@ -457,7 +458,9 @@ const forgottenKeys = (ks: Keyspace, id: string) =>
         const claim = card === undefined ? undefined : yield* tx.get(claimKey(card));
         const by = record === undefined ? undefined : Option.getOrUndefined(startedByIn(record.value))?.startedBy;
         const childClaim = by === undefined ? undefined : yield* tx.get(childClaimKey(by.run, by.node, by.part));
+        const stats = yield* tx.get(runStatsKey(id));
         const keys = [
+          ...(stats === undefined ? [] : [runStatsKey(id)]),
           ...(record === undefined ? [] : [runKey(id)]),
           ...(by !== undefined && childClaim !== undefined && claimedBy(childClaim.value) === id
             ? [childClaimKey(by.run, by.node, by.part)]

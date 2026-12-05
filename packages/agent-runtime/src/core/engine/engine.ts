@@ -633,6 +633,7 @@ const expectedOf = (
 /**
  * Read the feed on from the memo's cursor, and forget every task it names: each is folded again on this pass. An entry no runtime
  * wrote is past the cursor all the same, and the task it names, when it names one, is forgotten too; returns why each was skipped.
+ * A cursor the store no longer keeps (`expired`) forgets every task: the pass folds them all again, as an engine's first pass does.
  * A memo with no cursor yet keeps nothing to forget: its cursor is set to where the feed ends, and none of the feed is read or said.
  */
 const forgetNamed = Effect.fn('forgetNamed')(function* (memo: TickMemoState) {
@@ -642,7 +643,11 @@ const forgetNamed = Effect.fn('forgetNamed')(function* (memo: TickMemoState) {
     memo.cursor = cursor >= Number.MAX_SAFE_INTEGER ? 0 : cursor;
     return [];
   }
-  const { entries, cursor, refused = [] } = yield* journal.feed(memo.cursor);
+  const { entries, cursor, refused = [], expired } = yield* journal.feed(memo.cursor);
+  if (expired !== undefined) {
+    memo.settled.clear();
+    memo.listed.clear();
+  }
   for (const taskId of [...entries.map((e) => e.taskId), ...refused.flatMap((r) => r.taskId ?? [])]) {
     memo.settled.delete(taskId);
     memo.listed.delete(taskId);

@@ -42,7 +42,7 @@ export const groupLeft = (harness: { pid: number; start?: string } | undefined) 
 /** A stop's first ask, as the `.stop` file keeps it: an instant on both clocks. */
 const AskedSchema = Schema.Struct({
   at: Schema.Finite,
-  mono: Schema.optional(Schema.Struct({ boot: Schema.String, ms: Schema.Finite })),
+  mono: Schema.optionalKey(Schema.Struct({ boot: Schema.String, ms: Schema.Finite })),
 });
 const decodeAsked = Schema.decodeUnknownOption(Schema.fromJsonString(AskedSchema));
 

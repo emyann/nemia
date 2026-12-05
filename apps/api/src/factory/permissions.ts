@@ -19,8 +19,10 @@ import {
   volumeSkillsOf,
   workedOn,
   type Factory,
+  type RulesSource,
 } from 'agent-orchestrator';
 import { toldLayers } from 'agent-orchestrator/run';
+import type { StepSpec } from 'agent-orchestrator/workflow';
 import type { FactoryPermissions, StepPermissions } from 'objects';
 import type { Served } from '../layer.ts';
 import { loadedAt, loadedOf } from '../workflows/workflows.ts';
@@ -51,6 +53,37 @@ function offeredOf(factory: Factory, home: string | undefined) {
   };
 }
 
+/** The workflow folders the factory runs: its tree's, its only repository's, then the store's, each attached name once, by name. */
+function workflowDirsOf(factory: Factory, repository: string | undefined, home: string) {
+  const under = (root: string) => foldersIn(root).map((n) => [n, path.join(root, n)] as const);
+  return [
+    ...(factory.tree === undefined ? [] : under(path.join(factory.tree, 'workflows'))),
+    ...(repository === undefined ? [] : under(path.join(repository, 'workflows'))),
+    ...under(path.join(home, 'workflows')),
+  ]
+    .filter(([n], at, all) => factory.workflows.includes(n) && all.findIndex(([m]) => m === n) === at)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
+/** One step's reach: its agent, where it starts, the settings it runs under, its fence, the skills it names and its servers. */
+function stepOf(workflow: string, step: StepSpec, sources: readonly RulesSource[], hasHome: boolean) {
+  const told = step.agent ? toldLayers(step, null) : null;
+  const startsIn = stepStartsIn(step, hasHome);
+  return {
+    workflow,
+    step: step.name,
+    agent: told?.agent ?? null,
+    startsIn,
+    rulesFrom: sources.filter((src) => rulesHold(src.heldIn, startsIn)).map(({ heldIn, volume }) => ({ heldIn, volume })),
+    fence: told?.fence ?? [],
+    named: [
+      ...(told?.agentSkills ?? []).map((skill) => ({ name: skill, from: 'agent' as const })),
+      ...(told?.addedSkills ?? step.skills ?? []).map((skill) => ({ name: skill, from: 'step' as const })),
+    ],
+    mcp: sorted([...(step.agent?.mcp ?? []), ...(step.mcp ?? [])]),
+  } satisfies StepPermissions;
+}
+
 /**
  * The factory `name`'s permissions, as the page and the command read them.
  * @param s The request's services, whose engine loads the workflows.
@@ -63,61 +96,30 @@ export async function permissionsRead(s: Served, name: string) {
       message: `${name} is the default factory, which has no home or volumes of its own. Name a factory: nemia get factories lists them.`,
     });
   const home = homeAt(factory.tree);
-  const volumes = libraryVolumesOf(factory);
-  const { sources, rules } = factoryRulesOf(home, volumes);
-  const [only, ...more] = workedOn(factory);
-  const onlyRepository = only !== undefined && !more.length ? only : undefined;
-  const dirs = [
-    ...(factory.tree === undefined
-      ? []
-      : foldersIn(path.join(factory.tree, 'workflows')).map((n) => [n, path.join(factory.tree ?? '', 'workflows', n)] as const)),
-    ...foldersIn(path.join(s.home, 'workflows')).map((n) => [n, path.join(s.home, 'workflows', n)] as const),
-  ]
-    .filter(([n], at, all) => factory.workflows.includes(n) && all.findIndex(([m]) => m === n) === at)
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  const { sources, rules } = factoryRulesOf(home, libraryVolumesOf(factory));
+  const [first, ...more] = workedOn(factory);
+  const only = more.length ? undefined : first;
+  const dirs = workflowDirsOf(factory, only, s.home);
   const loaded = dirs.length
     ? await loadedOf(
         s.e,
         s,
         dirs.map(([, dir]) => dir),
-        onlyRepository,
+        only,
         s.home,
         factory,
       )
     : {};
-  const steps: StepPermissions[] = [];
-  const unloaded: FactoryPermissions['unloaded'][number][] = [];
-  for (const [workflow, dir] of dirs) {
-    const folder = loadedAt(loaded, dir);
-    if ('error' in folder) {
-      unloaded.push({ workflow, message: folder.error });
-      continue;
-    }
-    for (const step of folder.steps) {
-      const told = step.agent ? toldLayers(step, null) : null;
-      const startsIn = stepStartsIn(step, home !== undefined);
-      steps.push({
-        workflow,
-        step: step.name,
-        agent: told?.agent ?? null,
-        startsIn,
-        rulesFrom: sources.filter((src) => rulesHold(src.heldIn, startsIn)).map(({ heldIn, volume }) => ({ heldIn, volume })),
-        fence: told?.fence ?? [],
-        named: [
-          ...(told?.agentSkills ?? []).map((skill) => ({ name: skill, from: 'agent' as const })),
-          ...(told?.addedSkills ?? step.skills ?? []).map((skill) => ({ name: skill, from: 'step' as const })),
-        ],
-        mcp: sorted([...(step.agent?.mcp ?? []), ...(step.mcp ?? [])]),
-      });
-    }
-  }
+  const folders = dirs.map(([workflow, dir]) => ({ workflow, folder: loadedAt(loaded, dir) }));
   return {
     factory: name,
     home: home !== undefined,
     sources,
     rules,
     offered: offeredOf(factory, home),
-    steps,
-    unloaded,
+    steps: folders.flatMap(({ workflow, folder }) =>
+      'error' in folder ? [] : folder.steps.map((step) => stepOf(workflow, step, sources, home !== undefined)),
+    ),
+    unloaded: folders.flatMap(({ workflow, folder }) => ('error' in folder ? [{ workflow, message: folder.error }] : [])),
   } satisfies FactoryPermissions;
 }

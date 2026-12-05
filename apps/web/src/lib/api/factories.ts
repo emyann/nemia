@@ -22,7 +22,15 @@ import {
 } from 'objects';
 import { factories, library, hireName, hires, mcpServers, programs, schedules, triggers, volumes } from './objects.ts';
 
-export type { FactoryCondition, FactoryInstruction, FactoryRules, McpServerWrite, SignInStarted, SignInState } from 'objects';
+export type {
+  FactoryCondition,
+  FactoryInstruction,
+  FactoryPermissions,
+  FactoryRules,
+  McpServerWrite,
+  SignInStarted,
+  SignInState,
+} from 'objects';
 
 /**
  * The template a factory is made from: where it is, the version wanted and the parameters given; the version its tree was last applied
@@ -592,3 +600,10 @@ export const factoryProgramsQuery = (name: string) =>
  * @param trigger The trigger's name.
  */
 export const deleteTrigger = (name: string, trigger: string) => triggers.delete(name, trigger);
+
+/**
+ * The permission rules of the factory `name`'s settings files and what each step of its workflows can reach: the Permissions page's read.
+ * @param name The factory's name.
+ */
+export const factoryPermissionsQuery = (name: string) =>
+  queryOptions({ queryKey: ['factory-permissions', name], queryFn: () => factories.permissions(name) });

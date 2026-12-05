@@ -69,6 +69,11 @@ nemia delete volumes/notes -n pipao                         # take a volume off,
   reads no package manifest, so with no path declared nothing under `node_modules` is listed. A run copies what is installed when it
   starts. Paths are relative, with no `..`, `**` or backslash, and each is given once. Set them in the volume's file when you apply it.
   Where two dependencies ship a skill of one name, narrow the paths.
+- **The Permissions page shows the rules a factory's sessions run under.** It lists the allow, ask and deny rules in `.claude/settings.json` of
+  the factory's home and of each volume, each under where it comes from, and under each step of each workflow it runs: the agent, the
+  fence, the skills it names and its MCP servers. `nemia factory permissions <name>` prints the same. A session reads the rules of the
+  folder it starts in and no other: where a factory has a home, sessions start there, so a volume's rules apply only to a session that
+  starts in that volume, and a shared read-only volume's rules apply to none. Each file says who reads it. `settings.local.json` is not shown.
 - A store written by an earlier release, whose files used `"repos"` and `"origins"`, is migrated once, when its daemon starts. Each
   repository becomes a writable volume with its origin, and those keys are no longer read.
 

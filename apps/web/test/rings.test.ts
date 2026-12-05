@@ -30,17 +30,14 @@ const RINGED = [
 ];
 
 /** Each `.ts` and `.tsx` file of the board's source, from `src`, but shadcn's components and the kit's. */
-function sources(dir = SRC) {
-  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const full = path.join(dir, entry.name);
-    const rel = path.relative(SRC, full).split(path.sep).join('/');
-    if (entry.isDirectory()) return rel === 'components/ui' ? [] : sources(full);
-    return /\.tsx?$/.test(entry.name) ? [rel] : [];
-  });
-}
+const sources = fs
+  .readdirSync(SRC, { recursive: true, withFileTypes: true })
+  .filter((entry) => entry.isFile() && /\.tsx?$/.test(entry.name))
+  .map((entry) => path.relative(SRC, path.join(entry.parentPath, entry.name)).split(path.sep).join('/'))
+  .filter((rel) => !rel.startsWith('components/ui/'));
 
 test("REFUSED: a focus ring written by hand in the board: a box that takes the focus takes the kit's ring", () => {
-  for (const file of sources().filter((f) => !KEPT.includes(f)))
+  for (const file of sources.filter((f) => !KEPT.includes(f)))
     assert.deepEqual(handRings(fs.readFileSync(path.join(SRC, file), 'utf8')), [], `${file} writes a ring of its own: use focusRing()`);
   for (const file of KEPT)
     assert.notDeepEqual(

@@ -1,23 +1,38 @@
 /**
  * Which of the lookup roots a name is read from (agent-orchestrator, src/skills/skills.ts, `lookedUp`): the roots in the order a name
- * is looked for (`lookupRoots`), each with the repository whose two places — its `workflows/` and its `.claude/` — it is one of, if any,
- * whether it holds the name, and whether it is the store's library (the person's `workflows/`, where it is not the workflow's own root);
- * and whether the factory the run is in has added the name from the library. A library root is read from only for a name the factory has
- * added: a factory resolves a library item once it has added it, and never before. The first root that may be read and holds the name
- * wins, and a name one repository holds in both of its places is refused, naming both, since nothing says which of the two is read. One
- * decider for agents and skills, on the files and in memory. The builtins hold no root: the reader past every root asks the same `added`
- * before it gives one.
+ * is looked for (`lookupRoots`) — the workflow's own root, then the own folder (`.claude/`) of each volume of the factory, the run's
+ * repository first, then the store's library — each with the repository whose places — its `workflows/` and its `.claude/` — it is one
+ * of, if any, whether it holds the name, whether it is the store's library (the person's `workflows/`, where it is not the workflow's
+ * own root), and whether it is a volume's own folder; and whether the factory the run is in has added the name from the library. A
+ * library root is read from only for a name the factory has added: a factory resolves a library item once it has added it, and never
+ * before. The first root that may be read and holds the name wins, but nothing is chosen silently: a name one repository holds in both
+ * of its places is refused, naming both, and so is a name two volumes hold, naming the first two, since nothing says which is read —
+ * the line names the volume (`<name>@<volume>`), which no lookup decides. One decider for agents and skills, on the files and in
+ * memory. The builtins hold no root: the reader past every root asks the same `added` before it gives one.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
 /**
  * A lookup root as the decider reads it: the repository it is a place of (none for a root of no repository), whether it holds the name,
- * and whether it is the store's library, which a factory reads only for a name it has added.
+ * whether it is the store's library, which a factory reads only for a name it has added, and whether it is a volume's own folder
+ * (`<volume>/.claude/`), the run's repository's among them.
  */
-export type LookupRoot = { readonly repo: string | undefined; readonly has: boolean; readonly library: boolean };
+export type LookupRoot = {
+  readonly repo: string | undefined;
+  readonly has: boolean;
+  readonly library: boolean;
+  readonly volume: boolean;
+};
 
-/** Where a name is read from: the root it is found in, nowhere, or two places of one repository (`at` first, `again` after it). */
-export type Looked = { kind: 'found'; at: number } | { kind: 'none' } | { kind: 'both'; at: number; again: number };
+/**
+ * Where a name is read from: the root it is found in, nowhere, two places of one repository (`both`), or two volumes (`volumes`), each
+ * refusal naming the root found first (`at`) and one after it (`again`).
+ */
+export type Looked =
+  | { kind: 'found'; at: number }
+  | { kind: 'none' }
+  | { kind: 'both'; at: number; again: number }
+  | { kind: 'volumes'; at: number; again: number };
 
 /** Whether the root `root` holds the name and may be read for it: no library root, or the name added. */
 const reads = (root: LookupRoot | undefined, added: boolean) => root !== undefined && root.has && (!root.library || added);
@@ -36,9 +51,26 @@ const heldAgain = (roots: readonly LookupRoot[], at: number, added: boolean) => 
   );
 };
 
+/** Whether `at` is a volume's own folder and a root after it, another volume's, holds the name too. */
+const heldByAnotherVolume = (roots: readonly LookupRoot[], at: number, added: boolean) => {
+  const first = roots[at];
+  return (
+    first !== undefined &&
+    first.volume &&
+    roots.slice(at + 1).some((root) => reads(root, added) && root.volume && root.repo !== first.repo)
+  );
+};
+
 const lookedUpSpec = spec<(roots: readonly LookupRoot[], added: boolean) => Looked>({
-  /** `lookupRoots` gives three at most: the workflow's own root, its repository's `.claude/`, the store's `workflows/`. */
-  requires: ({ input: [roots] }) => roots.length <= 3,
+  /**
+   * `lookupRoots` gives the workflow's own root, a root per volume and the store's `workflows/`, bounded here for the solver; the library
+   * is no volume, a volume's own folder is a place of its volume, and no two volumes are one repository, each volume being a folder of
+   * its own.
+   */
+  requires: ({ input: [roots] }) =>
+    roots.length <= 6 &&
+    roots.every((root) => !root.volume || (!root.library && root.repo !== undefined)) &&
+    roots.every((root, i) => !root.volume || roots.slice(i + 1).every((other) => !other.volume || other.repo !== root.repo)),
   ensures: {
     firstWins: {
       description: 'A name is read from the first root that holds it where it may be read',
@@ -63,6 +95,23 @@ const lookedUpSpec = spec<(roots: readonly LookupRoot[], added: boolean) => Look
       condition: ({ input: [roots, added], output }) =>
         output.kind !== 'both' ||
         (output.again > output.at && holds(roots, output.again, added) && roots[output.again]?.repo === roots[output.at]?.repo),
+    },
+    twoVolumesRefused: {
+      description:
+        'A name the first volume to hold it shares with another volume is refused, unless one repository holding it twice says it first',
+      condition: ({ input: [roots, added], output }) =>
+        output.kind === 'none' ||
+        output.kind === 'both' ||
+        (output.kind === 'volumes') === heldByAnotherVolume(roots, output.at, added),
+    },
+    againIsAnotherVolume: {
+      description: 'The second volume a refusal names comes after the first, holds the name, and is another repository',
+      condition: ({ input: [roots, added], output }) =>
+        output.kind !== 'volumes' ||
+        (output.again > output.at &&
+          holds(roots, output.again, added) &&
+          roots[output.again]?.volume === true &&
+          roots[output.again]?.repo !== roots[output.at]?.repo),
     },
   },
 });

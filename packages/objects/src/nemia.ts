@@ -49,7 +49,7 @@ export const FactoryLevel = Schema.Struct({
  * filed, how a person reaches her session (`reach`), its web link (`bridge`, null where not bridged), where she is as one word
  * (`state`), what her ended sessions cost (`spend`), what a person
  * allowed her at a prompt (`allows`), each factory's level, the default factory first, and why the keeper could not trust her folder
- * (`untrusted`, null where it is trusted or the write was not refused).
+ * (`untrusted`, null where it is trusted or the write was not refused), and why the keeper's last beat failed (`unkept`).
  */
 export const NemiaLevel = Schema.Struct({
   level: LevelWord.annotate({ description: "The store's level (`nemia level <level>`): manual, semi-auto or auto." }),
@@ -73,7 +73,7 @@ export const NemiaLevel = Schema.Struct({
   }),
   state: Schema.Literals(NEMIA_STATES).annotate({
     description:
-      "Where her session is, as one word: resting, due, untrusted (due, but her folder is not trusted), filed, kept, talking, leaving, or stopped (her task ended with no rest of the keeper's and the person has said nothing since).",
+      "Where her session is, as one word: resting, due, untrusted (due, but her folder is not trusted), unkept (due, but the keeper's last beat failed), filed, kept, talking, leaving, or stopped (her task ended with no rest of the keeper's and the person has said nothing since).",
   }),
   spend: Schema.NullOr(
     Schema.Struct({
@@ -90,6 +90,15 @@ export const NemiaLevel = Schema.Struct({
   untrusted: Schema.NullOr(Schema.String).annotate({
     description:
       "Why the keeper could not give her harness's trust to her folder, naming the fix, while her session is not filed for it; null where her folder is trusted, or the keeper's write was not refused: the keeper trusts her folder itself.",
+  }),
+  unkept: Schema.NullOr(
+    Schema.Struct({
+      message: Schema.String.annotate({ description: "The words of the refusal that failed the keeper's last beat." }),
+      since: Schema.String.annotate({ description: "When the keeper's beats began to fail, an ISO time." }),
+    }),
+  ).annotate({
+    description:
+      "Why the keeper's last beat failed, and since when, whatever state she is in; null where its last beat kept her or none failed.",
   }),
 });
 
@@ -444,6 +453,9 @@ export const ChatPresence = Schema.Struct({
   waitsOnYou: describedNumber('How many asks wait on the person.'),
   unread: describedNumber("How many of her messages come after the person's read mark."),
   wakes: Schema.Boolean.annotate({ description: 'Whether a message to the chat starts her session where none is open.' }),
+  whyNot: Schema.NullOr(Schema.String).annotate({
+    description: 'Why a message to the chat does not start her session where none is open, naming the fix; null where one does.',
+  }),
 });
 
 /**

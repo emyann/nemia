@@ -100,7 +100,7 @@ export const askInWords = (events: readonly ChatEvent[]) => {
 export const wordsAnswer = (ask: ChatAsk, text: string) => [{ question: ask.questions[0]?.question ?? '', words: text }];
 
 /** Where she is before a read answers: down, since nothing says she is up. */
-export const CHAT_DOWN: ChatPresence = { up: false, answering: false, waitsOnYou: 0, unread: 0, wakes: false };
+export const CHAT_DOWN: ChatPresence = { up: false, answering: false, waitsOnYou: 0, unread: 0, wakes: false, whyNot: null };
 
 /**
  * Her chat as the panel holds it: the events it knows, oldest first; where she is, as the api last said; the `cursor` a stream resumes
@@ -236,6 +236,7 @@ export const presenceOf = (api: ChatPresence, notSent: boolean, runsWaiting: num
   notSent,
   down: !api.up && !api.wakes,
   resting: !api.up && api.wakes,
+  cannotStart: api.whyNot,
   answering: api.answering,
   unread: api.unread,
 });

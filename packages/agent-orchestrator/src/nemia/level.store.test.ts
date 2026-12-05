@@ -19,10 +19,13 @@ import {
   ownBin,
   readNemia,
   readSession,
+  readUnkept,
   sessionFile,
   storeDenies,
+  unkeptFile,
   writeLevel,
   writeSession,
+  writeUnkept,
   writeUntrusted,
 } from './level.store.ts';
 
@@ -156,6 +159,29 @@ describe("the keeper's record of her session: hers to read, never to write, and 
     writeUntrusted(root, 'her folder could not be trusted');
     assert.equal(nemiaChatPlace(root).wakes, false);
     writeUntrusted(root, undefined);
+    assert.equal(nemiaChatPlace(root).wakes, true);
+  });
+  test("the keeper's record of a failed beat: written whole, read back, removed, and a broken file reads as none", () => {
+    const unkept = { message: 'the keeper was refused', since: '2026-10-06T09:00:00.000Z' };
+    writeUnkept(root, unkept);
+    assert.deepEqual(readUnkept(root), unkept);
+    writeUnkept(root, undefined);
+    assert.equal(readUnkept(root), undefined);
+    fs.writeFileSync(unkeptFile(root), 'not json');
+    assert.equal(readUnkept(root), undefined);
+    writeUnkept(root, undefined);
+  });
+  test('REFUSED: her session denies her an edit of the record of a failed beat', () => {
+    assert.ok(storeDenies(root).includes(`Edit(/${unkeptFile(root)})`));
+  });
+  test('whyNot: the trust words first, then the failed beat, else none, and a message wakes her only with none', () => {
+    assert.deepEqual([nemiaChatPlace(root).wakes, nemiaChatPlace(root).whyNot], [true, null]);
+    writeUnkept(root, { message: 'the beat failed', since: '2026-10-06T09:00:00.000Z' });
+    assert.deepEqual([nemiaChatPlace(root).wakes, nemiaChatPlace(root).whyNot], [false, 'the beat failed']);
+    writeUntrusted(root, 'her folder could not be trusted');
+    assert.equal(nemiaChatPlace(root).whyNot, 'her folder could not be trusted');
+    writeUntrusted(root, undefined);
+    writeUnkept(root, undefined);
     assert.equal(nemiaChatPlace(root).wakes, true);
   });
 });

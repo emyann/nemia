@@ -24,6 +24,7 @@ const NEMIA: NemiaLevel = {
   allows: [],
   factories: [],
   untrusted: null,
+  unkept: null,
 };
 
 /** Her greeting, up, three runs at work: the chips the kit's outlined buttons. */

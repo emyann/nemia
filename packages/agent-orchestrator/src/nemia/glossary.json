@@ -92,6 +92,11 @@
       ]
     },
     {
+      "term": "Unkept",
+      "meaning": "where Nemia is when a filing is owed and the keeper's last beat failed (`NemiaState` `unkept`): the keeper tried to file or keep her and was refused. Its words and the time its beats began to fail are in `nemia level`'s `unkept` and her chat's `whyNot`, and the feed carries one `NemiaUnkept` line where the failing began; the keeper tries again each beat.",
+      "type": "NemiaState"
+    },
+    {
       "term": "Say",
       "meaning": "putting words into her open session, through the runtime's `say`: the keeper's two acts, `sayCustom` (the person's custom words, once they changed) and `sayOutbox` (her chat's words, each framed by who wrote it, `framedFor`), and `chatSay`, which puts words in her chat's outbox, the person's or an allowed agent's. The marks on disk keep the name `delivered`.",
       "type": "NemiaAct",

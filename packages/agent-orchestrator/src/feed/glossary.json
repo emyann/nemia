@@ -130,6 +130,11 @@
       "type": "Reason"
     },
     {
+      "term": "Nemia not kept",
+      "meaning": "a Warning line about the store, `NemiaUnkept`: written by the daemon's keeper once, where its beats begin to fail, its note the words of the refusal. Written again only after a beat has kept her and a later one fails.",
+      "type": "Reason"
+    },
+    {
       "term": "Reason",
       "meaning": "the code a machine selects a line on, computed from typed state, never from a word: an `Awaiting*` family for a wait on a person (`AwaitingAnswer` with `via`), and `Waiting` with `on` for a wait on a thing. A former code is still read, on a line on disk and in a stored selector (`FORMER_REASONS`).",
       "type": "Reason",

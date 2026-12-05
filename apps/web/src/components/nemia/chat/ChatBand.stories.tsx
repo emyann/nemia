@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { ChatLostBand, ChatRetryingBand, ChatStoppedBand, ChatUnreadableBand } from './ChatBand';
+import { ChatCannotStartBand, ChatLostBand, ChatRetryingBand, ChatUnreadableBand } from './ChatBand';
 
-/** The lines of her chat about the chat itself: her session stopped, the daemon lost, her chat unread, and read again on a beat. */
+/** The lines of her chat about the chat itself: her session cannot start, the daemon lost, her chat unread, read again on a beat. */
 const meta: Meta = { title: 'Frame/ChatBand' };
 export default meta;
 
@@ -15,12 +15,12 @@ const SHEET = {
   gap: 10,
 };
 
-/** Her session stopped: why, and the kit's two buttons that lead to her page. */
-export const Stopped: StoryObj<typeof ChatStoppedBand> = {
-  args: { words: 'Her session was stopped from outside.' },
+/** Her session cannot start: the keeper's words say why. */
+export const CannotStart: StoryObj<typeof ChatCannotStartBand> = {
+  args: { words: 'The runtime refused her task: mend its file.' },
   render: (args) => (
     <div style={SHEET}>
-      <ChatStoppedBand {...args} />
+      <ChatCannotStartBand {...args} />
     </div>
   ),
 };

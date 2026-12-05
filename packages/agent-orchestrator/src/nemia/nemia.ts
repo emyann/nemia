@@ -237,10 +237,17 @@ export const toldCustom = (custom: string | undefined) =>
 const mayFile = (k: NemiaFacts, task: HerTask | undefined) =>
   !isOpen(task) && (k.above || k.owed === true || k.answered === true) && (task === undefined || k.rested === true || k.heard === true);
 
+/** Where she is while a filing is owed: untrusted before unkept, since its own record names the fix. */
+const owedState = (facts: NemiaFacts) => {
+  if (facts.trusted === false) return 'untrusted';
+  return facts.unkept === true ? 'unkept' : 'due';
+};
+
 /**
  * Where she is, read afresh from what the keeper reads on a beat and never carried (contracts/nemia-machine.contract.ts): an open task not
- * put to rest is `kept`, `filed` or `talking`; with none open, a filing owed is `due` or `untrusted`; a task that ended with no rest of
- * the keeper's and the person silent since is `stopped`; a rest not yet settled is `leaving`; all else is `resting`. Pure.
+ * put to rest is `kept`, `filed` or `talking`; with none open, a filing owed is `due`, `untrusted`, or `unkept` where the keeper's last
+ * beat failed and her folder is not known untrusted; a task that ended with no rest of the keeper's and the person silent since is
+ * `stopped`; a rest not yet settled is `leaving`; all else is `resting`. Pure.
  * @param facts The levels, her task's id, her folder's trust, the record's marks and her chat, as the keeper reads them.
  * @param task Her current task's record, or undefined where none is filed under the record's last id.
  * @param subscribed Her subscription, or undefined where she has none.
@@ -251,7 +258,7 @@ export const nemiaStateOf: NemiaStateOf = (facts, task, subscribed) => {
     if (!facts.above) return 'talking';
     return proper(facts.task, subscribed) ? 'kept' : 'filed';
   }
-  if (mayFile(facts, task)) return facts.trusted === false ? 'untrusted' : 'due';
+  if (mayFile(facts, task)) return owedState(facts);
   if (task === undefined) return 'resting';
   if (facts.rested === true) return task.settled ? 'resting' : 'leaving';
   return facts.heard === true ? 'resting' : 'stopped';
@@ -274,7 +281,7 @@ const staysIf = (ok: boolean) => (ok ? ({ kind: 'stays' } satisfies NemiaMove) :
  */
 export const nemiaMove: NemiaMoved = (from, act, above) => {
   if (act === 'trust') return edgeIf(from === 'untrusted', 'due');
-  if (act === 'file') return edgeIf(from === 'due', above ? 'filed' : 'talking');
+  if (act === 'file') return edgeIf(from === 'due' || from === 'unkept', above ? 'filed' : 'talking');
   if (act === 'subscribe') return edgeIf(from === 'filed', 'kept');
   if (act === 'drop') return staysIf(from !== 'kept');
   if (act === 'rest') return from === 'talking' ? edgeIf(true, 'leaving') : staysIf(from === 'leaving');
@@ -293,6 +300,7 @@ export const NEMIA_SEEN: Readonly<Record<NemiaState, Seen>> = {
   resting: { facts: { above: false } },
   due: { facts: { above: true } },
   untrusted: { facts: { above: true, trusted: false } },
+  unkept: { facts: { above: true, unkept: true } },
   filed: { facts: { above: true, task: SEEN_TASK }, task: OPEN },
   kept: {
     facts: { above: true, task: SEEN_TASK },

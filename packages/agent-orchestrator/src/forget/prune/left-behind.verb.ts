@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import { Cause, Effect, Schedule, type Duration } from 'effect';
 import { endProcesses, processesNow, type ProcessNow } from '../../runtime-client.ts';
 import { procStartOf } from '../../daemon/daemon.store.ts';
-import { emitLeftEnded } from '../../feed/feed.verb.ts';
+import { emitStoreLines } from '../../feed/feed.verb.ts';
 import { leftEndedLine } from '../../feed/index.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { finishedAtRest, LEFT_MARKS, leftBehindOf, leftLineNote, runOfEnvironment, type Answered } from './prune.ts';
@@ -84,7 +84,7 @@ export const endLeftBehind = Effect.fn('endLeftBehind')(function* (
     if (theirs.length > 0) ended.set(id, theirs);
   }
   const at = new Date().toISOString();
-  yield* emitLeftEnded([...ended].map(([id, ps]) => leftEndedLine(id, leftLineNote(id, ps), at))).pipe(
+  yield* emitStoreLines([...ended].map(([id, ps]) => leftEndedLine(id, leftLineNote(id, ps), at))).pipe(
     Effect.catchCause((cause) => Effect.logWarning(`the feed's lines of the processes ended were not written: ${Cause.pretty(cause)}`)),
   );
 

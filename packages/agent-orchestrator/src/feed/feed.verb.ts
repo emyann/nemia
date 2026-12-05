@@ -192,11 +192,12 @@ export const emitDaemonStarted = Effect.fn('emitDaemonStarted')(function* (line:
 });
 
 /**
- * The free sweep's lines (`leftEndedLine`), one per finished run whose left processes it ended, appended to the feed through its door
+ * The store's lines a daemon's part writes itself: the free sweep's (`leftEndedLine`), one per finished run whose left processes it ended,
+ * and the keeper's (`unkeptLine`), one where its beats begin to fail, appended to the feed through its door
  * (`FeedDoor`), logged, and published to the process's hub where it has one, as `emitDaemonStarted` does a daemon's. Fails with a
  * refusal of the store, and dies of anything else it threw.
  */
-export const emitLeftEnded = Effect.fn('emitLeftEnded')(function* (lines: readonly StoreLine[]) {
+export const emitStoreLines = Effect.fn('emitStoreLines')(function* (lines: readonly StoreLine[]) {
   if (lines.length === 0) return;
   const appended = yield* withinEffect('act', (yield* FeedDoor).lines.append(lines));
   yield* Effect.forEach(lines, logged, { discard: true });

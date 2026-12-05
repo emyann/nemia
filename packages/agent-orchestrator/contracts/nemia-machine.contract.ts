@@ -118,8 +118,7 @@ const nemiaMoveSpec = spec<(from: NemiaState, act: NemiaAct, above: boolean) => 
       description:
         'A filing from due, or tried again from unkept, lands on filed while a factory is above manual and on talking at manual, and is refused from every other state',
       condition: ({ input: [from, act, above], output }) =>
-        act !== 'file' ||
-        (from === 'due' || from === 'unkept' ? goes(output, above ? 'filed' : 'talking') : output.kind === 'refused'),
+        act !== 'file' || (from === 'due' || from === 'unkept' ? goes(output, above ? 'filed' : 'talking') : output.kind === 'refused'),
     },
     aSubscriptionKeepsAFiledSession: {
       description: 'Her subscription put moves her from filed to kept, and is refused from every other state',

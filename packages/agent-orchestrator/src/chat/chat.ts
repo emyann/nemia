@@ -117,9 +117,9 @@ export type AskClose = { id: string; how: 'cut' | 'again'; at: string; call?: st
 /**
  * Where the task is: `up`, its session live; `answering`, a turn in progress; `waitsOnYou`, what waits on the person (the runs waiting,
  * and the task's own questions, proposals and permissions they have not answered); `unread`, the agent's messages after the person's
- * read mark; `wakes`, whether a message to the chat starts its task where none is open.
+ * read mark; `wakes`, whether a message to the chat starts its task where none is open, and `whyNot`, why it does not, or null.
  */
-export type Presence = { up: boolean; answering: boolean; waitsOnYou: number; unread: number; wakes: boolean };
+export type Presence = { up: boolean; answering: boolean; waitsOnYou: number; unread: number; wakes: boolean; whyNot: string | null };
 
 /** One event of a session's transcript, as the projection reads it (the runtime's `TranscriptEvent`). */
 export type SourceEvent = {
@@ -860,12 +860,13 @@ const unreadOf = (events: readonly ChatEvent[], mark: ReadMark | undefined) => {
 /**
  * Where the task is, off its phase (none where no task is filed), the runs that wait on the person (`waiting`), its chat and the
  * person's read mark: `waitsOnYou` the runs waiting and the asks of its own the person has not answered (`asksWaiting`), unread the
- * agent's messages the mark leaves unread (`unreadOf`), and `wakes` as its place says. Pure.
+ * agent's messages the mark leaves unread (`unreadOf`), and `wakes` and `whyNot` as its place says. Pure.
  * @param phase The task's phase in the runtime's words, or undefined where no task is filed.
  * @param waiting How many runs wait on the person.
  * @param events The chat's events.
  * @param mark The person's read mark, or undefined where they never set one.
  * @param wakes Whether a message to the chat starts its task where none is open.
+ * @param whyNot Why it does not, in words that name the fix, or null where it does.
  */
 export function presenceOf(
   phase: EnginePhase | undefined,
@@ -873,6 +874,7 @@ export function presenceOf(
   events: readonly ChatEvent[],
   mark: ReadMark | undefined,
   wakes = false,
+  whyNot: string | null = null,
 ) {
   const up = phase !== undefined && upOf(phase);
   return {
@@ -881,5 +883,6 @@ export function presenceOf(
     waitsOnYou: waiting + asksWaiting(events),
     unread: unreadOf(events, mark),
     wakes,
+    whyNot,
   };
 }

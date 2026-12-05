@@ -78,9 +78,14 @@ import type { ProposalCaller } from '../caller/index.ts';
 /**
  * Which chat: the tasks of the long-lived agent it is with, oldest first, each continuing the last's session, the last its current one
  * (none while none was named); the folder its files are kept in; and whether a message to it starts its agent where no task is open
- * (`wakes`).
+ * (`wakes`), and why not where it does not (`whyNot`).
  */
-export type ChatPlace = { readonly tasks: readonly string[]; readonly dir: string; readonly wakes: boolean };
+export type ChatPlace = {
+  readonly tasks: readonly string[];
+  readonly dir: string;
+  readonly wakes: boolean;
+  readonly whyNot: string | null;
+};
 
 /**
  * How the runs that wait on the person are read, as the board's list reads them: the informer its caller keeps, a fresh one for a
@@ -181,7 +186,7 @@ const waitingNow = (reads: ChatReads) =>
 const presenceNow = (place: ChatPlace, sources: ChatSources, events: readonly ChatEvent[], reads: ChatReads) =>
   Effect.gen(function* () {
     const mark = yield* tried(() => readReadMark(place.dir));
-    return presenceOf(sources.phase ?? undefined, yield* waitingNow(reads), events, mark, place.wakes);
+    return presenceOf(sources.phase ?? undefined, yield* waitingNow(reads), events, mark, place.wakes, place.whyNot);
   });
 
 /**
@@ -370,7 +375,7 @@ const changesOf = (h: Held) => {
   const now = projectChat(h.sources);
   const changed = changedSince(h.events, now);
   h.events = now;
-  const presence = presenceOf(h.sources.phase ?? undefined, h.waiting, now, h.mark, h.place.wakes);
+  const presence = presenceOf(h.sources.phase ?? undefined, h.waiting, now, h.mark, h.place.wakes, h.place.whyNot);
   const shown = JSON.stringify(presence);
   if (!changed.length && shown === h.shown) return [] satisfies ChatSent[];
   h.shown = shown;
@@ -433,7 +438,7 @@ export const followChat = Effect.fn('followChat')(function* (
   const then = after === undefined ? [] : projectChat(yield* tried(() => sourcesAt(sources, readChatCursor(after), after)));
   const mark = yield* tried(() => readReadMark(place.dir));
   const waiting = yield* waitingNow(reads);
-  const presence = presenceOf(sources.phase ?? undefined, waiting, events, mark, place.wakes);
+  const presence = presenceOf(sources.phase ?? undefined, waiting, events, mark, place.wakes, place.whyNot);
   const first: ChatChanges = { events: changedSince(then, events), cursor: chatCursor(cursorOf(sources)), presence };
   const h: Held = { e, reads, place, stamp, spans, files, sources, events, mark, waiting, shown: JSON.stringify(presence), unread: null };
   const looks = Stream.tick(Duration.millis(filesMs)).pipe(

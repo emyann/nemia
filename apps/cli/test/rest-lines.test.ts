@@ -451,6 +451,7 @@ const where = (more: Partial<typeof NemiaLevel.Type> = {}) =>
     allows: [],
     factories: [{ factory: 'default', level: 'manual', default: 'manual', own: null, raise: null }],
     untrusted: null,
+    unkept: null,
     ...more,
   }) satisfies typeof NemiaLevel.Type;
 

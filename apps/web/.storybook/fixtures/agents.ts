@@ -166,6 +166,7 @@ export const nemiaLevel = (level: NemiaLevel['level']) => ({
     { factory: 'quay', level: 'manual', default: 'manual', own: 'manual', raise: null },
   ],
   untrusted: null,
+  unkept: null,
 }) satisfies NemiaLevel;
 
 /** The facts she keeps: two, none opened. */

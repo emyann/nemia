@@ -110,7 +110,7 @@ const twoAttempts = async (name: string) => {
   b.plantTranscript(task, 1, [event('a', 'One.'), event('b', 'Two.')]);
   b.restart(task);
   b.plantTranscript(task, 2, [event('c', 'Three.')]);
-  return { task, tasks: [task], dir, wakes: true };
+  return { task, tasks: [task], dir, wakes: true, whyNot: null };
 };
 
 /** Each event's words, a session line as a dash. */
@@ -190,13 +190,13 @@ describe("She is written to: the person's words kept while she is down, said onc
   s.test(
     "the person's words are published to the store's writes once their line is written, and a refused send publishes nothing",
     async () => {
-      const place = { tasks: [], dir: scratch('wf-nemia-chat-dir-'), wakes: true };
+      const place = { tasks: [], dir: scratch('wf-nemia-chat-dir-'), wakes: true, whyNot: null };
       assert.deepEqual(await published(chatSay(place, '  ', PERSON)), []);
       assert.deepEqual(await published(chatSay(place, 'Go', PERSON)), [CHAT_WRITTEN]);
     },
   );
   s.test('REFUSED: a send that is empty or too long puts nothing in the outbox; one that is not is put there once', async () => {
-    const place = { tasks: [], dir: scratch('wf-nemia-chat-dir-'), wakes: true };
+    const place = { tasks: [], dir: scratch('wf-nemia-chat-dir-'), wakes: true, whyNot: null };
     await assert.rejects(run(chatSay(place, '  ', PERSON)), (err: Error) => {
       names(err.message, 'The message is empty');
       return true;
@@ -212,7 +212,7 @@ describe("She is written to: the person's words kept while she is down, said onc
   s.test(
     "REFUSED: words that say they are from an agent, and an agent under a bad name; an agent's by its own token are put there with who wrote them, the person's as the person's",
     async () => {
-      const place = { tasks: [], dir: scratch('wf-nemia-chat-dir-'), wakes: true };
+      const place = { tasks: [], dir: scratch('wf-nemia-chat-dir-'), wakes: true, whyNot: null };
       const refusedAs = (kind: string, said: Promise<unknown>) =>
         assert.rejects(said, (err: { _tag?: string }) => {
           assert.equal(err._tag, kind);
@@ -237,11 +237,11 @@ describe("She is written to: the person's words kept while she is down, said onc
     },
   );
   s.test('no task filed is a chat with nothing but the outbox, and she is down', async () => {
-    const place = { tasks: [], dir: scratch('wf-nemia-chat-dir-'), wakes: true };
+    const place = { tasks: [], dir: scratch('wf-nemia-chat-dir-'), wakes: true, whyNot: null };
     await run(chatSay(place, 'Are you there?', PERSON));
     const read = await run(chatHistory(place));
     assert.deepEqual(texts(read.events), ['Are you there?']);
-    assert.deepEqual(read.presence, { up: false, answering: false, waitsOnYou: 0, unread: 0, wakes: true });
+    assert.deepEqual(read.presence, { up: false, answering: false, waitsOnYou: 0, unread: 0, wakes: true, whyNot: null });
   });
   s.test('a send while the task is down is kept, then said once when it is up, and a second delivery says nothing', async () => {
     const { id, dir } = await filed('down');
@@ -332,13 +332,13 @@ describe("She is written to: the person's words kept while she is down, said onc
 
 describe('Her chat read: a history across two attempts, a stream since its cursor, the read mark moved forward only, and a stopped turn', () => {
   const s = story(test);
-  let place = { task: '', tasks: [''], dir: '', wakes: true };
+  let place = { task: '', tasks: [''], dir: '', wakes: true, whyNot: null };
   let cursor = '';
   s.test('history pages back across two attempts with the line between them, and says where she is', async () => {
     place = await twoAttempts('read');
     const last = await run(chatHistory(place, { limit: 2 }));
     assert.deepEqual(texts(last.events), ['—', 'Three.']);
-    assert.deepEqual(last.presence, { up: true, answering: true, waitsOnYou: 0, unread: 3, wakes: true });
+    assert.deepEqual(last.presence, { up: true, answering: true, waitsOnYou: 0, unread: 3, wakes: true, whyNot: null });
     const older = await run(chatHistory(place, { before: last.before ?? '', limit: 5 }));
     assert.deepEqual([texts(older.events), older.before], [['One.', 'Two.'], null]);
   });
@@ -460,14 +460,14 @@ describe('Her chat read: a history across two attempts, a stream since its curso
   });
   s.test('REFUSED: a stop with no session of hers filed, and one the runtime will not end, each leaves no line behind', async () => {
     const asked = stage.board().interrupts.length;
-    const none = { tasks: [], dir: scratch('wf-nemia-chat-dir-'), wakes: true };
+    const none = { tasks: [], dir: scratch('wf-nemia-chat-dir-'), wakes: true, whyNot: null };
     await assert.rejects(run(chatStop(none)), (err: Error) => {
       names(err.message, 'No session of hers is filed', 'no turn to stop');
       return true;
     });
     assert.equal(stage.board().interrupts.length, asked, 'the runtime was not asked');
     const { id: task, dir } = await filed('unstarted');
-    const unstarted = { tasks: [task], dir, wakes: true };
+    const unstarted = { tasks: [task], dir, wakes: true, whyNot: null };
     await assert.rejects(run(chatStop(unstarted)), (err: Error) => {
       names(err.message, 'has not started an attempt yet', 'no turn to end');
       return true;
@@ -498,7 +498,7 @@ describe('She asks, and the person answers: on the board, back through the call 
     open = await filed('answered', 'working');
     stage.board().plantAsk(open.id, RAW);
     await run(recordAsks(open.id, open.dir));
-    const place = { tasks: [open.id], dir: open.dir, wakes: true };
+    const place = { tasks: [open.id], dir: open.dir, wakes: true, whyNot: null };
     const picks = [{ question: QUESTION, labels: ['Cut it on read'] }];
     assert.deepEqual(await published(chatAnswer(place, { id: 'call-9', picks })), [], 'an answer to no question publishes nothing');
     assert.deepEqual(await published(chatAnswer(place, { id: 'call-1', picks })), [CHAT_WRITTEN], 'and one that is written publishes once');
@@ -527,7 +527,7 @@ describe('She asks, and the person answers: on the board, back through the call 
     assert.deepEqual((await run(answersDue(open.id, open.dir))).mark, [], 'and a later beat owes nothing');
   });
   s.test('REFUSED: an answer to a question the chat does not hold, and to one answered already', async () => {
-    const place = { tasks: [open.id], dir: open.dir, wakes: true };
+    const place = { tasks: [open.id], dir: open.dir, wakes: true, whyNot: null };
     const picks = [{ question: QUESTION, labels: ['Cut it on read'] }];
     const missing = await run(Effect.flip(chatAnswer(place, { id: 'call-9', picks })));
     assert.equal(missing._tag, 'Missing');
@@ -612,7 +612,7 @@ describe('She asks, and the person answers: on the board, back through the call 
         ['toolu-1'],
         'and leave given to the first call was written into no other',
       );
-      const read = await run(chatHistory({ tasks: [id], dir, wakes: true }, { limit: 50 }));
+      const read = await run(chatHistory({ tasks: [id], dir, wakes: true, whyNot: null }, { limit: 50 }));
       assert.deepEqual(
         read.events.map((one) => [one.kind, one.id, one.kind === 'permission' && one.chose !== undefined]),
         [

@@ -14,7 +14,7 @@ import { asked, tried, trustedFolder, type Engine } from '../runtime-client.ts';
 import { answersOwed, closesOwed, outboxOwed } from '../chat/say.verb.ts';
 import { upOf } from '../chat/index.ts';
 import { readAnswers, readOutbox } from '../chat/chat.store.ts';
-import { herTasks, nemiaDir, readLevel, readSession } from './level.store.ts';
+import { herTasks, nemiaDir, readLevel, readSession, readUnkept } from './level.store.ts';
 import {
   NEMIA_FLOOR,
   NEMIA_SELECTORS,
@@ -52,7 +52,8 @@ const herSubscription = Effect.fn('herSubscription')(function* () {
 });
 
 /**
- * Where she is now, with what it was read from: the store (`home`), her folder (`dir`), the record (`record`), the level file, each
+ * Where she is now, with what it was read from: the store (`home`), her folder (`dir`), the record (`record`), the keeper's record of a
+ * failed beat (`unkept`), the level file, each
  * factory's level, her current task's id and its view where it is filed, its record (`task`), her subscription (`subscribed`), whether
  * her session is live (`up`) and idle (`idle`), when each word was said to it (`said`), whether it holds a question open (`asking`)
  * and the chat an ask whose mark no longer says what became of its call (`closing`), her chat's answers, whether the keeper marked her
@@ -81,6 +82,7 @@ export const herState = (e: Engine) =>
     const answers = yield* tried(() => readAnswers(dir));
     const outbox = yield* tried(() => readOutbox(dir));
     const trusted = yield* tried(() => trustedFolder(DEFAULT_HARNESS, dir));
+    const unkept = yield* tried(() => readUnkept(home));
     const owed = yield* tried(() => outboxOwed(dir));
     const answered = yield* tried(() => answersOwed(dir));
     const closing = view === undefined ? false : yield* tried(() => closesOwed(dir, view.asks));
@@ -90,6 +92,7 @@ export const herState = (e: Engine) =>
       above,
       ...(id === undefined ? {} : { task: id }),
       ...(trusted === undefined ? {} : { trusted }),
+      ...(unkept === undefined ? {} : { unkept: true }),
       rested: record?.rested !== undefined,
       heard: seen !== null && spoke !== null && spoke > seen,
       owed,
@@ -99,6 +102,7 @@ export const herState = (e: Engine) =>
       home,
       dir,
       record,
+      unkept,
       levelFile,
       factories,
       id,

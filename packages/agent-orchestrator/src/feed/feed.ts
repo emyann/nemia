@@ -312,6 +312,23 @@ export const leftEndedLine = (run: string, note: string, at: string) =>
   }) as StoreLine;
 
 /**
+ * The line the daemon's keeper writes once, where its beats begin to fail, at `at`: the store's, `note` the refusal's words. Built from its
+ * own fields. Pure.
+ * @param note The words of the refusal that failed the beat.
+ * @param at When the first failed beat ended, an ISO time.
+ */
+export const unkeptLine = (note: string, at: string) =>
+  upgraded({
+    at,
+    store: STORE,
+    word: LINE_WORDS.NemiaUnkept,
+    note,
+    involved: { kind: 'Store', name: STORE },
+    labels: {},
+    reason: 'NemiaUnkept',
+  }) as StoreLine;
+
+/**
  * What the feed has said last of each thing it has not said is removed (`said`, keyed by what the line is about), and how many one-shots
  * it holds of each step's try (`shots`): a one-shot is counted and never becomes a step's last word, or the next pass would say the
  * step's real word again.
@@ -429,7 +446,8 @@ export function foldFeed(fold: FeedFold, lines: readonly FeedLine[]) {
 
 /**
  * The store's line `l` folded: a one-shot counted, a factory's level and the store's readiness each kept as the last word said of it,
- * any other passed — the processes a finished run left running that the free sweep ended (`LeftEnded`) among them, a deed with no
+ * any other passed — the processes a finished run left running that the free sweep ended (`LeftEnded`) and the keeper's beats that
+ * began to fail (`NemiaUnkept`) among them, deeds with no
  * word to stand, so it moves no pause, level or readiness.
  */
 function foldStore(fold: FeedFold, l: StoreLine) {

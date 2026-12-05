@@ -107,6 +107,7 @@ export const LINE_WORDS = {
   CardWaitFreed: 'card wait freed',
   RevisionsBehind: 'revisions behind',
   LeftEnded: 'left running, ended',
+  NemiaUnkept: 'nemia not kept',
   Ungranted: 'ungranted',
 } as const satisfies Partial<Record<keyof typeof REASONS, string>>;
 
@@ -168,6 +169,7 @@ export const REASONS = {
   CardWaitStalled: { kinds: ['Factory'], type: 'Warning', source: 'tick' },
   CardWaitFreed: { kinds: ['Factory'], type: 'Normal', source: 'tick' },
   LeftEnded: { kinds: ['Store'], type: 'Warning', source: 'daemon' },
+  NemiaUnkept: { kinds: ['Store'], type: 'Warning', source: 'daemon' },
   Ungranted: { kinds: ['Step', 'Store'], type: 'Normal', source: 'api', once: true },
 } as const satisfies Record<string, Entry>;
 
@@ -296,8 +298,8 @@ const STEP_WORDS: readonly Rule[] = [
  * The store's words: its pause put and lifted, each a person's verb, said once per pause (`storeOnce`); a factory's level in force,
  * a word that stands per factory until the level changes (`levelLines`); and the store's readiness, a word that stands until a piece a
  * run waits on goes missing or is put back (`readinessLines`), the tick's judgement of the daemon's read; and the processes a finished
- * run left running that the daemon's free sweep ended (`leftEndedLine`), its deed, a line per run and sweep that ended any, which the
- * fold keeps no word of.
+ * run left running that the daemon's free sweep ended (`leftEndedLine`), its deed, a line per run and sweep that ended any; and the
+ * keeper's beats that began to fail (`unkeptLine`), once where it began; neither is a word the fold keeps.
  */
 const STORE_WORDS: readonly Rule[] = [
   { is: LINE_WORDS.StorePaused, reason: 'StorePaused' },
@@ -306,6 +308,7 @@ const STORE_WORDS: readonly Rule[] = [
   { is: LINE_WORDS.NotReady, reason: 'NotReady' },
   { is: LINE_WORDS.Ready, reason: 'Ready' },
   { is: LINE_WORDS.LeftEnded, reason: 'LeftEnded' },
+  { is: LINE_WORDS.NemiaUnkept, reason: 'NemiaUnkept' },
   { is: LINE_WORDS.Ungranted, reason: 'Ungranted' },
 ];
 

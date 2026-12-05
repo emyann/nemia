@@ -88,8 +88,7 @@ export const DecideSection = ({ offers = null, ...parts }: DecisionProps & { off
 );
 
 /**
- * The line saying the run's brief names a skill none of its sessions loaded.
- * @param props The line, in the package's words.
+ * The line saying the run's brief names a skill none of its sessions loaded, in the package's words.
  */
 export function UnloadedSkills({ said }: { said: string }) {
   return (

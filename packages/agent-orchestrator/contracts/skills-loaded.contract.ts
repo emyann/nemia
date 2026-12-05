@@ -75,11 +75,11 @@ export type OriginRoot = { readonly path: string; readonly heldIn: SkillHeldIn }
 /** Whether `file` is under the root `r`. */
 const under = (file: string, r: OriginRoot) => file.startsWith(r.path);
 
-/** Whether `file`, under the root `r`, is beneath a `node_modules` folder of it: a skill a dependency ships. */
-const shipped = (file: string, r: OriginRoot) => file.slice(r.path.length - 1).includes('/node_modules/');
+/** Whether `file`, under the root `r`, is beneath a `node_modules` folder of it: a skill a dependency carries. */
+const carried = (file: string, r: OriginRoot) => file.slice(r.path.length - 1).includes('/node_modules/');
 
 /** Where a skill at `file`, under the root `r`, is held: a repository's file beneath its `node_modules` is its dependencies'. */
-const heldAt = (file: string, r: OriginRoot) => (r.heldIn === 'repository' && shipped(file, r) ? 'dependency' : r.heldIn);
+const heldAt = (file: string, r: OriginRoot) => (r.heldIn === 'repository' && carried(file, r) ? 'dependency' : r.heldIn);
 
 /** Whether `r` holds `file` and no root that holds it is deeper. */
 const deepest = (file: string, roots: readonly OriginRoot[], r: OriginRoot) =>
@@ -97,10 +97,10 @@ const skillOriginSpec = spec<(file: string, roots: readonly OriginRoot[]) => Ski
       condition: ({ input: [file, roots], output }) =>
         output === null || roots.some((r) => deepest(file, roots, r) && output === heldAt(file, r)),
     },
-    dependencyShips: {
-      description: "A skill beneath a repository's node_modules folder is one its dependencies ship",
+    dependencyCarries: {
+      description: "A skill beneath a repository's node_modules folder is one its dependencies carry",
       condition: ({ input: [file, roots], output }) =>
-        roots.every((r) => !deepest(file, roots, r) || r.heldIn !== 'repository' || !shipped(file, r) || output === 'dependency'),
+        roots.every((r) => !deepest(file, roots, r) || r.heldIn !== 'repository' || !carried(file, r) || output === 'dependency'),
     },
   },
 });

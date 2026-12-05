@@ -35,8 +35,9 @@ const tried = (
 });
 
 /** Two tries of a step: the first loaded one skill by the tool and read another by path; the second's session did not say. */
-export const SkillsLoaded: StoryObj = {
-  render: () => (
+export const SkillsLoaded: StoryObj<{ open: boolean }> = {
+  args: { open: true },
+  render: ({ open }) => (
     <div style={{ maxWidth: 880 }}>
       <Receipts
         run={runOf({
@@ -49,7 +50,7 @@ export const SkillsLoaded: StoryObj = {
             tried(2, null),
           ],
         })}
-        open
+        open={open}
       />
     </div>
   ),

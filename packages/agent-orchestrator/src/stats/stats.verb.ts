@@ -11,6 +11,8 @@
  */
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
+import path from 'node:path';
+import { addedFolderReadsOf } from 'agent-runtime/vocabulary';
 import { Cause, Effect, Exit, Result } from 'effect';
 import { EngineService, denialText, over, unreadableJournal, type Engine, type TaskView } from '../runtime-client.ts';
 import type { Run } from '../record/record.ts';
@@ -26,11 +28,10 @@ import { standingsOf, type BranchReader } from '../branches/branches.store.ts';
 import { standingReader, standingSnapshot } from '../standing/standing.verb.ts';
 import { phaseOfView } from '../views/views-words.ts';
 import { tryMemoryOf } from '../out-of-memory/index.ts';
-import { renderedSkillApplies, renderedSkillRules, renderedSkillVersions } from '../agents/agents.store.ts';
-import { skillTurnCost } from '../agents/agents.ts';
-import { homeSkillApplies } from '../frozen/frozen.store.ts';
-import { skillFolderOf } from '../skills/loaded.verb.ts';
-import { declarationOf } from '../harness/harness.ts';
+import { agentFilesDir, renderedSkillApplies, renderedSkillRules, renderedSkillVersions } from '../agents/agents.store.ts';
+import { pluginOf, skillTurnCost } from '../agents/agents.ts';
+import { dependenciesDir, homeFilesDir, homeSkillApplies } from '../frozen/frozen.store.ts';
+import { DEFAULT_HARNESS, declarationOf } from '../harness/harness.ts';
 import { bareSkillOf } from '../keys/index.ts';
 import type { SeriesMemo } from '../series/series.ts';
 import { seriesHealth } from '../series/series.store.ts';
@@ -88,6 +89,31 @@ export const mergedRun = (run: Run, steps: readonly StepSpec[], git: BranchReade
   if (!standings.length || standings.some((s) => s.where === 'unread')) return null;
   return standings.every((s) => s.where === 'on');
 };
+
+/**
+ * The SKILL.md a session of `step` finds `skill` at, by name: the step's own plugin's copy, then the run's dependencies', then its
+ * factory home's (`run.homeFiles`), then the run's repository and each folder it mounted, read now. Undefined where none holds it.
+ * @param home The store's root.
+ * @param run The run.
+ * @param step The step whose session was offered the skill.
+ * @param skill The skill, as the step writes it.
+ */
+export function skillFolderOf(home: string, run: Run, step: StepSpec, skill: string) {
+  const bare = bareSkillOf(skill);
+  const under = [
+    ...(step.agent === undefined ? [] : [path.join(agentFilesDir(home, run, step.name), pluginOf(step.agent.name), 'skills')]),
+    path.join(dependenciesDir(home, run), 'skills'),
+  ];
+  const folders = [
+    ...(run.homeFiles === undefined ? [] : [homeFilesDir(home, run, run.homeFiles)]),
+    ...(run.repo === undefined ? [] : [run.repo]),
+    ...(run.volumes ?? []).map((m) => m.path),
+  ];
+  const own = addedFolderReadsOf(step.harness ?? DEFAULT_HARNESS)?.skills ?? [];
+  return [...under, ...folders.map((f) => path.join(f, ...own))]
+    .map((dir) => path.join(dir, bare, 'SKILL.md'))
+    .find((file) => fs.existsSync(file));
+}
 
 /**
  * What `skill` costs a session of `step`, off the copy of its SKILL.md the run froze: the step's own plugin's, then its factory home's

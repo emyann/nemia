@@ -11,8 +11,10 @@ export default {
    * Approving from the waiting card: the run at plan's gate has a button named `Approve plan` beside `Open the run`, which only a
    * wait at a gate gives (a wait on an answer gives `Answer <step>`, and every other kind of wait neither). It opens a modal named
    * for the step, holding what the gate asks — the closeout's summary and the gate itself — and Approve there answers the gate (one
-   * approval sent for the step, the modal gone with the answer). Taken back, the modal's Send back with words sends one retry carrying
-   * them, and the modal goes with the answer. Each file is taken back, so every page after this one reads the store as seeded.
+   * approval sent for the step, the modal gone with the answer, and the card's Approve once the board reads the run again). Taken
+   * back only then, so that no late read of the approved run lands on the modal opened again and takes its button away, the modal's
+   * Send back with words sends one retry carrying them, and the modal goes with the answer. Each file is taken back, so every page
+   * after this one reads the store as seeded.
    */
   name: 'waiting-approve',
   route: '/runs',
@@ -68,6 +70,7 @@ export default {
     await expectCount(modal, 0, 'the modal closes on the answer');
     if (Object.keys(storedAsks(id)).length !== 1)
       throw new Refused(`one approval is written — the run's asks hold ${Object.keys(storedAsks(id))}`);
+    await expectCount(button, 0, `the card leaves Approve ${gated} once the board has read the run approved`);
 
     try {
       dropStoredAsks(id);

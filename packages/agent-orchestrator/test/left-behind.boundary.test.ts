@@ -10,8 +10,8 @@
  * is never ended. Each child is ended by its pid when the test finishes.
  *
  * A SIGKILL is delivered by the kernel after `kill(2)` returns, so a process the sweep killed may still run for a moment once the sweep
- * has answered, the longer on a loaded machine: what the sweep ended is awaited as its exit, read from the system (`waitpid`, the child's
- * `exit`), never read off `/proc` at once.
+ * has answered, the longer on a loaded machine: what the sweep ended is awaited as its exit, read from the system (the child's exit,
+ * which Node reads from waitpid), never read off `/proc` at once.
  */
 import { test, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';

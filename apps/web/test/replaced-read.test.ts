@@ -27,14 +27,14 @@ function holding() {
       const promise = new Promise<void>((r) => (resolve = r));
       arrivals.push({ promise, resolve });
     }
-    return arrivals[n]!.promise;
+    return arrivals[n].promise;
   };
   apiAnswers(
     (_url, sent) =>
       new Promise<Response>((_resolve, reject) => {
         signals.push(sent.signal);
         void arrival(signals.length - 1);
-        arrivals[signals.length - 1]!.resolve();
+        arrivals[signals.length - 1].resolve();
         sent.signal.addEventListener('abort', () => reject(new TypeError('aborted')));
       }),
   );
@@ -64,8 +64,8 @@ for (const [name, options] of polled) {
     await arrival(0);
     void client.invalidateQueries(filterOf(key));
     await arrival(1);
-    assert.equal(signals[0]!.aborted, true, 'the first read was aborted');
-    assert.equal(signals[1]!.aborted, false, 'the second runs on');
+    assert.equal(signals[0].aborted, true, 'the first read was aborted');
+    assert.equal(signals[1].aborted, false, 'the second runs on');
     const state = client.getQueryState(key);
     assert.equal(state?.error, null);
     assert.notEqual(state?.status, 'error');
@@ -82,7 +82,7 @@ test("a read of the finished runs' pages that the feed invalidates while it is o
   await arrival(0);
   void client.invalidateQueries(filterOf(options.queryKey));
   await arrival(1);
-  assert.equal(signals[0]!.aborted, true);
+  assert.equal(signals[0].aborted, true);
   assert.equal(client.getQueryState(options.queryKey)?.error, null);
 });
 

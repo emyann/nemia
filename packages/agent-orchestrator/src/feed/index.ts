@@ -26,6 +26,7 @@ export type {
   FeedMissing,
   FeedClashes,
   FeedWaits,
+  FeedNemia,
   FeedReadiness,
   FeedDenial,
   ClosedFeedLabels,

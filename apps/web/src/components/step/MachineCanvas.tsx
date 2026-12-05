@@ -65,9 +65,10 @@ export function flowOf(drawing: Drawing, lit: string | undefined, taken: readonl
  * only a verb takes is dashed, its arrowhead open; one an edge takes is solid, its arrowhead filled.
  *
  * Laid out, never arranged: nothing moves, joins or zooms, and the wheel scrolls the page past it. It is drawn at its own size, or
- * smaller to fit a narrower frame, or one lower than `maxHeight`, which is as tall as the drawing then is; its flow has an id of its own,
- * `id` or else the machine's `name`, which scopes its arrowheads' ids on a page that draws several; `title` is what a person calls the
- * machine, which names the drawing.
+ * smaller to fit a narrower frame, or one lower than `maxHeight`, which is as tall as the drawing then is; with `atOwnSize` it is always
+ * drawn at its own size, the frame never narrower than the drawing, and whatever holds the canvas scrolls where the window is narrower;
+ * its flow has an id of its own, `id` or else the machine's `name`, which scopes its arrowheads' ids on a page that draws several;
+ * `title` is what a person calls the machine, which names the drawing.
  *
  * `lit` names the state a task's path stands in, and `taken` the routes it took there (`from->to`): drawn over the graph, lit in amber.
  * Nothing on it takes a press or the focus.
@@ -80,6 +81,7 @@ export function MachineCanvas({
   lit,
   taken = NONE,
   maxHeight = Infinity,
+  atOwnSize = false,
 }: {
   machine: MachineGraph;
   name: string;
@@ -88,12 +90,13 @@ export function MachineCanvas({
   lit?: string;
   taken?: readonly string[];
   maxHeight?: number;
+  atOwnSize?: boolean;
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const frameWidth = useFrameSize(frame, true).width;
   const drawing = useMemo(() => drawMachine(machine), [machine]);
   const drawn = useMemo(() => flowOf(drawing, lit, taken), [drawing, lit, taken]);
-  const zoom = frameWidth ? Math.min(1, frameWidth / drawn.width, maxHeight / drawn.height) : 1;
+  const zoom = frameWidth && !atOwnSize ? Math.min(1, frameWidth / drawn.width, maxHeight / drawn.height) : 1;
 
   return (
     <div
@@ -101,7 +104,7 @@ export function MachineCanvas({
       aria-label={`${title} as a graph`}
       data-machine={name}
       className={FLOOR_BOX}
-      style={{ height: Math.ceil(drawn.height * zoom) + 2 }}
+      style={{ height: Math.ceil(drawn.height * zoom) + 2, minWidth: atOwnSize ? drawn.width + 2 : undefined }}
     >
       {frameWidth > 0 && (
         <ReactFlow

@@ -73,13 +73,13 @@ export function ProposalCard({ factory, name }: { factory: string; name: string 
         <Reading label="Reading the proposal…" className="flex flex-col gap-3">
           <Skeleton className="w-1/2 text-title-medium" />
           <div className="flex gap-2">
-            <Skeleton shape="rectangle" className="h-6 w-20 rounded-none" />
-            <Skeleton shape="rectangle" className="h-6 w-16 rounded-none" />
+            <Skeleton shape="rectangle" className="h-6 w-20" />
+            <Skeleton shape="rectangle" className="h-6 w-16" />
           </div>
           <ReadingLines widths={['w-full', 'w-5/6', 'w-2/3']} className="text-body-medium" />
           <div className="flex gap-2">
-            <Skeleton shape="rectangle" className="h-10 w-28 rounded-none" />
-            <Skeleton shape="rectangle" className="h-10 w-24 rounded-none" />
+            <Skeleton shape="rectangle" className="h-10 w-28" />
+            <Skeleton shape="rectangle" className="h-10 w-24" />
           </div>
         </Reading>
       </div>

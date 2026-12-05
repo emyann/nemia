@@ -100,7 +100,7 @@ function LabelsField({ labels, onChange }: { labels: readonly string[]; onChange
 /** What a filing was refused with, in the api's words. */
 function NotFiled({ message }: { message: string }) {
   return (
-    <div data-refused className="space-y-1 rounded border border-failure bg-failure-container px-3 py-2">
+    <div data-refused className="space-y-1 border border-failure bg-failure-container px-3 py-2">
       <Body size="medium" className="font-medium text-on-failure-container">
         Not filed. The api refused it:
       </Body>

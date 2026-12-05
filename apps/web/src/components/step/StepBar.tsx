@@ -112,7 +112,7 @@ export function Unread({ id, error }: { id: string; error: unknown }) {
     <Reading label="Reading the run…" className="flex flex-col gap-4">
       <Skeleton className="w-1/2 text-title-medium" />
       <ReadingLines widths={['w-full', 'w-5/6', 'w-2/3']} className="text-body-medium" />
-      <Skeleton shape="rectangle" className="h-40 rounded-none" />
+      <Skeleton shape="rectangle" className="h-40" />
     </Reading>
   );
 }

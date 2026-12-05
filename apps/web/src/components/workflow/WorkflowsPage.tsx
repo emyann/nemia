@@ -167,13 +167,13 @@ function WorkflowCard({
     <section
       aria-label={`Workflow ${name}`}
       data-from={from}
-      className="space-y-2 rounded-lg border border-outline-variant bg-surface-container-low p-4 shadow-sm"
+      className="space-y-2 border border-outline-variant bg-surface-container-low p-4 shadow-sm"
     >
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h2 className="font-mono text-body-large font-semibold">
           <RouteLink
             {...workflowLink(address, from, name)}
-            className="rounded-sm underline decoration-outline underline-offset-2 outline-none hover:decoration-on-surface focus-visible:ring-2 focus-visible:ring-ring/50"
+            className="underline decoration-outline underline-offset-2 outline-none hover:decoration-on-surface focus-visible:ring-2 focus-visible:ring-ring/50"
           >
             {name}
           </RouteLink>

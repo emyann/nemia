@@ -25,7 +25,7 @@ export function RunWait({ label, wait, actor, children }: { label: string; wait:
       <section
         aria-label={label}
         data-on-you={wait.waitingOnYou}
-        className={`space-y-1 rounded px-3 py-2 ${wait.waitingOnYou ? container.yours : container.grey}`}
+        className={`space-y-1 px-3 py-2 ${wait.waitingOnYou ? container.yours : container.grey}`}
       >
         <p className="font-mono">{wait.word}</p>
         <p data-advice>{wait.advice}</p>

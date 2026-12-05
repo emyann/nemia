@@ -59,8 +59,8 @@ export function FactoryRules({ name }: { name: string }) {
         <ReadTrouble what="the rules" error={error} className="text-on-surface-variant" />
       ) : (
         <Reading label="Reading the rules…" className="flex flex-col gap-2">
-          <Skeleton shape="rectangle" className="h-32 rounded-none" />
-          <Skeleton shape="rectangle" className="h-10 w-24 rounded-none" />
+          <Skeleton shape="rectangle" className="h-32" />
+          <Skeleton shape="rectangle" className="h-10 w-24" />
         </Reading>
       )}
       {change.isSuccess && said && (

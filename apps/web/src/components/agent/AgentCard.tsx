@@ -28,7 +28,7 @@ export function AgentCard({
       data-agent={agent.name}
       data-from={agent.from}
       data-agent-card
-      className="relative flex h-full flex-col overflow-hidden rounded-xl bg-surface-container-low text-on-surface shadow-sm ring-1 ring-on-surface/10 transition-shadow hover:shadow-md hover:ring-on-surface/20"
+      className="relative flex h-full flex-col overflow-hidden bg-surface-container-low text-on-surface shadow-sm ring-1 ring-on-surface/10 transition-shadow hover:shadow-md hover:ring-on-surface/20"
     >
       <div className="flex justify-center bg-surface-container-highest pt-6 pb-4">
         <AgentFace name={agent.name} size={112} follows plate className="drop-shadow-sm" />
@@ -38,7 +38,7 @@ export function AgentCard({
           <h3 className="text-title-medium leading-tight">
             <RouteLink
               {...definitionLink('agent', agent.from, agent.name, place)}
-              className="rounded-sm outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring/50"
+              className="outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring/50"
             >
               {personOf(agent.name)}
             </RouteLink>
@@ -78,7 +78,7 @@ function Stats({ keys }: { keys: AgentListing['keys'] }) {
   return (
     <dl data-agent-stats className="flex flex-wrap gap-1.5 text-body-small leading-none">
       {set.map((key) => (
-        <div key={key} className="flex items-center gap-1 rounded-md bg-surface-container-highest px-1.5 py-1">
+        <div key={key} className="flex items-center gap-1 bg-surface-container-highest px-1.5 py-1">
           <dt className="text-on-surface-variant">{key}</dt>
           <dd className="font-mono font-medium text-on-surface">{keys[key]}</dd>
         </div>

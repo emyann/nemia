@@ -22,63 +22,63 @@ const Strings = Schema.mutable(Schema.Array(Schema.String));
 
 const McpServerSchema = Schema.Union([
   Schema.Struct({
-    type: Schema.optional(Schema.Literal('stdio')),
+    type: Schema.optionalKey(Schema.Literal('stdio')),
     command: Schema.String,
-    args: Schema.optional(Strings),
-    env: Schema.optional(Schema.Record(Schema.String, Schema.String)),
+    args: Schema.optionalKey(Strings),
+    env: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
   }),
   Schema.Struct({
     type: Schema.Literals(['http', 'sse']),
     url: Schema.String,
-    headers: Schema.optional(Schema.Record(Schema.String, Schema.String)),
+    headers: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
     /** An OAuth client's facts, never its secret, which Claude Code reads from its own store (`RemoteMcpServer`). */
-    oauth: Schema.optional(Schema.Struct({ clientId: Schema.String, callbackPort: Schema.optional(Schema.Number) })),
+    oauth: Schema.optionalKey(Schema.Struct({ clientId: Schema.String, callbackPort: Schema.optionalKey(Schema.Number) })),
   }),
 ]);
 
 const ClaudeFlagsSchema = Schema.StructWithRest(
   Schema.Struct({
-    appendSystemPromptFile: Schema.optional(Schema.String),
-    systemPromptFile: Schema.optional(Schema.String),
-    pluginDir: Schema.optional(Strings),
-    settings: Schema.optional(Schema.String),
-    remoteControl: Schema.optional(Schema.Union([Schema.Literal(true), Schema.String])),
-    codeMode: Schema.optional(Schema.Literal(true)),
+    appendSystemPromptFile: Schema.optionalKey(Schema.String),
+    systemPromptFile: Schema.optionalKey(Schema.String),
+    pluginDir: Schema.optionalKey(Strings),
+    settings: Schema.optionalKey(Schema.String),
+    remoteControl: Schema.optionalKey(Schema.Union([Schema.Literal(true), Schema.String])),
+    codeMode: Schema.optionalKey(Schema.Literal(true)),
   }),
   [Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Finite, Schema.Literal(true), Strings]))],
 );
 
 /** `HarnessArgs`, by type: the values `argsRefusalOf` judged when the task was filed. */
 const harnessArgs = {
-  model: Schema.optional(Schema.String),
-  permissionMode: Schema.optional(Schema.String),
-  worktree: Schema.optional(Schema.Union([Schema.String, Schema.Boolean])),
-  tools: Schema.optional(Strings),
-  disallowedTools: Schema.optional(Strings),
-  allowedTools: Schema.optional(Strings),
-  effort: Schema.optional(Schema.String),
-  mcp: Schema.optional(Schema.Record(Schema.String, McpServerSchema)),
-  projectMcp: Schema.optional(Strings),
-  projectMcpFrom: Schema.optional(Schema.String),
-  harnessFolder: Schema.optional(Schema.String),
-  contextTokens: Schema.optional(Schema.Finite),
-  background: Schema.optional(Schema.Boolean),
-  budgetUsd: Schema.optional(Schema.Finite),
-  claude: Schema.optional(ClaudeFlagsSchema),
-  codex: Schema.optional(Schema.StructWithRest(Schema.Struct({ trustFrom: Schema.optional(Schema.String) }), Rest)),
-  command: Schema.optional(Strings),
-  env: Schema.optional(Schema.Record(Schema.String, Schema.String)),
-  niceness: Schema.optional(Schema.Finite),
-  terminationMessagePath: Schema.optional(Schema.String),
-  mounts: Schema.optional(
+  model: Schema.optionalKey(Schema.String),
+  permissionMode: Schema.optionalKey(Schema.String),
+  worktree: Schema.optionalKey(Schema.Union([Schema.String, Schema.Boolean])),
+  tools: Schema.optionalKey(Strings),
+  disallowedTools: Schema.optionalKey(Strings),
+  allowedTools: Schema.optionalKey(Strings),
+  effort: Schema.optionalKey(Schema.String),
+  mcp: Schema.optionalKey(Schema.Record(Schema.String, McpServerSchema)),
+  projectMcp: Schema.optionalKey(Strings),
+  projectMcpFrom: Schema.optionalKey(Schema.String),
+  harnessFolder: Schema.optionalKey(Schema.String),
+  contextTokens: Schema.optionalKey(Schema.Finite),
+  background: Schema.optionalKey(Schema.Boolean),
+  budgetUsd: Schema.optionalKey(Schema.Finite),
+  claude: Schema.optionalKey(ClaudeFlagsSchema),
+  codex: Schema.optionalKey(Schema.StructWithRest(Schema.Struct({ trustFrom: Schema.optionalKey(Schema.String) }), Rest)),
+  command: Schema.optionalKey(Strings),
+  env: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+  niceness: Schema.optionalKey(Schema.Finite),
+  terminationMessagePath: Schema.optionalKey(Schema.String),
+  mounts: Schema.optionalKey(
     Schema.mutable(
-      Schema.Array(Schema.Struct({ path: Schema.String, readOnly: Schema.Boolean, ruled: Schema.optional(Schema.Literal(true)) })),
+      Schema.Array(Schema.Struct({ path: Schema.String, readOnly: Schema.Boolean, ruled: Schema.optionalKey(Schema.Literal(true)) })),
     ),
   ),
-  callAdmission: Schema.optional(Schema.Struct({ command: Strings, tools: Strings })),
-  mayAsk: Schema.optional(Schema.Boolean),
-  enabledSkills: Schema.optional(Schema.Union([Strings, Schema.Literal('default')])),
-  pictures: Schema.optional(
+  callAdmission: Schema.optionalKey(Schema.Struct({ command: Strings, tools: Strings })),
+  mayAsk: Schema.optionalKey(Schema.Boolean),
+  enabledSkills: Schema.optionalKey(Schema.Union([Strings, Schema.Literal('default')])),
+  pictures: Schema.optionalKey(
     Schema.mutable(
       Schema.Array(
         Schema.Struct({ path: Schema.String, mediaType: Schema.Literals(['image/png', 'image/jpeg', 'image/gif', 'image/webp']) }),
@@ -91,29 +91,29 @@ const harnessArgs = {
  * `FORMER_ARGS`: a former harness argument that Claude Code's flag of the same key replaces, which `upgrade` moves into `config.claude`.
  * `RENAMED_ARGS`: a harness argument by the name it was filed under before it took today's, which `upgrade` reads by its new one.
  */
-const formerArgs = { remoteControl: Schema.optional(Schema.Boolean), checkoutMcp: Schema.optional(Strings) };
+const formerArgs = { remoteControl: Schema.optionalKey(Schema.Boolean), checkoutMcp: Schema.optionalKey(Strings) };
 
 export const HarnessArgsSchema = Schema.StructWithRest(Schema.Struct({ ...harnessArgs, ...formerArgs }), Rest);
 
 export const UsageSchema = Schema.StructWithRest(
   Schema.Struct({
-    responses: Schema.optional(Schema.Finite),
+    responses: Schema.optionalKey(Schema.Finite),
     /** `responses` by its former name, which `upgrade` reads by today's. */
-    turns: Schema.optional(Schema.Finite),
-    toolCalls: Schema.optional(Schema.Finite),
-    inputTokens: Schema.optional(Schema.Finite),
-    cacheReadTokens: Schema.optional(Schema.Finite),
-    cacheWriteTokens: Schema.optional(Schema.Finite),
-    uncachedTokens: Schema.optional(Schema.Finite),
-    peakContextTokens: Schema.optional(Schema.Finite),
-    firstContextTokens: Schema.optional(Schema.Finite),
-    firstCacheWriteTokens: Schema.optional(Schema.Finite),
-    compactions: Schema.optional(Schema.Finite),
-    outputTokens: Schema.optional(Schema.Finite),
-    costUsd: Schema.optional(Schema.Finite),
-    apiMs: Schema.optional(Schema.Finite),
-    toolMs: Schema.optional(Schema.Finite),
-    unpricedModel: Schema.optional(Schema.Literal(true)),
+    turns: Schema.optionalKey(Schema.Finite),
+    toolCalls: Schema.optionalKey(Schema.Finite),
+    inputTokens: Schema.optionalKey(Schema.Finite),
+    cacheReadTokens: Schema.optionalKey(Schema.Finite),
+    cacheWriteTokens: Schema.optionalKey(Schema.Finite),
+    uncachedTokens: Schema.optionalKey(Schema.Finite),
+    peakContextTokens: Schema.optionalKey(Schema.Finite),
+    firstContextTokens: Schema.optionalKey(Schema.Finite),
+    firstCacheWriteTokens: Schema.optionalKey(Schema.Finite),
+    compactions: Schema.optionalKey(Schema.Finite),
+    outputTokens: Schema.optionalKey(Schema.Finite),
+    costUsd: Schema.optionalKey(Schema.Finite),
+    apiMs: Schema.optionalKey(Schema.Finite),
+    toolMs: Schema.optionalKey(Schema.Finite),
+    unpricedModel: Schema.optionalKey(Schema.Literal(true)),
   }),
   Rest,
 );
@@ -132,8 +132,8 @@ const event = <const K extends string, const F extends Schema.Struct.Fields>(kin
 
 /** What a task asks of its host's resources (`TaskResources`, `domain.ts`): a memory limit and request, each a quantity `file` read. */
 export const ResourcesSchema = Schema.Struct({
-  limits: Schema.optional(Schema.Struct({ memory: Schema.optional(Schema.String) })),
-  requests: Schema.optional(Schema.Struct({ memory: Schema.optional(Schema.String) })),
+  limits: Schema.optionalKey(Schema.Struct({ memory: Schema.optionalKey(Schema.String) })),
+  requests: Schema.optionalKey(Schema.Struct({ memory: Schema.optionalKey(Schema.String) })),
 });
 
 /** A whole number of bytes, from nothing. */
@@ -142,16 +142,16 @@ const Bytes = Schema.Natural;
 /** Why a pass left a queued task waiting (`AdmissionWait`, `contracts/admission.contract.ts`): its pool's slot, or the machine's memory. */
 export const AdmissionWaitSchema = Schema.Union([
   Schema.Struct({ for: Schema.Literal('slot'), pool: Schema.String, ceiling: Schema.Int }),
-  Schema.Struct({ for: Schema.Literal('memory'), needBytes: Bytes, roomBytes: Bytes, keptBytes: Schema.optional(Bytes) }),
+  Schema.Struct({ for: Schema.Literal('memory'), needBytes: Bytes, roomBytes: Bytes, keptBytes: Schema.optionalKey(Bytes) }),
   Schema.Struct({ for: Schema.Literal('unschedulable') }),
 ]);
 
 /** What a task's cgroup said of its memory as an attempt ended (`MemoryUse`, `domain.ts`). */
 export const MemoryUseSchema = Schema.Struct({
   limitBytes: Schema.Finite,
-  peakBytes: Schema.optional(Schema.Finite),
+  peakBytes: Schema.optionalKey(Schema.Finite),
   oomKills: Schema.Finite,
-  oom: Schema.optional(Schema.Finite),
+  oom: Schema.optionalKey(Schema.Finite),
 });
 
 /**
@@ -162,22 +162,22 @@ export const MemoryUseSchema = Schema.Struct({
 const Filed = event('filed', {
   ...harnessArgs,
   ...formerArgs,
-  brief: Schema.optional(Schema.String),
-  briefParts: Schema.optional(BriefPartsSchema),
-  closeoutSchemaBody: Schema.optional(BodyRefSchema),
+  brief: Schema.optionalKey(Schema.String),
+  briefParts: Schema.optionalKey(BriefPartsSchema),
+  closeoutSchemaBody: Schema.optionalKey(BodyRefSchema),
   cwd: Schema.String,
-  harness: Schema.optional(Schema.String),
-  deadlineSeconds: Schema.optional(Schema.Finite),
-  resumeFrom: Schema.optional(Schema.String),
-  config: Schema.optional(HarnessArgsSchema),
-  closeoutSchema: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
-  queued: Schema.optional(Schema.Boolean),
-  priority: Schema.optional(Schema.NullOr(Schema.Finite)),
-  holdOpen: Schema.optional(Schema.Literal(true)),
-  restartPolicy: Schema.optional(Schema.Literal('Always')),
-  labels: Schema.optional(Schema.Record(Schema.String, Schema.String)),
-  traceparent: Schema.optional(Schema.String),
-  resources: Schema.optional(ResourcesSchema),
+  harness: Schema.optionalKey(Schema.String),
+  deadlineSeconds: Schema.optionalKey(Schema.Finite),
+  resumeFrom: Schema.optionalKey(Schema.String),
+  config: Schema.optionalKey(HarnessArgsSchema),
+  closeoutSchema: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
+  queued: Schema.optionalKey(Schema.Boolean),
+  priority: Schema.optionalKey(Schema.NullOr(Schema.Finite)),
+  holdOpen: Schema.optionalKey(Schema.Literal(true)),
+  restartPolicy: Schema.optionalKey(Schema.Literal('Always')),
+  labels: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+  traceparent: Schema.optionalKey(Schema.String),
+  resources: Schema.optionalKey(ResourcesSchema),
 });
 
 /** A moment on the monotonic clock, as the engine stamps an attempt's start, spawn and end, and a gap (`Monotonic`, `core/clock.ts`). */
@@ -204,39 +204,41 @@ export type FormerReason = (typeof FORMER_REASONS)[number];
  * attempt.
  */
 export const ParkedSchema = Schema.Struct({
-  calling: Schema.optional(Schema.Struct({ tool: Schema.String, since: Schema.String })),
+  calling: Schema.optionalKey(Schema.Struct({ tool: Schema.String, since: Schema.String })),
 });
 
 /** What the workload said as an attempt ended, if anything: carried by the end and by the attempt it settles, never read. */
-export const SaidAtEnd = { closeout: Schema.optional(Schema.Unknown) };
+export const SaidAtEnd = { closeout: Schema.optionalKey(Schema.Unknown) };
 
 const Ended = event('ended', {
   attempt: Schema.Finite,
   sessionId: Schema.String,
   observed: Schema.Literals(['succeeded', 'failed', 'stopped', 'done']),
   reason: Schema.Literals(['harness', 'lost', 'unstartable', 'operator', 'deadline', 'budget', ...FORMER_REASONS]),
-  nativeId: Schema.optional(Schema.String),
+  nativeId: Schema.optionalKey(Schema.String),
   ...SaidAtEnd,
-  closedOut: Schema.optional(Schema.Boolean),
-  stated: Schema.optional(Schema.Boolean),
-  former: Schema.optional(Schema.Literals(FORMER_REASONS)),
-  usage: Schema.optional(UsageSchema),
-  exitCode: Schema.optional(Schema.Finite),
-  terminationMessage: Schema.optional(Schema.String),
-  memory: Schema.optional(MemoryUseSchema),
-  denials: Schema.optional(
+  closedOut: Schema.optionalKey(Schema.Boolean),
+  stated: Schema.optionalKey(Schema.Boolean),
+  former: Schema.optionalKey(Schema.Literals(FORMER_REASONS)),
+  usage: Schema.optionalKey(UsageSchema),
+  exitCode: Schema.optionalKey(Schema.Finite),
+  terminationMessage: Schema.optionalKey(Schema.String),
+  memory: Schema.optionalKey(MemoryUseSchema),
+  denials: Schema.optionalKey(
     Schema.mutable(
-      Schema.Array(Schema.Struct({ tool: Schema.String, what: Schema.optional(Schema.String), command: Schema.optional(Schema.String) })),
+      Schema.Array(
+        Schema.Struct({ tool: Schema.String, what: Schema.optionalKey(Schema.String), command: Schema.optionalKey(Schema.String) }),
+      ),
     ),
   ),
-  skills: Schema.optional(Schema.mutable(Schema.Array(Schema.String))),
-  files: Schema.optional(Schema.mutable(Schema.Array(Schema.String))),
-  ranOn: Schema.optional(Schema.String),
-  ranIn: Schema.optional(Schema.String),
-  limit: Schema.optional(Schema.String),
-  parked: Schema.optional(ParkedSchema),
-  error: Schema.optional(Schema.String),
-  mono: Schema.optional(MonotonicSchema),
+  skills: Schema.optionalKey(Schema.mutable(Schema.Array(Schema.String))),
+  files: Schema.optionalKey(Schema.mutable(Schema.Array(Schema.String))),
+  ranOn: Schema.optionalKey(Schema.String),
+  ranIn: Schema.optionalKey(Schema.String),
+  limit: Schema.optionalKey(Schema.String),
+  parked: Schema.optionalKey(ParkedSchema),
+  error: Schema.optionalKey(Schema.String),
+  mono: Schema.optionalKey(MonotonicSchema),
 });
 
 /**
@@ -244,11 +246,11 @@ const Ended = event('ended', {
  * `priority`, its turn then going at its filing's. A store that keeps bodies may hold its text as a body (`textBody`).
  */
 const Input = event('input', {
-  text: Schema.optional(Schema.String),
-  textBody: Schema.optional(BodyRefSchema),
-  config: Schema.optional(HarnessArgsSchema),
-  priority: Schema.optional(Schema.Int),
-  budgetUsd: Schema.optional(Schema.Finite),
+  text: Schema.optionalKey(Schema.String),
+  textBody: Schema.optionalKey(BodyRefSchema),
+  config: Schema.optionalKey(HarnessArgsSchema),
+  priority: Schema.optionalKey(Schema.Int),
+  budgetUsd: Schema.optionalKey(Schema.Finite),
 });
 
 /** Every event a runtime has written, in the shape it was written in. */
@@ -256,13 +258,13 @@ export const StoredEventSchema = Schema.Union([
   Filed,
   event('starting', {
     attempt: Schema.Finite,
-    resumeFrom: Schema.optional(Schema.String),
-    nudge: Schema.optional(Schema.String),
-    nudgeBody: Schema.optional(BodyRefSchema),
-    mono: Schema.optional(MonotonicSchema),
-    resources: Schema.optional(ResourcesSchema),
+    resumeFrom: Schema.optionalKey(Schema.String),
+    nudge: Schema.optionalKey(Schema.String),
+    nudgeBody: Schema.optionalKey(BodyRefSchema),
+    mono: Schema.optionalKey(MonotonicSchema),
+    resources: Schema.optionalKey(ResourcesSchema),
   }),
-  event('spawned', { attempt: Schema.Finite, error: Schema.optional(Schema.String), mono: Schema.optional(MonotonicSchema) }),
+  event('spawned', { attempt: Schema.Finite, error: Schema.optionalKey(Schema.String), mono: Schema.optionalKey(MonotonicSchema) }),
   Ended,
   event('measured', { attempt: Schema.Finite, usage: UsageSchema }),
   event('exited', { attempt: Schema.Finite, exitCode: Schema.Finite }),
@@ -270,35 +272,35 @@ export const StoredEventSchema = Schema.Union([
   event('denied', {
     attempt: Schema.Finite,
     tool: Schema.String,
-    what: Schema.optional(Schema.String),
-    command: Schema.optional(Schema.String),
+    what: Schema.optionalKey(Schema.String),
+    command: Schema.optionalKey(Schema.String),
   }),
   event('image', {
     attempt: Schema.Finite,
-    image: Schema.optional(Schema.String),
-    harnessVersion: Schema.optional(Schema.String),
-    ranIn: Schema.optional(Schema.String),
+    image: Schema.optionalKey(Schema.String),
+    harnessVersion: Schema.optionalKey(Schema.String),
+    ranIn: Schema.optionalKey(Schema.String),
   }),
-  event('gap', { attempt: Schema.Finite, mono: Schema.optional(MonotonicSchema) }),
-  event('process', { attempt: Schema.Finite, pid: Schema.optional(Schema.Finite) }),
-  event('held', { attempt: Schema.Finite, mono: Schema.optional(MonotonicSchema) }),
-  event('released', { attempt: Schema.Finite, mono: Schema.optional(MonotonicSchema) }),
+  event('gap', { attempt: Schema.Finite, mono: Schema.optionalKey(MonotonicSchema) }),
+  event('process', { attempt: Schema.Finite, pid: Schema.optionalKey(Schema.Finite) }),
+  event('held', { attempt: Schema.Finite, mono: Schema.optionalKey(MonotonicSchema) }),
+  event('released', { attempt: Schema.Finite, mono: Schema.optionalKey(MonotonicSchema) }),
   event('stop-requested', {}),
   event('said', {
     attempt: Schema.Finite,
     text: Schema.String,
-    after: Schema.optional(
+    after: Schema.optionalKey(
       Schema.NullOr(Schema.Struct({ kind: Schema.Literals(['text', 'thinking', 'tool_use', 'tool_result', 'system']), id: Schema.String })),
     ),
   }),
   Input,
   event('closed', {}),
   event('admitted', {}),
-  event('waits', { wait: Schema.optional(AdmissionWaitSchema) }),
+  event('waits', { wait: Schema.optionalKey(AdmissionWaitSchema) }),
   event('settled', {
     outcome: Schema.Literals(['succeeded', 'failed', 'stopped']),
-    note: Schema.optional(Schema.String),
-    nativeId: Schema.optional(Schema.String),
+    note: Schema.optionalKey(Schema.String),
+    nativeId: Schema.optionalKey(Schema.String),
   }),
 ]);
 

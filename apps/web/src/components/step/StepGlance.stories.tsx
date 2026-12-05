@@ -24,7 +24,6 @@ const RUNS = {
 const SURFACE: CSSProperties = {
   width: 'fit-content',
   padding: '12px 16px 8px',
-  borderRadius: 12,
   background: 'var(--md-sys-color-surface-container)',
   border: '1px solid var(--md-sys-color-outline-variant)',
 };

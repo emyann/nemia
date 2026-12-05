@@ -53,7 +53,7 @@ export function NemiaFactoryLevel({ name }: { name: string }) {
         </Reading>
       )}
       {write.error && (
-        <div data-nemia-refused className="flex flex-col gap-1 rounded-lg border border-failure/40 bg-failure/5 px-3 py-2">
+        <div data-nemia-refused className="flex flex-col gap-1 border border-failure/40 bg-failure/5 px-3 py-2">
           <Body size="medium" className="font-medium text-failure">
             Not set:
           </Body>
@@ -86,7 +86,7 @@ function FactoryRow({
 }) {
   const byDefault = row.factory === DEFAULT_NAMESPACE;
   return (
-    <div data-factory-level={row.factory} data-level={row.level} className="flex flex-col gap-2 rounded-lg border px-3 py-2">
+    <div data-factory-level={row.factory} data-level={row.level} className="flex flex-col gap-2 border px-3 py-2">
       <div className="flex flex-wrap items-center gap-2">
         <Body size="medium" component="span" className="font-mono">
           {row.factory}

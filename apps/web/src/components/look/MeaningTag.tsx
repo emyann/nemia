@@ -4,7 +4,7 @@ import { cn } from '@/components/ui/ds/utils';
 import { container, filled, type Hue } from '@/lib/meaning';
 
 /** The kit's `Tag` box, as its own file writes it: 24 pixels tall, its small shape's corners, 8 pixels each side, in a line of text. */
-const BOX = 'inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded-shape-small px-2 align-middle';
+const BOX = 'inline-flex h-6 shrink-0 items-center whitespace-nowrap px-2 align-middle';
 
 /** A meaning's two forms a tag takes: its container under its ink, the quiet one, or the meaning itself under its own ink. */
 type Form = 'container' | 'filled';

@@ -13,6 +13,7 @@ import { ink } from '@/lib/meaning';
 import { Reading, ScanLines, SectionHead } from '../look';
 import { Body, Button, Skeleton } from '../ui/ds';
 import { judged } from '@/lib/api/judged';
+import { ensured } from '@/lib/ensured';
 import { useBar } from '@/lib/useBar';
 
 /** What the runs page reads of its address: the factory its path names, none for every factory's, its trail and its label selector. */
@@ -27,9 +28,8 @@ type RunsAt = { factory?: string; older?: string; l?: string };
  */
 export const loadRuns = (client: QueryClient, at: RunsAt, firstPage: () => never) =>
   Promise.all([
-    client.ensureQueryData(openRunsQuery(at.factory, at.l)),
-    client
-      .ensureQueryData(finishedRunsQuery(at.factory, trailOf(at), at.l))
+    ensured(() => client.ensureQueryData(openRunsQuery(at.factory, at.l))),
+    ensured(() => client.ensureQueryData(finishedRunsQuery(at.factory, trailOf(at), at.l)))
       .then((page) => Promise.all(page.runs.map((run) => client.prefetchQuery(runLinesQuery(run.id)))))
       .catch((error: unknown) => {
         if (trailOf(at).length > 0 && error instanceof ReadRefusal && error.status === 422) firstPage();
@@ -54,7 +54,7 @@ function Frame({ state, children }: { state: string; children: ReactNode }) {
 function SectionReading({ chip, children }: { chip: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-3.5">
-      <Skeleton shape="rectangle" className={`h-8 rounded-none ${chip}`} />
+      <Skeleton shape="rectangle" className={`h-8 ${chip}`} />
       {children}
     </div>
   );
@@ -65,7 +65,7 @@ function RowsReading({ rows }: { rows: number }) {
   return (
     <div className="flex flex-col gap-px">
       {Array.from({ length: rows }, (_, at) => (
-        <Skeleton key={at} shape="rectangle" className="h-10 rounded-none" />
+        <Skeleton key={at} shape="rectangle" className="h-10" />
       ))}
     </div>
   );
@@ -79,11 +79,11 @@ export function RunsLoading() {
   return (
     <Frame state="loading">
       <Reading label="Loading the runs…" at="now" className="flex flex-col gap-10">
-        <Skeleton shape="rectangle" className="h-11 max-w-xl rounded-none" />
+        <Skeleton shape="rectangle" className="h-11 max-w-xl" />
         <SectionReading chip="w-52">
           <div className="grid grid-cols-1 gap-4 @5xl/page:grid-cols-2">
-            <Skeleton shape="rectangle" className="h-44 rounded-none" />
-            <Skeleton shape="rectangle" className="h-44 rounded-none" />
+            <Skeleton shape="rectangle" className="h-44" />
+            <Skeleton shape="rectangle" className="h-44" />
           </div>
         </SectionReading>
         <SectionReading chip="w-36">

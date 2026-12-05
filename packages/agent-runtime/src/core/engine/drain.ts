@@ -47,10 +47,10 @@ const SessionDrainSchema = Schema.Struct({
 type SessionDrain = typeof SessionDrainSchema.Type;
 
 /** A process, as a drain names it: its pid, and when it started where that could be read, so a pid taken since is not it. */
-const ProcessSchema = Schema.Struct({ pid: Schema.Finite, start: Schema.optional(Schema.String) });
+const ProcessSchema = Schema.Struct({ pid: Schema.Finite, start: Schema.optionalKey(Schema.String) });
 
 /** The holder's drain: the process held, and who put the drain (`by`), absent on a drain written before it was named. */
-const HolderDrainSchema = Schema.Struct({ ...ProcessSchema.fields, by: Schema.optional(ProcessSchema) });
+const HolderDrainSchema = Schema.Struct({ ...ProcessSchema.fields, by: Schema.optionalKey(ProcessSchema) });
 
 /** The holder's drain, as its file holds it. */
 export type HolderDrain = typeof HolderDrainSchema.Type;

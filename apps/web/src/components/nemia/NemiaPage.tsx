@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Body, Button, Disclosure, DisclosurePanel, DisclosureTrigger, Skeleton, Title } from '@/components/ui/ds';
 import { levelQuery, nemiaFactQuery, nemiaMemoryQuery, putLevel, type Level, type LevelAsk, type NemiaLevel } from '../../lib/api/nemia.ts';
 import { type Bridge } from '../../lib/api/bridge.ts';
-import { anyAbove, freshLevel, NEMIA_STATE_WORDS, PRUNE_WORDS, spendWords } from '../../lib/nemia';
+import { anyAbove, freshLevel, NEMIA_STATE_WORDS, OUTDATED_WORDS, PRUNE_WORDS, spendWords } from '../../lib/nemia';
 import { LevelSelect } from './LevelSelect';
 import { clockWord } from '../../lib/quota';
 import { useNow } from '../../lib/useNow';
@@ -44,7 +44,7 @@ export function NemiaPage() {
           {!anyAbove(data) && <NemiaTurnOn />}
           <LevelPart nemia={data} pending={write.isPending} onAsk={askLevel} />
           {write.error && (
-            <div data-nemia-refused className="flex flex-col gap-1 rounded-lg border border-failure/40 bg-failure/5 px-3 py-2">
+            <div data-nemia-refused className="flex flex-col gap-1 border border-failure/40 bg-failure/5 px-3 py-2">
               <Body size="medium" className="font-medium text-failure">
                 Not set:
               </Body>
@@ -118,7 +118,7 @@ const LEVEL_LINES: Record<Level, string> = {
     'Manual: she operates no factory unless one is above Manual. A message in her chat still starts her, and she rests after 15 quiet minutes.',
   'semi-auto':
     'Semi-auto: the keeper keeps her session, and what waits on you waits for your answer. Back at Manual, she stays for the conversation and rests once it is quiet, unless a factory is still above Manual.',
-  auto: 'Auto: as Semi-auto, but an answer the rules you confirmed allow in the run’s state is given without asking you. It holds in a session of hers filed since the board offered Auto: one kept from before asks you every answer until it is filed again — set her level and every factory above Manual to Manual, ending any raise, and once her session reads Resting, set them back.',
+  auto: 'Auto: as Semi-auto, but an answer the rules you confirmed allow in the run’s state is given without asking you.',
 };
 
 /**
@@ -152,6 +152,11 @@ function SessionPart({
           </MeaningTag>
         </CutTag>
       </span>
+      {nemia.outdated && (
+        <Body size="small" colorRole="on-surface-variant" data-nemia-outdated>
+          {OUTDATED_WORDS}
+        </Body>
+      )}
       {nemia.phase !== null && (
         <Body size="small" colorRole="on-surface-variant" className="flex flex-wrap gap-x-4 gap-y-1">
           <span>
@@ -196,7 +201,7 @@ function ReachPart({ reach, bridge }: { reach: readonly string[]; bridge: Bridge
   const rest = bridge === null ? lines : lines.slice(0, -1);
   return (
     <Part heading="Reach her" data-nemia-reach>
-      <div className="flex max-w-full items-center gap-1 self-start rounded-md border bg-surface-container-highest/40 px-2 py-1">
+      <div className="flex max-w-full items-center gap-1 self-start border bg-surface-container-highest/40 px-2 py-1">
         <Body size="small" component="span" className="min-w-0">
           <code data-nemia-attach className="font-mono break-all">
             {command}
@@ -236,7 +241,7 @@ function SpendPart({ nemia }: { nemia: NemiaLevel }) {
           <span className="flex flex-wrap gap-1">
             {nemia.allows.map((rule) => (
               <Body size="small" component="span" key={rule}>
-                <code className="rounded bg-surface-container-highest px-1.5 py-0.5 font-mono">{rule}</code>
+                <code className="bg-surface-container-highest px-1.5 py-0.5 font-mono">{rule}</code>
               </Body>
             ))}
           </span>
@@ -296,17 +301,14 @@ function FactText({ name }: { name: string }) {
   if (data?.fact)
     return (
       <Body size="small" component="div" className="mt-1">
-        <pre
-          data-nemia-fact-text
-          className="rounded-md border bg-surface-container-highest/40 px-3 py-2 font-mono break-words whitespace-pre-wrap"
-        >
+        <pre data-nemia-fact-text className="border bg-surface-container-highest/40 px-3 py-2 font-mono break-words whitespace-pre-wrap">
           {data.fact.text}
         </pre>
       </Body>
     );
   if (error instanceof Error) return <ReadTrouble what="this fact" error={error} className="mt-1 text-on-surface-variant" />;
   return (
-    <Reading label="Reading the fact…" className="mt-1 rounded-md border px-3 py-2">
+    <Reading label="Reading the fact…" className="mt-1 border px-3 py-2">
       <ReadingLines widths={['w-full', 'w-3/4']} className="font-mono" />
     </Reading>
   );

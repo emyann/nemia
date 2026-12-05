@@ -56,7 +56,7 @@ export function PolicyRules({ agent }: { agent: string }) {
         </Reading>
       )}
       {write.error && (
-        <div data-auto-refused className="flex flex-col gap-1 rounded-lg border border-failure/40 bg-failure/5 px-3 py-2">
+        <div data-auto-refused className="flex flex-col gap-1 border border-failure/40 bg-failure/5 px-3 py-2">
           <p className="text-body-medium font-medium text-failure">Not written:</p>
           <p className="font-mono text-body-small break-words whitespace-pre-wrap text-failure">{write.error.message}</p>
         </div>
@@ -102,7 +102,7 @@ function Rule({ rule, children }: { rule: { id: string; words: string; answer: s
     <li
       data-auto-rule={rule.answer === 'approve-proposal' ? undefined : rule.id}
       data-auto-proposal-rule={rule.answer === 'approve-proposal' ? rule.id : undefined}
-      className="flex flex-wrap items-start justify-between gap-2 rounded-lg border px-3 py-2"
+      className="flex flex-wrap items-start justify-between gap-2 border px-3 py-2"
     >
       <span data-auto-words className="min-w-0 flex-1 text-body-medium">
         {rule.words}

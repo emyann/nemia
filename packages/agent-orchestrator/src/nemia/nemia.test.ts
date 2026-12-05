@@ -26,6 +26,7 @@ import {
   nemiaStateOf,
   nemiaSettings,
   nemiaTaskId,
+  outdatedOf,
   toldCustom,
   folderUnmade,
   trustRefused,
@@ -306,5 +307,22 @@ describe("`trustRefused` and `folderUnmade`: each refusal of her folder's trust 
     assert.ok(rows[4]?.[1].includes('EACCES'), 'what the write threw said');
     assert.ok(rows[5]?.[1].includes('WF_ROOT'), 'the store moved, where her folder is the home directory');
     assert.ok(!rows[6]?.[1].includes(not.file), "her folder unmade sends no one to the harness's file");
+  });
+});
+
+describe('`outdatedOf`: her open session runs an older definition where its record holds none or another than the one built in', () => {
+  const BUILTIN = '0123456789abcdef';
+  test('no record, or a record with no task, is not outdated', () => {
+    assert.equal(outdatedOf(undefined, BUILTIN), false);
+    assert.equal(outdatedOf({ tasks: [] }, BUILTIN), false);
+  });
+  test('a task put to rest or seen ended is not outdated: its next filing takes the built-in definition', () => {
+    assert.equal(outdatedOf({ tasks: ['nemia-1'], definition: 'other', rested: '2026-12-05T00:00:00.000Z' }, BUILTIN), false);
+    assert.equal(outdatedOf({ tasks: ['nemia-1'], definition: 'other', stoppedSeen: '2026-12-05T00:00:00.000Z' }, BUILTIN), false);
+  });
+  test('a definition absent or other than the built-in one is outdated, an equal one is not', () => {
+    assert.equal(outdatedOf({ tasks: ['nemia-1'] }, BUILTIN), true);
+    assert.equal(outdatedOf({ tasks: ['nemia-1'], definition: 'other' }, BUILTIN), true);
+    assert.equal(outdatedOf({ tasks: ['nemia-1'], definition: BUILTIN }, BUILTIN), false);
   });
 });

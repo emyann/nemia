@@ -7,6 +7,7 @@ import type { DefinitionCommand } from 'objects';
 import type { Runner } from '../runner.ts';
 import { agentsCard, agentsSources } from './agents.ts';
 import { agentsCustom } from './custom.ts';
+import { skillsAdd, skillsUpdate } from './skills.ts';
 import { agentsRun } from './library.ts';
 import { answered } from '../answer.ts';
 import { policy, policyConfirm, policyPropose, policyRm } from './policy.ts';
@@ -18,6 +19,8 @@ export const DEFINITION_RUNNERS: Readonly<Record<DefinitionCommand, Runner>> = {
   'agents sources': agentsSources,
   'agents custom': agentsCustom,
   'agents run': agentsRun,
+  'skills add': skillsAdd,
+  'skills update': skillsUpdate,
   policy,
   'policy propose': policyPropose,
   'policy confirm': policyConfirm,

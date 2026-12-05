@@ -23,6 +23,7 @@ export const PLACE_VERBS = [
   'export',
   'seal',
   'clone',
+  'snapshot',
   'init',
 ] as const;
 
@@ -31,7 +32,7 @@ export type PlaceVerb = (typeof PLACE_VERBS)[number];
 
 /**
  * How long a verb may take before it is unread, in milliseconds: two minutes, and ten for `make`, whose fan-in merge is slow, and for
- * `clone`, which fetches a whole repository; `init` makes one folder a repository with one empty commit, in two.
+ * `clone`, which fetches a whole repository, and `snapshot`, which fetches one commit; `init` makes one folder a repository with one empty commit, in two.
  */
 export const PLACE_DEADLINE_MS: Readonly<Record<PlaceVerb, number>> = {
   root: 120_000,
@@ -47,6 +48,7 @@ export const PLACE_DEADLINE_MS: Readonly<Record<PlaceVerb, number>> = {
   export: 120_000,
   seal: 120_000,
   clone: 600_000,
+  snapshot: 600_000,
   init: 120_000,
 };
 
@@ -212,6 +214,12 @@ type Sealed = { readonly removed: boolean };
 type Cloned = { readonly repo: string; readonly made: boolean };
 
 /**
+ * What `snapshot` answers: the commit whose tree it wrote into the folder asked of, and the branch or tag it fetched it by (the remote's
+ * default branch, named, where none was asked).
+ */
+type Snapshotted = { readonly commit: string; readonly ref: string };
+
+/**
  * What `init` answers: the repository at the folder asked of, with a first commit a run can cut a worktree from, and whether it made
  * either now (`made`) or found the folder a repository with a commit already.
  */
@@ -232,6 +240,7 @@ export type PlaceAnswers = {
   readonly export: Exported;
   readonly seal: Sealed;
   readonly clone: Cloned;
+  readonly snapshot: Snapshotted;
   readonly init: Initialized;
 };
 
@@ -280,6 +289,7 @@ export type PlaceRequests = {
   readonly export: { readonly repo: string; readonly tag: string; readonly into: string };
   readonly seal: { readonly tree: string };
   readonly clone: { readonly url: string; readonly into: string };
+  readonly snapshot: { readonly url: string; readonly ref: string | null; readonly into: string };
   readonly init: { readonly dir: string };
 };
 

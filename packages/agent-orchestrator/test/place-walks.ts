@@ -1192,6 +1192,60 @@ const INIT: readonly Walk[] = [
   },
 ];
 
+const SNAPSHOT: readonly Walk[] = [
+  {
+    name: "a repository's tree is written into a folder not there yet, at its default branch's commit, or at a tag when one is named, with no history",
+    walk: (side, area) => {
+      const { root, base } = repoIn(side, area, { 'a.txt': 'one\n', 'dir/in.txt': 'x\n' });
+      side.world.tag(root, 'v1', base);
+      side.world.branch(root, 'main', { 'a.txt': 'later\n', 'dir/in.txt': 'x\n' });
+      const head = path.join(area, 'head');
+      const tagged = path.join(area, 'tagged');
+      return {
+        base,
+        head: side.place.askNow('snapshot', { url: root, ref: null, into: head }),
+        headFiles: filesIn(head),
+        tagged: side.place.askNow('snapshot', { url: root, ref: 'v1', into: tagged }),
+        taggedFiles: filesIn(tagged),
+        left: fs.readdirSync(area).sort(),
+      };
+    },
+    says: {
+      base: 'commit-1',
+      head: { answer: { commit: 'commit-2', ref: 'main' } },
+      headFiles: { 'a.txt': 'later\n', 'dir/in.txt': 'x\n' },
+      left: ['head', 'repo', 'tagged'],
+      tagged: { answer: { commit: 'commit-1', ref: 'v1' } },
+      taggedFiles: { 'a.txt': 'one\n', 'dir/in.txt': 'x\n' },
+    },
+  },
+  {
+    name: 'REFUSED: a ref the repository lacks, a folder that holds something, a relative folder, and a URL that names no repository, each left as it was',
+    walk: (side, area) => {
+      const { root } = repoIn(side, area);
+      const held = path.join(area, 'held');
+      fs.mkdirSync(held);
+      fs.writeFileSync(path.join(held, 'note.txt'), 'kept\n');
+      const ask = (url: string, ref: string | null, into: string) => side.place.askNow('snapshot', { url, ref, into });
+      return {
+        outcomes: [
+          ask(root, 'nope', path.join(area, 'out')),
+          ask(root, null, held),
+          ask(root, null, 'relative/out'),
+          ask(path.join(area, 'none'), null, path.join(area, 'out')),
+        ],
+        held: filesIn(held),
+        left: fs.readdirSync(area).sort(),
+      };
+    },
+    says: {
+      held: { 'note.txt': 'kept\n' },
+      left: ['held', 'repo'],
+      outcomes: [{ refused: true }, { refused: true }, { refused: true }, { refused: true }],
+    },
+  },
+];
+
 /** The contract: every verb's walks. A verb of `PLACE_VERBS` with no entry does not compile, and one with none fails `unwalked`. */
 export const WALKS: { readonly [V in PlaceVerb]: readonly Walk[] } = {
   root: ROOT,
@@ -1207,6 +1261,7 @@ export const WALKS: { readonly [V in PlaceVerb]: readonly Walk[] } = {
   export: EXPORT,
   seal: SEAL,
   clone: CLONE,
+  snapshot: SNAPSHOT,
   init: INIT,
 };
 

@@ -35,6 +35,7 @@ const LIES: { readonly [V in PlaceVerb]: (answer: PlaceAnswers[V]) => PlaceAnswe
   export: () => ({ commit: NO_COMMIT }),
   seal: (answer) => ({ removed: !answer.removed }),
   clone: (answer) => ({ ...answer, made: !answer.made }),
+  snapshot: (answer) => ({ ...answer, ref: `${answer.ref}.elsewhere` }),
   init: (answer) => ({ ...answer, made: !answer.made }),
 };
 

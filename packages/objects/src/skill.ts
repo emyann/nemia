@@ -9,7 +9,7 @@
  */
 import { Schema, Struct } from 'effect';
 import { API_VERSION, ObjectMeta, listOf } from './meta.ts';
-import { SKILL_HELD_IN, SKILL_OFF, SKILL_REACHES } from './words.ts';
+import { SKILL_HELD_IN, SKILL_OFF, SKILL_REACHES, SKILL_SOURCE_TYPES, SKILL_UPDATE_KINDS } from './words.ts';
 import { CardSkill, SkillCost, WriteMeta, definitionStatus } from './definition.ts';
 
 const Text = Schema.NullOr(Schema.String);
@@ -55,6 +55,25 @@ export const SkillUser = Schema.Struct({
   name: Schema.String.annotate({ description: "The agent's name." }),
 });
 
+/** Where an installed skill came from, and what its library copy is pinned to. */
+export const SkillInstalled = Schema.Struct({
+  source: Schema.String.annotate({ description: 'The source as the person gave it: owner/repo, or a URL or a path.' }),
+  sourceType: Schema.Literals(SKILL_SOURCE_TYPES).annotate({
+    description: 'What kind of source it is: a repository on GitHub, any other git URL, or a folder of the machine Nemia runs on.',
+  }),
+  url: Schema.String.annotate({ description: 'The repository the skill was fetched from.' }),
+  ref: Schema.String.annotate({ description: 'The branch or tag an update follows.' }),
+  commit: Schema.String.annotate({ description: 'The commit the skill was installed or last updated at.' }),
+  path: Schema.String.annotate({ description: "The skill's SKILL.md in the repository." }),
+  license: Schema.Struct({
+    name: Schema.NullOr(Schema.String).annotate({ description: "The license the skill's SKILL.md names; null where it names none." }),
+    file: Schema.NullOr(Schema.String).annotate({ description: "The license file kept beside its SKILL.md; null where the repository holds none." }),
+  }).annotate({ description: "The skill's license: the name its SKILL.md gives, and the file that travels with the copy." }),
+  digest: Schema.String.annotate({ description: "The digest of the skill's whole folder as it was installed." }),
+  edited: Schema.Boolean.annotate({ description: "Whether the folder in the library differs from what was installed: a person's edit, which an update never writes over unseen." }),
+}).annotate({ description: 'Where the skill was installed from, the commit it is pinned to, its license, and whether it was edited since.' });
+export type SkillInstalled = typeof SkillInstalled.Type;
+
 /** What Nemia reads of a skill; see the file's head. */
 export const SkillStatus = Schema.Struct({
   ...definitionStatus,
@@ -83,6 +102,7 @@ export const SkillStatus = Schema.Struct({
   off: Schema.NullOr(Schema.Literals(SKILL_OFF)).annotate({
     description: "Who turned it off, the factory or its home's settings; null where it is on.",
   }),
+  installed: Schema.optionalKey(SkillInstalled),
 }).annotate({
   description:
     'What Nemia reads of the skill: where it was found, its card entry, what it costs a turn, the agents that give it, the command that copies it, and its revision.',
@@ -147,3 +167,37 @@ export const SkillFiles = Schema.Struct({
   paths: Schema.Array(Schema.String).annotate({ description: "The path of each file of the skill's folder, SKILL.md among them." }),
 });
 export type SkillFiles = typeof SkillFiles.Type;
+
+/** An install (`POST /api/skills/install`): the source as typed, the skill's name where the source holds several, and the ref where it is not the default branch's. */
+export const SkillInstall = Schema.Struct({
+  source: Schema.String.annotate({
+    description: 'Where the skill is: owner/repo on GitHub, a GitHub folder URL, a git URL, or the absolute path of a git repository on the machine Nemia runs on.',
+  }),
+  skill: Schema.optionalKey(Schema.String.annotate({ description: 'The skill to install where the source holds several.' })),
+  ref: Schema.optionalKey(Schema.String.annotate({ description: "The branch or tag to install from; the source's default branch where left out." })),
+}).annotate({ description: 'A skill to install from its source, whole, pinned at one commit.' });
+export type SkillInstall = typeof SkillInstall.Type;
+
+/** An update of an installed skill (`POST /api/skills/:name/update`). */
+export const SkillUpdate = Schema.Struct({
+  discardEdits: Schema.optionalKey(Schema.Boolean.annotate({ description: "Whether an edit made in the library may be written over; an edited skill is refused otherwise." })),
+  dryRun: Schema.optionalKey(Schema.Boolean.annotate({ description: 'Whether to say what an update would do, and write nothing.' })),
+}).annotate({ description: 'How to update an installed skill: whether to write over an edit, and whether to only look.' });
+export type SkillUpdate = typeof SkillUpdate.Type;
+
+/** What an update did, or on a dry run would do. */
+export const SkillUpdated = Schema.Struct({
+  name: Schema.String.annotate({ description: "The skill's name." }),
+  kind: Schema.Literals(SKILL_UPDATE_KINDS).annotate({
+    description: 'What the update did or would do: nothing (current), only moved the pin (repinned), wrote the folder (updated), or was refused (edited, missing, gone).',
+  }),
+  from: Schema.String.annotate({ description: 'The commit the skill was pinned to.' }),
+  to: Schema.String.annotate({ description: 'The commit the ref names now.' }),
+  changed: Schema.Struct({
+    added: Schema.Array(Schema.String).annotate({ description: 'The files the update adds.' }),
+    removed: Schema.Array(Schema.String).annotate({ description: 'The files the update removes.' }),
+    changed: Schema.Array(Schema.String).annotate({ description: 'The files the update changes.' }),
+  }).annotate({ description: 'The files the update changes in the skill, by path.' }),
+  edited: Schema.Array(Schema.String).annotate({ description: 'The files edited in the library since the install.' }),
+}).annotate({ description: 'What updating an installed skill did, or would do: the commits it moves between and the files it changes.' });
+export type SkillUpdated = typeof SkillUpdated.Type;

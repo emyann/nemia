@@ -278,6 +278,24 @@ export function withPreload(file: string, text: string, on: boolean) {
 }
 
 /**
+ * `text`, a SKILL.md, without its `allowed-tools:` key, in any form it takes (a string, a block list or a flow list): each other key, its
+ * form and its comments as written, and the body as it was. A text with no such key, or whose frontmatter does not read, is returned as
+ * it is. What a session's plugin is given of a skill, so a skill never grants a session a tool its step's fence does not: the step's own
+ * `allowedTools` is where its allows are said.
+ * @param file What a refusal calls the SKILL.md.
+ * @param text The SKILL.md's text.
+ */
+export function withoutAllowedTools(file: string, text: string) {
+  const { block } = splitFrontmatter(file, text);
+  const read = block === null ? null : frontmatterOrNull(block);
+  if (block === null || read === null || !read.entries.some(({ key }) => key === 'allowed-tools')) return text;
+  const normal = text.replace(/^\u{FEFF}/u, '').replace(/\r\n/g, '\n');
+  const opened = FRONTMATTER.exec(normal);
+  if (opened === null) return text;
+  return `---\n${withKey(file, block, 'allowed-tools', undefined)}---\n${normal.slice(opened[0].length)}`;
+}
+
+/**
  * The globs a SKILL.md's `applies:` key names (`text`, the whole file): a YAML list of globs, or one glob, each from the folder a session
  * works on (`apps/web/**`). `[]` where it names none, or holds anything else — a map, an empty item — or the frontmatter does not read,
  * a block in the former line form among them.

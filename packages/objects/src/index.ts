@@ -304,7 +304,21 @@ export {
   AgentDrafted,
   GivenSkill,
 } from './agent.ts';
-export { Skill, SkillFile, SkillFiles, SkillList, SkillSpec, SkillStatus, SkillUser, SkillWrite, SkillDrafted } from './skill.ts';
+export {
+  Skill,
+  SkillFile,
+  SkillFiles,
+  SkillInstall,
+  SkillInstalled,
+  SkillList,
+  SkillSpec,
+  SkillStatus,
+  SkillUpdate,
+  SkillUpdated,
+  SkillUser,
+  SkillWrite,
+  SkillDrafted,
+} from './skill.ts';
 export { Template, TemplateList, TemplateParameter, TemplateSpec, TemplateStatus, TemplateText } from './template.ts';
 export { Subscription, SubscriptionList, SubscriptionScope, SubscriptionSpec, SubscriptionStatus } from './subscription.ts';
 export { Event, EventInvolved, EventList, EventRequest } from './event.ts';
@@ -576,6 +590,10 @@ export {
   type SkillReach,
   SKILL_OFF,
   type SkillOff,
+  SKILL_SOURCE_TYPES,
+  type SkillSourceType,
+  SKILL_UPDATE_KINDS,
+  type SkillUpdateKind,
 } from './words.ts';
 export { AgentCopied, AgentCopy, AgentInstructions, AgentInstructionsWrite, AgentSource, AgentSources } from './agent.ts';
 export { KeyField, KeyForm, KeyRow, WorkflowStepPage } from './workflow.ts';
@@ -730,6 +748,7 @@ export {
   WORKFLOWS_KEYS_WORDS,
 } from './commands-definitions.ts';
 export { AGENTS_CARD_WORDS, AGENTS_CUSTOM_WORDS, AGENTS_RUN_WORDS, AGENTS_SOURCES_WORDS } from './commands-definitions-agents.ts';
+export { SKILLS_ADD_WORDS, SKILLS_UPDATE_WORDS } from './commands-definitions-skills.ts';
 export { LIBRARY_ADD_WORDS, LIBRARY_RM_WORDS } from './commands-library.ts';
 export { READ_WORDS, RECORD_WORDS, STEP_WORDS, WATCH_WORDS } from './commands-reads.ts';
 export { CHECK_OUTPUT_WORDS, INBOX_SORTS } from './commands-reads.ts';

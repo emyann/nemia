@@ -27,8 +27,12 @@ import {
   SkillDoor,
   type SkillDoorShape,
   skillRemoved,
+  forgetInstall,
+  installedOf,
   libraryUsers,
   recordBuiltinCopy,
+  SKILLS_INSTALL,
+  SKILLS_UPDATE,
   SKILLS_WRITE,
   skillCopyCommand,
   skillReachOf,
@@ -206,6 +210,7 @@ export async function skillObjectsOf(s: Served, served: ReturnType<typeof served
         const bare = name.split('@')[0] ?? name;
         const usedBy = yield* skillUsers(dir, bare, repo, s.home, s.factory?.tree);
         const held = row.held ?? heldOf(origin);
+        const installed = path.dirname(dir) === librarySkills(s.home) ? installedOf(s.home, path.basename(dir)) : undefined;
         const off = turnedOff[bare] === 'off' ? ('factory' as const) : homeTurnedOff.has(bare) ? ('home' as const) : null;
         const copyHint =
           origin === 'user'
@@ -240,6 +245,7 @@ export async function skillObjectsOf(s: Served, served: ReturnType<typeof served
             volume: held.volume,
             reach: skillReachOf({ heldIn: held.heldIn, switchedOn: held.switchedOn, off: off !== null }),
             off,
+            ...(installed !== undefined && { installed }),
           },
         } satisfies Skill;
       }),
@@ -440,6 +446,7 @@ export const skillsHandlers = readsBounded(Api, 'skills', (handlers) =>
         writeGoes('library', 'remove', thereOf(held, name), await s.inRequest(libraryUsers(s.home, { kind: 'Skill', name })));
         const gone = await libraryAt(s, name, 'user');
         await s.inRequest(skillRemoved(librarySkills(s.home), name, query.resourceVersion));
+        forgetInstall(s.home, name);
         return gone;
       }),
     )
@@ -449,6 +456,15 @@ export const skillsHandlers = readsBounded(Api, 'skills', (handlers) =>
         await copied(s, name);
         return libraryAt(s, name, 'user');
       }),
+    )
+    .handle('install', ({ payload }) =>
+      answeredWriteIn(LIBRARY, async (s) => {
+        const { name } = await s.inRequest(SKILLS_INSTALL.handler(payload));
+        return libraryAt(s, name, 'user');
+      }),
+    )
+    .handle('update', ({ params: { name }, payload }) =>
+      answeredWriteIn(LIBRARY, (s) => s.inRequest(SKILLS_UPDATE.handler({ name, ...payload }))),
     )
     .handle('filesLibrary', ({ params: { name }, query }) =>
       answeredWriteIn(LIBRARY, async (s) => ({

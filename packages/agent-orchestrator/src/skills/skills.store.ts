@@ -229,13 +229,16 @@ export type SkillCopied = { dir: string; name: string; written: string[] };
  * @param from The folder of skills copied from.
  * @param to The folder of skills copied into.
  * @param name The skill's name.
+ * @param options `anywhere` and `known` as above; `over`, the version (`skillVersion`) the folder already in place must hold, where the copy replaces
+ *   an installed skill: the folder is then replaced whole, and refused as `Conflict` where it holds another version, so a change made since is
+ *   never written over unseen. Without `over`, a skill in place is never written over.
  */
 export function copySkill(
   home: string,
   from: string,
   to: string,
   name: string,
-  { anywhere = false, known = NO_KNOWN }: { anywhere?: boolean; known?: Known } = {},
+  { anywhere = false, known = NO_KNOWN, over }: { anywhere?: boolean; known?: Known; over?: string } = {},
 ) {
   const refuse = refuseSkill;
   const at = path.resolve(to);
@@ -259,9 +262,16 @@ export function copySkill(
     refuse(err instanceof Error ? err.message : String(err));
   }
   const target = path.join(at, name);
-  if (fs.lstatSync(target, { throwIfNoEntry: false })) {
+  const there = fs.lstatSync(target, { throwIfNoEntry: false });
+  if (there && over !== undefined && skillVersion(target) !== over) {
     refuse(
-      `${SKILLS_FOLDER}/${name} is there already, in ${at}, and a copy would write over it. Give it as it is, or remove that folder first.`,
+      `${SKILLS_FOLDER}/${name} changed since it was read, in ${at}: read it again, and update it from the version it holds now.`,
+      Conflict,
+    );
+  }
+  if (there && over === undefined) {
+    refuse(
+      `${SKILLS_FOLDER}/${name} is there already, in ${at}, and a copy would write over it. Give it as it is, remove that folder first, or, for a skill installed from a source, nemia skills update ${name}.`,
       Conflict,
     );
   }
@@ -270,7 +280,17 @@ export function copySkill(
   const staging = path.join(at, `.${name}.copying-${process.pid}-${Date.now()}`);
   try {
     fs.cpSync(source, staging, { recursive: true, errorOnExist: true, force: false });
-    fs.renameSync(staging, target);
+    if (there) {
+      const aside = path.join(at, `.${name}.replaced-${process.pid}-${Date.now()}`);
+      fs.renameSync(target, aside);
+      try {
+        fs.renameSync(staging, target);
+      } catch (err) {
+        fs.renameSync(aside, target);
+        throw err;
+      }
+      fs.rmSync(aside, { recursive: true, force: true });
+    } else fs.renameSync(staging, target);
   } catch (err) {
     fs.rmSync(staging, { recursive: true, force: true });
     throw err;

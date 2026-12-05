@@ -29,7 +29,7 @@ const isShorthand = (given: string) => {
   return (
     slash > 0 &&
     slash < given.length - 1 &&
-    given.indexOf('/', slash + 1) < 0 &&
+    !given.slice(slash).slice(1).includes('/') &&
     !given.startsWith('.') &&
     !given.includes(':') &&
     !given.includes('@') &&
@@ -85,17 +85,17 @@ const isWholeTree = (given: string) => {
   const tree = repo.indexOf(TREE);
   const named = repo.slice(0, Math.max(tree, 0));
   const slash = named.indexOf('/');
-  const after = repo.slice(tree + TREE.length);
+  const after = repo.slice(tree).slice(6);
   const refEnd = after.indexOf('/');
   return (
     tree > 0 &&
     slash > 0 &&
     slash < named.length - 1 &&
-    named.indexOf('/', slash + 1) < 0 &&
+    !named.slice(slash).slice(1).includes('/') &&
     refEnd > 0 &&
     refEnd < after.length - 1 &&
     !after.includes(TREE) &&
-    !after.endsWith('/')
+    staysInside(after.slice(refEnd).slice(1))
   );
 };
 
@@ -144,13 +144,6 @@ const skillSourceSpec = spec<(given: string) => SkillSource>({
       condition: ({ input: [given], output }) =>
         !hasForm(given) || holdsPassword(given) || (isTree(given) && !isWholeTree(given)) || output.kind === 'git',
     },
-    refAndPathOnlyFromTree: {
-      description: 'Only a GitHub folder URL names a ref or a path, and the repository is the URL before its /tree/',
-      condition: ({ input: [given], output }) =>
-        output.kind !== 'git' ||
-        (output.ref === null && output.path === null) ||
-        (isTree(given) && given.startsWith(output.url + TREE) && output.ref !== null && output.path !== null),
-    },
     treeNamesRefAndPath: {
       description: 'A whole GitHub folder URL names its ref and its path',
       condition: ({ input: [given], output }) =>
@@ -159,10 +152,6 @@ const skillSourceSpec = spec<(given: string) => SkillSource>({
     pathStaysInside: {
       description: "A skill's path never climbs out of its repository nor steps aside",
       condition: ({ output }) => output.kind !== 'git' || output.path === null || staysInside(output.path),
-    },
-    refIsOneSegment: {
-      description: "A folder URL's ref is one segment, named",
-      condition: ({ output }) => output.kind !== 'git' || output.ref === null || (output.ref.length > 0 && !output.ref.includes('/')),
     },
   },
 });

@@ -611,6 +611,12 @@ export {
   type SkillSourceType,
   SKILL_UPDATE_KINDS,
   type SkillUpdateKind,
+  CATALOG_ITEM_KINDS,
+  type CatalogItemKind,
+  CATALOG_SHAPES,
+  type CatalogShape,
+  CATALOG_TRUSTS,
+  type CatalogTrust,
 } from './words.ts';
 export { AgentCopied, AgentCopy, AgentInstructions, AgentInstructionsWrite, AgentSource, AgentSources } from './agent.ts';
 export { KeyField, KeyForm, KeyRow, WorkflowStepPage } from './workflow.ts';
@@ -772,7 +778,8 @@ export {
 } from './commands-definitions.ts';
 export { AGENTS_CARD_WORDS, AGENTS_CUSTOM_WORDS, AGENTS_RUN_WORDS, AGENTS_SOURCES_WORDS } from './commands-definitions-agents.ts';
 export { SKILLS_ADD_WORDS, SKILLS_UPDATE_WORDS } from './commands-definitions-skills.ts';
-export { LIBRARY_ADD_WORDS, LIBRARY_RM_WORDS } from './commands-library.ts';
+export { CATALOGS_ADD_WORDS, CATALOGS_TRUST_WORDS, CATALOGS_UPDATE_WORDS } from './commands-definitions-catalogs.ts';
+export { Catalog, CatalogAdd, CatalogItem, CatalogList, CatalogSpec, CatalogStatus, CatalogWrite } from './catalog.ts';export { LIBRARY_ADD_WORDS, LIBRARY_RM_WORDS } from './commands-library.ts';
 export { READ_WORDS, RECORD_WORDS, STEP_WORDS, WATCH_WORDS } from './commands-reads.ts';
 export { CHECK_OUTPUT_WORDS, INBOX_SORTS } from './commands-reads.ts';
 export { REST_WORDS } from './commands-rest.ts';

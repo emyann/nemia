@@ -9,7 +9,7 @@
  */
 import { Schema, Struct } from 'effect';
 import { API_VERSION, ObjectMeta, listOf } from './meta.ts';
-import { SKILL_HELD_IN, SKILL_OFF, SKILL_REACHES, SKILL_SOURCE_TYPES, SKILL_UPDATE_KINDS } from './words.ts';
+import { CATALOG_TRUSTS, SKILL_HELD_IN, SKILL_OFF, SKILL_REACHES, SKILL_SOURCE_TYPES, SKILL_UPDATE_KINDS } from './words.ts';
 import { CardSkill, SkillCost, WriteMeta, definitionStatus } from './definition.ts';
 
 const Text = Schema.NullOr(Schema.String);
@@ -76,6 +76,12 @@ export const SkillInstalled = Schema.Struct({
     description:
       "Whether the folder in the library differs from what was installed: a person's edit, which an update never writes over unseen.",
   }),
+  catalog: Schema.optionalKey(
+    Schema.Struct({
+      name: Schema.String.annotate({ description: 'The name of the catalog the skill was installed from.' }),
+      trust: Schema.Literals(CATALOG_TRUSTS).annotate({ description: "The catalog's trust label now, which changes nothing an install does." }),
+    }).annotate({ description: 'The catalog whose repository the skill was installed from, with its trust label; absent where no catalog holds that repository.' }),
+  ),
 }).annotate({
   description: 'Where the skill was installed from, the commit it is pinned to, its license, and whether it was edited since.',
 });

@@ -7,25 +7,24 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
 import { Effect, Schema } from 'effect';
-import { SKILL_SOURCE_TYPES, SKILL_UPDATE_KINDS, SKILLS_ADD_WORDS, SKILLS_UPDATE_WORDS } from 'objects';
+import { SKILL_UPDATE_KINDS, SKILLS_ADD_WORDS, SKILLS_UPDATE_WORDS } from 'objects';
 import { tried } from '../runtime-client.ts';
 import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
 import type { Served } from '../command/entry.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
-import { PlaceService } from '../place/place.store.ts';
 import { definitionsSwept } from '../definition-index/definition-index.store.ts';
 import { installedSkills, recordInstall, type SkillInstall } from '../library/library.store.ts';
 import { yourSkillsDir } from '../yours/yours.ts';
 import { skillNameRefusal } from '../agents/agents.ts';
 import { SkillName } from '../agents/agents.model.ts';
+import { catalogOfInstall } from './catalog/catalog.ts';
+import type { CatalogHeld } from './catalog.verb.ts';
 import { SkillDoor } from './skill-door.store.ts';
+import { GITHUB, inWork, snapshotted, sourceTypeOf } from './snapshot.store.ts';
 import type { SkillCopied } from './skills.store.ts';
 import { filesChanged, skillFolderIn, skillSourceOf, skillUpdateOf, type FilesChanged } from './install/install.ts';
 import { filesOf, installDigest, skillFoldersIn, stagedSkill, type StagedSkill } from './install.store.ts';
-
-const GITHUB = 'https://github.com/';
 
 /**
  * What `skills add`'s handler takes: the source as typed, the skill's name where the source holds several, and the ref where
@@ -40,30 +39,6 @@ export type SkillInstallInput = typeof SkillInstallInput.Type;
 
 /** What an install answers: the skill's folder as copied, and what the lock pins of it. */
 export type SkillInstalled = SkillCopied & { readonly install: SkillInstall };
-
-/** The work folder of one install or update, in the store, and what is done in it, the folder removed after. */
-const inWork = <A, E, R>(root: string, body: (work: string) => Effect.Effect<A, E, R>) => {
-  const work = path.join(root, 'installing', randomUUID().slice(0, 8));
-  return Effect.acquireUseRelease(
-    Effect.sync(() => fs.mkdirSync(work, { recursive: true })),
-    () => body(work),
-    () => Effect.sync(() => fs.rmSync(work, { recursive: true, force: true })),
-  );
-};
-
-/** The commit of `url` at `ref` (its default branch where none) written into `into`, or the place's refusal as `Invalid`. */
-const snapshotted = Effect.fn('snapshotted')(function* (url: string, ref: string | null, into: string) {
-  const outcome = yield* (yield* PlaceService).ask('snapshot', { url, ref, into });
-  if ('answer' in outcome) return outcome.answer;
-  if ('refused' in outcome) return yield* Effect.fail(new Invalid({ message: outcome.refused }));
-  return yield* Effect.fail(
-    new Invalid({ message: `${url} was not fetched in time (${outcome.unread.said}): ask again once this machine reaches it.` }),
-  );
-});
-
-/** The kind of source `url` is. */
-const typeOf = (url: string) =>
-  (url.startsWith(GITHUB) ? 'github' : url.startsWith('/') ? 'local' : 'git') satisfies (typeof SKILL_SOURCE_TYPES)[number];
 
 /**
  * A skill installed from a source into the store's library: the source read (`skillSourceOf`), its commit fetched, the skill's folder found
@@ -106,7 +81,7 @@ export const SKILLS_INSTALL: Served<SkillInstalled, SkillInstallInput> = {
 const pinOf = (url: string, fetched: { commit: string; ref: string }, folder: string, staged: StagedSkill) =>
   ({
     source: url.startsWith(GITHUB) ? url.slice(GITHUB.length) : url,
-    sourceType: typeOf(url),
+    sourceType: sourceTypeOf(url),
     sourceUrl: url,
     ref: fetched.ref,
     commit: fetched.commit,
@@ -228,12 +203,14 @@ export const SKILLS_UPDATE: Served<SkillUpdated, SkillUpdateInput> = {
  * installed; undefined for a skill the lock does not name.
  * @param home The store's root.
  * @param name The skill's name.
+ * @param catalogs The catalogs held, whose repository an installed skill is matched against.
  */
-export function installedOf(home: string, name: string) {
+export function installedOf(home: string, name: string, catalogs: readonly CatalogHeld[]) {
   const pin = installedSkills(home)[name];
   if (pin === undefined) return undefined;
   const dir = path.join(yourSkillsDir(home), name);
   const edited = !fs.lstatSync(path.join(dir, 'SKILL.md'), { throwIfNoEntry: false }) || installDigest(filesOf(dir)) !== pin.computedHash;
+  const from = catalogOfInstall(pin.sourceUrl, catalogs);
   return {
     source: pin.source,
     sourceType: pin.sourceType,
@@ -244,5 +221,6 @@ export function installedOf(home: string, name: string) {
     license: pin.license,
     digest: pin.computedHash,
     edited,
+    ...(from === null ? {} : { catalog: { name: from.name, trust: from.trust } }),
   };
 }

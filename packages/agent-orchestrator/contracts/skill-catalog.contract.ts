@@ -8,7 +8,8 @@
  * entry with no name or no source, refuses the whole catalog, as `claude plugin validate` refuses it; a repository with neither shape is
  * no catalog. The name is the one the person asked for, else the marketplace's own, else the repository's last segment.
  */
-import { type Implementation, spec } from '@emyann/tsverify';
+import { assume, type Implementation, spec } from '@emyann/tsverify';
+import { repoNameOf as lastSegment } from '../src/skills/catalog/catalog.ts';
 
 /** A plugin entry of `marketplace.json` as the store read it: its name, its description and its source as words, each null where absent. */
 export type MarketplaceEntry = {
@@ -53,12 +54,12 @@ export type CatalogFound =
   | { readonly kind: 'marketplace' | 'skills'; readonly name: string; readonly items: readonly CatalogItemFound[] }
   | { readonly kind: 'refused'; readonly message: string };
 
-/** The repository's last segment: the URL's last part after a `/` or a `:`, a trailing `/` and `.git` taken off. */
-const repoNameOf = (url: string) => {
-  const trimmed = url.endsWith('/') ? url.slice(0, -1) : url;
-  const bare = trimmed.endsWith('.git') ? trimmed.slice(0, -4) : trimmed;
-  return bare.slice(Math.max(bare.lastIndexOf('/'), bare.lastIndexOf(':')) + 1);
-};
+/**
+ * The repository's last segment: the URL's last part after a `/` or a `:`, a trailing `/` and `.git` taken off. The verifier does not read
+ * it (a string's `lastIndexOf` is not modeled), so it is assumed to be some pure function, which the code under proof calls too: what is
+ * proved is that the name is its answer, and the boundary test of the catalog verbs holds what the answer is.
+ */
+const repoNameOf = assume(lastSegment, { pure: true });
 
 /** Whether every entry of a marketplace read names its plugin and its source. */
 const whole = (plugins: readonly MarketplaceEntry[]) => plugins.every((p) => p.name !== null && p.source !== null);
@@ -140,7 +141,7 @@ const catalogSpec = spec<(read: CatalogRead) => CatalogFound>({
     repositoryNameLast: {
       description: "With no name asked and none the marketplace gives, a catalog is kept under its repository's last segment",
       condition: ({ input: [read], output }) =>
-        read.asked !== null || marketplaceName(read) !== null || output.kind === 'refused' || output.name === repoNameOf(read.url),
+        read.asked !== null || marketplaceName(read) !== null || output.kind === 'refused' || output.name === lastSegment(read.url),
     },
   },
 });

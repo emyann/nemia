@@ -1,0 +1,257 @@
+/**
+ * The catalogs as entries of the command table and the programs the api calls: `CATALOGS_ADD` fetches a repository's commit through the git
+ * place (`snapshot`), reads it as a plugin marketplace or a skill repository (`catalogOf`) and keeps its items; `CATALOGS_UPDATE` reads it
+ * again at the tip of its ref; `CATALOGS_TRUST` writes the person's trust label. A list or a read answers the record alone, never
+ * the network. The label changes nothing an install does. Whether the person may write is the api's to say, as for `skills add`.
+ */
+import path from 'node:path';
+import { Effect, Schema } from 'effect';
+import {
+  API_VERSION,
+  CATALOG_TRUSTS,
+  CATALOGS_ADD_WORDS,
+  CATALOGS_TRUST_WORDS,
+  CATALOGS_UPDATE_WORDS,
+  type Catalog,
+  type CatalogTrust,
+} from 'objects';
+import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import type { Served } from '../command/entry.verb.ts';
+import { StoreRoot } from '../config/root.store.ts';
+import { agentNameRefusal } from '../agents/agents.ts';
+import { installedSkills } from '../library/library.store.ts';
+import { atRevisions, type AtRevisions } from '../object/listed.verb.ts';
+import { catalogOf, sameRepository } from './catalog/catalog.ts';
+import { CatalogDoor, catalogReadIn, type CatalogRecord } from './catalog.store.ts';
+import { inWork, snapshotted, sourceTypeOf } from './snapshot.store.ts';
+import { skillSourceOf } from './install/install.ts';
+
+/** What `catalogs add`'s handler takes: the source as typed, and the ref, the name and the trust label where the person gave them. */
+export const CatalogAddInput = Schema.Struct({
+  source: Schema.String,
+  ref: Schema.optionalKey(Schema.String),
+  name: Schema.optionalKey(Schema.String),
+  trust: Schema.optionalKey(Schema.Literals(CATALOG_TRUSTS)),
+});
+export type CatalogAddInput = typeof CatalogAddInput.Type;
+
+/** What `catalogs update`'s handler takes: the catalog's name. */
+export const CatalogUpdateInput = Schema.Struct({ name: Schema.String });
+export type CatalogUpdateInput = typeof CatalogUpdateInput.Type;
+
+/**
+ * What `catalogs trust`'s handler takes: the catalog's name and its new label, and, where the write is a spec read before, its source, its
+ * ref and the resourceVersion it read, which must be the ones held.
+ */
+export const CatalogTrustInput = Schema.Struct({
+  name: Schema.String,
+  trust: Schema.Literals(CATALOG_TRUSTS),
+  source: Schema.optionalKey(Schema.String),
+  ref: Schema.optionalKey(Schema.String),
+  resourceVersion: Schema.optionalKey(Schema.String),
+});
+export type CatalogTrustInput = typeof CatalogTrustInput.Type;
+
+/** The paths of the SKILL.md files the lock pins from the repository `url`. */
+const pinnedFrom = (home: string, url: string) =>
+  new Set(
+    Object.values(installedSkills(home))
+      .filter((pin) => sameRepository(pin.sourceUrl) === sameRepository(url))
+      .map((pin) => pin.skillPath),
+  );
+
+/** The object a record serves: its items marked installed where the lock pins their SKILL.md from its repository. */
+const objectOf = (record: CatalogRecord, at: AtRevisions, home: string) => {
+  const pinned = pinnedFrom(home, record.read.url);
+  return {
+    apiVersion: API_VERSION,
+    kind: 'Catalog',
+    metadata: { name: record.name, creationTimestamp: record.since, resourceVersion: at.stamp(undefined, record.name) },
+    spec: record.spec,
+    status: {
+      ...record.read,
+      items: record.read.items.map((item) => ({
+        ...item,
+        installed: item.kind === 'skill' && item.path !== null && pinned.has(item.path === '' ? 'SKILL.md' : `${item.path}/SKILL.md`),
+      })),
+    },
+  } satisfies Catalog;
+};
+
+/** The catalog `name`'s record, or `Missing` naming how to add one. */
+const heldCatalog = (name: string) =>
+  Effect.gen(function* () {
+    const record = yield* (yield* CatalogDoor).catalogs.read(name);
+    if (record === undefined)
+      return yield* Effect.fail(
+        new Missing({ message: `there is no catalog ${name}: add one with nemia catalogs add <source>, and list them with nemia get catalogs.` }),
+      );
+    return record;
+  });
+
+/** The object of the record `record`, stamped at the revisions read now. */
+const served = (record: CatalogRecord) =>
+  Effect.gen(function* () {
+    const home = yield* StoreRoot;
+    return objectOf(record, yield* atRevisions('Catalog', home), home);
+  });
+
+/** The repository `source` names as a catalog, or `Invalid` where it is no source, or names a folder. */
+const repositoryOf = (source: string) => {
+  const read = skillSourceOf(source);
+  if (read.kind === 'refused') return Effect.fail(new Invalid({ message: read.message }));
+  if (read.path !== null)
+    return Effect.fail(
+      new Invalid({ message: `${source} names a folder of a repository, and a catalog is a whole repository: give owner/repo, or the repository's URL.` }),
+    );
+  return Effect.succeed(read);
+};
+
+/**
+ * The repository `url` at `ref` fetched and read as a catalog kept under `asked` (or its own name): what the record then holds of it.
+ * Refused as `Invalid` where it is neither shape, or where it names itself so that no object takes the name.
+ */
+const readOf = (url: string, ref: string | null, asked: string | null) =>
+  Effect.gen(function* () {
+    const root = yield* StoreRoot;
+    return yield* inWork(root, (work) =>
+      Effect.gen(function* () {
+        const tree = path.join(work, 'tree');
+        const fetched = yield* snapshotted(url, ref, tree);
+        const found = catalogOf(catalogReadIn(tree, url, asked));
+        if (found.kind === 'refused') return yield* Effect.fail(new Invalid({ message: found.message }));
+        const bad = agentNameRefusal(found.name);
+        if (bad !== undefined)
+          return yield* Effect.fail(new Invalid({ message: `${bad} The catalog is named ${found.name}: name it another with nemia catalogs add <source> --name <name>.` }));
+        return {
+          name: found.name,
+          read: {
+            url,
+            sourceType: sourceTypeOf(url),
+            shape: found.kind,
+            ref: fetched.ref,
+            commit: fetched.commit,
+            readAt: new Date().toISOString(),
+            items: found.items.map(({ name, kind, description, path: at, source }) => ({ name, kind, description, path: at, source })),
+          },
+        };
+      }),
+    );
+  });
+
+/**
+ * A catalog added from a source: its commit fetched and read as a plugin marketplace or a skill repository, and kept under its name with
+ * the trust label asked, `unreviewed` where none. Refused as `Invalid` for a source that is none, a folder, a repository of neither shape
+ * or a fetch the place refused; as `Conflict` for a name or a repository already held.
+ */
+export const CATALOGS_ADD: Served<Catalog, CatalogAddInput> = {
+  ...CATALOGS_ADD_WORDS,
+  input: CatalogAddInput,
+  handler: ({ source, ref, name, trust }) =>
+    Effect.gen(function* () {
+      const door = (yield* CatalogDoor).catalogs;
+      const read = yield* repositoryOf(source);
+      if (name !== undefined) {
+        const bad = agentNameRefusal(name);
+        if (bad !== undefined) return yield* Effect.fail(new Invalid({ message: `--name ${bad}` }));
+      }
+      const held = yield* door.list();
+      const same = held.find((record) => sameRepository(record.read.url) === sameRepository(read.url));
+      if (same !== undefined)
+        return yield* Effect.fail(
+          new Conflict({
+            message: `${read.url} is already the catalog ${same.name}: read it again with nemia catalogs update ${same.name}, or remove it first with nemia delete catalog ${same.name}.`,
+          }),
+        );
+      const catalog = yield* readOf(read.url, ref ?? read.ref, name ?? null);
+      if (held.some((record) => record.name === catalog.name))
+        return yield* Effect.fail(
+          new Conflict({
+            message: `a catalog named ${catalog.name} is already held: add this one under another name with nemia catalogs add <source> --name <name>.`,
+          }),
+        );
+      const written = yield* door.write({
+        name: catalog.name,
+        since: new Date().toISOString(),
+        spec: { source, ...(ref === undefined ? {} : { ref }), trust: trust ?? 'unreviewed' },
+        read: catalog.read,
+      });
+      return yield* served(written);
+    }),
+};
+
+/**
+ * A catalog read again at the tip of its ref, keeping its spec and when it was added.
+ */
+export const CATALOGS_UPDATE: Served<Catalog, CatalogUpdateInput> = {
+  ...CATALOGS_UPDATE_WORDS,
+  input: CatalogUpdateInput,
+  handler: ({ name }) =>
+    Effect.gen(function* () {
+      const record = yield* heldCatalog(name);
+      const again = yield* readOf(record.read.url, record.spec.ref ?? null, name);
+      const written = yield* (yield* CatalogDoor).catalogs.write({ ...record, read: again.read });
+      return yield* served(written);
+    }),
+};
+
+/**
+ * A catalog's trust label written, at the resourceVersion read where one is given. Its source and ref are the catalog's own: a write
+ * naming others is refused as `Invalid`, naming remove and add; a resourceVersion that is not the held one as `Conflict`.
+ */
+export const CATALOGS_TRUST: Served<Catalog, CatalogTrustInput> = {
+  ...CATALOGS_TRUST_WORDS,
+  input: CatalogTrustInput,
+  handler: ({ name, trust, source, ref, resourceVersion }) =>
+    Effect.gen(function* () {
+      const record = yield* heldCatalog(name);
+      const home = yield* StoreRoot;
+      if (resourceVersion !== undefined && (yield* atRevisions('Catalog', home)).stamp(undefined, name) !== resourceVersion)
+        return yield* Effect.fail(
+          new Conflict({ message: `the catalog ${name} was written since you read it: read it again with nemia get catalog ${name}, and write it from that.` }),
+        );
+      if ((source !== undefined && source !== record.spec.source) || (ref !== undefined && ref !== (record.spec.ref ?? undefined)))
+        return yield* Effect.fail(
+          new Invalid({
+            message: `a catalog's source and ref are not changed by a write: remove it with nemia delete catalog ${name}, then add it again with nemia catalogs add <source>.`,
+          }),
+        );
+      const written = yield* (yield* CatalogDoor).catalogs.write({ ...record, spec: { ...record.spec, trust } });
+      return yield* served(written);
+    }),
+};
+
+/** Every catalog as an object, by name. */
+export const catalogsList = Effect.gen(function* () {
+  const home = yield* StoreRoot;
+  const at = yield* atRevisions('Catalog', home);
+  const records = yield* (yield* CatalogDoor).catalogs.list();
+  return records.map((record) => objectOf(record, at, home));
+});
+
+/**
+ * The catalog `name` as an object; `Missing` where none is held.
+ * @param name The catalog's name.
+ */
+export const catalogGet = (name: string) => Effect.flatMap(heldCatalog(name), served);
+
+/**
+ * The catalog `name` removed, as the object it was; `Missing` where none is held. Skills installed from it stay installed.
+ * @param name The catalog's name.
+ */
+export const catalogRemove = (name: string) =>
+  Effect.gen(function* () {
+    const record = yield* heldCatalog(name);
+    const gone = yield* served(record);
+    yield* (yield* CatalogDoor).catalogs.remove(name);
+    return gone;
+  });
+
+/** What an installed skill's origin says of its catalog: the name, the label now and the repository, for each catalog held. */
+export type CatalogHeld = { readonly name: string; readonly trust: CatalogTrust; readonly url: string };
+
+/** Each catalog held, as `installedOf` matches an installed skill's repository against. */
+export const catalogsHeld = Effect.gen(function* () {
+  const records = yield* (yield* CatalogDoor).catalogs.list();
+  return records.map((record) => ({ name: record.name, trust: record.spec.trust, url: record.read.url }) satisfies CatalogHeld);
+});

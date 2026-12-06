@@ -53,8 +53,12 @@ export const installDigest = (files: Readonly<Record<string, string>>) =>
       .join(''),
   );
 
-/** The string `key` of the frontmatter of the SKILL.md `file`, or null where it has none or the file does not read. */
-function keyOf(file: string, key: string) {
+/**
+ * The string `key` of the frontmatter of the SKILL.md `file`, or null where it has none or the file does not read.
+ * @param file The SKILL.md's path.
+ * @param key The frontmatter key.
+ */
+export function keyOf(file: string, key: string) {
   try {
     const { block } = splitFrontmatter(file, fs.readFileSync(file, 'utf8'));
     const value = block === null ? undefined : frontmatterOrNull(block)?.entries.find((entry) => entry.key === key)?.value;

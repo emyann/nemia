@@ -39,6 +39,7 @@ export const LISTED_WITHOUT: { readonly [K in Kind]: readonly string[] } = {
   ClusterRole: [],
   RoleBinding: [],
   ClusterRoleBinding: [],
+  Catalog: [],
 };
 
 /** Whether `value` is an object a key can be read off: no array, no null. */

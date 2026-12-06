@@ -45,6 +45,7 @@ export const WATCHED_KIND_NAMES = [
   'ClusterRole',
   'RoleBinding',
   'ClusterRoleBinding',
+  'Catalog',
   'Proposal',
   'Subscription',
   'Factory',
@@ -119,6 +120,7 @@ export const WATCHED_KINDS = {
   ClusterRole: [{ prefix: '/registry/clusterroles/', own: true, target: byName }],
   RoleBinding: [{ prefix: '/registry/rolebindings/', own: true, target: inNamespace }],
   ClusterRoleBinding: [{ prefix: '/registry/clusterrolebindings/', own: true, target: byName }],
+  Catalog: [{ prefix: '/registry/catalogs/', own: true, target: byName }],
   Proposal: [{ prefix: '/registry/proposals/', own: true, target: inNamespace }],
   Subscription: [
     { prefix: '/registry/subscriptions/', own: true, target: byName },

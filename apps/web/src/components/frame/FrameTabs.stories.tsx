@@ -45,14 +45,14 @@ export const OnTokens: Story = {
   },
 };
 
-/** On the Library's Agents and skills page: the strip named Library, its three tabs, Agents and skills alone selected. */
+/** On the Library's Agents and skills page: the strip named Library, its four tabs, Agents and skills alone selected. */
 export const OnAgents: Story = {
   args: { path: '/agents' },
   play: async ({ canvasElement }) => {
     const strip = within(canvasElement).getByRole('tablist', { name: 'Library' });
     const tabs = within(strip).getAllByRole('tab');
-    await expect(tabs.map((tab) => tab.textContent)).toEqual(['Library', 'Agents and skills', 'Workflows']);
-    await expect(tabs.map((tab) => tab.getAttribute('href'))).toEqual(['/library', '/agents', '/workflows']);
+    await expect(tabs.map((tab) => tab.textContent)).toEqual(['Library', 'Agents and skills', 'Workflows', 'Catalogs']);
+    await expect(tabs.map((tab) => tab.getAttribute('href'))).toEqual(['/library', '/agents', '/workflows', '/catalogs']);
     await expect(within(strip).getByRole('tab', { selected: true })).toHaveTextContent('Agents and skills');
     await expect(within(canvasElement).getByRole('tabpanel')).toHaveTextContent('The page at /agents.');
   },

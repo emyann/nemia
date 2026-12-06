@@ -1,0 +1,121 @@
+/** The command words and parser, and the MCP port's tool words and guidance. */
+export { PORT_PAGE, routeToolOf, toolDescriptionOf, toolLinesOf, toolWordsOf, toolsOf } from './tool-words.ts';
+export type { DescribedApi, GeneralVerb, GeneralWords, LinkWords, ToolWords } from './tool-words.ts';
+export { GUIDANCE, type Guidance, portInstructions, shellGuidance } from './guidance.ts';
+export {
+  CLI,
+  CommandRefused,
+  amountOf,
+  commandLine,
+  dollarsOf,
+  helpOf,
+  parseArgv,
+  type Args,
+  type CommandClass,
+  type CommandLink,
+  type CommandWords,
+  type Flag,
+  type Positional,
+  type Spec,
+} from './command.ts';
+export {
+  COMMAND_WORDS,
+  MOVED_COMMANDS,
+  type DefinitionCommand,
+  type FactoryCommand,
+  type InboxCommand,
+  type MovedCommand,
+  type ReadCommand,
+  type RestCommand,
+  type RunCommand,
+} from './commands.ts';
+export { writerSpec } from './commands-writers.ts';
+export { RENAMED, RENAMED_FLAGS, RETIRED_COMMANDS, renamedIn, retiredIn, type Renamed } from './commands-renamed.ts';
+export {
+  DRY_RUN_ALL,
+  SELECTOR_FLAG_FORM,
+  leftOut,
+  saidFlags,
+  saidOf,
+  saidRefusal,
+  selectorFlag,
+  takesFor,
+  takesOf,
+  type Said,
+} from './commands-flags.ts';
+export { MACHINE_VERBS, type MachineVerb, STREAM_COMMANDS, type StreamCommand } from './commands-machine.ts';
+export {
+  APPROVE_WORDS,
+  ASSIGN_WORDS,
+  BY_CAP,
+  CANCEL_WORDS,
+  CONDITION_WORDS,
+  HOLD_WORDS,
+  PAUSE_TIMEOUT_WORDS,
+  PAUSE_WORDS,
+  PRUNE_WORDS,
+  REFRESH_WORDS,
+  RELEASE_WORDS,
+  RESEND_WORDS,
+  RESUME_WORDS,
+  RETRY_WORDS,
+  ROUTE_WORDS,
+  RUN_WORDS,
+  SAY_WORDS,
+  START_WORDS,
+  WAIT_WORDS,
+  WHY_CAP,
+  approveRefusal,
+  holdRefusal,
+  pauseRefusal,
+  pauseTimeoutCheck,
+  refreshRefusal,
+  retryRefusal,
+  timeoutRefusal,
+  waitRefusal,
+} from './commands-runs.ts';
+export {
+  INBOX_ADD_WORDS,
+  INBOX_ATTACH_WORDS,
+  INBOX_DETACH_WORDS,
+  INBOX_FILES_WORDS,
+  INBOX_QUEUE_WORDS,
+  INBOX_RESEND_WORDS,
+  INBOX_WORDS,
+  filesNamed,
+} from './commands-inbox.ts';
+export {
+  FACTORY_ADD_WORDS,
+  FACTORY_COMMANDS_WORDS,
+  FACTORY_PERMISSIONS_WORDS,
+  FACTORY_TRUST_WORDS,
+  FACTORY_WORDS,
+} from './commands-factories.ts';
+export { FACTORY_SERVER_SIGN_IN_WORDS } from './commands-factories-parts.ts';
+export { FACTORY_ADOPT_WORDS, FACTORY_RESOLVE_WORDS, FACTORY_UPGRADE_WORDS, NO_TRUST } from './commands-factories-templated.ts';
+export { FACTORY_WORDS_WORDS } from './commands-factories-words.ts';
+export { FACTORY_MANUAL } from './commands-factories-manual.ts';
+export {
+  DEFINITION_WORDS,
+  POLICY_CONFIRM_WORDS,
+  POLICY_PROPOSE_WORDS,
+  POLICY_REACH_WORDS,
+  POLICY_RM_WORDS,
+  POLICY_WORDS,
+  WORKFLOWS_KEYS_WORDS,
+} from './commands-definitions.ts';
+export { AGENTS_CARD_WORDS, AGENTS_CUSTOM_WORDS, AGENTS_RUN_WORDS, AGENTS_SOURCES_WORDS } from './commands-definitions-agents.ts';
+export { SKILLS_ADD_WORDS, SKILLS_UPDATE_WORDS } from './commands-definitions-skills.ts';
+export { CATALOGS_ADD_WORDS, CATALOGS_TRUST_WORDS, CATALOGS_UPDATE_WORDS } from './commands-definitions-catalogs.ts';
+export { PLUGINS_ADD_WORDS, PLUGINS_UPDATE_WORDS } from './commands-definitions-plugins.ts';
+export { LIBRARY_ADD_WORDS, LIBRARY_RM_WORDS } from './commands-library.ts';
+export { READ_WORDS, RECORD_WORDS, STEP_WORDS, WATCH_WORDS } from './commands-reads.ts';
+export { CHECK_OUTPUT_WORDS, INBOX_SORTS } from './commands-reads.ts';
+export { REST_WORDS } from './commands-rest.ts';
+export { LAST_TAKES, LOGS_WORDS, MEMORY_WORDS, RANGE_TAKES, SERIES_WORDS } from './commands-rest-reads.ts';
+export { SERVER_READ_WORDS, SERVER_WORDS } from './commands-rest-server.ts';
+export { LEVEL_FORM, LEVEL_WORDS, levelWritten } from './commands-rest-nemia.ts';
+export { OPEN_WORDS, PAIRINGS_APPROVE_WORDS, PAIRINGS_LS_WORDS } from './commands-rest-pairing.ts';
+export { AUTH_WHOAMI_WORDS, TOKEN_ADD_WORDS, TOKEN_LS_WORDS, TOKEN_RM_WORDS } from './commands-rest-tokens.ts';
+export { ACCESS_WORDS } from './commands-rest-access.ts';
+export { STATS_KEYS, STATS_MANUAL, STATS_WORDS, statsRefusal } from './commands-rest-stats.ts';

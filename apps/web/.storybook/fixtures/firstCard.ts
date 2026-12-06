@@ -8,7 +8,7 @@
  */
 import { delay, http, HttpResponse } from 'msw';
 import { partsAt } from './parts';
-import type { Card, CardStarted, Factory, FactoryList, FactoryVolume, Milestones, Quota, Workflow, WorkflowList } from 'objects';
+import type { AllFactoryCommands, Card, CardStarted, Factory, FactoryList, FactoryVolume, Milestones, Quota, Workflow, WorkflowList } from 'objects';
 import { UNSET } from '../../src/lib/builder';
 
 /** The factory the card is filed in. */
@@ -157,7 +157,14 @@ export const firstCardStore = ({ workflows = ['build', 'quick'], origin, mergedR
         items: [factoryFixture('default', [], []), factoryFixture(ACME, workflows, [volume])],
       } satisfies FactoryList),
     ),
-    http.get('/api/factories/:name/commands', () => HttpResponse.json(commandsOf(follows))),
+    http.get('/api/factorycommands', () =>
+      HttpResponse.json({
+        items: [
+          { name: 'default', commands: commandsOf(follows) },
+          { name: ACME, commands: commandsOf(follows) },
+        ],
+      } satisfies AllFactoryCommands),
+    ),
     http.get('/api/namespaces/:namespace/workflows', () =>
       HttpResponse.json({ apiVersion: 'nemia/v1', kind: 'WorkflowList', metadata: {}, items: workflows.map(workflowFixture) } satisfies WorkflowList),
     ),

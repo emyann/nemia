@@ -171,7 +171,9 @@ const usedOf = (q: HarnessQuota) => (q.kind === 'windows' ? Object.fromEntries(q
 /**
  * Each harness's quota (`quotaHarnesses`) asked through `ask` — the engine's `quota` of `e` unless given — over `last`: one that answers
  * its windows replaces its own reading, the percent of each window used, and sets the quota's gauges (`QUOTA_METRICS`); one that refuses,
- * fails, dies or answers no windows leaves its last, and sets none.
+ * fails, dies or answers no windows leaves its last, and sets none. Windows are recorded whatever reading they are of: a harness's answer
+ * to an ask, or the newest its sessions heard, which the ask handed down (`UpOptions.quota`) answers once per hearing, so the gauges keep
+ * a hearing until the next as they keep an answer until the next ask.
  */
 export const askedQuota = Effect.fn('askedQuota')(function* (
   e: Engine,

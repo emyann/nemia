@@ -21,7 +21,7 @@ import { metered } from '../../meter/tally.store.ts';
 import { recordMemo } from '../../rest/index.ts';
 import { engineOf, runWith as runEngine } from '../../runtime-client.ts';
 import type { ScheduleRuns } from '../schedule/listed.store.ts';
-import { factoryCommandsOf, factoryList, factoryObject } from './factory.verb.ts';
+import { factoryCommandsAll, factoryCommandsOf, factoryList, factoryObject } from './factory.verb.ts';
 import { hireList } from './hire.verb.ts';
 import { mcpServerList } from './mcp-server.verb.ts';
 import { scheduleList } from './schedule.verb.ts';
@@ -90,6 +90,7 @@ test('the factories, one factory, its commands, hires and servers read no run re
     ['factoryList', factoryList(ROOT, {})],
     ['factoryObject', factoryObject(ROOT, 'mill')],
     ['factoryCommandsOf', factoryCommandsOf(ROOT, 'mill')],
+    ['factoryCommandsAll', factoryCommandsAll(ROOT)],
     ['hireList', hireList(ROOT, 'mill', {})],
     ['mcpServerList', mcpServerList(ROOT, 'mill', {})],
   ];

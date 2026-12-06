@@ -1,0 +1,51 @@
+/** The API frame: metadata, errors, discovery, the client, reads, watch, tables, events and files. */
+export { API_VERSION, DEFAULT_NAMESPACE, ListMeta, ObjectMeta, listOf } from './meta.ts';
+export { type ApiShape, type EndpointKeys, type EndpointShape, UNTAKEN_QUERY, endpointKeysOf, endpointOf } from './endpoint-keys.ts';
+export { jsonBodied } from './write-body.ts';
+export { Answered, apiClient, type ApiClient, type ApiClientOptions, READ_BOUND_MS, timedOut, uploadBoundMs } from './api-client.ts';
+export {
+  Api,
+  type ApiEndpointName,
+  type ApiGetName,
+  BadRequest,
+  Conflict,
+  Failed,
+  Invalid,
+  KINDS,
+  type Kind,
+  Missing,
+  Forbidden,
+  Unauthorized,
+  Unjudged,
+  WriteFailed,
+  DiscoveryGroup,
+  RESOURCE_PLURALS,
+} from './api.ts';
+export { GraphEdge, GraphNode, ObjectGraph, TypedGraph } from './graph.ts';
+export { Subscription, SubscriptionList, SubscriptionScope, SubscriptionSpec, SubscriptionStatus } from './subscription.ts';
+export { Event, EventInvolved, EventList, EventRequest } from './event.ts';
+export { AnyObjectList, BookmarkObject, WatchedObject, watchEventOf } from './watch.ts';
+export {
+  APIResource,
+  APIResourceList,
+  type ApiRoute,
+  type KindPlural,
+  type Resource,
+  type RouteMethod,
+  kindRoutesOf,
+  resourcesOf,
+  routeOf,
+} from './discovery.ts';
+export { endpointsOfVerbs, kindRouteOf, type KindAsk, type KindRoute, type KindScope } from './kind-route.ts';
+export { METADATA_ACCEPT, PartialObjectMetadata } from './partial.ts';
+export { Table, TABLE_ACCEPT, TableColumnDefinition, TableRow, tableLines, type TableAsked, pagesWithoutTable } from './table.ts';
+export { Gone, ReadFailed, TooLarge, UnsupportedMediaType } from './api-errors.ts';
+export { CARD_FILES_BYTES_MOST, CARD_FILES_MOST, PICTURE_TYPES, type PictureMediaType } from './file.ts';
+export { FILE_DIGEST, FILE_ID_PREFIX, FILE_KEPT_FOR, FILE_LIMIT, FileObject, FilePointer } from './file.ts';
+export { ANSWER_MOST, BODY_PAGE, CHECK_OUTPUT_PAGE, LIST_PAGE, LOG_TAIL, type PageBounds } from './reads.ts';
+export { READS, type ReadBound, type ReadShape, readsUnbounded, SHORT_FIELD, TRANSCRIPT_PAGE } from './reads.ts';
+export { includedOf } from './included.ts';
+export { getReadsOf, type GetRead, type ReadReason, readsUnlinked, UNLINKED_READS, unlinkedReadsOf } from './read-verbs.ts';
+export type { UnlinkedBreak, UnlinkedBreakReason } from './read-verbs.ts';
+export { refusedIn, type RefusedPlace } from './refused.ts';
+export { LISTED_WITHOUT, filesHeld, filesLeftOut } from './listed.ts';

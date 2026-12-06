@@ -77,6 +77,7 @@ export const REQUEST_ATTRIBUTES: { readonly [K in ApiEndpointName]: RequestAttri
   'factories.putWords': at('update', 'factories', 'words', 'factory words'),
   'factories.setAccess': at('update', 'factories', 'access', 'access'),
   'factories.commands': at('get', 'factories', 'commands', 'factory commands'),
+  'factories.commandsAll': at('list', 'factorycommands', null, null),
   'factories.delete': at('delete', 'factories', null, 'delete'),
   'factories.trust': at('create', 'factories', 'trust', 'factory trust'),
   'factories.create': at('create', 'factories', null, 'factory add'),

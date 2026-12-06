@@ -211,17 +211,35 @@ function useStepReads(id: string, steps: readonly RunStepStatus[]) {
   return { tries: tries.data, told: told.data, error: tries.error ?? told.error };
 }
 
-/** The stamp of the run's steps joined: the timeline is read again when it changes. */
-const stampOf = (steps: readonly RunStepStatus[]) => steps.map(stepStamp).join(';');
+/** No time on the clock, for the instant before a timeline is read: one value for the module's life. */
+const NO_TIMELINE: RunTimeline = {
+  rounds: [],
+  run: {
+    loop: null,
+    round: null,
+    tasks: 0,
+    inFlight: 0,
+    queuedMs: 0,
+    ranMs: 0,
+    wallMs: null,
+    queued: '0s',
+    ran: '0s',
+    wall: '0s',
+    cost: null,
+  },
+  slot: null,
+  steps: [],
+};
 
 /**
- * The run's timeline, read under its steps' stamp (`stampOf`); while it is read again, the last read stays (`lastRead`). Undefined for a
+ * The run's timeline, read under its steps' stamps (`runTimelineQuery`); while it is read again, the last read stays
+ * (`lastRead`). Undefined for a
  * read not answered yet.
  */
 function useTimeline(id: string, steps: readonly RunStepStatus[]) {
   const client = useQueryClient();
   return useQuery({
-    ...runTimelineQuery(id, stampOf(steps)),
+    ...runTimelineQuery(id, steps),
     placeholderData: () => lastRead<RunTimeline>(client, ['runs', id, 'timeline']),
   });
 }
@@ -248,15 +266,15 @@ const detailOf = (
 
 /**
  * The detail of the run `id`, and the error of its object's last read — a run gone (`readGone`) is said by the page, which keeps what it
- * last read. Its object and lines are suspense reads, which the route's loader has read (`loadRun`); each step's tries and told are read
- * under its stamp (`useStepReads`).
+ * last read. Its object and lines are suspense reads, which the route's loader has read (`loadRun`); each step's tries and told, and the
+ * timeline, are read under their stamps (`useStepReads`, `useTimeline`), so a step that moves never suspends the page.
  * @param id The run's id.
  */
 export function useRunView(id: string) {
   const { data: object, error } = useSuspenseQuery(runObjectQuery(id));
   const { data: lines } = useSuspenseQuery(runLinesQuery(id));
   const { tries, told } = useStepReads(id, object.status.steps);
-  const { data: timeline } = useSuspenseQuery(runTimelineQuery(id, stampOf(object.status.steps)));
+  const timeline = useTimeline(id, object.status.steps).data ?? NO_TIMELINE;
   const chosen = useChosenTries();
   const view = useMemo(
     () => detailOf(object, lines, tries, told, timeline, triesOf(chosen)),
@@ -304,7 +322,7 @@ export const loadRun = (client: QueryClient, id: string) =>
     (run) =>
       Promise.all([
         client.ensureQueryData(runLinesQuery(id)),
-        client.ensureQueryData(runTimelineQuery(id, stampOf(run.status.steps))),
+        client.ensureQueryData(runTimelineQuery(id, run.status.steps)),
         ...run.status.steps.flatMap((step) => {
           const stamp = stepStamp(step);
           return [

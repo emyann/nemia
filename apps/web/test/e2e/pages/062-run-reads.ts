@@ -72,13 +72,15 @@ export default {
       fed(RUN, MOVES, 'succeeded');
 
       const moved = () => asked.slice(from);
-      await expectNone(
-        async () =>
-          moved().includes(sub(MOVES, 'tries')) && moved().includes(sub(MOVES, 'told'))
-            ? null
-            : `after the feed's line the page read ${moved().join(', ') || 'nothing'}`,
-        'a step that moved has its tries and told read again',
-      );
+      await expectNone(async () => {
+        if ((await page.locator(`article#step-${MOVES}`).count()) === 0)
+          throw new Refused(
+            `${MOVES}'s part left the page while the timeline and its reads were read again: a step that moves never suspends the page`,
+          );
+        return moved().includes(sub(MOVES, 'tries')) && moved().includes(sub(MOVES, 'told'))
+          ? null
+          : `after the feed's line the page read ${moved().join(', ') || 'nothing'}`;
+      }, 'a step that moved has its tries and told read again');
       await idle(page);
       const after = moved();
       if (!after.includes(object)) throw new Refused(`the feed's line reads the run object again — the page read ${after.join(', ')}`);

@@ -85,6 +85,13 @@ describe("runViewOf: the one view of a run off its object — its factory from i
     );
     assert.equal(sinceOf(plan({ attempts: attempts('2026-10-12T10:20:00.000Z', null) })), '2026-10-12T10:20:00.000Z');
     assert.equal(sinceOf(runViewOf(object({})).steps[1]), null, 'a step never tried has none');
+    assert.equal(sinceOf(plan({ check: checked('2026-10-12T10:10:00.000Z', null) })), '2026-10-12T10:10:00.000Z', 'a running check alone');
+    const ended = checked('2026-10-12T10:06:00.000Z', '2026-10-12T10:07:00.000Z');
+    assert.equal(
+      sinceOf(plan({ attempts: attempts('2026-10-12T10:20:00.000Z', null), check: ended })),
+      '2026-10-12T10:20:00.000Z',
+      'a check that ended is not at work',
+    );
   });
   test('REFUSED: a step all of whose spans have ended has no since', () => {
     const run = object({

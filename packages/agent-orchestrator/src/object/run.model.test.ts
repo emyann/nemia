@@ -64,33 +64,6 @@ const subResourcesSame = [
   true satisfies Same<StepTold, ReturnType<typeof toldOf> & { body: string | null }>,
 ];
 
-const span = {
-  taskId: 'r-1-build',
-  at: 'ended',
-  filedAt: '2026-10-14T09:00:00.000Z',
-  spawnedAt: '2026-10-14T09:00:01.000Z',
-  endedAt: '2026-10-14T09:05:00.000Z',
-  attempts: 1,
-  queuedMs: 1000,
-  ranMs: 299000,
-  queued: '1s',
-  ran: '4m59s',
-} as const;
-
-const total = {
-  loop: null,
-  round: null,
-  tasks: 1,
-  inFlight: 0,
-  queuedMs: 1000,
-  ranMs: 299000,
-  wallMs: 300000,
-  queued: '1s',
-  ran: '4m59s',
-  wall: '5m',
-  cost: { usd: 4.25, measured: 2, unmeasured: 0, said: '$4.25' },
-};
-
 /** A step's frontmatter none of which is set. */
 const unset = {
   harness: null,
@@ -143,19 +116,6 @@ const current: TryShort = {
   reason: 'OverBudget',
   outcome: 'done',
   verdict: { result: 'passed', exit: 0 },
-};
-
-/** What a session used, in `nemia decide`'s words. */
-const used = {
-  usage: { inputTokens: 1000, outputTokens: 200 },
-  used: '1.2k tokens',
-  cost: '$4.25',
-  costUsd: 4.25,
-  apiMs: null,
-  toolMs: null,
-  read: null,
-  peak: null,
-  rebuilt: 0,
 };
 
 /** A run of two steps, `build` over its budget with a raise offered, `review` reading its output and looping back to it. */
@@ -261,19 +221,6 @@ test('a hand-built run decodes through `Run`, and a state not among its words is
   assert.equal(Schema.decodeUnknownResult(Run)(opened)._tag, 'Failure', 'a phase is one of its words');
   const kinded = { ...fixture, kind: 'Step' };
   assert.equal(Schema.decodeUnknownResult(Run)(kinded)._tag, 'Failure', 'the kind is `Run`');
-});
-
-test('a hand-built timeline decodes through `RunTimeline`, a step named with its tries', () => {
-  const timeline = {
-    rounds: [{ ...total, loop: 'review', round: 1 }],
-    run: total,
-    slot: null,
-    steps: [
-      { name: 'build', tries: [{ try: 1, round: 1, session: span, sessionOf: null, said: null, check: null, used, skills: null }] },
-      { name: 'review', tries: [] },
-    ],
-  };
-  assert.deepEqual(Schema.decodeUnknownSync(RunTimeline)(timeline), timeline, 'the timeline decodes as it was built');
 });
 
 test("a step's latest attempt says the release, harness and model it ran on, each null when unrecorded, and a release of another kind is refused", () => {

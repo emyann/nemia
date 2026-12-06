@@ -73,7 +73,7 @@ const pressed = (run: Run, action: Action, tries: Record<string, readonly StepTr
     client={seeded([
       [runObjectQuery(run.metadata.name).queryKey, run],
       [runLinesQuery(run.metadata.name).queryKey, linesOf(run.metadata.name)],
-      [runTimelineQuery(run.metadata.name, run.status.steps.map(stepStamp).join(';')).queryKey, NO_TIME],
+      [runTimelineQuery(run.metadata.name, run.status.steps).queryKey, NO_TIME],
       ...run.status.steps.flatMap((s) => [
         [stepTriesQuery(run.metadata.name, s.name, stepStamp(s)).queryKey, tries[s.name] ?? []] as const,
         [stepToldQuery(run.metadata.name, s.name, stepStamp(s)).queryKey, null] as const,

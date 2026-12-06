@@ -1,7 +1,8 @@
 /**
  * `nemia record <run> [--include <parts>] [--json]`, its words parsed against `objects`' `RECORD_WORDS`, read from the api through the
- * objects' client (`GET /api/runs/:name/record`): the run's record, the lines kept beside it and what a run started with `--from <run>`
- * would be handed of it, the parts `--include` names (the record where none), printed as YAML, or JSON with `--json`. The run as one
+ * objects' client (`GET /api/runs/:name/record`): the run's record, the lines kept beside it, what a run started with `--from <run>`
+ * would be handed of it and where its time went (the timeline), the parts `--include` names (the record where none), printed as
+ * YAML, or JSON with `--json`. The run as one
  * object is `nemia get runs/<run> -o json`.
  */
 import type { Args } from 'objects';

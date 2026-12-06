@@ -50,7 +50,7 @@ const meta: Meta<typeof ViewerSheet> = {
       client={seeded([
         [runObjectQuery(RUN.metadata.name).queryKey, RUN],
         [runLinesQuery(RUN.metadata.name).queryKey, linesOf(RUN.metadata.name)],
-        [runTimelineQuery(RUN.metadata.name, RUN.status.steps.map(stepStamp).join(';')).queryKey, NO_TIME],
+        [runTimelineQuery(RUN.metadata.name, RUN.status.steps).queryKey, NO_TIME],
         [stepTriesQuery(RUN.metadata.name, STEP.name, stepStamp(STEP)).queryKey, []],
         [stepToldQuery(RUN.metadata.name, STEP.name, stepStamp(STEP)).queryKey, null],
         [stepFileQuery(servedAt('notes.md')).queryKey, NOTES],

@@ -11,7 +11,7 @@ import type { MachineGraph, StepPath, StepTranscript } from '../src/lib/api/step
 import type { StepTry } from '../src/lib/api/tries.ts';
 import type { StepUsed } from '../src/lib/api/usage.ts';
 
-import type { RunLines } from '../src/lib/api/run.ts';
+import { runTimelineQuery, type RunLines } from '../src/lib/api/run.ts';
 import type { RunDetail, StepView } from '../src/lib/runView.ts';
 import { stepStamp } from '../src/lib/lifecyclePath.ts';
 
@@ -687,7 +687,7 @@ export function readsOf(view: RunDetail) {
   return [
     [['runs', id], object],
     [['runs', id, 'lines'], lines],
-    [['runs', id, 'timeline', steps.map((s) => stepStamp(statusOf(s))).join(';')], clock],
+    [runTimelineQuery(id, steps.map(statusOf)).queryKey, clock],
     ...steps.flatMap((s) => {
       const stamp = stepStamp(statusOf(s));
       return [

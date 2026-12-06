@@ -59,6 +59,7 @@ import { clientOf } from '../src/a2a/client.ts';
 import { codex } from '../src/harness/codex/codex.ts';
 import { codexRolloutFile } from '../src/harness/codex/transcript.ts';
 import { claudeTranscriptFile } from '../src/harness/claude/transcript.ts';
+import { skillListing } from './skill-touch.ts';
 import { detachedOps } from '../src/harness/detached/detached.ts';
 import { attachedSessions } from '../src/harness/claude/attached.ts';
 import { attachedOptions } from '../src/harness/claude/session-options.ts';
@@ -1084,28 +1085,6 @@ const SKILLS_CLOSEOUT = {
 };
 /** The one plugin skill both sessions are given: the frozen copy's shape, `nemia-<agent>:<name>`. */
 const PLUGIN_SKILL = 'nemia-aeprobe:say-the-word';
-
-/** The skills Claude Code listed to the model in the session `id`'s transcript (its `skill_listing`), and how many it counted. */
-const skillListing = (id: string | undefined) => {
-  const file = id ? claudeTranscriptFile(id) : undefined;
-  if (file === undefined || !fs.existsSync(file)) {
-    const made: { count?: number; names: string[] } | undefined = undefined;
-    return made;
-  }
-  for (const l of fs.readFileSync(file, 'utf8').split('\n').filter(Boolean)) {
-    const a = (JSON.parse(l) as { attachment?: { type?: string; content?: string; skillCount?: number } }).attachment;
-    if (a?.type !== 'skill_listing') continue;
-    const names = (a.content ?? '').split('\n').flatMap((line) => /^- ([^:\s]+(?::[^:\s]+)?):/.exec(line)?.[1] ?? []);
-    {
-      const made: { count?: number; names: string[] } | undefined = { count: a.skillCount, names };
-      return made;
-    }
-  }
-  {
-    const made: { count?: number; names: string[] } | undefined = { names: [] };
-    return made;
-  }
-};
 
 test.skipIf(skip)(
   'an attached session given a closed list of skills is listed those alone; its control, on the default, lists the built-in ones too',

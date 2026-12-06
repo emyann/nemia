@@ -5,7 +5,8 @@
  * (`pageOf`) — all before any run is judged — and only then judges the runs of the page into their objects (`runList`), so a page
  * of `limit` costs at most `limit` judgements. A run a task of which does not read is no `Run`: it is left out of `items` and named in
  * `unjudged` with why, never dropped with no word. A run the daemon's pass has recorded (`/registry/runstatus/<id>`, `run-status/`) is
- * served from its record and not judged at all; one with no record yet is judged on demand and nothing is written.
+ * served from its record and not judged at all (only the records of the page are decoded; what a list asked by state counts and orders by
+ * is each record's row, `runStatusRows`); one with no record yet is judged on demand and nothing is written.
  *
  * A list asked by a field (`?fieldSelector=status.state…`, `runStateSelector`, or `status.outcome…`, `runOutcomeSelector`) is the board's:
  * it judges every run its namespace and labels keep, to count them by state (`metadata.counts`) before it selects (`selectorTakes`) and
@@ -39,7 +40,7 @@ import {
 
 export { runNamespace };
 import { diskPartsOf, type RunObjectAnswer, runMetadataOf, runObjectCore, type RunReads, withDiskParts } from '../object/run.verb.ts';
-import { runStatusesHeld, type StatusHeld } from '../run-status/run-status.store.ts';
+import { runStatusesHeld, runStatusRows, type StatusHeld, type StatusRow } from '../run-status/run-status.store.ts';
 import { servedStatus, stateOfRecord } from '../run-status/index.ts';
 import { readFailed, runReadingOf, stepsReadingOf } from '../object/read.verb.ts';
 import { informedJudgements, keepObject, keptObject } from '../rest/informer.verb.ts';
@@ -140,10 +141,10 @@ export const runList = Effect.fn('runList')(function* (e: Engine, how: SummaryHo
   const judging = (some: readonly Run[]) => informedJudgements(e, home, some, read, git, () => all);
   const { home } = how;
   const objectOf = objectsOf(e, how, reads, read.verify, git);
-  const held = recordsUsable(yield* runStatusesHeld());
-  if (field !== undefined) return yield* byState(all, query, field, { home, judging, objectOf, held });
+  if (field !== undefined) return yield* byState(all, query, field, { home, judging, objectOf });
   return yield* runListOf(all, query, (page) =>
     Effect.gen(function* () {
+      const held = recordsUsable(yield* runStatusesHeld(page.map((run) => run.id)));
       const judged = yield* judging(page.filter((run) => !held.has(run.id)));
       return yield* Effect.forEach(page, (run) =>
         Effect.gen(function* () {
@@ -230,7 +231,6 @@ type ByStateReads<E, R, O = R> = {
   readonly home: string;
   readonly judging: (some: readonly Run[]) => Effect.Effect<Judgements, E, R>;
   readonly objectOf: (run: Run, judgement: Judgement) => Effect.Effect<RunObjectAnswer, E, O>;
-  readonly held: ReadonlyMap<string, StatusHeld>;
 };
 
 /**
@@ -239,7 +239,7 @@ type ByStateReads<E, R, O = R> = {
  */
 type Stated = {
   run: Run;
-  one: JudgedOrWhy | StatusHeld;
+  one: JudgedOrWhy | StatusRow;
   summary: ReturnType<typeof summaryOf> | undefined;
   state: RunState;
   outcome: RunOutcome | null;
@@ -274,19 +274,18 @@ const countsOf = (stated: readonly Stated[]) => {
   return counts;
 };
 
-/** `run` as a list asked by state keeps it off its status record: the state, outcome and finish the pass recorded. */
-const statedOfRecord = (run: Run, held: StatusHeld) => {
-  const state = stateOfRecord(held.record) ?? unjudgedStateOf(run);
-  const { outcome, finishedAt } = held.record.status;
+/** `run` as a list asked by state keeps it off its status record's row: the state, outcome and finish the pass recorded. */
+const statedOfRecord = (run: Run, row: StatusRow) => {
+  const state = row.state ?? unjudgedStateOf(run);
   const finished = state === 'finished';
   return {
     run,
-    one: held,
+    one: row,
     summary: undefined,
     state,
-    outcome: finished ? (outcome ?? null) : null,
+    outcome: finished ? row.outcome : null,
     name: run.id,
-    finishedAt: finished ? (finishedAt ?? run.createdAt) : run.createdAt,
+    finishedAt: finished ? (row.finishedAt ?? run.createdAt) : run.createdAt,
   } satisfies Stated;
 };
 
@@ -307,6 +306,34 @@ const statedOf = (run: Run, one: JudgedOrWhy, home: string) => {
 };
 
 /**
+ * The objects and the unjudged runs a list asked by state answers for its `page`, each run off its record, read now, or its judgement; a
+ * run whose record went since the rows were read is judged on demand, as a run with no record is.
+ */
+const pageAnswered = Effect.fnUntraced(function* <E, R, O>(page: readonly Stated[], reads: ByStateReads<E, R, O>, now: number) {
+  const items: RunObject[] = [];
+  const unjudged: RunUnjudged[] = [];
+  const records = recordsUsable(yield* runStatusesHeld(page.filter((one) => 'fingerprint' in one.one).map((one) => one.run.id)));
+  for (const listed of page) {
+    let one = listed;
+    let basis: JudgedOrWhy;
+    if ('fingerprint' in listed.one) {
+      const record = records.get(listed.run.id);
+      if (record !== undefined) {
+        items.push(recordObject(listed.run, record, now));
+        continue;
+      }
+      const judged = yield* reads.judging([listed.run]);
+      basis = judged.runs.get(listed.run.id) ?? (yield* notJudged(listed.run));
+      one = statedOf(listed.run, basis, reads.home);
+    } else basis = listed.one;
+    const answer = 'judgement' in basis ? yield* reads.objectOf(one.run, basis.judgement) : basis;
+    if ('unjudged' in answer || one.summary === undefined || !('judgement' in basis)) unjudged.push(unjudgedOf(one, answer));
+    else items.push(framed(answer, framePartsOf(one.summary, basis.judgement, now)));
+  }
+  return { items, unjudged };
+});
+
+/**
  * The list asked by a field (`field`): every run the namespace and labels keep judged at once, counted by state, then those `field`
  * takes (`selectorTakes`), by name, or newest first for a selector that takes finished runs alone (`status.state=finished`,
  * `status.outcome=<outcome>`; `finishedPageOf`), cut by the page; each of the page answered as the plain list
@@ -321,13 +348,14 @@ const byState = Effect.fnUntraced(function* <E, R, O>(
 ) {
   const kept = keptOf(all, query);
   if (kept instanceof Invalid) return yield* Effect.fail(kept);
-  const judged = yield* reads.judging(kept.filter((run) => !reads.held.has(run.id)));
+  const rows = yield* runStatusRows(kept.map((run) => run.id));
+  const judged = yield* reads.judging(kept.filter((run) => !rows.has(run.id)));
   const now = Date.now();
   const stated: Stated[] = [];
   for (const run of kept) {
-    const record = reads.held.get(run.id);
+    const row = rows.get(run.id);
     stated.push(
-      record === undefined ? statedOf(run, judged.runs.get(run.id) ?? (yield* notJudged(run)), reads.home) : statedOfRecord(run, record),
+      row === undefined ? statedOf(run, judged.runs.get(run.id) ?? (yield* notJudged(run)), reads.home) : statedOfRecord(run, row),
     );
   }
   const counts = countsOf(stated);
@@ -336,17 +364,7 @@ const byState = Effect.fnUntraced(function* <E, R, O>(
   const finishedOrder = field.equal && ('outcome' in field || field.state === 'finished');
   const page = finishedOrder ? finishedPageOf([...selected].sort(byFinishedPlace), asked) : pageOf(selected, ({ name }) => name, asked);
   if (page instanceof Invalid) return yield* Effect.fail(page);
-  const items: RunObject[] = [];
-  const unjudged: RunUnjudged[] = [];
-  for (const one of page.items) {
-    if ('record' in one.one) {
-      items.push(recordObject(one.run, one.one, now));
-      continue;
-    }
-    const answer = 'judgement' in one.one ? yield* reads.objectOf(one.run, one.one.judgement) : one.one;
-    if ('unjudged' in answer || one.summary === undefined || !('judgement' in one.one)) unjudged.push(unjudgedOf(one, answer));
-    else items.push(framed(answer, framePartsOf(one.summary, one.one.judgement, now)));
-  }
+  const { items, unjudged } = yield* pageAnswered(page.items, reads, now);
   return framedList(page, items, unjudged, { counts, asOf: new Date(now).toISOString() });
 });
 

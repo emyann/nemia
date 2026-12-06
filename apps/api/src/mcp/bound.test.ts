@@ -313,6 +313,44 @@ test('a step transcript past the bound is asked again with its last halved, as a
   );
 });
 
+test('a write whose answer is past the bound is sent once, asking return=minimal, and answered as written, naming what it wrote', async () => {
+  const tool = portTools(TABLE, CLI_VERBS, Api)
+    .filter((t) => t.kind === 'link')
+    .find((t) => t.endpoint === 'cards.create');
+  assert.ok(tool, 'a tool files a card');
+  const body = words(30_000, 'a long idea');
+  const sent: Request[] = [];
+  const fetching = {
+    fetch: async (request: Request) => {
+      sent.push(request);
+      return Response.json(
+        {
+          apiVersion: 'nemia/v1',
+          kind: 'Card',
+          metadata: { name: 'a-long-idea', namespace: 'default', resourceVersion: '42', creationTimestamp: '2026-12-06T00:00:00.000Z' },
+          spec: { body },
+          status: { source: body },
+        },
+        { status: 201 },
+      );
+    },
+  };
+  const result = await called(tool, { namespace: 'default', body }, new Request('http://127.0.0.1/mcp'), fetching);
+  assert.equal(sent.length, 1, 'the write is sent once, never asked again shorter');
+  assert.equal(sent[0]?.headers.get('prefer'), 'return=minimal', 'it asks the answer without its files content');
+  assert.notEqual(result.isError, true, 'a write that happened is never answered as an error for its size');
+  assert.deepEqual(
+    result.structuredContent,
+    { written: true, kind: 'Card', name: 'a-long-idea', namespace: 'default', resourceVersion: '42' },
+    'it names what it wrote',
+  );
+  const [text] = result.content;
+  assert.ok(
+    text?.type === 'text' && text.text.includes('a-long-idea') && text.text.includes('get'),
+    'its text names the card and the read',
+  );
+});
+
 test("step answers a closeout narrowly, its output's fields named and left out, each asked for by name", async () => {
   settled();
   const client = await connected();

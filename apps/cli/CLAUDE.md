@@ -79,6 +79,9 @@ this machine's daemon, reached through its api. It sits beside the board, above 
   client's own cache folder (`${XDG_CACHE_HOME:-~/.cache}/nemia/homes/`, `src/home/copy.ts`), beside its config and never in the store. A daemon started on demand (`src/daemon.ts`) starts through it, spawning the old path's
   `daemon --json`, which that CLI keeps for it; `nemia daemon` typed is a read of the client's (`src/reads/daemon.ts`, `GET
   /api/daemon`). `agent-orchestrator` is in `dependencies` for that resolve alone.
+- **`inbox add`, `propose`, `apply` and `edit` ask their write's answer without its text** (`MINIMAL` in `src/objects.ts`, `Prefer:
+  return=minimal`): the api answers the object as a list serves it, which holds all they print (a card's name, `status.labelsMissing`
+  and `status.files`, a proposal's name and phase).
 - **The printers are the client's alone**: each moved command prints from the api's decoded answer, its printer typed by the api's
   Schema; no line is printed by the orchestrator for a store verb, and no test compares the two paths' lines.
   A read that prints the api's answer as it is (`objects`' `answerSpec`: `server version`, `server upgrades`,

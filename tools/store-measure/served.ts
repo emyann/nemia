@@ -5,7 +5,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { Context, Effect, Layer } from 'effect';
+import { Context, Effect, Layer, type Tracer } from 'effect';
 import { readOnlyPlace, type Fence } from './fence.ts';
 import { passEngine } from './reads.ts';
 import { appOver, copyEnvOf, getJson, seatedOn } from './report.ts';
@@ -88,8 +88,9 @@ export const tasksIn = (root: string) => {
  * engine's refusal of a task filed twice is taken as filed, so the passes after the first go on, and write nothing the first did not.
  * @param s The served app whose engine and context the pass runs on.
  * @param fence The fence whose refusals a verb the pass may not call is kept in.
+ * @param tracer Where the pass's spans go, none for the app's own.
  */
-export function passOf(s: Served, fence: Fence) {
+export function passOf(s: Served, fence: Fence, tracer?: Tracer.Tracer) {
   const { orch } = s;
   const base = passEngine(s.engine, fence);
   const filed = base.file as (spec: unknown) => Effect.Effect<unknown, { message?: string }>;
@@ -101,7 +102,8 @@ export function passOf(s: Served, fence: Fence) {
   const program = orch
     .withProposalsPass(orch.tickRun({ repo: s.wf, verifyRest: false }))
     .pipe(Effect.provide(Layer.merge(orch.PlaceService.layer(s.place), orch.storeConfigLayer(s.env))), Effect.provideContext(s.context));
-  return () => orch.runWith(pe as never, program);
+  const traced = tracer === undefined ? program : Effect.withTracer(program, tracer);
+  return () => orch.runWith(pe as never, traced);
 }
 
 /**

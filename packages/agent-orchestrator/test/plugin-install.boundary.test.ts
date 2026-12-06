@@ -274,23 +274,35 @@ describe("a plugin installed from a marketplace catalog, and updated on the pers
     assert.equal(installedPlugins(ROOT)['solo@skillrepo'], undefined);
   });
 
-  test('a part the entry declares beside a manifest counts only for the keys an entry may declare, and strict false leaves the manifest out', async () => {
+  test('REFUSED: a manifest and an entry that says strict false yet declares components conflict, as Claude Code finds them', async () => {
     const file = JSON.parse(fs.readFileSync(path.join(market, '.claude-plugin/marketplace.json'), 'utf8'));
-    file.plugins.push({ name: 'dual', source: './plugins/dual', strict: false, themes: './extra' });
-    put(market, '.claude-plugin/marketplace.json', JSON.stringify(file));
-    put(
-      market,
-      'plugins/dual/.claude-plugin/plugin.json',
-      JSON.stringify({ name: 'dual', mcpServers: { a: { type: 'http', url: 'https://example.test/a' } } }),
+    file.plugins.push(
+      { name: 'dual', source: './plugins/dual', strict: false, themes: './extra' },
+      { name: 'beside', source: './plugins/beside', mcpServers: { x: { type: 'http', url: 'https://example.test/x' } } },
+      { name: 'styled', source: './plugins/styled', outputStyles: './styles' },
     );
-    put(market, 'plugins/dual/skills/s1/SKILL.md', '---\nname: s1\ndescription: One.\n---\nOne.\n');
-    put(market, 'plugins/dual/extra/light.json', '{}');
-    committed(market, 'dual');
+    put(market, '.claude-plugin/marketplace.json', JSON.stringify(file));
+    const one = '---\nname: s1\ndescription: One.\n---\nOne.\n';
+    put(market, 'plugins/dual/.claude-plugin/plugin.json', JSON.stringify({ name: 'dual' }));
+    put(market, 'plugins/dual/skills/s1/SKILL.md', one);
+    put(market, 'plugins/beside/.claude-plugin/plugin.json', JSON.stringify({ name: 'beside' }));
+    put(market, 'plugins/beside/skills/b1/SKILL.md', one.replace(/s1/, 'b1'));
+    put(market, 'plugins/styled/skills/t1/SKILL.md', one.replace(/s1/, 't1'));
+    put(market, 'plugins/styled/styles/calm.md', 'Calm.\n');
+    committed(market, 'combined');
     await runWith(e, CATALOGS_UPDATE.handler({ name: 'plugmarket' }));
-    const done = await runWith(e, PLUGINS_INSTALL.handler({ catalog: 'plugmarket', plugin: 'dual' }));
-    assert.deepEqual(done.skills, ['s1']);
-    assert.deepEqual(done.servers, [], 'the manifest is left out where strict is false');
-    assert.deepEqual(done.left, [], 'a key only the manifest may declare is not read from the entry');
+    await refusedAs(runWith(e, PLUGINS_INSTALL.handler({ catalog: 'plugmarket', plugin: 'dual' })), 'Invalid', 'themes', 'strict');
+    assert.equal(installedPlugins(ROOT)['dual@plugmarket'], undefined);
+  });
+
+  test('an entry beside a manifest adds only the keys Claude Code appends, and an entry with no manifest is the whole of it', async () => {
+    const beside = await runWith(e, PLUGINS_INSTALL.handler({ catalog: 'plugmarket', plugin: 'beside' }));
+    assert.deepEqual(beside.servers, [], "an entry's mcpServers beside a plugin.json is never loaded, so never installed");
+    const styled = await runWith(e, PLUGINS_INSTALL.handler({ catalog: 'plugmarket', plugin: 'styled' }));
+    assert.deepEqual(
+      styled.left.map((l) => [l.kind, l.name]),
+      [['output-style', 'calm']],
+    );
   });
 
   test('a part removed from the library stays out across updates, however many the plugin moves on', async () => {

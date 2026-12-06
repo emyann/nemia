@@ -119,6 +119,12 @@ const fetchedIn = (record: CatalogRecord, plugin: string, work: string) =>
         }),
       );
     const read = pluginFolderRead(root, plugin, found.entry, (file) => keyOf(file, 'name'));
+    if (read.conflict.length > 0)
+      return yield* Effect.fail(
+        new Invalid({
+          message: `${plugin} has a plugin.json and its marketplace entry says strict: false yet declares ${read.conflict.join(', ')}, so Claude Code refuses to load it: ask the marketplace to remove those keys from the entry or set strict to true.`,
+        }),
+      );
     const contents = pluginContentsOf(read.read);
     const staged: Record<string, StagedSkill & { readonly path: string }> = {};
     for (const skill of read.read.skills) {
@@ -156,7 +162,6 @@ const fetchedIn = (record: CatalogRecord, plugin: string, work: string) =>
 const serverRecorded = (root: string, name: string, server: McpServerWrite | undefined) =>
   writeLibraryServers(root, { ...libraryServers(root), [name]: { ...server, type: server?.type ?? 'http', url: server?.url ?? '' } });
 
-/** The user library's server `name` taken off its record. */
 /** The id of a plugin as a marketplace writes it. */
 const idOf = (plugin: string, catalog: string) => `${plugin}@${catalog}`;
 

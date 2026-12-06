@@ -18,6 +18,7 @@ export type PluginFolderRead = {
   readonly read: PluginRead;
   readonly servers: Readonly<Record<string, McpServerWrite>>;
   readonly license: string | null;
+  readonly conflict: readonly string[];
 };
 
 /**
@@ -174,12 +175,17 @@ function skillFoldersOf(root: string, named: readonly unknown[]) {
   return [...folders];
 }
 
-/** The component keys a marketplace entry may declare beside the manifest's, or in its place: the others are the manifest's alone. */
-const ENTRY_KEYS: readonly string[] = ['skills', 'commands', 'agents', 'hooks', 'mcpServers', 'lspServers'];
+/** The keys an entry may not declare where the plugin has a manifest and the entry says `strict: false`: Claude Code refuses both. */
+const CONFLICT_KEYS: readonly string[] = ['commands', 'agents', 'skills', 'hooks', 'outputStyles', 'themes'];
+
+/** The keys an entry adds to a manifest that is the authority (`strict` not false); the others are the manifest's alone. */
+const APPENDED_KEYS: readonly string[] = ['commands', 'agents', 'skills', 'hooks', 'outputStyles', 'themes'];
 
 /**
- * What the plugin whose folder is `root` holds: the manifest where there is one, else the marketplace `entry`, which then stands for it
- * (and, with `strict` false, always). Only the keys of `ENTRY_KEYS` are read from the entry; they are appended to the manifest's.
+ * What the plugin whose folder is `root` holds, read as Claude Code combines a marketplace entry with `plugin.json`: with no manifest
+ * the entry is the manifest, every key of it; with a manifest and `strict` not false, the entry adds only `APPENDED_KEYS` to it; with a
+ * manifest and `strict` false, the entry's other keys are read beside it and `conflict` names the `CONFLICT_KEYS` the entry declares,
+ * which Claude Code refuses to load.
  * @param root The plugin's folder in the fetched tree.
  * @param plugin The plugin's name in its catalog.
  * @param entry The plugin's entry of the marketplace file, as written.
@@ -192,9 +198,11 @@ export function pluginFolderRead(
   skillName: (skillFile: string) => string | null,
 ) {
   const found = jsonAt(path.join(root, PLUGIN_MARKETPLACE_FILE[0], 'plugin.json'));
-  const manifest = isRecord(found) && entry.strict !== false ? found : undefined;
-  const declared = (key: string) =>
-    [manifest?.[key], ENTRY_KEYS.includes(key) ? entry[key] : undefined].filter((value) => value !== undefined);
+  const manifest = isRecord(found) ? found : undefined;
+  const strict = entry.strict !== false;
+  const entryReads = (key: string) => manifest === undefined || !strict || APPENDED_KEYS.includes(key);
+  const declared = (key: string) => [manifest?.[key], entryReads(key) ? entry[key] : undefined].filter((value) => value !== undefined);
+  const conflict = manifest !== undefined && !strict ? CONFLICT_KEYS.filter((key) => entry[key] !== undefined) : [];
   const skills = skillFoldersOf(root, declared('skills')).map((folder) => ({
     name: skillName(path.join(root, folder, 'SKILL.md')) ?? (folder === '' ? plugin : path.basename(folder)),
     path: folder,
@@ -208,6 +216,7 @@ export function pluginFolderRead(
     read: { plugin, skills, servers: servers.map((s) => s.read), others },
     servers: Object.fromEntries(servers.map((s) => [s.read.name, s.write])),
     license,
+    conflict,
   } satisfies PluginFolderRead;
 }
 

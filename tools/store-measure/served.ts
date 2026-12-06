@@ -1,0 +1,116 @@
+/**
+ * What the heap, start and warm measures share: the api's serving layer over a copy as the daemon builds it (`serving`), the pass the
+ * daemon runs on that app's own engine (`passOf`), Claude Code's config folder held in the copy (`inClaudeConfig`), the run list read a
+ * page at a time (`listedWithin`) and the tasks counted (`tasksIn`).
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { Context, Effect, Layer } from 'effect';
+import { readOnlyPlace, type Fence } from './fence.ts';
+import { passEngine } from './reads.ts';
+import { appOver, copyEnvOf, getJson, seatedOn } from './report.ts';
+
+export type Served = Awaited<ReturnType<typeof serving>>;
+
+/**
+ * The api's serving layer over the copy at `root`, as the daemon builds it, and the services a measure reads off its context.
+ * @param root The folder holding the copy's `wf` and `ae`.
+ * @param fence The fence over this process, armed for a read once the copy's token is seated.
+ */
+export async function serving(root: string, fence: Fence) {
+  const { wf, env } = copyEnvOf(root);
+  const token = seatedOn(wf);
+  fence.arm('read');
+  const orch = await import('agent-orchestrator');
+  const api = await import('api/app');
+  const place = readOnlyPlace(orch.builtinGitPlace);
+  const built = await appOver(api, orch, place, env);
+  const context = await built.runtime.runPromise(Effect.context());
+  const services = context.mapUnsafe as Map<string, unknown>;
+  const engine = services.get('api/Engine') as Record<string, unknown> | undefined;
+  const memo = services.get('api/ReadMemo') as ReadMemoShape | undefined;
+  const informer = Context.get(context, orch.Informer);
+  if (!engine || !memo || !informer)
+    throw new Error('the api no longer gives its engine, ReadMemo and informer under these names: read layer.ts of the api');
+  return { wf, env, token, orch, place, built, context, engine, memo, informer };
+}
+
+type MapLike = { runs: Map<string, unknown> };
+type ReadMemoShape = { said: Map<string, unknown>; records: { factories: MapLike; pause: MapLike; step: MapLike } };
+
+export type Item = {
+  metadata: { name: string; namespace?: string; creationTimestamp: string; labels?: Record<string, string> };
+  status: { status: string };
+};
+
+/** One page of the run list: its items, and the word that asks for the next, absent on the last. */
+export type Page = { items: Item[]; metadata?: { continue?: string } };
+
+/**
+ * Every run of the store, a page at a time: the largest page the api answers (it refuses an answer past its bound), from 500 down, then
+ * each page after it by the word the one before gave.
+ * @param s The served app whose run list is read.
+ */
+export async function listedWithin(s: Served) {
+  for (const listLimit of [500, 200, 100, 50, 20, 5]) {
+    try {
+      const items: Item[] = [];
+      let page = (await getJson(s.built.app, `/api/runs?limit=${listLimit}`, s.token)) as Page;
+      items.push(...page.items);
+      while (page.metadata?.continue) {
+        const next = `/api/runs?limit=${listLimit}&continue=${encodeURIComponent(page.metadata.continue)}`;
+        page = (await getJson(s.built.app, next, s.token)) as Page;
+        items.push(...page.items);
+      }
+      return { listed: { items }, listLimit };
+    } catch (err) {
+      if (listLimit === 5) throw err;
+    }
+  }
+  throw new Error('no page of the run list was asked');
+}
+
+/**
+ * How many tasks the engine's store holds: the folders of its `tasks`, none where it has none.
+ * @param root The folder holding the copy's `ae`.
+ */
+export const tasksIn = (root: string) => {
+  const dir = path.join(root, 'ae', 'tasks');
+  return fs.existsSync(dir) ? fs.readdirSync(dir).length : 0;
+};
+
+/**
+ * The pass the daemon runs, once, on the app's own engine, the app's context given, under the fence armed `read`, not `pass`: the pass
+ * of the daemon runs each factory's machine checks (`checkRan`, as the api's own reads do), which a fence armed `pass` refuses as any
+ * child but git, and `passEngine` already refuses each verb that would start, answer or stop a session. The one read of a server's
+ * state, which opens a Claude Code session, fails as the engine fails a refused one, so the pass goes on.
+ * @param s The served app whose engine and context the pass runs on.
+ * @param fence The fence whose refusals a verb the pass may not call is kept in.
+ */
+export function passOf(s: Served, fence: Fence) {
+  const { orch } = s;
+  const pe = {
+    ...passEngine(s.engine, fence),
+    mcpState: () => Effect.fail({ _tag: 'McpStateRefused', message: 'the heap measure opens no Claude Code session to read a server' }),
+  };
+  const program = orch
+    .withProposalsPass(orch.tickRun({ repo: s.wf, verifyRest: false }))
+    .pipe(Effect.provide(Layer.merge(orch.PlaceService.layer(s.place), orch.storeConfigLayer(s.env))), Effect.provideContext(s.context));
+  return () => orch.runWith(pe as never, program);
+}
+
+/**
+ * `run` with Claude Code's config folder at `dir`, then as it was.
+ * @param dir The folder Claude Code's `.claude.json` is read and written in meanwhile.
+ * @param run What is measured.
+ */
+export async function inClaudeConfig<T>(dir: string, run: () => Promise<T>) {
+  const was = process.env.CLAUDE_CONFIG_DIR;
+  process.env.CLAUDE_CONFIG_DIR = dir;
+  try {
+    return await run();
+  } finally {
+    if (was === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+    else process.env.CLAUDE_CONFIG_DIR = was;
+  }
+}

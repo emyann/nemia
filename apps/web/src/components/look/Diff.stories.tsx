@@ -80,13 +80,7 @@ export const Wrapped: Story = {
 
 /** A definition made: every line added, the first numbered 1 on the new side alone. */
 export const Made: Story = {
-  render: () => (
-    <Column width={520}>
-      <DiffLines
-        rows={rowsOf('@@ -0,0 +1,3 @@', '+name: reviewer', '+role: Reads the change and says what is wrong with it.', '+model: opus')}
-      />
-    </Column>
-  ),
+  args: { rows: rowsOf('@@ -0,0 +1,3 @@', '+name: reviewer', '+role: Reads the change and says what is wrong with it.', '+model: opus') },
   play: async ({ canvasElement }) => {
     await expect(rowsOfKind(canvasElement, 'added')).toBe(3);
     await expect(rowsOfKind(canvasElement, 'removed')).toBe(0);

@@ -86,7 +86,7 @@ test('a catalog is added, listed, read and given a trust label, which an install
   assert.equal((await send('GET', '/api/catalogs/nope')).status, 404);
 
   const installed = await send('POST', '/api/skills/install', { source: skills, skill: 'tidy' });
-  assert.equal(installed.status, 200, await installed.clone().text());
+  assert.equal(installed.status, 201, await installed.clone().text());
   assert.deepEqual(((await installed.json()) as Skill).status.installed?.catalog, { name: 'skillbox', trust: 'official' });
   assert.deepEqual(
     ((await (await send('GET', '/api/catalogs/skillbox')).json()) as Catalog).status.items.map((item) => item.installed),

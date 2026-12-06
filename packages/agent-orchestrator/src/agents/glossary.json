@@ -140,12 +140,11 @@
         "label": "Catalogs",
         "href": "/agents/#catalogs"
       },
-      "type": "Catalog"
+      "type": "CatalogRecord"
     },
     {
       "term": "Trust label",
-      "meaning": "official, trusted or unreviewed: the person's word on a catalog, shown on it and on every skill installed from it, and changing nothing an install does.",
-      "type": "CatalogTrust"
+      "meaning": "official, trusted or unreviewed: the person's word on a catalog, shown on it and on every skill installed from it, and changing nothing an install does."
     },
     {
       "term": "Skill name",

@@ -39,8 +39,8 @@ async function libraryPress(page: Page) {
   await idle(page);
   await expectTexts(
     frameTabsOf(page, 'Library').getByRole('tab'),
-    ['Library', 'Agents and skills', 'Workflows'],
-    'the Library strip holds Library, Agents and skills, then Workflows',
+    ['Library', 'Agents and skills', 'Workflows', 'Catalogs'],
+    'the Library strip holds Library, Agents and skills, Workflows, then Catalogs',
   );
   await expectTab(page, 'Library', 'on /library the Library tab is selected', 'Library');
   await frameTabsOf(page, 'Library').getByRole('tab', { name: 'Agents and skills', exact: true }).click();
@@ -132,8 +132,8 @@ export default {
    * The frame's tabs: Settings is one destination in the rail with a tab each, Settings, Setup, Tokens and Roles, in a strip
    * under the top bar and above the page. A tab is its own address: a click opens it, closing the side sheet, and a next visit opens
    * the same tab. The arrow keys move between the tabs without opening one, and Enter opens one, once. The Library has a strip of its
-   * own, Library, Agents and skills and Workflows: a press on one tab opens its page, the rail and the header saying Library. A page
-   * with one view, Stats, has no strip. The window's size is taken back.
+   * own, Library, Agents and skills, Workflows and Catalogs: a press on one tab opens its page, the rail and the header saying
+   * Library. A page with one view, Stats, has no strip. The window's size is taken back.
    */
   name: 'tabs',
   route: '/settings',

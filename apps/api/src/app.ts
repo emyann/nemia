@@ -130,9 +130,11 @@ const boardFiles: BoardFiles = {
  * path is a page of the board, served from its built files (`boardOf`, board/board.ts, its files read here: `boardFiles`). A path none
  * serves is the api's own 404 (`noRoute`).
  *
- * Every answer, the board's files, the OpenAPI routes, the MCP port and the refusals among them, is compressed where the request
- * accepts it (Hono's `compress`, its defaults kept: gzip before deflate, nothing under 1,024 bytes, and no `text/event-stream`, so a
- * watch, the feed and an MCP stream stay live), with `Vary: Accept-Encoding`; a request that accepts none is answered as it is.
+ * Every answer of the api itself, the OpenAPI routes, the MCP port and the refusals, and a board file with no build copy, is compressed
+ * where the request accepts it (Hono's `compress`, its defaults kept: gzip before deflate, nothing under 1,024 bytes, and no
+ * `text/event-stream`, so a watch, the feed and an MCP stream stay live), with `Vary: Accept-Encoding`; a request that accepts none is
+ * answered as it is. A board file the build compressed once is answered from its copy where the request accepts one, and `compress`
+ * skips it because it already carries a `Content-Encoding` (board/board.ts).
  * Before any of them, every request says one line and is traced as a server span (`saidRequest`, request/request.ts); who it is from is
  * resolved (`callerGate`, caller/caller.ts: the person with no `Authorization`, an agent's session by the token it presents, a token
  * refused 401 whatever the route); and every write under `/api/` meets the one guard (`writeGuard`, guard.ts: a 403 off the host or the

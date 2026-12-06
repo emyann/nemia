@@ -5,6 +5,7 @@ import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import type { Logger, LoggerEvent } from 'babel-plugin-react-compiler';
 import tailwindcss from '@tailwindcss/vite';
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
+import { precompressed } from './precompressed.ts';
 
 /**
  * Where `/api` goes: the api `HKB_API_URL` names, for `vite` and `vite preview` alike (`npm run e2e` starts one on a free port); else,
@@ -49,6 +50,7 @@ export default defineConfig({
     babel({ presets: [reactCompilerPreset({ logger })] }),
     react(),
     tailwindcss(),
+    precompressed(),
   ],
   resolve: { tsconfigPaths: true },
   server: {

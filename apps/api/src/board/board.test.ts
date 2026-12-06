@@ -8,6 +8,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { brotliCompressSync, gzipSync } from 'node:zlib';
 import { testEngine } from 'agent-runtime/testing';
 import { testPlace } from 'agent-orchestrator/testing';
 import { storeConfigLayer } from 'agent-orchestrator';
@@ -102,4 +103,74 @@ test('a write outside the api is no page: the board answers GET and HEAD alone',
   const app = appWith({ NEMIA_BOARD_DIR: DIST });
   assert.equal((await app.request('/', { method: 'HEAD' })).status, 200);
   assert.equal((await app.request('/', { method: 'POST' })).status, 404);
+});
+
+/** A board whose script and index have copies; their bytes are not the files' compressed, so a body equal to one was sent as it is. */
+const copied = scratch('nemia-api-board-copies-');
+const SCRIPT = `export const board = "${'x'.repeat(2048)}";\n`;
+const BR = brotliCompressSync('br copy of index-abc.js');
+const GZ = gzipSync('gz copy of index-abc.js');
+const INDEX_BR = brotliCompressSync('br copy of index.html');
+fs.mkdirSync(path.join(copied, 'assets'), { recursive: true });
+fs.writeFileSync(path.join(copied, 'index.html'), '<!doctype html><title>copied</title>');
+fs.writeFileSync(path.join(copied, 'index.html.br'), INDEX_BR);
+fs.writeFileSync(path.join(copied, 'assets', 'index-abc.js'), SCRIPT);
+fs.writeFileSync(path.join(copied, 'assets', 'index-abc.js.br'), BR);
+fs.writeFileSync(path.join(copied, 'assets', 'index-abc.js.gz'), GZ);
+const IMMUTABLE = 'public, max-age=31536000, immutable';
+
+const bytesOf = async (res: Response) => Buffer.from(await res.arrayBuffer());
+
+test('a hashed file is answered its brotli copy where the request accepts br, with its own type and cache header', async () => {
+  const res = await appWith({ NEMIA_BOARD_DIR: copied }).request('/assets/index-abc.js', { headers: { 'accept-encoding': 'br, gzip' } });
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('content-encoding'), 'br');
+  assert.match(res.headers.get('vary') ?? '', /accept-encoding/i);
+  assert.match(res.headers.get('content-type') ?? '', /javascript/);
+  assert.equal(res.headers.get('cache-control'), IMMUTABLE);
+  assert.deepEqual(await bytesOf(res), BR);
+});
+
+test('a request that accepts gzip alone is answered the gzip copy', async () => {
+  const res = await appWith({ NEMIA_BOARD_DIR: copied }).request('/assets/index-abc.js', { headers: { 'accept-encoding': 'gzip' } });
+  assert.equal(res.headers.get('content-encoding'), 'gzip');
+  assert.match(res.headers.get('content-type') ?? '', /javascript/);
+  assert.equal(res.headers.get('cache-control'), IMMUTABLE);
+  assert.deepEqual(await bytesOf(res), GZ);
+});
+
+test("the request's q-values choose the copy: a higher gzip beats br, and * takes brotli", async () => {
+  const app = appWith({ NEMIA_BOARD_DIR: copied });
+  const weighed = await app.request('/assets/index-abc.js', { headers: { 'accept-encoding': 'br;q=0.5, gzip' } });
+  assert.deepEqual(await bytesOf(weighed), GZ);
+  const any = await app.request('/assets/index-abc.js', { headers: { 'accept-encoding': '*' } });
+  assert.deepEqual(await bytesOf(any), BR);
+});
+
+test('a request that accepts neither copy, or sends no header, is answered the plain file', async () => {
+  const app = appWith({ NEMIA_BOARD_DIR: copied });
+  for (const headers of [{ 'accept-encoding': 'identity' }, { 'accept-encoding': 'br;q=0, gzip;q=0' }, {}]) {
+    const res = await app.request('/assets/index-abc.js', { headers });
+    assert.equal(res.headers.get('content-encoding'), null, JSON.stringify(headers));
+    assert.equal(await res.text(), SCRIPT, JSON.stringify(headers));
+  }
+});
+
+test("a route of the board is answered index.html's copy, kept no-cache", async () => {
+  const app = appWith({ NEMIA_BOARD_DIR: copied });
+  for (const url of ['/', '/runs/x']) {
+    const res = await app.request(url, { headers: { 'accept-encoding': 'br' } });
+    assert.equal(res.headers.get('content-encoding'), 'br', url);
+    assert.match(res.headers.get('content-type') ?? '', /text\/html/, url);
+    assert.equal(res.headers.get('cache-control'), 'no-cache', url);
+    assert.deepEqual(await bytesOf(res), INDEX_BR, url);
+  }
+});
+
+test('a copy is no page: its own name is a 404 under assets/, and the board elsewhere', async () => {
+  const app = appWith({ NEMIA_BOARD_DIR: copied });
+  assert.equal((await app.request('/assets/index-abc.js.br')).status, 404);
+  const page = await app.request('/index.html.gz');
+  assert.match(page.headers.get('content-type') ?? '', /text\/html/);
+  assert.match(await page.text(), /<title>copied<\/title>/);
 });
